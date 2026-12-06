@@ -141,7 +141,10 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // First what is true of the chain (never a secret)…
   reg(ROUTES.status, async (req, res) => {
     if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
-    try { return sendJson(res, 200, await call.status()) } catch (e) { return sendJson(res, 500, { ok: false, error: errText(e) }) }
+    // `?agent=<id>`: the call is for that agent, so what it sets for itself (mode, face, language) is what the page is told.
+    let agent = null
+    try { agent = new URL(String(req.url ?? ''), 'http://x').searchParams.get('agent') } catch (e) { agent = null }
+    try { return sendJson(res, 200, await call.status(agent)) } catch (e) { return sendJson(res, 500, { ok: false, error: errText(e) }) }
   }, 'status')
 
   // …then the room token, which is only handed to the person's own page (it also wakes the worker and dispatches it: LiveKit's, not free).
@@ -197,7 +200,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
     } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
   }, label)
   faceRoute(ROUTES.faceSession, 'face-session', (b) => call.faceSession(b))
-  faceRoute(ROUTES.faceWake, 'face-wake', () => call.faceWake())
+  faceRoute(ROUTES.faceWake, 'face-wake', (b) => call.faceWake(b))
 
   // The call agent: started by the host, never by the client blindly. It starts and stops a process, so it is the page's alone (the worker never calls it).
   reg(ROUTES.agent, async (req, res) => {

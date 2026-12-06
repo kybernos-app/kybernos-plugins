@@ -12258,19 +12258,169 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('span', { className: 'kb8-sp-wl', style: { background: KBW_COLORS[0] } }, Icon('messageCircle', 18))))))
     }
 
+    // ── The calls of ONE agent: language, way of calling, test call and face (2026-12-06) ─────────────────────────────────────
+    // Settings › Calls used to hold all of it for the whole app. It is split: the providers, their keys, the health, the limits and the price stay
+    // there; what is one agent's own (its language, the way its calls are made, its face, its « Call me to test ») is on that agent's pages: Kaby's
+    // Voice and Face, a team role's « Calls and face », the spokesperson's Voice and Face. The values are saved per agent by the Calls plugin
+    // (`agents` of its settings); an agent that picked nothing follows the app's default, which the Calls settings still hold. Nothing here
+    // reaches a provider: the page reads and writes the Calls plugin's own routes and opens calls through its seam.
+    const KB_CALLS_API = '/kybernos-call'
+    const kbCallsState = { data: null }
+    const kbCallsHear = new Set()
+    const kbCallsEmit = () => { kbCallsHear.forEach((f) => { try { f() } catch (e) { /* a card that is gone */ } }) }
+    const kbCallsRead = () => fetch(KB_CALLS_API + '/settings', { headers: { accept: 'application/json' } })
+      .then((r) => (r.ok ? r.json() : null)).then((b) => ((b !== null && b !== undefined && b.ok === true) ? b : null)).catch(() => null)
+    const kbCallsWrite = (patch) => fetch(KB_CALLS_API + '/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ patch: patch }) })
+      .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
+    const kbCallsSeam = () => { try { const s = window.__KB_CALL__; return (s !== undefined && s !== null && typeof s.open === 'function') ? s : null } catch (e) { return null } }
+    // The id the Calls plugin files a team member under (letters, digits and : _ . / - only).
+    const kbCallAgentId = (kyberId, roleId) => ('role:' + String(kyberId) + ':' + String(roleId)).replace(/[^A-Za-z0-9:_./-]/g, '_').slice(0, 128)
+    const kbCallsTx = (o) => ((o !== null && o !== undefined && typeof o === 'object') ? kbe(String(o.en), String(o.fr)) : String(o === undefined || o === null ? '' : o))
+    // What an agent's calls use: its own value, else the app's (the same rule as the plugin's `effectiveAgent`).
+    const kbCallsEffective = (data, agent) => {
+      const s = data.settings
+      const own = (s.agents !== undefined && s.agents !== null && s.agents[agent] !== undefined) ? s.agents[agent] : {}
+      const kyb = (data.providers || []).find((p) => p.id === 'kybernos')
+      const appQuality = (kyb !== undefined && kyb.config !== undefined && kyb.config.quality === 'high') ? 'high' : 'smooth'
+      return { language: own.language !== undefined ? own.language : s.language, callMode: own.callMode !== undefined ? own.callMode : s.use.agent, face: own.face !== undefined ? own.face : s.use.face, faceQuality: own.faceQuality !== undefined ? own.faceQuality : appQuality }
+    }
+    const kbUseAgentCalls = (agent) => {
+      const dataPair = React.useState(kbCallsState.data)
+      const missPair = React.useState(false)
+      const busyPair = React.useState(false)
+      const errPair = React.useState('')
+      React.useEffect(() => {
+        let alive = true
+        const sync = () => { if (alive) dataPair[1](kbCallsState.data) }
+        kbCallsHear.add(sync)
+        kbCallsRead().then((b) => { if (!alive) return; if (b !== null) { kbCallsState.data = b; dataPair[1](b); missPair[1](false) } else missPair[1](true) })
+        return () => { alive = false; kbCallsHear.delete(sync) }
+      }, [])
+      const data = dataPair[0]
+      const save = (fields) => {
+        busyPair[1](true)
+        errPair[1]('')
+        return kbCallsWrite({ agents: { [agent]: fields } }).then((out) => {
+          if (out !== null && out.ok === true) { kbCallsState.data = Object.assign({}, kbCallsState.data, { settings: out.settings }); kbCallsEmit() }
+          else errPair[1](kbe('This could not be saved.', 'Ça n’a pas pu être enregistré.'))
+          busyPair[1](false)
+        })
+      }
+      return { data: data, missing: missPair[0] && data === null, busy: busyPair[0], err: errPair[0], save: save, eff: data === null ? null : kbCallsEffective(data, agent) }
+    }
+    // Kaby's own voice for a call, as the Calls plugin's header button reads it (the app's voice unless a voice was picked).
+    const kbKabyCallVoice = () => {
+      try {
+        const p = window.__KB_KABY__.profile()
+        const v = (p !== null && p !== undefined && p.voice !== null && typeof p.voice === 'object') ? p.voice : { pick: 'default' }
+        return (v.pick === 'voice' && typeof v.engine === 'string' && typeof v.voice === 'string') ? { engine: v.engine, voice: v.voice, lang: typeof v.lang === 'string' ? v.lang : '' } : { app: true }
+      } catch (e) { return { app: true } }
+    }
+    // « Call me to test »: a real call with this agent, with what is set on its pages. The call does not enter a chat thread in the full-agent way; by stages it needs the open session.
+    const kbCallTest = (agent, name, extra) => {
+      const seam = kbCallsSeam()
+      if (seam === null) return
+      const sid = (() => { try { return kbCurrentSessionId() } catch (e) { return null } })()
+      seam.open(Object.assign({ sessionId: sid, kyberId: null, roleId: null, agent: agent, name: name, mode: 'voice', purpose: 'test' }, extra || {}))
+    }
+    const kbCallsOpenSettings = () => { try { window.__KB_CALL__.openSettings() } catch (e) { /* the Calls plugin has no settings page here */ } }
+    const kbCallsAbsent = (key) => h('section', { className: 'kb8-sp-card', key: key, 'data-kb': 'agent-calls-absent' }, h('p', { className: 'kb8-sp-fine' }, kbe('Calls come with the Calls plugin, which is not running here.', 'Les appels viennent du plugin Appels, qui ne tourne pas ici.')))
+    const kbCallsLoading = (key) => h('section', { className: 'kb8-sp-card', key: key, 'data-kb': 'agent-calls-loading' }, h('p', { className: 'kb8-sp-fine' }, kbe('Reading the call settings…', 'Lecture des réglages d’appel…')))
+    const kbCallsSeg = (opts, val, onPick, hook, label, disabled) => h('div', { className: 'kb8-sp-seg live', role: 'radiogroup', 'aria-label': label, 'data-kb': hook },
+      opts.map((o) => h('button', { type: 'button', key: o[0], role: 'radio', 'aria-checked': o[0] === val ? 'true' : 'false', className: o[0] === val ? 'on' : '', 'data-value': o[0], disabled: disabled === true, onClick: () => { if (o[0] !== val) onPick(o[0]) } }, o[1])))
+    const KB_CALL_LANGS_FIRST = ['auto', 'fr', 'en']
+    const KB_CALL_LANGS_MORE = [['es', 'Español'], ['de', 'Deutsch'], ['it', 'Italiano'], ['pt', 'Português'], ['nl', 'Nederlands'], ['ar', 'العربية'], ['zh', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['ru', 'Русский'], ['tr', 'Türkçe'], ['pl', 'Polski'], ['hi', 'हिन्दी']]
+    // The calls of the agent: its language, the way a call is made, and the test call. Props: `agent`, `name`, optional `test` (the surface's own way to open the call: it knows the member's voice).
+    const KbAgentVoiceCalls = (props) => {
+      const c = kbUseAgentCalls(props.agent)
+      if (c.missing) return kbCallsAbsent('abs')
+      if (c.data === null) return kbCallsLoading('load')
+      const d = c.data
+      const eff = c.eff
+      const modes = d.agentModes || []
+      const picked = modes.find((m) => m.id === eff.callMode) || null
+      const known = KB_CALL_LANGS_FIRST.indexOf(eff.language) >= 0
+      const langWord = { auto: kbe('Caller’s language', 'Langue de l’interlocuteur'), fr: kbe('French', 'Français'), en: kbe('English', 'Anglais') }
+      const cartesia = modes.find((m) => m.id === 'cartesia') || null
+      const test = typeof props.test === 'function' ? props.test : () => kbCallTest(props.agent, props.name, {})
+      return h('section', { className: 'kb8-sp-card', 'data-kb': 'agent-calls-voice', 'data-agent': props.agent },
+        h('div', { className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, h('strong', null, kbe('Voice calls', 'Appels vocaux')), h('span', { className: 'kb8-sp-sub' }, kbe('How a call with {n} sounds and how it is made.', 'Comment un appel avec {n} sonne et comment il se fait.').replace('{n}', props.name)))),
+        h('div', { className: 'kb8-ac-row' },
+          h('span', { className: 'kb8-ac-lab' }, kbe('Language', 'Langue')),
+          kbCallsSeg(KB_CALL_LANGS_FIRST.map((l) => [l, langWord[l]]), known ? eff.language : '', (v) => c.save({ language: v }), 'agent-calls-language', kbe('Call language', 'Langue de l’appel'), c.busy),
+          h('select', { className: 'kb8-ac-sel', 'data-kb': 'agent-calls-language-more', 'aria-label': kbe('Another language', 'Une autre langue'), value: known ? '' : eff.language, disabled: c.busy, onChange: (e) => { if (e.target.value !== '') c.save({ language: e.target.value }) } },
+            [h('option', { key: '', value: '' }, kbe('Another language…', 'Une autre langue…'))].concat(KB_CALL_LANGS_MORE.map((l) => h('option', { key: l[0], value: l[0] }, l[1]))))),
+        h('div', { className: 'kb8-ac-row' },
+          h('span', { className: 'kb8-ac-lab' }, kbe('Call mode', 'Mode d’appel')),
+          kbCallsSeg(modes.map((m) => [m.id, m.id === 'cartesia' ? kbe('Full agent', 'Agent complet') : kbe('By stages', 'Par étages')]), eff.callMode, (v) => c.save({ callMode: v }), 'agent-calls-mode', kbe('Call mode', 'Mode d’appel'), c.busy)),
+        (picked !== null ? h('p', { className: 'kb8-sp-fine', 'data-kb': 'agent-calls-mode-note' }, kbCallsTx(picked.note), (picked.ready !== true ? [' ', h('strong', { key: 's' }, kbe('Sign in to Kybernos to use it.', 'Connecte-toi à Kybernos pour l’utiliser.'))] : null)) : null),
+        h('div', { className: 'kb8-ac-row' },
+          h('button', { type: 'button', className: 'kb8-primary kb8-ac-test', 'data-kb': 'agent-calls-test', onClick: test }, Icon('phone', 14), kbe('Call me to test', 'Appelle-moi pour tester')),
+          h('span', { className: 'kb8-sp-sub kb8-ac-grow' }, eff.callMode === 'cartesia' && cartesia !== null ? kbe('A live call with the voice, language and mode set here. About {c} ¢ a minute of your plan.', 'Un appel en direct avec la voix, la langue et le mode réglés ici. Environ {c} ¢ la minute de ton offre.').replace('{c}', String(cartesia.cost)) : kbe('A live call with the voice and language set here, answered by the open session.', 'Un appel en direct avec la voix et la langue réglées ici, la réponse vient de la session ouverte.'))),
+        (c.err !== '' ? h('p', { className: 'kb8-sp-fine kb8-ac-err', role: 'alert' }, c.err) : null),
+        h('p', { className: 'kb8-sp-fine' }, kbe('Providers, keys, how long a call lasts and the price are for the whole app: ', 'Les fournisseurs, les clés, la durée d’un appel et le prix valent pour toute l’app : '),
+          h('button', { type: 'button', className: 'kb8-ac-lnk', 'data-kb': 'agent-calls-open-settings', onClick: kbCallsOpenSettings }, kbe('Settings › Calls', 'Réglages › Appels'))))
+    }
+    // The face of the agent's video calls: the providers on the left, the chosen one on the right (the same anatomy as Settings › Calls › Providers).
+    // Props: `agent`, `name`, optional `portrait` (the picture the Kybernos face is drawn from) and `test`.
+    const KbAgentFace = (props) => {
+      const c = kbUseAgentCalls(props.agent)
+      const viewPair = React.useState(null)
+      if (c.missing) return kbCallsAbsent('abs')
+      if (c.data === null) return kbCallsLoading('load')
+      const d = c.data
+      const eff = c.eff
+      const list = (d.providers || []).filter((p) => p.slot === 'face')
+      const sel = list.find((p) => p.id === (viewPair[0] !== null ? viewPair[0] : eff.face)) || list[0]
+      const qualityField = (sel !== undefined && sel.fields !== undefined) ? sel.fields.find((f) => f.name === 'quality') : undefined
+      const inUse = sel !== undefined && eff.face === sel.id
+      const tryVideo = typeof props.test === 'function' ? props.test : () => kbCallTest(props.agent, props.name, Object.assign({ mode: 'video' }, (typeof props.portrait === 'string' && props.portrait !== '') ? { portrait: props.portrait } : {}))
+      const chip = (cls, text, key) => h('span', { key: key, className: 'kb8-sp-tag' + (cls !== '' ? ' ' + cls : '') }, text)
+      return h('section', { className: 'kb8-sp-card', 'data-kb': 'agent-calls-face', 'data-agent': props.agent },
+        h('div', { className: 'kb8-sp-card-h' }, h('span', { className: 'kb8-sp-card-t' }, h('strong', null, kbe('Face on video calls', 'Visage en appel vidéo')), h('span', { className: 'kb8-sp-sub' }, kbe('{n}’s own face, separate from the other agents’: each one picks its own.', 'Le visage de {n}, à part de celui des autres agents : chacun choisit le sien.').replace('{n}', props.name).replace(/^./, (c) => c.toUpperCase())))),
+        h('div', { className: 'kb8-ac-face' },
+          h('div', { className: 'kb8-ac-fnav', role: 'group', 'aria-label': kbe('Face providers', 'Fournisseurs de visage') }, list.map((p) => h('button', { type: 'button', key: p.id, 'aria-current': eff.face === p.id ? 'true' : undefined, className: 'kb8-ac-fi' + (sel !== undefined && sel.id === p.id ? ' view' : ''), 'data-kb': 'agent-calls-face-provider', 'data-provider': p.id, onClick: () => viewPair[1](p.id) },
+            h('span', { className: 'kb8-ac-dot' + (eff.face === p.id ? ' on' : ''), 'aria-hidden': 'true' }), h('span', { className: 'kb8-ac-fn' }, kbCallsTx(p.name)), (p.available !== true ? h('span', { className: 'kb8-sp-sub' }, kbe('soon', 'bientôt')) : null)))),
+          (sel !== undefined ? h('div', { className: 'kb8-ac-fview', 'data-kb': 'agent-calls-face-view', 'data-provider': sel.id },
+            h('div', { className: 'kb8-ac-fhead' }, h('strong', null, kbCallsTx(sel.name)), chip('', kbe('Face', 'Visage'), 'f'),
+              (sel.available === true ? (sel.ready === true ? chip('ok', kbe('Ready', 'Prêt'), 'r') : chip('warn', kbe('Needs a key', 'Demande une clé'), 'r')) : chip('', kbe('Soon', 'Bientôt'), 'r')),
+              (inUse ? chip('ok', kbe('Used for {n}’s calls', 'Utilisé pour les appels de {n}').replace('{n}', props.name), 'u') : null)),
+            h('p', { className: 'kb8-sp-fine' }, kbCallsTx(sel.note)),
+            h('p', { className: 'kb8-sp-sub' }, kbCallsTx(sel.price)),
+            (sel.id === 'kybernos' ? h('div', { className: 'kb8-ac-fprev', 'data-kb': 'agent-calls-face-preview' },
+              (typeof props.portrait === 'string' && props.portrait !== '' ? h('span', { className: 'kb8-ac-pic' }, h('img', { src: props.portrait, alt: '' }), h('span', null, kbe('preview', 'aperçu'))) : null),
+              h('div', { className: 'kb8-ac-fq' },
+                h('span', { className: 'kb8-sp-sub' }, (typeof props.portrait === 'string' && props.portrait !== '') ? kbe('Uses the portrait from Identity.', 'Utilise le portrait de l’identité.') : kbe('It needs a portrait to draw the face from: set one in the identity of {n}.', 'Il lui faut un portrait pour dessiner le visage : choisis-en un dans l’identité de {n}.').replace('{n}', props.name)),
+                (qualityField !== undefined ? kbCallsSeg((qualityField.options || []).map((o) => [o.value, o.value === 'high' ? kbe('High quality', 'Haute qualité') : kbe('Smooth', 'Fluide')]), eff.faceQuality, (v) => c.save({ faceQuality: v }), 'agent-calls-face-quality', kbe('Face quality', 'Qualité du visage'), c.busy) : null),
+                (qualityField !== undefined ? h('span', { className: 'kb8-sp-sub' }, kbCallsTx((qualityField.options || []).find((o) => o.value === eff.faceQuality) !== undefined ? (qualityField.options || []).find((o) => o.value === eff.faceQuality).label : '')) : null))) : null),
+            (sel.available === true && sel.source === 'key' ? h('p', { className: 'kb8-sp-fine' }, kbe('Its key and avatar are for the whole app: ', 'Sa clé et son avatar valent pour toute l’app : '), h('button', { type: 'button', className: 'kb8-ac-lnk', 'data-kb': 'agent-calls-face-keys', onClick: kbCallsOpenSettings }, kbe('Settings › Calls › Providers', 'Réglages › Appels › Fournisseurs'))) : null),
+            (eff.face === 'kybernos' && eff.callMode === 'stages' && sel.id === 'kybernos' ? h('p', { className: 'kb8-sp-fine', 'data-kb': 'agent-calls-face-needs-agent', role: 'note' }, kbe('The Kybernos face works with the full agent: set to “By stages”, a call is voice only.', 'Le visage Kybernos va avec l’agent complet : réglé sur « Par étages », un appel reste vocal.')) : null),
+            (eff.face === 'liveavatar' && eff.callMode === 'cartesia' && sel.id === 'liveavatar' ? h('p', { className: 'kb8-sp-fine', 'data-kb': 'agent-calls-face-needs-stages', role: 'note' }, kbe('LiveAvatar works with “By stages”: set to the full agent, a call is voice only.', 'LiveAvatar va avec « Par étages » : réglé sur l’agent complet, un appel reste vocal.')) : null),
+            (sel.id === 'none' ? h('p', { className: 'kb8-sp-fine' }, kbe('Calls with {n} stay voice only: the camera button is off and says why.', 'Les appels avec {n} restent vocaux : le bouton caméra est grisé et dit pourquoi.').replace('{n}', props.name)) : null),
+            h('div', { className: 'kb8-ac-ffoot' },
+              (eff.face !== 'none' ? h('button', { type: 'button', className: 'kb8-ac-vtest', 'data-kb': 'agent-calls-face-test', onClick: tryVideo }, Icon('monitor', 14), kbe('Test a video call', 'Tester un appel vidéo')) : null),
+              h('span', { className: 'kb8-ac-grow' }),
+              h('button', { type: 'button', className: 'kb8-primary kb8-ac-use', 'data-kb': 'agent-calls-face-use', disabled: inUse || sel.available !== true || c.busy, onClick: () => c.save({ face: sel.id }) }, inUse ? kbe('In use', 'Utilisé') : kbe('Use for {n}’s calls', 'Utiliser pour les appels de {n}').replace('{n}', props.name)))) : null)),
+        (c.err !== '' ? h('p', { className: 'kb8-sp-fine kb8-ac-err', role: 'alert' }, c.err) : null))
+    }
+    // The Kaby plugin draws Kaby's own pages and takes these two cards from here when they exist (`window.__KB_AGENT_CALLS__`), so that Kaby's Voice and Face pages hold what every agent's do.
+    try { window.__KB_AGENT_CALLS__ = { Voice: KbAgentVoiceCalls, Face: KbAgentFace, kabyVoice: kbKabyCallVoice, test: kbCallTest } } catch (e) { /* no window */ }
+
     // The spokesperson: one agent that answers your clients on the phone and on your website. Not built yet: its sheet
     // is shown as the mockup draws it, every section marked coming, so the person sees what they will set.
     const KB_SPOKES_SECTIONS = [
       ['', ['overview']],
       ['channels', ['phone', 'website']],
       ['rules', ['can', 'who']],
-      ['presence', ['face']],
+      ['presence', ['voice', 'face']],
     ]
     const kbSpokesWord = (id) => ({
       overview: kbe('Overview', 'Vue d’ensemble'), channels: kbe('Channels', 'Canaux'), rules: kbe('Rules', 'Règles'), presence: kbe('Presence', 'Présence'),
-      phone: kbe('Phone', 'Téléphone'), website: kbe('Website', 'Site web'), can: kbe('What it can do', 'Ce qu’il peut faire'), who: kbe('Who can reach it', 'Qui peut le joindre'), face: kbe('Face', 'Visage'),
+      phone: kbe('Phone', 'Téléphone'), website: kbe('Website', 'Site web'), can: kbe('What it can do', 'Ce qu’il peut faire'), who: kbe('Who can reach it', 'Qui peut le joindre'), face: kbe('Face', 'Visage'), voice: kbe('Voice', 'Voix'),
     })[id] || id
-    const KB_SPOKES_ICONS = { overview: 'grid', phone: 'phone', website: 'globe', can: 'check', who: 'lock', face: 'monitor' }
+    const KB_SPOKES_ICONS = { overview: 'grid', phone: 'phone', website: 'globe', can: 'check', who: 'lock', face: 'monitor', voice: 'mic' }
+    // The spokesperson's calls are filed under this id in the Calls settings (the agent's own language, mode and face).
+    const KB_SPOKES_AGENT = 'spokesperson'
     const kbSpokesRules = () => [
       ['answer', 'fileText', kbe('Answer questions', 'Répondre aux questions'), kbe('with your documents: prices, opening hours, areas', 'avec tes documents : tarifs, horaires, zones'), 'yes'],
       ['book', 'calendar', kbe('Book an appointment', 'Prendre un rendez-vous'), kbe('in your calendar, free slots only', 'dans ton agenda, créneaux libres seulement'), 'ask'],
@@ -12310,25 +12460,31 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('span', { className: 'kb8-sp-cap' }, h('input', { className: 'kb8-sp-in sm', value: '', placeholder: '5.00', readOnly: true, disabled: true }), ' €'),
             h('div', { className: 'kb8-sp-meter' }, h('span', null)),
             h('span', { className: 'kb8-sp-sub' }, kbe('Nothing used: not running yet.', 'Rien d’utilisé : pas encore en service.'))), 'cap'))
+      // Voice and Face are live: the agent's own language, way of calling and face are saved by the Calls plugin, and « Call me to test » opens a real call with them (the spokesperson does not answer
+      // anyone yet, and has no picture of its own yet, so its test call is voice only until its Identity gives it one).
+      if (section === 'voice') return h('div', { className: 'kb8-sp' },
+        kbSoonCard(kbe('Voice', 'Voix'), kbe('The same voice on the phone, on the website and in calls. Choosing it comes with the phone line.', 'La même voix au téléphone, sur le site et en appel. Son choix arrive avec la ligne téléphonique.'),
+          h('p', { className: 'kb8-sp-fine' }, kbe('For now a call speaks with the app’s voice.', 'Pour l’instant un appel parle avec la voix de l’app.')), 'voice'),
+        h(KbAgentVoiceCalls, { agent: KB_SPOKES_AGENT, name: kbe('your spokesperson', 'ton porte-parole') }))
       if (section === 'face') return h('div', { className: 'kb8-sp' },
-        kbSoonBanner(kbe('An animated face that speaks with its voice, on your website and in video calls.', 'Un visage animé qui parle avec sa voix, sur ton site et en visio.')),
-        kbSoonCard(kbe('Show a face', 'Montrer un visage'), kbe('Without one, it speaks with no image and the widget shows its still portrait.', 'Sans visage, il parle sans image et le widget montre son portrait fixe.'), kbSoonSwitch(false, kbe('Show a face', 'Montrer un visage')), 'on'),
-        kbSoonCard(kbe('Provider', 'Fournisseur'), kbe('As for Kaby’s models: you choose, and can change at any time.', 'Comme pour les modèles de Kaby : tu choisis, et tu peux changer à tout moment.'),
-          h('div', { className: 'kb8-sp-list' },
-            kbSoonRow('monitor', 'Kybernos', kbe('Included in your plan, no key to give. Smooth or high quality.', 'Inclus dans ton offre, sans clé à fournir. Fluide ou haute qualité.'), null, 'kb'),
-            kbSoonRow('key', 'Simli', kbe('Your Simli account. A key to add.', 'Ton compte Simli. Une clé à ajouter.'), null, 'simli'),
-            kbSoonRow('key', 'Anam', kbe('Your Anam account. More realistic, dearer.', 'Ton compte Anam. Plus réaliste, plus cher.'), null, 'anam')), 'prov'))
+        h('p', { className: 'kb8-sp-fine' }, kbe('An animated face that speaks with its voice, on your website and in video calls.', 'Un visage animé qui parle avec sa voix, sur ton site et en visio.')),
+        h(KbAgentFace, { agent: KB_SPOKES_AGENT, name: kbe('your spokesperson', 'ton porte-parole') }))
       // overview
       const tile = (id, sub) => h('button', { type: 'button', key: id, className: 'kb8-sp-tile', 'data-kb': 'spokes-tile', 'data-section': id, onClick: () => go(id) },
         h('span', { className: 'kb8-sp-tile-h' }, Icon(KB_SPOKES_ICONS[id], 14), kbSpokesWord(id), Icon('chevronRight', 14)),
         h('span', { className: 'kb8-sp-sub' }, sub))
       return h('div', { className: 'kb8-sp' },
+        h('section', { className: 'kb8-sp-card kb8-ac-hero', 'data-kb': 'spokes-hero' },
+          h('span', { className: 'kb8-sp-avatar', 'aria-hidden': 'true' }, Icon('phone', 24)),
+          h('span', { className: 'kb8-ac-hero-t' }, h('strong', null, kbe('Spokesperson', 'Porte-parole')), h('span', { className: 'kb8-sp-sub' }, kbe('Call it to hear its voice, and to see its face when it has one.', 'Appelle-le pour entendre sa voix, et voir son visage quand il en a un.'))),
+          h('button', { type: 'button', className: 'kb8-primary kb8-ac-test', 'data-kb': 'spokes-call-test', disabled: kbCallsSeam() === null, onClick: () => kbCallTest(KB_SPOKES_AGENT, kbe('Spokesperson', 'Porte-parole'), {}) }, Icon('phone', 14), kbe('Call me to test', 'Appelle-moi pour tester'))),
         kbSoonBanner(kbe('A spokesperson is one agent that answers your clients on the phone and on your website, with one voice and one face. Here is how it will be set; it does not answer anyone yet.', 'Un porte-parole est un agent unique qui répond à tes clients au téléphone et sur ton site, avec une seule voix et un seul visage. Voici comment il se réglera ; il ne répond encore à personne.')),
         h('div', { className: 'kb8-sp-tiles' },
           tile('phone', kbe('It picks up when someone calls your number.', 'Il décroche quand on appelle ton numéro.')),
           tile('website', kbe('A bubble on your website: chat, voice call, face.', 'Une bulle sur ton site : discussion, appel vocal, visage.')),
           tile('can', kbe('Yes, asks you, or no, for each thing it may do.', 'Oui, te demande ou non, pour chaque chose qu’il peut faire.')),
           tile('who', kbe('Your customers always; strangers within a daily cap.', 'Tes clients toujours ; les inconnus dans un plafond par jour.')),
+          tile('voice', kbe('Language and how a call is made; call it to test.', 'La langue et la façon dont un appel se fait ; appelle-le pour tester.')),
           tile('face', kbe('An animated face that speaks with its voice.', 'Un visage animé qui parle avec sa voix.'))))
     }
     const KbSpokesSheet = () => {
@@ -27589,16 +27745,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     }
     // Sections of the role editor that are built but not shown for now (none today: a call speaks the role's voice, Settings › Calls).
     const KBM_HIDDEN_SECTIONS = {}
-    // The faces a member may wear in a video call: what the Calls plugin's host accepts for one call (`avatarProvider`). '' is the
-    // choice of Settings › Calls. The face is the service's own avatar, set up there; the member's portrait is not what it shows.
-    const KBM_ROLE_FACES = [
-      ['', 'Same as Settings › Calls', 'Réglage de Réglages › Appels'],
-      ['none', 'No face', 'Pas de visage'],
-      ['anam', 'Anam', 'Anam'],
-      ['liveavatar', 'LiveAvatar', 'LiveAvatar'],
-    ]
-    const kbmRoleFaceWord = (id) => { const f = KBM_ROLE_FACES.find((x) => x[0] === id) || KBM_ROLE_FACES[0]; return kbe(f[1], f[2]) }
-    // « Calls and face » of a member: call it now, choose the face its video calls wear, and where calls are set up.
+    // « Calls and face » of a member: call it now, then what is the member's own in a call (language, way of calling, face), saved per member by the Calls plugin
+    // (2026-12-06: it used to be a face choice here and the rest in Settings › Calls). Providers, keys, limits and price stay in Settings › Calls.
     const kbmRoleCalls = (r) => {
       if (r.hasCall !== true) return h('p', { className: 'kbm-rc-note', 'data-kb': 'role-calls-absent' }, kbe('Calls come with the Calls plugin, which is not running here.', 'Les appels viennent du plugin Appels, qui ne tourne pas ici.'))
       return h('div', { className: 'kbm-rc', 'data-kb': 'role-calls' },
@@ -27607,12 +27755,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             kbmSvg(KBM_I.phone, 'currentColor', 15), h('span', null, h('strong', null, kbe('Voice call', 'Appel vocal')), h('span', null, r.voiceCallTip))),
           h('button', { type: 'button', className: 'kbm-rc-call', 'data-kb': 'role-call-video', title: r.videoCallTip, onClick: r.callVideo },
             kbmSvg(KBM_I.cam, 'currentColor', 15), h('span', null, h('strong', null, kbe('Video call', 'Appel vidéo')), h('span', null, r.videoCallTip)))),
-        h('div', { className: 'kbm-rc-face' },
-          h('span', { className: 'kbm-mono kbm-mf-lab' }, kbe('Face', 'Visage')),
-          h('div', { role: 'radiogroup', 'aria-label': kbe('Face in video calls', 'Visage en appel vidéo'), className: 'kbm-rc-seg' },
-            KBM_ROLE_FACES.map((f) => h('button', { key: f[0] || 'default', type: 'button', role: 'radio', 'aria-checked': String(r.callFace === f[0]), className: 'kbm-rc-opt' + (r.callFace === f[0] ? ' on' : ''), 'data-kb': 'role-call-face', 'data-face': f[0] || 'default', onClick: () => r.setCallFace(f[0]) }, kbe(f[1], f[2]))))),
-        h('p', { className: 'kbm-rc-note' }, kbe('Anam and LiveAvatar show their own avatar, chosen with your account in Settings › Calls. If the one picked here is not set up, a video call is a voice call.', 'Anam et LiveAvatar montrent leur propre avatar, choisi avec ton compte dans Réglages › Appels. Si celui choisi ici n’est pas configuré, un appel vidéo reste vocal.')),
-        (r.openCallSettings !== null ? h('button', { type: 'button', className: 'kbm-pill', 'data-kb': 'role-call-settings', onClick: r.openCallSettings }, kbe('Open Settings › Calls', 'Ouvrir Réglages › Appels')) : null))
+        h(KbAgentVoiceCalls, { agent: r.callAgent, name: r.name, test: r.callTest }),
+        h(KbAgentFace, { agent: r.callAgent, name: r.name, portrait: r.face.avatarUrl, test: r.callVideoTest }))
     }
     // ── A role's instructions: write, read, check, keep versions ─────────────
     // The text is the role's `prompt` in the team's kyber.yml (saved by patchRole, as the old box did once edited elsewhere). The versions are
@@ -28464,13 +28608,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         } catch (e) { return null }
       }
       // `chosen`: the member's entry of the voice list (engine, voice, lang), or a recording (custom) that no engine speaks yet.
-      const kbOpenCall = (roleId, name, mode, chosen, face) => {
+      const kbOpenCall = (roleId, name, mode, chosen, extra) => {
         const seam = kbCallSeam()
         if (seam === null) return
         const sessionId = (() => { try { return kbCurrentSessionId() } catch (e) { return null } })()
         const voice = (chosen === null || chosen === undefined) ? null
           : (chosen.custom === true ? { custom: true, id: String(chosen.id), name: String(chosen.name), rootId: rootId } : { engine: chosen.engine, voice: chosen.voice, lang: chosen.lang })
-        seam.open(Object.assign({ sessionId: sessionId, kyberId: kyberId, roleId: roleId, name: name, mode: mode, voice: voice }, (typeof face === 'string' && face !== '') ? { face: face } : {}))
+        seam.open(Object.assign({ sessionId: sessionId, kyberId: kyberId, roleId: roleId, agent: kbCallAgentId(kyberId, roleId), name: name, mode: mode, voice: voice }, (extra !== null && typeof extra === 'object') ? extra : {}))
       }
       // ── modal de voix custom (MediaRecorder / fichier ; échantillon gardé) ──
       // Le host range vraiment l'audio (`/kybernos/voice-sample`) : ce qui manque
@@ -28804,13 +28948,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           openVoice: () => setVm({ role: id, name: '', consent: vmStepNew(), sample: vmStepNew(), err: '', busy: false }),
           voiceCallLabel: 'Voice call with ' + rs.name, videoCallLabel: 'Video call with ' + rs.name,
           voiceCallTip: 'Live call · this member joins the room and answers · voice ' + ((activeVoice !== null) ? activeVoice.name : '—'),
-          videoCallTip: rs.face === 'none' ? 'Live call · no face chosen, so voice only' : ('Live call · face: ' + kbmRoleFaceWord(rs.face)),
-          callVoice: () => kbOpenCall(id, rs.name, 'voice', activeVoice, rs.face),
-          callVideo: () => kbOpenCall(id, rs.name, 'video', activeVoice, rs.face),
+          videoCallTip: 'Live call · with the face set on its Calls and face page',
+          callVoice: () => kbOpenCall(id, rs.name, 'voice', activeVoice),
+          callVideo: () => kbOpenCall(id, rs.name, 'video', activeVoice),
           hasCall: kbCallSeam() !== null,
-          callFace: rs.face,
-          setCallFace: (f) => patchRole(id, { face: f }),
-          openCallSettings: (() => { const sm = kbCallSeam(); return (sm !== null && typeof sm.openSettings === 'function') ? (() => { sm.openSettings() }) : null })(),
+          callAgent: kbCallAgentId(kyberId, id),
+          callTest: () => kbOpenCall(id, rs.name, 'voice', activeVoice, { purpose: 'test' }),
+          callVideoTest: () => kbOpenCall(id, rs.name, 'video', activeVoice, { purpose: 'test', portrait: (face.avatarUrl !== '' ? face.avatarUrl : undefined) }),
           onPersona: (e) => { setCastOne(id, e.target.value); patchRole(id, { look: e.target.value }) },
           regenLabel: faceBusy ? 'Generating…' : (hasAvatar ? 'Regenerate portrait' : 'Generate portrait'),
           regenHint: [(imageModelId !== '' ? 'with ' + imageModelId : ''), imgCost, 'keeps the team scene unchanged'].filter((x) => x !== '').join(' · '),
@@ -28848,7 +28992,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           secSummary: {
             identity: (rs.look !== '' ? '“' + rs.look + '”' : 'No persona yet') + (hasAvatar ? ' · portrait ready' : ' · no portrait yet'),
             voice: (activeVoice !== null) ? activeVoice.name : 'no voice chosen',
-            calls: kbCallSeam() === null ? 'not available here' : ('face: ' + kbmRoleFaceWord(rs.face)),
+            calls: kbCallSeam() === null ? 'not available here' : 'language, call mode and face are set on its page',
             prompt: (rs.prompt.length === 0) ? 'empty' : (String(rs.prompt.length) + ' characters · ' + rs.prompt.replace(/\s+/g, ' ').slice(0, 90) + (rs.prompt.length > 90 ? '…' : '')),
             req: typeDef.label + ' · ' + needList[needIdx] + ' · ' + (reqCount > 0 ? String(reqCount) + (reqCount === 1 ? ' requirement' : ' requirements') : 'no requirement'),
             models: (() => {
@@ -39658,6 +39802,39 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-sp-tile-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600}
 .kb8-sp-tile-h svg:last-child{margin-left:auto}
 .kb8-sp-avatar{width:56px;height:56px;border-radius:16px;display:inline-flex;align-items:center;justify-content:center;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
+/* The calls of one agent (Voice calls, Face on video calls): the spokesperson's cards, live. */
+.kb8-sp-seg.live button{cursor:pointer}
+.kb8-sp-seg.live button:disabled{opacity:.6;cursor:not-allowed}
+.kb8-sp-tag.ok{color:var(--dsw-alias-state-success-primary);border:1px solid var(--dsw-alias-state-success-primary);background:none}
+.kb8-sp-tag.warn{color:var(--dsw-alias-state-warning-primary);border:1px solid var(--dsw-alias-state-warning-primary);background:none}
+.kb8-ac-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.kb8-ac-lab{width:110px;flex:none;font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-secondary)}
+.kb8-ac-grow{flex:1;min-width:140px}
+.kb8-ac-sel{height:32px;max-width:100%;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);padding:0 8px;font-size:12.5px;color:var(--dsw-alias-label-primary)}
+.kb8-ac-err{color:var(--dsw-alias-state-error-primary)}
+.kb8-ac-test{padding:8px 14px;height:auto;font-size:13px;gap:6px}
+.kb8-ac-hero{flex-direction:row;align-items:center;gap:14px;flex-wrap:wrap}
+.kb8-ac-hero-t{flex:1;min-width:160px;display:flex;flex-direction:column;gap:3px}
+.kb8-ac-face{display:grid;grid-template-columns:200px minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:820px){.kb8-ac-face{grid-template-columns:minmax(0,1fr)}}
+.kb8-ac-fnav{display:flex;flex-direction:column;gap:2px;min-width:0}
+.kb8-ac-fi{display:flex;align-items:center;gap:8px;border:0;background:none;border-radius:8px;padding:8px 10px;text-align:left;font-size:13px;color:var(--dsw-alias-label-primary);cursor:pointer}
+.kb8-ac-fi.view{background:var(--dsw-alias-bg-layer-2)}
+.kb8-ac-dot{width:14px;height:14px;flex:none;border-radius:50%;border:1.5px solid var(--dsw-alias-border-l1)}
+.kb8-ac-dot.on{background:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-primary);box-shadow:inset 0 0 0 3px var(--dsw-alias-bg-layer-1)}
+.kb8-ac-fn{flex:1;min-width:0}
+.kb8-ac-fview{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.kb8-ac-fhead{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kb8-ac-fprev{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap;background:var(--dsw-alias-bg-layer-2);border-radius:12px;padding:12px}
+.kb8-ac-pic{position:relative;width:96px;height:96px;flex:none;border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-1)}
+.kb8-ac-pic img{width:100%;height:100%;object-fit:cover}
+.kb8-ac-pic span{position:absolute;left:6px;bottom:6px;font-size:11px;border-radius:6px;padding:1px 6px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
+.kb8-ac-fq{display:flex;flex-direction:column;gap:8px;align-items:flex-start;min-width:0;flex:1}
+.kb8-ac-ffoot{display:flex;align-items:center;gap:10px;border-top:1px solid var(--dsw-alias-border-l1);padding-top:10px;flex-wrap:wrap}
+.kb8-ac-use{padding:7px 14px;height:auto;font-size:13px}
+.kb8-ac-vtest{display:inline-flex;align-items:center;gap:6px;white-space:nowrap;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);padding:7px 12px;font:inherit;font-size:13px;cursor:pointer}
+.kb8-ac-vtest:hover{background:var(--dsw-alias-bg-layer-2)}
+.kb8-ac-lnk{border:0;background:none;padding:0;color:var(--dsw-alias-label-primary);text-decoration:underline;text-underline-offset:2px;font:inherit;cursor:pointer}
 .kb8-th{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:0 0 14px;border-bottom:1px solid var(--dsw-alias-border-l1)}
 .kb8-th-back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;padding:4px 6px;border-radius:8px;font:inherit;font-size:13px;color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kb8-th-back:hover{background:var(--dsw-alias-bg-layer-2)}

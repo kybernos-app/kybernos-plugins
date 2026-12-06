@@ -179,7 +179,7 @@ try {
 
   console.log('kybernos-call: a call uses the settings')
   put('kybernos/livekit.env', 'LIVEKIT_URL=ws://127.0.0.1:' + lk.address().port + '\nLIVEKIT_API_KEY=devkey\nLIVEKIT_API_SECRET=' + SECRET + '\n')
-  await admin.patchSettings({ language: 'es', mode: 'video', silenceMinutes: 3, maxMinutes: 30, defaultVoice: { engine: 'say', voice: 'Monica', lang: 'es' } })
+  await admin.patchSettings({ language: 'es', mode: 'video', use: { face: 'liveavatar' }, silenceMinutes: 3, maxMinutes: 30, defaultVoice: { engine: 'say', voice: 'Monica', lang: 'es' } })
   const mint = (body) => createCall({ dshHome: async () => home, store, env: {} }).mint(Object.assign({ agent: false }, body))
   let m = await mint({ sessionId: 'session-aaaaaaaa' })
   assert.deepEqual(m.meta, { sessionId: 'session-aaaaaaaa', kyberId: null, roleId: null, name: null, mode: 'video', language: 'es', voice: { engine: 'say', voice: 'Monica', lang: 'es' }, brain: 'voice', limits: { silenceMs: 180000, maxMs: 1800000 } , cloneModel: 'eleven_multilingual_v2', sttProvider: 'groq', sttModel: 'whisper-large-v3-turbo' })

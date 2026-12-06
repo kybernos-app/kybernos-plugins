@@ -1298,6 +1298,8 @@ const readWake = async () => {
           h('div', { key: 'a', className: 'kbkc-row' }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-custom-voice', onClick: () => setCv({ consent: false, sample: null, name: '', recording: '', error: '' }) }, [svg(h, ICON.mic), kt('Enregistrer ou importer ma voix', 'Record or upload my voice')]))
         ], 'kaby-custom-own-voice')
         // Voice calls: how a call sounds and when it ends is the Calls plugin's own page (Settings › Calls); this card only says so and opens it, where that plugin is there.
+        // The calls cards AI Agent Teams offers every agent (language, call mode, test, face): present only inside its sheet, where Kaby's page is drawn as a part of it.
+        const agentCalls = () => { try { const c = window.__KB_AGENT_CALLS__; return (c !== undefined && c !== null && typeof c.Voice === 'function' && typeof c.Face === 'function' && typeof c.test === 'function') ? c : null } catch (e) { return null } }
         const callsSeam = () => { try { const c = window.__KB_CALL__; return c !== undefined && c !== null && typeof c.openSettings === 'function' ? c : null } catch (e) { return null } }
         const eCallsCard = card('vc', kt('Appels vocaux', 'Voice calls'), kt('Langue, message d’accueil, vitesse, interruptions et durée d’un appel : ce n’est pas propre à Kaby, ça se règle dans Réglages › Appels.', 'Language, greeting, speed, interruptions and length of a call: not specific to Kaby, they are set in Settings › Calls.'),
           callsSeam() !== null ? h('div', { key: 'a', className: 'kbkc-row' }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-open-calls', onClick: () => { const c = callsSeam(); if (c !== null) { try { c.openSettings() } catch (e) { /* the page stays */ } } } }, kt('Ouvrir Réglages › Appels', 'Open Settings › Calls'))) : null, 'kaby-custom-voice-calls')
@@ -1387,8 +1389,10 @@ const readWake = async () => {
         if (section !== null) {
           const part = {
             identity: [eIdentity],
-            voice: [eVoiceCard, eOwnVoiceCard, eCallsCard],
-            face: [faceBlock],
+            // On Kaby's sheet of Agent Teams the calls cards are the ones every agent has (AI Agent Teams, `window.__KB_AGENT_CALLS__`): language, way of calling, test call and face, saved for Kaby.
+            // Without them (this page on its own) the older cards stay: a pointer to Settings › Calls, and Kaby's own face list.
+            voice: agentCalls() !== null ? [eVoiceCard, eOwnVoiceCard, h(agentCalls().Voice, { key: 'ac-voice', agent: 'kaby', name: name.trim() !== '' ? name.trim() : 'Kaby', test: () => agentCalls().test('kaby', name.trim() !== '' ? name.trim() : 'Kaby', { voice: agentCalls().kabyVoice() }) })] : [eVoiceCard, eOwnVoiceCard, eCallsCard],
+            face: agentCalls() !== null ? [h(agentCalls().Face, { key: 'ac-face', agent: 'kaby', name: name.trim() !== '' ? name.trim() : 'Kaby', portrait: hasPortrait ? profile.portrait.url : '', test: () => agentCalls().test('kaby', name.trim() !== '' ? name.trim() : 'Kaby', { mode: 'video', voice: agentCalls().kabyVoice(), portrait: hasPortrait ? profile.portrait.url : undefined }) })] : [faceBlock],
             where: [h(WhereCard, { key: 'where', embed: true })],
             wake: [h(WakeCard, { key: 'wake', embed: true })],
             permissions: [h(MandateCard, { key: 'mandate', embed: true })],

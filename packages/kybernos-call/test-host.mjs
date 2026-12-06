@@ -37,7 +37,7 @@ try {
 
   let call = base()
   assert.equal(await call.readSecrets(), null)
-  assert.deepEqual(await call.status(), { ok: true, callMode: 'stages', agentSignedIn: false, defaultMode: 'voice', faceProvider: 'none', faceQuality: 'smooth', faceWaitSeconds: 25, limits: null, secrets: 'absente', url: null, provider: 'none', avatar: null, sandbox: false })
+  assert.deepEqual(await call.status(), { ok: true, callMode: 'stages', agentSignedIn: false, defaultMode: 'voice', faceProvider: 'none', faceQuality: 'smooth', faceWaitSeconds: 25, language: 'auto', limits: null, secrets: 'absente', url: null, provider: 'none', avatar: null, sandbox: false })
   ok('no secrets file → "absente", no URL, no provider')
 
   put('kybernos/livekit.env', 'LIVEKIT_URL=wss://lk.example.test\nLIVEKIT_API_KEY=APIkey\nLIVEKIT_API_SECRET=short\n')
@@ -204,7 +204,7 @@ try {
   {
     const withStore = base({ execFile: fakeExec, spawn: fakeSpawn, fetch: fakeFetch, store: createStore({ dshHome: async () => home, env: {} }), cloud: () => ({ workspace: () => 'ws_1', call: async () => ({ status: 0 }) }) })
     const s0 = await withStore.status()
-    assert.equal(s0.callMode, 'stages')
+    assert.equal(s0.callMode, 'cartesia')
     assert.equal(s0.agentSignedIn, true)
     assert.equal(s0.defaultMode, 'voice')
     assert.deepEqual(s0.limits, { silenceMs: 300000, maxMs: 3600000 })

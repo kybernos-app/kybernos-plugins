@@ -16,6 +16,7 @@ import { createPersona } from './call-persona.mjs'
 import { createAgentSessions } from './call-agent.mjs'
 import { createFaceSessions } from './call-face.mjs'
 import { configOf, providerById } from './providers.mjs'
+import { AGENT_ID_RE, effectiveAgent } from './call-store.mjs'
 import { TOKEN_ENV, createWorkerToken } from './worker-token.mjs'
 
 export const AGENT_NAME = 'kybernos-appel'
@@ -164,10 +165,26 @@ export function createCall (deps = {}) {
     return { token: header + '.' + payload + '.' + sig, expiresIn: ttl }
   }
 
-  /** What the client may know about the call chain: never a secret. */
-  const status = async () => {
-    const secrets = await readSecrets()
+  /**
+   * The settings a call for `agentId` runs with: the app's, with that agent's own language, mode and face laid over them (call-store.mjs `effectiveAgent`).
+   * Without an agent id (or an unknown agent) it is the app's settings as they are.
+   */
+  const settingsFor = async (agentId) => {
     const settings = store !== null ? await store.readSettings() : null
+    if (settings === null || typeof agentId !== 'string' || !AGENT_ID_RE.test(agentId)) return settings
+    const eff = effectiveAgent(settings, agentId)
+    const quality = eff.faceQuality
+    return Object.assign({}, settings, {
+      language: eff.language,
+      use: Object.assign({}, settings.use, { agent: eff.callMode, face: eff.face }),
+      providers: Object.assign({}, settings.providers, { kybernos: Object.assign({}, settings.providers.kybernos ?? {}, { quality: quality }) })
+    })
+  }
+
+  /** What the client may know about the call chain: never a secret. `agentId`: the call is for that agent, which sets some of it for itself. */
+  const status = async (agentId = null) => {
+    const secrets = await readSecrets()
+    const settings = await settingsFor(agentId)
     const wantsFace = settings === null || settings.use.face === 'liveavatar'
     return {
       ok: true,
@@ -175,6 +192,8 @@ export function createCall (deps = {}) {
       callMode: settings === null ? 'stages' : settings.use.agent,
       agentSignedIn: agentSessions.signedIn(),
       defaultMode: settings === null ? 'voice' : settings.mode,
+      // The language of a call (the agent's own, else the app's): 'auto' follows the speaker.
+      language: settings === null ? 'auto' : settings.language,
       // The face of a « full agent » call: which one is chosen (`kybernos` = Kybernos's own, asked of the server), its quality (`smooth` or `high`, only ever from the settings) and how
       // long the call waits for it before it goes on as voice only. The page asks `face-session` and `face-wake` only when it is the Kybernos face.
       faceProvider: settings === null ? 'none' : settings.use.face,
@@ -350,7 +369,7 @@ export function createCall (deps = {}) {
     const identity = (askedIdentity !== null && String(askedIdentity).trim().length >= 1 && String(askedIdentity).trim().length <= 64) ? String(askedIdentity).trim() : ('moi-' + randomUUID().slice(0, 8))
     const token = accessToken(secrets, { room: room, identity: identity, ttlSeconds: asked.ttlSeconds })
     // What the user set in the settings fills in what the surface that opened the call did not say.
-    const settings = store !== null ? await store.readSettings() : null
+    const settings = await settingsFor(asked.agent)
     const wanted = Object.assign({}, asked)
     // `voice: { app: true }`: the app's own voice, asked for on purpose (Kaby, whose voice is its own and falls back on Settings › Voice, not on the default of Calls).
     const appVoice = asked.voice !== null && typeof asked.voice === 'object' && asked.voice.app === true

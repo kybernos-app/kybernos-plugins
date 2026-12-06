@@ -86,7 +86,7 @@ console.log('kybernos-call face: the catalogue and the settings')
   try {
     const store = createStore({ dshHome: async () => home, env: {} })
     assert.equal((await store.readSettings()).faceWaitSeconds, 25)
-    assert.equal((await store.readSettings()).use.face, 'liveavatar')
+    assert.equal((await store.readSettings()).use.face, 'kybernos')
     for (const bad of [4, 241, 1.5, '25', null, true]) assert.ok((await store.writeSettings({ faceWaitSeconds: bad })).refused.faceWaitSeconds, String(bad))
     assert.equal((await store.writeSettings({ faceWaitSeconds: 40 })).settings.faceWaitSeconds, 40)
     assert.equal((await store.readSettings()).faceWaitSeconds, 40)

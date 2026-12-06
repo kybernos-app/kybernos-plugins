@@ -624,39 +624,56 @@ console.log('kybernos-call client (full agent): the setting')
     return { tree, saves }
   }
   {
-    const { tree, saves } = render('stages', false)
-    const select = find(tree, (p) => p['data-field'] === 'callMode')
-    assert.ok(select !== null, 'Settings › Calls › Overview › Options has a « Call mode » choice')
-    assert.equal(select.props.value, 'stages')
-    assert.deepEqual(select.children.map((o) => o.props.value), ['stages', 'cartesia'])
-    select.props.onChange({ target: { value: 'cartesia' } })
-    assert.deepEqual(plain(saves), [{ use: { agent: 'cartesia' } }], 'choosing it saves { use: { agent } } and nothing else')
-    assert.equal(find(tree, (p) => p['data-call-mode'] === 'cartesia'), null, 'by stages: the usual « ready » box')
-    ok('the Options of Settings › Calls offer « By stages » (default) and « Full agent », and a choice is saved as one setting')
+    // 2026-12-06: the way of calling is each agent's own (its Voice page), no longer a choice of this page.
+    const { tree } = render('stages', false)
+    assert.equal(find(tree, (p) => p['data-field'] === 'callMode'), null, 'Settings › Calls no longer has a « Call mode » choice')
+    assert.equal(find(tree, (p) => p['data-field'] === 'language'), null, 'nor a call language')
+    assert.ok(find(tree, (p) => p['data-kb'] === 'kybernos-call-per-agent') !== null, 'it says where they went')
+    assert.ok(find(tree, (p) => p['data-field'] === 'silenceMinutes') !== null && find(tree, (p) => p['data-field'] === 'maxMinutes') !== null, 'the limits stay: they are for the whole app')
+    ok('Settings › Calls keeps the whole-app options (limits, sounds, face wait) and points to the agents\' pages for the voice, face, language and call mode')
   }
   {
+    // Both ways are shown, each with its own status line: an agent may pick either.
     const { tree } = render('cartesia', false)
     const box = find(tree, (p) => p['data-call-mode'] === 'cartesia')
     assert.ok(box !== null && box.props['data-ready'] === 'false')
     assert.match(JSON.stringify(box), /Sign in to Kybernos: the full agent has no key to paste/)
     const signed = find(render('cartesia', true).tree, (p) => p['data-call-mode'] === 'cartesia')
     assert.equal(signed.props['data-ready'], 'true')
-    assert.match(JSON.stringify(signed), /Ready to call · full agent/)
-    assert.match(JSON.stringify(find(tree, (p) => p['data-kb'] === 'kybernos-call-cost')), /0\.06|6/)
-    ok('in full-agent mode the status line asks to sign in to Kybernos (no key to paste) or says ready, and the estimate is the agent\'s')
+    assert.match(JSON.stringify(signed), /Ready · full agent/)
+    assert.match(JSON.stringify(find(tree, (p) => p['data-kb'] === 'kybernos-call-cost-agent')), /0\.06|6/)
+    assert.ok(find(tree, (p) => p['data-kb'] === 'kybernos-call-cost') !== null, 'and the estimate of the chain of stages')
+    assert.ok(find(render('stages', true).tree, (p) => p['data-call-mode'] === 'cartesia') !== null, 'the full agent line is there whatever the app default is')
+    ok('both ways of calling have a status line (sign in to Kybernos, or ready) and an estimate: an agent picks either')
   }
   {
     const stages = render('stages', true).tree
-    assert.equal(find(stages, (p) => p['data-kb'] === 'kybernos-call-stages-fold'), null, 'by stages: the slots are shown as usual')
-    assert.ok(find(stages, (p) => p['data-kb'] === 'kybernos-call-stages') !== null)
-    const agent = render('cartesia', true).tree
-    const fold = find(agent, (p) => p['data-kb'] === 'kybernos-call-stages-fold')
-    assert.ok(fold !== null && fold.type === 'details', 'full agent: the slots (Listen, Think, Voice…) sit in a folded section')
-    assert.equal(find(agent, (p) => p['data-kb'] === 'kybernos-call-stages'), null)
-    const order = (t) => JSON.stringify(t).search.bind(JSON.stringify(t))
-    assert.ok(order(agent)('data-field":"callMode"') < order(agent)('kybernos-call-stages-fold'), 'the mode choice comes before the stage settings')
-    ok('the mode choice is at the top; with the full agent the stage settings are folded away, by stages they stay open')
+    assert.ok(find(stages, (p) => p['data-kb'] === 'kybernos-call-stages') !== null, 'the providers are always shown, never folded away')
+    assert.equal(find(stages, (p) => p['data-kb'] === 'kybernos-call-stages-fold'), null)
+    assert.equal(find(render('cartesia', true).tree, (p) => p['data-kb'] === 'kybernos-call-stages-fold'), null)
+    ok('the providers of the stages are always open: they are the app\'s, whatever way an agent calls')
   }
+}
+
+console.log('kybernos-call client: a call for an agent')
+{
+  // The call is for an agent: the page asks the host for THAT agent's mode, face and language, and says which agent in every request that costs.
+  const e = makeEnv()
+  const t = e.run().__test
+  e.responses.push(Object.assign({}, STATUS, { language: 'fr' }), SESSION)
+  await t.open({ agent: 'role:team1:lea', name: 'Léa', sessionId: 'session-aaaaaaaa' })
+  assert.ok(e.requests[0].url.endsWith('/status?agent=' + encodeURIComponent('role:team1:lea')), 'status is asked for the agent: ' + e.requests[0].url)
+  const body = plain(JSON.parse(e.requests.find((r) => r.url.endsWith('/agent-session')).init.body))
+  assert.equal(body.agent, 'role:team1:lea')
+  ok('an agent\'s call asks the host for that agent\'s settings and names the agent in its session request')
+
+  const e2 = makeEnv()
+  const t2 = e2.run().__test
+  e2.responses.push(STATUS, SESSION)
+  await t2.open({ agent: '../../x', name: 'Scout' })
+  assert.ok(e2.requests[0].url.endsWith('/kybernos-call/status'), 'an id that is not one is not sent: ' + e2.requests[0].url)
+  assert.equal(plain(JSON.parse(e2.requests.find((r) => r.url.endsWith('/agent-session')).init.body)).agent, undefined)
+  ok('an agent id the host would refuse is never sent')
 }
 
 console.log('\nkybernos-call client (full agent): ' + pass + ' checks')

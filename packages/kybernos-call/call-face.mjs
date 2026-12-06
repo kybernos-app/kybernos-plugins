@@ -14,6 +14,7 @@
 // The contract with the server is docs/dev/call-agent-contract.md (« The face »). Nothing here reads a key or writes a file; the seam is injected so a test stands in a fake server.
 import { CLOUD_SEAM } from './call-agent.mjs'
 import { configOf } from './providers.mjs'
+import { AGENT_ID_RE, effectiveAgent } from './call-store.mjs'
 
 export const FACE_SESSION_PATH = '/v1/calls/face-sessions'
 export const FACE_WAKE_PATH = '/v1/calls/face-wake'
@@ -89,8 +90,10 @@ export function createFaceSessions (deps = {}) {
   let inFlight = null
 
   /** The quality of Settings › Calls › Providers › Kybernos face. Only the settings can say `high`: a request never can. */
-  const quality = async () => {
+  // `agent`: the agent the call is for (its own quality, set on its Face page, wins over the app's), else the app's.
+  const quality = async (agent) => {
     const settings = store !== null ? await store.readSettings() : null
+    if (settings !== null && typeof agent === 'string' && AGENT_ID_RE.test(agent)) return effectiveAgent(settings, agent).faceQuality === 'high' ? 'high' : DEFAULT_QUALITY
     const q = configOf('kybernos', settings !== null ? settings.providers.kybernos : null).quality
     return q === 'high' ? 'high' : DEFAULT_QUALITY
   }
@@ -100,7 +103,7 @@ export function createFaceSessions (deps = {}) {
   const ask = async (asked) => {
     const seam = seamOf()
     if (seam === null) return { ok: false, code: 'no-cloud', error: 'the Kybernos cloud plugin is not running: the face needs it to sign in' }
-    const q = await quality()
+    const q = await quality(asked.agent)
     let r = null
     try { r = await seam.call(FACE_SESSION_PATH, { method: 'POST', body: { quality: q, purpose: asked.purpose === 'test' ? 'test' : 'call' } }) } catch (e) { return { ok: false, code: 'server-unreachable', error: 'the Kybernos server cannot be reached (' + errText(e).slice(0, 60) + ')' } }
     if (r === null || typeof r !== 'object') return { ok: false, code: 'server-error', error: 'no answer from the Kybernos server' }
@@ -112,11 +115,13 @@ export function createFaceSessions (deps = {}) {
 
   /** Asks the server for the address of the face and a short token. Two asks at once share one answer. Never throws: `{ ok: false, code, error }`. */
   const session = (asked) => {
-    if (inFlight !== null) return inFlight
     const a = (asked !== null && typeof asked === 'object') ? asked : {}
+    const key = typeof a.agent === 'string' ? a.agent : ''
+    if (inFlight !== null && inFlight.key === key) return inFlight.run
     const run = ask(a).catch((e) => ({ ok: false, code: 'server-error', error: errText(e).slice(0, 120) }))
-    inFlight = run
-    const free = () => { if (inFlight === run) inFlight = null }
+    const mine = { key: key, run: run }
+    inFlight = mine
+    const free = () => { if (inFlight === mine) inFlight = null }
     run.then(free, free)
     return run
   }
@@ -125,11 +130,12 @@ export function createFaceSessions (deps = {}) {
    * Wakes the card (the server starts the container; it is billed as soon as it runs, so this is only asked at the click on the call button or when the Face page opens).
    * At most once a minute per quality: the second one answers `state: 'recent'` without reaching the server. Never throws.
    */
-  const wake = async () => {
+  const wake = async (asked) => {
+    const agent = (asked !== null && typeof asked === 'object') ? asked.agent : undefined
     try {
       const seam = seamOf()
       if (seam === null) return { ok: false, code: 'no-cloud', error: 'the Kybernos cloud plugin is not running' }
-      const q = await quality()
+      const q = await quality(agent)
       const at = now()
       const last = wokeAt.get(q)
       if (last !== undefined && at - last < WAKE_EVERY_MS) return { ok: true, quality: q, state: 'recent' }
