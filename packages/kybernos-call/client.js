@@ -1358,7 +1358,9 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-st .kbcl-mini{margin-bottom:3px}
 @media (max-width:640px){.kbcl-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.kbcl-st:nth-child(3){border-left:0}.kbcl-st:nth-child(n+3){border-top:1px solid ${T.line}}}
 .kbcl-page.kbcl-wide{container-type:inline-size}
-.kbcl-lc{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:14px;align-items:start}
+/* The Suite caps every settings section at 720 px; this page lays the list beside the setup, so it takes the width Models takes. */
+[class$="_options"] [data-slot="settings.section"] .kbcl-page.kbcl-wide{max-width:1120px}
+.kbcl-lc{display:grid;grid-template-columns:minmax(210px,260px) minmax(0,1fr);gap:14px;align-items:start}
 .kbcl-list{min-width:0;display:flex;flex-direction:column;gap:8px;position:sticky;top:0}
 @container (max-width:700px){.kbcl-lc{grid-template-columns:minmax(0,1fr)}.kbcl-list{position:static}}
 .kbcl-headrow{flex-wrap:nowrap}
@@ -1383,34 +1385,41 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-hdot[data-state="ok"]{background:${T.ok}}
 .kbcl-hdot[data-state="warn"]{background:${T.warn}}
 .kbcl-hdot[data-state="no"]{background:${T.err}}
-.kbcl-detail{min-width:0;display:flex;flex-direction:column;gap:16px;padding:16px 18px;border-radius:12px;border:1px solid ${T.line}}
+.kbcl-detail{min-width:0;container-type:inline-size;display:flex;flex-direction:column;gap:14px;padding:14px 16px;border-radius:12px;border:1px solid ${T.line}}
 .kbcl-name{box-sizing:border-box;width:100%;border:0;background:transparent;color:${T.text};font:inherit;font-size:16px;font-weight:650;padding:2px 4px;margin-left:-4px;border-radius:6px}
 .kbcl-name:hover,.kbcl-name:focus{background:${T.hover};outline:0}
 .kbcl-sec{display:flex;flex-direction:column;gap:8px}
 .kbcl-sech{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .kbcl-sech b{font-size:13.5px}
-.kbcl-chans{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px}
-.kbcl-ch{display:flex;gap:9px;align-items:flex-start;padding:9px 10px;border-radius:10px;border:1px solid ${T.line};min-width:0}
-.kbcl-ci{width:26px;height:26px;border-radius:7px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:${T.hover};color:${T.ok}}
+.kbcl-chans{display:flex;flex-wrap:wrap;gap:6px}
+.kbcl-ch{display:inline-flex;gap:6px;align-items:center;height:28px;padding:0 10px 0 3px;border-radius:999px;border:1px solid ${T.line};min-width:0;font-size:12.5px;cursor:default;white-space:nowrap}
+.kbcl-ch-n{font-weight:600}
+.kbcl-ch .kbcl-link{font-size:12px}
+.kbcl-ch[data-state="no"] .kbcl-ch-n{color:${T.mute};font-weight:500}
+.kbcl-ci{width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;flex:none;background:${T.hover};color:${T.ok}}
 .kbcl-ci{position:relative;color:${T.text}}
 .kbcl-ch[data-state="no"]{border-style:dashed}
 .kbcl-ch[data-state="no"] .kbcl-ci{opacity:.4;filter:grayscale(1)}
 .kbcl-link{appearance:none;border:0;background:none;padding:0;color:${T.brand};font:inherit;font-size:11.5px;cursor:pointer;text-decoration:underline}
 .kbcl-chain{border:1px solid ${T.line};border-radius:12px;overflow:hidden}
-.kbcl-blk{display:grid;grid-template-columns:170px minmax(0,1fr);align-items:center;gap:12px;padding:9px 12px;border-top:1px solid ${T.line}}
+.kbcl-blk{display:grid;grid-template-columns:112px minmax(0,1fr);align-items:center;gap:10px;padding:5px 10px;border-top:1px solid ${T.line}}
 .kbcl-blk:first-child{border-top:0}
-.kbcl-who{display:flex;gap:9px;align-items:center;min-width:0}
-.kbcl-pick{appearance:none;display:flex;align-items:center;gap:9px;min-width:0;padding:5px 9px 5px 5px;border:1px solid ${T.line};border-radius:9px;background:transparent;color:${T.text};font:inherit;font-size:13px;cursor:pointer;text-align:left;width:100%;box-sizing:border-box}
+.kbcl-who{display:flex;gap:7px;align-items:center;min-width:0;font-size:13px}
+.kbcl-who-n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbcl-pick-rn{display:flex;align-items:baseline;gap:8px;min-width:0;overflow:hidden}
+.kbcl-pick-id{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 1 auto}
+.kbcl-pick-note{font-size:11.5px;color:${T.mute};overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;flex:0 10 auto}
+.kbcl-pick{appearance:none;display:flex;align-items:center;gap:9px;min-width:0;min-height:32px;padding:3px 9px 3px 4px;border:1px solid ${T.line};border-radius:9px;background:transparent;color:${T.text};font:inherit;font-size:13px;cursor:pointer;text-align:left;width:100%;box-sizing:border-box}
 .kbcl-pick:hover{background:${T.hover}}
 .kbcl-pick-none{border-style:dashed;color:${T.mute};padding-left:10px}
 .kbcl-pick-locked{cursor:default}
 .kbcl-pick-locked:hover{background:transparent}
-.kbcl-lines{display:flex;flex-direction:column;gap:5px;min-width:0}
+.kbcl-lines{display:flex;flex-direction:column;gap:4px;min-width:0}
 .kbcl-addl{appearance:none;align-self:flex-start;border:1px dashed ${T.line};background:none;border-radius:8px;min-height:26px;padding:0 9px;color:${T.mute};font:inherit;font-size:12px;cursor:pointer}
 .kbcl-addl:hover:not(:disabled){color:${T.text};background:${T.hover}}
 .kbcl-tot{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 12px;border-top:1px solid ${T.line};background:${T.hover}}
 .kbcl-tot b{font-size:14px;white-space:nowrap}
-.kbcl-tile{width:26px;height:26px;flex:none;border-radius:7px;background:${T.hover};color:${T.text};font-size:12px;font-weight:650;display:inline-flex;align-items:center;justify-content:center}
+.kbcl-tile{width:24px;height:24px;flex:none;border-radius:7px;background:${T.hover};color:${T.text};font-size:12px;font-weight:650;display:inline-flex;align-items:center;justify-content:center}
 .kbcl-agent{display:inline-flex;align-items:center;gap:4px;height:26px;padding:0 4px 0 10px;border-radius:999px;border:1px solid ${T.line};font-size:12.5px}
 .kbcl-seg{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:9px;background:${T.hover};align-self:flex-start;margin:8px 12px 0}
 .kbcl-seg button{appearance:none;height:26px;padding:0 10px;border:0;border-radius:7px;background:none;color:${T.mute};font:inherit;font-size:12px;cursor:pointer}
@@ -1441,8 +1450,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-pk-sidein .kbcl-prov{border:0;padding:4px}
 .kbcl-pk-sidefoot{padding:12px;border-top:1px solid ${T.line}}
 .kbcl-pk-use{width:100%;height:38px;font-size:13.5px;font-weight:600}
-@media (max-width:900px){.kbcl-chans{grid-template-columns:repeat(2,minmax(0,1fr))}.kbcl-blk{grid-template-columns:minmax(0,1fr)}.kbcl-list{max-width:none}}
-@media (max-width:640px){.kbcl-chans{grid-template-columns:minmax(0,1fr)}.kbcl-pk-back{padding:0}.kbcl-pk{height:100%;border-radius:0}.kbcl-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.kbcl-pk-side{border-left:0;border-top:1px solid ${T.line};max-height:50vh}}
+@media (max-width:900px){.kbcl-list{max-width:none}}
+@container (max-width:540px){.kbcl-ch-n{display:none}.kbcl-ch{padding:0 3px}}
+@container (max-width:460px){.kbcl-blk{grid-template-columns:84px minmax(0,1fr);gap:6px}.kbcl-pick-note{display:none}}
+@media (max-width:640px){.kbcl-pk-back{padding:0}.kbcl-pk{height:100%;border-radius:0}.kbcl-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.kbcl-pk-side{border-left:0;border-top:1px solid ${T.line};max-height:50vh}}
 `
       const PHONE = (size) => h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
         h('path', { d: 'M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2' }))
@@ -1856,7 +1867,11 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           const p = prov(id)
           return h('button', { key: key || target, type: 'button', className: 'kbcl-pick' + (id === 'none' ? ' kbcl-pick-none' : '') + (locked ? ' kbcl-pick-locked' : ''), 'data-act': 'pick-' + target, 'aria-disabled': locked ? 'true' : undefined, onClick: locked ? lockedNote : () => props.onPick(target) }, [
             id === 'none' ? null : h('span', { key: 't', className: 'kbcl-tile' }, p ? provTile(p) : id.slice(0, 1).toUpperCase()),
-            h('span', { key: 'n', className: 'kbcl-grow kbcl-pk-rn' }, [h('span', { key: 'a', className: 'kbcl-pk-id' }, id === 'none' ? kt('Pas de visage · voix seule', 'No face · voice only') : tx(p ? p.name : id)), id === 'none' || p === null ? null : h('span', { key: 'b', className: 'kbcl-sub' }, locked ? kt('Inclus dans le prix Kybernos', 'Included in the Kybernos price') : tx(p.price))]),
+            (() => {
+              const name = id === 'none' ? kt('Pas de visage · voix seule', 'No face · voice only') : tx(p ? p.name : id)
+              const note = id === 'none' || p === null ? '' : locked ? kt('Inclus dans le prix', 'Included in the price') : tx(p.price)
+              return h('span', { key: 'n', className: 'kbcl-grow kbcl-pick-rn', title: note === '' ? name : name + ' · ' + note }, [h('span', { key: 'a', className: 'kbcl-pick-id' }, name), note === '' ? null : h('span', { key: 'b', className: 'kbcl-pick-note' }, note)])
+            })(),
             p !== null && p.ready !== true && id !== 'none' ? Chip('warn', p.source === 'server' ? kt('Connexion', 'Sign in') : kt('Clé manquante', 'Needs a key')) : null,
             Ico(locked ? 'lock' : 'chevron', 14)
           ])
@@ -1875,7 +1890,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           return { state: 'idle', why: kt('Prêt sur le papier : « Vérifier ce setup » le prouve.', 'Ready on paper: “Check this setup” proves it.') }
         }
         const block = (sl) => h('div', { key: sl.id, className: 'kbcl-blk', 'data-call-slot': sl.id }, [
-          h('div', { key: 'w', className: 'kbcl-who' }, [Ico(sl.icon, 20), h('div', { key: 't' }, [h('div', { key: 'a', style: { fontWeight: 600, display: 'flex', alignItems: 'center', gap: '6px' } }, [tx(sl.name), (() => { const b = blockState(sl.id); return b === null ? null : h('i', { key: 'd', className: 'kbcl-bdot', 'data-state': b.state, title: b.why, 'aria-label': b.why, role: 'img' }) })()]), h('div', { key: 'b', className: 'kbcl-sub' }, tx(sl.sub))])]),
+          h('div', { key: 'w', className: 'kbcl-who', title: tx(sl.name) + ' · ' + tx(sl.sub) }, [Ico(sl.icon, 16), h('span', { key: 'a', className: 'kbcl-who-n' }, tx(sl.name)), (() => { const b = blockState(sl.id); return b === null ? null : h('i', { key: 'd', className: 'kbcl-bdot', 'data-state': b.state, title: b.why, 'aria-label': b.why, role: 'img' }) })()]),
           sl.id === 'line'
             ? h('div', { key: 'l', className: 'kbcl-lines' }, st.line.map((id) => pickBtn(id, 'line:' + id)).concat(locked ? [] : [h('button', { key: '+', type: 'button', className: 'kbcl-addl', 'data-act': 'pick-line:+', onClick: () => props.onPick('line:+') }, '+ ' + kt('Ajouter un transport', 'Add a transport'))]))
             : pickBtn(st.blocks[sl.id], sl.id)
@@ -1883,10 +1898,11 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const chan = (ch) => {
           const k = st.channels[ch.id]
           const fix = k.fix && !locked ? prov(k.fix) : null
-          return h('div', { key: ch.id, className: 'kbcl-ch', 'data-channel': ch.id, 'data-state': k.state }, [
-            h('span', { key: 'i', className: 'kbcl-ci' }, chanMark(ch.id, 16)),
-            h('div', { key: 't', className: 'kbcl-grow' }, [h('div', { key: 'n', style: { fontWeight: 600, fontSize: '13px' } }, tx(ch.name)), h('div', { key: 'w', className: 'kbcl-sub', style: { fontSize: '11.5px' } }, [tx(k.text),
-              fix !== null ? h('button', { key: 'f', type: 'button', className: 'kbcl-link', 'data-act': 'fix-add-' + fix.id, onClick: () => { const next = ownSetup(st); if (!next.line.includes(fix.id)) next.line.push(fix.id); props.onSave(next) } }, ' ' + kt('Ajouter ', 'Add ') + tx(fix.name)) : null])])
+          const why = tx(ch.name) + ' : ' + tx(k.text)
+          return h('div', { key: ch.id, className: 'kbcl-ch', 'data-channel': ch.id, 'data-state': k.state, title: why, 'aria-label': why, role: 'group' }, [
+            h('span', { key: 'i', className: 'kbcl-ci' }, chanMark(ch.id, 14)),
+            h('span', { key: 'n', className: 'kbcl-ch-n' }, tx(ch.name)),
+            fix !== null ? h('button', { key: 'f', type: 'button', className: 'kbcl-link', 'data-act': 'fix-add-' + fix.id, title: kt('Ajouter ', 'Add ') + tx(fix.name), onClick: () => { const next = ownSetup(st); if (!next.line.includes(fix.id)) next.line.push(fix.id); props.onSave(next) } }, '+ ' + tx(fix.name)) : null
           ])
         }
         // The voice: the agent owns its own voice (its page); the setup gives the Speak engine and the voice used when the agent has none.
