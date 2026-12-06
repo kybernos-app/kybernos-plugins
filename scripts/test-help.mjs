@@ -146,9 +146,10 @@ console.log('the « ? How it works » buttons')
     check('the Calls tabs’ pill has the Suite pill’s declarations', same(ref, decls(read('kybernos-call'), '.kbcl-hl')), { ref })
     check('the Language page’s button (it keeps its own panel) has them too', same(ref, decls(read('kybernos-language'), '.kbln-help-btn')), { ref })
     check('and the Atlas page’s, which used to be a plain « Help » button', same(ref, decls(read('kybernos-atlas'), '.kbat-help')), { ref })
-    // The Suite's button draws an (i) glyph (the disc is a flex box around an svg); the other four pages still draw a typed « ? »: those four stay the same as each other.
+    // The Suite's button draws an (i) glyph (the disc is a flex box around an svg), and so do the Calls tabs (2026-12-06); the other pages still draw a typed « ? »: those stay the same as each other.
     const q = decls(read('kybernos-plugin'), '.kb6-helpq')
-    check('and the « ? » disc is the same on the four pages that still type it', [['kybernos-call', '.kbcl-hq'], ['kybernos-language', '.kbln-help-q'], ['kybernos-atlas', '.kbat-helpq']].every(([d, sel]) => same(q, decls(read(d), sel))), { q })
+    check('and the « ? » disc is the same on the four pages that still type it', [['kybernos-language', '.kbln-help-q'], ['kybernos-atlas', '.kbat-helpq']].every(([d, sel]) => same(q, decls(read(d), sel))), { q })
+    check('the Calls tabs draw the Suite’s (i): the same disc, the same glyph', same(disc, decls(read('kybernos-call'), '.kbcl-hq')) && read('kybernos-call').includes("h('circle', { cx: 12, cy: 12, r: 9.25 }), h('path', { d: 'M12 11v5' })"), { disc })
     check('the Suite’s (i) is a flex box that centres a block svg of 18 px', disc !== null && disc.includes('display:inline-flex') && disc.includes('align-items:center') && /\.kbhp-q>svg\{display:block;width:18px;height:18px/.test(hub), { disc })
     const label = (src, re) => re.test(src)
     check('the label is the same words everywhere: « How it works » / « Comment ça marche »', label(hub, /kt\('Comment ça marche', 'How it works'\)/) && (entry('kbui.howitworks') !== null && entry('kbui.howitworks').kybernos === 'Comment ça marche' && entry('kbui.howitworks').en === 'How it works') && label(read('kybernos-call'), /kt\('Comment ça marche', 'How it works'\)/) && label(read('kybernos-language'), /helpBtn: \['Comment ça marche', 'How it works'\]/) && label(read('kybernos-atlas'), /'How it works'\)/))

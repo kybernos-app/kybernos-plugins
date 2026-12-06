@@ -138,6 +138,12 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
   // `auth` is only given for the two routes the worker calls (route-auth.mjs); every other route keeps DSH's default, its browser session.
   const reg = (path, handler, label, auth) => effect(() => webServer.register({ kind: 'exact', path: path, ...(auth === undefined ? {} : { auth: auth }), handler: handler }), 'kybernos-call: route ' + label)
 
+  // A call that started is counted for the page's usage chart (counts only); never waited for, never a reason to fail.
+  const countCall = (body) => {
+    if (admin === null || admin === undefined || typeof admin.recordCall !== 'function') return
+    const agent = body !== null && typeof body === 'object' && typeof body.agent === 'string' ? body.agent : null
+    Promise.resolve().then(() => admin.recordCall(agent)).catch(() => {})
+  }
   // First what is true of the chain (never a secret)…
   reg(ROUTES.status, async (req, res) => {
     if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
@@ -155,6 +161,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
     let body = null
     try { body = await readJsonBody(req) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
     const out = await call.mint(body)
+    if (out.ok === true) countCall(body)
     return sendJson(res, (out.ok === true ? 200 : 503), out)
   }, 'token')
 
@@ -168,6 +175,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
     try { body = await readJsonBody(req) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
     try {
       const out = await call.agentSession(body)
+      if (out.ok === true) countCall(body)
       return sendJson(res, out.ok === true ? 200 : (out.code === 'not-signed-in' ? 401 : 503), out)
     } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
   }, 'agent-session')
