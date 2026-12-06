@@ -1524,6 +1524,17 @@ if (ordre === 'rollback') {
   const avant = await versionDuGlobal({ exec: execReel })
   const r = await restaurerPhoto({ fs: fsReel, photosDir: PHOTOS_DIR, photoDossier: opts.photo, profilDir: PROFIL_DIR })
   console.log('  📸 photo restored: ' + r.dossier + ' (' + r.recopies.join(', ') + ')')
+  // The engine the photo was taken on goes back too, before pnpm: the newer engine refuses the restored pins (see moteurDeLaPhoto).
+  if (r.moteur !== null && r.moteur !== avant) {
+    const vrai = join(MOTEUR_DIR, r.moteur, 'node_modules', '.bin', famille() === 'windows' ? 'dsh.cmd' : 'dsh')
+    if (existsSync(vrai)) {
+      const lien = await lierDansLePrefixe(vrai, 'dsh', (m) => { throw new Error(m) })
+      RACINE_CACHE = null
+      console.log('  🔄 engine link back on ' + r.moteur + (lien === null ? '' : ' (' + lien + ')'))
+    } else {
+      console.log('  ⚠ the photo was taken on engine ' + r.moteur + ', whose tree is not in ' + MOTEUR_DIR + ': put it back with `upgrade ' + r.moteur + ' --force`')
+    }
+  }
   try { await installerProfil() } catch (e) { console.log('  ⚠ pnpm failed after the restore: ' + (e.message || e) + ' — package.json, the lockfile and cordis.patch.yml are the photo\'s; run again when pnpm answers') }
   await poserPatchs({ tolerance: true })
   const apres = await versionDuGlobal({ exec: execReel })

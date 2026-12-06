@@ -584,12 +584,12 @@ async function startTicketGate (extra = {}) {
     server.closeAllConnections?.()
     await new Promise((r) => server.close(() => r()))
   }
-  return { ...started, platform, close }
+  return { ...started, platform, close, platformPort: server.address().port }
 }
 const noPassword = { KYBERNOS_GATE_PASSWORD: '' }
 
 test('a gate with a ticket service and no password signs a browser in with a good link, once, and has no password sign-in', async () => {
-  const { port, platform, close } = await startTicketGate(noPassword)
+  const { port, platform, close, platformPort } = await startTicketGate(noPassword)
   try {
     const ok = await request(port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: NAV })
     assert.equal(ok.status, 200)
@@ -608,10 +608,14 @@ test('a gate with a ticket service and no password signs a browser in with a goo
     const again = await request(port, 'GET', '/__gate/ticket?t=' + GOOD, { headers: NAV })
     assert.equal(again.status, 403)
     assert.equal(again.headers['set-cookie'], undefined)
-    // No password sign-in exists, and a visitor with no session is told where to come from, not sent to a form.
+    // No password sign-in exists, and a visitor with no session is sent to the platform's opening page (beside the ticket service), which
+    // signs them in there and comes back with a new link; never to a form of this computer.
     assert.equal((await post(port, loginBody('kybernos', PASSWORD))).status, 403)
-    assert.equal((await request(port, 'GET', '/', { headers: NAV })).status, 403)
-    assert.equal((await request(port, 'GET', '/__gate/login', { headers: NAV })).status, 403)
+    for (const path of ['/', '/some/page?token=x', '/__gate/login']) {
+      const r = await request(port, 'GET', path, { headers: NAV })
+      assert.equal(r.status, 303, path)
+      assert.equal(r.headers.location, `http://127.0.0.1:${platformPort}/opening`, path)
+    }
   } finally { await close() }
 })
 
@@ -683,8 +687,8 @@ test('a page link shows that one page with no sign-in and gives none; everything
     assert.equal(head.text, '')
     // Still open a second time within its minutes (it is a link, not a ticket)
     assert.equal((await request(port, 'GET', path)).status, 200)
-    // Nothing else is reachable with it: no cookie was given, so DSH is still behind the gate.
-    assert.equal((await request(port, 'GET', '/', { headers: NAV })).status, 403)
+    // Nothing else is reachable with it: no cookie was given, so DSH is still behind the gate (a page is sent to the platform to be opened).
+    assert.equal((await request(port, 'GET', '/', { headers: NAV })).status, 303)
     assert.equal((await request(port, 'GET', '/echo')).status, 401)
     assert.equal((await request(port, 'POST', path, { headers: { origin: `http://127.0.0.1:${port}` }, body: '{}' })).status, 405)
     assert.equal((await request(port, 'GET', path + '/more')).status, 404, 'another path under it is not the page')

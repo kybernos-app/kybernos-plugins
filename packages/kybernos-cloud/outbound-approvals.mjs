@@ -1,10 +1,10 @@
-// The e-mails, replies and calls Kaby asked to make and that wait for the person's « Allow » (the server's ADR 0071 § 5.4): the host half of the card above the message box.
+// The e-mails, replies, calls and voice recordings (a call that records the person's voice for their number: the server's ADR 0083) Kaby asked to make and that wait for the person's « Allow » (the server's ADR 0071 § 5.4): the host half of the card above the message box.
 // The server sends nothing a device asked for until the person answers; this reads what waits (`GET /v1/me/approvals/outbound`) and carries the answer
 // (`POST /v1/me/approvals/outbound/{id}/decision`) with the person's own token. What the server says goes through field by field, as plain strings: the card shows the
 // recipient, the subject and the words exactly, so the person allows what will really be sent.
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
-const KINDS = Object.freeze(['email', 'reply', 'call'])
+const KINDS = Object.freeze(['email', 'reply', 'call', 'voice_capture', 'spokesperson'])
 const DECISIONS = Object.freeze(['allowed', 'denied'])
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null)

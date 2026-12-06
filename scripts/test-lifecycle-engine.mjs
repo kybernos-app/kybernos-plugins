@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 const ICI = join(dirname(fileURLToPath(import.meta.url)))
 import {
   lireCompat, testerCompatibilite, testerNoeud, plageDeNoeud, noeudRepond, comparerVersions, inspecterFraicheur, versionDuGlobal, etatDoctor, planUpgrade,
-  photographier, restaurerPhoto, photoLaPlusRecente, journaliser, lireJournal,
+  photographier, restaurerPhoto, moteurDeLaPhoto, photoLaPlusRecente, journaliser, lireJournal,
   alignerPins, alignerLiens, retirerRangeesPatch, verifierBundles, ecrireLisezMoi,
   DEPUIS_VERS, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux
 } from './lifecycle-engine.mjs'
@@ -216,6 +216,12 @@ const fsPhoto = { ...fsFixe, lire: (p) => {
 const restaurer = await restaurerPhoto({ fs: fsPhoto, photosDir: PHOTOS, photoDossier: join(PHOTOS, '20260922-1200'), profilDir: PROFIL })
 ok('restauration : recopie package.json + lock + cordis vers le profil', ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml'].every((f) => ecrits.some((e) => e.p === join(PROFIL, f))), ecrits.map((e) => e.p).join(','))
 ok('restauration : le contenu recopié est bien celui de la photo', ecrits.find((e) => e.p.endsWith('package.json')).c.includes('0.1.5-rc.9'))
+// the photo's engine comes back with it (versions.txt), so the rollback can relink it before pnpm
+const fsVersions = (txt) => ({ lire: (p) => { if (p.endsWith('versions.txt')) { if (txt === null) throw new Error('ENOENT'); return txt } throw new Error('ENOENT') } })
+ok('restoring: the photo names its engine', moteurDeLaPhoto({ fs: fsVersions('engine 0.2.3-alpha.3\nplugin f4e1dbf5\ndate 2026-12-05T19:42:25Z\n'), dossier: PHOTOS }) === '0.2.3-alpha.3')
+ok('restoring: no versions.txt, no engine', moteurDeLaPhoto({ fs: fsVersions(null), dossier: PHOTOS }) === null)
+ok('restoring: an engine line that is not a version is ignored', moteurDeLaPhoto({ fs: fsVersions('engine null\n'), dossier: PHOTOS }) === null)
+ok('restoring: restaurerPhoto reports the engine', restaurer.moteur === null || typeof restaurer.moteur === 'string')
 
 // ── 6. journal ────────────────────────────────────────────────────────────
 journalBrut = []

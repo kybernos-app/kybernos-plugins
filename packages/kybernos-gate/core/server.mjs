@@ -286,7 +286,7 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     if (route === 'ticket') return ticket(req, res, url)
     if (route.startsWith('page/')) return page(req, res, route)
     if (route === 'login') {
-      if (config.verifier === null) return sendText(res, 403, 'This computer is opened from the Kybernos console: use its Open button.')
+      if (config.verifier === null) return toPlatform(req, res)
       if (req.method === 'POST') return login(req, res, url)
       if (req.method !== 'GET' && req.method !== 'HEAD') return sendText(res, 405, 'method not allowed', { allow: 'GET, HEAD, POST' })
       const next = safeNext(url.searchParams.get('next') ?? '/')
@@ -296,6 +296,17 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     }
     if (route === 'logout') return req.method === 'POST' ? logout(req, res) : sendText(res, 405, 'method not allowed', { allow: 'POST' })
     return sendText(res, 404, 'not found')
+  }
+
+  /**
+   * A browser that arrives with no sign-in on a computer that is only opened from the platform (no password) is sent to the platform's
+   * own opening page (`/opening` beside the ticket service): there the person signs in if they need to, and the page asks for a new
+   * single-use link and comes back. Before, it read a sentence that told them to find an « Open » button somewhere else.
+   */
+  const openingUrl = config.ticket === null ? null : new URL('/opening', config.ticket.url).toString()
+  function toPlatform (req, res) {
+    if (openingUrl === null || (req.method !== 'GET' && req.method !== 'HEAD')) return sendText(res, 403, 'This computer is opened from the Kybernos console: use its Open button.')
+    return redirect(res, openingUrl)
   }
 
   function unavailable (req, res) {
@@ -313,7 +324,7 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
       return proxy.web(req, res, () => unavailable(req, res))
     }
     // The query string is dropped on purpose: it may carry a token and has no business in the sign-in URL.
-    if (isNavigation(req) && config.verifier === null) return sendText(res, 403, 'This computer is opened from the Kybernos console: use its Open button.')
+    if (isNavigation(req) && config.verifier === null) return toPlatform(req, res)
     if (isNavigation(req)) return redirect(res, `${PREFIX}login?next=${encodeURIComponent(safeNext(url.pathname))}`)
     return sendJson(res, 401, { error: 'unauthorized' })
   }

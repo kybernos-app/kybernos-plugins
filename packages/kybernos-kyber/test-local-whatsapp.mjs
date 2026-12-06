@@ -1,8 +1,7 @@
-// The person's own WhatsApp on this computer: what the child keeps of a message, the install, the link and its code, who is answered, the unlink, and the page's route.
+// The person's own WhatsApp on this computer: what the child keeps of a message, the install, the link and its code, who is answered, and the unlink (the route is in test-connections.mjs).
 // WhatsApp is never reached: the child is a fake that speaks the same messages as wa-child.mjs.
 import { EventEmitter } from 'node:events'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { createServer, request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -11,8 +10,6 @@ process.env.DSH_HOME = join(TMP, 'dsh')
 const { mapText, oneToOne } = await import('./wa-map.mjs')
 const { createWaStore } = await import('./local-store.mjs')
 const { createWhatsApp, installRuntime, runtimeReady } = await import('./local-whatsapp.mjs')
-const { createWaHandler, WA_ROUTE } = await import('./local-routes.mjs')
-const { installSession, sessionCookie } = await import('./lib-session-test.mjs')
 
 let fail = 0
 const ok = (n, cond, detail) => { console.log((cond ? 'ok   ' : 'FAIL ') + n + (cond ? '' : '  ' + (detail || ''))); if (!cond) fail++ }
@@ -86,7 +83,8 @@ console.log('linking, the code, who is answered')
   const kids = fakeChildren()
   const engine = fakeEngine()
   let installs = 0
-  const wa = createWhatsApp({ store, facade: () => engine.facade, spawn: kids.spawn, install: async () => { installs += 1; makeRuntime(store); return { ok: true } }, pollMs: 10, quietMs: 20, newCode: () => '482913' })
+  let turns = 0
+  const wa = createWhatsApp({ store, facade: () => engine.facade, onTurn: () => { turns += 1 }, spawn: kids.spawn, install: async () => { installs += 1; makeRuntime(store); return { ok: true } }, pollMs: 10, quietMs: 20, newCode: () => '482913' })
   ok('off at first', wa.status().state === 'off')
   await wa.start()
   ok('the runtime is installed once, then the child starts', installs === 1 && kids.made.length === 1 && wa.status().state === 'starting')
@@ -113,6 +111,8 @@ console.log('linking, the code, who is answered')
   ok('a contact who writes gets no answer at all, and our own sends are not read', kids.last().sent.length === before && engine.sessions.size === 1)
   kids.last().say({ t: 'text', id: '7', chat: '99999@lid', alt: OWNER, text: 'par lid', fromMe: false })
   ok('the owner writing from their other address is still the owner', await until(() => kids.last().sent.some((m) => m.text === 'Réponse : par lid')))
+
+  ok('only the owner\'s messages are counted (not the code, a contact, our own sends)', turns === 2, String(turns))
 
   // A crash: the child is started again.
   const first = kids.last()
@@ -144,39 +144,6 @@ console.log('an install that fails')
   const wa = createWhatsApp({ store, facade: () => null, spawn: fakeChildren().spawn, install: async () => ({ ok: false, error: 'install_failed' }) })
   await wa.start()
   ok('the page says the install failed', wa.status().state === 'error' && wa.status().error === 'install_failed')
-}
-
-console.log("the page's route")
-{
-  installSession(process.env.DSH_HOME)
-  const store = createWaStore({ home: () => join(TMP, 'route') })
-  const kids = fakeChildren()
-  const wa = createWhatsApp({ store, facade: () => null, spawn: kids.spawn, install: async () => { makeRuntime(store); return { ok: true } }, sleep: () => wait(5) })
-  const server = createServer(createWaHandler({ wa }))
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const port = server.address().port
-  const authority = '127.0.0.1:' + port
-  const browser = { origin: 'http://' + authority, cookie: sessionCookie(authority) }
-  const call = (method, headers, body) => new Promise((resolve, reject) => {
-    const req = httpRequest({ host: '127.0.0.1', port, path: WA_ROUTE, method, headers: { ...headers, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) } }, (res) => {
-      let data = ''
-      res.on('data', (c) => { data += c })
-      res.on('end', () => { let json = null; try { json = JSON.parse(data) } catch (e) { /* none */ } resolve({ status: res.statusCode, json }) })
-    })
-    req.on('error', reject)
-    if (body !== undefined) req.write(JSON.stringify(body))
-    req.end()
-  })
-  ok('no signed session, nothing (401)', (await call('GET', { origin: browser.origin })).status === 401)
-  ok('a foreign Origin cannot link (403)', (await call('POST', { origin: 'http://evil.example', cookie: browser.cookie }, { on: true })).status === 403 && kids.made.length === 0)
-  ok('nor a request through the phone link', (await call('POST', { ...browser, 'x-kybernos-tunnel': '1' }, { on: true })).status === 403 && kids.made.length === 0)
-  ok('the state starts off', (await call('GET', browser)).json.state === 'off')
-  const on = await call('POST', browser, { on: true })
-  ok('{ on: true } starts the link and answers at once', on.status === 200 && (await until(() => kids.made.length === 1)))
-  ok('an unknown body is refused', (await call('POST', browser, { hello: 1 })).status === 400)
-  const off = await call('POST', browser, { off: true })
-  ok('{ off: true } unlinks', off.json.state === 'off' && store.read().on === false)
-  server.close()
 }
 
 rmSync(TMP, { recursive: true, force: true })

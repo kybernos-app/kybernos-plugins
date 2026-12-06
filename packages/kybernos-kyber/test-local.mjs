@@ -1,6 +1,5 @@
-// The person's own Telegram bot on this computer: the store, the bot over a fake Telegram and a fake engine, and the page's route behind the signed session.
+// The person's own Telegram bot on this computer: the store, the bot over a fake Telegram and a fake engine, and the host half (the route is in test-connections.mjs).
 import { mkdtempSync, rmSync, statSync, readFileSync } from 'node:fs'
-import { createServer, request as httpRequest } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -9,9 +8,7 @@ process.env.DSH_HOME = join(TMP, 'dsh')
 const { createStore, TOKEN_RE } = await import('./local-store.mjs')
 const { createBot, chunks } = await import('./local-telegram.mjs')
 const { bubbles } = await import('./local-words.mjs')
-const { createLocalHandler, LOCAL_ROUTE } = await import('./local-routes.mjs')
 const { buildLocal, apply } = await import('./index.js')
-const { installSession, sessionCookie } = await import('./lib-session-test.mjs')
 
 let fail = 0
 const ok = (n, cond, detail) => { console.log((cond ? 'ok   ' : 'FAIL ') + n + (cond ? '' : '  ' + (detail || ''))); if (!cond) fail++ }
@@ -76,7 +73,7 @@ function fakeEngine ({ approval = false, askFirst = true } = {}) {
   return { facade, sessions, asked, prompts }
 }
 
-const fastBot = (store, tg, engine) => createBot({ store, facade: () => engine.facade, fetchImpl: tg.fetchImpl, pollMs: 10, quietMs: 20 })
+const fastBot = (store, tg, engine, onTurn) => createBot({ store, facade: () => engine.facade, fetchImpl: tg.fetchImpl, pollMs: 10, quietMs: 20, ...(onTurn ? { onTurn } : {}) })
 
 console.log('the store')
 {
@@ -102,7 +99,8 @@ console.log('the bot: owner, answers, approvals')
   store.setBot(TOKEN, { id: 4242, username: 'MonKabyBot' })
   const tg = fakeTelegram()
   const engine = fakeEngine()
-  const bot = fastBot(store, tg, engine)
+  let turns = 0
+  const bot = fastBot(store, tg, engine, () => { turns += 1 })
   bot.start()
   ok('it comes up waiting for its owner', await until(() => bot.status().state === 'waiting_owner'), JSON.stringify(bot.status()))
   tg.say(500, 'bonjour')
@@ -129,6 +127,7 @@ console.log('the bot: owner, answers, approvals')
   tg.say(-100123, 'group')
   await wait(100)
   ok('a group chat is ignored', !tg.sent.some((m) => m.chat === '-100123'))
+  ok('only the owner\'s real messages are counted (not /start, /new, a stranger, a photo)', turns === 2, String(turns))
   await bot.stop()
   ok('stopped, it says off', bot.status().state === 'off')
 }
@@ -179,48 +178,6 @@ console.log('long answers')
   ok('a short answer stays one message', JSON.stringify(bubbles('Il est 15 h.')) === '["Il est 15 h."]')
 }
 
-console.log("the page's route")
-{
-  installSession(process.env.DSH_HOME)
-  const home = join(TMP, 'route')
-  const store = createStore({ home: () => home })
-  const tg = fakeTelegram()
-  const bot = createBot({ store, facade: () => null, fetchImpl: tg.fetchImpl })
-  const handler = createLocalHandler({ bot, store })
-  const server = createServer(handler)
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve))
-  const port = server.address().port
-  const authority = '127.0.0.1:' + port
-  const browser = { origin: 'http://' + authority, cookie: sessionCookie(authority) }
-  const call = (method, headers, body) => new Promise((resolve, reject) => {
-    const req = httpRequest({ host: '127.0.0.1', port, path: LOCAL_ROUTE, method, headers: { ...headers, ...(body !== undefined ? { 'content-type': 'application/json' } : {}) } }, (res) => {
-      let data = ''
-      res.on('data', (c) => { data += c })
-      res.on('end', () => { let json = null; try { json = JSON.parse(data) } catch (e) { /* none */ } resolve({ status: res.statusCode, json, text: data }) })
-    })
-    req.on('error', reject)
-    if (body !== undefined) req.write(JSON.stringify(body))
-    req.end()
-  })
-  ok('no signed session, no state (401)', (await call('GET', { origin: browser.origin })).status === 401)
-  ok('a foreign Origin is refused (403)', (await call('POST', { origin: 'http://evil.example', cookie: browser.cookie }, { token: TOKEN })).status === 403)
-  ok('a write through the phone link is refused', (await call('POST', { ...browser, 'x-kybernos-tunnel': '1' }, { token: TOKEN })).status === 403 && store.token() === null)
-  const off = await call('GET', browser)
-  ok('the state starts off', off.status === 200 && off.json.state === 'off')
-  ok('a text that is not a token is refused', (await call('POST', browser, { token: 'nope' })).json.error === 'bad_token')
-  const linked = await call('POST', browser, { token: TOKEN })
-  ok('a good token is checked, kept and the bot started', linked.status === 200 && store.token() === TOKEN && linked.json.bot === 'MonKabyBot', linked.text)
-  ok('the answer never carries the token', !linked.text.includes(TOKEN) && !(await call('GET', browser)).text.includes(TOKEN))
-  ok('the bot comes up', await until(async () => (await call('GET', browser)).json.state === 'waiting_owner'))
-  const up = (await call('GET', browser)).json
-  ok('the page gets BotFather\'s link and its QR code', up.father === 'https://t.me/BotFather' && up.fatherQr !== null && Array.isArray(up.fatherQr.modules))
-  ok('and the bot\'s own link, whose Start sends /start, with its QR code', up.botUrl === 'https://t.me/MonKabyBot?start=kaby' && Array.isArray(up.botQr.modules))
-  ok('off, BotFather\'s link is there and no bot link', off.json.father === 'https://t.me/BotFather' && off.json.botUrl === undefined)
-  const forgot = await call('POST', browser, { off: true })
-  ok('{ off: true } stops the bot and forgets the token', forgot.json.state === 'off' && store.token() === null)
-  server.close()
-}
-
 console.log('the host half')
 {
   ok('apply does not throw with a bare context', (() => { try { apply({}); return true } catch (e) { return false } })())
@@ -228,10 +185,11 @@ console.log('the host half')
   const routes = []
   const effects = []
   apply({ get: (s) => (s === 'webServer' ? { register: (r) => { routes.push(r); return () => {} } } : undefined), inject () {}, effect: (fn) => { effects.push(fn()) } })
-  ok('apply mounts its two routes (Telegram, WhatsApp), behind the browser session (not anonymous)', routes.length === 2 && routes[0].path === LOCAL_ROUTE && routes[1].path === '/kybernos-kyber/local/whatsapp' && routes.every((r) => r.auth === undefined))
-  ok('and stops the bot when the plugin goes', effects.some((e) => typeof e === 'function'))
+  ok('apply mounts its one route (the connections), behind the browser session (not anonymous)', routes.length === 1 && routes[0].path === '/kybernos-kyber/local/connections' && routes[0].auth === undefined)
+  ok('and stops the connections when the plugin goes', effects.some((e) => typeof e === 'function'))
+  ok('and offers Agent Team the list through its seam', typeof globalThis[Symbol.for('kybernos.connect')]?.list === 'function')
   const built = buildLocal(() => undefined, { home: () => join(TMP, 'built') })
-  ok('with no token, the bot stays off', (built.bot.start(), built.bot.status().state === 'off'))
+  ok('with nothing set, nothing starts and the list is empty', (built.conns.startAll(), built.conns.statuses().length === 0))
 }
 
 rmSync(TMP, { recursive: true, force: true })
