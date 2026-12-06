@@ -108,7 +108,7 @@ export async function startFakeSessionServer (options = {}) {
   const seen = { requests: [] }
   const server = createServer((req, res) => {
     let raw = ''
-    req.on('data', (c) => { raw += c })
+    req.on('data', (c) => { raw += c; if (raw.length > 65536) raw = raw.slice(0, 65536) }) // a stand-in: cut at 64 KB like the real route's cap
     req.on('end', () => {
       let body = null
       try { body = raw === '' ? null : JSON.parse(raw) } catch (e) { body = null }
