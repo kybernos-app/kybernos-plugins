@@ -6,7 +6,8 @@
 // the session as a real turn (see call-host.mjs). The browser never sees a secret: it receives a
 // room-join token only.
 //
-// Entry point: `window.__KB_CALL__.open({ sessionId, kyberId, roleId, name, mode, voice, face, portrait, purpose })` (`face`: 'none', 'anam',
+// Entry point: `window.__KB_CALL__.open({ sessionId, kyberId, roleId, agent, name, mode, voice, face, portrait, purpose })` (`agent`: who the call is for, `kaby`, `role:<team>:<role>` or
+// `spokesperson`: the language, the way of calling and the face that agent set on its own pages are used, the app's for what it left out; `face`: 'none', 'anam',
 // 'liveavatar' or 'kybernos', a member's own choice; absent = Settings › Calls. `portrait`: the picture (an address or a data: URL) the Kybernos face is drawn from, the
 // Identity's of the spokesperson. `purpose: 'test'`: the « Call me to test » button), and `window.__KB_CALL__.wakeFace()` (wakes the Kybernos face's card ahead of a call), called by any
 // surface that wants a call (today: the Call / Video buttons of a team member in @local/kybernos).
@@ -263,9 +264,12 @@ window.__ModuleLoader__.load({
       }
       const endAllLeaving = () => { for (const id of Array.from(openCalls)) endCall(id, true) }
       // GET /status for a call that is starting: { kind: 'ok', body } or { kind: 'absent' | 'unreachable' }.
-      const readStatus = async () => {
+      // `agent`: who the call is for (`kaby`, `role:<team>:<role>`, `spokesperson`): the host answers with what THAT agent set for its calls (mode, face, language), else the app's.
+      const agentIdOf = (v) => (typeof v === 'string' && /^[A-Za-z0-9][A-Za-z0-9:_./-]{0,127}$/.test(v) ? v : null)
+      const readStatus = async (agent) => {
         try {
-          const r = await fetch(API + '/status', { headers: { accept: 'application/json' } })
+          const id = agentIdOf(agent)
+          const r = await fetch(API + '/status' + (id !== null ? '?agent=' + encodeURIComponent(id) : ''), { headers: { accept: 'application/json' } })
           if (r.status === 404) return { kind: 'absent' }
           if (r.status >= 500) return { kind: 'unreachable' }
           const body = await r.json()
@@ -312,7 +316,7 @@ window.__ModuleLoader__.load({
         })
         audioContext() // created inside the click, or the browser keeps it silent
         // 1) The machine's secrets: without them we say so, we do not invent a call.
-        const got = await readStatus()
+        const got = await readStatus(o.agent)
         if (got.kind !== 'ok') {
           // 404 = the routes are not mounted (relaunch DSH); anything else is transient: say so, and offer to try again.
           patch({ phase: 'error', note: hostFailure(got.kind).error, retry: got.kind !== 'absent' })
@@ -354,6 +358,7 @@ window.__ModuleLoader__.load({
         patch({ note: kt('démarrage de l’agent…', 'starting the agent…') })
         // What the surface did not say (the mode, the language) is left out: the host fills it from the settings.
         const body = Object.assign({ sessionId: o.sessionId ?? null, kyberId: o.kyberId ?? null, roleId: o.roleId ?? null, name: String(o.name ?? '') },
+          (agentIdOf(o.agent) !== null) ? { agent: o.agent } : {},
           (o.mode === 'video' || o.mode === 'voice') ? { mode: o.mode } : {},
           (typeof o.language === 'string' && o.language !== '') ? { language: o.language } : {},
           // The face the surface chose for this caller (a team member's own), when it chose one: the host checks it is offered and set up.
@@ -755,9 +760,9 @@ window.__ModuleLoader__.load({
         const faceChoice = typeof o.face === 'string' && o.face !== '' ? o.face : (typeof status.faceProvider === 'string' ? status.faceProvider : 'none')
         const kybernosFace = video && faceChoice === 'kybernos'
         // The card of the face takes minutes to start cold: it is woken now, at the click (the microphone was just granted), while the session is asked for. The host sends at most one wake a minute.
-        if (kybernosFace) { try { post('/face-wake', {}).catch(() => {}) } catch (e) { /* the face is optional */ } }
+        if (kybernosFace) { try { post('/face-wake', { agent: agentIdOf(o.agent) ?? undefined }).catch(() => {}) } catch (e) { /* the face is optional */ } }
         patch({ agentCall: true, note: kt('demande de la session à Kybernos…', 'asking Kybernos for a session…') })
-        const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call' })
+        const got = await post('/agent-session', { language: typeof o.language === 'string' && o.language !== '' ? o.language : undefined, name: String(o.name ?? ''), purpose: o.purpose === 'test' ? 'test' : 'call', agent: agentIdOf(o.agent) ?? undefined })
         if (got === null || got.ok !== true) {
           stopStream(stream)
           const down = got !== null && got !== undefined && got.down !== undefined
@@ -770,7 +775,7 @@ window.__ModuleLoader__.load({
         trackCall(callId)
         // Kybernos's face: its address and token are asked now, in the background, so the face can start at once (the call is voice only until it is ready).
         let faceInfo = null
-        if (kybernosFace) { try { faceInfo = post('/face-session', { purpose: o.purpose === 'test' ? 'test' : 'call' }) } catch (e) { faceInfo = null } }
+        if (kybernosFace) { try { faceInfo = post('/face-session', { purpose: o.purpose === 'test' ? 'test' : 'call', agent: agentIdOf(o.agent) ?? undefined }) } catch (e) { faceInfo = null } }
         const Ctx = window.AudioContext || window.webkitAudioContext
         const Sock = window.WebSocket
         if (typeof Ctx !== 'function' || typeof Sock !== 'function') {
@@ -1290,7 +1295,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         // A call that never started or already ended (the panel says « error » or « call ended », with its own « Close ») is nothing to hang up: only a call being set up or live is (A5-22).
         const active = current !== null && current.phase !== 'error' && current.phase !== 'ended'
         const sessionId = (props !== null && props !== undefined && typeof props.sessionId === 'string') ? props.sessionId : null
-        const start = (mode) => { const kaby = kabyCallOf(sessionId); return open({ sessionId: sessionId, kyberId: null, roleId: null, name: kaby !== null ? kaby.name : kt('Assistant', 'Assistant'), mode: mode, voice: kaby !== null ? kaby.voice : null }) }
+        const start = (mode) => { const kaby = kabyCallOf(sessionId); return open({ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null ? 'kaby' : undefined, name: kaby !== null ? kaby.name : kt('Assistant', 'Assistant'), mode: mode, voice: kaby !== null ? kaby.voice : null }) }
         if (active) {
           return h('div', { className: 'kbcl-hdr', 'data-kb': 'kybernos-call-header' },
             h('button', { type: 'button', className: 'kbcl-hbtn kbcl-hlive', 'data-act': 'hangup-header', title: kt('Raccrocher l’appel en cours', 'Hang up the call in progress'), 'aria-label': kt('Raccrocher', 'Hang up'), onClick: () => hangUp() }, [PHONE(15), h('span', { key: 't' }, kt('Raccrocher', 'Hang up'))]))
@@ -1587,10 +1592,9 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const used = {}
         let cents = 0
         for (const sl of d.slots) { const p = providerOf(d, usedProvider(d, sl.id)); used[sl.id] = p; if (p) cents += p.cost || 0 }
-        // The way a call is made: the chain of the slots below ("by stages", the default), or one agent that does it all ("full agent"): then the estimate is the agent's.
-        const agentSel = (d.agentModes || []).find((m) => m.id === s.use.agent) || null
-        const agentMode = agentSel !== null && agentSel.id === 'cartesia'
-        if (agentMode) cents = agentSel.cost || 0
+        // The two ways of calling, each with its estimate: an agent picks one on its own pages (its Voice page); here are the providers and the keys they use.
+        const agentSel = (d.agentModes || []).find((m) => m.id === 'cartesia') || null
+        const agentCents = agentSel !== null ? (agentSel.cost || 0) : 0
         const audio = (c.models || []).filter((g) => g.models.length > 0)
         const kindLabel = (k) => (k === 'listen' ? kt('écoute', 'listening') : k === 'speak' ? kt('voix', 'voice') : kt('temps réel', 'realtime'))
         const modelKey = (g, m) => g.provider + ':' + m.id
@@ -1627,19 +1631,13 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           h('span', { key: 'n', style: { fontWeight: 600 } }, tx(x.sl.name) + ' · ' + tx(x.p.name)), stateChip(x.p, c), h('span', { key: 'g', className: 'kbcl-grow' }),
           h('button', { key: 'b', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'fix-' + x.sl.id, onClick: () => props.onChange(x.sl.id, x.p.id) }, kt('Régler', 'Set up'))])
         const ready = h('div', { key: 'ready', className: 'kbcl-slot', 'data-kb': 'kybernos-call-ready', 'data-ready': lacking.length === 0 ? 'true' : 'false' }, lacking.length === 0
-          ? [h('div', { key: 'r', className: 'kbcl-row' }, [Chip('ok', kt('Prêt à appeler', 'Ready to call')), h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, kt('Clique sur le téléphone en haut à droite d’une session.', 'Click the phone at the top right of a session.')),
+          ? [h('div', { key: 'r', className: 'kbcl-row' }, [Chip('ok', kt('Prêt · par étages', 'Ready · by stages')), h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, kt('Pour les appels réglés sur « Par étages » (page Voix de l’agent).', 'For calls set to “By stages” (the agent’s Voice page).')),
             h('button', { key: 'h', type: 'button', className: 'kbcl-btn', 'data-act': 'goto-health', onClick: props.onHealth }, kt('Tout vérifier', 'Check everything'))])]
             .concat(noFace ? [h('div', { key: 'v', className: 'kbcl-sub' }, kt('Pour les appels vidéo, il manque encore un visage : ', 'For video calls, a face is still missing: ')), fixRow({ sl: d.slots.find((x) => x.id === 'face'), p: faceP })] : [])
-          : [h('div', { key: 'r', className: 'kbcl-row' }, [Chip('warn', kt('Pas encore prêt', 'Not ready yet')), h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, kt('Il manque une clé ou un réglage :', 'A key or a setting is missing:'))])].concat(lacking.map(fixRow)))
-        const readyAgent = agentMode ? h('div', { key: 'ready', className: 'kbcl-slot', 'data-kb': 'kybernos-call-ready', 'data-ready': agentSel.ready === true ? 'true' : 'false', 'data-call-mode': 'cartesia' }, [h('div', { key: 'r', className: 'kbcl-row' }, [
-          agentSel.ready === true ? Chip('ok', kt('Prêt à appeler · agent complet', 'Ready to call · full agent')) : Chip('warn', kt('Pas encore prêt', 'Not ready yet')),
-          h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, agentSel.ready === true ? kt('Clique sur le téléphone en haut à droite d’une session. Les maillons ci-dessous ne servent qu’en mode « Par étages ».', 'Click the phone at the top right of a session. The slots below are only used in “By stages” mode.') : kt('Connecte-toi à Kybernos : l’agent complet n’a aucune clé à coller, le serveur la garde.', 'Sign in to Kybernos: the full agent has no key to paste, the server keeps it.'))])]) : null
-        // The mode comes first: it decides which of the blocks below matter. In "full agent" mode the stage blocks (models found, presets, slots) are not used, so they sit in a folded section.
-        const modeRow = (d.agentModes || []).length > 0 ? h('div', { key: 'mode', className: 'kbcl-row' }, [
-              h('label', { key: 'l', className: 'kbcl-lab', htmlFor: 'kbcl-mode' }, kt('Mode d’appel', 'Call mode')),
-              h('select', { key: 's', id: 'kbcl-mode', 'data-field': 'callMode', className: 'kbcl-in', value: s.use.agent || 'stages', disabled: c.busy, onChange: (e) => c.save({ use: { agent: e.target.value } }) }, d.agentModes.map((m) => h('option', { key: m.id, value: m.id }, tx(m.name)))),
-              agentSel !== null ? h('span', { key: 'n', className: 'kbcl-sub kbcl-grow', 'data-kb': 'kybernos-call-mode-note' }, tx(agentSel.note)) : null
-            ]) : null
+          : [h('div', { key: 'r', className: 'kbcl-row' }, [Chip('warn', kt('Pas prêt · par étages', 'Not ready · by stages')), h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, kt('Il manque une clé ou un réglage :', 'A key or a setting is missing:'))])].concat(lacking.map(fixRow)))
+        const readyAgent = agentSel === null ? null : h('div', { key: 'ready-agent', className: 'kbcl-slot', 'data-kb': 'kybernos-call-ready', 'data-ready': agentSel.ready === true ? 'true' : 'false', 'data-call-mode': 'cartesia' }, [h('div', { key: 'r', className: 'kbcl-row' }, [
+          agentSel.ready === true ? Chip('ok', kt('Prêt · agent complet', 'Ready · full agent')) : Chip('warn', kt('Pas prêt · agent complet', 'Not ready · full agent')),
+          h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, agentSel.ready === true ? kt('Le mode d’appel par défaut : Kybernos fournit la session, aucune clé à coller.', 'The default way of calling: Kybernos gives the session, no key to paste.') : kt('Connecte-toi à Kybernos : l’agent complet n’a aucune clé à coller, le serveur la garde.', 'Sign in to Kybernos: the full agent has no key to paste, the server keeps it.'))])])
         const stageBlocks = [
           audio.length > 0 ? h('div', { key: 'found', className: 'kbcl-found', 'data-kb': 'kybernos-call-found-models' }, [
             h('div', { key: 't', style: { fontWeight: 600 } }, kt('Trouvé dans tes Modèles : ', 'Found in your Models: ') + audio.map((g) => g.provider).join(', ')),
@@ -1664,22 +1662,32 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             ])
           }))
         ]
+        // What is set where (2026-12-06): the providers, their keys, the health, the limits and the estimate stay here, for the whole app; the voice, the face, the language and the way of calling
+        // are each agent's own, on its pages (Kaby, a team's role, the spokesperson).
+        const openKaby = (part) => { try { window.__KB_OPEN__.kaby(part) } catch (e) { /* the shell has no such page */ } }
+        const perAgent = h('div', { key: 'peragent', className: 'kbcl-slot', 'data-kb': 'kybernos-call-per-agent' }, [
+          h('div', { key: 't', style: { fontWeight: 600 } }, kt('La voix, le visage, la langue et le mode d’appel se règlent sur la page de chaque agent', 'Voice, face, language and call mode are set on each agent’s own page')),
+          h('div', { key: 'd', className: 'kbcl-sub' }, kt('Kaby, un rôle d’équipe ou le porte-parole : chacun choisit les siens, et suit ce réglage-ci quand il n’a rien choisi. Ici : les fournisseurs et leurs clés, la santé, la durée des appels et le prix.', 'Kaby, a team’s role or the spokesperson: each picks its own, and follows the app when it has picked nothing. Here: the providers and their keys, the health, how long a call lasts and the price.')),
+          h('div', { key: 'b', className: 'kbcl-row' }, [
+            h('button', { key: 'v', type: 'button', className: 'kbcl-btn', 'data-act': 'open-kaby-voice', onClick: () => openKaby('voice') }, kt('Voix de Kaby', 'Kaby’s voice')),
+            h('button', { key: 'f', type: 'button', className: 'kbcl-btn', 'data-act': 'open-kaby-face', onClick: () => openKaby('face') }, kt('Visage de Kaby', 'Kaby’s face'))])])
+        const money = (n) => (n < 1 ? n.toFixed(2) : n.toFixed(1)) + ' ¢'
         return [
-          agentMode ? readyAgent : ready,
-          modeRow,
-          agentMode
-            ? h('details', { key: 'stages', className: 'kbcl-slot', 'data-kb': 'kybernos-call-stages-fold' }, [h('summary', { key: 's', className: 'kbcl-sub', style: { cursor: 'pointer' } }, kt('Réglages du mode « Par étages » (inutilisés avec l’agent complet)', 'Settings of the “By stages” mode (not used with the full agent)'))].concat(stageBlocks))
-            : h('div', { key: 'stages', 'data-kb': 'kybernos-call-stages' }, stageBlocks),
+          readyAgent,
+          ready,
+          perAgent,
+          h('div', { key: 'stages', 'data-kb': 'kybernos-call-stages' }, stageBlocks),
           h('div', { key: 'cost', className: 'kbcl-row kbcl-cost' }, [
-            h('div', { key: 'v' }, [h('div', { key: 'l', className: 'kbcl-sub' }, kt('Estimation par minute d’appel', 'Estimated cost per call minute')), h('div', { key: 'n', style: { fontSize: '22px', fontWeight: 700 }, 'data-kb': 'kybernos-call-cost' }, (cents < 1 ? cents.toFixed(2) : cents.toFixed(1)) + ' ¢')]),
+            h('div', { key: 'v' }, [h('div', { key: 'l', className: 'kbcl-sub' }, kt('Estimation par minute d’appel', 'Estimated cost per call minute')),
+              h('div', { key: 'n', style: { fontSize: '22px', fontWeight: 700 }, 'data-kb': 'kybernos-call-cost' }, money(cents)),
+              h('div', { key: 'm', className: 'kbcl-sub' }, kt('par étages', 'by stages'))]),
+            agentSel !== null ? h('div', { key: 'va' }, [h('div', { key: 'l', className: 'kbcl-sub' }, kt('Agent complet', 'Full agent')),
+              h('div', { key: 'n', style: { fontSize: '22px', fontWeight: 700 }, 'data-kb': 'kybernos-call-cost-agent' }, money(agentCents)),
+              h('div', { key: 'm', className: 'kbcl-sub' }, kt('visage en plus', 'face extra'))]) : null,
             h('div', { key: 'n', className: 'kbcl-sub kbcl-grow' }, kt('L’assistant parle la moitié du temps. Hors offres gratuites. Prix relevés sur les sites des fournisseurs en octobre 2026 : à confirmer avant de payer.', 'The assistant speaks half the time. Free tiers not deducted. Prices read on the providers’ own sites in October 2026: confirm before paying.'))
           ]),
           h('section', { key: 'opt', className: 'kbcl-block' }, [
             h('h3', { key: 'h' }, kt('Options', 'Options')),
-            h('div', { key: 'lang', className: 'kbcl-row' }, [
-              h('label', { key: 'l', className: 'kbcl-lab', htmlFor: 'kbcl-lang' }, kt('Langue de l’appel', 'Call language')),
-              h('select', { key: 's', id: 'kbcl-lang', 'data-field': 'language', className: 'kbcl-in', value: s.language, disabled: c.busy, onChange: (e) => c.save({ language: e.target.value }) }, [h('option', { key: 'auto', value: 'auto' }, kt('Automatique : suit ce que tu dis', 'Automatic: follows what you say'))].concat(LANGUAGES.map((l) => h('option', { key: l[0], value: l[0] }, l[1]))))
-            ]),
             h('label', { key: 'snd', className: 'kbcl-check' }, [h('input', { key: 'i', type: 'checkbox', 'data-field': 'sounds', checked: sound, onChange: (e) => { try { window.localStorage.setItem(SOUND_KEY, e.target.checked ? '1' : '0') } catch (x) { /* storage blocked */ } setSound(e.target.checked) } }), h('span', { key: 't' }, kt('Petits sons pendant l’appel (sur ce navigateur)', 'Small sounds during a call (on this browser)'))]),
             h('div', { key: 'lim', className: 'kbcl-row' }, [
               h('span', { key: 'a', className: 'kbcl-lab' }, kt('Raccrocher tout seul après', 'Hang up by itself after')),
@@ -1853,12 +1861,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       // "full agent" call. It is handed every chunk of the agent's voice (16 kHz, 16-bit mono PCM) and draws into `element`; it returns a function that withdraws it.
       // `wakeFace()`: wakes the card of the Kybernos face ahead of a call (a cold start takes minutes). For the page of a surface that shows a face (« Face » of the spokesperson), when it opens;
       // the call button wakes it by itself. It does nothing unless calls are the full agent with the Kybernos face (and only then the host reaches the server, at most once a minute): the answer says what happened.
-      const wakeFace = async () => {
+      const wakeFace = async (agent) => {
         try {
-          const got = await readStatus()
+          const got = await readStatus(agent)
           if (got.kind !== 'ok') return { ok: false, state: 'no-host' }
           if (got.body.callMode !== 'cartesia' || got.body.faceProvider !== 'kybernos') return { ok: true, state: 'not-needed' }
-          const r = await post('/face-wake', {})
+          const r = await post('/face-wake', { agent: agentIdOf(agent) ?? undefined })
           return r !== null && r !== undefined && r.ok === true ? { ok: true, state: String(r.state) } : { ok: false, state: 'refused' }
         } catch (e) { return { ok: false, state: 'error' } }
       }

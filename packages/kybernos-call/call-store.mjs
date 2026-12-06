@@ -8,7 +8,7 @@
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { dshHomeSync } from './dsh-home.mjs'
-import { AGENT_MODE_IDS, DEFAULT_AGENT_MODE, availableIds, checkProviderConfig } from './providers.mjs'
+import { AGENT_MODE_IDS, DEFAULT_AGENT_MODE, availableIds, checkProviderConfig, configOf } from './providers.mjs'
 
 export const ENV_REL = 'kybernos/livekit.env'
 const SETTINGS_REL = 'kybernos/kybernos-call/settings.json'
@@ -27,9 +27,30 @@ export const DEFAULT_SETTINGS = Object.freeze({
   faceWaitSeconds: 25,   // « full agent » call with the Kybernos face: how long the call waits for the face before it goes on as voice only (the face still joins if it comes later)
   defaultVoice: null,    // { engine, voice, lang } on the app's voice engine, for a call without a member; null = the app's default
   cloneUpload: false,    // allow sending a recording to the clone provider (it leaves the machine): off until the user says so
-  use: Object.freeze({ listen: 'groq', face: 'liveavatar', agent: DEFAULT_AGENT_MODE }), // which provider fills a slot (what speaks is `defaultVoice`; think and line have one choice); `agent` is the way a call is made: 'stages' (the chain) or 'cartesia' (one agent), providers.mjs AGENT_MODES
-  providers: Object.freeze({}) // each provider's own settings (a model, …), see providers.mjs
+  use: Object.freeze({ listen: 'groq', face: 'kybernos', agent: DEFAULT_AGENT_MODE }), // which provider fills a slot (what speaks is `defaultVoice`; think and line have one choice); `agent` is the way a call is made: 'stages' (the chain) or 'cartesia' (one agent), providers.mjs AGENT_MODES
+  providers: Object.freeze({}), // each provider's own settings (a model, …), see providers.mjs
+  agents: Object.freeze({}) // what ONE agent sets for its own calls (Kaby, a team's role, the spokesperson): { language?, callMode?, face?, faceQuality? }; a field it leaves out follows the app default above (`language`, `use.agent`, `use.face`, the Kybernos face's quality)
 })
+
+/** Who an agent is, as its settings are filed: `kaby`, `spokesperson`, or `role:<team>:<role>`. */
+export const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9:_./-]{0,127}$/
+const MAX_AGENTS = 64
+export const FACE_QUALITIES = Object.freeze(['smooth', 'high'])
+
+/**
+ * What an agent's call really uses: its own value, else the app default. Pure: `settings` is what `readSettings` returns.
+ * An unknown agent (or none) follows the app default throughout.
+ */
+export const effectiveAgent = (settings, agentId) => {
+  const own = (settings.agents !== undefined && settings.agents !== null && typeof agentId === 'string' && Object.prototype.hasOwnProperty.call(settings.agents, agentId)) ? settings.agents[agentId] : {}
+  const appQuality = configOf('kybernos', settings.providers !== undefined ? settings.providers.kybernos : null).quality === 'high' ? 'high' : 'smooth'
+  return {
+    language: own.language ?? settings.language,
+    callMode: own.callMode ?? settings.use.agent,
+    face: own.face ?? settings.use.face,
+    faceQuality: own.faceQuality ?? appQuality
+  }
+}
 
 /** The secrets a call knows, each with what it must look like. A value that does not match is refused, never stored. */
 export const KEY_SPECS = Object.freeze({
@@ -104,8 +125,26 @@ export function createStore (deps = {}) {
         const out = checkProviderConfig(v)
         Object.assign(refused, out.refused)
         kept.providers = out.kept
-      }
-      else refused[k] = 'not a call setting'
+      } else if (k === 'agents') {
+        // { <agent id>: { language, callMode, face, faceQuality } | null }: a field set to null goes back to the app default, an agent set to null forgets all of it.
+        if (v === null || typeof v !== 'object' || Array.isArray(v)) { refused.agents = 'an object like { "kaby": { "language": "fr" } }'; continue }
+        const agents = {}
+        for (const [id, own] of Object.entries(v)) {
+          if (!AGENT_ID_RE.test(id)) { refused['agents.' + id] = 'an agent id like kaby, spokesperson or role:<team>:<role>'; continue }
+          if (own === null) { agents[id] = null; continue }
+          if (typeof own !== 'object' || Array.isArray(own)) { refused['agents.' + id] = 'an object like { language, callMode, face, faceQuality }, or null'; continue }
+          const one = {}
+          for (const [f, x] of Object.entries(own)) {
+            if (f === 'language') { if (x === null || x === 'auto' || (str(x) !== null && LANG_RE.test(x))) one.language = x; else refused['agents.' + id + '.language'] = 'a language code like "fr", "auto", or null' }
+            else if (f === 'callMode') { if (x === null || AGENT_MODE_IDS.includes(x)) one.callMode = x; else refused['agents.' + id + '.callMode'] = 'one of: ' + AGENT_MODE_IDS.join(', ') + ', or null' }
+            else if (f === 'face') { if (x === null || availableIds('face').includes(x)) one.face = x; else refused['agents.' + id + '.face'] = 'one of: ' + availableIds('face').join(', ') + ', or null' }
+            else if (f === 'faceQuality') { if (x === null || FACE_QUALITIES.includes(x)) one.faceQuality = x; else refused['agents.' + id + '.faceQuality'] = 'smooth, high, or null' }
+            else refused['agents.' + id + '.' + f] = 'not a call setting of an agent'
+          }
+          agents[id] = one
+        }
+        kept.agents = agents
+      } else refused[k] = 'not a call setting'
     }
     return { kept, refused }
   }
@@ -117,6 +156,17 @@ export function createStore (deps = {}) {
     for (const [id, values] of Object.entries(base.providers ?? {})) providers[id] = Object.assign({}, values)
     for (const [id, values] of Object.entries(kept.providers ?? {})) providers[id] = Object.assign({}, providers[id] ?? {}, values)
     next.providers = providers
+    // The agents, merged one level down: a field set to null is dropped (it follows the app default again), an agent set to null is forgotten.
+    const agents = {}
+    for (const [id, own] of Object.entries(base.agents ?? {})) agents[id] = Object.assign({}, own)
+    for (const [id, own] of Object.entries(kept.agents ?? {})) {
+      if (own === null) { delete agents[id]; continue }
+      const merged = Object.assign({}, agents[id] ?? {}, own)
+      for (const f of Object.keys(merged)) if (merged[f] === null) delete merged[f]
+      if (Object.keys(merged).length === 0) delete agents[id]
+      else agents[id] = merged
+    }
+    next.agents = agents
     return next
   }
   const readSettings = async () => {
@@ -128,6 +178,7 @@ export function createStore (deps = {}) {
     const { kept, refused } = checkSettings(patch)
     if (Object.keys(refused).length > 0) return { ok: false, error: 'invalid settings', refused: refused }
     const next = compose(await readSettings(), kept)
+    if (Object.keys(next.agents).length > MAX_AGENTS) return { ok: false, error: 'invalid settings', refused: { agents: 'at most ' + MAX_AGENTS + ' agents' } }
     await writeAtomic(SETTINGS_REL, JSON.stringify(next, null, 2) + '\n', 0o600)
     return { ok: true, settings: next }
   }

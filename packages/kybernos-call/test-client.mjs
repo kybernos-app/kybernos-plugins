@@ -540,7 +540,7 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
     ok('without the customisation bundle, with a profile not read yet, a seam that throws, or without Kaby\'s chat bundle, nothing changes')
     w.__KB_KYBER__ = seen.kyby
     w.__KB_KABY__ = seen.kaby
-    assert.ok(/const kaby = kabyCallOf\(sessionId\); return open\(\{ sessionId: sessionId, kyberId: null, roleId: null, name: kaby !== null \? kaby\.name : kt\('Assistant', 'Assistant'\), mode: mode, voice: kaby !== null \? kaby\.voice : null \}\)/.test(readFileSync(new URL('./client.js', import.meta.url), 'utf8')))
+    assert.ok(/const kaby = kabyCallOf\(sessionId\); return open\(\{ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null \? 'kaby' : undefined, name: kaby !== null \? kaby\.name : kt\('Assistant', 'Assistant'\), mode: mode, voice: kaby !== null \? kaby\.voice : null \}\)/.test(readFileSync(new URL('./client.js', import.meta.url), 'utf8')))
     ok('the header\'s button starts the call through that reader')
   }
   const active = t.CallHeader({ sessionId: 'session-aaaaaaaa' })

@@ -10,6 +10,8 @@
 // The contract (what the server answers, what it refuses) is docs/dev/call-agent-contract.md. Nothing here reads a key, writes a file or
 // starts a process; the cloud seam is injected, so the tests stand in a fake server for it. Nothing at all is asked until a call starts.
 
+import { AGENT_ID_RE, effectiveAgent } from './call-store.mjs'
+
 export const AGENT_SESSION_PATH = '/v1/calls/agent-sessions'
 export const CALL_END_PATH = '/v1/calls/end'
 export const CLOUD_SEAM = Symbol.for('kybernos.cloud')
@@ -105,7 +107,9 @@ export function createAgentSessions (deps = {}) {
   const ask = async (asked) => {
     const seam = cloud()
     if (seam === null || seam === undefined || typeof seam.call !== 'function') return { ok: false, code: 'no-cloud', error: 'the Kybernos cloud plugin is not running: agent calls need it to sign in' }
-    const settings = store !== null ? await store.readSettings() : null
+    const raw = store !== null ? await store.readSettings() : null
+    // The agent the call is for may set its own language (its Voice page); else the app's.
+    const settings = (raw !== null && typeof asked.agent === 'string' && AGENT_ID_RE.test(asked.agent)) ? Object.assign({}, raw, { language: effectiveAgent(raw, asked.agent).language }) : raw
     const wanted = str(asked.language)
     const language = (wanted !== null && (wanted === 'auto' || LANG_RE.test(wanted))) ? wanted : (settings !== null && (settings.language === 'auto' || LANG_RE.test(settings.language)) ? settings.language : 'auto')
     const name = str(asked.name) === null ? '' : String(asked.name).replace(CONTROL, ' ').trim().slice(0, 60)
