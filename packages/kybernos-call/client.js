@@ -1169,7 +1169,7 @@ window.__ModuleLoader__.load({
             // By stages, what is said is a real turn of the session; the full agent keeps its own conversation (nothing enters the thread).
             s.agentCall === true
               ? h('span', { key: 'hint', style: css.mono, 'data-kb': 'kybernos-call-agent-limits', 'data-agent': s.agentTools === true ? 'app' : 'phone' }, s.agentTools === true
-                ? kt('agent vocal : suit les consignes du rôle et demande ses outils et compétences à l’assistant (comme dans le chat)', 'voice agent: follows the role’s instructions and asks the assistant for its tools and skills (like in the chat)')
+                ? kt('agent vocal : utilise ses outils (ask_agent)', 'voice agent: uses its tools (ask_agent)')
                 : kt('agent vocal : suit les consignes du rôle, sans ses outils', 'voice agent: follows the role’s instructions, without its tools'))
               : h('span', { key: 'hint', style: css.mono }, kt('ce qui se dit ici entre dans le fil', 'what is said here enters the thread'))
           ]) : null

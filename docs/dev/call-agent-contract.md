@@ -159,7 +159,7 @@ Status: **plan written 2026-12-06 from the Cartesia docs; the app side is built 
 Two ways to tell, without reading a log.
 
 - **The panel.** A full-agent call shows one line under the buttons (`data-kb="kybernos-call-agent-limits"`):
-  « voice agent: follows the role's instructions **and asks the assistant for its tools and skills** » (`data-agent="app"`: the managed-agent endpoint, `ask_agent` is attached) or
+  « voice agent: **uses its tools (ask_agent)** » (`data-agent="app"`: the managed-agent endpoint, `ask_agent` is attached) or
   « voice agent: follows the role's instructions, **without its tools** » (`data-agent="phone"`: the phone-line agent on the stream endpoint). The line is drawn from what the server's answer really carried
   (`protocol: "v1"` and `tools` containing `ask_agent`), never from a setting.
 - **The session answer.** `POST /kybernos-call/agent-session` returns `protocol: "v1"` and `tools: ["ask_agent"]` for the in-app agent, nothing of the two for the phone-line one. The `url` tells the same:

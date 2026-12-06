@@ -777,7 +777,7 @@ console.log('kybernos-call client (full agent): who the agent is on this call')
       let Panel2 = null
       p2.apply({ slots: { inject: (n, fn) => { fn(); return () => {} }, register: (m, c) => { if (m.id === 'kybernos-call-overlay') Panel2 = c; return {} } }, effect: (fn) => fn() })
       const drawn2 = JSON.stringify(Panel2())
-      assert.match(drawn2, /asks the assistant for its tools and skills/, 'with the tool the panel says so')
+      assert.match(drawn2, /voice agent: uses its tools \(ask_agent\)/, 'with the tool the panel says so')
       assert.match(drawn2, /"data-agent":"app"/)
       assert.equal(drawn2.includes('without its tools'), false)
       assert.match(drawn, /"data-agent":"phone"/, 'the phone-line agent says it has none')
