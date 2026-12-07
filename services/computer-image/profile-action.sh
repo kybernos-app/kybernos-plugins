@@ -1,6 +1,7 @@
 #!/bin/sh
-# What the platform asks of the profile when it moves a computer onto another version (kybernos-server ADR 0052 addendum 2026-12-07), run as `node` by the entrypoint BEFORE the
-# profile is seeded and before DSH starts. The platform sets KYBERNOS_PROFILE_ACTION=<nonce>:<action> with the move; the machine keeps that environment, so an action is done ONCE
+# What the platform asks of the profile when it moves a computer onto another version (kybernos-server ADR 0052 § 31), run by the entrypoint as root (the volume's top folder is
+# root's after every mount) BEFORE the profile is seeded and before anything of the agent runs: cp -a, mv and rm -rf follow no link, a link where a profile or the marker should be
+# stops it, and what it makes is handed to `node`. The platform sets KYBERNOS_PROFILE_ACTION=<nonce>:<action> with the move; the machine keeps that environment, so an action is done ONCE
 # per nonce (the last one done is written on the volume) and every later boot does nothing.
 #   backup   the profile is copied aside ($DSH_HOME.prev), before the new version's DSH touches it: « go back » finds it there. Skipped, and said, when the volume lacks the room.
 #   restore  the profile and the copy aside swap places: going back brings the profile of before the update, and the one it leaves can be gone back to in its turn.
@@ -54,6 +55,7 @@ case "$action" in
       mv "$HOME_DIR" "$HOME_DIR.before-repair"
     fi
     mkdir -p "$HOME_DIR"
+    if [ "$(id -u)" = 0 ]; then chown -h node:node "$HOME_DIR"; fi
     ;;
 esac
 done_

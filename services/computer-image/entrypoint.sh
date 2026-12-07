@@ -32,8 +32,9 @@ export DSH_PORT="${DSH_PORT:-3081}"
 sh "$LIB/egress.sh"
 
 # 2. The profile: what the platform asked of it with a change of version (set aside, put back or started afresh: profile-action.sh, once per ask), then seeded from the image's copy
-#    when there is none (as `node`, so that it is node's).
-runuser -u node -- sh "$LIB/profile-action.sh"
+#    when there is none (as `node`, so that it is node's). The action runs as root: /data is root's after every mount (measured on Fly, 2026-12-07), so `node` can neither
+#    rename the profile nor keep its marker there. Nothing of the agent runs yet, and the script follows no link (it refuses one where a profile or the marker should be).
+sh "$LIB/profile-action.sh"
 runuser -u node -- sh -c '[ -d "$DSH_HOME/profiles/web" ] || { mkdir -p "$DSH_HOME"; cp -a /opt/dsh-seed/. "$DSH_HOME"/; }'
 
 # 3. A pool slot with no identity yet waits here, with DSH already up, until it is claimed (or returns at once when a claim is already on the volume). The slot's id is not secret:
