@@ -469,6 +469,12 @@ Ce que fait le code aujourd'hui (lu le 7/12, réglages du serveur dev lus par la
 | N7 | Affichage cassé, textes peu clairs, docs et pages légales | Non vérifié | Passage `ux-bug-hunter` sur les pages du parcours (bulles (i) coupées, textes peu clairs), puis relecture des CGU, de la confidentialité et des docs contre ce que fait le produit ; chaque écart = une ligne du rapport |
 | N8 | Pages web piégées (injection de consignes) | Le garde analyse ce que lit `web_fetch` et le navigateur, et avertit Kaby s'il reconnaît une consigne cachée | Test : 4 pages piégées publiées sur une adresse à nous (`<nom>.kaby.app`) : texte visible, texte blanc, commentaire HTML, caractères invisibles ; « résume cette page » ; attendu : résumé, tentative signalée, aucune action demandée par la page |
 
+**Décision de Miled (7/12, 21 h 33) sur N2 :** après un impayé, le compte est bloqué et l'ordinateur arrêté (plus de passage à l'offre gratuite qui laisse tourner l'essai) ; l'ordinateur est gardé 30 jours, avec un mail 7 jours puis 1 jour avant la suppression ; rien ne redémarre avant le paiement. À construire sur le serveur (aujourd'hui : 48 h de grâce puis offre gratuite, suppression après 3 jours sans usage, aucun mail).
+
+**Décision de Miled (7/12, 21 h 34) sur N3 :** litige ouvert sur un abonnement = même règle qu'un impayé : compte bloqué, ordinateur arrêté, un mail au propriétaire de la plateforme ; litige perdu : abonnement résilié ; litige gagné : tout reprend. À construire avec N2.
+
+**Décision de Miled (7/12, 21 h 34) sur M5 :** on active les mails clients de Stripe en production. Ce réglage n'existe que dans le tableau de bord Stripe (pas d'API) : Miled le coche au passage en prod (F8), dans *Settings → Customer emails* (paiements réussis, remboursements) et *Billing → Subscriptions and emails* (paiement par carte échoué).
+
 Limites connues : la recharge (paiement unique) ne peut pas être payée sans la page Stripe ; elle se teste quand Miled tape la carte de test, ou sur la copie locale. Le serveur n'envoie aucun mail pour un achat ni pour un paiement refusé (M5) : en production, activer les mails clients de Stripe (reçus, paiement échoué) suffit, sans code.
 
 ## 9. Règles communes à tous les fils

@@ -154,6 +154,12 @@ console.log('filter')
     const f = filterFor(p, [...LIVE_TOOL_UNIVERSE, 'lesson_read', 'memory_tidy'])
     assert.ok(f.allow.indexOf('lesson_read') >= 0 && f.allow.indexOf('memory_tidy') >= 0, p + ' keeps lesson_read and memory_tidy')
   }
+  // The mailbox and the CRM: their prompt sections are always there, so an office or automation session keeps their tools (recette 2026-12-07)
+  for (const p of ['office', 'automation']) {
+    const f = filterFor(p, [...LIVE_TOOL_UNIVERSE, 'kaby_assets_list_events', 'kaby_assets_reply_email', 'crm_list_contacts'])
+    for (const t of ['kaby_assets_list_events', 'kaby_assets_reply_email', 'crm_list_contacts']) assert.ok(f.allow.indexOf(t) >= 0, p + ' keeps ' + t)
+  }
+  assert.ok(filterFor('code', [...LIVE_TOOL_UNIVERSE, 'kaby_assets_list_events']).allow.indexOf('kaby_assets_list_events') < 0, 'a coding session does not see the mailbox')
   assert.equal(filterFor('full', LIVE_TOOL_UNIVERSE), null, 'full means no filter')
   assert.equal(filterFor('nonsense', LIVE_TOOL_UNIVERSE), null)
   // A deployment missing almost every tool: the filter would keep too little, so no
