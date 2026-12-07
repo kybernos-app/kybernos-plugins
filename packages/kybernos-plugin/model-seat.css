@@ -69,7 +69,7 @@
 .kbmsl-tick{flex:0 0 16px;display:grid;place-items:center;color:var(--dsw-alias-label-primary)}
 .kbmsl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbmsl-g.is-free{color:var(--dsw-alias-state-success-primary)}
-.kbmsl-free{color:var(--dsw-alias-state-success-primary);font-weight:500}
+.kbmsl-price.kbmsl-free{color:var(--dsw-alias-state-success-primary);font-weight:500}
 .kbmsl-consent{display:flex;flex-direction:column;gap:10px;padding:12px 10px;font-size:13px;line-height:1.45;color:var(--dsw-alias-label-primary)}
 .kbmsl-consent-t{font-weight:600;font-size:14px}
 .kbmsl-consent-s{margin:0;color:var(--dsw-alias-label-secondary)}
