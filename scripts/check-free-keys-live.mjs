@@ -51,6 +51,11 @@ try {
   check('every card says its quota and its note, never a raw key', Array.isArray(cards) && cards.every((c) => c.quota.length > 5 && c.note.length > 10 && !/kb\.fk\./.test(c.quota + c.note)), cards)
   check('every card links to the page that makes the key (https)', Array.isArray(cards) && cards.every((c) => /^https:\/\//.test(c.link)), cards && cards.map((c) => c.link))
   check('Connect stays off while no key is typed', Array.isArray(cards) && cards.every((c) => c.go === true || c.go === undefined))
+  // The logos come from the provider catalogue, read once by the tab (kbCatLoad): a card left on its initial is a catalogue that never loaded.
+  const logos = async () => val(`Array.from(document.querySelectorAll('[data-kbm="fk-card"]')).map((c) => ({ id: c.getAttribute('data-prov'), chip: !!c.querySelector('.kbmp-logo-chip') }))`)
+  let seen = null
+  for (let i = 0; i < 16; i += 1) { seen = await logos(); if (Array.isArray(seen) && seen.filter((x) => x.chip).length <= 2) break; await sleep(500) }
+  check('the cards show the providers\' logos, not their initials (at most two without a logo in the catalogue)', Array.isArray(seen) && seen.filter((x) => x.chip).length <= 2, seen && seen.filter((x) => x.chip).map((x) => x.id))
   await val(`document.querySelector('[data-kbm="free-keys"]').scrollIntoView(); true`)
   await sleep(300)
   await shot('free-keys-1400')
