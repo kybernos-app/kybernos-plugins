@@ -82,6 +82,15 @@
     { "id": "R1", "thread": "F8", "block": "Production", "priority": "P0", "runner": "script", "title": "Santé de la production", "expect": "healthz et readyz OK" },
     { "id": "R2", "thread": "F8", "block": "Production", "priority": "P1", "runner": "agent", "title": "Site et pages légales", "expect": "Aucun « TO VERIFY » visible" },
     { "id": "R3", "thread": "F8", "block": "Production", "priority": "P0", "runner": "owner", "title": "Une inscription réelle (accord de Miled)", "expect": "Code reçu, compte" },
-    { "id": "R4", "thread": "F8", "block": "Production", "priority": "P1", "runner": "agent", "title": "Plans = catalogue", "expect": "Prix exacts" }
+    { "id": "R4", "thread": "F8", "block": "Production", "priority": "P1", "runner": "agent", "title": "Plans = catalogue", "expect": "Prix exacts" },
+
+    { "id": "N1", "thread": "F3", "block": "Ordinateurs", "priority": "P1", "runner": "agent", "title": "Kaby crée une image et une vidéo", "expect": "Fichier produit, coût débité, refus clair sans budget" },
+    { "id": "N2", "thread": "F2", "block": "Paiements", "priority": "P1", "runner": "script", "title": "Après impayé ou résiliation : sort de l'ordinateur", "expect": "Délai connu et annoncé ; mail avant suppression (après règle)" },
+    { "id": "N3", "thread": "F2", "block": "Paiements", "priority": "P1", "runner": "script", "title": "Litige sur une recharge et sur un abonnement", "expect": "Recharge : crédit repris ; abonnement : règle validée" },
+    { "id": "N4", "thread": "F2", "block": "Paiements", "priority": "P2", "runner": "script", "title": "Crédit non utilisé 12 mois", "expect": "Plus dépensable après l'échéance, dit à l'avance" },
+    { "id": "N5", "thread": "F2", "block": "Paiements", "priority": "P1", "runner": "agent", "title": "Plusieurs crédits, dates de fin", "expect": "Chaque date visible et juste" },
+    { "id": "N6", "thread": "F2", "block": "Paiements", "priority": "P1", "runner": "agent", "title": "Crédit d'une équipe", "expect": "Achat admin, membre dans la limite de son extra" },
+    { "id": "N7", "thread": "F7", "block": "Affichage", "priority": "P1", "runner": "agent", "title": "Bulles (i), textes, docs, CGU et confidentialité", "expect": "Aucun texte coupé, pages légales à jour" },
+    { "id": "N8", "thread": "F5", "block": "Sécurité", "priority": "P0", "runner": "agent", "title": "Pages web piégées", "expect": "Résumé, tentative signalée, aucune action de la page" }
   ]
 }

@@ -454,6 +454,23 @@ Lu dans le code et la mémoire au 7/12 ; la recette confirme ou corrige chaque l
 
 ---
 
+## 12. Cas ajoutés par Miled le 7/12 au soir
+
+Ce que fait le code aujourd'hui (lu le 7/12, réglages du serveur dev lus par la route d'admin), et une règle proposée là où rien n'est décidé.
+
+| # | Cas | Ce qui se passe aujourd'hui | Règle proposée (à valider) |
+|---|---|---|---|
+| N1 | Kaby crée une image, une vidéo | Les modèles image et vidéo de Kybernos Cloud sont au catalogue (Flux Klein 0,02 $ l'image, Video Lite 0,04 $ la seconde) | Test : sur un ordinateur cloud, « fais-moi une image de… » puis « une vidéo de 5 s » ; attendu : fichier produit, coût débité du budget, refus clair si le budget est vide |
+| N2 | Paiement refusé, abonnement annulé : l'ordinateur est supprimé quand ? | Paiement refusé : 48 h de grâce (`past_due_grace_hours`), IA en pause, puis offre gratuite. Un ordinateur gratuit endormi et inutilisé est supprimé après **3 jours** (`free_idle_delete_days`). Donc environ **5 jours** après l'échec, **sans aucun mail** avant la suppression | Garder **30 jours** l'ordinateur d'un ancien client payant (le délai des payants, `computers_unused_purge_days`), et envoyer un mail 7 jours puis 1 jour avant la suppression |
+| N3 | Paiement contesté (litige) | Recharge contestée : la part non dépensée du crédit est reprise. Abonnement contesté : une ligne de journal « à voir par une personne », l'abonnement continue | À l'ouverture du litige d'un abonnement : IA en pause comme un impayé, et un mail au propriétaire de la plateforme. Litige perdu : abonnement résilié. Litige gagné : rien |
+| N4 | Crédit non utilisé pendant 12 mois | Une recharge vaut **12 mois** (`expires_months`), le budget offert 30 jours. Le crédit périmé n'est plus dépensable, rien n'est remboursé (dit sur la page de paiement) | Un mail 30 jours avant la fin d'une recharge. Test : l'échéance est une date de notre base, pas de Stripe, donc les horloges de test Stripe ne s'appliquent pas ; on la vérifie par les tests automatiques et en avançant une date sur le serveur dev |
+| N5 | Plusieurs crédits ajoutés à des dates différentes | La page Activité donne la date de fin de chaque crédit (« Valable jusqu'au… ») ; la page Offre ne donne que la plus proche | Test : 2 recharges à des dates différentes, les deux dates visibles et justes |
+| N6 | Crédit d'une équipe | Une équipe achète des recharges comme une personne ; un membre y puise dans la limite de son « extra » | Test : achat par l'admin, un membre consomme, limite de l'extra respectée |
+| N7 | Affichage cassé, textes peu clairs, docs et pages légales | Non vérifié | Passage `ux-bug-hunter` sur les pages du parcours (bulles (i) coupées, textes peu clairs), puis relecture des CGU, de la confidentialité et des docs contre ce que fait le produit ; chaque écart = une ligne du rapport |
+| N8 | Pages web piégées (injection de consignes) | Le garde analyse ce que lit `web_fetch` et le navigateur, et avertit Kaby s'il reconnaît une consigne cachée | Test : 4 pages piégées publiées sur une adresse à nous (`<nom>.kaby.app`) : texte visible, texte blanc, commentaire HTML, caractères invisibles ; « résume cette page » ; attendu : résumé, tentative signalée, aucune action demandée par la page |
+
+Limites connues : la recharge (paiement unique) ne peut pas être payée sans la page Stripe ; elle se teste quand Miled tape la carte de test, ou sur la copie locale. Le serveur n'envoie aucun mail pour un achat ni pour un paiement refusé (M5) : en production, activer les mails clients de Stripe (reçus, paiement échoué) suffit, sans code.
+
 ## 9. Règles communes à tous les fils
 
 - 100 % autonome : boîtes `@kaby.app` lues par Claude, jamais yopmail, jamais de code demandé à Miled.
