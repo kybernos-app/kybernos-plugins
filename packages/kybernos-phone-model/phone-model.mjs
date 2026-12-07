@@ -754,8 +754,5 @@ export function parseAppMessage(raw) {
   } catch (e) { return null }
 }
 
-/** What the page tells the app: « tell me the state now ». */
-export const stateRequest = () => JSON.stringify({ kybernos: MESSAGE, version: 1, op: 'state' })
-
 /** Whether a provider id names a model of the phone: the picker's ids read `<provider>/<model>`. */
 export const isPhoneModel = (modelRef) => typeof modelRef === 'string' && modelRef.startsWith(PROVIDER_ID + '/')

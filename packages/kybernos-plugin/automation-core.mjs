@@ -44,8 +44,6 @@ export const memoryTidyPrompt = () => [
   'If the ' + MEMORY_TIDY_TOOL + ' tool is not in your tool list, answer in one line that the memory tidy tool is not available on this computer, and stop.',
 ].join('\n')
 
-/** The two host tools of the weekly review (registered by packages/kybernos-memory). */
-export const REVIEW_TOOLS = ['self_review_collect', 'self_review_apply']
 /** Every Monday at 07:30, in the person's time zone. */
 export const KABY_REVIEW_CRON = '30 7 * * 1'
 export const KABY_REVIEW_NAMES = { en: 'Kaby\u2019s weekly review', fr: 'Bilan de la semaine de Kaby' }

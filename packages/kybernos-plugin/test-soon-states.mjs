@@ -14,7 +14,7 @@
  *  hint was the only one). It now says why, once.
  *
  *  Source-level on purpose: both surfaces need a server state to render, which no test harness here can fake today.
- *  The live check (a server without the routes) is quoted in campagne-recette-2026-10-30, not claimed by this file.
+ *  The live check (a server without the routes) is quoted in docs/archive/campagne-recette-2026-10-30, not claimed by this file.
  *
  *  Usage: node packages/kybernos-plugin/test-soon-states.mjs   (exit 0 = all pass) */
 import assert from 'node:assert/strict'

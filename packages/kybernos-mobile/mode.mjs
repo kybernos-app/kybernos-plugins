@@ -37,8 +37,6 @@ export const MODE_CLASS = 'kb-simple'
 export const MODE_ATTR = 'data-kb-mode'
 export const MODE_PREF_ATTR = 'data-kb-mode-pref'
 export const MODE_SOURCE_ATTR = 'data-kb-mode-source'
-/** Where the answer comes from, in the order of the rules above. */
-export const MODE_SOURCES = Object.freeze(['choice', 'shell', 'touch', 'default'])
 
 /** A choice as a word we keep, or null. The shell's word for Complete (« advanced ») is accepted. */
 export const cleanPref = (v) => {

@@ -1,0 +1,1031 @@
+    // ── onglet Skills de la fiche AI Team ─────────────────────────────────
+    // Même sélecteur que la fiche projet (maquette « Skills ») : recherche,
+    // « + Browse the repository », catalogue cochable. Cocher = ajouter la
+    // skill au bloc `skills:` du kyber.yml de l'équipe (host `kybers/save`,
+    // réécriture ciblée + .bak daté), décocher = retirer. État optimiste dans
+    // le STORE (leçon harnais : l'état cliquable doit rester testable et
+    // survivre aux re-rendus), clé = chemin du fichier. Sans effet React :
+    // le harnais peut monter ce composant seul via monter().
+    const TeamSkillsTab = (props) => {
+      const s = useStore()
+      const kyber = props.kyber
+      const tsqPair = React.useState('')
+      const tsq = tsqPair[0]
+      const setTsq = tsqPair[1]
+      if (kyber === null || kyber === undefined) return h('div', { className: 'kb9-empty' }, kbe('Reading the team…'))
+      const teamOverlay = (s.teamSkillsSel !== null && s.teamSkillsSel !== undefined && typeof s.teamSkillsSel === 'object') ? s.teamSkillsSel : {}
+      const teamErr = (typeof s.teamSkillsErr === 'string') ? s.teamSkillsErr : null
+      const teamBusy = (s.teamSkillsBusy === true)
+      const tpath = (typeof props.detailPath === 'string') ? props.detailPath : ''
+      const tNameOf = (k) => (typeof k.ui === 'object' && k.ui !== null && typeof k.ui.name === 'string' && k.ui.name.length > 0) ? k.ui.name : String(k.id)
+      const teamSel = ((tpath !== '' && teamOverlay[tpath] !== undefined && Array.isArray(teamOverlay[tpath]) === true)
+        ? teamOverlay[tpath]
+        : (Array.isArray(kyber.skillsDeclared) === true ? kyber.skillsDeclared : [])).filter((x) => typeof x === 'string')
+      const teamIsAttached = (rowKey) => teamSel.some((x) => x.toLowerCase() === rowKey)
+      const hitT = (hay) => { const qq = tsq.trim().toLowerCase(); return qq === '' || String(hay).toLowerCase().indexOf(qq) >= 0 }
+      const teamRows = []
+      {
+        const seenT = {}
+        const pushT = (rawName, where, kyberLabel) => {
+          const n = String(rawName === null || rawName === undefined ? '' : rawName).trim()
+          if (n.length === 0) return
+          const rowKey = n.toLowerCase()
+          if (seenT[rowKey] === true) return
+          seenT[rowKey] = true
+          if (hitT(n + ' ' + kyberLabel) === false) return
+          teamRows.push({ key: rowKey, name: n, where: where, kyber: kyberLabel, ghost: false, attached: teamIsAttached(rowKey) })
+        }
+        for (const root of (props.roots || [])) {
+          for (const k of (Array.isArray(root.kybers) === true ? root.kybers : [])) {
+            const label = tNameOf(k)
+            for (const s1 of (Array.isArray(k.skills) === true ? k.skills : [])) pushT(s1, kbe('skills folder', 'dossier de compétences'), label)
+            for (const s2 of (Array.isArray(k.skillsDeclared) === true ? k.skillsDeclared : [])) pushT(s2, kbe('team file', 'fichier d’équipe'), label)
+          }
+        }
+        for (const g of teamSel) {
+          const rowKey = g.trim().toLowerCase()
+          if (rowKey.length === 0 || seenT[rowKey] === true) continue
+          seenT[rowKey] = true
+          if (hitT(g) === false) continue
+          teamRows.push({ key: rowKey, name: g.trim(), where: null, kyber: null, ghost: true, attached: true })
+        }
+        // Comme la maquette : les rattachées d'abord, puis l'alphabétique.
+        teamRows.sort((a, b) => ((b.attached === true ? 1 : 0) - (a.attached === true ? 1 : 0)) || a.name.localeCompare(b.name))
+      }
+      const toggleTeamSkill = async (row) => {
+        if (tpath === '' || teamBusy === true) return
+        const cur = teamSel.slice()
+        const next = (cur.some((x) => x.toLowerCase() === row.key) === true)
+          ? cur.filter((x) => x.toLowerCase() !== row.key)
+          : cur.concat([row.name])
+        const overlayAfter = Object.assign({}, teamOverlay)
+        overlayAfter[tpath] = next
+        set({ teamSkillsErr: null, teamSkillsSel: overlayAfter, teamSkillsBusy: true })
+        try {
+          const res = await host.call('kybers/save', { path: tpath, skills: next })
+          if (res === null || res === undefined || res.ok !== true) {
+            const revert = Object.assign({}, teamOverlay)
+            if (cur.length > 0) revert[tpath] = cur
+            else delete revert[tpath]
+            set({ teamSkillsSel: revert, teamSkillsBusy: false, teamSkillsErr: (res !== null && res !== undefined && typeof res.error === 'string' && res.error.length > 0) ? res.error : kbe('unknown error') })
+          } else {
+            try { await load() } catch (e2) { /* resynchronisation best effort */ }
+            const overlayClear = Object.assign({}, teamOverlay)
+            delete overlayClear[tpath]
+            set({ teamSkillsSel: overlayClear, teamSkillsBusy: false })
+          }
+        } catch (e) {
+          const revert = Object.assign({}, teamOverlay)
+          if (cur.length > 0) revert[tpath] = cur
+          else delete revert[tpath]
+          set({ teamSkillsSel: revert, teamSkillsBusy: false, teamSkillsErr: errText(e) })
+        }
+      }
+      // Mockup v9: « Attached · n » (each with Remove), then « Add » (a search and the skills found, each with Add). The page head holds Browse the repository.
+      const icT = () => h('span', { className: 'ic', style: { width: '32px', height: '32px', borderRadius: '9px' } }, Icon('sparkles', 16))
+      const subT = (k) => (k.ghost === true ? kbt('kbui.skills.ghostteam') : (k.kyber + ' · ' + k.where))
+      const attachedT = teamRows.filter((r) => r.attached === true)
+      const freeT = teamRows.filter((r) => r.attached !== true)
+      return h('div', { 'data-kb': 'team-skills' },
+        (teamErr !== null ? h('div', { role: 'alert', className: 'banner bad', 'data-kb': 'team-skills-error' }, Icon('triangleAlert', 16), h('div', null, kbt('kbui.skills.savefail') + teamErr)) : null),
+        h('div', { className: 'c4' },
+          h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', { 'data-kb': 'team-skills-hint' }, kbe('Attached · {n}', 'Rattachées · {n}').replace('{n}', String(attachedT.length))))),
+          (attachedT.length === 0 ? h('p', { className: 'fine' }, kbe('No skill attached yet: add one below.', 'Aucune compétence rattachée : ajoute-en une ci-dessous.'))
+            : h('div', { className: 'list', 'data-kb': 'team-skills-list' }, attachedT.map((k) => h('div', { className: 'it', key: k.key, 'data-kb': 'team-skill-row', 'data-attached': '1' }, icT(),
+              h('span', { className: 'ttx' }, h('strong', null, k.name), h('span', { className: 'sub' }, subT(k))),
+              h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kb': 'team-skill-check', disabled: teamBusy, 'aria-label': kbe('Detach ') + k.name, onClick: () => { toggleTeamSkill(k) } }, kbe('Remove', 'Retirer'))))))),
+        h('div', { className: 'c4' },
+          h('div', { className: 'c4h' }, h('div', { className: 'grow' }, h('h3', null, kbe('Add', 'Ajouter')))),
+          h('div', { className: 'srch4' }, Icon('search', 14), h('input', { className: 'field', value: tsq, onChange: (e) => setTsq(e.target.value), placeholder: kbe('Search a skill', 'Chercher une compétence'), 'data-kb': 'team-skills-search' })),
+          (freeT.length === 0 ? h('p', { className: 'fine', 'data-kb': 'team-skills-emptynote', style: { marginTop: '8px' } }, tsq.trim() !== '' ? kbe('No skill matches this search.', 'Aucune compétence ne correspond.') : kbe('No other skill detected in the environment: install an AI agent team that declares one, or import one from the repository.', 'Aucune autre compétence détectée : installe une équipe qui en déclare une, ou importe-en une depuis le dépôt.'))
+            : h('div', { className: 'list', style: { marginTop: '8px' } }, freeT.map((k) => h('div', { className: 'it', key: k.key, 'data-kb': 'team-skill-row', 'data-attached': '0' }, icT(),
+              h('span', { className: 'ttx' }, h('strong', null, k.name), h('span', { className: 'sub' }, subT(k))),
+              h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'team-skill-check', disabled: teamBusy, 'aria-label': kbe('Attach ') + k.name, onClick: () => { toggleTeamSkill(k) } }, Icon('plus', 14), ' ' + kbe('Add', 'Ajouter'))))))))
+    }
+    const kbStyleOnce = (id, css) => {
+      try {
+        if (typeof document === 'undefined' || document === null) return
+        if (document.getElementById(id) !== null) return
+        const st = document.createElement('style')
+        st.id = id
+        st.textContent = css
+        const head = document.head !== null && document.head !== undefined ? document.head : document.documentElement
+        if (head !== null && head !== undefined) head.appendChild(st)
+      } catch (e) { /* feuille deja presente */ }
+    }
+    // ── masquage du compositeur de chat sur les vues Crew ────────────────────
+    // Le compositeur appartient à la coque de conversation (il reste visible sur
+    // Trajectory aussi). On le masque uniquement tant qu'une vue Crew est montée.
+    //
+    // Compact du composer — LEÇON DU PRÉCÉDENT RETOUR (commit 53685a1) : forcer
+    // `height:…!important` sur `[class*="composerStack"] button` écrasait aussi
+    // les chips tierces (kbs-chip, kbv-btn, pills d'usage) qui vivent dans le même
+    // conteneur → affichage natif cassé. Ici on ne touche QUE l'espacement vertical
+    // de la carte descendante directe de _root, JAMAIS un <button>, et SANS
+    // !important (la spécificité descendant-directe suffit). Validé au rendu live
+    // (test-composer-candidate.mjs) : carte 98→90 px, stack 128→120 px, et les
+    // 13 boutons/chips conservent leur taille exacte (0 effet de bord mesuré).
+    // Réordonnement du header de conversation : le bouton « Équipes » (kbtg-root) passe après les contrôles du moteur ; le menu « Outils du chat » (kbct-root) passe en
+    // TOUTE fin de la barre d'actions, à droite de l'appel (kbcl-hdr, order 99). Mesure du 29/09 : les boutons ne sont PAS des enfants directs de wSkVaW_headerActions
+    // (un seul wrapper DIV les contient) — donc pas de `>` : on cible kbtg/kbct à tout niveau, et on force le parent flex pour que `order` s'applique.
+    const KB_HEADER_ORDER_CSS =
+      '[class*="wSkVaW_headerActions"] [class*="kbtg-root"]{order:3}' +
+      '[class*="wSkVaW_headerActions"] [class*="kbct-root"]{order:100}' +
+      '[class*="wSkVaW_headerActions"] > div{display:flex;flex-direction:row;align-items:center;gap:inherit}'
+    try { kbStyleOnce('kb-header-order', KB_HEADER_ORDER_CSS) } catch (e) { /* DOM pas prêt */ }
+    // Masquage du pill « Kybernos » redondant dans le header de conversation
+    // (action à côté de « Agent Team », 🔗, Ⓝ) — cible exacte mesurée au DOM le
+    // 29/09 : span.SVAs4q_label dans wSkVaW_headerActions. Le logo de marque de
+    // la sidebar (hHd-Xa_brand) est DIFFERENT et reste visible : on ne touche
+    // qu'à ce label de header, pas au nom du produit. CSS ciblé, pas de patch moteur.
+    const KB_HIDE_HEADER_BRAND_CSS = '[class*="wSkVaW_headerActions"] [class*="SVAs4q_label"]{display:none!important}'
+    try { kbStyleOnce('kb-hide-header-brand', KB_HIDE_HEADER_BRAND_CSS) } catch (e) { /* DOM pas prêt */ }
+    const KB_COMPOSER_CSS = '[class*="composerStack"] [class*="_root"]>[class*="_card"]{gap:7px;padding-top:5px}'
+    // Compact composer CSS, injected at startup.
+    // kbStyleOnce est idempotent — un second appel avec la même clé ne fait rien.
+    try { kbStyleOnce('kb-composer-css', KB_COMPOSER_CSS) } catch (e) { /* DOM pas prêt */ }
+
+    // ── What is left of the Crew v2 styles: the tab, its journal and its graph are gone; these four classes are still drawn by the Agent Team panel ──
+    // (the panel's own sheet defines them too, and the two sheets merge: keep both until one of them is proved enough).
+    const KB2_CSS =
+      '.kb2-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0}' +
+      '.kb2-head{height:64px;flex-shrink:0;box-sizing:border-box;padding:0 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--dsw-alias-border-l1,#2E2C2A)}' +
+      '.kb2-title{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.kb2-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8E8A82;font-size:13px;padding:24px;text-align:center}'
+    // ── Onglet « Kybernos Crew v2 » (suite) : composant ───────────────────────
+    // La maquette (docs/plan-cablage-crew-v2.md) : 3 colonnes — exécutions
+    // (240 px) / canevas (flex) / journal + inspecteur (340 px).
+    // Les données viennent de la route host `kybers/calls` (deriveCalls) :
+    // nœuds {id,type,x,y,label,sub,st,io,g}, fils {from,to,kind}, événements
+    // {t,who,msg,mark}. Replay : 650 ms/pas (contrat maquette).
+    const KB2_POLL_MS = 3000
+    // ── push natif de fraîcheur (WP5) ────────────────────────────────────────
+    // La projection host `kybernos.calls` (wire client, registre natif
+    // sessionProjections) publie {rev} à chaque événement que deriveCalls plie.
+    // La sonde du composer dock (KbUsageProbe, seul contexte qui reçoit
+    // useProjection) republie ici par session ; les vues Crew s'y abonnent :
+    // un refresh par changement au lieu d'un polling 3 s. Tant qu'aucune
+    // valeur n'est arrivée (harnais sans registre, host non redémarré), le
+    // polling 3 s reste — dès que le push est prouvé vivant, il s'auto-coupe.
+    const kbRevStore = { bySid: {}, subs: [] }
+    const kbRevPublish = (sid, rev) => {
+      if (typeof sid !== 'string' || sid.length === 0) return
+      if (kbRevStore.bySid[sid] === rev) return
+      kbRevStore.bySid[sid] = rev
+      for (let i = 0; i < kbRevStore.subs.length; i += 1) { try { kbRevStore.subs[i](sid) } catch (e) { /* abonné mort */ } }
+    }
+    const kbRevSubscribe = (sid, fn) => {
+      kbRevStore.subs.push(fn)
+      return () => { const i = kbRevStore.subs.indexOf(fn); if (i >= 0) kbRevStore.subs.splice(i, 1) }
+    }
+    const kbRevLive = (sid) => (typeof kbRevStore.bySid[sid] === 'number')
+    const kbRevPushEffect = (sessionId, refresh) => {
+      // abonnement push + repli polling qui s'auto-coupe quand le push vit.
+      const off = kbRevSubscribe(sessionId, (sid2) => { if (sid2 === sessionId) refresh() })
+      const timer = setInterval(() => {
+        if (kbRevLive(sessionId) === true) { clearInterval(timer); return }
+        refresh()
+      }, KB2_POLL_MS)
+      return () => { clearInterval(timer); off() }
+    }
+    // Badges to-do « [Dev #n] » par convention de texte (v1, plan WP3) : la
+    // mention dans un libellé devient une puce mono or. v2 : clic → vue to-do.
+    const kbBadgeSpans = (texte) => {
+      const t = String(texte != null ? texte : '')
+      if (t.indexOf('[Dev #') < 0) return [t]
+      const morceaux = t.split(/(\[Dev #[0-9]+\])/i)
+      return morceaux.map((m, i) => (/^\[Dev #[0-9]+\]$/i.test(m) ? h('span', { key: String(i), className: 'kb-dev' }, m) : m)).filter((m) => m !== '')
+    }
+
+    // ── S2 : nœud de chat « team-call » (cartes d'équipe dans le flux) ──────
+    // Pattern natif `workflow-run` : une ConversationNodeDefinition replie les
+    // événements durables team/* en un nœud de chat par tâche du board (D1 :
+    // 1 appel = 1 cycle de tâche). La création porte revision 1 (mesuré au
+    // journal : create=1, claim=2, complete=3) : c'est le discriminateur
+    // start/update — un second « start » ferait thrower le moteur.
+    // ANCRAGE : mesuré au journal, team_task_create ouvre TOUJOURS son propre
+    // step (step/start à exactement 3 seqs du team/task de création) → ancrer
+    // au seq du step/start rend la carte au NIVEAU DU FLUX (visible), et
+    // l'ancrage ne peut pas sortir de la fenêtre sans la carte elle-même. Par
+    // contre ancrer au seq de création la niche DANS la bulle d'outil repliée
+    // (display:none, carte invisible — mesuré), et tout anchorSeq hors de
+    // l'intervalle du step fait silencieusement rejeter le nœud par le builder.
+    // Essai alternatif rejeté : toolview clé sur team_task_create (priority -1
+    // masque bien la DetailsRow native) — mais TOUS les corps de bulles
+    // d'outil sont repliés par défaut (mesuré : 20/20 bulles, 0 corps ouvert,
+    // contenu non monté) : la carte n'apparaîtrait qu'après dépliage manuel.
+    // Limite moteur documentée : les nœuds vivent dans la fenêtre d'assemblage
+    // (les cartes des cycles anciens disparaissent — popover et Crew v2
+    // couvrent l'historique).
+    // La carte enrichit ce noyau par la route host kybers/calls (crew, n°,
+    // état dérivé, mini-pipeline, gate) et cible l'appel dans l'onglet Crew v2.
+    const kbCrew2Focus = { sid: null, callId: null }
+    const kbCrew2FocusOn = (sid, callId) => { kbCrew2Focus.sid = sid; kbCrew2Focus.callId = callId }
+    const kbTeamCallDefinition = {
+      kind: 'team-call', target: 'chat',
+      match: (event) => {
+        if (event === null || typeof event !== 'object' || event.type !== 'team/task') return null
+        const d = (event.data !== null && typeof event.data === 'object') ? event.data : null
+        const t = (d !== null && d.task !== null && typeof d.task === 'object') ? d.task : null
+        if (t === null || typeof t.id !== 'string' || t.id.length === 0) return null
+        return { id: String(t.id), role: (t.revision === 1) ? 'start' : 'update' }
+      },
+      start: (context, match) => {
+        const t = match.event.data.task
+        return {
+          task: { id: String(t.id), subject: typeof t.subject === 'string' ? t.subject : '', status: typeof t.status === 'string' ? t.status : 'pending', scopes: Array.isArray(t.writeScopes) ? t.writeScopes.map((s) => String(s)) : [] },
+        }
+      },
+      update: (context, match) => {
+        const t = match.event.data.task
+        return {
+          ...context.state,
+          task: { id: String(t.id), subject: typeof t.subject === 'string' ? t.subject : context.state.task.subject, status: typeof t.status === 'string' ? t.status : context.state.task.status, scopes: Array.isArray(t.writeScopes) ? t.writeScopes.map((s) => String(s)) : context.state.task.scopes },
+        }
+      },
+      buildViewNode: (context) => {
+        if (context.start === undefined) return null
+        const s = context.state
+        const crew = (typeof s.task.subject === 'string') ? ((s.task.subject.match(/^\s*\[([a-z0-9][a-z0-9-]*)\]/i) || [])[1] || null) : null
+        const st = (s.task.status === 'completed') ? 'done' : ((s.task.status === 'in_progress') ? 'active' : (s.task.status === 'blocked' ? 'waiting' : 'pending'))
+        const loc = context.start.location
+        const stepSeq = (loc !== null && loc !== undefined && loc.kind === 'step' && loc.step !== null && loc.step !== undefined && loc.step.start !== null && loc.step.start !== undefined && typeof loc.step.start.seq === 'number') ? loc.step.start.seq : null
+        return {
+          key: context.key, kind: 'team-call', id: context.id, target: 'chat',
+          anchorSeq: (stepSeq !== null ? stepSeq : context.start.event.seq),
+          location: loc, visibility: 'visible',
+          data: { id: s.task.id, subject: s.task.subject, status: s.task.status, scopes: s.task.scopes, crew: crew, st: st },
+        }
+      },
+    }
+    const KbTeamCallCard = (props) => {
+      const node = (props !== null && props !== undefined) ? props.node : null
+      const sessionId = (props !== null && props !== undefined && typeof props.sessionId === 'string') ? props.sessionId : ''
+      const d = (node !== null && node.data !== null && typeof node.data === 'object') ? node.data : {}
+      const [env, setEnv] = React.useState(null)
+      React.useEffect(() => {
+        if (sessionId === '' || d.id == null) return undefined
+        let dead = false
+        const refresh = () => {
+          host.call('kybers/calls', { sessionId: sessionId }).then((res) => {
+            if (dead === true || res === null || res === undefined || res.ok !== true || Array.isArray(res.calls) !== true) return
+            const c = res.calls.find((x) => x.id === d.id) ?? null
+            if (dead === false) setEnv({ call: c, crews: Array.isArray(res.crews) ? res.crews : [] })
+          }, () => { if (dead === false) setEnv({ call: null, crews: [] }) })
+        }
+        refresh()
+        const stop = kbRevPushEffect(sessionId, refresh)
+        return () => { dead = true; stop() }
+      }, [sessionId, d.id])
+      const call = (env !== null && env !== undefined) ? env.call : null
+      const crews = (env !== null && env !== undefined && Array.isArray(env.crews)) ? env.crews : []
+      // The bracketed head of a subject (« [acme] Draft ») is a TEAM ID only when the host lists that team. Not every bracketed word is:
+      // a lot code (« [A1] Relire le contrat », « [L6-02] … ») used to be read as a team, which brought the phantom card back through
+      // that door — a card headed « A1 · call », no node, and a button that led nowhere.
+      const sujet = String(d.subject != null ? d.subject : '')
+      const tagM = sujet.match(/^\s*\[([a-z0-9][a-z0-9-]*)\]\s*/i)
+      const tag = (tagM !== null) ? String(tagM[1]) : null
+      const tagAsked = (tag !== null) ? tag : ((d.crew !== null && d.crew !== undefined && String(d.crew) !== '') ? String(d.crew) : null)
+      const tagKnown = (tagAsked !== null) && crews.some((x) => x !== null && x !== undefined && String(x.id) === tagAsked)
+      const crewId = (call !== null && call.team != null) ? call.team : (tagKnown ? tagAsked : null)
+      const crewNom = ((crews.find((x) => x.id === crewId) || {}).name) || String(crewId != null ? crewId : '?')
+      const st = (call !== null && call.st != null) ? call.st : d.st
+      const n = (call !== null && typeof call.n === 'number') ? call.n : null
+      const nodes = (call !== null && Array.isArray(call.nodes)) ? call.nodes : []
+      const short = (call !== null && typeof call.short === 'string') ? call.short : ''
+      // A bracketed head is stripped from the shown subject only when it really was the team of the call: an unknown code stays
+      // visible in the one-line row, since that row is the only place left to carry it.
+      const stripTag = (tag !== null) && (tagKnown || (call !== null && call.team != null))
+      const intro = stripTag ? sujet.replace(/^\s*\[[a-z0-9][a-z0-9-]*\]\s*/i, '') : sujet
+      const mono = crewNom.replace(/[^a-z0-9]/gi, '').slice(0, 2).toUpperCase()
+      // A task of the board that belongs to no team of ours (no [team] tag in its subject, no call the host knows) used to draw a card
+      // that read « ? · call », an empty line and a button that led nowhere. It is one line now: its state and its subject. While the
+      // host has not answered yet only the subject shows, so the card does not flash and then change.
+      if (crewId == null || crewId === '') {
+        const stKey = ['pending', 'active', 'waiting', 'done', 'rejected'].indexOf(String(st)) >= 0 ? String(st) : 'pending'
+        return h('div', { className: 'kbtc-wrap', 'data-kb': 'team-call-card', 'data-plain': '1' },
+          env === null
+            ? h('div', { className: 'kbtc-intro' }, kbBadgeSpans(intro))
+            : h('div', { className: 'kbtc-plain kbtc-b-' + stKey, 'data-st': stKey },
+              h('span', { className: 'kbtc-pdot' }),
+              h('span', { className: 'kbtc-pst' }, kbt('kbtc.st.' + stKey)),
+              intro !== '' ? h('span', { className: 'kbtc-ptxt', title: intro }, kbBadgeSpans(intro)) : null))
+      }
+      // Palette maquette §2 (ST + typeCol) : états et types de nœuds.
+      const STC = { done: '#7FC98A', active: '#E8B85C', waiting: '#B99CF0', rejected: '#E9A197', pending: '#6E6A63' }
+      const TYP = { trigger: ['#5B8DEF', '#1E2A44', '▶'], kyber: ['#C9A45C', '#3A3120', '⬡'], connector: ['#8FB8DE', '#1E2B36', '⇄'], agent: ['#6CC6BC', '#1E3A37', '●'], human: ['#B99CF0', '#2C2540', '◆'], end: ['#9C988F', '#2E2D2B', '■'] }
+      const voir = () => {
+        kbCrew2FocusOn(sessionId, d.id)
+        kbOpenCrewView(sessionId, 'workflows-v2')
+        kbClickViewTab(kbt('wv2.tab'))
+      }
+      return h('div', { className: 'kbtc-wrap', 'data-kb': 'team-call-card' },
+        h('div', { className: 'kbtc-intro' }, kbBadgeSpans(intro)),
+        h('div', { className: 'kbtc-card kbtc-b-' + String(st), 'data-st': String(st) },
+          h('span', { className: 'kbtc-mono' }, mono),
+          h('div', { className: 'kbtc-id' },
+            h('div', { className: 'kbtc-titre' }, crewNom, ' ', h('span', { className: 'kbtc-num' }, '· ' + kbt('kbtc.appel') + (n !== null ? ' #' + String(n) : '')), st === 'done' ? h('span', { className: 'kbtc-ok', title: kbt('kbtc.done') }, ' ✓') : null),
+            h('div', { className: 'kbtc-qui', title: short }, short !== '' ? kbBadgeSpans(short) : '—')),
+          h('div', { className: 'kbtc-mini' }, nodes.slice(0, 5).map((nd, i) => {
+            const ty = TYP[nd.type] !== undefined ? TYP[nd.type] : TYP.agent
+            const ns = (nd.st != null && STC[nd.st] !== undefined) ? nd.st : 'pending'
+            return h('span', { key: (nd.id != null ? String(nd.id) : String(i)), style: { display: 'flex', alignItems: 'center', flexGrow: i > 0 ? 1 : 0, flexShrink: 0 } },
+              i > 0 ? h('span', { style: { flexGrow: 1, height: 0, minWidth: '8px', margin: '0 5px', borderTop: '2px ' + (ns === 'pending' ? 'dashed #3E3C38' : 'solid ' + STC[ns]) } }) : null,
+              h('span', { className: 'kbtc-dot', title: String(nd.label != null ? nd.label : ''), style: { background: ty[1], color: ty[0], border: (ns === 'pending' ? '1.5px dashed #55524D' : '1.5px solid ' + STC[ns]) } }, ty[2]))
+          })),
+          h('button', { type: 'button', className: 'kbtc-voir', onClick: () => { voir() } }, kbt('kbtc.voir') + ' →')))
+    }
+    const KBTC_CSS =
+      '.kbtc-wrap{margin:10px 0;display:flex;flex-direction:column;gap:8px}' +
+      '.kbtc-intro{font-size:14px;line-height:1.5;color:var(--dsw-alias-label-secondary)}' +
+      '.kbtc-card{display:flex;align-items:center;gap:14px;padding:12px 14px;border-radius:12px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1)}' +
+      '.kbtc-plain{display:flex;align-items:center;gap:10px;min-width:0;padding:8px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);font-size:13px;color:var(--dsw-alias-label-secondary)}' +
+      '.kbtc-pdot{width:8px;height:8px;border-radius:50%;flex:0 0 auto;background:var(--dsw-alias-label-tertiary)}' +
+      '.kbtc-plain[data-st="active"] .kbtc-pdot{background:var(--dsw-alias-state-warn-primary)}' +
+      '.kbtc-plain[data-st="waiting"] .kbtc-pdot{background:var(--dsw-alias-brand-primary)}' +
+      '.kbtc-plain[data-st="done"] .kbtc-pdot{background:var(--dsw-alias-state-success-primary)}' +
+      '.kbtc-plain[data-st="rejected"] .kbtc-pdot{background:var(--dsw-alias-state-error-primary)}' +
+      '.kbtc-pst{flex:0 0 auto;font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary)}' +
+      '.kbtc-ptxt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}' +
+      '.kbtc-b-active{border-color:var(--dsw-alias-state-warn-primary)}' +
+      '.kbtc-b-waiting{border-color:var(--dsw-alias-brand-primary)}' +
+      '.kbtc-b-rejected{border-color:var(--dsw-alias-state-error-primary)}' +
+      '.kbtc-mono{width:32px;height:32px;flex-shrink:0;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,monospace;font-size:11px;font-weight:700;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-state-warn-primary)}' +
+      '.kbtc-id{width:210px;flex-shrink:0;min-width:0}' +
+      '.kbtc-titre{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      // Coche done (arbitrage A, critique vision 22/09 : bordure done 1.15:1
+      // quasi invisible — l'état se lit maintenant sur la coche, pas le liseré).
+      '.kbtc-ok{color:var(--dsw-alias-state-success-primary);font-weight:700;margin-left:2px}' +
+      '.kbtc-num{font-weight:400;color:var(--dsw-alias-label-tertiary)}' +
+      '.kbtc-qui{font-size:12px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
+      '.kbtc-mini{flex-grow:1;display:flex;align-items:center;min-width:0;overflow:hidden}' +
+      '.kbtc-dot{width:26px;height:26px;flex-shrink:0;box-sizing:border-box;border-radius:7px;display:flex;align-items:center;justify-content:center;font-family:ui-monospace,Menlo,monospace;font-size:10px;font-weight:700}' +
+      '.kbtc-voir{height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap;flex-shrink:0}' +
+      '.kbtc-voir:hover{border-color:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-state-warn-primary)}' +
+      '.kb-dev{display:inline-flex;align-items:center;height:18px;padding:0 6px;margin:0 2px;border-radius:5px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-state-warn-primary);font-size:11px;font-weight:700;font-family:ui-monospace,Menlo,monospace;vertical-align:middle;white-space:nowrap}'
+
+    const KybersMain = (props) => {
+      const s = useStore()
+      // The pages read the field's words at each draw (kbDomainTitle): a saved choice redraws them.
+      const domainTick = React.useState(0)[1]
+      React.useEffect(() => kbDomainOn(() => domainTick((n) => n + 1)), [])
+      // A business row that comes or goes (its plugin switched on or off) redraws the page area: a page whose row is gone is not left on screen.
+      React.useEffect(() => kbBizMenu.subscribe(() => domainTick((n) => n + 1)), [])
+      const us = (props !== null && props !== undefined) ? props.useSessions : null
+      const sidFromStore = (typeof us === 'function') ? us((st) => (st.ids && st.ids.length ? st.ids[0] : null)) : null
+      React.useEffect(() => {
+        if (typeof sidFromStore === 'string' && sidFromStore.length > 0 && sidFromStore !== kbSid) {
+          kbSid = sidFromStore
+          load(sidFromStore)
+        } else if (sidFromStore === null && state.data === null && state.loading === false) {
+          load()
+        }
+      }, [sidFromStore])
+      const inner = (() => {
+        // 'kybers' is the name Search everywhere gives the Agent Teams page (kybernos-search/sources.mjs): without it here a team result opened the old read-only panel below.
+        if (s.view === 'gallery' || s.view === 'marketplace' || s.view === 'kybers' || s.view === undefined) return h(TeamsHub, props)
+        if (s.view === 'kaby') return h(KbKabyAgentSheet, props)
+        if (s.view === 'spokesperson') return h(KbSpokesSheet, props)
+        if (s.view === 'artifacts') return h(ArtifactsPage, props)
+        if (s.view === 'pinned-app') return h(KbPinnedAppView, props)
+        if (s.view === 'skills') return h(KbSkillsView, props)
+        if (s.view === 'dashboards') return h(KbDashboardsView, props)
+        if (s.view === 'kyber') return h(KbKyberView, props)
+        if (s.view === 'connectors') return h(KbConnectorsView, props)
+        if (s.view === 'themes') return h(KbThemesGate, props)
+        if (s.view === 'documents') return h(KbDocumentsView, props)
+        if (s.view === 'tasks') return h(ScheduledTasksPage, props)
+        if (s.view === 'projects') return h(ProjectsHub, props)
+        if (s.view === 'project') return h(ProjectDetail, props)
+        if (s.view === 'teamedit' && typeof s.detailPath === 'string') return h(TeamEdit, props)
+        if ((s.view === 'teaminfo' || s.view === 'detail') && typeof s.detailPath === 'string') return h(KybersTeamInfo, props)
+        if (kbBizMenu.has(s.view)) return h(KbBusinessView, Object.assign({}, props, { id: s.view }))
+        return h(KybersPanel, props)
+      })()
+      return h(KbBoundary, null, inner)
+    }
+    // ── Sidebar Pinned Apps (client store, + modal, embedded canvas) ──────
+    const kbPinnedAppsState = { apps: [], loaded: false, listeners: new Set() }
+    const kbPinnedNotify = () => { for (const fn of kbPinnedAppsState.listeners) { try { fn(kbPinnedAppsState.apps) } catch (e) { /* listener error */ } } }
+    const kbPinnedSafeUrl = (raw) => {
+      try {
+        if (typeof raw !== 'string') return ''
+        const t = raw.trim()
+        if (t === '' || /[\u0000-\u001f\u007f]/.test(t)) return ''
+        if (t.startsWith('/')) return (t.startsWith('//') || t.startsWith('/\\')) ? '' : t
+        const u = new URL(t)
+        return (u.protocol === 'http:' || u.protocol === 'https:') ? u.href : ''
+      } catch (e) { return '' }
+    }
+    const kbPinnedDomainOf = (url) => {
+      try {
+        if (typeof url !== 'string' || url === '') return ''
+        if (url.startsWith('/kybernos/apps/')) return 'Kybernos'
+        if (url.startsWith('/')) return 'Creations'
+        return new URL(url).hostname
+      } catch (e) { return '' }
+    }
+    /** The glyph of a pinned row: an icon NAME ('globe', 'users'…) is drawn, never written out; an emoji is text; nothing gives the menu's globe. */
+    const kbPinnedIconOf = (app) => {
+      const raw = app !== null && typeof app === 'object' && typeof app.icon === 'string' ? app.icon.trim() : ''
+      if (raw === '') return Icon('kbGlobe', 15)
+      if (/^[A-Za-z][A-Za-z0-9-]*$/.test(raw)) { const own = Icon(raw === 'globe' ? 'kbGlobe' : raw, 16); if (own !== null) return own; kbLoadIconNodes(); return h(KbDynIcon, { name: raw, size: 16 }) }
+      return raw
+    }
+    /** The tint of a pinned row's icon: a #rrggbb the person chose, or '' (the menu's own colour). */
+    const kbPinnedColorOf = (app) => {
+      const raw = app !== null && typeof app === 'object' && typeof app.color === 'string' ? app.color.trim() : ''
+      return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : ''
+    }
+    // The « Icon and color » picker of a pinned app and of a workspace (like Claude Code's): the short set the menu draws until the person types, then every
+    // icon of the host (/icons, searched by name, search words and concepts like the other pickers); ten colours and a custom one.
+    const KB_PIN_COLORS = ['#6b7280', '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#6366f1', '#a855f7', '#ec4899']
+    const kbPinIconNames = () => Object.keys(LUCIDE).filter((n) => !/^kb[A-Z]/.test(n) && !/View$/.test(n))
+    let kbPinAllIcons = null
+    const kbPinLoadAll = (done) => {
+      if (kbPinAllIcons !== null || kbRemoteOk !== true) return
+      kbPinAllIcons = []
+      fetch(kbApiBase() + '/icons', { cache: 'force-cache' }).then((r) => (r.ok ? r.json() : null)).then((body) => {
+        kbPinAllIcons = body !== null && body !== undefined && Array.isArray(body.icons) ? body.icons : null
+        done()
+      }).catch(() => { kbPinAllIcons = null })
+    }
+    const KbPinIconPicker = (props) => {
+      const [q, setQ] = React.useState('')
+      const [, tick] = React.useState(0)
+      kbUseIconsRev()
+      const tags = kbUseIconTags()
+      const words = q.trim().toLowerCase()
+      const all = Array.isArray(kbPinAllIcons) && kbPinAllIcons.length > 0 ? kbPinAllIcons : kbPinIconNames()
+      const names = words === '' ? kbPinIconNames() : kbIconSearch(words, all, tags).slice(0, 300)
+      const typed = (v) => { setQ(v); if (v.trim() !== '') { kbLoadIconTags(); kbLoadIconNodes(); kbPinLoadAll(() => tick((n) => n + 1)) } }
+      const hex = kbHex(props.color)
+      return h('div', { className: 'kb-ipk', 'data-kb': 'pin-icon-picker' },
+        h('input', { className: 'kb-ipk-search', type: 'search', value: q, placeholder: kbe('Search all icons', 'Chercher parmi toutes les icônes'), 'aria-label': kbe('Search icons', 'Chercher une icône'), autoFocus: true, onChange: (e) => typed(e.target.value) }),
+        h('div', { className: 'kb-ipk-grid', role: 'listbox', 'aria-label': 'Icons' },
+          names.length === 0
+            ? h('span', { style: { gridColumn: '1 / -1', fontSize: '12px', opacity: 0.7, padding: '6px 2px' } }, kbe('No icon by that name.', 'Aucune icône de ce nom.'))
+            : names.map((n) => h('button', {
+              key: n, type: 'button', className: 'kb-ipk-ico' + (props.icon === n ? ' on' : ''), title: n, 'aria-label': n, 'aria-selected': props.icon === n,
+              style: props.color !== '' ? { color: props.color } : undefined,
+              onClick: () => props.onIcon(n)
+            }, h(KbDynIcon, { name: n, size: 16 })))),
+        h('div', { className: 'kb-ipk-sw', role: 'listbox', 'aria-label': 'Colors' },
+          KB_PIN_COLORS.map((c) => h('button', {
+            key: c, type: 'button', className: 'kb-ipk-dot' + (hex === c ? ' on' : ''), title: c, 'aria-label': 'Color ' + c, 'aria-selected': hex === c,
+            style: { background: c }, onClick: () => props.onColor(c)
+          })),
+          h('label', { className: 'kb-ipk-dot kb-ipk-custom' + (hex !== '' && KB_PIN_COLORS.indexOf(hex) < 0 ? ' on' : ''), title: kbt('kbui.custom'), 'data-kb': 'pin-icon-custom', style: hex !== '' && KB_PIN_COLORS.indexOf(hex) < 0 ? { background: hex } : undefined },
+            h('input', { type: 'color', 'aria-label': kbt('kbui.custom'), value: hex !== '' ? hex : KB_PIN_COLORS[0], onChange: (e) => props.onColor(e.target.value) })),
+          h('button', { type: 'button', className: 'kb-ipk-reset', 'data-kb': 'pin-icon-reset', onClick: props.onReset }, kbe('Reset icon and color', 'Réinitialiser')))) 
+    }
+    const kbPinnedUpdate = async (id, payload) => {
+      try {
+        const res = await fetch('/kybernos/pinned-apps/' + encodeURIComponent(id), {
+          method: 'PATCH',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+        const data = await res.json()
+        if (data && data.ok === true && Array.isArray(data.apps)) {
+          kbPinnedAppsState.apps = data.apps
+          kbPinnedAppsState.loaded = true
+          kbPinnedNotify()
+        }
+        return data
+      } catch (e) { return { ok: false, error: 'network_error' } }
+    }
+    const kbPinnedFetch = async () => {
+      try {
+        const res = await fetch('/kybernos/pinned-apps', { credentials: 'same-origin' })
+        if (!res.ok) return kbPinnedAppsState.apps
+        const data = await res.json()
+        if (data && data.ok === true && Array.isArray(data.apps)) {
+          kbPinnedAppsState.apps = data.apps
+          kbPinnedAppsState.loaded = true
+          kbPinnedNotify()
+        }
+      } catch (e) { /* offline or route unavailable */ }
+      return kbPinnedAppsState.apps
+    }
+    const kbPinnedAdd = async (payload) => {
+      try {
+        const res = await fetch('/kybernos/pinned-apps', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        })
+        const data = await res.json()
+        if (data && data.ok === true && Array.isArray(data.apps)) {
+          kbPinnedAppsState.apps = data.apps
+          kbPinnedAppsState.loaded = true
+          kbPinnedNotify()
+        }
+        return data
+      } catch (e) { return { ok: false, error: 'network_error' } }
+    }
+    const kbPinnedRemove = async (id) => {
+      try {
+        const res = await fetch('/kybernos/pinned-apps/' + encodeURIComponent(id), {
+          method: 'DELETE',
+          credentials: 'same-origin'
+        })
+        const data = await res.json()
+        if (data && data.ok === true && Array.isArray(data.apps)) {
+          kbPinnedAppsState.apps = data.apps
+          kbPinnedNotify()
+        }
+        return data
+      } catch (e) { return { ok: false, error: 'network_error' } }
+    }
+    const useKbPinnedApps = () => {
+      const [apps, setApps] = React.useState(() => kbPinnedAppsState.apps)
+      React.useEffect(() => {
+        const onUpdate = (next) => setApps(next.slice())
+        kbPinnedAppsState.listeners.add(onUpdate)
+        if (kbPinnedAppsState.loaded !== true) { void kbPinnedFetch() }
+        return () => { kbPinnedAppsState.listeners.delete(onUpdate) }
+      }, [])
+      return apps
+    }
+    // The stylesheet is a file of its own (pinned-apps.css, served by the host), linked once: it no longer weighs on client.js and its 4 MB cap.
+    const kbPinnedEnsureCss = () => {
+      try {
+        if (typeof document === 'undefined' || document.getElementById('kb-pinned-apps-css')) return
+        const link = document.createElement('link')
+        link.id = 'kb-pinned-apps-css'
+        link.rel = 'stylesheet'
+        link.href = '/kybernos-technique/pinned-apps.css'
+        document.head.appendChild(link)
+      } catch (e) { /* headless or no document */ }
+    }
+    const KbPinAppModal = (props) => {
+      try {
+        const edit = props.editApp !== undefined && props.editApp !== null ? props.editApp : null
+        const [tab, setTab] = React.useState('external')
+        const [title, setTitle] = React.useState(edit !== null ? edit.title : '')
+        const [url, setUrl] = React.useState(edit !== null ? edit.url : '')
+        const [err, setErr] = React.useState('')
+        const [busy, setBusy] = React.useState(false)
+        const [icon, setIcon] = React.useState(edit !== null && typeof edit.icon === 'string' ? edit.icon : '')
+        const [color, setColor] = React.useState(edit !== null ? kbPinnedColorOf(edit) : '')
+        const [pickerOpen, setPickerOpen] = React.useState(false)
+        const [cloudSites, setCloudSites] = React.useState(() => {
+          try {
+            const cached = typeof kbSites === 'object' && kbSites !== null ? kbSites.state().sites : []
+            return Array.isArray(cached) ? cached.filter((s) => s && s.state !== 'taken_down' && typeof s.slug === 'string') : []
+          } catch (e) { return [] }
+        })
+        const [cloudLoading, setCloudLoading] = React.useState(false)
+        const [artPreviews, setArtPreviews] = React.useState({})
+        React.useEffect(() => {
+          // The edit dialog lists the Cloud Computer's apps too (« Apps Kaby made »): it reads them as the Cloud Computer tab does.
+          if (tab !== 'cloud' && edit === null) return
+          let alive = true
+          setCloudLoading(true)
+          try {
+            fetch('/kybernos-cloud/sites', { credentials: 'same-origin' })
+              .then((r) => (r.ok ? r.json().catch(() => null) : null))
+              .then((j) => {
+                if (!alive) return
+                if (j && j.ok === true && Array.isArray(j.sites)) {
+                  setCloudSites(j.sites.filter((s) => s && s.state !== 'taken_down' && typeof s.slug === 'string'))
+                }
+                setCloudLoading(false)
+              })
+              .catch(() => { if (alive) setCloudLoading(false) })
+          } catch (e) {
+            if (alive) setCloudLoading(false)
+          }
+          return () => { alive = false }
+        }, [tab])
+        const htmlArts = Array.isArray(props.artifacts)
+          ? props.artifacts.filter((a) => a && typeof a.path === 'string' && /\.html?$/i.test(a.path)).slice(0, 20)
+          : []
+        React.useEffect(() => {
+          if (tab !== 'creation' || htmlArts.length === 0) return
+          let alive = true
+          htmlArts.forEach((a) => {
+            if (!a || !a.path) return
+            try {
+              fetch('/kybernos/art-raw?path=' + encodeURIComponent(a.path), { credentials: 'same-origin' })
+                .then((r) => (r.ok ? r.text() : ''))
+                .then((html) => {
+                  if (!alive || typeof html !== 'string' || html === '') return
+                  setArtPreviews((prev) => (prev[a.path] === html ? prev : Object.assign({}, prev, { [a.path]: html })))
+                })
+                .catch(() => {})
+            } catch (e) { /* ignore preview fetch errors */ }
+          })
+          return () => { alive = false }
+        }, [tab, htmlArts.map((a) => a.path).join('|')])
+        const artLabelOf = (a) => {
+          const rawPath = String((a && a.path) || '').replace(/\\/g, '/')
+          const parts = rawPath.split('/').filter(Boolean)
+          const file = (a && a.name) || parts[parts.length - 1] || 'Creation'
+          const stem = file.replace(/\.html?$/i, '') || file
+          const parent = parts.length >= 2 ? parts[parts.length - 2] : ''
+          if (/^index$/i.test(stem) && parent) {
+            return { title: parent, sub: parent + '/' + file }
+          }
+          return { title: stem, sub: parent ? parent + '/' + file : file }
+        }
+        const submit = async (override) => {
+          setErr('')
+          if (edit !== null) {
+            if (title.trim() === '') { setErr('Please enter a title.'); return }
+            if (!kbPinnedSafeUrl(url.trim())) { setErr('Enter a valid http://, https://, or /... URL.'); return }
+            setBusy(true)
+            const saved = await kbPinnedUpdate(edit.id, { title: title.trim(), url: url.trim(), icon, color })
+            setBusy(false)
+            if (saved && saved.ok === true) { props.onClose(); return }
+            setErr(saved && saved.error === 'duplicate_url' ? 'Another pinned app already uses this link.' : 'Could not save the changes.')
+            return
+          }
+          const payload = override || { title: title.trim(), url: url.trim(), source: tab }
+          if (!payload.title) { setErr('Please enter a title.'); return }
+          if (!kbPinnedSafeUrl(payload.url)) { setErr('Enter a valid http://, https://, or /... URL.'); return }
+          setBusy(true)
+          const res = await kbPinnedAdd(payload)
+          setBusy(false)
+          if (res && res.ok === true) {
+            if (typeof props.onPinned === 'function') props.onPinned(res.app)
+            props.onClose()
+          } else {
+            setErr('Could not pin app.')
+          }
+        }
+        const siteUrlOf = (s) => (typeof s.url === 'string' && s.url !== '' ? s.url : (s.slug ? 'https://' + s.slug + '.kaby.app' : ''))
+        const hostOf = (u) => { try { return new URL(u).hostname } catch (e) { return u } }
+        if (edit !== null) {
+          // « Edit pinned app »: the apps Kaby made on this instance are offered as a list (its Creations on this computer, its Cloud Computer
+          // sites, the apps that ship with Kybernos), so nobody has to type /kybernos/art-raw?path=… by hand; the address stays reachable folded.
+          const found = []
+          const seen = new Set()
+          const add = (item) => { if (item.url && !seen.has(item.url)) { seen.add(item.url); found.push(item) } }
+          add({ title: 'CRM', url: '/kybernos/apps/crm', where: 'Kybernos' })
+          htmlArts.forEach((a) => { const l = artLabelOf(a); add({ title: l.title, sub: l.sub, url: '/kybernos/art-raw?path=' + encodeURIComponent(a.path), where: 'This computer' }) })
+          cloudSites.forEach((cs) => {
+            const href = siteUrlOf(cs)
+            add({ title: (typeof cs.title === 'string' && cs.title.trim() !== '') ? cs.title.trim() : cs.slug, sub: hostOf(href), url: href, where: 'Cloud Computer' })
+          })
+          const pick = (item) => {
+            setErr('')
+            setUrl(item.url)
+            // The name follows the app picked, unless the person already typed another one.
+            if (title.trim() === '' || title.trim() === edit.title) setTitle(item.title)
+          }
+          const ico = icon !== '' ? kbPinnedIconOf({ icon }) : Icon('kbGlobe', 16)
+          return kbPortalDe(h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
+            h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Edit pinned app', 'data-kb': 'pin-edit' },
+              h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' } },
+                h('strong', { style: { fontSize: '15px' } }, 'Edit pinned app'),
+                h('button', { type: 'button', className: 'kb-pin-act', onClick: props.onClose, 'aria-label': 'Close' }, '✕')),
+              h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Icon and title'),
+              h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+                h('button', {
+                  type: 'button', className: 'kb-ipk-trigger', 'data-kb': 'pin-icon-trigger', title: 'Icon and color', 'aria-label': 'Icon and color',
+                  'aria-expanded': pickerOpen, style: color !== '' ? { color } : undefined, onClick: () => setPickerOpen(!pickerOpen)
+                }, ico),
+                h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, 'aria-label': 'Title', onChange: (e) => setTitle(e.target.value) })),
+              pickerOpen
+                ? h(KbPinIconPicker, {
+                  icon, color,
+                  onIcon: (n) => setIcon(n),
+                  onColor: (c) => setColor(c),
+                  onReset: () => { setIcon(''); setColor('') }
+                })
+                : null,
+              h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'App'),
+              h('div', { className: 'kb-pin-found', role: 'listbox', 'aria-label': 'Apps Kaby made', 'data-kb': 'pin-found' },
+                found.map((item) => h('button', {
+                  key: item.url, type: 'button', className: 'kb-pin-found-row' + (item.url === url.trim() ? ' on' : ''), role: 'option',
+                  'aria-selected': item.url === url.trim(), title: item.sub || item.url, onClick: () => pick(item)
+                },
+                h('span', { 'aria-hidden': 'true', style: { display: 'inline-flex', opacity: 0.8 } }, Icon(item.where === 'Cloud Computer' ? 'cloud' : item.where === 'Kybernos' ? 'kbApps' : 'monitor', 15)),
+                h('span', { className: 'kb-pin-found-name' }, item.title),
+                h('span', { className: 'kb-pin-found-where' }, item.where))),
+                cloudLoading ? h('span', { style: { fontSize: '11.5px', opacity: 0.7, padding: '4px 8px' } }, 'Looking for Cloud Computer apps…') : null),
+              h('details', { className: 'kb-pin-manual', open: url.trim() !== '' && !seen.has(url.trim()) },
+                h('summary', null, 'Or enter an address'),
+                h('div', { className: 'kb-pin-manual-body' },
+                  h('input', { className: 'kb-pin-field', type: 'url', value: url, 'aria-label': 'Address', placeholder: 'https://example.com', onChange: (e) => setUrl(e.target.value) }))),
+              err !== '' ? h('div', { style: { color: 'var(--kb-danger, currentColor)', fontSize: '12px', margin: '6px 0' } }, err) : null,
+              h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '10px' } },
+                h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
+                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, 'data-kb': 'pin-edit-save', onClick: () => { void submit() } }, 'Save')))))
+        }
+        // Drawn in the body of the page (kbPortalDe): the button sits in the sidebar, and in a narrow window that column carries a CSS transform, which would make it the
+        // containing block of this `position: fixed` veil and squeeze the dialog into the 56 px rail.
+        return kbPortalDe(h('div', { className: 'kb-pin-modal-bg', onClick: (e) => { if (e.target === e.currentTarget) props.onClose() } },
+          h('div', { className: 'kb-pin-modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Add app' },
+            h('div', { style: { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } },
+              h('strong', { style: { fontSize: '15px' } }, 'Pin an app to sidebar'),
+              h('button', { type: 'button', className: 'kb-pin-act', onClick: props.onClose, 'aria-label': 'Close' }, '✕')),
+            h('div', { className: 'kb-pin-tabs' },
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'creation' ? ' active' : ''), onClick: () => { setTab('creation'); setErr('') } }, 'Creations'),
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'cloud' ? ' active' : ''), onClick: () => { setTab('cloud'); setErr('') } }, 'Cloud Computer'),
+              h('button', { type: 'button', className: 'kb-pin-tab' + (tab === 'external' ? ' active' : ''), onClick: () => { setTab('external'); setErr('') } }, 'External URL')),
+            tab === 'creation'
+              ? (htmlArts.length > 0
+                ? h('div', { className: 'kb-pin-grid' },
+                  htmlArts.map((a) => {
+                    const labelInfo = artLabelOf(a)
+                    const rawUrl = '/kybernos/art-raw?path=' + encodeURIComponent(a.path)
+                    const previewHtml = artPreviews[a.path]
+                    return h('button', {
+                      key: a.path, type: 'button', className: 'kb-pin-card',
+                      disabled: busy,
+                      title: labelInfo.sub,
+                      onClick: () => { void submit({ title: labelInfo.title, url: rawUrl, source: 'creation' }) }
+                    },
+                    h('div', { className: 'kb-pin-card-thumb', 'aria-hidden': 'true' },
+                      typeof previewHtml === 'string' && previewHtml !== ''
+                        ? h('iframe', {
+                          className: 'kb-pin-thumb-frame',
+                          srcDoc: previewHtml,
+                          sandbox: 'allow-scripts',
+                          tabIndex: -1,
+                          loading: 'lazy',
+                          title: labelInfo.title
+                        })
+                        : h('span', { className: 'kb-pin-card-badge' }, Icon('globe', 15))),
+                    h('div', { className: 'kb-pin-card-body' },
+                      h('span', { className: 'kb-pin-card-name' }, labelInfo.title),
+                      h('span', { className: 'kb-pin-card-sub' }, labelInfo.sub)))
+                  }))
+                : h('p', { style: { fontSize: '13px', opacity: 0.75, margin: '8px 0' } }, 'No HTML creations found yet. Enter a relative /... URL or switch tabs.'))
+              : tab === 'cloud'
+                ? h('div', null,
+                  cloudSites.length > 0
+                    ? h('div', { className: 'kb-pin-grid' },
+                      cloudSites.map((s) => {
+                        const href = siteUrlOf(s)
+                        const host = hostOf(href)
+                        const label = (typeof s.title === 'string' && s.title.trim() !== '') ? s.title.trim() : s.slug
+                        return h('button', {
+                          key: s.slug, type: 'button', className: 'kb-pin-card',
+                          disabled: busy,
+                          title: label + ' — ' + href,
+                          onClick: () => { void submit({ title: label, url: href, source: 'cloud' }) }
+                        },
+                        h('div', { className: 'kb-pin-card-thumb', 'aria-hidden': 'true' },
+                          href
+                            ? h('iframe', {
+                              className: 'kb-pin-thumb-frame',
+                              src: href,
+                              sandbox: 'allow-scripts allow-same-origin',
+                              tabIndex: -1,
+                              loading: 'lazy',
+                              title: label
+                            })
+                            : h('span', { className: 'kb-pin-card-badge' }, Icon('globe', 15)),
+                          h('span', { className: 'kb-pin-card-status' },
+                            h('span', { className: 'kb-pin-card-dot' }),
+                            'Live')),
+                        h('div', { className: 'kb-pin-card-body' },
+                          h('span', { className: 'kb-pin-card-name' }, label),
+                          h('span', { className: 'kb-pin-card-sub' }, host)))
+                      }))
+                    : h('p', { style: { fontSize: '13px', opacity: 0.75, margin: '8px 0' } },
+                      cloudLoading ? 'Loading Cloud Computer apps…' : 'No published Cloud Computer apps found yet.'),
+                  h('details', { className: 'kb-pin-manual', open: cloudSites.length === 0 && !cloudLoading },
+                    h('summary', null, 'Or enter a URL manually'),
+                    h('div', { className: 'kb-pin-manual-body' },
+                      h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Title'),
+                      h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, placeholder: 'My Cloud App', onChange: (e) => setTitle(e.target.value) }),
+                      h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Cloud Computer URL'),
+                      h('input', { className: 'kb-pin-field', type: 'url', value: url, placeholder: 'https://my-app.kaby.app', onChange: (e) => setUrl(e.target.value) }),
+                      h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '4px' } },
+                        h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
+                        h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, 'Pin app')))))
+                : h('div', null,
+                  h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'Title'),
+                  h('input', { className: 'kb-pin-field', type: 'text', maxLength: 80, value: title, placeholder: 'Linear, Notion, Dashboard…', onChange: (e) => setTitle(e.target.value) }),
+                  h('label', { style: { fontSize: '12px', opacity: 0.8 } }, 'URL (https://...)'),
+                  h('input', { className: 'kb-pin-field', type: 'url', value: url, placeholder: 'https://example.com', onChange: (e) => setUrl(e.target.value) })),
+            err !== '' ? h('div', { style: { color: 'var(--kb-danger, currentColor)', fontSize: '12px', marginBottom: '8px' } }, err) : null,
+            tab === 'external'
+              ? h('div', { style: { display: 'flex', justifyContent: 'flex-end', gap: '8px', marginTop: '6px' } },
+                h('button', { type: 'button', className: 'kb-pin-tab', style: { flex: 'none' }, onClick: props.onClose }, 'Cancel'),
+                h('button', { type: 'button', className: 'kb-pin-tab active', style: { flex: 'none' }, disabled: busy, onClick: () => { void submit() } }, 'Pin app'))
+              : null)))
+      } catch (e) { return null }
+    }
+    const KbPinnedAppsBlock = (props) => {
+      try {
+        kbPinnedEnsureCss()
+        const apps = useKbPinnedApps()
+        const [modalOpen, setModalOpen] = React.useState(false)
+        const [editing, setEditing] = React.useState(null)
+        return h('div', { className: 'kb-pin-list', 'data-kb': 'pinned-apps' },
+          apps.map((app) => {
+            const active = props.shown === 'pinned-app' && props.pinnedAppId === app.id
+            const safeUrl = kbPinnedSafeUrl(app.url)
+            if (!safeUrl) return null
+            return h('div', {
+              key: app.id,
+              className: 'kb-pin-row' + (active ? ' active' : ''),
+              role: 'button',
+              tabIndex: 0,
+              'data-kb': 'pinned-app-row',
+              title: app.title + ' — ' + safeUrl,
+              onClick: () => props.openPage({ view: 'pinned-app', pinnedAppId: app.id }),
+              onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
+            },
+            h('span', { 'aria-hidden': 'true', className: 'kb-pin-ico', style: kbPinnedColorOf(app) !== '' ? { color: kbPinnedColorOf(app) } : undefined }, kbPinnedIconOf(app)),
+            h('span', { className: 'kb-pin-title' }, app.title),
+            h('span', { className: 'kb-pin-acts' },
+              h('button', {
+                type: 'button', className: 'kb-pin-act', title: 'Edit', 'aria-label': 'Edit', 'data-kb': 'pinned-app-edit',
+                onClick: (e) => { e.stopPropagation(); setEditing(app) }
+              }, Icon('pencil', 12)),
+              h('button', {
+                type: 'button', className: 'kb-pin-act', title: 'Open in new tab', 'aria-label': 'Open in new tab',
+                onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
+              }, '↗'),
+              h('button', {
+                type: 'button', className: 'kb-pin-act', title: 'Unpin', 'aria-label': 'Unpin',
+                onClick: (e) => { e.stopPropagation(); void kbPinnedRemove(app.id) }
+              }, '×')))
+          }),
+          h('button', {
+            type: 'button', className: 'kb-pin-add', 'data-kb': 'pinned-app-add',
+            title: 'Add app',
+            onClick: () => setModalOpen(true)
+          },
+          h('span', { 'aria-hidden': 'true' }, Icon('plus', 14)),
+          h('span', null, 'Add app')),
+          modalOpen === true
+            ? h(KbPinAppModal, {
+              artifacts: props.artifacts,
+              onClose: () => setModalOpen(false),
+              onPinned: (app) => { if (app && app.id) props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) }
+            })
+            : null,
+          editing !== null
+            ? h(KbPinAppModal, { editApp: editing, artifacts: props.artifacts, onClose: () => setEditing(null) })
+            : null)
+      } catch (e) { return null }
+    }
+    const KbPinnedAppView = () => {
+      try {
+        kbPinnedEnsureCss()
+        const apps = useKbPinnedApps()
+        const [reloadKey, setReloadKey] = React.useState(0)
+        const [localHtml, setLocalHtml] = React.useState(null)
+        const [loadErr, setLoadErr] = React.useState('')
+        const frameRef = React.useRef(null)
+        const app = apps.find((a) => a.id === state.pinnedAppId) || null
+        const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
+        const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
+        React.useEffect(() => {
+          if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
+          let alive = true
+          setLocalHtml(null); setLoadErr('')
+          fetch(safeUrl, { credentials: 'same-origin' })
+            .then((r) => { if (!r.ok) throw new Error('HTTP ' + String(r.status)); return r.text() })
+            .then((txt) => { if (alive) setLocalHtml(txt) })
+            .catch((e) => { if (alive) setLoadErr(String(e && e.message ? e.message : 'Failed to load')) })
+          return () => { alive = false }
+        }, [isLocalRaw, safeUrl, reloadKey])
+        React.useEffect(() => {
+          const onMsg = (ev) => {
+            try {
+              const win = frameRef.current && frameRef.current.contentWindow
+              if (!win || ev.source !== win) return
+              const msg = ev.data
+              if (!msg || typeof msg !== 'object' || msg.type !== 'kb-crm-req') return
+              const reqId = msg.reqId
+              const action = String(msg.action || '')
+              const payload = msg.payload && typeof msg.payload === 'object' ? msg.payload : {}
+              const reply = (ok, data, error) => {
+                try { win.postMessage({ type: 'kb-crm-res', reqId, ok, data, error }, '*') } catch (e2) { /* frame closed */ }
+              }
+              let url = ''
+              let method = 'GET'
+              let body = null
+              if (action === 'crm:load') {
+                url = '/kybernos/crm/data'; method = 'GET'
+              } else if (action === 'crm:saveContact') {
+                if (payload.id && payload._isNew !== true) {
+                  url = '/kybernos/crm/contacts/' + encodeURIComponent(String(payload.id)); method = 'PATCH'; body = payload
+                } else {
+                  url = '/kybernos/crm/contacts'; method = 'POST'; body = payload
+                }
+              } else if (action === 'crm:deleteContact') {
+                url = '/kybernos/crm/contacts/' + encodeURIComponent(String(payload.id || '')); method = 'DELETE'
+              } else if (action === 'crm:saveCompany') {
+                if (payload.id && payload._isNew !== true) {
+                  url = '/kybernos/crm/companies/' + encodeURIComponent(String(payload.id)); method = 'PATCH'; body = payload
+                } else {
+                  url = '/kybernos/crm/companies'; method = 'POST'; body = payload
+                }
+              } else if (action === 'crm:addActivity') {
+                url = '/kybernos/crm/activities'; method = 'POST'; body = payload
+              } else if (action === 'crm:markActivity') {
+                url = '/kybernos/crm/activities/' + encodeURIComponent(String(payload.id || '')); method = 'PATCH'; body = payload
+              } else if (action === 'crm:syncAssets') {
+                url = '/kybernos/crm/sync-assets'; method = 'POST'; body = payload
+              } else if (action === 'crm:journal') {
+                const qs = new URLSearchParams()
+                for (const k of ['limit', 'offset', 'kind', 'entityId', 'author']) {
+                  if (typeof payload[k] === 'string' || typeof payload[k] === 'number') qs.set(k, String(payload[k]))
+                }
+                url = '/kybernos/crm/journal' + (qs.toString() ? '?' + qs.toString() : ''); method = 'GET'
+              } else if (action === 'crm:undo') {
+                url = '/kybernos/crm/journal/' + encodeURIComponent(String(payload.id || '')) + '/undo'; method = 'POST'; body = {}
+              } else if (action === 'crm:getRecording') {
+                url = '/kybernos/crm/recording/' + encodeURIComponent(String(payload.eventId || '')) + '?format=json'; method = 'GET'
+              } else {
+                reply(false, null, 'unknown_action')
+                return
+              }
+              const init = { method, credentials: 'same-origin', headers: { accept: 'application/json' } }
+              if (body !== null) {
+                init.headers['content-type'] = 'application/json'
+                init.body = JSON.stringify(body)
+              }
+              fetch(url, init)
+                .then((r) => r.json().catch(() => ({ ok: false, error: 'bad_json' })).then((j) => ({ ok: r.ok && j && j.ok !== false, data: j, status: r.status })))
+                .then((out) => reply(out.ok, out.data, out.ok ? null : (out.data && out.data.error) || ('http_' + String(out.status))))
+                .catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
+            } catch (e) { /* never break host UI */ }
+          }
+          window.addEventListener('message', onMsg)
+          return () => window.removeEventListener('message', onMsg)
+        }, [])
+        if (!app || !safeUrl) {
+          return h('div', { style: { padding: '32px', opacity: 0.75, fontSize: '14px' } }, 'Pinned app not found.')
+        }
+        const domain = kbPinnedDomainOf(safeUrl)
+        const openLocalInNewTab = () => {
+          try {
+            if (localHtml === null) return
+            const blob = new Blob([localHtml], { type: 'text/html;charset=utf-8' })
+            const blobUrl = URL.createObjectURL(blob)
+            window.open(blobUrl, '_blank', 'noopener,noreferrer')
+            setTimeout(() => { try { URL.revokeObjectURL(blobUrl) } catch (e2) { /* already revoked */ } }, 60000)
+          } catch (e) { /* ignore popup errors */ }
+        }
+        return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
+          h('div', { className: 'kb-pin-topbar' },
+            h('div', { className: 'kb-pin-topbar-left' },
+              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, app.icon || Icon('globe', 14)),
+              h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
+              domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
+            h('div', { className: 'kb-pin-topbar-right' },
+              h('button', {
+                type: 'button',
+                className: 'kb-pin-topbtn',
+                'data-kb': 'pinned-app-reload',
+                title: 'Reload',
+                'aria-label': 'Reload',
+                onClick: () => setReloadKey((k) => k + 1)
+              }, 'Reload'),
+              isLocalRaw
+                ? h('button', {
+                  type: 'button',
+                  className: 'kb-pin-topbtn',
+                  'data-kb': 'pinned-app-open',
+                  disabled: localHtml === null,
+                  onClick: openLocalInNewTab
+                }, 'Open in new tab ↗')
+                : h('a', {
+                  href: safeUrl,
+                  target: '_blank',
+                  rel: 'noopener noreferrer',
+                  className: 'kb-pin-topbtn',
+                  'data-kb': 'pinned-app-open'
+                }, 'Open in new tab ↗'),
+              h('button', {
+                type: 'button',
+                className: 'kb-pin-topbtn',
+                'data-kb': 'pinned-app-unpin',
+                onClick: () => { void kbPinnedRemove(app.id); set({ view: 'artifacts', pinnedAppId: null }) }
+              }, 'Unpin'))),
+          isLocalRaw
+            ? (loadErr
+              ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, 'Could not load creation preview: ' + loadErr)
+              : localHtml === null
+                ? h('div', { style: { padding: '24px', opacity: 0.65, fontSize: '13.5px' } }, 'Loading preview…')
+                : h('iframe', {
+                  ref: frameRef,
+                  key: app.id + ':' + String(reloadKey),
+                  className: 'kb-pin-frame',
+                  srcDoc: localHtml,
+                  title: app.title,
+                  sandbox: 'allow-scripts allow-forms allow-popups'
+                }))
+            : h('iframe', {
+              ref: frameRef,
+              key: app.id + ':' + String(reloadKey),
+              className: 'kb-pin-frame',
+              src: safeUrl,
+              title: app.title,
+              sandbox: 'allow-scripts allow-same-origin allow-forms allow-popups'
+            }))
+      } catch (e) { return null }
+    }

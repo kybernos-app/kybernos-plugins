@@ -16,8 +16,6 @@ import { compareVersions as comparerVersions } from './version.mjs'
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const SCHEMA_FILE = join(HERE, 'plugin.schema.json')
 const SCHEMA = JSON.parse(readFileSync(SCHEMA_FILE, 'utf8'))
-/** Namespaces nobody may claim by themselves: `kybernos` is ours, `dsh` is the engine's, `local` is a folder on the person's machine. */
-export const RESERVED_NAMESPACES = ['kybernos', 'dsh', 'local']
 
 /** `kybernos-plugin` → `kybernos/core`, `kybernos-hub` → `kybernos/hub`, `dsh-mermaid` → `kybernos/dsh-mermaid` (contract, 4.3). */
 export function firstPartyId (dir) {
