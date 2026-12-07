@@ -68,11 +68,27 @@ const modalities = (...c) => {
   return undefined
 }
 
+/** A price the listing gives as zero: the number 0 or a string that reads as 0 ("0", "0.0"). Anything else (absent, "-1", "0.000002") is not. Pure. */
+const zero = (v) => (typeof v === 'number' && v === 0) || (typeof v === 'string' && v.trim() !== '' && Number(v) === 0)
+/**
+ * Does the listing say this model costs nothing? Three ways a provider says so, all read as given and never guessed: a `:free`
+ * suffix on the id (OpenRouter, UnoRouter), an `is_free: true` flag, or a `pricing` whose prompt and completion are both zero
+ * (OpenRouter lists a few free models without the suffix), or a top-level `input_price` and `output_price` both zero (Requesty). A provider whose free tier covers every model says nothing here:
+ * the page knows that rule from its own catalogue. Pure.
+ */
+export const freeOf = (id, e) => {
+  if (typeof id === 'string' && /:free$/i.test(id)) return true
+  if (isObj(e) && e.is_free === true) return true
+  if (isObj(e) && zero(e.input_price) && zero(e.output_price)) return true
+  const p = isObj(e) ? e.pricing : undefined
+  return isObj(p) && zero(p.prompt) && zero(p.completion)
+}
+
 /**
  * The models of one listing reply, in endpoint order: the standard `data` array wins over an enriched `models` map (whose property
  * keys are the ids the endpoint accepts). An entry with no usable id is skipped, a duplicate keeps its first. `null` when the reply
  * is neither shape (the endpoint has no model list to read). Pure.
- * @returns {Array<{id:string,name:string,contextWindow?:number,maxTokens?:number,inputModalities?:string[]}>|null}
+ * @returns {Array<{id:string,name:string,contextWindow?:number,maxTokens?:number,inputModalities?:string[],free?:true}>|null}
  */
 export const readListing = (body) => {
   if (!isObj(body)) return null
@@ -94,6 +110,7 @@ export const readListing = (body) => {
     if (contextWindow !== undefined) one.contextWindow = contextWindow
     if (maxTokens !== undefined) one.maxTokens = maxTokens
     if (input !== undefined) one.inputModalities = input
+    if (freeOf(id, e)) one.free = true
     out.push(one)
     if (out.length >= MAX_MODELS) break
   }

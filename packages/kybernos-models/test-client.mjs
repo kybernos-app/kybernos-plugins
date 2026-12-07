@@ -557,6 +557,25 @@ console.log('\n── DeepSeek: the two adapters outside llm-pi-ai, edited here 
   ok('no colour hard-coded in the DeepSeek styles', !/\.kbpv-ds[a-z-]*\{[^}']*#[0-9a-fA-F]{3,8}\b/.test(src))
 }
 
+console.log('\n── Free with your own key (KB_FREE_KEYS) ──')
+{
+  const bl = (name) => { const i = src.indexOf('// ' + name + '-BEGIN'); const j = src.indexOf('// ' + name + '-END'); return src.slice(i, j) }
+  const fk = new Function(bl('KB-FK-PURE') + '\nreturn { KB_FREE_KEYS, kbFreePick, kbFreeRows, kbFreeProof }')()
+  const list = [{ id: 'a:free', free: true }, { id: 'b' }, { id: 'glm-4-flash' }, null, { id: 'c', free: true }]
+  ok('the « flag » rule keeps what the listing marks free, in order', fk.kbFreePick('flag', list).map((c) => c.id).join() === 'a:free,c')
+  ok('the « all » rule keeps every listed model, a RegExp the ids it matches', fk.kbFreePick('all', list).length === 4 && fk.kbFreePick(/flash/, list).map((c) => c.id).join() === 'glm-4-flash')
+  ok('at most 40 free models by default', fk.kbFreePick('all', Array.from({ length: 90 }, (_, i) => ({ id: 'm' + i }))).length === 40)
+  ok('the route keeps its own rows first, a free model it already has is not doubled',
+    fk.kbFreeRows([{ id: 'mine' }, { id: 'a:free', name: 'kept' }], [{ id: 'a:free' }, { id: 'c' }]).map((r) => r.id + (r.name || '')).join() === 'mine,a:freekept,c')
+  ok('every free provider has an https address, a key page and a rule', fk.KB_FREE_KEYS.length >= 2 && fk.KB_FREE_KEYS.every((e) => /^https:\/\//.test(e.url) && /^https:\/\//.test(e.cle) && (e.regle === 'flag' || e.regle === 'all' || e.regle instanceof RegExp) && /_API_KEY$/.test(e.env)))
+  ok('every free provider has its quota and note in both languages', fk.KB_FREE_KEYS.every((e) => ['quota', 'note'].every((w) => new RegExp("'kb\\.fk\\." + e.id.replace(/[-.]/g, '\\$&') + '\\.' + w + "': \\{ kybernos: '[^']+', en: '[^']+' \\}").test(src))))
+  ok('the proof: it answered, the key is refused (401/403), the quota is out (429), no protocol answered, or cannot tell',
+    fk.kbFreeProof({ ok: true }) === 'ok' && fk.kbFreeProof({ ok: false, error: 'refused', status: 401 }) === 'key' && fk.kbFreeProof({ ok: false, error: 'refused', status: 500 }) === 'unknown'
+    && fk.kbFreeProof({ ok: false, error: 'rate-limited' }) === 'busy' && fk.kbFreeProof({ ok: false, error: 'unknown-protocol' }) === 'fail' && fk.kbFreeProof(null) === 'unknown')
+  ok('the live candidates keep the free mark', /if \(c\.free === true\) one\.free = true/.test(src))
+  ok('no colour hard-coded in the free-key styles', !/\.kbfk[a-z-]*\{[^}']*#[0-9a-fA-F]{3,8}\b/.test(src))
+}
+
 console.log('\n── Fetch available models (the engine lists what a provider serves; the user ticks) ──')
 {
   const bl = (name) => { const i = src.indexOf('// ' + name + '-BEGIN'); const j = src.indexOf('// ' + name + '-END'); return src.slice(i, j) }
