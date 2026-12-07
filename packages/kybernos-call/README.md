@@ -70,8 +70,9 @@ once if it stops working.
 ## First call
 
 1. Click the phone in the chat header (open « Show chat tools » first if the header is folded; the arrow beside it is for the video call and the call settings). On a machine with nothing set up the panel says so and opens Settings › Audio & Video Calls: the Overview lists what is missing, each with a "Set up" button.
-   By hand, the same things are in Settings › Audio & Video Calls › Providers: the LiveKit address, key and secret (a free LiveKit Cloud project is
-   enough), and the Groq key (listening). Each has a **Test** button. Keys are written to `kybernos/livekit.env` (private file) and are
+   By hand, every key is in Settings › AI provider and models › **Your keys** (since 2026-12-07; this bundle draws that tab through
+   `window.__KB_CALL_KEYS__`): the LiveKit address, key and secret (a free LiveKit Cloud project is enough), the Groq key (listening), the
+   ElevenLabs and LiveAvatar keys. Each has a **Test** button. A block of a setup only says whether its key is there, with « Add it in Your keys › ». Keys are written to `kybernos/livekit.env` (private file) and are
    never shown again.
 2. The worker's Python environment, once: Settings › Audio & Video Calls › Health › **Install in one click** (it runs `uv venv` and `uv pip install -r
    agent/requirements.txt` for you, under `$DSH_HOME/kybernos/appel-venv`; with no `uv` it uses a Python 3.10+, and with neither it says what to
