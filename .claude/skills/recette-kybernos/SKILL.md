@@ -37,6 +37,7 @@ The plan is `docs/recette/strategie-recette-2026-12-07.md` (why, scenarios, tria
 | `node scripts/recette/flydev-account.mjs signup --case A1 --lang fr` | a new test account by e-mail code; prints email, workspace, welcome credit, seconds; the token goes to a 0600 file |
 | `node scripts/recette/kaby-mailbox.mjs code <addr> --since <iso>` | waits for and prints the code mailed to a test address |
 | `node scripts/recette/kaby-mailbox.mjs read <addr> --limit 5` | subject, sender, language, links, text, SPF/DKIM/DMARC of each mail: judge every transactional mail with it |
+| `node scripts/recette/stripe-test-pay.mjs <cs_test_…> [--card visa\|declined\|fails_later]` | pays a subscription Checkout session of the dev server in Stripe TEST mode on its own machine (no card typed); `renew <sub_…>` attempts the renewal now (past_due after `fails_later`), `recover <sub_…>` pays it with a good card. Top-ups (one payment) still need the Stripe page |
 | `node scripts/recette/report.mjs record <id> ok\|ko\|na\|untestable --proof "…" [--sev P1] [--shot f.png] [--note "…"]` | one result |
 | `node scripts/recette/report.mjs html` | `rapport.html` in the evidence folder, with counts and open P0/P1 |
 

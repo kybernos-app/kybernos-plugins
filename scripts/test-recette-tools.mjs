@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs'
 import { checkAddress, runRemote, REMOTE_READER } from './recette/kaby-mailbox.mjs'
 import { testAddress } from './recette/flydev-account.mjs'
 import { CASES, counts, readResults, renderHtml, SEVERITIES } from './recette/report.mjs'
+import { pay, REMOTE as PAY_REMOTE } from './recette/stripe-test-pay.mjs'
 
 let n = 0
 const check = (name, fn) => { fn(); n++; console.log('ok', name) }
@@ -71,6 +72,24 @@ check('the report escapes what it shows', () => {
     new Map([['A1', { status: 'ko', proof: '"><script>x</script>' }]]), { at: 't' })
   assert.doesNotMatch(html, /<img src=x|<script>x<\/script>/)
   assert.match(html, /P0 ouverts 1/)
+})
+
+check('the test payment refuses any app but dev, any id that is not a test one, and an unknown card, before any call', () => {
+  const exec = () => { throw new Error('no call expected') }
+  assert.equal(pay({ session: 'cs_test_abc', app: 'kybernos-server', exec }).code, 2)
+  assert.equal(pay({ session: 'cs_live_abc', exec }).code, 2)
+  assert.equal(pay({ session: 'cs_test_abc; rm -rf /', exec }).code, 2)
+  assert.equal(pay({ session: 'cs_test_abc', card: '4242424242424242', exec }).code, 2)
+  assert.equal(pay({ session: 'sub_123', op: 'pay', exec }).code, 2)
+  assert.equal(pay({ session: 'cs_test_abc', op: 'recover', exec }).code, 2)
+})
+check('the test payment runs only with a Stripe test key, on the machine, and reads the answer of a failed command', () => {
+  assert.match(PAY_REMOTE, /startsWith\('sk_test_'\)/)
+  let seen
+  const res = pay({ session: 'cs_test_abc', card: 'declined', exec: (bin, args) => { seen = [bin, ...args]; const e = new Error('exit 1'); e.stdout = '{"paid":false,"error":"card_declined"}\n'; throw e } })
+  assert.deepEqual(res, { paid: false, error: 'card_declined' })
+  assert.deepEqual(seen.slice(0, 4), ['fly', 'ssh', 'console', '-a'])
+  assert.match(seen.at(-1), /CARD=pm_card_chargeDeclined/)
 })
 
 console.log(`${n} checks passed`)
