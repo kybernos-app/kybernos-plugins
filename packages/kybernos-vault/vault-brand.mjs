@@ -15,8 +15,6 @@ const BRANDS = [
   { id: 'unionpay', name: 'UnionPay', test: /^62/ }
 ]
 
-export const CARD_BRANDS = Object.freeze(BRANDS.map(({ id, name }) => ({ id, name })))
-
 /** `{ id, name }` of the brand of `number` (spaces and dashes ignored), or null when it is not a known one or has too few digits to tell. */
 export function cardBrand (number) {
   const digits = String(number ?? '').replace(/[\s-]/g, '')
