@@ -287,7 +287,6 @@
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
       { id: 'ai-models', title: 'ai provider and models', group: 'models' },
       { id: 'auto-routing', title: 'auto routing', group: 'models' },
-      { id: 'free-llms', title: 'free llms', group: 'models' },
       { id: 'ollama', title: 'ollama local models', group: 'models' },
       { id: 'usage', title: 'usage', group: 'models' },
       { id: 'workers', title: 'workers', group: 'models' },

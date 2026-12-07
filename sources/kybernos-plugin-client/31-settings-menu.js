@@ -22,7 +22,6 @@
         { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
           'fournisseur ia et modeles', 'ai provider and models',
           'auto routing',
-          'free llms',
           'ollama local models',
           'usage', 'workers'
         ] },
@@ -109,7 +108,6 @@
         'kaby mcp': '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" ' + trait + '/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" ' + trait + '/>',
         'connectors': '<path d="M12 22v-5M9 8V2M15 8V2" ' + trait + '/><path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8z" ' + trait + '/>',
         'widget': '<path d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 2h-15z" ' + trait + '/><path d="M10 20.5a2 2 0 0 0 4 0" ' + trait + '/>',
-        'free llms': '<path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2z" ' + trait + '/><path d="M13 5v2M13 11v2M13 17v2" ' + trait + '/>',
         'remote control': '<rect x="5" y="2" width="14" height="20" rx="2" ry="2" ' + trait + '/><path d="M12 18h.01" ' + trait + '/>',
         'kybernos connect': '<path d="M21 11.5a8.4 8.4 0 0 1-12.2 7.5L3 21l2-5.8A8.4 8.4 0 1 1 21 11.5z" ' + trait + '/>',
         'kybernos app': '<rect x="6" y="3" width="12" height="18" rx="3" ' + trait + '/><path d="M10 6.5h4M9.5 12.5l2 2 3.5-4" ' + trait + '/>',
