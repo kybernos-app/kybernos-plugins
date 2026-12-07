@@ -598,9 +598,9 @@ window.__ModuleLoader__.load({
         phone: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
           h('circle', { cx: 12, cy: 12, r: 12, fill: '#14A3B8' }),
           h('path', { d: 'M9.2 6.5 10.6 9c.2.4.1.8-.2 1.1l-.9.8c.6 1.3 1.6 2.4 3 3l.8-.9c.3-.3.7-.4 1.1-.2l2.5 1.4c.4.2.5.6.4 1l-.5 1.4c-.2.5-.7.8-1.2.7-4.2-.6-7.5-3.9-8.1-8.1-.1-.5.2-1 .7-1.2l1.4-.5c.4-.1.8 0 1 .4z', fill: '#FFFFFF' })),
-        // The Kaby phone app: a phone outline, in no service's colour (it is our own channel).
+        // The Kaby phone app: a phone outline on the theme's brand colour (it is our own channel).
         kabyapp: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
-          h('circle', { cx: 12, cy: 12, r: 12, fill: '#F07A2A' }),
+          h('circle', { cx: 12, cy: 12, r: 12, style: { fill: 'var(--dsw-alias-brand-primary, #F07A2A)' } }),
           h('rect', { x: 8.2, y: 5.2, width: 7.6, height: 13.6, rx: 1.6, fill: 'none', stroke: '#FFFFFF', strokeWidth: 1.6 }),
           h('path', { d: 'M11 16.3h2', stroke: '#FFFFFF', strokeWidth: 1.6, strokeLinecap: 'round' })),
         imessage: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
