@@ -48127,23 +48127,38 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         h('button', { type: 'button', className: 'kbnm-x', 'aria-label': T('close'), onClick: () => awayPair[1](stateKey) }, '\u00d7'),
         ...body)
     }
-    /** Free community models, from the card itself: the same sentence and the same « I understand » as the first run; the host checks it again. */
+    /** The free models of the Kybernos Cloud catalogue (priced $0 in and out, owner decision 2026-12-07), from the card itself: the same sentence and
+     *  the same « I understand » as the Free models tab. Shown only to a signed-in person whose catalogue has one; signed out, the card's sign-in is the way. */
+    const kbCloudFreeIds = (body) => {
+      if (body === null || typeof body !== 'object' || body.ok !== true || body.connected !== true) return null
+      const models = body.models !== null && typeof body.models === 'object' ? body.models : {}
+      const prices = models.prices !== null && typeof models.prices === 'object' && !Array.isArray(models.prices) ? models.prices : {}
+      const known = Array.isArray(models.ids) ? models.ids : null
+      const zero = (v) => typeof v === 'string' && /^0+(\.0+)?$/.test(v)
+      const ids = Object.keys(prices).filter((id) => Array.isArray(prices[id]) && zero(prices[id][0]) && zero(prices[id][1]) && (known === null || known.indexOf(id) >= 0)).sort()
+      return ids.length === 0 ? null : { provider: typeof models.provider === 'string' && models.provider !== '' ? models.provider : 'kybernos', ids }
+    }
     const KbFreeOffer = (props) => {
       const T = (key) => kbObText(props.lang, key)
       const ackPair = React.useState(false)
       const phasePair = React.useState('idle')
+      const freePair = React.useState(null)
+      React.useEffect(() => {
+        let dead = false
+        ;(async () => {
+          let body = null
+          try { body = await (await window.fetch('/kybernos-cloud/models', { credentials: 'same-origin', headers: { accept: 'application/json' } })).json() } catch (e) { body = null }
+          if (!dead) freePair[1](kbCloudFreeIds(body))
+        })()
+        return () => { dead = true }
+      }, [])
+      const free = freePair[0]
+      if (free === null) return null
       const use = async () => {
         phasePair[1]('busy')
-        const post = async (path, body) => { try { return await (await window.fetch(path, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json() } catch (e) { return null } }
-        const r = await post('/free-llms/auto-enable', { acknowledged: true, hasOwnModel: false })
-        if (r === null || r.ok !== true) { phasePair[1]('fail'); return }
-        // The route is applied a moment after it is written: the free model is then made the default.
-        for (const ms of [1500, 3000, 4500]) {
-          await new Promise((resolve) => window.setTimeout(resolve, ms))
-          const done = await post('/kybernos/model/auto', { provider: 'opencode-free' })
-          if (done !== null && done.switched === true) break
-        }
-        phasePair[1]('done')
+        let r = null
+        try { r = await (await window.fetch('/kybernos/model/auto', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: free.provider, model: free.ids[0], chosen: true }) })).json() } catch (e) { r = null }
+        phasePair[1](r !== null && r.ok === true && r.switched === true ? 'done' : 'fail')
       }
       if (phasePair[0] === 'done') return h('div', { className: 'kbnm-ok' }, T('nm.connected'))
       return h('div', { className: 'kbnm-free' },

@@ -55,6 +55,17 @@ window.__ModuleLoader__.load({
         'kfl.hote': { fr: 'L’assistant de cette page ne répond pas. Si l’appli vient d’être mise à jour, redémarre-la, puis appuie sur Réessayer.', en: 'This page’s helper is not answering. If the app was just updated, restart it, then press Retry.' },
         'kfl.reessayer': { fr: 'Réessayer', en: 'Retry' },
         'kfl.page.titre': { fr: 'Free LLMs', en: 'Free LLMs' },
+        // The free models of the Kybernos Cloud catalogue (Vercel AI Gateway's no-charge models, owner decision 2026-12-07).
+        'kfl.cloud.titre': { fr: 'Modèles gratuits de Kybernos Cloud', en: 'Kybernos Cloud free models' },
+        'kfl.cloud.avertis': { fr: 'Ces modèles ne coûtent rien, mais leurs fournisseurs peuvent garder ce que tu leur envoies, et s’en servir pour s’entraîner. N’y envoie rien de sensible.', en: 'These models cost nothing, but their providers may keep what you send them and train on it. Do not send anything sensitive.' },
+        'kfl.cloud.signin': { fr: 'Connecte-toi à Kybernos Cloud pour les utiliser.', en: 'Sign in to Kybernos Cloud to use them.' },
+        'kfl.cloud.signin.btn': { fr: 'Se connecter', en: 'Sign in' },
+        'kfl.cloud.vide': { fr: 'Ton serveur Kybernos ne propose aucun modèle gratuit pour l’instant.', en: 'Your Kybernos server offers no free model right now.' },
+        'kfl.cloud.utiliser': { fr: 'Utiliser', en: 'Use' },
+        'kfl.cloud.actuel': { fr: 'Modèle par défaut', en: 'Default model' },
+        'kfl.cloud.echec': { fr: 'Ce modèle n’a pas pu devenir le modèle par défaut. Réessaie dans un instant.', en: 'This model could not become the default. Try again in a moment.' },
+        'kfl.cloud.gratuit': { fr: 'Gratuit', en: 'Free' },
+        'kfl.opencode.titre': { fr: 'OpenCode Zen', en: 'OpenCode Zen' },
       }
       // « fr » for the French of the product (the locale id « kybernos », or any fr*), « en » for every other language, translated
       // or not: it is what Kybernos resolved (the <html lang> stays « en » under the Language page's French, « kybernos » under DSH's selector).
@@ -146,6 +157,8 @@ window.__ModuleLoader__.load({
         ".kfl-verifie { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); white-space: nowrap; }\n" +
         "@media (pointer: coarse) { .kfl-tete .kbm-btn-sm { height: 40px; } }\n" +
         "@media (max-width: 520px) { .kfl-tete .kfl-section { flex-basis: 100%; } .kfl-verifie { flex: 1; } }\n" +
+        ".kfl-cloud { margin: 0 0 20px; }\n" +
+        ".kfl-opencode { margin-top: 4px; }\n" +
         ".kfl-section { margin: 0 0 8px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--dsw-alias-label-tertiary); }\n" +
         ".kfl-liste { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }\n" +
         ".kfl-mod { display: flex; align-items: center; gap: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); padding: 10px 12px; }\n" +
@@ -195,6 +208,63 @@ window.__ModuleLoader__.load({
       // What a failed probe means, in a sentence: the codes of the gateway are for the host, not for a person.
       const KFL_REASONS = { free_tier_locked: 'kfl.tier.locked', rate_limited: 'kfl.tier.rate', network: 'kfl.tier.network', model_unknown: 'kfl.tier.model', model_protocol_unsupported: 'kfl.tier.model', no_model: 'kfl.vide' }
       const reasonOf = (code) => (KFL_REASONS[code] !== undefined ? m(KFL_REASONS[code]) : m('kfl.sonde.ko', { code: String(code || 'error') }))
+
+      // ── Kybernos Cloud free models ───────────────────────────────────────
+      /** The chat models the signed-in Kybernos Cloud catalogue prices at $0, read from `GET /kybernos-cloud/models` (`models.prices`:
+       *  `{ id: [read, written] }`, dollars per million tokens). A price that does not read is never taken for free. Pure. */
+      const cloudFreeOf = (body) => {
+        if (body === null || typeof body !== 'object' || body.ok !== true) return { connected: null, provider: null, ids: [] }
+        if (body.connected !== true) return { connected: false, provider: null, ids: [] }
+        const models = body.models !== null && typeof body.models === 'object' ? body.models : {}
+        const prices = models.prices !== null && typeof models.prices === 'object' && !Array.isArray(models.prices) ? models.prices : {}
+        const known = Array.isArray(models.ids) ? models.ids : null
+        const zero = (v) => typeof v === 'string' && /^0+(\.0+)?$/.test(v)
+        const ids = Object.keys(prices).filter((id) => Array.isArray(prices[id]) && zero(prices[id][0]) && zero(prices[id][1]) && (known === null || known.indexOf(id) >= 0)).sort()
+        return { connected: true, provider: typeof models.provider === 'string' && models.provider !== '' ? models.provider : 'kybernos', ids }
+      }
+
+      const CloudFree = () => {
+        const [cloud, setCloud] = React.useState(null)
+        const [ack, setAck] = React.useState(false)
+        const [busy, setBusy] = React.useState(null)
+        const [current, setCurrent] = React.useState(null)
+        const [fail, setFail] = React.useState(false)
+        React.useEffect(() => {
+          let dead = false
+          jsonGet('/kybernos-cloud/models').then((r) => { if (dead !== true) setCloud(cloudFreeOf(r)) })
+          return () => { dead = true }
+        }, [])
+        // Not read yet, or no Kybernos Cloud on this install (the route does not answer): the section stays away.
+        if (cloud === null || cloud.connected === null) return null
+        const use = async (id) => {
+          setFail(false); setBusy(id)
+          const r = await jsonPost('/kybernos/model/auto', { provider: cloud.provider, model: id, chosen: true })
+          setBusy(null)
+          if (r && r.ok === true && r.switched === true) setCurrent(id); else setFail(true)
+        }
+        const signIn = () => { try { window.dispatchEvent(new CustomEvent('kybernos-cloud:open')) } catch (e) { /* the account sheet is not mounted */ } }
+        return h('div', { className: 'kfl-cloud', 'data-kfl': 'cloud' },
+          h('div', { className: 'kfl-section' }, m('kfl.cloud.titre')),
+          h('p', { className: 'kfl-avertis' }, m('kfl.cloud.avertis')),
+          cloud.connected === false
+            ? h('div', { className: 'kfl-bandeau', 'data-kfl': 'cloud-signin' },
+              h('span', null, m('kfl.cloud.signin')),
+              h('button', { className: 'kbm-btn kbm-btn-sm kbm-btn-primary', onClick: signIn }, m('kfl.cloud.signin.btn')))
+            : cloud.ids.length === 0
+            ? h('p', { className: 'kfl-note', 'data-kfl': 'cloud-vide' }, m('kfl.cloud.vide'))
+            : h('div', null,
+              h('label', { className: 'kfl-accuse' },
+                h('input', { type: 'checkbox', checked: ack, 'data-kfl': 'cloud-ack', onChange: (e) => setAck(e.target.checked) }),
+                h('span', null, m('kfl.accuse'))),
+              h('div', { className: 'kfl-liste' }, cloud.ids.map((id) => h('div', { className: 'kfl-mod', key: id, 'data-kfl': 'cloud-mod' },
+                h('span', { className: 'kbm-dot', 'data-state': 'done' }),
+                h('span', { className: 'kfl-mod-nom', title: id }, id),
+                current === id
+                  ? h('span', { className: 'kbm-tag', 'data-tone': 'success' }, m('kfl.cloud.actuel'))
+                  : h('button', { className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: ack !== true || busy !== null, 'data-kfl': 'cloud-use', onClick: () => use(id) },
+                    busy === id ? m('kfl.encours') : m('kfl.cloud.utiliser'))))),
+              fail ? h('p', { className: 'kfl-erreur', role: 'alert' }, m('kfl.cloud.echec')) : null))
+      }
 
       // ── the panel ────────────────────────────────────────────────────────
       const Panel = () => {
@@ -269,6 +339,9 @@ window.__ModuleLoader__.load({
             pageHead({ id: 'kybernos-free-llms', lead: m('kfl.soustitre'), title: m('kfl.titre'), className: 'kfl-titre' }),
             // The description lives in the « ? » card (`lead`); it stays under the title only where the Suite's Help does not exist.
             helpAbsent() ? h('p', { className: 'kfl-soustitre' }, m('kfl.soustitre')) : null),
+          // The free models of the Kybernos Cloud catalogue first: they are the ones that answer (the OpenCode tier is locked to OpenCode itself).
+          h(CloudFree, null),
+          h('div', { className: 'kfl-section kfl-opencode' }, m('kfl.opencode.titre')),
           // A warning about what is kept, not a description of the page: it stays on the page.
           h('p', { className: 'kfl-avertis' }, m('kfl.avertis')),
 

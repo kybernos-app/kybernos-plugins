@@ -103,7 +103,11 @@ export const selectAfterConnect = async (deps, request) => {
     // From a chat that has just failed for want of a key, the person has said what they want: that chat takes the new
     // model even if the profile's default would have worked for another one.
     const forced = request.force === true && sessionId !== null
-    if (!forced && !starter && await defaultWorks(deps)) return { ok: true, switched: false, reason: 'default-works' }
+    // The person picked this very model in Settings (`chosen`, the « Free models » tab): it becomes the default even when the old one works.
+    // Only that exact model: a model the route does not list switches nothing.
+    const chosen = request.chosen === true && wanted !== undefined
+    if (chosen && model !== wanted) return { ok: true, switched: false, reason: 'no-model' }
+    if (!forced && !chosen && !starter && await defaultWorks(deps)) return { ok: true, switched: false, reason: 'default-works' }
     const resolved = await deps.llm.resolveCallConfig({ provider, model })
     const selection = {
       provider: resolved.provider,

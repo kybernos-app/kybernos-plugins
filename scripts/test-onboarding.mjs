@@ -384,7 +384,9 @@ eq('on a phone the card\'s buttons (sign in, add a model, save the key) are 44 p
 /* ── 7c. « Use free models » on the empty card, and the two cards after the first answer ── */
 {
   const offer = src.slice(src.indexOf('const KbFreeOffer'), src.indexOf('const kbNoModelCard'))
-  eq('the empty card offers free models behind the same acknowledgement, checked by the host again', [/'free\.ack'/.test(offer), /disabled: ackPair\[0\] !== true/.test(offer), /\/free-llms\/auto-enable', \{ acknowledged: true/.test(offer), /KbFreeOffer, \{ lang: lang \}/.test(src)], [true, true, true, true])
+  // Since 2026-12-07 the free models are the Kybernos Cloud catalogue's $0 ones (Vercel AI Gateway), not OpenCode's locked tier: the card asks
+  // the account's catalogue, offers them only when it has one, and makes the first one the person's choice.
+  eq('the empty card offers the free Kybernos Cloud models behind the same acknowledgement', [/'free\.ack'/.test(offer), /disabled: ackPair\[0\] !== true/.test(offer), /'\/kybernos-cloud\/models'/.test(offer), /chosen: true/.test(offer), /auto-enable|opencode-free/.test(offer), /KbFreeOffer, \{ lang: lang \}/.test(src)], [true, true, true, true, false, true])
   const after = src.slice(src.indexOf('const KbObAfter'), src.indexOf("id: 'kybernos-first-answer'"))
   eq('the cards after the first answer sit in the input dock, wait for an answer, and are one at a time', [/name: 'conversation\.input\.dock', id: 'kybernos-first-answer'/.test(src), /!kbObAnswered\(nodes\)\) return null/.test(after), /state\.sid !== sid/.test(after)], [true, true, true])
   eq('« Not now » is always there, nothing is sent without a press, and « Learn my business » is an unticked box shown only with pages to read', [/'first-about-no'/.test(after), /'first-plan-no'/.test(after), /learnPair = React\.useState\(false\)/.test(after), /pages \? h\('label'/.test(after)], [true, true, true, true])

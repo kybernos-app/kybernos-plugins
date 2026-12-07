@@ -70,9 +70,15 @@ const calls = []
 let healthAnswer = { ok: true, model: MODELS[0], code: 'ok' }
 let statusState = { wired: false, acknowledged: false }
 let postAnswer = { ok: true }
-globalThis.fetch = async (url) => {
+let cloudAnswer = { ok: true, connected: false, status: 'none' }
+let autoAnswer = { ok: true, switched: true }
+const posts = []
+globalThis.fetch = async (url, init) => {
   calls.push(String(url))
   const u = String(url)
+  if (init && init.method === 'POST') posts.push({ url: u, body: JSON.parse(init.body) })
+  if (u.startsWith('/kybernos-cloud/models')) return { json: async () => cloudAnswer }
+  if (u.startsWith('/kybernos/model/auto')) return { json: async () => autoAnswer }
   if (u.startsWith('/free-llms/status')) return { json: async () => ({ ok: true, models: MODELS, catalogOk: true, state: statusState }) }
   if (u.startsWith('/free-llms/health')) return { json: async () => healthAnswer }
   if (u.startsWith('/free-llms/enable') || u.startsWith('/free-llms/disable')) return { json: async () => postAnswer }
@@ -204,6 +210,45 @@ console.log('the page\'s description lives in the « ? » card, not under the ti
   const without = await open({ ok: true, model: MODELS[0], code: 'ok' })
   const sub = without.one((n) => n.props && n.props.className === 'kfl-soustitre')
   check('without the Suite: no card is asked for, and the description stays under the title', helpAsked.length === 0 && sub !== null && without.text().includes(DESCRIPTION))
+}
+
+console.log('the free models of Kybernos Cloud (Vercel AI Gateway at $0, 2026-12-07)')
+{
+  const has = (view, name) => view.one((n) => n.props && n.props['data-kfl'] === name) !== null
+  cloudAnswer = { ok: true, connected: false, status: 'none' }
+  const out = await open({ ok: true, model: MODELS[0], code: 'ok' })
+  check('signed out: the section says to sign in, with a button, before the OpenCode list', has(out, 'cloud-signin') && /Sign in to Kybernos Cloud/.test(out.text()) && out.text().indexOf('Kybernos Cloud free models') < out.text().indexOf('OpenCode Zen'), out.text().slice(0, 300))
+  check('...and it warns that the providers may keep what is sent', /may keep what you send them/.test(out.text()))
+  cloudAnswer = { ok: true, connected: true, models: { provider: 'kybernos', ids: ['stealth/glyph-cluster', 'openai/gpt-5.5-mini', 'recursive/flint-v1.1', 'gone/free'], prices: { 'stealth/glyph-cluster': ['0', '0.00'], 'recursive/flint-v1.1': ['0.00', '0'], 'openai/gpt-5.5-mini': ['0.25', '2'], 'gone/free': ['0', '0'], 'half/free': ['0', '1'], 'bad/price': ['free', 'free'] } } }
+  cloudAnswer.models.ids = cloudAnswer.models.ids.filter((id) => id !== 'gone/free')
+  const view = await open({ ok: true, model: MODELS[0], code: 'ok' })
+  const rows = view.all((n) => n.props && n.props['data-kfl'] === 'cloud-mod')
+  check('signed in: only the models priced $0 in and out, and listed, are shown', rows.length === 2 && /stealth\/glyph-cluster/.test(view.text()) && /recursive\/flint-v1\.1/.test(view.text()) && !/gpt-5\.5-mini|half\/free|bad\/price|gone\/free/.test(view.text()), view.text().slice(0, 400))
+  const useBtn = () => view.one((n) => n.props && n.props['data-kfl'] === 'cloud-use')
+  check('« Use » is off until « I understand » is ticked', useBtn().props.disabled === true)
+  view.one((n) => n.props && n.props['data-kfl'] === 'cloud-ack').props.onChange({ target: { checked: true } })
+  await view.settle()
+  check('...then on', useBtn().props.disabled === false)
+  posts.length = 0
+  useBtn().props.onClick()
+  await view.settle()
+  const asked = posts.find((p) => p.url === '/kybernos/model/auto')
+  check('it asks for that exact model of the Kybernos route, as the person\'s choice', asked !== undefined && asked.body.provider === 'kybernos' && asked.body.model === 'recursive/flint-v1.1' && asked.body.chosen === true, posts)
+  check('...and the row then says it is the default model', /Default model/.test(view.text()))
+  autoAnswer = { ok: true, switched: false, reason: 'no-model' }
+  const again = await open({ ok: true, model: MODELS[0], code: 'ok' })
+  again.one((n) => n.props && n.props['data-kfl'] === 'cloud-ack').props.onChange({ target: { checked: true } })
+  await again.settle()
+  again.one((n) => n.props && n.props['data-kfl'] === 'cloud-use').props.onClick()
+  await again.settle()
+  check('a switch that did not happen is said in a sentence', /could not become the default/.test(again.text()))
+  cloudAnswer = { ok: true, connected: true, models: { provider: 'kybernos', ids: ['openai/gpt-5.5-mini'], prices: { 'openai/gpt-5.5-mini': ['0.25', '2'] } } }
+  const none = await open({ ok: true, model: MODELS[0], code: 'ok' })
+  check('a catalogue with no free model says so', has(none, 'cloud-vide'))
+  cloudAnswer = { ok: false, error: 'hote' }
+  const absent = await open({ ok: true, model: MODELS[0], code: 'ok' })
+  check('no Kybernos Cloud on this install: no section at all', !has(absent, 'cloud') && !/Kybernos Cloud/.test(absent.text()))
+  cloudAnswer = { ok: true, connected: false, status: 'none' }; autoAnswer = { ok: true, switched: true }
 }
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)

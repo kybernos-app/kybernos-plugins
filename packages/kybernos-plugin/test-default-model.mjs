@@ -121,6 +121,18 @@ await ok('from a chat that just failed, the model is taken even if the default w
   assert.equal(noSession.switched, false, 'force means nothing without a chat')
 })
 
+await ok('a model the person chose in Settings becomes the default even if the old one works (chosen), and only that exact model', async () => {
+  const e = engine({ routes: { xiaomi: ['mimo'], kybernos: ['kybernos/auto', 'stealth/glyph-cluster'] }, current: { provider: 'xiaomi', model: 'mimo' }, profileKeys: { xiaomi: 'K' }, keys: ['K'] })
+  const picked = await selectAfterConnect(e.deps, { provider: 'kybernos', model: 'stealth/glyph-cluster', chosen: true })
+  assert.equal(picked.switched, true)
+  assert.equal(picked.model, 'stealth/glyph-cluster')
+  assert.equal(picked.scope, 'default')
+  const gone = await selectAfterConnect(e.deps, { provider: 'kybernos', model: 'stealth/not-listed', chosen: true })
+  assert.deepEqual(gone, { ok: true, switched: false, reason: 'no-model' })
+  const noModel = await selectAfterConnect(e.deps, { provider: 'kybernos', chosen: true })
+  assert.equal(noModel.switched, false, 'chosen means nothing without a model')
+})
+
 await ok('a provider that is not routable, or has no model, switches nothing', async () => {
   const e = engine({ routes: { xiaomi: ['mimo'], empty: [] }, current: { provider: 'xiaomi', model: 'mimo' }, profileKeys: { xiaomi: 'K' } })
   assert.deepEqual(await selectAfterConnect(e.deps, { provider: 'nowhere' }), { ok: true, switched: false, reason: 'provider-not-routable' })
