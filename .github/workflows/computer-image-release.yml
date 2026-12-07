@@ -1,0 +1,90 @@
+# Publishes the cloud computer's image of the newest RELEASE of the suite (kybernos-app/kybernos-plugins, a tag vX.Y.Z), tagged with that
+# version (registry.fly.io/<registry app>:vX.Y.Z). A server whose COMPUTERS_FLY_IMAGE_RELEASES is 1 looks for the newest such tag itself: its
+# new computers start on it and its computers are offered it as an update (server ADR 0052 § 31). Nothing here points a server at anything.
+#
+# What the image holds: the suite as the release tag has it (its plugins, its gate, its DSH, installed from npm at the version the tag's
+# Dockerfile pins), with what a computer adds (services/computer-image) taken from `dev`, so that a release image knows how to go back and
+# repair. Once a day it looks; a release whose image is already in the registry is skipped. `workflow_dispatch` builds a given tag again.
+#
+# Secret: FLY_REGISTRY_TOKEN (the same as computer-image.yml). Without it nothing is built and the summary says so.
+name: computer-image-release
+on:
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "A release tag (vX.Y.Z). Empty: the newest release."
+        required: false
+concurrency:
+  group: computer-image-release
+  cancel-in-progress: false
+permissions:
+  contents: read
+env:
+  REGISTRY_APP: kb-img-d3a2e2cfab
+  SUITE_REPO: kybernos-app/kybernos-plugins
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Which release
+        id: which
+        env:
+          REG: ${{ secrets.FLY_REGISTRY_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          ASKED: ${{ inputs.tag }}
+        run: |
+          if [ -z "$REG" ]; then
+            echo "SKIPPED: FLY_REGISTRY_TOKEN is not set: no image is published" >> "$GITHUB_STEP_SUMMARY"
+            echo "go=0" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          tag="$ASKED"
+          if [ -z "$tag" ]; then tag=$(gh api "repos/$SUITE_REPO/releases/latest" --jq .tag_name); fi
+          if ! printf '%s' "$tag" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "not a release tag: $tag" >> "$GITHUB_STEP_SUMMARY"; exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          # Already published and not asked by hand: nothing to do.
+          code=$(curl -s -o /dev/null -w '%{http_code}' -u "x:$REG" \
+            -H 'Accept: application/vnd.oci.image.index.v1+json, application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json' \
+            "https://registry.fly.io/v2/$REGISTRY_APP/manifests/$tag")
+          if [ "$code" = 200 ] && [ -z "$ASKED" ]; then
+            echo "registry.fly.io/$REGISTRY_APP:$tag is already published" >> "$GITHUB_STEP_SUMMARY"
+            echo "go=0" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=1" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.which.outputs.go == '1'
+        with:
+          path: devtree
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        if: steps.which.outputs.go == '1'
+        with:
+          repository: ${{ env.SUITE_REPO }}
+          ref: ${{ steps.which.outputs.tag }}
+          path: release
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        if: steps.which.outputs.go == '1'
+      - name: Build and push
+        if: steps.which.outputs.go == '1'
+        env:
+          FLY_REGISTRY_TOKEN: ${{ secrets.FLY_REGISTRY_TOKEN }}
+          TAG: ${{ steps.which.outputs.tag }}
+        run: |
+          ref="registry.fly.io/$REGISTRY_APP:$TAG"
+          base="registry.fly.io/$REGISTRY_APP:base-$TAG"
+          # What a computer adds comes from dev (going back, repairing); the suite and its gate are the release's.
+          rm -rf release/services/computer-image && cp -a devtree/services/computer-image release/services/computer-image
+          mkdir -p "$RUNNER_TEMP/empty"
+          printf '%s' "$FLY_REGISTRY_TOKEN" | docker login registry.fly.io -u x --password-stdin >/dev/null
+          # The plugins are cloned from the release tag (KB_LOCAL=0), DSH installed from npm at the version the tag's Dockerfile pins.
+          docker buildx build --platform linux/amd64 --push --build-context kbsrc="$RUNNER_TEMP/empty" --build-arg KB_REF="$TAG" \
+            --cache-from type=gha,scope=computer-base-release --cache-to type=gha,mode=max,scope=computer-base-release \
+            -t "$base" release/packages/kybernos-gate/docker
+          docker buildx build --platform linux/amd64 --push -f release/services/computer-image/Dockerfile \
+            --build-arg BASE="$base" --build-arg VERSION="$TAG" -t "$ref" release
+          docker logout registry.fly.io >/dev/null
+          echo "pushed $ref (the suite at $TAG, the computer's own parts from dev $(git -C devtree rev-parse --short=8 HEAD))" >> "$GITHUB_STEP_SUMMARY"
