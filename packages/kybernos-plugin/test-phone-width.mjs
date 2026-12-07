@@ -90,4 +90,27 @@ const rule = (sel) => { const m = new RegExp('(?:^|\\n)' + esc(sel) + '\\{([^}]*
   ok('Teams chip: marked data-empty when it counts 0 and has nothing to validate')
 }
 
+// The Agent Team sheet at 375 px (batch 3, 2026-12-07): the 21-item menu sat beside the page, crushed, then covered it once the layout
+// fell to one column. On a phone it folds into ONE native picker in an opaque sticky bar; the page scrolls under it. Desktop is unchanged.
+{
+  const menuSrc = src.slice(src.indexOf('const KB_V9_MENU = ['), src.indexOf('const KB_V9_IDS'))
+  const menu = Function('return ' + menuSrc.slice(menuSrc.indexOf('['), menuSrc.lastIndexOf(']') + 1))()
+  const ids = menu.reduce((a, g) => a.concat(g[1]), [])
+  assert.ok(ids.length >= 20 && ids.includes('vface') && ids.includes('danger'), 'the menu ids are read: ' + ids.length)
+  const nav = src.slice(src.indexOf('const KbV9Nav = '), src.indexOf('// A page head: its name'))
+  assert.ok(nav.includes("h('select', { className: 'kb9v-navsel', 'data-kb': 'agent-menu-select'"), 'the menu has a picker')
+  assert.ok(nav.includes('value: p.current') && nav.includes('onChange: (ev) => p.onPick(ev.target.value)'), 'it shows the current section and picks through onPick')
+  assert.ok(nav.includes("h('optgroup', { key: g[0], label: kbV9Word(g[0]) }") && nav.includes('KB_V9_MENU.map('), 'one optgroup per named menu group, built from KB_V9_MENU (so every id of the menu is an option)')
+  assert.ok(src.includes("const kbV9Opt = (p, id) => h('option', { key: id, value: id }, kbV9Word(id)"), 'an option per section id, named like its button')
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'agent-team-sheet.css'), 'utf8')
+  assert.ok(/\n\.kb9m \.kb9v-navsel\{display:none\}\n@media \(max-width:760px\)\{/.test(css), 'hidden on desktop, the phone block follows')
+  const phone = css.slice(css.indexOf('@media (max-width:760px){\n.kb9m .body'))
+  assert.match(phone, /\.kb9m \.body\{grid-template-columns:minmax\(0,1fr\);min-height:0\}/, 'one column')
+  assert.match(phone, /\.kb9m \.nav\{position:sticky;top:0;z-index:20;[^}]*background:var\(--dsw-alias-bg-base\)[^}]*border-bottom:/, 'an opaque sticky bar above the page')
+  assert.match(phone, /\.kb9m \.nav>button,\.kb9m \.nav>\.grp\{display:none\}/, 'the button list is hidden')
+  assert.match(phone, /\.kb9m \.kb9v-navsel\{display:block;width:100%/, 'the picker is full width')
+  assert.match(phone, /\.kb9m \.ttl \.meta\{white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}/, 'the header meta stays on one line')
+  ok('Agent Team sheet at 375 px: one picker (' + ids.length + ' sections) in a sticky opaque bar, one column, the header wraps without overlap')
+}
+
 console.log('\n' + pass + ' checks passed')
