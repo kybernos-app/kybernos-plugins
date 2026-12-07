@@ -2309,11 +2309,28 @@ window.__ModuleLoader__.load({
             h('footer', null, footer)))
       }
 
+      /** Read the full models.dev catalogue from the host once (logos, names); `done` redraws the caller. Returns the effect's cleanup. */
+      const kbCatLoad = (done) => {
+        if (KB_CAT_CHARGE === true || KBM.live !== true) return undefined
+        KB_CAT_CHARGE = true
+        let mort = false
+        fetch('/kybernos-models/providers', { headers: { accept: 'application/json' } })
+          .then((r) => (r.status === 200 ? r.json() : null))
+          .then((b) => {
+            if (b !== null && Array.isArray(b.providers) && b.providers.length > 0) KB_CATALOGUE = kbCatalogueFusion(b.providers)
+            else KB_CAT_CHARGE = false
+            if (mort !== true) done()
+          })
+          .catch(() => { KB_CAT_CHARGE = false })
+        return () => { mort = true }
+      }
       /** « Free with your own key »: one card per provider of KB_FREE_KEYS, three steps (make the key there, paste it here, the free
        *  models are found and checked). Drawn under the Free models tab; nothing is written before « Connect ». */
       const FreeKeys = () => {
         const [, tick] = React.useState(0)
         React.useEffect(() => { const fn = () => tick((n) => n + 1); KBM.listeners.add(fn); return () => { KBM.listeners.delete(fn) } }, [])
+        // The logos come from the full catalogue, read once by whichever list is drawn first.
+        React.useEffect(() => kbCatLoad(() => tick((n) => n + 1)), [])
         const [st, setSt] = React.useState({})
         const put = (id, v) => setSt((o) => ({ ...o, [id]: { ...(o[id] || {}), ...v } }))
         const ro = KBM.writable !== true
@@ -2377,20 +2394,7 @@ window.__ModuleLoader__.load({
           window.addEventListener('keydown', key, true)
           return () => window.removeEventListener('keydown', key, true)
         }, [confirming])
-        React.useEffect(() => {
-          if (KB_CAT_CHARGE === true || KBM.live !== true) return undefined
-          KB_CAT_CHARGE = true
-          let mort = false
-          fetch('/kybernos-models/providers', { headers: { accept: 'application/json' } })
-            .then((r) => (r.status === 200 ? r.json() : null))
-            .then((b) => {
-              if (b !== null && Array.isArray(b.providers) && b.providers.length > 0) KB_CATALOGUE = kbCatalogueFusion(b.providers)
-              else KB_CAT_CHARGE = false
-              if (mort !== true) forcer()
-            })
-            .catch(() => { KB_CAT_CHARGE = false })
-          return () => { mort = true }
-        }, [])
+        React.useEffect(() => kbCatLoad(forcer), [])
         React.useEffect(() => {
           const close = () => { setUi((u) => (u.menu !== null ? { ...u, menu: null } : u)) }
           document.addEventListener('click', close)
