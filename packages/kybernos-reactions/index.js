@@ -14,7 +14,7 @@ import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { dshHome, writeGuard } from './session-guard.mjs'
-import { CONTEXT_TEXT, clean, compose, createStore, excerpt, isEmoji } from './reactions.mjs'
+import { CONTEXT_TEXT, announce, clean, compose, createStore, excerpt, isEmoji } from './reactions.mjs'
 
 export const name = 'kybernos-reactions'
 export const OUTIL = 'react'
@@ -157,6 +157,7 @@ export function toolDefinition (ctx, opts = {}) {
       if (sessionId === '') return { ok: false, error: 'cannot identify the current chat (called outside a turn?)' }
       const quote = typeof a.quote === 'string' ? excerpt(a.quote, 200) : ''
       store.toggle(sessionId, { by: 'agent', emoji, messageId: '', quote })
+      announce({ sessionId, emoji, quote, by: 'agent' })
       return { ok: true, reacted: emoji, note: 'The reaction shows under the person\'s message. Go on with your answer if one is needed.' }
     },
   }

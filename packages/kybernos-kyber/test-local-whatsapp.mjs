@@ -22,7 +22,7 @@ const ME = '33733333333@s.whatsapp.net'
 console.log('what the child keeps of a message')
 {
   const msg = (key, message) => ({ key: { id: 'A1', fromMe: false, ...key }, message })
-  ok('a plain text of a one-to-one chat is kept, with where to answer', JSON.stringify(mapText(msg({ remoteJid: OWNER }, { conversation: 'salut' }))) === JSON.stringify({ id: 'A1', chat: OWNER, alt: null, text: 'salut', fromMe: false }))
+  ok('a plain text of a one-to-one chat is kept, with where to answer', JSON.stringify(mapText(msg({ remoteJid: OWNER }, { conversation: 'salut' }))) === JSON.stringify({ id: 'A1', chat: OWNER, alt: null, text: 'salut', quoted: '', fromMe: false }))
   ok('an extended text is kept too, and its other address', mapText(msg({ remoteJid: '123456789@lid', remoteJidAlt: OWNER }, { extendedTextMessage: { text: 'yo' } }))?.alt === OWNER)
   ok('a group is not kept', mapText(msg({ remoteJid: '1203630@g.us' }, { conversation: 'x' })) === null && !oneToOne('status@broadcast'))
   ok('a picture, even with a caption, is not kept', mapText(msg({ remoteJid: OWNER }, { imageMessage: { caption: 'x' } })) === null)

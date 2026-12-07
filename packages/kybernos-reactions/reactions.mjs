@@ -72,6 +72,19 @@ export const CONTEXT_TEXT = [
 ].join(' ')
 
 // ── the store: one small JSON file, keyed by session ─────────────────────────
+/**
+ * Kaby's own reactions are announced on a bus other bundles may listen to (Kybernos Connect turns one into a native WhatsApp or Telegram reaction).
+ * A plain set of functions on a global symbol: no import between bundles, and a listener that throws never stops the reaction.
+ */
+export const BUS = Symbol.for('kybernos.reactions')
+export function bus () {
+  if (globalThis[BUS] === undefined || globalThis[BUS] === null || !(globalThis[BUS].listeners instanceof Set)) globalThis[BUS] = { listeners: new Set() }
+  return globalThis[BUS]
+}
+export function announce (event) {
+  for (const listen of [...bus().listeners]) { try { listen(event) } catch (e) { /* a listener never stops a reaction */ } }
+}
+
 export function storePath (home) { return join(home, 'kybernos', 'kybernos-reactions', 'reactions.json') }
 
 export function createStore ({ home, now = Date.now, newId = () => 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), fs = { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } } = {}) {
