@@ -551,6 +551,23 @@ export function lienReprenable ({ fs, actuel, dir }) {
 // folder makes the install stop, and its row in cordis.patch.yml names an entry that no longer exists. `retires` is the list kept in
 // lifecycle-packages.json: `{ dir, nom, patchId? }`. Only a row that holds nothing but `disabled:` is removed from cordis.patch.yml; any other
 // row is left and named (returned in `gardees`), like the other profile migrations above.
+// The ids that cordis.patch.yml switches off: a top-level row `- id: <id>` whose own body says `disabled: true`. Such a bundle can be linked
+// and named in the activation file and still never load, which is what the Suite showed as « on » for seven bundles (2026-12-07). A row
+// nested under an `insert:` is not a switch and is not read. kybernos-hub/suite-host.mjs keeps a copy (a bundle cannot import scripts/);
+// test-suite-host.mjs checks the two agree.
+export function idsCoupes (texte) {
+  const lignes = String(texte ?? '').split('\n')
+  const ids = []
+  for (let i = 0; i < lignes.length; i += 1) {
+    const m = /^- id: (\S+)\s*$/.exec(lignes[i])
+    if (m === null) continue
+    const fin = finDeRangee(lignes, i)
+    if (lignes.slice(i + 1, fin).some((l) => /^ {2}disabled:\s*true\s*$/.test(l))) ids.push(m[1].replace(/^['"]|['"]$/g, ''))
+    i = fin - 1
+  }
+  return [...new Set(ids)]
+}
+
 export function retirerRangeesPatch ({ fs, profilDir, ids }) {
   const rapport = { retirees: [], gardees: [] }
   const liste = (Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && x !== '')

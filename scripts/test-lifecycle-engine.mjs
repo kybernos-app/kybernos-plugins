@@ -16,7 +16,7 @@ const ICI = join(dirname(fileURLToPath(import.meta.url)))
 import {
   lireCompat, testerCompatibilite, testerNoeud, plageDeNoeud, noeudRepond, comparerVersions, inspecterFraicheur, versionDuGlobal, etatDoctor, planUpgrade,
   photographier, restaurerPhoto, moteurDeLaPhoto, photoLaPlusRecente, journaliser, lireJournal,
-  alignerPins, alignerLiens, retirerRangeesPatch, verifierBundles, ecrireLisezMoi,
+  alignerPins, alignerLiens, retirerRangeesPatch, idsCoupes, verifierBundles, ecrireLisezMoi,
   DEPUIS_VERS, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux
 } from './lifecycle-engine.mjs'
 
@@ -271,6 +271,13 @@ ok('alignerLiens : ne duplique pas un lien existant', pkgLiens.dsh.profile.bundl
   ok('retires: a row that carries anything but `disabled` is kept and named', r.gardees.join() === 'kybernos-computers' && r.retirees.length === 0 && f[join(PROFIL, 'cordis.patch.yml')] === PORTEUSE)
   ok('retires: no cordis.patch.yml, no error', retirerRangeesPatch({ fs: faux({}), profilDir: PROFIL, ids: ['x'] }).retirees.length === 0)
   ok('retires: an id that is not in the file changes nothing', retirerRangeesPatch({ fs: faux({ [join(PROFIL, 'cordis.patch.yml')]: PATCH }), profilDir: PROFIL, ids: ['nope'] }).retirees.length === 0)
+  // What the profile switches off by hand (« light mode », 2026-10-27): read for `satellites --liste` and lifted by `satellites --activer`.
+  const COUPES = ['- id: kybernos-models', '  disabled: false', '', '- insert:', '    - id: kybernos-bricks', "      name: '@local/kybernos-bricks'", '- id: kybernos-summary', '  disabled: true', "- id: 'dsh-mermaid'", '  disabled: true', '- id: kybernos-atlas', '  disabled: true', '  config:', '    x: 1', ''].join('\n')
+  ok('idsCoupes: top-level rows with disabled: true only (not false, not a nested insert, quotes dropped)', idsCoupes(COUPES).join() === 'kybernos-summary,dsh-mermaid,kybernos-atlas', idsCoupes(COUPES).join())
+  ok('idsCoupes: an empty or missing file switches nothing off', idsCoupes('').length === 0 && idsCoupes(undefined).length === 0)
+  f = { [join(PROFIL, 'cordis.patch.yml')]: COUPES }
+  const rr = retirerRangeesPatch({ fs: faux(f), profilDir: PROFIL, ids: ['kybernos-summary', 'kybernos-atlas'] })
+  ok('switching back on lifts a disabled-only row and keeps (and names) one with settings', rr.retirees.join() === 'kybernos-summary' && rr.gardees.join() === 'kybernos-atlas' && idsCoupes(f[join(PROFIL, 'cordis.patch.yml')]).join() === 'dsh-mermaid,kybernos-atlas')
   // The real list: a retired package has no folder left under packages/ and is not in the managed list (else the robot would link it back).
   const REEL = JSON.parse(readFileSync(join(ICI, 'lifecycle-packages.json'), 'utf8'))
   const retiresReels = Array.isArray(REEL.retires) ? REEL.retires : []

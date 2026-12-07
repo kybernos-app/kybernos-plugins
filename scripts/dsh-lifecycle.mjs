@@ -35,7 +35,7 @@ import { depsReelles as depsOuverture, ouvrir as ouvrirKybernos } from './kybern
 import {
   etatDoctor, testerCompatibilite, testerNoeud, lireCompat, comparerVersions, versionDuGlobal, versionDuPlugin,
   photographier, restaurerPhoto, journaliser, lireJournal, alignerPins, alignerLiens, activesResolues, activationAEcrire, basculerFonction, enDeveloppement, inactifsParDefaut,
-  planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux
+  planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux, idsCoupes, retirerRangeesPatch
 } from './lifecycle-engine.mjs'
 // Checking a received archive: the package manifest is the only
 // authority on what was delivered (see scripts/paquet.mjs).
@@ -956,10 +956,14 @@ if (ordre === 'satellites') {
   const satelliteNomme = (a) => tous.find((s) => s.nom === a || s.dir === a)
   const fonctionsNommees = argsSat.filter((a) => Object.hasOwn(fonctions, a))
   const basculerFonctions = (actif) => { for (const id of fonctionsNommees) ecrireActivation(basculerFonction({ brut: lireActivationBrute(), id, actif })) }
+  // A bundle can be named in the activation file and still be switched off by a `disabled: true` row of the profile's cordis.patch.yml (a
+  // hand edit, the « light mode » of 2026-10-27). Its patch id is the `id:` its own cordis.patch.yml inserts.
+  const patchIdDe = (s) => { try { return /^\s*- id: (\S+)/m.exec(readFileSync(join(dossierBundle(REPO, s.dir), 'cordis.patch.yml'), 'utf8'))?.[1]?.replace(/^['"]|['"]$/g, '') ?? s.dir } catch { return s.dir } }
+  const coupes = new Set(existsSync(join(PROFIL_DIR, 'cordis.patch.yml')) ? idsCoupes(readFileSync(join(PROFIL_DIR, 'cordis.patch.yml'), 'utf8')) : [])
   if (args.includes('--liste') || args.slice(1).every((a) => a === '--dev')) {
     const actifsSet = new Set([...socle, ...satellitesAllumes(manifeste)])
     const montrerDev = args.includes('--dev')
-    const ligne = (nom, tier, actif, enDev, role) => console.log('  ' + (actif ? '✓' : '·') + ' ' + nom.padEnd(28) + ' ' + tier + '  ' + (actif ? 'ACTIVE' : 'inactive') + (enDev ? ' (in development)' : '') + '  ' + role)
+    const ligne = (nom, tier, actif, enDev, role, coupe = false) => console.log('  ' + (actif && !coupe ? '✓' : '·') + ' ' + nom.padEnd(28) + ' ' + tier + '  ' + (coupe ? 'OFF IN PROFILE' : actif ? 'ACTIVE' : 'inactive') + (enDev ? ' (in development)' : '') + '  ' + role)
     console.log('Kybernos satellites — activation state')
     console.log('')
     console.log('CORE (always on)')
@@ -972,7 +976,7 @@ if (ordre === 'satellites') {
     for (const s of satellites) {
       const actif = actifsSet.has(s.nom)
       if (dev.has(s.nom) && !actif && !montrerDev) continue
-      ligne(s.nom, 'tier ' + s.tier, actif, dev.has(s.nom), s.role)
+      ligne(s.nom, 'tier ' + s.tier, actif, dev.has(s.nom), s.role, coupes.has(patchIdDe(s)))
     }
     const brut = lireActivationBrute()
     const switches = Object.entries(fonctions)
@@ -1000,6 +1004,14 @@ if (ordre === 'satellites') {
     const allumes = noms.map((n) => satelliteNomme(n).nom)
     const nouvelles = [...new Set([...satellitesAllumes(manifeste), ...allumes])]
     if (noms.length > 0) ecrireActives(nouvelles, { allumes })
+    // Switching on also lifts the profile's own `disabled: true` row, otherwise the bundle stays off whatever the file says. Only a row that
+    // holds nothing but `disabled:` goes; a row that carries a setting too is kept and named.
+    const aRallumer = noms.map((n) => patchIdDe(satelliteNomme(n))).filter((id) => coupes.has(id))
+    if (aRallumer.length > 0 && existsSync(join(PROFIL_DIR, 'cordis.patch.yml'))) {
+      const r = retirerRangeesPatch({ fs: fsReel, profilDir: PROFIL_DIR, ids: aRallumer })
+      if (r.retirees.length > 0) console.log('  switched back on in the profile: ' + r.retirees.join(', '))
+      if (r.gardees.length > 0) console.log('  ⚠ still switched off by a row with settings in cordis.patch.yml: ' + r.gardees.join(', '))
+    }
     basculerFonctions(true)
     console.log('✓ activated: ' + [...noms, ...fonctionsNommees].join(', '))
     console.log('  total active: ' + nouvelles.length + ' satellite(s)')
