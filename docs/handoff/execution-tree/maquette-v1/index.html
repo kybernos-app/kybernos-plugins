@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Exécution — arbre annoté (maquette)</title>
+<link rel="stylesheet" href="dsh.css">
+<style>
+/* ── Cadre de présentation (mk-*), jamais repris dans le plugin ───────────── */
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);-webkit-font-smoothing:antialiased}
+[hidden]{display:none!important}
+.mk-page{max-width:1240px;margin:0 auto;padding:28px 24px 48px}
+.mk-head{display:flex;align-items:flex-end;gap:16px;justify-content:space-between;flex-wrap:wrap;margin-bottom:8px}
+.mk-head h1{margin:0;font-size:20px;line-height:28px;font-weight:600;letter-spacing:-.01em}
+.mk-head-meta{font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary)}
+.mk-explication{margin:0 0 20px;max-width:92ch;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary)}
+.mk-explication b{color:var(--dsw-alias-label-primary);font-weight:600}
+.mk-cadre{border:1px solid var(--dsw-alias-border-l2);border-radius:14px;overflow:hidden;background:var(--dsw-alias-bg-base);box-shadow:var(--dsw-elevation-panel,0 1px 2px #0001)}
+.mk-cadre-bar{display:flex;align-items:center;gap:10px;padding:9px 13px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);font-size:12px;color:var(--dsw-alias-label-tertiary)}
+.mk-cadre-bar .mk-dot{width:9px;height:9px;border-radius:50%;background:var(--dsw-alias-state-error-primary);opacity:.55}
+.mk-cadre-bar .mk-url{font-family:var(--ds-font-family-code);color:var(--dsw-alias-label-secondary)}
+.mk-scene{display:flex;justify-content:center;padding:22px 18px;background:var(--dsw-alias-bg-layer-1)}
+
+/* ── Le panneau d'exécution (ex-*) : la partie qui partira dans le plugin ─── */
+.ex-panel{width:min(460px,100%);border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-base);display:flex;flex-direction:column;overflow:hidden}
+
+.ex-head{padding:14px 14px 10px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+.ex-head-row{display:flex;align-items:center;gap:8px}
+.ex-title{margin:0;font-size:14px;line-height:20px;font-weight:650;letter-spacing:-.005em}
+.ex-count{margin-left:auto;font-size:11px;line-height:16px;padding:1px 6px;border-radius:6px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+.ex-bar{position:relative;height:5px;border-radius:999px;background:var(--dsw-alias-bg-layer-3);margin-top:10px;overflow:hidden}
+.ex-bar-fill{position:absolute;inset:0 auto 0 0;width:75%;border-radius:999px;background:var(--dsw-alias-state-success-primary)}
+.ex-sub{margin:7px 0 0;font-size:11px;line-height:16px;color:var(--dsw-alias-label-tertiary);display:flex;justify-content:space-between;gap:8px}
+
+/* Légende : la clé de lecture, une seule fois, en tête */
+.ex-legende{display:flex;flex-wrap:wrap;gap:4px 12px;padding:9px 14px;border-bottom:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.ex-leg{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;line-height:16px;color:var(--dsw-alias-label-tertiary)}
+.ex-leg .ex-badge{width:16px;height:16px;border-radius:5px}
+.ex-leg .ex-badge svg{width:10px;height:10px}
+
+/* L'arbre */
+.ex-tree{padding:6px 0 4px}
+.ex-row{display:grid;grid-template-columns:20px 1fr auto;align-items:center;gap:9px;padding:6px 14px;min-height:34px}
+.ex-row:hover{background:var(--dsw-alias-bg-layer-1)}
+.ex-row.is-group{min-height:36px}
+.ex-row.is-child{padding-left:37px}
+.ex-row.is-child .ex-badge{width:16px;height:16px;border-radius:5px}
+.ex-row.is-child .ex-badge svg{width:10px;height:10px}
+.ex-badge{flex:none;width:20px;height:20px;border-radius:6px;display:grid;place-items:center;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}
+.ex-badge svg{width:12px;height:12px;display:block}
+.ex-badge[data-exec="lead"]{background:color-mix(in srgb,var(--dsw-alias-label-primary) 10%,transparent);color:var(--dsw-alias-label-primary)}
+.ex-badge[data-exec="sub"]{background:color-mix(in srgb,var(--dsw-alias-state-business-primary) 16%,transparent);color:var(--dsw-alias-state-business-primary)}
+.ex-badge[data-exec="crew"]{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 16%,transparent);color:var(--dsw-alias-state-success-primary)}
+.ex-badge[data-exec="ext"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 20%,transparent);color:var(--dsw-alias-state-warn-primary)}
+.ex-badge[data-exec="check"]{background:color-mix(in srgb,var(--dsw-alias-brand-primary) 14%,transparent);color:var(--dsw-alias-brand-primary)}
+
+.ex-label{min-width:0}
+.ex-name{display:block;font-size:12.5px;line-height:18px;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex-row.is-group .ex-name{font-weight:600}
+.ex-meta{display:block;font-size:10.5px;line-height:15px;color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ex-right{display:flex;align-items:center;gap:6px}
+
+/* Pastilles d'état : le contrôle DSH réel, avec sa taille locale */
+.ex-dot{width:8px;height:8px;border-radius:50%;flex:none}
+.ex-dot[data-state="done"]{background:var(--dsw-alias-state-success-primary)}
+.ex-dot[data-state="paused"]{background:var(--dsw-alias-state-warn-primary)}
+.ex-dot[data-state="blocked"]{background:var(--dsw-alias-state-error-primary)}
+.ex-dot[data-state="idle"]{background:var(--dsw-alias-state-idle-primary,var(--dsw-alias-border-l4))}
+
+.ex-foot{display:flex;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1)}
+.ex-foot .kbm-btn{font-size:12px}
+
+/* Fluidité : le panneau tient seul sur petit écran */
+@media (max-width:640px){
+  .mk-page{padding:18px 12px 32px}
+  .mk-scene{padding:12px 8px}
+  .ex-panel{width:100%}
+  .ex-row{grid-template-columns:20px 1fr;row-gap:2px}
+  .ex-right{grid-column:2;justify-content:flex-start}
+  .ex-name{white-space:normal}
+}
+</style>
+</head>
+<body>
+
+<!-- Sprite d'icônes SVG : currentColor, donc le thème suit -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="i-lead" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/>
+    </symbol>
+    <symbol id="i-sub" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="4" y="8" width="16" height="12" rx="2"/><path d="M12 4v4"/><path d="M9 13h.01"/><path d="M15 13h.01"/>
+    </symbol>
+    <symbol id="i-crew" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="9" cy="8" r="3.2"/><path d="M2.5 20v-1a6.5 6.5 0 0 1 13 0v1"/><path d="M17 6.2a3.2 3.2 0 0 1 0 6"/><path d="M18 14.4a6.5 6.5 0 0 1 3.5 5.6v1"/>
+    </symbol>
+    <symbol id="i-ext" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"/>
+    </symbol>
+    <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <circle cx="11" cy="11" r="7"/><path d="m16.2 16.2 4.3 4.3"/><path d="m8.2 11.2 2 2 3.6-3.8"/>
+    </symbol>
+    <symbol id="i-task" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6"/><path d="M9 16h4"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="mk-page">
+  <div class="mk-head">
+    <h1>Exécution — arbre annoté</h1>
+    <div class="mk-head-meta">Session courante · 5 exécutants · 11 lignes</div>
+  </div>
+
+  <p class="mk-explication">
+    Une seule scène : le panneau d'exécution de la session, chaque ligne précédée d'une pastille qui dit
+    <b>qui l'a exécutée</b> — moi, un sous-agent, une équipe, un backend externe — et ce qu'elle a <b>rendu</b>, pas ce qu'elle visait.
+    Ce qui est refusé : une pastille qui ment sur l'exécutant, et une ligne terminée sans preuve.
+  </p>
+
+  <div class="mk-cadre">
+    <div class="mk-cadre-bar">
+      <span class="mk-dot"></span>
+      <span>Panneau latéral droit</span>
+      <span class="mk-url">/session · Exécution</span>
+      <span style="margin-left:auto">maquette v1</span>
+    </div>
+
+    <div class="mk-scene">
+      <section class="ex-panel" aria-label="Exécution de la session">
+
+        <div class="ex-head">
+          <div class="ex-head-row">
+            <h2 class="ex-title">Exécution</h2>
+            <span class="ex-count">9/12</span>
+          </div>
+          <div class="ex-bar"><div class="ex-bar-fill"></div></div>
+          <p class="ex-sub"><span>75 % · 9 tâches sur 12</span><span>3 min</span></p>
+        </div>
+
+        <div class="ex-legende" aria-label="Légende des exécutants">
+          <span class="ex-leg"><span class="ex-badge" data-exec="lead"><svg><use href="#i-lead"/></svg></span>Lead</span>
+          <span class="ex-leg"><span class="ex-badge" data-exec="sub"><svg><use href="#i-sub"/></svg></span>Sous-agent</span>
+          <span class="ex-leg"><span class="ex-badge" data-exec="crew"><svg><use href="#i-crew"/></svg></span>Équipe</span>
+          <span class="ex-leg"><span class="ex-badge" data-exec="ext"><svg><use href="#i-ext"/></svg></span>Externe</span>
+          <span class="ex-leg"><span class="ex-badge" data-exec="check"><svg><use href="#i-check"/></svg></span>Contrôle</span>
+        </div>
+
+        <div class="ex-tree" role="tree" aria-label="Arbre d'exécution">
+
+          <div class="ex-row is-group" role="treeitem" aria-expanded="true">
+            <span class="ex-badge" data-exec="sub"><svg><use href="#i-sub"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Sous-agent delta</span>
+              <span class="ex-meta">route session · relançable · 24 s</span>
+            </span>
+            <span class="ex-right"><span class="ex-dot" data-state="done"></span></span>
+          </div>
+          <div class="ex-row is-child" role="treeitem">
+            <span class="ex-badge" data-exec="sub"><svg><use href="#i-sub"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Mesure des 4 valeurs en aveugle</span>
+              <span class="ex-meta">4/4 exact · 2 méthodes croisées</span>
+            </span>
+            <span class="ex-right"><span class="kbm-tag" data-tone="success">Fait</span></span>
+          </div>
+
+          <div class="ex-row is-group" role="treeitem" aria-expanded="true">
+            <span class="ex-badge" data-exec="crew"><svg><use href="#i-crew"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Crew pool ×2</span>
+              <span class="ex-meta">workflow · 2 agents · 0 échec</span>
+            </span>
+            <span class="ex-right"><span class="ex-dot" data-state="done"></span></span>
+          </div>
+          <div class="ex-row is-child" role="treeitem">
+            <span class="ex-badge" data-exec="crew"><svg><use href="#i-crew"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Compteur + peseur</span>
+              <span class="ex-meta">md=3 · png=12 · 2 632 355 o</span>
+            </span>
+            <span class="ex-right"><span class="kbm-tag" data-tone="success">Fait</span></span>
+          </div>
+
+          <div class="ex-row" role="treeitem">
+            <span class="ex-badge" data-exec="ext"><svg><use href="#i-ext"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Antigravity — plus gros fichier</span>
+              <span class="ex-meta">backend externe · one-shot · 41 s</span>
+            </span>
+            <span class="ex-right"><span class="kbm-tag" data-tone="success">Fait</span></span>
+          </div>
+
+          <div class="ex-row" role="treeitem">
+            <span class="ex-badge" data-exec="lead"><svg><use href="#i-lead"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Mesure de référence</span>
+              <span class="ex-meta">bash direct · 1 s · aucune délégation</span>
+            </span>
+            <span class="ex-right"><span class="kbm-tag" data-tone="success">Fait</span></span>
+          </div>
+
+          <div class="ex-row" role="treeitem">
+            <span class="ex-badge" data-exec="check"><svg><use href="#i-check"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Comparer 4 sources et trancher</span>
+              <span class="ex-meta">0 écart · 1 valeur recoupée</span>
+            </span>
+            <span class="ex-right"><span class="kbm-tag" data-tone="success">Fait</span></span>
+          </div>
+
+          <div class="ex-row is-group" role="treeitem" aria-expanded="true">
+            <span class="ex-badge" data-exec="crew"><svg><use href="#i-crew"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Kyber audit — demo-team</span>
+              <span class="ex-meta">topologie adversariale · 8 agents · 4 étages</span>
+            </span>
+            <span class="ex-right"><span class="ex-dot" data-state="paused"></span></span>
+          </div>
+          <div class="ex-row is-child" role="treeitem">
+            <span class="ex-badge" data-exec="crew"><svg><use href="#i-crew"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Réfutation des constats</span>
+              <span class="ex-meta">23 verdicts · 6 confirmés, 15 affaiblis, 2 réfutés</span>
+            </span>
+            <span class="ex-right"><span class="kbm-tag" data-tone="success">Fait</span></span>
+          </div>
+          <div class="ex-row is-child" role="treeitem">
+            <span class="ex-badge" data-exec="crew"><svg><use href="#i-crew"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Rédiger le rapport</span>
+              <span class="ex-meta">rendu null · échec silencieux</span>
+            </span>
+            <span class="ex-right"><span class="kbm-tag" data-tone="danger">Bloqué</span></span>
+          </div>
+
+          <div class="ex-row" role="treeitem">
+            <span class="ex-badge" data-exec="lead"><svg><use href="#i-lead"/></svg></span>
+            <span class="ex-label">
+              <span class="ex-name">Relayer la réponse au cartographe</span>
+              <span class="ex-meta">attend une réponse de toi</span>
+            </span>
+            <span class="ex-right"><span class="kbm-tag" data-tone="warning">En pause</span></span>
+          </div>
+
+        </div>
+
+        <div class="ex-foot">
+          <button class="kbm-btn kbm-btn-sm kbm-btn-ghost" type="button">
+            <span class="kbm-btn-icon"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4"/><path d="m5 11 7-7 7 7"/></svg></span>
+            Tout déplier
+          </button>
+          <span class="ex-meta" style="margin-left:auto">3 bloquées à surveiller</span>
+        </div>
+
+      </section>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>
