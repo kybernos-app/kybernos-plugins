@@ -49092,7 +49092,13 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         return harness !== null && Array.isArray(harness.favorites) && harness.favorites.some((f) => f.ownerId === ownerId && f.modelId === modelId)
       }
       // The Cloud catalogue the host imported: what each model costs and the cheapest one, the one recommended (the first run starts a person on it).
-      const catalogue = cloud !== null && cloud.models !== null && typeof cloud.models === 'object' ? cloud.models : {}
+      // `/kybernos-cloud/status` answers the imported catalogue under `state.models` (measured on a cloud computer, 2026-12-07: no prices, no
+      // recommended model and no free group were ever shown while it was read at the top); the top is kept for an older host.
+      const catalogue = (() => {
+        const top = cloud !== null && cloud.models !== null && typeof cloud.models === 'object' ? cloud.models : null
+        const st = cloud !== null && cloud.state !== null && typeof cloud.state === 'object' && cloud.state.models !== null && typeof cloud.state.models === 'object' ? cloud.state.models : null
+        return top !== null ? top : (st !== null ? st : {})
+      })()
       const prices = catalogue.prices !== null && typeof catalogue.prices === 'object' ? catalogue.prices : {}
       const recommended = typeof catalogue.cheapest === 'string' ? catalogue.cheapest : ''
       const priced = shown.some((g) => g.id === KB_SEL_KYBERNOS && g.models.some((m) => kbSelPrice(prices[m.id]) !== ''))

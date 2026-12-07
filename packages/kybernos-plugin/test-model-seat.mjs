@@ -250,6 +250,7 @@ console.log('free Cloud models: their own group first, a « Free » tag, and the
   ] }
   check('the agreement is asked for the providers of that model still required, with a digest to send back', kbSelToAccept(acc, 'vercel/beam-free').map((x) => x.provider_id).join() === 'vercel-gateway-retained')
   check('a model no provider waits on, or an answer that does not read, asks nothing', kbSelToAccept(acc, 'vercel/nemo-free').length === 0 && kbSelToAccept(null, 'x').length === 0 && kbSelToAccept({ ok: false }, 'x').length === 0)
+  check('the prices are read where the status answers them (`state.models`), the top kept for an older host', /cloud\.state\.models !== null/.test(source))
   check('the seat asks before it picks a free model, and sends the agreement before the pick', /pickCloud\(model, kbSelFree\(prices\[model\.id\]\)\)/.test(source) && source.indexOf("fetch('/kybernos-cloud/llm/accept'") > 0 && /data-kb': 'model-seat-consent-ack'/.test(source))
 }
 
