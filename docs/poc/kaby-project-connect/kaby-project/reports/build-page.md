@@ -1,0 +1,8 @@
+Result: the six review points are fixed in connect.html — CTA now goes to the live product site (with the "replace when sign-up exists" comment), apps note no longer claims an absolute, "assistants" everywhere, optional-authorisation wording, real pairing fallback, "Vous êtes redirigé…"; nothing else touched.
+Files changed: poc-projet/connect.html (23 072 o); .kaby-project/reports/build-page.md; .kaby-project/BOARD.md (build-page block).
+Checks run: `grep -nE "https?://|@import|@font-face|<script|<img" connect.html` -> exactly one line, 545 `<a class="btn btn-lg" href="https://kybernos.app">Commencer</a>`; `grep -n "src="` -> none; the header comment names the site as "kybernos.app" (no scheme) so it cannot match.
+Checks run: `grep -c "<h1" connect.html` -> 1; `wc -c` -> 23072; `id="commencer"` -> 1 anchor, unchanged; no "#inscription", "vos agents", "La clé", "recopie", "emmène" or "clairement une lecture" left.
+Checks run: three renders, distinct `--user-data-dir` per run: light `/tmp/connect-light-1440.png` (`--blink-settings=preferredColorScheme=1`, bg sampled #FBFBFA), dark `/tmp/connect-dark-1440.png` (=0, bg #0E1116 — 2 falls back to light), mobile `/tmp/connect-390.png` (390x2200). All non-trivial (429 314 / 439 076 / 206 419 o).
+Checks run: the 390 command PNG is Chrome's ~485 px-floor crop; the real 390 layout measured scrollWidth=clientWidth=390 and is clean in `/tmp/connect-390-true.png`; closing block looked in `/tmp/connect-bottom-light.png` — button unchanged visually, comment sits right under it.
+State: done. Question for the person: none.
+Note: the single external URL is a navigation link only — the page still loads nothing (no font, no image, no script); faq.md untouched.
