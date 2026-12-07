@@ -3146,7 +3146,8 @@ window.__ModuleLoader__.load({
         const callKeys = (() => { try { const k = window.__KB_CALL_KEYS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
         // « Free models »: the Free LLMs module's panel (kybernos-free-llms publishes window.__KB_FREE_LLMS__); no tab while it is off.
         const freeModels = (() => { try { const k = window.__KB_FREE_LLMS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
-        if (UI.tab === 'free' && freeModels === null) UI.tab = 'models'
+        // The « Free models » tab is always there: the « Free with your own key » cards are this page's own. The Kybernos Cloud section above
+        // them comes from the Free LLMs module and is drawn only while it is on.
         // models.dev is read in the background once the Models tab is up (the host's cached index, never the score sites).
         React.useEffect(() => {
           if (UI.tab === 'models' && KBM.live === true && KBM.loading !== true
@@ -3213,12 +3214,12 @@ window.__ModuleLoader__.load({
               className: 'kbm-pill' + (UI.tab === 'keys' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
               onClick: () => uiSet('tab', 'keys'),
             }, m('kb.models.tab.keys')),
-            freeModels !== null ? h('button', {
+            h('button', {
               type: 'button', role: 'tab', 'data-kbm': 'tab-free',
               'aria-selected': UI.tab === 'free',
               className: 'kbm-pill' + (UI.tab === 'free' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
               onClick: () => uiSet('tab', 'free'),
-            }, m('kb.models.tab.free')) : null,
+            }, m('kb.models.tab.free')),
             h(HealthChip, null),
             UI.tab === 'models' ? h('span', { className: 'kbmp-tabsend' },
               h(Tip, { text: m('kb.models.sub') + ' · ' + (KBM.live === true ? m('kb.models.phase.live') : m('kb.models.phase.sample')) + ' · ' + m('kb.models.mark.wire') + ' · ' + m('kb.models.mark.note') },
@@ -3244,7 +3245,7 @@ window.__ModuleLoader__.load({
           // the Providers tab, the detailed catalogue on the Models tab.
           UI.tab === 'providers' ? h(ProviderList, null)
             : UI.tab === 'free'
-              ? h('div', { className: 'kbm-free', 'data-kbm': 'free' }, h(freeModels.Panel, null), h(FreeKeys, null))
+              ? h('div', { className: 'kbm-free', 'data-kbm': 'free' }, freeModels !== null ? h(freeModels.Panel, null) : null, h(FreeKeys, null))
             : UI.tab === 'keys'
               ? h('div', { className: 'kbm-keys', 'data-kbm': 'keys' },
                 h('p', { className: 'kbmp-dim', style: { margin: '4px 0 12px' } }, m('kb.keys.lead')),
