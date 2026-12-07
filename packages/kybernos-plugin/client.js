@@ -17168,7 +17168,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const kbPinnedIconOf = (app) => {
       const raw = app !== null && typeof app === 'object' && typeof app.icon === 'string' ? app.icon.trim() : ''
       if (raw === '') return Icon('kbGlobe', 15)
-      if (/^[A-Za-z][A-Za-z0-9-]*$/.test(raw)) return Icon(raw === 'globe' ? 'kbGlobe' : raw, 16) || Icon('kbGlobe', 15)
+      if (/^[A-Za-z][A-Za-z0-9-]*$/.test(raw)) { const own = Icon(raw === 'globe' ? 'kbGlobe' : raw, 16); if (own !== null) return own; kbLoadIconNodes(); return h(KbDynIcon, { name: raw, size: 16 }) }
       return raw
     }
     /** The tint of a pinned row's icon: a #rrggbb the person chose, or '' (the menu's own colour). */
@@ -17176,30 +17176,47 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const raw = app !== null && typeof app === 'object' && typeof app.color === 'string' ? app.color.trim() : ''
       return /^#[0-9a-fA-F]{6}$/.test(raw) ? raw : ''
     }
-    // The « Icon and color » picker of a pinned app (like Claude Code's): every line icon the menu draws (its own `kb…` glyphs and the three
-    // workflow views left out), searchable by name, and ten colours. Nothing chosen = the globe in the menu's colour.
+    // The « Icon and color » picker of a pinned app and of a workspace (like Claude Code's): the short set the menu draws until the person types, then every
+    // icon of the host (/icons, searched by name, search words and concepts like the other pickers); ten colours and a custom one.
     const KB_PIN_COLORS = ['#6b7280', '#ef4444', '#f97316', '#eab308', '#22c55e', '#14b8a6', '#3b82f6', '#6366f1', '#a855f7', '#ec4899']
     const kbPinIconNames = () => Object.keys(LUCIDE).filter((n) => !/^kb[A-Z]/.test(n) && !/View$/.test(n))
+    let kbPinAllIcons = null
+    const kbPinLoadAll = (done) => {
+      if (kbPinAllIcons !== null || kbRemoteOk !== true) return
+      kbPinAllIcons = []
+      fetch(kbApiBase() + '/icons', { cache: 'force-cache' }).then((r) => (r.ok ? r.json() : null)).then((body) => {
+        kbPinAllIcons = body !== null && body !== undefined && Array.isArray(body.icons) ? body.icons : null
+        done()
+      }).catch(() => { kbPinAllIcons = null })
+    }
     const KbPinIconPicker = (props) => {
       const [q, setQ] = React.useState('')
+      const [, tick] = React.useState(0)
+      kbUseIconsRev()
+      const tags = kbUseIconTags()
       const words = q.trim().toLowerCase()
-      const names = kbPinIconNames().filter((n) => words === '' || n.toLowerCase().indexOf(words) >= 0)
+      const all = Array.isArray(kbPinAllIcons) && kbPinAllIcons.length > 0 ? kbPinAllIcons : kbPinIconNames()
+      const names = words === '' ? kbPinIconNames() : kbIconSearch(words, all, tags).slice(0, 300)
+      const typed = (v) => { setQ(v); if (v.trim() !== '') { kbLoadIconTags(); kbLoadIconNodes(); kbPinLoadAll(() => tick((n) => n + 1)) } }
+      const hex = kbHex(props.color)
       return h('div', { className: 'kb-ipk', 'data-kb': 'pin-icon-picker' },
-        h('input', { className: 'kb-ipk-search', type: 'search', value: q, placeholder: 'Search icons', 'aria-label': 'Search icons', autoFocus: true, onChange: (e) => setQ(e.target.value) }),
+        h('input', { className: 'kb-ipk-search', type: 'search', value: q, placeholder: kbe('Search all icons', 'Chercher parmi toutes les icônes'), 'aria-label': kbe('Search icons', 'Chercher une icône'), autoFocus: true, onChange: (e) => typed(e.target.value) }),
         h('div', { className: 'kb-ipk-grid', role: 'listbox', 'aria-label': 'Icons' },
           names.length === 0
-            ? h('span', { style: { gridColumn: '1 / -1', fontSize: '12px', opacity: 0.7, padding: '6px 2px' } }, 'No icon by that name.')
+            ? h('span', { style: { gridColumn: '1 / -1', fontSize: '12px', opacity: 0.7, padding: '6px 2px' } }, kbe('No icon by that name.', 'Aucune icône de ce nom.'))
             : names.map((n) => h('button', {
               key: n, type: 'button', className: 'kb-ipk-ico' + (props.icon === n ? ' on' : ''), title: n, 'aria-label': n, 'aria-selected': props.icon === n,
               style: props.color !== '' ? { color: props.color } : undefined,
               onClick: () => props.onIcon(n)
-            }, Icon(n, 16)))),
+            }, h(KbDynIcon, { name: n, size: 16 })))),
         h('div', { className: 'kb-ipk-sw', role: 'listbox', 'aria-label': 'Colors' },
           KB_PIN_COLORS.map((c) => h('button', {
-            key: c, type: 'button', className: 'kb-ipk-dot' + (props.color === c ? ' on' : ''), title: c, 'aria-label': 'Color ' + c, 'aria-selected': props.color === c,
+            key: c, type: 'button', className: 'kb-ipk-dot' + (hex === c ? ' on' : ''), title: c, 'aria-label': 'Color ' + c, 'aria-selected': hex === c,
             style: { background: c }, onClick: () => props.onColor(c)
           })),
-          h('button', { type: 'button', className: 'kb-ipk-reset', 'data-kb': 'pin-icon-reset', onClick: props.onReset }, 'Reset icon and color')))
+          h('label', { className: 'kb-ipk-dot kb-ipk-custom' + (hex !== '' && KB_PIN_COLORS.indexOf(hex) < 0 ? ' on' : ''), title: kbt('kbui.custom'), 'data-kb': 'pin-icon-custom', style: hex !== '' && KB_PIN_COLORS.indexOf(hex) < 0 ? { background: hex } : undefined },
+            h('input', { type: 'color', 'aria-label': kbt('kbui.custom'), value: hex !== '' ? hex : KB_PIN_COLORS[0], onChange: (e) => props.onColor(e.target.value) })),
+          h('button', { type: 'button', className: 'kb-ipk-reset', 'data-kb': 'pin-icon-reset', onClick: props.onReset }, kbe('Reset icon and color', 'Réinitialiser')))) 
     }
     const kbPinnedUpdate = async (id, payload) => {
       try {
