@@ -67,7 +67,7 @@ window.__ModuleLoader__.load({
       title: statut && statut.running === true ? kt('en marche', 'running') : kt('arrêtée', 'stopped'),
     })
 
-    const AppsList = ({ apps, onAction, compact }) => {
+    const AppsList = ({ apps, onAction, compact, confirm, setConfirm }) => {
       if (!apps || apps.length === 0) {
         return h('div', { className: 'kbwc-empty' }, kt('Aucune app — créez-en une depuis le chat.', 'No webapp yet — create one from the chat.'))
       }
@@ -88,6 +88,17 @@ window.__ModuleLoader__.load({
             }, running ? kt('Arrêter', 'Stop') : kt('Démarrer', 'Start')),
           ),
           compact ? null : h('div', { className: 'kbwc-note' }, kt('données dans la mini base', 'mini base data') + ' · ' + (a.donnees === 'personnel' ? kt('données personnelles — clé requise', 'personal data — key required') : 'public')),
+          // « Back to the previous version »: the base saved at the last launch. Two steps: the second click says what it does.
+          compact || !(a.versions > 0) || typeof setConfirm !== 'function' ? null
+            : confirm === a.slug
+              ? h('div', { className: 'kbwc-row', 'data-kb': 'webapp-restore-confirm' },
+                  h('span', { className: 'kbwc-note' }, kt('Remettre les données telles qu’elles étaient au dernier lancement ? Les données actuelles sont gardées à part.', 'Put the data back as it was at the last launch? The current data is kept aside.')),
+                  h('span', { className: 'kbwc-spacer' }),
+                  h('button', { className: 'kbwc-btn', 'data-kind': 'primary', 'data-act': 'restore-yes', disabled: true === a.busy, onClick: () => { setConfirm(null); onAction('restore', a) } }, kt('Revenir', 'Go back')),
+                  h('button', { className: 'kbwc-btn', 'data-act': 'restore-no', onClick: () => setConfirm(null) }, kt('Annuler', 'Cancel')))
+              : h('div', { className: 'kbwc-row' },
+                  h('span', { className: 'kbwc-spacer' }),
+                  h('button', { className: 'kbwc-btn', 'data-act': 'restore', onClick: () => setConfirm(a.slug) }, kt('Revenir à la version d’avant', 'Back to the previous version'))),
         )
       }))
     }
@@ -99,6 +110,8 @@ window.__ModuleLoader__.load({
       const [etat, setEtat] = React.useState(null)
       const [busy, setBusy] = React.useState(null)
       const [erreur, setErreur] = React.useState(null)
+      const [confirm, setConfirm] = React.useState(null)
+      const [fait, setFait] = React.useState(null)
       const charger = React.useCallback(() => { api('/state').then((r) => { setEtat(r); setErreur(r.ok === true ? null : r.error) }) }, [])
       React.useEffect(() => { charger() }, [charger])
       const onAction = (action, app) => {
@@ -106,6 +119,8 @@ window.__ModuleLoader__.load({
         api('/' + action, { slug: app.slug }).then((r) => {
           setBusy(null)
           if (r.ok !== true) setErreur(r.error || action + ' failed')
+          else setErreur(null)
+          setFait(action === 'restore' && r.ok === true ? kt('Données remises comme au dernier lancement.', 'Data put back as it was at the last launch.') : null)
           charger()
         })
       }
@@ -116,7 +131,8 @@ window.__ModuleLoader__.load({
           h('button', { className: 'kbwc-btn', onClick: charger }, kt('Rafraîchir', 'Refresh')),
         ),
         erreur ? h('div', { className: 'kbwc-err' }, erreur) : null,
-        h(AppsList, { apps: etat && etat.apps, onAction }),
+        fait ? h('div', { className: 'kbwc-ok', 'data-kb': 'webapp-restored' }, fait) : null,
+        h(AppsList, { apps: etat && etat.apps, onAction, confirm, setConfirm }),
       )
     }
 
