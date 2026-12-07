@@ -89,7 +89,7 @@ window.__ModuleLoader__.load({
           ),
           compact ? null : h('div', { className: 'kbwc-note' }, kt('données dans la mini base', 'mini base data') + ' · ' + (a.donnees === 'personnel' ? kt('données personnelles — clé requise', 'personal data — key required') : 'public')),
           // « Back to the previous version »: the base saved at the last launch. Two steps: the second click says what it does.
-          compact || !(a.versions > 0) || typeof setConfirm !== 'function' ? null
+          !(a.versions > 0) || typeof setConfirm !== 'function' ? null
             : confirm === a.slug
               ? h('div', { className: 'kbwc-row', 'data-kb': 'webapp-restore-confirm' },
                   h('span', { className: 'kbwc-note' }, kt('Remettre les données telles qu’elles étaient au dernier lancement ? Les données actuelles sont gardées à part.', 'Put the data back as it was at the last launch? The current data is kept aside.')),
@@ -216,9 +216,16 @@ window.__ModuleLoader__.load({
       const [etat, setEtat] = React.useState(null)
       const charger = React.useCallback(() => { api('/state').then(setEtat) }, [])
       React.useEffect(() => { charger() }, [charger])
-      const onAction = (action, app) => api('/' + action, { slug: app.slug }).then(charger)
+      const [confirm, setConfirm] = React.useState(null)
+      const [fait, setFait] = React.useState(null)
+      // The pane is the place the shell shows (the full page has no menu row yet), so « Back to the previous version » lives here too.
+      const onAction = (action, app) => api('/' + action, { slug: app.slug }).then((r) => {
+        setFait(action === 'restore' && r && r.ok === true ? kt('Données remises comme au dernier lancement.', 'Data put back as it was at the last launch.') : null)
+        charger()
+      })
       return h('div', { className: 'kbwc', 'data-kb': 'webapps-pane' },
-        h(AppsList, { apps: etat && etat.apps, onAction, compact: true }))
+        fait ? h('div', { className: 'kbwc-ok', 'data-kb': 'webapp-restored' }, fait) : null,
+        h(AppsList, { apps: etat && etat.apps, onAction, compact: true, confirm, setConfirm }))
     }
 
     const TAB_ICON = (props) => {

@@ -86,7 +86,7 @@ tree = render(t.AppsList, { apps: saved, onAction: (a, app) => asks.push(a + ':'
 check('the confirmation says what it does and that the current data is kept aside', /last launch/.test(textOf(tree)) && /kept aside/.test(textOf(tree)))
 all(tree, (n) => n.props && n.props['data-act'] === 'restore-yes')[0].props.onClick()
 check('« Go back » sends restore for that app', asks.join() === 'restore:boutique', asks)
-check('compact (the right pane) has no restore button', all(render(t.AppsList, { apps: saved, onAction () {}, compact: true, setConfirm () {} }), (n) => n.props && n.props['data-act'] === 'restore').length === 0)
+check('compact (the right pane, the place the shell shows) has the restore button too', all(render(t.AppsList, { apps: saved, onAction () {}, compact: true, setConfirm () {} }), (n) => n.props && n.props['data-act'] === 'restore').length === 1)
 tree = render(t.ProjectsView, {}, [{ ok: true, apps }, null, 'a message'])
 check('Projects: the apps, the refresh button and an error line', /My webapps/.test(textOf(tree)) && /Refresh/.test(textOf(tree)) && /a message/.test(textOf(tree)) && /Boutique/.test(textOf(tree)), textOf(tree))
 tree = render(t.SettingsView, {}, [null, null])
