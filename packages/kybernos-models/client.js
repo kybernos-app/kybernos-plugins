@@ -4981,15 +4981,29 @@ window.__ModuleLoader__.load({
         if (free.length === 0) throw new Error(m('kb.fk.err.none', { nom: entry.nom }))
         const api = kbMApi()
         if (api === null || api.settings === null) throw new Error(m('kb.models.error.remote'))
-        // A new route is created bare (no key, no model: nothing is fetched from the engine's catalog), then written like an edit:
-        // the save moves a model the engine's catalog does not describe to the provider's companion route (kbPvSaveSmart).
+        const freeRows = free.map((c) => { const r = kbFetchAdopt(c); delete r.outside; return r })
+        // A new route is written with its free models and the key in one go. A route the engine's catalog does not describe
+        // (Kilo, Requesty, SEA-LION…) can only be declared that way (measured 2026-12-07: a bare one « resolves no models »).
+        // A route the catalog describes refuses a model it does not know (« model X needs an api »): that one is created bare,
+        // then written like an edit, whose save moves the unknown models to the provider's companion route (kbPvSaveSmart).
+        let created = false
         if (KBM.routes.indexOf(entry.id) < 0) {
-          await kbPvCreate({ tab: 'catalog', prov: entry.id, id: entry.id, name: entry.nom, url: entry.url, proto: 'openai-completions', key: '', env: entry.env, models: [] })
+          const base = { tab: 'catalog', prov: entry.id, id: entry.id, name: entry.nom, url: entry.url, proto: 'openai-completions', env: entry.env }
+          try {
+            const c = await kbPvCreate({ ...base, key: typed, models: freeRows })
+            if (c.keyOk === false) throw new Error(m('kb.pv.saved.key.ko'))
+            created = true
+          } catch (e) {
+            if (kbPvRefusedModel(e && e.message) === null) throw e
+            await kbPvCreate({ ...base, key: '', models: [] })
+          }
         }
-        const d = pvEditDraft(entry.id)
-        const rows = kbFreeRows(d.hadModels === true ? d.models : [], free.map(kbFetchAdopt))
-        const out = await kbPvSaveSmart(entry.id, { ...d, key: typed, models: rows, touched: true })
-        if (out.keyOk === false) throw new Error(m('kb.pv.saved.key.ko'))
+        if (created !== true) {
+          const d = pvEditDraft(entry.id)
+          const rows = kbFreeRows(d.hadModels === true ? d.models : [], freeRows)
+          const out = await kbPvSaveSmart(entry.id, { ...d, key: typed, models: rows, touched: true })
+          if (out.keyOk === false) throw new Error(m('kb.pv.saved.key.ko'))
+        }
         await kbMLoad()
         // The proof: one tiny call to the first free model, through the route that now holds it, with the stored key.
         const first = free[0].id

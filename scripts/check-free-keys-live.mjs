@@ -1,6 +1,6 @@
 // « Free with your own key » (Free models tab of Settings › AI provider and models), checked on a running GUI: the eight provider
 // cards are drawn with their quota, note and key link; Connect stays off with no key; a key the provider refuses (Groq answers 401)
-// is said as a key problem and writes nothing. With --write, a junk key on OpenRouter (whose model list is public) goes the whole way:
+// is said as a key problem and writes nothing. With --write, a junk key on Kilo Gateway (whose model list is public) goes the whole way:
 // route created with only its free models, key stored, then the proof call refused; the route is removed afterwards.
 // Run it on the development install or a sandbox, never on :3080:
 //   KB_SANDBOX_ROOT=~/.kybernos-dev bash -c 'source scripts/sandbox/env.sh && node scripts/check-free-keys-live.mjs --shots /tmp/shots'
@@ -25,6 +25,15 @@ const val = async (js) => { const r = await page.evalJs(js); return r.val }
 const shot = async (name) => { if (shotDir !== null) { try { await page.shot(join(shotDir, name + '.png')) } catch (e) { /* none */ } } }
 // React reads the value through the native setter, then an input event.
 const type = (sel, text) => val(`(() => { const i = document.querySelector(${JSON.stringify(sel)}); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, ${JSON.stringify(text)}); i.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+// The declared routes: the provider cards of the Providers tab (the catalogue route lists every known provider, declared or not).
+const routes = async () => {
+  await val(`document.querySelector('[data-kbm="tab-providers"]').click(); true`)
+  await sleep(1200)
+  const r = await val(`Array.from(document.querySelectorAll('[data-kbm="prov-card"]')).map((c) => c.getAttribute('data-prov')).sort().join(',')`)
+  await val(`document.querySelector('[data-kbm="tab-free"]').click(); true`)
+  await sleep(1200)
+  return r
+}
 const card = (id) => `[data-kbm="fk-card"][data-prov="${id}"]`
 const waitDone = async (id, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const s = await val(`(() => { const c = document.querySelector('${card(id)}'); return c === null ? null : { busy: !!c.querySelector('[data-kbm="fk-go"]') && /…/.test(c.querySelector('[data-kbm="fk-go"]').innerText), err: (c.querySelector('[data-kbm="fk-err"]') || {}).innerText || null, done: (c.querySelector('[data-kbm="fk-done"]') || {}).innerText || null, proof: (c.querySelector('[data-kbm="fk-done"]') || { getAttribute: () => null }).getAttribute('data-proof') } })()`); if (s !== null && s.busy !== true && (s.err !== null || s.done !== null)) return s; await sleep(500) } return null }
 
@@ -47,30 +56,45 @@ try {
   await shot('free-keys-1400')
 
   // A key the provider refuses: Groq answers 401 on its model list. Nothing is written.
-  const routesBefore = await val(`fetch('/kybernos-models/providers', { headers: { accept: 'application/json' } }).then((r) => r.json()).then((b) => JSON.stringify(b).length).catch(() => -1)`)
+  const routesBefore = await routes()
   await type(card('groq') + ' [data-kbm="fk-key"]', 'gsk_kybernos-check-0000')
   await sleep(200)
   await val(`document.querySelector('${card('groq')} [data-kbm="fk-go"]').click(); true`)
   const g = await waitDone('groq', 30000)
   check('a refused key is said as a key problem', g !== null && g.err !== null && /401|key|clé/i.test(g.err), g)
-  const routesAfter = await val(`fetch('/kybernos-models/providers', { headers: { accept: 'application/json' } }).then((r) => r.json()).then((b) => JSON.stringify(b).length).catch(() => -1)`)
+  const routesAfter = await routes()
   check('and nothing is written', routesBefore === routesAfter, { routesBefore, routesAfter })
   await shot('free-keys-refused')
 
   if (write) {
-    const had = await val(`fetch('/kybernos-models/providers', { headers: { accept: 'application/json' } }).then((r) => r.json()).then((b) => JSON.stringify(b).indexOf('"openrouter"') >= 0).catch(() => null)`)
-    if (had === true) console.log('  ○ OpenRouter already declared here: the write path is skipped (it would change a real route).')
+    const had = String(routesAfter).split(',').indexOf('kilo') >= 0
+    if (had === true) console.log('  ○ Kilo Gateway already declared here: the write path is skipped (it would change a real route).')
     else {
-      await type(card('openrouter') + ' [data-kbm="fk-key"]', 'sk-or-v1-kybernos-check-0000')
+      await type(card('kilo') + ' [data-kbm="fk-key"]', 'kilo-kybernos-check-0000')
       await sleep(200)
-      await val(`document.querySelector('${card('openrouter')} [data-kbm="fk-go"]').click(); true`)
-      const o = await waitDone('openrouter', 90000)
-      check('a key on OpenRouter goes the whole way: free models added', o !== null && o.done !== null && /\d+/.test(o.done), o)
+      await val(`document.querySelector('${card('kilo')} [data-kbm="fk-go"]').click(); true`)
+      const o = await waitDone('kilo', 90000)
+      check('a key on Kilo Gateway goes the whole way: free models added', o !== null && o.done !== null && /\d+/.test(o.done), o)
       check('and the proof call says the key was refused', o !== null && o.proof === 'fail', o)
       await sleep(800)
-      const rows = await val(`(() => { const c = document.querySelector('${card('openrouter')}'); return c === null ? null : (c.querySelector('[data-kbm="fk-linked"]') || {}).innerText || '' })()`)
+      const rows = await val(`(() => { const c = document.querySelector('${card('kilo')}'); return c === null ? null : (c.querySelector('[data-kbm="fk-linked"]') || {}).innerText || '' })()`)
       check('the card now says « Connected · n models »', typeof rows === 'string' && /\d/.test(rows), rows)
       await shot('free-keys-written')
+      const now = String(await routes()).split(',')
+      check('the route is declared, with the free models it found', now.indexOf('kilo') >= 0, now)
+      // Clean up: delete the route through the page's own Delete dialog (type the slug, confirm).
+      await val(`document.querySelector('[data-kbm="tab-providers"]').click(); true`)
+      await sleep(1200)
+      await val(`document.querySelector('[data-kbm="prov-card"][data-prov="kilo"] [data-kbm="prov-more"]').click(); true`)
+      await sleep(300)
+      await val(`document.querySelector('[data-kbm="prov-delete"]').click(); true`)
+      await sleep(400)
+      await type('[data-kbm="prov-del-type"]', 'kilo')
+      await sleep(300)
+      await val(`document.querySelector('[data-kbm="prov-del-ok"]').click(); true`)
+      await sleep(3000)
+      const gone = await val(`!document.querySelector('[data-kbm="prov-card"][data-prov="kilo"]')`)
+      check('the test route is removed again', gone === true)
     }
   }
   const errs = await val(`(window.__kbErrors || []).length`)
