@@ -561,6 +561,8 @@ console.log('\n── Free with your own key (KB_FREE_KEYS) ──')
 {
   const bl = (name) => { const i = src.indexOf('// ' + name + '-BEGIN'); const j = src.indexOf('// ' + name + '-END'); return src.slice(i, j) }
   const fk = new Function(bl('KB-FK-PURE') + '\nreturn { KB_FREE_KEYS, kbFreePick, kbFreeRows, kbFreeProof }')()
+  { const a = src.indexOf('const kbFreeConnect'); const body = src.slice(a, src.indexOf('let created = false', a))
+    ok('a provider switched off earlier is switched back on before the key is connected, never « already exists » (Groq, NVIDIA, 2026-12-08)', a > 0 && body.includes('await kbMLoadParked()') && body.includes('await kbMEnable(entry.id)')) }
   const list = [{ id: 'a:free', free: true }, { id: 'b' }, { id: 'glm-4-flash' }, null, { id: 'c', free: true }]
   ok('the « flag » rule keeps what the listing marks free, in order', fk.kbFreePick('flag', list).map((c) => c.id).join() === 'a:free,c')
   ok('the « all » rule keeps every listed model, a RegExp the ids it matches', fk.kbFreePick('all', list).length === 4 && fk.kbFreePick(/flash/, list).map((c) => c.id).join() === 'glm-4-flash')

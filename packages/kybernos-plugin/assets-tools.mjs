@@ -277,7 +277,7 @@ export function assetsToolDefinitions (options = {}) {
         const lines = assets.map((a) => `• ${a.kind || a.type || 'asset'}: ${a.address || a.value || a.label || a.id} (id: ${a.id || 'n/a'}, status: ${a.status || 'active'})`)
         return { ok: true, assets, text: `Workspace assets (${assets.length}):\n` + lines.join('\n') }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
       name: 'kaby_assets_list_events',
@@ -309,7 +309,7 @@ export function assetsToolDefinitions (options = {}) {
         // Said with every list, before what the senders wrote: the guard warns only when a known pattern matches, and a mail can say anything.
         return { ok: true, events, data_notice: EVENTS_DATA_NOTICE, text: EVENTS_DATA_NOTICE + `\n\nWorkspace asset events (${events.length}):\n` + lines.join('\n') }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
       name: 'kaby_assets_send_email',
@@ -341,7 +341,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The email to ${to} (“${subject}”)`) }
         return { ok: true, result: res.data, text: `Email sent to ${to} (“${subject}”).` }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
       name: 'kaby_assets_reply_email',
@@ -368,7 +368,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT('The reply') }
         return { ok: true, result: res.data, text: 'Reply sent in the same email conversation.' }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
       name: 'kaby_assets_call',
@@ -409,7 +409,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to}`) }
         return { ok: true, result: res.data, text: `Outbound call initiated to ${to}.` }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
       name: 'kaby_assets_record_voice',
@@ -438,19 +438,19 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to} that records the voice`) }
         return { ok: true, result: res.data, text: `Calling ${to} to record the voice.` }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     },
     {
       name: 'kaby_assets_set_spokesperson',
-      description: 'Set what a workspace phone number says when it answers (`greeting`, one line, at most 300 characters) and what its phone assistant knows about the business to answer callers (`brief`, at most 4000 characters: what the business does, hours, prices, what to say or not). Both are replaced: send the full new text of each, null to clear one. The greeting should say the assistant is a virtual assistant of the user or business, in the language callers speak. Without asset_id, the workspace\'s first active phone number is used. ASK-ME-FIRST: nothing changes until the user taps Allow.',
+      description: 'Set what a workspace phone number says when it answers (`greeting`, one line, at most 300 characters) and what its phone assistant knows about the business to answer callers (`brief`, at most 4000 characters: what the business does, hours, prices, what to say or not). Both are replaced: send the full new text of each, an empty string to clear one. The greeting should say the assistant is a virtual assistant of the user or business, in the language callers speak. Without asset_id, the workspace\'s first active phone number is used. ASK-ME-FIRST: nothing changes until the user taps Allow.',
       parameters: {
         type: 'object',
         required: ['greeting', 'brief'],
         properties: {
           workspace_id: { type: 'string', description: 'Optional workspace id override.' },
           asset_id: { type: 'string', description: 'Optional workspace phone asset id; defaults to the first active phone number.' },
-          greeting: { type: ['string', 'null'], description: 'The first sentence the number says when it answers, one line; null for the default greeting.' },
-          brief: { type: ['string', 'null'], description: 'What the phone assistant knows of the business, as plain sentences; null for none.' }
+          greeting: { type: 'string', description: 'The first sentence the number says when it answers, one line; an empty string for the default greeting.' },
+          brief: { type: 'string', description: 'What the phone assistant knows of the business, as plain sentences; an empty string for none.' }
         }
       },
       execute: async (args) => {
@@ -468,7 +468,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT('The new greeting and brief of the number') }
         return { ok: true, result: res.data, text: 'The number now answers with this greeting and knows this brief.' }
       },
-      output: { render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
     }
   ]
 }
