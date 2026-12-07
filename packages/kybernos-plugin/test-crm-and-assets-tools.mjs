@@ -4,7 +4,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import http from 'node:http'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync, mkdirSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, dirname } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,6 +23,7 @@ import {
   syncAssetEventsToCrm,
   handleCrmRequest,
   registerCrmTools,
+  crmToolDefinitions,
   CRM_CHUNK_NAME
 } from './crm-store.mjs'
 
@@ -705,5 +706,32 @@ test('fetchAssetEventRecording proxies authenticated audio and mergeAssetEventsI
     assert.equal(act.recordingUrl, '/kybernos/crm/recording/ev-rec-1')
   } finally {
     rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+// DSH's tools.register throws on a definition whose output has no schema, and its schema subset has no type arrays: every one of these tools
+// was silently never registered (recette 2026-12-07, « unknown tool kaby_assets_list »). Checked here without DSH; with it, through its own register.
+test('every CRM and mailbox tool is a definition DSH accepts', async () => {
+  const defs = [...assetsToolDefinitions({ getConfig: () => ({}) }), ...crmToolDefinitions(join(tmpdir(), 'kb-crm-never-written.json'))]
+  const walk = (node, path, out) => {
+    if (node === null || typeof node !== 'object') return
+    if (Array.isArray(node.type)) out.push(path + '.type')
+    if (node.required === true) out.push(path + '.required')
+    for (const [k, v] of Object.entries(node.properties || {})) walk(v, path + '.' + k, out)
+    if (node.items) walk(node.items, path + '[]', out)
+  }
+  for (const d of defs) {
+    assert.ok(d.output && typeof d.output.render === 'function' && d.output.schema !== null && typeof d.output.schema === 'object', d.name + ': output { schema, render }')
+    const wrong = []
+    walk(d.parameters, d.name, wrong)
+    assert.deepEqual(wrong, [], d.name)
+  }
+  const real = '/opt/homebrew/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tools/lib/index.js'
+  if (existsSync(real)) {
+    const m = await import(real)
+    for (const d of defs) {
+      m.ToolRuntime.prototype.register.call({ layers: { effect: () => 'ok' }, ctx: {} }, d)
+      m.assertSupportedJsonSchema(d.parameters)
+    }
   }
 })
