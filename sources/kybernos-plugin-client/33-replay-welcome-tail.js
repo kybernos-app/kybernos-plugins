@@ -939,6 +939,34 @@
       if (typeof prevKey === 'string' && prevKey !== '' && nextKey !== '' && nextKey !== prevKey) return true
       return false
     }
+    /** A Cloud model the server prices at nothing, read and written: a free model, offered with a daily quota (owner decision 2026-12-07). A price that does not read is never free. Pure. */
+    const kbSelFree = (pair) => Array.isArray(pair) && pair.length === 2 && pair.every((v) => typeof v === 'string' && /^0+(\.0+)?$/.test(v.trim()))
+    /** The Kybernos group cut in two: its free models first, under their own title (`tier: 'free'`), then the paid ones (`tier: 'paid'`). A group with no free
+     *  model, a pinned group and every other route stay as they are. Pure. */
+    const kbSelSplitFree = (groups, prices) => {
+      const p = prices !== null && typeof prices === 'object' ? prices : {}
+      const out = []
+      for (const g of Array.isArray(groups) ? groups : []) {
+        if (g === null || typeof g !== 'object' || g.id !== KB_SEL_KYBERNOS || g.pinned === true || !Array.isArray(g.models)) { out.push(g); continue }
+        const free = g.models.filter((m) => m !== null && typeof m === 'object' && kbSelFree(p[m.id]))
+        if (free.length === 0) { out.push(g); continue }
+        const paid = g.models.filter((m) => free.indexOf(m) < 0)
+        out.push(Object.assign({}, g, { models: free, tier: 'free' }))
+        if (paid.length > 0) out.push(Object.assign({}, g, { models: paid, tier: 'paid' }))
+      }
+      return out
+    }
+    /** The title of a Kybernos group once cut in two; '' for any other group. Pure. */
+    const kbSelTierName = (group, lang) => group !== null && typeof group === 'object' && group.id === KB_SEL_KYBERNOS
+      ? (group.tier === 'free' ? kbSelSay(['Modèles gratuits · avec quota', 'Free models · with a quota'], lang) : (group.tier === 'paid' ? kbSelSay(['Modèles payants · sur le budget', 'Paid models · from the budget'], lang) : ''))
+      : ''
+    /** The providers the workspace must still accept before `modelId` answers (server ADR 0048), read from `/kybernos-cloud/llm/acceptances`: only those
+     *  with a digest to send back. [] when the answer does not read: the server stays the judge and its refusal is shown. Pure. */
+    const kbSelToAccept = (body, modelId) => {
+      if (body === null || typeof body !== 'object' || body.ok !== true || !Array.isArray(body.providers)) return []
+      return body.providers.filter((x) => x !== null && typeof x === 'object' && x.status !== 'accepted' && typeof x.provider_id === 'string' &&
+        typeof x.digest === 'string' && /^[0-9a-f]{64}$/.test(x.digest) && Array.isArray(x.models) && x.models.indexOf(modelId) >= 0)
+    }
     // KB-MODELSEL-PURE-END
 
     /** Le sélecteur lui-même. Il ne lit que le catalogue partagé du moteur et ne sélectionne que par lui.
@@ -991,6 +1019,8 @@
       })
       const [busy, setBusy] = React.useState(false)
       const [err, setErr] = React.useState('')
+      // A free model picked whose provider the workspace has not accepted yet: `{ model, providers, ack }`, shown in place of the list until « Use » or « Cancel ».
+      const [consent, setConsent] = React.useState(null)
       const rootRef = React.useRef(null)
       const searchRef = React.useRef(null)
       const labelRef = React.useRef(null)
@@ -1040,6 +1070,7 @@
         setRail(workerSel !== null ? 'wk:' + workerSel.workerId : 'kybernos')
         setErr('')
         setQuery('')
+        setConsent(null)
         setOpen(true)
       }
       React.useEffect(() => {
@@ -1289,6 +1320,57 @@
           setErr(String(e && e.message ? e.message : e))
         } finally { ownPickRef.current = false; setBusy(false) }
       }
+      // A free Cloud model: the workspace's agreement first, asked once with one tick (owner decision 2026-12-07). Its provider already accepted, or the
+      // list not readable, it is picked at once (the server stays the judge, and its refusal shows as any other).
+      const pickCloud = async (model, isFree) => {
+        if (isFree !== true) { pick(KB_SEL_KYBERNOS, model.id); return }
+        setBusy(true)
+        let body = null
+        try { body = await (await fetch('/kybernos-cloud/llm/acceptances', { cache: 'no-store', headers: { accept: 'application/json' } })).json() } catch (e) { body = null }
+        setBusy(false)
+        const providers = kbSelToAccept(body, model.id)
+        if (providers.length === 0) { pick(KB_SEL_KYBERNOS, model.id); return }
+        setErr('')
+        setConsent({ model, providers, ack: false })
+      }
+      const acceptAndPick = async () => {
+        if (consent === null || consent.ack !== true) return
+        setBusy(true)
+        setErr('')
+        for (const pv of consent.providers) {
+          let a = null
+          try { a = await (await fetch('/kybernos-cloud/llm/accept', { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ provider_id: pv.provider_id, digest: pv.digest }) })).json() } catch (e) { a = null }
+          if (a === null || a.ok !== true) {
+            setBusy(false)
+            setErr(say(['ton accord n’a pas pu être enregistré', 'your agreement could not be recorded']) + ' (' + String((a && a.error) || 'error') + ')')
+            return
+          }
+        }
+        setBusy(false)
+        const chosen = consent.model
+        setConsent(null)
+        await pick(KB_SEL_KYBERNOS, chosen.id)
+      }
+      // The agreement, in the list's place: what the free model costs (nothing, within a quota), what it costs in return, one tick for the workspace.
+      // The server's own statement (what the digest stands for) stays one click away under « Details ».
+      const seatConsent = () => {
+        if (consent === null) return null
+        const name = typeof consent.model.name === 'string' && consent.model.name !== '' ? consent.model.name : consent.model.id
+        const statements = consent.providers.map((pv) => (typeof pv.statement === 'string' ? pv.statement.trim() : '')).filter((t, i, all) => t !== '' && all.indexOf(t) === i)
+        return h('div', { className: 'kbmsl-consent', 'data-kb': 'model-seat-consent', role: 'group', 'aria-label': say(['Utiliser un modèle gratuit', 'Use a free model']) },
+          h('div', { className: 'kbmsl-consent-t' }, say(['Utiliser ', 'Use ']) + name + say([' (gratuit)', ' (free)'])),
+          h('p', { className: 'kbmsl-consent-s' }, say(['Gratuit dans la limite d’un quota par jour. En échange, le fournisseur peut conserver tes messages et s’en servir pour améliorer ses modèles. N’y mets rien de sensible.', 'Free within a daily quota. In return, the provider may keep your messages and use them to improve its models. Do not put anything sensitive in them.'])),
+          statements.length > 0 ? h('details', { className: 'kbmsl-consent-d' },
+            h('summary', null, say(['Détails', 'Details'])),
+            statements.map((t, i) => h('p', { key: 'st' + i }, t))) : null,
+          h('label', { className: 'kbmsl-consent-ack' },
+            h('input', { type: 'checkbox', checked: consent.ack === true, 'data-kb': 'model-seat-consent-ack', onChange: (ev) => setConsent(Object.assign({}, consent, { ack: ev.target.checked })) }),
+            h('span', null, say(['J’accepte, pour cet espace de travail', 'I agree, for this workspace']))),
+          h('div', { className: 'kbmsl-consent-row' },
+            h('button', { type: 'button', className: 'kbmsl-consent-b', 'data-kb': 'model-seat-consent-cancel', onClick: () => { setConsent(null); setErr('') } }, say(['Annuler', 'Cancel'])),
+            h('button', { type: 'button', className: 'kbmsl-consent-b is-main', 'data-kb': 'model-seat-consent-use', disabled: consent.ack !== true || busy, onClick: acceptAndPick }, say(['Utiliser ce modèle', 'Use this model']))),
+          h('div', { className: 'kbmsl-consent-n' }, say(['Demandé une seule fois pour cet espace de travail.', 'Asked once for this workspace.'])))
+      }
       const move = (ev) => {
         if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return
         ev.preventDefault()
@@ -1355,7 +1437,7 @@
       const recommended = typeof catalogue.cheapest === 'string' ? catalogue.cheapest : ''
       const priced = shown.some((g) => g.id === KB_SEL_KYBERNOS && g.models.some((m) => kbSelPrice(prices[m.id]) !== ''))
       const railGroups = open !== true ? [] : (
-        rail === 'kybernos' ? (query.trim() === '' ? kbSelPinned(shown, current, recommended) : shown)
+        rail === 'kybernos' ? kbSelSplitFree(query.trim() === '' ? kbSelPinned(shown, current, recommended) : shown, prices)
           : (rail === 'fav'
             ? shown.map((g) => Object.assign({}, g, { models: g.models.filter((m) => isFav('llm', g.id, m.id)) })).filter((g) => g.models.length > 0)
             : [])
@@ -1515,7 +1597,7 @@
               h('button', { type: 'button', className: 'kbmsl-band-b', 'data-kb': 'model-seat-signin', onClick: () => { setOpen(false); if (nativeSignin) { try { window.location.assign('kybernos://signin') } catch (e) { /* the shell handles the link */ } return } if (nativePlans) { try { window.location.assign('kybernos://plans') } catch (e) { /* the shell handles the link */ } return } try { kbOpenSettingsPage(['kybernos-models', 'models']) } catch (e) { /* aucun panneau */ } } }, band.kind === 'signin' ? say(['Se connecter', 'Sign in']) : say(['Voir les offres', 'See plans']))) : null,
             snap !== null && snap.status === 'loading' ? h('div', { className: 'kbmsl-note' }, say(['Chargement du catalogue…', 'Loading the catalogue…'])) : null,
             err !== '' ? h('div', { className: 'kbmsl-err', role: 'alert' }, say(['Modèle non appliqué : ', 'Model not applied: ']) + err) : null,
-            activeWorkerRail !== null
+            consent !== null ? seatConsent() : activeWorkerRail !== null
               ? h('div', { className: 'kbmsl-groups' },
                 h('div', { className: 'kbmsl-g' },
                   h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, wkSvg(activeWorkerRail.driverId), activeWorkerRail.label),
@@ -1568,9 +1650,9 @@
                       rowNum <= 9 ? h('span', { className: 'kbmsl-kbd' }, '⌘' + rowNum) : null)
                     })) : null,
                   priced && rail === 'kybernos' ? h('div', { className: 'kbmsl-unit', 'data-kb': 'model-seat-unit' }, say(['Prix par million de jetons : lecture / écriture', 'Price per million tokens: reading / writing'])) : null,
-                  railGroups.map((group, gi) => h('div', { className: 'kbmsl-group' + (group.pinned === true ? ' is-pinned' : ''), key: group.pinned === true ? 'pin:' + gi : group.id, 'data-group': group.id },
-                    group.pinned === true ? null : h('div', { className: 'kbmsl-g' },
-                      h('span', null, kbSelGroupName(group, lang)),
+                  railGroups.map((group, gi) => h('div', { className: 'kbmsl-group' + (group.pinned === true ? ' is-pinned' : ''), key: group.pinned === true ? 'pin:' + gi : group.id + (typeof group.tier === 'string' ? ':' + group.tier : ''), 'data-group': group.id, 'data-tier': typeof group.tier === 'string' ? group.tier : undefined },
+                    group.pinned === true ? null : h('div', { className: 'kbmsl-g' + (group.tier === 'free' ? ' is-free' : '') },
+                      h('span', null, kbSelTierName(group, lang) !== '' ? kbSelTierName(group, lang) : kbSelGroupName(group, lang)),
                       group.id === KB_SEL_KYBERNOS ? h('span', { className: 'kbmsl-badge' }, 'Cloud') : null),
                     (Array.isArray(group.models) ? group.models : []).map((model) => {
                       const isCurrent = current !== null && current.provider === group.id && current.model === model.id
@@ -1585,13 +1667,14 @@
                         type: 'button', role: 'menuitemradio', 'aria-checked': isCurrent ? 'true' : 'false',
                         className: 'kbmsl-row' + (isCurrent ? ' is-on' : ''), 'data-kbmsl-row': group.id + '/' + model.id, disabled: busy,
                         onFocus: () => setHovered({ kind: 'llm', group: kbSelGroupName(group, lang), model }),
-                        onClick: () => { pick(group.id, model.id) },
+                        onClick: () => { if (group.id === KB_SEL_KYBERNOS) pickCloud(model, kbSelFree(prices[model.id])); else pick(group.id, model.id) },
                       },
                       h('span', { className: 'kbmsl-tick', 'aria-hidden': 'true' }, isCurrent ? h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2.4', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M5 12l5 5L20 7' })) : null),
                       // under the name, not beside it: a tag and a price on one line left « Clau… » of the recommended model on a phone
                       h('span', { className: 'kbmsl-name' }, typeof model.name === 'string' && model.name !== '' ? model.name : model.id,
                         group.id === KB_SEL_KYBERNOS && model.id === recommended ? h('span', { className: 'kbmsl-sub', 'data-kb': 'model-seat-recommended' }, say(['Conseillé', 'Recommended'])) : null),
-                      group.id === KB_SEL_KYBERNOS && kbSelPrice(prices[model.id]) !== '' ? h('span', { className: 'kbmsl-price', 'data-kb': 'model-seat-price' }, kbSelPrice(prices[model.id])) : null),
+                      group.id === KB_SEL_KYBERNOS && kbSelFree(prices[model.id]) ? h('span', { className: 'kbmsl-price kbmsl-free', 'data-kb': 'model-seat-free' }, say(['Gratuit', 'Free']))
+                        : (group.id === KB_SEL_KYBERNOS && kbSelPrice(prices[model.id]) !== '' ? h('span', { className: 'kbmsl-price', 'data-kb': 'model-seat-price' }, kbSelPrice(prices[model.id])) : null)),
                       h('button', {
                         type: 'button', className: 'kbmsl-fav' + (fav ? ' is-fav' : ''), 'data-kb': 'model-seat-fav',
                         title: fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Pin to favorites']),
@@ -1682,91 +1765,16 @@
         }, KbModelSeat)), 'kybers: the composer’s model seat (Kybernos first)')
       })
     } catch (e) { /* moteur sans modelDirectories : le sélecteur natif garde sa place */ }
-    ctx.effect(() => styles.insert([
-      '.kbmsl{position:relative;min-width:0;display:flex}',
-      '.kbmsl-trigger{display:flex;align-items:center;gap:4px;height:28px;max-width:min(360px,45cqw);padding:0 4px 0 8px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;cursor:pointer;min-width:0}',
-      '.kbmsl-trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}',
-      '.kbmsl-trigger:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}',
-      '.kbmsl-trigger:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}',
-      '.kbmsl-ic{display:var(--dsh-composer-model-icon-display,none);flex:none}',
-      '.kbmsl-label{display:var(--dsh-composer-model-text-display,block);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
-      '.kbmsl-effort{display:var(--dsh-composer-model-text-display,block);color:var(--dsw-alias-label-caption);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.kbmsl-chev{flex:none;color:var(--dsw-alias-label-caption)}',
-      '.kbmsl-menu{box-sizing:border-box;position:fixed;z-index:1100;display:flex;flex-direction:column;width:min(640px,100vw - 24px);min-width:min(300px,100vw - 32px);max-width:min(650px,100vw - 24px);max-height:min(396px,100vh - 128px);padding:6px;border:0;border-radius:14px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent),0 0 0 .5px var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);overscroll-behavior:contain}',
-      '.kbmsl-rtip{position:absolute;left:54px;z-index:20;pointer-events:none;display:flex;flex-direction:column;gap:1px;padding:6px 10px;border-radius:9px;background:var(--dsw-alias-bg-layer-3,#1f2024);border:.5px solid var(--dsw-alias-border-l3);box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:nowrap}',
-      '.kbmsl-rtip strong{font-size:12px;font-weight:650;color:var(--dsw-alias-label-primary)}',
-      '.kbmsl-rtip span{font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
-      '.kbmsl-def{font-size:10px;padding:1px 6px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-secondary);flex:none}',
-      '.kbmsl-wkfoot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;padding:8px 8px 2px;border-top:.5px solid var(--dsw-alias-border-l1);font-size:11px;color:var(--dsw-alias-label-tertiary)}',
-      '.kbmsl-wklink{border:0;background:transparent;color:var(--dsw-alias-state-business-primary,#60a5fa);font-size:11px;font-weight:600;cursor:pointer;padding:2px 4px;border-radius:6px;white-space:nowrap}',
-      '.kbmsl-wklink:hover{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.kbmsl-panes{display:grid;grid-template-columns:46px minmax(0,1.4fr) 196px;min-height:0;flex:1;overflow:hidden}',
-      '.kbmsl-rail{display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px 4px 4px 0;border-right:.5px solid var(--dsw-alias-border-l1);overflow-y:auto}',
-      '.kbmsl-rbtn{position:relative;width:34px;height:32px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;font-weight:700;cursor:pointer;display:grid;place-items:center}',
-      '.kbmsl-rbtn:hover,.kbmsl-rbtn.on{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.kbmsl-rdiv{width:20px;height:1px;background:var(--dsw-alias-border-l1);margin:2px 0;flex:none}',
-      '.kbmsl-rbar{position:absolute;right:-3px;top:6px;bottom:6px;width:2.5px;border-radius:2px}',
-      '.kbmsl-rdot{position:absolute;right:3px;bottom:3px;width:6px;height:6px;border-radius:50%}',
-      '.kbmsl-mid{display:flex;flex-direction:column;min-height:0;min-width:0;padding:0 6px}',
-      '.kbmsl-right{display:flex;flex-direction:column;gap:6px;padding:6px 6px 6px 8px;border-left:.5px solid var(--dsw-alias-border-l1);overflow-y:auto;overflow-x:hidden}',
-      '.kbmsl-rowwrap{display:flex;align-items:center;gap:3px;min-width:0;border-radius:8px;padding-right:5px}',
-      '.kbmsl-rowwrap:hover,.kbmsl-rowwrap.is-on{background:var(--dsw-alias-interactive-bg-hover)}',
-      '.kbmsl-fav{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;font-size:13px;display:grid;place-items:center}',
-      '.kbmsl-rowwrap:hover .kbmsl-fav,.kbmsl-fav.is-fav{opacity:1}',
-      '.kbmsl-fav.is-fav{color:#f59e0b}',
-      '.kbmsl-kbd{flex:none;font:10px ui-monospace,Menlo,monospace;color:var(--dsw-alias-label-tertiary);padding:1px 4px;border-radius:4px;border:.5px solid var(--dsw-alias-border-l2)}',
-      '.kbmsl-rhead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px}',
-      '.kbmsl-rsub{font-size:11px;color:var(--dsw-alias-label-secondary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:104px}',
-      '.kbmsl-eff{display:flex;align-items:center;justify-content:space-between;width:100%;height:24px;padding:0 8px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer;text-align:left}',
-      '.kbmsl-eff:hover,.kbmsl-eff.is-on{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
-      '.kbmsl-eff.is-on{font-weight:600}',
-      '.kbmsl-skills{position:relative;margin-top:auto;display:flex;flex-direction:column;gap:5px;padding:7px 8px;border-radius:10px;background:var(--dsw-alias-bg-module-platform,var(--dsw-alias-bg-layer-1));border:.5px solid var(--dsw-alias-border-l1)}',
-      '.kbmsl-sk-top{display:flex;align-items:center;justify-content:space-between;gap:6px}',
-      '.kbmsl-sk-k{font:600 9.5px ui-monospace,Menlo,monospace;letter-spacing:.06em;color:var(--dsw-alias-label-tertiary)}',
-      '.kbmsl-sk-name{font-size:12px;font-weight:600;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.kbmsl-sk-icons{display:flex;align-items:center;justify-content:space-between;gap:4px}',
-      '.kbmsl-sk-ic{flex:1;height:28px;border-radius:7px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-tertiary);display:grid;place-items:center;padding:0;cursor:default;transition:transform .12s ease,opacity .12s ease}',
-      '.kbmsl-sk-ic.on:hover,.kbmsl-sk-ic.on:focus-visible{transform:translateY(-1px)}',
-      '.kbmsl-sk-ic.off{opacity:.3;filter:grayscale(1)}',
-      '.kbmsl-sk-tip{position:absolute;left:0;right:0;bottom:calc(100% + 6px);z-index:25;pointer-events:none;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;background:var(--dsw-alias-bg-layer-3,#1f2024);border:.5px solid var(--dsw-alias-border-l3);box-shadow:0 8px 20px rgba(0,0,0,.38);font-size:11px;white-space:nowrap;overflow:hidden}',
-      '.kbmsl-sk-tip strong{color:var(--dsw-alias-label-primary);font-weight:600}',
-      '.kbmsl-sk-tip span{color:var(--dsw-alias-label-tertiary);margin-left:auto;font-size:10.5px}',
-      '.kbmsl-sk-dot{width:6px;height:6px;border-radius:50%;flex:none}',
-      '@media (max-width:620px){.kbmsl-panes{grid-template-columns:40px minmax(0,1fr)}.kbmsl-right{display:none}}',
-      '.kbmsl-search{display:flex;align-items:center;gap:6px;padding:5px 7px;margin:2px 0 3px;color:var(--dsw-alias-label-caption)}',
-      '.kbmsl-q{flex:1;min-width:0;border:0;outline:none;background:transparent;font-size:12px;color:var(--dsw-alias-label-primary)}',
-      '.kbmsl-q::placeholder{color:var(--dsw-alias-label-caption)}',
-      '.kbmsl-band{margin:2px 4px 6px;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-module-platform);display:flex;flex-direction:column;gap:4px}',
-      '.kbmsl-band-t{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary)}',
-      '.kbmsl-band-s{font-size:11.5px;line-height:1.45;color:var(--dsw-alias-label-secondary)}',
-      '.kbmsl-band-b{align-self:flex-start;margin-top:2px;height:26px;padding:0 10px;border:0;border-radius:13px;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground);font-size:12px;font-weight:600;cursor:pointer}',
-      '.kbmsl-note{padding:8px;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
-      '.kbmsl-err{margin:2px 4px 4px;padding:6px 8px;border-radius:8px;background:var(--dsw-alias-interactive-bg-hover-danger);color:var(--dsw-alias-state-error-primary);font-size:11.5px;line-height:1.4}',
-      '.kbmsl-groups{min-height:0;overflow-y:auto;overflow-x:hidden}',
-      '.kbmsl-group{display:flex;flex-direction:column;min-width:0}',
-      '.kbmsl-g{display:flex;align-items:center;gap:6px;padding:8px 8px 2px;font-size:11px;font-weight:600;color:var(--dsw-alias-label-tertiary)}',
-      '.kbmsl-badge{padding:1px 6px;border-radius:999px;background:var(--dsw-alias-bg-module-platform);font-size:9.5px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary)}',
-      '.kbmsl-row{display:flex;align-items:center;gap:6px;flex:1;min-width:0;min-height:32px;padding:5px 7px;border:0;border-radius:8px;background:transparent;color:inherit;font-size:13px;line-height:18px;text-align:left;cursor:pointer}',
-      '.kbmsl-row:focus-visible{outline:1px solid var(--dsw-alias-state-business-primary)}',
-      '.kbmsl-row.is-on{font-weight:600}',
-      '.kbmsl-row:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}',
-      '.kbmsl-tick{flex:0 0 16px;display:grid;place-items:center;color:var(--dsw-alias-label-primary)}',
-      '.kbmsl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
-      '.kbmsl-price{flex:none;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);direction:ltr}',
-      '.kbmsl-unit{padding:6px 8px 0;font-size:11px;color:var(--dsw-alias-label-tertiary)}',
-      '.kbmsl-sub{display:block;font-size:11px;font-weight:400;line-height:1.3;color:var(--dsw-alias-label-secondary)}',
-      // the model in use and the recommended one, set apart by a line from the rest
-      '.kbmsl-group.is-pinned:has(+ .kbmsl-group:not(.is-pinned)){border-bottom:.5px solid var(--dsw-alias-border-l2);padding-bottom:4px;margin-bottom:2px}',
-      // the names start where the group titles start: the tick of a model sits after its name and price (a worker keeps its mark in front)
-      '.kbmsl-row:not([data-kbmsl-row^="wk:"]) .kbmsl-tick{order:2}',
-      '.kbmsl-efforts{display:flex;flex-direction:column;gap:2px;padding:0 0 4px}',
-      '.kbmsl-el{font-size:11px;color:var(--dsw-alias-label-tertiary)}',
-      '.kbmsl-chip{height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer}',
-      '.kbmsl-chip.is-on{border-color:transparent;background:var(--dsw-alias-button-ghost-active-fill,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary)}',
-      '@media (max-width:700px){.kbmsl-row{min-height:44px}.kbmsl-band-b{height:36px}}',
-      // A phone: every word of the picker at 15.5 px or more as seen (names at 17), and no keyboard key to hint (mock-up of 2026-11-26).
-      '@media (max-width:600px){.kbmsl-panes{grid-template-columns:50px minmax(0,1fr)}.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,14px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip,.kbmsl-price,.kbmsl-unit,.kbmsl-sub){font-size:var(--kbmob-t-min,13px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}',
-    ].join(String.fromCharCode(10))), 'kybers: styles of the model seat')
+    // The model seat's rules live in model-seat.css, served by the host (client.js stays under the repository's 4 MB cap); fetched once at start.
+    ctx.effect(() => {
+      let off = null
+      let gone = false
+      fetch('/kybernos-technique/model-seat.css', { credentials: 'same-origin' })
+        .then((r) => (r.ok === true ? r.text() : ''))
+        .then((css) => { if (gone === false && css !== '') off = styles.insert(css) })
+        .catch(() => { /* host route missing until DSH restarts: the seat stays unstyled, nothing breaks */ })
+      return () => { gone = true; if (off !== null) off() }
+    }, 'kybers: styles of the model seat')
 
   },
 }

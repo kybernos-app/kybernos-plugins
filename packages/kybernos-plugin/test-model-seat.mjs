@@ -20,12 +20,15 @@ const check = (name, ok, detail) => {
 }
 const here = dirname(fileURLToPath(import.meta.url))
 const source = readFileSync(join(here, 'client.js'), 'utf8')
+// The seat's stylesheet is a file of its own (client.js's 4 MB cap), served by the host and inserted at start.
+const seatCss = readFileSync(join(here, 'model-seat.css'), 'utf8')
 
 const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null }')()
+const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null }')()
+const { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept } = rules
 const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
 const group = (id, name, models) => ({ id, name, models })
@@ -136,7 +139,7 @@ console.log('the wiring (read from the shipped source)')
     const before = seat.slice(Math.max(0, at - 420), at)
     return at > 0 && /pointer: coarse/.test(before) && /if \(touch === true\) return/.test(before)
   })())
-  check('its styles are inserted under their own prefix', /\.kbmsl-trigger\{/.test(source) && /'kybers: styles of the model seat'/.test(source))
+  check('its styles are inserted under their own prefix', /\.kbmsl-trigger\{/.test(seatCss) && /'kybers: styles of the model seat'/.test(source) && source.indexOf("fetch('/kybernos-technique/model-seat.css'") > 0 && /'\/kybernos-technique\/model-seat\.css': \['model-seat\.css'/.test(readFileSync(join(here, 'index.js'), 'utf8')))
   check('every visible string has a French AND an English row', (() => {
     // A row is `say(['fr', 'en'])`: exactly one separator between two quoted texts (a comma INSIDE a
     // sentence, as in « Kybernos Cloud, avec ton abonnement », is not a separator).
@@ -223,7 +226,31 @@ console.log('the model name in the chip shows whole: it steps down from 15 to 12
   back.inline = 12
   check('a later render with room takes the inline size off again, back to the Theme\'s 15 px', fit(back) === '' && back.inline === null)
   check('no element, or a hidden one (width 0), is never touched', fit(null) === '' && fit(label(0, 10.9, 15)) === '')
-  check('the size is set inline with !important so it beats the Theme\'s !important 15 px, and the label stays one line with an ellipsis', /setProperty\('font-size', s \+ 'px', 'important'\)/.test(fitSrc) && /\.kbmsl-label\{[^}]*overflow:hidden;text-overflow:ellipsis;white-space:nowrap/.test(source))
+  check('the size is set inline with !important so it beats the Theme\'s !important 15 px, and the label stays one line with an ellipsis', /setProperty\('font-size', s \+ 'px', 'important'\)/.test(fitSrc) && /\.kbmsl-label\{[^}]*overflow:hidden;text-overflow:ellipsis;white-space:nowrap/.test(seatCss))
+}
+
+console.log('free Cloud models: their own group first, a « Free » tag, and the workspace\'s agreement before the first use (owner decision 2026-12-07)')
+{
+  check('$0 read and written is free; a price, a half price or one that does not read is not', kbSelFree(['0', '0']) && kbSelFree(['0.00', '0']) && !kbSelFree(['0', '0.5']) && !kbSelFree(['', '0']) && !kbSelFree(null) && !kbSelFree([0, 0]))
+  const cloud = group('kybernos', 'Kybernos Cloud', [model('anthropic/claude-haiku', 'Claude Haiku'), model('vercel/beam-free', 'Beam'), model('vercel/nemo-free', 'Nemotron')])
+  const prices = { 'anthropic/claude-haiku': ['0.8', '4'], 'vercel/beam-free': ['0', '0'], 'vercel/nemo-free': ['0', '0'] }
+  const split = kbSelSplitFree([cloud, DEEPSEEK], prices)
+  check('the Cloud group is cut in two, free first, then the paid ones, the other routes after', split.length === 3 && split[0].tier === 'free' && split[0].models.map((m) => m.id).join() === 'vercel/beam-free,vercel/nemo-free' && split[1].tier === 'paid' && split[1].models.length === 1 && split[2].id === 'deepseek-official', JSON.stringify(split.map((g) => [g.id, g.tier, g.models.length])))
+  check('both halves keep the route id, so a pick still goes to the Kybernos route', split[0].id === 'kybernos' && split[1].id === 'kybernos')
+  check('no free model: the group stays whole, with no tier', kbSelSplitFree([cloud], {})[0] === cloud)
+  check('only free models: one group, no empty paid half', kbSelSplitFree([group('kybernos', 'K', [model('a', 'A')])], { a: ['0', '0'] }).length === 1)
+  const pinned = Object.assign({}, cloud, { pinned: true })
+  check('a pinned group (the model in use) is never cut', kbSelSplitFree([pinned], prices)[0] === pinned)
+  check('the halves read « Free models · with a quota » and « Paid models · from the budget », in French too', kbSelTierName(split[0], 'en') === 'Free models · with a quota' && kbSelTierName(split[1], 'fr') === 'Modèles payants · sur le budget' && kbSelTierName(DEEPSEEK, 'fr') === '')
+  const D = 'a'.repeat(64)
+  const acc = { ok: true, providers: [
+    { provider_id: 'vercel-gateway-retained', status: 'required', statement: 'May retain.', digest: D, models: ['vercel/beam-free'] },
+    { provider_id: 'other', status: 'accepted', digest: D, models: ['vercel/beam-free'] },
+    { provider_id: 'bad', status: 'required', digest: 'nope', models: ['vercel/beam-free'] },
+  ] }
+  check('the agreement is asked for the providers of that model still required, with a digest to send back', kbSelToAccept(acc, 'vercel/beam-free').map((x) => x.provider_id).join() === 'vercel-gateway-retained')
+  check('a model no provider waits on, or an answer that does not read, asks nothing', kbSelToAccept(acc, 'vercel/nemo-free').length === 0 && kbSelToAccept(null, 'x').length === 0 && kbSelToAccept({ ok: false }, 'x').length === 0)
+  check('the seat asks before it picks a free model, and sends the agreement before the pick', /pickCloud\(model, kbSelFree\(prices\[model\.id\]\)\)/.test(source) && source.indexOf("fetch('/kybernos-cloud/llm/accept'") > 0 && /data-kb': 'model-seat-consent-ack'/.test(source))
 }
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)
