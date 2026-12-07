@@ -2336,7 +2336,8 @@ window.__ModuleLoader__.load({
         const [, tick] = React.useState(0)
         React.useEffect(() => { const fn = () => tick((n) => n + 1); KBM.listeners.add(fn); return () => { KBM.listeners.delete(fn) } }, [])
         // The logos come from the full catalogue, read once by whichever list is drawn first.
-        React.useEffect(() => kbCatLoad(() => tick((n) => n + 1)), [])
+        // Keyed on KBM.live: a tab opened before the host answered must load it once the host is there (an empty deps list never retried).
+        React.useEffect(() => kbCatLoad(() => tick((n) => n + 1)), [KBM.live])
         const [st, setSt] = React.useState({})
         const put = (id, v) => setSt((o) => ({ ...o, [id]: { ...(o[id] || {}), ...v } }))
         const ro = KBM.writable !== true
@@ -2400,7 +2401,7 @@ window.__ModuleLoader__.load({
           window.addEventListener('keydown', key, true)
           return () => window.removeEventListener('keydown', key, true)
         }, [confirming])
-        React.useEffect(() => kbCatLoad(forcer), [])
+        React.useEffect(() => kbCatLoad(forcer), [KBM.live])
         React.useEffect(() => {
           const close = () => { setUi((u) => (u.menu !== null ? { ...u, menu: null } : u)) }
           document.addEventListener('click', close)
