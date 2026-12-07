@@ -210,6 +210,40 @@ window.__ModuleLoader__.load({
         'kb.models.tab.providers': { kybernos: 'Fournisseurs {n}', en: 'Providers {n}' },
         'kb.models.tab.keys': { kybernos: 'Tes clés', en: 'Your keys' },
         'kb.models.tab.free': { kybernos: 'Modèles gratuits', en: 'Free models' },
+        'kb.fk.title': { kybernos: 'Gratuit avec ta propre clé', en: 'Free with your own key' },
+        'kb.fk.lead': { kybernos: 'Ces fournisseurs offrent des modèles gratuits à toute personne qui crée un compte chez eux. La clé est la tienne, ses quotas aussi : rien ne passe par un compte Kybernos.', en: 'These providers give free models to anyone who makes an account with them. The key is yours, and so are its quotas: nothing goes through a Kybernos account.' },
+        'kb.fk.step1': { kybernos: 'Crée ta clé gratuite chez {nom}', en: 'Make your free key at {nom}' },
+        'kb.fk.step2': { kybernos: 'Colle-la ici :', en: 'Paste it here:' },
+        'kb.fk.step3': { kybernos: 'Ses modèles gratuits sont trouvés, ajoutés et essayés tout seuls.', en: 'Its free models are found, added and tried for you.' },
+        'kb.fk.key.ph': { kybernos: 'Ta clé API', en: 'Your API key' },
+        'kb.fk.key.aria': { kybernos: 'Clé API {nom}', en: '{nom} API key' },
+        'kb.fk.go': { kybernos: 'Connecter', en: 'Connect' },
+        'kb.fk.busy': { kybernos: 'Connexion…', en: 'Connecting…' },
+        'kb.fk.again': { kybernos: 'Changer la clé ou mettre à jour la liste', en: 'Change the key or refresh the list' },
+        'kb.fk.linked': { kybernos: 'Connecté · {n} modèles', en: 'Connected · {n} models' },
+        'kb.fk.done': { kybernos: '{n} modèles gratuits ajoutés.', en: '{n} free models added.' },
+        'kb.fk.proof.ok': { kybernos: 'Clé vérifiée : {model} a répondu.', en: 'Key checked: {model} answered.' },
+        'kb.fk.proof.busy': { kybernos: 'Clé enregistrée ; {model} est occupé pour l’instant (quota), réessaie dans une minute.', en: 'Key saved; {model} is busy right now (quota), try again in a minute.' },
+        'kb.fk.proof.fail': { kybernos: 'Clé enregistrée, mais {model} a refusé l’essai : vérifie la clé.', en: 'Key saved, but {model} refused the test: check the key.' },
+        'kb.fk.proof.unknown': { kybernos: 'Clé enregistrée ; l’essai de {model} n’a pas pu se faire.', en: 'Key saved; {model} could not be tried.' },
+        'kb.fk.err.nokey': { kybernos: 'Colle d’abord ta clé.', en: 'Paste your key first.' },
+        'kb.fk.openrouter.quota': { kybernos: 'Environ 25 modèles gratuits · 50 requêtes par jour (1 000 après 10 $ de crédit)', en: 'About 25 free models · 50 requests a day (1,000 after $10 of credit)' },
+        'kb.fk.openrouter.note': { kybernos: 'Certains modèles gratuits peuvent garder tes messages pour s’entraîner : évite les données sensibles.', en: 'Some free models may keep your messages for training: avoid sensitive data.' },
+        'kb.fk.groq.quota': { kybernos: 'Tous ses modèles · environ 30 requêtes par minute et 1 000 par jour', en: 'All its models · about 30 requests a minute and 1,000 a day' },
+        'kb.fk.groq.note': { kybernos: 'Très rapide. Groq n’entraîne pas ses modèles sur tes messages.', en: 'Very fast. Groq does not train on your messages.' },
+        'kb.fk.kilo.quota': { kybernos: 'Ses modèles « :free » · limites non publiées', en: 'Its « :free » models · limits not published' },
+        'kb.fk.kilo.note': { kybernos: 'Passerelle qui renvoie vers d’autres fournisseurs : les modèles gratuits peuvent garder tes messages.', en: 'A gateway to other providers: free models may keep your messages.' },
+        'kb.fk.nvidia.quota': { kybernos: 'Une quarantaine de modèles ouverts · crédits d’essai', en: 'About forty open models · trial credits' },
+        'kb.fk.nvidia.note': { kybernos: 'Offre d’essai réservée aux tests, pas à un usage en production.', en: 'A trial offer for testing only, not for production use.' },
+        'kb.fk.zai.quota': { kybernos: 'GLM Flash (4.5, 4.7, 4.6V) gratuits · limites non publiées', en: 'GLM Flash (4.5, 4.7, 4.6V) free · limits not published' },
+        'kb.fk.zai.note': { kybernos: 'Le fabricant des modèles GLM. Tes messages ne servent pas à l’entraînement sans ton accord.', en: 'The maker of the GLM models. Your messages are not used for training without your consent.' },
+        'kb.fk.requesty.quota': { kybernos: 'Ses modèles à 0 $ · 200 requêtes par jour', en: 'Its $0 models · 200 requests a day' },
+        'kb.fk.requesty.note': { kybernos: 'Routeur britannique ; certains modèles gratuits peuvent garder tes messages pour s’entraîner.', en: 'A UK router; some free models may keep your messages for training.' },
+        'kb.fk.cohere.quota': { kybernos: 'Clé d’essai · 1 000 appels par mois', en: 'Trial key · 1,000 calls a month' },
+        'kb.fk.cohere.note': { kybernos: 'Clé d’essai réservée aux tests personnels, pas à un usage commercial.', en: 'A trial key for personal testing, not for commercial use.' },
+        'kb.fk.sea-lion.quota': { kybernos: 'Clé d’essai · 10 requêtes par minute', en: 'Trial key · 10 requests a minute' },
+        'kb.fk.sea-lion.note': { kybernos: 'Modèles d’AI Singapore, forts en langues d’Asie du Sud-Est ; tes messages peuvent servir à les améliorer.', en: 'AI Singapore’s models, strong in South-East Asian languages; your messages may be used to improve them.' },
+        'kb.fk.err.none': { kybernos: '{nom} ne liste aucun modèle gratuit pour cette clé.', en: '{nom} lists no free model for this key.' },
         'kb.keys.lead': { kybernos: 'Les clés des services d’appel (écoute, voix, visage, ligne). Les blocs d’appel s’en servent ; la clé d’un fournisseur de modèles reste sur sa carte, dans Fournisseurs.', en: 'The keys of the call services (listen, voice, face, line). The call blocks use them; a model provider’s key stays on its card, under Providers.' },
         'kb.keys.none': { kybernos: 'Le module Appels n’est pas activé : il n’y a pas d’autre clé à régler ici.', en: 'The Calls module is not switched on: there is no other key to set here.' },
         'kb.ds.ctx': { kybernos: 'Fenêtre de contexte', en: 'Context window' },
@@ -1802,6 +1836,42 @@ window.__ModuleLoader__.load({
         openrouter: 'https://openrouter.ai/collections/free-models',
         nvidia: 'https://build.nvidia.com/models?filters=nimType%3Anim_type_preview',
       }
+      // KB-FK-PURE-BEGIN
+      // ── « Free with your own key »: the providers a beta tester can plug in with a free key of their own ──
+      // Each one was read on its own pages (pricing, terms) on 2026-12-07, see docs/dev/free-llm-providers.md: a free tier that is
+      // really free, an OpenAI-compatible endpoint, a first-party operator (no reseller of other vendors' models). Every key is the
+      // tester's own: none of these terms lets one account serve other people, so nothing here goes through a Kybernos account.
+      // `regle` says which listed models are free: 'flag' = what the listing marks free (`:free`, zero price: live-models.mjs freeOf),
+      // 'all' = the free tier covers every model the key lists, a RegExp = the ids it matches. `cle` is where the key is made.
+      // The words (quota, note) are the table's `kb.fk.<id>.quota` / `kb.fk.<id>.note`.
+      const KB_FREE_KEYS = [
+        { id: 'openrouter', nom: 'OpenRouter', env: 'OPENROUTER_API_KEY', url: 'https://openrouter.ai/api/v1', cle: 'https://openrouter.ai/settings/keys', regle: 'flag' },
+        { id: 'groq', nom: 'Groq', env: 'GROQ_API_KEY', url: 'https://api.groq.com/openai/v1', cle: 'https://console.groq.com/keys', regle: 'all' },
+        { id: 'kilo', nom: 'Kilo Gateway', env: 'KILO_API_KEY', url: 'https://api.kilo.ai/api/gateway', cle: 'https://app.kilo.ai', regle: 'flag' },
+        { id: 'nvidia', nom: 'NVIDIA NIM', env: 'NVIDIA_API_KEY', url: 'https://integrate.api.nvidia.com/v1', cle: 'https://build.nvidia.com/settings/api-keys', regle: 'all' },
+        { id: 'zai', nom: 'Z.ai (GLM)', env: 'ZHIPU_API_KEY', url: 'https://api.z.ai/api/paas/v4', cle: 'https://z.ai/manage-apikey/apikey-list', regle: /^glm-[0-9.]+v?-flash$/i },
+        { id: 'requesty', nom: 'Requesty', env: 'REQUESTY_API_KEY', url: 'https://router.requesty.ai/v1', cle: 'https://app.requesty.ai/api-keys', regle: 'flag' },
+        { id: 'cohere', nom: 'Cohere', env: 'COHERE_API_KEY', url: 'https://api.cohere.ai/compatibility/v1', cle: 'https://dashboard.cohere.com/api-keys', regle: 'all' },
+        { id: 'sea-lion', nom: 'SEA-LION', env: 'SEA_LION_API_KEY', url: 'https://api.sea-lion.ai/v1', cle: 'https://playground.sea-lion.ai/', regle: 'all' },
+      ]
+      /** Listed models that are not chat models (speech, embeddings, safety classifiers, images): never added as free chat models. */
+      const KB_FREE_NOT_CHAT = /whisper|tts|speech|transcri|embed|rerank|guard|moderation|orpheus|playai|image|ocr/i
+      /** The free models of one listing under a provider's rule, in listing order, at most `max`. Pure. */
+      const kbFreePick = (regle, models, max) => {
+        const list = Array.isArray(models) ? models : []
+        const ok = regle === 'all' ? () => true
+          : (regle instanceof RegExp ? (c) => regle.test(String(c.id)) : (c) => c.free === true)
+        return list.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string' && !KB_FREE_NOT_CHAT.test(c.id) && ok(c)).slice(0, max === undefined ? 40 : max)
+      }
+      /** The rows to write: the route's own rows first (a model the person already had stays), then the free ones it lacks. Pure. */
+      const kbFreeRows = (have, free) => {
+        const rows = (Array.isArray(have) ? have : []).filter((r) => r !== null && typeof r === 'object' && String(r.id || '').trim() !== '')
+        const seen = new Set(rows.map((r) => String(r.id).trim()))
+        const out = rows.slice()
+        for (const c of free) if (!seen.has(c.id)) { seen.add(c.id); out.push(c) }
+        return out
+      }
+      // KB-FK-PURE-END
       // The full models.dev catalogue (~210 providers), served by the host; until
       // it has arrived (or if the host is old), the short list
       // above stands. `libre` and the « free » links stay ours.
@@ -2228,6 +2298,59 @@ window.__ModuleLoader__.load({
             h('footer', null, footer)))
       }
 
+      /** « Free with your own key »: one card per provider of KB_FREE_KEYS, three steps (make the key there, paste it here, the free
+       *  models are found and checked). Drawn under the Free models tab; nothing is written before « Connect ». */
+      const FreeKeys = () => {
+        const [, tick] = React.useState(0)
+        React.useEffect(() => { const fn = () => tick((n) => n + 1); KBM.listeners.add(fn); return () => { KBM.listeners.delete(fn) } }, [])
+        const [st, setSt] = React.useState({})
+        const put = (id, v) => setSt((o) => ({ ...o, [id]: { ...(o[id] || {}), ...v } }))
+        const ro = KBM.writable !== true
+        const go = async (e) => {
+          const cur = st[e.id] || {}
+          put(e.id, { busy: true, err: null, done: null })
+          try { const out = await kbFreeConnect(e, cur.key); put(e.id, { busy: false, key: '', done: out, open: false }) }
+          catch (err) { put(e.id, { busy: false, err: String(err && err.message ? err.message : err) }) }
+        }
+        const card = (e) => {
+          const cur = st[e.id] || {}
+          const have = KBM.routes.indexOf(e.id) >= 0
+          const n = have ? KBM.models.filter((mo) => kbProvOf(mo.route) === e.id).length : 0
+          const ks = have ? kbPvKeyState(kbMOBJ(KBM.userProviders)[e.id], e.env, KBM.keys) : 'none'
+          const linked = have && ks === 'ok'
+          const showForm = linked !== true || cur.open === true
+          const proof = cur.done ? cur.done.proof : null
+          return h('div', { key: e.id, className: 'kbfk-card', 'data-kbm': 'fk-card', 'data-prov': e.id },
+            h('div', { className: 'kbfk-top' },
+              h(LogoTile, { p: { id: e.id, nom: e.nom, logo: kbLogoLocalId(e.id, KB_CATALOGUE) !== null ? e.id : null }, taille: 16, tuile: 28 }),
+              h('div', { className: 'kbfk-id' },
+                h('span', { className: 'kbfk-nom' }, e.nom),
+                h('span', { className: 'kbfk-quota', 'data-kbm': 'fk-quota' }, m('kb.fk.' + e.id + '.quota'))),
+              linked ? h('span', { className: 'kbfk-ok', 'data-kbm': 'fk-linked' }, m('kb.fk.linked', { n: String(n) })) : null),
+            h('p', { className: 'kbfk-note', 'data-kbm': 'fk-note' }, m('kb.fk.' + e.id + '.note')),
+            showForm ? h('ol', { className: 'kbfk-steps' },
+              h('li', null, h('a', { href: e.cle, target: '_blank', rel: 'noreferrer', 'data-kbm': 'fk-make' }, m('kb.fk.step1', { nom: e.nom }), ' ↗')),
+              h('li', null,
+                h('span', null, m('kb.fk.step2')),
+                h('span', { className: 'kbfk-row' },
+                  h('input', { type: 'password', className: 'kbm-input kbfk-key', 'data-kbm': 'fk-key', autoComplete: 'off', spellCheck: false, value: cur.key || '',
+                    placeholder: m('kb.fk.key.ph'), 'aria-label': m('kb.fk.key.aria', { nom: e.nom }), disabled: ro || cur.busy === true,
+                    onChange: (ev) => put(e.id, { key: ev.target.value, err: null }),
+                    onKeyDown: (ev) => { if (ev.key === 'Enter' && String(cur.key || '').trim() !== '') go(e) } }),
+                  h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'fk-go', disabled: ro || cur.busy === true || String(cur.key || '').trim() === '', onClick: () => go(e) },
+                    cur.busy === true ? m('kb.fk.busy') : m('kb.fk.go')))),
+              h('li', null, m('kb.fk.step3'))) : null,
+            linked && cur.open !== true ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'fk-again', disabled: ro, onClick: () => put(e.id, { open: true, done: null }) }, m('kb.fk.again')) : null,
+            cur.err ? h('p', { className: 'kbfk-err', role: 'alert', 'data-kbm': 'fk-err' }, cur.err) : null,
+            cur.done ? h('p', { className: 'kbfk-done', role: 'status', 'data-kbm': 'fk-done', 'data-proof': proof },
+              m('kb.fk.done', { n: String(cur.done.n) }) + ' ' + m('kb.fk.proof.' + proof, { model: cur.done.model })) : null)
+        }
+        return h('section', { className: 'kbfk', 'data-kbm': 'free-keys' },
+          h('h3', { className: 'kbfk-h' }, m('kb.fk.title')),
+          h('p', { className: 'kbfk-lead' }, m('kb.fk.lead')),
+          ro ? h('div', { className: 'kbm-warn' }, m('kb.models.readonly')) : null,
+          h('div', { className: 'kbfk-grid' }, KB_FREE_KEYS.map(card)))
+      }
       const ProviderList = () => {
         const [, forcer] = React.useReducer((x) => x + 1, 0)
         const [ui, setUi] = React.useState({ drawer: null, dlg: null, menu: null, busy: false, err: null, note: null, typed: '', waitOpen: false })
@@ -3087,7 +3210,7 @@ window.__ModuleLoader__.load({
           // the Providers tab, the detailed catalogue on the Models tab.
           UI.tab === 'providers' ? h(ProviderList, null)
             : UI.tab === 'free'
-              ? h('div', { className: 'kbm-free', 'data-kbm': 'free' }, h(freeModels.Panel, null))
+              ? h('div', { className: 'kbm-free', 'data-kbm': 'free' }, h(freeModels.Panel, null), h(FreeKeys, null))
             : UI.tab === 'keys'
               ? h('div', { className: 'kbm-keys', 'data-kbm': 'keys' },
                 h('p', { className: 'kbmp-dim', style: { margin: '4px 0 12px' } }, m('kb.keys.lead')),
@@ -3125,6 +3248,24 @@ window.__ModuleLoader__.load({
         '.kbmp-tabs{position:relative;display:flex;flex-wrap:wrap;gap:8px;align-items:center;min-height:30px}',
         '.kbmp-tabs .kbm-pill{height:28px;padding:0 12px;font-size:13px;cursor:pointer}',
         '.kbmp-note{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:8px}',
+        // ── « Free with your own key » (FreeKeys) ───
+        '.kbfk{margin:22px 0 0;padding:18px 0 0;border-top:.5px solid var(--dsw-alias-border-l2)}',
+        '.kbfk-h{margin:0;font-size:15px;line-height:22px;font-weight:600;color:var(--dsw-alias-label-primary)}',
+        '.kbfk-lead{margin:4px 0 12px;font-size:13px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:70ch}',
+        '.kbfk-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:10px}',
+        '.kbfk-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px 14px;border:.5px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-2)}',
+        '.kbfk-top{display:flex;align-items:center;gap:10px;min-width:0}',
+        '.kbfk-id{display:flex;flex-direction:column;min-width:0;flex:1}',
+        '.kbfk-nom{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.kbfk-quota{font-size:12px;line-height:17px;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
+        '.kbfk-ok{flex:none;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:999px;color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
+        '.kbfk-note{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
+        '.kbfk-steps{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-primary)}',
+        '.kbfk-steps a{color:var(--dsw-alias-brand-primary)}',
+        '.kbfk-row{display:flex;gap:6px;margin-top:4px;min-width:0}',
+        '.kbfk-key{flex:1;min-width:0}',
+        '.kbfk-err{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}',
+        '.kbfk-done{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
         '.kbmp-dim{color:var(--dsw-alias-label-tertiary)}',
         '.kbmp-pager{display:flex;align-items:center;gap:6px;padding:9px 12px;border-top:.5px solid var(--dsw-alias-border-l1)}',
         '.kbmp-pageinfo{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-right:auto}',
@@ -4828,6 +4969,35 @@ window.__ModuleLoader__.load({
         if (extra.length > 0) { custom = await kbCompanionAdd(api, slug, extra); await kbMLoad() }
         return { ...out, custom, customN: extra.length }
       }
+      /** « Free with your own key »: list the provider's models with the typed key, keep the free ones, write the route (created when
+       *  missing, its own rows kept when it exists), store the key, then ask one free model for a word to prove the key works.
+       *  Returns { n, model, proof: 'ok' | 'busy' | 'fail' | 'unknown' }; throws a sentence the page shows. */
+      const kbFreeConnect = async (entry, key) => {
+        const typed = String(key || '').trim()
+        if (typed === '') throw new Error(m('kb.fk.err.nokey'))
+        const live = await kbFetchLive({ provider: entry.id, apiKey: typed, baseURL: entry.url, api: 'openai-completions' })
+        if (live.kind !== 'found') { const w = kbFetchWhy(live); throw new Error(m(w.key, w.vars)) }
+        const free = kbFreePick(entry.regle, live.models)
+        if (free.length === 0) throw new Error(m('kb.fk.err.none', { nom: entry.nom }))
+        const api = kbMApi()
+        if (api === null || api.settings === null) throw new Error(m('kb.models.error.remote'))
+        // A new route is created bare (no key, no model: nothing is fetched from the engine's catalog), then written like an edit:
+        // the save moves a model the engine's catalog does not describe to the provider's companion route (kbPvSaveSmart).
+        if (KBM.routes.indexOf(entry.id) < 0) {
+          await kbPvCreate({ tab: 'catalog', prov: entry.id, id: entry.id, name: entry.nom, url: entry.url, proto: 'openai-completions', key: '', env: entry.env, models: [] })
+        }
+        const d = pvEditDraft(entry.id)
+        const rows = kbFreeRows(d.hadModels === true ? d.models : [], free.map(kbFetchAdopt))
+        const out = await kbPvSaveSmart(entry.id, { ...d, key: typed, models: rows, touched: true })
+        if (out.keyOk === false) throw new Error(m('kb.pv.saved.key.ko'))
+        await kbMLoad()
+        // The proof: one tiny call to the first free model, through the route that now holds it, with the stored key.
+        const first = free[0].id
+        const prof = kbMOBJ(KBM.userProviders)[entry.id]
+        const onMain = kbPvIsObj(prof) && Array.isArray(prof.models) && prof.models.some((r) => kbPvIsObj(r) && r.id === first)
+        const proof = await kbSheetProbe(onMain ? entry.id : kbCompanionSlug(entry.id, 'openai-completions'), first)
+        return { n: free.length, model: first, proof }
+      }
       // KB-PV-ACTIONS-END
       // KB-QK-BEGIN
       // ── A key pasted outside this page: the first-run wizard's seam (window.__KB_MODELS__) ───────────────
@@ -4940,6 +5110,7 @@ window.__ModuleLoader__.load({
           if (Number.isInteger(c.contextWindow) && c.contextWindow > 0) one.contextWindow = c.contextWindow
           if (Number.isInteger(c.maxTokens) && c.maxTokens > 0) one.maxTokens = c.maxTokens
           if (Array.isArray(c.inputModalities) && c.inputModalities.every((x) => typeof x === 'string')) one.input = c.inputModalities.slice()
+          if (c.free === true) one.free = true
           out.push(one)
         }
         return out

@@ -2,7 +2,7 @@
 //
 //   node packages/kybernos-models/test-live-models.mjs
 import assert from 'node:assert/strict'
-import { endpointOk, fetchLive, keyFor, liveModels, listingUrl, pickApi, probeModel, probeProtocol, baseFor, PROBES, profileOf, readListing, requestHeaders, resolveTarget, MAX_RESPONSE_BYTES } from './live-models.mjs'
+import { endpointOk, fetchLive, keyFor, liveModels, listingUrl, pickApi, probeModel, probeProtocol, baseFor, PROBES, profileOf, readListing, freeOf, requestHeaders, resolveTarget, MAX_RESPONSE_BYTES } from './live-models.mjs'
 import { kbLiveMount } from './index.js'
 import { sessionSource } from './session-guard.mjs'
 import { SESSION_SECRET, browserHeaders } from './lib-session-test.mjs'
@@ -51,6 +51,24 @@ await ok('a listing is read as the `data` array or the `models` map; a bad entry
   assert.deepEqual(readListing({ data: [{ id: 'v', architecture: { input_modalities: ['text', 'image', 'audio', 'text'] } }] }), [{ id: 'v', name: 'v', inputModalities: ['text', 'image'] }])
   assert.deepEqual(readListing({ data: [] }), [])
   for (const bad of [null, [], 'x', 3, {}, { data: 'nope' }, { models: [] }]) assert.equal(readListing(bad), null, JSON.stringify(bad))
+})
+
+await ok('a free model is one the listing says costs nothing: a `:free` id, `is_free`, or a zero prompt AND completion price', () => {
+  const l = readListing({ data: [
+    { id: 'meta/llama:free' },
+    { id: 'stealth/tinsel', pricing: { prompt: '0', completion: '0' } },
+    { id: 'paid/a', pricing: { prompt: '0.000002', completion: '0' } },
+    { id: 'auto', pricing: { prompt: '-1', completion: '-1' } },
+    { id: 'uno', is_free: true },
+    { id: 'bare' },
+  ] })
+  assert.deepEqual(l.filter((x) => x.free === true).map((x) => x.id), ['meta/llama:free', 'stealth/tinsel', 'uno'])
+  assert.equal(freeOf('x', { pricing: { prompt: 0, completion: 0 } }), true)
+  assert.equal(freeOf('x', { pricing: { prompt: '', completion: '' } }), false)
+  assert.equal(freeOf('x', { pricing: { prompt: '0' } }), false)
+  assert.equal(freeOf('x', null), false)
+  assert.equal(freeOf('req', { input_price: 0, output_price: 0 }), true)
+  assert.equal(freeOf('req', { input_price: 0, output_price: 0.0001 }), false)
 })
 
 await ok('the headers: Bearer for OpenAI protocols, x-api-key + version for Anthropic, and a profile header never replaces the key', () => {
