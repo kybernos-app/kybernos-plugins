@@ -77,6 +77,7 @@ import { knowledgeTool } from './kyby-knowledge.mjs'
 import { fileShown, fileTool } from './kyby-filing.mjs'
 import { createStepLog } from './kyby-steps.mjs'
 import { patchShown } from './patch-files.mjs'
+import { routeIdsOf, routeHolds } from './route-live.mjs'
 import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
 import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
@@ -550,6 +551,11 @@ const liveRouteSpace = () => {
   } catch (e) { return undefined }
 }
 
+const liveRouteIds = () => {
+  const svc = service('settings')
+  if (svc === null || typeof svc.describe !== 'function') return undefined
+  try { return routeIdsOf(svc.describe(), PROVIDER_ID) } catch (e) { return undefined }
+}
 // ── A route that stays stale (recette L3-76, decision DL-20) ───────────────────────────────────────────────────────────────────────────
 // A switch writes the choice, THEN rewrites the model route. When the server does not answer in between the choice stands and the route still names the previous space: every model call
 // is billed to it (the page says so for three seconds). Measured on the real GUI: the route mends itself at the next profile read, up to five minutes later; a second press on the
@@ -1589,7 +1595,8 @@ const importCatalog = async (cause, options = {}) => {
     && known.settings === true && known.credential === true
     && known.plan === plan && known.base_url === baseUrl(state)
     && Array.isArray(known.ids) === true
-    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices)) {
+    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices)
+    && routeHolds(liveRouteIds(), known.ids)) {
     if (appliedServerId() === null) markApplied()   // an install from before servers existed: this route is the active server's
     return { ok: true, connected: true, current: true, summary: publicModels(known) }
   }
