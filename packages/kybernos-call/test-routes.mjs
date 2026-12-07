@@ -88,14 +88,15 @@ const fakeAdmin = {
   cloneSample: async (a) => { adminCalls.push(['clone', a]); return { ok: true, remote: { provider: 'elevenlabs', id: 'Remote12345' } } },
   deleteClone: async (id) => { adminCalls.push(['delete', id]); return { ok: true } },
   avatars: async () => { adminCalls.push(['avatars']); return { ok: true, avatars: [] } },
+  photoFace: async (b) => { adminCalls.push(['photo-face', b]); return { ok: true, hasKey: false, face: null } },
   runHealth: async (base, auth) => { adminCalls.push(['health', base, auth]); return { ok: true, checks: [] } },
   engine: async (action) => { adminCalls.push(['engine', action]); return action === 'status' || action === 'install' ? { ok: true, state: 'idle' } : { ok: false, error: 'unknown action' } }
 }
 mountCallRoutes(webServer, fakeCall, here, (fn, label) => { effects.push(label); return fn() }, feed, fakeAdmin)
 assert.deepEqual([...registered.keys()].sort(), Object.values(ROUTES).sort())
-assert.equal(effects.length, 18)
+assert.equal(effects.length, 19)
 for (const path of registered.keys()) assert.match(path, /^\/kybernos-call\//)
-ok('nineteen routes, all under /kybernos-call/, each registered through the plugin\'s effect')
+ok('twenty routes, all under /kybernos-call/, each registered through the plugin\'s effect')
 const bare = new Map()
 mountCallRoutes({ register: (r) => { bare.set(r.path, r); return () => {} } }, fakeCall, here, (fn) => fn())
 assert.equal(bare.size, 10)
@@ -214,21 +215,21 @@ for (const path of [ROUTES.settings, ROUTES.keys, ROUTES.test, ROUTES.clone]) {
   res = await run(path, makeReq('PUT', { ...same, body: {} }))
   assert.equal(res.status, 405, path)
 }
-for (const path of [ROUTES.keys, ROUTES.test, ROUTES.clone, ROUTES.avatars, ROUTES.engine]) {
+for (const path of [ROUTES.keys, ROUTES.test, ROUTES.clone, ROUTES.avatars, ROUTES.engine, ROUTES.photoFace]) {
   // L1-01: the right Origin alone is what a local program sends; the writes need the signed cookie on top of it.
   res = await run(path, makeReq('POST', { ...pageOnlyOrigin, body: {} }))
   assert.equal(res.status, 401, path)
   assert.equal(json(res).error, 'sign-in required')
 }
 assert.equal(adminCalls.length, 0, 'a request without the signed cookie reached nothing')
-for (const path of [ROUTES.keys, ROUTES.test, ROUTES.clone, ROUTES.avatars, ROUTES.engine]) {
+for (const path of [ROUTES.keys, ROUTES.test, ROUTES.clone, ROUTES.avatars, ROUTES.engine, ROUTES.photoFace]) {
   res = await run(path, makeReq('POST', { ...same, body: {} }))
   assert.notEqual(res.status, 401, path)
   assert.notEqual(res.status, 403, path)
 }
 adminCalls.length = 0
 ok('settings, keys, test, clone: no origin or a foreign one is 403 and nothing is done; other methods are 405')
-ok('keys, test, clone, avatars, engine: the right Origin without the signed cookie is 401 (a local program is not signed in)')
+ok('keys, test, clone, avatars, engine, photo-face: the right Origin without the signed cookie is 401 (a local program is not signed in)')
 res = await run(ROUTES.settings, makeReq('POST', { ...same, body: { patch: { language: 'es' } } }))
 assert.equal(res.status, 200)
 assert.deepEqual(adminCalls.pop(), ['settings', { language: 'es' }])
@@ -372,21 +373,21 @@ try {
   const handlers = new Map()
   const reg3 = new Map()
   apply({ get: (n) => (n === 'webServer' ? { register: (r) => { reg3.set(r.path, r); return () => {} } } : undefined), inject: () => {}, effect: (fn) => fn(), on: (event, fn) => { handlers.set(event, fn); return () => {} } })
-  assert.equal(reg3.size, 18)
+  assert.equal(reg3.size, 19)
   assert.equal(typeof handlers.get('session/event'), 'function')
   // a broken event source must not stop it
   const reg4 = new Map()
   apply({ get: (n) => (n === 'webServer' ? { register: (r) => { reg4.set(r.path, r); return () => {} } } : undefined), inject: () => {}, effect: (fn) => fn(), on: () => { throw new Error('no events here') } })
-  assert.equal(reg4.size, 17)
+  assert.equal(reg4.size, 18)
   // a broken context must not throw
   apply(undefined)
   apply({ get: () => { throw new Error('boom') } })
   console.log = origLog
-  assert.equal(reg1.size, 17)
+  assert.equal(reg1.size, 18)
   assert.equal(reg1.has(ROUTES.speech), false)
   assert.equal(reg1.has(ROUTES.settings), true)
   assert.deepEqual(injected, ['webServer'])
-  assert.equal(reg2.size, 17)
+  assert.equal(reg2.size, 18)
   ok('apply mounts its routes (nine without a session event source) when the web server is there, or as soon as it is injected')
   ok('with the session event source apply also mounts the speech route and listens to session/event; if listening fails it still mounts the rest')
   ok('apply never throws, even with a missing or broken context (a bundle must never stop DSH from starting)')

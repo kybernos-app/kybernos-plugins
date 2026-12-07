@@ -64,6 +64,7 @@ export const ROUTES = {
   test: '/kybernos-call/test',
   clone: '/kybernos-call/clone',
   avatars: '/kybernos-call/avatars',
+  photoFace: '/kybernos-call/photo-face',
   health: '/kybernos-call/health',
   engine: '/kybernos-call/engine',
   vendor: '/kybernos-call/vendor/livekit-client.js'
@@ -297,6 +298,15 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
         return sendJson(res, 200, await admin.runHealth('http://' + authority, { cookie, setup }))
       } catch (e) { return sendJson(res, 500, { ok: false, error: errText(e) }) }
     }, 'health')
+    // An agent's photo face at Anam: the portrait rides in the body (a JPEG or PNG of at most 4.5 MB, as base64), so its limit is its own.
+    reg(ROUTES.photoFace, async (req, res) => {
+      if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+      const refused = pageRefusal(req)
+      if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+      let body = null
+      try { body = await readJsonBody(req, 7 * 1024 * 1024) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
+      try { const out = await admin.photoFace(body !== null && typeof body === 'object' ? body : {}); return sendJson(res, out.ok === true ? 200 : 400, out) } catch (e) { return sendJson(res, 500, { ok: false, error: errText(e) }) }
+    }, 'photo-face')
     post(ROUTES.clone, 'clone', (b) => (b.action === 'delete' ? admin.deleteClone(b.voiceId) : admin.cloneSample({ rootId: b.rootId, voiceId: b.voiceId, name: b.name })))
   }
 

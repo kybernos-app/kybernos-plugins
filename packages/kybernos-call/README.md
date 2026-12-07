@@ -237,7 +237,14 @@ button is clicked.
   Settings does not list it (2026-12-06: a provider that is only planned is not listed), and the host never starts it, whatever a call asks. Still unverified: the real API's answers (the avatar id,
   the errors, the hard delete), the real plugin joining a room, and whether Anam accepts the photos allowed here. To offer it: do those three with
   a real key, then list `anam` in `providers.mjs` (`chain: 'stages'`) with its fields (`ANAM_API_KEY`, `ANAM_AVATAR_ID`, also in `KEY_SPECS`), and a
-  `face` check in `call-health.mjs`. Nothing creates or deletes a photo avatar from the app yet.
+  `face` check in `call-health.mjs`.
+- **An agent's photo face can be made and deleted at Anam (2026-12-07), not used by a call.** On an agent's Face page (kybernos-plugin draws
+  `window.__KB_CALL_PHOTO_FACE__`), the person ticks a consent box, then « Create the face » sends the portrait once through
+  `POST /kybernos-call/photo-face` (`createPhotoAvatar`); « Delete this face » deletes it at Anam for good (`deletePhotoAvatar`, hard). The
+  Anam key lives with the call keys (`ANAM_API_KEY` in `KEY_SPECS`) and shows in Settings › AI provider and models › Your keys only
+  (`KEY_SERVICES` of `providers.mjs`, not a call block); without it the panel says where to add it and sends nothing. Only the face's id is
+  kept (`kybernos/kybernos-call/faces.json`, 0600). Tested with a fake Anam only (`test-photo-face`, `test-client-photo-face`): a real
+  creation at Anam has never run.
 - A call may ask for its own face (`avatarProvider`, `avatarId`, `budgetLow` on `mint`): `none` or a low budget means voice only; an id or a
   provider that cannot be used also leaves a voice call.
 - macOS first (`say`, `pgrep`, `kill`). The engines other than `say` need their Python module (`piper`, `edge_tts`, `supertonic`); the core runs each with

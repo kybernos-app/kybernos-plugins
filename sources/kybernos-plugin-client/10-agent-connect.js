@@ -546,8 +546,11 @@
               (eff.face !== 'none' ? h('button', { type: 'button', className: 'kb8-ac-vtest', 'data-kb': 'agent-calls-face-test', onClick: tryVideo }, Icon('monitor', 14), kbe('Test a video call', 'Tester un appel vidéo')) : null),
               h('span', { className: 'kb8-ac-grow' }),
               h('button', { type: 'button', className: 'kb8-primary kb8-ac-use', 'data-kb': 'agent-calls-face-use', disabled: inUse || sel.available !== true || c.busy, onClick: () => c.save({ face: sel.id }) }, inUse ? kbe('In use', 'Utilisé') : kbe('Use for {n}’s calls', 'Utiliser pour les appels de {n}').replace('{n}', props.name)))) : null)),
+        // The photo face at Anam, made once from the portrait (the Calls plugin's panel, window.__KB_CALL_PHOTO_FACE__): absent, nothing is drawn.
+        (kbPhotoFace() !== null ? h(kbPhotoFace().Panel, { agent: props.agent, name: props.name, portrait: typeof props.portrait === 'string' ? props.portrait : '' }) : null),
         (c.err !== '' ? h('p', { className: 'fine kb8-ac-err', role: 'alert' }, c.err) : null))
     }
+    const kbPhotoFace = () => { try { const s = window.__KB_CALL_PHOTO_FACE__; return s !== undefined && s !== null && typeof s.Panel === 'function' ? s : null } catch (e) { return null } }
     // The Kaby plugin draws Kaby's own pages and takes these two cards from here when they exist (`window.__KB_AGENT_CALLS__`), so that Kaby's Voice and Face pages hold what every agent's do.
     // The language an agent speaks in calls, and the ones it also understands (mockup v9, Voice & face page). Props: `agent`.
     // `understands` is kept by the Calls plugin; the call itself does not read it yet (the speech-to-text listens in the call language).

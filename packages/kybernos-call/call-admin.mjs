@@ -4,7 +4,8 @@
 // Rule of the file: a secret is never returned, and a recording never leaves the machine unless the user switched
 // that on in the settings AND set the provider's key.
 
-import { AGENT_MODES, PROVIDERS, SLOTS, configOf, isConfigured } from './providers.mjs'
+import { AGENT_MODES, KEY_SERVICES, PROVIDERS, SLOTS, configOf, isConfigured } from './providers.mjs'
+import { createPhotoAvatar, deletePhotoAvatar } from './anam-avatar.mjs'
 import { CHANNELS, MANAGED_SETUPS, channelsOf, costOf, modeOf } from './call-setups.mjs'
 import { effectiveAgent } from './call-store.mjs'
 
@@ -33,6 +34,8 @@ export function createAdmin ({ store, services, call, health = null, installer =
       // The two ways a call is made. The agent mode is ready when the person is signed in to Kybernos (its key is the server's, not theirs).
       agentModes: AGENT_MODES.map((m) => Object.assign({}, m, { ready: m.source === 'none' || signedIn })),
       providers,
+      // Keys of no call block (Your keys only): the photo face's Anam key.
+      keyServices: KEY_SERVICES.map((p) => Object.assign({}, p, { configured: isConfigured(p, keys) })),
       // The setups: Kybernos's (locked) then the person's own, each with what the plugin works out of its blocks: the way it calls,
       // the channels it can serve (and why not), and its estimate per minute (null for a Kybernos setup without a price).
       channels: CHANNELS,
@@ -123,6 +126,42 @@ export function createAdmin ({ store, services, call, health = null, installer =
     return { ok: true }
   }
 
+  /**
+   * An agent's photo face at Anam (anam-avatar.mjs): `status`, `create` (the person's explicit consent, then the portrait is sent once) or
+   * `delete` (at Anam for good, then forgotten here). `code` tells the page which note to show: 'no-key', 'consent', 'exists', 'photo',
+   * 'no-face', 'provider'. Nothing is sent to Anam before the key and the consent are both there; the photo is never kept here.
+   */
+  const photoFace = async ({ action, agent, consent, photo, name } = {}) => {
+    if (typeof agent !== 'string' || !/^[A-Za-z0-9._:-]{1,64}$/.test(agent)) return { ok: false, error: 'unknown agent' }
+    const keys = await store.readKeys()
+    const hasKey = typeof keys.ANAM_API_KEY === 'string' && keys.ANAM_API_KEY !== ''
+    const faces = await store.readFaces()
+    const face = faces[agent] ?? null
+    const price = KEY_SERVICES.find((p) => p.id === 'anam').price
+    if (action === 'status' || action === undefined) return { ok: true, hasKey, face, price }
+    if (action === 'create') {
+      if (!hasKey) return { ok: false, code: 'no-key', error: 'no Anam key is set (Settings › AI provider and models › Your keys)' }
+      if (consent !== true) return { ok: false, code: 'consent', error: 'the person has not agreed to send the portrait to Anam' }
+      if (face !== null) return { ok: false, code: 'exists', error: 'this agent already has a photo face: delete it first' }
+      const m = typeof photo === 'string' ? /^data:(image\/(?:png|jpeg|jpg));base64,([A-Za-z0-9+/=]+)$/.exec(photo) : null
+      if (m === null) return { ok: false, code: 'photo', error: 'the portrait must be a JPEG or PNG picture' }
+      const cleanName = (typeof name === 'string' && name.trim() !== '' ? name.trim() : agent).replace(/[\u0000-\u001f]/g, ' ').slice(0, 40)
+      const made = await createPhotoAvatar({ apiKey: keys.ANAM_API_KEY, name: cleanName + ' · Kybernos', photoBuffer: Buffer.from(m[2], 'base64'), mimeType: m[1], userConsentConfirmed: true, fetchImpl: doFetch })
+      if (made.ok !== true) return { ok: false, code: Array.isArray(made.errors) ? 'photo' : 'provider', error: made.error }
+      return { ok: true, hasKey, face: await store.setFace(agent, { avatarId: made.avatarId, name: cleanName }), price }
+    }
+    if (action === 'delete') {
+      if (face === null) return { ok: false, code: 'no-face', error: 'this agent has no photo face' }
+      if (!hasKey) return { ok: false, code: 'no-key', error: 'no Anam key is set: the face cannot be deleted at Anam' }
+      const gone = await deletePhotoAvatar({ apiKey: keys.ANAM_API_KEY, avatarId: face.avatarId, fetchImpl: doFetch })
+      // Already gone at Anam (deleted on its site): forgotten here too.
+      if (gone.ok !== true && gone.status !== 404) return { ok: false, code: 'provider', error: gone.error }
+      await store.deleteFace(agent)
+      return { ok: true, hasKey, face: null, price }
+    }
+    return { ok: false, error: 'unknown action (status, create, delete)' }
+  }
+
   /** The call engine's installer: `status` (what is going on) or `install` (start it; asking again while it runs only reports). */
   const engine = async (action) => {
     if (installer === null) return { ok: false, error: 'the installer is not available' }
@@ -138,5 +177,5 @@ export function createAdmin ({ store, services, call, health = null, installer =
     try { setup = effectiveAgent(await store.readSettings(), typeof agentId === 'string' ? agentId : '').setup } catch (e) { setup = null }
     return store.recordCall(setup)
   }
-  return { everything, recordCall, patchSettings, setKeys, test, cloneSample, deleteClone, avatars, runHealth, engine }
+  return { everything, recordCall, patchSettings, setKeys, test, cloneSample, deleteClone, photoFace, avatars, runHealth, engine }
 }
