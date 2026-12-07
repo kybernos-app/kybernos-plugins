@@ -8,8 +8,8 @@
     "fr": "LLM gratuits"
   },
   "description": {
-    "en": "Free models, no account or API key.",
-    "fr": "Modèles gratuits, sans compte ni clé API."
+    "en": "Free models: Kybernos Cloud's, and your own free keys.",
+    "fr": "Modèles gratuits : ceux de Kybernos Cloud, et tes propres clés gratuites."
   },
   "icon": "doc",
   "family": "models",
@@ -29,16 +29,8 @@
   },
   "permissions": [
     "ui.slot:settings.section",
-    "host.routes:/free-llms:write",
-    "fs.write:dsh-home",
-    "net:opencode.ai",
-    "secrets.own"
+    "fs.write:dsh-home"
   ],
-  "claims": {
-    "routePrefixes": [
-      "/free-llms"
-    ]
-  },
   "help": "help.json",
   "suite": {
     "default": "on"

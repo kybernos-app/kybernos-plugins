@@ -49,7 +49,7 @@ const writeState = async (state) => {
 }
 
 /** One attempt: 'nothing' (never wired, or already retired), 'retired', or why it could not be done yet. */
-const retireOnce = async () => {
+export const retireOnce = async () => {
   const state = await readState()
   if (retireDecision(state) !== 'retire') return 'nothing'
   const svc = settingsService()

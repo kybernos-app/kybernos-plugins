@@ -175,7 +175,7 @@
         "tier": 2,
         "obligatoire": false,
         "defaut": "actif",
-        "role": "free OpenCode Zen models without an account: gateway /free-llms/v1, Settings panel, activation in the wizard",
+        "role": "Free models tab: Kybernos Cloud's $0 models; retires the old OpenCode free route once (2026-12-07)",
         "poids_ko": 74,
         "lib_vendor": null
       },

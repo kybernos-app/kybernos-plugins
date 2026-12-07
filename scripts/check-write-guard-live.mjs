@@ -11,9 +11,7 @@
 // session cookie) the same route with a body that changes nothing -> anything but 401/403. A page that stopped working shows here.
 // 2026-10-25 (L3-04, L3-05, L3-06, L3-19): the cloud and plugin writes that had stayed at the Origin alone are in the list (the ones that would act on a real account or machine: the
 // local-program half only), the Account page's custom instructions are typed and saved with real clicks, and the routes the call side still reaches with the Origin alone are checked as such.
-// The routes left open on purpose (the Auto CLI's /router and /report) must still answer with no header,
-// and the free-models gateway must refuse what a browser marks as another site (a foreign Origin, Sec-Fetch-Site cross-site) with nothing sent
-// upstream (the allowed side is proved offline by packages/kybernos-free-llms/test-gateway-origin.mjs: it would call opencode.ai).
+// The routes left open on purpose (the Auto CLI's /router and /report) must still answer with no header.
 //
 // It writes empty or invalid bodies to the instance it talks to, so it REFUSES the real DSH (127.0.0.1:3080) unless --allow-real is given:
 // use an isolated instance (own HOME and DSH_HOME, see docs/dev/live-testing.md).
@@ -214,14 +212,6 @@ try {
     check(method + ' ' + path + ': the Origin alone (' + open + ') and a wrong worker secret (' + wrong + ') are refused 401, no header or a foreign Origin 403, the signed session is answered (' + signed + ')', open === 401 && wrong === 401 && bare === 403 && foreign === 403 && signed !== 401 && signed !== 403 && signed > 0 && signed < 500, [open, wrong, bare, foreign, signed])
   }
   check('/kybernos-cloud/computer/claimed: the cloud computer image\'s claimer is still answered with the Origin alone, and refused with none', await ask('POST', '/kybernos-cloud/computer/claimed', { origin }, {}) === 200 && await ask('POST', '/kybernos-cloud/computer/claimed', {}, {}) === 403)
-
-  console.log('the free-models gateway refuses a browser page of another site, nothing sent upstream')
-  for (const [method, path, body] of [['POST', '/free-llms/v1/chat/completions', { model: 'x-free', messages: [] }], ['GET', '/free-llms/v1/models'], ['GET', '/free-llms/status'], ['GET', '/free-llms/health']]) {
-    const foreign = await ask(method, path, { origin: 'http://evil.example' }, body)
-    const cross = await ask(method, path, { 'sec-fetch-site': 'cross-site' }, body)
-    const sameSite = await ask(method, path, { 'sec-fetch-site': 'same-site' }, body)
-    check(method + ' ' + path + ': a foreign Origin, Sec-Fetch-Site cross-site and same-site are all 403', foreign === 403 && cross === 403 && sameSite === 403, [foreign, cross, sameSite])
-  }
 
   console.log('the pages\' own writes, clicked in the real GUI (the browser adds the Origin and the cookie itself)')
   await waitFor(page, `document.readyState === 'complete'`, 15000)

@@ -5,7 +5,7 @@
 // it down with its reason, and an entry that matches no weak route any more is stale. Four things are checked:
 //   1. the judge (scripts/lib-route-guards.mjs) on small fixtures: an unlisted weak route, a listed one, a queued one, a stale entry, an entry with no reason, a route in both lists;
 //   2. the real table of this checkout is accepted by the judge (the same verdict as `node scripts/audit-routes.mjs --check`);
-//   3. the eight bundles that had no session-guard (hub, workers, servers, skills, search, websearch, free-llms, sessions) have all their write routes under the cookie, except the ones
+//   3. the eight bundles that had no session-guard (hub, workers, servers, skills, search, websearch, sessions; free-llms has no routes since 2026-12-07) have all their write routes under the cookie, except the ones
 //      written down as decided exceptions (never as queued debts);
 //   4. the judge is sensitive to the real table: weaken any ONE of those routes (its level read as « strict ») and the verdict names exactly that route; so a route that loses its guard,
 //      or a new one that never had it, cannot get through.
@@ -72,7 +72,7 @@ check('every write route that an Origin alone lets through is written down with 
 // ── 3. the eight bundles that had no session-guard ──────────────────────────────────────────────────────────────
 const FAMILY = {
   'kybernos-hub': 5, 'kybernos-workers': 4, 'kybernos-servers': 5, 'kybernos-skills': 28,
-  'kybernos-search': 3, 'kybernos-websearch': 4, 'kybernos-free-llms': 3, 'kybernos-sessions': 13, 'kybernos-door': 2,
+  'kybernos-search': 3, 'kybernos-websearch': 4, 'kybernos-sessions': 13, 'kybernos-door': 2,
 }
 const WRITES = ['POST', 'PUT', 'PATCH', 'DELETE']
 const cookieWrites = rows.flatMap((r) => WRITES.filter((m) => r.methods[m] !== undefined && r.methods[m].level === 'cookie').map((m) => ({ bundle: r.bundle, path: r.path, method: m })))

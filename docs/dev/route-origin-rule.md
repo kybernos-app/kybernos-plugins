@@ -101,7 +101,7 @@ request left the files and the outside world as they were.
 | `kybernos-skills` | (L3-17) the 28 POSTs of the Skills page, from the one `POST` wrapper of `index.js`: `covers/make` and `covers/auto` (they spend the DeepInfra key), `install` and `team/install` (they download and write a skill), `index-source/set` (it points Discover at another relay), `create`, `toggle`, `featured/toggle`, `skill/duplicate`, `skill/delete`, `skill/reveal`, `team/pack`, the `learned/*` family and `scout/*`. `skill/read` asks for the cookie too and is a phone read (below) |
 | `kybernos-search` | (L3-09) `query` (it returns the text of the chats, the automations' prompts, the lessons and the agents: a **read**, behind the cookie as « The reads » below asks), `start` and `reindex` (they read every journal). The three go through the one `post` wrapper. `query` is a phone read |
 | `kybernos-websearch` | (L3-20) `/key` (stores or clears a search key), `/settings` (the address every search is sent to), `/test` (this computer calls the engine's address) and `/seam`. The state (a GET) stays open behind the Host fence |
-| `kybernos-free-llms` | (L3-21) `/enable`, `/disable` and `/auto-enable`: they write the `opencode-free` provider into DSH's settings, so what the person types leaves for opencode.ai. The engine's gateway routes keep the « not from another page » rule (below) |
+| `kybernos-free-llms` | (L3-21) `/enable`, `/disable` and `/auto-enable` were under the session rule; the bundle has had no routes since 2026-12-07 (the OpenCode gateway was removed) |
 | `kybernos-sessions` | (L3-18) the thirteen POSTs: the git and gh actions `isolate`, `commit`, `close-check`, `close`, `reclaim`, `push`, `fetch`, `sync`, `pr` (a push publishes, `pr` with `merge` merges as the person), `settings` and `categories` (files the agents read) and the Study-model calls `brain/health` and `decision`. `scripts/dsh-relance.mjs` signs its own cookie for `categories`. `/commit` also runs git with `GIT_LITERAL_PATHSPECS=1`, so a path that begins with `:` is a file name and not pathspec magic |
 
 Every one of them is called by a page, so the browser sends the Origin and the cookie itself (`scripts/check-bundle-guards-live.mjs` plays the 65 routes of the eight bundles of fix 7 from a local program and
@@ -145,10 +145,7 @@ Turning that refusal into a list of writes the phone may make (decision DL-11 of
   is nothing on the wire to authenticate and no second credential to leak. A route that accepted "a cookie, or no Origin at all" would be bypassed by
   omitting a header. The skill is shipped by the bundle and seeded (`packages/kybernos-slash/skills/slash-msgaction-creator/SKILL.md`), so the instruction
   follows the code instead of living on one machine. Measured, not read: `node scripts/audit-routes.mjs --table` shows `POST:cookie`.
-- **The free-models gateway** (`/free-llms/v1/chat/completions`, `/v1/models`, `/status`, `/health`, A6-04). Its caller is DSH's engine: no Origin, no cookie, no
-  browser header. It cannot ask for a session, so it refuses what a *browser* marks as another site: a foreign `Origin`, or `Sec-Fetch-Site` other than
-  `same-origin` / `none`. A page the person merely visits can no longer make their machine call opencode.ai. (A browser too old to send `Sec-Fetch-Site` looks like
-  the engine for a no-cors GET: only `/health` and `/status` can be reached that way, and DNS rebinding is stopped by the Host fence.)
+- **The free-models gateway** (`/free-llms/*`, A6-04) was removed on 2026-12-07, with its every-method rows: the bundle serves no route any more.
 - **Public by design:** `/kybernos/widget/api/message` and `/kybernos/widget/api/account` (a website's widget: the visitor is on another site, has no DSH
   session, and their own message is the whole exchange; on DSH 0.2.3 and later `account`, which has no check of its own, asks for the session, and the engine
   refuses another site on all of them) `/kybernos/hooks` (the webhook receiver; each task's own secret is its fence) and `/kybernos/s` (a share link: the token is the fence, the handler answers GET/HEAD only and refuses any other method with 405). **A-15 fixed the
@@ -189,7 +186,6 @@ non-browser callers above — and each of them genuinely has no session to offer
 | Bundle | Routes left at `origin` | Caller that keeps them there |
 |---|---|---|
 | `kybernos-auto` | `/report`, `/router` (POST) | `cli/auto-router.mjs`, run by the agent: no Origin, no session (documented above) |
-| `kybernos-free-llms` | `/v1/chat/completions` (POST; its `/v1/models`, `/status` and `/health` are the every-method rows) | DSH's engine: no Origin, no cookie (documented above) |
 
 `kybernos-slash` `/entries` (POST) has left this table: it is `POST:cookie` now, and the agent's path is the `enregistrer_entree` tool (above).
 

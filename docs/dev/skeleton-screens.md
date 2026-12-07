@@ -45,7 +45,7 @@ return k === null ? loadingText : k.wrap('Loading…', 'my-table', rows.map((r, 
 | Settings › Tools, Voice engines | kybernos-plugin | yes |
 | Skills: Yours, Discover, Team | kybernos-skills | yes, shift 0 px |
 | Settings › Workers, Kybernos Suite | kybernos-workers, kybernos-hub | yes, within 3 px |
-| Settings › Web Search, Free LLMs | kybernos-websearch, kybernos-free-llms | yes, shift 0 px |
+| Settings › Web Search | kybernos-websearch | yes, shift 0 px |
 | Connectors: Yours, Discover | kybernos-composio | yes (same card height) |
 | Settings › Memory & Lessons | kybernos-memory | bones yes; no signed-in data to compare the rows with |
 | Settings › AI provider and models (table body) | kybernos-models | by reading the code only: the page reads through an RPC the live check cannot hold |

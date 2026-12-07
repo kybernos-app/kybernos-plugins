@@ -21,13 +21,13 @@ account would not last a day. The official free tier for testers stays Kybernos 
 | Requesty | $0 models, 200 req/day | zero `input_price`/`output_price` | free models may train |
 | Cohere | trial key, 1,000 calls/month | all | personal testing, not commercial |
 | SEA-LION | trial key, 10 req/min | all | prompts may improve the models |
+| Google AI Studio | Gemini Flash and Gemma | `gemini-*flash*`, `gemma-*` | added on the owner's call (2026-12-07) with a note: the free tier is not allowed for an app used in the EU/EEA, UK or Switzerland, and unpaid prompts may be read by reviewers |
 
 ## Checked and left out
 
 | Provider | Why |
 |---|---|
-| Google AI Studio | free tier forbidden for apps used by people in the EEA, UK or Switzerland; unpaid prompts may be read by reviewers. **Owner's call.** |
-| OpenCode Zen | free models answer the OpenCode tool only; key may not be shared (ToS). The old `kybernos-free-llms` gateway that imitates OpenCode's client breaks these terms and already gets 429/403: to be removed. |
+| OpenCode Zen | free models answer the OpenCode tool only; key may not be shared (ToS). The old `kybernos-free-llms` gateway that imitated OpenCode's client was removed on 2026-12-07 (owner: « on garde la v2 »); OpenCode v2 stays in Workers. |
 | Mistral | no free API any more (Free plan keys answer 402) |
 | UnoRouter, FreeModel | sole trader / no named operator, list Claude and GPT they do not own, free = 1 req/min or trial credits |
 | Cloudflare Workers AI | legit (10,000 Neurons/day) but the address needs the account ID: a later preset |

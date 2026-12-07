@@ -4483,7 +4483,7 @@ window.__ModuleLoader__.load({
         return out
       }
       /** Is this model free to call? The Free LLMs route, an id that says so, or a provider known for a free quota. Pure. */
-      const kbHealthFree = (route, id, freeRoutes) => route === 'opencode-free' || /(:free|-free)$/i.test(String(id)) || (Array.isArray(freeRoutes) && freeRoutes.indexOf(route) >= 0)
+      const kbHealthFree = (route, id, freeRoutes) => /(:free|-free)$/i.test(String(id)) || (Array.isArray(freeRoutes) && freeRoutes.indexOf(route) >= 0)
       /** The sentence (a key under kb.health.why.*) that says WHY a model is not answering, for the person to act on: a key problem is
        *  « not in your Kybernos plan » for a Kybernos Cloud model, « may no longer be free » for a free one, « the key is refused » for the
        *  rest (V-29). Pure. */
