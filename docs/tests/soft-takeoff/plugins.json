@@ -361,12 +361,6 @@
       "call": "recommended",
       "why": "Workers page (Claude Code, Codex, ...).",
       "unit": 4
-    },
-    "messaging": {
-      "state": "service",
-      "call": "owner",
-      "why": "Telegram bridge. The cloud-computer-by-Telegram switch is off by default on the server; stays out.",
-      "unit": 0
     }
   }
 }

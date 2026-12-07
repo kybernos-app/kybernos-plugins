@@ -30,8 +30,8 @@ export function discover (root) {
     // A package may keep plain test scripts in a `test/` folder (dsh-db-viewer: its only read-only check ran in no gate until 2026-11-08); run from the package folder.
     for (const f of ls(join(dir, 'test'))) if (/^test.*\.mjs$/.test(f)) out.push({ rel: 'packages/' + d + '/test/' + f, cwd: dir, args: [join('test', f)] })
   }
-  // The standalone services (messaging, the sign-in gate, the public front desk) keep their tests in a `test/` folder, run by the node test runner (as CI does).
-  for (const d of ['messaging', 'kybernos-gate', 'front-desk']) {
+  // The standalone services (the sign-in gate, the public front desk) keep their tests in a `test/` folder, run by the node test runner (as CI does).
+  for (const d of ['kybernos-gate', 'front-desk']) {
     const dir = join(root, 'packages', d)
     const files = ls(join(dir, 'test')).filter((f) => /\.test\.mjs$/.test(f))
     if (files.length > 0) out.push({ rel: 'packages/' + d + '/test/*.test.mjs', cwd: dir, args: ['--test'].concat(files.map((f) => join('test', f))) })

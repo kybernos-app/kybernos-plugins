@@ -7,8 +7,7 @@
     "kybernos-hub",
     "kybernos-maintenance",
     "kybernos-plugin",
-    "kybernos-sessions",
-    "messaging"
+    "kybernos-sessions"
   ],
   "unaccented_doc": "Bundles in which a French word written without its accent (indisponible, Discuter, aucun…) also counts as French outside a dictionary (see UNACCENTED in lib-french-literals.mjs). Add a bundle here once it is clean.",
   "needFrench": {
@@ -104,7 +103,6 @@
     "kybernos-workers": [],
     "front-desk": [],
     "kybernos-front-desk": [],
-    "messaging": [],
     "kybernos-webapp-creator": "pending"
   }
 }

@@ -44,8 +44,6 @@ jobs:
             test "${PIPESTATUS[0]}" -eq 0 || red="$red $t"
           done
           if [ -n "$red" ]; then echo "RED:$red"; exit 1; fi
-      - name: messaging tests (standalone daemon)
-        run: cd packages/messaging && node --test test/*.test.mjs
       - name: front-desk tests (standalone public service)
         run: cd packages/front-desk && node --test test/*.test.mjs
       - name: gate tests (standalone sign-in gate)
