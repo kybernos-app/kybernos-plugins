@@ -625,6 +625,75 @@ body { font-size: 15px; overflow: hidden; }
   .lt { font-size: 14px; }
   .lacts { justify-content: flex-start; }
 }
+
+/* The displays of the business base (Lists, Cards, Board, Calendar, Map) */
+.bv-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 10px; }
+.bv-tabs { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
+.bv-tab, .bv-tool { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; border: 1px solid transparent; background: none; color: var(--ink-2); font-size: 12.5px; cursor: pointer; white-space: nowrap; }
+.bv-tab:hover, .bv-tool:hover { background: var(--surface-hover); color: var(--ink); }
+.bv-tab.active { background: var(--surface); border-color: var(--border); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+.bv-tools { display: flex; gap: 2px; }
+.bv-tool.active, .bv-tool.on { color: var(--accent); }
+.bv-tool.active { background: var(--accent-soft); }
+.bv-panel { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 12px; margin: 0 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.bv-panel select, .bv-panel input[type=text], .bv-panel input[type=number], .bv-panel input[type=date] { padding: 5px 8px; border: 1px solid var(--border); border-radius: 7px; background: var(--surface); max-width: 200px; }
+.bv-cond { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.bv-where { min-width: 46px; color: var(--ink-3); font-size: 12px; }
+.bv-check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; }
+.bv-count { color: var(--ink-3); font-size: 12px; margin: 0 0 8px; }
+.bv-pill { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 12px; font-weight: 500; color: var(--pc); background: color-mix(in srgb, var(--pc) 13%, transparent); white-space: nowrap; }
+.bv-none { color: var(--ink-3); font-size: 12px; }
+.bv-tablewrap { overflow: auto; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.bv-table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.bv-table th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-weight: 600; font-size: 12px; color: var(--ink-2); padding: 8px 12px; white-space: nowrap; border-bottom: 1px solid var(--border); }
+.bv-table td { padding: 7px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+.bv-table tr:last-child td { border-bottom: 0; }
+.bv-table tbody tr { cursor: pointer; }
+.bv-table tbody tr:hover { background: var(--surface-hover); }
+.bv-table .bv-money, .bv-table .bv-number { text-align: right; font-variant-numeric: tabular-nums; }
+.bv-tt { display: flex; align-items: center; gap: 8px; font-weight: 500; }
+.bv-tt .lav { width: 26px; height: 26px; font-size: 11px; flex: none; }
+.bv-thumb { width: 28px; height: 28px; object-fit: cover; border-radius: 6px; vertical-align: middle; }
+.bv-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+.bv-card { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); overflow: hidden; cursor: pointer; box-shadow: var(--shadow); transition: box-shadow .12s, transform .12s; }
+.bv-card:hover { box-shadow: var(--shadow-lg); transform: translateY(-1px); }
+.bv-cover { aspect-ratio: 4 / 3; background: var(--surface-2); display: flex; align-items: center; justify-content: center; color: var(--ink-3); font-size: 22px; font-weight: 600; }
+.bv-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bv-cbody { display: flex; align-items: center; gap: 10px; padding: 12px 12px 4px; min-width: 0; }
+.bv-cbody b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bv-lines { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 4px 12px 12px; font-size: 12.5px; }
+.bv-lines dt { color: var(--ink-3); }
+.bv-lines dd { margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.bv-board { display: flex; gap: 12px; overflow-x: auto; align-items: flex-start; padding-bottom: 8px; }
+.bv-col { flex: 0 0 260px; display: flex; flex-direction: column; gap: 8px; background: var(--surface-2); border-radius: var(--radius); padding: 8px; }
+.bv-colh { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 4px; }
+.bv-colh > span:last-child { color: var(--ink-3); font-size: 12px; }
+.bv-col .bv-card { box-shadow: none; }
+.bv-calhead { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; }
+.bv-calhead b { min-width: 150px; text-align: center; text-transform: capitalize; }
+.bv-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; background: var(--border); gap: 1px; }
+.bv-wd { background: var(--surface-2); font-size: 11.5px; color: var(--ink-3); padding: 6px 8px; }
+.bv-day { background: var(--surface); min-height: 88px; padding: 4px 6px; display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.bv-day.out { background: var(--surface-2); color: var(--ink-3); }
+.bv-day.today .bv-dn { background: var(--accent); color: #fff; border-radius: 999px; padding: 0 6px; }
+.bv-dn { font-size: 11.5px; align-self: flex-start; }
+.bv-ev { font-size: 11.5px; background: var(--accent-soft); color: var(--accent); border-radius: 5px; padding: 1px 5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; }
+.bv-more { font-size: 11px; color: var(--ink-3); }
+.bv-map { position: relative; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-2); overflow: hidden; }
+.bv-map svg { display: block; width: 100%; height: auto; }
+.bv-grid line { stroke: var(--border); stroke-width: 1; }
+.bv-pin { cursor: pointer; }
+.bv-pin rect { fill: var(--surface); stroke: var(--border-strong); }
+.bv-pin path { fill: var(--surface); stroke: var(--border-strong); }
+.bv-pin text { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.bv-pin:hover rect, .bv-pin:focus rect { fill: var(--accent); stroke: var(--accent); }
+.bv-pin:hover text, .bv-pin:focus text { fill: #fff; }
+.bv-mapnote { position: absolute; left: 10px; bottom: 8px; font-size: 11.5px; color: var(--ink-3); background: var(--surface); padding: 2px 8px; border-radius: 999px; border: 1px solid var(--border); }
+@media (max-width: 640px) {
+  .bv-tools span { display: none; }
+  .bv-day { min-height: 56px; }
+  .bv-ev { font-size: 10.5px; }
+}
 </style>
 </head>
 <body>
@@ -649,6 +718,14 @@ body { font-size: 15px; overflow: hidden; }
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M5 12l7 7 7-7"/></symbol>
     <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></symbol>
+    <symbol id="i-columns" viewBox="0 0 24 24"><rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/></symbol>
+    <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
+    <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></symbol>
   </defs>
 </svg>
 <div class="app">
@@ -939,7 +1016,8 @@ body { font-size: 15px; overflow: hidden; }
     inboxFilter: 'All',
     expandedTranscripts: new Set(),
     recordingBlobs: new Map(),
-    searchOpen: false
+    searchOpen: false,
+    contactsView: '' // '' = the CRM's own list; else the id of one of the base's views of the contacts
   };
 
   // ── Changes: the CRM's change journal, with Undo ─────────────────────────────
@@ -1578,6 +1656,7 @@ body { font-size: 15px; overflow: hidden; }
       : lempty(q ? 'search' : 'users', q ? 'No contact matches' : 'No contacts here', q ? '' : 'Change the filter, or add one with the + button.');
 
     return `
+      ${bvContactsBar()}
       <div class="toolbar">
         <div class="chips">
           ${chips.map((ch) => `<button type="button" class="chip ${ui.contactFilter === ch ? 'active' : ''}" data-cfilter="${esc(ch)}">${esc(ch)}</button>`).join('')}
@@ -1926,7 +2005,7 @@ body { font-size: 15px; overflow: hidden; }
   // ── The business base: the trades (shop, real estate…) of « My business » as pages of the CRM ────────────────
   // Kybernos keeps one business base made of modules (kybernos-db). Every module that is on adds its tables here, under its own heading; a module turned
   // off on the Apps page leaves. Read through the host (the page has no origin of its own); the rows are changed by Kaby or on the Apps page.
-  const bizState = { db: null, modules: [], objects: [], rows: {}, photos: {}, error: '' };
+  const bizState = { db: null, modules: [], objects: [], rows: {}, photos: {}, error: '', crmLinked: false };
   const isBizPage = (page) => typeof page === 'string' && page.indexOf('biz:') === 0;
   const bizKey = (page) => page.slice(4);
   const bizObject = (key) => bizState.objects.find((o) => o.key === key) || null;
@@ -1941,15 +2020,16 @@ body { font-size: 15px; overflow: hidden; }
       bizState.db = base ? base.id : null;
       bizState.modules = base ? base.modules.filter((m) => m.source !== 'core' && m.state === 'active' && Array.isArray(m.objects) && m.objects.length > 0) : [];
       bizState.objects = base ? base.objects : [];
+      bizState.crmLinked = Boolean(base && base.modules.some((m) => m.id === 'crm' && m.state === 'active'));
       bizState.error = '';
     } catch (e) {
-      bizState.db = null; bizState.modules = []; bizState.objects = [];
+      bizState.db = null; bizState.modules = []; bizState.objects = []; bizState.crmLinked = false;
     }
     renderBizNav();
     if (isBizPage(ui.page)) {
       if (!bizObject(bizKey(ui.page))) goPage('dashboard');
       else void loadBizRows(bizKey(ui.page));
-    }
+    } else if (ui.page === 'contacts' && !ui.recordType) renderBody();
   }
 
   function renderBizNav() {
@@ -1964,20 +2044,10 @@ body { font-size: 15px; overflow: hidden; }
   }
   const BIZ_ICON = { product: 'building', orders: 'activity', property: 'home', lettings: 'users', sales: 'check' };
 
-  async function loadBizRows(key) {
+  function loadBizRows(key) {
     const o = bizObject(key);
     if (!o || !bizState.db) return;
-    const have = bizState.rows[key];
-    if (have && (have.status === 'ok' || have.status === 'loading')) return;
-    bizState.rows[key] = { status: 'loading', rows: [] };
-    renderBody();
-    try {
-      const r = await bridgeCall('db:records', { db: bizState.db, object: key, limit: 500 }, 12000);
-      bizState.rows[key] = { status: 'ok', rows: r && Array.isArray(r.records) ? r.records : [] };
-    } catch (e) {
-      bizState.rows[key] = { status: 'error', rows: [], error: String(e && e.message || e) };
-    }
-    if (isBizPage(ui.page) && bizKey(ui.page) === key) render();
+    bvEnsureRows(o);
   }
 
   // a field's value as text: a choice's label, an amount with its currency, a date, a yes/no; links and files are shown elsewhere
@@ -2010,28 +2080,6 @@ body { font-size: 15px; overflow: hidden; }
       return null;
     }
     return cached || null;
-  }
-
-  function renderBizTable(key) {
-    const o = bizObject(key);
-    if (!o) return lempty('building', 'This table is not in your base any more');
-    const st = bizState.rows[key];
-    if (!st || st.status === 'loading') return lempty('refresh', 'Loading…');
-    if (st.status === 'error') return lempty('building', 'The rows could not be read', 'Try Refresh.');
-    const q = ui.bizSearch.trim().toLowerCase();
-    const shown = o.fields.filter((f) => f.key !== o.title);
-    const choice = shown.find((f) => f.type === 'choice');
-    const money = shown.find((f) => f.type === 'money') || shown.find((f) => f.type === 'number');
-    const sub = shown.filter((f) => f !== choice && f !== money && ['text', 'date', 'email', 'phone', 'number', 'money'].includes(f.type)).slice(0, 2);
-    const rows = st.rows.filter((rec) => !q || o.fields.map((f) => bizText(f, rec.values[f.key])).join(' ').toLowerCase().includes(q));
-    if (rows.length === 0) return lempty(q ? 'search' : 'building', q ? 'Nothing matches' : 'No rows yet', q ? '' : 'Ask Kaby to add some, or add them on the Apps page.');
-    return '<div class="sect-h">' + esc(o.label) + ' <span style="font-weight:500">' + rows.length + '</span></div>' + lgroup(rows.map((rec) => {
-      const pic = bizPicture(o, rec);
-      const t = bizTitle(o, rec);
-      const lead = pic ? '<span class="lav ph"><img alt="" src="' + esc(pic) + '"></span>' : lav(initials(t), false, true);
-      const s = [choice ? bizText(choice, rec.values[choice.key]) : '', ...sub.map((f) => bizText(f, rec.values[f.key]))].filter(Boolean).join(' · ');
-      return tapRow('data-open-biz="' + esc(rec.id) + '"', { lead, t: esc(t), s: esc(s), right: money ? '<span class="amt">' + esc(bizText(money, rec.values[money.key])) + '</span>' : '' });
-    }));
   }
 
   const BIZ_NEW = '__new__';
@@ -2110,6 +2158,360 @@ body { font-size: 15px; overflow: hidden; }
     ]);
   }
 
+  // ── The displays of the business base (the same saved views as the Apps page) ─────────────────────────────────────────────────────────
+  // Each table shows its views as tabs: a list (table), cards or a gallery (cards, with the picture as a banner when the view says so), a board by a choice,
+  // a calendar by a date, a map by a latitude and a longitude. Fields, Filter and Sort change the view itself, saved on the spot like on the Apps page; the base
+  // does the filtering and the sorting, so both pages show the same rows.
+  const bv = { cur: {}, pop: null, draft: {}, month: {} };
+  const BV_KIND = { table: { icon: 'list', label: 'List' }, cards: { icon: 'grid', label: 'Cards' }, board: { icon: 'columns', label: 'Board' }, calendar: { icon: 'cal', label: 'Calendar' }, map: { icon: 'pin', label: 'Map' } };
+  const BV_FAMILY = { text: 'text', longtext: 'text', email: 'text', phone: 'text', url: 'text', number: 'number', money: 'number', date: 'date', checkbox: 'checkbox', choice: 'one', person: 'one', multichoice: 'many', attachment: 'files' };
+  const bvFamily = (f) => (f.type === 'relation' ? (f.many ? 'many' : 'one') : BV_FAMILY[f.type] || 'text');
+  const BV_OPS = {
+    text: ['contains', 'ncontains', 'is', 'isnot', 'empty', 'nempty'],
+    number: ['eq', 'ne', 'lt', 'gt', 'le', 'ge', 'empty', 'nempty'],
+    date: ['is', 'before', 'after', 'empty', 'nempty'],
+    checkbox: ['checked', 'unchecked'],
+    one: ['is', 'isnot', 'empty', 'nempty'],
+    many: ['in', 'nin', 'empty', 'nempty'],
+    files: ['empty', 'nempty']
+  };
+  const BV_OP_LABEL = { contains: 'contains', ncontains: 'does not contain', is: 'is', isnot: 'is not', empty: 'is empty', nempty: 'is not empty', eq: '=', ne: '≠', lt: '<', gt: '>', le: '≤', ge: '≥', before: 'is before', after: 'is after', checked: 'is checked', unchecked: 'is not checked', in: 'has', nin: 'has not' };
+  const BV_NO_VALUE = ['empty', 'nempty', 'checked', 'unchecked'];
+  const bvBlank = () => ({ conj: 'and', items: [] });
+  const bvState = (v) => ({ flt: v.state && v.state.flt ? v.state.flt : bvBlank(), sorts: v.state && Array.isArray(v.state.sorts) ? v.state.sorts : [], hidden: v.state && Array.isArray(v.state.hidden) ? v.state.hidden : [] });
+  const bvViews = (o) => (Array.isArray(o.views) && o.views.length ? o.views : [{ id: 'all', name: 'All', kind: 'table', owner: 'me', fav: true, state: { flt: bvBlank(), sorts: [], hidden: [] } }]);
+  function bvCurrent(o) {
+    const views = bvViews(o);
+    return views.find((v) => v.id === bv.cur[o.key]) || views.find((v) => v.fav) || views[0];
+  }
+  // a condition the base can use: it has a field, an operator and, unless the operator needs none, a value
+  const bvComplete = (c) => c && c.k && c.op && (BV_NO_VALUE.includes(c.op) || (c.v !== undefined && c.v !== null && c.v !== '' && !(Array.isArray(c.v) && c.v.length === 0) && !(typeof c.v === 'object' && !Array.isArray(c.v) && !c.v.d && c.v.n === undefined)));
+  const bvSig = (v) => JSON.stringify([v.id, bvState(v).flt, bvState(v).sorts]);
+  // which base table the page in front shows: a trade's page, or the contacts when one of the base's views is chosen there
+  const bvShownKey = () => (isBizPage(ui.page) ? bizKey(ui.page) : ui.page === 'contacts' && ui.contactsView && !ui.recordType ? 'contact' : null);
+  const bvWide = () => { const key = bvShownKey(); return Boolean(key) && !ui.recordType && Boolean(bizObject(key)); };
+
+  function bvEnsureRows(o) {
+    const v = bvCurrent(o);
+    const sig = bvSig(v);
+    const have = bizState.rows[o.key];
+    if (have && have.sig === sig && (have.status === 'ok' || have.status === 'loading')) return have;
+    const st = { status: 'loading', rows: have && have.rows ? have.rows : [], sig };
+    bizState.rows[o.key] = st;
+    const s = bvState(v);
+    const items = (s.flt.items || []).filter(bvComplete);
+    const payload = { db: bizState.db, object: o.key, limit: 500 };
+    if (items.length) payload.flt = JSON.stringify({ conj: s.flt.conj === 'or' ? 'or' : 'and', items });
+    if (s.sorts.length) payload.sorts = JSON.stringify(s.sorts);
+    bridgeCall('db:records', payload, 12000).then((r) => {
+      if (bizState.rows[o.key] !== st) return;
+      st.status = 'ok'; st.rows = r && Array.isArray(r.records) ? r.records : [];
+    }).catch((e) => {
+      if (bizState.rows[o.key] !== st) return;
+      st.status = 'error'; st.error = String(e && e.message || e);
+    }).then(() => { if (bvShownKey() === o.key) render(); });
+    return st;
+  }
+
+  async function bvSave(o, view) {
+    const views = bvViews(o);
+    const at = views.findIndex((v) => v.id === view.id);
+    if (Array.isArray(o.views)) { if (at >= 0) o.views[at] = view; else o.views.push(view); } else o.views = [view];
+    render();
+    try {
+      const r = await bridgeCall('db:view', { db: bizState.db, object: o.key, view }, 12000);
+      if (r && r.view) { const i = o.views.findIndex((v) => v.id === view.id); if (i >= 0) o.views[i] = r.view; }
+    } catch (e) {
+      showToast('This view could not be saved: ' + String(e && e.message || e).replace(/_/g, ' '));
+    }
+    render();
+  }
+  function bvChange(o, fn) {
+    const v = JSON.parse(JSON.stringify(bvCurrent(o)));
+    v.state = bvState(v);
+    fn(v);
+    v.state.flt = { conj: v.state.flt.conj === 'or' ? 'or' : 'and', items: (v.state.flt.items || []).filter(bvComplete) };
+    void bvSave(o, v);
+  }
+
+  // a value as the page shows it, with a coloured pill for a choice and the title of a linked row when it is at hand
+  const BV_COLORS = { gray: '#667085', blue: '#2563eb', green: '#16a34a', amber: '#d97706', red: '#dc2626', purple: '#7c3aed', pink: '#db2777', teal: '#0d9488', orange: '#ea580c', yellow: '#ca8a04' };
+  function bvPill(f, key) {
+    const op = (f.options || []).find((x) => x.key === key);
+    const c = BV_COLORS[op && op.color] || BV_COLORS.gray;
+    return '<span class="bv-pill" style="--pc:' + c + '">' + esc(op ? op.label : key) + '</span>';
+  }
+  function bvLinked(f, v) {
+    const ids = Array.isArray(v) ? v : v ? [v] : [];
+    if (!ids.length) return '';
+    const to = bizObject(f.to);
+    const rows = bizState.rows[f.to] && bizState.rows[f.to].rows;
+    const names = ids.map((id) => { const r = rows && rows.find((x) => x.id === id); return r && to ? bizTitle(to, r) : null; });
+    return names.every(Boolean) ? esc(names.join(', ')) : ids.length + ' linked';
+  }
+  function bvCell(o, f, rec) {
+    const v = rec.values[f.key];
+    if (v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length)) return '';
+    if (f.type === 'choice') return bvPill(f, v);
+    if (f.type === 'multichoice' && Array.isArray(v)) return v.map((k) => bvPill(f, k)).join(' ');
+    if (f.type === 'checkbox') return v ? ic('check', 'sm') : '';
+    if (f.type === 'relation') return bvLinked(f, v);
+    if (f.type === 'attachment') { const pic = bizPictureField(o) === f ? bizPicture(o, rec) : null; return pic ? '<img class="bv-thumb" alt="" src="' + esc(pic) + '">' : esc((Array.isArray(v) ? v.length : 1) + ' file' + ((Array.isArray(v) ? v.length : 1) > 1 ? 's' : '')); }
+    return esc(bizText(f, v));
+  }
+  const bvShown = (o, v) => { const hidden = bvState(v).hidden; return o.fields.filter((f) => f.key !== o.title && !hidden.includes(f.key)); };
+  // what a row opens: on the contacts page, the CRM's own sheet of that person or company; elsewhere, the row of the base
+  function bvOpen(o, rec) {
+    if (ui.page === 'contacts' && o.key === 'contact') {
+      const id = rec.values.crm_ref || rec.id;
+      if (db.contacts.some((c) => c.id === id)) return 'data-open-contact="' + esc(id) + '"';
+      if (db.companies.some((c) => c.id === id)) return 'data-open-company="' + esc(id) + '"';
+    }
+    return 'data-open-biz="' + esc(rec.id) + '"';
+  }
+  const bvAvatar = (o, rec) => { const pic = bizPicture(o, rec); return pic ? '<span class="lav ph"><img alt="" src="' + esc(pic) + '"></span>' : lav(initials(bizTitle(o, rec)), false, true); };
+
+  function bvTable(o, v, rows) {
+    const cols = bvShown(o, v);
+    const titleF = o.fields.find((f) => f.key === o.title) || { label: 'Name' };
+    return '<div class="bv-tablewrap"><table class="bv-table"><thead><tr><th>' + esc(titleF.label) + '</th>' + cols.map((f) => '<th>' + esc(f.label) + '</th>').join('') + '</tr></thead><tbody>' +
+      rows.map((rec) => '<tr class="tap" role="button" tabindex="0" ' + bvOpen(o, rec) + '><td class="bv-tt">' + bvAvatar(o, rec) + '<span>' + esc(bizTitle(o, rec)) + '</span></td>' +
+        cols.map((f) => '<td class="bv-' + esc(f.type) + '">' + bvCell(o, f, rec) + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table></div>';
+  }
+  function bvCard(o, v, rec, max, cover) {
+    const pic = bizPicture(o, rec);
+    const lines = bvShown(o, v).filter((f) => !(cover && f === bizPictureField(o))).map((f) => ({ f, html: bvCell(o, f, rec) })).filter((x) => x.html !== '').slice(0, max);
+    return '<div class="bv-card tap" role="button" tabindex="0" ' + bvOpen(o, rec) + '>' +
+      (cover ? '<div class="bv-cover">' + (pic ? '<img alt="" src="' + esc(pic) + '">' : '<span>' + esc(initials(bizTitle(o, rec))) + '</span>') + '</div>' : '') +
+      '<div class="bv-cbody">' + (cover ? '' : bvAvatar(o, rec)) + '<b>' + esc(bizTitle(o, rec)) + '</b></div>' +
+      (lines.length ? '<dl class="bv-lines">' + lines.map((x) => '<dt>' + esc(x.f.label) + '</dt><dd>' + x.html + '</dd>').join('') + '</dl>' : '') + '</div>';
+  }
+  function bvCards(o, v, rows) {
+    return '<div class="bv-cards' + (v.cover ? ' cover' : '') + '">' + rows.map((rec) => bvCard(o, v, rec, 4, v.cover === true)).join('') + '</div>';
+  }
+  function bvBoard(o, v, rows) {
+    const f = o.fields.find((x) => x.key === v.by);
+    if (!f) return lempty('building', 'This board has no choice field to make its columns');
+    const cols = [...(f.options || []).map((op) => ({ key: op.key, head: bvPill(f, op.key) })), { key: null, head: '<span class="bv-none">No ' + esc(f.label.toLowerCase()) + '</span>' }];
+    return '<div class="bv-board">' + cols.map((c) => {
+      const mine = rows.filter((r) => (c.key === null ? !r.values[f.key] : r.values[f.key] === c.key));
+      if (c.key === null && !mine.length) return '';
+      return '<div class="bv-col"><div class="bv-colh">' + c.head + '<span>' + mine.length + '</span></div>' + mine.map((rec) => bvCard(o, { ...v, state: { ...bvState(v), hidden: [...bvState(v).hidden, f.key] } }, rec, 2, false)).join('') + '</div>';
+    }).join('') + '</div>';
+  }
+  function bvCalendar(o, v, rows) {
+    const f = o.fields.find((x) => x.key === v.date);
+    if (!f) return lempty('building', 'This calendar has no date field');
+    const now = new Date();
+    const m = bv.month[o.key] || { y: now.getFullYear(), m: now.getMonth() };
+    bv.month[o.key] = m;
+    const first = new Date(m.y, m.m, 1);
+    const start = new Date(m.y, m.m, 1 - ((first.getDay() + 6) % 7));
+    const pad = (n) => String(n).padStart(2, '0');
+    const dayKey = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+    const today = dayKey(now);
+    const cells = [];
+    for (let i = 0; i < 42; i++) {
+      const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+      const k = dayKey(d);
+      const mine = rows.filter((r) => typeof r.values[f.key] === 'string' && r.values[f.key].slice(0, 10) === k);
+      cells.push('<div class="bv-day' + (d.getMonth() !== m.m ? ' out' : '') + (k === today ? ' today' : '') + '"><span class="bv-dn">' + d.getDate() + '</span>' +
+        mine.slice(0, 3).map((rec) => '<span class="bv-ev tap" role="button" tabindex="0" ' + bvOpen(o, rec) + '>' + esc(bizTitle(o, rec)) + '</span>').join('') +
+        (mine.length > 3 ? '<span class="bv-more">+' + (mine.length - 3) + '</span>' : '') + '</div>');
+    }
+    const label = first.toLocaleDateString(undefined, { month: 'long', year: 'numeric' });
+    return '<div class="bv-calhead"><button type="button" class="btn btn-sm" data-bv-month="-1" aria-label="Previous month">‹</button><b>' + esc(label) + '</b><button type="button" class="btn btn-sm" data-bv-month="1" aria-label="Next month">›</button><button type="button" class="btn btn-sm" data-bv-month="0">Today</button></div>' +
+      '<div class="bv-cal">' + ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => '<div class="bv-wd">' + d + '</div>').join('') + cells.join('') + '</div>';
+  }
+  function bvMap(o, v, rows) {
+    const placed = rows.map((r) => ({ r, lat: r.values[v.lat], lng: r.values[v.lng] })).filter((p) => typeof p.lat === 'number' && typeof p.lng === 'number' && Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180);
+    if (!placed.length) return lempty('pin', 'No row has a place yet', 'Fill in the latitude and the longitude of a row to see it here.');
+    const merc = (lat) => { const s = Math.sin(Math.max(-85, Math.min(85, lat)) * Math.PI / 180); return Math.log((1 + s) / (1 - s)) / 2; };
+    const xs = placed.map((p) => p.lng); const ys = placed.map((p) => merc(p.lat));
+    let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const padX = Math.max((x1 - x0) * 0.12, 0.01), padY = Math.max((y1 - y0) * 0.12, 0.0002);
+    x0 -= padX; x1 += padX; y0 -= padY; y1 += padY;
+    const W = 1000, H = 560;
+    const sx = W / (x1 - x0) / (Math.PI / 180), sy = H / (y1 - y0);
+    const s = Math.min(sx, sy);
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    const px = (lng) => W / 2 + (lng - cx) * (Math.PI / 180) * s;
+    const py = (my) => H / 2 - (my - cy) * s;
+    const money = o.fields.find((f) => f.type === 'money' && !bvState(v).hidden.includes(f.key));
+    const pins = placed.map((p) => {
+      const x = px(p.lng), y = py(merc(p.lat));
+      const tag = money && typeof p.r.values[money.key] === 'number' ? bizText(money, p.r.values[money.key]) : bizTitle(o, p.r);
+      const w = Math.min(160, 14 + tag.length * 7.2);
+      return '<g class="bv-pin tap" role="button" tabindex="0" ' + bvOpen(o, p.r) + ' transform="translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')"><title>' + esc(bizTitle(o, p.r)) + '</title>' +
+        '<rect x="' + (-w / 2).toFixed(1) + '" y="-30" width="' + w.toFixed(1) + '" height="22" rx="11"/><path d="M-5 -8 L0 0 L5 -8z"/><text y="-15" text-anchor="middle">' + esc(tag.length > 22 ? tag.slice(0, 21) + '…' : tag) + '</text></g>';
+    }).join('');
+    const grid = [];
+    for (let i = 1; i < 8; i++) grid.push('<line x1="' + (W * i / 8) + '" y1="0" x2="' + (W * i / 8) + '" y2="' + H + '"/>');
+    for (let i = 1; i < 5; i++) grid.push('<line x1="0" y1="' + (H * i / 5) + '" x2="' + W + '" y2="' + (H * i / 5) + '"/>');
+    return '<div class="bv-map"><svg viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet" role="img" aria-label="' + esc(placed.length + ' places') + '"><g class="bv-grid">' + grid.join('') + '</g>' + pins + '</svg>' +
+      '<span class="bv-mapnote">' + placed.length + ' of ' + rows.length + ' placed · the full map is on the Apps page</span></div>';
+  }
+
+  // the panel under the bar: the fields shown, the filter, the sort
+  function bvFieldSelect(o, cur, name, pred) {
+    return '<select data-bv="' + name + '">' + o.fields.filter(pred).map((f) => '<option value="' + esc(f.key) + '"' + (f.key === cur ? ' selected' : '') + '>' + esc(f.label) + '</option>').join('') + '</select>';
+  }
+  function bvValueInput(f, c, i) {
+    if (!f || BV_NO_VALUE.includes(c.op)) return '';
+    const fam = bvFamily(f);
+    const at = ' data-bv="fv" data-i="' + i + '"';
+    if ((fam === 'one' || fam === 'many') && f.options) {
+      const cur = Array.isArray(c.v) ? c.v[0] : c.v;
+      return '<select' + at + '><option value="">—</option>' + f.options.map((op) => '<option value="' + esc(op.key) + '"' + (op.key === cur ? ' selected' : '') + '>' + esc(op.label) + '</option>').join('') + '</select>';
+    }
+    if (fam === 'one' || fam === 'many' || fam === 'files' || fam === 'checkbox') return '';
+    if (fam === 'date') return '<input type="date"' + at + ' value="' + esc(c.v && c.v.d ? c.v.d : '') + '">';
+    return '<input type="' + (fam === 'number' ? 'number" step="any' : 'text') + '"' + at + ' value="' + esc(c.v == null ? '' : c.v) + '" placeholder="Value">';
+  }
+  function bvPanel(o, v) {
+    if (!bv.pop || bv.pop.key !== o.key) return '';
+    const s = bvState(v);
+    if (bv.pop.kind === 'fields') {
+      return '<div class="bv-panel"><b>Fields shown in « ' + esc(v.name) + ' »</b>' + o.fields.filter((f) => f.key !== o.title).map((f) => '<label class="bv-check"><input type="checkbox" data-bv="hide" value="' + esc(f.key) + '"' + (s.hidden.includes(f.key) ? '' : ' checked') + '> ' + esc(f.label) + '</label>').join('') + '</div>';
+    }
+    if (bv.pop.kind === 'sort') {
+      const rows = s.sorts.map((x, i) => '<div class="bv-cond">' + bvFieldSelect(o, x.k, 'sk" data-i="' + i, (f) => !['attachment', 'longtext'].includes(f.type)) +
+        '<select data-bv="sd" data-i="' + i + '"><option value="asc"' + (x.dir === 'asc' ? ' selected' : '') + '>Ascending</option><option value="desc"' + (x.dir === 'desc' ? ' selected' : '') + '>Descending</option></select>' +
+        '<button type="button" class="btn btn-sm" data-bv-del-sort="' + i + '" aria-label="Remove this sort">×</button></div>').join('');
+      return '<div class="bv-panel"><b>Sort</b>' + (rows || '<p class="ls">Rows come in the order they were added.</p>') + (s.sorts.length < 3 ? '<button type="button" class="btn btn-sm" data-bv-add-sort="1">' + ic('plus', 'sm') + ' Add a sort</button>' : '') + '</div>';
+    }
+    // the filter is edited as a draft, so a condition still missing its value stays on screen; only the finished ones go to the view
+    const flt = bv.draft[o.key] || s.flt;
+    const items = (flt.items || []).filter((c) => c && !Array.isArray(c.items));
+    const rows = items.map((c, i) => {
+      const f = o.fields.find((x) => x.key === c.k);
+      const ops = f ? BV_OPS[bvFamily(f)] : [];
+      return '<div class="bv-cond">' + (i === 0 ? '<span class="bv-where">Where</span>' : i === 1 ? '<select data-bv="conj"><option value="and"' + (flt.conj !== 'or' ? ' selected' : '') + '>and</option><option value="or"' + (flt.conj === 'or' ? ' selected' : '') + '>or</option></select>' : '<span class="bv-where">' + (flt.conj === 'or' ? 'or' : 'and') + '</span>') +
+        bvFieldSelect(o, c.k, 'fk" data-i="' + i, () => true) +
+        '<select data-bv="fo" data-i="' + i + '">' + ops.map((op) => '<option value="' + op + '"' + (op === c.op ? ' selected' : '') + '>' + esc(BV_OP_LABEL[op] || op) + '</option>').join('') + '</select>' +
+        bvValueInput(f, c, i) + '<button type="button" class="btn btn-sm" data-bv-del-cond="' + i + '" aria-label="Remove this condition">×</button></div>';
+    }).join('');
+    return '<div class="bv-panel"><b>Filter</b>' + (rows || '<p class="ls">Every row is shown.</p>') + '<button type="button" class="btn btn-sm" data-bv-add-cond="1">' + ic('plus', 'sm') + ' Add a condition</button></div>';
+  }
+
+  // the contacts page: the CRM's own list first, then the views the base keeps of the same contacts
+  const bvCrmTab = (active) => '<button type="button" class="bv-tab' + (active ? ' active' : '') + '" data-bv-view="">' + ic('users', 'sm') + '<span>CRM</span></button>';
+  function bvContactsBar() {
+    const o = bizState.crmLinked ? bizObject('contact') : null;
+    if (!o) return '';
+    return '<div class="bv-bar"><div class="bv-tabs" role="tablist">' + bvCrmTab(true) + bvViews(o).map((x) => '<button type="button" class="bv-tab" data-bv-view="' + esc(x.id) + '">' + ic(BV_KIND[x.kind] ? BV_KIND[x.kind].icon : 'list', 'sm') + '<span>' + esc(x.name) + '</span></button>').join('') + '</div></div>';
+  }
+
+  function renderBizView(key, extraTab) {
+    const o = bizObject(key);
+    if (!o) return lempty('building', 'This table is not in your base any more');
+    const v = bvCurrent(o);
+    const st = bvEnsureRows(o);
+    const s = bvState(v);
+    const views = bvViews(o);
+    const tab = (id, kind, name, active) => '<button type="button" class="bv-tab' + (active ? ' active' : '') + '" data-bv-view="' + esc(id) + '">' + ic(BV_KIND[kind] ? BV_KIND[kind].icon : 'list', 'sm') + '<span>' + esc(name) + '</span></button>';
+    const nf = (s.flt.items || []).length;
+    const tool = (kind, label, n, icon) => '<button type="button" class="bv-tool' + (bv.pop && bv.pop.key === key && bv.pop.kind === kind ? ' active' : '') + (n ? ' on' : '') + '" data-bv-pop="' + kind + '">' + ic(icon, 'sm') + '<span>' + label + (n ? ' · ' + n : '') + '</span></button>';
+    const bar = '<div class="bv-bar"><div class="bv-tabs" role="tablist">' + (extraTab || '') + views.map((x) => tab(x.id, x.kind, x.name, x.id === v.id)).join('') + '</div>' +
+      '<div class="bv-tools">' + tool('fields', 'Fields', s.hidden.length, 'eye') + tool('filter', 'Filter', nf, 'filter') + tool('sort', 'Sort', s.sorts.length, 'sort') + '</div></div>' + bvPanel(o, v);
+    let body;
+    if (st.status === 'loading' && !st.rows.length) body = lempty('refresh', 'Loading…');
+    else if (st.status === 'error') body = lempty('building', 'The rows could not be read', 'Try Refresh.');
+    else {
+      const q = (ui.page === 'contacts' ? ui.contactSearch : ui.bizSearch).trim().toLowerCase();
+      const rows = st.rows.filter((rec) => !q || o.fields.map((f) => bizText(f, rec.values[f.key])).join(' ').toLowerCase().includes(q));
+      if (!rows.length && v.kind !== 'calendar') body = lempty(q || nf ? 'search' : 'building', q || nf ? 'Nothing matches' : 'No rows yet', q || nf ? (nf ? 'Change the filter of this view.' : '') : 'Ask Kaby to add some, or add one with the + button.');
+      else if (v.kind === 'cards') body = bvCards(o, v, rows);
+      else if (v.kind === 'board') body = bvBoard(o, v, rows);
+      else if (v.kind === 'calendar') body = bvCalendar(o, v, rows);
+      else if (v.kind === 'map') body = bvMap(o, v, rows);
+      else body = bvTable(o, v, rows);
+      body = '<div class="bv-count">' + rows.length + (rows.length === 1 ? ' row' : ' rows') + (st.status === 'loading' ? ' · updating…' : '') + '</div>' + body;
+    }
+    return bar + body;
+  }
+
+  // the clicks and the changes of the bar and of its panel
+  function bvClick(e) {
+    const key = bvShownKey() || (ui.page === 'contacts' ? 'contact' : null);
+    const o = key ? bizObject(key) : null;
+    if (!o) return false;
+    const t = (sel) => e.target.closest(sel);
+    let el;
+    if ((el = t('[data-bv-view]'))) {
+      const id = el.dataset.bvView;
+      if (ui.page === 'contacts') ui.contactsView = id;
+      if (id) bv.cur[o.key] = id;
+      bv.pop = null; bv.draft[o.key] = null;
+      render(); return true;
+    }
+    if ((el = t('[data-bv-pop]'))) {
+      const kind = el.dataset.bvPop;
+      bv.pop = bv.pop && bv.pop.key === o.key && bv.pop.kind === kind ? null : { key: o.key, kind };
+      bv.draft[o.key] = null;
+      render(); return true;
+    }
+    if ((el = t('[data-bv-month]'))) {
+      const d = Number(el.dataset.bvMonth); const now = new Date();
+      const m = bv.month[o.key] || { y: now.getFullYear(), m: now.getMonth() };
+      bv.month[o.key] = d === 0 ? { y: now.getFullYear(), m: now.getMonth() } : { y: new Date(m.y, m.m + d, 1).getFullYear(), m: new Date(m.y, m.m + d, 1).getMonth() };
+      renderBody(); return true;
+    }
+    if (t('[data-bv-add-sort]')) {
+      const used = bvState(bvCurrent(o)).sorts.map((x) => x.k);
+      const f = o.fields.find((x) => !used.includes(x.key) && !['attachment', 'longtext'].includes(x.type));
+      if (f) bvChange(o, (v) => { v.state.sorts = [...v.state.sorts, { k: f.key, dir: 'asc' }]; });
+      return true;
+    }
+    if ((el = t('[data-bv-del-sort]'))) { const i = Number(el.dataset.bvDelSort); bvChange(o, (v) => { v.state.sorts = v.state.sorts.filter((_, j) => j !== i); }); return true; }
+    if (t('[data-bv-add-cond]')) {
+      const flt = JSON.parse(JSON.stringify(bv.draft[o.key] || bvState(bvCurrent(o)).flt));
+      const f = o.fields.find((x) => x.key === o.title) || o.fields[0];
+      flt.items = [...(flt.items || []), { k: f.key, op: BV_OPS[bvFamily(f)][0] }];
+      bv.draft[o.key] = flt; renderBody(); return true;
+    }
+    if ((el = t('[data-bv-del-cond]'))) {
+      const i = Number(el.dataset.bvDelCond);
+      const flt = JSON.parse(JSON.stringify(bv.draft[o.key] || bvState(bvCurrent(o)).flt));
+      flt.items = flt.items.filter((_, j) => j !== i);
+      bv.draft[o.key] = flt;
+      bvChange(o, (v) => { v.state.flt = flt; });
+      return true;
+    }
+    return false;
+  }
+  function bvInput(e) {
+    const el = e.target;
+    if (!el || !el.dataset || !el.dataset.bv) return false;
+    const key = bvShownKey();
+    const o = key ? bizObject(key) : null;
+    if (!o) return false;
+    const i = Number(el.dataset.i);
+    const kind = el.dataset.bv;
+    if (kind === 'hide') { bvChange(o, (v) => { v.state.hidden = el.checked ? v.state.hidden.filter((k) => k !== el.value) : [...v.state.hidden, el.value]; }); return true; }
+    if (kind === 'sk' || kind === 'sd') { bvChange(o, (v) => { const x = v.state.sorts[i]; if (x) { if (kind === 'sk') x.k = el.value; else x.dir = el.value === 'desc' ? 'desc' : 'asc'; } }); return true; }
+    const flt = JSON.parse(JSON.stringify(bv.draft[o.key] || bvState(bvCurrent(o)).flt));
+    const c = flt.items[i];
+    if (kind === 'conj') flt.conj = el.value === 'or' ? 'or' : 'and';
+    else if (!c) return true;
+    else if (kind === 'fk') { const f = o.fields.find((x) => x.key === el.value); c.k = el.value; c.op = f ? BV_OPS[bvFamily(f)][0] : 'empty'; delete c.v; }
+    else if (kind === 'fo') { c.op = el.value; if (BV_NO_VALUE.includes(c.op)) delete c.v; }
+    else if (kind === 'fv') {
+      const f = o.fields.find((x) => x.key === c.k);
+      const fam = f ? bvFamily(f) : 'text';
+      const raw = String(el.value || '');
+      if (raw === '') delete c.v;
+      else if (fam === 'number') c.v = Number(raw);
+      else if (fam === 'date') c.v = { d: raw };
+      else if (fam === 'many') c.v = [raw];
+      else c.v = raw;
+    }
+    bv.draft[o.key] = flt;
+    bvChange(o, (v) => { v.state.flt = flt; });
+    return true;
+  }
+
   function renderHead() {
     const head = document.getElementById('lhead');
     const back = document.getElementById('back-btn');
@@ -2151,14 +2553,14 @@ body { font-size: 15px; overflow: hidden; }
   function renderBody() {
     const view = document.getElementById('view');
     // The dashboard uses the whole width of a wide screen; lists and records keep a readable column.
-    view.classList.toggle('col', ui.page !== 'dashboard');
+    view.classList.toggle('col', ui.page !== 'dashboard' && !bvWide());
     if (ui.page === 'dashboard') view.innerHTML = renderDashboard();
-    else if (ui.page === 'contacts') view.innerHTML = ui.recordType === 'contact' ? renderContactRecord(ui.recordId) : renderContacts();
+    else if (ui.page === 'contacts') view.innerHTML = ui.recordType === 'contact' ? renderContactRecord(ui.recordId) : ui.recordType === 'company' ? renderCompanyRecord(ui.recordId) : ui.contactsView && bizState.crmLinked && bizObject('contact') ? renderBizView('contact', bvCrmTab(false)) : renderContacts();
     else if (ui.page === 'companies') view.innerHTML = ui.recordType === 'company' ? renderCompanyRecord(ui.recordId) : renderCompanies();
     else if (ui.page === 'activities') view.innerHTML = renderActivities();
     else if (ui.page === 'inbox') view.innerHTML = renderInbox();
     else if (ui.page === 'changes') view.innerHTML = renderChanges();
-    else if (isBizPage(ui.page)) view.innerHTML = ui.recordType === 'biz' ? renderBizRecord(bizKey(ui.page), ui.recordId) : renderBizTable(bizKey(ui.page));
+    else if (isBizPage(ui.page)) view.innerHTML = ui.recordType === 'biz' ? renderBizRecord(bizKey(ui.page), ui.recordId) : renderBizView(bizKey(ui.page));
     paintThemeToggles();
     fitTiles();
   }
@@ -2329,6 +2731,7 @@ body { font-size: 15px; overflow: hidden; }
 
   // Event delegation
   document.addEventListener('click', (e) => {
+    if (e.target.closest('[data-bv-view],[data-bv-pop],[data-bv-month],[data-bv-add-sort],[data-bv-del-sort],[data-bv-add-cond],[data-bv-del-cond]') && bvClick(e)) return;
     const pop = document.getElementById('popover');
     const popBtn = e.target.closest('[data-popover]');
     if (popBtn) {
@@ -2581,6 +2984,8 @@ body { font-size: 15px; overflow: hidden; }
       if (key && Object.prototype.hasOwnProperty.call(ui, key)) { ui[key] = e.target.value; renderBody(); }
     }
   });
+
+  document.addEventListener('change', (e) => { bvInput(e); });
 
   // A row that opens something is a div with role=button: Enter and Space open it, as on a button.
   document.addEventListener('keydown', (e) => {

@@ -1,0 +1,36 @@
+{
+  "id": "crm",
+  "version": "1.0.0",
+  "name": { "en": "CRM", "fr": "CRM" },
+  "description": {
+    "en": "What the CRM app follows on each contact: the stage of the deal, its value, the role, the agent in charge.",
+    "fr": "Ce que l'app CRM suit sur chaque contact : l'étape de l'affaire, son montant, la fonction, l'agent qui s'en occupe."
+  },
+  "requires": ["core"],
+  "extends": [
+    {
+      "object": "contact",
+      "fields": [
+        { "key": "job_title", "type": "text", "label": { "en": "Role", "fr": "Fonction" } },
+        { "key": "crm_stage", "type": "choice", "label": { "en": "Stage", "fr": "Étape" }, "options": [
+          { "key": "lead", "label": { "en": "Lead", "fr": "Piste" }, "color": "gray" },
+          { "key": "qualified", "label": { "en": "Qualified", "fr": "Qualifié" }, "color": "blue" },
+          { "key": "proposal", "label": { "en": "Proposal", "fr": "Proposition" }, "color": "amber" },
+          { "key": "customer", "label": { "en": "Customer", "fr": "Client" }, "color": "green" }
+        ] },
+        { "key": "deal_value", "type": "money", "currency": "EUR", "label": { "en": "Deal value", "fr": "Montant de l'affaire" } },
+        { "key": "crm_agent", "type": "text", "label": { "en": "Agent in charge", "fr": "Agent en charge" } },
+        { "key": "needs_action", "type": "checkbox", "label": { "en": "Needs action", "fr": "À traiter" } },
+        { "key": "website", "type": "text", "label": { "en": "Website", "fr": "Site web" } },
+        { "key": "company_size", "type": "text", "label": { "en": "Size", "fr": "Taille" } },
+        { "key": "yearly_revenue", "type": "money", "currency": "EUR", "label": { "en": "Yearly revenue", "fr": "Revenu annuel" } },
+        { "key": "last_touch", "type": "text", "label": { "en": "Last touch", "fr": "Dernier échange" } },
+        { "key": "crm_origin", "type": "text", "label": { "en": "Came from", "fr": "Venu de" } },
+        { "key": "crm_ref", "type": "text", "label": { "en": "CRM id", "fr": "Identifiant CRM" } }
+      ]
+    }
+  ],
+  "views": [
+    { "object": "contact", "id": "contact-crm-pipeline", "name": { "en": "Pipeline", "fr": "Pipeline" }, "kind": "board", "by": "crm_stage", "fav": true }
+  ]
+}

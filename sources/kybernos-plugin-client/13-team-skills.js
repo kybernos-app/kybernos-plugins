@@ -910,7 +910,7 @@
               let method = 'GET'
               let body = null
               // The business base (kybernos-db) seen from the built-in CRM only: its modules, the rows of one table, a picture of a row (as a data URL, the frame
-              // has no origin of its own). Read-only; any other pinned page is answered `unknown_action`.
+              // has no origin of its own), a row or a saved view written; any other pinned page is answered `unknown_action`.
               if (action.indexOf('db:') === 0) {
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
@@ -921,7 +921,12 @@
                   url = '/kybernos-db/write'; method = 'POST'
                   body = { db: String(payload.db || ''), object: String(payload.object || ''), op: payload.op, ...(payload.op === 'update' ? { id: String(payload.id || '') } : {}), values: payload.values && typeof payload.values === 'object' ? payload.values : {} }
                 }
-                else if (action === 'db:records') url = '/kybernos-db/records?' + q({ db: payload.db, object: payload.object, limit: String(Math.min(Number(payload.limit) || 200, 500)) })
+                else if (action === 'db:view') {
+                  // a saved view of the base changed from the CRM (its fields, filter, sort): the same views the Apps page shows
+                  url = '/kybernos-db/view'; method = 'POST'
+                  body = { db: String(payload.db || ''), object: String(payload.object || ''), op: 'save', view: payload.view && typeof payload.view === 'object' ? payload.view : {} }
+                }
+                else if (action === 'db:records') url = '/kybernos-db/records?' + q({ db: payload.db, object: payload.object, limit: String(Math.min(Number(payload.limit) || 200, 500)), q: typeof payload.q === 'string' ? payload.q.slice(0, 200) : '', flt: typeof payload.flt === 'string' ? payload.flt.slice(0, 8000) : '', sorts: typeof payload.sorts === 'string' ? payload.sorts.slice(0, 1000) : '' })
                 else if (action === 'db:file') {
                   fetch('/kybernos-db/file?' + q({ db: payload.db, object: payload.object, id: payload.id, field: payload.field, hash: payload.hash }), { credentials: 'same-origin' })
                     .then((r) => { if (!r.ok) throw new Error('http_' + String(r.status)); return r.blob() })
