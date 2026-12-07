@@ -27,7 +27,7 @@ const check = (name, ok, detail) => {
 }
 
 // Which bundle each panel belongs to. A new panel in the list must be added here: the test says so if it is not.
-const OWNER = { briques: 'kybernos-bricks', modeleur: 'kybernos-modeleur', slides: 'kybernos-slides' }
+const OWNER = { modeleur: 'kybernos-modeleur', slides: 'kybernos-slides' }
 
 // ── what a selector means ──
 /** `{ has: [...classes], not: [...classes] }` of a selector made of classes and `:not(.x)` only; null when it is anything else. */
@@ -69,7 +69,7 @@ console.log('the selector parser and matcher')
 }
 
 console.log('the panels of the mini-apps plugin')
-check('the list was read: three panels', entries.length === 3 && entries.map((e) => e.id).sort().join() === 'briques,modeleur,slides', entries)
+check('the list was read: two panels (Bricks became a skill, 2026-12-07)', entries.length === 2 && entries.map((e) => e.id).sort().join() === 'modeleur,slides', entries)
 for (const e of entries) {
   const owner = OWNER[e.id]
   check(e.id + ': the panel has a known owner (add it to OWNER in this test)', owner !== undefined)

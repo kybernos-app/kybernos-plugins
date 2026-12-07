@@ -1,6 +1,6 @@
 # kybernos-miniapps
 
-“Install as app” for the mini-apps of DSH's right sidebar (Bricks, 3D modeller,
+“Install as app” for the mini-apps of DSH's right sidebar (3D modeller,
 Slides), in the spirit of the Goose apps that stay active when the main
 application is closed.
 

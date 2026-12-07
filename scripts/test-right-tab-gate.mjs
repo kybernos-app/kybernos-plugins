@@ -24,7 +24,7 @@ const check = (name, ok, detail) => {
 const TOOLS = [
   ['kybernos-slides', 'src/plugin.js', 'client.js', 'kybernos-slides'], ['kybernos-motion', 'src/plugin.js', 'client.js', 'kybernos-motion'],
   ['kybernos-dashboards', 'src/plugin.js', 'client.js', 'kybernos-dashboards'], ['kybernos-modeleur', 'client.js', undefined, 'kybernos-modeleur'],
-  ['kybernos-bricks', 'client.js', undefined, 'kybernos-bricks'], ['dsh-db-viewer', 'src/plugin.js', 'client/client.js', 'dsh-db-viewer'],
+  ['dsh-db-viewer', 'src/plugin.js', 'client/client.js', 'dsh-db-viewer'],
 ]
 const cut = (text) => { const a = text.indexOf('// KB-TABGATE-BEGIN'); const b = text.indexOf('// KB-TABGATE-END'); return a < 0 || b < a ? null : text.slice(a, b + '// KB-TABGATE-END'.length) }
 const flat = (t) => t.split('\n').map((l) => l.trim()).join('\n')

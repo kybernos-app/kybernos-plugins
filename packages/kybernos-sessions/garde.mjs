@@ -117,10 +117,6 @@ export const FICHIERS_CHAUDS = [
   'packages/kybernos-maintenance/client.js',
   'packages/kybernos-relance/client.js',
   'packages/kybernos-flow/client.js',
-  // Added on 24/09/2026: the « Bricks » panel lives in a client bundle served
-  // hot, like the others. It was missing from this list — the guard answered
-  // « not a known hot file », so nobody claimed it.
-  'packages/kybernos-bricks/client.js',
   // Recette 03/10: client bundles that appeared since — the worktree suite (C1b)
   // claimed them, the guard ignored them (« not a known hot file »).
   'packages/kybernos-auto/client.js',

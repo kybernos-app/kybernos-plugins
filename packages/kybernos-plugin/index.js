@@ -15122,7 +15122,7 @@ const kbFeedbackRetireLegacySkill = (dsh) => {
  *  a skill that carries scripts, examples and references beside its SKILL.md; `data-feed` carries the script that turns a CSV, an Excel sheet or an API's JSON into the file
  *  the Tables tool `records_import` writes. Seeded by seed-skills.mjs (SKILL.md) and seed-skill-files.mjs (the files next to it),
  *  which never overwrite what the user wrote or edited. */
-const KB_SHIPPED_SKILLS = ['automation-creator', 'video-creator', 'photo-alive', 'model-3d', 'data-feed', 'ai-team-creator', 'kaby-project']
+const KB_SHIPPED_SKILLS = ['automation-creator', 'video-creator', 'photo-alive', 'model-3d', 'brick-model', 'data-feed', 'ai-team-creator', 'kaby-project']
 const kbSeedShippedSkills = () => {
   const sourceDir = joinPath(dirname(fileURLToPath(import.meta.url)), 'skills')
   const results = seedSkills({ home: dshHomeSync(), sourceDir, names: KB_SHIPPED_SKILLS })

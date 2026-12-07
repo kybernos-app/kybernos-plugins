@@ -27,7 +27,7 @@ globalThis.document = globalThis.window.document
 
 new Function('window', 'document', readFileSync(new URL('./client.js', import.meta.url), 'utf8'))(globalThis.window, globalThis.document)
 const T = definition.factory(() => { throw new Error('require inattendu') }).__test
-ok('bundle client charge et expose __test', T !== null && typeof T.escTitre === 'function' && typeof T.jsonPourScript === 'function')
+ok('bundle client charge et expose __test', T !== null && typeof T.escTitre === 'function')
 
 // ── A4-28: the App button of a mini-app must not sit over the player's own buttons ─────────────────────────────
 // A mini-app has no head: the button used to float at the top-right corner of its root, exactly where the Quiz and Cards
@@ -63,18 +63,6 @@ ok('bundle client charge et expose __test', T !== null && typeof T.escTitre === 
   const ouvertes = (page.match(/<title>/g) || []).length
   ok('M-04 : une seule balise <title> dans la page générée', ouvertes === 1)
 }
-// ── M-04 : jsonPourScript — le JSON ne peut pas fermer <script> ─────────────
-{
-  const etat = JSON.stringify({ titre: '</script><script>window.__M04 = "INJECTE"</script>', points: ['Map<String, Integer>'] })
-  const protege = T.jsonPourScript(etat)
-  const page = '<script>var ETAT = ' + protege + ';</script>'
-  // la page ne contient plus AUCUNE fermeture de script au milieu du JSON
-  const fermuturesPrecoces = page.split('</script>').length - 1
-  ok('M-04 : jsonPourScript neutralise </script> dans le JSON', fermuturesPrecoces === 1, `${fermuturesPrecoces} fermeture(s) — attendu 1 (la vraie fin)`)
-  // le JSON reste VALIDE : <\/ redevient </ en JS
-  const relu = JSON.parse(protege.replace(/<\\\//g, '</'))
-  ok('M-04 : le JSON protégé re-lit la valeur d’origine', relu.titre.includes('</script><script>') === true && relu.points[0] === 'Map<String, Integer>')
-}
 // ── M-04 : serialiser — le titre fourni passe bien par escTitre ─────────────
 {
   const racine = { innerHTML: '<div>x</div>', querySelectorAll: () => [], matches: () => false, querySelector: () => null, cloneNode: () => ({ innerHTML: '<div>x</div>', querySelectorAll: () => [], remove: () => {} }) }
@@ -88,8 +76,8 @@ ok('bundle client charge et expose __test', T !== null && typeof T.escTitre === 
   const dynamique = T.serialiser(racine, { racineDynamique: racine, defaut: 'Quiz' })
   ok('T2-25 : a dynamic panel is exported with no `undefined{` rule', !dynamique.includes('undefined'), dynamique.slice(dynamique.indexOf('<style>'), dynamique.indexOf('<style>') + 160))
   ok('T2-25 : ...and its sizing rule names the `.kbma-root` class', dynamique.includes('.kbma-root{width:100%;height:100%;padding:8px;overflow:hidden}'))
-  const statique = T.serialiser(racine, { racine: '.kbb-root', defaut: 'Bricks' })
-  ok('T2-25 : a built-in panel keeps its own root selector', statique.includes('.kbb-root{width:100%;height:100%;padding:8px;overflow:hidden}') && !statique.includes('.kbma-root'))
+  const statique = T.serialiser(racine, { racine: '.kbmo-root', defaut: '3D modeller' })
+  ok('T2-25 : a built-in panel keeps its own root selector', statique.includes('.kbmo-root{width:100%;height:100%;padding:8px;overflow:hidden}') && !statique.includes('.kbma-root'))
 }
 
 // ── another bundle's live page (Motion): exporters and the install door ─────
@@ -124,66 +112,6 @@ ok('bundle client charge et expose __test', T !== null && typeof T.escTitre === 
     root(['kbm-root', 'kbmp']).matches('.kbmo-root') === false && root(['kbm-root']).matches('.kbmo-root') === false && root(['kbmo-root', 'kbmo']).matches('.kbmo-root') === true)
 }
 
-// ── the live export finds the engine the way DSH loaded it ──────────────────
-// The module is not in a <script> of the page: DSH's boot script lists its address in a JSON manifest (quotes escaped). The first
-// inline script that merely MENTIONED the module was taken for the engine, and the exported Bricks app opened with a bar and no scene.
-{
-  const MARQUE = 'kybernos-bricks/client'
-  const MODULE = "window.__ModuleLoader__.load({\n  id: '@local/kybernos-bricks',\n  factory: () => ({})\n})"
-  const BS = String.fromCharCode(92) // a backslash
-  // what the boot script really contains: a JSON manifest inside a string, with backslash-escaped quotes
-  const BOOT = 'var m = "[{' + BS + '"id' + BS + '":' + BS + '"@local/kybernos-bricks' + BS + '",' + BS + '"url' + BS + '":' + BS + '"plugins/??@local/kybernos-bricks/client.js&rev=ff7aa3035718' + BS + '",' + BS + '"rev' + BS + '":' + BS + '"ff7aa3035718' + BS + '"}]"'
-  const essai = async ({ scripts, reponses }) => {
-    const demandes = []
-    globalThis.window.document.scripts = scripts
-    globalThis.window.document.baseURI = 'http://127.0.0.1:3080/'
-    globalThis.window.fetch = async (url) => {
-      demandes.push(String(url))
-      const r = reponses[String(url)]
-      if (r === undefined) throw new Error('no route')
-      return { ok: r.ok !== false, text: async () => r.text }
-    }
-    return { texte: await T.sourceModule(MARQUE), demandes }
-  }
-  const URL_MODULE = 'http://127.0.0.1:3080/plugins/??@local/kybernos-bricks/client.js&rev=ff7aa3035718'
-
-  let r = await essai({ scripts: [{ textContent: BOOT }], reponses: { [URL_MODULE]: { text: MODULE } } })
-  ok('the boot script is NOT taken for the engine: its manifest address is followed, relative to the page', r.texte === MODULE && r.demandes.length === 1 && r.demandes[0] === URL_MODULE, JSON.stringify(r.demandes))
-
-  r = await essai({ scripts: [{ textContent: BOOT }, { textContent: MODULE }], reponses: {} })
-  ok('an inline script that DEFINES the module is used as it is, with no request', r.texte === MODULE && r.demandes.length === 0)
-
-  // the bundle registers under its package name; the older `<package>/client` form is still read, another package is not
-  const ANCIEN = MODULE.replace("'@local/kybernos-bricks'", "'@local/kybernos-bricks/client'")
-  r = await essai({ scripts: [{ textContent: ANCIEN }], reponses: {} })
-  ok('a copy registered under the older `<package>/client` id is still found', ANCIEN !== MODULE && r.texte === ANCIEN)
-  const VOISIN = MODULE.replace("'@local/kybernos-bricks'", "'@local/kybernos-bricks-extra'")
-  r = await essai({ scripts: [{ textContent: VOISIN }], reponses: {} })
-  ok('a module whose name merely starts with the asked one is refused', r.texte === null, r.texte)
-
-  r = await essai({ scripts: [{ src: 'http://127.0.0.1:3080/plugins/??@local/kybernos-bricks/client.js&rev=1' }], reponses: { 'http://127.0.0.1:3080/plugins/??@local/kybernos-bricks/client.js&rev=1': { text: MODULE } } })
-  ok('a <script src> whose text defines the module is used', r.texte === MODULE)
-
-  r = await essai({ scripts: [{ src: 'http://127.0.0.1:3080/plugins/??@local/kybernos-bricks/client.js&rev=1' }], reponses: { 'http://127.0.0.1:3080/plugins/??@local/kybernos-bricks/client.js&rev=1': { text: '// something else that mentions kybernos-bricks/client' } } })
-  ok('...but a text that only mentions it is refused', r.texte === null)
-
-  r = await essai({ scripts: [{ textContent: BOOT }], reponses: { [URL_MODULE]: { text: 'not the module' } } })
-  ok('an address that serves something else gives null (the export then falls back to a still snapshot)', r.texte === null)
-
-  r = await essai({ scripts: [{ textContent: BOOT }], reponses: { [URL_MODULE]: { ok: false, text: 'nope' } } })
-  ok('an address that answers with an error gives null', r.texte === null)
-
-  r = await essai({ scripts: [{ textContent: BOOT }], reponses: {} })
-  ok('an address that does not answer at all gives null, it does not throw', r.texte === null)
-
-  r = await essai({ scripts: [{ textContent: 'var x = 1' }, { textContent: '' }, { src: 'http://127.0.0.1:3080/plugins/other.js' }], reponses: {} })
-  ok('a page without the module gives null and asks nothing', r.texte === null && r.demandes.length === 0)
-
-  const autre = BOOT.split('kybernos-bricks').join('kybernos-slides')
-  r = await essai({ scripts: [{ textContent: BOOT + autre }], reponses: { [URL_MODULE]: { text: MODULE } } })
-  ok('only the address of the asked module is followed, not the other modules of the manifest', r.demandes.length === 1 && r.demandes[0] === URL_MODULE, JSON.stringify(r.demandes))
-}
-
 // ── the menu stays inside the window ────────────────────────────────────────
 {
   const P = T.placerMenu
@@ -208,10 +136,10 @@ ok('bundle client charge et expose __test', T !== null && typeof T.escTitre === 
 {
   const noms = () => T.PANNEAUX.map((x) => x.defaut).join(' | ')
   for (const [lg, attendu, interdit] of [
-    ['en', 'Bricks | 3D modeller | Slides', /Briques|Modeleur/],
-    ['kybernos', 'Briques | Modeleur | Slides', /Bricks|3D modeller/],
-    ['es', 'Bricks | 3D modeller | Slides', /Briques|Modeleur/],
-    ['ar', 'Bricks | 3D modeller | Slides', /Briques|Modeleur/],
+    ['en', '3D modeller | Slides', /Modeleur/],
+    ['kybernos', 'Modeleur | Slides', /3D modeller/],
+    ['es', '3D modeller | Slides', /Modeleur/],
+    ['ar', '3D modeller | Slides', /Modeleur/],
   ]) {
     globalThis.window.__KB_LANG_RESOLVE__ = () => lg
     ok(`langue « ${lg} » : les noms de panneaux (titre de l'app installée) suivent la langue`, noms() === attendu && !interdit.test(noms()), noms())

@@ -209,7 +209,6 @@ const atLeast = (label, got, min) => assert.ok(got >= min, label + ': ' + (Math.
 // Inks chosen for one of the two read wrong on the other: the theme's text tokens are near-white in the dark scheme, so on the paper they were 1.2:1 to 2:1 (A4-01, A4-24).
 const PANELS = [
   { name: 'Slides', file: 'kybernos-slides/client.js', p: 'kbsd', stage: '.kbsd-scene', empty: '.kbsd-empty', root: '.kbsd-root', note: '.kbsd-note-bas' },
-  { name: 'Bricks', file: 'kybernos-bricks/client.js', p: 'kbb', stage: '.kbb-view', empty: '.kbb-empty', root: '.kbb-root', note: '.kbb-note' },
   { name: 'Modeleur', file: 'kybernos-modeleur/client.js', p: 'kbmo', stage: '.kbmo-view', empty: '.kbmo-empty', root: '.kbmo-root', note: '.kbmo-note' },
 ]
 for (const P of PANELS) {
@@ -570,7 +569,7 @@ ok('the Composio logo mark and the three panels\' play buttons keep their ink 4.
   const stops = [...lastDecl(logo.body, 'background').matchAll(/#[0-9a-f]{6}/gi)].map((m) => m[0])
   assert.ok(stops.length >= 2)
   for (const stop of stops) atLeast('logo on ' + stop, contrast(colour(lastDecl(logo.body, 'color'), 'light'), colour(stop, 'light')), 4.5)
-  for (const [file, sel] of [['kybernos-slides/client.js', '.kbsd-play'], ['kybernos-bricks/client.js', '.kbb-play'], ['kybernos-modeleur/client.js', '.kbmo-play'], ['kybernos-bricks/client.js', '.kbb-badge.run'], ['kybernos-modeleur/client.js', '.kbmo-badge.run']]) {
+  for (const [file, sel] of [['kybernos-slides/client.js', '.kbsd-play'], ['kybernos-modeleur/client.js', '.kbmo-play'], ['kybernos-modeleur/client.js', '.kbmo-badge.run']]) {
     const r = rule(file, sel)
     atLeast(sel, contrast(colour(lastDecl(r.body, 'color'), 'light'), colour(lastDecl(r.body, 'background'), 'light')), 4.5)
     if (sel.endsWith('-play')) { const h = rule(file, sel + ':hover'); atLeast(sel + ':hover', contrast(colour(lastDecl(r.body, 'color'), 'light'), colour(lastDecl(h.body, 'background'), 'light')), 4.5) }

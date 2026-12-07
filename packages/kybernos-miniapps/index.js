@@ -2,7 +2,7 @@
 // kybernos-miniapps — HOST half.
 //
 // « Install as app » for the mini-apps of the right sidebar
-// (Bricks, Modeler, Slides…): the panel is exported as a standalone page,
+// (Modeler, Slides…): the panel is exported as a standalone page,
 // and the host puts it in a small floating native macOS app (the bundle's
 // Swift template), with an optional LaunchAgent to start it automatically.
 //

@@ -225,7 +225,7 @@ const get = async (path) => {
 // GET routes that answer 200 on a healthy sandbox, one or two per bundle (a probe that always answers 404 proves nothing: the core's
 // own « /kybernos/state » was one). Prefer paths whose first segment is the bundle's directory name, so ownRoute() can attribute them.
 const PROBES = ['/kybernos-cloud/status', '/kybernos-hub/suite', '/kybernos-auto/state', '/kybernos-sessions/state', '/kybernos-skills/skills', '/kybernos-memory/lessons',
-  '/kybernos-workers/state', '/kybernos-call/status', '/kybernos-bricks/state', '/kybernos-slides/state', '/kybernos-modeleur/state',
+  '/kybernos-workers/state', '/kybernos-call/status', '/kybernos-slides/state', '/kybernos-modeleur/state',
   '/dsh-db-viewer/bases', '/kybernos-miniapps/list', '/kybernos-usage/summary', '/kybernos-search/status',
   '/kybernos-motion/list', '/kybernos-dashboards/list', '/kybernos-maintenance/state', '/kybernos-websearch/state',
   '/kybernos/onboarding', '/kybernos/i18n-store']

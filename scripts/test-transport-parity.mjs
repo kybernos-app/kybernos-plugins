@@ -22,7 +22,6 @@ const check = (name, ok, detail) => {
 const PANELS = [
   ['Slides', 'kybernos-slides'],
   ['Modeleur', 'kybernos-modeleur'],
-  ['Bricks', 'kybernos-bricks'],
   ['Motion', 'kybernos-motion'],
 ]
 // A glyph may be written as the character or as its escape.

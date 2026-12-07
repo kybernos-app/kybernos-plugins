@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Case J19-12 of docs/tests/user-journey: the modules that had no live check — Mermaid diagrams, reference chips, the activity log, the Bricks panel — in the real GUI of account
+// Case J19-12 of docs/tests/user-journey: the modules that had no live check — Mermaid diagrams, reference chips, the activity log — in the real GUI of account
 // A's sandbox, against the local replica's stand-in model. No real model, key or money is involved.
 //
 //   source "$KB_E2E_DIR/env.sh" && node scripts/check-uncovered-live.mjs     (KB_E2E_HOME_A / KB_E2E_HOST_A of the replica harness; no sandbox env: it changes HOME)
@@ -7,7 +7,7 @@
 // One chat turn does the work of three modules: the stand-in answers with a text that holds a valid ```mermaid fence, a fence that cannot be drawn and a sentence with two
 // links, then the checks read the page (the diagram card and its Code/Diagram switch, the error card with the parser's reason and the source kept, one chip per block of links with
 // the link hidden and a card with the host, the address and « Open ») and Settings › Activity log (the call is listed, the body of the answer is not; the session title, made from the words said, is, and is printed as a NOTE).
-// A second turn has the stand-in call the `animer_briques` tool, and the Bricks panel's route is read back. The database viewer is read on a small SQLite file the check
+// The database viewer is read on a small SQLite file the check
 // makes in the sandbox's `kybers/` folder (and removes): the routes, the refusals (a write, two statements, a path), and the panel in the right sidebar.
 // The conversation flow is read with a turn held open by the stand-in (`delay_ms`): two messages wait in the queue dock, a handle is on each, Alt+Up on the second puts it first, and the
 // replies come in that order. The media player is read on a 0.2 s silent WAV the check writes in the chat's folder (and removes), opened from the Files sidebar.
@@ -54,7 +54,7 @@ const read = (js) => g.val(js)
 const mine = ctx.hostOf('a')
 // A sandbox is a clone of the owner's profile, where he may have switched some modules off (`disabled: true` in cordis.patch.yml): a module that never loaded cannot be judged.
 const loaded = await read(`performance.getEntriesByType('resource').map((e) => e.name).join(' ')`)
-const missing = ['dsh-mermaid', 'kybernos-refs', 'kybernos-bricks', 'dsh-media-player'].filter((m) => !String(loaded).includes(m))
+const missing = ['dsh-mermaid', 'kybernos-refs', 'dsh-media-player'].filter((m) => !String(loaded).includes(m))
 if (missing.length > 0) { console.error('○ inconclusive: ' + missing.join(', ') + ' did not load in this sandbox (switched off in its profile: take the « disabled: true » line out of cordis.patch.yml and restart it, see scripts/soft-takeoff-freeze.mjs)'); process.exit(3) }
 
 try {
@@ -151,16 +151,6 @@ try {
     check('the Databases tab opens from the right sidebar and names the database', opened === true && /zz-j19-12/.test(panel), { opened, panel: panel.slice(-300) })
     check('its four views are offered (Diagram, Charts, Data, SQL)', /Diagram/.test(panel) && /Charts/.test(panel) && /Data/.test(panel) && /SQL/.test(panel), panel.slice(-300))
   } finally { rmSync(kyberDir, { recursive: true, force: true }) }
-
-  console.log('Bricks')
-  await ctx.script([{ name: 'animer_briques', arguments: { prompt: 'a small red house' } }], 0)
-  await ctx.engine({ text: 'J19-12 bricks laid.', prompt: 2, completion: 2 })
-  await g.send('J19-12 bricks please')
-  await g.until(async () => String(await g.body()).includes('J19-12 bricks laid'), LIMIT, 500)
-  await sleep(2000)
-  const state = await mine('GET', '/kybernos-bricks/state')
-  check('the Bricks route answers after the tool call', state !== null && typeof state === 'object', state)
-  check('and holds an order for the session (a model, not an empty store)', state !== null && JSON.stringify(state).length > 40 && !/"error"/.test(JSON.stringify(state)), JSON.stringify(state).slice(0, 200))
 
   console.log('Conversation flow (queue)')
   await g.reload()

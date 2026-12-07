@@ -70,10 +70,6 @@
       "nom": "@local/kybernos-maintenance"
     },
     {
-      "dir": "kybernos-bricks",
-      "nom": "@local/kybernos-bricks"
-    },
-    {
       "dir": "kybernos-slides",
       "nom": "@local/kybernos-slides"
     },
@@ -235,6 +231,13 @@
     }
   ],
   "retires": [
+    {
+      "dir": "kybernos-bricks",
+      "nom": "@local/kybernos-bricks",
+      "patchId": "kybernos-bricks",
+      "depuis": "2026-12-07",
+      "pourquoi": "became the brick-model skill (packages/kybernos-plugin/skills/brick-model): one standalone page instead of a panel; the plugin is in the tag archive/kybernos-bricks-avant-skill"
+    },
     {
       "dir": "kybernos-computers",
       "nom": "@local/kybernos-computers",

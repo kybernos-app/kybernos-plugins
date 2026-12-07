@@ -41,7 +41,6 @@ const ROUTES = [
   ['/kybernos-models/status', [200], '"ok":true'],
   ['/kybernos-cloud/status', [200], '"ok":true'],
   ['/kybernos-auto/state', [200], '"ok":true'],
-  ['/kybernos-bricks/state', [200], '{'],
   ['/kybernos-slides/state', [200], '{'],
   ['/kybernos-modeleur/state', [200], '{'],
   ['/kybernos-miniapps/list', [200], '"items"'],

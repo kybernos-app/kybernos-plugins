@@ -180,16 +180,6 @@
         "lib_vendor": null
       },
       {
-        "dir": "kybernos-bricks",
-        "nom": "@local/kybernos-bricks",
-        "tier": 2,
-        "obligatoire": false,
-        "defaut": "inactif",
-        "role": "Bricks panel: isometric mockups driven by the chat, tool animer_briques",
-        "poids_ko": 108,
-        "lib_vendor": null
-      },
-      {
         "dir": "kybernos-slides",
         "nom": "@local/kybernos-slides",
         "tier": 2,
@@ -600,7 +590,6 @@
       "@local/kybernos-flow",
       "@local/kybernos-free-llms",
       "@local/kybernos-auto",
-      "@local/kybernos-bricks",
       "@local/kybernos-slides",
       "@local/kybernos-modeleur",
       "@local/kybernos-motion",

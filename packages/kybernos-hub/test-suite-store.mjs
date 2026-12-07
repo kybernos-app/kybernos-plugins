@@ -173,7 +173,7 @@ console.log('technical modules are hidden until asked for (owner decision 2026-1
   ok('the choice is remembered in this browser, and off by default', T.readTechniques(st) === false && T.writeTechniques(st, true) && T.readTechniques(st) === true && T.writeTechniques(st, false) && T.readTechniques(st) === false)
   ok('a store that throws or is absent reads « hidden »', T.readTechniques(null) === false && T.readTechniques({ getItem: () => { throw new Error('x') } }) === false && T.writeTechniques(null, true) === false)
   ok('the page draws a toggle that says how many are hidden', /'data-kb': 'suite-tech-toggle'/.test(source) && /Afficher les modules techniques \(/.test(source) && /Hide technical modules/.test(source))
-  ok('Slides is off by default, like Bricks (owner decision 2026-12-04)', catalogue.modules.find((m) => m.id === 'kybernos-slides').defaut === null && catalogue.modules.find((m) => m.id === 'kybernos-bricks').defaut === null)
+  ok('Slides is off by default (owner decision 2026-12-04)', catalogue.modules.find((m) => m.id === 'kybernos-slides').defaut === null)
 }
 
 console.log('\n' + (total - echecs) + '/' + total + ' passed')

@@ -2,7 +2,7 @@
 // kybernos-miniapps — moitié CLIENT.
 //
 // Ajoute un bouton « App » dans l'en-tête des mini-apps de la barre latérale
-// droite (Briques, Modeleur, Slides) : il sérialise le panneau courant (DOM +
+// droite (Modeleur, Slides) : il sérialise le panneau courant (DOM +
 // styles + canvas figés en images) et appelle l'hôte, qui pose une petite app
 // native macOS flottante — avec démarrage automatique optionnel.
 //
@@ -58,7 +58,6 @@ window.__ModuleLoader__.load({
 
     // ── les panneaux reconnus : sélecteur racine + où poser le bouton ─────────
     const PANNEAUX = [
-      { racine: '.kbb-root', id: 'briques', tete: '.kbb-head', get defaut () { return kt('Briques', 'Bricks') }, l: 260, h: 380 },
       // The Modeleur has its own prefix: `.kbm-root` is the root of kybernos-models' Settings page (`.kbm-root.kbmp`) and of the core's Models page, and
       // the button once landed twice on AI provider and models.
       { racine: '.kbmo-root', id: 'modeleur', tete: '.kbmo-head', get defaut () { return kt('Modeleur', '3D modeller') }, l: 320, h: 420 },
@@ -156,174 +155,17 @@ window.__ModuleLoader__.load({
     }
 
     async function pageExport (conf) {
-      // a player's own live page first (Motion), then the live export of a panel that has one (Briques), else a still snapshot
+      // a player's own live page first (Motion), else a still snapshot (the live export of the Bricks panel left with it, 2026-12-07)
       const externe = await exporterExterne(conf)
       if (externe !== null) return externe
-      try {
-        const vivant = await exportVivant(conf)
-        if (vivant !== null) return { html: vivant, titre: vivantTitre(conf) }
-      } catch { /* repli instantané */ }
       const racine = (conf.racineDynamique !== undefined ? conf.racineDynamique : window.document.querySelector(conf.racine)) || window.document.body
       return { html: serialiser(racine, conf), titre: conf.defaut }
     }
-    const vivantTitre = (conf) => conf.defaut
-
-    // ── export VIVANT (Briques) : embarquer moteur + état dans l'app ──────────
-    // The code of a plugin's client module, as the page loaded it. It is NOT in a <script> of the page: DSH fetches it and
-    // lists the address in its boot script (a JSON manifest, with escaped quotes: \"url\":\"plugins/??@local/<module>/client.js&rev=…\").
-    // The first inline script that merely MENTIONS the module is that boot script (38 KB of manifest, no module in it), and it used to be
-    // taken for the engine: the exported app opened with a bar and no scene. A text only counts when it defines the module.
-    // Returns null when nothing does; the export then falls back to a still snapshot of the panel.
-    async function sourceModule (marque) {
-      const echappe = marque.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      // A bundle registers under its package name (`@local/kybernos-bricks`), which is what both engines accept; the older
-      // `@local/kybernos-bricks/client` is still read, so a copy of the module cached before that change is still found.
-      const paquet = marque.replace(/\/client$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-      const definit = (texte) => typeof texte === 'string' &&
-        new RegExp('__ModuleLoader__\\s*\\.\\s*load\\s*\\(\\s*\\{\\s*id\\s*:\\s*[\'"]@local/' + paquet + '(?:/client)?[\'"]').test(texte)
-      const adresses = []
-      for (const s of Array.from(window.document.scripts)) {
-        if (s.src) {
-          if (s.src.includes(marque)) adresses.push(s.src)
-        } else if (typeof s.textContent === 'string') {
-          if (definit(s.textContent)) return s.textContent
-          if (s.textContent.includes(marque)) {
-            const re = new RegExp('url\\\\?"\\s*:\\s*\\\\?"(plugins/\\?\\?[^"\\\\]*' + echappe + '[^"\\\\]*)', 'g')
-            for (const m of s.textContent.matchAll(re)) {
-              let url = m[1]
-              try { url = new URL(m[1], window.document.baseURI || undefined).href } catch { /* keep the relative address */ }
-              adresses.push(url)
-            }
-          }
-        }
-      }
-      for (const url of adresses) {
-        try {
-          const r = await window.fetch(url, { cache: 'no-store' })
-          if (r.ok) {
-            const texte = await r.text()
-            if (definit(texte)) return texte
-          }
-        } catch { /* this address does not answer: try the next one */ }
-      }
-      return null
-    }
 
     // ── M-04 : échappement du HTML embarqué ─────────────────────────────────
-    // Titre → entités (ferme </title> et toute balise) ; JSON → `</` devient
-    // `<\/` (ferme </script> sans casser la chaîne JS).
+    // Titre → entités (ferme </title> et toute balise).
     function escTitre (s) {
       return String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
-    }
-    function jsonPourScript (s) {
-      return String(s).replace(/<\//g, '<\\/')
-    }
-
-    async function exportVivant (conf) {
-      if (conf.id !== 'briques') return null
-      const [source, rEtat] = await Promise.all([
-        sourceModule('kybernos-bricks/client'),
-        window.fetch('/kybernos-bricks/state', { cache: 'no-store' }).then((r) => r.json()).catch(() => null),
-      ])
-      if (source === null || rEtat === null || rEtat.vide) return null
-      const etat = JSON.stringify(rEtat)
-      const LIBELLES = JSON.stringify({
-        rejouer: kt('Rejouer', 'Replay'), pause: 'Pause',
-        vues: { iso: '3/4', front: kt('Face', 'Front'), top: kt('Dessus', 'Top') }, spin: kt('Rotation', 'Spin'),
-        pieces: kt('pièces', 'pieces'),
-      })
-      // Le moteur embarqué : stub React (la fabrique n'en a besoin qu'à la
-      // définition des composants, jamais pour __test), shim ModuleLoader,
-      // source du bundle bricks, puis le pilote (pose, relecture, orbite).
-      return '<!DOCTYPE html><html><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>' + escTitre(conf.defaut) + '</title><style>\n' +
-        'html,body{height:100%;margin:0;background:#0d1118;overflow:hidden;font-family:ui-rounded,-apple-system,system-ui,sans-serif;color:#e8ecf3}\n' +
-        '#vue{position:fixed;top:0;left:0;width:100vw;height:100vh;touch-action:none}\n' +
-        '.barre{position:absolute;inset-inline:0;bottom:0;display:flex;gap:6px;align-items:center;padding:8px 10px;background:#161c27e6;border-top:1px solid #232b3a}\n' +
-        '.barre button{all:unset;cursor:pointer;padding:4px 10px;border-radius:8px;border:1px solid #3a4356;color:#c6d0e2;font:600 11px/1.4 ui-rounded,-apple-system,system-ui,sans-serif}\n' +
-        '.barre button:hover{background:#232b3a}.barre button.on{background:#ff8a3d;color:#161c27;border-color:#ff8a3d}\n' +
-        '.compte{margin-inline-start:auto;font-size:11px;color:#8fa0c0;font-variant-numeric:tabular-nums}\n' +
-        '</style></head><body><canvas id="vue"></canvas><div class="barre">' +
-        '<button id="play">▶</button><button data-v="0.5">0.5×</button><button data-v="1" class="on">1×</button><button data-v="2">2×</button><button data-v="4">4×</button>' +
-        '<button data-cam="iso"></button><button data-cam="front"></button><button data-cam="top"></button><button id="spin"></button>' +
-        '<span class="compte" id="compte"></span></div>\n' +
-        '<script>\n' +
-        // M-04 : un JSON dans un <script> doit neutraliser TOUTE fermeture de
-        // balise — l'état (titre de maquette libre) peut porter </script>.
-        'var ETAT = ' + jsonPourScript(etat) + ';\n' +
-        'var LIB = ' + jsonPourScript(LIBELLES) + ';\n' +
-        'window.__ModuleLoader__ = { mods: [], load: function (m) { this.mods.push(m) } };\n' +
-        'var REACT_STUB = { createElement: function () { return null }, useState: function (v) { return [typeof v === "function" ? v() : v, function () {}] }, useRef: function (v) { return { current: v } }, useReducer: function (v) { return [0, function () {}] }, useEffect: function () {} };\n' +
-        '</script>\n' +
-        '<script>' + source.replace(/<\/script>/gi, '<\\/script>') + '</script>\n' +
-        '<script>\n' +
-        '(function () {\n' +
-        '  var reg = window.__ModuleLoader__.mods.find(function (m) { return m.id.indexOf("kybernos-bricks") >= 0 })\n' +
-        '  if (!reg) return\n' +
-        '  var T = reg.factory(function (nom) { return nom === "react" ? REACT_STUB : (function () { throw new Error("hors scope") }) }).__test\n' +
-        '  if (!T || !T.construire || !T.renderScene) return\n' +
-        '  var RAD = Math.PI / 180\n' +
-        '  var modele = T.construire(ETAT).model, total = modele.bricks.length\n' +
-        '  var el = document.getElementById("vue"), ombre = document.createElement("canvas")\n' +
-        '  var cam = T.makeCam(), POSE = total, T0 = 0, DUREE = Math.max(1500, ETAT.dureeMs || 8000), VITESSE = 1, EN_COURS = false, SPIN = false, RAF = 0\n' +
-        '  function dessiner () {\n' +
-        '    var dpr = Math.min(2, window.devicePixelRatio || 1), W = el.clientWidth || 320, H = el.clientHeight || 240\n' +
-        '    if (el.width !== Math.round(W * dpr) || el.height !== Math.round(H * dpr)) { el.width = Math.round(W * dpr); el.height = Math.round(H * dpr) }\n' +
-        '    if (ombre.width !== el.width || ombre.height !== el.height) { ombre.width = el.width; ombre.height = el.height }\n' +
-        '    var ctx = el.getContext("2d"); ctx.setTransform(dpr, 0, 0, dpr, 0, 0)\n' +
-        '    ombre.getContext("2d").setTransform(dpr, 0, 0, dpr, 0, 0)\n' +
-        '    var bd = modele.bounds(); cam._z0 = bd.z0; T.fitCamera(cam, W, H, bd, 0.86)\n' +
-        '    T.renderScene(ctx, W, H, modele.bricks.slice(0, Math.max(1, POSE)), cam, { bg: "#f7f6f3", shadowCanvas: ombre, occ: modele.occ, studs: !EN_COURS && POSE < 1400 })\n' +
-        '    document.getElementById("compte").textContent = Math.round(POSE).toLocaleString("fr-FR") + " / " + total.toLocaleString("fr-FR") + " " + LIB.pieces\n' +
-        '  }\n' +
-        '  function boucle (t) {\n' +
-        '    RAF = 0\n' +
-        '    if (EN_COURS) {\n' +
-        '      var ecoule = (performance.now() - T0) * VITESSE, part = Math.max(0, Math.min(1, ecoule / DUREE))\n' +
-        '      POSE = Math.round(total * part); if (part >= 1) { EN_COURS = false; majBoutons() }\n' +
-        '    }\n' +
-        '    if (SPIN) cam.yaw += 0.005\n' +
-        '    dessiner()\n' +
-        '    if (EN_COURS || SPIN) RAF = requestAnimationFrame(boucle)\n' +
-        '  }\n' +
-        '  function reveiller () { if (!RAF) RAF = requestAnimationFrame(boucle) }\n' +
-        '  var glisse = null\n' +
-        '  el.addEventListener("pointerdown", function (e) { glisse = { x: e.clientX, y: e.clientY }; try { el.setPointerCapture(e.pointerId) } catch (err) {} })\n' +
-        '  el.addEventListener("pointermove", function (e) {\n' +
-        '    if (!glisse) return\n' +
-        '    cam.yaw += (e.clientX - glisse.x) * 0.006\n' +
-        '    cam.pitch = Math.max(0, Math.min(1.5, cam.pitch - (e.clientY - glisse.y) * 0.005))\n' +
-        '    glisse = { x: e.clientX, y: e.clientY }; reveiller()\n' +
-        '  })\n' +
-        '  el.addEventListener("pointerup", function () { glisse = null })\n' +
-        '  el.addEventListener("wheel", function (e) { e.preventDefault(); cam.zoom = Math.max(0.35, Math.min(3, cam.zoom * (e.deltaY > 0 ? 0.92 : 1.08))); reveiller() }, { passive: false })\n' +
-        '  function majBoutons () { document.getElementById("play").textContent = EN_COURS ? LIB.pause : LIB.rejouer }\n' +
-        '  document.getElementById("play").addEventListener("click", function () {\n' +
-        '    if (EN_COURS) { EN_COURS = false; majBoutons(); return }\n' +
-        '    POSE = 0; T0 = performance.now(); EN_COURS = true; majBoutons(); reveiller()\n' +
-        '  })\n' +
-        '  Array.prototype.forEach.call(document.querySelectorAll("[data-v]"), function (b) {\n' +
-        '    b.addEventListener("click", function () {\n' +
-        '      VITESSE = parseFloat(b.getAttribute("data-v"))\n' +
-        '      Array.prototype.forEach.call(document.querySelectorAll("[data-v]"), function (x) { x.classList.toggle("on", x === b) })\n' +
-        '    })\n' +
-        '  })\n' +
-        '  var vueBtns = document.querySelectorAll("[data-cam]")\n' +
-        '  vueBtns[0].textContent = LIB.vues.iso; vueBtns[1].textContent = LIB.vues.front; vueBtns[2].textContent = LIB.vues.top\n' +
-        '  document.getElementById("spin").textContent = LIB.spin\n' +
-        '  Array.prototype.forEach.call(document.querySelectorAll("[data-cam]"), function (b) {\n' +
-        '    b.addEventListener("click", function () {\n' +
-        '      var v = b.getAttribute("data-cam")\n' +
-        '      cam.yaw = (v === "iso" ? 38 : 0) * RAD\n' +
-        '      cam.pitch = (v === "iso" ? 27 : v === "front" ? 0 : 84) * RAD\n' +
-        '      cam.zoom = 1; reveiller()\n' +
-        '    })\n' +
-        '  })\n' +
-        '  document.getElementById("spin").addEventListener("click", function (e) { SPIN = !SPIN; e.currentTarget.classList.toggle("on", SPIN); reveiller() })\n' +
-        '  majBoutons(); dessiner()\n' +
-        '  // replay the laying on open\n' +
-        '  POSE = 0; T0 = performance.now(); EN_COURS = true; majBoutons(); reveiller()\n' +
-        '})()\n' +
-        '</script></body></html>'
     }
 
     // ── appel hôte ─────────────────────────────────────────────────────────────
@@ -531,7 +373,7 @@ window.__ModuleLoader__.load({
     return {
       apply,
       inject: [],
-      __test: { majBouton, messageEchecInstallation, kt, serialiser, reglesApplicables, PANNEAUX, escTitre, jsonPourScript, sourceModule, placerMenu, pageExport, exporterExterne, interfaceExterne },
+      __test: { majBouton, messageEchecInstallation, kt, serialiser, reglesApplicables, PANNEAUX, escTitre, placerMenu, pageExport, exporterExterne, interfaceExterne },
     }
   },
 })

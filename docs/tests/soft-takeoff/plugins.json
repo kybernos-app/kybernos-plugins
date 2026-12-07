@@ -44,12 +44,6 @@
       "why": "Auto Routing; seven live checks.",
       "unit": 12
     },
-    "kybernos-bricks": {
-      "state": "off",
-      "call": "recommended",
-      "why": "Brick mockups: 4 unit tests, no live check; not a launch feature.",
-      "unit": 4
-    },
     "kybernos-call": {
       "state": "on",
       "call": "owner",

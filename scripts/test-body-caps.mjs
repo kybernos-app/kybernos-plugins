@@ -66,16 +66,6 @@ const BUNDLES = [
     none: ['/kybernos-sessions/state', '/kybernos-sessions/rewind/turns'],
   },
   {
-    bundle: 'kybernos-bricks',
-    mount: async (web) => {
-      const { creerMagasin, monterRoutes } = await load('kybernos-bricks', 'index.js')
-      monterRoutes(web, creerMagasin())
-    },
-    // 2 MiB: `ops` is cut to 4000 batches of about 110 bytes by the store, so an honest push is about 0.5 MiB.
-    bodies: { '/kybernos-bricks/push': 2 * MIB },
-    none: ['/kybernos-bricks/state'],
-  },
-  {
     bundle: 'kybernos-modeleur',
     mount: async (web) => {
       const { creerMagasin, monterRoutes } = await load('kybernos-modeleur', 'index.js')

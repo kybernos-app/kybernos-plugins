@@ -10,7 +10,7 @@
 //                    The array lists the exact literals that are allowed to stay (a proper name, a French sample sentence): keep it empty.
 //
 //   node scripts/test-no-french-literals.mjs            # the gate
-//   node scripts/test-no-french-literals.mjs --list kybernos-bricks   # what is left in one bundle (line, text)
+//   node scripts/test-no-french-literals.mjs --list kybernos-slides   # what is left in one bundle (line, text)
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'

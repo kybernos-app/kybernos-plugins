@@ -7,7 +7,7 @@
 // all" would be bypassed by simply omitting a header.
 //
 // A bundle imports nothing from another one, so the `dsh-tools` lookup below is a copy of the recipe the
-// other tool-carrying bundles use (kybernos-motion, kybernos-modeleur, kybernos-bricks, kybernos-slides).
+// other tool-carrying bundles use (kybernos-motion, kybernos-modeleur, kybernos-slides).
 import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
