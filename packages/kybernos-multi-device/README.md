@@ -14,7 +14,7 @@ It is a satellite: switch it off in the Suite and Create goes back to DSH's nati
   and Context with the folders of the other workspaces suggested. From the **Create** button of the Workspaces page, the
   sidebar **+**, and the empty-chat workspace picker. Name, description and context are applied once DSH has registered the
   workspace, whichever entrance created it.
-- **Details tab of a workspace.** A *Context* section: the folders (first = default, « Make default »), a missing one shown
+- **Details tab of a workspace.** A *Context* section: the folders (first = default, « Set as default » on the others, in the create dialog too), a missing one shown
   with « Link… » (the path is replaced in the SAME workspace: threads and history stay), « Add a folder », and Kaby's own
   folder. An older workspace with no list yet shows its own directory as its one folder.
 - **Settings** in the « … » menu of a workspace in the sidebar (`ctx.contextMenus`, target `workspace`): opens its page on
