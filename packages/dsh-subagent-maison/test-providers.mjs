@@ -24,7 +24,7 @@ try {
     const src = readFileSync(new URL('./dsh-subagent-qwen/index.js', import.meta.url), 'utf8')
     return /varEnvCle:\s*'OPENAI_API_KEY'/.test(src)
   })())
-  ok('opencode run + skip-permissions', eq(opencode('opencode', undefined, ['t']), ['opencode', 'run', '--dangerously-skip-permissions', 't']))
+  ok('opencode run + --auto (OpenCode v2)', eq(opencode('opencode', undefined, ['t']), ['opencode', 'run', '--auto', 't']))
   ok('opencode joint les tâches', opencode('opencode', undefined, ['a', 'b']).pop() === 'a\n\nb')
   ok('aucun modèle en dur (defaut = pas de -m)', !gemini('gemini', undefined, ['t']).includes('-m'))
   ok('hermes -z (modèle découvert à l\'exécution, -m si fourni)', eq(hermes('hermes', undefined, ['t']), ['hermes', '-z', 't']))

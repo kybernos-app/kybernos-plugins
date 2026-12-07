@@ -466,7 +466,7 @@ console.log('── routes ──')
   ok('install: npm is not on the PATH → 409 missing-tool "npm", nothing run', r.statut === 409 && r.json.error === 'missing-tool' && r.json.tool === 'npm' && monde.installs.length === 0)
   monde.binaires.npm = '/bin/npm'
   delete monde.binaires.curl
-  ok('install: curl missing for a script install → missing-tool "curl"', (await post({ worker: 'opencode', command: 'curl -fsSL https://opencode.ai/install | bash' })).json.tool === 'curl')
+  ok('install: curl missing for a script install → missing-tool "curl"', (await post({ worker: 'opencode', command: 'curl -fsSL https://opencode.ai/v2/install | bash' })).json.tool === 'curl')
   monde.binaires.curl = '/bin/curl'
 
   r = await post({ worker: 'gemini', command: CMD_GEMINI })

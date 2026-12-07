@@ -2,6 +2,7 @@
 export const argv = (bin, model, taches) => {
   const a = [bin, 'run']
   if (model != null && model !== '') a.push('-m', model)
-  a.push('--dangerously-skip-permissions', taches.join('\n\n'))
+  // OpenCode v2 refuses an unknown flag: its auto-approval is `--auto` (v1's --dangerously-skip-permissions is gone, 2026-12-07).
+  a.push('--auto', taches.join('\n\n'))
   return a
 }

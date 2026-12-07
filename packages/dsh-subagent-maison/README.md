@@ -17,7 +17,7 @@ the main agent hand a task to one of these coding CLIs. It has no page and no sw
 Each provider runs the CLI once, in the delegating session's folder, with the engine's scrubbed environment and the task as an
 argument, and returns what it printed. No model name is hard-coded: the model is the CLI's own choice, or a config value, or
 (Hermes) a `:free` model found on the portal when none is set. They are started with the options that let them write without
-asking (`-y`, `--skip-trust`, `--dangerously-skip-permissions`, depending on the CLI): a worker can create and edit files in the
+asking (`-y`, `--skip-trust`, `--dangerously-skip-permissions`, OpenCode v2's `--auto`, depending on the CLI): a worker can create and edit files in the
 conversation's folder. Gemini is used with an API key (`GEMINI_API_KEY`), not a Google sign-in; Qwen with `QWEN_TOKEN_PLAN_API_KEY`
 or `DASHSCOPE_API_KEY`; both are read from DSH's environment when DSH starts.
 
