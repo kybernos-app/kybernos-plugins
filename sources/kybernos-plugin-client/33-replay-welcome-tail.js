@@ -475,7 +475,9 @@
       const prices = models.prices !== null && typeof models.prices === 'object' && !Array.isArray(models.prices) ? models.prices : {}
       const known = Array.isArray(models.ids) ? models.ids : null
       const zero = (v) => typeof v === 'string' && /^0+(\.0+)?$/.test(v)
-      const ids = Object.keys(prices).filter((id) => Array.isArray(prices[id]) && zero(prices[id][0]) && zero(prices[id][1]) && (known === null || known.indexOf(id) >= 0)).sort()
+      // A model made only to call tools (Vercel's « toolcall ») cannot hold a conversation: agents may use it, the chat offer does not.
+      const chatty = (id) => !/(^|[-_./])tool-?call([-_.]|$)/i.test(id)
+      const ids = Object.keys(prices).filter((id) => chatty(id) && Array.isArray(prices[id]) && zero(prices[id][0]) && zero(prices[id][1]) && (known === null || known.indexOf(id) >= 0)).sort()
       return ids.length === 0 ? null : { provider: typeof models.provider === 'string' && models.provider !== '' ? models.provider : 'kybernos', ids }
     }
     const KbFreeOffer = (props) => {

@@ -223,11 +223,11 @@ console.log('the free models of Kybernos Cloud (Vercel AI Gateway at $0, 2026-12
   const out = await open({ ok: true, model: MODELS[0], code: 'ok' })
   check('signed out: the section says to sign in, with a button, before the OpenCode list', has(out, 'cloud-signin') && /Sign in to Kybernos Cloud/.test(out.text()) && out.text().indexOf('Kybernos Cloud free models') < out.text().indexOf('OpenCode Zen'), out.text().slice(0, 300))
   check('...and it warns that the providers may keep what is sent', /may keep what you send them/.test(out.text()))
-  cloudAnswer = { ok: true, connected: true, models: { provider: 'kybernos', ids: ['stealth/glyph-cluster', 'openai/gpt-5.5-mini', 'recursive/flint-v1.1', 'gone/free'], prices: { 'stealth/glyph-cluster': ['0', '0.00'], 'recursive/flint-v1.1': ['0.00', '0'], 'openai/gpt-5.5-mini': ['0.25', '2'], 'gone/free': ['0', '0'], 'half/free': ['0', '1'], 'bad/price': ['free', 'free'] } } }
+  cloudAnswer = { ok: true, connected: true, models: { provider: 'kybernos', ids: ['stealth/glyph-cluster', 'openai/gpt-5.5-mini', 'recursive/flint-v1.1', 'gone/free', 'vercel/toolcall'], prices: { 'vercel/toolcall': ['0', '0'], 'stealth/glyph-cluster': ['0', '0.00'], 'recursive/flint-v1.1': ['0.00', '0'], 'openai/gpt-5.5-mini': ['0.25', '2'], 'gone/free': ['0', '0'], 'half/free': ['0', '1'], 'bad/price': ['free', 'free'] } } }
   cloudAnswer.models.ids = cloudAnswer.models.ids.filter((id) => id !== 'gone/free')
   const view = await open({ ok: true, model: MODELS[0], code: 'ok' })
   const rows = view.all((n) => n.props && n.props['data-kfl'] === 'cloud-mod')
-  check('signed in: only the models priced $0 in and out, and listed, are shown', rows.length === 2 && /stealth\/glyph-cluster/.test(view.text()) && /recursive\/flint-v1\.1/.test(view.text()) && !/gpt-5\.5-mini|half\/free|bad\/price|gone\/free/.test(view.text()), view.text().slice(0, 400))
+  check('signed in: only the models priced $0 in and out, and listed, are shown', rows.length === 2 && /stealth\/glyph-cluster/.test(view.text()) && /recursive\/flint-v1\.1/.test(view.text()) && !/gpt-5\.5-mini|half\/free|bad\/price|gone\/free|toolcall/.test(view.text()), view.text().slice(0, 400))
   const useBtn = () => view.one((n) => n.props && n.props['data-kfl'] === 'cloud-use')
   check('« Use » is off until « I understand » is ticked', useBtn().props.disabled === true)
   view.one((n) => n.props && n.props['data-kfl'] === 'cloud-ack').props.onChange({ target: { checked: true } })
