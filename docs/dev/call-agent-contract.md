@@ -92,7 +92,7 @@ A browser that is killed, or a computer that loses its network, cannot tell the 
 
 ## The socket (page ⇄ speech agent)
 
-Written from the working prototype (`avatar-proto/fh.html`, 2026-12-05); the field names are the speech service's.
+Written from the working prototype (`kybernos-livekit-spike/avatar-proto/fh.html`, private repo, 2026-12-05); the field names are the speech service's.
 
 - Page → agent, once open: `{ "event": "start", "stream_id": "<random>", "config": { "input_format": "pcm_16000", "output_audio_delivery": "speaking_pace", "voice_id"?: "…" }, "agent": { "introduction"?: "…", "system_prompt"?: "…" } }`. `agent.introduction` and `agent.system_prompt` are the speech service's documented **per-call overrides** ("Overrides the agent's system prompt for this call", https://docs.cartesia.ai/api-reference/agents/websocket, checked 2026-12-06): they apply to this call only and the agent's own configuration is not changed. The doc states no length limit; the app sends at most 6000 characters.
 - Agent → page: `{ "event": "ack", "stream_id": "…" }` (the page then starts sending the microphone and shows the call as live; no `ack` within 12 s is a failed call), then `media_output` (`media.payload` = base64 of 16 kHz 16-bit mono little-endian PCM), `clear` (the person spoke over the agent: drop what is queued), `error` (`message`).
@@ -219,7 +219,7 @@ Request body `{ "quality": "smooth" | "high" }`. Answer `200`, `201` or `202` (`
 
 ### The socket (page ⇄ face service)
 
-Written from the prototype (`avatar-proto/flashhead/fh_modal.py`, `fh.html`, measured 2026-12-06). One conversation at a time per container.
+Written from the prototype (`kybernos-livekit-spike/avatar-proto/flashhead/fh_modal.py`, private repo, `fh.html`, measured 2026-12-06). One conversation at a time per container.
 
 - Page → face, once open: `{ "type": "start", "image": "<base64 PNG, 512 × 512>", "crop": true, "codec": "h264" | "jpeg" }`. The portrait is the one of the spokesperson's Identity (`open({ portrait })`: an address or a `data:` URL), cut to its centre square and resized to 512 × 512 **in the page**. `h264` when the browser can decode it (WebCodecs `VideoDecoder`, `avc1.42E01F`), else `jpeg`.
 - Face → page: `{ "type": "ready", "model", "chunk_ms", "codec" }` when the card is up (after the cold start), or `{ "type": "busy" }` then close (another conversation is on this container), or `{ "type": "error" }`. A wrong token is refused at the upgrade.
