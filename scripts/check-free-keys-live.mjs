@@ -40,13 +40,17 @@ const waitDone = async (id, ms) => { const t0 = Date.now(); while (Date.now() - 
 try {
   await waitFor(page, `document.readyState === 'complete'`, 20000)
   await sleep(2500)
-  if ((await val(`!!window.__KB_FREE_LLMS__`)) !== true) { console.error('○ inconclusive: kybernos-free-llms is not on in this instance.'); process.exit(3) }
+  // `--without-cloud` plays the owner's case: the Free LLMs module switched off. The tab and its own-key cards must still be there.
+  const withoutCloud = process.argv.includes('--without-cloud')
+  if (withoutCloud) await val(`(() => { delete window.__KB_FREE_LLMS__; return true })()`)
+  const cloudOn = (await val(`!!window.__KB_FREE_LLMS__`)) === true
   check('Settings opens', (await openSettings(page)) === true)
   check('AI provider and models opens', (await goToSettingsPage(page, 'AI provider and models', { marker: `!!document.querySelector('[data-kbm="tabs"]')` })) === true)
   await val(`document.querySelector('[data-kbm="tab-free"]').click(); true`)
   await sleep(1500)
   const cards = await val(`Array.from(document.querySelectorAll('[data-kbm="fk-card"]')).map((c) => ({ id: c.getAttribute('data-prov'), quota: (c.querySelector('[data-kbm="fk-quota"]') || {}).innerText || '', note: (c.querySelector('[data-kbm="fk-note"]') || {}).innerText || '', link: (c.querySelector('[data-kbm="fk-make"]') || {}).href || '', go: (c.querySelector('[data-kbm="fk-go"]') || {}).disabled }))`)
-  check('the « Free with your own key » section is under the Free LLMs panel', (await val(`(() => { const p = document.querySelector('[data-kfl="panneau"]'); const s = document.querySelector('[data-kbm="free-keys"]'); return p !== null && s !== null && (p.compareDocumentPosition(s) & 4) !== 0 })()`)) === true)
+  if (cloudOn) check('the « Free with your own key » section is under the Free LLMs panel', (await val(`(() => { const p = document.querySelector('[data-kfl="panneau"]'); const s = document.querySelector('[data-kbm="free-keys"]'); return p !== null && s !== null && (p.compareDocumentPosition(s) & 4) !== 0 })()`)) === true)
+  else check('with Free LLMs off: the tab is there and draws the own-key cards alone', (await val(`!document.querySelector('[data-kfl="panneau"]') && !!document.querySelector('[data-kbm="free-keys"]')`)) === true)
   check('nine provider cards', Array.isArray(cards) && cards.length === 9, cards && cards.map((c) => c.id))
   check('every card says its quota and its note, never a raw key', Array.isArray(cards) && cards.every((c) => c.quota.length > 5 && c.note.length > 10 && !/kb\.fk\./.test(c.quota + c.note)), cards)
   check('every card links to the page that makes the key (https)', Array.isArray(cards) && cards.every((c) => /^https:\/\//.test(c.link)), cards && cards.map((c) => c.link))

@@ -2316,19 +2316,31 @@ window.__ModuleLoader__.load({
       }
 
       /** Read the full models.dev catalogue from the host once (logos, names); `done` redraws the caller. Returns the effect's cleanup. */
+      // The catalogue can be empty for a few seconds after DSH starts (the host is still reading models.dev): a list drawn then would keep its
+      // initials for good, so an empty or failed read is tried again, five times at most, a little later each time.
+      // Every list waiting for it is redrawn when it arrives, not only the one that started the read (the Providers tab starts it, the
+      // person moves to « Free models » before it lands: that tab must get its logos too).
+      const KB_CAT_WAIT = new Set()
       const kbCatLoad = (done) => {
-        if (KB_CAT_CHARGE === true || KBM.live !== true) return undefined
+        if (KBM.live !== true) return undefined
+        KB_CAT_WAIT.add(done)
+        const cleanup = () => { KB_CAT_WAIT.delete(done) }
+        if (KB_CAT_CHARGE === true) return cleanup
         KB_CAT_CHARGE = true
-        let mort = false
-        fetch('/kybernos-models/providers', { headers: { accept: 'application/json' } })
-          .then((r) => (r.status === 200 ? r.json() : null))
-          .then((b) => {
-            if (b !== null && Array.isArray(b.providers) && b.providers.length > 0) KB_CATALOGUE = kbCatalogueFusion(b.providers)
-            else KB_CAT_CHARGE = false
-            if (mort !== true) done()
-          })
-          .catch(() => { KB_CAT_CHARGE = false })
-        return () => { mort = true }
+        const essai = (n) => {
+          const encore = () => { if (n < 5 && KB_CAT_WAIT.size > 0) setTimeout(() => essai(n + 1), 1500 * (n + 1)); else KB_CAT_CHARGE = false }
+          fetch('/kybernos-models/providers', { headers: { accept: 'application/json' } })
+            .then((r) => (r.status === 200 ? r.json() : null))
+            .then((b) => {
+              if (b !== null && Array.isArray(b.providers) && b.providers.length > 0) {
+                KB_CATALOGUE = kbCatalogueFusion(b.providers)
+                for (const f of Array.from(KB_CAT_WAIT)) { try { f() } catch (e) { /* a list that went away */ } }
+              } else encore()
+            })
+            .catch(encore)
+        }
+        essai(0)
+        return cleanup
       }
       /** « Free with your own key »: one card per provider of KB_FREE_KEYS, three steps (make the key there, paste it here, the free
        *  models are found and checked). Drawn under the Free models tab; nothing is written before « Connect ». */
@@ -3134,7 +3146,8 @@ window.__ModuleLoader__.load({
         const callKeys = (() => { try { const k = window.__KB_CALL_KEYS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
         // « Free models »: the Free LLMs module's panel (kybernos-free-llms publishes window.__KB_FREE_LLMS__); no tab while it is off.
         const freeModels = (() => { try { const k = window.__KB_FREE_LLMS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
-        if (UI.tab === 'free' && freeModels === null) UI.tab = 'models'
+        // The « Free models » tab is always there: the « Free with your own key » cards are this page's own. The Kybernos Cloud section above
+        // them comes from the Free LLMs module and is drawn only while it is on.
         // models.dev is read in the background once the Models tab is up (the host's cached index, never the score sites).
         React.useEffect(() => {
           if (UI.tab === 'models' && KBM.live === true && KBM.loading !== true
@@ -3201,12 +3214,12 @@ window.__ModuleLoader__.load({
               className: 'kbm-pill' + (UI.tab === 'keys' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
               onClick: () => uiSet('tab', 'keys'),
             }, m('kb.models.tab.keys')),
-            freeModels !== null ? h('button', {
+            h('button', {
               type: 'button', role: 'tab', 'data-kbm': 'tab-free',
               'aria-selected': UI.tab === 'free',
               className: 'kbm-pill' + (UI.tab === 'free' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
               onClick: () => uiSet('tab', 'free'),
-            }, m('kb.models.tab.free')) : null,
+            }, m('kb.models.tab.free')),
             h(HealthChip, null),
             UI.tab === 'models' ? h('span', { className: 'kbmp-tabsend' },
               h(Tip, { text: m('kb.models.sub') + ' · ' + (KBM.live === true ? m('kb.models.phase.live') : m('kb.models.phase.sample')) + ' · ' + m('kb.models.mark.wire') + ' · ' + m('kb.models.mark.note') },
@@ -3232,7 +3245,7 @@ window.__ModuleLoader__.load({
           // the Providers tab, the detailed catalogue on the Models tab.
           UI.tab === 'providers' ? h(ProviderList, null)
             : UI.tab === 'free'
-              ? h('div', { className: 'kbm-free', 'data-kbm': 'free' }, h(freeModels.Panel, null), h(FreeKeys, null))
+              ? h('div', { className: 'kbm-free', 'data-kbm': 'free' }, freeModels !== null ? h(freeModels.Panel, null) : null, h(FreeKeys, null))
             : UI.tab === 'keys'
               ? h('div', { className: 'kbm-keys', 'data-kbm': 'keys' },
                 h('p', { className: 'kbmp-dim', style: { margin: '4px 0 12px' } }, m('kb.keys.lead')),
