@@ -301,7 +301,7 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
       }
     }
     registerAssetsTools(ctx, { dshHome: dir, env: {} })
-    // On a cloud computer: no tool (the server refuses the computer's token there), one plain note instead.
+    // On a cloud computer: the two reading tools only (the server refuses a send to the computer's token), and a note that says so.
     for (const env of [{ KYBERNOS_COMPUTER_ID: 'cmp_1' }, { KYBERNOS_POOL_SLOT: 'slot-3' }]) {
       const onPc = new Map()
       const pcChunks = []
@@ -309,9 +309,9 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
         if (deps.includes('tools')) fn({ tools: { register: (def) => onPc.set(def.name, def) } })
         if (deps.includes('systemPrompt')) fn({ systemPrompt: { context: (chunk) => pcChunks.push(chunk) } })
       } }, { dshHome: dir, env })
-      assert.equal(onPc.size, 0)
+      assert.deepEqual(Array.from(onPc.keys()).sort(), ['kaby_assets_list', 'kaby_assets_list_events'])
       assert.equal(pcChunks.length, 1)
-      assert.match(pcChunks[0].text(), /not reachable from this cloud computer/)
+      assert.match(pcChunks[0].text(), /READ ONLY/)
     }
     assert.deepEqual(
       Array.from(registered.keys()).sort(),
