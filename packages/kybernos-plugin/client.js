@@ -17681,6 +17681,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
                 if (action === 'db:business') url = '/kybernos-db/state'
+                else if (action === 'db:write') {
+                  // a row of the base added or changed from the CRM: create or update only (a removal stays on the Apps page, behind its confirmation)
+                  if (payload.op !== 'create' && payload.op !== 'update') { reply(false, null, 'invalid'); return }
+                  url = '/kybernos-db/write'; method = 'POST'
+                  body = { db: String(payload.db || ''), object: String(payload.object || ''), op: payload.op, ...(payload.op === 'update' ? { id: String(payload.id || '') } : {}), values: payload.values && typeof payload.values === 'object' ? payload.values : {} }
+                }
                 else if (action === 'db:records') url = '/kybernos-db/records?' + q({ db: payload.db, object: payload.object, limit: String(Math.min(Number(payload.limit) || 200, 500)) })
                 else if (action === 'db:file') {
                   fetch('/kybernos-db/file?' + q({ db: payload.db, object: payload.object, id: payload.id, field: payload.field, hash: payload.hash }), { credentials: 'same-origin' })

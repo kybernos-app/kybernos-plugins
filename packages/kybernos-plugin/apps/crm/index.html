@@ -2034,17 +2034,80 @@ body { font-size: 15px; overflow: hidden; }
     }));
   }
 
+  const BIZ_NEW = '__new__';
+  const BIZ_EDITABLE = ['text', 'longtext', 'email', 'phone', 'url', 'number', 'money', 'date', 'checkbox', 'choice'];
+  function bizInput(f, v) {
+    const name = 'name="f_' + esc(f.key) + '"';
+    const req = f.required ? ' required' : '';
+    if (f.type === 'longtext') return '<textarea class="textarea" ' + name + req + '>' + esc(v == null ? '' : v) + '</textarea>';
+    if (f.type === 'checkbox') return '<input type="checkbox" ' + name + (v ? ' checked' : '') + '>';
+    if (f.type === 'choice') return '<select ' + name + req + '><option value="">—</option>' + (f.options || []).map((op) => '<option value="' + esc(op.key) + '"' + (op.key === v ? ' selected' : '') + '>' + esc(op.label) + '</option>').join('') + '</select>';
+    const type = f.type === 'number' || f.type === 'money' ? 'number" step="any' : f.type === 'date' ? 'date' : f.type === 'email' ? 'email' : f.type === 'phone' ? 'tel' : f.type === 'url' ? 'url' : 'text';
+    return '<input type="' + type + '" ' + name + req + ' value="' + esc(v == null ? '' : v) + '">';
+  }
+  function renderBizForm(o, rec) {
+    const fields = o.fields.filter((f) => BIZ_EDITABLE.includes(f.type));
+    const other = o.fields.filter((f) => !BIZ_EDITABLE.includes(f.type)).map((f) => f.label);
+    return '<section class="card"><form class="inline-edit-form" id="biz-form" data-object="' + esc(o.key) + '" data-id="' + esc(rec ? rec.id : BIZ_NEW) + '">' +
+      fields.map((f) => '<div class="field"><label>' + esc(f.label) + (f.type === 'money' && f.currency ? ' (' + esc(f.currency) + ')' : '') + '</label>' + bizInput(f, rec ? rec.values[f.key] : null) + '</div>').join('') +
+      (other.length ? '<p class="ls" style="margin:4px 0 10px">' + esc(other.join(', ')) + ': on the Apps page, or ask Kaby.</p>' : '') +
+      '<p class="ls" id="biz-form-error" role="alert" style="color:var(--danger,#d33)"></p>' +
+      '<div class="inline-edit-actions"><button type="button" class="btn btn-sm" id="cancel-biz">Cancel</button><button type="submit" class="btn btn-sm btn-primary">Save</button></div>' +
+      '</form></section>';
+  }
+  function bizValuesFrom(o, form) {
+    const fd = new FormData(form);
+    const out = {};
+    for (const f of o.fields.filter((x) => BIZ_EDITABLE.includes(x.type))) {
+      const raw = fd.get('f_' + f.key);
+      if (f.type === 'checkbox') { out[f.key] = raw === 'on'; continue; }
+      const t = raw == null ? '' : String(raw).trim();
+      if (t === '') { out[f.key] = null; continue; }
+      out[f.key] = f.type === 'number' || f.type === 'money' ? Number(t) : t;
+    }
+    return out;
+  }
+  async function saveBizForm(form) {
+    const key = form.dataset.object;
+    const o = bizObject(key);
+    if (!o || !bizState.db) return;
+    const id = form.dataset.id;
+    const values = bizValuesFrom(o, form);
+    const err = document.getElementById('biz-form-error');
+    try {
+      const r = await bridgeCall('db:write', id === BIZ_NEW ? { db: bizState.db, object: key, op: 'create', values } : { db: bizState.db, object: key, op: 'update', id, values }, 12000);
+      const rec = r && r.record;
+      const st = bizState.rows[key];
+      if (rec && st && Array.isArray(st.rows)) {
+        const at = st.rows.findIndex((x) => x.id === rec.id);
+        if (at >= 0) st.rows[at] = rec; else st.rows.unshift(rec);
+      }
+      if (id === BIZ_NEW) { const ob = bizObject(key); if (ob && typeof ob.count === 'number') ob.count += 1; renderBizNav(); }
+      ui.editingBiz = false;
+      ui.recordId = rec ? rec.id : null;
+      if (!rec) ui.recordType = null;
+      render();
+      showToast(id === BIZ_NEW ? 'Added.' : 'Saved.');
+    } catch (e) {
+      if (err) err.textContent = 'Not saved: ' + String(e && e.message || e).replace(/_/g, ' ');
+    }
+  }
+
   function renderBizRecord(key, id) {
     const o = bizObject(key);
+    if (!o) return lempty('building', 'This table is not in your base any more');
+    if (id === BIZ_NEW) return renderBizForm(o, null);
     const st = bizState.rows[key];
-    const rec = o && st ? st.rows.find((r) => r.id === id) : null;
+    const rec = st ? st.rows.find((r) => r.id === id) : null;
     if (!rec) return lempty('building', 'This row is not here any more');
+    if (ui.editingBiz) return renderBizForm(o, rec);
     const pic = bizPicture(o, rec);
     const lines = o.fields.filter((f) => f.key !== o.title).map((f) => ({ f, v: bizText(f, rec.values[f.key]) })).filter((x) => x.v !== '');
-    return (pic ? '<img class="biz-photo" alt="" src="' + esc(pic) + '">' : '') + lgroup([
+    return '<div class="lacts">' + roundAction('id="edit-biz-btn"', 'edit', 'Edit this row', 'Edit') + '</div>' +
+      (pic ? '<img class="biz-photo" alt="" src="' + esc(pic) + '">' : '') + lgroup([
       lrow({ cls: 'static', lead: lav(initials(bizTitle(o, rec)), false, true), t: esc(bizTitle(o, rec)), s: esc(o.label) }),
       ...lines.map((x) => lrow({ cls: 'static', lead: lavIc('activity'), t: esc(x.v), s: esc(x.f.label) }))
-    ]) + '<p class="ls" style="margin:12px 4px">Changed by Kaby or on the Apps page, in « ' + esc(o.label) + ' ».</p>';
+    ]);
   }
 
   function renderHead() {
@@ -2066,7 +2129,7 @@ body { font-size: 15px; overflow: hidden; }
     back.dataset.level = level;
     back.setAttribute('aria-label', level === 'search' ? 'Close search' : level === 'record' ? 'Back to the list' : 'Back to the dashboard');
     const bizObj = isBizPage(ui.page) ? bizObject(bizKey(ui.page)) : null;
-    title.textContent = bizObj ? bizObj.label : onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
+    title.textContent = bizObj ? (ui.recordId === BIZ_NEW ? 'New · ' + bizObj.label : bizObj.label) : onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
 
     if (sk) {
       if (q.dataset.q !== sk.key) { q.dataset.q = sk.key; q.value = ui[sk.key]; }
@@ -2078,7 +2141,7 @@ body { font-size: 15px; overflow: hidden; }
     let action = 'new-contact', label = 'New contact', icon = 'plus';
     if (ui.page === 'companies' && !onRecord) { action = 'new-company'; label = 'New company'; }
     if (ui.page === 'changes') { action = 'refresh-changes'; label = 'Refresh'; icon = 'refresh'; }
-    if (isBizPage(ui.page)) { action = 'refresh-biz'; label = 'Refresh'; icon = 'refresh'; }
+    if (isBizPage(ui.page)) { const bo = bizObject(bizKey(ui.page)); action = 'new-biz'; label = 'New' + (bo ? ' · ' + bo.label : ''); icon = 'plus'; }
     cta.dataset.action = action;
     cta.setAttribute('aria-label', label);
     cta.title = label;
@@ -2149,6 +2212,7 @@ body { font-size: 15px; overflow: hidden; }
     ui.recordId = null;
     ui.editingContact = false;
     ui.editingCompany = false;
+    ui.editingBiz = false;
     ui.searchOpen = false;
     const sk = SEARCH[isBizPage(page) ? 'biz' : page];
     if (sk) ui[sk.key] = '';
@@ -2323,6 +2387,7 @@ body { font-size: 15px; overflow: hidden; }
       const act = ctaBtn.dataset.action;
       if (act === 'refresh-changes') void loadChanges(false);
       else if (act === 'refresh-biz') { bizState.rows = {}; void loadBusiness(); }
+      else if (act === 'new-biz') { ui.recordType = 'biz'; ui.recordId = BIZ_NEW; ui.editingBiz = true; render(); }
       else if (act === 'new-company') openNewCompanyModal();
       else openNewContactModal();
       return;
@@ -2345,7 +2410,7 @@ body { font-size: 15px; overflow: hidden; }
         if (qi) qi.value = '';
         render();
       } else if (level === 'record') {
-        if (ui.recordType === 'biz') ui.bizSearch = ui.bizSearch || '';
+        ui.editingBiz = false;
         ui.recordType = null;
         ui.recordId = null;
         ui.editingContact = false;
@@ -2366,6 +2431,8 @@ body { font-size: 15px; overflow: hidden; }
     }
 
     if (byId('edit-contact-btn')) { ui.editingContact = true; render(); return; }
+    if (byId('edit-biz-btn')) { ui.editingBiz = true; render(); return; }
+    if (byId('cancel-biz')) { ui.editingBiz = false; if (ui.recordId === BIZ_NEW) { ui.recordType = null; ui.recordId = null; } render(); return; }
     if (byId('cancel-edit-contact')) { ui.editingContact = false; render(); return; }
     if (byId('edit-company-btn')) { ui.editingCompany = true; render(); return; }
     if (byId('cancel-edit-company')) { ui.editingCompany = false; render(); return; }
@@ -2545,6 +2612,11 @@ body { font-size: 15px; overflow: hidden; }
       showToast('Contact created: ' + item.name);
       render();
       void syncMutation('crm:saveContact', { ...item, _isNew: true });
+      return;
+    }
+    if (e.target.id === 'biz-form') {
+      e.preventDefault();
+      void saveBizForm(e.target);
       return;
     }
     if (e.target.id === 'edit-contact-form') {
