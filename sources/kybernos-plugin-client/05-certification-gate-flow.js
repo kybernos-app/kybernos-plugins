@@ -27,7 +27,14 @@ const kbGateText = (v, max) => {
   const clean = v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
   return clean.length > max ? clean.slice(0, max - 1) + '…' : clean
 }
-const kbGateEmptyView = () => ({ known: false, status: 'unknown', verdict: null, findings: [], trial: null, approval: { state: 'none', at: null }, rev: null, updatedAt: null })
+const kbGateEmptyView = () => ({ known: false, status: 'unknown', verdict: null, findings: [], summary: null, trial: null, approval: { state: 'none', at: null }, rev: null, updatedAt: null })
+/** The host's counts of the stored findings (gateSummary of automation-gate.mjs), or null when it sent none or a bad one. */
+const kbGateSummaryOf = (raw) => {
+  if (kbGatePlain(raw) === false) return null
+  const n = (v) => (Number.isSafeInteger(v) === true && v >= 0 ? v : null)
+  const out = { blockers: n(raw.blockers), warnings: n(raw.warnings), infos: n(raw.infos), total: n(raw.total) }
+  return out.blockers === null || out.warnings === null || out.infos === null || out.total === null ? null : out
+}
 // A bounded `gate` record → the view. Never throws: anything the host could send, including nothing, becomes a view.
 const kbGateView = (raw) => {
   if (kbGatePlain(raw) === false) return kbGateEmptyView()
@@ -41,6 +48,7 @@ const kbGateView = (raw) => {
     status: raw.status,
     verdict: checks !== null && (checks.verdict === 'pass' || checks.verdict === 'fail') ? checks.verdict : null,
     findings: checks !== null && Array.isArray(checks.findings) === true ? checks.findings : [],
+    summary: kbGateSummaryOf(raw.summary),
     trial: kbGatePlain(raw.trial) === true ? raw.trial : null,
     approval: {
       state: typeof approvalRaw.state === 'string' && KB_GATE_APPROVALS.indexOf(approvalRaw.state) >= 0 ? approvalRaw.state : 'none',
@@ -142,6 +150,18 @@ const kbGateFindings = (rec) => {
 }
 
 /** The badge of a row or a card: the FULL translation key, or `''` when the status asks nothing of a person. Never a suffix. */
+/**
+ * The count chip of a card: what the last checks found that a person must fix or should read, from the host's own counts
+ * (gateSummary). Infos are not drawn; nothing is drawn when the host sent no counts, the record is unknown or nothing was found.
+ */
+const kbGateCountChip = (rec) => {
+  if (kbGatePlain(rec) === false || rec.known !== true || kbGatePlain(rec.summary) === false) return null
+  const s = rec.summary
+  if (s.blockers > 0) return { key: 'tasks.gate.summary.blockers', n: s.blockers, tone: 'bad' }
+  if (s.warnings > 0) return { key: 'tasks.gate.summary.warnings', n: s.warnings, tone: 'warn' }
+  return null
+}
+
 const kbGateBadge = (rec) => {
   const status = kbGatePlain(rec) === true && rec.known === true ? rec.status : 'unknown'
   if (status === 'awaiting-approval') return 'tasks.gate.badge.awaiting'

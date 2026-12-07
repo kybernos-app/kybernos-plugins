@@ -1805,6 +1805,7 @@
                 + ' \u00b7 ' + (t.approvals === 'auto' ? kbt('tasks.auto') : kbt('tasks.ask'))
                 + (t.nextRun ? ' \u00b7 ' + kbt('tasks.next').replace('{when}', kbWhenOf(t.nextRun)) : ''))),
             h(KbGateBadge, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }),
+            h(KbGateCount, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }),
             h('span', { role: 'switch', 'aria-checked': (t.active !== false) ? 'true' : 'false', 'aria-label': kbt('tasks.toggle.aria'), className: 'kba-toggle' + (t.active !== false ? ' on' : ''), tabIndex: 0, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (kbGateToggleIntent(kbGateOf(t), t) === 'review') gateReview(t); else gateToggle(t) } }, onClick: () => { if (kbGateToggleIntent(kbGateOf(t), t) === 'review') gateReview(t); else gateToggle(t) } },
               h('span', { className: 'kba-toggle-knob' })),
             // While a run of it is going, the button that starts one gives way to the one that stops it (cancels the turn; the person's own messages in that chat are kept).
@@ -1832,6 +1833,7 @@
             onCheck: () => gateCheck(t),
             onTrial: () => gateTrial(t),
             onApprove: () => gateDecide(t, 'grant'),
+            onActivate: () => gateToggle(t),
             onRefuse: () => gateAskRefuse(t),
           }),
           h('div', { className: 'kba-sub', role: 'tablist', 'data-kb': 'detail-tabs' },

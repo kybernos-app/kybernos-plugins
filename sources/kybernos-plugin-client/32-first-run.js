@@ -371,7 +371,6 @@
       ? { preset: pack.agents.preset, why: pack.agents.why !== undefined ? pack.agents.why : null } : { preset: 'balanced', why: null })
     /** « Learn my business » (host: learn-business.mjs): its id, its names, and the fields whose mail and calendar are never read. */
     const KB_OB_LEARN_ID = 'learn-my-business'
-    const KB_OB_LEARN_NAMES = { en: 'Learn my business', fr: 'Apprendre mon métier' }
     const KB_OB_SENSITIVE = ['droit', 'sante']
     /** A skill's name as a person reads it: « draft-outreach » → « Draft outreach ». */
     const kbObSkillName = (name) => { const s = String(name === undefined || name === null ? '' : name).replace(/[-_]+/g, ' ').trim(); return s === '' ? '' : s.charAt(0).toUpperCase() + s.slice(1) }
@@ -533,16 +532,6 @@
     const kbObAutoMade = (auto, names) => {
       const have = Array.isArray(names) ? names.map(kbObFold) : []
       return Object.keys(auto.name).some((l) => have.indexOf(kbObFold(auto.name[l])) >= 0)
-    }
-    /** What is ticked when the kit opens: every skill and available team that is not installed yet. Keys: `s:<name>`, `t:<id>`. */
-    const kbObKitDefaults = (kit, installed) => {
-      const have = installed !== null && typeof installed === 'object' ? installed : {}
-      const skills = Array.isArray(have.skills) ? have.skills : []
-      const teams = Array.isArray(have.teams) ? have.teams : []
-      return kit.skills.filter((s) => skills.indexOf(s.name) < 0).map((s) => 's:' + s.name)
-        .concat(kit.teams.filter((id) => teams.indexOf(id) < 0).map((id) => 't:' + id))
-        .concat((Array.isArray(kit.autos) ? kit.autos : []).filter((x) => !kbObAutoMade(x, have.autos)).map((x) => 'a:' + x.id))
-        .concat(kit.learn !== null && kit.learn !== undefined && !kbObAutoMade({ name: KB_OB_LEARN_NAMES }, have.autos) ? ['a:' + KB_OB_LEARN_ID] : [])
     }
     /** The sentence kept in the person's memory about the field, the goals and the display mode, or null when none is known. `domain` and `goals` are names. */
     const kbObMemoryText = (lang, domain, goals, mode, extra) => {

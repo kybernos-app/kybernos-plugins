@@ -262,9 +262,6 @@ export function createProposalStore ({ now = Date.now, ttlMs = PROPOSAL_TTL_MS, 
   }
 }
 export const proposals = createProposalStore()
-export const setProposal = (sessionId, input, store = proposals) => store.set(sessionId, input)
-export const getProposal = (sessionId, store = proposals) => store.get(sessionId)
-export const clearProposal = (sessionId, id, store = proposals) => store.clear(sessionId, id)
 
 // ── delivery ────────────────────────────────────────────────────────────────
 /** 404 unknown / subagent, 409 self or steer-on-idle. `null` when the message may go. */

@@ -118,7 +118,7 @@ accessOf(name, args) -> 'read' | 'write'
 startTrial({ gate, by, at, sessionId, capacity }) ->
   { ok: true, trial: TrialRun } | { ok: false, code: TrialRefusalCode, error: string }
 
-/** Move the in-flight state on a host signal (no events needed). */
+/** Removed 2026-12-07: never called by the host; trialFromEvents moves the state from the journal. */
 advanceTrial(trial, signal) -> { trial: TrialRun, changed: boolean, code?: string }
 
 /** Build the proof from the run's journal events; advances the trial in the same pass. */

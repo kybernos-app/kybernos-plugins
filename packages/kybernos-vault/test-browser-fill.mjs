@@ -5,7 +5,13 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createSupervisor, findChrome } from './browser-chrome.mjs'
-import { acceptableOrigins, frames, navigate, openPage, pickPage, privateFill, reloadByNavigation } from './browser-fill.mjs'
+import { acceptableOrigins, frames, navigate, openPage, pickPage, privateFill } from './browser-fill.mjs'
+
+// Reload a page after a form was posted: a navigation to the current entry, never Page.reload (which posts again). Only this test reloads.
+async function reloadByNavigation (pg) {
+  const hist = await pg.cdp.send('Page.getNavigationHistory', {}, pg.sessionId)
+  await navigate(pg, hist.entries[hist.currentIndex].url)
+}
 import { startFixtures } from './lib-browser-fixtures.mjs'
 
 let failed = 0

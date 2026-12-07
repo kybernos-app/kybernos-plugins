@@ -449,6 +449,12 @@ const dirtyCheck = (await api({ action: 'gate-check', id: idA })).json
 ok('step 2 — a draft that says "send" with approvals auto fails the static gate', dirtyCheck.ok === true && dirtyCheck.gate.status === 'static-failed')
 ok('...with at least one blocker', dirtyCheck.gate.staticChecks.findings.some((f) => f.severity === 'blocker') === true)
 eq('...and gates.json holds one record, rev 1', [gateOnDisk(idA).rev, onDisk(gatesFile).version], [1, 1])
+{
+  // The card's count chip: the list adds the gate module's own counts (gateSummary) over every stored finding.
+  const row = (await api({ action: 'list' })).json.tasks.find((t) => t.id === idA)
+  const stored = gateOnDisk(idA).staticChecks.findings
+  ok('step 2b — the list counts the findings for the card (gateSummary)', row.gate.summary !== undefined && row.gate.summary.blockers >= 1 && row.gate.summary.total === stored.length, JSON.stringify(row.gate.summary))
+}
 
 const earlyTrial = (await api({ action: 'trial-start', id: idA })).json
 eq('step 3 — a trial on a failed draft is refused', [earlyTrial.ok, earlyTrial.error], [false, 'static checks failed'])

@@ -5882,7 +5882,14 @@ const kbGateText = (v, max) => {
   const clean = v.replace(/[\u0000-\u0008\u000b-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim()
   return clean.length > max ? clean.slice(0, max - 1) + '…' : clean
 }
-const kbGateEmptyView = () => ({ known: false, status: 'unknown', verdict: null, findings: [], trial: null, approval: { state: 'none', at: null }, rev: null, updatedAt: null })
+const kbGateEmptyView = () => ({ known: false, status: 'unknown', verdict: null, findings: [], summary: null, trial: null, approval: { state: 'none', at: null }, rev: null, updatedAt: null })
+/** The host's counts of the stored findings (gateSummary of automation-gate.mjs), or null when it sent none or a bad one. */
+const kbGateSummaryOf = (raw) => {
+  if (kbGatePlain(raw) === false) return null
+  const n = (v) => (Number.isSafeInteger(v) === true && v >= 0 ? v : null)
+  const out = { blockers: n(raw.blockers), warnings: n(raw.warnings), infos: n(raw.infos), total: n(raw.total) }
+  return out.blockers === null || out.warnings === null || out.infos === null || out.total === null ? null : out
+}
 // A bounded `gate` record → the view. Never throws: anything the host could send, including nothing, becomes a view.
 const kbGateView = (raw) => {
   if (kbGatePlain(raw) === false) return kbGateEmptyView()
@@ -5896,6 +5903,7 @@ const kbGateView = (raw) => {
     status: raw.status,
     verdict: checks !== null && (checks.verdict === 'pass' || checks.verdict === 'fail') ? checks.verdict : null,
     findings: checks !== null && Array.isArray(checks.findings) === true ? checks.findings : [],
+    summary: kbGateSummaryOf(raw.summary),
     trial: kbGatePlain(raw.trial) === true ? raw.trial : null,
     approval: {
       state: typeof approvalRaw.state === 'string' && KB_GATE_APPROVALS.indexOf(approvalRaw.state) >= 0 ? approvalRaw.state : 'none',
@@ -5997,6 +6005,18 @@ const kbGateFindings = (rec) => {
 }
 
 /** The badge of a row or a card: the FULL translation key, or `''` when the status asks nothing of a person. Never a suffix. */
+/**
+ * The count chip of a card: what the last checks found that a person must fix or should read, from the host's own counts
+ * (gateSummary). Infos are not drawn; nothing is drawn when the host sent no counts, the record is unknown or nothing was found.
+ */
+const kbGateCountChip = (rec) => {
+  if (kbGatePlain(rec) === false || rec.known !== true || kbGatePlain(rec.summary) === false) return null
+  const s = rec.summary
+  if (s.blockers > 0) return { key: 'tasks.gate.summary.blockers', n: s.blockers, tone: 'bad' }
+  if (s.warnings > 0) return { key: 'tasks.gate.summary.warnings', n: s.warnings, tone: 'warn' }
+  return null
+}
+
 const kbGateBadge = (rec) => {
   const status = kbGatePlain(rec) === true && rec.known === true ? rec.status : 'unknown'
   if (status === 'awaiting-approval') return 'tasks.gate.badge.awaiting'
@@ -23685,7 +23705,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
               h('span', { role: 'switch', 'aria-checked': t.active !== false ? 'true' : 'false', 'aria-label': kbt('tasks.toggle.aria'), 'data-kb': 'card-toggle', className: 'kba-toggle' + (t.active !== false ? ' on' : ''), tabIndex: 0,
                 onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (kbGateToggleIntent(kbGateOf(t), t) === 'review') props.onGateReview(t); else props.onToggle(t) } },
                 onClick: (e) => { e.stopPropagation(); if (kbGateToggleIntent(kbGateOf(t), t) === 'review') props.onGateReview(t); else props.onToggle(t) } }, h('span', { className: 'kba-toggle-knob' }))),
-            (attn || t.active === false || kbGateBadge(kbGateOf(t)) !== '' ? h('div', { className: 'kbcc-badges' }, attn ? h('span', { className: 'kbcc-badge warn' }, kbt('tasks.cards.toreview')) : null, h(KbGateBadge, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }), t.active === false ? h('span', { className: 'kbcc-badge' }, kbOnceDone(t) === true ? kbe('Done') : kbt('tasks.cards.paused')) : null) : null),
+            (attn || t.active === false || kbGateBadge(kbGateOf(t)) !== '' || kbGateCountChip(kbGateOf(t)) !== null ? h('div', { className: 'kbcc-badges' }, attn ? h('span', { className: 'kbcc-badge warn' }, kbt('tasks.cards.toreview')) : null, h(KbGateBadge, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }), h(KbGateCount, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }), t.active === false ? h('span', { className: 'kbcc-badge' }, kbOnceDone(t) === true ? kbe('Done') : kbt('tasks.cards.paused')) : null) : null),
             weight !== null ? kbLdBlock(weight, kbt('tasks.board.chip.running')) : null,
             h('div', { className: 'kbcc-figs' },
               fig('last', f.lastMs !== null ? (kbRunAgo(f.lastMs, now, locale) || kbWhenOf(f.lastAt)) : kbt('tasks.cards.never')),
@@ -23728,6 +23748,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_PROOF_OUTCOME_KEY = { ok: 'tasks.proof.outcome.ok', error: 'tasks.proof.outcome.failed', 'refused-as-write': 'tasks.proof.outcome.refused' }
 
     /** The badge of a row or of a card, or nothing: the full key comes from `kbGateBadge`, this draws it and nothing else. */
+    // The count chip beside the status badge: « 2 to fix » / « 1 warning » (kbGateCountChip).
+    const KbGateCount = (props) => {
+      const chip = props.hidden === true ? null : kbGateCountChip(props.gate)
+      if (chip === null) return null
+      return h('span', { className: 'kbgate-badge ' + chip.tone, 'data-kb': 'gate-summary', 'data-kb-i18n': chip.key, 'data-tone': chip.tone }, kbt(chip.key).replace('{n}', () => String(chip.n)))
+    }
     const KbGateBadge = (props) => {
       const key = kbGateBadge(props.gate)
       if (key === '' || props.hidden === true) return null
@@ -23816,6 +23842,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             (checkable === true ? btn('gate-check', kbt(checkLabel), busy === true, () => props.onCheck(), false) : null),
             btn('gate-refuse', kbt('tasks.gate.refuse'), kbGateCanRefuse(g) !== true || busy === true, () => props.onRefuse(), false),
             btn('gate-approve', kbt('tasks.gate.approve'), kbGateCanApprove(g) !== true || busy === true, () => props.onApprove(), true),
+            // « Switch on » is greyed until the host's own condition holds (a granted approval on an approved record): the
+            // same click as the switch, never a way around it. Not drawn on an automation that is already on.
+            (kbGatePlain(props.task) === true && props.task.active === false && typeof props.onActivate === 'function'
+              ? btn('gate-activate', kbt('tasks.gate.activate'), kbGateCanActivate(g) !== true || busy === true, () => props.onActivate(), true)
+              : null),
             h('span', { className: 'kbgate-dim', 'data-kb-i18n': 'tasks.gate.approve.hint' }, kbt('tasks.gate.approve.hint'))),
           h('div', { className: 'kbgate-sub' }, h('span', { 'data-kb-i18n': 'tasks.gate.findings.title' }, kbt('tasks.gate.findings.title'))),
           (findings.rows.length === 0
@@ -26021,6 +26052,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                 + ' \u00b7 ' + (t.approvals === 'auto' ? kbt('tasks.auto') : kbt('tasks.ask'))
                 + (t.nextRun ? ' \u00b7 ' + kbt('tasks.next').replace('{when}', kbWhenOf(t.nextRun)) : ''))),
             h(KbGateBadge, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }),
+            h(KbGateCount, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }),
             h('span', { role: 'switch', 'aria-checked': (t.active !== false) ? 'true' : 'false', 'aria-label': kbt('tasks.toggle.aria'), className: 'kba-toggle' + (t.active !== false ? ' on' : ''), tabIndex: 0, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (kbGateToggleIntent(kbGateOf(t), t) === 'review') gateReview(t); else gateToggle(t) } }, onClick: () => { if (kbGateToggleIntent(kbGateOf(t), t) === 'review') gateReview(t); else gateToggle(t) } },
               h('span', { className: 'kba-toggle-knob' })),
             // While a run of it is going, the button that starts one gives way to the one that stops it (cancels the turn; the person's own messages in that chat are kept).
@@ -26048,6 +26080,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             onCheck: () => gateCheck(t),
             onTrial: () => gateTrial(t),
             onApprove: () => gateDecide(t, 'grant'),
+            onActivate: () => gateToggle(t),
             onRefuse: () => gateAskRefuse(t),
           }),
           h('div', { className: 'kba-sub', role: 'tablist', 'data-kb': 'detail-tabs' },
@@ -45542,7 +45575,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       ? { preset: pack.agents.preset, why: pack.agents.why !== undefined ? pack.agents.why : null } : { preset: 'balanced', why: null })
     /** « Learn my business » (host: learn-business.mjs): its id, its names, and the fields whose mail and calendar are never read. */
     const KB_OB_LEARN_ID = 'learn-my-business'
-    const KB_OB_LEARN_NAMES = { en: 'Learn my business', fr: 'Apprendre mon métier' }
     const KB_OB_SENSITIVE = ['droit', 'sante']
     /** A skill's name as a person reads it: « draft-outreach » → « Draft outreach ». */
     const kbObSkillName = (name) => { const s = String(name === undefined || name === null ? '' : name).replace(/[-_]+/g, ' ').trim(); return s === '' ? '' : s.charAt(0).toUpperCase() + s.slice(1) }
@@ -45704,16 +45736,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     const kbObAutoMade = (auto, names) => {
       const have = Array.isArray(names) ? names.map(kbObFold) : []
       return Object.keys(auto.name).some((l) => have.indexOf(kbObFold(auto.name[l])) >= 0)
-    }
-    /** What is ticked when the kit opens: every skill and available team that is not installed yet. Keys: `s:<name>`, `t:<id>`. */
-    const kbObKitDefaults = (kit, installed) => {
-      const have = installed !== null && typeof installed === 'object' ? installed : {}
-      const skills = Array.isArray(have.skills) ? have.skills : []
-      const teams = Array.isArray(have.teams) ? have.teams : []
-      return kit.skills.filter((s) => skills.indexOf(s.name) < 0).map((s) => 's:' + s.name)
-        .concat(kit.teams.filter((id) => teams.indexOf(id) < 0).map((id) => 't:' + id))
-        .concat((Array.isArray(kit.autos) ? kit.autos : []).filter((x) => !kbObAutoMade(x, have.autos)).map((x) => 'a:' + x.id))
-        .concat(kit.learn !== null && kit.learn !== undefined && !kbObAutoMade({ name: KB_OB_LEARN_NAMES }, have.autos) ? ['a:' + KB_OB_LEARN_ID] : [])
     }
     /** The sentence kept in the person's memory about the field, the goals and the display mode, or null when none is known. `domain` and `goals` are names. */
     const kbObMemoryText = (lang, domain, goals, mode, extra) => {

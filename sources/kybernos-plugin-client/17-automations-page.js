@@ -1212,7 +1212,7 @@
               h('span', { role: 'switch', 'aria-checked': t.active !== false ? 'true' : 'false', 'aria-label': kbt('tasks.toggle.aria'), 'data-kb': 'card-toggle', className: 'kba-toggle' + (t.active !== false ? ' on' : ''), tabIndex: 0,
                 onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (kbGateToggleIntent(kbGateOf(t), t) === 'review') props.onGateReview(t); else props.onToggle(t) } },
                 onClick: (e) => { e.stopPropagation(); if (kbGateToggleIntent(kbGateOf(t), t) === 'review') props.onGateReview(t); else props.onToggle(t) } }, h('span', { className: 'kba-toggle-knob' }))),
-            (attn || t.active === false || kbGateBadge(kbGateOf(t)) !== '' ? h('div', { className: 'kbcc-badges' }, attn ? h('span', { className: 'kbcc-badge warn' }, kbt('tasks.cards.toreview')) : null, h(KbGateBadge, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }), t.active === false ? h('span', { className: 'kbcc-badge' }, kbOnceDone(t) === true ? kbe('Done') : kbt('tasks.cards.paused')) : null) : null),
+            (attn || t.active === false || kbGateBadge(kbGateOf(t)) !== '' || kbGateCountChip(kbGateOf(t)) !== null ? h('div', { className: 'kbcc-badges' }, attn ? h('span', { className: 'kbcc-badge warn' }, kbt('tasks.cards.toreview')) : null, h(KbGateBadge, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }), h(KbGateCount, { gate: kbGateOf(t), hidden: t.cloud !== null && t.cloud !== undefined && typeof t.cloud === 'object' }), t.active === false ? h('span', { className: 'kbcc-badge' }, kbOnceDone(t) === true ? kbe('Done') : kbt('tasks.cards.paused')) : null) : null),
             weight !== null ? kbLdBlock(weight, kbt('tasks.board.chip.running')) : null,
             h('div', { className: 'kbcc-figs' },
               fig('last', f.lastMs !== null ? (kbRunAgo(f.lastMs, now, locale) || kbWhenOf(f.lastAt)) : kbt('tasks.cards.never')),
@@ -1255,6 +1255,12 @@
     const KB_PROOF_OUTCOME_KEY = { ok: 'tasks.proof.outcome.ok', error: 'tasks.proof.outcome.failed', 'refused-as-write': 'tasks.proof.outcome.refused' }
 
     /** The badge of a row or of a card, or nothing: the full key comes from `kbGateBadge`, this draws it and nothing else. */
+    // The count chip beside the status badge: « 2 to fix » / « 1 warning » (kbGateCountChip).
+    const KbGateCount = (props) => {
+      const chip = props.hidden === true ? null : kbGateCountChip(props.gate)
+      if (chip === null) return null
+      return h('span', { className: 'kbgate-badge ' + chip.tone, 'data-kb': 'gate-summary', 'data-kb-i18n': chip.key, 'data-tone': chip.tone }, kbt(chip.key).replace('{n}', () => String(chip.n)))
+    }
     const KbGateBadge = (props) => {
       const key = kbGateBadge(props.gate)
       if (key === '' || props.hidden === true) return null
@@ -1343,6 +1349,11 @@
             (checkable === true ? btn('gate-check', kbt(checkLabel), busy === true, () => props.onCheck(), false) : null),
             btn('gate-refuse', kbt('tasks.gate.refuse'), kbGateCanRefuse(g) !== true || busy === true, () => props.onRefuse(), false),
             btn('gate-approve', kbt('tasks.gate.approve'), kbGateCanApprove(g) !== true || busy === true, () => props.onApprove(), true),
+            // « Switch on » is greyed until the host's own condition holds (a granted approval on an approved record): the
+            // same click as the switch, never a way around it. Not drawn on an automation that is already on.
+            (kbGatePlain(props.task) === true && props.task.active === false && typeof props.onActivate === 'function'
+              ? btn('gate-activate', kbt('tasks.gate.activate'), kbGateCanActivate(g) !== true || busy === true, () => props.onActivate(), true)
+              : null),
             h('span', { className: 'kbgate-dim', 'data-kb-i18n': 'tasks.gate.approve.hint' }, kbt('tasks.gate.approve.hint'))),
           h('div', { className: 'kbgate-sub' }, h('span', { 'data-kb-i18n': 'tasks.gate.findings.title' }, kbt('tasks.gate.findings.title'))),
           (findings.rows.length === 0
