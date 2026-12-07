@@ -787,6 +787,8 @@ try {
     '/kybernos-cloud/account', '/kybernos-cloud/account/referral', '/kybernos-cloud/account/redeem',
     // The providers the workspace must accept, and the acceptance given in the Free models tab (2026-12-07).
     '/kybernos-cloud/llm/acceptances', '/kybernos-cloud/llm/accept',
+    // The Kybernos skill catalogue (skill-catalogue.mjs; test-skill-catalogue.mjs holds its rules).
+    '/kybernos-cloud/skill-catalogue', '/kybernos-cloud/skill-catalogue/fetch',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)
