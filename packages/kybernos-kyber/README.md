@@ -66,6 +66,10 @@ works on.
   pointer or the keyboard focus, and who answered them. The counts are kept per connection in `counts.json` beside its files (28 days). Past six connections the list gets a search, a filter per
   app (and « to set up ») and pages of six. Agent Team reads the list and sets who answers through `globalThis[Symbol.for('kybernos.connect')]`: `list()` gives `[{ id, kind, label, agent }]`
   (`label` is the bot's @name or the number, '' until linked), `setAgent(id, agent)` gives `{ ok, error? }`.
+  **The Kaby phone app is a channel too** (2026-12-07, one installation per person with channels plugged into it): « New connection » has a « Kaby app » tile first, and each phone
+  linked through Remote control is a row of the list (`appConns`, ids `app-<device id>`, online or offline dot; « Link a phone », id `app-new`, while a code is asked for or shown). The
+  detail is kybernos-mobile's own Remote control card, read through `window.__KB_REMOTE_UI__.Panel` (switch, QR code that opens on scan, 4-digit check, Disconnect): never a copy. No
+  phone link here (no bundle, or the phone app's own engine): no tile, no row. The « Phone » tile (a number to order in My account) is a different thing and stays.
   Since 0.5.1 the page is that list only, like the mock-up: Kaby's Telegram bot and Kaby's WhatsApp of the Kybernos account are two more rows of it
   (`cloudConns`, ids `k-telegram` and `k-whatsapp`, « With your Kybernos account »), whose detail holds their usual row and panel; there is no separate
   « Messaging apps » group any more, and Kaby's computer is folded at the bottom of the page (`details`, `kybernos-kyber-computer-fold`).

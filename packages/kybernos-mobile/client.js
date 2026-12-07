@@ -2046,7 +2046,27 @@ window.__ModuleLoader__.load({
 .kbmr-lockbox{color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
 .kbmr-paywall .kbmr-sub{text-align:center;max-width:440px}
 `
-        return { Page, CSS }
+        /** The same card inside Kybernos Connect (kybernos-kyber), where the Kaby phone app is one channel among the others (owner, 2026-12-07: one installation, channels plugged
+         *  into it). One source of truth: the switch, the QR code, the 4-digit check and the linked phones are this page's own. `autoPair`: « + New connection › Kaby app » shows a
+         *  code at once (only when the link is ready and no code is in progress). Leaving withdraws a code nobody scanned, as the page does. */
+        const ConnectPanel = (props) => {
+          const r = useRemote()
+          const web = useWeb('')
+          const latest = React.useRef(null)
+          latest.current = r.s
+          const asked = React.useRef(false)
+          React.useEffect(() => () => { const p = latest.current !== null && latest.current !== undefined ? latest.current.pairing : null; if (p !== null && p !== undefined && p.state !== 'verify') void api('pair/cancel', {}) }, [])
+          React.useEffect(() => {
+            const s = r.s
+            if (props.autoPair !== true || asked.current || s === null) return
+            asked.current = true
+            const ready = s.enabled !== false && s.available !== false && s.configured !== false && s.connected !== false && s.entitled !== false
+            if (ready && (s.pairing === null || s.pairing === undefined)) void r.act('pair')
+          }, [r.s, props.autoPair])
+          return h('div', { className: 'kbmr-page kbpc-page kbpc-inconnect', 'data-kb': 'mobile-connect-panel' }, h(RemoteCard, { r, web, onSwitchServer: switchServer }))
+        }
+
+        return { Page, CSS, ConnectPanel }
       }
 
       // ── Report an AI answer (store rules: kybernos-host/STORES.md item 4) ──
@@ -3750,6 +3770,12 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
                     document.head.appendChild(style)
                     return () => style.remove()
                   }, 'kybernos-mobile: remote control styles')
+                  // The seam Kybernos Connect reads to draw the Kaby app as a channel (kybernos-kyber): the same card, never a copy of it.
+                  ctx.effect(() => {
+                    const seam = Object.freeze({ version: 1, Panel: ui.ConnectPanel })
+                    try { window.__KB_REMOTE_UI__ = seam; window.dispatchEvent(new Event('kybernos-mobile:changed')) } catch (e) { /* frozen window */ }
+                    return () => { try { if (window.__KB_REMOTE_UI__ === seam) delete window.__KB_REMOTE_UI__ } catch (e) { /* gone */ } }
+                  }, 'kybernos-mobile: remote card seam for Kybernos Connect')
                   if (slots !== null && slots !== undefined && typeof slots.inject === 'function') {
                     ctx.effect(() => slots.inject('settings.section', () => slots.register(
                       { name: 'settings.section', id: 'kybernos-mobile', order: 45, label: kt('Contrôle à distance', 'Remote control') },
