@@ -1,7 +1,7 @@
 {
   "what": {
-    "fr": "Des modèles de langage gratuits pour Kybernos : ceux que Kybernos Cloud propose à 0 $ (connexion à ton compte), et la couche gratuite d’OpenCode Zen quand elle répond.",
-    "en": "Free language models for Kybernos: the ones Kybernos Cloud offers at $0 (signed in to your account), and OpenCode Zen’s free tier when it answers."
+    "fr": "Des modèles de langage gratuits pour Kybernos : ceux que Kybernos Cloud propose à 0 $ (connexion à ton compte), et ceux que tu branches avec ta propre clé gratuite.",
+    "en": "Free language models for Kybernos: the ones Kybernos Cloud offers at $0 (signed in to your account), and the ones you plug in with a free key of your own."
   },
   "steps": [
     {
@@ -9,12 +9,8 @@
       "en": "At the top, the Kybernos Cloud free models: tick “I understand”, then “Use” on one to make it your default model."
     },
     {
-      "fr": "Plus bas, OpenCode Zen : coche « J’ai compris », puis « Brancher sur Kybernos » ; « Retirer » l’enlève sans rien toucher d’autre.",
-      "en": "Below, OpenCode Zen: tick “I understand”, then “Connect to Kybernos”; “Remove” takes it away without touching anything else."
-    },
-    {
-      "fr": "« Revérifier » vérifie que la couche gratuite répond encore, et l’affiche en clair — y compris quand OpenCode la verrouille.",
-      "en": "“Re-check” checks the free tier still answers, and says so plainly — including when OpenCode locks it."
+      "fr": "Plus bas, « Gratuit avec ta propre clé » : crée une clé chez le fournisseur, colle-la, puis « Brancher » : ses modèles gratuits sont pris.",
+      "en": "Below, “Free with your own key”: create a key at the provider, paste it, then “Connect”. Its free models are found by themselves."
     }
   ],
   "where": {

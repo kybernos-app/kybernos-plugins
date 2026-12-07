@@ -13,7 +13,7 @@ let fail = 0
 const check = (name, ok, detail) => { if (ok === true) { pass += 1; console.log('  ✓ ' + name) } else { fail += 1; console.log('  ✗ ' + name + (detail === undefined ? '' : ' — ' + JSON.stringify(detail))) } }
 
 const a = src.indexOf('// ── i18n minimal')
-const b = src.indexOf('// ── icons')
+const b = src.indexOf('// ── styles')
 check('the i18n block is delimited', a > 0 && b > a)
 const make = (resolve) => new Function('window', 'document', src.slice(a, b) + '\nreturn { KB_M_T, kbLocaleRead, m, sep }')(
   { __KB_LANG_RESOLVE__: resolve }, { documentElement: { lang: 'en' } })
@@ -29,10 +29,10 @@ check('a resolver that throws, or none, reads English', lang(() => { throw new E
 console.log('\n── the words ──')
 const en = make(() => 'en')
 const fr = make(() => 'kybernos')
-check('the French page speaks French and the English page English', fr.m('kfl.sonde.ok') === 'Répond — contrat accepté.' && en.m('kfl.sonde.ok') === 'Answers — contract accepted.')
+check('the French page speaks French and the English page English', fr.m('kfl.cloud.utiliser') !== en.m('kfl.cloud.utiliser') && /clé/.test(fr.m('kfl.soustitre')) && /key/.test(en.m('kfl.soustitre')))
 check('the separator follows the language', fr.sep() === ' : ' && en.sep() === ': ')
 const keys = [...src.matchAll(/\bm\('(kfl\.[A-Za-z0-9_.-]+)'/g)].map((x) => x[1])
-check('every m(\'kfl.…\') key used by the page exists in the table', keys.length > 15 && keys.every((k) => en.KB_M_T[k] !== undefined), keys.filter((k) => en.KB_M_T[k] === undefined))
+check('every m(\'kfl.…\') key used by the page exists in the table', keys.length > 10 && keys.every((k) => en.KB_M_T[k] !== undefined), keys.filter((k) => en.KB_M_T[k] === undefined))
 check('every row has an English text and a French one', Object.values(en.KB_M_T).every((v) => typeof v.en === 'string' && typeof v.fr === 'string' && v.en.length > 0 && v.fr.length > 0))
 check('the French of the page addresses the person as « tu » (no « vous », « votre », « -ez » command)', !Object.values(en.KB_M_T).some((v) => /\b(vous|votre|vos|[a-zé]+ez)\b/i.test(v.fr.replace(/\b(chez|assez)\b/gi, ''))), Object.values(en.KB_M_T).map((v) => v.fr).filter((t) => /\b(vous|votre|vos|[a-zé]+ez)\b/i.test(t)))
 

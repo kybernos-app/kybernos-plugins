@@ -47,10 +47,15 @@ try {
   await sleep(1500)
   const cards = await val(`Array.from(document.querySelectorAll('[data-kbm="fk-card"]')).map((c) => ({ id: c.getAttribute('data-prov'), quota: (c.querySelector('[data-kbm="fk-quota"]') || {}).innerText || '', note: (c.querySelector('[data-kbm="fk-note"]') || {}).innerText || '', link: (c.querySelector('[data-kbm="fk-make"]') || {}).href || '', go: (c.querySelector('[data-kbm="fk-go"]') || {}).disabled }))`)
   check('the « Free with your own key » section is under the Free LLMs panel', (await val(`(() => { const p = document.querySelector('[data-kfl="panneau"]'); const s = document.querySelector('[data-kbm="free-keys"]'); return p !== null && s !== null && (p.compareDocumentPosition(s) & 4) !== 0 })()`)) === true)
-  check('eight provider cards', Array.isArray(cards) && cards.length === 8, cards && cards.map((c) => c.id))
+  check('nine provider cards', Array.isArray(cards) && cards.length === 9, cards && cards.map((c) => c.id))
   check('every card says its quota and its note, never a raw key', Array.isArray(cards) && cards.every((c) => c.quota.length > 5 && c.note.length > 10 && !/kb\.fk\./.test(c.quota + c.note)), cards)
   check('every card links to the page that makes the key (https)', Array.isArray(cards) && cards.every((c) => /^https:\/\//.test(c.link)), cards && cards.map((c) => c.link))
   check('Connect stays off while no key is typed', Array.isArray(cards) && cards.every((c) => c.go === true || c.go === undefined))
+  // The logos come from the provider catalogue, read once by the tab (kbCatLoad): a card left on its initial is a catalogue that never loaded.
+  const logos = async () => val(`Array.from(document.querySelectorAll('[data-kbm="fk-card"]')).map((c) => ({ id: c.getAttribute('data-prov'), chip: !!c.querySelector('.kbmp-logo-chip') }))`)
+  let seen = null
+  for (let i = 0; i < 16; i += 1) { seen = await logos(); if (Array.isArray(seen) && seen.filter((x) => x.chip).length <= 2) break; await sleep(500) }
+  check('the cards show the providers\' logos, not their initials (at most two without a logo in the catalogue)', Array.isArray(seen) && seen.filter((x) => x.chip).length <= 2, seen && seen.filter((x) => x.chip).map((x) => x.id))
   await val(`document.querySelector('[data-kbm="free-keys"]').scrollIntoView(); true`)
   await sleep(300)
   await shot('free-keys-1400')

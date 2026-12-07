@@ -587,8 +587,6 @@ ok('the Slash accent (the link blue) is 4.5:1 where it writes text in the light 
     const tint = 'color-mix(in srgb, var(--dsw-alias-state-' + (state === 'ok' ? 'success' : 'warn') + '-primary) 16%, transparent)'
     atLeast('Suite chip ' + state, contrast(colour(lastDecl(chip.body, 'color'), 'light'), colour(tint, 'light'), colour('var(--dsw-alias-bg-layer-1)', 'light')), 4.5)
   }
-  const locked = rule('kybernos-free-llms/client.js', '.kfl-locked')
-  for (const scheme of ['light', 'dark']) atLeast('.kfl-locked (' + scheme + ')', contrast(colour(lastDecl(locked.body, 'color'), scheme), colour('var(--dsw-alias-bg-layer-2)', scheme)), 4.5)
   assert.ok(!multiRules('kybernos-composio/client.js').some((x) => x.selector === '.kbcp-pv.off' && /opacity/.test(x.body)), 'the card of the provider that is not selected is not dimmed (opacity .85 made its button 3.7:1 and its pill 4.4:1)')
 })
 

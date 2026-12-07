@@ -777,8 +777,8 @@ asked again. Light or dark follows the page behind it; one accent per field (gen
   never in the phone app, which has its own; nothing loops with reduced motion).
 - **Sign in** (only when no model works yet): « Hi, I'm Kaby. » with Google, Apple and e-mail, all three always drawn; one the
   server does not offer (`/kybernos-cloud/sign-in-options`) says so and starts nothing. Each opens the browser pairing
-  (`/kybernos-cloud/start` + `poll`), with the code to type there. « Other ways to start »: the free models (nothing is wired
-  before « I understand », then `POST /free-llms/auto-enable`), an own key (checked with `POST /kybernos-models/key/check`,
+  (`/kybernos-cloud/start` + `poll`), with the code to type there. « Other ways to start »: the free models (Kybernos Cloud's,
+  after « I understand »), an own key (checked with `POST /kybernos-models/key/check`,
   saved by `window.__KB_MODELS__.saveKey`, the whole catalogue behind « Other providers »), a model on this computer
   (`window.__KB_LOCAL__` and the host's installer job), the account, or « Skip for now ».
 - **Two questions:** the field (the ten domain packs, or the person's own words) and one goal (or their own). With their own

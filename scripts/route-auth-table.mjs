@@ -51,8 +51,6 @@ export const SESSIONLESS = [
     reason: 'The video skills (photo-alive, video-creator, tiktok-studio) read the models and prices with curl.' },
   { bundle: 'kybernos-auto', paths: ['/kybernos-auto/router', '/kybernos-auto/report'], who: 'local', fence: 'origin',
     reason: 'cli/auto-router.mjs, which the agent runs.' },
-  { bundle: 'kybernos-free-llms', paths: ['/free-llms/v1/chat/completions', '/free-llms/v1/models'], who: 'local', fence: 'origin',
-    reason: 'The gateway DSH\'s own engine calls as a model provider.' },
   { bundle: 'kybernos-pulse', paths: ['/kybernos-pulse/panel', '/kybernos-pulse/state'], who: 'local', fence: 'host',
     reason: 'The Mac menu-bar app (helper/) loads the panel and reads the state.' },
   { bundle: 'kybernos-pulse', paths: ['/kybernos-pulse/settings', '/kybernos-pulse/inbox'], who: 'local', fence: 'token',

@@ -19,7 +19,6 @@ const PAGES = [
   ['kybernos-websearch', 'Web Search'],
   ['kybernos-auto', 'Auto routing'],
   ['kybernos-models', 'AI provider and models'],
-  ['kybernos-free-llms', 'Free LLMs'],
   ['kybernos-door', 'Kaby MCP'],
   ['kybernos-modeles-locaux', 'Ollama local models'],
 ]

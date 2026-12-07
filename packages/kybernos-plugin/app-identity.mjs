@@ -18,7 +18,7 @@
 //     profile, which routes everything through pi-ai).
 //
 // Narrow on purpose: only a `deepseek-harness/…` value is rewritten. The SDK's own `pi-ai/…`, an
-// upstream contract's `opencode/<version>` (the free-model gate of kybernos-free-llms) or an OAuth
+// upstream contract's own product token or an OAuth
 // `claude-cli/…` pass through untouched, so a provider that keys on its own product token keeps
 // working. A failure inside the wrapper never changes the call: the request goes out exactly as it
 // would have (a bundle must never break DSH — AGENTS.md rule 2).
