@@ -12045,7 +12045,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const KB_V9_ALIASES = { voice: 'vface', face: 'vface', messaging: 'connect', apps: 'connectors', modelsettings: 'model', reset: 'danger', roles: 'members', workflow: 'workflows' }
     const kbV9Id = (id) => { if (typeof id !== 'string') return 'overview'; const a = KB_V9_ALIASES[id] !== undefined ? KB_V9_ALIASES[id] : id; return KB_V9_IDS.indexOf(a) >= 0 ? a : 'overview' }
     // The second menu: `current`, `counts` { id: n }, `dots` { id: 'warn' | 'bad' }, `onPick(id)`, `label`, `hook` (data-kb of each item).
+    // On a phone (<=760px, agent-team-sheet.css) the list folds into one native picker that stays on top while the page scrolls under it.
+    const kbV9Opt = (p, id) => h('option', { key: id, value: id }, kbV9Word(id) + (p.counts && typeof p.counts[id] === 'number' ? ' · ' + p.counts[id] : ''))
     const KbV9Nav = (p) => h('nav', { className: 'nav kb9v-nav', 'aria-label': p.label, 'data-kb': 'agent-menu' },
+      h('select', { className: 'kb9v-navsel', 'data-kb': 'agent-menu-select', 'aria-label': p.label, value: p.current, onChange: (ev) => p.onPick(ev.target.value) },
+        KB_V9_MENU.map((g) => g[0] === '' ? g[1].map((id) => kbV9Opt(p, id)) : h('optgroup', { key: g[0], label: kbV9Word(g[0]) }, g[1].map((id) => kbV9Opt(p, id))))),
       KB_V9_MENU.reduce((out, g) => out.concat(g[0] !== '' ? [h('div', { key: 'g-' + g[0], className: 'grp' }, kbV9Word(g[0]))] : [],
         g[1].map((id) => h('button', { type: 'button', key: id, className: p.current === id ? 'on' : '', 'aria-current': p.current === id ? 'page' : undefined, 'data-kb': p.hook || 'agent-section', 'data-section': id, 'data-tab': typeof p.tabOf === 'function' ? p.tabOf(id) : undefined, onClick: () => p.onPick(id) },
           Icon(KB_V9_ICONS[id], 16), h('span', { className: 't' }, kbV9Word(id)),
