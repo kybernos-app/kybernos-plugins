@@ -2318,25 +2318,29 @@ window.__ModuleLoader__.load({
       /** Read the full models.dev catalogue from the host once (logos, names); `done` redraws the caller. Returns the effect's cleanup. */
       // The catalogue can be empty for a few seconds after DSH starts (the host is still reading models.dev): a list drawn then would keep its
       // initials for good, so an empty or failed read is tried again, five times at most, a little later each time.
+      // Every list waiting for it is redrawn when it arrives, not only the one that started the read (the Providers tab starts it, the
+      // person moves to « Free models » before it lands: that tab must get its logos too).
+      const KB_CAT_WAIT = new Set()
       const kbCatLoad = (done) => {
-        if (KB_CAT_CHARGE === true || KBM.live !== true) return undefined
+        if (KBM.live !== true) return undefined
+        KB_CAT_WAIT.add(done)
+        const cleanup = () => { KB_CAT_WAIT.delete(done) }
+        if (KB_CAT_CHARGE === true) return cleanup
         KB_CAT_CHARGE = true
-        let mort = false
-        let timer = null
         const essai = (n) => {
-          const encore = () => {
-            KB_CAT_CHARGE = false
-            if (mort !== true && n < 5) { KB_CAT_CHARGE = true; timer = setTimeout(() => essai(n + 1), 1500 * (n + 1)) }
-          }
+          const encore = () => { if (n < 5 && KB_CAT_WAIT.size > 0) setTimeout(() => essai(n + 1), 1500 * (n + 1)); else KB_CAT_CHARGE = false }
           fetch('/kybernos-models/providers', { headers: { accept: 'application/json' } })
             .then((r) => (r.status === 200 ? r.json() : null))
             .then((b) => {
-              if (b !== null && Array.isArray(b.providers) && b.providers.length > 0) { KB_CATALOGUE = kbCatalogueFusion(b.providers); if (mort !== true) done() } else encore()
+              if (b !== null && Array.isArray(b.providers) && b.providers.length > 0) {
+                KB_CATALOGUE = kbCatalogueFusion(b.providers)
+                for (const f of Array.from(KB_CAT_WAIT)) { try { f() } catch (e) { /* a list that went away */ } }
+              } else encore()
             })
             .catch(encore)
         }
         essai(0)
-        return () => { mort = true; if (timer !== null) { clearTimeout(timer); KB_CAT_CHARGE = false } }
+        return cleanup
       }
       /** « Free with your own key »: one card per provider of KB_FREE_KEYS, three steps (make the key there, paste it here, the free
        *  models are found and checked). Drawn under the Free models tab; nothing is written before « Connect ». */
