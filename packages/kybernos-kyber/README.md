@@ -56,6 +56,11 @@ works on.
   number); connected, the row says who and that Kaby answers within 24 hours of the person's message — WhatsApp's own rule —, and the switch asks before it disconnects. One state per door:
   `state.wa` holds WhatsApp's pairing, `state` Telegram's, and `slotOf(channel)` picks one), **WeChat** and **iMessage** (« Soon »; iMessage « Mac only »). The three later rows keep an off, greyed switch. The Kaby page's list shows the same pairing as a state (one store: a code
   started on Kybernos Connect reads « Code to scan » on the list's Telegram row).
+- **Reactions and replies on the person's own bots** (`local-react.mjs`, 2026-12-07): a reaction of the owner under one of Kaby's messages (Telegram's `message_reaction`, WhatsApp's
+  `reactionMessage`) reaches Kaby in the same words as a reaction in the chat (`kybernos-reactions`' `compose`, kept equal by `test-local-react.mjs`), and a reply carries the words it answers as a `> ` quote.
+  Back the other way, an answer of Kaby that opens with a quote is sent as a native reply to the person's message it quotes, and a reaction Kaby makes with the `react` tool
+  (announced on `globalThis[Symbol.for('kybernos.reactions')]`) is a native reaction (on Telegram, an emoji it refuses as a reaction is sent as a message). What was said is kept in
+  memory only, the last 40 messages each way: after a restart, a reaction to an older message reaches Kaby without its excerpt.
 - **On this computer** (`LocalConnect`, host `local-connections.mjs`, route `/kybernos-kyber/local/connections`): the person's own Telegram bots and WhatsApp numbers, answered by this computer with
   no account and no server. On top, a small dashboard (2026-12-05): connections, linked agents, messages answered over 7 days or 4 weeks, a stacked bar chart by app with the figures under the
   pointer or the keyboard focus, and who answered them. The counts are kept per connection in `counts.json` beside its files (28 days). Past six connections the list gets a search, a filter per

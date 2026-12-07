@@ -15647,7 +15647,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       return h('button', { type: 'button', ref: racine, className: 'kbq-cite', 'data-kb': 'msg-cite', 'aria-label': label, title: label, onPointerDown: aDown, onClick: aCiter },
         h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
-          h('path', { d: 'M7 8h4v4c0 2.6-1.4 4.4-4 5M15 8h4v4c0 2.6-1.4 4.4-4 5' })))
+          h('path', { d: 'M10 7 5 12l5 5M5 12h9a5 5 0 0 1 5 5v1' })))
     }
     const KB_QUALITY_DAYS = [7, 30, 90]
     const KbQualityTab = (props) => {
@@ -17794,41 +17794,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         try { window.addEventListener('kb-domain-change', refresh) } catch (e) { /* no window */ }
         return () => { alive = false; try { window.removeEventListener('kb-domain-change', refresh) } catch (e) { /* gone */ } }
       }, [])
-      const wsMissingItems = items.filter((w) => w !== null && typeof w === 'object' && kbWsMissing(w.workspaceId) === true)
-      const wrPair = React.useState(null)
-      const wsRelinkState = wrPair[0]
-      const setWsRelinkState = wrPair[1]
-      const wrErrPair = React.useState(null)
-      const wsRelinkErr = wrErrPair[0]
-      const setWsRelinkErr = wrErrPair[1]
-      const wrDonePair = React.useState(null)
-      const wsRelinkDone = wrDonePair[0]
-      const setWsRelinkDone = wrDonePair[1]
-      // « Link a folder… »: a workspace's path cannot be edited in place (the registry has no move), so
-      // linking picks the folder the project moved to and creates a workspace THERE. The dead one stays
-      // listed until the person removes it — never silently rewritten.
-      const wsRelink = async () => {
-        const picker = (uiWorkspaceSvc !== null && uiWorkspaceSvc !== undefined && typeof uiWorkspaceSvc.pickDirectory === 'function') ? uiWorkspaceSvc : null
-        if (picker === null) { setWsRelinkErr(kbt('kbui.new.project.nopicker')); return }
-        let dir = null
-        try {
-          setWsRelinkErr(null)
-          setWsRelinkState('picking')
-          dir = await picker.pickDirectory()
-        } catch (e) { setWsRelinkState(null); setWsRelinkErr(errText(e)); return }
-        if (dir === null || dir === undefined || String(dir).length === 0) { setWsRelinkState(null); return }
-        try {
-          setWsRelinkState('creating')
-          const wsSvc = ctx.get('workspaces')
-          if (wsSvc === null || wsSvc === undefined || typeof wsSvc.create !== 'function') throw new Error(kbt('kbui.new.project.noworkspaces'))
-          const created = await wsSvc.create({ path: String(dir) })
-          const wid = (created !== null && created !== undefined && typeof created.workspaceId === 'string' && created.workspaceId.length > 0) ? created.workspaceId : null
-          if (wid === null) throw new Error(kbt('kbui.new.project.noid'))
-          setWsRelinkState(null)
-          setWsRelinkDone(typeof created.title === 'string' && created.title.length > 0 ? created.title : String(dir))
-          kbWsHealthReload().then(() => bumpWsHealth((n) => n + 1))
-        } catch (e) { setWsRelinkState(null); setWsRelinkErr(errText(e)) }
-      }
       // Barre unifiee Projects : recherche et tri persistes via useToolbarState.
       const tbProjects = useToolbarState('projects', { sort: 'name', viewMode: 'cards' })
       const pq = tbProjects[0].query
@@ -18123,21 +18088,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         (projCreateOk !== null
           ? h('div', { role: 'status', className: 'kb8-sub', 'data-kb': 'project-create-ok' }, kbt('kbui.new.project.created') + projCreateOk)
           : null),
-        // A workspace whose folder is gone: its sessions fail every file tool, so the page says it
-        // and offers the one repair it can do — link the folder the project moved to (bêta 93953fad).
-        (wsMissingItems.length > 0
-          ? h('div', { role: 'status', className: 'kb8-sub', 'data-kb': 'workspaces-missing', style: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '10px', color: 'var(--dsw-alias-state-warn-label)' } },
-            h('span', null, wsMissingItems.length + ' ' + kbt(wsMissingItems.length === 1 ? 'kbui.wspace.missing.one' : 'kbui.wspace.missing.many')),
-            h('span', { style: { color: 'var(--dsw-alias-label-secondary)' } }, kbt('kbui.wspace.missing.hint')),
-            h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'workspaces-relink', disabled: wsRelinkState !== null, onClick: () => { wsRelink() } },
-              kbt(wsRelinkState === 'picking' ? 'kbui.new.project.picking' : (wsRelinkState === 'creating' ? 'kbui.new.project.creating' : 'kbui.wspace.relink'))))
-          : null),
-        (wsRelinkErr !== null
-          ? h('div', { role: 'alert', className: 'kb8-sub', 'data-kb': 'workspaces-relink-error', style: { color: 'var(--dsw-alias-state-error-primary)' } }, kbt('kbui.error') + wsRelinkErr)
-          : null),
-        (wsRelinkDone !== null
-          ? h('div', { role: 'status', className: 'kb8-sub', 'data-kb': 'workspaces-relink-ok' }, kbt('kbui.wspace.relink.done') + wsRelinkDone)
-          : null),
         (items.length === 0 && wsFailed === true ? h('div', { className: 'kb9-empty' }, kbt('kbui.workspaces.unavailable') + (wsFailMsg === null ? '.' : ' — ' + wsFailMsg)) : null),
         // Not read yet: bones the size of the real cards or rows (it used to be a line of text that the list then pushed down).
         (items.length === 0 && wsUnread === true
@@ -18329,27 +18279,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       //-dessus `wsUi.skills`), pas dans un état local — un basculement doit
       // survivre aux re-rendus et rester lisible par les tests du harnais,
       // comme `projectTab`. `skillsErr` porte l'échec d'enregistrement éventuel.
-      const iconListPair = React.useState(null)
-      const iconList = iconListPair[0]
-      const setIconList = iconListPair[1]
-      const iconQPair = React.useState('')
-      const iconQ = iconQPair[0]
-      const setIconQ = iconQPair[1]
       const savePair = React.useState(null)
       const saveState = savePair[0]
       const setSaveState = savePair[1]
       const timerRef = React.useRef(null)
+      const lookPair = React.useState(false)
       kbUseIconsRev()
-      const iconTags = kbUseIconTags()
       React.useEffect(() => { kbLoadIconNodes() }, [])
-      React.useEffect(() => {
-        if (iconList !== null || kbRemoteOk !== true) return undefined
-        let dead = false
-        fetch(kbApiBase() + '/icons', { cache: 'force-cache' }).then((r) => (r.ok ? r.json() : null)).then((body) => {
-          if (dead === false && body !== null && body !== undefined && Array.isArray(body.icons) === true) setIconList(body.icons)
-        }).catch(() => { if (dead === false) setIconList(Object.keys(LUCIDE)) })
-        return () => { dead = true }
-      }, [])
+      React.useEffect(() => { if (typeof s.projectTab === 'string' && s.projectTab !== '' && kbProjectTabHidden(s.projectTab) === false) setTab(s.projectTab) }, [s.projectTab, s.projectId])
       // The drafts follow the saved values: when the project opens, and again when they arrive late (the page keeps the project open while its settings load)
       // or change from elsewhere; never while the person has an edit that is not saved yet.
       const savedSig = JSON.stringify([wsUi.name, wsUi.icon, wsUi.color, wsUi.desc])
@@ -18364,6 +18301,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return undefined
       }, [s.projectId, savedSig])
       React.useEffect(() => () => { if (timerRef.current !== null) { try { clearTimeout(timerRef.current) } catch (e) { /* deja nettoye */ } } }, [])
+      // The multi-device satellite saves the name and goal of a new workspace after the page has opened: it says so, the settings are read again.
+      React.useEffect(() => { const f = () => { try { load() } catch (e) { /* reload */ } }; try { window.addEventListener('kybernos:workspace-ui', f) } catch (e) { return undefined } return () => { try { window.removeEventListener('kybernos:workspace-ui', f) } catch (e) { /* gone */ } } }, [])
       // A tab whose data is not read yet passes PROJ_LOADING instead of a sentence: bones in the box of the rows, not a line of text.
       const PROJ_LOADING = 'kb:project-loading'
       const projSkel = () => kbSkelWrap(kbt('kbui.loading'), '', h('div', { className: 'kb8-rows' }, [0, 1, 2, 3].map((i) => h('div', { key: 'sk' + i, className: 'kb8-row kb-sk-row' },
@@ -18746,9 +18685,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (tab === kbt('kbui.details')) {
           // Laid out like the Identity tab of an Agent Team: one card, the save controls in the page header, the project's icon only once (up there).
           const field = { height: '44px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', background: 'var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1))', padding: '0 14px', fontSize: '14px', color: 'var(--dsw-alias-label-primary)', outline: 'none', width: '100%', boxSizing: 'border-box' }
-          const allIcons = iconList !== null ? iconList : Object.keys(LUCIDE)
           return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
-            // The same card and the same rhythm as the Identity tab of an Agent Team: fields stacked, the icon grid and the colours across the full width.
+            // Name, description, then the context of the multi-device satellite; the icon and colour are picked on the tile beside the title.
             h('div', { className: 'kbpd-card', 'data-kb': 'project-details-card' },
               h('span', { className: 'kb8-parent' }, kbt('kbui.col.name')),
               h('input', { value: nameDraft, onChange: (e) => updateDetails({ name: e.target.value }), style: field }),
@@ -18762,12 +18700,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                 placeholder: kbt('ui.description.ph'),
                 style: Object.assign({}, field, { height: 'auto', minHeight: '76px', padding: '11px 14px', lineHeight: '1.5', resize: 'vertical', fontFamily: 'inherit' }),
               }),
-              // The working folder row of the multi-device satellite (nothing when it is off).
-              kbMdExtras('folder', ws),
-              h('span', { className: 'kb8-parent' }, kbe('Icon', 'Icône')),
-              kbLookIcon({ icons: allIcons, query: iconQ, words: iconTags, onQuery: setIconQ, icon: iconDraft, color: colorDraft, onPick: (n) => updateDetails({ icon: n }) }),
-              h('span', { className: 'kb8-parent' }, kbe('Colour', 'Couleur')),
-              kbLookColor(colorDraft, (c) => updateDetails({ color: c }))),
+              // The context of the multi-device satellite: the folders (nothing when it is off).
+              kbMdExtras('folder', ws)),
             // Danger zone: one line. Deleting takes two clicks; the folder on disk and the session logs are kept (see wsDelete above).
             h('div', { className: 'kbpd-danger', 'data-kb': 'ws-danger-zone' },
               h('span', { className: 'kb8-sub', style: { flex: 1, minWidth: '220px', maxWidth: 'none' } },
@@ -19227,8 +19161,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       return h('div', { className: 'kb8-page' },
         h('button', { type: 'button', className: 'kb8-primary', style: { alignSelf: 'flex-start', background: 'transparent', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-primary)' }, onClick: () => set({ view: 'projects' }) }, '‹ Back to projects'),
         h('div', { style: { display: 'flex', alignItems: 'flex-start', gap: '16px', flexWrap: 'wrap' } },
-          // The saved icon and colour; the draft while an edit of them is not saved yet (they are picked in the Details tab, which draws no second tile).
-          kbCfIcon(editing ? colorDraft : (typeof wsUi.color === 'string' ? wsUi.color : ''), editing ? (iconDraft || 'folder') : (typeof wsUi.icon === 'string' && wsUi.icon.length > 0 ? wsUi.icon : 'folder'), undefined, false, 56),
+          // The saved icon and colour (the draft while an edit is not saved yet). The tile is the picker's button, the same « Icon and color » popup as a pinned app.
+          h('div', { className: 'kbpd-look' },
+            h('button', { type: 'button', className: 'kbpd-lookbtn', 'data-kb': 'project-look', 'aria-label': kbe('Icon and color', 'Icône et couleur'), title: kbe('Icon and color', 'Icône et couleur'), 'aria-expanded': lookPair[0], onClick: () => { kbPinnedEnsureCss(); lookPair[1](!lookPair[0]) } },
+              kbCfIcon(editing ? colorDraft : (typeof wsUi.color === 'string' ? wsUi.color : ''), editing ? (iconDraft || 'folder') : (typeof wsUi.icon === 'string' && wsUi.icon.length > 0 ? wsUi.icon : 'folder'), undefined, false, 56)),
+            lookPair[0] === true ? h(React.Fragment, null,
+              h('div', { className: 'kbpd-lookbg', onClick: () => lookPair[1](false) }),
+              h(KbPinIconPicker, { icon: iconDraft, color: colorDraft, onIcon: (n) => updateDetails({ icon: n }), onColor: (c) => updateDetails({ color: c }), onReset: () => updateDetails({ icon: '', color: '' }) })) : null),
           h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', flex: 1, minWidth: 220 } },
             h('h1', { className: 'kb8-h1 kb8-hd-h1' }, nameDraft || ws.title || ws.workspaceId),
             // La description du projet s'affiche ici, sur tous les onglets —
@@ -32501,6 +32440,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KbBusinessView = (props) => h('div', { className: 'kbg-root', 'data-kb-page': props.id }, h(KbBusinessMount, Object.assign({}, props, { toolbar: props.toolbar === undefined || props.toolbar === null ? kbBizToolbar() : props.toolbar })))
     // </kb-business-ui>
     const kbOpenPage = (patch) => {
+      // `projectTab: 'details'` (a bundle does not know the tab's translated name) opens the Details tab.
+      if (patch !== null && typeof patch === 'object' && patch.projectTab === 'details') patch = Object.assign({}, patch, { projectTab: kbt('kbui.details') })
       try {
         kbLeaveSettings()
         set(patch)

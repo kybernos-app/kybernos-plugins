@@ -58,6 +58,10 @@ const EXEMPT = new Map([
     reason: 'decorates the <cite> of a chat message: no page, no dialog, no header of its own',
     check: (source) => source.includes('cite') && !source.includes('role="dialog"') && !source.includes('settings.section'),
   }],
+  ['kybernos-reactions', {
+    reason: 'decorates the action row under chat messages (react, « … ») and the chips below them: no page, no header of its own',
+    check: (source) => source.includes('conversation.chat.assistant-actions') && !source.includes('role="dialog"') && !source.includes('settings.section'),
+  }],
   ['kybernos-flow', {
     reason: 'decorates the chat queue dock it does not create: no page, no dialog, no header of its own',
     check: (source) => source.includes('dock') && !source.includes('role="dialog"') && !source.includes('settings.section'),

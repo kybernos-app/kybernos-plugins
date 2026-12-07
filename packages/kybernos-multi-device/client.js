@@ -4,13 +4,17 @@
 // A workspace may have a folder of the computer, or not. DSH's workspace IS a directory, so "no folder" means a private folder the
 // host creates for the person under <Documents>/Kybernos. Three things live here:
 //
-//   1. ONE dialog, "Sans dossier / Un dossier de mon ordinateur", with two entrances:
+//   1. ONE dialog, like a Claude project (name, what to work on, context folders), with two entrances:
 //        · the "Create" button of the Projects page (the core bundle calls `choose()` through the seam below);
 //        · DSH's own "add a workspace" flow (the sidebar "+" and the empty-chat picker), by sitting in front of
 //          its two `directoryFlow` slots at priority -1. If this bundle fails, the native picker takes over.
+//      The workspace's own directory is always a private folder (Kaby's: memory, files it makes); the folders picked are its CONTEXT,
+//      kept by the core (`/kybernos/workspace-context`) and given to Kaby with each prompt. Name, description and context are applied
+//      once DSH has registered the workspace, whichever entrance created it.
 //   2. The seam `globalThis[Symbol.for('kybernos.multiDevice')]` the core bundle reads: `choose()` and
-//      `detailsExtras()` (the "Dossier de travail" row of the Details tab, and the body of the "Appareils" tab).
-//   3. A preview, greyed on purpose, of what the next versions will let a person choose: where commands run, and
+//      `detailsExtras()` (the Context section of the Details tab, and the body of the "Appareils" tab).
+//   3. « Settings » in the « … » menu of a workspace in the sidebar: opens its page on the Details tab.
+//   4. A preview, greyed on purpose, of what the next versions will let a person choose: where commands run, and
 //      which devices see a project. Nothing in the preview changes anything.
 //
 // Everything is wrapped in try/catch: this bundle is optional, never the reason a page fails to load.
@@ -40,16 +44,18 @@ window.__ModuleLoader__.load({
       // ── strings: [French, English], same placeholders on both sides ──────────────────────────────────────
       const S = {
         newTitle: ['Nouveau workspace', 'New workspace'],
-        nameLabel: ['Nom du workspace', 'Workspace name'],
-        namePlaceholder: ['Par exemple : Notes TVA', 'For example: VAT notes'],
-        folderLabel: ['Dossier de travail', 'Working folder'],
-        noneTitle: ['Sans dossier', 'No folder'],
-        noneSub: ['Un dossier privé est créé pour toi : {path}', 'A private folder is created for you: {path}'],
-        folderTitle: ['Un dossier de mon ordinateur', 'A folder on my computer'],
-        folderSub: ["L'IA travaille sur les vrais fichiers du dossier.", 'The AI works on the real files in the folder.'],
-        folderOther: ['Choisir un autre dossier…', 'Choose another folder…'],
-        folderNameNote: ['Le workspace porte le nom du dossier.', "The workspace takes the folder's name."],
-        fixedNote: ['Le dossier est choisi maintenant. Pour travailler dans un autre dossier, crée un autre workspace.', 'The folder is chosen now. To work in another folder, create another workspace.'],
+        nameLabel: ['Nom', 'Name'],
+        namePlaceholder: ['Par exemple : Performance de l’API', 'For example: API performance'],
+        goalLabel: ['Sur quoi veux-tu travailler ?', 'What do you want to work on?'],
+        goalPlaceholder: ['Par exemple : réduire le temps de réponse, côté serveur et côté app', 'For example: cut the response time, server and app side'],
+        optional: ['(facultatif)', '(optional)'],
+        ctxLabel: ['Contexte', 'Context'],
+        ctxAdd: ['Ajouter un dossier', 'Add a folder'],
+        ctxSuggested: ['Suggérés (tes autres workspaces)', 'Suggested (your other workspaces)'],
+        ctxRemove: ['Retirer', 'Remove'],
+        ctxDefault: ['Par défaut', 'Default'],
+        ctxMakeDefault: ['Mettre par défaut', 'Make default'],
+        ctxNone: ['Aucun dossier ? Pas grave : Kaby garde la mémoire et les fichiers qu’il crée dans un dossier à lui, {path}.', 'No folder? Fine: Kaby keeps its memory and the files it creates in a folder of its own, {path}.'],
         cancel: ['Annuler', 'Cancel'],
         create: ['Créer le workspace', 'Create workspace'],
         creating: ['Création…', 'Creating…'],
@@ -61,13 +67,15 @@ window.__ModuleLoader__.load({
         errNotAllowed: ["Kybernos n'a pas le droit de créer ce dossier.", 'Kybernos is not allowed to create this folder.'],
         errGeneric: ["Le dossier n'a pas pu être créé.", 'The folder could not be created.'],
         errNoPicker: ['Le sélecteur de dossier est indisponible ici.', 'The folder picker is not available here.'],
-        // details: the folder card
-        dossierCap: ['Dossier de travail', 'Working folder'],
-        dossierPrivate: ['Dossier privé', 'Private folder'],
-        dossierReal: ["Dossier de l'ordinateur", 'Folder on the computer'],
-        dossierHintReal: ["L'IA lit et modifie les fichiers de ce dossier.", 'The AI reads and edits the files in this folder.'],
-        dossierHintPrivate: ["Aucun dossier de ton ordinateur : l'IA travaille dans un dossier privé, créé dans {root}. Tu peux y déposer tes fichiers.", 'No folder of your computer: the AI works in a private folder, created in {root}. You can drop your own files there.'],
-        dossierFixed: ['Le dossier est choisi à la création. Pour travailler dans un autre dossier, crée un autre workspace.', 'The folder is chosen at creation. To work in another folder, create another workspace.'],
+        errSave: ["Le contexte n'a pas pu être enregistré.", 'The context could not be saved.'],
+        // details: the Context section
+        ctxHint: ['Les dossiers que Kaby peut utiliser dans ce workspace. Pour chaque demande, il choisit lesquels donner à ses sous-agents.', 'The folders Kaby may use in this workspace. For each request, it chooses which ones to give its sub-agents.'],
+        ctxMissing: ['Dossier introuvable : il a été déplacé ou supprimé.', 'Folder not found: it was moved or deleted.'],
+        ctxRelink: ['Relier…', 'Link…'],
+        ctxOwn: ['Dossier de Kaby', 'Kaby’s folder'],
+        ctxOwnHint: ['Mémoire, plans et fichiers créés. Tu peux y déposer tes fichiers.', 'Memory, plans and the files it creates. You can drop your own files there.'],
+        ctxEmpty: ['Aucun dossier : Kaby travaille dans son propre dossier.', 'No folder: Kaby works in its own folder.'],
+        settings: ['Settings', 'Settings'],
         // the Devices tab
         todayCap: ["Aujourd'hui : le téléphone", 'Today: the phone'],
         todayFlag: ['Existe déjà', 'Exists today'],
@@ -186,13 +194,44 @@ window.__ModuleLoader__.load({
         return pending
       }
 
-      const baseName = (p) => String(p).replace(/[\\/]+$/, '').split(/[\\/]/).pop() || ''
+      const icon = (d, size) => h('svg', { width: size || 18, height: size || 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d }))
+      const FOLDER = 'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'
+      const PLUS = 'M12 5v14M5 12h14'
+      const CROSS = 'M6 6l12 12M18 6L6 18'
+      const LOCK = 'M7 11V8a5 5 0 0 1 10 0v3M5 11h14v10H5z'
+      const GEAR = 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 4.6 15H4.5a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 11 4.6V4.5a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8h.1a2 2 0 1 1 0 4z'
+
+      // ── the workspaces DSH knows (for the suggestions, and to find the one just created) ────────────────────
+      let wsRef = null
+      const wsItems = () => {
+        try {
+          const snap = wsRef !== null && wsRef.list && typeof wsRef.list.getSnapshot === 'function' ? wsRef.list.getSnapshot() : null
+          return snap !== null && snap !== undefined && Array.isArray(snap.items) ? snap.items.filter((w) => w !== null && typeof w === 'object' && typeof w.workspaceId === 'string') : []
+        } catch (e) { return [] }
+      }
+      const postJson = (url, body) => fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        .then((r) => r.json().catch(() => null)).catch(() => null)
+      const loadContext = (workspaceId) => fetch('/kybernos/workspace-context?workspaceId=' + encodeURIComponent(workspaceId), { credentials: 'same-origin' })
+        .then((r) => r.json()).catch(() => null)
+      const saveContext = (workspaceId, folders) => postJson('/kybernos/workspace-context', { workspaceId, folders })
+
+      // What the dialog asked for, applied once DSH has registered the workspace at `path` (the sidebar's flow creates it
+      // itself, the Projects page's button too): the name, the description and the context. Polls the list for a minute at most.
+      const applyMeta = (path, meta, tries = 0) => {
+        const found = wsItems().find((w) => w.path === path)
+        if (found === undefined) { if (tries < 120) setTimeout(() => applyMeta(path, meta, tries + 1), 500); return }
+        const id = found.workspaceId
+        try { if (meta.title !== '' && meta.title !== found.title && wsRef !== null && typeof wsRef.rename === 'function') wsRef.rename(id, meta.title) } catch (e) { /* the name stays the folder's */ }
+        // The project page is already open: once saved, it is told to read its settings again.
+        if (meta.title !== '' || meta.desc !== '') postJson('/kybernos/workspace-ui-save', { workspaceId: id, name: meta.title, desc: meta.desc }).then(() => { try { window.dispatchEvent(new CustomEvent('kybernos:workspace-ui', { detail: { workspaceId: id } })) } catch (e) { /* no window */ } })
+        if (meta.folders.length > 0) saveContext(id, meta.folders)
+      }
 
       // ── the dialog ───────────────────────────────────────────────────────────────────────────────────────
       const Dialog = () => {
         const [name, setName] = React.useState('')
-        const [mode, setMode] = React.useState('none')
-        const [folder, setFolder] = React.useState(null)
+        const [goal, setGoal] = React.useState('')
+        const [chosen, setChosen] = React.useState([])
         const [busy, setBusy] = React.useState(false)
         const [err, setErr] = React.useState(null)
         const [st, setSt] = React.useState(statusCache)
@@ -208,24 +247,29 @@ window.__ModuleLoader__.load({
         const rootShown = st !== null && st !== undefined ? st.rootDisplay : '~/Documents/Kybernos'
         const checked = validName(name)
         const nameErr = name.trim() !== '' && !checked.ok ? reasonText(checked.reason) : null
-        const canCreate = !busy && (mode === 'none' ? checked.ok : folder !== null)
-
+        const canCreate = !busy && checked.ok
+        const suggested = []
+        for (const w of wsItems()) {
+          if (typeof w.path === 'string' && w.path !== '' && !isPrivate(w.path, st) && chosen.indexOf(w.path) < 0 && suggested.indexOf(w.path) < 0) suggested.push(w.path)
+          if (suggested.length >= 4) break
+        }
+        const add = (p) => { if (typeof p === 'string' && p !== '' && chosen.indexOf(p) < 0) setChosen(chosen.concat([p])) }
         const pick = async () => {
           setErr(null)
-          try {
-            const p = await pickNative()
-            if (typeof p === 'string' && p.length > 0) { setFolder(p); setMode('folder') }
-          } catch (e) { setErr(String((e && e.message) || e)) }
+          try { add(await pickNative()) } catch (e) { setErr(String((e && e.message) || e)) }
         }
         const submit = async () => {
           if (!canCreate) return
           setErr(null)
-          if (mode === 'folder') { settle(folder); return }
           setBusy(true)
           try {
             const r = await createPrivate(checked.name)
             const j = r.json || {}
-            if (r.status === 200 && j.ok === true && typeof j.path === 'string') { settle(j.path); return }
+            if (r.status === 200 && j.ok === true && typeof j.path === 'string') {
+              applyMeta(j.path, { title: checked.name, desc: goal.trim().slice(0, 280), folders: chosen })
+              settle(j.path)
+              return
+            }
             if (r.status === 409) setErr(L('errExists', { root: rootShown }))
             else if (r.status === 400 && reasonText(j.reason) !== null) setErr(reasonText(j.reason))
             else if (r.status === 403) setErr(L('errNotAllowed'))
@@ -233,33 +277,32 @@ window.__ModuleLoader__.load({
           } catch (e) { setErr(L('errGeneric')) }
           setBusy(false)
         }
-
-        const radio = (id, title, sub) => h('button', {
-          type: 'button', className: 'kbmd-opt', 'data-kb': 'kybernos-multi-device-opt-' + id, 'aria-pressed': mode === id ? 'true' : 'false',
-          onClick: () => { if (id === 'folder') { if (folder === null) pick(); else setMode('folder') } else setMode('none') },
-        },
-          h('span', { className: 'kbmd-radio', 'aria-hidden': 'true' }),
-          h('span', { className: 'kbmd-ot' }, h('b', null, title), h('span', { className: 'kbmd-sub' }, sub)))
+        const row = (p, i) => h('div', { key: p, className: 'kbmd-crow', 'data-kb': 'kybernos-multi-device-ctx-row' },
+          icon(FOLDER, 16), h('span', { className: 'kbmd-path' }, showPath(p, st)),
+          i === 0 ? h('span', { className: 'kbmd-def' }, L('ctxDefault')) : null,
+          h('button', { type: 'button', className: 'kbmd-ib', 'aria-label': L('ctxRemove'), title: L('ctxRemove'), onClick: () => setChosen(chosen.filter((x) => x !== p)) }, icon(CROSS, 16)))
 
         const body = h('div', { className: 'kbmd-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': L('newTitle'), 'data-kb': 'kybernos-multi-device-dialog' },
           h('h3', { className: 'kbmd-h' }, L('newTitle')),
           h('label', { className: 'kbmd-lb', htmlFor: 'kbmd-name' }, L('nameLabel')),
           h('input', {
             id: 'kbmd-name', ref: inputRef, className: 'kbmd-input', type: 'text', autoComplete: 'off', 'data-kb': 'kybernos-multi-device-name',
-            value: mode === 'folder' && folder !== null ? baseName(folder) : name, disabled: mode === 'folder',
-            placeholder: L('namePlaceholder'),
+            value: name, placeholder: L('namePlaceholder'),
             onChange: (e) => { setName(e.target.value); setErr(null) },
             onKeyDown: (e) => { if (e.key === 'Enter') { e.preventDefault(); submit() } },
           }),
           (nameErr !== null ? h('div', { className: 'kbmd-err', role: 'alert' }, nameErr) : null),
-          h('span', { className: 'kbmd-lb' }, L('folderLabel')),
-          radio('none', L('noneTitle'), L('noneSub', { path: rootShown + '/' + (checked.ok ? checked.name : '…') })),
-          radio('folder', L('folderTitle'), mode === 'folder' && folder !== null ? showPath(folder, st) : L('folderSub')),
-          (mode === 'folder' && folder !== null
-            ? h('div', { className: 'kbmd-row' }, h('span', { className: 'kbmd-sub' }, L('folderNameNote')),
-              h('button', { type: 'button', className: 'kbmd-link', 'data-act': 'other-folder', onClick: pick }, L('folderOther')))
-            : null),
-          h('div', { className: 'kbmd-info' }, L('fixedNote')),
+          h('label', { className: 'kbmd-lb', htmlFor: 'kbmd-goal' }, L('goalLabel'), ' ', h('span', { className: 'kbmd-opt-l' }, L('optional'))),
+          h('textarea', { id: 'kbmd-goal', className: 'kbmd-input kbmd-goal', rows: 3, maxLength: 280, 'data-kb': 'kybernos-multi-device-goal', value: goal, placeholder: L('goalPlaceholder'), onChange: (e) => setGoal(e.target.value) }),
+          h('div', { className: 'kbmd-ctx', 'data-kb': 'kybernos-multi-device-context' },
+            h('div', { className: 'kbmd-ctxh' }, h('span', null, L('ctxLabel'), ' ', h('span', { className: 'kbmd-opt-l' }, L('optional'))),
+              h('button', { type: 'button', className: 'kbmd-ib', 'data-act': 'add-folder', 'aria-label': L('ctxAdd'), title: L('ctxAdd'), onClick: pick }, icon(PLUS, 18))),
+            chosen.map(row),
+            suggested.length > 0 ? h('span', { className: 'kbmd-sub kbmd-sugh' }, L('ctxSuggested')) : null,
+            suggested.map((p) => h('div', { key: p, className: 'kbmd-crow kbmd-sug' },
+              h('button', { type: 'button', className: 'kbmd-ib', 'data-act': 'suggest', 'aria-label': L('ctxAdd'), title: L('ctxAdd'), onClick: () => add(p) }, icon(PLUS, 16)),
+              h('span', { className: 'kbmd-path' }, showPath(p, st))))),
+          h('div', { className: 'kbmd-sub' }, L('ctxNone', { path: rootShown + '/' + (checked.ok ? checked.name : '…') })),
           (err !== null ? h('div', { className: 'kbmd-err', role: 'alert', 'data-kb': 'kybernos-multi-device-error' }, err) : null),
           h('div', { className: 'kbmd-actions' },
             h('button', { type: 'button', className: 'kbmd-btn', 'data-act': 'cancel', onClick: () => settle(null) }, L('cancel')),
@@ -311,25 +354,67 @@ window.__ModuleLoader__.load({
         return store.hosts[0] === id && store.open ? h(Dialog, null) : null
       }
 
-      // ── the extras of the project page: the folder row of the Details tab, and the body of the Devices tab ──
-      const Extras = (props) => {
+      // ── the Context section of the Details tab: the workspace's folders (first = default), the missing ones to link again, Kaby's own folder ──
+      const Context = (props) => {
+        const id = props.workspaceId
         const [st, setSt] = React.useState(statusCache)
-        React.useEffect(() => { let alive = true; loadStatus().then((s) => { if (alive) setSt(s) }); return () => { alive = false } }, [])
+        const [data, setData] = React.useState(null)
+        const [busy, setBusy] = React.useState(false)
+        const [err, setErr] = React.useState(null)
+        React.useEffect(() => { let alive = true; loadStatus().then((x) => { if (alive) setSt(x) }); return () => { alive = false } }, [])
+        React.useEffect(() => {
+          let alive = true
+          if (typeof id === 'string' && id !== '') loadContext(id).then((j) => { if (alive && j && j.ok === true) setData(j) })
+          return () => { alive = false }
+        }, [id])
+        const own = data !== null ? data.own : props.path
+        const ownPrivate = typeof own === 'string' && isPrivate(own, st)
+        const stored = data !== null && Array.isArray(data.folders) ? data.folders : []
+        // An older workspace has no list yet: its own directory is its one folder, until the person changes the list.
+        const implicit = stored.length === 0 && typeof own === 'string' && own !== '' && !ownPrivate
+        const rows = implicit ? [{ path: own, exists: data === null || data.ownExists === true, implicit: true }] : stored
+        const paths = rows.map((r) => r.path)
+        const save = async (next) => {
+          setErr(null)
+          setBusy(true)
+          const j = await saveContext(id, next)
+          setBusy(false)
+          if (j && j.ok === true) setData(j)
+          else setErr(L('errSave'))
+        }
+        const pickThen = async (fn) => {
+          setErr(null)
+          let p = null
+          try { p = await pickNative() } catch (e) { setErr(String((e && e.message) || e)); return }
+          if (typeof p === 'string' && p !== '') fn(p)
+        }
+        const addFolder = () => pickThen((p) => { if (paths.indexOf(p) < 0) save(paths.concat([p])) })
+        const relink = (old) => pickThen((p) => save(paths.map((x) => (x === old ? p : x)).filter((x, i, all) => all.indexOf(x) === i)))
+        const line = (r, i) => h('div', { key: r.path, className: 'kbmd-crow' + (r.exists ? '' : ' kbmd-miss'), 'data-kb': 'kybernos-multi-device-ctx-folder' },
+          icon(FOLDER, 16),
+          h('span', { className: 'kbmd-ptxt' }, h('span', { className: 'kbmd-path' }, showPath(r.path, st)), r.exists ? null : h('span', { className: 'kbmd-sub' }, L('ctxMissing'))),
+          r.exists
+            ? (i === 0 ? h('span', { className: 'kbmd-def' }, L('ctxDefault')) : h('button', { type: 'button', className: 'kbmd-link', disabled: busy, onClick: () => save([r.path].concat(paths.filter((x) => x !== r.path))) }, L('ctxMakeDefault')))
+            : h('button', { type: 'button', className: 'kbmd-btn', 'data-act': 'relink', disabled: busy, onClick: () => relink(r.path) }, L('ctxRelink')),
+          r.implicit ? null : h('button', { type: 'button', className: 'kbmd-ib', 'aria-label': L('ctxRemove'), title: L('ctxRemove'), disabled: busy, onClick: () => save(paths.filter((x) => x !== r.path)) }, icon(CROSS, 16)))
+        return h('div', { className: 'kbmd-ctxsec', 'data-kb': 'kybernos-multi-device-folder' },
+          h('div', { className: 'kbmd-ctxh' },
+            h('span', { className: 'kbmd-cap' }, L('ctxLabel'),
+              (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-multi-device' }) : null)),
+            h('button', { type: 'button', className: 'kbmd-btn', 'data-act': 'add-folder', disabled: busy || typeof id !== 'string', onClick: addFolder }, icon(PLUS, 14), ' ', L('ctxAdd'))),
+          h('span', { className: 'kbmd-sub' }, L('ctxHint')),
+          rows.length === 0 && !ownPrivate ? h('span', { className: 'kbmd-sub' }, L('ctxEmpty')) : null,
+          rows.map(line),
+          ownPrivate ? h('div', { className: 'kbmd-crow kbmd-own' }, icon(LOCK, 16),
+            h('span', { className: 'kbmd-ptxt' }, h('b', null, L('ctxOwn')), h('span', { className: 'kbmd-sub' }, showPath(own, st) + ' · ' + L('ctxOwnHint')))) : null,
+          err !== null ? h('div', { className: 'kbmd-err', role: 'alert' }, err) : null)
+      }
+
+      // ── the extras of the project page: the Context section of the Details tab, and the body of the Devices tab ──
+      const Extras = (props) => {
         const part = props && typeof props.part === 'string' ? props.part : null
         const path = props && typeof props.path === 'string' ? props.path : null
-        const priv = path !== null && isPrivate(path, st)
-        const rootShown = st !== null && st !== undefined ? st.rootDisplay : '~/Documents/Kybernos'
-        const icon = (d) => h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d }))
-        const FOLDER = 'M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z'
-
-        // One row, no card of its own: the core wraps it in the Details card, next to the name and the look.
-        const folderCard = path === null ? null : h('div', { className: 'kbmd-folder', 'data-kb': 'kybernos-multi-device-folder' },
-          h('span', { className: 'kbmd-cap' }, L('dossierCap'),
-            (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-multi-device' }) : null)),
-          h('div', { className: 'kbmd-where kbmd-row1' },
-            h('span', { className: 'kbmd-ico' + (priv ? ' kbmd-priv' : '') }, icon(FOLDER)),
-            h('span', { className: 'kbmd-txt' }, h('b', null, priv ? L('dossierPrivate') : L('dossierReal')), h('span', { className: 'kbmd-path' }, showPath(path, st))),
-            h('span', { className: 'kbmd-hint' }, (priv ? L('dossierHintPrivate', { root: rootShown }) : L('dossierHintReal')) + ' ' + L('dossierFixed'))))
+        const folderCard = path === null ? null : h(Context, { workspaceId: props.workspaceId, path })
 
         const lvl = (items, on) => h('span', { className: 'kbmd-lvl' }, items.map((it, i) => h('span', { key: i, className: i === on ? 'kbmd-on' : null }, it)))
         const opt = (title, sub, on) => h('div', { className: 'kbmd-ropt' + (on ? ' kbmd-ron' : '') },
@@ -378,18 +463,7 @@ window.__ModuleLoader__.load({
 .kbmd-okflag{border-color:var(--dsw-alias-state-success-primary,#22c55e);color:var(--dsw-alias-state-success-primary,#22c55e)}
 .kbmd-sub{font-size:13px;color:var(--dsw-alias-label-secondary,#a0a0aa);overflow-wrap:anywhere}
 .kbmd-info{font-size:13px;color:var(--dsw-alias-label-secondary,#a0a0aa);background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12));border-radius:10px;padding:9px 11px}
-.kbmd-where{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
-.kbmd-ico{width:40px;height:40px;flex:0 0 40px;border-radius:12px;display:grid;place-items:center;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.15));color:var(--dsw-alias-brand-primary,currentColor)}
-.kbmd-priv{color:var(--dsw-alias-label-secondary,#a0a0aa)}
-.kbmd-txt{display:flex;flex-direction:column;min-width:0;flex:1}
-.kbmd-txt b{color:var(--dsw-alias-label-primary,inherit);font-weight:600}
 .kbmd-path{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere;color:var(--dsw-alias-label-primary,inherit)}
-.kbmd-folder{display:flex;flex-direction:column;gap:6px;min-width:0}
-.kbmd-folder>.kbmd-cap{font-size:12px;font-weight:400;color:var(--dsw-alias-label-secondary,#a0a0aa)}
-.kbmd-row1{padding:10px 12px;border-radius:12px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12));border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25))}
-.kbmd-row1 .kbmd-ico{width:36px;height:36px;flex-basis:36px;border-radius:10px}
-.kbmd-row1 .kbmd-txt{flex:1 1 180px}
-.kbmd-hint{font-size:12px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8a8a93);flex:1 1 240px;max-width:380px;min-width:0;margin-inline-start:auto}
 .kbmd-today{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;align-items:start}
 .kbmd-todaytxt{display:flex;flex-direction:column;gap:8px;min-width:0}
 .kbmd-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;align-items:start}
@@ -398,7 +472,7 @@ window.__ModuleLoader__.load({
 .kbmd-ropt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:12px;padding:12px}
 .kbmd-ron{border-color:var(--dsw-alias-brand-primary,currentColor)}
 .kbmd-radio{flex:0 0 18px;height:18px;border-radius:50%;border:2px solid var(--dsw-alias-border-l2,rgba(127,127,127,.5));margin-top:2px;box-sizing:border-box}
-.kbmd-ron .kbmd-radio,.kbmd-opt[aria-pressed='true'] .kbmd-radio{border-color:var(--dsw-alias-brand-primary,currentColor);background:radial-gradient(circle,var(--dsw-alias-brand-primary,currentColor) 0 40%,transparent 45%)}
+.kbmd-ron .kbmd-radio{border-color:var(--dsw-alias-brand-primary,currentColor);background:radial-gradient(circle,var(--dsw-alias-brand-primary,currentColor) 0 40%,transparent 45%)}
 .kbmd-ot{display:flex;flex-direction:column;min-width:0;gap:2px}
 .kbmd-ot b{font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
 .kbmd-sw{display:flex;gap:12px;align-items:flex-start}
@@ -419,17 +493,44 @@ window.__ModuleLoader__.load({
 .kbmd-input:disabled{opacity:.7}
 .kbmd-input::placeholder{color:var(--dsw-alias-label-tertiary)}
 body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-label-secondary)}
-.kbmd-opt{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:start;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:12px;padding:12px;background:transparent;color:inherit;cursor:pointer;font:inherit}
-.kbmd-opt[aria-pressed='true']{border-color:var(--dsw-alias-brand-primary,currentColor)}
 .kbmd-link{border:0;background:transparent;padding:0;font:inherit;color:var(--dsw-alias-brand-primary,currentColor);text-decoration:underline;cursor:pointer;font-size:13px}
-.kbmd-row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .kbmd-err{color:var(--dsw-alias-state-error-primary,#f25a5a);font-size:12.5px}
 .kbmd-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
 .kbmd-btn{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));background:transparent;color:inherit;border-radius:10px;padding:8px 14px;font:inherit;font-weight:500;cursor:pointer}
 .kbmd-primary{background:var(--dsw-alias-brand-primary,#6a4fd8);color:var(--dsw-alias-label-primary-foreground,#fff);border-color:transparent}
 .kbmd-btn:disabled{opacity:.45;cursor:not-allowed}
-.kbmd-btn:focus-visible,.kbmd-opt:focus-visible,.kbmd-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,currentColor);outline-offset:2px}
+.kbmd-btn:focus-visible,.kbmd-ib:focus-visible,.kbmd-link:focus-visible,.kbmd-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,currentColor);outline-offset:2px}
+.kbmd-goal{min-height:72px;resize:vertical;line-height:1.45}
+.kbmd-opt-l{font-weight:400;color:var(--dsw-alias-label-tertiary,#8a8a93)}
+.kbmd-ctx{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:12px;padding:8px 12px;display:flex;flex-direction:column}
+.kbmd-ctxh{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:500;flex-wrap:wrap}
+.kbmd-crow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));min-width:0;color:var(--dsw-alias-label-secondary,#a0a0aa)}
+.kbmd-ctxh+.kbmd-crow,.kbmd-sugh+.kbmd-crow{border-top:0}
+.kbmd-crow .kbmd-path{flex:1;min-width:0}
+.kbmd-ptxt{display:flex;flex-direction:column;flex:1;min-width:0}
+.kbmd-ptxt b{color:var(--dsw-alias-label-primary,inherit);font-weight:600}
+.kbmd-sugh{padding:8px 0 2px}
+.kbmd-def{font-size:12px;border-radius:999px;padding:1px 9px;white-space:nowrap;color:var(--dsw-alias-brand-primary,#4c8dff);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4c8dff) 16%,transparent)}
+.kbmd-ib{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#a0a0aa);cursor:pointer;padding:0}
+.kbmd-ib:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.15));color:var(--dsw-alias-label-primary,inherit)}
+.kbmd-ib:disabled,.kbmd-link:disabled{opacity:.45;cursor:not-allowed}
+.kbmd-ctxsec{display:flex;flex-direction:column;gap:6px;min-width:0;margin-top:6px}
+.kbmd-ctxsec>.kbmd-ctxh .kbmd-btn{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:6px 12px}
+.kbmd-ctxsec .kbmd-crow .kbmd-btn{font-size:13px;padding:5px 12px}
+.kbmd-ctxsec .kbmd-link{text-decoration:none;color:var(--dsw-alias-label-secondary,#a0a0aa)}
+.kbmd-ctxsec .kbmd-link:hover{color:var(--dsw-alias-label-primary,inherit)}
+.kbmd-miss,.kbmd-miss .kbmd-path{color:var(--dsw-alias-state-warn-label,#e8913a)}
+.kbmd-own .kbmd-sub{overflow-wrap:anywhere}
 `
+
+      // ── « Settings » in the workspace menu ──
+      const SETTINGS_ICON = 'kybernos.workspace.settings'
+      const SettingsIcon = () => icon(GEAR, 18)
+      const settingsRows = (o) => {
+        const id = o !== null && o !== undefined && typeof o.workspaceId === 'string' ? o.workspaceId : ''
+        if (id === '' || typeof window === 'undefined' || typeof window.__KB_OPEN__ !== 'function') return []
+        return [{ id: 'settings', label: L('settings'), icon: { key: SETTINGS_ICON }, run: () => { try { window.__KB_OPEN__({ view: 'project', projectId: id, projectTab: 'details' }) } catch (e) { /* the page is not there */ } } }]
+      }
 
       // ── the seam the core bundle reads ───────────────────────────────────────────────────────────────────
       const api = {
@@ -438,6 +539,7 @@ body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-la
         detailsExtras: (opts) => h(Extras, {
           part: opts && typeof opts.part === 'string' ? opts.part : null,
           path: opts && typeof opts.path === 'string' ? opts.path : null,
+          workspaceId: opts && typeof opts.workspaceId === 'string' ? opts.workspaceId : null,
         }),
       }
 
@@ -463,8 +565,30 @@ body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-la
           for (const slot of ['conversation.hero.workspace.directoryFlow', 'sidebar.workspaces.directoryFlow']) {
             safe(NAME + ': directory flow ' + slot, () => ctx.slots.inject(slot, () => ctx.slots.register({ name: slot, priority: -1 }, Flow)))
           }
+          // The workspace list (suggestions, the workspace just created). Optional: without it there are no suggestions and the
+          // name and context are not applied, the workspace is still created.
+          try {
+            ctx.inject(['workspaces'], (scope) => scope.effect(() => {
+              wsRef = scope.workspaces
+              return () => { if (wsRef === scope.workspaces) wsRef = null }
+            }, NAME + ': workspace list'))
+          } catch (e) { /* an engine without the service */ }
+          // « Settings » in the « … » menu of a workspace: its page, Details tab (the page of the core bundle, opened by its public door).
+          try {
+            ctx.inject(['slots', 'contextMenus'], (scope) => scope.effect(() => {
+              const menus = scope.contextMenus
+              if (menus === null || menus === undefined || typeof menus.register !== 'function') return undefined
+              let icon = null
+              try { icon = scope.slots.inject('contextMenu.icon', () => scope.slots.register({ name: 'contextMenu.icon', key: SETTINGS_ICON }, SettingsIcon)) } catch (e) { /* the row shows without its icon */ }
+              const off = menus.register({ id: 'kybernos.workspace.settings', target: 'workspace', order: 240, resolve: settingsRows })
+              return () => {
+                try { if (typeof off === 'function') off() } catch (e) { /* gone */ }
+                try { if (typeof icon === 'function') icon() } catch (e) { /* gone */ }
+              }
+            }, NAME + ': settings in the workspace menu'))
+          } catch (e) { /* an engine without the menu service: the page stays reachable from Projects */ }
         },
-        __test: { S, L, CSS, validName, homeOf, showPath, isPrivate, under, NAME_MAX, store, choose, settle, api, reasonText },
+        __test: { S, L, CSS, validName, homeOf, showPath, isPrivate, under, NAME_MAX, store, choose, settle, api, reasonText, settingsRows, applyMeta, setWs: (w) => { wsRef = w } },
       }
     } catch (e) {
       console.warn('[' + NAME + '] disabled:', e)

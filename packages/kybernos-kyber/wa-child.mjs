@@ -11,7 +11,7 @@
 import { chmodSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import { mapText } from './wa-map.mjs'
+import { mapReaction, mapText } from './wa-map.mjs'
 
 const [runtime, authDir] = process.argv.slice(2)
 const tell = (m) => { try { if (typeof process.send === 'function') process.send(m) } catch (e) { /* the parent is gone */ } }
@@ -29,6 +29,9 @@ mkdirSync(authDir, { recursive: true, mode: 0o700 })
 try { chmodSync(authDir, 0o700) } catch (e) { /* not fatal */ }
 
 let sock = null
+// The person's last messages, in memory only: a reply or a reaction of Kaby points at one of them (WhatsApp needs the message itself, not only its id).
+const recent = new Map()
+const keep = (m) => { recent.set(m.key.id, m); if (recent.size > 40) recent.delete(recent.keys().next().value) }
 let stopping = false
 let retry = 2000
 
@@ -67,7 +70,9 @@ async function open () {
     if (type !== 'notify') return
     for (const m of Array.isArray(messages) ? messages : []) {
       const kept = mapText(m, B.normalizeMessageContent)
-      if (kept !== null) tell({ t: 'text', ...kept })
+      if (kept !== null) { keep(m); tell({ t: 'text', ...kept }); continue }
+      const reaction = mapReaction(m, B.normalizeMessageContent)
+      if (reaction !== null) tell({ t: 'reaction', ...reaction })
     }
   })
 }
@@ -75,8 +80,14 @@ async function open () {
 process.on('message', async (m) => {
   if (m === null || typeof m !== 'object' || sock === null) return
   try {
-    if (m.t === 'send' && typeof m.to === 'string' && typeof m.text === 'string') await sock.sendMessage(m.to, { text: m.text })
-    else if (m.t === 'typing' && typeof m.to === 'string') await sock.sendPresenceUpdate('composing', m.to)
+    if (m.t === 'send' && typeof m.to === 'string' && typeof m.text === 'string') {
+      const quoted = typeof m.replyTo === 'string' ? recent.get(m.replyTo) : undefined
+      const sent = await sock.sendMessage(m.to, { text: m.text }, quoted !== undefined ? { quoted } : undefined)
+      if (typeof sent?.key?.id === 'string') tell({ t: 'sent', id: sent.key.id, text: m.text })
+    } else if (m.t === 'react' && typeof m.to === 'string' && typeof m.id === 'string' && typeof m.emoji === 'string' && recent.has(m.id)) {
+      await sock.sendMessage(m.to, { react: { text: m.emoji, key: recent.get(m.id).key } })
+    }
+    if (m.t === 'typing' && typeof m.to === 'string') await sock.sendPresenceUpdate('composing', m.to)
     else if (m.t === 'logout') { stopping = true; await sock.logout() }
   } catch (e) { /* a refused send is not fatal; the parent does not wait for it */ }
 })

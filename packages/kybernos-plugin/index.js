@@ -16,6 +16,7 @@ import { applyWorkflow, cleanStages, cleanWorkflowList, readWorkflowList } from 
 import { readRolePromptBlock } from './kyber-role-prompt.mjs'
 import { planTrash, moveToTrash } from './kyber-trash.mjs'
 import { createWorkspaceInstructions } from './workspace-instructions.mjs'
+import { createWorkspaceContext } from './workspace-context.mjs'
 import { TEAMS_CHUNK_NAME, TEAMS_CHUNK_ORDER, createAgentTeamsPrompt } from './agent-teams-prompt.mjs'
 import { workspaceHealthRows, requestedWorkspaceId } from './workspace-health.mjs'
 import { SHELF_PUBLIC_BASE, createShelf, shelfVideoAnswer } from './templates-shelf.mjs'
@@ -12369,6 +12370,27 @@ function boot(ctx) {
             text: (context) => { try { return wsInstructions.promptFor(context.agent.session.id) } catch (e) { return '' } }
           })
         } catch (e) { console.log('[kybernos] workspace instructions not injected: ' + String(e && e.message ? e.message : e)) }
+      })
+      // ── Context of a workspace: the folders it may work in (first = default), like a Claude project. Same store rules and seam as the instructions. ──
+      const wsContext = createWorkspaceContext({ home: dshHomeSync() })
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/workspace-context', handler: async (req, res) => {
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (req.method === 'GET') return sendJson(res, 200, wsContext.get(str(queryOf(req).get('workspaceId'))))
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'GET or POST expected' })
+        // The list lands in the system prompt of every chat of the workspace and tells the agent where to work: the write needs the signed session too.
+        if (writeRefused(req, res)) return
+        const body = await readJsonBody(req)
+        sendJson(res, 200, wsContext.set({ workspaceId: body !== null && typeof body === 'object' ? str(body.workspaceId) : null, folders: body !== null && typeof body === 'object' ? body.folders : undefined }))
+      } }), 'kybernos: route workspace-context')
+      ctx.inject(['systemPrompt'], (scope) => {
+        try {
+          scope.systemPrompt.context({
+            name: 'kybernos:workspace-context',
+            order: 151,
+            interpolate: false,
+            text: (context) => { try { return wsContext.promptFor(context.agent.session.id) } catch (e) { return '' } }
+          })
+        } catch (e) { console.log('[kybernos] workspace context not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // Several Agent Teams in one chat: the ids of the installed teams and the rule of the `kyber-selection` skill (section 6). The chat a person opened gets it;
       // a child session (a sub-agent: `header.parentSession`, as the automation gate reads it) does not, since it never spawns a team.

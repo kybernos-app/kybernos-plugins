@@ -81,7 +81,8 @@ console.log('the picker')
 {
   check('the picker searches with it, not with the name alone', SRC.includes('kbIconSearch(q2, all, o.words).slice(0, 300)') && !SRC.includes('all.filter((n) => n.indexOf(q2) >= 0)'))
   check('the words are fetched the first time the person types', SRC.includes("if (e.target.value.trim() !== '') kbLoadIconTags(); o.onQuery(e.target.value)"))
-  check('all three pickers receive them', (SRC.match(/words: iconTags/g) || []).length === 3 && (SRC.match(/const iconTags = kbUseIconTags\(\)/g) || []).length === 3)
+  // Two pickers since 2026-12-07: a project's icon is chosen in the small « Icon and color » popup of a pinned app (KbPinIconPicker), no longer in a grid of its Details tab.
+  check('both pickers receive them', (SRC.match(/words: iconTags/g) || []).length === 2 && (SRC.match(/const iconTags = kbUseIconTags\(\)/g) || []).length === 2)
   const host = readFileSync(here('./index.js'), 'utf8')
   check('the host serves tags and concepts on GET /kybernos/icon-tags, and says so when they are absent', host.includes("path: '/kybernos/icon-tags'") && /ok: iconTags !== null, tags: iconTags === null \? \{\} : iconTags, concepts: iconConcepts/.test(host))
 }

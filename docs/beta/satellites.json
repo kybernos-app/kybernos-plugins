@@ -121,6 +121,16 @@
         "lib_vendor": null
       },
       {
+        "dir": "kybernos-reactions",
+        "nom": "@local/kybernos-reactions",
+        "tier": 2,
+        "obligatoire": false,
+        "defaut": "actif",
+        "role": "emoji reactions and replies in the chat: any emoji on an answer is read by the agent as an answer to that message (one queued message), the agent reacts with the react tool; also tidies the row under the answers",
+        "poids_ko": 170,
+        "lib_vendor": null
+      },
+      {
         "dir": "kybernos-pulse",
         "nom": "@local/kybernos-pulse",
         "tier": 2,
@@ -616,6 +626,7 @@
       "@local/kybernos-search",
       "@local/kybernos-servers",
       "@local/kybernos-session-msg",
+      "@local/kybernos-reactions",
       "@local/kybernos-pulse",
       "@local/kybernos-log",
       "@local/kybernos-webapp-creator",

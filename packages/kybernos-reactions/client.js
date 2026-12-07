@@ -1,0 +1,458 @@
+// ═══════════════════════════════════════════════════════════════════════════
+// kybernos-reactions — client half.
+//
+// 1. React (`conversation.chat.assistant-actions`): a button in the row under each answer opens the full emoji picker (search, recent,
+//    categories, the whole Unicode list). The chosen emoji shows under the answer and the agent receives it as a short answer to that
+//    message (host route /kybernos-reactions/react). The same emoji again takes it off.
+// 2. The agent's reactions (`conversation.chat.user-actions`): what the agent put on the person's messages (tool `react`) shows under them.
+// 3. The reaction line (`conversation.user.text.node`, rule `kb-react`): the message the agent receives is drawn as one small line, not a bubble.
+// 4. The row, tidied (desktop only, CSS + one « … » entry): React and Reply first, then Copy, Read aloud and the person's actions, the rating
+//    as one star that opens the five, « Add an action » and « Branch » in « … », the time last and quieter. Nothing is removed: the hidden
+//    buttons are the engine's and the other bundles' own, and « … » clicks them.
+// Every registration is guarded: a slot this build lacks never calls us, a missing route leaves the chat as it was.
+window.__ModuleLoader__.load({
+  id: '@local/kybernos-reactions',
+  factory (require) {
+    try {
+      const React = require('react')
+      let ReactDOM = null
+      try { ReactDOM = require('react-dom') } catch (e) { ReactDOM = null }
+      const h = React.createElement
+
+      // ── language ───────────────────────────────────────────────────────────
+      const lang = () => { try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (document.documentElement.lang || 'en')) } catch (e) { return 'en' } }
+      const kt = (fr, en) => {
+        const l = lang()
+        if (l === 'kybernos' || l.slice(0, 2) === 'fr') return fr
+        if (l === 'en') return en
+        try { const a = window.__KB_I18N_ACTIVE__; if (a && a.dict && typeof a.dict[fr] === 'string') return a.dict[fr] } catch (e) { /* none */ }
+        return en
+      }
+      const S = {
+        react: ['Réagir', 'React'],
+        search: ['Chercher un emoji', 'Search emoji'],
+        recent: ['Récents', 'Recent'],
+        loading: ['Chargement des emojis…', 'Loading emojis…'],
+        failed: ['Les emojis n’ont pas pu se charger.', 'The emojis could not load.'],
+        none: ['Aucun emoji pour « {q} ».', 'No emoji for “{q}”.'],
+        results: ['Résultats', 'Results'],
+        you: ['Toi', 'You'],
+        agent: ['Kaby', 'Kaby'],
+        remove: ['Retirer ta réaction', 'Remove your reaction'],
+        reactedTo: ['Réaction à', 'Reaction to'],
+        more: ['Plus', 'More'],
+        addAction: ['Ajouter une action', 'Add an action'],
+        branch: ['Brancher la conversation ici', 'Branch the conversation here'],
+        notSent: ['Réaction gardée, mais Kaby ne l’a pas reçue.', 'Reaction kept, but Kaby did not get it.'],
+        g0: ['Smileys et émotions', 'Smileys & emotion'], g1: ['Personnes et corps', 'People & body'], g3: ['Animaux et nature', 'Animals & nature'],
+        g4: ['Nourriture et boissons', 'Food & drink'], g5: ['Voyages et lieux', 'Travel & places'], g6: ['Activités', 'Activities'],
+        g7: ['Objets', 'Objects'], g8: ['Symboles', 'Symbols'], g9: ['Drapeaux', 'Flags'],
+      }
+      const T = (key, p) => { const pair = S[key]; const t = pair === undefined ? key : kt(pair[0], pair[1]); return p === undefined ? t : t.replace(/\{(\w+)\}/g, (m, k) => (p[k] !== undefined ? String(p[k]) : m)) }
+      const GROUPS = [[0, '\u{1F600}'], [1, '\u{1F44B}'], [3, '\u{1F43B}'], [4, '\u{1F354}'], [5, '\u{1F697}'], [6, '\u{26BD}'], [7, '\u{1F4A1}'], [8, '\u{1F523}'], [9, '\u{1F3F3}\u{FE0F}']]
+
+      // ── host calls ─────────────────────────────────────────────────────────
+      const post = async (url, body) => {
+        const res = await fetch(url, { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        let data = null
+        try { data = await res.json() } catch (e) { data = null }
+        if (data === null || data.ok !== true) throw new Error(data !== null && data.error ? String(data.error) : 'HTTP ' + res.status)
+        return data
+      }
+      const getJson = async (url) => { const res = await fetch(url, { credentials: 'same-origin' }); if (!res.ok) throw new Error('HTTP ' + res.status); return res.json() }
+
+      // ── the emoji list (loaded once, on first open) ─────────────────────────
+      const emojiData = { list: null, names: new Map(), promise: null, failed: false }
+      const loadEmojis = () => {
+        if (emojiData.list !== null) return Promise.resolve(emojiData.list)
+        if (emojiData.promise !== null) return emojiData.promise
+        emojiData.promise = getJson('/kybernos-reactions/emojis').then((d) => {
+          const list = Array.isArray(d) ? d.filter((x) => Array.isArray(x) && typeof x[0] === 'string') : []
+          emojiData.list = list
+          for (const x of list) emojiData.names.set(x[0], String(x[2] || ''))
+          return list
+        }).catch((e) => { emojiData.failed = true; emojiData.promise = null; throw e })
+        return emojiData.promise
+      }
+      const RECENT_KEY = 'kb-reactions-recent'
+      const recentOf = () => { try { const r = JSON.parse(localStorage.getItem(RECENT_KEY) || 'null'); if (Array.isArray(r) && r.length > 0) return r.filter((x) => typeof x === 'string').slice(0, 16) } catch (e) { /* none */ } return [[0x1F44D], [0x2764, 0xFE0F], [0x1F602], [0x1F389], [0x1F440], [0x1F64F], [0x2705], [0x1F914]].map((c) => String.fromCodePoint(...c)) }
+      const pushRecent = (em) => { try { localStorage.setItem(RECENT_KEY, JSON.stringify([em, ...recentOf().filter((x) => x !== em)].slice(0, 16))) } catch (e) { /* private mode */ } }
+      const norm = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      /** Search on the French name, the keywords and, in English, the first word of the name: pure, tested. */
+      const searchEmojis = (list, q) => { const v = norm(q).trim(); if (v === '') return []; return list.filter((x) => norm(x[2] + ' ' + (x[3] || '')).includes(v)).slice(0, 200) }
+
+      // ── reactions of each chat, shared by every button and chip of that chat ──
+      const stores = new Map()
+      const storeOf = (sessionId) => {
+        const sid = String(sessionId || '')
+        let s = stores.get(sid)
+        if (s === undefined) {
+          s = { sid, rows: [], listeners: new Set(), users: new Map(), timer: null, busy: false }
+          stores.set(sid, s)
+        }
+        return s
+      }
+      const tell = (s) => { for (const fn of Array.from(s.listeners)) { try { fn() } catch (e) { /* one bad listener */ } } }
+      const refresh = async (s) => {
+        if (s.sid === '' || s.busy === true) return
+        s.busy = true
+        try {
+          const d = await getJson('/kybernos-reactions/list?sessionId=' + encodeURIComponent(s.sid))
+          s.rows = Array.isArray(d.reactions) ? d.reactions : []
+          await bindAgentReactions(s)
+          tell(s)
+        } catch (e) { /* route missing: nothing shows */ } finally { s.busy = false }
+      }
+      const subscribe = (s, fn) => {
+        s.listeners.add(fn)
+        if (s.listeners.size === 1) {
+          refresh(s)
+          s.timer = setInterval(() => { if (typeof document === 'undefined' || document.visibilityState !== 'hidden') refresh(s) }, 5000)
+        }
+        return () => { s.listeners.delete(fn); if (s.listeners.size === 0 && s.timer !== null) { clearInterval(s.timer); s.timer = null } }
+      }
+      const useRows = (sessionId) => {
+        const s = storeOf(sessionId)
+        const [, force] = React.useState(0)
+        React.useEffect(() => subscribe(s, () => force((n) => n + 1)), [s])
+        return s
+      }
+
+      // ── text of a message, as seen ──────────────────────────────────────────
+      const ACTIONS = '[data-clock],[data-kb^="reactions"],.kbrx-chips'
+      const textOf = (el) => {
+        try { const c = el.cloneNode(true); for (const x of Array.from(c.querySelectorAll(ACTIONS))) x.remove(); return String(c.innerText || c.textContent || '').replace(/ /g, ' ').trim() } catch (e) { return '' }
+      }
+      /** The answer a row under it belongs to: the steps of the same turn before the tail. */
+      const answerText = (tailRow) => {
+        const out = []
+        try {
+          const tour = tailRow.getAttribute('data-chat-turn')
+          for (let n = tailRow.previousElementSibling; n !== null && n.getAttribute('data-chat-turn') === tour; n = n.previousElementSibling) {
+            if (n.getAttribute('data-chat-flow-kind') === 'assistant-step') { const t = textOf(n); if (t !== '') { out.unshift(t); break } }
+          }
+        } catch (e) { /* nothing */ }
+        return out.join('\n')
+      }
+
+      /**
+       * Pure: which of the person's messages an agent reaction goes on. `messages` = `{ messageId, text }` in chat order. With a quote, the
+       * latest message holding those words; else the latest message. Mirrors `targetFor` of reactions.mjs (tested on both sides).
+       */
+      const targetFor = (quote, messages) => {
+        const list = (Array.isArray(messages) ? messages : []).filter((m) => m && typeof m.messageId === 'string' && m.messageId !== '')
+        if (list.length === 0) return ''
+        const n = (t) => norm(t).replace(/\s+/g, ' ').trim()
+        const q = n(quote)
+        if (q !== '') for (let i = list.length - 1; i >= 0; i--) if (n(list[i].text).includes(q)) return list[i].messageId
+        return list[list.length - 1].messageId
+      }
+      const bindAgentReactions = async (s) => {
+        const loose = s.rows.filter((r) => r.by === 'agent' && (r.messageId === '' || r.messageId === undefined))
+        if (loose.length === 0) return
+        const mine = Array.from(s.users.entries())
+          .filter(([, el]) => el.isConnected && el.querySelector('[data-kb="reactions-line"]') === null)
+          .sort((a, b) => (a[1].compareDocumentPosition(b[1]) & 4 ? -1 : 1))
+          .map(([messageId, el]) => ({ messageId, text: textOf(el) }))
+        if (mine.length === 0) return
+        for (const r of loose) {
+          const target = targetFor(r.quote || '', mine)
+          if (target === '') continue
+          r.messageId = target
+          try { await post('/kybernos-reactions/bind', { sessionId: s.sid, id: r.id, messageId: target }) } catch (e) { /* kept locally */ }
+        }
+      }
+
+      // ── a small container of ours, appended at the end of a block React owns (never inside its children) ──
+      const useAnchor = (ref, selector, cls) => {
+        const [box, setBox] = React.useState(null)
+        React.useEffect(() => {
+          const el = ref.current
+          const host = el !== null && typeof el.closest === 'function' ? el.closest(selector) : null
+          if (host === null) return undefined
+          const d = document.createElement('div')
+          d.className = 'kbrx-chips ' + cls
+          host.appendChild(d)
+          setBox(d)
+          return () => { try { d.remove() } catch (e) { /* gone */ } }
+        }, [])
+        return box
+      }
+      const portal = (node, box) => (box !== null && ReactDOM !== null && typeof ReactDOM.createPortal === 'function' ? ReactDOM.createPortal(node, box) : null)
+
+      /** Pure: the chips of one message, grouped by emoji: `[{ emoji, count, mine, byAgent }]` in first-seen order. */
+      const groupChips = (rows, messageId) => {
+        const out = []
+        for (const r of rows) {
+          if (r.messageId !== messageId) continue
+          let g = out.find((x) => x.emoji === r.emoji)
+          if (g === undefined) { g = { emoji: r.emoji, count: 0, mine: false, byAgent: false }; out.push(g) }
+          g.count += 1
+          if (r.by === 'person') g.mine = true
+          if (r.by === 'agent') g.byAgent = true
+        }
+        return out
+      }
+      const Chips = ({ groups, onToggle }) => (groups.length === 0 ? null : h('div', { className: 'kbrx-row', 'data-kb': 'reactions-chips' },
+        groups.map((g) => h('button', {
+          key: g.emoji, type: 'button', className: 'kbrx-chip' + (g.mine ? ' mine' : ''), disabled: !g.mine || onToggle === null,
+          title: g.mine ? T('remove') : T('agent'), 'aria-label': g.emoji + ' ' + (g.mine ? T('you') : T('agent')),
+          onClick: g.mine && onToggle !== null ? () => onToggle(g.emoji) : undefined,
+        }, h('span', { className: 'kbrx-em' }, g.emoji), g.byAgent && !g.mine ? h('small', null, T('agent')) : (g.count > 1 ? h('small', null, String(g.count)) : null)))))
+
+      // ── the picker ─────────────────────────────────────────────────────────
+      const Picker = ({ anchor, onPick, onClose }) => {
+        const [list, setList] = React.useState(emojiData.list)
+        const [q, setQ] = React.useState('')
+        const [hint, setHint] = React.useState('')
+        const [failed, setFailed] = React.useState(false)
+        const body = React.useRef(null)
+        const input = React.useRef(null)
+        const root = React.useRef(null)
+        React.useEffect(() => { if (list === null) loadEmojis().then(setList).catch(() => setFailed(true)); setTimeout(() => { try { input.current.focus() } catch (e) { /* gone */ } }, 0) }, [])
+        React.useEffect(() => {
+          const away = (ev) => { if (root.current !== null && !root.current.contains(ev.target) && !(anchor && anchor.contains(ev.target))) onClose() }
+          const esc = (ev) => { if (ev.key === 'Escape') onClose() }
+          document.addEventListener('pointerdown', away, true)
+          document.addEventListener('keydown', esc, true)
+          return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', esc, true) }
+        }, [])
+        const r = anchor !== null && typeof anchor.getBoundingClientRect === 'function' ? anchor.getBoundingClientRect() : { left: 16, top: 400, bottom: 420 }
+        const W = Math.min(360, window.innerWidth - 16)
+        const H = Math.min(440, window.innerHeight - 24)
+        const left = Math.max(8, Math.min(r.left, window.innerWidth - W - 8))
+        const above = r.top - H - 8 >= 8
+        const style = { left: left + 'px', width: W + 'px', height: H + 'px', top: (above ? r.top - H - 8 : Math.min(r.bottom + 8, window.innerHeight - H - 8)) + 'px' }
+        const grid = (items) => h('div', { className: 'kbrx-grid' }, items.map((x) => h('button', {
+          key: x[0], type: 'button', className: 'kbrx-cell', 'data-e': x[0], title: x[2] || x[0], 'aria-label': x[2] || x[0],
+          onMouseEnter: () => setHint(x[0] + '  ' + (x[2] || '')), onFocus: () => setHint(x[0] + '  ' + (x[2] || '')),
+          onClick: () => onPick(x[0], x[2] || ''),
+        }, x[0])))
+        let content
+        if (failed) content = h('p', { className: 'kbrx-empty' }, T('failed'))
+        else if (list === null) content = h('p', { className: 'kbrx-empty' }, T('loading'))
+        else if (q.trim() !== '') {
+          const hits = searchEmojis(list, q)
+          content = hits.length === 0 ? h('p', { className: 'kbrx-empty' }, T('none', { q: q.trim() })) : [h('h4', { key: 'h' }, T('results')), h('div', { key: 'g' }, grid(hits))]
+        } else {
+          content = [h('h4', { key: 'rh', 'data-g': 'r' }, T('recent')), h('div', { key: 'rg' }, grid(recentOf().map((e) => [e, -1, emojiData.names.get(e) || e])))]
+          for (const [g] of GROUPS) {
+            content.push(h('h4', { key: 'h' + g, 'data-g': String(g) }, T('g' + g)))
+            content.push(h('div', { key: 'g' + g }, grid(list.filter((x) => x[1] === g))))
+          }
+        }
+        const jump = (g) => { setQ(''); setTimeout(() => { const el = body.current !== null ? body.current.querySelector('h4[data-g="' + g + '"]') : null; if (el !== null) body.current.scrollTop = el.offsetTop - body.current.offsetTop }, 0) }
+        return h('div', { ref: root, className: 'kbrx-pick', role: 'dialog', 'aria-label': T('react'), 'data-kb': 'reactions-picker', style },
+          h('label', { className: 'kbrx-search' },
+            h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, 'aria-hidden': 'true' }, h('circle', { cx: 11, cy: 11, r: 7 }), h('path', { d: 'm20 20-4-4' })),
+            h('input', { ref: input, value: q, placeholder: T('search'), 'aria-label': T('search'), autoComplete: 'off', onChange: (e) => setQ(e.target.value) })),
+          h('div', { ref: body, className: 'kbrx-body' }, content),
+          h('div', { className: 'kbrx-hint' }, hint),
+          h('nav', { className: 'kbrx-tabs' }, GROUPS.map(([g, icon]) => h('button', { key: g, type: 'button', title: T('g' + g), 'aria-label': T('g' + g), onClick: () => jump(g) }, icon))))
+      }
+
+      const ICON_REACT = [h('circle', { key: 1, cx: 11, cy: 13, r: 8 }), h('path', { key: 2, d: 'M8 15c1.6 1.8 4.4 1.8 6 0M8.5 11h.01M13.5 11h.01M19 2v5M16.5 4.5h5' })]
+      const svg = (paths, size = 18) => h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, paths)
+
+      // ── 1. React, under an answer ───────────────────────────────────────────
+      const ReactButton = (props) => {
+        const p = props || {}
+        const sid = String(p.sessionId || '')
+        const mid = String(p.messageId || '')
+        const s = useRows(sid)
+        const btn = React.useRef(null)
+        const [open, setOpen] = React.useState(false)
+        const [note, setNote] = React.useState('')
+        const box = useAnchor(btn, '[data-turn-tail]', 'kbrx-under-answer')
+        if (sid === '' || mid === '') return null
+        const send = async (emoji, label) => {
+          setOpen(false)
+          pushRecent(emoji)
+          const tail = btn.current !== null ? btn.current.closest('[data-chat-flow-kind="turn-tail"]') : null
+          const excerpt = tail !== null ? answerText(tail) : ''
+          const before = s.rows
+          const existing = s.rows.find((r) => r.by === 'person' && r.messageId === mid && r.emoji === emoji)
+          s.rows = existing !== undefined ? s.rows.filter((r) => r !== existing) : s.rows.concat([{ id: 'local', by: 'person', emoji, messageId: mid }])
+          tell(s)
+          try {
+            const d = await post('/kybernos-reactions/react', { sessionId: sid, messageId: mid, emoji, name: label || emojiData.names.get(emoji) || '', excerpt })
+            setNote(d.removed !== true && d.delivered === false ? T('notSent') : '')
+            refresh(s)
+          } catch (e) { s.rows = before; tell(s); setNote(String(e.message || e)) }
+        }
+        return h(React.Fragment, null,
+          h('button', { ref: btn, type: 'button', className: 'kbrx-btn', 'data-kb': 'reactions-react', title: T('react'), 'aria-label': T('react'), 'aria-expanded': open ? 'true' : 'false', 'data-action-ongoing': open ? '1' : undefined, onClick: () => setOpen(!open) }, svg(ICON_REACT)),
+          open && ReactDOM !== null ? ReactDOM.createPortal(h(Picker, { anchor: btn.current, onPick: send, onClose: () => setOpen(false) }), document.body) : null,
+          portal(h(React.Fragment, null, h(Chips, { groups: groupChips(s.rows, mid), onToggle: (em) => send(em, '') }), note !== '' ? h('span', { className: 'kbrx-note' }, note) : null), box))
+      }
+
+      // ── 2. The agent's reactions, under the person's messages ───────────────
+      const UserChips = (props) => {
+        const p = props || {}
+        const sid = String(p.sessionId || '')
+        const mid = String(p.messageId || '')
+        const s = useRows(sid)
+        const probe = React.useRef(null)
+        const box = useAnchor(probe, '[data-chat-flow-kind="user"]', 'kbrx-under-mine')
+        React.useEffect(() => {
+          const row = probe.current !== null ? probe.current.closest('[data-chat-flow-kind="user"]') : null
+          if (row === null || mid === '') return undefined
+          s.users.set(mid, row)
+          return () => { if (s.users.get(mid) === row) s.users.delete(mid) }
+        }, [mid])
+        if (sid === '' || mid === '') return null
+        return h(React.Fragment, null, h('span', { ref: probe, className: 'kbrx-probe', 'data-kb': 'reactions-probe', 'aria-hidden': 'true' }),
+          portal(h(Chips, { groups: groupChips(s.rows.filter((r) => r.by === 'agent'), mid), onToggle: null }), box))
+      }
+
+      // ── 3. The reaction line (the message the agent received) ───────────────
+      const MARKER_RE = /^\[\[kb-react\s+([^\]]*)\]\]\s*\n?/
+      const parseReaction = (text) => {
+        const m = MARKER_RE.exec(String(text || ''))
+        if (m === null) return null
+        const a = {}
+        for (const part of m[1].matchAll(/([a-z-]+)="([^"]*)"/g)) a[part[1]] = part[2]
+        const q = /« ([\s\S]*?) »/.exec(String(text).slice(m[0].length))
+        return { emoji: a.emoji || '', name: a.name || '', messageId: a.msg || '', excerpt: q === null ? '' : q[1] }
+      }
+      const reactionRule = {
+        id: 'kb-react',
+        order: 1,
+        match (text, from) {
+          if (from !== 0) return undefined
+          const data = parseReaction(text)
+          if (data === null || data.emoji === '') return undefined
+          return { id: 'kb-react', start: 0, end: String(text).length, data }
+        },
+      }
+      const ReactionLine = (props) => {
+        const node = props && props.node ? props.node : null
+        const d = node && node.data && typeof node.data === 'object' ? node.data : {}
+        const ex = String(d.excerpt || '')
+        return h('span', { className: 'kbrx-line', 'data-kb': 'reactions-line', title: d.name || '' },
+          h('span', { className: 'kbrx-em' }, String(d.emoji || '')),
+          h('span', { className: 'kbrx-line-txt' }, T('reactedTo') + (ex !== '' ? ' « ' + (ex.length > 90 ? ex.slice(0, 90) + '…' : ex) + ' »' : '')))
+      }
+
+      // ── 4. « … »: the row's rarer actions, still there ──────────────────────
+      const BRANCH = ':scope > button:not(:first-child):not([data-kb])'
+      const MoreMenu = () => {
+        const btn = React.useRef(null)
+        const [open, setOpen] = React.useState(false)
+        const [items, setItems] = React.useState([])
+        const row = () => (btn.current !== null ? btn.current.closest('[data-clock="end"]') : null)
+        const scan = () => {
+          const r = row()
+          if (r === null) return []
+          const out = []
+          const add = r.querySelector('.kbsl-abtn-add')
+          if (add !== null) out.push({ key: 'add', label: T('addAction'), el: add })
+          const branch = r.querySelector(BRANCH)
+          if (branch !== null && branch.getAttribute('aria-disabled') !== 'true') out.push({ key: 'branch', label: T('branch'), el: branch })
+          return out
+        }
+        React.useEffect(() => {
+          if (!open) return undefined
+          const away = (ev) => { if (btn.current !== null && !btn.current.parentElement.contains(ev.target)) setOpen(false) }
+          document.addEventListener('pointerdown', away, true)
+          return () => document.removeEventListener('pointerdown', away, true)
+        }, [open])
+        return h('span', { className: 'kbrx-more', 'data-kb': 'reactions-more' },
+          h('button', { ref: btn, type: 'button', className: 'kbrx-btn', title: T('more'), 'aria-label': T('more'), 'aria-expanded': open ? 'true' : 'false', 'data-action-ongoing': open ? '1' : undefined, onClick: () => { setItems(scan()); setOpen(!open) } },
+            h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true' }, h('circle', { cx: 5, cy: 12, r: 1.5 }), h('circle', { cx: 12, cy: 12, r: 1.5 }), h('circle', { cx: 19, cy: 12, r: 1.5 }))),
+          open && items.length > 0 ? h('div', { className: 'kbrx-menu', role: 'menu' }, items.map((it) => h('button', { key: it.key, type: 'button', role: 'menuitem', onClick: () => { setOpen(false); try { it.el.click() } catch (e) { /* gone */ } } }, it.label))) : null)
+      }
+
+      // ── styles ─────────────────────────────────────────────────────────────
+      const DESK = 'html:not([data-kb-msg-actions="tap"]) [data-clock="end"]'
+      const CSS = [
+        '.kbrx-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:5px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary,#8a8a93);cursor:pointer}',
+        '.kbrx-btn:hover,.kbrx-btn:focus-visible,.kbrx-btn[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));color:var(--dsw-alias-label-primary,inherit);outline:none}',
+        '.kbrx-chips:empty{display:none}',
+        '.kbrx-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}',
+        '.kbrx-under-mine .kbrx-row{justify-content:flex-end}',
+        '.kbrx-chip{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:2px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:999px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:14px;cursor:default}',
+        '.kbrx-chip.mine{cursor:pointer;border-color:var(--dsw-alias-brand-primary,#e5322d)}',
+        '.kbrx-chip small{font-size:12px;color:var(--dsw-alias-label-tertiary,#8a8a93)}',
+        '.kbrx-em{font-size:16px;line-height:1}',
+        '.kbrx-note{display:block;margin-top:4px;font-size:12px;color:var(--dsw-alias-label-tertiary,#8a8a93)}',
+        '.kbrx-probe{display:none}',
+        '.kbrx-pick{position:fixed;z-index:1200;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:14px;background:var(--dsw-alias-bg-layer-1,#1c1c1f);color:var(--dsw-alias-label-primary,inherit);box-shadow:0 14px 40px rgba(0,0,0,.35)}',
+        '.kbrx-search{display:flex;align-items:center;gap:8px;margin:10px;padding:0 10px;border:1px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));border-radius:10px;color:var(--dsw-alias-label-tertiary,#8a8a93)}',
+        '.kbrx-search:focus-within{border-color:var(--dsw-alias-brand-primary,#3b82f6)}',
+        '.kbrx-search input{flex:1;min-width:0;border:0;outline:none;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:15px;padding:8px 0}',
+        '.kbrx-body{flex:1;overflow-y:auto;padding:0 8px 8px;overscroll-behavior:contain}',
+        '.kbrx-body h4{position:sticky;top:0;z-index:1;margin:0;padding:6px 6px 4px;font-size:13px;font-weight:500;color:var(--dsw-alias-label-secondary,#a1a1aa);background:var(--dsw-alias-bg-layer-1,#1c1c1f)}',
+        '.kbrx-grid{display:grid;grid-template-columns:repeat(8,minmax(0,1fr))}',
+        '.kbrx-cell{height:40px;padding:0;border:0;border-radius:8px;background:transparent;font-size:24px;line-height:1;cursor:pointer}',
+        '.kbrx-cell:hover,.kbrx-cell:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));outline:none}',
+        '.kbrx-empty{padding:16px 8px;font-size:13px;color:var(--dsw-alias-label-tertiary,#8a8a93)}',
+        '.kbrx-hint{min-height:22px;padding:2px 12px;font-size:12px;color:var(--dsw-alias-label-tertiary,#8a8a93);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.kbrx-tabs{display:flex;border-top:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));padding:4px 6px}',
+        '.kbrx-tabs button{flex:1;height:36px;border:0;border-radius:8px;background:transparent;font-size:17px;cursor:pointer;filter:grayscale(1);opacity:.75}',
+        '.kbrx-tabs button:hover,.kbrx-tabs button:focus-visible{filter:none;opacity:1;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));outline:none}',
+        '.kbrx-line{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-secondary,#a1a1aa)}',
+        '.kbrx-line-txt{overflow:hidden;text-overflow:ellipsis}',
+        '.kbrx-more{position:relative;display:inline-flex}',
+        '.kbrx-menu{position:absolute;bottom:34px;left:0;z-index:30;display:flex;flex-direction:column;min-width:220px;padding:4px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:10px;background:var(--dsw-alias-bg-layer-1,#1c1c1f);box-shadow:0 8px 24px rgba(0,0,0,.25)}',
+        '.kbrx-menu button{padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}',
+        '.kbrx-menu button:hover,.kbrx-menu button:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));outline:none}',
+        // The tidied row, on a computer only (the phone's tap row keeps its own order and sizes).
+        DESK + ' [data-kb="reactions-react"]{order:-3}',
+        DESK + ' [data-kb="msg-cite"]{order:-2}',
+        DESK + ' > button:first-child{order:-1}',
+        DESK + ' .kbq-rating{order:5;margin:0;padding:0;border:0;background:transparent}',
+        DESK + ' [data-kb="reactions-more"]{order:6}',
+        DESK + ' > span:last-child{order:9;margin-left:auto;opacity:.6}',
+        DESK + ' .kbq-rating-question{display:none}',
+        DESK + ' .kbq-rating:not(:hover):not(:focus-within) .kbq-rating-etoile:not(:first-child){display:none}',
+        DESK + ' .kbsl-awrap:has(> .kbsl-abtn-add){display:none}',
+        DESK + ' > button:not(:first-child):not([data-kb]){display:none}',
+        'html[data-kb-msg-actions="tap"] [data-kb="reactions-more"]{display:none}',
+      ].join('\n')
+
+      function apply (ctx) {
+        ctx.effect(() => {
+          if (typeof document === 'undefined' || document.head === null) return undefined
+          const el = document.createElement('style')
+          el.setAttribute('data-plugin', '@local/kybernos-reactions')
+          el.textContent = CSS
+          document.head.appendChild(el)
+          return () => { try { el.remove() } catch (e) { /* gone */ } }
+        }, 'kybernos-reactions: styles')
+        const withSession = (sessionId) => ({ sessionId })
+        try {
+          ctx.effect(() => ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register(
+            { name: 'conversation.chat.assistant-actions', id: 'kybernos-reactions-react', order: 1, label: 'React', inject: withSession }, ReactButton)), 'kybernos-reactions: react under an answer')
+          ctx.effect(() => ctx.slots.inject('conversation.chat.assistant-actions', () => ctx.slots.register(
+            { name: 'conversation.chat.assistant-actions', id: 'kybernos-reactions-more', order: 90, label: 'More' }, MoreMenu)), 'kybernos-reactions: more menu')
+        } catch (e) { /* no action row: nothing to add */ }
+        try {
+          ctx.effect(() => ctx.slots.inject('conversation.chat.user-actions', () => ctx.slots.register(
+            { name: 'conversation.chat.user-actions', id: 'kybernos-reactions-mine', order: 1, label: 'Reactions', inject: withSession }, UserChips)), 'kybernos-reactions: agent reactions under the person\'s messages')
+        } catch (e) { /* no user row */ }
+        try {
+          const registerRule = (c) => {
+            try {
+              const ui = c !== null && c !== undefined && typeof c.get === 'function' ? c.get('uiConversation') : null
+              if (ui && ui.userText && typeof ui.userText.register === 'function') ctx.effect(() => ui.userText.register(reactionRule), 'kybernos-reactions: user-text rule kb-react')
+            } catch (e) { /* plain rendering */ }
+          }
+          let direct = null
+          try { direct = typeof ctx.get === 'function' ? ctx.get('uiConversation') : null } catch (e) { direct = null }
+          if (direct !== null && direct !== undefined) registerRule(ctx)
+          else if (typeof ctx.inject === 'function') ctx.inject(['uiConversation'], registerRule)
+          ctx.effect(() => ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register(
+            { name: 'conversation.user.text.node', key: 'kb-react', priority: 200 }, ReactionLine)), 'kybernos-reactions: reaction line')
+        } catch (e) { /* plain rendering */ }
+      }
+
+      const plugin = { name: 'kybernos-reactions', inject: ['slots'], apply }
+      plugin.__test = { S, T, CSS, GROUPS, parseReaction, reactionRule, targetFor, groupChips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, Picker }
+      return plugin
+    } catch (e) {
+      try { console.error('[kybernos-reactions] client disabled:', e) } catch (e2) { /* console gone */ }
+      return { name: 'kybernos-reactions', inject: [], apply: () => {} }
+    }
+  },
+})

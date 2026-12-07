@@ -38,6 +38,10 @@
       "nom": "@local/kybernos-session-msg"
     },
     {
+      "dir": "kybernos-reactions",
+      "nom": "@local/kybernos-reactions"
+    },
+    {
       "dir": "kybernos-sessions",
       "nom": "@local/kybernos-sessions"
     },

@@ -8,7 +8,7 @@
 //
 // What it proves:
 //   1. the host route answers one row per registered workspace — { workspaceId, path, exists };
-//   2. the page's banner appears exactly when that route reports at least one missing folder;
+//   2. the page has no page-wide banner: a gone folder is repaired in the Contexte of its workspace;
 //   3. every card of a gone folder wears the badge, and no card of a live folder does;
 //   4. the « Link a folder… » control is offered (not pressed: it opens the native picker).
 // Exit 0 / 1 (a check failed) / 3 (inconclusive: no Chrome, GUI down, 401).
@@ -45,17 +45,12 @@ try {
   if (noneGone) skip('a registered workspace whose folder is gone is reported as such', 'every registered folder exists in this instance')
   else check('a registered workspace whose folder is gone is reported as such', true)
 
-  // 2. The page: the banner shows exactly when the host reported a missing folder.
+  // 2. The page: no banner any more (2026-12-07). A gone folder is shown by its card's badge and repaired in the Contexte of its workspace (« Relier… »), never by
+  // creating a second workspace from a page-wide banner.
   const opened = await clickText(page, 'Workspaces')
   check('the Workspaces page opens', opened === true)
-  await waitFor(page, `document.querySelector('[data-kb="workspaces-missing"]') !== null`, gone.length > 0 ? 8000 : 3000)
-  const banner = await val(page, `(() => { const e = document.querySelector('[data-kb="workspaces-missing"]'); return e === null ? null : { text: (e.innerText || '').trim(), relink: e.querySelector('[data-kb="workspaces-relink"]') !== null } })()`)
-  if (gone.length > 0) {
-    check('the banner says how many folders are gone', banner !== null && banner.text.indexOf(String(gone.length)) === 0, banner === null ? 'absent' : banner.text)
-    check('the banner offers « Link a folder… »', banner !== null && banner.relink === true, banner === null ? 'absent' : banner.relink)
-  } else {
-    check('no banner when every folder is there', banner === null, banner === null ? undefined : banner.text)
-  }
+  await waitFor(page, `document.querySelector('[data-kb="project-card"], [data-kb="project-row"]') !== null`, 8000)
+  check('no page-wide « missing folders » banner', await val(page, `document.querySelector('[data-kb="workspaces-missing"]') === null`) === true)
 
   // 3. Badges: on the cards of gone folders, on none of the live ones. The page may hold fewer
   // workspaces than the registry (the shell hides the dedicated automations one), so the exact

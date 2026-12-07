@@ -919,6 +919,51 @@
       }
     },
     {
+      "id": "kybernos-reactions",
+      "nom": "@local/kybernos-reactions",
+      "titre": "Reactions",
+      "glyphe": "smile",
+      "famille": "base",
+      "palier": "core",
+      "version": "0.1.0",
+      "socle": false,
+      "defaut": "actif",
+      "poids_ko": 170,
+      "promesse": {
+        "fr": "Réagis aux réponses avec n’importe quel emoji, comme sur une messagerie : l’agent le lit comme ta réponse à ce message, et peut réagir aussi.",
+        "en": "React to answers with any emoji, as in a messaging app: the agent reads it as your answer to that message, and can react too."
+      },
+      "aide": {
+        "what": {
+          "fr": "Réagis aux réponses de Kaby avec n’importe quel emoji, comme sur une messagerie. Kaby lit ta réaction comme ta réponse au message visé : un drapeau sous une question de langue choisit cette langue.",
+          "en": "React to Kaby's answers with any emoji, as in a messaging app. Kaby reads your reaction as your answer to that message: a flag under a language question picks that language."
+        },
+        "steps": [
+          {
+            "fr": "Sous une réponse de Kaby, clique sur le bouton Réagir, cherche un emoji ou choisis-le dans les catégories.",
+            "en": "Under one of Kaby's answers, click React, then search for an emoji or pick one in the categories."
+          },
+          {
+            "fr": "La réaction s’affiche sous la réponse et Kaby la reçoit. Clique de nouveau dessus pour la retirer.",
+            "en": "The reaction shows under the answer and Kaby receives it. Click it again to take it off."
+          },
+          {
+            "fr": "Pour répondre à un message précis, clique sur Répondre : il s’affiche en citation dans ta saisie.",
+            "en": "To answer one message in particular, click Reply: it goes into your message as a quote."
+          }
+        ],
+        "where": {
+          "fr": "Dans un chat, sous chaque réponse de Kaby",
+          "en": "In a chat, under each of Kaby's answers",
+          "page": false
+        },
+        "good": {
+          "fr": "Aucun emoji n’a de sens fixé à l’avance : Kaby le comprend selon le message, et te pose la question quand ce n’est pas clair. Kaby peut aussi réagir à tes messages.",
+          "en": "No emoji has a meaning fixed in advance: Kaby reads it from the message, and asks when it is unclear. Kaby can react to your messages too."
+        }
+      }
+    },
+    {
       "id": "kybernos-sessions",
       "nom": "@local/kybernos-sessions",
       "titre": "Sessions",
@@ -2494,37 +2539,37 @@
       "defaut": "actif",
       "poids_ko": 48,
       "promesse": {
-        "fr": "Des workspaces avec ou sans dossier : Create propose un dossier privé, et Détails montre où le workspace travaille.",
-        "en": "Workspaces with or without a folder: Create offers a private folder, and Details shows where the workspace works."
+        "fr": "Des workspaces comme des projets : un nom, un objectif et plusieurs dossiers de contexte ; Kaby garde son propre dossier.",
+        "en": "Workspaces like projects: a name, a goal and several context folders; Kaby keeps its own folder."
       },
       "maturite": "alpha",
       "aide": {
         "what": {
-          "fr": "Un workspace peut avoir un dossier de ton ordinateur, ou aucun : sans dossier, Kybernos en crée un pour toi dans Documents/Kybernos.",
-          "en": "A workspace can have a folder of your computer, or none: without a folder, Kybernos creates one for you in Documents/Kybernos."
+          "fr": "Un workspace est comme un projet : un nom, un objectif et un contexte de plusieurs dossiers. Kaby garde sa mémoire et ses fichiers dans un dossier à lui, dans Documents/Kybernos.",
+          "en": "A workspace is like a project: a name, a goal and a context of several folders. Kaby keeps its memory and files in a folder of its own, in Documents/Kybernos."
         },
         "steps": [
           {
-            "fr": "Ouvre Workspaces et clique Create : donne un nom, puis choisis « Sans dossier » ou un dossier de ton ordinateur.",
-            "en": "Open Workspaces and click Create: give it a name, then pick “No folder” or a folder of your computer."
+            "fr": "Clique Create dans Workspaces, ou le « + » de la barre latérale : un nom, ce sur quoi tu veux travailler, et des dossiers de contexte.",
+            "en": "Click Create in Workspaces, or the “+” of the sidebar: a name, what you want to work on, and context folders."
           },
           {
-            "fr": "Le même choix apparaît quand tu ajoutes un workspace depuis la barre latérale ou depuis un nouveau chat.",
-            "en": "The same choice appears when you add a workspace from the sidebar or from a new chat."
+            "fr": "Kaby reçoit la liste des dossiers avec chaque demande et choisit lesquels donner à chaque sous-agent.",
+            "en": "Kaby gets the list of folders with every request and chooses which ones to give each sub-agent."
           },
           {
-            "fr": "Ouvre un workspace, onglet Détails : le dossier de travail y est affiché ; l'onglet Appareils montre un aperçu de ce qui viendra.",
-            "en": "Open a workspace, Details tab: its working folder is shown there; the Devices tab previews what is coming."
+            "fr": "Le menu « … » d'un workspace, puis Settings, ouvre l'onglet Détails : on y change le contexte et on relie un dossier déplacé.",
+            "en": "A workspace's “…” menu, then Settings, opens the Details tab: change the context there and link a moved folder again."
           }
         ],
         "where": {
-          "fr": "Workspaces › Create, et le « + » de la barre latérale",
-          "en": "Workspaces › Create, and the “+” of the sidebar",
+          "fr": "Workspaces › Create, le « + » de la barre latérale, et Settings dans le menu « … » d'un workspace",
+          "en": "Workspaces › Create, the “+” of the sidebar, and Settings in a workspace's “…” menu",
           "page": false
         },
         "good": {
-          "fr": "Le dossier est fixé à la création : pour travailler dans un autre dossier, crée un autre workspace. Le téléphone ouvre toute la page de l'ordinateur, pas un workspace.",
-          "en": "The folder is fixed at creation: to work in another folder, create another workspace. The phone opens the whole page of the computer, not one workspace."
+          "fr": "Le premier dossier du contexte est celui par défaut. Le téléphone ouvre toute la page de l'ordinateur, pas un workspace.",
+          "en": "The first folder of the context is the default one. The phone opens the whole page of the computer, not one workspace."
         },
         "url": "https://help.kybernos.app/{lang}/computers/choose-a-working-folder/"
       }
