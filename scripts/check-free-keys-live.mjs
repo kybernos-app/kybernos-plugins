@@ -75,7 +75,7 @@ try {
       await val(`document.querySelector('${card('kilo')} [data-kbm="fk-go"]').click(); true`)
       const o = await waitDone('kilo', 90000)
       check('a key on Kilo Gateway goes the whole way: free models added', o !== null && o.done !== null && /\d+/.test(o.done), o)
-      check('and the proof call says the key was refused', o !== null && o.proof === 'fail', o)
+      check('and the proof call says the key was refused', o !== null && o.proof === 'key', o)
       await sleep(800)
       const rows = await val(`(() => { const c = document.querySelector('${card('kilo')}'); return c === null ? null : (c.querySelector('[data-kbm="fk-linked"]') || {}).innerText || '' })()`)
       check('the card now says « Connected · n models »', typeof rows === 'string' && /\d/.test(rows), rows)

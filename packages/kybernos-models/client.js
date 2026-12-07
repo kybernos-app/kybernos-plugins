@@ -224,7 +224,8 @@ window.__ModuleLoader__.load({
         'kb.fk.done': { kybernos: '{n} modèles gratuits ajoutés.', en: '{n} free models added.' },
         'kb.fk.proof.ok': { kybernos: 'Clé vérifiée : {model} a répondu.', en: 'Key checked: {model} answered.' },
         'kb.fk.proof.busy': { kybernos: 'Clé enregistrée ; {model} est occupé pour l’instant (quota), réessaie dans une minute.', en: 'Key saved; {model} is busy right now (quota), try again in a minute.' },
-        'kb.fk.proof.fail': { kybernos: 'Clé enregistrée, mais {model} a refusé l’essai : vérifie la clé.', en: 'Key saved, but {model} refused the test: check the key.' },
+        'kb.fk.proof.key': { kybernos: 'Clé enregistrée, mais le fournisseur l’a refusée à l’essai de {model} : vérifie-la.', en: 'Key saved, but the provider refused it when trying {model}: check it.' },
+        'kb.fk.proof.fail': { kybernos: 'Clé enregistrée, mais {model} n’a pas répondu à l’essai.', en: 'Key saved, but {model} did not answer the test.' },
         'kb.fk.proof.unknown': { kybernos: 'Clé enregistrée ; l’essai de {model} n’a pas pu se faire.', en: 'Key saved; {model} could not be tried.' },
         'kb.fk.err.nokey': { kybernos: 'Colle d’abord ta clé.', en: 'Paste your key first.' },
         'kb.fk.openrouter.quota': { kybernos: 'Environ 25 modèles gratuits · 50 requêtes par jour (1 000 après 10 $ de crédit)', en: 'About 25 free models · 50 requests a day (1,000 after $10 of credit)' },
@@ -1870,6 +1871,16 @@ window.__ModuleLoader__.load({
         const out = rows.slice()
         for (const c of free) if (!seen.has(c.id)) { seen.add(c.id); out.push(c) }
         return out
+      }
+      /** The proof call's answer, for the free-key card: 'ok' (it answered), 'key' (401/403: the key is refused), 'busy' (429, quota),
+       *  'fail' (no protocol answered), 'unknown' (anything else). Pure. */
+      const kbFreeProof = (o) => {
+        if (o === null || typeof o !== 'object') return 'unknown'
+        if (o.ok === true) return 'ok'
+        if (o.error === 'refused' && (o.status === 401 || o.status === 403)) return 'key'
+        if (o.error === 'rate-limited') return 'busy'
+        if (o.error === 'unknown-protocol') return 'fail'
+        return 'unknown'
       }
       // KB-FK-PURE-END
       // The full models.dev catalogue (~210 providers), served by the host; until
@@ -5009,7 +5020,13 @@ window.__ModuleLoader__.load({
         const first = free[0].id
         const prof = kbMOBJ(KBM.userProviders)[entry.id]
         const onMain = kbPvIsObj(prof) && Array.isArray(prof.models) && prof.models.some((r) => kbPvIsObj(r) && r.id === first)
-        const proof = await kbSheetProbe(onMain ? entry.id : kbCompanionSlug(entry.id, 'openai-completions'), first)
+        let proof = 'unknown'
+        try {
+          const res = await kbMTimeout(fetch('/kybernos-models/models/probe', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ route: onMain ? entry.id : kbCompanionSlug(entry.id, 'openai-completions'), model: first }) }), 45000)
+          let o = null
+          if (res !== null && res !== undefined && typeof res.json === 'function') { try { o = await res.json() } catch (e) { o = null } }
+          proof = kbFreeProof(o)
+        } catch (e) { proof = 'unknown' }
         return { n: free.length, model: first, proof }
       }
       // KB-PV-ACTIONS-END
