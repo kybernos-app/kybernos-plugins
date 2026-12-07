@@ -15,6 +15,7 @@ const ok = (name, cond, detail) => {
   console.log((cond ? 'ok   ' : 'FAIL ') + name + (cond ? '' : '  ' + (detail || '')))
   if (!cond) fail += 1
 }
+const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got))
 
 // ── a throw-away DSH home, with a known signing secret ───────────────────────
 const { installSession, sessionCookie, browserHeaders } = await import(pathToFileURL(join(import.meta.dirname, 'lib-session-test.mjs')).href)
@@ -30,7 +31,7 @@ const {
   deliver, createRateLimiter, appendJournal, journalEntry, readJournal, journalPath,
   monterRoutes, apply, definitionLiteral, toolDefinition, resolveDestination, cleanText, hostOK, TEXT_MAX, pollutedTitle, nameFreshTarget,
   isRecent, pickable, RECENT_WINDOW_MS, SESSIONS_LIMIT, deriveState, ANSWER_GRACE_MS, IDLE_ANSWERED_MS,
-  createProposalStore, proposals, PROPOSAL_TTL_MS,
+  createProposalStore, proposals, PROPOSAL_TTL_MS, readableJournal, readableTitle,
 } = mod
 
 // ── fake sessions (every date is relative to a fixed "now" the routes are given) ────────────────────
@@ -263,6 +264,25 @@ const lastPrompt = () => prompts[prompts.length - 1].content[0].text
   restoreRows()
   const journal = await call('GET', '/kybernos-session-msg/journal?tail=5')
   ok('the journal route answers metadata and the file mode', journal.status === 200 && journal.json.mode === '600' && Array.isArray(journal.json.lines))
+  // The readable journal: the two chats named, the kept words, newest first, only this chat's lines with `involving`.
+  appendJournal(journalEntry({ from: 'session-aaaa1111', to: 'session-bbbb2222', text: 'Peux-tu relire le README ?', mode: 'queue', kind: 'message', messageId: 'msg-r1', now: new Date(NOW - 2000) }), home)
+  appendJournal(journalEntry({ from: 'session-cccc3333', to: 'session-bbbb2222', text: 'x'.repeat(300), mode: 'queue', kind: 'instruction', messageId: 'msg-r2', now: new Date(NOW - 1000) }), home)
+  const readable = await call('GET', '/kybernos-session-msg/journal?tail=20&readable=1&involving=session-aaaa1111')
+  const first = readable.json.items !== undefined ? readable.json.items[0] : null
+  ok('the readable journal names both chats and keeps the words', readable.status === 200 && first !== null && first.messageId === 'msg-r1' && first.from.title === titleOf(ROWS.find((r) => r.sessionId === 'session-aaaa1111')) && first.to.title === 'Rangement' && first.text === 'Peux-tu relire le README ?' && first.truncated === false, JSON.stringify(readable.json))
+  ok('...`involving` keeps only that chat\'s lines', readable.json.items.every((i) => i.from.id === 'session-aaaa1111' || i.to.id === 'session-aaaa1111'))
+  const all = (await call('GET', '/kybernos-session-msg/journal?tail=20&readable=1')).json.items
+  ok('...newest first, and a message longer than the kept words says so', all[0].messageId === 'msg-r2' && all[0].kind === 'instruction' && all[0].truncated === true && all[0].text.length === 200)
+  ok('...the plain route still answers metadata only', Array.isArray((await call('GET', '/kybernos-session-msg/journal?tail=5')).json.lines))
+}
+{
+  // A chat titled by our own marker is named after the words it received (parseDelivered); a gone chat has no name.
+  const marked = compose({ from: 'session-a', title: 'Source', id: 'msg-1', kind: 'message', text: 'Vérifie la page Prix\nsur mobile' })
+  eq('a marker title reads as the words it carried', readableTitle(row('session-p', marked)), 'Vérifie la page Prix')
+  eq('a framing-line title reads as no name', readableTitle(row('session-p', 'Message forwarded by the user from the chat « A » (aaaa)')), '')
+  eq('a real title is kept, a gone chat has none', [readableTitle(row('session-p', 'Rangement')), readableTitle(undefined)], ['Rangement', ''])
+  const items = readableJournal({ lines: [{ messageId: 'm1', from: 'session-a', to: 'session-gone', textPrefix: 'hi', size: 2, kind: 'shout' }, { nope: true }, null], rows: [row('session-a', 'Alpha')] })
+  eq('a line with no id is skipped, an unknown kind reads as a message, a gone target has no name', items.map((i) => [i.messageId, i.kind, i.from.title, i.to.title]), [['m1', 'message', 'Alpha', '']])
 }
 
 // ── 7. the three destinations of the inline form ────────────────────────────

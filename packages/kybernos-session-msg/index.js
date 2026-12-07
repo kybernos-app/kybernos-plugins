@@ -14,7 +14,7 @@
 //   GET  /kybernos-session-msg/sessions        → running or recent sessions the inline form can target (sanitised, no subagents)
 //   POST /kybernos-sessions/message            → forward a text to another session (the V-11 route of the design note)
 //   POST /kybernos-session-msg/dispatch        → the inline form's three destinations: here / new / other
-//   GET  /kybernos-session-msg/journal         → the last N journal lines (metadata only)
+//   GET  /kybernos-session-msg/journal         → the last N journal lines (metadata only); `?readable=1` names the chats (readableJournal)
 //   GET  /kybernos-session-msg/status          → Sent / Received / Answered for this chat's sends (a heuristic, see deriveState)
 //   GET  /kybernos-session-msg/proposal        → the pending proposal the agent made for a chat (prefills the form)
 //   POST /kybernos-session-msg/proposal/clear  → drop it (sent, or closed by the person)
@@ -277,6 +277,50 @@ export function refuseTarget ({ sourceRow, targetRow, targetSessionId, sourceSes
 export const pollutedTitle = (title) => {
   const t = String(title === undefined || title === null ? '' : title).trim()
   return t === '' || t === '(untitled)' || t.startsWith('[[kb-msg ') || t.startsWith('Message forwarded by the user from the chat') || t.startsWith('Instruction forwarded by the user from the chat')
+}
+
+/**
+ * The name a person reads for a chat in the journal. A chat whose title was taken from our own marker line (before the
+ * rename existed, or when it failed) is named after the words it received, read back with parseDelivered; the framing
+ * line of a polluted title says nothing, so it reads as no name. A chat that is gone has no name ('').
+ */
+export function readableTitle (row) {
+  if (row === null || row === undefined) return ''
+  const title = titleOf(row)
+  if (pollutedTitle(title) !== true) return title
+  const parsed = isRelay(title) === true ? parseDelivered(title) : null
+  const words = parsed === null ? '' : parsed.body.split('\n').map((x) => x.trim()).find((x) => x !== '') || ''
+  return words.length > 60 ? words.slice(0, 59) + '…' : words
+}
+
+/**
+ * The journal as a person reads it: newest first, each line with the two chats named (readableTitle) and the words
+ * that were kept (at most 200 characters, `truncated` when the message was longer). `involving` keeps the lines where
+ * that chat sent or received. Pure: the rows are the session list the route read once.
+ */
+export function readableJournal ({ lines, rows, involving = '' }) {
+  const byId = new Map((Array.isArray(rows) ? rows : []).map((r) => [String(r.sessionId), r]))
+  const who = String(involving || '')
+  const out = []
+  for (const l of Array.isArray(lines) ? lines : []) {
+    if (l === null || typeof l !== 'object' || typeof l.messageId !== 'string') continue
+    const from = String(l.from || '')
+    const to = String(l.to || '')
+    if (who !== '' && from !== who && to !== who) continue
+    const text = typeof l.textPrefix === 'string' ? l.textPrefix : ''
+    out.push({
+      messageId: l.messageId,
+      at: String(l.at || ''),
+      kind: kindOf(l.kind),
+      mode: String(l.mode || 'queue'),
+      from: { id: from, title: readableTitle(byId.get(from)) },
+      to: { id: to, title: readableTitle(byId.get(to)) },
+      text,
+      truncated: (Number(l.size) || 0) > text.length,
+      replyTo: l.replyTo === null || l.replyTo === undefined ? '' : String(l.replyTo),
+    })
+  }
+  return out.reverse()
 }
 
 /** Name a fresh target after the person's words (at most 60 characters, first line). Never throws, never awaited. */
@@ -553,7 +597,14 @@ export function monterRoutes (webServerSvc, opts = {}) {
       const file = journalPath(home)
       let mode = null
       try { mode = existsSync(file) ? (statSync(file).mode & 0o777).toString(8) : null } catch (e) { /* unreadable */ }
-      json(res, 200, { ok: true, mode, lines: readJournal({ home, tail }) })
+      const lines = readJournal({ home, tail })
+      const params = query(req)
+      if (params.get('readable') !== '1') return json(res, 200, { ok: true, mode, lines })
+      // The readable view names the chats: one read of the session list, and no names (never a failure) without it.
+      let rows = []
+      const sc = controller(ctx)
+      try { if (sc !== null && sc !== undefined && typeof sc.list === 'function') rows = await listRows(sc) } catch (e) { rows = [] }
+      json(res, 200, { ok: true, mode, items: readableJournal({ lines, rows, involving: (params.get('involving') || '').trim() }) })
     } catch (e) { json(res, 500, { ok: false, error: errText(e).slice(0, 160) }) }
   })
 
