@@ -12732,6 +12732,7 @@ function boot(ctx) {
           model: str(body.model) || undefined,
           sessionId: str(body.sessionId) || undefined,
           force: body.force === true,
+          chosen: body.chosen === true,
           // The starting model of a NEW person (one cheap general model): honoured only while the first run has never been finished.
           starter: body.starter === true && onboardingHasFinished((await onboardingRead()) || {}) !== true,
         })

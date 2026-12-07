@@ -10,6 +10,15 @@ free tier of **OpenCode Zen**. Two halves:
 - **client (`client.js`)** — the « Free LLMs » panel, drawn as the « Free models » tab of Settings › AI provider and models (published on `window.__KB_FREE_LLMS__`; no Settings section of its own since 2026-12-07):
   lists the free models, wires them into DSH, and probes the health of the lock.
 
+## Kybernos Cloud free models (2026-12-07)
+
+The OpenCode free tier now answers OpenCode v2 only (anomalyco/opencode#59387): the gateway below gets 429/403. The owner chose the
+language models Vercel AI Gateway lists at no charge instead. The server imports them at $0 (`owner-import-vercel-models.ts --free`,
+through the retained credential: their providers may keep prompts), Kybernos Cloud brings them into the `kybernos` route like any
+catalogue model, and the panel's first section lists the ones priced `0` in and out (`GET /kybernos-cloud/models`, `models.prices`).
+« Use » (after « I understand ») asks `POST /kybernos/model/auto` with `{ provider, model, chosen: true }`: that exact model becomes the
+default. The chat's no-model card offers the same, to a signed-in person whose catalogue has one. The OpenCode section stays below.
+
 ## Why a gateway (and not just a provider)
 
 The free tier of OpenCode is locked behind a **strict request contract**: without it, it

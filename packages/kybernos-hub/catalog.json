@@ -1230,25 +1230,21 @@
       },
       "aide": {
         "what": {
-          "fr": "Branche des modèles de langage gratuits sur Kybernos, sans compte ni clé API, en passant par la couche gratuite d’OpenCode Zen.",
-          "en": "Wires free language models into Kybernos with no account or API key, through OpenCode Zen’s free tier."
+          "fr": "Des modèles de langage gratuits pour Kybernos : ceux que Kybernos Cloud propose à 0 $ (connexion à ton compte), et la couche gratuite d’OpenCode Zen quand elle répond.",
+          "en": "Free language models for Kybernos: the ones Kybernos Cloud offers at $0 (signed in to your account), and OpenCode Zen’s free tier when it answers."
         },
         "steps": [
           {
-            "fr": "La page liste les modèles gratuits disponibles en ce moment, lus directement depuis OpenCode.",
-            "en": "The page lists the free models available right now, read straight from OpenCode."
+            "fr": "En haut, les modèles gratuits de Kybernos Cloud : coche « J’ai compris », puis « Utiliser » pour en faire ton modèle par défaut.",
+            "en": "At the top, the Kybernos Cloud free models: tick “I understand”, then “Use” on one to make it your default model."
           },
           {
-            "fr": "Coche « J’ai compris que mes prompts peuvent être conservés », puis « Brancher sur Kybernos » : le fournisseur et ses modèles sont créés.",
-            "en": "Tick “I understand my prompts may be retained”, then “Connect to Kybernos”: the provider and its models are created."
+            "fr": "Plus bas, OpenCode Zen : coche « J’ai compris », puis « Brancher sur Kybernos » ; « Retirer » l’enlève sans rien toucher d’autre.",
+            "en": "Below, OpenCode Zen: tick “I understand”, then “Connect to Kybernos”; “Remove” takes it away without touching anything else."
           },
           {
             "fr": "« Revérifier » vérifie que la couche gratuite répond encore, et l’affiche en clair — y compris quand OpenCode la verrouille.",
             "en": "“Re-check” checks the free tier still answers, and says so plainly — including when OpenCode locks it."
-          },
-          {
-            "fr": "« Retirer » enlève le fournisseur sans rien supprimer d’autre.",
-            "en": "“Remove” takes the provider away without touching anything else."
           }
         ],
         "where": {
