@@ -95,6 +95,12 @@ a:hover { text-decoration: underline; }
   text-align: left; font-weight: 500; transition: background .12s, color .12s;
 }
 .nav-btn:hover { background: var(--surface-hover); color: var(--ink); }
+.biz-nav { display: contents; }
+.nav-sect { margin: 12px 12px 2px; font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3); }
+.lav.ph { border-radius: 10px; overflow: hidden; padding: 0; }
+.lav.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.biz-chip { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); font-size: 12px; }
+.biz-photo { width: 100%; max-height: 320px; object-fit: cover; border-radius: 14px; display: block; margin-bottom: 12px; }
 .nav-btn.active { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
 .nav-left { display: flex; align-items: center; gap: 9px; }
 .nav-badge {
@@ -675,6 +681,7 @@ body { font-size: 15px; overflow: hidden; }
       <button type="button" class="nav-btn" data-page="changes">
         <span class="nav-left"><svg class="ic" aria-hidden="true"><use href="#i-undo"/></svg><span>Changes</span></span>
       </button>
+      <div id="biz-nav" class="biz-nav"></div>
     </nav>
     <div class="sidebar-foot">
       <button type="button" class="pill-info" data-popover="cloud" data-tip="Hosted on your Cloud Computer">
@@ -1915,6 +1922,131 @@ body { font-size: 15px; overflow: hidden; }
     });
   }
 
+
+  // ── The business base: the trades (shop, real estate…) of « My business » as pages of the CRM ────────────────
+  // Kybernos keeps one business base made of modules (kybernos-db). Every module that is on adds its tables here, under its own heading; a module turned
+  // off on the Apps page leaves. Read through the host (the page has no origin of its own); the rows are changed by Kaby or on the Apps page.
+  const bizState = { db: null, modules: [], objects: [], rows: {}, photos: {}, error: '' };
+  const isBizPage = (page) => typeof page === 'string' && page.indexOf('biz:') === 0;
+  const bizKey = (page) => page.slice(4);
+  const bizObject = (key) => bizState.objects.find((o) => o.key === key) || null;
+  SEARCH.biz = { key: 'bizSearch', hint: 'Search this table' };
+  ui.bizSearch = '';
+
+  async function loadBusiness() {
+    if (!window.parent || window.parent === window) return;
+    try {
+      const st = await bridgeCall('db:business', {}, 10000);
+      const base = st && Array.isArray(st.dbs) ? st.dbs.find((d) => Array.isArray(d.modules) && d.modules.some((m) => m.source !== 'core' && m.state === 'active')) : null;
+      bizState.db = base ? base.id : null;
+      bizState.modules = base ? base.modules.filter((m) => m.source !== 'core' && m.state === 'active' && Array.isArray(m.objects) && m.objects.length > 0) : [];
+      bizState.objects = base ? base.objects : [];
+      bizState.error = '';
+    } catch (e) {
+      bizState.db = null; bizState.modules = []; bizState.objects = [];
+    }
+    renderBizNav();
+    if (isBizPage(ui.page)) {
+      if (!bizObject(bizKey(ui.page))) goPage('dashboard');
+      else void loadBizRows(bizKey(ui.page));
+    }
+  }
+
+  function renderBizNav() {
+    const nav = document.getElementById('biz-nav');
+    if (!nav) return;
+    nav.innerHTML = bizState.modules.map((m) => '<div class="nav-sect">' + esc(m.name) + '</div>' + m.objects.map((key) => {
+      const o = bizObject(key);
+      if (!o) return '';
+      return '<button type="button" class="nav-btn' + (ui.page === 'biz:' + key ? ' active' : '') + '" data-page="biz:' + esc(key) + '"><span class="nav-left">' + ic(BIZ_ICON[key] || 'building') + '<span>' + esc(o.label) + '</span></span>' +
+        (typeof o.count === 'number' ? '<span class="nav-badge live" style="display:inline-block">' + o.count + '</span>' : '') + '</button>';
+    }).join('')).join('');
+  }
+  const BIZ_ICON = { product: 'building', orders: 'activity', property: 'home', lettings: 'users', sales: 'check' };
+
+  async function loadBizRows(key) {
+    const o = bizObject(key);
+    if (!o || !bizState.db) return;
+    const have = bizState.rows[key];
+    if (have && (have.status === 'ok' || have.status === 'loading')) return;
+    bizState.rows[key] = { status: 'loading', rows: [] };
+    renderBody();
+    try {
+      const r = await bridgeCall('db:records', { db: bizState.db, object: key, limit: 500 }, 12000);
+      bizState.rows[key] = { status: 'ok', rows: r && Array.isArray(r.records) ? r.records : [] };
+    } catch (e) {
+      bizState.rows[key] = { status: 'error', rows: [], error: String(e && e.message || e) };
+    }
+    if (isBizPage(ui.page) && bizKey(ui.page) === key) render();
+  }
+
+  // a field's value as text: a choice's label, an amount with its currency, a date, a yes/no; links and files are shown elsewhere
+  function bizText(f, v) {
+    if (v === null || v === undefined || v === '') return '';
+    if (f.type === 'choice') { const op = (f.options || []).find((x) => x.key === v); return op ? op.label : String(v); }
+    if (f.type === 'multichoice' && Array.isArray(v)) return v.map((k) => { const op = (f.options || []).find((x) => x.key === k); return op ? op.label : k; }).join(', ');
+    if (f.type === 'money' && typeof v === 'number') { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: f.currency || 'EUR', maximumFractionDigits: 0 }).format(v); } catch (e) { return String(v); } }
+    if (f.type === 'number' && typeof v === 'number') return v.toLocaleString();
+    if (f.type === 'checkbox' || f.type === 'boolean') return v ? 'Yes' : 'No';
+    if (f.type === 'date' && typeof v === 'string') { const d = new Date(v + (v.length === 10 ? 'T00:00:00' : '')); return isNaN(d) ? v : d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); }
+    if (f.type === 'relation' || f.type === 'file' || f.type === 'files' || f.type === 'attachment') return '';
+    if (typeof v === 'object') return '';
+    return String(v);
+  }
+  const bizTitle = (o, rec) => { const v = rec.values[o.title]; return typeof v === 'string' && v !== '' ? v : 'Untitled'; };
+  const bizPictureField = (o) => o.fields.find((f) => (f.type === 'file' || f.type === 'files' || f.type === 'attachment' || f.type === 'image') && f.key !== o.title) || null;
+  function bizPicture(o, rec) {
+    const f = bizPictureField(o);
+    if (!f) return null;
+    const list = Array.isArray(rec.values[f.key]) ? rec.values[f.key] : rec.values[f.key] && typeof rec.values[f.key] === 'object' ? [rec.values[f.key]] : [];
+    const img = list.find((x) => x && typeof x.hash === 'string' && /^image\//.test(String(x.type || x.mime || 'image/')));
+    if (!img) return null;
+    const cached = bizState.photos[img.hash];
+    if (cached === undefined) {
+      bizState.photos[img.hash] = null;
+      bridgeCall('db:file', { db: bizState.db, object: o.key, id: rec.id, field: f.key, hash: img.hash }, 15000)
+        .then((r) => { bizState.photos[img.hash] = r && typeof r.url === 'string' && r.url.indexOf('data:image/') === 0 ? r.url : false; if (isBizPage(ui.page)) renderBody(); })
+        .catch(() => { bizState.photos[img.hash] = false; });
+      return null;
+    }
+    return cached || null;
+  }
+
+  function renderBizTable(key) {
+    const o = bizObject(key);
+    if (!o) return lempty('building', 'This table is not in your base any more');
+    const st = bizState.rows[key];
+    if (!st || st.status === 'loading') return lempty('refresh', 'Loading…');
+    if (st.status === 'error') return lempty('building', 'The rows could not be read', 'Try Refresh.');
+    const q = ui.bizSearch.trim().toLowerCase();
+    const shown = o.fields.filter((f) => f.key !== o.title);
+    const choice = shown.find((f) => f.type === 'choice');
+    const money = shown.find((f) => f.type === 'money') || shown.find((f) => f.type === 'number');
+    const sub = shown.filter((f) => f !== choice && f !== money && ['text', 'date', 'email', 'phone', 'number', 'money'].includes(f.type)).slice(0, 2);
+    const rows = st.rows.filter((rec) => !q || o.fields.map((f) => bizText(f, rec.values[f.key])).join(' ').toLowerCase().includes(q));
+    if (rows.length === 0) return lempty(q ? 'search' : 'building', q ? 'Nothing matches' : 'No rows yet', q ? '' : 'Ask Kaby to add some, or add them on the Apps page.');
+    return '<div class="sect-h">' + esc(o.label) + ' <span style="font-weight:500">' + rows.length + '</span></div>' + lgroup(rows.map((rec) => {
+      const pic = bizPicture(o, rec);
+      const t = bizTitle(o, rec);
+      const lead = pic ? '<span class="lav ph"><img alt="" src="' + esc(pic) + '"></span>' : lav(initials(t), false, true);
+      const s = [choice ? bizText(choice, rec.values[choice.key]) : '', ...sub.map((f) => bizText(f, rec.values[f.key]))].filter(Boolean).join(' · ');
+      return tapRow('data-open-biz="' + esc(rec.id) + '"', { lead, t: esc(t), s: esc(s), right: money ? '<span class="amt">' + esc(bizText(money, rec.values[money.key])) + '</span>' : '' });
+    }));
+  }
+
+  function renderBizRecord(key, id) {
+    const o = bizObject(key);
+    const st = bizState.rows[key];
+    const rec = o && st ? st.rows.find((r) => r.id === id) : null;
+    if (!rec) return lempty('building', 'This row is not here any more');
+    const pic = bizPicture(o, rec);
+    const lines = o.fields.filter((f) => f.key !== o.title).map((f) => ({ f, v: bizText(f, rec.values[f.key]) })).filter((x) => x.v !== '');
+    return (pic ? '<img class="biz-photo" alt="" src="' + esc(pic) + '">' : '') + lgroup([
+      lrow({ cls: 'static', lead: lav(initials(bizTitle(o, rec)), false, true), t: esc(bizTitle(o, rec)), s: esc(o.label) }),
+      ...lines.map((x) => lrow({ cls: 'static', lead: lavIc('activity'), t: esc(x.v), s: esc(x.f.label) }))
+    ]) + '<p class="ls" style="margin:12px 4px">Changed by Kaby or on the Apps page, in « ' + esc(o.label) + ' ».</p>';
+  }
+
   function renderHead() {
     const head = document.getElementById('lhead');
     const back = document.getElementById('back-btn');
@@ -1922,18 +2054,19 @@ body { font-size: 15px; overflow: hidden; }
     const title = document.getElementById('page-title');
     const cta = document.getElementById('primary-cta');
     const onRecord = Boolean(ui.recordType);
-    const sk = !onRecord ? SEARCH[ui.page] : null;
+    const sk = !onRecord ? SEARCH[isBizPage(ui.page) ? 'biz' : ui.page] : null;
     const searching = Boolean(sk && ui.searchOpen);
     const level = searching ? 'search' : onRecord ? 'record' : ui.page === 'dashboard' ? 'root' : 'page';
 
     head.classList.toggle('has-search', Boolean(sk));
     head.classList.toggle('on-record', onRecord);
-    head.classList.toggle('no-sync', onRecord || ui.page === 'changes');
+    head.classList.toggle('no-sync', onRecord || ui.page === 'changes' || isBizPage(ui.page));
     head.classList.toggle('searching', searching);
     back.hidden = level === 'root';
     back.dataset.level = level;
     back.setAttribute('aria-label', level === 'search' ? 'Close search' : level === 'record' ? 'Back to the list' : 'Back to the dashboard');
-    title.textContent = onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
+    const bizObj = isBizPage(ui.page) ? bizObject(bizKey(ui.page)) : null;
+    title.textContent = bizObj ? bizObj.label : onRecord ? (ui.recordType === 'contact' ? 'Contact' : 'Company') : (PAGE_TITLE[ui.page] || 'CRM');
 
     if (sk) {
       if (q.dataset.q !== sk.key) { q.dataset.q = sk.key; q.value = ui[sk.key]; }
@@ -1945,6 +2078,7 @@ body { font-size: 15px; overflow: hidden; }
     let action = 'new-contact', label = 'New contact', icon = 'plus';
     if (ui.page === 'companies' && !onRecord) { action = 'new-company'; label = 'New company'; }
     if (ui.page === 'changes') { action = 'refresh-changes'; label = 'Refresh'; icon = 'refresh'; }
+    if (isBizPage(ui.page)) { action = 'refresh-biz'; label = 'Refresh'; icon = 'refresh'; }
     cta.dataset.action = action;
     cta.setAttribute('aria-label', label);
     cta.title = label;
@@ -1961,6 +2095,7 @@ body { font-size: 15px; overflow: hidden; }
     else if (ui.page === 'activities') view.innerHTML = renderActivities();
     else if (ui.page === 'inbox') view.innerHTML = renderInbox();
     else if (ui.page === 'changes') view.innerHTML = renderChanges();
+    else if (isBizPage(ui.page)) view.innerHTML = ui.recordType === 'biz' ? renderBizRecord(bizKey(ui.page), ui.recordId) : renderBizTable(bizKey(ui.page));
     paintThemeToggles();
     fitTiles();
   }
@@ -2015,7 +2150,7 @@ body { font-size: 15px; overflow: hidden; }
     ui.editingContact = false;
     ui.editingCompany = false;
     ui.searchOpen = false;
-    const sk = SEARCH[page];
+    const sk = SEARCH[isBizPage(page) ? 'biz' : page];
     if (sk) ui[sk.key] = '';
     if (o.filter != null) {
       if (page === 'contacts') ui.contactFilter = o.filter;
@@ -2025,6 +2160,7 @@ body { font-size: 15px; overflow: hidden; }
     const sc = document.getElementById('scroll');
     if (sc) sc.scrollTop = 0;
     if (page === 'changes') void loadChanges(false);
+    if (isBizPage(page)) void loadBizRows(bizKey(page));
   }
 
   function openRecord(type, id) {
@@ -2186,6 +2322,7 @@ body { font-size: 15px; overflow: hidden; }
     if (ctaBtn) {
       const act = ctaBtn.dataset.action;
       if (act === 'refresh-changes') void loadChanges(false);
+      else if (act === 'refresh-biz') { bizState.rows = {}; void loadBusiness(); }
       else if (act === 'new-company') openNewCompanyModal();
       else openNewContactModal();
       return;
@@ -2202,12 +2339,13 @@ body { font-size: 15px; overflow: hidden; }
       const level = backBtn.dataset.level;
       if (level === 'search') {
         ui.searchOpen = false;
-        const sk = SEARCH[ui.page];
+        const sk = SEARCH[isBizPage(ui.page) ? 'biz' : ui.page];
         if (sk) ui[sk.key] = '';
         const qi = document.getElementById('q-input');
         if (qi) qi.value = '';
         render();
       } else if (level === 'record') {
+        if (ui.recordType === 'biz') ui.bizSearch = ui.bizSearch || '';
         ui.recordType = null;
         ui.recordId = null;
         ui.editingContact = false;
@@ -2344,6 +2482,17 @@ body { font-size: 15px; overflow: hidden; }
     if (openCo) {
       e.preventDefault();
       openRecord('company', openCo.dataset.openCompany);
+      return;
+    }
+
+    const openBiz = e.target.closest('[data-open-biz]');
+    if (openBiz) {
+      e.preventDefault();
+      ui.recordType = 'biz';
+      ui.recordId = openBiz.dataset.openBiz;
+      render();
+      const sc = document.getElementById('scroll');
+      if (sc) sc.scrollTop = 0;
       return;
     }
 
@@ -2495,6 +2644,7 @@ body { font-size: 15px; overflow: hidden; }
   updateSyncBadge();
   render();
   void initLiveSync();
+  void loadBusiness();
   void loadKabyChangeCount();
 })();
 </script>
