@@ -1756,10 +1756,101 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const d = c.data
         if (d === null) return h('div', { className: 'kbcl kbcl-sub' }, kt('Chargement…', 'Loading…'))
         if (d.ok !== true) return h('div', { className: 'kbcl kbcl-notice' }, d.down !== undefined ? String(d.error || hostFailure('unreachable').error) : hostFailure('unreachable').error)
-        const withKeys = (d.providers || []).filter((p) => Array.isArray(p.fields) && p.fields.some(isKeyField))
+        const withKeys = (d.providers || []).concat(Array.isArray(d.keyServices) ? d.keyServices : []).filter((p) => Array.isArray(p.fields) && p.fields.some(isKeyField))
         return h('div', { className: 'kbcl kbcl-keys', 'data-kb': 'kybernos-call-keys' }, [
           c.notice !== null ? h('div', { key: 'n', className: 'kbcl-notice' + (c.notice.bad ? ' kbcl-bad' : '') }, c.notice.text) : null,
           h('div', { key: 'g', className: 'kbcl-keys-grid' }, withKeys.map((p) => h(ProviderForm, { key: p.id, provider: p, calls: c, compact: true, mode: 'keys' })))
+        ])
+      }
+
+      // ── An agent's photo face at Anam (2026-12-07): made once from its portrait, on its Face page (kybernos-plugin draws this panel there,
+      // window.__KB_CALL_PHOTO_FACE__). The person ticks their consent before the portrait is sent; « Delete this face » deletes it at Anam.
+      // Without the Anam key (Settings › AI provider and models › Your keys) nothing can be done here and the panel says where to add it.
+      // Props: `agent`, `name`, `portrait` (the address of the picture to send). Calls do not use this face yet: the panel says so.
+      const PHOTO_FACE_PROBLEM = {
+        'no-key': ['Ajoute d’abord ta clé Anam dans Tes clés.', 'Add your Anam key in Your keys first.'],
+        consent: ['Coche d’abord ton accord.', 'Tick your agreement first.'],
+        exists: ['Cet agent a déjà un visage photo : supprime-le d’abord.', 'This agent already has a photo face: delete it first.'],
+        photo: ['Le portrait doit être un JPEG ou un PNG d’au moins 1152 × 1152 pixels, à peu près carré, de 4,5 Mo au plus.', 'The portrait must be a JPEG or PNG of at least 1152 × 1152 pixels, about square, 4.5 MB at most.'],
+        'no-face': ['Il n’y a pas de visage photo à supprimer.', 'There is no photo face to delete.'],
+      }
+      const photoFaceProblem = (r) => {
+        const known = r !== null && r !== undefined && PHOTO_FACE_PROBLEM[r.code] !== undefined ? PHOTO_FACE_PROBLEM[r.code] : null
+        if (known !== null) return kt(known[0], known[1])
+        return kt('Anam a refusé : ', 'Anam refused: ') + String((r && r.error) || hostFailure('unreachable').error)
+      }
+      const readPortrait = async (url) => {
+        const res = await fetch(url)
+        if (res.status !== 200) throw new Error('HTTP ' + String(res.status))
+        const blob = await res.blob()
+        return await new Promise((resolve, reject) => { const fr = new FileReader(); fr.onload = () => resolve(String(fr.result)); fr.onerror = () => reject(new Error('unreadable')); fr.readAsDataURL(blob) })
+      }
+      const PhotoFacePanel = (props) => {
+        const agent = typeof props.agent === 'string' ? props.agent : ''
+        const portrait = typeof props.portrait === 'string' ? props.portrait : ''
+        const [st, setSt] = React.useState(null) // the host's answer: { ok, hasKey, face, price } or a failure
+        const [consent, setConsent] = React.useState(false)
+        const [busy, setBusy] = React.useState(false)
+        const [msg, setMsg] = React.useState(null) // { bad, text }
+        const [askDelete, setAskDelete] = React.useState(false)
+        React.useEffect(() => { let live = true; post('/photo-face', { action: 'status', agent }).then((r) => { if (live) setSt(r) }); return () => { live = false } }, [agent])
+        if (st === null) return h('div', { className: 'kbcl kbcl-sub', 'data-kb': 'call-photo-face' }, kt('Chargement…', 'Loading…'))
+        if (st.ok !== true) return null // a Calls host without the route: no panel at all
+        const create = async () => {
+          if (consent !== true) { setMsg({ bad: true, text: photoFaceProblem({ code: 'consent' }) }); return }
+          setBusy(true); setMsg(null)
+          let photo = null
+          try { photo = await readPortrait(portrait) } catch (e) { setBusy(false); setMsg({ bad: true, text: photoFaceProblem({ code: 'photo' }) }); return }
+          const r = await post('/photo-face', { action: 'create', agent, consent: true, photo, name: props.name })
+          setBusy(false)
+          if (r !== null && r.ok === true) { setSt(r); setConsent(false); setMsg({ bad: false, text: kt('Visage créé chez Anam.', 'Face created at Anam.') }) } else setMsg({ bad: true, text: photoFaceProblem(r) })
+        }
+        const remove = async () => {
+          setBusy(true); setMsg(null); setAskDelete(false)
+          const r = await post('/photo-face', { action: 'delete', agent })
+          setBusy(false)
+          if (r !== null && r.ok === true) { setSt(r); setMsg({ bad: false, text: kt('Visage supprimé chez Anam.', 'Face deleted at Anam.') }) } else setMsg({ bad: true, text: photoFaceProblem(r) })
+        }
+        const face = st.face
+        let body = null
+        if (st.hasKey !== true) {
+          body = [
+            h('div', { key: 'nk', className: 'kbcl-notice', 'data-kb': 'call-photo-face-no-key' }, face !== null
+              ? kt('Ce visage existe chez Anam, mais la clé Anam n’est plus là : remets-la dans Tes clés pour pouvoir le supprimer.', 'This face exists at Anam, but the Anam key is gone: put it back in Your keys to be able to delete it.')
+              : kt('Pour faire ce visage, ajoute ta clé Anam dans Réglages › Fournisseur IA et modèles › Tes clés. Sans clé, rien n’est envoyé.', 'To make this face, add your Anam key in Settings › AI provider and models › Your keys. Without a key, nothing is sent.')),
+            h('button', { key: 'go', type: 'button', className: 'kbcl-btn', 'data-act': 'photo-face-open-keys', onClick: openKeys }, kt('Ajouter dans Tes clés ›', 'Add it in Your keys ›'))
+          ]
+        } else if (face !== null) {
+          body = [
+            h('div', { key: 'f', className: 'kbcl-row', 'data-kb': 'call-photo-face-made' }, [
+              Chip('ok', kt('Visage créé', 'Face made')),
+              h('span', { key: 'w', className: 'kbcl-sub kbcl-grow' }, kt('Chez Anam depuis le ', 'At Anam since ') + String(face.createdAt || '').slice(0, 10) + ' · ' + String(face.avatarId).slice(0, 8))
+            ]),
+            askDelete !== true
+              ? h('button', { key: 'd', type: 'button', className: 'kbcl-btn kbcl-red', 'data-act': 'photo-face-delete', disabled: busy, onClick: () => setAskDelete(true) }, kt('Supprimer ce visage', 'Delete this face'))
+              : h('div', { key: 'dc', className: 'kbcl-row', 'data-kb': 'call-photo-face-delete-confirm' }, [
+                h('span', { key: 't', className: 'kbcl-sub kbcl-grow' }, kt('Il est supprimé chez Anam pour de bon, photo comprise.', 'It is deleted at Anam for good, photo included.')),
+                h('button', { key: 'y', type: 'button', className: 'kbcl-btn kbcl-red', 'data-act': 'photo-face-delete-yes', disabled: busy, onClick: remove }, kt('Supprimer', 'Delete')),
+                h('button', { key: 'n', type: 'button', className: 'kbcl-btn', 'data-act': 'photo-face-delete-no', disabled: busy, onClick: () => setAskDelete(false) }, kt('Annuler', 'Cancel'))
+              ])
+          ]
+        } else if (portrait === '') {
+          body = h('div', { className: 'kbcl-notice', 'data-kb': 'call-photo-face-no-portrait' }, kt('Il faut d’abord un portrait dans l’identité de cet agent.', 'This agent needs a portrait in its identity first.'))
+        } else {
+          body = [
+            h('label', { key: 'c', className: 'kbcl-check' }, [
+              h('input', { key: 'i', type: 'checkbox', 'data-field': 'photo-face-consent', checked: consent, disabled: busy, onChange: (e) => setConsent(e.target.checked === true) }),
+              h('span', { key: 't' }, kt('J’accepte d’envoyer ce portrait à Anam (anam.ai) pour en faire un visage animé, et j’ai le droit d’utiliser cette image.', 'I agree to send this portrait to Anam (anam.ai) to make an animated face from it, and I have the right to use this picture.'))
+            ]),
+            h('div', { key: 'b', className: 'kbcl-row' }, h('button', { type: 'button', className: 'kbcl-btn', 'data-act': 'photo-face-create', disabled: busy || consent !== true, onClick: create }, busy ? kt('Envoi…', 'Sending…') : kt('Créer le visage', 'Create the face')))
+          ]
+        }
+        return h('div', { className: 'kbcl kbcl-photoface', 'data-kb': 'call-photo-face', 'data-agent': agent }, [
+          h('div', { key: 'h', style: { fontWeight: 700 } }, kt('Visage photo (Anam)', 'Photo face (Anam)')),
+          h('div', { key: 's', className: 'kbcl-sub' }, kt('Un visage animé fait une fois à partir du portrait, chez Anam. Les appels ne l’utilisent pas encore.', 'An animated face made once from the portrait, at Anam. Calls do not use it yet.')),
+          h('div', { key: 'p', className: 'kbcl-sub', 'data-kb': 'call-photo-face-price' }, kt('Prix d’Anam : ', 'Anam’s price: ') + tx(st.price) + kt('. Créer le visage : prix non publié par Anam.', '. Making the face: no price published by Anam.')),
+          h('div', { key: 'b', style: { display: 'flex', flexDirection: 'column', gap: '8px', marginTop: '8px' } }, body),
+          msg !== null ? h('div', { key: 'm', className: 'kbcl-notice' + (msg.bad ? ' kbcl-bad' : ''), role: msg.bad ? 'alert' : 'status', 'data-kb': 'call-photo-face-msg' }, msg.text) : null
         ])
       }
 
@@ -2345,7 +2436,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       return {
         name: 'kybernos-call',
         inject: ['slots'],
-        __test: { ProviderForm, isKeyField, kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Setups: Setups, SetupDetail: SetupDetail, BlockPicker: BlockPicker, CallOptions: CallOptions, FoundModels: FoundModels },
+        __test: { ProviderForm, PhotoFacePanel, CallKeysPanel, isKeyField, kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Setups: Setups, SetupDetail: SetupDetail, BlockPicker: BlockPicker, CallOptions: CallOptions, FoundModels: FoundModels },
         apply (ctx) {
           try {
             const slots = ctx.slots
@@ -2374,8 +2465,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             ctx.effect(() => {
               const keysSeam = { v: 1, Panel: CallKeysPanel }
               window.__KB_CALL_KEYS__ = keysSeam
+              const faceSeam = { v: 1, Panel: PhotoFacePanel }
+              window.__KB_CALL_PHOTO_FACE__ = faceSeam
               try { window.dispatchEvent(new Event('kybernos-call:keys-ready')) } catch (e) { /* no window events */ }
-              return () => { try { if (window.__KB_CALL_KEYS__ === keysSeam) delete window.__KB_CALL_KEYS__ } catch (e) { /* window gone */ } }
+              return () => { try { if (window.__KB_CALL_KEYS__ === keysSeam) delete window.__KB_CALL_KEYS__; if (window.__KB_CALL_PHOTO_FACE__ === faceSeam) delete window.__KB_CALL_PHOTO_FACE__ } catch (e) { /* window gone */ } }
             }, 'kybernos-call: the « Your keys » panel for Settings › AI provider and models')
             ctx.effect(() => {
               window.__KB_CALL__ = seam

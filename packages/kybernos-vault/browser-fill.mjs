@@ -126,10 +126,6 @@ export async function navigate (pg, url, waitMs = 15_000) {
   await done
   await settle(pg)
 }
-export async function reloadByNavigation (pg) {
-  const hist = await pg.cdp.send('Page.getNavigationHistory', {}, pg.sessionId)
-  await navigate(pg, hist.entries[hist.currentIndex].url)
-}
 
 // ── what runs inside the page, in our isolated world ────────────────────────────────────────────────────────────────────────────────────
 

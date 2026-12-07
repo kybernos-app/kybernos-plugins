@@ -43,6 +43,14 @@ export function keychainKeyStore ({ helper = HELPER, service = SERVICE, account 
       if (set.status !== 0) { key.fill(0); throw Object.assign(new Error('The macOS Keychain could not save the vault key.'), { code: 'keychain_refused' }) }
       return key
     },
+    /** Put back the key of a recovery kit (Hands checks first that it opens this vault): the item is replaced. */
+    async restore (key) {
+      if (!Buffer.isBuffer(key) || key.length !== KEY_BYTES) throw new Error('The vault key must be 32 bytes.')
+      if (platform !== 'darwin' || !existsSync(helper)) throw Object.assign(new Error('The macOS Keychain is unavailable here.'), { code: 'keychain_unavailable' })
+      await run(helper, args('delete'))
+      const set = await run(helper, args('set'), key.toString('base64'))
+      if (set.status !== 0) throw Object.assign(new Error('The macOS Keychain could not save the vault key.'), { code: 'keychain_refused' })
+    },
     /** For the tests and for a reset by the owner: remove the item. */
     async remove () { return (await run(helper, args('delete'))).status === 0 }
   }

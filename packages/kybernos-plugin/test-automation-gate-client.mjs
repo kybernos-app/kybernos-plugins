@@ -26,7 +26,7 @@ if (ui.trim() === '') { console.error('the <kbgate-ui> region is empty'); proces
 
 const boardNames = ['KB_GATE_STATUSES', 'KB_GATE_FINDINGS_MAX', 'KB_GATE_MSG_MAX', 'KB_INIT_MAX', 'KB_INIT_VISIBLE',
   'kbGateOf', 'kbGateTone', 'kbGateSteps', 'kbGateCanApprove', 'kbGateCanActivate', 'kbGateCanRefuse', 'kbGateToggleIntent',
-  'kbGateFindings', 'kbGateBadge', 'kbGateError', 'kbInitView']
+  'kbGateFindings', 'kbGateBadge', 'kbGateCountChip', 'kbGateError', 'kbInitView']
 const runsNames = ['KB_GATE_TOOLS_MAX', 'KB_GATE_EFFECTS_MAX', 'KB_GATE_ERRORS_MAX', 'kbProofOf', 'kbProofReason', 'kbRunFmtDur']
 const G = await import('data:text/javascript,' + encodeURIComponent(boardBlock + '\nexport { ' + boardNames.join(', ') + ' }'))
 const R = await import('data:text/javascript,' + encodeURIComponent(runsBlock + '\nexport { ' + runsNames.join(', ') + ' }'))
@@ -120,6 +120,12 @@ const PROOF = {
   eq('every status but awaiting-approval is refused', STATUSES.filter((s) => s !== 'awaiting-approval').map((s) => G.kbGateCanApprove(view(s, 'asked', false, { trial: PROOF }))), STATUSES.filter((s) => s !== 'awaiting-approval').map(() => false))
   eq('no revision, no approval', G.kbGateCanApprove(view('awaiting-approval', 'asked', false, { trial: PROOF, rev: null })), false)
   eq('canActivate needs approved + granted', [G.kbGateCanActivate(view('approved', 'granted', false)), G.kbGateCanActivate(view('approved', 'asked', false)), G.kbGateCanActivate(view('activated', 'granted', false))], [true, false, false])
+  // The count chip of a card reads the host's gateSummary counts, validated by kbGateOf: blockers first, then warnings, infos never.
+  const withSum = (summary) => G.kbGateOf({ id: 'a1', gate: { status: 'static-failed', approval: { state: 'none' }, staticChecks: { verdict: 'fail', findings: [] }, rev: 1, summary } })
+  eq('two blockers and a warning: the chip counts the blockers', G.kbGateCountChip(withSum({ blockers: 2, warnings: 1, infos: 0, total: 3 })), { key: 'tasks.gate.summary.blockers', n: 2, tone: 'bad' })
+  eq('warnings only: the chip counts them', G.kbGateCountChip(withSum({ blockers: 0, warnings: 3, infos: 1, total: 4 })), { key: 'tasks.gate.summary.warnings', n: 3, tone: 'warn' })
+  eq('infos only, or nothing found: no chip', [G.kbGateCountChip(withSum({ blockers: 0, warnings: 0, infos: 2, total: 2 })), G.kbGateCountChip(withSum({ blockers: 0, warnings: 0, infos: 0, total: 0 }))], [null, null])
+  eq('no counts, bad counts or an unknown record: no chip', [G.kbGateCountChip(withSum(undefined)), G.kbGateCountChip(withSum({ blockers: -1, warnings: 0, infos: 0, total: 0 })), G.kbGateCountChip(withSum({ blockers: '2', warnings: 0, infos: 0, total: 2 })), G.kbGateCountChip(G.kbGateOf({ id: 'x' })), G.kbGateCountChip(null)], [null, null, null, null, null])
   // The body the panel sends: exactly B3's four fields, the revision copied from the record on screen and never invented.
   const body = { action: 'approve', id: 'a1', decision: 'grant', rev: good.rev }
   eq('the approve body is { action, id, decision, rev }', Object.keys(body).sort(), ['action', 'decision', 'id', 'rev'])
@@ -181,7 +187,7 @@ const PROOF = {
   ].map((v) => ({ known: v.known, status: v.status })), [empty, empty, empty, empty, empty])
   eq('an approval that is not an object is not a record', G.kbGateOf({ gate: { status: 'draft', approval: 'x', staticChecks: null } }).known, false)
   eq('a static block that is not an object is not a record', G.kbGateOf({ gate: { status: 'draft', approval: { state: 'none' }, staticChecks: 7 } }).known, false)
-  eq('the unknown view carries every field of the shape', Object.keys(G.kbGateOf(null)).sort(), ['approval', 'findings', 'known', 'rev', 'status', 'trial', 'updatedAt', 'verdict'])
+  eq('the unknown view carries every field of the shape', Object.keys(G.kbGateOf(null)).sort(), ['approval', 'findings', 'known', 'rev', 'status', 'summary', 'trial', 'updatedAt', 'verdict'])
   eq('a stored `unknown` is never believed', G.kbGateOf({ gate: { status: 'unknown', approval: { state: 'none' }, staticChecks: null } }).status, 'unknown')
   eq('the host refusals are mapped', ['unknown action: gate-check', 'approval required', 'task not found', 'sign-in required', 'refused_on_phone', 'stale', 'ran out of space'].map((m) => G.kbGateError(m)),
     ['unknown-action', 'approval', 'not-found', 'signin', 'phone', 'other', 'other'])
@@ -256,6 +262,7 @@ const KEYS = [
   'tasks.gate.approve', 'tasks.gate.refuse', 'tasks.gate.approve.hint', 'tasks.gate.refuse.title', 'tasks.gate.refuse.body',
   'tasks.gate.approved.toast', 'tasks.gate.refused.toast', 'tasks.gate.activate.gated', 'tasks.gate.unavailable',
   'tasks.gate.badge.awaiting', 'tasks.gate.badge.failed', 'tasks.gate.badge.refused',
+  'tasks.gate.activate', 'tasks.gate.summary.blockers', 'tasks.gate.summary.warnings',
   'tasks.gate.err.unknown-action', 'tasks.gate.err.approval', 'tasks.gate.err.not-found', 'tasks.gate.err.signin', 'tasks.gate.err.phone', 'tasks.gate.err.other',
   'tasks.proof.title', 'tasks.proof.failed', 'tasks.proof.failed.plain', 'tasks.proof.sideeffect.ok', 'tasks.proof.sideeffect.bad', 'tasks.proof.sideeffect.unknown',
   'tasks.proof.tools.title', 'tasks.proof.tools.none', 'tasks.proof.access.read', 'tasks.proof.access.write',
@@ -282,15 +289,15 @@ for (const lang of ['fr', 'en']) {
   for (const [k, c] of n) counts.set(k, Math.max(counts.get(k) || 0, c))
 }
 {
-  eq('the declared list holds 97 keys', KEYS.length, 97)
-  eq('no key is declared twice in this test', new Set(KEYS).size, 97)
+  eq('the declared list holds 100 keys', KEYS.length, 100)
+  eq('no key is declared twice in this test', new Set(KEYS).size, 100)
   const missing = KEYS.filter((k) => table.has(k) !== true)
-  eq('all 97 keys are in KB_T', missing, [])
+  eq('all 100 keys are in KB_T', missing, [])
   const twins = KEYS.filter((k) => typeof table.get(k).kybernos !== 'string' || table.get(k).kybernos.trim() === '' || typeof table.get(k).en !== 'string' || table.get(k).en.trim() === '')
   eq('every key has a French and an English twin', twins, [])
   const dirty = KEYS.filter((k) => table.has(k) === true && counts.get(k) !== 1)
   eq('no key is defined twice', dirty, [])
-  // Every key this batch uses is one of the 97: a typo shows here instead of a raw key on the screen.
+  // Every key this batch uses is one of the 100: a typo shows here instead of a raw key on the screen.
   const used = new Set()
   for (const text of [ui, boardBlock.slice(boardBlock.indexOf("'tasks.gate.badge.awaiting'") - 4000), runsBlock]) {
     for (const m of text.matchAll(/kbt\('([A-Za-z0-9_.-]+)'\)/g)) used.add(m[1])
@@ -368,6 +375,12 @@ for (const lang of ['fr', 'en']) {
 {
   ok('the detail view renders the panel above the tabs', /h\(KbGatePanel, \{/.test(src) && src.indexOf('h(KbGatePanel, {') < src.indexOf("'data-kb': 'detail-tabs'"))
   ok('the list and the cards render the badge', (src.match(/h\(KbGateBadge, \{/g) || []).length >= 3)
+  ok('the list and the cards render the count chip beside the badge', (src.match(/h\(KbGateCount, \{/g) || []).length >= 2)
+  // « Switch on » in the panel: greyed by the host's own condition, the same click as the switch, absent when already on.
+  const act = /btn\('gate-activate', kbt\('tasks\.gate\.activate'\), kbGateCanActivate\(g\) !== true \|\| busy === true, \(\) => props\.onActivate\(\), true\)/
+  ok('the panel draws « Switch on », greyed until kbGateCanActivate holds', act.test(ui))
+  ok('...only on an automation that is off', /props\.task\.active === false && typeof props\.onActivate === 'function'/.test(ui))
+  ok('...and its click is the switch gesture (gateToggle), never a write of its own', /onActivate: \(\) => gateToggle\(t\),/.test(src))
   ok('the initiative block is inserted under the suggested card', src.indexOf('        initEl,') > src.indexOf('        sugEl,'))
   ok('a host without the queue action draws no block', /init\.phase === 'unavailable'/.test(src))
   ok('the panel says the host does not check automations', /'tasks\.gate\.unavailable'/.test(src))

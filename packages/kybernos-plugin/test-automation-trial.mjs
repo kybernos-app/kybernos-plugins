@@ -201,23 +201,7 @@ const passingGate = m.applyTrial(gate(), { trial: clean.trial, proof: clean.proo
   assert.equal(t.approvals, 'ask')
   assert.equal(t.mask, 'deny-writes')
   assert.equal(t.supervised, true)
-  const r1 = m.advanceTrial(t, { type: 'run-started', at: later, sessionId: 's1' })
-  assert.equal(r1.changed, true)
-  assert.equal(r1.trial.state, 'running')
-  assert.equal(r1.trial.startedAt, later)
-  assert.equal(r1.trial.sessionId, 's1')
-  const r2 = m.advanceTrial(r1.trial, { type: 'run-ended', at: later })
-  assert.equal(r2.trial.state, 'done')
-  assert.equal(r2.trial.endedAt, later)
-  const r3 = m.advanceTrial(r2.trial, { type: 'run-started', at: later })
-  assert.equal(r3.changed, false)
-  assert.equal(r3.code, 'illegal-transition')
-  const failed = m.advanceTrial(t, { type: 'run-failed', at: later })
-  assert.equal(failed.trial.state, 'failed')
-  assert.equal(m.advanceTrial(failed.trial, { type: 'run-ended', at: later }).changed, false, 'a retry is a new trial, not an edge')
-  assert.equal(m.advanceTrial(t, { type: 'bogus' }).changed, false)
-  assert.equal(m.advanceTrial(null, { type: 'run-started' }).changed, false)
-  ok('advanceTrial: requested→running→done, running→failed, and three illegal signals refused')
+  ok('a new trial starts requested, supervised, with writes denied (its edges come from the journal: trialFromEvents)')
 }
 
 // ── 15. the frozen vocabularies, and the seam with B1 (spec §3.3, cadrage unions) ─────────────────────────────────
@@ -412,18 +396,18 @@ const passingGate = m.applyTrial(gate(), { trial: clean.trial, proof: clean.proo
 // ── 24. the export surface (spec §3.2.1) ─────────────────────────────────────────────────────────────────────────
 {
   const expected = [
-    'accessOf', 'startTrial', 'advanceTrial', 'trialFromEvents', 'trialPassed', 'gateStatusAfterTrial', 'applyTrial',
+    'accessOf', 'startTrial', 'trialFromEvents', 'trialPassed', 'gateStatusAfterTrial', 'applyTrial',
     'askApproval', 'refuseApproval', 'mayActivate', 'normalizeProof', 'normalizeGateRecord', 'toStoredGate',
     'TRIAL_STATES', 'TRIAL_TRANSITIONS', 'TRIAL_APPROVALS', 'TRIAL_MASK', 'TRIAL_DENY_REASON',
     'PROOF_TOOL_CALLS_MAX', 'PROOF_ERRORS_MAX', 'PROOF_EFFECTS_MAX', 'PROOF_TEXT_MAX', 'GATE_ID_MAX',
     'GATE_STATUSES', 'GATE_APPROVAL_STATES', 'GATE_RECORD_KEYS', 'GATE_FINDINGS_MAX',
   ]
-  assert.equal(expected.length, 27)
+  assert.equal(expected.length, 26)
   assert.deepEqual(Object.keys(m).sort(), expected.sort(), 'a name added, renamed or dropped fails here')
   assert.equal(Object.keys(m).filter((k) => /^(grant|activate|approve)/.test(k)).length, 0, 'no grant and no activate transition exists')
   for (const name of ['startTrial', 'toStoredGate', 'mayActivate']) assert.equal(typeof m[name], 'function', name + ' is the export B3 adopts')
   assert.equal(m.default, undefined)
-  ok('the module exports exactly the 27 names of the spec and no grant/activate transition')
+  ok('the module exports exactly the 26 names of the spec and no grant/activate transition')
 }
 
 // ── 25. the module is pure at the file level ─────────────────────────────────────────────────────────────────────

@@ -10,7 +10,9 @@ const root = fileURLToPath(new URL('..', import.meta.url))
 const src = readFileSync(root + 'packages/kybernos-plugin/index.js', 'utf8')
 const m = src.match(/\/\/ KB-TASKS-CORE-BEGIN([\s\S]*?)\/\/ KB-TASKS-CORE-END/)
 if (m === null) { console.error('KB-TASKS-CORE block not found in index.js'); process.exit(1) }
-const mod = await import('data:text/javascript,' + encodeURIComponent(m[1] + '\nexport { kbVerifySessionCookie, kbNeverRuns, kbMakeRateLimiter, kbHookSource, kbHookPayload, kbHookPrompt, kbCronCanFire, kbCronGapMinutes, kbFrequentRefusal, kbIsValidTimeZone, kbWallInstants, kbWallToEpoch, kbMachineTimeZone, kbClip, kbParseTasksText, kbParseCron, kbNextCronAfter, kbComputeNextRun, kbSanitizeTaskInput, kbParseIsoLocal, kbZoneOffsetMinutes, kbMakeTaskStore, kbMakeTrigger, kbPickAskPreset, kbMcpGate }'))
+// The block reads two cron answers from the gate module (one implementation): it is given that module by its absolute URL.
+const gateUrl = new URL('../packages/kybernos-plugin/automation-gate.mjs', import.meta.url).href
+const mod = await import('data:text/javascript,' + encodeURIComponent('import * as kbGateMod from ' + JSON.stringify(gateUrl) + '\n' + m[1] + '\nexport { kbVerifySessionCookie, kbNeverRuns, kbMakeRateLimiter, kbHookSource, kbHookPayload, kbHookPrompt, kbCronCanFire, kbCronGapMinutes, kbFrequentRefusal, kbIsValidTimeZone, kbWallInstants, kbWallToEpoch, kbMachineTimeZone, kbClip, kbParseTasksText, kbParseCron, kbNextCronAfter, kbComputeNextRun, kbSanitizeTaskInput, kbParseIsoLocal, kbZoneOffsetMinutes, kbMakeTaskStore, kbMakeTrigger, kbPickAskPreset, kbMcpGate }'))
 
 let fails = 0
 const eq = (label, got, want) => { const ok = got === want; if (!ok) { fails++; console.log('FAIL', label, '| got', got, '| want', want) } else console.log('ok  ', label) }

@@ -46,6 +46,7 @@ const admin = {
   cloneSample: count('clone', { ok: true }),
   deleteClone: count('clone', { ok: true }),
   avatars: count('avatars', { ok: true, avatars: [] }),
+  photoFace: count('photo-face', { ok: true }),
   runHealth: count('health', { ok: true, checks: [] }),
   engine: count('engine', { ok: true, state: 'idle' }),
 }
@@ -100,6 +101,7 @@ const FAMILY = [
   [ROUTES.test, 'POST', PAGE, { service: 'groq' }],
   [ROUTES.clone, 'POST', PAGE, { rootId: 'r', voiceId: 'v', name: 'Claire' }],
   [ROUTES.avatars, 'POST', PAGE, {}],
+  [ROUTES.photoFace, 'POST', PAGE, { action: 'create', agent: 'kaby', consent: true, photo: 'data:image/png;base64,AAAA' }],
   [ROUTES.engine, 'POST', PAGE, { action: 'install' }],
 ]
 // Reads that hold no secret (the settings tab's GET says what is set, never a key) and the SDK file.

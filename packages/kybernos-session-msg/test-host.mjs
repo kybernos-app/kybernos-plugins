@@ -15,6 +15,7 @@ const ok = (name, cond, detail) => {
   console.log((cond ? 'ok   ' : 'FAIL ') + name + (cond ? '' : '  ' + (detail || '')))
   if (!cond) fail += 1
 }
+const eq = (name, got, want) => ok(name, JSON.stringify(got) === JSON.stringify(want), JSON.stringify(got))
 
 // ── a throw-away DSH home, with a known signing secret ───────────────────────
 const { installSession, sessionCookie, browserHeaders } = await import(pathToFileURL(join(import.meta.dirname, 'lib-session-test.mjs')).href)
@@ -30,7 +31,7 @@ const {
   deliver, createRateLimiter, appendJournal, journalEntry, readJournal, journalPath,
   monterRoutes, apply, definitionLiteral, toolDefinition, resolveDestination, cleanText, hostOK, TEXT_MAX, pollutedTitle, nameFreshTarget,
   isRecent, pickable, RECENT_WINDOW_MS, SESSIONS_LIMIT, deriveState, ANSWER_GRACE_MS, IDLE_ANSWERED_MS,
-  createProposalStore, proposals, setProposal, getProposal, clearProposal, PROPOSAL_TTL_MS,
+  createProposalStore, proposals, PROPOSAL_TTL_MS, readableJournal, readableTitle,
 } = mod
 
 // ── fake sessions (every date is relative to a fixed "now" the routes are given) ────────────────────
@@ -263,6 +264,25 @@ const lastPrompt = () => prompts[prompts.length - 1].content[0].text
   restoreRows()
   const journal = await call('GET', '/kybernos-session-msg/journal?tail=5')
   ok('the journal route answers metadata and the file mode', journal.status === 200 && journal.json.mode === '600' && Array.isArray(journal.json.lines))
+  // The readable journal: the two chats named, the kept words, newest first, only this chat's lines with `involving`.
+  appendJournal(journalEntry({ from: 'session-aaaa1111', to: 'session-bbbb2222', text: 'Peux-tu relire le README ?', mode: 'queue', kind: 'message', messageId: 'msg-r1', now: new Date(NOW - 2000) }), home)
+  appendJournal(journalEntry({ from: 'session-cccc3333', to: 'session-bbbb2222', text: 'x'.repeat(300), mode: 'queue', kind: 'instruction', messageId: 'msg-r2', now: new Date(NOW - 1000) }), home)
+  const readable = await call('GET', '/kybernos-session-msg/journal?tail=20&readable=1&involving=session-aaaa1111')
+  const first = readable.json.items !== undefined ? readable.json.items[0] : null
+  ok('the readable journal names both chats and keeps the words', readable.status === 200 && first !== null && first.messageId === 'msg-r1' && first.from.title === titleOf(ROWS.find((r) => r.sessionId === 'session-aaaa1111')) && first.to.title === 'Rangement' && first.text === 'Peux-tu relire le README ?' && first.truncated === false, JSON.stringify(readable.json))
+  ok('...`involving` keeps only that chat\'s lines', readable.json.items.every((i) => i.from.id === 'session-aaaa1111' || i.to.id === 'session-aaaa1111'))
+  const all = (await call('GET', '/kybernos-session-msg/journal?tail=20&readable=1')).json.items
+  ok('...newest first, and a message longer than the kept words says so', all[0].messageId === 'msg-r2' && all[0].kind === 'instruction' && all[0].truncated === true && all[0].text.length === 200)
+  ok('...the plain route still answers metadata only', Array.isArray((await call('GET', '/kybernos-session-msg/journal?tail=5')).json.lines))
+}
+{
+  // A chat titled by our own marker is named after the words it received (parseDelivered); a gone chat has no name.
+  const marked = compose({ from: 'session-a', title: 'Source', id: 'msg-1', kind: 'message', text: 'Vérifie la page Prix\nsur mobile' })
+  eq('a marker title reads as the words it carried', readableTitle(row('session-p', marked)), 'Vérifie la page Prix')
+  eq('a framing-line title reads as no name', readableTitle(row('session-p', 'Message forwarded by the user from the chat « A » (aaaa)')), '')
+  eq('a real title is kept, a gone chat has none', [readableTitle(row('session-p', 'Rangement')), readableTitle(undefined)], ['Rangement', ''])
+  const items = readableJournal({ lines: [{ messageId: 'm1', from: 'session-a', to: 'session-gone', textPrefix: 'hi', size: 2, kind: 'shout' }, { nope: true }, null], rows: [row('session-a', 'Alpha')] })
+  eq('a line with no id is skipped, an unknown kind reads as a message, a gone target has no name', items.map((i) => [i.messageId, i.kind, i.from.title, i.to.title]), [['m1', 'message', 'Alpha', '']])
 }
 
 // ── 7. the three destinations of the inline form ────────────────────────────
@@ -302,15 +322,15 @@ const lastPrompt = () => prompts[prompts.length - 1].content[0].text
   ok('an invalid JSON body is a 400', (await call('POST', DISPATCH, { headers: {} })).status === 400)
 
   // a confirmed proposal is consumed by the send that carries its id
-  setProposal('session-aaaa1111', { kind: 'instruction', text: 'Run the checks', dest: 'other', targetSessionId: 'session-cccc3333', targetTitle: 'Rangement du dépôt' }, store)
-  const pending = getProposal('session-aaaa1111', store)
+  store.set('session-aaaa1111', { kind: 'instruction', text: 'Run the checks', dest: 'other', targetSessionId: 'session-cccc3333', targetTitle: 'Rangement du dépôt' })
+  const pending = store.get('session-aaaa1111')
   await post(DISPATCH, { dest: 'other', fromSessionId: 'session-aaaa1111', targetSessionId: 'session-cccc3333', kind: 'instruction', text: 'Run the checks', proposalId: 'prop-other' })
-  ok('a send that carries another proposal id leaves the pending proposal alone', getProposal('session-aaaa1111', store) !== null)
+  ok('a send that carries another proposal id leaves the pending proposal alone', store.get('session-aaaa1111') !== null)
   await post(DISPATCH, { dest: 'other', fromSessionId: 'session-aaaa1111', targetSessionId: 'session-cccc3333', kind: 'instruction', text: 'Run the checks', proposalId: pending.id })
-  ok('a send that carries the proposal id clears it', getProposal('session-aaaa1111', store) === null)
-  setProposal('session-aaaa1111', { kind: 'instruction', text: 'Do it here', dest: 'here' }, store)
-  await post(DISPATCH, { dest: 'here', fromSessionId: 'session-aaaa1111', kind: 'instruction', text: 'Do it here', proposalId: getProposal('session-aaaa1111', store).id })
-  ok('"here" clears its proposal too', getProposal('session-aaaa1111', store) === null)
+  ok('a send that carries the proposal id clears it', store.get('session-aaaa1111') === null)
+  store.set('session-aaaa1111', { kind: 'instruction', text: 'Do it here', dest: 'here' })
+  await post(DISPATCH, { dest: 'here', fromSessionId: 'session-aaaa1111', kind: 'instruction', text: 'Do it here', proposalId: store.get('session-aaaa1111').id })
+  ok('"here" clears its proposal too', store.get('session-aaaa1111') === null)
   limiter.reset()
   restoreRows()
 }
@@ -378,22 +398,22 @@ const lastPrompt = () => prompts[prompts.length - 1].content[0].text
   ok('a proposal lives 30 minutes', s.get('session-h') !== null)
   c.t += 1
   ok('and expires after that', s.get('session-h') === null && s.get('session-n') === null)
-  ok('the default store and its helpers are exported', typeof proposals.set === 'function' && setProposal('session-d', { kind: 'instruction', text: 'x', dest: 'new' }) !== null && getProposal('session-d') !== null && clearProposal('session-d', getProposal('session-d').id) === true && getProposal('session-d') === null)
+  ok('the default store is exported', typeof proposals.set === 'function' && proposals.set('session-d', { kind: 'instruction', text: 'x', dest: 'new' }) !== null && proposals.get('session-d') !== null && proposals.clear('session-d', proposals.get('session-d').id) === true && proposals.get('session-d') === null)
 
   clock.t = NOW
   ok('the proposal route needs a sessionId (400)', (await call('GET', '/kybernos-session-msg/proposal')).status === 400)
   ok('and answers null when nothing is pending', (await call('GET', '/kybernos-session-msg/proposal?sessionId=session-aaaa1111')).json.proposal === null)
-  const made = setProposal('session-aaaa1111', { kind: 'instruction', text: 'Run the checks', dest: 'other', targetSessionId: 'session-cccc3333', targetTitle: 'Rangement du dépôt' }, store)
+  const made = store.set('session-aaaa1111', { kind: 'instruction', text: 'Run the checks', dest: 'other', targetSessionId: 'session-cccc3333', targetTitle: 'Rangement du dépôt' })
   const got = await call('GET', '/kybernos-session-msg/proposal?sessionId=session-aaaa1111')
   ok('the page reads the pending proposal', got.status === 200 && got.json.ok === true && got.json.proposal.id === made.id && got.json.proposal.text === 'Run the checks' && got.json.proposal.dest === 'other' && got.json.proposal.targetTitle === 'Rangement du dépôt')
   ok('another chat does not see it', (await call('GET', '/kybernos-session-msg/proposal?sessionId=session-bbbb2222')).json.proposal === null)
   ok('clearing needs sessionId and id (400)', (await post('/kybernos-session-msg/proposal/clear', { sessionId: 'session-aaaa1111' })).status === 400)
   const wrong = await post('/kybernos-session-msg/proposal/clear', { sessionId: 'session-aaaa1111', id: 'prop-other' })
-  ok('clearing with another id changes nothing', wrong.status === 200 && wrong.json.cleared === false && getProposal('session-aaaa1111', store) !== null)
+  ok('clearing with another id changes nothing', wrong.status === 200 && wrong.json.cleared === false && store.get('session-aaaa1111') !== null)
   const right = await post('/kybernos-session-msg/proposal/clear', { sessionId: 'session-aaaa1111', id: made.id })
-  ok('clearing with the right id drops it', right.json.cleared === true && getProposal('session-aaaa1111', store) === null)
+  ok('clearing with the right id drops it', right.json.cleared === true && store.get('session-aaaa1111') === null)
   clock.t = NOW + PROPOSAL_TTL_MS + 5
-  setProposal('session-aaaa1111', { kind: 'message', text: 'old', dest: 'other', targetSessionId: 'session-cccc3333' }, store)
+  store.set('session-aaaa1111', { kind: 'message', text: 'old', dest: 'other', targetSessionId: 'session-cccc3333' })
   clock.t = NOW + 2 * PROPOSAL_TTL_MS + 10
   ok('an expired proposal is not served', (await call('GET', '/kybernos-session-msg/proposal?sessionId=session-aaaa1111')).json.proposal === null)
   clock.t = NOW

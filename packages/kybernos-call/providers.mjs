@@ -165,6 +165,17 @@ export const AGENT_MODES = Object.freeze([
     note: t('Un agent écoute, réfléchit et parle tout seul, comme au téléphone, avec la voix de Kybernos et les consignes du rôle (ou de Kaby). Quand il faut un outil, un fichier ou une compétence, l’agent les demande à l’assistant du rôle (ou de Kaby), comme dans le chat, si le serveur Kybernos le permet ; sinon l’outil de rendez-vous de la ligne téléphonique reste attaché. Il faut être connecté à Kybernos ; aucune clé à coller.', 'One agent listens, thinks and speaks by itself, like on the phone, with the role’s instructions (or Kaby’s). When a tool, a file or a skill is needed, the agent asks the role’s (or Kaby’s) assistant for it, like in the chat, if the Kybernos server allows it; otherwise the phone line’s appointment tool stays attached. You need to be signed in to Kybernos; no key to paste.') }
 ])
 export const AGENT_MODE_IDS = Object.freeze(AGENT_MODES.map((m) => m.id))
+
+// Keys that belong to no block of a call yet: listed only in Settings › AI provider and models › Your keys, never in a slot.
+// Anam: the photo face an agent's page makes once from its portrait (anam-avatar.mjs, the route /kybernos-call/photo-face). The call
+// worker does not draw an Anam face yet, so Anam is not a face provider of a call (see the rule at the top of this file).
+// `price` is Anam's own, read on its page on 2026-10-22; the price of making a face is not published.
+export const KEY_SERVICES = Object.freeze([
+  { id: 'anam', slot: 'face', available: false, source: 'key', tags: ['online', 'photo'], url: 'https://lab.anam.ai',
+    name: t('Anam (visage photo)', 'Anam (photo face)'), price: t('0,16 $ la minute d’appel, 30 minutes gratuites par mois', '$0.16 per minute of call, 30 free minutes a month'),
+    note: t('Sert à faire un visage animé à partir du portrait d’un agent, sur sa page Visage. Les appels ne l’utilisent pas encore.', 'Used to make an animated face from an agent’s portrait, on its Face page. Calls do not use it yet.'),
+    fields: [secret('ANAM_API_KEY', 'Clé API', 'API key')] }
+])
 export const DEFAULT_AGENT_MODE = 'cartesia' // since the split of Settings › Audio & Video Calls (2026-12-06): an agent's call is the full agent unless the agent's page says « By stages »
 
 /** Is every secret (and every required value) of a provider set? `keys` is what the store reports: { NAME: { set } }. */

@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url'
 const root = fileURLToPath(new URL('..', import.meta.url))
 const host = readFileSync(root + 'packages/kybernos-plugin/index.js', 'utf8').match(/\/\/ KB-TASKS-CORE-BEGIN([\s\S]*?)\/\/ KB-TASKS-CORE-END/)
 if (host === null) { console.error('KB-TASKS-CORE block not found'); process.exit(1) }
-const core = await import('data:text/javascript,' + encodeURIComponent(host[1] + '\nexport { kbParseCron, kbIsValidTimeZone, kbParseIsoLocal, kbComputeNextRun, kbSanitizeTaskInput, kbCronGapMinutes }'))
+// The block reads two cron answers from the gate module (one implementation), so it is given that module by its absolute URL.
+const gateUrl = new URL('../packages/kybernos-plugin/automation-gate.mjs', import.meta.url).href
+const core = await import('data:text/javascript,' + encodeURIComponent('import * as kbGateMod from ' + JSON.stringify(gateUrl) + '\n' + host[1] + '\nexport { kbParseCron, kbIsValidTimeZone, kbParseIsoLocal, kbComputeNextRun, kbSanitizeTaskInput, kbCronGapMinutes }'))
 const skill = readFileSync(root + 'packages/kybernos-plugin/skills/automation-creator/SKILL.md', 'utf8')
 const grab = (from, to) => { const a = skill.indexOf(from); const b = skill.indexOf(to, a); if (a < 0 || b < 0) { console.error('cannot find ' + from + ' in SKILL.md'); process.exit(1) } return skill.slice(a, b) }
 const fns = new Function("const text = (v) => (typeof v === 'string' ? v : '');\n" + grab('const validZone', 'const sc = ') + '\n' + grab('const cronOk', 'const schedule = ') + '\nreturn { validZone, cronOk, gapOf }')()

@@ -51,7 +51,7 @@ try {
     effect: () => {},
   }
   apply(ctx)
-  check('six routes mounted', routes.length === 6, routes.map((r) => r.path))
+  check('seven routes mounted (restore included)', routes.length === 7 && routes.some((r) => r.path === '/kybernos-webapp-creator/restore'), routes.map((r) => r.path))
   check('every route is under our prefix', routes.every((r) => r.path.startsWith('/kybernos-webapp-creator/')), routes.map((r) => r.path))
 
   const reqSansCookie = {

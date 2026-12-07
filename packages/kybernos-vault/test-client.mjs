@@ -615,6 +615,31 @@ await withVault((dir) => passphraseKeyStore(dir, { cost: 2 ** 10 }), 'passphrase
   root.unmount()
 })
 
+console.log('── « I have my recovery kit »: a lost key file ──')
+await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => {
+  // the vault was made with a key that is now lost: Hands, on the next start, makes a new key that does not open it
+  const before = createHandsServer({ dir, keyStore: fileKeyStore(join(dir, 'key')), icons: fakeIcons(dir) })
+  await before({ id: 1, op: 'add', params: { kind: 'secret', name: 'Kept', secret: { value: 'kept-value-1' } } })
+  const kit = (await before({ id: 2, op: 'kit', params: {} })).result.kit
+  rmSync(join(dir, 'key'))
+  const root = await page()
+  ok('a key that does not open the vault: the page says so and offers « I have my recovery kit », no list', by(root, { 'data-kb': 'vault-wrong-key' }).length === 1 && by(root, { 'data-act': 'recover-open' }).length === 1 && by(root, { 'data-kb': 'vault-list' }).length === 0 && visible(root, 'I have my recovery kit'))
+  await click(root, { 'data-act': 'recover-open' })
+  const field = { value: 'not a kit' }
+  by(root, { 'data-kb': 'vault-kit-input' })[0].props.ref.current = field
+  ok('the kit field is a password field (the kit is the key itself)', by(root, { 'data-kb': 'vault-kit-input' })[0].props.type === 'password')
+  await click(root, { 'data-act': 'recover' })
+  ok('a text that is not a kit is refused on the page, nothing is sent', visible(root, 'The kit starts with KBV1-.') && !requests.some((r) => r.url.endsWith('/recover')))
+  field.value = kit.slice(0, 12) + (kit[12] === 'A' ? 'B' : 'A') + kit.slice(13)
+  await click(root, { 'data-act': 'recover' })
+  ok('a typing mistake: the page says to check each group, the vault stays closed', visible(root, 'typing mistake') && by(root, { 'data-kb': 'vault-wrong-key' }).length === 1)
+  by(root, { 'data-kb': 'vault-kit-input' })[0].props.ref.current = field
+  field.value = kit
+  await click(root, { 'data-act': 'recover' })
+  ok('the right kit reopens the vault: the list is back with its item, the field is cleared', by(root, { 'data-kb': 'vault-wrong-key' }).length === 0 && visible(root, 'Kept') && field.value === '')
+  root.unmount()
+})
+
 console.log('── a vault that cannot start ──')
 await withVault((dir) => fileKeyStore(join(dir, 'key')), 'keychain', async () => {
   routes = createVaultRoutes({ seam: { keySource: () => 'keychain', hands: async () => { throw new HandsError('Hands is not reachable: ENOENT', 'hands_gone') } } })

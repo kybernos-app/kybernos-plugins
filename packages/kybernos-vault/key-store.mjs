@@ -4,7 +4,7 @@
 // What is here is the floor, and it is honest about it: a file of mode 0600 only stops OTHER users. The model's shell runs as the
 // same user, so on a machine where it can read that file the vault is protected against a stolen disk, not against the agent.
 // The vault page says so until a store that closes that gap is active (docs/dev/vault-and-payments-target.md, section 5).
-import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomBytes, scryptSync } from 'node:crypto'
 import { KEY_BYTES, newKey } from './vault-crypto.mjs'
@@ -50,6 +50,16 @@ export function fileKeyStore (path, { create = true } = {}) {
       }
       cached = parseKey(readFileSync(path, 'utf8'))
       return Buffer.from(cached)
+    },
+    /** Put back the key of a recovery kit (Hands checks first that it opens this vault). The key it replaces is kept beside, `<file>.replaced-<time>`. */
+    async restore (key) {
+      if (!Buffer.isBuffer(key) || key.length !== KEY_BYTES) throw new Error('The vault key must be 32 bytes.')
+      mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+      if (existsSync(path)) renameSync(path, path + '.replaced-' + Date.now())
+      const tmp = path + '.' + process.pid + '.tmp'
+      writeFileSync(tmp, key.toString('base64') + '\n', { mode: 0o600 })
+      renameSync(tmp, path)
+      cached = Buffer.from(key)
     }
   }
 }
@@ -84,6 +94,12 @@ export function passphraseKeyStore (dir, { cost = 2 ** 15 } = {}) {
       key = scryptSync(passphrase.normalize('NFKC'), Buffer.from(p.salt, 'base64'), KEY_BYTES, { N: p.N, r: p.r, p: p.p, maxmem: 256 * 1024 * 1024 })
     },
     lock () { if (key !== null) key.fill(0); key = null },
+    /** Open with the key of a recovery kit instead of the passphrase (a forgotten phrase). In memory only, like an unlock; the phrase is unchanged. */
+    async restore (k) {
+      if (!Buffer.isBuffer(k) || k.length !== KEY_BYTES) throw new Error('The vault key must be 32 bytes.')
+      if (key !== null) key.fill(0)
+      key = Buffer.from(k)
+    },
     async getKey () {
       if (key === null) { const e = new Error('The vault is locked: enter the passphrase.'); e.code = 'locked'; throw e }
       return Buffer.from(key)

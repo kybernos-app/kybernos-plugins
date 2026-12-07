@@ -13,7 +13,7 @@ default (it must be switched on) and does nothing at start-up: Hands is only sta
 | `key-store-keychain.mjs`, `keychain-macos/` | the key in the macOS Keychain through a small native helper (`build.sh` builds it); never through `/usr/bin/security` |
 | `hands.mjs`, `hands-server.mjs` | **Hands**: the one process that holds the unlocked key. Serves JSON lines on its stdin/stdout (nothing else can reach it) or on Unix sockets, each with a profile: `owner` (everything) or `agent` (summaries and masking, never a secret) |
 | `hands-client.mjs` | the host's side: `call(op, params)`; holds no key; a request whose answer did not come fails with `hands_gone` and is **never** sent again |
-| `vault-routes.mjs`, `host-routes.mjs`, `session-guard.mjs` | the routes under `/kybernos-vault/` (status, list, add, update, remove, reveal, totp, import, icon, activity, unlock, lock, kit): same origin and a signed session, no write from the phone tunnel, `{ ok, … }` answers whose errors never hold a value |
+| `vault-routes.mjs`, `host-routes.mjs`, `session-guard.mjs` | the routes under `/kybernos-vault/` (status, list, add, update, remove, reveal, totp, import, icon, activity, unlock, lock, kit, recover): same origin and a signed session, no write from the phone tunnel, `{ ok, … }` answers whose errors never hold a value |
 | `client.js` | the Vault page (a Settings section): list, forms, the confirmation before a reveal, shown for 10 s, clipboard cleared after 30 s, Activity, documentation |
 | `deploy/linux/` | systemd unit and setup script for Hands as a service under its own user |
 | `credentials-plan.mjs` | dry run of moving the engine's `.credentials.yaml` into the vault: lists names only, writes nothing |
