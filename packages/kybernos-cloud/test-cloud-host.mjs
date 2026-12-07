@@ -785,6 +785,8 @@ try {
     '/kybernos-cloud/outbound-approvals', '/kybernos-cloud/outbound-approvals/decide',
     // The Settings pages « My account » and « Referral » (account-pages.mjs; test-account-pages.mjs holds their rules).
     '/kybernos-cloud/account', '/kybernos-cloud/account/referral', '/kybernos-cloud/account/redeem',
+    // The Kybernos skill catalogue (skill-catalogue.mjs; test-skill-catalogue.mjs holds its rules).
+    '/kybernos-cloud/skill-catalogue', '/kybernos-cloud/skill-catalogue/fetch',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)
