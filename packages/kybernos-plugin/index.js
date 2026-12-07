@@ -12021,6 +12021,8 @@ function boot(ctx) {
         '/kybernos-technique/vendor/three.module.min.js': ['technique/vendor/three.module.min.js', 'text/javascript; charset=utf-8'],
         // The Agent Team sheet's stylesheet, kept out of client.js for the same reason (and its 4 MB cap).
         '/kybernos-technique/agent-team-sheet.css': ['agent-team-sheet.css', 'text/css; charset=utf-8'],
+        // The composer's model seat stylesheet, out of client.js for the same 4 MB cap.
+        '/kybernos-technique/model-seat.css': ['model-seat.css', 'text/css; charset=utf-8'],
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {
