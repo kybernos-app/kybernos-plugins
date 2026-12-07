@@ -128,7 +128,7 @@
         "replaces": { "type": "string", "pattern": "^[a-z][a-z0-9-]{1,63}$" },
         "stage": { "enum": ["alpha", "beta"] },
         "technical": { "const": true },
-        "group": { "enum": ["essentials"] }
+        "group": { "enum": ["essentials", "office", "maintenance"] }
       }
     }
   },

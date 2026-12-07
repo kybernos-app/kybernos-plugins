@@ -49,6 +49,7 @@
   },
   "help": "help.json",
   "suite": {
+    "group": "office",
     "default": "off"
   }
 }
