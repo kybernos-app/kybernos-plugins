@@ -84,7 +84,7 @@ ok('apply survives a context whose effect throws', (() => { try { plugin.apply({
   window.__KB_LANG_RESOLVE__ = undefined
   ok('no resolver at all: English', T.L('create') === 'Create workspace')
   window.__KB_LANG_RESOLVE__ = () => 'kybernos'
-  ok('placeholders are filled', T.L('noneSub', { path: '~/x' }) === 'Un dossier privé est créé pour toi : ~/x')
+  ok('placeholders are filled', T.L('ctxNone', { path: '~/x' }).endsWith('un dossier à lui, ~/x.'))
 }
 
 // ── styles: tokens, not colours ────────────────────────────────────────────────────────────────────────
@@ -95,7 +95,7 @@ ok('apply survives a context whose effect throws', (() => { try { plugin.apply({
   ok('the prefix is private', /\.kbmd-/.test(T.CSS) && !/[^a-z]\.(kb|kb8|kbm)-/.test(T.CSS))
   ok('motion respects reduced-motion (none is declared)', !/transition|animation/.test(T.CSS) || /prefers-reduced-motion/.test(T.CSS))
 }
-ok('stable test hooks exist', ['kybernos-multi-device-dialog', 'kybernos-multi-device-name', 'kybernos-multi-device-folder', 'kybernos-multi-device-exec', 'kybernos-multi-device-devices', 'kybernos-multi-device-today'].every((k) => src.includes("'" + k + "'")))
+ok('stable test hooks exist', ['kybernos-multi-device-dialog', 'kybernos-multi-device-name', 'kybernos-multi-device-goal', 'kybernos-multi-device-context', 'kybernos-multi-device-folder', 'kybernos-multi-device-ctx-folder', 'kybernos-multi-device-exec', 'kybernos-multi-device-devices', 'kybernos-multi-device-today'].every((k) => src.includes("'" + k + "'")))
 ok('no blocking browser dialog', !/\b(alert|confirm|prompt)\(/.test(src))
 
 // ── the name rule is the host's ────────────────────────────────────────────────────────────────────────
@@ -131,6 +131,47 @@ ok('no blocking browser dialog', !/\b(alert|confirm|prompt)\(/.test(src))
   const q = T.choose()
   T.settle(null)
   ok('cancelling resolves null', (await q) === null)
+}
+
+// ── « Settings » in the workspace menu ────────────────────────────────────────────────────────────────
+{
+  let opened = null
+  window.__KB_OPEN__ = (patch) => { opened = patch; return true }
+  const rows = T.settingsRows({ workspaceId: 'w1' })
+  ok('the workspace menu gets one Settings row', rows.length === 1 && rows[0].label === 'Settings' && rows[0].icon.key === 'kybernos.workspace.settings')
+  rows[0].run()
+  ok('Settings opens the workspace page on its Details tab', opened !== null && opened.view === 'project' && opened.projectId === 'w1' && opened.projectTab === 'details')
+  ok('no row without a workspace id', T.settingsRows({}).length === 0 && T.settingsRows(null).length === 0)
+  delete window.__KB_OPEN__
+  ok('no row when the core page is not there', T.settingsRows({ workspaceId: 'w1' }).length === 0)
+}
+
+// ── what the dialog asked for is applied once DSH has the workspace ───────────────────────────────────
+{
+  const posts = []
+  globalThis.fetch = (url, init) => { posts.push({ url, body: init && init.body ? JSON.parse(init.body) : null }); return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) }) }
+  const renamed = []
+  let items = []
+  T.setWs({ list: { getSnapshot: () => ({ items }) }, rename: (id, t) => { renamed.push([id, t]) } })
+  const realTimeout = globalThis.setTimeout
+  const waits = []
+  globalThis.setTimeout = (fn) => { waits.push(fn); return 0 }
+  T.applyMeta('/k/API', { title: 'API', desc: 'Faster', folders: ['/srv', '/app'] })
+  ok('nothing is written before the workspace exists; it waits', posts.length === 0 && waits.length === 1)
+  items = [{ workspaceId: 'w9', path: '/k/API', title: 'API-folder' }]
+  waits.shift()()
+  await new Promise((r) => realTimeout(r, 0))
+  ok('the workspace takes the name given', renamed.length === 1 && renamed[0][0] === 'w9' && renamed[0][1] === 'API')
+  const ui = posts.find((p) => p.url === '/kybernos/workspace-ui-save')
+  ok('the description is saved with the name', ui !== undefined && ui.body.workspaceId === 'w9' && ui.body.desc === 'Faster')
+  const cx = posts.find((p) => p.url === '/kybernos/workspace-context')
+  ok('the context folders are saved, the first as default', cx !== undefined && JSON.stringify(cx.body.folders) === '["/srv","/app"]')
+  posts.length = 0
+  T.applyMeta('/k/API', { title: '', desc: '', folders: [] })
+  await new Promise((r) => realTimeout(r, 0))
+  ok('an empty dialog writes nothing more', posts.length === 0)
+  globalThis.setTimeout = realTimeout
+  T.setWs(null)
 }
 
 process.exit(fail ? 1 : 0)

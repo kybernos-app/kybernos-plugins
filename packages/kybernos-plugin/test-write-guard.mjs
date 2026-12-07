@@ -118,6 +118,8 @@ const FAMILY = [
   ['/kybernos/workspace-instructions', { workspaceId: 'w-write-guard', text: 'A line a shell tried to put in the prompt of every chat of a project.', alsoAgents: true }, ['kybernos/workspace-instructions.json', 'proj-write-guard/AGENTS.md']],
   // A profile folder to patch: the install adds Computer Use to its cordis.patch.yml (and keeps a backup beside it).
   ['/kybernos/tools/apply', { family: 'computer-use', action: 'install', profile: 'web' }, ['profiles/web/cordis.patch.yml']],
+  // The folders of a project: they ride the prompt of its chats and tell the agent where to work.
+  ['/kybernos/workspace-context', { workspaceId: 'w-write-guard', folders: ['/tmp'] }, ['kybernos/workspace-context.json']],
   ['/kybernos/workspace-skills', { workspaceId: 'w-write-guard', skills: ['write-guard-skill'] }],
   ['/kybernos/workspace-connectors', { workspaceId: 'w-write-guard', connectors: ['gmail'] }],
   ['/kybernos/domain/skill', { name: 'case-law-watch' }, ['skills/case-law-watch/SKILL.md']],

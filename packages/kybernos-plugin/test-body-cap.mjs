@@ -66,7 +66,7 @@ const send = (path, body, raw) => new Promise((resolve) => {
 const PATHS = [
   '/kybernos/save', '/kybernos/create', '/kybernos/art-previews', '/kybernos/art-reveal', '/kybernos/art-action', '/kybernos/art-progress',
   '/kybernos/art-load', '/kybernos/workspace-ui-save', '/kybernos/workspace-delete', '/kybernos/kyber-delete', '/kybernos/workspace-skills', '/kybernos/workspace-connectors',
-  '/kybernos/workspace-instructions', '/kybernos/pins', '/kybernos/share', '/kybernos/active-set', '/kybernos/project-data',
+  '/kybernos/workspace-instructions', '/kybernos/workspace-context', '/kybernos/pins', '/kybernos/share', '/kybernos/active-set', '/kybernos/project-data',
   '/kybernos/menu-save', '/kybernos/onboarding', '/kybernos/model/auto',
 ]
 const big = { text: 'a'.repeat(100 * 1024) } // 100 KB: past the 64 KB default
