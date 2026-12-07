@@ -208,6 +208,9 @@ window.__ModuleLoader__.load({
         'kb.models.f.weights': { kybernos: 'Poids', en: 'Weights' },
         'kb.models.tab.models': { kybernos: 'Modèles {n}', en: 'Models {n}' },
         'kb.models.tab.providers': { kybernos: 'Fournisseurs {n}', en: 'Providers {n}' },
+        'kb.models.tab.keys': { kybernos: 'Tes clés', en: 'Your keys' },
+        'kb.keys.lead': { kybernos: 'Les clés des services d’appel (écoute, voix, visage, ligne). Les blocs d’appel s’en servent ; la clé d’un fournisseur de modèles reste sur sa carte, dans Fournisseurs.', en: 'The keys of the call services (listen, voice, face, line). The call blocks use them; a model provider’s key stays on its card, under Providers.' },
+        'kb.keys.none': { kybernos: 'Le module Appels n’est pas activé : il n’y a pas d’autre clé à régler ici.', en: 'The Calls module is not switched on: there is no other key to set here.' },
         'kb.ds.ctx': { kybernos: 'Fenêtre de contexte', en: 'Context window' },
         'kb.ds.max': { kybernos: 'Tokens de sortie max', en: 'Max output tokens' },
         'kb.ds.image': { kybernos: 'Images en entrée', en: 'Image input' },
@@ -2968,10 +2971,23 @@ window.__ModuleLoader__.load({
           return () => { sec.removeAttribute('data-kbm-tab') }
         })
         // The Score column is read once the Models tab is up and the models are known (and again after a newer snapshot).
-        React.useEffect(() => { if (UI.tab !== 'providers') kbMScoreListLoad(false) })
+        React.useEffect(() => { if (UI.tab === 'models') kbMScoreListLoad(false) })
+        // « Your keys »: the call services' keys, drawn by the Calls module (kybernos-call publishes window.__KB_CALL_KEYS__). A call block's
+        // « Add it in Your keys » asks for this tab with a window event, or leaves the wish in sessionStorage when the page is not up yet.
+        const [, keysTick] = React.useState(0)
+        React.useEffect(() => {
+          const want = (t) => { if (t === 'keys' || t === 'models' || t === 'providers') { UI.tab = t; UI.menu = null; kbmNotify() } }
+          try { const w = window.sessionStorage.getItem('kybernos.models.tab'); if (w !== null) { window.sessionStorage.removeItem('kybernos.models.tab'); want(w) } } catch (e) { /* no storage */ }
+          const onTab = (ev) => want(ev && ev.detail)
+          const onKeys = () => keysTick((n) => n + 1)
+          window.addEventListener('kybernos-models:tab', onTab)
+          window.addEventListener('kybernos-call:keys-ready', onKeys)
+          return () => { window.removeEventListener('kybernos-models:tab', onTab); window.removeEventListener('kybernos-call:keys-ready', onKeys) }
+        }, [])
+        const callKeys = (() => { try { const k = window.__KB_CALL_KEYS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
         // models.dev is read in the background once the Models tab is up (the host's cached index, never the score sites).
         React.useEffect(() => {
-          if (UI.tab !== 'providers' && KBM.live === true && KBM.loading !== true
+          if (UI.tab === 'models' && KBM.live === true && KBM.loading !== true
             && kbSyncDue({ running: KBM.syncRunning, failedAt: KBM.syncFailAt }, kbSyncTodo(KBM.models).length, Date.now())) kbMSyncBackground()
         })
         React.useEffect(() => {
@@ -3025,12 +3041,18 @@ window.__ModuleLoader__.load({
             }, m('kb.models.tab.providers', { n: kbProvRoutes().length + kbDsCardsOf(KBM.ds, KBM.dsDir, KBM.baseRows).length })),
             h('button', {
               type: 'button', role: 'tab', 'data-kbm': 'tab-models',
-              'aria-selected': UI.tab !== 'providers',
-              className: 'kbm-pill' + (UI.tab !== 'providers' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
+              'aria-selected': UI.tab === 'models',
+              className: 'kbm-pill' + (UI.tab === 'models' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
               onClick: () => uiSet('tab', 'models'),
             }, m('kb.models.tab.models', { n: KBM.models.length })),
+            h('button', {
+              type: 'button', role: 'tab', 'data-kbm': 'tab-keys',
+              'aria-selected': UI.tab === 'keys',
+              className: 'kbm-pill' + (UI.tab === 'keys' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
+              onClick: () => uiSet('tab', 'keys'),
+            }, m('kb.models.tab.keys')),
             h(HealthChip, null),
-            UI.tab !== 'providers' ? h('span', { className: 'kbmp-tabsend' },
+            UI.tab === 'models' ? h('span', { className: 'kbmp-tabsend' },
               h(Tip, { text: m('kb.models.sub') + ' · ' + (KBM.live === true ? m('kb.models.phase.live') : m('kb.models.phase.sample')) + ' · ' + m('kb.models.mark.wire') + ' · ' + m('kb.models.mark.note') },
                 h('span', { className: 'kbmp-info', 'data-kbm': 'phase', tabIndex: 0, role: 'img', 'aria-label': m('kb.models.sub') }, Ic('info', 15))),
               h('span', { className: 'kbpv-menuwrap' },
@@ -3044,15 +3066,20 @@ window.__ModuleLoader__.load({
                   h('button', { type: 'button', role: 'menuitem', 'data-kbm': 'native-open', onClick: () => { UI.menu = null; kbmNotify(); kbNatOpen() } }, Ic('external', 14), m('kb.nat.open'))) : null)) : null),
           // The catalog's description, the "Live data" state, Restore defaults and Fetch used to stack four
           // bands above the search: they are now an info icon and one ⋯ menu on the tab bar.
-          UI.tab !== 'providers' && KBM.live === true && KBM.writable === false ? h('div', { className: 'kbm-warn', 'data-kbm': 'readonly' }, m('kb.models.readonly')) : null,
-          UI.tab !== 'providers' ? (
+          UI.tab === 'models' && KBM.live === true && KBM.writable === false ? h('div', { className: 'kbm-warn', 'data-kbm': 'readonly' }, m('kb.models.readonly')) : null,
+          UI.tab === 'models' ? (
           KBM.restoredNote !== null && KBM.restoredNote !== undefined
             ? h('div', { className: 'kbmp-note', 'data-kbm': 'restored' }, m('kb.models.restore.note') + String(KBM.restoredNote))
             : null
           ) : null,
           // One visible content at a time: the provider list on
           // the Providers tab, the detailed catalogue on the Models tab.
-          UI.tab === 'providers' ? h(ProviderList, null) : h(ListView, null)
+          UI.tab === 'providers' ? h(ProviderList, null)
+            : UI.tab === 'keys'
+              ? h('div', { className: 'kbm-keys', 'data-kbm': 'keys' },
+                h('p', { className: 'kbmp-dim', style: { margin: '4px 0 12px' } }, m('kb.keys.lead')),
+                callKeys !== null ? h(callKeys.Panel, null) : h('div', { className: 'kbmp-note', 'data-kbm': 'keys-none' }, m('kb.keys.none')))
+              : h(ListView, null)
         )
       }
 

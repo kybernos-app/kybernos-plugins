@@ -335,7 +335,7 @@ window.__ModuleLoader__.load({
       const cloneNote = (c) => {
         const why = (c === null || c === undefined) ? kt('le service de clonage ne répond pas', 'the clone service did not answer')
           : c.code === 'upload-off' ? kt('l’envoi des enregistrements est désactivé (Réglages › Appels audio et vidéo)', 'sending recordings is off (Settings › Audio & Video Calls)')
-            : c.code === 'no-key' ? kt('aucune clé ElevenLabs (Réglages › Appels audio et vidéo › un setup › bloc Voix)', 'no ElevenLabs key (Settings › Audio & Video Calls › a setup › Speak block)')
+            : c.code === 'no-key' ? kt('aucune clé ElevenLabs (Réglages › Fournisseur IA et modèles › Tes clés)', 'no ElevenLabs key (Settings › AI provider and models › Your keys)')
               : c.code === 'no-sample' ? kt('l’enregistrement est introuvable sur cette machine', 'the recording is not on this machine')
                 : (typeof c.error === 'string' && c.error !== '' ? c.error : kt('le service de clonage a refusé', 'the clone service refused'))
         return kt(' · voix enregistrée non utilisée : ', ' · recorded voice not used: ') + why + kt(' — voix par défaut', ' — default voice')
@@ -1327,6 +1327,8 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-slot{border:1px solid ${T.line};border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
 .kbcl-found{border:1px dashed ${T.brand};border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
 .kbcl-prov{border:1px solid ${T.line};border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
+.kbcl-keys-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+.kbcl-keyline{align-items:center;gap:8px}
 .kbcl-f{display:flex;flex-direction:column;gap:5px}
 .kbcl-foot{border-top:1px solid ${T.line};padding-top:12px}
 .kbcl-hic-ok{color:${T.ok}}
@@ -1505,7 +1507,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             h('button', { type: 'button', className: 'kbcl-hbtn kbcl-hlive', 'data-act': 'hangup-header', title: kt('Raccrocher l’appel en cours', 'Hang up the call in progress'), 'aria-label': kt('Raccrocher', 'Hang up'), onClick: () => hangUp() }, [PHONE(15), h('span', { key: 't' }, kt('Raccrocher', 'Hang up'))]))
         }
         const noFace = headerStatus.provider === 'none'
-        const videoTip = noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Appels audio et vidéo)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › Audio & Video Calls)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
+        const videoTip = noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Fournisseur IA et modèles › Tes clés)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › AI provider and models › Your keys)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
         const setupTip = kt('Réglages des appels : micro, voix, visage, clés', 'Call settings: microphone, voice, face, keys')
         const openSetup = () => { openCallSettings({ tab: 'setups' }) }
         const choose = (fn) => () => { setMenuOpen(false); fn() }
@@ -1582,7 +1584,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           [kt('Kybernos.', 'Kybernos.'), kt('Les setups Kybernos sont gérés et facturés par Kybernos, sans clé à coller. Duplique-en un pour changer un bloc.', 'Kybernos setups are managed and billed by Kybernos, with no key to paste. Duplicate one to change a block.')],
           [kt('Agents.', 'Agents.'), kt('Un setup sert de défaut ; un agent (Kaby, le porte-parole, un rôle) peut être relié à un autre. La voix de l’agent reste la sienne.', 'One setup is the default; an agent (Kaby, the spokesperson, a role) can be linked to another one. The agent keeps its own voice.')],
           [kt('Santé.', 'Health.'), kt('Chaque bloc a sa pastille (verte, orange, rouge ; survole-la pour la raison). « Vérifier ce setup » teste le micro puis chaque bloc avec tes clés, après un changement ou quand un appel reste muet.', 'Each block has its dot (green, amber, red; hover it for the reason). “Check this setup” tests the microphone then each block with your keys, after a change or when a call is silent.')],
-          [kt('Où sont les réglages.', 'Where things are.'), kt('Les clés et les modèles trouvés dans tes Modèles se choisissent dans le bloc d’un setup. Les voix clonées sont dans le bloc Voix. Les sons, la durée d’un appel et l’attente du visage sont en bas d’un setup (ils valent pour tous).', 'Keys and the models found in your Models are picked in a setup’s block. Cloned voices are in the Speak block. Sounds, call length and the wait for the face are at the bottom of a setup (they hold for all).')],
+          [kt('Où sont les réglages.', 'Where things are.'), kt('Toutes les clés sont dans Réglages › Fournisseur IA et modèles › Tes clés ; un bloc dit seulement si la sienne est là. Les modèles trouvés dans tes Modèles se choisissent dans le bloc d’un setup. Les voix clonées sont dans le bloc Voix. Les sons, la durée d’un appel et l’attente du visage sont en bas d’un setup (ils valent pour tous).', 'Every key is in Settings › AI provider and models › Your keys; a block only says whether its own is there. The models found in your Models are picked in a setup’s block. Cloned voices are in the Speak block. Sounds, call length and the wait for the face are at the bottom of a setup (they hold for all).')],
           [kt('Casque.', 'Headphones.'), kt('Un casque ou des écouteurs sont conseillés : sinon l’assistant entend sa propre voix et se coupe la parole.', 'Headphones are recommended: without them the assistant hears its own voice and interrupts itself.')]
         ],
       })
@@ -1648,11 +1650,22 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         return String(code)
       }
 
+      // The keys live in ONE place, Settings › AI provider and models › Your keys (2026-12-07): a block only says whether its key is there and
+      // links to it. A key field is a secret, or the LiveKit address that goes with LiveKit's key and secret.
+      const isKeyField = (f) => f.kind === 'secret' || f.name === 'LIVEKIT_URL'
+      /** Settings › AI provider and models on its « Your keys » tab (kybernos-models reads the wish when the page comes up, or hears it when it is up). */
+      const openKeys = () => {
+        try { window.sessionStorage.setItem('kybernos.models.tab', 'keys') } catch (e) { /* no storage: the event below */ }
+        try { window.dispatchEvent(new CustomEvent('kybernos-models:tab', { detail: 'keys' })) } catch (e) { /* no window events */ }
+        try { const f = window.__KB_SETTINGS_PAGE__; if (typeof f === 'function') f(['kybernos-models']) } catch (e) { /* the person opens Settings by hand */ }
+      }
       // One provider's page. The same layout for every provider of every slot, drawn from the catalogue the host sends.
+      // mode 'keys': only its key fields (the « Your keys » tab); otherwise everything but them, and one line saying whether the key is there.
       const ProviderForm = (props) => {
         const p = props.provider
         const c = props.calls
         const d = c.data
+        const keysMode = props.mode === 'keys'
         const [draft, setDraft] = React.useState({})
         const [test, setTest] = React.useState(null) // null | { busy } | { ok, ... }
         const [avatars, setAvatars] = React.useState(null)
@@ -1711,9 +1724,17 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           h('div', { key: 'nt', className: 'kbcl-sub' }, tx(p.note)),
           h('div', { key: 'pr', className: 'kbcl-row kbcl-sub' }, [h('span', { key: 'p' }, tx(p.price)), p.url ? h('a', { key: 'u', href: p.url, target: '_blank', rel: 'noreferrer noopener' }, kt('Obtenir une clé ↗', 'Get a key ↗')) : null]),
           [
-            p.fields.map(field),
-            p.clone ? h('label', { key: 'cl', className: 'kbcl-check' }, [h('input', { key: 'i', type: 'checkbox', 'data-field': 'cloneUpload', checked: d.settings.cloneUpload === true, disabled: c.busy, onChange: (e) => c.save({ cloneUpload: e.target.checked }) }), h('span', { key: 't' }, kt('Autoriser l’envoi de mes enregistrements pour cloner une voix', 'Allow sending my recordings to clone a voice'))]) : null,
-            p.clone && clones.length > 0 ? h('div', { key: 'cls', className: 'kbcl-f' }, [h('div', { key: 'h', className: 'kbcl-lab' }, kt('Voix clonées', 'Cloned voices'))].concat(clones.map((cl) => h('div', { key: cl.id, className: 'kbcl-row', 'data-clone': cl.id }, [
+            keysMode ? p.fields.filter(isKeyField).map(field) : p.fields.filter((f) => !isKeyField(f)).map(field),
+            !keysMode && p.fields.some(isKeyField) ? (() => {
+              const kf = p.fields.filter(isKeyField)
+              const all = kf.every((f) => keys[f.name] && keys[f.name].set)
+              return h('div', { key: 'keyline', className: 'kbcl-row kbcl-keyline', 'data-kb': 'kybernos-call-keyline' }, [
+                all ? Chip('ok', kt('Clé enregistrée', 'Key saved')) : Chip('warn', kt('Pas encore de clé', 'No key yet')),
+                h('button', { key: 'go', type: 'button', className: 'kbcl-btn', 'data-act': 'open-keys', onClick: openKeys }, all ? kt('Gérer dans Tes clés ›', 'Manage in Your keys ›') : kt('Ajouter dans Tes clés ›', 'Add it in Your keys ›'))
+              ])
+            })() : null,
+            keysMode ? null : p.clone ? h('label', { key: 'cl', className: 'kbcl-check' }, [h('input', { key: 'i', type: 'checkbox', 'data-field': 'cloneUpload', checked: d.settings.cloneUpload === true, disabled: c.busy, onChange: (e) => c.save({ cloneUpload: e.target.checked }) }), h('span', { key: 't' }, kt('Autoriser l’envoi de mes enregistrements pour cloner une voix', 'Allow sending my recordings to clone a voice'))]) : null,
+            !keysMode && p.clone && clones.length > 0 ? h('div', { key: 'cls', className: 'kbcl-f' }, [h('div', { key: 'h', className: 'kbcl-lab' }, kt('Voix clonées', 'Cloned voices'))].concat(clones.map((cl) => h('div', { key: cl.id, className: 'kbcl-row', 'data-clone': cl.id }, [
               h('span', { key: 'n', className: 'kbcl-grow' }, (cl.name || cl.id) + (cl.createdAt ? ' · ' + String(cl.createdAt).slice(0, 10) : '')),
               h('button', { key: 'x', type: 'button', className: 'kbcl-btn kbcl-red', 'data-act': 'delete-clone', disabled: c.busy, onClick: async () => { if (window.confirm(kt('Supprimer cette voix chez ElevenLabs ?', 'Delete this voice at ElevenLabs?'))) { const r = await post('/clone', { action: 'delete', voiceId: cl.id }); if (r !== null && r.ok === true) c.load(); else c.say(true, (r && r.error) || kt('Suppression impossible', 'Could not delete')) } } }, kt('Supprimer', 'Delete'))
             ])))) : null,
@@ -1722,9 +1743,23 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               test !== null && test.busy === true ? h('span', { key: 'w', className: 'kbcl-sub' }, kt('Test en cours…', 'Testing…')) : null,
               test !== null && test.busy !== true ? h('span', { key: 'r', 'data-test-result': p.test }, test.ok === true ? Chip('ok', kt('connexion réussie', 'connection works') + (test.detail ? ' · ' + test.detail : '')) : Chip('err', test.error || kt('échec', 'failed'))) : null,
             ]),
-            p.slot === 'speak' && !p.clone ? h('div', { key: 'fb', className: 'kbcl-sub' }, kt('Si ce fournisseur échoue, la voix du Mac prend le relais : l’appel n’est jamais muet.', 'If this provider fails, the Mac voice takes over: a call is never silent.')) : null,
-            p.clone ? h('div', { key: 'cn', className: 'kbcl-sub' }, kt('Sert quand la voix d’une équipe d’agents IA est un enregistrement. Crée la voix depuis la carte de l’équipe d’agents IA.', 'Used when an AI Agent Team’s voice is a recording. Create the voice from the AI Agent Team’s card.')) : null
+            !keysMode && p.slot === 'speak' && !p.clone ? h('div', { key: 'fb', className: 'kbcl-sub' }, kt('Si ce fournisseur échoue, la voix du Mac prend le relais : l’appel n’est jamais muet.', 'If this provider fails, the Mac voice takes over: a call is never silent.')) : null,
+            !keysMode && p.clone ? h('div', { key: 'cn', className: 'kbcl-sub' }, kt('Sert quand la voix d’une équipe d’agents IA est un enregistrement. Crée la voix depuis la carte de l’équipe d’agents IA.', 'Used when an AI Agent Team’s voice is a recording. Create the voice from the AI Agent Team’s card.')) : null
           ]
+        ])
+      }
+
+      // The « Your keys » tab of Settings › AI provider and models: every call service that has a key, its key fields only. kybernos-models draws it
+      // (window.__KB_CALL_KEYS__), so a person finds all their keys where the model keys are.
+      const CallKeysPanel = () => {
+        const c = useCalls()
+        const d = c.data
+        if (d === null) return h('div', { className: 'kbcl kbcl-sub' }, kt('Chargement…', 'Loading…'))
+        if (d.ok !== true) return h('div', { className: 'kbcl kbcl-notice' }, d.down !== undefined ? String(d.error || hostFailure('unreachable').error) : hostFailure('unreachable').error)
+        const withKeys = (d.providers || []).filter((p) => Array.isArray(p.fields) && p.fields.some(isKeyField))
+        return h('div', { className: 'kbcl kbcl-keys', 'data-kb': 'kybernos-call-keys' }, [
+          c.notice !== null ? h('div', { key: 'n', className: 'kbcl-notice' + (c.notice.bad ? ' kbcl-bad' : '') }, c.notice.text) : null,
+          h('div', { key: 'g', className: 'kbcl-keys-grid' }, withKeys.map((p) => h(ProviderForm, { key: p.id, provider: p, calls: c, compact: true, mode: 'keys' })))
         ])
       }
 
@@ -2310,7 +2345,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       return {
         name: 'kybernos-call',
         inject: ['slots'],
-        __test: { kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Setups: Setups, SetupDetail: SetupDetail, BlockPicker: BlockPicker, CallOptions: CallOptions, FoundModels: FoundModels },
+        __test: { ProviderForm, isKeyField, kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Setups: Setups, SetupDetail: SetupDetail, BlockPicker: BlockPicker, CallOptions: CallOptions, FoundModels: FoundModels },
         apply (ctx) {
           try {
             const slots = ctx.slots
@@ -2336,6 +2371,12 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               try { if (typeof window.addEventListener === 'function') window.addEventListener('pagehide', leave) } catch (e) { /* no window events */ }
               return () => { try { if (typeof window.removeEventListener === 'function') window.removeEventListener('pagehide', leave) } catch (e) { /* window gone */ } leave() }
             }, 'kybernos-call: end the call when the page closes')
+            ctx.effect(() => {
+              const keysSeam = { v: 1, Panel: CallKeysPanel }
+              window.__KB_CALL_KEYS__ = keysSeam
+              try { window.dispatchEvent(new Event('kybernos-call:keys-ready')) } catch (e) { /* no window events */ }
+              return () => { try { if (window.__KB_CALL_KEYS__ === keysSeam) delete window.__KB_CALL_KEYS__ } catch (e) { /* window gone */ } }
+            }, 'kybernos-call: the « Your keys » panel for Settings › AI provider and models')
             ctx.effect(() => {
               window.__KB_CALL__ = seam
               return () => { try { if (window.__KB_CALL__ === seam) delete window.__KB_CALL__ } catch (e) { /* window gone */ } }

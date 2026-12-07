@@ -238,6 +238,23 @@ console.log('kybernos-call setups: the Calls page')
   assert.ok(find(picker, (p, n) => n.props.provider !== undefined && n.props.provider.id === 'elevenlabs') !== null, 'cloned voices are set up in the Speak block')
   assert.equal(find(linePicker, (p, n) => n.props.provider !== undefined && n.props.provider.id === 'elevenlabs'), null, 'and only there')
   ok('nothing of the old « Shared settings » is lost: sounds, limits and the face wait at the bottom of a setup, cloned voices in the Speak block')
+
+  // Every key in one place (2026-12-07): Settings › AI provider and models › Your keys. A block says whether its key is there and links to it.
+  const prov = (id) => data.providers.find((p) => p.id === id)
+  const groqBlock = t.ProviderForm({ provider: prov('groq'), calls, compact: true })
+  assert.equal(find(groqBlock, (p) => p['data-field'] === 'GROQ_API_KEY'), null, 'no key field in a block')
+  assert.ok(find(groqBlock, (p) => p['data-field'] === 'model') !== null, 'the block keeps its own settings')
+  assert.match(JSON.stringify(find(groqBlock, (p) => p['data-kb'] === 'kybernos-call-keyline')), /No key yet.*Add it in Your keys/)
+  assert.ok(find(groqBlock, (p) => p['data-act'] === 'open-keys') !== null)
+  const groqKeys = t.ProviderForm({ provider: prov('groq'), calls, compact: true, mode: 'keys' })
+  assert.ok(find(groqKeys, (p) => p['data-field'] === 'GROQ_API_KEY') !== null, 'the key is on the Your keys tab')
+  assert.equal(find(groqKeys, (p) => p['data-field'] === 'model'), null, 'and only the key')
+  const lkKeys = t.ProviderForm({ provider: prov('livekit'), calls, compact: true, mode: 'keys' })
+  assert.deepEqual(findAll(lkKeys, (p) => typeof p['data-field'] === 'string').map((n) => n.props['data-field']), ['LIVEKIT_URL', 'LIVEKIT_API_KEY', 'LIVEKIT_API_SECRET'])
+  const faceBlock = t.ProviderForm({ provider: prov('liveavatar'), calls, compact: true })
+  assert.ok(find(faceBlock, (p) => p['data-field'] === 'LIVEAVATAR_AVATAR_ID') !== null, 'the face picked stays a block choice')
+  assert.equal(find(faceBlock, (p) => p['data-field'] === 'LIVEAVATAR_API_KEY'), null)
+  ok('keys live on the Your keys tab only; a block keeps its settings and says whether its key is there')
 }
 
 {
