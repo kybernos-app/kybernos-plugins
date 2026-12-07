@@ -9,8 +9,8 @@
       "en": "At the top, the Kybernos Cloud free models: tick “I understand”, then “Use” on one to make it your default model."
     },
     {
-      "fr": "Plus bas, « Gratuit avec ta propre clé » : crée une clé chez le fournisseur, colle-la, puis « Brancher » ; ses modèles gratuits sont détectés tout seuls.",
-      "en": "Below, “Free with your own key”: create a key at the provider, paste it, then “Connect”; its free models are found by themselves."
+      "fr": "Plus bas, « Gratuit avec ta propre clé » : crée une clé chez le fournisseur, colle-la, puis « Brancher » : ses modèles gratuits sont pris.",
+      "en": "Below, “Free with your own key”: create a key at the provider, paste it, then “Connect”. Its free models are found by themselves."
     }
   ],
   "where": {
