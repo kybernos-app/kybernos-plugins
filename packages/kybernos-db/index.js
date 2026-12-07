@@ -27,6 +27,7 @@ import { approvalGate, tools as dbTools } from './agent/tools.mjs'
 import { moduleGate, moduleTools } from './agent/module-tools.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
+import { contactsDoor } from './modules/contacts.mjs'
 import { makeSharing } from './share/service.mjs'
 import { mountRoutes } from './routes.mjs'
 import { seedSkills } from './seed-skills.mjs'
@@ -108,7 +109,7 @@ export const SEAM = Symbol.for('kybernos.db')
  * MODULE of the business base (modules/host.mjs), with the same answer as before.
  */
 export function publishSeam (service) {
-  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }) })
+  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service) })
   try { globalThis[SEAM] = seam } catch (e) { return () => {} }
   return () => { try { if (globalThis[SEAM] === seam) delete globalThis[SEAM] } catch (e) { /* already gone */ } }
 }

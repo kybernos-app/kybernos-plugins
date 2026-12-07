@@ -5,6 +5,7 @@ import { appendFileSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeF
 import { dirname } from 'node:path'
 import { randomBytes } from 'node:crypto'
 import { fetchAssetEvents } from './assets-tools.mjs'
+import { baseDoor, fromBase, linkCrm, pushToBase } from './crm-base-link.mjs'
 
 export const CRM_STAGES = Object.freeze(['Lead', 'Qualified', 'Proposal', 'Customer'])
 export const CRM_ACTIVITY_TYPES = Object.freeze(['call', 'sms', 'email', 'task', 'note'])
@@ -175,6 +176,7 @@ export function writeCrmData (filePath, data, beforeRename) {
   mkdirSync(dir, { recursive: true })
   const payload = JSON.stringify({
     version: 1,
+    ...(isPlain(data.link) ? { link: data.link } : {}),
     companies: Array.isArray(data.companies) ? data.companies : [],
     contacts: Array.isArray(data.contacts) ? data.contacts : [],
     activities: Array.isArray(data.activities) ? data.activities : []
@@ -185,6 +187,39 @@ export function writeCrmData (filePath, data, beforeRename) {
     try { beforeRename() } catch (e) { try { unlinkSync(tmp) } catch (e2) { /* already gone */ } throw e }
   }
   renameSync(tmp, filePath)
+}
+
+const isPlainObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+const linkTried = new Set()
+/**
+ * The contacts and companies of the business base in place of the file's, once the CRM is linked to it (crm-base-link.mjs). The first read that finds the base
+ * moves the CRM's rows into it, once per file and process; a failure leaves the CRM on its file. Never throws.
+ */
+function withBase (filePath, data) {
+  const door = baseDoor()
+  if (door === null) return data
+  try {
+    if (!isPlainObj(data.link)) {
+      if (linkTried.has(filePath)) return data
+      linkTried.add(filePath)
+      const r = linkCrm(door, data, { filePath })
+      if (!r.ok) { console.warn('[kybernos-crm] the contacts could not move into the business base:', r.error); return data }
+      data.link = { db: r.db, at: new Date().toISOString() }
+      const listed = door.list()
+      if (listed.ok) Object.assign(data, normalizedFromBase(listed.records))
+      writeCrmData(filePath, data)
+      console.log('[kybernos-crm] contacts moved into the business base: companies ' + JSON.stringify(r.companies) + ', people ' + JSON.stringify(r.contacts) + ', copy ' + r.backup)
+      return data
+    }
+    const listed = door.list()
+    return listed.ok ? { ...data, ...normalizedFromBase(listed.records) } : data
+  } catch (e) {
+    return data
+  }
+}
+const normalizedFromBase = (records) => {
+  const b = fromBase(records)
+  return { companies: b.companies.map((c) => normalizeCompany(c)).filter(Boolean), contacts: b.contacts.map((c) => normalizeContact(c)).filter(Boolean) }
 }
 
 /**
@@ -207,7 +242,7 @@ export function readCrmData (filePath) {
       try { writeCrmData(filePath, seed) } catch (e) { /* read-only fs */ }
       return seed
     }
-    return { version: 1, companies, contacts, activities }
+    return withBase(filePath, { version: 1, ...(isPlainObj(parsed.link) ? { link: parsed.link } : {}), companies, contacts, activities })
   } catch (e) {
     const seed = buildSeedCrmData()
     try { writeCrmData(filePath, seed) } catch (e2) { /* read-only fs */ }
@@ -331,6 +366,8 @@ function syncSummary (changes, counts) {
  */
 function commitCrm (filePath, snap, data, meta, opts) {
   const changes = diffCrm(snap, data)
+  // linked to the business base: its contacts and companies are written there first; a refusal stops the whole write
+  if (isPlain(data.link) && changes.some((c) => c.kind !== 'activity')) { const door = baseDoor(); if (door !== null) pushToBase(door, changes, authorOf(opts) === 'kaby' ? 'kaby' : 'crm') }
   if (changes.length === 0) { writeCrmData(filePath, data); return null }
   const entry = { id: makeId('chg'), at: new Date().toISOString(), author: meta.author || authorOf(opts), op: meta.op }
   if (meta.kind === 'sync') {

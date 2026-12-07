@@ -5021,6 +5021,11 @@ window.__ModuleLoader__.load({
         // (Kilo, Requesty, SEA-LION…) can only be declared that way (measured 2026-12-07: a bare one « resolves no models »).
         // A route the catalog describes refuses a model it does not know (« model X needs an api »): that one is created bare,
         // then written like an edit, whose save moves the unknown models to the provider's companion route (kbPvSaveSmart).
+        // A provider the person switched off earlier (« parked ») still holds its name: creating it again is refused (« This provider
+        // already exists », seen on Groq and NVIDIA in the owner's app, 2026-12-08). Connecting a key is a clear wish to use it: it is
+        // switched back on, then written like an edit.
+        await kbMLoadParked()
+        if (KBM.routes.indexOf(entry.id) < 0 && KBM.parked.some((p) => p !== null && typeof p === 'object' && p.slug === entry.id)) await kbMEnable(entry.id)
         let created = false
         if (KBM.routes.indexOf(entry.id) < 0) {
           const base = { tab: 'catalog', prov: entry.id, id: entry.id, name: entry.nom, url: entry.url, proto: 'openai-completions', env: entry.env }
