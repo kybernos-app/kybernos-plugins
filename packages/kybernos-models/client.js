@@ -244,6 +244,8 @@ window.__ModuleLoader__.load({
         'kb.fk.cohere.note': { kybernos: 'Clé d’essai réservée aux tests personnels, pas à un usage commercial.', en: 'A trial key for personal testing, not for commercial use.' },
         'kb.fk.sea-lion.quota': { kybernos: 'Clé d’essai · 10 requêtes par minute', en: 'Trial key · 10 requests a minute' },
         'kb.fk.sea-lion.note': { kybernos: 'Modèles d’AI Singapore, forts en langues d’Asie du Sud-Est ; tes messages peuvent servir à les améliorer.', en: 'AI Singapore’s models, strong in South-East Asian languages; your messages may be used to improve them.' },
+        'kb.fk.google.quota': { kybernos: 'Gemini Flash et Gemma · quotas par jour et par minute', en: 'Gemini Flash and Gemma · daily and per-minute quotas' },
+        'kb.fk.google.note': { kybernos: 'Attention : Google n’autorise pas son offre gratuite pour une app utilisée dans l’UE, au Royaume-Uni ou en Suisse (l’offre payante, oui). Les messages gratuits peuvent être lus par Google pour améliorer ses modèles.', en: 'Note: Google does not allow its free tier for an app used in the EU, the UK or Switzerland (the paid tier is fine). Free-tier messages may be read by Google to improve its models.' },
         'kb.fk.err.none': { kybernos: '{nom} ne liste aucun modèle gratuit pour cette clé.', en: '{nom} lists no free model for this key.' },
         'kb.keys.lead': { kybernos: 'Les clés des services d’appel (écoute, voix, visage, ligne). Les blocs d’appel s’en servent ; la clé d’un fournisseur de modèles reste sur sa carte, dans Fournisseurs.', en: 'The keys of the call services (listen, voice, face, line). The call blocks use them; a model provider’s key stays on its card, under Providers.' },
         'kb.keys.none': { kybernos: 'Le module Appels n’est pas activé : il n’y a pas d’autre clé à régler ici.', en: 'The Calls module is not switched on: there is no other key to set here.' },
@@ -1849,6 +1851,7 @@ window.__ModuleLoader__.load({
         { id: 'openrouter', nom: 'OpenRouter', env: 'OPENROUTER_API_KEY', url: 'https://openrouter.ai/api/v1', cle: 'https://openrouter.ai/settings/keys', regle: 'flag' },
         { id: 'groq', nom: 'Groq', env: 'GROQ_API_KEY', url: 'https://api.groq.com/openai/v1', cle: 'https://console.groq.com/keys', regle: 'all' },
         { id: 'kilo', nom: 'Kilo Gateway', env: 'KILO_API_KEY', url: 'https://api.kilo.ai/api/gateway', cle: 'https://app.kilo.ai', regle: 'flag' },
+        { id: 'google', nom: 'Google AI Studio', env: 'GOOGLE_API_KEY', url: 'https://generativelanguage.googleapis.com/v1beta/openai', cle: 'https://aistudio.google.com/apikey', regle: /^gemini-.*flash|^gemma-/i },
         { id: 'nvidia', nom: 'NVIDIA NIM', env: 'NVIDIA_API_KEY', url: 'https://integrate.api.nvidia.com/v1', cle: 'https://build.nvidia.com/settings/api-keys', regle: 'all' },
         { id: 'zai', nom: 'Z.ai (GLM)', env: 'ZHIPU_API_KEY', url: 'https://api.z.ai/api/paas/v4', cle: 'https://z.ai/manage-apikey/apikey-list', regle: /^glm-[0-9.]+v?-flash$/i },
         { id: 'requesty', nom: 'Requesty', env: 'REQUESTY_API_KEY', url: 'https://router.requesty.ai/v1', cle: 'https://app.requesty.ai/api-keys', regle: 'flag' },
@@ -1856,13 +1859,16 @@ window.__ModuleLoader__.load({
         { id: 'sea-lion', nom: 'SEA-LION', env: 'SEA_LION_API_KEY', url: 'https://api.sea-lion.ai/v1', cle: 'https://playground.sea-lion.ai/', regle: 'all' },
       ]
       /** Listed models that are not chat models (speech, embeddings, safety classifiers, images): never added as free chat models. */
-      const KB_FREE_NOT_CHAT = /whisper|tts|speech|transcri|embed|rerank|guard|moderation|orpheus|playai|image|ocr/i
+      const KB_FREE_NOT_CHAT = /whisper|tts|speech|transcri|embed|rerank|guard|moderation|orpheus|playai|image|ocr|native-audio|-live|aqa/i
       /** The free models of one listing under a provider's rule, in listing order, at most `max`. Pure. */
       const kbFreePick = (regle, models, max) => {
         const list = Array.isArray(models) ? models : []
         const ok = regle === 'all' ? () => true
           : (regle instanceof RegExp ? (c) => regle.test(String(c.id)) : (c) => c.free === true)
-        return list.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string' && !KB_FREE_NOT_CHAT.test(c.id) && ok(c)).slice(0, max === undefined ? 40 : max)
+        // Google lists its ids as « models/<id> » and is called with the bare id.
+        return list.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string')
+          .map((c) => (c.id.indexOf('models/') === 0 ? { ...c, id: c.id.slice(7) } : c))
+          .filter((c) => !KB_FREE_NOT_CHAT.test(c.id) && ok(c)).slice(0, max === undefined ? 40 : max)
       }
       /** The rows to write: the route's own rows first (a model the person already had stays), then the free ones it lacks. Pure. */
       const kbFreeRows = (have, free) => {

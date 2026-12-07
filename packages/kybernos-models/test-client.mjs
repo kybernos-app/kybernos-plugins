@@ -564,6 +564,8 @@ console.log('\n── Free with your own key (KB_FREE_KEYS) ──')
   const list = [{ id: 'a:free', free: true }, { id: 'b' }, { id: 'glm-4-flash' }, null, { id: 'c', free: true }]
   ok('the « flag » rule keeps what the listing marks free, in order', fk.kbFreePick('flag', list).map((c) => c.id).join() === 'a:free,c')
   ok('the « all » rule keeps every listed model, a RegExp the ids it matches', fk.kbFreePick('all', list).length === 4 && fk.kbFreePick(/flash/, list).map((c) => c.id).join() === 'glm-4-flash')
+  ok('a « models/<id> » listing is called by the bare id; audio and live models are not chat models',
+    fk.kbFreePick(/^gemini-.*flash|^gemma-/i, [{ id: 'models/gemini-2.5-flash' }, { id: 'models/gemini-2.5-flash-native-audio' }, { id: 'models/gemini-2.5-pro' }, { id: 'models/gemma-3-27b-it' }]).map((c) => c.id).join() === 'gemini-2.5-flash,gemma-3-27b-it')
   ok('at most 40 free models by default', fk.kbFreePick('all', Array.from({ length: 90 }, (_, i) => ({ id: 'm' + i }))).length === 40)
   ok('the route keeps its own rows first, a free model it already has is not doubled',
     fk.kbFreeRows([{ id: 'mine' }, { id: 'a:free', name: 'kept' }], [{ id: 'a:free' }, { id: 'c' }]).map((r) => r.id + (r.name || '')).join() === 'mine,a:freekept,c')
