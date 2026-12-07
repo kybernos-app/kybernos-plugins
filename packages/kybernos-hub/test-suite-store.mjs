@@ -199,5 +199,7 @@ console.log('Kybernos Essentials: nine small modules under one card (owner decis
   ok('the page draws the group card, its count, its open button and a way back', /'data-kb': 'suite-groupe'/.test(source) && /'data-kb': 'suite-groupe-compte'/.test(source) && /'data-kb': 'suite-groupe-ouvrir'/.test(source) && /'data-kb': 'suite-groupe-retour'/.test(source))
 }
 
+ok('Free LLMs opens AI provider and models on its « Free models » tab (2026-12-07)', /'kybernos-free-llms': 'kybernos-models'/.test(source) && /const ONGLETS = \{ 'kybernos-free-llms': \['kybernos\.models\.tab', 'kybernos-models:tab', 'free'\] \}/.test(source))
+
 console.log('\n' + (total - echecs) + '/' + total + ' passed')
 process.exit(echecs === 0 ? 0 : 1)

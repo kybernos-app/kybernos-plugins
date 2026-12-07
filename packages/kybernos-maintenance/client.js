@@ -892,6 +892,9 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         // Bottom-right, never over the left column: on a Settings page the column holds the navigation, and a card pinned
         // to the bottom-left hid its last entry ("System") on every page (measured 2026-12-02, UX-04).
         '.kbmu-card{position:fixed;right:16px;bottom:16px;z-index:2147482000;box-sizing:border-box;width:256px;padding:14px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,#26262a);color:var(--dsw-alias-label-primary);box-shadow:0 16px 40px rgba(0,0,0,.45);font-size:13px;line-height:1.45;animation:kbmu-in .18s ease-out}',
+        // Phone: a one-line pill at the top centre, clear of the account bar and the composer at the bottom and of the menu button at the top left.
+        // Its own keyframe keeps translateX(-50%). Before the reduced-motion rule, which must still win.
+        '@keyframes kbmu-in-phone{from{opacity:0;transform:translate(-50%,-8px)}}@media (max-width:760px){.kbmu-card{top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto;left:50%;right:auto;transform:translateX(-50%);width:auto;max-width:calc(100vw - 96px);display:flex;align-items:center;gap:8px;padding:4px 4px 4px 12px;border-radius:999px;white-space:nowrap;animation-name:kbmu-in-phone}.kbmu-head{flex:1 1 auto;min-width:0;font-size:13px}.kbmu-t{min-width:0;overflow:hidden;text-overflow:ellipsis}.kbmu-sub{display:none}.kbmu-card .kbmu-actions{flex:none;flex-wrap:nowrap;gap:4px;margin-top:0}.kbmu-card .kbmu-b{height:28px;padding:0 10px;border-radius:999px}.kbmu-card .kbmu-later{width:28px;padding:0;font-size:0}.kbmu-card .kbmu-later::before{content:"\\00d7";font-size:16px;line-height:1}}',
         '@keyframes kbmu-in{from{opacity:0;transform:translateY(8px)}}@media (prefers-reduced-motion:reduce){.kbmu-card{animation:none}}',
         '.kbmu-head{display:flex;align-items:center;gap:8px;font-weight:650;font-size:14px}',
         '.kbmu-dot{flex:none;width:8px;height:8px;border-radius:50%;background:#f5a524}',
@@ -1411,14 +1414,14 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       upd.cardUp = true
       const card = upEl('div', 'kbmu-card')
       card.setAttribute('role', 'status')
-      const head = upEl('div', 'kbmu-head'); head.appendChild(upEl('span', 'kbmu-dot')); head.appendChild(document.createTextNode(kt('Mise à jour disponible', 'Update available')))
+      const head = upEl('div', 'kbmu-head'); head.appendChild(upEl('span', 'kbmu-dot')); head.appendChild(upEl('span', 'kbmu-t', kt('Mise à jour disponible', 'Update available')))
       card.appendChild(head)
       card.appendChild(upEl('p', 'kbmu-sub', p.kind === 'ordinateur' ? kt('Une version plus récente de ton ordinateur cloud est prête.', 'A newer version of your cloud computer is ready.')
         : p.kind === 'promue' ? (p.retard === 1 ? kt('1 changement est prêt.', '1 change is ready.') : kt(p.retard + ' changements sont prêts.', p.retard + ' changes are ready.'))
           : updLabel(p) + ' — ' + kt('tu as ', 'you have ') + p.installee + '.'))
       const acts = upEl('div', 'kbmu-actions')
       acts.appendChild(upBtn(['suite', 'moteur', 'ordinateur', 'promu'].indexOf(modeMiseAJour(info)) !== -1 ? kt('Mettre à jour', 'Update') : kt('Voir comment', 'See how'), 'kbmu-b main', () => updDialog(upd.info)))
-      if (p.requis !== true) acts.appendChild(upBtn(kt('Plus tard', 'Later'), 'kbmu-b', () => { lsSet(KB_UPD_SNOOZE, JSON.stringify({ cible: p.cible, until: Date.now() + 24 * 3600 * 1000 })); updCloseCard() }))
+      if (p.requis !== true) acts.appendChild(upBtn(kt('Plus tard', 'Later'), 'kbmu-b kbmu-later', () => { lsSet(KB_UPD_SNOOZE, JSON.stringify({ cible: p.cible, until: Date.now() + 24 * 3600 * 1000 })); updCloseCard() }))
       card.appendChild(acts)
       document.body.appendChild(card)
     }

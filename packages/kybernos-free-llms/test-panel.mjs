@@ -92,9 +92,10 @@ const open = async (answer, suite) => {
   if (suite === true) globalThis.window.__KB_HELP__ = { version: 1, ...fakeHelp(r.React, Help) }
   new Function('window', 'document', SOURCE)(globalThis.window, globalThis.document)
   const plugin = def.factory((name) => (name === 'react' ? r.React : undefined))
-  let Panel = null
-  const slots = { inject: (n, fn) => fn(), register: (spec, comp) => { Panel = comp; return () => {} } }
-  plugin.apply({ get: (n) => (n === 'slots' ? slots : (n === 'locale' ? 'en' : undefined)), effect: (fn) => fn() })
+  globalThis.window.dispatchEvent = () => true
+  plugin.apply({ get: (n) => (n === 'locale' ? 'en' : undefined), effect: (fn) => fn() })
+  // Since 2026-12-07 the panel is the « Free models » tab of AI provider and models: the bundle publishes it on window, no Settings page of its own.
+  const Panel = globalThis.window.__KB_FREE_LLMS__.Panel
   const view = r.mount(r.React.createElement(Panel))
   await view.settle()
   return view
@@ -102,6 +103,12 @@ const open = async (answer, suite) => {
 const connectButton = (view) => view.one((n) => n.props && n.props['data-kfl'] === 'connecter')
 const acknowledge = async (view) => { view.one((n) => n.tag === 'input' && n.props.type === 'checkbox').props.onChange({ target: { checked: true } }); await view.settle() }
 const dots = (view) => view.all((n) => n.props && n.props.className === 'kbm-dot').map((n) => n.props['data-state'])
+
+console.log('one door, inside AI provider and models (2026-12-07)')
+{
+  check('the bundle registers no Settings page of its own any more', !/settings\.section/.test(SOURCE) && !/inject: \['slots'/.test(SOURCE))
+  check('it publishes its panel for the « Free models » tab and takes it back when switched off', /window\.__KB_FREE_LLMS__ = seam/.test(SOURCE) && /delete window\.__KB_FREE_LLMS__/.test(SOURCE) && /kybernos-free-llms:ready/.test(SOURCE))
+}
 
 console.log('the free tier is locked (the answer of 2026-10-16: 403 free_tier_locked)')
 {

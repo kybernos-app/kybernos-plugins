@@ -22,9 +22,9 @@
     }
   ],
   "where": {
-    "fr": "Réglages › Free LLMs",
-    "en": "Settings › Free LLMs",
-    "page": true
+    "fr": "Réglages › Fournisseur IA et modèles › onglet Modèles gratuits",
+    "en": "Settings › AI provider and models › Free models tab",
+    "page": false
   },
   "good": {
     "fr": "Rien n’est envoyé sans ton action. Modèles gratuits : les prompts peuvent être conservés, n’y mets rien de sensible.",

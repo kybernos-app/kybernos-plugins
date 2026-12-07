@@ -101,5 +101,19 @@ console.log('the switch « Check for updates automatically » (A6-14, A6-26)')
   verifie('only auto=1 is the scheduled check (auto=10 is not)', appels === 4, appels)
 }
 
+console.log('the « Update available » card on a phone (batch 3, 2026-12-07)')
+{
+  const { readFileSync } = await import('node:fs')
+  const src = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const i = src.indexOf("'@keyframes kbmu-in-phone{")
+  const phone = src.slice(i, src.indexOf("',\n", i))
+  verifie('a phone rule exists, before the reduced-motion rule (which must still win)', i > 0 && i < src.indexOf("@media (prefers-reduced-motion:reduce){.kbmu-card{animation:none}}"))
+  verifie('at <=760px it is a pill at the top centre, not over the account bar or the composer', /@media \(max-width:760px\)\{\.kbmu-card\{top:calc\(env\(safe-area-inset-top,0px\) \+ 8px\);bottom:auto;left:50%;right:auto;transform:translateX\(-50%\);width:auto;max-width:calc\(100vw - 96px\);display:flex;[^}]*border-radius:999px/.test(phone), phone.slice(0, 200))
+  verifie('its animation keeps translateX(-50%)', /@keyframes kbmu-in-phone\{from\{opacity:0;transform:translate\(-50%,-8px\)\}\}/.test(phone) && /animation-name:kbmu-in-phone/.test(phone))
+  verifie('one line: the sentence is hidden, the buttons are small, « Later » becomes ×', phone.includes('.kbmu-sub{display:none}') && phone.includes('.kbmu-card .kbmu-b{height:28px') && phone.includes('.kbmu-card .kbmu-later::before{content:'))
+  verifie('the title can be cut and « Later » keeps its words (its accessible name)', src.includes("head.appendChild(upEl('span', 'kbmu-t', kt('Mise à jour disponible', 'Update available')))") && src.includes("upBtn(kt('Plus tard', 'Later'), 'kbmu-b kbmu-later'"))
+  verifie('the desktop card is unchanged', src.includes("'.kbmu-card{position:fixed;right:16px;bottom:16px;z-index:2147482000;box-sizing:border-box;width:256px;"))
+}
+
 console.log('\n' + ok + ' ✓  ' + ko + ' ✗')
 process.exit(ko === 0 ? 0 : 1)
