@@ -45,6 +45,7 @@
   },
   "help": "help.json",
   "suite": {
+    "group": "maintenance",
     "default": "off",
     "technical": true
   }

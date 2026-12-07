@@ -25,10 +25,12 @@ export const FAMILLES = [
   { id: 'cloud', fr: 'Cloud', en: 'Cloud', couleur: '#3b8be0' }
 ]
 
-// Groups: one card in the Suite for several small modules (owner decision 2026-12-07). A member keeps its bundle, its tools, its routes,
+// Groups: one card in the Suite for several small modules (owner decisions 2026-12-07: Essentials in lot 1, Office and Maintenance in lot 2). A member keeps its bundle, its tools, its routes,
 // its settings and its own switch; the group only changes how the Suite lists them. A module joins with `suite.group` in its plugin.json.
 export const GROUPES = [
-  { id: 'essentials', titre: 'Kybernos Essentials', glyphe: 'puzzle', famille: 'base', promesse: { fr: 'Les petits outils du chat : pastilles de référence, terminal, Mermaid, lecteur multimédia, Flow, modifications, résumé, relance et mini-apps. Chacun garde son interrupteur.', en: 'The small tools of the chat: reference chips, terminal, Mermaid, media player, Flow, changes, summary, relaunch and mini-apps. Each keeps its own switch.' } }
+  { id: 'essentials', titre: 'Kybernos Essentials', glyphe: 'puzzle', famille: 'base', promesse: { fr: 'Les petits outils du chat : pastilles de référence, terminal, Mermaid, lecteur multimédia, Flow, modifications, résumé, relance et mini-apps. Chacun garde son interrupteur.', en: 'The small tools of the chat: reference chips, terminal, Mermaid, media player, Flow, changes, summary, relaunch and mini-apps. Each keeps its own switch.' } },
+  { id: 'office', titre: 'Kybernos Office', glyphe: 'office', famille: 'create', promesse: { fr: 'Tes fichiers de bureau, tes présentations et tes maquettes : l’éditeur Office, Slides et Mockups. Chacun garde son interrupteur.', en: 'Your office files, decks and mockups: the Office editor, Slides and Mockups. Each keeps its own switch.' } },
+  { id: 'maintenance', titre: 'Kybernos Maintenance', glyphe: 'wrench', famille: 'base', promesse: { fr: 'La page À propos (version, compatibilité, journal des mises à jour) et Atlas, la carte de ton espace de travail. Chacun garde son interrupteur.', en: 'The About page (version, compatibility, update log) and Atlas, the map of your workspace. Each keeps its own switch.' } }
 ]
 
 // Featured = the most advanced modules; `vedette` is the rank in this list. Each one carries a tagline, a description and the points of what it does, written

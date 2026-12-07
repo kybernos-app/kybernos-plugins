@@ -107,7 +107,7 @@ a manifest with a `contract` the host does not know is listed as "needs a newer 
 
 `suite.technical: true` marks plumbing a person never acts on (the Suite guard, the registry, relaunch, the phone runtime…). The catalogue carries it as `technique: true`, and the Suite list hides such a module until « Show technical modules » is pressed; a search or an update still shows it. Absent means a module people use.
 
-`suite.group: "essentials"` (decided 2026-12-07) lists the module inside the « Kybernos Essentials » card of the Suite instead of on a card of its own. Nothing else changes: the module keeps its bundle, tools, routes, settings and switch, and what is off stays off. The catalogue carries it as `groupe`, the groups themselves are `GROUPES` in `scripts/build-catalog.mjs`, and a search or a family filter still shows the member's own card.
+`suite.group` (decided 2026-12-07: `essentials`, `office`, `maintenance`) lists the module inside that group's card of the Suite (« Kybernos Essentials », « Kybernos Office », « Kybernos Maintenance ») instead of on a card of its own. Nothing else changes: the module keeps its bundle, tools, routes, settings and switch, and what is off stays off. The catalogue carries it as `groupe`, the groups themselves are `GROUPES` in `scripts/build-catalog.mjs`, and a search or a family filter still shows the member's own card.
 
 Out of the manifest on purpose: the price (it lives in the catalogue or on the server, so it can change without a new version), the archive size
 (`poids_ko`, measured at build), the release notes (per version, in the catalogue).
