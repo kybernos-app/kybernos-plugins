@@ -111,6 +111,8 @@ const WRITES = [
   ['/kybernos-cloud/account/redeem', { code: 'ABCD2345' }],
   // Joining a team: the invitation's token makes the person a member (test-join-host.mjs plays the answers of the server).
   ['/kybernos-cloud/invitation/accept', { token: 'k3Zp9-Qw_7Lm2XvB0cR8sTnYh4JdUeA6oGfIiNaPqMc' }],
+  // Accepting a provider that may keep prompts, for the workspace (the Free models tab, 2026-12-07): a shell must not agree in the person's name.
+  ['/kybernos-cloud/llm/accept', { provider_id: 'vercel-gateway-retained', digest: 'a'.repeat(64) }],
 ]
 
 try {

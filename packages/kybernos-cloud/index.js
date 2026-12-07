@@ -1831,6 +1831,46 @@ const modelsRoute = async () => {
   return { ok: true, connected: true, plan: userPlan(state), models: publicModels(state.models) }
 }
 
+/** The providers the active workspace must accept before its calls reach them (server ADR 0048), with the server's own statement and the digest to send back:
+ *  the Free models tab shows the statement of a free model's provider, and sends the digest when the person agrees. A read; the token stays here. */
+const DIGEST_RE = /^[0-9a-f]{64}$/
+const PROVIDER_ID_RE = /^[^\s/?#]{1,100}$/
+const acceptancesRoute = async () => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: true, connected: false, providers: [] }
+  const ws = espaceActif(state)
+  if (ws === null) return { ok: false, error: 'no_workspace' }
+  const res = await apiCall('/v1/workspaces/' + encodeURIComponent(ws) + '/llm/provider-acceptances', { token: state.token })
+  if (res.status !== 200 || res.body === null || typeof res.body !== 'object' || !Array.isArray(res.body.providers)) return { ok: false, error: res.status === 0 ? 'reseau' : 'refuse', status: res.status }
+  const providers = res.body.providers
+    .filter((p) => p !== null && typeof p === 'object' && typeof p.provider_id === 'string' && PROVIDER_ID_RE.test(p.provider_id))
+    .slice(0, 100)
+    .map((p) => ({
+      provider_id: p.provider_id,
+      status: p.status === 'accepted' ? 'accepted' : 'required',
+      statement: typeof p.statement === 'string' ? p.statement.slice(0, 4000) : '',
+      digest: typeof p.digest === 'string' && DIGEST_RE.test(p.digest) ? p.digest : null,
+      models: Array.isArray(p.models) ? p.models.filter((m) => typeof m === 'string').slice(0, 1000) : [],
+    }))
+  return { ok: true, connected: true, providers }
+}
+
+/** The person agreed to a provider's statement in the app: the digest they were shown goes to the server, which records who and when. The server allows it from the app only for
+ *  a provider whose models are all free (owner decision 2026-12-07); any other answer is passed on as a code, never retried. */
+const acceptRoute = async (req, body) => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, error: 'not_connected' }
+  const ws = espaceActif(state)
+  const id = body !== null && typeof body === 'object' && typeof body.provider_id === 'string' && PROVIDER_ID_RE.test(body.provider_id) ? body.provider_id : null
+  const digest = body !== null && typeof body === 'object' && typeof body.digest === 'string' && DIGEST_RE.test(body.digest) ? body.digest : null
+  if (ws === null || id === null || digest === null) return { ok: false, error: 'bad_request' }
+  const res = await apiCall('/v1/workspaces/' + encodeURIComponent(ws) + '/llm/provider-acceptances/' + encodeURIComponent(id), { token: state.token, method: 'PUT', body: { digest } })
+  if (res.status === 200) return { ok: true }
+  const e = res.body !== null && typeof res.body === 'object' ? res.body.error : null
+  const code = typeof e === 'string' ? e : (e !== null && typeof e === 'object' && typeof e.code === 'string' ? e.code : (res.status === 0 ? 'reseau' : 'refuse'))
+  return { ok: false, error: code.slice(0, 60), status: res.status }
+}
+
 /** One page of the remote catalogue (`before`: the id of the last item of the previous page; null for the first page). */
 const marketplacePage = (state) => (before) => apiCall('/v1/marketplace' + (before === null ? '' : '?before=' + encodeURIComponent(before)), { token: state.token })
 
@@ -6523,6 +6563,9 @@ const ROUTES = [
   { path: '/kybernos-cloud/server/apply', method: 'POST', guarded: true, strict: true, session: true, run: serverApply },
   { path: '/kybernos-cloud/models', method: 'GET', auth: localProgram, guarded: false, run: modelsRoute },
   { path: '/kybernos-cloud/models/sync', method: 'POST', guarded: true, session: true, run: modelsSyncRoute },
+  // The providers the workspace must accept (their statement and digest), and the acceptance the person gives in the Free models tab (owner decision 2026-12-07).
+  { path: '/kybernos-cloud/llm/acceptances', method: 'GET', guarded: true, strict: true, run: acceptancesRoute },
+  { path: '/kybernos-cloud/llm/accept', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: acceptRoute },
   // Referral code of the linked account (sidebar footer invitation card):
   // the card is served by the same origin, hence `guarded` — a third-party tab
   // has no business reading the account's code.
