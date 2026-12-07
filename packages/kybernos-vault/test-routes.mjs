@@ -4,7 +4,7 @@
 // Part 1 plays every route with a fake Hands (counts its calls: nothing starts at mount, nothing is repeated). Part 2 plays the same routes against the real Hands server
 // in a temp folder (no spawn, no real DSH home, no Keychain): add, list, reveal, edit one field, delete, the recovery kit, and that no secret reaches a list, an activity
 // line, an error or a log.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough, Readable } from 'node:stream'
@@ -83,7 +83,7 @@ console.log('── the fences: no header, foreign origin, no cookie, forged, ex
   const BODY = {
     '/kybernos-vault/add': { kind: 'secret', name: 'n', secret: { value: PW } }, '/kybernos-vault/update': { id: ROW.id, name: 'x' }, '/kybernos-vault/remove': { id: ROW.id },
     '/kybernos-vault/reveal': { id: ROW.id, field: 'password', confirm: true }, '/kybernos-vault/totp': { id: ROW.id, confirm: true }, '/kybernos-vault/import': { text: 'name,url\na,https://a.example', dryRun: false },
-    '/kybernos-vault/icon': { id: ROW.id }, '/kybernos-vault/unlock': { passphrase: 'correct horse battery' }, '/kybernos-vault/lock': {}, '/kybernos-vault/kit': { confirm: true },
+    '/kybernos-vault/icon': { id: ROW.id }, '/kybernos-vault/unlock': { passphrase: 'correct horse battery' }, '/kybernos-vault/lock': {}, '/kybernos-vault/kit': { confirm: true }, '/kybernos-vault/recover': { kit: 'KBV1-' + 'A'.repeat(60) },
     '/kybernos-vault/pay/approve': { requestId: 'pay-' + 'a1'.repeat(12), cvv: '4417' }, '/kybernos-vault/pay/cancel': { requestId: 'pay-' + 'a1'.repeat(12) }
   }
   const READ = ['/kybernos-vault/status', '/kybernos-vault/list', '/kybernos-vault/activity', '/kybernos-vault/pay/pending?session=chat-1', '/kybernos-vault/iconget?origin=https%3A%2F%2Freports.example.com']
@@ -440,6 +440,72 @@ console.log('── a locked passphrase vault ──')
     ok('a wrong passphrase: 409 wrong_key, a sentence, the passphrase is not echoed', w.status === 409 && w.json.error === 'wrong_key' && !w.text.includes('wrong passphrase here'), w.json)
     ok('and the vault stays locked', (await GET(routes, '/kybernos-vault/status')).json.locked === true)
   } finally { client.close(); await new Promise((r) => setTimeout(r, 50)); rmSync(dir, { recursive: true, force: true }) }
+}
+
+console.log('── « I have my recovery kit »: a forgotten passphrase, a lost key file, the kit of another vault ──')
+{
+  const { passphraseKeyStore, fileKeyStore } = await import('./key-store.mjs')
+  const { recoveryKit, newKey } = await import('./vault-crypto.mjs')
+  const wire = (handle, keySource) => {
+    const toHands = new PassThrough()
+    const fromHands = new PassThrough()
+    serveStream(toHands, fromHands, handle, 'owner')
+    const client = createHandsClient(fromHands, toHands)
+    return { client, routes: createVaultRoutes({ seam: { keySource: () => keySource, hands: async () => client } }) }
+  }
+  // a passphrase vault whose phrase is forgotten
+  const dir = mkdtempSync(join(tmpdir(), 'kbvault-recover-pp-'))
+  const { client, routes } = wire(createHandsServer({ dir, keyStore: passphraseKeyStore(dir, { cost: 2 ** 10 }) }), 'passphrase')
+  const otherDir = mkdtempSync(join(tmpdir(), 'kbvault-recover-other-'))
+  const other = wire(createHandsServer({ dir: otherDir, keyStore: fileKeyStore(join(otherDir, 'key')) }), 'file')
+  try {
+    await POST(routes, '/kybernos-vault/unlock', { passphrase: 'the phrase I will forget' })
+    await POST(routes, '/kybernos-vault/add', { kind: 'secret', name: 'kept', secret: { value: 'a-kept-value' } })
+    const kit = (await POST(routes, '/kybernos-vault/kit', { confirm: true })).json.kit
+    await POST(routes, '/kybernos-vault/lock', {})
+    await POST(other.routes, '/kybernos-vault/add', { kind: 'secret', name: 'theirs', secret: { value: 'v' } })
+    const otherKit = (await POST(other.routes, '/kybernos-vault/kit', { confirm: true })).json.kit
+
+    const notKit = await POST(routes, '/kybernos-vault/recover', { kit: 'hello' })
+    ok('text that is not a kit: 400 bad_kit on the kit field, and the vault stays locked', notKit.status === 400 && notKit.json.error === 'bad_kit' && notKit.json.field === 'kit' && (await GET(routes, '/kybernos-vault/status')).json.locked === true, notKit.json)
+    const typo = kit.slice(0, 10) + (kit[10] === 'A' ? 'B' : 'A') + kit.slice(11)
+    const t = await POST(routes, '/kybernos-vault/recover', { kit: typo })
+    ok('a kit with one typing mistake: 400 bad_kit (the checksum), the kit is not echoed', t.status === 400 && t.json.error === 'bad_kit' && !t.text.includes(typo), t.json)
+    const w = await POST(routes, '/kybernos-vault/recover', { kit: otherKit })
+    ok('the kit of ANOTHER vault: 409 wrong_kit, nothing changed, still locked', w.status === 409 && w.json.error === 'wrong_kit' && (await GET(routes, '/kybernos-vault/status')).json.locked === true, w.json)
+    const r = await POST(routes, '/kybernos-vault/recover', { kit: kit.toLowerCase().replace(/-/g, ' - ') })
+    ok('the right kit (any case, with spaces): the vault opens and lists what it held', r.json.ok === true && r.json.entries === 1 && (await GET(routes, '/kybernos-vault/list')).json.entries[0].name === 'kept', r.json)
+    const act = (await GET(routes, '/kybernos-vault/activity?limit=10')).json.activity
+    ok('the activity says « recover », never the kit', act[0].action === 'recover' && !readFileSync(join(dir, 'activity.jsonl'), 'utf8').includes(kit))
+  } finally { client.close(); other.client.close(); await new Promise((r) => setTimeout(r, 50)); rmSync(dir, { recursive: true, force: true }); rmSync(otherDir, { recursive: true, force: true }) }
+
+  // a key file that was lost: the store makes a NEW key, which does not open the vault (wrong_key) until the kit puts the old one back
+  const dir2 = mkdtempSync(join(tmpdir(), 'kbvault-recover-file-'))
+  const first = wire(createHandsServer({ dir: dir2, keyStore: fileKeyStore(join(dir2, 'key')) }), 'file')
+  let kit2
+  try {
+    await POST(first.routes, '/kybernos-vault/add', { kind: 'secret', name: 'kept', secret: { value: 'a-kept-value' } })
+    kit2 = (await POST(first.routes, '/kybernos-vault/kit', { confirm: true })).json.kit
+  } finally { first.client.close() }
+  rmSync(join(dir2, 'key'))
+  const again = wire(createHandsServer({ dir: dir2, keyStore: fileKeyStore(join(dir2, 'key')) }), 'file')
+  try {
+    const l = await GET(again.routes, '/kybernos-vault/list')
+    ok('a lost key file: the list answers 409 wrong_key (the page then shows « I have my recovery kit »)', l.status === 409 && l.json.error === 'wrong_key', l.json)
+    const wrong = await POST(again.routes, '/kybernos-vault/recover', { kit: recoveryKit(newKey()) })
+    ok('a well-formed kit of no vault here: 409 wrong_kit, the key file is not replaced', wrong.json.error === 'wrong_kit' && readdirSync(dir2).every((n) => !n.startsWith('key.replaced')), wrong.json)
+    const r = await POST(again.routes, '/kybernos-vault/recover', { kit: kit2 })
+    ok('the kit puts the key back: the vault opens again', r.json.ok === true && (await GET(again.routes, '/kybernos-vault/list')).json.entries.length === 1, r.json)
+    ok('the key file holds the kit\'s key, mode 0600, and the key it replaced is kept beside', keyFromRecoveryKit(kit2).equals(Buffer.from(readFileSync(join(dir2, 'key'), 'utf8').trim(), 'base64')) && (statSync(join(dir2, 'key')).mode & 0o077) === 0 && readdirSync(dir2).some((n) => n.startsWith('key.replaced-')))
+    ok('the agent channel never serves recover', PROFILES.owner.has('recover') && !PROFILES.agent.has('recover'))
+  } finally { again.client.close(); await new Promise((r) => setTimeout(r, 50)); rmSync(dir2, { recursive: true, force: true }) }
+  // no vault at all
+  const dir3 = mkdtempSync(join(tmpdir(), 'kbvault-recover-none-'))
+  const none = wire(createHandsServer({ dir: dir3, keyStore: fileKeyStore(join(dir3, 'key')) }), 'file')
+  try {
+    const n = await POST(none.routes, '/kybernos-vault/recover', { kit: recoveryKit(newKey()) })
+    ok('no vault on this computer: 404 no_vault, nothing created', n.status === 404 && n.json.error === 'no_vault' && !existsSync(join(dir3, 'vault.json')), n.json)
+  } finally { none.client.close(); await new Promise((r) => setTimeout(r, 50)); rmSync(dir3, { recursive: true, force: true }) }
 }
 
 process.exit(failed === 0 ? 0 : 1)

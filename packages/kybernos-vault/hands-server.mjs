@@ -13,9 +13,9 @@ import { createInterface } from 'node:readline'
 import { openUses } from './vault-uses.mjs'
 import { openVault } from './vault-store.mjs'
 import { join } from 'node:path'
-import { appendFileSync, closeSync, fsyncSync, mkdirSync, openSync } from 'node:fs'
+import { appendFileSync, closeSync, existsSync, fsyncSync, mkdirSync, openSync } from 'node:fs'
 import { randomUUID } from 'node:crypto'
-import { recoveryKit } from './vault-crypto.mjs'
+import { keyFromRecoveryKit, recoveryKit } from './vault-crypto.mjs'
 import { DATA_OPS, makeDataOps } from './hands-ops-data.mjs'
 import { LONG_OPS as TOOL_LONG_OPS, TOOL_OPS, makeToolOps } from './hands-ops-tools.mjs'
 import { BROWSER_LONG_OPS, BROWSER_OPS, makeBrowserOps } from './hands-ops-browser.mjs'
@@ -29,7 +29,7 @@ export const MAX_LINE = 1024 * 1024
 /** What each profile may ask. `owner` is the host's own channel; `agent` is what a socket reachable from the model's side serves. */
 export const PROFILES = Object.freeze({
   // The data and tool operations belong to the owner channel only: the host holds that channel, never the `agent` socket.
-  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', ...DATA_OPS, ...TOOL_OPS, ...BROWSER_OPS, ...PAY_OPS]),
+  owner: new Set(['status', 'unlock', 'lock', 'list', 'add', 'update', 'remove', 'version', 'activity', 'maskText', 'usesList', 'usesGet', 'reveal', 'kit', 'recover', ...DATA_OPS, ...TOOL_OPS, ...BROWSER_OPS, ...PAY_OPS]),
   agent: new Set(['status', 'list', 'activity', 'maskText', 'usesList', 'usesGet'])
 })
 
@@ -82,6 +82,27 @@ export function createHandsServer ({ dir, keyStore, now = () => Date.now(), icon
       const fd = openSync(join(dir, 'activity.jsonl'), 'a', 0o600)
       try { appendFileSync(fd, JSON.stringify({ id: randomUUID(), at: now(), action: 'kit', itemId: null, kind: null, origin: null }) + '\n'); fsyncSync(fd) } finally { closeSync(fd) }
       return { kit }
+    },
+    // The recovery kit, the other way: the vault is opened with the key it holds (a forgotten passphrase, a Keychain or key file that was lost).
+    // The kit is checked against THIS vault before anything is written: a mistyped kit or the kit of another vault changes nothing.
+    async recover ({ kit }) {
+      let key
+      try { key = keyFromRecoveryKit(kit) } catch (e) { throw fail('bad_kit', 'This is not a recovery kit, or it has a typing mistake.') }
+      try {
+        if (!existsSync(join(dir, 'vault.json'))) throw fail('no_vault', 'There is no vault on this computer to reopen.')
+        if (typeof keyStore.restore !== 'function') throw fail('not_supported', 'This key store cannot take a recovery kit.')
+        try { await openVault({ dir, keyStore: { id: 'kit', getKey: async () => Buffer.from(key) }, now }) } catch (e) {
+          if (e?.code === 'wrong_key') throw fail('wrong_kit', 'This recovery kit belongs to another vault. Nothing was changed.')
+          throw e
+        }
+        await keyStore.restore(key)
+        reset()
+        const v = await ensure()
+        mkdirSync(dir, { recursive: true, mode: 0o700 })
+        const fd = openSync(join(dir, 'activity.jsonl'), 'a', 0o600)
+        try { appendFileSync(fd, JSON.stringify({ id: randomUUID(), at: now(), action: 'recover', itemId: null, kind: null, origin: null }) + '\n'); fsyncSync(fd) } finally { closeSync(fd) }
+        return { locked: false, entries: v.list().length }
+      } finally { key.fill(0) }
     },
     ...makeDataOps(ctx),
     ...makeToolOps(ctx),

@@ -294,6 +294,9 @@ window.__ModuleLoader__.load({
         const code = r && r.error
         const known = {
           locked: kt('Le coffre est verrouillé : entre ta phrase secrète.', 'The vault is locked: enter your passphrase.'),
+          bad_kit: kt('Ce n’est pas un kit de secours, ou il y a une faute de frappe. Vérifie chaque groupe de lettres.', 'This is not a recovery kit, or it has a typing mistake. Check each group of letters.'),
+          wrong_kit: kt('Ce kit appartient à un autre coffre. Rien n’a été modifié.', 'This kit belongs to another vault. Nothing was changed.'),
+          no_vault: kt('Il n’y a pas de coffre à rouvrir sur cet ordinateur.', 'There is no vault to reopen on this computer.'),
           wrong_key: kt('Cette phrase ne rouvre pas ce coffre. Rien n’a été modifié.', 'That phrase does not open this vault. Nothing was changed.'),
           hands_gone: kt('Le coffre s’est arrêté avant de répondre. Vérifie le résultat avant de réessayer : rien n’a été renvoyé.', 'The vault stopped before it answered. Check the result before trying again: nothing was sent a second time.'),
           hands_timeout: kt('Le coffre n’a pas répondu à temps. Vérifie le résultat avant de réessayer.', 'The vault did not answer in time. Check the result before trying again.'),
@@ -447,6 +450,10 @@ window.__ModuleLoader__.load({
   .kbvlt-toast { position: sticky; bottom: 8px; align-self: center; font-size: 12.5px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-3) }
   .kbvlt-lock { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; padding: 22px 18px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1) }
   .kbvlt-lock p { margin: 0; color: var(--dsw-alias-label-secondary) }
+  .kbvlt-link { align-self: flex-start; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-link, var(--dsw-alias-label-secondary)); text-decoration: underline; cursor: pointer; padding: 2px 0 }
+  .kbvlt-recover { display: flex; flex-direction: column; gap: 8px; align-self: stretch; max-width: 460px; margin-top: 6px; padding-top: 10px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbvlt-recover .in { width: 100%; box-sizing: border-box }
+  .kbvlt-recover-acts { display: flex; gap: 8px }
   .kbvlt-lock .in { height: 32px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); font: inherit; width: min(360px, 100%) }
     .kbvlt-back { display: inline-flex }
 
@@ -558,6 +565,8 @@ window.__ModuleLoader__.load({
           const [brName, setBrName] = useState('')
           const [brForget, setBrForget] = useState(false)
           const [lockErr, setLockErr] = useState('')
+          const [kitAsk, setKitAsk] = useState(false) // « I have my recovery kit » is open
+          const [kitErr, setKitErr] = useState('')
           const [narrow, setNarrow] = useState(false)
           const [tick, setTick] = useState(0)
           const timers = useRef({})
@@ -566,6 +575,7 @@ window.__ModuleLoader__.load({
           const caretWant = useRef(null) // where to put the caret after the number or the expiry was reformatted
           const importText = useRef(null)
           const passRef = useRef(null)
+          const kitRef = useRef(null)
           const rootRef = useRef(null)
           const alive = useRef(true)
 
@@ -600,6 +610,7 @@ window.__ModuleLoader__.load({
             if (!alive.current) return st
             if (l.ok === true) setEntries(Array.isArray(l.entries) ? l.entries : [])
             else if (l.error === 'locked') setStatus(Object.assign({}, st, { locked: true }))
+            else if (l.error === 'wrong_key') setStatus(Object.assign({}, st, { wrongKey: true })) // the key this computer holds does not open the vault: the kit can
             if (a.ok === true) setActivity(Array.isArray(a.activity) ? a.activity : [])
             return st
           }, [])
@@ -857,6 +868,28 @@ window.__ModuleLoader__.load({
             setLockErr(''); await load()
           }
 
+          const doRecover = async () => {
+            const input = kitRef.current
+            const kit = input ? input.value.replace(/\s+/g, '').toUpperCase() : ''
+            if (!/^KBV1-/.test(kit)) { setKitErr(kt('Le kit commence par KBV1-.', 'The kit starts with KBV1-.')); return }
+            setBusy(true)
+            const r = await api('recover', { kit })
+            setBusy(false)
+            if (r.ok !== true) { setKitErr(say(r)); return }
+            if (input) input.value = ''
+            setKitErr(''); setKitAsk(false); await load()
+          }
+          /** « I have my recovery kit »: a link, then one field and one button. The kit never stays on the page once used. */
+          const RecoverBox = () => kitAsk
+            ? h('div', { className: 'kbvlt-recover', 'data-kb': 'vault-recover' },
+                h('p', null, kt('Colle ou tape ton kit de secours (KBV1-…). Il rouvre ce coffre ; il ne sert pas pour un autre.', 'Paste or type your recovery kit (KBV1-…). It reopens this vault; it does not work for another one.')),
+                h('input', { className: 'in kbvlt-mono', ref: kitRef, 'data-kb': 'vault-kit-input', type: 'password', autoComplete: 'off', spellCheck: false, 'aria-label': kt('Kit de secours', 'Recovery kit'), placeholder: 'KBV1-…', onKeyDown: (ev) => { if (ev.key === 'Enter') doRecover() } }),
+                kitErr ? h('p', { className: 'kbvlt-err', role: 'alert' }, kitErr) : null,
+                h('div', { className: 'kbvlt-recover-acts' },
+                  h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'recover', disabled: busy, onClick: doRecover }, kt('Rouvrir avec le kit', 'Reopen with the kit')),
+                  h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'recover-cancel', onClick: () => { setKitAsk(false); setKitErr('') } }, kt('Annuler', 'Cancel'))))
+            : h('button', { type: 'button', className: 'kbvlt-link', 'data-act': 'recover-open', onClick: () => { setKitAsk(true); setKitErr('') } }, kt('J’ai mon kit de secours', 'I have my recovery kit'))
+
           // ── drawing ─────────────────────────────────────────────────────────────────────────────────────────────────────────────
           const openDoc = () => { setHelp(false); setSel(null); setForm(null); setImp(null); setPane('doc') }
           const helpTitle = () => {
@@ -1071,7 +1104,7 @@ window.__ModuleLoader__.load({
               confirm !== null && confirm.field === 'kit' ? ConfirmBar({ text: confirmText(), yes: kt('Confirmer', 'Confirm'), onYes: showKit, onNo: () => setConfirm(null) }) : null,
               kit !== null ? h('div', { className: 'kbvlt-secret', 'data-kb': 'vault-kit' }, h('span', { className: 'kbvlt-mono' }, kit.value), h('span', { className: 'kbvlt-dsub' }, kt('masqué dans ', 'hidden in ') + view + ' s'), h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'copy-kit', onClick: async () => { if (await toClipboard(kit.value)) { clearClipboardLater(navigator.clipboard, kit.value); say2('Copié. Le presse-papiers sera vidé dans 30 s.', 'Copied. The clipboard is cleared in 30 s.') } } }, kt('Copier', 'Copy'))) : null,
               kit === null && confirm === null ? h('div', { className: 'kbvlt-foot' }, h('button', { type: 'button', className: 'kbvlt-btn', 'data-act': 'kit-again', onClick: () => setConfirm({ id: 'kit', field: 'kit', then: 'show' }) }, kt('Afficher à nouveau', 'Show again')), h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'close-form', onClick: back }, kt('C’est noté', 'I wrote it down'))) : null,
-              h('p', { className: 'kbvlt-hint' }, kt('Retrouver un coffre avec ce kit n’est pas encore un bouton de cette page : le kit est la clé elle-même, et la documentation dit comment l’utiliser.', 'Reopening a vault with this kit is not a button of this page yet: the kit is the key itself, and the documentation says how to use it.')))
+              h('p', { className: 'kbvlt-hint' }, kt('Si la phrase secrète est oubliée ou si la clé de cet ordinateur est perdue, « J’ai mon kit de secours » rouvre le coffre avec ce kit.', 'If the passphrase is forgotten or this computer’s key is lost, « I have my recovery kit » reopens the vault with this kit.')))
           }
 
           const BrowserPane = () => {
@@ -1154,7 +1187,13 @@ window.__ModuleLoader__.load({
               h('input', { className: 'in', ref: passRef, 'data-kb': 'vault-passphrase', type: 'password', autoComplete: 'off', 'aria-label': kt('Phrase secrète', 'Passphrase'), onKeyDown: (ev) => { if (ev.key === 'Enter') doUnlock() } }),
               lockErr ? h('p', { className: 'kbvlt-err', role: 'alert' }, lockErr) : null,
               h('button', { type: 'button', className: 'kbvlt-btn pri', 'data-act': 'unlock', disabled: busy, onClick: doUnlock }, kt('Ouvrir le coffre', 'Unlock')),
-              h('p', { className: 'kbvlt-note' }, kt('Première fois ? La phrase que tu tapes crée le coffre. Personne ne peut la retrouver : note-la, ou garde le kit de secours.', 'First time? The phrase you type now creates the vault. Nobody can recover it: write it down, or keep the recovery kit.')))
+              h('p', { className: 'kbvlt-note' }, kt('Première fois ? La phrase que tu tapes crée le coffre. Personne ne peut la retrouver : note-la, ou garde le kit de secours.', 'First time? The phrase you type now creates the vault. Nobody can recover it: write it down, or keep the recovery kit.')),
+              RecoverBox())
+          } else if (status.ok === true && status.wrongKey === true) {
+            content = h('div', { className: 'kbvlt-lock', 'data-kb': 'vault-wrong-key' },
+              h(Badge, { tone: 'warn' }, kt('Clé différente', 'Different key')),
+              h('p', null, kt('La clé que cet ordinateur garde n’ouvre pas ce coffre (Trousseau ou fichier de clé perdu, autre ordinateur). Ton kit de secours le rouvre.', 'The key this computer holds does not open this vault (a lost Keychain item or key file, another computer). Your recovery kit reopens it.')),
+              RecoverBox())
           } else {
             const rows = visibleEntries(entries, filter, search)
             const hasRight = pane !== 'detail' || sel !== null
