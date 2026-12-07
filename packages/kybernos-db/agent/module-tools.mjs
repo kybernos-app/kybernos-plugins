@@ -168,35 +168,51 @@ export function moduleTools (service, ports = {}) {
   return [listTool, turnTool, draftTool, applyTool, rollbackTool].map(guarded)
 }
 
+/** The words of the cards, a `{ en, fr }` pair each (the French lives only in this table). */
+const SAY = {
+  apply: { en: 'Add the module « ', fr: 'Ajouter le module « ' },
+  applyTables: { en: ' » to your base: tables ', fr: ' » à ta base : tables ' },
+  applyCopy: { en: '. A copy of the base is kept first.', fr: '. Une copie de la base est gardée avant.' },
+  on: { en: 'Turn the module « ', fr: 'Réactiver le module « ' },
+  onBack: { en: ' » back on: its tables come back as they were.', fr: ' » : ses tables reviennent telles quelles.' },
+  off: { en: 'Turn off the module « ', fr: 'Ranger le module « ' },
+  offKept: { en: ' »: its tables are archived, nothing is deleted.', fr: ' » : ses tables sont archivées, rien n’est effacé.' },
+  back: { en: 'Take back the module « ', fr: 'Retirer le module « ' },
+  backKept: { en: ' »: its tables are archived and its views removed, nothing is deleted.', fr: ' » : ses tables sont archivées et ses vues retirées, rien n’est effacé.' },
+  also: { en: ' Also turned off: ', fr: ' Rangés aussi : ' },
+}
+const both = (fn) => ({ en: fn('en'), fr: fn('fr') })
+const alsoOf = (deps, l) => (deps ? SAY.also[l] + deps + '.' : '')
+const CARD = {
+  apply: (en, fr, tables) => both((l) => SAY.apply[l] + (l === 'fr' ? fr : en) + SAY.applyTables[l] + tables + SAY.applyCopy[l]),
+  on: (name) => both((l) => SAY.on[l] + name + SAY.onBack[l]),
+  off: (name, deps) => both((l) => SAY.off[l] + name + SAY.offKept[l] + alsoOf(deps, l)),
+  back: (name, deps) => both((l) => SAY.back[l] + name + SAY.backKept[l] + alsoOf(deps, l)),
+}
+
 /** The card for the module calls that ask (`tools/pre-execute`), or null. Plain words, both languages. */
 export function moduleGate (service, exec, paths) {
   if (!plain(exec) || !['module_turn', 'module_apply', 'module_rollback'].includes(exec.name)) return null
   const a = plain(exec.arguments) ? exec.arguments : {}
   const t = businessOf(service, paths)
   if (t.err) return null
-  let en
-  let fr
+  let words = null
   if (exec.name === 'module_apply') {
     const raw = readDraft(paths, a.id)
     if (raw === null) return null
     const tables = (Array.isArray(raw.objects) ? raw.objects : []).map((o) => (plain(o.label) ? o.label.fr || o.label.en : o.key)).join(', ')
     const name = plain(raw.name) ? raw.name : { en: String(a.id) }
-    en = 'Add the module « ' + name.en + ' » to your base: tables ' + tables + '. A copy of the base is kept first.'
-    fr = 'Ajouter le module « ' + (name.fr || name.en) + ' » à ta base : tables ' + tables + '. Une copie de la base est gardée avant.'
+    words = CARD.apply(name.en, name.fr || name.en, tables)
   } else {
     const m = t.db.modules().find((x) => x.id === a.id)
     if (m === undefined) return null
-    if (exec.name === 'module_turn' && a.on === true) {
-      en = 'Turn the module « ' + m.name + ' » back on: its tables come back as they were.'
-      fr = 'Réactiver le module « ' + m.name + ' » : ses tables reviennent telles quelles.'
-    } else {
+    if (exec.name === 'module_turn' && a.on === true) words = CARD.on(m.name)
+    else {
       const deps = t.db.modules().filter((x) => x.state === 'active' && (x.requires || []).includes(m.id)).map((x) => x.name)
-      const verbEn = exec.name === 'module_rollback' ? 'Take back' : 'Turn off'
-      const verbFr = exec.name === 'module_rollback' ? 'Retirer' : 'Ranger'
-      en = verbEn + ' the module « ' + m.name + ' »: its tables are archived, nothing is deleted.' + (deps.length ? ' Also turned off: ' + deps.join(', ') + '.' : '')
-      fr = verbFr + ' le module « ' + m.name + ' » : ses tables sont archivées, rien n’est effacé.' + (deps.length ? ' Rangés aussi : ' + deps.join(', ') + '.' : '')
+      words = (exec.name === 'module_rollback' ? CARD.back : CARD.off)(m.name, deps.join(', '))
     }
   }
+  const { en, fr } = words
   return { kind: 'ask', reason: en, displayReason: { en, fr } }
 }
 
