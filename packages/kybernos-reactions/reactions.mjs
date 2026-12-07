@@ -68,7 +68,7 @@ export const CONTEXT_TEXT = [
   'Reactions and replies (Kybernos): the person can put any emoji on one of your messages. You then receive « The person reacted <emoji> (<its name>) to your message: « … » ».',
   'Treat it as their answer to that message, in that context (a flag under a language question chooses that language, a thumbs up under a plan approves it), not as a new topic.',
   'You can react too, with the `react` tool, when a short acknowledgement says enough (👍 received, 👀 looking at it); do not react to every message.',
-  'To answer one specific earlier message of the person, start your answer with one Markdown quote line of their words (> …), then your answer.',
+  'To answer one specific earlier message of the person, start your answer with one Markdown quote line of their words (> …), then your answer. Only for an earlier message: never quote the message you are answering now, and never quote a reaction.',
 ].join(' ')
 
 // ── the store: one small JSON file, keyed by session ─────────────────────────
