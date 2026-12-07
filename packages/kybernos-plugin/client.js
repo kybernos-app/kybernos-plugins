@@ -15647,7 +15647,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       return h('button', { type: 'button', ref: racine, className: 'kbq-cite', 'data-kb': 'msg-cite', 'aria-label': label, title: label, onPointerDown: aDown, onClick: aCiter },
         h('svg', { width: 20, height: 20, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
-          h('path', { d: 'M7 8h4v4c0 2.6-1.4 4.4-4 5M15 8h4v4c0 2.6-1.4 4.4-4 5' })))
+          h('path', { d: 'M10 7 5 12l5 5M5 12h9a5 5 0 0 1 5 5v1' })))
     }
     const KB_QUALITY_DAYS = [7, 30, 90]
     const KbQualityTab = (props) => {

@@ -1,0 +1,29 @@
+{
+  "what": {
+    "fr": "Réagis aux réponses de Kaby avec n’importe quel emoji, comme sur une messagerie. Kaby lit ta réaction comme ta réponse au message visé : un drapeau sous une question de langue choisit cette langue.",
+    "en": "React to Kaby's answers with any emoji, as in a messaging app. Kaby reads your reaction as your answer to that message: a flag under a language question picks that language."
+  },
+  "steps": [
+    {
+      "fr": "Sous une réponse de Kaby, clique sur le bouton Réagir, cherche un emoji ou choisis-le dans les catégories.",
+      "en": "Under one of Kaby's answers, click React, then search for an emoji or pick one in the categories."
+    },
+    {
+      "fr": "La réaction s’affiche sous la réponse et Kaby la reçoit. Clique de nouveau dessus pour la retirer.",
+      "en": "The reaction shows under the answer and Kaby receives it. Click it again to take it off."
+    },
+    {
+      "fr": "Pour répondre à un message précis, clique sur Répondre : il s’affiche en citation dans ta saisie.",
+      "en": "To answer one message in particular, click Reply: it goes into your message as a quote."
+    }
+  ],
+  "where": {
+    "fr": "Dans un chat, sous chaque réponse de Kaby",
+    "en": "In a chat, under each of Kaby's answers",
+    "page": false
+  },
+  "good": {
+    "fr": "Aucun emoji n’a de sens fixé à l’avance : Kaby le comprend selon le message, et te pose la question quand ce n’est pas clair. Kaby peut aussi réagir à tes messages.",
+    "en": "No emoji has a meaning fixed in advance: Kaby reads it from the message, and asks when it is unclear. Kaby can react to your messages too."
+  }
+}
