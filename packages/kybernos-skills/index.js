@@ -465,6 +465,7 @@ const catalogueOf = async (ctx, config, sessionId) => {
     const writable = writableRootFor(target, wRoots) !== null
     // Only a skill of a writable root can have been installed from a team (that is where an install writes).
     const team = writable && root !== null ? teamInfoOf(root, entry.name) : { teamVersion: null, teamModified: null }
+    const fromCatalogue = writable && root !== null ? readCatalogueMark(join(root, entry.name)) : null
     skills.push({
       name: entry.name,
       root: root === null ? '' : root,
@@ -477,6 +478,7 @@ const catalogueOf = async (ctx, config, sessionId) => {
       writable,
       teamVersion: team.teamVersion,
       teamModified: team.teamModified,
+      catalogueHash: fromCatalogue === null ? null : fromCatalogue.contentHash,
       active: true,
       description: typeof entry.description === 'string' ? entry.description : '',
       whenToUse: typeof entry.whenToUse === 'string' ? entry.whenToUse : '',
@@ -1227,6 +1229,7 @@ const walkSkillFolder = (dir, rel, depth, out) => {
 // What an install leaves inside the skill folder to say where it came from: the version that was approved. It is a hidden file, so
 // it is never part of the files a proposal carries and never changes the version of the folder. A skill without it is the user's own.
 const TEAM_MARK = '.kybernos-team.json'
+export const CATALOGUE_SEAM = Symbol.for('kybernos.skill-catalogue')
 
 const readTeamMark = (folder) => {
   try {
@@ -1251,6 +1254,28 @@ const readSkillFiles = (folder) => {
     files.push({ path: f.path, content })
   }
   return { ok: true, files }
+}
+
+// What an install from the Kybernos skill catalogue (the server's verified skills, `/v1/skill-catalogue`) leaves in the folder: the content hash the
+// server published (the same SHA-256 as `skillVersion`), its version and skill ids and where it came from. The revocation list names content hashes,
+// so this mark is how a revoked skill is found again on this machine. Hidden, like the team mark, so it never changes the folder's version.
+const CATALOGUE_MARK = '.kybernos-catalogue.json'
+const HASH_RE = /^[0-9a-f]{64}$/
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
+const readCatalogueMark = (folder) => {
+  try {
+    const m = JSON.parse(readFileSync(join(folder, CATALOGUE_MARK), 'utf8'))
+    if (m === null || typeof m !== 'object' || !HASH_RE.test(String(m.contentHash))) return null
+    return {
+      contentHash: m.contentHash,
+      versionId: typeof m.versionId === 'string' ? m.versionId : null,
+      skillId: typeof m.skillId === 'string' ? m.skillId : null,
+      source: typeof m.source === 'string' ? m.source : '',
+      installedAt: typeof m.installedAt === 'string' ? m.installedAt : null,
+      revokedAt: typeof m.revokedAt === 'string' ? m.revokedAt : null
+    }
+  } catch (e) { return null }
 }
 
 /**
@@ -1292,7 +1317,9 @@ const packSkill = ({ root, name, config }) => {
  * mark) and that nobody has touched since (its files still hash to the version the mark says). The user's own skills, and a team
  * skill edited by hand, are left exactly as they are.
  */
-const installTeamSkill = async ({ ctx, root, name, version, files, teamId, replace, config, sessionId }) => {
+// Writes a skill whose files were checked against a version the server gave (a team skill, a catalogue skill), with the mark that says where it came
+// from. `mayReplace(dest)` decides whether an existing folder of that name may be swapped: an error code, or null to go ahead.
+const installVerifiedSkill = async ({ ctx, root, name, version, files, replace, config, sessionId, markFile, markBody, mayReplace }) => {
   const cfg = normalizeConfig(config)
   const wRoots = writableRootsOf(cfg)
   const dest = typeof root === 'string' && root !== '' ? root : join(cfg.dsh, 'skills')
@@ -1303,11 +1330,10 @@ const installTeamSkill = async ({ ctx, root, name, version, files, teamId, repla
   const target = join(dest, name)
   const swap = existsSync(target)
   if (swap) {
-    if (replace !== true) return { ok: false, error: 'exists' }
+    if (replace !== true || typeof mayReplace !== 'function') return { ok: false, error: 'exists' }
     // A swap needs proof that the folder is ours to replace.
-    const info = teamInfoOf(dest, name)
-    if (info.teamVersion === null) return { ok: false, error: 'exists' }
-    if (info.teamModified !== false) return { ok: false, error: 'modified' }
+    const refused = mayReplace(dest)
+    if (refused !== null) return { ok: false, error: refused }
   }
 
   let staging = null
@@ -1322,7 +1348,7 @@ const installTeamSkill = async ({ ctx, root, name, version, files, teamId, repla
       mkdirSync(dirname(abs), { recursive: true })
       writeFileSync(abs, f.content, { mode: 0o644 })
     }
-    writeFileSync(join(staging, TEAM_MARK), JSON.stringify({ version: checked.version, id: Number.isInteger(teamId) ? teamId : null, installedAt: new Date().toISOString() }) + '\n', { mode: 0o644 })
+    writeFileSync(join(staging, markFile), JSON.stringify({ ...markBody, installedAt: new Date().toISOString() }) + '\n', { mode: 0o644 })
     if (swap) {
       // The old folder is parked beside the new one, then removed: if the move fails it goes back, and the skill is never missing.
       parked = join(dest, '.kb-old-' + basename(staging).slice('.kb-team-'.length))
@@ -1346,6 +1372,71 @@ const installTeamSkill = async ({ ctx, root, name, version, files, teamId, repla
     files: files.length,
     skill: skillEntryOf(dest, cfg, { folder: target, activeFile: join(target, MARKER_ACTIVE), disabledFile: join(target, MARKER_DISABLED), hasActive: true })
   }
+}
+
+const installTeamSkill = ({ ctx, root, name, version, files, teamId, replace, config, sessionId }) => installVerifiedSkill({
+  ctx, root, name, version, files, replace, config, sessionId,
+  markFile: TEAM_MARK,
+  markBody: { version, id: Number.isInteger(teamId) ? teamId : null },
+  mayReplace: (dest) => {
+    const info = teamInfoOf(dest, name)
+    if (info.teamVersion === null) return 'exists'
+    return info.teamModified !== false ? 'modified' : null
+  }
+})
+
+/**
+ * Installs a skill of the Kybernos catalogue. The files come from the server (`POST /v1/skill-catalogue/install`, through kybernos-cloud) and are
+ * checked here again: same rules as a team skill, and their SHA-256 must be the content hash the catalogue published. An existing folder of that name
+ * is replaced only when it is an untouched install of the catalogue (an update); the person's own skill is never written over.
+ */
+const installCatalogueSkill = ({ ctx, root, name, contentHash, versionId, skillId, source, files, replace, config, sessionId }) => {
+  if (typeof contentHash !== 'string' || !HASH_RE.test(contentHash)) return Promise.resolve({ ok: false, error: 'version_mismatch' })
+  return installVerifiedSkill({
+    ctx, root, name, version: contentHash, files, replace, config, sessionId,
+    markFile: CATALOGUE_MARK,
+    markBody: {
+      contentHash,
+      versionId: typeof versionId === 'string' && UUID_RE.test(versionId) ? versionId : null,
+      skillId: typeof skillId === 'string' && UUID_RE.test(skillId) ? skillId : null,
+      source: typeof source === 'string' ? source.slice(0, 200) : ''
+    },
+    mayReplace: (dest) => {
+      const folder = join(dest, name)
+      const mark = readCatalogueMark(folder)
+      if (mark === null) return 'exists'
+      const read = readSkillFiles(folder)
+      return read.ok === true && skillVersion(read.files) === mark.contentHash ? null : 'modified'
+    }
+  })
+}
+
+/**
+ * The revocation list of the catalogue applied to this machine: every skill installed from the catalogue whose content hash is revoked is switched off
+ * (the same rename as the toggle, so the person can see it and turn it back on knowingly) and its mark records when. Skills of other origins are never
+ * looked at. `{ ok, disabled: [{ root, name }] }`.
+ */
+const applyCatalogueRevocations = ({ ctx, hashes, config }) => {
+  const revoked = new Set((Array.isArray(hashes) ? hashes : []).filter((x) => typeof x === 'string' && HASH_RE.test(x)))
+  const disabled = []
+  if (revoked.size === 0) return { ok: true, disabled }
+  for (const root of writableRootsOf(normalizeConfig(config))) {
+    let names = []
+    try { names = readdirSync(root, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith('.')).map((d) => d.name) } catch (e) { continue }
+    for (const name of names) {
+      const folder = join(root, name)
+      const mark = readCatalogueMark(folder)
+      if (mark === null || !revoked.has(mark.contentHash) || mark.revokedAt !== null) continue
+      try {
+        if (existsSync(join(folder, MARKER_ACTIVE)) && !existsSync(join(folder, MARKER_DISABLED))) renameSync(join(folder, MARKER_ACTIVE), join(folder, MARKER_DISABLED))
+        const raw = JSON.parse(readFileSync(join(folder, CATALOGUE_MARK), 'utf8'))
+        writeFileSync(join(folder, CATALOGUE_MARK), JSON.stringify({ ...raw, revokedAt: new Date().toISOString() }) + '\n', { mode: 0o644 })
+        disabled.push({ root, name })
+      } catch (e) { /* the next sweep tries again */ }
+    }
+  }
+  if (disabled.length > 0) invalidateSkills(ctx, undefined)
+  return { ok: true, disabled }
 }
 
 // ── CREATION: the file is the only source, so we write a valid SKILL.md and nothing else ──────────────
@@ -1887,6 +1978,28 @@ const mountWebRoutes = (ctx, webServerSvc) => {
     sessionId: body.sessionId
   }), 4 * 1024 * 1024)
 
+  // ── The Kybernos skill catalogue: kybernos-cloud brings the files from the server, this writes them and switches off what the server revoked ──
+  POST('/kybernos-skills/catalogue/install', 'kybernos-skills: route catalogue install', async (body) => installCatalogueSkill({
+    ctx,
+    root: body.root,
+    name: body.name,
+    contentHash: body.contentHash,
+    versionId: body.versionId,
+    skillId: body.skillId,
+    source: body.source,
+    files: body.files,
+    replace: body.replace === true,
+    config: configOf(),
+    sessionId: body.sessionId
+  }), 4 * 1024 * 1024)
+  POST('/kybernos-skills/catalogue/revocations', 'kybernos-skills: route catalogue revocations', async (body) => applyCatalogueRevocations({ ctx, hashes: body.hashes, config: configOf() }), 512 * 1024)
+  // kybernos-cloud reads the server's revocation list on a timer, page open or not, and hands it over through this seam (a bundle never imports another).
+  ctx.effect(() => {
+    const seam = Object.freeze({ version: 1, applyRevocations: (hashes) => applyCatalogueRevocations({ ctx, hashes, config: configOf() }) })
+    globalThis[CATALOGUE_SEAM] = seam
+    return () => { if (globalThis[CATALOGUE_SEAM] === seam) delete globalThis[CATALOGUE_SEAM] }
+  }, 'kybernos-skills: skill catalogue seam')
+
   // ── Skills learned from experience (docs/dev/learned-skills.md): proposals wait in a ledger, nothing is active before Accept ──
   // `existing` is what the person already has, so a proposal that copies a skill is flagged. Every answer is HTTP 200 { ok, ... } with a snake_case `error`.
   const existingOf = async (sessionId) => {
@@ -2041,7 +2154,7 @@ const mountWebRoutes = (ctx, webServerSvc) => {
 }
 
 // ── named exports for the harness (testability: explicit paths, nothing wired) + apply ────────────────
-export { ensureCover, dshHome, catalogueOf, toggleSkill, createSkill, installSkill, readSkill, revealSkill, duplicateSkill, deleteSkill, previewSkill, openLocal, indexSkills, searchSkills, curatedSkills, auditSkill, packSkill, installTeamSkill, resetDiscoverCache, configOf, journalPath, resolveInRoot, writableRootFor, layoutOf, SOURCE_RANK, sameOrigin, checkIndexUrl, describeIndexSource, setIndexSource }
+export { ensureCover, dshHome, catalogueOf, toggleSkill, createSkill, installSkill, readSkill, revealSkill, duplicateSkill, deleteSkill, previewSkill, openLocal, indexSkills, searchSkills, curatedSkills, auditSkill, packSkill, installTeamSkill, installCatalogueSkill, applyCatalogueRevocations, readCatalogueMark, CATALOGUE_MARK, resetDiscoverCache, configOf, journalPath, resolveInRoot, writableRootFor, layoutOf, SOURCE_RANK, sameOrigin, checkIndexUrl, describeIndexSource, setIndexSource }
 
 export function apply(ctx) {
   tellSkillPointWhenReady()

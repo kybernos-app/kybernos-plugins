@@ -45,6 +45,7 @@ import { rank as rankByRelevance, tokens as relevanceTokens } from './relevance.
 import { findDuplicateGroups, unclearPairs, likeness, negates, numbersOf } from './dedupe.mjs'
 import { TEAM_CHUNK_NAME, TEAM_CHUNK_ORDER, TEAM_TUNING, teamWorkspace, displayName, asTeamLesson, teamFailure, teamPlan, renderTeamChunk, applicable } from './team-lessons.mjs'
 import { teamSkillsBase, isSkillId, teamSkillsFailure, asTeamSkill, hiddenPlaceOf } from './team-skills.mjs'
+import { createSkillCatalogue, CATALOGUE_SEAM, CATALOGUE_TUNING } from './skill-catalogue.mjs'
 import { teamAutomationsBase, isAutomationId, teamAutomationsFailure, asTeamAutomation, asTeamAutomationsPage, teamAutomationShape, definitionOf, versionOf, accessEntry, TEAM_AUTOMATION_LIMITS, TEAM_AUTOMATION_VIEWS } from './team-automations.mjs'
 import { createConnections } from './connections-host.mjs'
 import { normalizeTidySettings, patchTidySettings, tidyDue, tidyNext, pickAuto, AUTO_MAX_BRAIN_MERGES, autoRequest, removalChunks, readStudyChoice, brainGroups, askModel, brainPrompt, parseVerdicts, BRAIN_BATCH, BRAIN_TIMEOUT_MS } from './tidy.mjs'
@@ -4216,6 +4217,22 @@ const paramsOf = (req) => {
   try { return new URL(req.url, 'http://localhost').searchParams } catch (e) { return new URLSearchParams('') }
 }
 
+// The Kybernos skill catalogue (skill-catalogue.mjs): the list, a version's files, and the revocation sweep handed to kybernos-skills.
+const skillCatalogue = createSkillCatalogue({
+  apiCall, readState, isConnected,
+  seam: () => globalThis[CATALOGUE_SEAM],
+  log: (m) => { try { console.log('[kybernos-cloud] ' + m) } catch (e) { /* console gone */ } }
+})
+const mountCatalogueSweep = (ctx) => {
+  ctx.effect(() => {
+    const first = setTimeout(() => { void skillCatalogue.sweep() }, CATALOGUE_TUNING.firstMs)
+    const timer = setInterval(() => { void skillCatalogue.sweep() }, CATALOGUE_TUNING.tickMs)
+    if (typeof first.unref === 'function') first.unref()
+    if (typeof timer.unref === 'function') timer.unref()
+    return () => { clearTimeout(first); clearInterval(timer) }
+  }, 'kybernos-cloud: skill catalogue revocations')
+}
+
 const teamSkillsListRoute = async (req) => {
   const state = readState()
   if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
@@ -6607,6 +6624,9 @@ const ROUTES = [
   { path: '/kybernos-cloud/team/skills/review', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: teamSkillsReviewRoute },
   { path: '/kybernos-cloud/team/skills/retire', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: teamSkillsRetireRoute },
   { path: '/kybernos-cloud/team/skills/delete', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: teamSkillsDeleteRoute },
+  // The Kybernos skill catalogue: the server half only (kybernos-skills writes the files). A fetch answers up to the files of one skill.
+  { path: '/kybernos-cloud/skill-catalogue', method: 'GET', guarded: true, run: skillCatalogue.listRoute },
+  { path: '/kybernos-cloud/skill-catalogue/fetch', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: skillCatalogue.fetchRoute },
   // Team automations: the server half only (the local automations are read and written by kybernos-plugin). A proposal is one definition, 8000 characters of prompt at most.
   { path: '/kybernos-cloud/team/automations', method: 'GET', guarded: true, run: teamAutomationsListRoute },
   { path: '/kybernos-cloud/team/automations/item', method: 'GET', guarded: true, run: teamAutomationsItemRoute },
@@ -7104,6 +7124,7 @@ export function apply(ctx) {
   try { mountMemoryRefresh(ctx) } catch (e) { console.error('[kybernos-cloud] memory refresh: ' + String((e && e.message) || e)) }
   try { mountTidySchedule(ctx) } catch (e) { console.error('[kybernos-cloud] scheduled tidy-up: ' + String((e && e.message) || e)) }
   try { mountProfileRefresh(ctx) } catch (e) { console.error('[kybernos-cloud] periodic profile read: ' + String((e && e.message) || e)) }
+  try { mountCatalogueSweep(ctx) } catch (e) { console.error('[kybernos-cloud] skill catalogue revocations: ' + String((e && e.message) || e)) }
   try { mountTeamIdle() } catch (e) { console.error('[kybernos-cloud] team DSH idle stop: ' + String((e && e.message) || e)) }
   autoImportAtBoot(ctx, aside)
 }

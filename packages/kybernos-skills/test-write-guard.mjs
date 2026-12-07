@@ -42,7 +42,7 @@ const check = (name, ok, detail) => {
 const GUARDED = {
   'skill/read': { phone: true }, // it returns the SKILL.md of a listed skill and writes nothing: the Skills page of a paired phone opens a skill with it
   'skill/reveal': {}, 'skill/duplicate': {}, 'skill/delete': {},
-  'toggle': {}, 'create': {}, 'install': {}, 'team/pack': {}, 'team/install': {}, 'index-source/set': {}, 'featured/toggle': {},
+  'toggle': {}, 'create': {}, 'install': {}, 'team/pack': {}, 'team/install': {}, 'catalogue/install': {}, 'catalogue/revocations': {}, 'index-source/set': {}, 'featured/toggle': {},
   'covers/make': {}, 'covers/auto': {},
   'scout/run': {}, 'scout/dismiss': {},
   'learned/from-lessons': {}, 'learned/accept': {}, 'learned/edit': {}, 'learned/discard': {}, 'learned/restore': {}, 'learned/undo': {},
