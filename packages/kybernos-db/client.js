@@ -1414,6 +1414,7 @@ window.__ModuleLoader__.load({
         .kbtb-mod.off{opacity:.72}
         .kbtb-modtop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
         .kbtb-modname{display:flex;align-items:center;gap:8px;min-width:0}
+        .kbtb-modtop>:last-child:not(:first-child){margin-inline-start:auto;flex:none}
         .kbtb-modname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .kbtb-modsrc{flex:none;padding:1px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px}
         .kbtb-modline{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;overflow-wrap:anywhere}
@@ -2862,7 +2863,7 @@ window.__ModuleLoader__.load({
             const tables = (m.objects || []).map(label)
             return h('article', { key: m.id, className: 'kbtb-mod' + (on ? '' : ' off'), 'data-kb': 'modules-card', 'data-id': m.id, 'data-state': m.state },
               h('div', { className: 'kbtb-modtop' },
-                h('span', { className: 'kbtb-modname' }, h('b', null, m.name), h('span', { className: 'kbtb-modsrc' }, src[m.source] || m.source)),
+                h('span', { className: 'kbtb-modname' }, h('b', null, m.name), h('span', { className: 'kbtb-modsrc' }, m.source === 'app' && (p.db.templates || []).includes(m.id) ? src.shipped : src[m.source] || m.source)),
                 core ? h('span', { className: 'kbtb-note faint' }, kt('Toujours actif', 'Always on'))
                   : m.state === 'removed' ? h('button', { type: 'button', className: 'kbtb-tx', 'data-kb': 'modules-back', disabled: busy, onClick: () => run(m, 'on') }, svg('restore', 14), kt('Remettre', 'Put back'))
                     : h('button', { type: 'button', role: 'switch', className: 'kbtb-sw' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', 'aria-label': (on ? kt('Ranger ', 'Turn off ') : kt('Activer ', 'Turn on ')) + m.name, disabled: busy, 'data-kb': 'modules-switch', onClick: () => (on ? setAsk({ m, op: 'off' }) : run(m, 'on')) }, h('i'))),

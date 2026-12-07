@@ -42,8 +42,10 @@ function writeBusiness (file, value) {
 /** The live objects a module of this base owns, from the list. */
 const entryOf = (db, id) => db.modules().find((m) => m.id === id)
 const saveEntry = (db, entry, by) => {
-  const list = db.modules().filter((m) => m.id !== entry.id)
-  const r = db.setModules([...list, entry], by)
+  // in place, so the modules keep the order they came in
+  const list = db.modules()
+  const at = list.findIndex((m) => m.id === entry.id)
+  const r = db.setModules(at < 0 ? [...list, entry] : list.map((m, i) => (i === at ? entry : m)), by)
   if (!r.ok) throw new Error('modules: ' + r.message)
 }
 

@@ -82,6 +82,7 @@ await ok('a module turns off (tables archived, nothing deleted) and on again; th
   assert.equal(off.ok, true)
   assert.ok(!keys(db).includes('property'))
   assert.equal(setModuleState({ db, id: 'real-estate', on: true, by: 'test' }).ok, true)
+  assert.deepEqual(db.modules().map((m) => m.id), ['core', 'real-estate'], 'a module keeps its place in the list')
   assert.equal(db.count('property'), rows, 'the rows came back')
   assert.equal(setModuleState({ db, id: 'core', on: false, by: 'test' }).code, 'core')
   assert.equal(rollbackModule({ db, id: 'real-estate', by: 'test', cascade: true }).ok, true)
