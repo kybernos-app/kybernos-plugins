@@ -54,7 +54,7 @@ window.__ModuleLoader__.load({
         ctxSuggested: ['Suggérés (tes autres workspaces)', 'Suggested (your other workspaces)'],
         ctxRemove: ['Retirer', 'Remove'],
         ctxDefault: ['Par défaut', 'Default'],
-        ctxMakeDefault: ['Mettre par défaut', 'Make default'],
+        ctxMakeDefault: ['Définir par défaut', 'Set as default'],
         ctxNone: ['Aucun dossier ? Pas grave : Kaby garde la mémoire et les fichiers qu’il crée dans un dossier à lui, {path}.', 'No folder? Fine: Kaby keeps its memory and the files it creates in a folder of its own, {path}.'],
         cancel: ['Annuler', 'Cancel'],
         create: ['Créer le workspace', 'Create workspace'],
@@ -279,7 +279,7 @@ window.__ModuleLoader__.load({
         }
         const row = (p, i) => h('div', { key: p, className: 'kbmd-crow', 'data-kb': 'kybernos-multi-device-ctx-row' },
           icon(FOLDER, 16), h('span', { className: 'kbmd-path' }, showPath(p, st)),
-          i === 0 ? h('span', { className: 'kbmd-def' }, L('ctxDefault')) : null,
+          i === 0 ? h('span', { className: 'kbmd-def' }, L('ctxDefault')) : h('button', { type: 'button', className: 'kbmd-link kbmd-mkdef', 'data-act': 'make-default', onClick: () => setChosen([p].concat(chosen.filter((x) => x !== p))) }, L('ctxMakeDefault')),
           h('button', { type: 'button', className: 'kbmd-ib', 'aria-label': L('ctxRemove'), title: L('ctxRemove'), onClick: () => setChosen(chosen.filter((x) => x !== p)) }, icon(CROSS, 16)))
 
         const body = h('div', { className: 'kbmd-dialog', role: 'dialog', 'aria-modal': 'true', 'aria-label': L('newTitle'), 'data-kb': 'kybernos-multi-device-dialog' },
@@ -529,6 +529,8 @@ body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-la
 .kbmd-own{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08))}
 .kbmd-ctxsec>.kbmd-ctxh .kbmd-btn{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:6px 12px}
 .kbmd-ctxsec .kbmd-crow .kbmd-btn{font-size:13px;padding:5px 12px}
+.kbmd-mkdef{font-size:13px;white-space:nowrap;text-decoration:none;color:var(--dsw-alias-label-secondary,#a0a0aa)}
+.kbmd-mkdef:hover{color:var(--dsw-alias-label-primary,inherit)}
 .kbmd-ctxsec .kbmd-link{text-decoration:none;color:var(--dsw-alias-label-secondary,#a0a0aa)}
 .kbmd-ctxsec .kbmd-link:hover{color:var(--dsw-alias-label-primary,inherit)}
 .kbmd-miss,.kbmd-miss .kbmd-path{color:var(--dsw-alias-state-warn-label,#e8913a)}
