@@ -207,7 +207,7 @@ try {
     // The Details tab has no preview tile of its own any more (the icon and colour are picked there, the header's tile shows the result): one 56 px tile on the page.
     check('Workspace page, Details: the tile at 56 px is the header\'s alone, the tab draws no second one', dt === 1, dt)
     await shot('detail-project')
-    await ev(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /Back to projects/.test(x.innerText)); if (b) b.click() })()`)
+    await ev(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /Back to (projects|Workspaces)|Retour aux Workspaces/.test(x.innerText)); if (b) b.click() })()`)
     await sleep(700)
   }
   await viewToggle('cards')
