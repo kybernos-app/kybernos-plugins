@@ -29,7 +29,9 @@ export const OUTBOUND_TOOLS = new Set([
 ])
 export const UNTRUSTED_OUTPUT_TOOLS = new Set([
   'web_fetch', 'web_search', 'websearch', 'search_web', 'fetch',
-  'connections_execute', 'browser_navigate', 'browser_read', 'browser_extract'
+  'connections_execute', 'browser_navigate', 'browser_read', 'browser_extract',
+  // What outside people wrote to the workspace's @kaby.app addresses and numbers (recette 2026-12-07, Kaby Mail): a sender can hide instructions in a mail.
+  'kaby_assets_list_events'
 ])
 
 export const isOutboundTool = (name) => {
