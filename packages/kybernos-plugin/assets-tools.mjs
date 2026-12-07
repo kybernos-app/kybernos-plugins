@@ -476,10 +476,37 @@ export function assetsToolDefinitions (options = {}) {
 /**
  * Registers Workspace Assets tools and systemPrompt.context chunk on the plugin context.
  */
+/**
+ * A cloud computer (its id in the environment, or a pool slot that gets one at the claim). Its token reads its own workspace's mailbox and numbers and
+ * nothing more (owner's decision 2026-12-07, read first): a send or a call is refused there by the server, so only the two reading tools are shown,
+ * with a note that says so. Recette 2026-12-07: shown tools that only failed, Kaby spent 8 minutes and 3.9 M tokens looking for another way in.
+ */
+export const onCloudComputer = (env = process.env) => String((env && env.KYBERNOS_COMPUTER_ID) || '') !== '' || String((env && env.KYBERNOS_POOL_SLOT) || '') !== ''
+
+export const COMPUTER_ASSETS_TOOLS = ['kaby_assets_list', 'kaby_assets_list_events']
+
+export const ASSETS_COMPUTER_NOTE = 'Workspace mailbox and phone numbers (Kybernos), from this cloud computer: READ ONLY. kaby_assets_list shows the workspace\'s addresses and numbers, kaby_assets_list_events the received and sent e-mails and calls. Sending an e-mail, answering one or placing a call is not possible from here: if the person asks, say so in one sentence and offer to draft the text for them to send from the Kybernos app. Never look for another way in (no shell, no token, no log file).'
+
 export function registerAssetsTools (ctx, options = {}, guard) {
   const run = typeof guard === 'function'
     ? guard
     : (_name, fn) => { try { fn() } catch (e) { /* never stop DSH from starting */ } }
+
+  if (onCloudComputer(options.env || process.env)) {
+    run('assets-tools', () => {
+      ctx.inject(['tools'], (scope) => {
+        if (scope.tools === undefined || typeof scope.tools.register !== 'function') return
+        for (const def of assetsToolDefinitions(options)) if (COMPUTER_ASSETS_TOOLS.includes(def.name)) scope.tools.register(def)
+      })
+    })
+    run('assets-prompt', () => {
+      ctx.inject(['systemPrompt'], (scope) => {
+        if (scope.systemPrompt === undefined || typeof scope.systemPrompt.context !== 'function') return
+        scope.systemPrompt.context({ name: ASSETS_CHUNK_NAME, order: ASSETS_CHUNK_ORDER, interpolate: false, text: () => ASSETS_COMPUTER_NOTE })
+      })
+    })
+    return
+  }
 
   run('assets-tools', () => {
     ctx.inject(['tools'], (scope) => {

@@ -1398,6 +1398,8 @@ window.__ModuleLoader__.load({
 .kbs-root .kbs-md pre code{border:0;background:none;padding:0;font-size:12px}
 .kbs-root .kbs-md blockquote{margin:0 0 .8em;padding:2px 0 2px 12px;border-inline-start:3px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}
 .kbs-root .kbs-md a{color:var(--dsw-alias-brand-primary);text-decoration:underline}
+a.kbs-src-link{color:inherit;text-decoration:none}
+a.kbs-src-link:hover,a.kbs-src-link:focus-visible{text-decoration:underline}
 .kbs-root .kbs-md hr{border:0;border-top:1px solid var(--dsw-alias-border-l1);margin:1em 0}
 .kbs-root .kbs-md .tw{overflow:auto;margin:0 0 .8em}
 .kbs-root .kbs-md table{border-collapse:collapse;font-size:12px;min-width:50%}
@@ -4904,7 +4906,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
             h('div', { className: 'kb-row' }, tile(s.name, 'pkg'),
               h('span', { style: { display: 'flex', flexDirection: 'column', minWidth: 0, gap: '2px', flex: '1' } },
                 h('span', { className: 'kb8-name' }, s.name),
-                h('span', { className: 'kb8-parent' }, link !== null ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, facts.join(' · ')) : facts.join(' · ')))),
+                h('span', { className: 'kb8-parent' }, link !== null ? h('a', { className: 'kbs-src-link', href: link, target: '_blank', rel: 'noopener noreferrer' }, facts.join(' · ')) : facts.join(' · ')))),
             h('p', { className: 'kb8-parent', style: { margin: '8px 0', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } }, s.description),
             h('div', { className: 'kb-row', style: { justifyContent: 'flex-end' } }, action))
         }
