@@ -2525,37 +2525,37 @@
       "defaut": "actif",
       "poids_ko": 48,
       "promesse": {
-        "fr": "Des workspaces avec ou sans dossier : Create propose un dossier privé, et Détails montre où le workspace travaille.",
-        "en": "Workspaces with or without a folder: Create offers a private folder, and Details shows where the workspace works."
+        "fr": "Des workspaces comme des projets : un nom, un objectif et plusieurs dossiers de contexte ; Kaby garde son propre dossier.",
+        "en": "Workspaces like projects: a name, a goal and several context folders; Kaby keeps its own folder."
       },
       "maturite": "alpha",
       "aide": {
         "what": {
-          "fr": "Un workspace peut avoir un dossier de ton ordinateur, ou aucun : sans dossier, Kybernos en crée un pour toi dans Documents/Kybernos.",
-          "en": "A workspace can have a folder of your computer, or none: without a folder, Kybernos creates one for you in Documents/Kybernos."
+          "fr": "Un workspace est comme un projet : un nom, un objectif et un contexte de plusieurs dossiers. Kaby garde sa mémoire et ses fichiers dans un dossier à lui, dans Documents/Kybernos.",
+          "en": "A workspace is like a project: a name, a goal and a context of several folders. Kaby keeps its memory and files in a folder of its own, in Documents/Kybernos."
         },
         "steps": [
           {
-            "fr": "Ouvre Workspaces et clique Create : donne un nom, puis choisis « Sans dossier » ou un dossier de ton ordinateur.",
-            "en": "Open Workspaces and click Create: give it a name, then pick “No folder” or a folder of your computer."
+            "fr": "Clique Create dans Workspaces, ou le « + » de la barre latérale : un nom, ce sur quoi tu veux travailler, et des dossiers de contexte.",
+            "en": "Click Create in Workspaces, or the “+” of the sidebar: a name, what you want to work on, and context folders."
           },
           {
-            "fr": "Le même choix apparaît quand tu ajoutes un workspace depuis la barre latérale ou depuis un nouveau chat.",
-            "en": "The same choice appears when you add a workspace from the sidebar or from a new chat."
+            "fr": "Kaby reçoit la liste des dossiers avec chaque demande et choisit lesquels donner à chaque sous-agent.",
+            "en": "Kaby gets the list of folders with every request and chooses which ones to give each sub-agent."
           },
           {
-            "fr": "Ouvre un workspace, onglet Détails : le dossier de travail y est affiché ; l'onglet Appareils montre un aperçu de ce qui viendra.",
-            "en": "Open a workspace, Details tab: its working folder is shown there; the Devices tab previews what is coming."
+            "fr": "Le menu « … » d'un workspace, puis Settings, ouvre l'onglet Détails : on y change le contexte et on relie un dossier déplacé.",
+            "en": "A workspace's “…” menu, then Settings, opens the Details tab: change the context there and link a moved folder again."
           }
         ],
         "where": {
-          "fr": "Workspaces › Create, et le « + » de la barre latérale",
-          "en": "Workspaces › Create, and the “+” of the sidebar",
+          "fr": "Workspaces › Create, le « + » de la barre latérale, et Settings dans le menu « … » d'un workspace",
+          "en": "Workspaces › Create, the “+” of the sidebar, and Settings in a workspace's “…” menu",
           "page": false
         },
         "good": {
-          "fr": "Le dossier est fixé à la création : pour travailler dans un autre dossier, crée un autre workspace. Le téléphone ouvre toute la page de l'ordinateur, pas un workspace.",
-          "en": "The folder is fixed at creation: to work in another folder, create another workspace. The phone opens the whole page of the computer, not one workspace."
+          "fr": "Le premier dossier du contexte est celui par défaut. Le téléphone ouvre toute la page de l'ordinateur, pas un workspace.",
+          "en": "The first folder of the context is the default one. The phone opens the whole page of the computer, not one workspace."
         },
         "url": "https://help.kybernos.app/{lang}/computers/choose-a-working-folder/"
       }

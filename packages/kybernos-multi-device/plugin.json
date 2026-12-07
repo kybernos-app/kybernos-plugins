@@ -8,8 +8,8 @@
     "fr": "Espaces de travail et appareils"
   },
   "description": {
-    "en": "Workspaces with or without a folder: Create offers a private folder, and Details shows where the workspace works.",
-    "fr": "Des workspaces avec ou sans dossier : Create propose un dossier privé, et Détails montre où le workspace travaille."
+    "en": "Workspaces like projects: a name, a goal and several context folders; Kaby keeps its own folder.",
+    "fr": "Des workspaces comme des projets : un nom, un objectif et plusieurs dossiers de contexte ; Kaby garde son propre dossier."
   },
   "icon": "devices",
   "family": "base",
@@ -30,6 +30,7 @@
   "permissions": [
     "ui.slot:conversation.hero.workspace.directoryFlow",
     "ui.slot:sidebar.workspaces.directoryFlow",
+    "ui.slot:contextMenu.icon",
     "host.routes:/kybernos-multi-device:write",
     "fs.write:home",
     "exec:xdg-user-dir"
