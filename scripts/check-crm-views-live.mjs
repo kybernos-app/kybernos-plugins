@@ -75,8 +75,20 @@ try {
     await sleep(2500)
     const drawn = await fe(`return document.querySelectorAll('.bv-table, .bv-cards, .bv-board, .bv-cal, .bv-map, .lempty').length`)
     check('the view « ' + v.name + ' » (' + v.kind + ') draws', drawn > 0)
+    if (v.kind === 'map') {
+      await sleep(7000)
+      const real = await fe(`return { canvas: !!document.querySelector('.bv-geo .maplibregl-canvas'), pins: document.querySelectorAll('.bv-mpin').length }`)
+      check('the map is the street map with its pins', real && real.canvas === true && real.pins > 0, real)
+    }
     await shot('02-' + v.kind + '-' + i)
   }
+  await fe(`document.querySelector('[data-open-biz]').click(); return 1`)
+  await sleep(2500)
+  const sheet = await fe(`return { head: !!document.querySelector('.rec-head .rec-title'), grid: document.querySelectorAll('.rec-grid .rec-f').length, edit: !!document.getElementById('edit-biz-btn') }`)
+  check('a row opens as a sheet: title, details in a grid, Edit', sheet && sheet.head && sheet.grid > 0 && sheet.edit, sheet)
+  await shot('03-sheet')
+  await fe(`document.querySelector('[data-page="biz:${key}"]').click(); return 1`)
+  await sleep(2000)
   if (choice && table) {
     const at = obj.views.indexOf(table)
     await fe(`document.querySelectorAll('.bv-tab')[${at}].click(); return 1`)
@@ -92,13 +104,13 @@ try {
     check('a filter on « ' + choice.label + ' » narrows the list', some < all || all === 0, { all, some })
     const saved = (await get('/kybernos-db/state')).dbs.find((d) => d.id === base.id).objects.find((o) => o.key === key).views.find((v) => v.id === table.id)
     check('the filter is saved in the view', saved.state.flt.items.some((c) => c.k === choice.key), saved.state)
-    await shot('03-filtered')
+    await shot('04-filtered')
     await fetch('http://' + host + '/kybernos-db/view', { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify({ db: base.id, object: key, op: 'save', view: table }) })
   }
   await page.send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 2, mobile: true })
   await sleep(1200)
   check('no sideways scroll at 390 px', (await fe('return document.documentElement.scrollWidth - document.documentElement.clientWidth')) <= 0)
-  await shot('04-phone')
+  await shot('05-phone')
   const errs = await fe('return window.__errs')
   check('no page error in the CRM', Array.isArray(errs) && errs.length === 0, errs)
 } finally {

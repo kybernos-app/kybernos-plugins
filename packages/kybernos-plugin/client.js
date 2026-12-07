@@ -17693,6 +17693,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                   body = { db: String(payload.db || ''), object: String(payload.object || ''), op: 'save', view: payload.view && typeof payload.view === 'object' ? payload.view : {} }
                 }
                 else if (action === 'db:records') url = '/kybernos-db/records?' + q({ db: payload.db, object: payload.object, limit: String(Math.min(Number(payload.limit) || 200, 500)), q: typeof payload.q === 'string' ? payload.q.slice(0, 200) : '', flt: typeof payload.flt === 'string' ? payload.flt.slice(0, 8000) : '', sorts: typeof payload.sorts === 'string' ? payload.sorts.slice(0, 1000) : '' })
+                else if (action === 'db:maplib') {
+                  // the map library the Apps page uses (served by kybernos-db), as text: the frame has no origin of its own to load it with
+                  const v = '?v=' + String(payload.v || '').replace(/[^0-9.]/g, '').slice(0, 12)
+                  Promise.all(['js', 'css'].map((x) => fetch('/kybernos-db/vendor/maplibre-gl.' + x + v, { credentials: 'same-origin' }).then((r) => { if (!r.ok) throw new Error('http_' + String(r.status)); return r.text() })))
+                    .then(([js, css]) => reply(true, { js, css }, null)).catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
+                  return
+                }
                 else if (action === 'db:file') {
                   fetch('/kybernos-db/file?' + q({ db: payload.db, object: payload.object, id: payload.id, field: payload.field, hash: payload.hash }), { credentials: 'same-origin' })
                     .then((r) => { if (!r.ok) throw new Error('http_' + String(r.status)); return r.blob() })
