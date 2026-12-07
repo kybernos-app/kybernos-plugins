@@ -1,0 +1,41 @@
+{
+  "name": "@local/kybernos-reactions",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Emoji reactions and replies in the chat, as in a messaging app: any emoji on an answer is read by the agent as an answer to that message; the agent can react too. Also tidies the row under the answers.",
+  "license": "Apache-2.0",
+  "main": "index.js",
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "client.js",
+    "reactions.mjs",
+    "session-guard.mjs",
+    "emojis.json",
+    "cordis.patch.yml",
+    "help.json",
+    "plugin.json"
+  ],
+  "scripts": {
+    "check": "node --check client.js && node --check index.js && node --check reactions.mjs",
+    "test": "node test-host.mjs && node test-client.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

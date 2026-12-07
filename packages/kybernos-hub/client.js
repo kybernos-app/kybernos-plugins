@@ -1042,6 +1042,8 @@ window.__ModuleLoader__.load({
       book:'<path class="a" d="M4 6.5c3.5-1 8-1 12 1.5V26c-4-2-8.5-2-12-1z"/><path class="b" d="M28 6.5c-3.5-1-8-1-12 1.5V26c4-2 8.5-2 12-1z"/><path class="l" d="M4 6.5c3.5-1 8-1 12 1.5 4-2.5 8.5-2.5 12-1.5V25c-3.5-1-8-1-12 1-4-2-8.5-2-12-1zM16 8v18M8 12.5h4.5M8 16.5h4.5M19.5 12.5H24M19.5 16.5H24"/>',
       // A shield: deterministic security guard for tools and secrets (kybernos-guard).
       shield:'<path class="a" d="M16 3.5L6.5 7.5v8c0 6.2 4.1 10.7 9.5 13 5.4-2.3 9.5-6.8 9.5-13v-8z"/><path class="b" d="M16 3.5v25c5.4-2.3 9.5-6.8 9.5-13v-8z"/><path class="l" d="M16 3.5L6.5 7.5v8c0 6.2 4.1 10.7 9.5 13 5.4-2.3 9.5-6.8 9.5-13v-8zM12 16l2.8 2.8L20.5 13"/>',
+      // A smiling face with a small plus: emoji reactions on the chat's messages (kybernos-reactions).
+      smile:'<circle class="a" cx="15" cy="17" r="11"/><path class="b" d="M15 6a11 11 0 0 1 0 22z"/><path class="l" d="M10 20c2.6 3 7.4 3 10 0M11 14h.01M19 14h.01M26 3v6M23 6h6"/><circle class="w" cx="11" cy="14" r="1.4"/><circle class="w" cx="19" cy="14" r="1.4"/>',
       // A padlock: the local vault of logins, API keys and cards (kybernos-vault).
       lock:'<path class="a" d="M7 14h18v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z"/><path class="b" d="M16 14h9v11a2 2 0 0 1-2 2h-7z"/><path class="l" d="M11 14v-3.5a5 5 0 0 1 10 0V14M7 14h18v11a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2zM16 19v3.5"/>',
       // A door: how an outside assistant on this computer reaches your Kaby (kybernos-door).

@@ -16,6 +16,7 @@ import { randomInt } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { encodeQr } from './qr.mjs'
+import { compose, createLog, onKabyReaction, withQuote } from './local-react.mjs'
 import { runTurn } from './local-turns.mjs'
 import { say } from './local-words.mjs'
 
@@ -60,7 +61,31 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
   let restarts = 0
 
   const tellChild = (m) => { try { if (child !== null && child.connected) child.send(m) } catch (e) { /* the child is gone */ } }
-  const send = async (to, text) => { tellChild({ t: 'send', to, text }) }
+  // What was said in the owner's chat lately, in memory only (local-react.mjs): a reaction names a message by its id, a reply of Kaby points at one of the person's.
+  const said = createLog()
+  const send = async (to, text, opts) => {
+    const target = opts !== undefined && opts !== null && typeof opts.quote === 'string' && opts.quote !== '' ? said.find(opts.quote) : null
+    tellChild(target === null ? { t: 'send', to, text } : { t: 'send', to, text, replyTo: target })
+  }
+  const isOwner = (m) => {
+    const s = store.read()
+    return s.owner !== null && (m.chat === s.owner.chat || m.chat === s.owner.alt || (m.alt !== null && (m.alt === s.owner.chat || m.alt === s.owner.alt)))
+  }
+  const turn = (chat, text) => runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t, o) => send(chat, t, o), typing: async () => tellChild({ t: 'typing', to: chat }), say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), app: 'WhatsApp', sleep, now, pollMs, quietMs })
+  /** Kaby reacted (the `react` tool) in this number's conversation: the same emoji under the person's message. */
+  const kabyReacts = async (e) => {
+    const s = store.read()
+    const target = said.find(e.quote)
+    if (s.owner === null || target === null) return
+    tellChild({ t: 'react', to: s.owner.chat, id: target, emoji: e.emoji })
+  }
+  let unlisten = () => {}
+  /** A reaction of the owner under one of Kaby's messages: one emoji becomes a turn, read as their answer to that message. Taking a reaction back says nothing. */
+  const handleReaction = async (m) => {
+    if (m.fromMe === true || m.emoji === '' || !isOwner(m)) return
+    try { onTurn() } catch (e) { /* a count is never worth a lost answer */ }
+    await turn(m.chat, compose({ emoji: m.emoji, excerptText: said.text(m.target), messageId: m.target }))
+  }
 
   /** One text that came in. Only the owner is answered; before there is one, only the right code is. Anybody else gets nothing. */
   const handle = async (m) => {
@@ -74,11 +99,12 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
       }
       return
     }
-    if (m.chat !== s.owner.chat && m.chat !== s.owner.alt && (m.alt === null || (m.alt !== s.owner.chat && m.alt !== s.owner.alt))) return
+    if (!isOwner(m)) return
     const text = m.text.trim()
     if (/^\/new\b/i.test(text)) { store.patch({ session: null }); await send(m.chat, say('fresh', LANG)); return }
     try { onTurn() } catch (e) { /* a count is never worth a lost answer */ }
-    await runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t) => send(m.chat, t), typing: async () => tellChild({ t: 'typing', to: m.chat }), say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), app: 'WhatsApp', sleep, now, pollMs, quietMs })
+    said.add('in', m.id, text)
+    await turn(m.chat, withQuote(text, typeof m.quoted === 'string' ? m.quoted : ''))
   }
 
   const startChild = () => {
@@ -104,6 +130,8 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
       if (m.t === 'fatal') { phase = 'error'; error = typeof m.code === 'string' ? m.code : 'open_failed'; return }
       // One message at a time, in the order they came.
       if (m.t === 'text' && typeof m.text === 'string' && typeof m.chat === 'string') busy = busy.then(() => handle(m)).catch((e) => log('a WhatsApp message could not be handled: ' + String(e?.message ?? e).slice(0, 160)))
+      if (m.t === 'reaction' && typeof m.emoji === 'string' && typeof m.chat === 'string' && typeof m.target === 'string') busy = busy.then(() => handleReaction(m)).catch((e) => log('a WhatsApp reaction could not be handled: ' + String(e?.message ?? e).slice(0, 160)))
+      if (m.t === 'sent' && typeof m.id === 'string' && typeof m.text === 'string') said.add('out', m.id, m.text)
     })
     me.on('exit', (code) => {
       if (child !== me) return
@@ -134,11 +162,13 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
         const r = await install({ dir: store.runtimeDir(), spawn })
         if (!r.ok) { phase = 'error'; error = r.error; return }
       }
-      if (store.read().on) startChild()
+      if (store.read().on) { unlisten(); unlisten = onKabyReaction(() => store.read().session, kabyReacts); startChild() }
     },
     /** Stops reading WhatsApp; the link stays (it comes back at the next start). */
     async stop () {
       phase = 'off'
+      unlisten()
+      unlisten = () => {}
       const c = child
       child = null
       if (c !== null) { try { c.disconnect() } catch (e) { /* gone */ } try { c.kill('SIGTERM') } catch (e) { /* gone */ } }

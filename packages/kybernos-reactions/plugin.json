@@ -1,0 +1,50 @@
+{
+  "contract": 1,
+  "id": "kybernos/reactions",
+  "kind": "code",
+  "version": "0.1.0",
+  "name": {
+    "en": "Reactions",
+    "fr": "Réactions"
+  },
+  "description": {
+    "en": "React to answers with any emoji, as in a messaging app: the agent reads it as your answer to that message, and can react too.",
+    "fr": "Réagis aux réponses avec n’importe quel emoji, comme sur une messagerie : l’agent le lit comme ta réponse à ce message, et peut réagir aussi."
+  },
+  "icon": "smile",
+  "family": "base",
+  "author": {
+    "id": "kybernos",
+    "name": "Kybernos"
+  },
+  "license": "Apache-2.0",
+  "pricing": "free",
+  "package": "@local/kybernos-reactions",
+  "entry": {
+    "host": "index.js",
+    "client": "client.js"
+  },
+  "requires": {
+    "kybernos": ">=0.1.0"
+  },
+  "help": "help.json",
+  "permissions": [
+    "ui.slot:conversation.chat.assistant-actions",
+    "ui.slot:conversation.chat.user-actions",
+    "ui.slot:conversation.user.text.node",
+    "ui.dom",
+    "host.routes:/kybernos-reactions:write",
+    "fs.write:dsh-home",
+    "agent.tools",
+    "agent.prompt",
+    "sessions.read"
+  ],
+  "claims": {
+    "routePrefixes": [
+      "/kybernos-reactions"
+    ]
+  },
+  "suite": {
+    "default": "on"
+  }
+}
