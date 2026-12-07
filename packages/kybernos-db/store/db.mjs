@@ -548,6 +548,27 @@ function makeDb (handle, file, ports) {
     return write(() => ({ ok: true, applied: Number(prepare("DELETE FROM meta WHERE k IN ('archived_by', 'archived_at')").run().changes) > 0 }))
   }
 
+  // The modules of an app (modules/engine.mjs): which ones it holds, their version and state, kept as one JSON list in `meta` so the file says it on its own.
+  const MODULES_KEY = 'modules'
+  const MODULES_MAX = 64 * 1024
+  const modules = () => {
+    live()
+    const r = prepare('SELECT v FROM meta WHERE k = ?').get(MODULES_KEY)
+    if (r === undefined) return []
+    try { const v = JSON.parse(r.v); return Array.isArray(v) ? v : [] } catch (e) { return [] }
+  }
+  const setModules = (list, by) => {
+    live()
+    if (!validBy(by)) return invalid([{ path: 'by', code: 'by', message: 'who did it: 1 to 64 characters' }])
+    if (!Array.isArray(list) || !list.every(isPlain)) return invalid([{ path: 'modules', code: 'shape', message: 'a list of module entries' }])
+    const json = JSON.stringify(list)
+    if (json.length > MODULES_MAX) return invalid([{ path: 'modules', code: 'too-big', message: 'the list of modules is too long' }])
+    return write(() => {
+      prepare('INSERT INTO meta (k, v) VALUES (?, ?) ON CONFLICT (k) DO UPDATE SET v = excluded.v').run(MODULES_KEY, json)
+      return { ok: true }
+    })
+  }
+
   const info = () => {
     live()
     const meta = Object.fromEntries(prepare('SELECT k, v FROM meta').all().map((r) => [r.k, r.v]))
@@ -648,6 +669,9 @@ function makeDb (handle, file, ports) {
     deleteObject,
     archive,
     unarchive,
+    /** The modules this app holds (`[]` when none): `[{ id, version, name, state, objects, … }]`, see modules/engine.mjs. */
+    modules,
+    setModules,
     addField,
     updateObject,
     updateField,

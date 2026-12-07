@@ -796,6 +796,29 @@ ok('the Relations tab draws the map with a table and a line each, and lists the 
   click(kb(bare, 'tables-map-ask')[0])
   assert.ok(asked.length === 1 && asked[0].includes('relation_add') && asked[0].includes('db1') && asked[0].includes('Apps page'), 'Kaby is asked for the link tool, in that app')
 })
+ok('the Modules tab of the business base: a card per module, the core always on, a switch that asks before turning off, Kaby to make one', () => {
+  const MODS = [
+    { id: 'core', name: 'Core', version: '1.0.0', state: 'active', source: 'core', objects: [], requires: [] },
+    { id: 'ecommerce', name: 'Shop', version: '1.0.0', state: 'active', source: 'shipped', objects: ['item'], requires: ['core'] },
+    { id: 'repairs', name: 'Repairs', version: '1.0.0', state: 'archived', source: 'kaby', objects: ['repairs'], requires: ['core'] },
+  ]
+  const DB = { id: 'db1', name: 'My business', objects: SHOP, modules: MODS, archivedObjects: [{ key: 'repairs', label: 'Repairs', count: 2 }] }
+  const asked = []
+  const calls = []
+  const p = pageApi({ db: DB, obj: null, modTab: true, askKaby: (x) => asked.push(x), setModule: async (...a) => { calls.push(a); return { ok: true } } })
+  const t = tree(React.createElement(P.ModulesView, { p }))
+  assert.equal(kb(t, 'modules-card').length, 3)
+  assert.equal(kb(t, 'modules-switch').length, 2, 'no switch on the core')
+  const repairs = kb(t, 'modules-card').find((n) => n.props['data-id'] === 'repairs')
+  assert.ok(text(repairs).includes('Repairs') && text(repairs).includes('Made by Kaby'), 'an archived table is still named')
+  click(kb(t, 'modules-switch').find((n) => n.props['aria-checked'] === 'false'))
+  assert.deepEqual(calls, [['db1', 'repairs', 'on']], 'turning on needs no question')
+  click(kb(t, 'modules-ask')[0])
+  assert.ok(asked[0].includes('module_draft') && asked[0].includes('db1'))
+  const tabs = tree(React.createElement(P.Tabs, { p: pageApi({ db: DB, obj: SHOP[0], modTab: false }) }))
+  assert.equal(kb(tabs, 'tables-tab-modules').length, 1)
+  assert.equal(kb(tree(React.createElement(P.Tabs, { p: pageApi({ db: { id: 'x', name: 'Mine', objects: SHOP }, obj: SHOP[0] }) })), 'tables-tab-modules').length, 0, 'an app with no module has no Modules tab')
+})
 ok('the empty states: no row (Kaby fills it), nothing matching (clear the filter)', () => {
   const none = tree(React.createElement(P.Empty, { p: pageApi(), why: 'none' }))
   assert.equal(kb(none, 'tables-empty')[0].props['data-why'], 'none'); assert.equal(kb(none, 'tables-empty-new').length, 0, 'no New row button'); click(kb(none, 'tables-empty-ask')[0])

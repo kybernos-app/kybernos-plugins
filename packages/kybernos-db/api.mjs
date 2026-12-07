@@ -22,6 +22,7 @@
 
 import { can, fieldAccess, grantOf, grantUpdates, isGroup, profileOf, queryRecords } from './core/index.mjs'
 import { findObject } from './store/catalog.mjs'
+import { rollbackModule, setModuleState } from './modules/engine.mjs'
 
 /** The most records one answer holds, and what it holds when the caller does not say (a dashboard reads a whole sales file: 50,000 is what an import may load). A caller may ask for fewer with `limit`. */
 export const RECORDS_MAX = 50000
@@ -69,12 +70,14 @@ export function makeApi ({ service, ports = {} }) {
   const remote = plain(ports.remote) ? ports.remote : null
   const publishedOf = (id) => { try { const p = remote.info(id); return plain(p) ? p : null } catch (e) { return null } }
   const hostingOf = () => { try { const h = remote.hosting(); return plain(h) ? h : { available: false } } catch (e) { return { available: false } } }
-  /** `Map<db id, template id>`; empty when the markers cannot be read. */
+  /** `Map<db id, template id[]>`; empty when the markers cannot be read. Since the business base (2026-12-07) one db can hold several templates, one module each. */
   const templates = () => {
     const out = new Map()
-    try { const m = typeof ports.markers === 'function' ? ports.markers() : {}; if (plain(m)) for (const [t, id] of Object.entries(m)) if (typeof id === 'string') out.set(id, t) } catch (e) { /* no markers: no template names */ }
+    try { const m = typeof ports.markers === 'function' ? ports.markers() : {}; if (plain(m)) for (const [t, id] of Object.entries(m)) if (typeof id === 'string') out.set(id, [...(out.get(id) || []), t]) } catch (e) { /* no markers: no template names */ }
     return out
   }
+  /** `template` (the first, as before) and `templates` (all) of a db, for the page and the dashboards. */
+  const madeOf = (made, id) => { const list = made.get(id) || []; return { template: list.length > 0 ? list[0] : null, templates: list } }
 
   /** The db and object a request means, or `{ err }`. */
   const aim = (q) => {
@@ -103,7 +106,7 @@ export function makeApi ({ service, ports = {} }) {
         let fingerprint = ''
         try { fingerprint = r.db.fingerprint() } catch (e) { unreadable.push({ id: d.id, name: d.name, error: 'failed', message: 'the database could not be read' }); continue }
         dbs.push({
-          id: d.id, name: d.name, template: made.has(d.id) ? made.get(d.id) : null, version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
+          id: d.id, name: d.name, ...madeOf(made, d.id), modules: typeof r.db.modules === 'function' ? r.db.modules() : [], version: r.db.info().version, fingerprint, ...(remote === null ? {} : { published: publishedOf(d.id) }),
           objects: r.db.objects().map((o) => ({ ...o, count: r.db.count(o.key), views: r.db.listViews(o.key), stamps: r.db.viewStamps(o.key) })),
           archivedObjects: r.db.objects({ all: true }).filter((o) => o.archived !== undefined).map((o) => ({ key: o.key, label: o.label, archived: o.archived, count: r.db.count(o.key) })),
         })
@@ -128,6 +131,19 @@ export function makeApi ({ service, ports = {} }) {
       if (a.op === 'delete' && a.confirm !== obj.label) return fail('confirm', 'type the name of the table to confirm')
       const r = a.op === 'archive' ? t.db.archiveObject(obj.key, by) : a.op === 'restore' ? t.db.restoreObject(obj.key, by) : t.db.deleteObject(obj.key, by)
       return r.ok ? { ok: true, applied: r.applied !== false } : fromStore(r)
+    },
+
+    /** A module of the business base turned on or off, or taken back, by the person on the Modules tab: `{ db, id, op: on|off|rollback }`. Off and back also put away the modules that need it. */
+    module (body) {
+      const a = plain(body) ? body : {}
+      if (!['on', 'off', 'rollback'].includes(a.op)) return fail('invalid', 'op is on, off or rollback')
+      const t = service.byId(typeof a.db === 'string' ? a.db : '')
+      if (!t.ok) return fromStore(t)
+      if (t.db.published === true) return fail('published', PUBLISHED_MESSAGE)
+      const r = a.op === 'rollback'
+        ? rollbackModule({ db: t.db, id: String(a.id), by, cascade: true })
+        : setModuleState({ db: t.db, id: String(a.id), on: a.op === 'on', by, cascade: true })
+      return r.ok ? { ok: true, module: r.entry, ...(r.also ? { also: r.also } : {}), modules: t.db.modules() } : fail(r.code, r.message)
     },
 
     impact (q) {
@@ -243,7 +259,7 @@ export function makeApi ({ service, ports = {} }) {
   /** A door that refuses everything: for an actor that is neither the owner nor a member. */
   const closedDoor = () => {
     const no = () => forbidden('not-allowed')
-    return { state: no, app: no, impact: no, records: no, links: no, upload: no, file: no, write: no, view: no }
+    return { state: no, app: no, module: no, impact: no, records: no, links: no, upload: no, file: no, write: no, view: no }
   }
 
   /** The door of a team member: every call is asked of `can()`, from the profile the app holds for their role. */
@@ -284,12 +300,13 @@ export function makeApi ({ service, ports = {} }) {
               fields: seen(profile, o).map((x) => ({ ...x.field, access: x.access })),
             }
           })
-          dbs.push({ id: d.id, name: d.name, template: made.has(d.id) ? made.get(d.id) : null, fingerprint: r.db.fingerprint(), profile: { id: profile.id, label: profile.label }, objects })
+          dbs.push({ id: d.id, name: d.name, ...madeOf(made, d.id), fingerprint: r.db.fingerprint(), profile: { id: profile.id, label: profile.label }, objects })
         }
         return { ok: true, dbs, today: today() }
       },
 
       app: () => forbidden('owner-only'),
+      module: () => forbidden('owner-only'),
       impact: () => forbidden('owner-only'),
       view: () => forbidden('owner-only'),
 

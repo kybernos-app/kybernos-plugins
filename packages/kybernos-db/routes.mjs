@@ -130,6 +130,7 @@ export const routeTable = (api, publisher) => ({
   write: { method: 'POST', run: (b) => { const forwarded = publisher ? publisher.forwardWrite(b) : null; return forwarded !== null ? forwarded : api.write(b) } },
   view: { method: 'POST', run: (b) => api.view(b) },
   app: { method: 'POST', run: (b) => api.app(b) },
+  module: { method: 'POST', run: (b) => api.module(b) },
   impact: { method: 'GET', run: (q) => api.impact(q) },
   ...(publisher ? {
     'publish-check': { method: 'GET', run: (q) => through(publisher, q, (id) => publisher.check(id)) },

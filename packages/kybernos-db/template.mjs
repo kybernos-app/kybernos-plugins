@@ -35,7 +35,7 @@ const clean = (s) => { for (const ch of s) { const c = ch.charCodeAt(0); if (c <
 const onlyKeys = (v, allowed, where, errors) => { for (const k of Object.keys(v)) if (!allowed.includes(k)) errors.push(where + ': unknown key "' + String(k).slice(0, 40) + '"') }
 
 /** `{ en, fr? … }`: `en` is required, the other languages optional; every text is 1 to `max` characters, no control character, no angle bracket. */
-function checkPair (v, where, max, errors) {
+export function checkPair (v, where, max, errors) {
   if (!isPlain(v)) { errors.push(where + ': an object { en: text, fr?: text }'); return false }
   let good = true
   for (const k of Object.keys(v)) {

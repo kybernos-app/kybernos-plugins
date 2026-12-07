@@ -52,6 +52,14 @@ export const CORE_TOOLS = [
   'ask_user_question', 'present', 'skill', 'working_directory', 'subagent',
 ]
 
+/** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */
+export const BUSINESS_TOOLS = [
+  'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_send_email', 'kaby_assets_reply_email', 'kaby_assets_call',
+  'kaby_assets_set_spokesperson', 'kaby_assets_record_voice',
+  'crm_list_contacts', 'crm_upsert_contact', 'crm_delete_contact', 'crm_list_companies', 'crm_upsert_company',
+  'crm_list_activities', 'crm_add_activity', 'crm_list_changes', 'crm_undo_change',
+]
+
 /** Tool sets per profile, on top of {@link CORE_TOOLS}. `full` is the fallback: no restriction. */
 export const PROFILE_TOOLS = {
   code: [
@@ -72,9 +80,13 @@ export const PROFILE_TOOLS = {
     'memory_search', 'memory_write', 'memory_suggest', 'lesson_search', 'lesson_read', 'lesson_write', 'lesson_forget', 'memory_tidy',
     'web_search', 'web_fetch', 'schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete',
     'instructions_suggest', 'skill_propose',
+    // The workspace's own mailbox, numbers and CRM (recette 2026-12-07: « résume mes mails » found the tools described in the prompt and hidden from the session).
+    ...BUSINESS_TOOLS,
   ],
   automation: [
     'schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete',
+    // an automation that sorts the received mail or files a contact
+    ...BUSINESS_TOOLS,
     'automation_home', 'automation_suggest',
     'web_search', 'web_fetch', 'read_image',
     'memory_search', 'lesson_search', 'lesson_read', 'lesson_write', 'memory_tidy',
