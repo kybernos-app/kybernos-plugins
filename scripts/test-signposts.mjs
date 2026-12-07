@@ -53,7 +53,6 @@ const PLACES = {
   commands: ['commandes'],
   'ollama local models': ['modèles locaux ollama'],
   automations: ['automatisations'],
-  'free llms': [],
   'kaby mcp': [],
   vault: ['coffre'],
   'kybernos suite': [],

@@ -24,7 +24,7 @@
   "where": {
     "fr": "Réglages › Fournisseur IA et modèles › onglet Modèles gratuits",
     "en": "Settings › AI provider and models › Free models tab",
-    "page": true
+    "page": false
   },
   "good": {
     "fr": "Rien n’est envoyé sans ton action. Modèles gratuits : les prompts peuvent être conservés, n’y mets rien de sensible.",
