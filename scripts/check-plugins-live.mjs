@@ -15,6 +15,7 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { openLivePage, openSettings, goToSettingsPage, waitFor, clickText } from './live-page.mjs'
+import { cookieDeSession } from './cdp-lib.mjs'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const HOST = process.env.KB_HOST || '127.0.0.1:3080'
@@ -38,7 +39,9 @@ const NAME = 'kybernos-plugin-live-vet'
 const TWO = 'kybernos-plugin-live-two'
 const readProfile = () => JSON.parse(readFileSync(join(PROFILE, 'package.json'), 'utf8'))
 const dsh = (...a) => execFileSync('dsh', ['plugin', '--profile', 'web', ...a], { env: { ...process.env, HOME: realHome, DSH_HOME }, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 240000 })
-const api = async (path) => { const r = await fetch(base + path, { headers: { accept: 'application/json' } }); return { status: r.status, json: await r.json().catch(() => null) } }
+// DSH answers 401 to a request without its session, plugin routes included: sign the request in with the instance's own session cookie (never printed).
+const session = cookieDeSession(HOST)
+const api = async (path) => { const r = await fetch(base + path, { headers: Object.assign({ accept: 'application/json' }, session !== null ? { cookie: session.nom + '=' + session.valeur } : {}) }); return { status: r.status, json: await r.json().catch(() => null) } }
 
 // ── The demo plugins ─────────────────────────────────────────────────────────────────────────────────────────────────────
 const edu = JSON.parse(readFileSync(join(REPO, 'packages', 'kybernos-plugin', 'domains', 'edu.json'), 'utf8'))

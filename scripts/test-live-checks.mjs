@@ -119,7 +119,7 @@ console.log('the live checks do not go stale on the things the audit found movin
   const display = read('scripts/check-display-live.mjs')
   check('check-display-live lists every view it could not measure as SKIPPED, and --strict fails on them', /console\.log\('SKIPPED: ' \+ m\.size/.test(display) && /findings\.length > 0 \|\| missing\.length > 0/.test(display))
   const callTeam = read('scripts/check-call-team-live.mjs')
-  check('check-call-team-live clicks the tab that holds the member cards (Roles), not a tab that is gone', /const MEMBERS_TAB = 'Roles'/.test(callTeam) && !/clickText\('Team'\)/.test(callTeam))
+  check('check-call-team-live opens the section that holds the members (Members) and the member\'s « Calls & face » tab, not a tab that is gone', /const MEMBERS_TAB = 'Members'/.test(callTeam) && /const CALLS_TAB = 'Calls & face'/.test(callTeam) && !/clickText\('(Team|Roles)'\)/.test(callTeam))
   check('the language checks open the test-marks fold before they read or press anything in it', /openPseudoFold/.test(read('scripts/check-language-run-live.mjs')) && /ownTextCount/.test(read('scripts/check-language-live.mjs')))
   check('the Skills checks open Yours first (the page opens on Featured)', /openYours/.test(read('scripts/check-skills-detail-live.mjs')) && /openYours/.test(read('scripts/check-skills-codes-live.mjs')) && /\/\^Team\//.test(read('scripts/check-skills-team-live.mjs')))
 }

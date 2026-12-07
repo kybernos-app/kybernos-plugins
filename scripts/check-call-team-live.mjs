@@ -7,7 +7,8 @@
 // It needs a sandbox instance that LOADS @local/kybernos-call (scripts/sandbox/setup.sh + start.sh); it refuses the
 // user's own DSH (exit 3). It declares one tiny team in the sandbox's DSH_HOME (and removes it at the end).
 //
-// What it checks, on the member cards of that team:
+// What it checks, on the « Calls & face » tab of each member of that team (Agent Teams sheet › Members › a member; mock-up v9,
+// 2026-12-06: the buttons left the member cards for that tab):
 //   1. every member has a Call and a Video button, visible;
 //   2. a click opens a call for THAT member: the host is asked for its status (real), and the panel names the member;
 //   3. with a host that says the keys are set (faked), what the card asks for is the team, the member, the mode and
@@ -95,31 +96,49 @@ const clickText = async (text) => {
   await page.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x, y, button: 'left', clickCount: 1 })
   return true
 }
-const buttons = () => val(`JSON.stringify(Array.from(document.querySelectorAll('[aria-label^="Voice call with"],[aria-label^="Video call with"]')).map((b) => ({ label: b.getAttribute('aria-label'), shown: getComputedStyle(b.parentElement).display !== 'none' && b.getBoundingClientRect().width > 0 })))`).then((x) => JSON.parse(x || '[]'))
+// The two call rows of the member open on screen; `label` is the row's title (« Voice call with Scout »).
+const buttons = () => val(`JSON.stringify(Array.from(document.querySelectorAll('[data-kb="role-call-voice"],[data-kb="role-call-video"]')).map((b) => ({ label: ((b.querySelector('strong') || b).innerText || '').trim(), shown: getComputedStyle(b).display !== 'none' && b.getBoundingClientRect().width > 0 })))`).then((x) => JSON.parse(x || '[]'))
 const panel = () => val(`(() => { const p = document.querySelector('[data-kb="kybernos-call-panel"]'); return p ? p.innerText : null })()`)
 const hangUp = async () => { await val(`(() => { const b = document.querySelector('[data-kb="kybernos-call-panel"] [data-act="hangup"]'); if (b) b.click() })()`); await poll(async () => (await panel()) === null, 4000) }
-// The tab of a team page that holds the member cards (and their call buttons): « Roles » (it was « Team » before the tab row was reorganised).
-const MEMBERS_TAB = 'Roles'
+// The section of the team sheet that lists the members (« Roles » before the v9 sheet, « Team » before that), and the tab of a member that holds its calls.
+const MEMBERS_TAB = 'Members'
+const CALLS_TAB = 'Calls & face'
+const MEMBERS = ['Scout', 'Writer']
 const openTeamTab = async () => {
   // live-page presses DSH's « Get started » dialog away by itself on a sandbox: wait for the shell, then go to the team.
   await poll(() => val(`/Agent Teams|Kybers/.test(document.body.innerText)`), 20000)
-  if (!(await clickText('Agent Teams')) && !(await clickText('Kybers'))) return false
+  if (!(await clickText('AI Agent Teams')) && !(await clickText('Agent Teams')) && !(await clickText('Kybers'))) return false
   if (!(await poll(() => clickText(TEAM), 15000))) return false
   if (!(await poll(() => clickText(MEMBERS_TAB), 15000))) return false
-  return poll(async () => (await buttons()).length > 0, 15000)
+  return poll(() => val(`${JSON.stringify(MEMBERS)}.every((n) => document.body.innerText.indexOf(n) >= 0)`), 15000)
 }
+// From the member list, open one member on its « Calls & face » tab; resolves once that tab is drawn (with its call rows, or the note saying calls are absent).
+const openMemberCalls = async (name) => {
+  if (!(await poll(() => clickText(name), 10000))) return false
+  // The member opens on its first tab and redraws once its data is in: a press on « Calls & face » can be lost to that redraw, so press until the tab is there.
+  const drawn = () => val(`document.querySelector('[data-kb="role-calls"], [data-kb="role-calls-absent"]') !== null`)
+  return poll(async () => { if (await drawn()) return true; await clickText(CALLS_TAB); await sleep(600); return drawn() }, 15000)
+}
+const backToMembers = async () => { await val(`(() => { const b = document.querySelector('[data-kb="role-back"]'); if (b) b.click() })()`); await sleep(800) }
 
 try {
   console.log('1. the members of a team')
   const reached = await openTeamTab()
-  check('the sandbox shows the team and its Roles tab (the member cards)', reached === true)
+  check('the sandbox shows the team and its Members section (the member cards)', reached === true)
   await shot('team-cards')
-  const b1 = await buttons()
+  const b1 = []
+  for (const name of MEMBERS) {
+    if (await openMemberCalls(name)) for (const b of await buttons()) b1.push(b)
+    if (name === MEMBERS[0]) await shot('team-member-calls')
+    if (name !== MEMBERS[MEMBERS.length - 1]) await backToMembers()
+  }
   check('each of the 2 members has a Call and a Video button', b1.length === 4 && b1.filter((b) => /^Voice call with/.test(b.label)).length === 2 && b1.filter((b) => /^Video call with/.test(b.label)).length === 2, b1)
   check('and all of them are visible (the bundle is loaded, so the seam exists)', b1.length > 0 && b1.every((b) => b.shown === true), b1)
 
-  console.log('2. a click on a member says calls are not ready when nothing is set up (real host: no keys in the sandbox)')
-  await val(`(() => { document.querySelector('[aria-label^="Voice call with"]').click() })()`)
+  console.log('2. a click on a member says calls are not ready when nothing is set up (a host that says the keys are missing)')
+  // Faked rather than read: an instance whose profile came from a set-up machine (the development install) has its keys and the « full agent » way.
+  fake.status = { ok: true, secrets: 'absente', url: null, provider: 'none', avatar: null, sandbox: false }
+  await val(`(() => { document.querySelector('[data-kb="role-call-voice"]').click() })()`)
   const notReady = await poll(async () => { const t = await panel(); return typeof t === 'string' && /not ready yet/.test(t) ? t : null }, 15000)
   check('the call panel says calls are not ready, with a way to Settings › Audio & Video Calls (no pop-up)', typeof notReady === 'string' && /Open Settings › Audio & Video Calls/.test(notReady), notReady)
   await shot('team-call-opened')
@@ -127,8 +146,11 @@ try {
   await poll(async () => (await panel()) === null, 5000)
 
   console.log('3. what the card asks for (a host that says the keys are set)')
+  // The panel asks for the microphone before it asks for a token; a headless browser has none: hand it a silent one.
+  await val(`(() => { const md = navigator.mediaDevices || {}; md.getUserMedia = async () => { const c = new AudioContext(); return c.createMediaStreamDestination().stream }; md.enumerateDevices = async () => [{ deviceId: 'check', kind: 'audioinput', label: 'Check microphone', groupId: 'check' }]; if (!navigator.mediaDevices) Object.defineProperty(navigator, 'mediaDevices', { value: md }); return true })()`)
   fake.status = { ok: true, secrets: 'posee', url: 'ws://127.0.0.1:1', provider: 'none', avatar: null, sandbox: false }
-  await val(`(() => { document.querySelectorAll('[aria-label^="Video call with"]')[1].click() })()`)
+  // The member open on screen is the second one (Writer): its video row.
+  await val(`(() => { document.querySelector('[data-kb="role-call-video"]').click() })()`)
   const gotToken = await poll(() => tokens.length > 0, 15000)
   check('the card asked for a token', gotToken === true)
   const t = tokens[0] || {}
@@ -141,14 +163,13 @@ try {
 
   console.log('4. without the bundle, no buttons')
   await val(`delete window.__KB_CALL__`)
-  await clickText('Workflow')
-  await poll(() => val(`!document.querySelector('[aria-label^="Voice call with"]')`), 5000) // the member cards are gone with their tab
-  await clickText(MEMBERS_TAB)
-  // The cards are drawn again (a member's name is on screen); with the seam gone they carry no call button at all (an older build kept them in the markup, hidden).
-  await poll(() => val(`/Scout/.test(document.body.innerText)`), 15000)
-  await sleep(1500)
+  await backToMembers()
+  await poll(() => val(`!document.querySelector('[data-kb="role-call-voice"]')`), 5000) // the call rows are gone with the member's tab
+  // The member is drawn again (its Calls & face tab is there); with the seam gone it carries no call row at all, only the note that calls are absent.
+  const again = await openMemberCalls(MEMBERS[0])
+  await sleep(1000)
   const b2 = await buttons()
-  check('with the seam gone, no call button is shown on the member cards (none drawn, or hidden)', (await val(`/Scout/.test(document.body.innerText)`)) === true && b2.every((b) => b.shown === false), b2)
+  check('with the seam gone, no call button is shown on the member (none drawn, or hidden)', again === true && b2.every((b) => b.shown === false), b2)
   await shot('team-without-bundle')
 } catch (e) {
   fail += 1

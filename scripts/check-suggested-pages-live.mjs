@@ -2,7 +2,7 @@
 // SANDBOX ONLY (`source scripts/sandbox/env.sh`): it writes to the sandbox's own DSH home (the suggestions ledger, one dashboard, one automation, the AGENTS.md of the
 // sandbox) and removes what it made; the user's own `dsh web` is never the target (exit 3).
 //
-// Plays: Memory shows the dashed block (Add waits for an account and says so; Discard resolves the ledger); Settings › Kybernos shows the instructions block and Add appends
+// Plays: Memory shows the dashed block (Add waits for an account and says so; Discard resolves the ledger); Kaby's sheet › Instructions shows the instructions block and Add appends
 // it under a heading and the date through the ordinary Save; Dashboards shows its dashed block, the menu row pulses with the count, Add moves it into the list, Discard
 // removes it; the Learn recipe is created once, switched on, weekly, and found again.
 //
@@ -63,8 +63,22 @@ try {
   await q(`document.querySelector('[data-sug="discard"]').click()`); await sleep(1200)
   check('Memory: Discard removes the row and resolves it in the ledger', (await q(`document.querySelectorAll('[data-sug="row"]').length`)) === 1 && !ledger().some((i) => i.id === 's_mem1') && ledger().some((i) => i.id === 's_mem2'))
 
-  // ── Settings › Kybernos: the instructions ──
-  check('the Kybernos section opens', (await goToSettingsPage(page, /^Kybernos/, { marker: `!!document.querySelector('[data-kb="ky-instr-field"]')` })) === true)
+  // ── Kaby's sheet › Instructions: the person's instructions (Settings › Kybernos is gone since 2026-12-06: its panel is lent to Kaby's sheet) ──
+  await page.send('Page.reload', { ignoreCache: true }); await sleep(4000)
+  const instrOpen = await (async () => {
+    if (!(await clickText(page, 'AI Agent Teams')) && !(await clickText(page, 'Agent Teams'))) return false
+    if ((await waitFor(page, `/Kaby/.test(document.body.innerText)`, 10000)) === null) return false
+    await sleep(800)
+    if (!(await clickText(page, 'Kaby'))) return false
+    if ((await waitFor(page, `/Default agent/.test(document.body.innerText)`, 10000)) === null) return false
+    // The sheet redraws once its data is in: press « Instructions » until the field is there.
+    for (let i = 0; i < 8; i += 1) {
+      if ((await q(`!!document.querySelector('[data-kb="ky-instr-field"]')`)) === true) return true
+      await clickText(page, 'Instructions'); await sleep(1000)
+    }
+    return (await q(`!!document.querySelector('[data-kb="ky-instr-field"]')`)) === true
+  })()
+  check('Kaby\'s sheet opens on its Instructions', instrOpen === true)
   await waitFor(page, `!!document.querySelector('[data-kb="ky-instr-suggested"]')`, 12000)
   check('Instructions: the dashed block shows the suggested section with the three actions', /Never promise a date/.test(String(await q(`(document.querySelector('[data-kb="ky-sug-text"]') || { textContent: '' }).textContent`))) && (await q(`['ky-sug-add','ky-sug-edit','ky-sug-discard'].every((k) => !!document.querySelector('[data-kb="' + k + '"]'))`)) === true)
   await page.shot(join(shotDir, 'instructions-block.png')).catch(() => null)

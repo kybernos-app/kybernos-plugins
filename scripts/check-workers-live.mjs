@@ -42,44 +42,54 @@ try {
   const went = await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'Workers'); if (!b) return false; b.click(); return true })()`)
   await sleep(1800)
   check('the Workers entry is in the Settings menu and opens', went === true)
-  const rows = await poll(() => val(`document.querySelectorAll('[data-kb^="wk-card-"]').length`), 10000)
-  check('the page loaded: seven rows (Claude Code, Codex, Gemini, OpenCode, Qwen, Hermes, ZCode)', rows === 7, rows)
-  const ids = await val(`Array.from(document.querySelectorAll('[data-kb^="wk-card-"]')).map((e) => e.dataset.kb.slice(8)).join()`)
-  check('in the host’s order', ids === 'claude-code,codex,gemini,opencode,qwen,hermes,zcode', ids)
-  check('every row has its logo and every logo resolves (an inline sprite, no image)', (await val(`Array.from(document.querySelectorAll('[data-kb^="wk-card-"] .kbwk-logo use')).every((u) => document.querySelector(u.getAttribute('href')) !== null) && document.querySelectorAll('[data-kb^="wk-card-"] .kbwk-logo use').length === 7 && document.querySelectorAll('.kbwk img').length === 0`)) === true)
+  // The page is a list on the left (the built-in Kybernos, the external workers, then the ones not turned on) and the detail of the chosen one
+  // on the right (2026-12: it was one row per worker with its detail folded under it).
+  const CARDS = `Array.from(document.querySelectorAll('.kbwk-icard'))`
+  const WORKERS = ['claude-code', 'codex', 'gemini', 'opencode', 'qwen', 'hermes', 'zcode']
+  const rows = await poll(() => val(`${CARDS}.length`), 10000)
+  const ids = await val(`${CARDS}.map((e) => e.dataset.kb.slice(8)).join()`)
+  check('the page loaded: the built-in Kybernos first, then every worker (Claude Code, Codex, Gemini, OpenCode, Qwen, Hermes, ZCode)', typeof ids === 'string' && ids.split(',')[0] === 'kybernos' && WORKERS.every((w) => ids.split(',').includes(w)), { rows, ids })
+  // A card's status is the title of its dot (the words of the page's own STATUS table).
+  const cardStates = () => val(`${CARDS}.slice(1).map((e) => e.dataset.kb.slice(8) + '=' + ((e.querySelector('.kbwk-dot') || {}).title || '')).join(' | ')`)
+  const first = String(await cardStates()).split(' | ')
+  const lastOn = first.map((x) => !/=Not turned on$/.test(x)).lastIndexOf(true)
+  check('the workers not turned on come after the ones that are', first.every((x, i) => !/=Not turned on$/.test(x) || i > lastOn), first)
+  check('every worker has its logo and every logo resolves (an inline sprite, no image)', (await val(`${CARDS}.slice(1).every((c) => { const u = c.querySelectorAll('.kbwk-logo use'); return u.length === 1 && document.querySelector(u[0].getAttribute('href')) !== null }) && document.querySelectorAll('.kbwk img').length === 0`)) === true)
   await shot('workers-live-first')
 
-  const geometry = async () => JSON.parse(await val(`JSON.stringify(Array.from(document.querySelectorAll('.kbwk-list > li')).map((li) => { const r = (s) => li.querySelector(s).getBoundingClientRect(); return { nom: Math.round(r('.kbwk-nom').left), chip: Math.round(r('.kbwk-chip').left), steps: Math.round(r('.kbwk-steps').left), ctlRight: Math.round(r('.kbwk-ctl').right), nomW: Math.round(r('.kbwk-nom').width) } }))`))
+  const geometry = async () => JSON.parse(await val(`JSON.stringify(${CARDS}.map((c) => { const r = c.getBoundingClientRect(); const n = c.querySelector('div'); return { left: Math.round(r.left), width: Math.round(r.width), nomW: n ? Math.round(n.getBoundingClientRect().width) : 0 } }))`))
   let g = await geometry()
   const same = (k) => new Set(g.map((x) => x[k])).size === 1
-  check('the columns line up in the real Settings dialog (names, status chips, dots, actions)', same('nom') && same('chip') && same('steps') && same('ctlRight'), g)
-  check('no name is squeezed (the five-column bug of the old row)', g.every((x) => x.nomW > 60), g.map((x) => x.nomW))
+  check('the cards line up in the real Settings dialog (one left edge, one width)', same('left') && same('width'), g)
+  check('no name is squeezed', g.every((x) => x.nomW > 60), g.map((x) => x.nomW))
 
   console.log('\n── checking (spends nothing) ──')
   await clickKb('wk-all')
-  const done = await poll(() => val(`Array.from(document.querySelectorAll('[data-kb^="wk-status-"]')).every((e) => !/Checking|Vérification|To check|À vérifier/.test(e.textContent)) ? Array.from(document.querySelectorAll('[data-kb^="wk-status-"]')).map((e) => e.dataset.kb.slice(10) + '=' + e.textContent.trim()).join(' | ') : false`), 90000)
+  const done = await poll(async () => { const t = String(await cardStates()); return /Checking|To check/.test(t) ? false : t }, 90000)
   console.log('  · statuses on this machine: ' + String(done))
-  check('"Check all" ended: every mounted row has a verdict (a not-mounted one stays "Not turned on")', typeof done === 'string' && !/Checking|To check/.test(done), done)
-  const known = ['Ready', 'To install', 'To connect', 'To confirm', 'Restart DSH', 'Cannot write', 'Server not found', 'Not turned on']
-  check('every status is one of the page’s own words', typeof done === 'string' && done.split(' | ').every((s) => known.includes(s.split('=')[1])), done)
-  const dotsOk = await val(`Array.from(document.querySelectorAll('[data-kb^="wk-card-"]')).every((li) => li.querySelectorAll('.kbwk-steps i').length === 4)`)
-  check('four dots on every row', dotsOk === true)
-  const evidence = await val(`Array.from(document.querySelectorAll('[data-kb^="wk-card-"] .kbwk-ev')).map((e) => e.querySelectorAll('li').length).join()`)
-  // A row that stays « Not turned on » is not checked, so it has no evidence to count: ZCode is one when its program is not mounted on the machine (a frozen or fresh profile), the seven-row case needs it mounted.
-  const zcodeNotOn = /zcode=Not turned on/.test(String(done))
-  const rowsWithEvidence = typeof evidence === 'string' ? evidence.split(',') : []
-  const sevenOk = rowsWithEvidence.length === 7 && rowsWithEvidence.slice(0, 6).every((n) => n === '5') && rowsWithEvidence[6] === '4'
-  const sixOk = zcodeNotOn && rowsWithEvidence.length === 6 && rowsWithEvidence.every((n) => n === '5')
-  check('each checked row carries its lines of evidence in the details (five, four for ZCode which has no program to find; a ZCode that is not turned on has none)', sevenOk || sixOk, evidence)
+  check('"Check all" ended: every mounted worker has a verdict (a not-mounted one stays "Not turned on")', typeof done === 'string' && done !== '' && !/Checking|To check/.test(done), done)
+  const known = ['Ready', 'To install', 'To connect', 'To confirm', 'Restart Kybernos', 'Cannot write', 'Server not found', 'Not turned on']
+  check('every status is one of the page’s own words', typeof done === 'string' && done.split(' | ').every((x) => known.includes(x.split('=')[1])), done)
+  // The detail of a checked worker carries its lines of evidence (four or five: ZCode has no program to find); one not turned on has none.
+  const evidence = []
+  for (const x of String(done).split(' | ')) {
+    const [id, st] = x.split('=')
+    if (st === 'Not turned on') continue
+    await clickKb('wk-inst-' + id)
+    const n = await poll(() => val(`(() => { const c = document.querySelector('[data-kb="wk-inst-${id}"]'); if (!c || c.getAttribute('aria-current') !== 'true') return 0; return document.querySelectorAll('.kbwk-ipanel .kbwk-ev li').length })()`), 5000)
+    evidence.push(id + '=' + n)
+  }
+  check('each checked worker carries its lines of evidence in its detail (four or five)', evidence.length > 0 && evidence.every((x) => Number(x.split('=')[1]) >= 4), evidence)
   g = await geometry()
-  check('still lined up after the checks, whatever each row’s action is', same('nom') && same('chip') && same('steps') && same('ctlRight'), g)
+  check('still lined up after the checks, whatever each worker’s state is', same('left') && same('width'), g)
 
   console.log('\n── an API key (Gemini, Qwen) ──')
-  const gem = await val(`document.querySelector('[data-kb="wk-status-gemini"]') ? document.querySelector('[data-kb="wk-status-gemini"]').textContent.trim() : null`)
+  const gem = String(done).split(' | ').map((x) => x.split('=')).filter((x) => x[0] === 'gemini').map((x) => x[1])[0] || null
   console.log('  · Gemini reads "' + gem + '" here')
   if (gem === 'To connect') {
+    await clickKb('wk-inst-gemini'); await sleep(600)
     const withField = await val(`!!document.querySelector('[data-kb="wk-key-gemini"]')`)
-    const withText = await val(`/GEMINI_API_KEY/.test(document.querySelector('[data-kb="wk-card-gemini"]').textContent)`)
+    const withText = await val(`/GEMINI_API_KEY/.test((document.querySelector('.kbwk-ipanel') || { textContent: '' }).textContent)`)
     console.log('  · the engine ' + (withField ? 'HAS' : 'does NOT have') + ' the credentials service the page asks for')
     check('Gemini without a key: a password field when the engine offers the credentials service, otherwise the name of the variable — never nothing', withField === true ? (await val(`document.querySelector('[data-kb="wk-key-gemini"]').type`)) === 'password' : withText === true)
   } else console.log('  · (Gemini is not in the "To connect" state on this machine: key field not exercised)')
@@ -106,7 +116,7 @@ try {
   await key('Escape', 'Escape', 27)
   await sleep(400)
   check('Escape closes the guide and NOT the Settings dialog behind it', (await val(`!document.querySelector('[data-kb="workers-guide"]') && /Back to workspace/.test(document.body.innerText)`)) === true)
-  check('the page behind the guide did not change (the demo is a simulation)', (await val(`Array.from(document.querySelectorAll('[data-kb^="wk-status-"]')).map((e) => e.dataset.kb.slice(10) + '=' + e.textContent.trim()).join(' | ')`)) === done)
+  check('the page behind the guide did not change (the demo is a simulation)', (await poll(async () => (await cardStates()) === done, 4000)) === true, await cardStates())
   await shot('workers-live-after')
 } catch (e) {
   fail += 1
