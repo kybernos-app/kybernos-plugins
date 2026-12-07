@@ -297,12 +297,12 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kbmd-ctx', 'data-kb': 'kybernos-multi-device-context' },
             h('div', { className: 'kbmd-ctxh' }, h('span', null, L('ctxLabel'), ' ', h('span', { className: 'kbmd-opt-l' }, L('optional'))),
               h('button', { type: 'button', className: 'kbmd-ib', 'data-act': 'add-folder', 'aria-label': L('ctxAdd'), title: L('ctxAdd'), onClick: pick }, icon(PLUS, 18))),
-            chosen.map(row),
-            suggested.length > 0 ? h('span', { className: 'kbmd-sub kbmd-sugh' }, L('ctxSuggested')) : null,
-            suggested.map((p) => h('div', { key: p, className: 'kbmd-crow kbmd-sug' },
-              h('button', { type: 'button', className: 'kbmd-ib', 'data-act': 'suggest', 'aria-label': L('ctxAdd'), title: L('ctxAdd'), onClick: () => add(p) }, icon(PLUS, 16)),
-              h('span', { className: 'kbmd-path' }, showPath(p, st))))),
-          h('div', { className: 'kbmd-sub' }, L('ctxNone', { path: rootShown + '/' + (checked.ok ? checked.name : '…') })),
+            chosen.length > 0 ? h('div', { className: 'kbmd-list' }, chosen.map(row)) : h('span', { className: 'kbmd-sub kbmd-none' }, L('ctxNone', { path: rootShown + '/' + (checked.ok ? checked.name : '…') }))),
+          // The suggestions are not part of the context until added: their own block, below, lighter.
+          suggested.length > 0 ? h('div', { className: 'kbmd-sugs', 'data-kb': 'kybernos-multi-device-suggested' },
+            h('span', { className: 'kbmd-sugh' }, L('ctxSuggested')),
+            suggested.map((p) => h('button', { key: p, type: 'button', className: 'kbmd-sug', 'data-act': 'suggest', title: L('ctxAdd'), onClick: () => add(p) },
+              icon(PLUS, 14), h('span', { className: 'kbmd-path' }, showPath(p, st))))) : null,
           (err !== null ? h('div', { className: 'kbmd-err', role: 'alert', 'data-kb': 'kybernos-multi-device-error' }, err) : null),
           h('div', { className: 'kbmd-actions' },
             h('button', { type: 'button', className: 'kbmd-btn', 'data-act': 'cancel', onClick: () => settle(null) }, L('cancel')),
@@ -403,10 +403,11 @@ window.__ModuleLoader__.load({
               (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-multi-device' }) : null)),
             h('button', { type: 'button', className: 'kbmd-btn', 'data-act': 'add-folder', disabled: busy || typeof id !== 'string', onClick: addFolder }, icon(PLUS, 14), ' ', L('ctxAdd'))),
           h('span', { className: 'kbmd-sub' }, L('ctxHint')),
-          rows.length === 0 && !ownPrivate ? h('span', { className: 'kbmd-sub' }, L('ctxEmpty')) : null,
-          rows.map(line),
-          ownPrivate ? h('div', { className: 'kbmd-crow kbmd-own' }, icon(LOCK, 16),
-            h('span', { className: 'kbmd-ptxt' }, h('b', null, L('ctxOwn')), h('span', { className: 'kbmd-sub' }, showPath(own, st) + ' · ' + L('ctxOwnHint')))) : null,
+          h('div', { className: 'kbmd-list' },
+            rows.length === 0 && !ownPrivate ? h('span', { className: 'kbmd-sub kbmd-none' }, L('ctxEmpty')) : null,
+            rows.map(line),
+            ownPrivate ? h('div', { className: 'kbmd-crow kbmd-own' }, icon(LOCK, 16),
+              h('span', { className: 'kbmd-ptxt' }, h('b', null, L('ctxOwn')), h('span', { className: 'kbmd-sub' }, showPath(own, st)), h('span', { className: 'kbmd-sub' }, L('ctxOwnHint')))) : null),
           err !== null ? h('div', { className: 'kbmd-err', role: 'alert' }, err) : null)
       }
 
@@ -486,7 +487,7 @@ window.__ModuleLoader__.load({
 .kbmd-lvl .kbmd-on{background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,inherit);box-shadow:0 0 0 1px var(--dsw-alias-border-l2,rgba(127,127,127,.35))}
 .kbmd-shows{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .kbmd-scrim{position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.45);display:grid;place-items:center;padding:16px}
-.kbmd-dialog{width:min(480px,100%);max-height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-1,#1b1b1c);color:var(--dsw-alias-label-primary,inherit);border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:18px;padding:20px;display:flex;flex-direction:column;gap:12px;box-sizing:border-box}
+.kbmd-dialog{width:min(480px,100%);max-height:100%;overflow:auto;background:var(--dsw-alias-bg-layer-1,#1b1b1c);color:var(--dsw-alias-label-primary,inherit);border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:18px;padding:22px;display:flex;flex-direction:column;gap:14px;box-sizing:border-box}
 .kbmd-h{margin:0;font-size:17px;font-weight:600}
 .kbmd-lb{font-size:12.5px;font-weight:500;color:var(--dsw-alias-label-secondary,#a0a0aa)}
 .kbmd-input{width:100%;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));background:var(--dsw-alias-bg-layer-2,transparent);color:var(--dsw-alias-label-primary,inherit);border-radius:10px;padding:10px 12px;font:inherit}
@@ -502,19 +503,30 @@ body:not([data-ds-dark-theme]) .kbmd-input::placeholder{color:var(--dsw-alias-la
 .kbmd-btn:focus-visible,.kbmd-ib:focus-visible,.kbmd-link:focus-visible,.kbmd-input:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,currentColor);outline-offset:2px}
 .kbmd-goal{min-height:72px;resize:vertical;line-height:1.45}
 .kbmd-opt-l{font-weight:400;color:var(--dsw-alias-label-tertiary,#8a8a93)}
-.kbmd-ctx{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:12px;padding:8px 12px;display:flex;flex-direction:column}
+.kbmd-ctx{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px}
 .kbmd-ctxh{display:flex;align-items:center;justify-content:space-between;gap:10px;font-weight:500;flex-wrap:wrap}
-.kbmd-crow{display:flex;align-items:center;gap:10px;padding:7px 0;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));min-width:0;color:var(--dsw-alias-label-secondary,#a0a0aa)}
-.kbmd-ctxh+.kbmd-crow,.kbmd-sugh+.kbmd-crow{border-top:0}
+.kbmd-list{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));border-radius:12px;overflow:hidden}
+.kbmd-ctx .kbmd-list{border:0;border-radius:0}
+.kbmd-crow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25));min-width:0;color:var(--dsw-alias-label-primary,inherit)}
+.kbmd-ctx .kbmd-crow{padding:8px 0}
+.kbmd-list>.kbmd-crow:first-child,.kbmd-list>.kbmd-none+.kbmd-crow{border-top:0}
 .kbmd-crow .kbmd-path{flex:1;min-width:0}
-.kbmd-ptxt{display:flex;flex-direction:column;flex:1;min-width:0}
+.kbmd-ptxt{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .kbmd-ptxt b{color:var(--dsw-alias-label-primary,inherit);font-weight:600}
-.kbmd-sugh{padding:8px 0 2px}
+.kbmd-none{padding:4px 0}
+.kbmd-list>.kbmd-none{padding:12px 14px}
+.kbmd-sugs{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:12px;border:1px dashed var(--dsw-alias-border-l2,rgba(127,127,127,.35))}
+.kbmd-sugh{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary,#8a8a93);margin-bottom:2px}
+.kbmd-sug{display:flex;align-items:center;gap:10px;border:0;background:transparent;color:var(--dsw-alias-label-secondary,#a0a0aa);font:inherit;text-align:left;padding:6px 8px;margin:0 -8px;border-radius:8px;cursor:pointer;min-width:0}
+.kbmd-sug:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.15));color:var(--dsw-alias-label-primary,inherit)}
+.kbmd-sug .kbmd-path{flex:1;min-width:0}
 .kbmd-def{font-size:12px;border-radius:999px;padding:1px 9px;white-space:nowrap;color:var(--dsw-alias-brand-primary,#4c8dff);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#4c8dff) 16%,transparent)}
 .kbmd-ib{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#a0a0aa);cursor:pointer;padding:0}
 .kbmd-ib:hover{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.15));color:var(--dsw-alias-label-primary,inherit)}
 .kbmd-ib:disabled,.kbmd-link:disabled{opacity:.45;cursor:not-allowed}
-.kbmd-ctxsec{display:flex;flex-direction:column;gap:6px;min-width:0;margin-top:6px}
+.kbmd-ctxsec{display:flex;flex-direction:column;gap:10px;min-width:0;margin-top:14px;padding-top:20px;border-top:1px solid var(--dsw-alias-border-l1,rgba(127,127,127,.25))}
+.kbmd-ctxsec>.kbmd-ctxh .kbmd-cap{font-size:16px;font-weight:600;color:var(--dsw-alias-label-primary,inherit)}
+.kbmd-own{background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08))}
 .kbmd-ctxsec>.kbmd-ctxh .kbmd-btn{display:inline-flex;align-items:center;gap:4px;font-size:13px;padding:6px 12px}
 .kbmd-ctxsec .kbmd-crow .kbmd-btn{font-size:13px;padding:5px 12px}
 .kbmd-ctxsec .kbmd-link{text-decoration:none;color:var(--dsw-alias-label-secondary,#a0a0aa)}
