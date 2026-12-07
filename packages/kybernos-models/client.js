@@ -2333,7 +2333,7 @@ window.__ModuleLoader__.load({
           const proof = cur.done ? cur.done.proof : null
           return h('div', { key: e.id, className: 'kbfk-card', 'data-kbm': 'fk-card', 'data-prov': e.id },
             h('div', { className: 'kbfk-top' },
-              h(LogoTile, { p: { id: e.id, nom: e.nom, logo: kbLogoLocalId(e.id, KB_CATALOGUE) !== null ? e.id : null }, taille: 16, tuile: 28 }),
+              h(LogoTile, { p: catDe(e.id) || { id: e.id, nom: e.nom, logo: false }, taille: 16, tuile: 28 }),
               h('div', { className: 'kbfk-id' },
                 h('span', { className: 'kbfk-nom' }, e.nom),
                 h('span', { className: 'kbfk-quota', 'data-kbm': 'fk-quota' }, m('kb.fk.' + e.id + '.quota'))),
