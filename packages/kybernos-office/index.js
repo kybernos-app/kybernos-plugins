@@ -27,7 +27,10 @@ const kbSuivi = (service) => (service === null || service === undefined || typeo
 const DEFINE_TOOL_CANDIDATES = [
   join(DSH_HOME, 'profiles', 'web', 'node_modules', '@deepseek-ai', 'dsh-tools', 'lib', 'index.js'),
   '/opt/homebrew/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tools/lib/index.js',
-  '/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tools/lib/index.js'
+  '/usr/local/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tools/lib/index.js',
+  // The engine of a cloud computer (packages/kybernos-gate/docker: from a lock, else a global install under ~/.npm-global).
+  '/home/node/engine/node_modules/@deepseek-ai/dsh-tools/lib/index.js',
+  '/home/node/.npm-global/lib/node_modules/@deepseek-ai/dsh/node_modules/@deepseek-ai/dsh-tools/lib/index.js'
 ]
 async function loadDefineTool () {
   for (const path of DEFINE_TOOL_CANDIDATES) {
@@ -42,7 +45,29 @@ async function loadDefineTool () {
 
 /** What `defineTool` is given, and what it produces when it cannot be found (the shape it makes on dsh-tools 0.1.7). */
 const toDefinition = (o) => ({ name: o.name, description: o.description, parameters: o.parameters, output: { schema: { type: 'json' }, render: (args, value) => o.render(args, value) }, execute: o.execute })
-const literalDefinition = (o) => ({ name: o.name, description: o.description, parameters: { type: 'object', properties: o.parameters }, output: { schema: {}, render: (args, value) => o.render(args, value) }, execute: o.execute })
+/**
+ * The spec's `required: true`, at any depth, becomes the `required` list of its object: a strict provider (Vercel's free models) refuses a
+ * whole turn for a boolean there (« True is not of type 'array' », recette 2026-12-07, a cloud computer where dsh-tools was not found).
+ */
+export function jsonSchemaOf (spec) {
+  if (spec === null || typeof spec !== 'object' || Array.isArray(spec)) return spec
+  const { required: r, ...rest } = spec
+  const out = { ...rest }
+  if (Array.isArray(r)) out.required = r
+  if (rest.items !== undefined) out.items = jsonSchemaOf(rest.items)
+  if (rest.properties !== null && typeof rest.properties === 'object') {
+    const properties = {}
+    const required = Array.isArray(r) ? [...r] : []
+    for (const [k, v] of Object.entries(rest.properties)) {
+      properties[k] = jsonSchemaOf(v)
+      if (v !== null && typeof v === 'object' && v.required === true && !required.includes(k)) required.push(k)
+    }
+    out.properties = properties
+    if (required.length > 0) out.required = required
+  }
+  return out
+}
+const literalDefinition = (o) => ({ name: o.name, description: o.description, parameters: jsonSchemaOf({ type: 'object', properties: o.parameters }), output: { schema: {}, render: (args, value) => o.render(args, value) }, execute: o.execute })
 
 /** The disk the `create_deck` tool writes to and reads pictures from (it checks every path is inside the working folder before it asks). */
 const DECK_IO = { stat: fsp.stat, readFile: fsp.readFile, writeFile: fsp.writeFile, mkdir: (dir) => fsp.mkdir(dir, { recursive: true }), rename: fsp.rename, readdir: fsp.readdir, rm: (file) => fsp.rm(file, { force: true }) }

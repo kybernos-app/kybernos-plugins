@@ -11,7 +11,9 @@ const base = mkdtempSync(join(tmpdir(), 'kb-office-deliver-'))
 process.env.DSH_HOME = join(base, 'dsh')
 process.env.HOME = base
 const { TOOL, MAX_FILES, DESCRIPTION, deliverTool, writeCard } = await import('./deliver.mjs')
-const { apply, mountDeliver } = await import('./index.js')
+const { apply, mountDeliver, jsonSchemaOf } = await import('./index.js')
+const DECK = await import('./deck-tool.mjs')
+const DELIVER = await import('./deliver.mjs')
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -141,6 +143,19 @@ console.log('Kybernos office: the deliver_files tool')
   try { apply({ get: () => { throw new Error('boom') }, effect: () => undefined, inject: () => undefined }) } finally { console.log = log }
   assert.ok(quiet.some((l) => /disabled/.test(l)))
   ok('apply never throws, whatever the context does')
+}
+
+// ── the fallback schema is plain JSON schema at every depth (a strict provider refuses a boolean `required`) ──────────────────────
+{
+  for (const P of [DECK.PARAMETERS, DELIVER.PARAMETERS]) {
+    const s = JSON.stringify(jsonSchemaOf({ type: 'object', properties: P }))
+    assert.ok(!/"required":true/.test(s), 'no boolean required left: ' + s.slice(0, 200))
+  }
+  const deck = jsonSchemaOf({ type: 'object', properties: DECK.PARAMETERS })
+  assert.deepEqual(deck.required, ['path', 'title', 'slides'])
+  assert.deepEqual(deck.properties.slides.items.required, ['layout'])
+  assert.deepEqual(jsonSchemaOf({ type: 'object', properties: DELIVER.PARAMETERS }).properties.files.items.required, ['path'])
+  ok('without dsh-tools, required: true at any depth becomes the object\'s required list')
 }
 
 console.log(`\nAll ${pass} checks passed.`)
