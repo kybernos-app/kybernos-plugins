@@ -11,7 +11,7 @@
 // raw: "") and the real cause was lost — the page then counted every failed batch
 // as translated.
 
-import { explain, inspect } from './i18n-quality.mjs'
+import { explain, inspect, joinReasons, splitReasons } from './i18n-quality.mjs'
 
 export const I18N_BATCH_MAX = 40
 const REFUSED_LABEL = { placeholder: 'variable lost or changed', tags: 'tags changed', url: 'address changed', code: 'code changed', numbers: 'numbers changed', meta: 'model sentence added', script: 'wrong script', length: 'inconsistent length', empty: 'vide' }
@@ -33,13 +33,8 @@ const NEXT_CANDIDATE_CODES = new Set(['NO_ADAPTER', 'MISSING_CREDENTIAL', 'INVAL
 const text = (v) => (typeof v === 'string' ? v.trim() : '')
 const errText = (e) => (e && e.message ? String(e.message) : String(e))
 
-// Variables a translation must carry over untouched: {name}, %s / %d, {{x}}.
-// DSH dictionaries are full of them ("{count} files"): a model that translates or
-// drops one breaks the sentence at runtime, so such a translation is rejected and
-// the string stays untranslated (the page retries it) rather than shown broken.
-const PLACEHOLDER = /\{\{?\w+\}?\}|%[sd]/g
-export const placeholdersOf = (s) => (String(s).match(PLACEHOLDER) || []).sort().join('|')
-export const placeholdersMatch = (source, translated) => placeholdersOf(source) === placeholdersOf(translated)
+// Variables a translation must carry over untouched ({name}, %s / %d, {{x}}, ${x}) are checked by `inspect`
+// (i18n-quality.mjs, reason « placeholder »): such a translation is rejected and the string stays untranslated.
 
 // A language name sent by the page ("Spanish", "Português (Brasil)") ends up in
 // the prompt: keep letters, marks, spaces and a little punctuation, cap the length.
@@ -172,7 +167,7 @@ export const translateBatch = async (args, deps) => {
     for (const [k] of pairs) {
       const h = req.hints[k]
       if (typeof h !== 'string' || h === '') continue
-      const why = explain(h.split('+').filter((r) => /^[a-z]{3,12}$/.test(r)))
+      const why = explain(splitReasons(h).filter((r) => /^[a-z]{3,12}$/.test(r)))
       if (why !== '') corrections.push(k + ' : ' + why)
     }
   }
@@ -219,13 +214,13 @@ export const translateBatch = async (args, deps) => {
       const v = parsed[k]
       if (typeof v !== 'string' || v.trim().length === 0) continue
       const verdict = inspect(src, v.trim(), { lang })
-      if (verdict.hard.length > 0) { refused[k] = verdict.hard.join('+'); continue }
+      if (verdict.hard.length > 0) { refused[k] = joinReasons(verdict.hard); continue }
       translations[k] = v.trim()
-      if (verdict.soft.length > 0) flagged[k] = verdict.soft.join('+')
+      if (verdict.soft.length > 0) flagged[k] = joinReasons(verdict.soft)
     }
     const rejected = Object.keys(refused).length
     if (Object.keys(translations).length === 0) {
-      const reasons = Array.from(new Set(Object.values(refused).flatMap((r) => r.split('+'))))
+      const reasons = Array.from(new Set(Object.values(refused).flatMap(splitReasons)))
       const only = reasons.length === 1 && reasons[0] === 'placeholder'
       failures.push(label + ' : ' + (rejected > 0
         ? (only ? 'every translation lost a variable ({name}, %s…)' : 'every translation was refused by the checks (' + reasons.map((r) => REFUSED_LABEL[r] || r).join(', ') + ')')

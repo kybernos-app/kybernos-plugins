@@ -10,6 +10,7 @@
 //   POST /kybernos-webapp-creator/create { nom, slug }
 //   POST /kybernos-webapp-creator/start  { slug }
 //   POST /kybernos-webapp-creator/stop   { slug }
+//   POST /kybernos-webapp-creator/restore { slug }  → the base saved at the last launch is put back
 //   GET  /kybernos-webapp-creator/logs?slug=&n=
 //
 // Write routes carry DSH's signed session cookie (session-guard.mjs, the shared
@@ -25,6 +26,7 @@ import { dshHome, writeGuard } from './session-guard.mjs'
 import { appsRoot, discoverApps, findApp, scaffoldApp } from './lib/apps.mjs'
 import { scaffoldFromTemplate } from './lib/templates.mjs'
 import { readLogs, startApp, statusApp, stopApp } from './lib/runtime.mjs'
+import { listSnapshots, pruneSnapshots, restorePrevious, snapshotBase } from './lib/backup.mjs'
 
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle
 // publishes the predicate (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers
@@ -205,7 +207,7 @@ export function ecrireReglages (fichier, patch) {
 const etatDesApps = async () => {
   const racine = appsRoot()
   const { apps, problemes } = discoverApps(racine)
-  return { ok: true, root: racine, apps: apps.map((a) => Object.assign({}, a, { statut: statusApp(a.dir) })), problemes }
+  return { ok: true, root: racine, apps: apps.map((a) => Object.assign({}, a, { statut: statusApp(a.dir), versions: listSnapshots(a.dir).length })), problemes }
 }
 
 const creerApp = async (corps) => {
@@ -224,7 +226,29 @@ const avecApp = (corps, action) => {
   return action(app)
 }
 
-const demarrer = (corps) => avecApp(corps, (app) => startApp(app.dir))
+// Each launch is the app's publication on this computer: its base is saved first (a mini base only; an app without one has nothing to save),
+// so « Back to the previous version » can put it back. A save that fails does not stop the launch: the answer says so.
+const demarrer = (corps) => avecApp(corps, async (app) => {
+  let sauvegarde = null
+  if (existsSync(join(app.dir, 'donnees.sqlite')) === true && statusApp(app.dir).running !== true) {
+    sauvegarde = snapshotBase(app.dir)
+    if (sauvegarde.ok === true) pruneSnapshots(app.dir)
+  }
+  const r = await startApp(app.dir)
+  return sauvegarde === null ? r : Object.assign({}, r, { sauvegarde: sauvegarde.ok === true ? 'ok' : sauvegarde.error })
+})
+
+/** « Back to the previous version »: stop the app if it runs, put the last saved base back (keeping the current one as undo-…), start it again if it ran. */
+const revenir = (corps) => avecApp(corps, async (app) => {
+  const tournait = statusApp(app.dir).running === true
+  if (tournait === true) { const s = await stopApp(app.dir); if (s.ok !== true) return { ok: false, error: 'the app could not be stopped: ' + s.error } }
+  const r = restorePrevious(app.dir)
+  if (r.ok !== true) { if (tournait === true) await startApp(app.dir); return r }
+  dire('base restored: ' + app.slug + ' from ' + r.from)
+  if (tournait !== true) return r
+  const relance = await startApp(app.dir)
+  return relance.ok === true ? Object.assign({}, r, { restarted: true }) : Object.assign({}, r, { restarted: false, error: relance.error })
+})
 const arreter = (corps) => avecApp(corps, (app) => stopApp(app.dir))
 
 const lireJournaux = (req) => {
@@ -256,6 +280,7 @@ export function apply (ctx) {
       webServerSvc.register({ kind: 'exact', path: '/kybernos-webapp-creator/create', handler: ecriture(creerApp) })
       webServerSvc.register({ kind: 'exact', path: '/kybernos-webapp-creator/start', handler: ecriture(demarrer) })
       webServerSvc.register({ kind: 'exact', path: '/kybernos-webapp-creator/stop', handler: ecriture(arreter) })
+      webServerSvc.register({ kind: 'exact', path: '/kybernos-webapp-creator/restore', handler: ecriture(revenir) })
       webServerSvc.register({ kind: 'exact', path: '/kybernos-webapp-creator/logs', handler: async (req, res) => { await repondreJson(res, async () => lireJournaux(req)) } })
       webServerSvc.register({ kind: 'exact', path: '/kybernos-webapp-creator/settings', handler: async (req, res) => {
         if ((req.method || 'GET') === 'GET') { await repondreJson(res, async () => ({ ok: true, reglages: lireReglages() })); return }
@@ -266,7 +291,7 @@ export function apply (ctx) {
         if (corps === null) return
         await repondreJson(res, async () => ecrireReglages(reglagesFichier(), corps))
       } })
-      dire('routes state / create / start / stop / logs / settings mounted')
+      dire('routes state / create / start / stop / restore / logs / settings mounted')
     } catch (e) {
       dire('routes not mounted: ' + String((e && e.message) || e))
     }

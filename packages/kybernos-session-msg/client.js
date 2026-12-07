@@ -94,6 +94,13 @@ window.__ModuleLoader__.load({
         agoMin: ['il y a {n} min', '{n} min ago'],
         agoHour: ['il y a {n} h', '{n} h ago'],
         unknown: ['—', '—'],
+        recent: ['Messages récents', 'Recent messages'],
+        recentHide: ['Masquer les messages récents', 'Hide recent messages'],
+        recentEmpty: ['Cette session n’a encore rien envoyé ni reçu.', 'This session has not sent or received anything yet.'],
+        recentSent: ['Envoyé à « {name} »', 'Sent to “{name}”'],
+        recentRecv: ['Reçu de « {name} »', 'Received from “{name}”'],
+        recentGone: ['une session fermée', 'a closed session'],
+        recentCut: ['(début du texte)', '(start of the text)'],
       }
       const T = (key, p) => fill(kt(S[key][0], S[key][1]), p)
 
@@ -273,6 +280,46 @@ window.__ModuleLoader__.load({
         },
       }
 
+      // ── the readable journal: what this chat sent and received, the two chats named by the host (readableJournal) ──────
+      const journalStore = {
+        data: new Map(),
+        listeners: new Set(),
+        subscribe (fn) { this.listeners.add(fn); return () => this.listeners.delete(fn) },
+        get (sessionId) { return this.data.get(String(sessionId)) || { loaded: false, items: [], error: '' } },
+        async load (sessionId) {
+          try {
+            const data = await get('/kybernos-session-msg/journal?readable=1&tail=200&involving=' + encodeURIComponent(sessionId))
+            this.data.set(String(sessionId), { loaded: true, items: Array.isArray(data.items) ? data.items.slice(0, 8) : [], error: data.ok === false ? String(data.error || '') : '' })
+          } catch (e) { this.data.set(String(sessionId), { loaded: true, items: [], error: e !== null && e.message !== undefined ? e.message : String(e) }) }
+          tell(this.listeners)
+          return this.get(sessionId)
+        },
+      }
+      /** One journal line as the person reads it: which way it went, the other chat's name, the kind and the time. */
+      const journalLine = (item, sessionId) => {
+        const sent = item.from !== null && typeof item.from === 'object' && item.from.id === String(sessionId)
+        const other = sent ? item.to : item.from
+        const name = other !== null && typeof other === 'object' && typeof other.title === 'string' && other.title !== '' ? other.title : T('recentGone')
+        return { sent, head: (sent ? T('recentSent', { name }) : T('recentRecv', { name })), meta: [clock(item.at), item.kind === 'instruction' ? T('kindInstruction') : T('kindMessage')].filter((x) => x !== '').join(' · '), text: String(item.text || ''), cut: item.truncated === true }
+      }
+      const RecentJournal = ({ sessionId }) => {
+        const [open, setOpen] = React.useState(false)
+        const [state, setState] = React.useState(journalStore.get(sessionId))
+        React.useEffect(() => journalStore.subscribe(() => setState(journalStore.get(sessionId))), [sessionId])
+        const toggle = () => { if (open !== true) journalStore.load(sessionId).catch(() => {}); setOpen(open !== true) }
+        return h('div', { className: 'kbmsg-recent', 'data-kb': 'session-msg-recent' },
+          h('button', { type: 'button', className: 'kbmsg-link', 'aria-expanded': open === true, 'data-act': 'recent', onClick: toggle }, open === true ? T('recentHide') : T('recent')),
+          open !== true ? null
+            : state.loaded !== true ? h('div', { className: 'kbmsg-list-note' }, T('loading'))
+              : state.items.length === 0 ? h('div', { className: 'kbmsg-list-note', 'data-kb': 'session-msg-recent-empty' }, state.error !== '' ? state.error : T('recentEmpty'))
+                : h('ul', { className: 'kbmsg-recent-l' }, state.items.map((item) => {
+                  const line = journalLine(item, sessionId)
+                  return h('li', { key: item.messageId, 'data-kb': 'session-msg-recent-item', 'data-dir': line.sent ? 'sent' : 'received' },
+                    h('div', { className: 'kbmsg-recent-h' }, h('b', null, line.head), h('span', null, line.meta)),
+                    line.text !== '' ? h('div', { className: 'kbmsg-recent-t' }, line.text + (line.cut ? ' … ' + T('recentCut') : '')) : null)
+                })))
+      }
+
       // ── the agent's proposal: the form opens prefilled ────────────────────────
       const dismissed = new Set()
       const loadProposal = async (sessionId) => {
@@ -405,6 +452,11 @@ window.__ModuleLoader__.load({
 .kbmsg-row-ck{flex:none;width:14px;color:var(--dsw-alias-state-business-primary,#4176e6)}
 .kbmsg-list-note{padding:6px 10px 4px;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#81858c)}
 .kbmsg-f-foot{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px}
+.kbmsg-recent{margin-top:12px;padding-top:10px;border-top:1px solid var(--dsw-alias-border-l1,#e5e7eb)}
+.kbmsg-recent-l{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:8px}
+.kbmsg-recent-h{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px;line-height:18px;color:var(--dsw-alias-label-primary,#0f1115)}
+.kbmsg-recent-h span{color:var(--dsw-alias-label-tertiary,#81858c)}
+.kbmsg-recent-t{font-size:12px;line-height:18px;color:var(--dsw-alias-label-secondary,#61666b);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .kbmsg-hint{min-width:0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#81858c)}
 .kbmsg-hint[data-tone=warn]{color:var(--dsw-alias-state-warn-primary,#d97706)}
 .kbmsg-hint[data-tone=err]{color:var(--dsw-alias-state-error-primary,#ec1313)}
@@ -539,7 +591,8 @@ window.__ModuleLoader__.load({
           form.error !== '' ? h('div', { className: 'kbmsg-err', role: 'alert' }, form.error) : null,
           h('div', { className: 'kbmsg-f-foot' },
             h('span', { className: 'kbmsg-hint', 'data-tone': tone, role: 'status' }, hint),
-            h('button', { type: 'button', className: 'kbmsg-btn kbmsg-btn-primary', disabled: canSendForm(form) !== true, 'data-act': 'send', onClick: () => dispatch(sessionId) }, label)))
+            h('button', { type: 'button', className: 'kbmsg-btn kbmsg-btn-primary', disabled: canSendForm(form) !== true, 'data-act': 'send', onClick: () => dispatch(sessionId) }, label)),
+          h(RecentJournal, { sessionId }))
       }
 
       // ── one sent message: what the person wrote, and where it stands ─────────────────────────────────
@@ -723,7 +776,7 @@ window.__ModuleLoader__.load({
       const plugin = { name: 'kybernos-session-msg', inject: ['slots'], apply }
       // Handles for test-client.mjs (the other bundles expose theirs the same way): the strings table, the marker parser,
       // the surfaces and the little stores.
-      plugin.__test = { S, T, CSS, CODE, parseMarker, markerRule, ReceivedCard, SendForm, SendHeaderButton, SentCard, TailCards, formStore, peerStore, statusStore, bus, dispatch, closeForm, hintFor, canSendForm, kindAllowed, cleanTitle, agoLabel, loadProposal, navigate }
+      plugin.__test = { S, T, CSS, CODE, journalStore, journalLine, RecentJournal, parseMarker, markerRule, ReceivedCard, SendForm, SendHeaderButton, SentCard, TailCards, formStore, peerStore, statusStore, bus, dispatch, closeForm, hintFor, canSendForm, kindAllowed, cleanTitle, agoLabel, loadProposal, navigate }
       return plugin
     } catch (e) {
       try { console.error('[kybernos-session-msg] client disabled:', e) } catch (e2) { /* console gone */ }

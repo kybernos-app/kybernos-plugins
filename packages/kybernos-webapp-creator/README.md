@@ -37,6 +37,7 @@ slug):
 | `POST /kybernos-webapp-creator/create` | scaffold `<slug>/webapp.json` |
 | `POST /kybernos-webapp-creator/start` | start `server.js` on a free port (4400–4499) |
 | `POST /kybernos-webapp-creator/stop` | SIGTERM, then SIGKILL after a bounded wait |
+| `POST /kybernos-webapp-creator/restore` | « Back to the previous version »: stops the app if it runs, puts back the mini base saved at its last launch (each `start` saves it first, the 5 newest kept in `.deploy/`), keeps the replaced base as `undo-…`, starts it again |
 | `GET /kybernos-webapp-creator/logs` | the last lines of the app log |
 
 Write routes carry DSH's **signed session cookie** (`session-guard.mjs`, the

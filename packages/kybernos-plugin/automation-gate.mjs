@@ -13,7 +13,8 @@
 // imported from a client bundle or from a test under a `data:` URL. The scheduler rules it must agree with
 // (cron grammar, gap, "never fires", IANA zone) are therefore COPIED from `KB-TASKS-CORE` in index.js and the
 // copy is pinned by a parity test against that block; index.js itself is never imported (it runs for its side
-// effects and exports nothing).
+// effects and exports nothing). Since 2026-12-07 the other direction holds for two of them: index.js asks this
+// module for "never fires" and the gap (gateCronCanFire, gateCronGapMinutes) and keeps no copy of its own.
 //
 // Two invariants, stated once: (1) activation is impossible here — no export returns, computes or writes a
 // status, the gate only observes the `active` flag; (2) "never sends, publishes, deletes or pays alone" is what

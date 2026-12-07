@@ -201,7 +201,7 @@ Cases (each maps to a spec row, each asserts one falsifiable thing):
 12. `startTrial` while a proof is `open` → `already-open` (row 15);
 13. `capacity: { level: 'high' }` → `machine-busy`, and `{ level: 'busy' }` with one run allowed
     → accepted (row 16, via `allowedAt`);
-14. `advanceTrial` edges: `requested→running→done`, `running→failed`, and three illegal signals →
+14. (removed 2026-12-07 with `advanceTrial`; the edges are now driven by `trialFromEvents`) `advanceTrial` edges: `requested→running→done`, `running→failed`, and three illegal signals →
     `changed: false`, `code: 'illegal-transition'` (row 17, plus the no-regression rule);
 15. the frozen vocabularies: `TRIAL_STATES` and `TRIAL_TRANSITIONS` equal spec §3.3, and the
     re-exported `GATE_STATUSES` / `GATE_APPROVAL_STATES` / `GATE_RECORD_KEYS` equal the cadrage

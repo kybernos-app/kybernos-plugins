@@ -40,6 +40,7 @@ const CURRENT = { id: 'session-current', title: 'Refaire les cartes', cwd: '/wor
 let statusItems = []
 let proposalNow = null
 let dispatchFails = false
+let journalItems = []
 globalThis.fetch = async (url, opts = {}) => {
   if (opts.method === 'POST') {
     const body = JSON.parse(opts.body)
@@ -56,6 +57,7 @@ globalThis.fetch = async (url, opts = {}) => {
   if (url.startsWith('/kybernos-session-msg/sessions')) return { status: 200, json: async () => ({ ok: true, current: CURRENT, sessions: SESSIONS }) }
   if (url.startsWith('/kybernos-session-msg/status')) return { status: 200, json: async () => ({ ok: true, items: statusItems }) }
   if (url.startsWith('/kybernos-session-msg/proposal')) return { status: 200, json: async () => ({ ok: true, proposal: proposalNow }) }
+  if (url.startsWith('/kybernos-session-msg/journal')) return { status: 200, json: async () => ({ ok: true, items: journalItems }) }
   return { status: 200, json: async () => ({ ok: true }) }
 }
 
@@ -420,6 +422,31 @@ const remountForm = () => mount(T.SendForm, { sessionId: SID, form: T.formStore.
   ok('colours come from DSH tokens (only var() fallbacks; the two fixed shadows are neutral)', !/#[0-9a-fA-F]{3,8}\b|rgba?\(/.test(stripped), (stripped.match(/#[0-9a-fA-F]{3,8}\b|rgba?\([^)]*\)/g) || []).join())
   const selectors = T.CSS.split('\n').map((l) => l.trim()).filter((l) => l.startsWith('.') || l.startsWith('@keyframes'))
   ok('the stylesheet only styles our own classes (kbmsg-)', selectors.length > 30 && selectors.every((l) => l.startsWith('.kbmsg-') || l.startsWith('@keyframes kbmsg-')), selectors.filter((l) => !(l.startsWith('.kbmsg-') || l.startsWith('@keyframes kbmsg-'))).join(' | '))
+}
+
+// ── the readable journal under the form ─────────────────────────────────────
+{
+  LANG = 'fr'
+  journalItems = [
+    { messageId: 'msg-b', at: new Date(NOW).toISOString(), kind: 'instruction', from: { id: 'session-busy', title: 'Rangement du dépôt' }, to: { id: 'session-current', title: 'Refaire les cartes' }, text: 'Relance les tests', truncated: false },
+    { messageId: 'msg-a', at: new Date(NOW - 60000).toISOString(), kind: 'message', from: { id: 'session-current', title: 'Refaire les cartes' }, to: { id: 'session-gone', title: '' }, text: 'x'.repeat(200), truncated: true },
+  ]
+  let tree = await mount(T.RecentJournal, { sessionId: 'session-current' })
+  ok('the recent messages are folded at first, and nothing is fetched', textOf(tree).includes('Messages récents') && byAttr(tree, 'data-kb', 'session-msg-recent-item') === undefined && gets.every((u) => !u.startsWith('/kybernos-session-msg/journal')))
+  byAttr(tree, 'data-act', 'recent').props.onClick()
+  await flush()
+  tree = await rerender()
+  ok('opening asks the readable journal of this chat only', gets.some((u) => u.startsWith('/kybernos-session-msg/journal?readable=1') && u.includes('involving=session-current')), gets.join())
+  const rows = walk(tree).filter((n) => n.props['data-kb'] === 'session-msg-recent-item')
+  ok('each line says which way it went and names the other chat', rows.length === 2 && rows[0].props['data-dir'] === 'received' && textOf(rows[0]).includes('Reçu de « Rangement du dépôt »') && textOf(rows[0]).includes('Instruction') && rows[1].props['data-dir'] === 'sent')
+  ok('a closed chat is named as such, and cut words say so', textOf(rows[1]).includes('Envoyé à « une session fermée »') && textOf(rows[1]).includes('(début du texte)'))
+  journalItems = []
+  T.journalStore.data.clear()
+  tree = await mount(T.RecentJournal, { sessionId: 'session-empty' })
+  byAttr(tree, 'data-act', 'recent').props.onClick()
+  await flush()
+  tree = await rerender()
+  ok('a chat with no message says so in plain words', byAttr(tree, 'data-kb', 'session-msg-recent-empty') !== undefined && textOf(tree).includes('rien envoyé ni reçu'))
 }
 
 ok('apply tolerates a ctx without any seam', (() => { try { plugin.apply({ effect: () => {}, get: () => undefined }); return true } catch (e) { return false } })())

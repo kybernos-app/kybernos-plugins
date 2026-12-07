@@ -35,6 +35,9 @@ Publier, c'est exposer une app à Internet : ce skill est le garde-fou.
 ## Vie de l'app
 
 - Une MAJ de code = re-publier ; la version précédente reste récupérable
-  (retour arrière).
+  (retour arrière). Chaque lancement de l'app sauvegarde d'abord sa mini base
+  (les 5 dernières sont gardées) : le bouton « Revenir à la version d'avant » de
+  la page Webapps remet les données du dernier lancement et garde les données
+  actuelles à part (`undo-…`). Dis-le à la personne avant une mise à jour risquée.
 - Toute suppression se dit : le lien affiche une page explicite, jamais un trou.
 - Une app qui ne se met plus à jour depuis 90 jours reçoit un rappel avant pause.

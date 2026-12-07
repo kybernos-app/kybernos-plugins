@@ -313,28 +313,6 @@ const trialEdge = (trial, target, at) => {
   return next
 }
 
-const TRIAL_SIGNALS = Object.freeze({ 'run-started': 'running', 'run-ended': 'done', 'run-failed': 'failed' })
-
-/**
- * Move the in-flight state on a host signal, without reading events:
- *   { type: 'run-started', at?, sessionId? } | { type: 'run-ended', at? } | { type: 'run-failed', at? }
- * A signal already applied, an edge that does not exist, or a trial this cannot read answers `changed: false`.
- */
-export const advanceTrial = (trial, signal) => {
-  try {
-    const t = trialOf(trial)
-    if (t === null) return { trial: null, changed: false, code: 'illegal-transition' }
-    const s = plain(signal) === true ? signal : {}
-    const target = TRIAL_SIGNALS[s.type]
-    if (target === undefined || TRIAL_TRANSITIONS[t.state].indexOf(target) < 0) return { trial: t, changed: false, code: 'illegal-transition' }
-    const next = trialEdge(t, target, s.at)
-    if (target === 'running' && typeof s.sessionId === 'string' && s.sessionId !== '') next.sessionId = s.sessionId.slice(0, GATE_ID_MAX)
-    return { trial: next, changed: true }
-  } catch (e) {
-    return { trial: null, changed: false, code: 'illegal-transition' }
-  }
-}
-
 // ── KB-AUTOTRIAL-PROOF ────────────────────────────────────────────────────
 // The proof of one run, from the engine's own journal events. `summarizeRun` gives the clock, the counts and the
 // verdict; a second, bounded pass gives what a summary drops: the full tool name (the summary clips it to 40

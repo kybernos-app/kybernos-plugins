@@ -37,13 +37,13 @@ const MAX_VALUE = 4096
 
 const HTTP = {
   bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
-  bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, bad_currency: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
-  json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, damaged: 409, cannot_be_opened: 409,
+  bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, bad_kit: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, bad_currency: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
+  json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, wrong_kit: 409, no_vault: 404, damaged: 409, cannot_be_opened: 409,
   no_chrome: 503, crash_loop: 503, browser_unavailable: 503, chrome_failed: 503, profile_in_use: 409, no_window: 409, nothing_typed: 409, several_password_fields: 409, no_username: 409, bad_url: 400,
   unknown_request: 404, expired: 410, replaced: 409, cancelled: 409, already_used: 409, card_changed: 409, cvv_required: 400, approval_needed: 409, not_approved: 409,
   not_implemented: 501, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
-const FIELD_OF = { bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', bad_currency: 'currency', cvv_required: 'cvv', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
+const FIELD_OF = { bad_kit: 'kit', wrong_kit: 'kit', bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', bad_currency: 'currency', cvv_required: 'cvv', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
 
 class Refusal extends Error {
   constructor (code, message, field) { super(message); this.code = code; this.field = field }
@@ -358,6 +358,14 @@ export function createVaultRoutes ({ seam, guard = writeGuard } = {}) {
     if (!isText(body.passphrase) || body.passphrase.length < 10 || body.passphrase.length > 1024) throw refuse('bad_passphrase', 'The passphrase must be at least 10 characters.', 'passphrase')
     await call('unlock', { passphrase: body.passphrase })
     return { locked: false }
+  })
+
+  // « I have my recovery kit »: the kit is the key itself; Hands checks it against this vault before it writes anything.
+  routes['/kybernos-vault/recover'] = route(['POST'], { body: true }, async ({ body }) => {
+    const kit = isText(body.kit) ? body.kit.replace(/\s+/g, '').toUpperCase() : ''
+    if (!/^KBV1-[A-Z2-7-]{20,120}$/.test(kit)) throw refuse('bad_kit', 'This is not a recovery kit: it starts with KBV1-.')
+    const r = await call('recover', { kit })
+    return { locked: false, entries: Number.isInteger(r?.entries) ? r.entries : null }
   })
 
   routes['/kybernos-vault/lock'] = route(['POST'], { body: true }, async () => {

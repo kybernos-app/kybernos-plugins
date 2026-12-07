@@ -3,6 +3,7 @@
 //   kybernos/livekit.env                          the secrets (chmod 600): LiveKit, Groq, the face provider, the clone provider
 //   kybernos/kybernos-call/settings.json          the user's call settings
 //   kybernos/kybernos-call/clones.json            recordings that were cloned at a provider (ids only, never a key)
+//   kybernos/kybernos-call/faces.json             photo faces made at Anam, one per agent (the face's id, never the photo or a key)
 //
 // A secret goes IN through `writeKeys` and never comes back out: `keysStatus` says "set" or "missing". No DSH here.
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
@@ -14,6 +15,8 @@ import { CHANNELS, MAX_SETUPS, SETUP_ID_RE, applySetup, checkSetup, legacyDefaul
 export const ENV_REL = 'kybernos/livekit.env'
 const SETTINGS_REL = 'kybernos/kybernos-call/settings.json'
 const CLONES_REL = 'kybernos/kybernos-call/clones.json'
+const FACES_REL = 'kybernos/kybernos-call/faces.json'
+const FACE_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // How many calls were started, day by day (local dates), and with which setup: only counts, kept 30 days, for the page's small charts.
 const USAGE_REL = 'kybernos/kybernos-call/usage.json'
 export const USAGE_DAYS = 30
@@ -97,7 +100,9 @@ export const KEY_SPECS = Object.freeze({
   LIVEAVATAR_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' },
   LIVEAVATAR_AVATAR_ID: { re: /^[A-Za-z0-9._-]{1,128}$/, what: 'letters, digits, dots, dashes' },
   LIVEAVATAR_SANDBOX: { re: /^[01]$/, what: '0 or 1' },
-  ELEVENLABS_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' }
+  ELEVENLABS_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' },
+  // The photo face (anam-avatar.mjs): kept with the other call keys so it shows in Settings › AI provider and models › Your keys.
+  ANAM_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' }
 })
 
 const voiceOf = (v) => {
@@ -354,6 +359,31 @@ export function createStore (deps = {}) {
     return had ?? null
   }
 
+  // ── photo faces (Anam), one per agent ─────────────────────────────────────
+  const readFaces = async () => {
+    const saved = await readJson(FACES_REL, {})
+    const out = {}
+    for (const [agent, e] of Object.entries((saved !== null && typeof saved === 'object') ? saved : {})) {
+      if (/^[A-Za-z0-9._:-]{1,64}$/.test(agent) && e !== null && typeof e === 'object' && e.provider === 'anam' && str(e.avatarId) !== null && FACE_ID_RE.test(e.avatarId)) {
+        out[agent] = { provider: 'anam', avatarId: e.avatarId, name: str(e.name) ?? '', createdAt: str(e.createdAt) ?? '' }
+      }
+    }
+    return out
+  }
+  const setFace = async (agent, entry) => {
+    const faces = await readFaces()
+    faces[agent] = { provider: 'anam', avatarId: entry.avatarId, name: entry.name ?? '', createdAt: now() }
+    await writeAtomic(FACES_REL, JSON.stringify(faces, null, 2) + '\n', 0o600)
+    return faces[agent]
+  }
+  const deleteFace = async (agent) => {
+    const faces = await readFaces()
+    const had = faces[agent]
+    delete faces[agent]
+    await writeAtomic(FACES_REL, JSON.stringify(faces, null, 2) + '\n', 0o600)
+    return had ?? null
+  }
+
   // ── usage ────────────────────────────────────────────────────────────────
   const today = deps.today ?? (() => new Date())
   /** `{ days: { 'YYYY-MM-DD': { calls, setups: { <setup id>: n } } } }`, the last USAGE_DAYS days only; anything malformed is dropped. */
@@ -384,5 +414,5 @@ export function createStore (deps = {}) {
     } catch (e) { return false }
   }
 
-  return { checkSettings, readSettings, writeSettings, readKeys, keysStatus, writeKeys, readClones, setClone, deleteClone, readUsage, recordCall, envPath: () => pathOf(ENV_REL), exists: async () => existsSync(await pathOf(ENV_REL)) }
+  return { checkSettings, readSettings, writeSettings, readKeys, keysStatus, writeKeys, readClones, setClone, deleteClone, readFaces, setFace, deleteFace, readUsage, recordCall, envPath: () => pathOf(ENV_REL), exists: async () => existsSync(await pathOf(ENV_REL)) }
 }

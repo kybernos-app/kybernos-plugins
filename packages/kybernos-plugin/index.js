@@ -415,21 +415,12 @@ const kbNextCronAfter = (cronExpr, afterMs, tz) => {
   return null
 }
 // Does this cron fire at all? ('0 0 31 2 *' never does; it must be refused, not stored as asleep.)
-const kbCronCanFire = (cronExpr) => kbNextCronAfter(cronExpr, Date.UTC(2024, 0, 1), 'UTC') !== null
+// One implementation, in the gate module (the copy that lived here gave the same answer on 4,014 expressions).
+const kbCronCanFire = (cronExpr) => kbGateMod.gateCronCanFire(cronExpr)
 // The shortest gap, in minutes, between two runs of a cron (Infinity when a run is always alone). Every run of an automation
 // starts a real model session, so a schedule below KB_FREQUENT_MINUTES needs the person's confirmation (A5-24).
 const KB_FREQUENT_MINUTES = 5
-const kbCronGapMinutes = (cronExpr) => {
-  const f = kbParseCron(cronExpr)
-  if (f === null) return Infinity
-  const slots = []
-  for (const h of Array.from(f.hour).sort((a, b) => a - b)) { for (const m of Array.from(f.minute).sort((a, b) => a - b)) slots.push(h * 60 + m) }
-  let gap = Infinity
-  for (let i = 1; i < slots.length; i += 1) gap = Math.min(gap, slots[i] - slots[i - 1])
-  // Across midnight, only when the next day fires as well (every day of every month).
-  if (slots.length > 0 && f.dom.size === 31 && f.dow.size === 7 && f.mon.size === 12) gap = Math.min(gap, slots[0] + 1440 - slots[slots.length - 1])
-  return gap
-}
+const kbCronGapMinutes = (cronExpr) => { const g = kbGateMod.gateCronGapMinutes(cronExpr); return g === null ? Infinity : g }
 // The refusal of a request that would run more often than every 5 minutes and that the person has not confirmed
 // (`confirmFrequent: true` in the request, which the sanitizer does not store). `previous` is the stored task of an
 // update: a cron it already had is not asked again (renaming an every-minute automation is not a new decision).
@@ -3964,7 +3955,19 @@ function boot(ctx) {
         // One read of the gate store per list, never one per task. The projection is the same bounded one the gate
         // actions answer, and a damaged file never fails the list: every `gate` is null and `gateStore` says why.
         const gate = await kbGateRead()
-        return Object.assign({ ok: true }, kbGateAttach(tasks, gate.ok === true ? gate.records : [], gate.ok !== true))
+        const listed = kbGateAttach(tasks, gate.ok === true ? gate.records : [], gate.ok !== true)
+        // The counts of a card's badge come from the gate module's own severity table (gateSummary), over every stored
+        // finding, not the bounded list the page draws: the page never decides what a code weighs.
+        const summarize = kbGateFn('gateSummary')
+        if (typeof summarize === 'function') {
+          for (const t of listed.tasks) {
+            if (t === null || typeof t !== 'object' || t.gate === null || typeof t.gate !== 'object') continue
+            const raw = gate.ok === true ? gate.records.find((r) => r !== null && typeof r === 'object' && r.automationId === t.id) : null
+            const all = raw !== null && raw !== undefined && raw.staticChecks !== null && typeof raw.staticChecks === 'object' ? raw.staticChecks.findings : t.gate.staticChecks !== null ? t.gate.staticChecks.findings : []
+            try { t.gate.summary = summarize(all) } catch (e) { /* no counts: the card draws none */ }
+          }
+        }
+        return Object.assign({ ok: true }, listed)
       }
       if (action === 'create') {
         const clean = kbSanitizeTaskInput(body.task)
@@ -12018,6 +12021,8 @@ function boot(ctx) {
         '/kybernos-technique/vendor/three.module.min.js': ['technique/vendor/three.module.min.js', 'text/javascript; charset=utf-8'],
         // The Agent Team sheet's stylesheet, kept out of client.js for the same reason (and its 4 MB cap).
         '/kybernos-technique/agent-team-sheet.css': ['agent-team-sheet.css', 'text/css; charset=utf-8'],
+        // The composer's model seat stylesheet, out of client.js for the same 4 MB cap.
+        '/kybernos-technique/model-seat.css': ['model-seat.css', 'text/css; charset=utf-8'],
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {

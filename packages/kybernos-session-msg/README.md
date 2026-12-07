@@ -15,6 +15,7 @@ The design is mockup v5 (`docs/handoff/session-msg/maquette-v5`, not committed: 
 | Prefilled by the agent | tool `session_msg_propose` → the form opens by itself | The agent chooses kind, text and destination; it **never sends**. The page picks the proposal up (a light local poll) and opens the form with it. Nothing leaves without the person's click, with the full text in front of them. |
 | Header entry | the « Chat tools » menu of the chat header (`window.__KB_CHAT_TOOLS__`, kybernos-plugin; first entry), else its own button in `conversation.session.header.actions` | « Send to a session… » opens the same form, empty. The header component stays mounted without a button as the target of a received card's Reply. |
 | Sent trail | same slot, before the form | One summary per message sent from this chat (the last three): the kind and target (« Instruction → Recette »), the first lines of what was written, and **Sent → Received → Answer**. Read back from the host's journal, so it survives a reload and a DSH restart. « See the answer » opens the target chat, where the answer lives. |
+| Recent messages | under the form | « Recent messages » unfolds the last eight lines of the journal this chat sent or received: which way, the other chat by name (a chat titled by the marker is named after the words it received, a closed one says so), the kind, the time and the kept words (200 characters at most). Nothing is fetched until it is opened. |
 | Received card | user-text rule `kb-msg` + `conversation.user.text.node` | « Instruction from “X” » or « Message from “X” », the text visible (nothing behind a click), what it means for the agent (« an instruction to carry out, with this session's own permissions » / « information, nothing to run on its own »), the written receipt (« Instruction received »), Reply and Open the session. The host's framing line is not repeated. A message without the marker is untouched; a marker without `kind` (older builds) is a message. A one-line preview is used where the engine renders user text in an ellipsis row. |
 
 If a slot is missing in a build, that surface never renders and nothing else breaks.
@@ -29,6 +30,7 @@ GET  /kybernos-session-msg/status?from=<id>     the sends of one chat, each with
 GET  /kybernos-session-msg/proposal?sessionId=  the agent's pending proposal, or null
 POST /kybernos-session-msg/proposal/clear       { sessionId, id }
 GET  /kybernos-session-msg/journal?tail=N       the last N journal lines (metadata only)
+     …&readable=1[&involving=<sessionId>]      the same lines named for a person, newest first (readableJournal)
 tool session_msg_propose                        { kind, text, destination }  → stores a proposal, sends nothing
 ```
 
