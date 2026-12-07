@@ -111,7 +111,7 @@ All under `/kybernos-skills/`, JSON; refusals come back as HTTP 200 `{ok:false, 
 ## DSH seams, network
 
 - Host: `ctx.inject(['webServer', 'skills'])`, so DSH's skill registry (`ctx.get('skills')`: `snapshot`, `invalidateCache`) is a
-  hard dependency; optional `agents.roots()` and `agentPresets` (`standingKeyFor`, `serviceFor(agent,'skills')`) pick the right
+  hard dependency; optional `agents.roots()` and `agentPresets` (`acquireScope`, older `standingKeyFor`, `serviceFor(agent,'skills')`) pick the right
   project view. Not verified on the oldest DSH of `dsh-compat.json`. Client: slot `main.kybernos-skills`, services `slots` and
   `locale`; no `ctx.remote` use. `package.json` injects seven DSH client services, only those two are used.
 - Network, fixed hosts, no caller URL followed (`api.deepinfra.com` and `temp.bria.ai` are used only to make a missing picture, `docs/dev/learned-skills.md`): `https://codeload.github.com` (install; `source` must match `owner/repo`),

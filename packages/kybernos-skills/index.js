@@ -318,13 +318,33 @@ const vueAgent = (live, cfg) => {
 }
 
 // The MOUNT KEY of the default preset: it carries the skills provider without activating any
-// agent. This is what DSH itself does for a cold session.
+// agent. This is what DSH itself does for a cold session (its skill catalog Remote). DSH 0.2.2 and later
+// expose it as a LEASE, `acquireScope(id)` → `{ key, [Symbol.asyncDispose] }`, to dispose once the read is
+// done; `standingKeyFor` (older engines) returned the bare key. With neither, the registry only reads its
+// global layer, which carries no provider: the list is EMPTY whenever no agent is alive (a fresh instance,
+// the development install). Returns `{ key, release }`; `release` never throws.
+const NO_RELEASE = async () => {}
 const cleDeMontage = async (ctx) => {
   const presets = ctx.get('agentPresets')
-  if (presets !== undefined && typeof presets.standingKeyFor === 'function') {
-    try { return await presets.standingKeyFor(undefined) } catch (e) { /* no mountable preset */ }
+  if (presets !== undefined && typeof presets.acquireScope === 'function') {
+    try {
+      const lease = await presets.acquireScope(undefined)
+      if (lease !== null && typeof lease === 'object' && lease.key !== undefined) {
+        const dispose = lease[Symbol.asyncDispose]
+        let done = false
+        const release = async () => {
+          if (done === true || typeof dispose !== 'function') return
+          done = true
+          try { await dispose.call(lease) } catch (e) { /* the lease is the engine's: nothing more to do */ }
+        }
+        return { key: lease.key, release }
+      }
+    } catch (e) { /* no mountable preset: try the older seam */ }
   }
-  return undefined
+  if (presets !== undefined && typeof presets.standingKeyFor === 'function') {
+    try { return { key: await presets.standingKeyFor(undefined), release: NO_RELEASE } } catch (e) { /* no mountable preset */ }
+  }
+  return { key: undefined, release: NO_RELEASE }
 }
 
 // The cwd of an IDLE session. The displayed session is not always live (tab opened
@@ -393,13 +413,17 @@ const scopeOf = async (ctx, cfg, wanted) => {
   //    session, and its own project skills never showed up.
   if (typeof wanted === 'string' && wanted !== '') {
     const cwdSession = await cwdDeSession(cfg, wanted)
-    if (cwdSession !== null) return { scope: await cleDeMontage(ctx), live: undefined, cwd: cwdSession }
+    if (cwdSession !== null) {
+      const mount = await cleDeMontage(ctx)
+      return { scope: mount.key, live: undefined, cwd: cwdSession, release: mount.release }
+    }
   }
   // 3. No session (or unknown session): the last live agent, original behavior.
   const dernier = dernierAgent(ctx)
   if (dernier !== undefined) return vueAgent(dernier, cfg)
   // 4. Nothing at all: the preset's mount key, and the host's directory.
-  return { scope: await cleDeMontage(ctx), live: undefined, cwd: cfg.cwd }
+  const mount = await cleDeMontage(ctx)
+  return { scope: mount.key, live: undefined, cwd: cfg.cwd, release: mount.release }
 }
 
 // The registry instance to query. With a live agent, DSH mounts the registry of the preset that carries
@@ -450,7 +474,12 @@ const catalogueOf = async (ctx, config, sessionId) => {
   //    carries no provider, and returns an empty list — see `scopeOf`.
   const view = await scopeOf(ctx, cfg, sessionId)
   const registry = registryOf(ctx, view)
-  const snapshot = registry === null ? { skills: [], complete: false } : await registry.snapshot({ cwd: view.cwd, scope: view.scope })
+  let snapshot
+  try {
+    snapshot = registry === null ? { skills: [], complete: false } : await registry.snapshot({ cwd: view.cwd, scope: view.scope })
+  } finally {
+    if (typeof view.release === 'function') await view.release()
+  }
   const skills = []
   for (const entry of snapshot.skills) {
     if (typeof entry.path !== 'string') continue
@@ -1920,6 +1949,7 @@ const mountWebRoutes = (ctx, webServerSvc) => {
     // seven skills could not be diagnosed anywhere: `scope` says here, in one line, whether the scope was
     // found and which instance answers. Without it a restart was needed to find out.
     const view = await scopeOf(ctx, cfg, queryParam(req, 'sessionId'))
+    if (typeof view.release === 'function') await view.release()
     return {
       ok: true,
       roots,

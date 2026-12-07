@@ -307,6 +307,18 @@ console.log('a chat on the phone model')
   const m = await run('standard')
   ok('the host half is not there (404): nothing is selected and nothing is drawn', selectCalls.length === 0 && m.tree === null)
   m.unmount()
+  // A chat open on a computer (host half inert): the 8 s reread must not ask a route that is not there, again and again (repeated 404s in the console, 2026-12-07).
+  const realInterval = globalThis.setInterval
+  const ticks = []
+  globalThis.setInterval = (fn) => { ticks.push(fn); return 0 }
+  win.lastFetch = null
+  try {
+    const m3 = await run('standard')
+    for (const fn of ticks) fn()
+    await tick(); await tick()
+    ok('after a 404 an open chat neither asks at mount nor every 8 s', ticks.length >= 1 && win.lastFetch === null, 'ticks ' + ticks.length + ', asked ' + win.lastFetch)
+    m3.unmount()
+  } finally { globalThis.setInterval = realInterval }
   hostStatus = 200
   await events.get('doc:visibilitychange')()
   await tick(); await tick()

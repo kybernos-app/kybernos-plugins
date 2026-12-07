@@ -154,13 +154,16 @@ window.__ModuleLoader__.load({
       const RECHECK = { maxMs: 30000, stepMs: 1500, recordMs: 4000 }
 
       // ── what the page knows ─────────────────────────────────────────────────────────────────────────────────────
-      const store = { available: false, installed: false, tools: false, modelId: '', preset: undefined, app: null, subs: new Set(), flows: new Map() }
+      const store = { hostAbsent: false, available: false, installed: false, tools: false, modelId: '', preset: undefined, app: null, subs: new Set(), flows: new Map() }
       // What a live check reads (`window.__KB_PHONE_MODEL__`, read-only): what the page knows and what the last chat it drew saw. Nothing here is a key, an address or a path.
       const probe = { seen: null, decided: null, auto: null }
       const notify = () => { for (const f of Array.from(store.subs)) { try { f() } catch (e) { /* a listener died */ } } }
       const readHost = async () => {
         try {
           const res = await fetch('/phone-model/state', { cache: 'no-store', credentials: 'same-origin' })
+          // 404: the host half is inert on this engine (a computer, not a phone). The 8 s reread of an open chat then stops asking (it filled the console
+          // with 404s on every desktop); a page load, a page shown again or the app's own message still ask, so a host that comes back is seen.
+          store.hostAbsent = res.status === 404
           if (res.status !== 200) { store.available = false; store.tools = false; store.modelId = ''; store.preset = undefined; return notify() }
           const body = await res.json()
           store.available = body !== null && typeof body === 'object' && body.available === true
@@ -336,8 +339,8 @@ window.__ModuleLoader__.load({
         // The words on the line (the mode and, for chat only, why) come from what the host said LAST: read it again while the line is on screen, not only at page load (before the
         // host's first poll of the app the model looked like one without tools, and the line said « the app does not report tools » on a phone whose app does).
         React.useEffect(() => {
-          readHost()
-          const t = setInterval(readHost, HOST_REREAD_MS)
+          if (store.hostAbsent !== true) readHost()
+          const t = setInterval(() => { if (store.hostAbsent !== true) readHost() }, HOST_REREAD_MS)
           return () => clearInterval(t)
         }, [])
         // A chat opened by a flow (« Create » in Automations, a skill, a team) is an agent chat that expects tools: the small model cannot do it and would only SAY it does. The chat
