@@ -2563,6 +2563,8 @@ body { font-size: 15px; overflow: hidden; }
     else if (isBizPage(ui.page)) view.innerHTML = ui.recordType === 'biz' ? renderBizRecord(bizKey(ui.page), ui.recordId) : renderBizView(bizKey(ui.page));
     paintThemeToggles();
     fitTiles();
+    const tabOn = document.querySelector('.bv-tab.active');
+    if (tabOn && tabOn.parentElement && tabOn.parentElement.scrollWidth > tabOn.parentElement.clientWidth) tabOn.parentElement.scrollLeft = Math.max(0, tabOn.offsetLeft - 24);
   }
 
   // Larger text: when a tile label no longer fits, switch the dashboard to two columns (nothing is cut, nothing overflows).
