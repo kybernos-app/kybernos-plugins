@@ -1,7 +1,7 @@
 {
   "name": "@local/kybernos-free-llms",
   "version": "1.0.0",
-  "description": "Free LLMs panel and local gateway: lists OpenCode Zen's free models (no account), wires them into DSH through a request-contract gateway.",
+  "description": "Free LLMs panel: Kybernos Cloud's free models; the host only retires the old OpenCode free route once.",
   "license": "Apache-2.0",
   "private": true,
   "type": "module",

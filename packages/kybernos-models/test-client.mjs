@@ -564,6 +564,8 @@ console.log('\n── Free with your own key (KB_FREE_KEYS) ──')
   const list = [{ id: 'a:free', free: true }, { id: 'b' }, { id: 'glm-4-flash' }, null, { id: 'c', free: true }]
   ok('the « flag » rule keeps what the listing marks free, in order', fk.kbFreePick('flag', list).map((c) => c.id).join() === 'a:free,c')
   ok('the « all » rule keeps every listed model, a RegExp the ids it matches', fk.kbFreePick('all', list).length === 4 && fk.kbFreePick(/flash/, list).map((c) => c.id).join() === 'glm-4-flash')
+  ok('a « models/<id> » listing is called by the bare id; audio and live models are not chat models',
+    fk.kbFreePick(/^gemini-.*flash|^gemma-/i, [{ id: 'models/gemini-2.5-flash' }, { id: 'models/gemini-2.5-flash-native-audio' }, { id: 'models/gemini-2.5-pro' }, { id: 'models/gemma-3-27b-it' }]).map((c) => c.id).join() === 'gemini-2.5-flash,gemma-3-27b-it')
   ok('at most 40 free models by default', fk.kbFreePick('all', Array.from({ length: 90 }, (_, i) => ({ id: 'm' + i }))).length === 40)
   ok('the route keeps its own rows first, a free model it already has is not doubled',
     fk.kbFreeRows([{ id: 'mine' }, { id: 'a:free', name: 'kept' }], [{ id: 'a:free' }, { id: 'c' }]).map((r) => r.id + (r.name || '')).join() === 'mine,a:freekept,c')
@@ -957,7 +959,7 @@ console.log('\n── why a model is not answering, and the first view (V-29, V-
   const al = (cle, cause, code = '') => ({ cle, route: cle.slice(0, cle.indexOf('/')), cause, code })
   ok('a key problem says what it is for a Kybernos Cloud model, a free model and any other', kbHealthWhy(al('kybernos/x', 'key')) === 'kb.health.why.cloud' && kbHealthWhy(al('openrouter/a:free', 'key'), true) === 'kb.health.why.free' && kbHealthWhy(al('groq/a', 'key'), false) === 'kb.health.why.key')
   ok('every other cause has its own sentence', ['gone', 'refused', 'text', 'silent', 'other'].every((c) => kbHealthWhy(al('groq/a', c)) === 'kb.health.why.' + c))
-  ok('a model is free when it comes from the Free LLMs route, says so in its id, or sits with a provider that gives a free quota', kbHealthFree('opencode-free', 'big-pickle', []) === true && kbHealthFree('openrouter', 'x/y:free', []) === true && kbHealthFree('p', 'model-free', []) === true && kbHealthFree('nvidia', 'nv', ['nvidia', 'openrouter']) === true && kbHealthFree('groq', 'llama', ['nvidia']) === false)
+  ok('a model is free when it says so in its id or sits with a provider that gives a free quota (the old OpenCode route is gone, 2026-12-07)', kbHealthFree('opencode-free', 'big-pickle', []) === false && kbHealthFree('openrouter', 'x/y:free', []) === true && kbHealthFree('p', 'model-free', []) === true && kbHealthFree('nvidia', 'nv', ['nvidia', 'openrouter']) === true && kbHealthFree('groq', 'llama', ['nvidia']) === false)
   const view = kbHealthView({ alertes: [{ cle: 'groq/a', cause: 'key', code: 'AUTH' }, { cle: 'groq/b', cause: 'gone', code: 'x'.repeat(100) }, { cle: 'groq/c', cause: 'silent' }], total: 9 })
   ok('the failure code rides along (a tooltip), capped, and is empty when the bus has none', view.alertes[0].code === 'AUTH' && view.alertes[1].code.length === 40 && view.alertes[2].code === '')
   ok('the failing models are indexed by route/id', Object.keys(kbHealthIndex(view)).join() === 'groq/a,groq/b,groq/c' && kbHealthIndex(view)['groq/a'].cause === 'key' && Object.keys(kbHealthIndex(null)).length === 0)

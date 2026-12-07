@@ -13,8 +13,6 @@ export const EXCEPTIONS = [
   // ── a caller that is not a browser ─────────────────────────────────────────────────────────────────────────────
   { bundle: 'kybernos-auto', paths: ['/kybernos-auto/report', '/kybernos-auto/router'], methods: ['POST'],
     reason: 'cli/auto-router.mjs, which the agent runs, posts here: it sends no Origin and has no session. A foreign page is refused (docs/dev/route-origin-rule.md).' },
-  { bundle: 'kybernos-free-llms', path: '/free-llms/v1/chat/completions', methods: ['POST'],
-    reason: 'The gateway DSH\'s engine calls: no Origin, no cookie, no browser header. It refuses what a browser marks as another site (test-gateway-origin.mjs); the Settings page\'s own routes are under the rule.' },
   { bundle: 'kybernos-hub', path: '/kybernos-hub/beacon', methods: ['POST'],
     reason: 'The boot crash detector: it must keep working when the session cannot be judged, and a forged verdict only shows a « safe mode is recommended » banner (safe mode itself is only turned on by the person, with the lifecycle robot).' },
   { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/turn', '/kybernos-cloud/turn/answer', '/kybernos-cloud/turn/continue', '/kybernos-cloud/turn/journal', '/kybernos-cloud/turn/stop'], methods: ['POST'],
@@ -31,8 +29,6 @@ export const EXCEPTIONS = [
   // ── routes that answer every method alike and only read (the audit lists them apart as reads) ───────────────────
   { bundle: 'kybernos-auto', paths: ['/kybernos-auto/state', '/kybernos-auto/models'],
     reason: 'Reads that answer every method alike (the handler does not look at the method); nothing is written behind them. Documented in docs/dev/route-origin-rule.md.' },
-  { bundle: 'kybernos-free-llms', paths: ['/free-llms/status', '/free-llms/health', '/free-llms/v1/models'],
-    reason: 'The gateway\'s reads (the panel\'s state, the live probe, the model list); they answer every method alike and are called by the engine and the panel. They refuse what a browser marks as another site (test-gateway-origin.mjs).' },
   { bundle: 'kybernos-miniapps', path: '/kybernos-miniapps/list',
     reason: 'The list of installed native apps: a read that answers every method alike. Its install and uninstall siblings are under the rule.' },
   { bundle: 'kybernos-webapp-creator', paths: ['/kybernos-webapp-creator/state', '/kybernos-webapp-creator/logs'],

@@ -39,7 +39,7 @@ console.log('the copies')
 const packages = join(REPO, 'packages')
 const copies = readdirSync(packages).filter((p) => existsSync(join(packages, p, 'route-auth.mjs'))).sort()
 const reference = readFileSync(join(packages, 'kybernos-plugin', 'route-auth.mjs'), 'utf8')
-check('every route-auth.mjs is identical (' + copies.join(', ') + ')', copies.length >= 7 && copies.every((p) => readFileSync(join(packages, p, 'route-auth.mjs'), 'utf8') === reference))
+check('every route-auth.mjs is identical (' + copies.join(', ') + ')', copies.length >= 6 && copies.every((p) => readFileSync(join(packages, p, 'route-auth.mjs'), 'utf8') === reference))
 const importers = copies.filter((p) => readdirSync(join(packages, p)).some((f) => /\.(js|mjs)$/.test(f) && readFileSync(join(packages, p, f), 'utf8').includes("from './route-auth.mjs'")))
 check('every copy is imported by its bundle (no copy left behind)', importers.length === copies.length, copies.filter((p) => !importers.includes(p)).join(', '))
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env node
-// Checks the signed-session rule of the eight bundles of fix 7 (hub, workers, servers, skills, search, websearch, free-llms, sessions; recette 2026-10-25) against a REAL DSH GUI.
+// Checks the signed-session rule of the eight bundles of fix 7 (hub, workers, servers, skills, search, websearch, sessions; recette 2026-10-25; free-llms lost its routes 2026-12-07) against a REAL DSH GUI.
 //
 //   source scripts/sandbox/env.sh && node scripts/check-bundle-guards-live.mjs [--shots <dir>]
 //
-// Part 1, every write route of the eight bundles (65): from this script, a local program, which is what the rule is about
+// Part 1, every write route of these bundles (62): from this script, a local program, which is what the rule is about
 //   - no header at all                                   -> 403
 //   - a foreign Origin, even with DSH's real cookie       -> 403
 //   - the right Origin and no cookie                      -> 401
@@ -71,7 +71,6 @@ const ROUTES = [
   ...SKILLS.map((s) => ['/kybernos-skills/' + s, {}, s === 'scout/run' || s === 'learned/stop' ? false : undefined]),
   ['/kybernos-search/query', { q: 'zz-guard-live' }], ['/kybernos-search/start', {}], ['/kybernos-search/reindex', {}],
   ['/kybernos-websearch/key', { ref: 'HOME', value: 'aaaaaaaaaaaaaaa' }], ['/kybernos-websearch/settings', {}], ['/kybernos-websearch/test', { id: 'no-such-engine' }], ['/kybernos-websearch/seam', {}, false],
-  ['/free-llms/enable', {}], ['/free-llms/disable', {}], ['/free-llms/auto-enable', { hasOwnModel: true }],
   ...SESSIONS.map((s) => ['/kybernos-sessions/' + s, {}]),
 ]
 
@@ -88,7 +87,7 @@ const fromPage = async (path, body) => {
 }
 
 // The browser's own requests: method and URL when they leave, status when they come back, and the headers Chrome really puts on the wire.
-const OURS = /\/(kybernos-hub|kybernos-workers|kybernos-servers|kybernos-skills|kybernos-search|kybernos-websearch|free-llms|kybernos-sessions)\//
+const OURS = /\/(kybernos-hub|kybernos-workers|kybernos-servers|kybernos-skills|kybernos-search|kybernos-websearch|kybernos-sessions)\//
 const methodOf = new Map()
 const urlOf = new Map()
 const wire = new Map()

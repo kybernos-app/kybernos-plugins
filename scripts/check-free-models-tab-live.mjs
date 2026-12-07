@@ -44,7 +44,7 @@ try {
   // The Kybernos Cloud free models (Vercel at $0, 2026-12-07): listed when the instance is signed in to a server that has them.
   await sleep(2500)
   const cloud = await val(`(() => { const c = document.querySelector('[data-kfl="cloud"]'); if (!c) return null; return { rows: Array.from(c.querySelectorAll('[data-kfl="cloud-mod"]')).map((r) => r.innerText.trim().split('\\n')[0]), signin: !!c.querySelector('[data-kfl="cloud-signin"]'), statement: !!c.querySelector('[data-kfl="cloud-statement"]'), useOff: Array.from(c.querySelectorAll('[data-kfl="cloud-use"]')).every((b) => b.disabled) } })()`)
-  check('the Kybernos Cloud section is drawn above OpenCode', cloud !== null, cloud)
+  check('the Kybernos Cloud section is drawn', cloud !== null, cloud)
   if (cloud !== null && cloud.signin !== true) {
     check('it lists the free models of the server', Array.isArray(cloud.rows) && cloud.rows.length > 0, cloud)
     check('« Use » stays off until « I understand » is ticked', cloud.useOff === true, cloud)

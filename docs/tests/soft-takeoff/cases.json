@@ -636,9 +636,9 @@
       "wave": "W2",
       "prio": "P1",
       "area": "free models",
-      "title": "Free LLMs page with the free tier locked: it says so in one sentence, draws no green dot, keeps Connect off",
+      "title": "Free models tab: Kybernos Cloud's free models and the « Free with your own key » cards (the OpenCode gateway was removed 2026-12-07)",
       "runner": "script",
-      "cmd": "source scripts/sandbox/env.sh && node scripts/check-free-llms-live.mjs",
+      "cmd": "source scripts/sandbox/env.sh && node scripts/check-free-models-tab-live.mjs && node scripts/check-free-keys-live.mjs",
       "env": "sandbox",
       "personas": [
         "A"
