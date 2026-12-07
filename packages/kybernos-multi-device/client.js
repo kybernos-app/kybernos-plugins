@@ -222,9 +222,11 @@ window.__ModuleLoader__.load({
         if (found === undefined) { if (tries < 120) setTimeout(() => applyMeta(path, meta, tries + 1), 500); return }
         const id = found.workspaceId
         try { if (meta.title !== '' && meta.title !== found.title && wsRef !== null && typeof wsRef.rename === 'function') wsRef.rename(id, meta.title) } catch (e) { /* the name stays the folder's */ }
-        // The project page is already open: once saved, it is told to read its settings again.
-        if (meta.title !== '' || meta.desc !== '') postJson('/kybernos/workspace-ui-save', { workspaceId: id, name: meta.title, desc: meta.desc }).then(() => { try { window.dispatchEvent(new CustomEvent('kybernos:workspace-ui', { detail: { workspaceId: id } })) } catch (e) { /* no window */ } })
-        if (meta.folders.length > 0) saveContext(id, meta.folders)
+        // The project page is already open: once both are saved, it is told to read its settings and its context again.
+        const ui = meta.title !== '' || meta.desc !== '' ? postJson('/kybernos/workspace-ui-save', { workspaceId: id, name: meta.title, desc: meta.desc }) : null
+        const folders = meta.folders.length > 0 ? saveContext(id, meta.folders) : null
+        const told = () => { try { window.dispatchEvent(new CustomEvent('kybernos:workspace-ui', { detail: { workspaceId: id } })) } catch (e) { /* no window */ } }
+        if (ui !== null || folders !== null) Promise.all([ui, folders].map((x) => (x === null ? null : Promise.resolve(x).catch(() => null)))).then(told)
       }
 
       // ── the dialog ───────────────────────────────────────────────────────────────────────────────────────
@@ -364,8 +366,12 @@ window.__ModuleLoader__.load({
         React.useEffect(() => { let alive = true; loadStatus().then((x) => { if (alive) setSt(x) }); return () => { alive = false } }, [])
         React.useEffect(() => {
           let alive = true
-          if (typeof id === 'string' && id !== '') loadContext(id).then((j) => { if (alive && j && j.ok === true) setData(j) })
-          return () => { alive = false }
+          const read = () => { if (typeof id === 'string' && id !== '') loadContext(id).then((j) => { if (alive && j && j.ok === true) setData(j) }) }
+          read()
+          // A new workspace's folders are saved after this page has opened: the dialog says so, the list is read again.
+          const again = (e) => { if (e && e.detail && e.detail.workspaceId === id) read() }
+          try { window.addEventListener('kybernos:workspace-ui', again) } catch (e) { /* no window */ }
+          return () => { alive = false; try { window.removeEventListener('kybernos:workspace-ui', again) } catch (e) { /* gone */ } }
         }, [id])
         const own = data !== null ? data.own : props.path
         const ownPrivate = typeof own === 'string' && isPrivate(own, st)

@@ -110,7 +110,13 @@ try {
   await poll(() => exists('[data-kb="kybernos-multi-device-dialog"]'), 6000)
   await setValue('[data-kb="kybernos-multi-device-name"]', name)
   await setArea('[data-kb="kybernos-multi-device-goal"]', goal)
-  await sleep(200)
+  // The folder picker is native: the page's picker is stood in for, the dialog's own « + » is pressed.
+  const extra = join(home, 'ctx-' + stamp)
+  mkdirSync(extra, { recursive: true })
+  await val(`(() => { globalThis.__DSH_DIRECTORY_PICKER__ = { pick: () => Promise.resolve(${JSON.stringify(extra)}) }; return true })()`)
+  await click('[data-kb="kybernos-multi-device-context"] [data-act="add-folder"]')
+  await sleep(300)
+  check('the « + » of the dialog adds the folder, as the default', /Default|Par défaut/.test((await text('[data-kb="kybernos-multi-device-ctx-row"]')) || ''))
   await shot('02b-dialog-filled')
   check('a good name enables the button', (await val(`document.querySelector('[data-act="confirm"]').disabled`)) === false)
   await click('[data-act="confirm"]')
@@ -120,6 +126,8 @@ try {
   const cardText = (await text('[data-kb="kybernos-multi-device-folder"]')) || ''
   check('with no folder chosen, the context shows Kaby\'s own private folder', /Dossier de Kaby|Kaby’s folder/.test(cardText) && cardText.includes('Documents/Kybernos/' + name), cardText.slice(0, 200))
   check('the folder exists on disk', existsSync(join(root, name)))
+  const shownAtOnce = await poll(async () => ((await val(`document.querySelectorAll('[data-kb="kybernos-multi-device-ctx-folder"]').length`)) === 1), 6000)
+  check('the folder chosen in the dialog shows in Context without a reload', shownAtOnce === true)
   const goalShown = await poll(() => val(`Array.from(document.querySelectorAll('textarea,input')).some((e) => e.value === ${JSON.stringify(goal)})`), 8000)
   check('the goal typed in the dialog is the description of the workspace', goalShown === true)
   check('Details carries no icon grid any more (the tile beside the title opens the picker)', (await exists('[data-kb="project-look"]')) === true)
@@ -128,8 +136,6 @@ try {
   // The folder picker is native (not reachable headless): the list is written through the same route the « + » saves to.
   const wsId = await val(`(() => { const e = performance.getEntriesByType('resource').map((x) => x.name).filter((n) => n.includes('/kybernos/workspace-context?workspaceId=')).pop(); return e ? decodeURIComponent(e.split('workspaceId=')[1]) : null })()`)
   check('the Details tab asked for the context of its workspace', typeof wsId === 'string' && wsId !== '', wsId)
-  const extra = join(home, 'ctx-' + stamp)
-  mkdirSync(extra, { recursive: true })
   const gone = join(home, 'gone-' + stamp)
   const saved = await api('/kybernos/workspace-context', { workspaceId: wsId, folders: [extra, gone] })
   check('two folders are saved to the context (one of them missing)', saved.status === 200 && saved.body && saved.body.ok === true && saved.body.folders.length === 2, saved)
