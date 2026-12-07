@@ -1409,6 +1409,15 @@ window.__ModuleLoader__.load({
         .kbtb-sh{margin:0;font-size:15px;font-weight:650}
         .kbtb-sub{margin:0;max-width:640px;color:var(--dsw-alias-label-secondary);font-size:13px}
         .kbtb-relations{display:flex;flex-direction:column;gap:10px}
+        .kbtb-mods{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr));gap:10px}
+        .kbtb-mod{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1)}
+        .kbtb-mod.off{opacity:.72}
+        .kbtb-modtop{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px}
+        .kbtb-modname{display:flex;align-items:center;gap:8px;min-width:0}
+        .kbtb-modtop>:last-child:not(:first-child){margin-inline-start:auto;flex:none}
+        .kbtb-modname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .kbtb-modsrc{flex:none;padding:1px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary);font-size:11px}
+        .kbtb-modline{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px;overflow-wrap:anywhere}
 
         .kbtb-mi2{display:flex;align-items:center;gap:10px;width:100%;min-height:34px;padding:0 10px;border:none;border-radius:9px;background:transparent;color:var(--dsw-alias-label-primary);font-size:13px;cursor:pointer;text-align:start}
         .kbtb-mi2:hover{background:var(--dsw-alias-bg-layer-2)}
@@ -1562,6 +1571,9 @@ window.__ModuleLoader__.load({
 
       /** The tab after the tables: how they connect. Not a table's key (those are words), so it cannot clash with one. */
       const REL_TAB = '@relations'
+      /** The Modules tab of the business base (« Mon entreprise »): its parts, turned on and off by the person. */
+      const MOD_TAB = '@modules'
+      const modulesOf = (db) => (db !== null && db !== undefined && Array.isArray(db.modules) ? db.modules : [])
       /** The templates the core offers, if it does: `{ list(): Promise<[template]>, add(id, { sample, kit }): Promise<{ ok, appId? }> }`. None, and the page shows no templates. */
       const tplSeam = () => { try { const s = window.__KB_TEMPLATES__; return plain(s) && typeof s.list === 'function' && typeof s.add === 'function' ? s : null } catch (e) { return null } }
       const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '')
@@ -2796,10 +2808,11 @@ window.__ModuleLoader__.load({
             subFallback('kb8-sub', sub)),
           actions || null)
         const Tabs = ({ p }) => h('div', { className: 'kbtb-tabs kbtb-tabs2', role: 'tablist', 'aria-label': kt('Tables', 'Tables'), 'data-kb': 'tables-tabs' },
-          p.db.objects.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
+          p.db.objects.map((o) => h('button', { key: o.key, type: 'button', role: 'tab', className: 'kbtb-tab', 'aria-selected': !p.relTab && !p.modTab && p.obj !== null && o.key === p.obj.key ? 'true' : 'false', 'data-kb': 'tables-tab', 'data-object': o.key, onClick: () => p.openTable(o.key) }, o.label)),
           p.db.objects.length > 1 ? [
             h('span', { key: 'sep', className: 'kbtb-tabsep', 'aria-hidden': 'true' }),
-            h('button', { key: REL_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.relTab ? 'true' : 'false', 'data-kb': 'tables-tab-relations', onClick: () => p.openTable(REL_TAB) }, svg('nodes', 15), kt('Relations', 'Relations'))] : null)
+            h('button', { key: REL_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.relTab ? 'true' : 'false', 'data-kb': 'tables-tab-relations', onClick: () => p.openTable(REL_TAB) }, svg('nodes', 15), kt('Relations', 'Relations'))] : null,
+          modulesOf(p.db).length > 0 ? h('button', { key: MOD_TAB, type: 'button', role: 'tab', className: 'kbtb-tab rel', 'aria-selected': p.modTab ? 'true' : 'false', 'data-kb': 'tables-tab-modules', onClick: () => p.openTable(MOD_TAB) }, svg('archive', 15), kt('Modules', 'Modules')) : null)
 
         // ── how the tables connect: the map and the list of links ─────────────────────────────────────────────────────────────
         const linkAskText = (db) => kt(
@@ -2830,6 +2843,55 @@ window.__ModuleLoader__.load({
         const RelationsView = ({ p }) => h('section', { className: 'kbtb-relations', 'data-kb': 'tables-relations', 'aria-label': kt('Relations', 'Relations') },
           h(LinkMap, { p, objects: p.db.objects, rels: relationFields(p.db.objects) }),
           h('p', { className: 'kbtb-note faint' }, kt('Chaque ligne porte le nom du champ qui tient le lien. Clique sur une table pour l’ouvrir.', 'Each line is named after the field that holds the link. Click a table to open it.')))
+
+        // ── the modules of the business base: what each adds, on or off, taken back; Kaby writes new ones ─────────────────────────
+        const MODULE_SOURCE = () => ({ core: kt('Noyau', 'Core'), shipped: kt('Métier', 'Trade'), app: kt('Ancienne app', 'Former app'), kaby: kt('Fait par Kaby', 'Made by Kaby') })
+        const moduleAskText = (db) => kt(
+          'Dans ma base « ' + db.name + ' » (base ' + db.id + '), crée-moi un module pour suivre : … Écris-le avec module_draft, montre-moi ce qu’il ajoute, puis applique-le avec module_apply.',
+          'In my base “' + db.name + '” (database ' + db.id + '), make me a module to keep track of: … Write it with module_draft, show me what it adds, then apply it with module_apply.')
+        const ModulesView = ({ p }) => {
+          const [ask, setAsk] = useState(null)
+          const [busy, setBusy] = useState(false)
+          const mods = modulesOf(p.db)
+          const src = MODULE_SOURCE()
+          const label = (key) => { const o = p.db.objects.find((x) => x.key === key) || (p.db.archivedObjects || []).find((x) => x.key === key); return o ? o.label : key }
+          const needing = (m) => mods.filter((x) => x.state === 'active' && (x.requires || []).includes(m.id)).map((x) => x.name)
+          const run = async (m, op) => { setBusy(true); try { await p.setModule(p.db.id, m.id, op) } finally { setBusy(false); setAsk(null) } }
+          const card = (m) => {
+            const on = m.state === 'active'
+            const core = m.source === 'core'
+            const tables = (m.objects || []).map(label)
+            return h('article', { key: m.id, className: 'kbtb-mod' + (on ? '' : ' off'), 'data-kb': 'modules-card', 'data-id': m.id, 'data-state': m.state },
+              h('div', { className: 'kbtb-modtop' },
+                h('span', { className: 'kbtb-modname' }, h('b', null, m.name), h('span', { className: 'kbtb-modsrc' }, m.source === 'app' && (p.db.templates || []).includes(m.id) ? src.shipped : src[m.source] || m.source)),
+                core ? h('span', { className: 'kbtb-note faint' }, kt('Toujours actif', 'Always on'))
+                  : m.state === 'removed' ? h('button', { type: 'button', className: 'kbtb-tx', 'data-kb': 'modules-back', disabled: busy, onClick: () => run(m, 'on') }, svg('restore', 14), kt('Remettre', 'Put back'))
+                    : h('button', { type: 'button', role: 'switch', className: 'kbtb-sw' + (on ? ' on' : ''), 'aria-checked': on ? 'true' : 'false', 'aria-label': (on ? kt('Ranger ', 'Turn off ') : kt('Activer ', 'Turn on ')) + m.name, disabled: busy, 'data-kb': 'modules-switch', onClick: () => (on ? setAsk({ m, op: 'off' }) : run(m, 'on')) }, h('i'))),
+              h('p', { className: 'kbtb-modline' }, tables.length > 0 ? tables.join(' · ') : core ? kt('Contacts et notes, partagés par tous les modules', 'Contacts and notes, shared by every module') : kt('Ajoute des champs aux contacts', 'Adds fields to the contacts')),
+              h('div', { className: 'kbtb-modtop' },
+                h('span', { className: 'kbtb-note faint' }, (m.state === 'archived' ? kt('Rangé · ', 'Off · ') : m.state === 'removed' ? kt('Retiré · ', 'Taken back · ') : '') + 'v' + m.version),
+                !core && m.state !== 'removed' ? h('button', { type: 'button', className: 'kbtb-tx bad', 'data-kb': 'modules-rollback', disabled: busy, onClick: () => setAsk({ m, op: 'rollback' }) }, kt('Retirer…', 'Take back…')) : null))
+          }
+          const dlg = ask === null ? null : (() => {
+            const deps = needing(ask.m)
+            const back = ask.op === 'rollback'
+            const title = back ? kt('Retirer « ' + ask.m.name + ' » ?', 'Take back “' + ask.m.name + '”?') : kt('Ranger « ' + ask.m.name + ' » ?', 'Turn off “' + ask.m.name + '”?')
+            return h(Dialog, { label: title, onClose: () => { if (!busy) setAsk(null) } },
+              h('h3', null, title),
+              h('p', { className: 'kbtb-lead' }, back
+                ? kt('Ses tables sont rangées et ses vues retirées. Les lignes restent gardées : rien n’est supprimé.', 'Its tables are put away and its views removed. The rows are kept: nothing is deleted.')
+                : kt('Ses tables quittent les onglets et Kaby ne les voit plus. Rien n’est supprimé : tu le réactives quand tu veux.', 'Its tables leave the tabs and Kaby stops seeing them. Nothing is deleted: turn it back on any time.')),
+              deps.length > 0 ? h(Facts, { rows: [{ k: kt('Rangés aussi', 'Also off'), v: deps.join(', '), sm: kt('Ils ont besoin de ce module', 'They need this module'), warn: true }] }) : null,
+              h('div', { className: 'kbtb-acts' },
+                h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-cancel', disabled: busy, onClick: () => setAsk(null) }, kt('Annuler', 'Cancel')),
+                h('button', { type: 'button', className: 'kbtb-btn ' + (back ? 'danger' : 'primary'), disabled: busy, 'data-kb': 'modules-confirm', onClick: () => run(ask.m, ask.op) }, back ? kt('Retirer', 'Take back') : kt('Ranger', 'Turn off'))))
+          })()
+          return h('section', { className: 'kbtb-relations', 'data-kb': 'tables-modules', 'aria-label': kt('Modules', 'Modules') },
+            h('p', { className: 'kbtb-sub' }, kt('Ta base est faite de modules. Range ceux qui ne te servent pas, ou demande à Kaby d’en créer un sur mesure.', 'Your base is made of modules. Turn off the ones you do not use, or ask Kaby to make one to measure.')),
+            h('div', { className: 'kbtb-mods' }, mods.map(card)),
+            h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'modules-ask', onClick: () => p.askKaby(moduleAskText(p.db)) }, svg('sparkle', 13), kt('Créer un module avec Kaby', 'Make a module with Kaby')),
+            dlg)
+        }
 
         // ── confirmations: putting an app or a table away, deleting it for good, adding a template ────────────────────────────
         const Dialog = ({ label, onClose, children }) => h('div', { className: 'kbtb-layer' },
@@ -3103,7 +3165,8 @@ window.__ModuleLoader__.load({
           // ── what is on screen: the gallery, the form for a new app, or one app (a table, or the Relations tab) ──
           const db = data.dbs.find((d) => d.id === sel.db) || null
           const relTab = db !== null && sel.object === REL_TAB && db.objects.length > 1
-          const obj = db !== null && !relTab ? (db.objects.find((o) => o.key === sel.object) || db.objects[0] || null) : null
+          const modTab = db !== null && sel.object === MOD_TAB && modulesOf(db).length > 0
+          const obj = db !== null && !relTab && !modTab ? (db.objects.find((o) => o.key === sel.object) || db.objects[0] || null) : null
           const ready = coreState === 'ok' && db !== null && obj !== null
           const screen = newApp ? 'new' : db !== null ? 'app' : 'gallery'
           const serverViews = ready ? (obj.views.length > 0 ? obj.views : [defaultView(obj)]) : []
@@ -3275,6 +3338,14 @@ window.__ModuleLoader__.load({
             if (!r.ok) { say(errorText(r)); return }
             say(kt('Table rétablie.', 'Table restored.'))
             refresh()
+          }
+          const setModule = async (dbId, id, op) => {
+            const r = await call('POST', '/module', { db: dbId, id, op })
+            if (!alive.current) return r
+            if (!r.ok) { say(errorText(r)); return r }
+            say(op === 'on' ? kt('Module activé.', 'Module turned on.') : op === 'off' ? kt('Module rangé.', 'Module turned off.') : kt('Module retiré.', 'Module taken back.'))
+            refresh()
+            return r
           }
           const isPublished = (dbId) => pubOf(data.dbs.find((x) => x.id === dbId)) !== null
           const confirmArchive = (dbId, objKey) => {
@@ -3480,11 +3551,11 @@ window.__ModuleLoader__.load({
           // ── the page API the screens, the bar and the popovers share ──
           const p = {
             dbs: data.dbs, archived: data.archived, templates, fold, setFold, dialog,
-            db, obj, relTab, view, views, rows, all: mine.rows, rec: mine, ctx, related, flt, menu, drawer, query, months,
+            db, obj, relTab, modTab, view, views, rows, all: mine.rows, rec: mine, ctx, related, flt, menu, drawer, query, months,
             setMenu, setFlt, editView, sortBy, filterBy, clearAll, selectView, askKaby, say,
             favView: (id) => updateView(id, (v) => { v.fav = !v.fav; return v }, true),
             openRecord, openLinked, goBack, openTable, openApp, goGallery, newApp: startNew, closeDrawer: () => setDrawer(null),
-            confirmArchive, confirmDelete, restoreApp, restoreTable, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
+            confirmArchive, confirmDelete, restoreApp, restoreTable, setModule, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
             hosting: data.hosting, syncBusy, openPublish, retryPublish, pickHost, orderComputer, openUnpublish, startForget, openWeb, refreshNow,
             setMonth: (id, ym) => setMonths((m) => Object.assign({}, m, { [id]: ym })),
           }
@@ -3526,6 +3597,7 @@ window.__ModuleLoader__.load({
               body = h('div', { className: 'kbtb-empty big', 'data-kb': 'tables-none' }, h('b', null, kt('Pas encore de table', 'No table yet')), h('span', null, kt('Dis à Kaby ce que tu veux suivre dans cette app : elle construit les tables et les champs, tu vois ce qui change avant que ce soit fait.', 'Tell Kaby what you want to keep track of in this app: she builds the tables and the fields, and you see what changes before it is done.')),
                 h('button', { type: 'button', className: 'kbtb-btn primary', onClick: () => askKaby() }, svg('sparkle', 14), kt('Demander à Kaby', 'Ask Kaby')))
             } else if (relTab) body = h(RelationsView, { p })
+            else if (modTab) body = h(ModulesView, { p })
             else if (mine.status === 'loading') body = h('div', { role: 'status', 'data-kb': 'tables-loading', className: 'kbtb-muted' }, kt('Chargement des lignes…', 'Loading rows…'))
             else if (mine.status === 'error') {
               body = h('div', { className: 'kbtb-banner warn', role: 'alert', 'data-kb': 'tables-error' }, svg('alert', 16), h('span', { className: 'sp' }, h('b', null, kt('Les lignes ne sont pas lisibles.', 'The rows cannot be read.')), ' ', errorText(mine.error)),
@@ -3555,7 +3627,7 @@ window.__ModuleLoader__.load({
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
-        Page.parts = { PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
+        Page.parts = { PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
         return Page
       }
 
@@ -3653,7 +3725,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { creationSource, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
+        __test: { creationSource, pubOf, canPublishVia, hostWord, agoWord, syncLine, openWebApp, hostsOf, defaultHost, orderHref, openOrderPage, hostState, availability, publishingLine, hostNameOf, useCore, loadCore, kt, lang, plural, plain, copy, same, hueOfColor, optionOf, fmtNumber, fmtMoney, fmtDate, fmtBytes, MASK, titleOf, makeCtx, isImage, isAudio, fileUrl, relationFields, seenAs, mapLayout, TYPE_NAME, cellText, opLabel, relDay, fieldOf, valueText, conditionText, itemText, valueKind, defaultOp, defaultValueFor, newCondition, withOp, filterable, pathIdx, nodeAt, mapAt, removeAt, addItem, countConditions, liveFilter, dirLabels, sortableFields, nextSorts, defaultView, savable, barViews, viewIndex, agentViewEvents, boardColumns, pictureOf, totalField, columnTotal, resetMapState: () => { mapFailure = null; webglKnown = null; mapLibPromise = null; mapStyleCache = {} }, MAP_STYLE_KEY, MAP_STYLE_URL, MAP_BUDGET_MS, MAP_RETRY_MS, MAP_LIB, readMapStyle, saveMapStyle, flipColor, compactMoney, pinLabel, pinAmount, placedRecords, MAP_STYLES, mapStyleOf, mapStyleUrl, worldPx, clusterPins, aloneZoom, boundsOf, clusterAction, mapGate, startVerdict, projectPins, parseColor, colorHex, paletteFrom, mapPalette, tweakStyle, flipTokens, monthOf, shiftMonth, monthGrid, monthLabel, askAbout, buildText, STARTS, appHue, monogram, confirmOk, rowsIn, tplSeam, templateOf, REL_TAB, MOD_TAB, modulesOf, errorText, qs, call, build, CSS, ICONS, ROW_ID, SLOT, SEL_KEY, DATE_PRESETS },
       }
     } catch (e) {
       console.warn('[kybernos-db] disabled:', e)

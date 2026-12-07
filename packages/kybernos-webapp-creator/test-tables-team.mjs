@@ -196,7 +196,7 @@ try {
     const out = join(root, 'built')
     const made = buildTablesApp({ out })
     assert.equal(made.files, closure.length)
-    assert.deepEqual(readdirSync(join(out, 'vendor', 'kybernos-db')).sort(), ['VENDORED.json', 'agent', 'api.mjs', 'core', 'instantiate.mjs', 'remote', 'serve-user-file.mjs', 'store', 'template.mjs'])
+    assert.deepEqual(readdirSync(join(out, 'vendor', 'kybernos-db')).sort(), ['VENDORED.json', 'agent', 'api.mjs', 'core', 'instantiate.mjs', 'modules', 'remote', 'serve-user-file.mjs', 'store', 'template.mjs'])
     const listed = JSON.parse(readFileSync(join(out, 'vendor', 'kybernos-db', 'VENDORED.json'), 'utf8')).files.map((f) => f.file)
     assert.deepEqual(listed, closure)
     assert.ok(existsSync(join(out, 'server.js')) && existsSync(join(out, 'app.mjs')) && existsSync(join(out, 'package-lock.json')))

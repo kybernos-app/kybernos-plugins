@@ -91,6 +91,24 @@ failure half way removes the half-made database. `<DSH home>/kybernos/kybernos-d
 The core reaches it through the seam `globalThis[Symbol.for('kybernos.db')]` (`{ version: 1, install({ template, sample, lang, photo }) }`), published while the bundle is on; the
 Themes route calls it from its `seed` action. Tests: `test-template.mjs`, `test-instantiate.mjs`, and the seam in `test-host.mjs`.
 
+## Modules: one business base (`modules/`, since 2026-12-07)
+
+The trades no longer make one app each. There is one business base, « Mon entreprise » (« My business »), made of modules, the way an ERP is: the core (contacts and
+notes, `modules/core.json`) and one module per trade (shop, real estate…) or per need Kaby writes. A module is data only, never code: `{ id, version, name, requires, objects,
+extends, views, profiles }`, checked by `modules/spec.mjs` (closed list of field types, limits, a module Kaby writes names its tables after its id). The engine
+(`modules/engine.mjs`) installs it through the store calls the tools use, after a copy of the base (`<root>/versions/<db>/`, the last five kept); turning it off archives its
+tables (nothing is deleted, on again brings them back); taking it back also removes its views. Fields a module added to the contacts stay, empty: the structure only grows.
+The registry of the modules is the meta key `modules` of the base (`db.modules()`); `business.json` names the base.
+
+- The Themes seam installs a template as a module of the base (`modules/host.mjs`), with the same answer as before, and `templates.json` points every template at the base.
+- At start, the apps an older version made from a template are moved in once (`migrateTemplateApps`): the structure becomes a module, the rows are copied (contacts with the
+  same e-mail merged, links and files kept), the old app is archived, not deleted. `options.migrate: false` turns it off.
+- Kaby: `module_list`, `module_draft` (checked and tried in a throw-away copy, nothing written), `module_apply`, `module_turn`, `module_rollback` (`agent/module-tools.mjs`);
+  the last three ask the person on a card.
+- The page: a Modules tab on the base; `POST /kybernos-db/module { db, id, op: on|off|rollback }`, owner only. The dashboards find a trade's db through `templates`.
+
+Tests: `test-modules.mjs`.
+
 ## Putting away and deleting
 
 A table, or a whole database (an « app »), is **archived** before it can go: `db.archiveObject(key, by)` / `db.restoreObject(key, by)` and `db.archive(by)` / `db.unarchive()`. An archived

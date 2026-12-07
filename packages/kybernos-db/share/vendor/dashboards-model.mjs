@@ -91,7 +91,7 @@ const encode = encodeURIComponent
 /** The database a source means: the one whose id or whose template id is `want`, else the first one. */
 const dbPick = (state, want) => {
   const dbs = arr(obj(state).dbs).filter((d) => isObj(d) && typeof d.id === 'string')
-  return want === '' ? dbs[0] : dbs.find((d) => d.id === want || d.template === want)
+  return want === '' ? dbs[0] : dbs.find((d) => d.id === want || d.template === want || (Array.isArray(d.templates) && d.templates.includes(want)))
 }
 const dbObject = (db, key) => (db === undefined ? undefined : arr(db.objects).find((o) => isObj(o) && (key === '' || o.key === key)))
 /** The fields of a table that a dashboard may show: files and the fields kept back (sensitive, secret) are not data for a chart. */

@@ -24,7 +24,9 @@ import { makeApi } from './api.mjs'
 import { SECTION_NAME, SECTION_ORDER, renderBlock } from './agent/context.mjs'
 import { makeService } from './agent/service.mjs'
 import { approvalGate, tools as dbTools } from './agent/tools.mjs'
-import { MARKER_FILE, installTemplate, readMarkers } from './instantiate.mjs'
+import { moduleGate, moduleTools } from './agent/module-tools.mjs'
+import { MARKER_FILE, readMarkers } from './instantiate.mjs'
+import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { makeSharing } from './share/service.mjs'
 import { mountRoutes } from './routes.mjs'
 import { seedSkills } from './seed-skills.mjs'
@@ -101,9 +103,12 @@ export function tellWhenReady (options = {}) {
 /** The key of the seam on `globalThis`: the core installs the sample of a shipped template through it, the way it reaches the business base. */
 export const SEAM = Symbol.for('kybernos.db')
 
-/** Publishes `{ version: 1, install }` and answers what takes it off again. The service is reached when a call comes, never at boot. */
+/**
+ * Publishes `{ version: 1, install }` and answers what takes it off again. The service is reached when a call comes, never at boot. Since 2026-12-07 a template is installed as a
+ * MODULE of the business base (modules/host.mjs), with the same answer as before.
+ */
 export function publishSeam (service) {
-  const seam = Object.freeze({ version: 1, install: (args) => installTemplate({ ...args, service }) })
+  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }) })
   try { globalThis[SEAM] = seam } catch (e) { return () => {} }
   return () => { try { if (globalThis[SEAM] === seam) delete globalThis[SEAM] } catch (e) { /* already gone */ } }
 }
@@ -212,6 +217,12 @@ export function apply (ctx, options = {}) {
     const publisher = buildPublisher({ home, service, options, holder })
     tellWhenReady(options)
     retraits.push(publishSeam(service))
+    // The apps the templates made before modules existed move into the business base once, a few seconds after start (owner decision 2026-12-07). A timer that never holds DSH open.
+    if (options.migrate !== false) {
+      const timer = setTimeout(() => { try { migrateTemplateApps({ service, log: say }) } catch (e) { say('migration not run: ' + why(e)) } }, Number.isFinite(options.migrateAfterMs) ? options.migrateAfterMs : 3000)
+      if (timer !== undefined && timer !== null && typeof timer.unref === 'function') timer.unref()
+      retraits.push(() => clearTimeout(timer))
+    }
     if (typeof ctx.effect === 'function') {
       ctx.effect(() => () => {
         for (const retrait of retraits.splice(0).reverse()) { try { retrait() } catch (e) { /* already gone */ } }
@@ -241,7 +252,7 @@ export function apply (ctx, options = {}) {
       try {
         const registry = c.get('tools')
         if (registry === undefined) return
-        for (const tool of dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, ...options.toolPorts })) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) })]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)
@@ -252,6 +263,7 @@ export function apply (ctx, options = {}) {
       const retrait = ctx.on('tools/pre-execute', async (exec, next) => {
         let gate = null
         try { gate = approvalGate(service, exec) } catch (e) { gate = null }
+        if (gate === null) { try { gate = moduleGate(service, exec, pathsOf(dbsDir(home))) } catch (e) { gate = null } }
         return gate === null ? next() : gate
       })
       if (typeof retrait === 'function') retraits.push(retrait)
