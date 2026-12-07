@@ -41,6 +41,23 @@ try {
   check('the tab draws the Free LLMs panel', (await val(`!!document.querySelector('[data-kbm="free"] [data-kfl="panneau"]')`)) === true)
   check('the native provider rows stay hidden on that tab', (await val(`(() => { const s = document.querySelector('[data-slot="settings.section"][data-kbm-tab]'); return s !== null && s.getAttribute('data-kbm-tab') === 'models' })()`)) === true)
   await shot('free-models-tab')
+  // The Kybernos Cloud free models (Vercel at $0, 2026-12-07): listed when the instance is signed in to a server that has them.
+  await sleep(2500)
+  const cloud = await val(`(() => { const c = document.querySelector('[data-kfl="cloud"]'); if (!c) return null; return { rows: Array.from(c.querySelectorAll('[data-kfl="cloud-mod"]')).map((r) => r.innerText.trim().split('\\n')[0]), signin: !!c.querySelector('[data-kfl="cloud-signin"]'), statement: !!c.querySelector('[data-kfl="cloud-statement"]'), useOff: Array.from(c.querySelectorAll('[data-kfl="cloud-use"]')).every((b) => b.disabled) } })()`)
+  check('the Kybernos Cloud section is drawn above OpenCode', cloud !== null, cloud)
+  if (cloud !== null && cloud.signin !== true) {
+    check('it lists the free models of the server', Array.isArray(cloud.rows) && cloud.rows.length > 0, cloud)
+    check('« Use » stays off until « I understand » is ticked', cloud.useOff === true, cloud)
+    if (process.argv.includes('--use')) {
+      await val(`(() => { const i = document.querySelector('[data-kfl="cloud-ack"]'); i.click(); return true })()`)
+      await sleep(400)
+      await val(`(() => { const b = Array.from(document.querySelectorAll('[data-kfl="cloud-use"]')).find((x) => /flint/.test(x.closest('[data-kfl="cloud-mod"]').innerText)) || document.querySelector('[data-kfl="cloud-use"]'); b.click(); return true })()`)
+      await sleep(5000)
+      const after = await val(`(() => { const c = document.querySelector('[data-kfl="cloud"]'); return { text: c.innerText.slice(0, 600), err: !!c.querySelector('.kfl-erreur') } })()`)
+      check('« Use » makes it the default model', /Default model|Modèle par défaut/.test(after.text) && after.err !== true, after)
+      await shot('free-models-used')
+    }
+  }
   await val(`document.querySelector('[data-kbm="tab-models"]').click(); true`)
   await sleep(500)
   check('back on « Models », the Free LLMs panel is gone', (await val(`!document.querySelector('[data-kfl="panneau"]')`)) === true)
