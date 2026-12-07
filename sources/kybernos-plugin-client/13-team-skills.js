@@ -878,8 +878,10 @@
         const [localHtml, setLocalHtml] = React.useState(null)
         const [loadErr, setLoadErr] = React.useState('')
         const frameRef = React.useRef(null)
+        const crmFrameRef = React.useRef(false)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
+        crmFrameRef.current = safeUrl === '/kybernos/apps/crm'
         const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
         React.useEffect(() => {
           if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
@@ -907,7 +909,27 @@
               let url = ''
               let method = 'GET'
               let body = null
-              if (action === 'crm:load') {
+              // The business base (kybernos-db) seen from the built-in CRM only: its modules, the rows of one table, a picture of a row (as a data URL, the frame
+              // has no origin of its own). Read-only; any other pinned page is answered `unknown_action`.
+              if (action.indexOf('db:') === 0) {
+                if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
+                const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
+                if (action === 'db:business') url = '/kybernos-db/state'
+                else if (action === 'db:records') url = '/kybernos-db/records?' + q({ db: payload.db, object: payload.object, limit: String(Math.min(Number(payload.limit) || 200, 500)) })
+                else if (action === 'db:file') {
+                  fetch('/kybernos-db/file?' + q({ db: payload.db, object: payload.object, id: payload.id, field: payload.field, hash: payload.hash }), { credentials: 'same-origin' })
+                    .then((r) => { if (!r.ok) throw new Error('http_' + String(r.status)); return r.blob() })
+                    .then((b) => {
+                      if (!/^image\//.test(b.type) || b.size > 1048576) { reply(false, null, 'not_image'); return }
+                      const fr = new FileReader()
+                      fr.onload = () => reply(true, { url: String(fr.result) }, null)
+                      fr.onerror = () => reply(false, null, 'read_failed')
+                      fr.readAsDataURL(b)
+                    })
+                    .catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
+                  return
+                } else { reply(false, null, 'unknown_action'); return }
+              } else if (action === 'crm:load') {
                 url = '/kybernos/crm/data'; method = 'GET'
               } else if (action === 'crm:saveContact') {
                 if (payload.id && payload._isNew !== true) {
