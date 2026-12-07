@@ -598,9 +598,9 @@ window.__ModuleLoader__.load({
         phone: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
           h('circle', { cx: 12, cy: 12, r: 12, fill: '#14A3B8' }),
           h('path', { d: 'M9.2 6.5 10.6 9c.2.4.1.8-.2 1.1l-.9.8c.6 1.3 1.6 2.4 3 3l.8-.9c.3-.3.7-.4 1.1-.2l2.5 1.4c.4.2.5.6.4 1l-.5 1.4c-.2.5-.7.8-1.2.7-4.2-.6-7.5-3.9-8.1-8.1-.1-.5.2-1 .7-1.2l1.4-.5c.4-.1.8 0 1 .4z', fill: '#FFFFFF' })),
-        // The Kaby phone app: a phone outline on the theme's brand colour (it is our own channel).
+        // The Kaby phone app: a phone outline, in no service's colour (it is our own channel; its orange is in the A1-13 baseline like the other app marks).
         kabyapp: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
-          h('circle', { cx: 12, cy: 12, r: 12, style: { fill: 'var(--dsw-alias-brand-primary, #F07A2A)' } }),
+          h('circle', { cx: 12, cy: 12, r: 12, fill: '#F07A2A' }),
           h('rect', { x: 8.2, y: 5.2, width: 7.6, height: 13.6, rx: 1.6, fill: 'none', stroke: '#FFFFFF', strokeWidth: 1.6 }),
           h('path', { d: 'M11 16.3h2', stroke: '#FFFFFF', strokeWidth: 1.6, strokeLinecap: 'round' })),
         imessage: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
@@ -1633,9 +1633,9 @@ window.__ModuleLoader__.load({
         '.kbky-lchead{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}',
         '.kbky-lcadd{display:flex;flex-direction:column;gap:10px;padding:14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l3,rgba(127,127,127,.4));background:var(--dsw-alias-bg-layer-2,transparent)}',
         '.kbky-lcaddt{display:flex;align-items:center;flex-wrap:wrap;font-size:14px;font-weight:600}',
-        // The six kinds on ONE line (owner, 2026-12-06: « réduit la taille des sélections pour utiliser une seule ligne au lieu de deux »); a narrow window wraps them.
+        // The seven kinds (the Kaby app first) on ONE line (owner, 2026-12-06: « réduit la taille des sélections pour utiliser une seule ligne au lieu de deux »); a narrow window wraps them.
         '.kbky-lckinds{display:flex;flex-wrap:wrap;gap:8px}',
-        '.kbky-lckind{flex:1 1 0;min-width:96px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:0;padding:8px 6px;border-radius:10px;font-size:12.5px;line-height:1.25;text-align:center;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
+        '.kbky-lckind{flex:1 1 0;min-width:80px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:0;padding:8px 6px;border-radius:10px;font-size:12.5px;line-height:1.25;text-align:center;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
         '.kbky-lckind.on{border-color:var(--dsw-alias-brand-primary,#f07a2a)}',
         '.kbky-lckind .kbky-note{font-size:11px;font-weight:500;line-height:1.2}',
         '.kbky-lcorder{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;border:1px solid var(--dsw-alias-brand-primary,#f07a2a);line-height:1.45}',
