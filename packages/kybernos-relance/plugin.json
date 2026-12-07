@@ -36,6 +36,7 @@
   ],
   "help": "help.json",
   "suite": {
+    "group": "essentials",
     "default": "off",
     "technical": true
   }

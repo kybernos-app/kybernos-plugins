@@ -134,6 +134,31 @@ const montrer = async (p, nom) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: t
 const montrerJpeg = async (p, nom) => { if (SHOTS) { mkdirSync(SHOTS, { recursive: true }); await p.screenshot({ path: join(SHOTS, nom + '.jpg'), type: 'jpeg', quality: 70 }) } }
 
 try {
+  console.log('── Kybernos Essentials (2026-12-07) ──')
+  {
+    const p = await ouvrir('en', scenarioBase())
+    const ids = (await cartes(p)).map((c) => c.id)
+    ok('All shows one Essentials card and none of its members', (await p.$$('[data-kb="suite-groupe"]')).length === 1 && !['kybernos-flow', 'kybernos-summary', 'dsh-mermaid'].some((id) => ids.includes(id)))
+    await p.click('[data-kb="suite-groupe-ouvrir"]')
+    await p.waitForTimeout(150)
+    const dedans = (await cartes(p)).map((c) => c.id).sort()
+    ok('opening it lists the nine members, each with its own switch (or Install when it is not there)', dedans.length === 9 && dedans.includes('kybernos-refs') && dedans.includes('kybernos-relance') && (await p.$$eval('[data-kb="suite-card"]', (els) => els.every((e) => e.querySelector('[role="switch"]') !== null || /Install/.test(e.textContent)))), dedans.join())
+    await montrer(p, 'suite-essentials')
+    await p.click('[data-kb="suite-card"][data-id="kybernos-flow"]')
+    await p.waitForTimeout(100)
+    await p.click('[data-kb="suite-retour"]')
+    await p.waitForTimeout(100)
+    ok('a member\'s page leads back to the group', (await p.$('[data-kb="suite-groupe-vue"]')) !== null)
+    await p.click('[data-kb="suite-groupe-retour"]')
+    await p.waitForTimeout(100)
+    ok('and the group back to the whole Suite', (await p.$('[data-kb="suite-groupe-vue"]')) === null && (await p.$$('[data-kb="suite-groupe"]')).length === 1)
+    await p.click('[data-kb="suite-view-list"]')
+    await p.waitForTimeout(100)
+    ok('the list view has one Essentials row too', (await p.$$('li[data-kb="suite-groupe"]')).length === 1)
+    await montrer(p, 'suite-essentials-liste')
+    ok('no JS error', p.erreurs.length === 0, p.erreurs.join(' | '))
+    await p.close()
+  }
   console.log('── section ──')
   {
     const p = await ouvrir('en', scenarioBase())

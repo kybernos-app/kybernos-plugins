@@ -176,5 +176,26 @@ console.log('technical modules are hidden until asked for (owner decision 2026-1
   ok('Slides is off by default (owner decision 2026-12-04)', catalogue.modules.find((m) => m.id === 'kybernos-slides').defaut === null)
 }
 
+console.log('Kybernos Essentials: nine small modules under one card (owner decision 2026-12-07)')
+{
+  const MEMBRES = ['dsh-media-player', 'dsh-mermaid', 'kybernos-changes', 'kybernos-flow', 'kybernos-miniapps', 'kybernos-refs', 'kybernos-relance', 'kybernos-summary', 'kybernos-terminal']
+  const groupes = catalogue.groupes
+  ok('the catalogue declares the group with a title, a known glyph, a family and a promise in both languages', Array.isArray(groupes) && groupes.length === 1 && groupes[0].id === 'essentials' && groupes[0].titre === 'Kybernos Essentials' && Object.prototype.hasOwnProperty.call(T.GLYPHES, groupes[0].glyphe) && catalogue.familles.some((f) => f.id === groupes[0].famille) && bil(groupes[0].promesse), groupes)
+  ok('exactly the nine members carry groupe: essentials', catalogue.modules.filter((m) => m.groupe === 'essentials').map((m) => m.id).sort().join() === MEMBRES.join(), catalogue.modules.filter((m) => m.groupe).map((m) => m.id))
+  ok('every member keeps its own bundle name (its switch, tools, routes and settings do not move)', MEMBRES.every((id) => { const m = catalogue.modules.find((x) => x.id === id); return typeof m.nom === 'string' && m.nom.endsWith(id) }))
+  const tous = T.filtrer({ modules: mods, filtre: 'all', requete: '', installes, techniques: true })
+  const plie = T.regrouper({ visibles: tous, modules: mods, groupes, filtre: 'all', requete: '', famille: '' })
+  const cartes = plie.filter(T.estGroupe)
+  ok('All shows one group card instead of the nine member cards', cartes.length === 1 && cartes[0].groupe.id === 'essentials' && !plie.some((e) => !T.estGroupe(e) && e.groupe === 'essentials') && plie.length === tous.length - MEMBRES.length + 1)
+  ok('the card sits where its first member was', plie.findIndex(T.estGroupe) === tous.findIndex((m) => m.groupe === 'essentials'))
+  const cache = T.filtrer({ modules: mods, filtre: 'all', requete: '', installes })
+  ok('the card holds all nine members, the technical ones included, even while technical modules are hidden', T.regrouper({ visibles: cache, modules: mods, groupes, filtre: 'all', requete: '', famille: '' }).find(T.estGroupe).membres.length === MEMBRES.length)
+  ok('a search shows the member itself, not the group', T.regrouper({ visibles: T.filtrer({ modules: mods, filtre: 'all', requete: 'mermaid', installes }), modules: mods, groupes, filtre: 'all', requete: 'mermaid', famille: '' }).map((e) => e.id).join() === 'dsh-mermaid')
+  ok('a family filter, Featured and Updates do not fold', ['featured', 'updates'].every((f) => !T.regrouper({ visibles: tous, modules: mods, groupes, filtre: f, requete: '', famille: '' }).some(T.estGroupe)) && !T.regrouper({ visibles: tous, modules: mods, groupes, filtre: 'all', requete: '', famille: 'create' }).some(T.estGroupe))
+  ok('a catalogue with no groups (an older copy) is left as it is', T.regrouper({ visibles: tous, modules: mods, groupes: undefined, filtre: 'all', requete: '', famille: '' }) === tous && T.regrouper({ visibles: tous, modules: mods, groupes: [], filtre: 'all', requete: '', famille: '' }) === tous)
+  ok('estGroupe tells a group from a module', T.estGroupe({ groupe: groupes[0], membres: [] }) && !T.estGroupe(mods[0]) && !T.estGroupe(null))
+  ok('the page draws the group card, its count, its open button and a way back', /'data-kb': 'suite-groupe'/.test(source) && /'data-kb': 'suite-groupe-compte'/.test(source) && /'data-kb': 'suite-groupe-ouvrir'/.test(source) && /'data-kb': 'suite-groupe-retour'/.test(source))
+}
+
 console.log('\n' + (total - echecs) + '/' + total + ' passed')
 process.exit(echecs === 0 ? 0 : 1)

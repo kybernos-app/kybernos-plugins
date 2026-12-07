@@ -117,12 +117,15 @@ export function charge ({ catalogue, brut, etatHub, effectif, distant }) {
     const livree = aides.get(m.id)
     const aide = livree !== undefined ? livree : m.aide
     const experimental = enDev(ici.get(m.id) ?? m)
-    return { ...m, ...(aide === undefined ? {} : { aide }), ...(titres.has(m.id) ? { titre: titres.get(m.id) } : {}), ...(experimental ? { experimental: true } : {}), voulu: m.socle ? true : actifs.has(m.nom) }
+    // The group too is this copy's (2026-12-07): a release published before Kybernos Essentials lists the members one by one.
+    const groupe = ici.has(m.id) ? ici.get(m.id).groupe : m.groupe
+    const { groupe: _g, ...sans } = m
+    return { ...sans, ...(typeof groupe === 'string' ? { groupe } : {}), ...(aide === undefined ? {} : { aide }), ...(titres.has(m.id) ? { titre: titres.get(m.id) } : {}), ...(experimental ? { experimental: true } : {}), voulu: m.socle ? true : actifs.has(m.nom) }
   })
   const fonctions = fonctionsDe(catalogue).map((f) => ({ ...f, nom: f.id, socle: false, fonction: true, experimental: true, voulu: fonctionChoisie(brut, f.id) }))
   return {
     ok: true,
-    catalogue: { schema: vu.schema, familles: vu.familles, source: vu.source, suite: vu.suite ?? null },
+    catalogue: { schema: vu.schema, familles: vu.familles, groupes: Array.isArray(catalogue.groupes) ? catalogue.groupes : [], source: vu.source, suite: vu.suite ?? null },
     // The experimental cards close the list, together.
     modules: [...modules.filter((m) => m.experimental !== true), ...modules.filter((m) => m.experimental === true), ...fonctions],
     activationFichier: act.file,

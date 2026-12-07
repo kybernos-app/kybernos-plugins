@@ -387,6 +387,28 @@ window.__ModuleLoader__.load({
       return filtre === 'featured' ? out.slice().sort((x, y) => x.vedette - y.vedette) : out
     }
 
+    /** Pure. Folds the members of a group (`groupe`, from `suite.group`) into one entry { groupe, membres } at the place of the first one
+     *  shown (owner decision 2026-12-07, « Kybernos Essentials »). `membres` are all the group's modules, technical ones included, so the
+     *  card counts what the group holds. Nothing folds while a search or a family narrows the list, nor in Featured or Updates: there the
+     *  member's own card answers. A catalogue with no groups (an older copy) is left as it is. */
+    const regrouper = ({ visibles, modules, groupes, filtre, requete, famille }) => {
+      if (!Array.isArray(groupes) || groupes.length === 0) return visibles
+      if (String(requete || '').trim() !== '' || (famille !== undefined && famille !== '') || filtre === 'featured' || filtre === 'updates') return visibles
+      const connus = new Map(groupes.map((g) => [g.id, g]))
+      const faits = new Set()
+      const out = []
+      for (const m of visibles) {
+        const g = typeof m.groupe === 'string' ? connus.get(m.groupe) : undefined
+        if (g === undefined) { out.push(m); continue }
+        if (faits.has(g.id)) continue
+        faits.add(g.id)
+        out.push({ groupe: g, membres: (modules || visibles).filter((x) => x.groupe === g.id) })
+      }
+      return out
+    }
+    /** Pure. Is this entry of the list a group (from regrouper) rather than a module? */
+    const estGroupe = (e) => e !== null && e !== undefined && Array.isArray(e.membres)
+
     // ── Plugins made by other people: the Plugins segment of the Suite page ──────────────────────────────────────────────
     // What the registry (packages/kybernos-registry) reads from what DSH's own plugin manager installed. Nothing here installs or
     // switches anything: the switch, the install and the removal are DSH's (scope.remote.pluginManager); the page only asks for them.
@@ -1640,6 +1662,8 @@ window.__ModuleLoader__.load({
         const [enAttente, setEnAttente] = React.useState({})
         const [ouvert, setOuvert] = React.useState(null)
         const [resume, setResume] = React.useState('')
+        // The group whose members are listed (Kybernos Essentials), or null for the whole Suite.
+        const [groupeOuvert, setGroupeOuvert] = React.useState(null)
         const [verifie, setVerifie] = React.useState(false)
         const [confirmerRelance, setConfirmerRelance] = React.useState(false)
         const [relance, setRelance] = React.useState('idle')
@@ -1767,7 +1791,10 @@ window.__ModuleLoader__.load({
         const filtre = filtreChoisi === 'plugins' ? (registre !== null ? 'plugins' : 'all') : (filtreChoisi === 'featured' && !modules.some((m) => typeof m.vedette === 'number') ? 'all' : filtreChoisi)
         const fullOrder = effectiveOrder(modules, order)
         const custom = isCustomOrder(modules, order)
-        const visibles = filtrer({ modules: applyOrder(modules, order), filtre, requete, installes, famille, techniques })
+        const groupeVu = detail === null && filtre !== 'plugins' && groupeOuvert !== null ? ((suite.catalogue.groupes || []).find((g) => g.id === groupeOuvert) || null) : null
+        // Inside a group every member is listed, whatever the filters (they are hidden there) and the technical toggle say.
+        const visibles = groupeVu !== null ? applyOrder(modules, order).filter((m) => m.groupe === groupeVu.id) : filtrer({ modules: applyOrder(modules, order), filtre, requete, installes, famille, techniques })
+        const entrees = groupeVu !== null ? visibles : regrouper({ visibles, modules: applyOrder(modules, order), groupes: suite.catalogue.groupes, filtre, requete, famille })
         const vus = modulesVus(modules, techniques)
         const nbTechniques = modules.filter(estTechnique).length
         const nbInstalles = vus.filter((m) => estInstalle(m, installes)).length
@@ -1955,6 +1982,43 @@ window.__ModuleLoader__.load({
             p.estOuvert ? h('div', { className: 'kbsu-cfg', 'data-kb': 'suite-config' }, h(p.comp, { key: m.nom })) : null)
         }
 
+        // ── A group (Kybernos Essentials): one card for its members, opened into their own list. Each member keeps its card and its switch there.
+        const actifsDuGroupe = (membres) => membres.filter((m) => etatCarte({ module: m, bundle: installes.get(m.nom) || null, occupe: false, enAttente: false, securite: safe }) === 'active').length
+        const ouvrirGroupe = (id) => { setGroupeOuvert(id); setOuvert(null); setResume('') }
+        const partsGroupe = (e) => {
+          const g = e.groupe
+          const fam = suite.catalogue.familles.find((f) => f.id === g.famille) || { icone: 'box' }
+          const n = actifsDuGroupe(e.membres)
+          const clavier = (ev) => { if ((ev.key === 'Enter' || ev.key === ' ') && ev.target === ev.currentTarget) { ev.preventDefault(); ouvrirGroupe(g.id) } }
+          return {
+            g, fam, clavier,
+            attrs: { 'data-id': g.id, 'data-etat': n > 0 ? 'active' : 'off', tabIndex: 0, 'aria-label': g.titre + ', ' + kt('ouvrir le groupe', 'open the group'), onClick: () => ouvrirGroupe(g.id), onKeyDown: clavier },
+            art: { id: 'groupe:' + g.id, glyphe: g.glyphe },
+            compte: h('span', { className: 'kbsu-st' + (n > 0 ? ' ok' : ''), 'data-kb': 'suite-groupe-compte' }, n > 0 ? ic('check') : null, n + kt(' sur ', ' of ') + e.membres.length + kt(' actives', ' on')),
+            bouton: h('button', { type: 'button', className: 'kbsu-btn sm', 'data-kb': 'suite-groupe-ouvrir', onClick: (ev) => { ev.stopPropagation(); ouvrirGroupe(g.id) } }, kt('Voir les fonctions', 'See the functions'))
+          }
+        }
+        const carteGroupe = (e) => {
+          const p = partsGroupe(e)
+          return h('article', { key: 'groupe:' + p.g.id, className: 'kbsu-card kbsu-groupe', 'data-kb': 'suite-groupe', ...p.attrs },
+            h('div', { className: 'kbsu-top' }, artwork(p.art, p.fam, 'card'), h('div', { className: 'kbsu-name' }, h('b', null, p.g.titre), h('small', null, kt('par Kybernos · ', 'by Kybernos · ') + e.membres.length + kt(' fonctions', ' functions')))),
+            h('p', { className: 'kbsu-promise' }, kt(p.g.promesse.fr, p.g.promesse.en)),
+            h('div', { className: 'kbsu-badges' }, chipFamille(p.fam)),
+            h('div', { className: 'kbsu-foot' }, p.compte, h('span', { className: 'kbsu-right' }, p.bouton)))
+        }
+        const rowGroupe = (e) => {
+          const p = partsGroupe(e)
+          return h('li', { key: 'groupe:' + p.g.id, className: 'kbsu-row kbsu-groupe', 'data-kb': 'suite-groupe', ...p.attrs },
+            h('div', { className: 'kbsu-rowmain' },
+              h('span', { className: 'kbsu-grip', 'aria-hidden': 'true' }),
+              artwork(p.art, p.fam, ''),
+              h('div', { className: 'kbsu-rowname' }, h('b', null, p.g.titre), h('span', { className: 'kbsu-promise', title: kt(p.g.promesse.fr, p.g.promesse.en) }, kt(p.g.promesse.fr, p.g.promesse.en))),
+              h('span', { className: 'kbsu-famcol' }, h('span', { className: 'kbsu-b kbsu-famtag' }, kt(p.fam.fr, p.fam.en))),
+              p.compte,
+              h('span', { className: 'kbsu-right kbsu-rowact' }, p.bouton),
+              h('span', { className: 'kbsu-mv' })))
+        }
+
         // ── The module's own page: header, what it does, compatibility, details. Nothing on it that the catalogue does not say.
         const tailleTexte = (ko) => (typeof ko !== 'number' ? '—' : (ko >= 1000 ? (ko / 1000).toFixed(1) + ' MB' : ko + ' KB'))
         const fiche = (m) => {
@@ -2002,7 +2066,7 @@ window.__ModuleLoader__.load({
         }
 
         // ── Reordering (list view). The order is saved after every change, in this browser only.
-        const visibleIds = visibles.map((m) => m.id)
+        const visibleIds = entrees.filter((e) => !estGroupe(e)).map((m) => m.id)
         const saveOrder = (next, id) => {
           setOrder(next)
           setOrderSaved(writeOrder(browserStore(), storableOrder(modules, next)))
@@ -2114,7 +2178,7 @@ window.__ModuleLoader__.load({
             relance === 'busy' ? h('span', { className: 'kbsu-st bad', role: 'alert', 'data-kb': 'suite-relance-occupee' }, kt('Une installation est en cours : attends qu’elle se termine avant de relancer Kybernos.', 'An installation is running: wait until it ends before restarting Kybernos.')) : null,
             relance === 'error' ? h('span', { className: 'kbsu-st bad' }, kt('Relance impossible depuis ici : arrête « dsh web » dans ton terminal, puis relance-le.', 'Cannot restart from here: stop “dsh web” in your terminal, then start it again.')) : null) : null,
           mgr === null ? h('div', { className: 'kbsu-banner', role: 'status' }, h('strong', null, ic('alert'), kt('Gestionnaire de plugins indisponible.', 'Plugin manager unavailable.')), h('span', null, kt('Le catalogue s’affiche, mais l’état installé et les interrupteurs ne sont pas disponibles sur cette version de Kybernos.', 'The catalogue shows, but installed state and switches are unavailable on this Kybernos version.'))) : null,
-          detail !== null ? null : h('div', { className: 'kbsu-bar' },
+          detail !== null || groupeVu !== null ? null : h('div', { className: 'kbsu-bar' },
             h('div', { className: 'kbsu-seg', role: 'group', 'aria-label': kt('Filtre', 'Filter') },
               segment('featured', kt('À la une', 'Featured'), nbVedettes), segment('all', kt('Tous', 'All'), vus.length), segment('installed', kt('Installés', 'Installed'), nbInstalles), segment('available', kt('Disponibles', 'Available'), nbDisponibles), segment('updates', kt('Mises à jour', 'Updates'), nbMaj), registre !== null ? segment('plugins', 'Plugins', registre.plugins.length) : null),
             h('label', { className: 'kbsu-search' }, ic('search'), h('input', { type: 'search', value: requete, placeholder: enPlugins ? kt('Rechercher dans tes plugins…', 'Search your plugins…') : kt('Rechercher un module…', 'Search a module…'), 'aria-label': enPlugins ? kt('Rechercher dans tes plugins', 'Search your plugins') : kt('Rechercher un module', 'Search a module'), onChange: (e) => { setRequete(e.target.value); setResume('') } })),
@@ -2122,8 +2186,8 @@ window.__ModuleLoader__.load({
               filtre === 'featured' ? null : h('div', { className: 'kbsu-seg view', role: 'group', 'aria-label': kt('Affichage', 'View') },
                 viewButton('grid', kt('Vue en grille', 'Grid view'), kt('Grille', 'Grid'), 'grid'), viewButton('list', kt('Vue en liste', 'List view'), kt('Liste', 'List'), 'list')),
               custom && !enPlugins ? h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-order-reset', onClick: resetOrder }, ic('reset'), kt('Réinitialiser l’ordre', 'Reset order')) : null)),
-          detail !== null || enPlugins ? null : h('div', { className: 'kbsu-fams', role: 'group', 'aria-label': kt('Famille', 'Family') }, familleBtn('', kt('Toutes les familles', 'All families'), null), suite.catalogue.familles.map((f) => familleBtn(f.id, kt(f.fr, f.en), f.couleur))),
-          detail !== null ? null : (enPlugins ? h('div', { className: 'kbsu-subbar' },
+          detail !== null || enPlugins || groupeVu !== null ? null : h('div', { className: 'kbsu-fams', role: 'group', 'aria-label': kt('Famille', 'Family') }, familleBtn('', kt('Toutes les familles', 'All families'), null), suite.catalogue.familles.map((f) => familleBtn(f.id, kt(f.fr, f.en), f.couleur))),
+          detail !== null || groupeVu !== null ? null : (enPlugins ? h('div', { className: 'kbsu-subbar' },
             h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite', 'data-kb': 'plugins-summary' }, cptPlugins.total + (cptPlugins.total === 1 ? kt(' plugin · ', ' plugin · ') : kt(' plugins · ', ' plugins · ')) + cptPlugins.actifs + kt(' actif(s) · faits par d’autres, des données seulement', ' on · made by other people, data only')),
             h('span', { className: 'kbsu-st' }, kt('Aucun ne peut empêcher Kybernos de démarrer.', 'None of them can stop Kybernos from starting.'))) : h('div', { className: 'kbsu-subbar' },
             h('div', { className: 'kbsu-summary', role: 'status', 'aria-live': 'polite' }, resume || (nbInstalles + kt(' installés · ', ' installed · ') + nbDisponibles + kt(' disponibles', ' available') + (nbVerrouillees > 0 ? ' · ' + nbVerrouillees + kt(' expérimentaux', ' experimental') : '') + (nbMaj > 0 ? ' · ' + nbMaj + kt(' mise(s) à jour', ' update(s)') : ''))),
@@ -2132,9 +2196,12 @@ window.__ModuleLoader__.load({
               techniques ? kt('Masquer les modules techniques', 'Hide technical modules') : kt('Afficher les modules techniques (', 'Show technical modules (') + nbTechniques + ')') : null)),
           h('div', { className: 'kbsu-sr', role: 'status', 'aria-live': 'polite' }, announce),
           detail === null && enPlugins ? h(Plugins.Liste, { registre, brouillons, installes, requete, vue: view, mgr, ouvrir: ouvrirPlugin, ouvrirDlg: setDlg, rechargerLe: recharger, relance: relancePlugin }) : null,
-          detail !== null || enPlugins ? null : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 22 } }, view === 'list' && filtre !== 'featured'
-            ? (visibles.length > 0 ? h('ul', { className: 'kbsu-list', role: 'list', 'data-kb': 'suite-list' }, visibles.map((m, i) => row(m, i, visibles.length))) : aucun)
-            : (visibles.length > 0 ? h('div', { className: filtre === 'featured' ? 'kbsu-fgrid' : 'kbsu-grid', 'data-kb': 'suite-grid' }, visibles.map((m) => carte(m, filtre === 'featured'))) : aucun)),
+          groupeVu === null ? null : h('div', { className: 'kbsu-groupe-tete', 'data-kb': 'suite-groupe-vue', 'data-id': groupeVu.id, style: { display: 'flex', flexDirection: 'column', gap: 10 } },
+            h('div', { className: 'kbsu-crumb' }, h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-groupe-retour', onClick: () => setGroupeOuvert(null) }, ic('back'), 'Kybernos Suite'), h('span', null, '/'), h('span', null, groupeVu.titre)),
+            h('p', { className: 'kbsu-st' }, kt(groupeVu.promesse.fr, groupeVu.promesse.en))),
+          detail !== null || enPlugins ? null : h('div', { style: { display: 'flex', flexDirection: 'column', gap: 22 } }, view === 'list' && (filtre !== 'featured' || groupeVu !== null)
+            ? (entrees.length > 0 ? h('ul', { className: 'kbsu-list', role: 'list', 'data-kb': 'suite-list' }, entrees.map((e) => estGroupe(e) ? rowGroupe(e) : row(e, visibleIds.indexOf(e.id), visibleIds.length))) : aucun)
+            : (entrees.length > 0 ? h('div', { className: filtre === 'featured' && groupeVu === null ? 'kbsu-fgrid' : 'kbsu-grid', 'data-kb': 'suite-grid' }, entrees.map((e) => estGroupe(e) ? carteGroupe(e) : carte(e, filtre === 'featured' && groupeVu === null))) : aucun)),
           detail !== null && idPlugin !== null && registre !== null ? h(Plugins.Fiche, { id: idPlugin, registre, installes, mgr, retour: () => setDetail(null), ouvrirDlg: setDlg, rechargerLe: recharger, relance: relancePlugin }) : null,
           detail !== null && idPlugin === null ? (modules.filter((m) => m.id === detail)[0] !== undefined ? fiche(modules.filter((m) => m.id === detail)[0]) : null) : null,
           Plugins !== null && dlg !== null && registre !== null ? h(Plugins.Dialogues, { dlg, fermer: () => setDlg(null), mgr, registre, rechargerLe: recharger, relance: relancePlugin, ouvrirPlugin: ouvrirPluginParPaquet, ouvrirDlg: setDlg }) : null)
@@ -2398,6 +2465,6 @@ window.__ModuleLoader__.load({
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 })

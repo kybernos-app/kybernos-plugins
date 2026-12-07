@@ -25,6 +25,12 @@ export const FAMILLES = [
   { id: 'cloud', fr: 'Cloud', en: 'Cloud', couleur: '#3b8be0' }
 ]
 
+// Groups: one card in the Suite for several small modules (owner decision 2026-12-07). A member keeps its bundle, its tools, its routes,
+// its settings and its own switch; the group only changes how the Suite lists them. A module joins with `suite.group` in its plugin.json.
+export const GROUPES = [
+  { id: 'essentials', titre: 'Kybernos Essentials', glyphe: 'puzzle', famille: 'base', promesse: { fr: 'Les petits outils du chat : pastilles de référence, terminal, Mermaid, lecteur multimédia, Flow, modifications, résumé, relance et mini-apps. Chacun garde son interrupteur.', en: 'The small tools of the chat: reference chips, terminal, Mermaid, media player, Flow, changes, summary, relaunch and mini-apps. Each keeps its own switch.' } }
+]
+
 // Featured = the most advanced modules; `vedette` is the rank in this list. Each one carries a tagline, a description and the points of what it does, written
 // from the module's own README (nothing here is a promise the module does not keep).
 const VEDETTES = {
@@ -136,6 +142,12 @@ function validerFiche (dir, brut, champ, { titre }) {
  * several Settings pages gives each its own card, `{ "voice": { title, what, steps, where, good? } }`, and the page asks for
  * it with `{ id, page }`.
  */
+/** The group a module names must be one of GROUPES: a typo would hide nothing and group nothing, so it stops the build. */
+export function groupeConnu (dir, id) {
+  if (!GROUPES.some((g) => g.id === id)) throw new Error('catalog: "' + dir + '" names suite.group "' + id + '", which is not in GROUPES')
+  return id
+}
+
 export function validerAide (dir, brut) {
   const faute = (m) => { throw new Error('help.json of "' + dir + '": ' + m) }
   if (brut === null || typeof brut !== 'object' || Array.isArray(brut)) faute('not an object')
@@ -180,6 +192,8 @@ export function construireCatalogue ({ lifecycle, satellites, manifests, aides, 
       ...(mf.suite?.stage === 'alpha' || mf.suite?.stage === 'beta' ? { maturite: mf.suite.stage } : {}),
       // `technique` is the module's `suite.technical`: plumbing a person never acts on (the Suite list hides it behind « Show technical modules »). Absent otherwise.
       ...(mf.suite?.technical === true ? { technique: true } : {}),
+      // `groupe` is the module's `suite.group`: the Suite lists it inside that group's card. Absent otherwise.
+      ...(typeof mf.suite?.group === 'string' ? { groupe: groupeConnu(p.dir, mf.suite.group) } : {}),
       ...(aides === undefined ? {} : { aide: validerAide(p.dir, aides[p.dir]) }),
       ...(v === undefined ? {} : { vedette: Object.keys(VEDETTES).indexOf(p.dir) + 1, accroche: v.accroche, description: v.description, points: v.points })
     }
@@ -197,7 +211,7 @@ export function construireCatalogue ({ lifecycle, satellites, manifests, aides, 
     if (typeof version !== 'string') throw new Error('catalog: no version for the core, which carries the switch "' + id + '"')
     return { id, titre: c.titre, glyphe: c.glyphe, famille: c.famille, version, defaut: f.defaut, promesse: { fr: c.promesse.fr, en: c.promesse.en } }
   })
-  return { schema: 1, familles: FAMILLES, modules, ...(cartes.length > 0 ? { fonctions: cartes } : {}) }
+  return { schema: 1, familles: FAMILLES, groupes: GROUPES, modules, ...(cartes.length > 0 ? { fonctions: cartes } : {}) }
 }
 
 const lire = (...chemin) => JSON.parse(readFileSync(join(REPO, ...chemin), 'utf8'))

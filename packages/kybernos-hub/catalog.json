@@ -44,6 +44,18 @@
       "couleur": "#3b8be0"
     }
   ],
+  "groupes": [
+    {
+      "id": "essentials",
+      "titre": "Kybernos Essentials",
+      "glyphe": "puzzle",
+      "famille": "base",
+      "promesse": {
+        "fr": "Les petits outils du chat : pastilles de référence, terminal, Mermaid, lecteur multimédia, Flow, modifications, résumé, relance et mini-apps. Chacun garde son interrupteur.",
+        "en": "The small tools of the chat: reference chips, terminal, Mermaid, media player, Flow, changes, summary, relaunch and mini-apps. Each keeps its own switch."
+      }
+    }
+  ],
   "modules": [
     {
       "id": "kybernos-plugin",
@@ -1054,6 +1066,7 @@
         "en": "Restart DSH without cutting the working agent."
       },
       "technique": true,
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Permet à l’agent de redémarrer Kybernos lui-même (après un changement de plugin ou de réglage) sans perdre le travail : les sessions en cours reprennent toutes seules.",
@@ -1103,6 +1116,7 @@
         "fr": "Reprise des tours coupés et file d’attente réordonnable.",
         "en": "Resume cut turns and a reorderable queue."
       },
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Quand une réponse est coupée par la limite de longueur, Kybernos enchaîne tout seul avec « continue ». Les messages en attente se réordonnent aussi par glisser-déposer.",
@@ -1604,6 +1618,7 @@
         "fr": "« Install as app » : un panneau devient une app native.",
         "en": "\"Install as app\": a panel becomes a native app."
       },
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Ajoute un bouton « App » aux panneaux Briques, Modeleur et Slides : il en fait une petite app macOS flottante, qui reste ouverte même quand Kybernos est fermé.",
@@ -1798,6 +1813,7 @@
         "en": "Links in an answer become small chips, one per sentence, that open their sources."
       },
       "technique": true,
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Les liens d’un message deviennent une seule pastille de source en fin de phrase : le nom du site, une initiale colorée, et « +2 » s’il y a plusieurs sources. Elles ne bougent plus.",
@@ -2108,6 +2124,7 @@
         "fr": "Où en est ton travail (modifié, sauvegardé, sur GitHub, dans le projet) et quoi faire ensuite.",
         "en": "Where your work stands (changed, saved, on GitHub, in the project) and what to do next."
       },
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Une pastille sous la zone de saisie dit où en est le travail de cette conversation (modifié, sauvegardé, sur GitHub, dans le projet) et ce qu’il reste à faire.",
@@ -2204,6 +2221,7 @@
         "fr": "Lecteur audio et vidéo dans la barre latérale.",
         "en": "Audio and video player in the sidebar."
       },
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Lit un fichier audio ou vidéo dans la barre latérale droite, au lieu du message « aperçu non disponible ».",
@@ -2254,6 +2272,7 @@
         "fr": "Diagrammes Mermaid rendus en SVG dans le chat.",
         "en": "Mermaid diagrams rendered as SVG in the chat."
       },
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Dessine dans le chat les schémas que l'agent écrit en code Mermaid : enchaînements d'étapes, échanges entre acteurs, plannings…",
@@ -2381,6 +2400,7 @@
         "fr": "Les blocs de commandes du chat en fenêtres de terminal, avec un bouton pour les lancer.",
         "en": "Command blocks in the chat as terminal windows, with a button to run them."
       },
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Habille les blocs de commandes du chat en fenêtres de terminal, avec un bouton pour lancer la commande et voir son résultat.",
@@ -2616,6 +2636,7 @@
         "fr": "Un onglet Résumé dans le panneau de droite du chat : agents, progression, compétences et outils utilisés, fichiers écrits.",
         "en": "A Summary tab in the chat's right-hand panel: agents, progress, skills and tools used, files written."
       },
+      "groupe": "essentials",
       "aide": {
         "what": {
           "fr": "Un onglet Résumé dans le panneau de droite du chat : les agents, la liste des tâches, les compétences et outils utilisés, et les fichiers écrits, sur une seule page.",
