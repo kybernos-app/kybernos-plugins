@@ -65,6 +65,8 @@ window.__ModuleLoader__.load({
         'kfl.cloud.actuel': { fr: 'Modèle par défaut', en: 'Default model' },
         'kfl.cloud.echec': { fr: 'Ce modèle n’a pas pu devenir le modèle par défaut. Réessaie dans un instant.', en: 'This model could not become the default. Try again in a moment.' },
         'kfl.cloud.gratuit': { fr: 'Gratuit', en: 'Free' },
+        'kfl.cloud.accord': { fr: 'Ce que le serveur te demande d’accepter', en: 'What the server asks you to accept' },
+        'kfl.cloud.accord.echec': { fr: 'Ton accord n’a pas pu être enregistré par le serveur ({code}). Réessaie, ou accepte ce fournisseur depuis la console de ton espace.', en: 'The server could not record your agreement ({code}). Try again, or accept this provider from your workspace console.' },
         'kfl.opencode.titre': { fr: 'OpenCode Zen', en: 'OpenCode Zen' },
       }
       // « fr » for the French of the product (the locale id « kybernos », or any fr*), « en » for every other language, translated
@@ -159,6 +161,8 @@ window.__ModuleLoader__.load({
         "@media (max-width: 520px) { .kfl-tete .kfl-section { flex-basis: 100%; } .kfl-verifie { flex: 1; } }\n" +
         ".kfl-cloud { margin: 0 0 20px; }\n" +
         ".kfl-opencode { margin-top: 4px; }\n" +
+        ".kfl-accord { margin: 0 0 12px; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 10px; font-size: 12px; line-height: 1.5; color: var(--dsw-alias-label-secondary); max-height: 180px; overflow: auto; }\n" +
+        ".kfl-accord p { margin: 4px 0 0; white-space: pre-wrap; }\n" +
         ".kfl-section { margin: 0 0 8px; font-size: 12px; line-height: 18px; font-weight: 600; color: var(--dsw-alias-label-tertiary); }\n" +
         ".kfl-liste { display: flex; flex-direction: column; gap: 6px; margin: 0 0 12px; }\n" +
         ".kfl-mod { display: flex; align-items: center; gap: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); padding: 10px 12px; }\n" +
@@ -228,20 +232,38 @@ window.__ModuleLoader__.load({
         const [ack, setAck] = React.useState(false)
         const [busy, setBusy] = React.useState(null)
         const [current, setCurrent] = React.useState(null)
-        const [fail, setFail] = React.useState(false)
+        const [fail, setFail] = React.useState(null)
+        // The providers the workspace must accept first (server ADR 0048): their statement is shown, and agreeing sends its digest back.
+        const [acc, setAcc] = React.useState([])
+        const readAcc = React.useCallback(async () => {
+          const r = await jsonGet('/kybernos-cloud/llm/acceptances')
+          setAcc(r && r.ok === true && Array.isArray(r.providers) ? r.providers : [])
+        }, [])
         React.useEffect(() => {
           let dead = false
           jsonGet('/kybernos-cloud/models').then((r) => { if (dead !== true) setCloud(cloudFreeOf(r)) })
+          readAcc()
           return () => { dead = true }
-        }, [])
+        }, [readAcc])
         // Not read yet, or no Kybernos Cloud on this install (the route does not answer): the section stays away.
         if (cloud === null || cloud.connected === null) return null
+        const needed = (id) => acc.filter((p) => p.status !== 'accepted' && Array.isArray(p.models) && p.models.indexOf(id) >= 0 && typeof p.digest === 'string')
         const use = async (id) => {
-          setFail(false); setBusy(id)
+          setFail(null); setBusy(id)
+          for (const p of needed(id)) {
+            const a = await jsonPost('/kybernos-cloud/llm/accept', { provider_id: p.provider_id, digest: p.digest })
+            if (!(a && a.ok === true)) { setBusy(null); setFail(m('kfl.cloud.accord.echec', { code: String((a && a.error) || 'error') })); await readAcc(); return }
+          }
+          if (needed(id).length > 0) await readAcc()
           const r = await jsonPost('/kybernos/model/auto', { provider: cloud.provider, model: id, chosen: true })
           setBusy(null)
-          if (r && r.ok === true && r.switched === true) setCurrent(id); else setFail(true)
+          if (r && r.ok === true && r.switched === true) setCurrent(id); else setFail(m('kfl.cloud.echec'))
         }
+        // The server's own sentences for the providers of the free models that still wait for an agreement, each once.
+        const statements = (cloud.ids || []).reduce((out, id) => {
+          for (const p of needed(id)) if (p.statement !== '' && out.indexOf(p.statement) < 0) out.push(p.statement)
+          return out
+        }, [])
         const signIn = () => { try { window.dispatchEvent(new CustomEvent('kybernos-cloud:open')) } catch (e) { /* the account sheet is not mounted */ } }
         return h('div', { className: 'kfl-cloud', 'data-kfl': 'cloud' },
           h('div', { className: 'kfl-section' }, m('kfl.cloud.titre')),
@@ -253,6 +275,11 @@ window.__ModuleLoader__.load({
             : cloud.ids.length === 0
             ? h('p', { className: 'kfl-note', 'data-kfl': 'cloud-vide' }, m('kfl.cloud.vide'))
             : h('div', null,
+              statements.length > 0
+                ? h('div', { className: 'kfl-accord', 'data-kfl': 'cloud-statement' },
+                  h('div', { className: 'kfl-section' }, m('kfl.cloud.accord')),
+                  statements.map((t, i) => h('p', { key: 'st' + i }, t)))
+                : null,
               h('label', { className: 'kfl-accuse' },
                 h('input', { type: 'checkbox', checked: ack, 'data-kfl': 'cloud-ack', onChange: (e) => setAck(e.target.checked) }),
                 h('span', null, m('kfl.accuse'))),
@@ -263,7 +290,7 @@ window.__ModuleLoader__.load({
                   ? h('span', { className: 'kbm-tag', 'data-tone': 'success' }, m('kfl.cloud.actuel'))
                   : h('button', { className: 'kbm-btn kbm-btn-sm kbm-btn-outline', disabled: ack !== true || busy !== null, 'data-kfl': 'cloud-use', onClick: () => use(id) },
                     busy === id ? m('kfl.encours') : m('kfl.cloud.utiliser'))))),
-              fail ? h('p', { className: 'kfl-erreur', role: 'alert' }, m('kfl.cloud.echec')) : null))
+              fail !== null ? h('p', { className: 'kfl-erreur', role: 'alert' }, fail) : null))
       }
 
       // ── the panel ────────────────────────────────────────────────────────

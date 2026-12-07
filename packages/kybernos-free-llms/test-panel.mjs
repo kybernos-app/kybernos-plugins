@@ -72,12 +72,16 @@ let statusState = { wired: false, acknowledged: false }
 let postAnswer = { ok: true }
 let cloudAnswer = { ok: true, connected: false, status: 'none' }
 let autoAnswer = { ok: true, switched: true }
+let accAnswer = { ok: true, connected: true, providers: [] }
+let acceptAnswer = { ok: true }
 const posts = []
 globalThis.fetch = async (url, init) => {
   calls.push(String(url))
   const u = String(url)
   if (init && init.method === 'POST') posts.push({ url: u, body: JSON.parse(init.body) })
   if (u.startsWith('/kybernos-cloud/models')) return { json: async () => cloudAnswer }
+  if (u.startsWith('/kybernos-cloud/llm/acceptances')) return { json: async () => accAnswer }
+  if (u.startsWith('/kybernos-cloud/llm/accept')) return { json: async () => acceptAnswer }
   if (u.startsWith('/kybernos/model/auto')) return { json: async () => autoAnswer }
   if (u.startsWith('/free-llms/status')) return { json: async () => ({ ok: true, models: MODELS, catalogOk: true, state: statusState }) }
   if (u.startsWith('/free-llms/health')) return { json: async () => healthAnswer }
@@ -249,6 +253,37 @@ console.log('the free models of Kybernos Cloud (Vercel AI Gateway at $0, 2026-12
   const absent = await open({ ok: true, model: MODELS[0], code: 'ok' })
   check('no Kybernos Cloud on this install: no section at all', !has(absent, 'cloud') && !/Kybernos Cloud/.test(absent.text()))
   cloudAnswer = { ok: true, connected: false, status: 'none' }; autoAnswer = { ok: true, switched: true }
+}
+
+console.log('the provider of a free model the workspace has not accepted yet (server ADR 0048, option C of 2026-12-07)')
+{
+  const D = 'a'.repeat(64)
+  cloudAnswer = { ok: true, connected: true, models: { provider: 'kybernos', ids: ['stealth/glyph-cluster'], prices: { 'stealth/glyph-cluster': ['0', '0'] } } }
+  accAnswer = { ok: true, connected: true, providers: [
+    { provider_id: 'vercel-gateway-retained', status: 'required', statement: 'Vercel may retain and train on what you send.', digest: D, models: ['stealth/glyph-cluster'] },
+    { provider_id: 'anthropic', status: 'required', statement: 'Unrelated paid provider.', digest: D, models: ['claude-x'] },
+  ] }
+  const view = await open({ ok: true, model: MODELS[0], code: 'ok' })
+  check('the server\'s own statement of that provider is shown, and only that one', /Vercel may retain and train/.test(view.text()) && !/Unrelated paid provider/.test(view.text()), view.text().slice(0, 500))
+  view.one((n) => n.props && n.props['data-kfl'] === 'cloud-ack').props.onChange({ target: { checked: true } })
+  await view.settle()
+  posts.length = 0
+  view.one((n) => n.props && n.props['data-kfl'] === 'cloud-use').props.onClick()
+  await view.settle()
+  const order = posts.map((p) => p.url)
+  check('« Use » sends the agreement (provider and digest) before it switches the model', order[0] === '/kybernos-cloud/llm/accept' && posts[0].body.provider_id === 'vercel-gateway-retained' && posts[0].body.digest === D && order.indexOf('/kybernos/model/auto') > 0, posts)
+  acceptAnswer = { ok: false, error: 'reauth_required', status: 401 }
+  const refused = await open({ ok: true, model: MODELS[0], code: 'ok' })
+  refused.one((n) => n.props && n.props['data-kfl'] === 'cloud-ack').props.onChange({ target: { checked: true } })
+  await refused.settle()
+  posts.length = 0
+  refused.one((n) => n.props && n.props['data-kfl'] === 'cloud-use').props.onClick()
+  await refused.settle()
+  check('a refused agreement is said in a sentence with its code, and the model is not switched', /could not record your agreement \(reauth_required\)/.test(refused.text()) && !posts.some((p) => p.url === '/kybernos/model/auto'), posts)
+  accAnswer = { ok: true, connected: true, providers: [{ provider_id: 'vercel-gateway-retained', status: 'accepted', statement: 'Vercel may retain and train on what you send.', digest: D, models: ['stealth/glyph-cluster'] }] }
+  const done = await open({ ok: true, model: MODELS[0], code: 'ok' })
+  check('an accepted provider shows no statement and asks nothing more', done.one((n) => n.props && n.props['data-kfl'] === 'cloud-statement') === null)
+  cloudAnswer = { ok: true, connected: false, status: 'none' }; accAnswer = { ok: true, connected: true, providers: [] }; acceptAnswer = { ok: true }
 }
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)

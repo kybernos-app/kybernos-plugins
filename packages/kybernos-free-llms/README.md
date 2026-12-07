@@ -19,6 +19,11 @@ catalogue model, and the panel's first section lists the ones priced `0` in and 
 « Use » (after « I understand ») asks `POST /kybernos/model/auto` with `{ provider, model, chosen: true }`: that exact model becomes the
 default. The chat's no-model card offers the same, to a signed-in person whose catalogue has one. The OpenCode section stays below.
 
+These models go through a credential that may keep prompts, which the workspace must accept (server ADR 0048). Option C (owner,
+2026-12-07): the server lets the app accept a provider whose models are ALL free, with no recent sign-in. The tab and the card read
+`GET /kybernos-cloud/llm/acceptances` (the server's statement and digest), show the statement, and « Use » first sends
+`POST /kybernos-cloud/llm/accept { provider_id, digest }` (signed session), then switches the model.
+
 ## Why a gateway (and not just a provider)
 
 The free tier of OpenCode is locked behind a **strict request contract**: without it, it

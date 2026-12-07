@@ -48143,19 +48143,29 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const ackPair = React.useState(false)
       const phasePair = React.useState('idle')
       const freePair = React.useState(null)
+      // The providers the workspace must accept first (server ADR 0048): the card shows the server's sentence and sends its digest back on « Use ».
+      const accPair = React.useState([])
       React.useEffect(() => {
         let dead = false
+        const getJson = async (path) => { try { return await (await window.fetch(path, { credentials: 'same-origin', headers: { accept: 'application/json' } })).json() } catch (e) { return null } }
         ;(async () => {
-          let body = null
-          try { body = await (await window.fetch('/kybernos-cloud/models', { credentials: 'same-origin', headers: { accept: 'application/json' } })).json() } catch (e) { body = null }
+          const body = await getJson('/kybernos-cloud/models')
           if (!dead) freePair[1](kbCloudFreeIds(body))
+          const acc = await getJson('/kybernos-cloud/llm/acceptances')
+          if (!dead) accPair[1](acc !== null && acc.ok === true && Array.isArray(acc.providers) ? acc.providers : [])
         })()
         return () => { dead = true }
       }, [])
       const free = freePair[0]
       if (free === null) return null
+      const needed = accPair[0].filter((p) => p !== null && typeof p === 'object' && p.status !== 'accepted' && typeof p.digest === 'string' && Array.isArray(p.models) && p.models.indexOf(free.ids[0]) >= 0)
       const use = async () => {
         phasePair[1]('busy')
+        for (const p of needed) {
+          let a = null
+          try { a = await (await window.fetch('/kybernos-cloud/llm/accept', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider_id: p.provider_id, digest: p.digest }) })).json() } catch (e) { a = null }
+          if (a === null || a.ok !== true) { phasePair[1]('fail'); return }
+        }
         let r = null
         try { r = await (await window.fetch('/kybernos/model/auto', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider: free.provider, model: free.ids[0], chosen: true }) })).json() } catch (e) { r = null }
         phasePair[1](r !== null && r.ok === true && r.switched === true ? 'done' : 'fail')
@@ -48163,6 +48173,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       if (phasePair[0] === 'done') return h('div', { className: 'kbnm-ok' }, T('nm.connected'))
       return h('div', { className: 'kbnm-free' },
         h('div', { className: 'kbnm-s' }, T('free.s')),
+        needed.map((p, i) => (typeof p.statement === 'string' && p.statement !== '' ? h('div', { className: 'kbnm-s', 'data-kb': 'no-model-statement', key: 'st' + i, style: { maxHeight: '120px', overflow: 'auto', fontSize: '12px', whiteSpace: 'pre-wrap' } }, p.statement) : null)),
         h('label', { className: 'kbnm-ack' }, h('input', { type: 'checkbox', checked: ackPair[0], 'data-kb': 'no-model-ack', onChange: (ev) => ackPair[1](ev.target.checked) }), h('span', null, T('free.ack'))),
         h('div', { className: 'kbnm-row' }, h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'no-model-free', disabled: ackPair[0] !== true || phasePair[0] === 'busy', onClick: use }, T('nomodel.free'))),
         phasePair[0] === 'fail' ? h('div', { className: 'kbnm-err', role: 'alert' }, T('free.fail')) : null)

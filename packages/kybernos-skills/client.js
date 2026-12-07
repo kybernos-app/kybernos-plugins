@@ -907,6 +907,26 @@ window.__ModuleLoader__.load({
         'm.destRoot': { fr: 'Racine de destination', en: 'Destination root' },
         'm.downloading': { fr: 'Téléchargement…', en: 'Downloading…' },
         // ── Team skills (docs/dev/team-skills-contract.md) ──
+        'tab.kyb': { fr: 'Vérifiées', en: 'Verified' },
+        'cap.kyb': { fr: 'Des skills trouvées sur GitHub, analysées par Kybernos (sécurité et qualité) puis publiées. Elles ne contiennent que des instructions, aucun programme.', en: 'Skills found on GitHub, analysed by Kybernos (safety and quality), then published. They hold instructions only, no program.' },
+        'kyb.loading': { fr: 'Chargement du catalogue Kybernos…', en: 'Loading the Kybernos catalogue…' },
+        'kyb.empty.t': { fr: 'Aucune skill vérifiée pour l’instant', en: 'No verified skill yet' },
+        'kyb.empty.b': { fr: 'Le catalogue se remplit au fil des analyses du serveur. Reviens plus tard.', en: 'The catalogue fills up as the server analyses skills. Come back later.' },
+        'kyb.installed': { fr: 'Installée', en: 'Installed' },
+        'kyb.update': { fr: 'Mettre à jour', en: 'Update' },
+        'kyb.own': { fr: 'Tu as déjà la tienne', en: 'You have your own' },
+        'kyb.revoked': { fr: 'Retirée par Kybernos', en: 'Withdrawn by Kybernos' },
+        'kyb.n.installed': { fr: '« {name} » installée ({n} fichiers).', en: '“{name}” installed ({n} files).' },
+        'kyb.n.updated': { fr: '« {name} » mise à jour.', en: '“{name}” updated.' },
+        'kyb.e.network': { fr: 'Le serveur Kybernos est injoignable.', en: 'The Kybernos server cannot be reached.' },
+        'kyb.e.version_mismatch': { fr: 'Cette version a changé sur le serveur : recharge la liste.', en: 'This version changed on the server: reload the list.' },
+        'kyb.e.skill_not_found': { fr: 'Cette skill n’est plus publiée.', en: 'This skill is no longer published.' },
+        'kyb.e.modified': { fr: 'Tu as modifié ta copie : elle n’est pas remplacée.', en: 'You edited your copy: it is not replaced.' },
+        'kyb.e.exists': { fr: 'Une skill de ce nom existe déjà.', en: 'A skill with this name already exists.' },
+        'kyb.e.not_on_this_server': { fr: 'Ce serveur n’a pas de catalogue de skills.', en: 'This server has no skill catalogue.' },
+        'kyb.e.other': { fr: 'L’installation a échoué ({code}).', en: 'The install failed ({code}).' },
+        'kyb.license': { fr: 'Licence {l}', en: 'License {l}' },
+        'kyb.published': { fr: 'Publiée le {d}', en: 'Published on {d}' },
         'cap.team': { fr: 'Les skills que ton équipe a approuvés, partagés avec tous les membres de {ws}.', en: 'Skills your team approved, shared with every member of {ws}.' },
         'tm.v.approved': { fr: 'Approuvés', en: 'Approved' },
         'tm.v.mine': { fr: 'Mes propositions', en: 'My proposals' },
@@ -2036,6 +2056,8 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         // Team skills: what the account says about the active workspace (its role and counts, or why the tab is locked), the skill
         // that is open, the sub-view, the propose sheet, and a counter that makes the list read again.
         const [tsum, setTsum] = React.useState({ phase: 'loading' })
+        // The Kybernos catalogue (verified skills, kybernos-cloud ⇄ the server): absent when kybernos-cloud is not loaded, locked when signed out.
+        const [ksum, setKsum] = React.useState({ phase: 'loading', skills: [], error: '' })
         const [teamOpen, setTeamOpen] = React.useState(null)
         const [teamView, setTeamView] = React.useState('approved')
         const [teamSheet, setTeamSheet] = React.useState(false)
@@ -2284,6 +2306,21 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
 
         // The workspace may have changed in the sidebar since the last look: read again whenever the tab is opened.
         React.useEffect(() => { if (mode === 'team') loadTeam() }, [mode])
+
+        const loadKyb = React.useCallback(() => {
+          fetch('/kybernos-cloud/skill-catalogue?limit=100', { headers: { accept: 'application/json' } })
+            .then((r) => r.json().then((j) => j, () => null))
+            .then((j) => {
+              if (alive.current !== true) return
+              if (j === null || typeof j !== 'object') { setKsum({ phase: 'absent', skills: [], error: '' }); return }
+              if (j.ok === true && Array.isArray(j.skills)) setKsum({ phase: 'ready', skills: j.skills, error: '' })
+              else if (j.connected === false) setKsum({ phase: 'locked', skills: [], error: 'signin' })
+              else setKsum({ phase: 'error', skills: [], error: typeof j.error === 'string' ? j.error : '' })
+            })
+            .catch(() => { if (alive.current === true) setKsum({ phase: 'absent', skills: [], error: '' }) })
+        }, [])
+        React.useEffect(() => { loadKyb() }, [])
+        React.useEffect(() => { if (mode === 'kybernos') loadKyb() }, [mode])
 
         // `curatedOwners` is { byRepo: owner/repo → publisher, ids: Set of owner/repo/name }. It used to be keyed by the skill's NAME: the first curated skill of that name gave its publisher to every other skill called the same: 250
         // names are shared by several publishers, and `grill-me` of mattpocock/skills read « published by flutter ».
@@ -3660,14 +3697,15 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           return null
         }
 
-        const body = h('div', null, mode === 'featured' ? renderFeatured() : (mode === 'yours' ? renderYours() : (mode === 'team' ? renderTeam() : renderDiscover())))
+        const renderKyb = () => h(CatalogueTab, { sum: ksum, local: skills, notify: setNotice, onChanged: loadCatalogue, onRetry: loadKyb, onBack: () => setMode('yours') })
+        const body = h('div', null, mode === 'featured' ? renderFeatured() : (mode === 'yours' ? renderYours() : (mode === 'team' ? renderTeam() : (mode === 'kybernos' ? renderKyb() : renderDiscover()))))
 
         // (1 Oct) Same header as "Connections": title + subtitle on the left, main action on the right, then a
         // control row (sub-tabs on the left, search / filter / sort on the right).
         // What a tab is for (Featured, Team) is the first line of the « ? » card (`capLead`); the live lines stay on the page (`capLive`: the counts of Yours, the search / ranking sentence of Discover).
         const capLead = mode === 'featured'
           ? t('cap.featured')
-          : (mode === 'team' ? (tsum.phase === 'ready' ? t('cap.team', { ws: tsum.workspaceName || '…' }) : t('cap.teamLocked')) : '')
+          : (mode === 'team' ? (tsum.phase === 'ready' ? t('cap.team', { ws: tsum.workspaceName || '…' }) : t('cap.teamLocked')) : (mode === 'kybernos' ? t('cap.kyb') : ''))
         const capLive = mode === 'yours'
           ? t('cap.yours', { a: activeCount, n: skills.length }) + (learned.proposals.length > 0 ? ' · ' + t('ln.cap', { n: learned.proposals.length }) : '')
           : (mode === 'discover' ? (discKind === 'search' ? t('cap.search') : t('cap.rank')) : '')
@@ -3761,7 +3799,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         const barShown = KbBar !== null && (mode === 'discover' || (mode === 'featured' && picks.phase === 'ready') || (mode === 'yours' && skills.length > 0) || teamBarShown)
         const teamAction = primary(teamRoleAdmin(tsum.role) ? t('tm.add') : t('tm.propose'), () => setTeamSheet(true), 'plus')
         const journalBtn = mode === 'yours' && learned.phase === 'ready' ? h('button', { type: 'button', className: 'kb8-ghost', 'data-kb': 'learned-journal-btn', 'aria-pressed': journalOpen ? 'true' : 'false', onClick: () => { setJournalOpen((v) => !v); setReview(null); setLocal(null) } }, icon('file', 15), h('span', null, t('ln.j.btn'))) : null
-        const headAction = mode === 'team' ? (teamBarShown ? teamAction : null) : (journalBtn === null ? renderAdd() : h(React.Fragment, null, journalBtn, renderAdd()))
+        const headAction = mode === 'kybernos' ? null : mode === 'team' ? (teamBarShown ? teamAction : null) : (journalBtn === null ? renderAdd() : h(React.Fragment, null, journalBtn, renderAdd()))
         const helpBtn = (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-skills', lead: capLead !== '' ? capLead : undefined, title: pageTitle() }) : null)
         // The animated help: opens the first time the page is visited (the hub remembers it was closed), and the card of the button above can bring it back.
         const introNode = (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Intro
@@ -3814,6 +3852,8 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
                   'Yours ', h('span', { className: 'count' }, count)),
                 h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'discover' ? 'true' : 'false', className: 'kb-seg' + (mode === 'discover' ? ' on' : ''), onClick: () => { setMode('discover'); setDetail(null); setLocal(null) } },
                   'Discover ', disc !== null && Array.isArray(disc.skills) ? h('span', { className: 'count' }, String(discTotal)) : null),
+                ksum.phase !== 'absent' ? h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'kybernos' ? 'true' : 'false', className: 'kb-seg' + (mode === 'kybernos' ? ' on' : ''), 'data-kb': 'seg-kybernos', onClick: () => { setMode('kybernos'); setDetail(null); setLocal(null) } },
+                  t('tab.kyb') + ' ', ksum.phase === 'ready' ? h('span', { className: 'count' }, String(ksum.skills.length)) : (ksum.phase === 'locked' ? icon('lock', 13) : h('span', { className: 'count' }, '—'))) : null,
                 tsum.phase !== 'absent' ? h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'team' ? 'true' : 'false', className: 'kb-seg' + (mode === 'team' ? ' on' : ''), onClick: () => { setMode('team'); setDetail(null); setLocal(null); setTeamOpen(null) } },
                   'Team ', tsum.phase === 'ready' ? h('span', { className: 'count' }, String((tsum.counts && tsum.counts.approved) || 0)) : (tsum.phase === 'locked' ? icon('lock', 13) : h('span', { className: 'count' }, '—')),
                   tsum.phase === 'ready' && teamRoleAdmin(tsum.role) && tsum.counts && tsum.counts.pending > 0 ? h('span', { className: 'kbt-dot', title: t('tm.v.review') }) : null) : null)),
@@ -4808,6 +4848,69 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
       // Why the Team tab shows nothing to do: not signed in, not on the plan, no team workspace, not on this server…
       // The page of the plans: the console of the ACTIVE server (its « Plan & Credits » page, with its own sign-in in a browser), which
       // the cloud host reports (`/kybernos-cloud/server`): no address is written here. Opened in a new tab: this screen stays where it is.
+      // The Kybernos catalogue: the skills the server published. Install fetches the files of that exact version through kybernos-cloud, then
+      // kybernos-skills checks their hash and writes them (`/kybernos-skills/catalogue/install`). Nothing is asked first: the server already
+      // analysed them, and they hold instructions only. A copy the person edited is never replaced; their own skill of that name neither.
+      function CatalogueTab(props) {
+        const [busy, setBusy] = React.useState({})
+        const alive = React.useRef(true)
+        React.useEffect(() => () => { alive.current = false }, [])
+        const sum = props.sum
+        if (sum.phase === 'loading') return skeletonOf('team', 5) || h('div', { className: 'kb-empty' }, h('span', { className: 'kb8-mono' }, t('kyb.loading')))
+        if (sum.phase === 'locked') return h(TeamLocked, { kind: 'signin', onRetry: props.onRetry, onBack: props.onBack })
+        if (sum.phase === 'error') return h(TeamLocked, { kind: sum.error === 'reconnect_required' ? 'reconnect' : (sum.error === 'network' ? 'net' : 'other'), detail: STR['kyb.e.' + sum.error] !== undefined ? t('kyb.e.' + sum.error) : sum.error, onRetry: props.onRetry, onBack: props.onBack })
+        if (sum.skills.length === 0) {
+          return h('div', { className: 'kb-empty', 'data-kb': 'kyb-empty' }, icon('check', 24),
+            h('span', { className: 'kb8-name' }, t('kyb.empty.t')),
+            h('span', { className: 'kb8-parent', style: { maxWidth: '520px' } }, t('kyb.empty.b')),
+            h('button', { type: 'button', className: 'kb8-ghost', onClick: props.onRetry }, t('tm.retry')))
+        }
+        const relationOf = (s) => {
+          const here = props.local.filter((x) => x.name === s.name)
+          if (here.length === 0) return { kind: 'install' }
+          const mine = here.filter((x) => x.writable === true && typeof x.catalogueHash === 'string')[0]
+          if (mine === undefined) return { kind: 'own' }
+          return mine.catalogueHash === s.contentHash ? { kind: 'installed', local: mine } : { kind: 'update', local: mine }
+        }
+        const install = async (s, rel) => {
+          const k = s.versionId
+          if (busy[k] === true) return
+          setBusy((m) => ({ ...m, [k]: true }))
+          const word = (j) => { const c = j !== null && typeof j === 'object' && typeof j.error === 'string' ? j.error : 'unknown'; return STR['kyb.e.' + c] !== undefined ? t('kyb.e.' + c) : t('kyb.e.other', { code: c }) }
+          try {
+            const got = await postJson('/kybernos-cloud/skill-catalogue/fetch', { versionId: s.versionId, contentHash: s.contentHash })
+            if (got === null || got.ok !== true) { props.notify({ kind: 'err', text: word(got) }); return }
+            const update = rel.kind === 'update'
+            const res = await postJson('/kybernos-skills/catalogue/install', { root: update ? rel.local.root : undefined, name: s.name, contentHash: s.contentHash, versionId: s.versionId, skillId: s.skillId, source: s.source, files: got.skill.files, replace: update })
+            if (res !== null && res.ok === true) { props.notify({ kind: 'ok', text: update ? t('kyb.n.updated', { name: s.name }) : t('kyb.n.installed', { name: s.name, n: res.files }) }); props.onChanged() }
+            else props.notify({ kind: 'err', text: word(res) })
+          } catch (e) { props.notify({ kind: 'err', text: t('kyb.e.network') }) } finally {
+            if (alive.current === true) setBusy((m) => { const n = { ...m }; delete n[k]; return n })
+          }
+        }
+        const gh = (s) => /^[\w.-]+\/[\w.-]+$/.test(s.source) ? 'https://github.com/' + s.source + (s.commit !== '' && s.path !== '' ? '/tree/' + encodeURIComponent(s.commit) + '/' + s.path.split('/').map(encodeURIComponent).join('/') : '') : null
+        const card = (s) => {
+          const rel = relationOf(s)
+          const on = busy[s.versionId] === true
+          const link = gh(s)
+          const facts = [s.source, s.license !== null && s.license !== '' ? t('kyb.license', { l: s.license }) : null, s.publishedAt !== null ? t('kyb.published', { d: today(s.publishedAt) }) : null].filter((x) => x !== null && x !== '')
+          const action = rel.kind === 'installed'
+            ? h('span', { className: 'kb8-mono', 'data-kb': 'kyb-installed' }, icon('check', 13), ' ', t('kyb.installed'))
+            : rel.kind === 'own'
+              ? h('span', { className: 'kb8-parent', 'data-kb': 'kyb-own' }, t('kyb.own'))
+              : h('button', { type: 'button', className: 'kb8-primary', disabled: on, 'data-kb': rel.kind === 'update' ? 'kyb-update' : 'kyb-install', onClick: () => install(s, rel) },
+                icon('dl', 13), h('span', null, on ? t('fld.installing') : (rel.kind === 'update' ? t('kyb.update') : t('btn.install'))))
+          return h('div', { key: s.versionId, className: 'kb8-card static', 'data-kb': 'kyb-card-' + s.name },
+            h('div', { className: 'kb-row' }, tile(s.name, 'pkg'),
+              h('span', { style: { display: 'flex', flexDirection: 'column', minWidth: 0, gap: '2px', flex: '1' } },
+                h('span', { className: 'kb8-name' }, s.name),
+                h('span', { className: 'kb8-parent' }, link !== null ? h('a', { href: link, target: '_blank', rel: 'noopener noreferrer' }, facts.join(' · ')) : facts.join(' · ')))),
+            h('p', { className: 'kb8-parent', style: { margin: '8px 0', display: '-webkit-box', WebkitLineClamp: 3, WebkitBoxOrient: 'vertical', overflow: 'hidden' } }, s.description),
+            h('div', { className: 'kb-row', style: { justifyContent: 'flex-end' } }, action))
+        }
+        return h('div', { className: 'kb8-grid', 'data-kb': 'kyb-cards' }, sum.skills.map(card))
+      }
+
       function TeamLocked(props) {
         const kind = props.kind
         const planPair = React.useState('')
