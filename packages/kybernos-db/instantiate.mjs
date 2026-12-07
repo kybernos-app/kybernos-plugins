@@ -97,62 +97,9 @@ export function installTemplate (o) {
       if (!r.ok) throw new Error('profiles: ' + r.message)
     }
 
-    const photos = new Map()
-    const fileOf = (spec, field) => {
-      const key = spec + '|' + field.maxBytes
-      if (photos.has(key)) return photos.get(key)
-      const bytes = typeof o.photo === 'function' ? o.photo(spec) : null
-      let file = null
-      if (bytes instanceof Uint8Array) {
-        const r = db.attach(bytes, { name: spec.split('/').pop() + JPEG.ext, type: JPEG.type }, field.maxBytes)
-        if (!r.ok) throw new Error('picture ' + spec + ': ' + r.message)
-        file = r.file
-      }
-      photos.set(key, file)
-      return file
-    }
-
-    const ids = new Map() // "<object>/<ref>" → record id
-    const later = [] // links whose row was not there yet when their row was made
-    let rows = 0
-    let attached = 0
-    for (const obj of built.objects) {
-      const list = sample.rows[obj.key] || []
-      for (const row of list) {
-        const values = {}
-        const pending = {}
-        for (const f of obj.fields) {
-          const v = row.values[f.key]
-          if (v === undefined || v === null) continue
-          if (f.type === 'relation') {
-            const targets = listOf(v).filter(isRefValue)
-            const found = targets.map((x) => ids.get(f.to + '/' + x.ref))
-            if (found.every((x) => x !== undefined)) values[f.key] = f.many ? found : found[0]
-            else pending[f.key] = targets.map((x) => f.to + '/' + x.ref)
-          } else if (f.type === 'attachment') {
-            const files = listOf(v).filter(isPhotoValue).map((x) => fileOf(x.photo, f)).filter((x) => x !== null)
-            attached += files.length
-            if (files.length > 0) values[f.key] = files
-          } else values[f.key] = v
-        }
-        const r = db.create(obj.key, values, by)
-        if (!r.ok) throw new Error('row ' + obj.key + (row.ref ? '/' + row.ref : '') + ': ' + (r.message || r.code))
-        rows += 1
-        if (row.ref !== undefined) ids.set(obj.key + '/' + row.ref, r.record.id)
-        if (Object.keys(pending).length > 0) later.push({ obj, id: r.record.id, pending })
-      }
-    }
-    for (const item of later) {
-      const changes = {}
-      for (const f of item.obj.fields) {
-        if (item.pending[f.key] === undefined) continue
-        const found = item.pending[f.key].map((k) => ids.get(k))
-        if (found.some((x) => x === undefined)) throw new Error('link ' + item.obj.key + '.' + f.key + ': a row it points to was not made')
-        changes[f.key] = f.many ? found : found[0]
-      }
-      const r = db.update(item.obj.key, item.id, changes, by)
-      if (!r.ok) throw new Error('link ' + item.obj.key + ': ' + (r.message || r.code))
-    }
+    const w = writeSample({ db, objects: built.objects, sample, by, photo: o.photo })
+    const rows = w.rows
+    const attached = w.photos
 
     writeMarkers(markerFile, { ...readMarkers(markerFile), [template.id]: dbId })
     return { ok: true, db: dbId, name: built.name, lang, counts: { objects: built.objects.length, views: built.views.length, rows, photos: attached } }
@@ -160,4 +107,71 @@ export function installTemplate (o) {
     try { service.discard(dbId) } catch (e2) { /* the half-made db stays where it is */ }
     return failure('failed', String((e && e.message) || e).slice(0, 300))
   }
+}
+
+/**
+ * Writes the sample rows of a template (or of a module) into a db that already has their tables: `{ rows, photos }`. Throws on the first row the store refuses, so the
+ * caller decides what to undo. `objects` are the tables as the store holds them; the rows link to one another by `ref`, a link to a row not made yet is set once both exist.
+ */
+export function writeSample ({ db, objects, sample, by, photo }) {
+  const o = { photo }
+  const built = { objects }
+  const photos = new Map()
+  const fileOf = (spec, field) => {
+    const key = spec + '|' + field.maxBytes
+    if (photos.has(key)) return photos.get(key)
+    const bytes = typeof o.photo === 'function' ? o.photo(spec) : null
+    let file = null
+    if (bytes instanceof Uint8Array) {
+      const r = db.attach(bytes, { name: spec.split('/').pop() + JPEG.ext, type: JPEG.type }, field.maxBytes)
+      if (!r.ok) throw new Error('picture ' + spec + ': ' + r.message)
+      file = r.file
+    }
+    photos.set(key, file)
+    return file
+  }
+
+  const ids = new Map() // "<object>/<ref>" → record id
+  const later = [] // links whose row was not there yet when their row was made
+  let rows = 0
+  let attached = 0
+  for (const obj of built.objects) {
+    const list = sample.rows[obj.key] || []
+    for (const row of list) {
+      const values = {}
+      const pending = {}
+      for (const f of obj.fields) {
+        const v = row.values[f.key]
+        if (v === undefined || v === null) continue
+        if (f.type === 'relation') {
+          const targets = listOf(v).filter(isRefValue)
+          const found = targets.map((x) => ids.get(f.to + '/' + x.ref))
+          if (found.every((x) => x !== undefined)) values[f.key] = f.many ? found : found[0]
+          else pending[f.key] = targets.map((x) => f.to + '/' + x.ref)
+        } else if (f.type === 'attachment') {
+          const files = listOf(v).filter(isPhotoValue).map((x) => fileOf(x.photo, f)).filter((x) => x !== null)
+          attached += files.length
+          if (files.length > 0) values[f.key] = files
+        } else values[f.key] = v
+      }
+      const r = db.create(obj.key, values, by)
+      if (!r.ok) throw new Error('row ' + obj.key + (row.ref ? '/' + row.ref : '') + ': ' + (r.message || r.code))
+      rows += 1
+      if (row.ref !== undefined) ids.set(obj.key + '/' + row.ref, r.record.id)
+      if (Object.keys(pending).length > 0) later.push({ obj, id: r.record.id, pending })
+    }
+  }
+  for (const item of later) {
+    const changes = {}
+    for (const f of item.obj.fields) {
+      if (item.pending[f.key] === undefined) continue
+      const found = item.pending[f.key].map((k) => ids.get(k))
+      if (found.some((x) => x === undefined)) throw new Error('link ' + item.obj.key + '.' + f.key + ': a row it points to was not made')
+      changes[f.key] = f.many ? found : found[0]
+    }
+    const r = db.update(item.obj.key, item.id, changes, by)
+    if (!r.ok) throw new Error('link ' + item.obj.key + ': ' + (r.message || r.code))
+  }
+
+  return { rows, photos: attached }
 }
