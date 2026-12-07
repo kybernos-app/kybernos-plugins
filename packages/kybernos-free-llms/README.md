@@ -7,7 +7,7 @@ free tier of **OpenCode Zen**. Two halves:
   OpenAI request, **rewrites** it to satisfy the contract of the free tier, forwards it
   to `opencode.ai`, and returns the answer as OpenAI-compatible SSE. The `opencode-free`
   provider points at this gateway.
-- **client (`client.js`)** — the « Free LLMs » panel (a dedicated Settings section):
+- **client (`client.js`)** — the « Free LLMs » panel, drawn as the « Free models » tab of Settings › AI provider and models (published on `window.__KB_FREE_LLMS__`; no Settings section of its own since 2026-12-07):
   lists the free models, wires them into DSH, and probes the health of the lock.
 
 ## Why a gateway (and not just a provider)

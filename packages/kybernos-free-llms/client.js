@@ -320,18 +320,18 @@ window.__ModuleLoader__.load({
       }
 
       return {
-        inject: ['slots', 'remote'],
+        inject: ['remote'],
         apply(ctx) {
           styles.insert(KBM_CSS, '@local/kybernos-free-llms')
           styles.insert(KFL_CSS, '@local/kybernos-free-llms')
-          // One door: the dedicated Settings section.
+          // One door, inside Settings › AI provider and models (owner decision 2026-12-07): the « Free models » tab of that page draws this
+          // panel when it finds it here. Switching the bundle off takes the seam, so the tab goes with it.
           ctx.effect(() => {
-            const slots = ctx.get('slots')
-            if (slots === undefined || slots === null) return undefined
-            return slots.inject('settings.section', () => slots.register(
-              { name: 'settings.section', id: 'kybernos-free-llms', order: 29, label: m('kfl.page.titre') },
-              Panel))
-          }, 'free-llms: settings section')
+            const seam = { v: 1, Panel, label: () => m('kfl.page.titre') }
+            try { window.__KB_FREE_LLMS__ = seam } catch (e) { return undefined }
+            try { window.dispatchEvent(new Event('kybernos-free-llms:ready')) } catch (e) { /* no window events */ }
+            return () => { try { if (window.__KB_FREE_LLMS__ === seam) delete window.__KB_FREE_LLMS__ } catch (e) { /* window gone */ } }
+          }, 'free-llms: the « Free models » tab of Settings › AI provider and models')
         },
       }
     } catch (bootError) {

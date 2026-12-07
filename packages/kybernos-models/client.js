@@ -209,6 +209,7 @@ window.__ModuleLoader__.load({
         'kb.models.tab.models': { kybernos: 'Modèles {n}', en: 'Models {n}' },
         'kb.models.tab.providers': { kybernos: 'Fournisseurs {n}', en: 'Providers {n}' },
         'kb.models.tab.keys': { kybernos: 'Tes clés', en: 'Your keys' },
+        'kb.models.tab.free': { kybernos: 'Modèles gratuits', en: 'Free models' },
         'kb.keys.lead': { kybernos: 'Les clés des services d’appel (écoute, voix, visage, ligne). Les blocs d’appel s’en servent ; la clé d’un fournisseur de modèles reste sur sa carte, dans Fournisseurs.', en: 'The keys of the call services (listen, voice, face, line). The call blocks use them; a model provider’s key stays on its card, under Providers.' },
         'kb.keys.none': { kybernos: 'Le module Appels n’est pas activé : il n’y a pas d’autre clé à régler ici.', en: 'The Calls module is not switched on: there is no other key to set here.' },
         'kb.ds.ctx': { kybernos: 'Fenêtre de contexte', en: 'Context window' },
@@ -2976,15 +2977,19 @@ window.__ModuleLoader__.load({
         // « Add it in Your keys » asks for this tab with a window event, or leaves the wish in sessionStorage when the page is not up yet.
         const [, keysTick] = React.useState(0)
         React.useEffect(() => {
-          const want = (t) => { if (t === 'keys' || t === 'models' || t === 'providers') { UI.tab = t; UI.menu = null; kbmNotify() } }
+          const want = (t) => { if (t === 'keys' || t === 'models' || t === 'providers' || t === 'free') { UI.tab = t; UI.menu = null; kbmNotify() } }
           try { const w = window.sessionStorage.getItem('kybernos.models.tab'); if (w !== null) { window.sessionStorage.removeItem('kybernos.models.tab'); want(w) } } catch (e) { /* no storage */ }
           const onTab = (ev) => want(ev && ev.detail)
           const onKeys = () => keysTick((n) => n + 1)
           window.addEventListener('kybernos-models:tab', onTab)
           window.addEventListener('kybernos-call:keys-ready', onKeys)
-          return () => { window.removeEventListener('kybernos-models:tab', onTab); window.removeEventListener('kybernos-call:keys-ready', onKeys) }
+          window.addEventListener('kybernos-free-llms:ready', onKeys)
+          return () => { window.removeEventListener('kybernos-models:tab', onTab); window.removeEventListener('kybernos-call:keys-ready', onKeys); window.removeEventListener('kybernos-free-llms:ready', onKeys) }
         }, [])
         const callKeys = (() => { try { const k = window.__KB_CALL_KEYS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
+        // « Free models »: the Free LLMs module's panel (kybernos-free-llms publishes window.__KB_FREE_LLMS__); no tab while it is off.
+        const freeModels = (() => { try { const k = window.__KB_FREE_LLMS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
+        if (UI.tab === 'free' && freeModels === null) UI.tab = 'models'
         // models.dev is read in the background once the Models tab is up (the host's cached index, never the score sites).
         React.useEffect(() => {
           if (UI.tab === 'models' && KBM.live === true && KBM.loading !== true
@@ -3051,6 +3056,12 @@ window.__ModuleLoader__.load({
               className: 'kbm-pill' + (UI.tab === 'keys' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
               onClick: () => uiSet('tab', 'keys'),
             }, m('kb.models.tab.keys')),
+            freeModels !== null ? h('button', {
+              type: 'button', role: 'tab', 'data-kbm': 'tab-free',
+              'aria-selected': UI.tab === 'free',
+              className: 'kbm-pill' + (UI.tab === 'free' ? ' kbm-pill-active' : ' kbm-pill-interactive'),
+              onClick: () => uiSet('tab', 'free'),
+            }, m('kb.models.tab.free')) : null,
             h(HealthChip, null),
             UI.tab === 'models' ? h('span', { className: 'kbmp-tabsend' },
               h(Tip, { text: m('kb.models.sub') + ' · ' + (KBM.live === true ? m('kb.models.phase.live') : m('kb.models.phase.sample')) + ' · ' + m('kb.models.mark.wire') + ' · ' + m('kb.models.mark.note') },
@@ -3075,6 +3086,8 @@ window.__ModuleLoader__.load({
           // One visible content at a time: the provider list on
           // the Providers tab, the detailed catalogue on the Models tab.
           UI.tab === 'providers' ? h(ProviderList, null)
+            : UI.tab === 'free'
+              ? h('div', { className: 'kbm-free', 'data-kbm': 'free' }, h(freeModels.Panel, null))
             : UI.tab === 'keys'
               ? h('div', { className: 'kbm-keys', 'data-kbm': 'keys' },
                 h('p', { className: 'kbmp-dim', style: { margin: '4px 0 12px' } }, m('kb.keys.lead')),

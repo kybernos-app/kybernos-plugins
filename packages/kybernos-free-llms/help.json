@@ -22,8 +22,8 @@
     }
   ],
   "where": {
-    "fr": "Réglages › Free LLMs",
-    "en": "Settings › Free LLMs",
+    "fr": "Réglages › Fournisseur IA et modèles › onglet Modèles gratuits",
+    "en": "Settings › AI provider and models › Free models tab",
     "page": true
   },
   "good": {
