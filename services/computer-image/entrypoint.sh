@@ -31,7 +31,9 @@ export DSH_PORT="${DSH_PORT:-3081}"
 # 1. The outbound policy, before anything of the agent runs.
 sh "$LIB/egress.sh"
 
-# 2. The profile: seeded from the image's copy on the first boot (as `node`, so that it is node's).
+# 2. The profile: what the platform asked of it with a change of version (set aside, put back or started afresh: profile-action.sh, once per ask), then seeded from the image's copy
+#    when there is none (as `node`, so that it is node's).
+runuser -u node -- sh "$LIB/profile-action.sh"
 runuser -u node -- sh -c '[ -d "$DSH_HOME/profiles/web" ] || { mkdir -p "$DSH_HOME"; cp -a /opt/dsh-seed/. "$DSH_HOME"/; }'
 
 # 3. A pool slot with no identity yet waits here, with DSH already up, until it is claimed (or returns at once when a claim is already on the volume). The slot's id is not secret:
