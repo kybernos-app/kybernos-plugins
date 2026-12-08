@@ -219,8 +219,23 @@ window.__ModuleLoader__.load({
           lab = document.createElement('span')
           lab.className = seat.className
           lab.setAttribute('data-kb', 'auto-seat-label')
-          lab.textContent = 'Auto'
           seat.after(lab)
+        }
+        // Which model answered, small and grey after « Auto » (Miled, 2026-12-08, recette AR-19): said, not shown as a choice of the person.
+        const d = etatPanneau !== null ? etatPanneau.decision : null
+        const choisi = d && d.notice && d.notice.to ? d.notice.to : (d && d.routed === true && d.pick ? d.pick : null)
+        const texte = 'Auto' + (choisi !== null ? ' · ' + nomCourt(choisi) : '')
+        if (lab.getAttribute('data-txt') !== texte) {
+          lab.setAttribute('data-txt', texte)
+          lab.textContent = 'Auto'
+          if (choisi !== null) {
+            const m = document.createElement('span')
+            m.setAttribute('data-kb', 'auto-seat-model')
+            m.style.cssText = 'opacity:.6;font-size:.86em;font-weight:400;margin-left:4px'
+            m.textContent = '· ' + nomCourt(choisi)
+            lab.appendChild(m)
+            lab.title = kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(choisi)
+          } else lab.removeAttribute('title')
         }
         seat.style.display = 'none'
         if (eff !== null) eff.style.display = 'none'
