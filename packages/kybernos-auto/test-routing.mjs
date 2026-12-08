@@ -9,7 +9,7 @@ import { FIELDS, LEVELS, decider, donneesPrivees, jsonDansTexte, lectureDecision
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
 import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
-import { creerPoolRoutage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
+import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 
 let failed = 0
@@ -422,6 +422,18 @@ console.log('A language model that keeps the stream open past the wait')
   const t0 = Date.now()
   const r = await demanderTexte(lent, 'kybernos/haiku', 'x', 50)
   check('the wait ends at the delay, the engine ignoring the abort or not', r === null && Date.now() - t0 < 1000, Date.now() - t0)
+}
+
+console.log('The catalogue of the active Kybernos server')
+{
+  const h = mkdtempSync(join(tmpdir(), 'kar-srv-'))
+  check('no registry: the built-in server file', fichierNuage(h) === join(h, 'kybernos-cloud.json'))
+  mkdirSync(join(h, 'kybernos'), { recursive: true })
+  writeFileSync(join(h, 'kybernos', 'servers.json'), JSON.stringify({ active: 'kybernos-kybernos-dev-server-fly-dev' }))
+  check('another server active: its own file', fichierNuage(h) === join(h, 'kybernos-cloud-kybernos-kybernos-dev-server-fly-dev.json'))
+  writeFileSync(join(h, 'kybernos', 'servers.json'), JSON.stringify({ active: '../x' }))
+  check('a strange id: the built-in file, never a path', fichierNuage(h) === join(h, 'kybernos-cloud.json'))
+  rmSync(h, { recursive: true, force: true })
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

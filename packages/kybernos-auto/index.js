@@ -541,10 +541,18 @@ export function vueCache (d, maintenant = Date.now()) {
   }
 }
 
+/** The connection file of the active Kybernos server, as kybernos-cloud names it: kybernos-cloud.json for the built-in one,
+ *  kybernos-cloud-<id>.json for another (each server keeps its own catalogue). Read from <home>/kybernos/servers.json. */
+export const fichierNuage = (home) => {
+  let id = ''
+  try { const r = JSON.parse(readFileSync(join(home, 'kybernos', 'servers.json'), 'utf8')); id = r !== null && typeof r === 'object' && typeof r.active === 'string' ? r.active : '' } catch (e) { /* no registry: the built-in server */ }
+  return join(home, id === '' || id === 'kybernos-cloud' || !/^[a-z0-9-]{1,120}$/.test(id) ? 'kybernos-cloud.json' : 'kybernos-cloud-' + id + '.json')
+}
+
 /** The pool AI Routing chooses among: the models the page allows (the scope), with their field scores and prices. Kept 60 s. */
 export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = () => Date.now() }) {
   const scores = lecteurJson(() => join(home, 'kybernos-models', 'scores.json'))
-  const nuage = lecteurJson(() => join(home, 'kybernos-cloud.json'))
+  const nuage = lecteurJson(() => fichierNuage(home))
   let memo = null
   const lire = async () => {
     const reg = lireReglagesAuto(reglagesFichier)
