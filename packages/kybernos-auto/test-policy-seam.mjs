@@ -2,7 +2,7 @@
 // POST /v1/decisions), kybernos-cloud's own seam function carries the calls, and the routing of the chats reads what it brings (Miled, 2026-12-08:
 // the admin's questions and list of models, tested here because only the owner may save them on Fly dev).
 import { createServer } from 'node:http'
-import { publishDecideSeam, DECIDE_SEAM, POLICY_SEAM } from '../kybernos-cloud/index.js'
+import { publishDecideSeam, DECIDE_SEAM, POLICY_SEAM, chatFacts } from '../kybernos-cloud/index.js'
 import { createChatRouting } from './chat.mjs'
 import { questionsDecision } from './routing.mjs'
 
@@ -66,6 +66,8 @@ const routage = () => createChatRouting({
 })
 
 try {
+  console.log('What /v1/models says of a provider (Fly dev v321): zero retention and region, left out when unknown')
+  check('kept when known, an unknown region or a missing answer left out', JSON.stringify(chatFacts([{ id: 'a', zero_retention: true, region: 'eu' }, { id: 'b', region: 'mars' }, { id: 'c' }, { id: 'd', zero_retention: false }])) === JSON.stringify({ a: { zdr: true, region: 'eu' }, d: { zdr: false } }))
   console.log('No policy saved (null, null): the app keeps its own')
   politique = { questions: null, allowed_models: null, updated_at: null }
   let w = routage()

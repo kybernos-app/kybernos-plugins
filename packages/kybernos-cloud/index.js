@@ -1507,6 +1507,21 @@ export const chatPrices = (chat) => {
   }
   return out
 }
+/** What the server says of each chat model's provider (2026-12-08): `zero_retention` (keeps nothing) and `region` (eu, us, cn, other), each left
+ *  out when unknown. AI Routing's « ZDR only » and « Hosted in Europe only » count a Kybernos Cloud model by them. */
+const REGIONS = ['eu', 'us', 'cn', 'other']
+export const chatFacts = (chat) => {
+  const out = {}
+  for (const e of chat) {
+    if (e === null || typeof e !== 'object' || typeof e.id !== 'string') continue
+    const f = {}
+    if (typeof e.zero_retention === 'boolean') f.zdr = e.zero_retention
+    if (REGIONS.indexOf(e.region) >= 0) f.region = e.region
+    if (Object.keys(f).length > 0) out[e.id] = f
+  }
+  return out
+}
+const factsKey = (facts) => (facts !== null && typeof facts === 'object' ? Object.keys(facts).sort().map((id) => id + '|' + String(facts[id].zdr) + '|' + String(facts[id].region)) : [])
 /** Sorted `id|read|written` lines: what the comparison of two catalogues looks at. */
 const priceKey = (prices) => (prices !== null && typeof prices === 'object' ? Object.keys(prices).sort().map((id) => [id].concat(prices[id]).join('|')) : [])
 
@@ -1522,7 +1537,7 @@ const serverCatalog = (entries) => {
       if (c !== null) creation.push(c)
     }
   }
-  return { models: chat.map((e) => modelEntry(e.id, e)), embed, creation, cheapest: cheapestChat(chat), prices: chatPrices(chat) }
+  return { models: chat.map((e) => modelEntry(e.id, e)), embed, creation, cheapest: cheapestChat(chat), prices: chatPrices(chat), facts: chatFacts(chat) }
 }
 
 /** Accepted shapes: `{data: [{id, …}]}` (native LiteLLM, or Kybernos server with `kind`) or `{models: {id: …}}`
@@ -1557,7 +1572,7 @@ const fetchCatalog = async (state) => {
   }
   const parsed = parseCatalogIds(res.body)
   if (parsed === null) return { ok: false, error: 'catalogue_illisible', status: res.status }
-  return { ok: true, models: parsed.models, embed: parsed.embed, creation: parsed.creation, cheapest: parsed.cheapest === undefined ? null : parsed.cheapest, prices: parsed.prices === undefined ? {} : parsed.prices }
+  return { ok: true, models: parsed.models, embed: parsed.embed, creation: parsed.creation, cheapest: parsed.cheapest === undefined ? null : parsed.cheapest, prices: parsed.prices === undefined ? {} : parsed.prices, facts: parsed.facts === undefined ? {} : parsed.facts }
 }
 
 /** The workspace a model call is billed to is named by the CALLER (`x-kybernos-workspace`); without it the server bills the person's PERSONAL
@@ -1584,7 +1599,7 @@ const providerValue = (state, entries) => {
 }
 
 /** Already imported identically? (comparison of sorted ids + plan + base) */
-const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices, reasoning) => JSON.stringify([
+const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices, reasoning, facts) => JSON.stringify([
   baseUrl(state),
   plan,
   entries.map((e) => e.id).slice().sort(),
@@ -1594,6 +1609,7 @@ const catalogFingerprint = (state, entries, plan, embed, space, creation, vision
   Array.isArray(vision) ? vision : [],
   priceKey(prices),
   Array.isArray(reasoning) ? reasoning.slice().sort() : [],
+  factsKey(facts),
 ])
 
 /** Import (or refresh): catalogue → settings → credential → state.
@@ -1621,7 +1637,7 @@ const importCatalog = async (cause, options = {}) => {
     && known.settings === true && known.credential === true
     && known.plan === plan && known.base_url === baseUrl(state)
     && Array.isArray(known.ids) === true
-    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices, known.reasoning) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices, reasoningKey(cat.models))
+    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices, known.reasoning, known.facts) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices, reasoningKey(cat.models), cat.facts)
     && routeHolds(liveRouteIds(), known.ids)) {
     if (appliedServerId() === null) markApplied()   // an install from before servers existed: this route is the active server's
     return { ok: true, connected: true, current: true, summary: publicModels(known) }
@@ -1639,6 +1655,8 @@ const importCatalog = async (cause, options = {}) => {
     creation: cat.creation,
     cheapest: cat.cheapest,
     prices: cat.prices,
+    // What the server says of each model's provider: zero retention and region (see `chatFacts`).
+    facts: cat.facts === undefined ? {} : cat.facts,
     // The models that read pictures (`input: [text, image]` in the route): an import from before this field has none, and is rewritten once if the server lists some.
     vision: visionIds(cat.models),
     // The models that think, with their levels (see `reasoningEffortsOf`).
@@ -1728,6 +1746,7 @@ const publicModels = (models) => {
     cheapest: typeof models.cheapest === 'string' ? models.cheapest : null,
     // What each chat model costs (see `chatPrices`): the model picker reads it with the status.
     prices: models.prices !== null && typeof models.prices === 'object' && !Array.isArray(models.prices) ? { ...models.prices } : {},
+    facts: models.facts !== null && typeof models.facts === 'object' && !Array.isArray(models.facts) ? { ...models.facts } : {},
     settings: models.settings === true,
     credential: models.credential === true,
     cause: models.cause !== undefined ? models.cause : null,

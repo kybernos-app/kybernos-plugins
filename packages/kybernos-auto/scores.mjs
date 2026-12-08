@@ -151,13 +151,15 @@ export const ABONNEMENTS = ['claude-code', 'ollama-cloud', 'codex', 'openai-code
  * @param {string[]} o.zdr the provider routes the person declared « zero data retention »
  * @param {string} [o.routeNuage] the Kybernos Cloud route (`kybernos`)
  */
-/** The provider routes whose models are hosted in Europe (their own data centres, in the EU or Switzerland). A Kybernos Cloud model is not
- *  counted: the server does not say yet where its provider hosts it. */
+/** The provider routes whose models are hosted in Europe (their own data centres, in the EU or Switzerland). A Kybernos Cloud model counts
+ *  when the server says its provider's region is « eu ». */
 export const ROUTES_EUROPE = ['mistral', 'scaleway', 'ovhcloud', 'ionos', 'infomaniak', 'regolo', 'berget']
 export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'kybernos', gratuite = 'opencode-free' }) => {
   const mx = maxima(snap)
   const parCle = new Map((Array.isArray(connus) ? connus : []).map((x) => [x.cle, x]))
   const prixNuage = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && nuage.models.prices !== null && typeof nuage.models.prices === 'object' ? nuage.models.prices : {}
+  // What Kybernos Cloud says of each model's provider (zero retention, region), when it says it (kybernos-cloud `chatFacts`).
+  const faitsNuage = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && nuage.models.facts !== null && typeof nuage.models.facts === 'object' ? nuage.models.facts : {}
   const out = []
   for (const cle of Array.isArray(cles) ? cles : []) {
     const coupe = cle.indexOf('/')
@@ -185,7 +187,10 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
       tarif = { in: i, out: Number(pn[1]), cache: c, cacheEstime: pn[2] === undefined && c !== null, source: 'kybernos' }
     } else if (aa !== null) tarif = { in: aa.in, out: aa.out, cache: aa.cache, source: 'aa' }
     out.push({
-      cle, route, id, nom: id, fournisseur: route, local, abonnement, zdr: zdr.indexOf(route) >= 0, europe: local || ROUTES_EUROPE.indexOf(route) >= 0, media: null, unite: 'M',
+      cle, route, id, nom: id, fournisseur: route, local, abonnement,
+      zdr: zdr.indexOf(route) >= 0 || (route === routeNuage && faitsNuage[id] !== undefined && faitsNuage[id].zdr === true),
+      europe: local || ROUTES_EUROPE.indexOf(route) >= 0 || (route === routeNuage && faitsNuage[id] !== undefined && faitsNuage[id].region === 'eu'),
+      media: null, unite: 'M',
       prix, prixEstime, tarif, vitesse: s === null ? null : s.vitesse, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
     })
   }
