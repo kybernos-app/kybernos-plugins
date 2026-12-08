@@ -135,3 +135,40 @@ a document to the computer (the dispatch carries text only; a document needs a s
 
 Rejected: a webhook automation seeded on the image to run « whatever the event says » — it turns the event into instructions, which is
 what the webhook prompt is built to prevent (`kbHookPrompt`), and the hook secret would have to be kept on this computer.
+
+## Step 3 — several cloud tasks at once, and a panel (design, 2026-12-08)
+
+Today every mission goes into the person's one Kaby thread, and the server lets a thread hold only one turn at a time (`jobs_turn_pending_uq`).
+A second mission sent while the first runs is refused with `turn_pending`. The computer's runner also claims one job at a time. Step 3 lifts both limits and shows the tasks.
+
+**One thread per task (plugin, no new server route).** `cloud_computer_task` creates a thread first (`POST /v1/threads`, with the person's kyber and the title « ☁ <mission, 60 characters> »), then dispatches into it.
+- The task id is the job id. The thread is where its answer lands.
+- The person's Kaby thread no longer fills up with missions.
+
+**Several turns on the computer (image).**
+- The runner claims up to `KYBERNOS_RUNNER_PARALLEL` jobs (default 3).
+- Each job runs in its own DSH session, exactly as today, in a loop of its own. A job's stop or lease loss touches only that job.
+
+**Server: computer turns count apart.**
+- A turn addressed to the person's own computer runs on their machine, not on the platform. It stops counting toward `hosted_max_in_flight_per_user` (2).
+- It gets its own limit instead, `computer_max_in_flight_per_computer`, default 3, an owner setting like the others. Past it the answer is `computer_busy`, said in words by the tool.
+- This is the only server change. It needs a deploy to dev, asked first.
+
+**The panel « Tâches dans le cloud » (plugin).** It is a card above the composer, the same slot as the approval card. It shows while a task is running or finished in the last hour, collapsed to one line (« 2 tâches dans le cloud · 1 en cours »).
+- **Opened, each task shows:**
+  - its title;
+  - its state (en attente, en cours, terminée, échouée, arrêtée) and how long it has been running;
+  - its last steps, read from `GET /v1/workspaces/{ws}/runner/jobs/{id}/events`;
+  - the files that came back, each opening in Créations.
+- **« Arrêter »** calls `POST /v1/workspaces/{ws}/runner/jobs/{id}/cancel`. The runner already stops the DSH session on a cancel.
+- **At the end**, the card says so in words. A system banner appears if the person allowed notifications in the browser (the same permission as Pulse, never asked from here). The answer is added to the chat that sent the task, the next time that chat is open.
+- **Where the list lives:** in the host's memory, which is already where pending file returns are kept (20 tasks, 24 h), and in a small file in the profile so that a restart keeps it. The host polls a task only while it is not finished: every 10 s while the panel is open, otherwise every 60 s.
+
+**Not in step 3:** tasks of team computers, a « reprendre » button, and a full page of past tasks (the threads already keep them).
+
+**Tests.**
+- The tool creates a thread and dispatches into it; two missions in a row both go out.
+- `computer_busy` is said in words.
+- The runner runs 3 jobs side by side and a cancel stops only its own.
+- Server: a computer turn does not count as a hosted turn, and the 4th is refused.
+- The panel renders, « Arrêter » calls cancel, and the end is announced once.
