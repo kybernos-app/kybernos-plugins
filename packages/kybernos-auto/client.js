@@ -386,7 +386,7 @@ window.__ModuleLoader__.load({
         h('div', { className: 'kaa-ligne' },
           h('div', { className: 'kaa-ligne-txt' },
             h('b', null, kt('Routage des tâches déléguées', 'Routing of delegated tasks')),
-            h('span', null, kt('Activé : Auto sert dans toutes les sessions. Désactivé : tu l’actives session par session, depuis le menu du modèle dans le composer.', 'On: Auto is used in every session. Off: you turn it on per session, from the model menu in the composer.'))),
+            h('span', null, kt('Activé : les tâches déléguées passent par le routage dans toutes les sessions. Désactivé : elles gardent le modèle choisi.', 'On: delegated tasks go through routing in every session. Off: they keep the chosen model.'))),
           h('button', {
             type: 'button', className: 'kaa-switch-btn' + (etat.global === true ? ' on' : ''), 'data-kb': 'auto-global-toggle', role: 'switch',
             'aria-checked': String(etat.global === true), 'aria-label': kt('Routage automatique', 'Automatic routing'),
@@ -879,7 +879,7 @@ window.__ModuleLoader__.load({
       '.kar-dn{font-size:10px;font-weight:700;fill:var(--dsw-alias-label-primary-foreground);pointer-events:none}',
       '.kar-rkh{font-size:12px;color:var(--dsw-alias-label-tertiary);margin:6px 0}',
       '.kar-rks{display:flex;flex-direction:column;gap:5px}',
-      '.kar-rk{display:grid;grid-template-columns:18px 22px minmax(0,150px) minmax(60px,1fr) 26px 64px;gap:8px;align-items:center;font-size:12.5px;padding:3px 4px;border-radius:8px}',
+      '.kar-rk{display:grid;grid-template-columns:18px 22px minmax(84px,1.4fr) minmax(36px,1fr) 24px 52px;gap:8px;align-items:center;font-size:12.5px;padding:3px 4px;border-radius:8px}',
       '.kar-rk-n{line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.kar-rk-n small{display:block;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
       '.kar-rk-bar{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}',

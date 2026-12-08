@@ -97,6 +97,8 @@ console.log('scores by field')
   check('a local model costs nothing', cat.find((m) => m.cle === 'ollama-local/qwen3').prix === 0)
   check('the creation models of Kybernos Cloud join the pool', cat.some((m) => m.media === 'image' && m.prix === 0.04))
   const dec = decideursNuage([{ ...M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 }), nom: 'Claude Haiku 5.5' }, M('kybernos/claude-fable-5.2', 15, { generic: 95 }), M('kybernos/qwen-coder-flash', 0.2, { generic: 60 }), M('other/gemini-flash', 0.1, { generic: 80 })])
+  const dec2 = decideursNuage([M('kybernos/deepseek-flash', 0.1, { generic: 90 }), M('kybernos/claude-haiku-4.5', 0.8, { generic: 60 }), M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 })])
+  check('decision models: Claude Haiku first (the newest), whatever the scores', dec2.map((x) => x.id).join() === 'claude-haiku-5.5,claude-haiku-4.5,deepseek-flash', dec2.map((x) => x.id))
   check('decision models: small and cheap Kybernos Cloud ones, no coder, no other route', dec.map((x) => x.cle).join() === 'kybernos/claude-haiku-5.5' && dec[0].nom === 'Claude Haiku 5.5', dec)
 }
 

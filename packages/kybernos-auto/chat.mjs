@@ -53,11 +53,13 @@ export const lireReglagesRoutage = (brut) => {
   }
 }
 
-/** The Kybernos Cloud models fit to decide (small, fast, cheap: at most $1 per million tokens), the best general score first. */
+/** The Kybernos Cloud models fit to decide (small, fast, cheap: at most $1 per million tokens): Claude Haiku first (the default
+ * Miled validated, mock-up v9; the newest version first), then the best general score. */
+const estHaiku = (m) => /haiku/i.test(m.id)
 export const decideursNuage = (cat, routeNuage = 'kybernos') => cat
   .filter((m) => m.route === routeNuage && !m.media && PETIT.test(m.id) && !/batch|vision|-vl|omni|embed|guard|safeguard|coder|code/i.test(m.id))
   .filter((m) => typeof m.prix === 'number' && m.prix > 0 && m.prix <= 1 && m.scores !== null && Number.isFinite(m.scores.generic))
-  .sort((a, b) => b.scores.generic - a.scores.generic || a.prix - b.prix)
+  .sort((a, b) => (estHaiku(b) - estHaiku(a)) || (estHaiku(a) ? b.id.localeCompare(a.id, 'en', { numeric: true }) : 0) || b.scores.generic - a.scores.generic || a.prix - b.prix)
   .slice(0, 12)
   .map((m) => ({ cle: m.cle, id: m.id, nom: m.nom || m.id, prix: m.prix, score: m.scores.generic }))
 
