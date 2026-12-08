@@ -5024,6 +5024,7 @@
     "cloud.ctStepSearch": "Busca en la web",
     "cloud.ctStepPage": "Lee una página web",
     "cloud.ctStepApp": "Usa una app conectada: {x}",
+    "cloud.ctStepPublish": "Publica una página: {x}",
     "cloud.ctStepOther": "Trabaja ({x})",
     "cloud.ctRoleWaiting": "aún no ha empezado",
     "cloud.ctRoleWorking": "trabajando",

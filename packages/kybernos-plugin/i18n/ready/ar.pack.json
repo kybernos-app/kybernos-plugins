@@ -4947,6 +4947,7 @@
     "cloud.ctStepSearch": "يبحث في الويب",
     "cloud.ctStepPage": "يقرأ صفحة ويب",
     "cloud.ctStepApp": "يستخدم تطبيقًا متصلًا: {x}",
+    "cloud.ctStepPublish": "ينشر صفحة على الإنترنت: {x}",
     "cloud.ctStepOther": "يعمل ({x})",
     "cloud.ctRoleWaiting": "لم يبدأ بعد",
     "cloud.ctRoleWorking": "يعمل",

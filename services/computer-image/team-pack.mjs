@@ -81,8 +81,9 @@ export function readTeam (text) {
 
 /** Each role with the model it runs on on the computer: its own when its provider is one the computer reaches, else none (the computer's default), marked `fellBack`. */
 export const cloudRoles = (roles) => roles.map((r) => {
-  const own = r.provider !== '' && r.model !== '' && CLOUD_PROVIDERS.includes(r.provider)
-  return { id: r.id, kind: r.kind, provider: own ? r.provider : '', model: own ? r.model : '', fellBack: !own && (r.provider !== '' || r.model !== '') }
+  // A Kybernos provider with no model runs on the computer's default model, which is what it asks for: only a provider the computer does not have (or a model with no provider) falls back.
+  const own = r.provider !== '' && CLOUD_PROVIDERS.includes(r.provider)
+  return { id: r.id, kind: r.kind, provider: own ? r.provider : '', model: own ? r.model : '', fellBack: r.provider !== '' ? !own : r.model !== '' }
 })
 
 /** Every file under `dir` (relative paths), hidden ones and the folders `skip` names at the top left out; null when `dir` cannot be read. */

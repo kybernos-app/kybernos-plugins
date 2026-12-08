@@ -725,6 +725,7 @@ window.__ModuleLoader__.load({
         ctStepSearch: 'Cherche sur le web',
         ctStepPage: 'Lit une page web',
         ctStepApp: 'Utilise une app connectée : {x}',
+        ctStepPublish: 'Met une page en ligne : {x}',
         ctStepOther: 'Travaille ({x})',
         ctSince: 'depuis {m} min',
         ctTook: 'en {m} min',
@@ -1568,6 +1569,7 @@ window.__ModuleLoader__.load({
         ctStepSearch: 'Searches the web',
         ctStepPage: 'Reads a web page',
         ctStepApp: 'Uses a connected app: {x}',
+        ctStepPublish: 'Puts a page online: {x}',
         ctStepOther: 'Works ({x})',
         ctSince: 'for {m} min',
         ctTook: 'in {m} min',
@@ -6864,7 +6866,7 @@ ${PADLOCK_CSS}
               if (items.length === 0) return null
               const LABEL = { waiting: 'ctWaiting', running: 'ctRunning', stopping: 'ctStopping', done: 'ctDone', failed: 'ctFailed', stopped: 'ctStopped' }
               // A step in words: the tool is a closed code (kyby-steps.mjs), the label a name. A step with no tool (kept by an older version) is its label.
-              const STEP = { role_usage: 'ctRoleUsed', bash: 'ctStepRun', shell: 'ctStepRun', write: 'ctStepWrite', edit: 'ctStepWrite', multi_edit: 'ctStepWrite', apply_patch: 'ctStepWrite', notebook_edit: 'ctStepWrite', read: 'ctStepRead', read_image: 'ctStepRead', skill: 'ctStepSkill', subagent: 'ctStepAgent', subagent_fork: 'ctStepAgent', team_task_create: 'ctStepAgent', create_image: 'ctStepImage', create_video: 'ctStepVideo', web_search: 'ctStepSearch', web_fetch: 'ctStepPage', connections_execute: 'ctStepApp' }
+              const STEP = { role_usage: 'ctRoleUsed', bash: 'ctStepRun', shell: 'ctStepRun', write: 'ctStepWrite', edit: 'ctStepWrite', multi_edit: 'ctStepWrite', apply_patch: 'ctStepWrite', notebook_edit: 'ctStepWrite', read: 'ctStepRead', read_image: 'ctStepRead', skill: 'ctStepSkill', subagent: 'ctStepAgent', subagent_fork: 'ctStepAgent', team_task_create: 'ctStepAgent', create_image: 'ctStepImage', create_video: 'ctStepVideo', web_search: 'ctStepSearch', web_fetch: 'ctStepPage', connections_execute: 'ctStepApp', site_publish: 'ctStepPublish' }
               const stepText = (st) => {
                 if (st === null || typeof st !== 'object') return typeof st === 'string' ? st : ''
                 const label = typeof st.label === 'string' ? st.label : ''

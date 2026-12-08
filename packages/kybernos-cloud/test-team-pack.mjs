@@ -46,6 +46,8 @@ const put = (root, path, text) => { mkdirSync(dirname(join(root, path)), { recur
     { id: 'writer', kind: 'maker', provider: '', model: '', fellBack: true },
     { id: 'checker', kind: '', provider: '', model: '', fellBack: false },
   ], 'a role on a provider only the Mac has runs on the computer\'s default model; a role with no model is not a fallback')
+  // Seen live 2026-12-09: a Kybernos role with no model was said to run « on the default model, its own is only on your Mac ».
+  assert.deepEqual(cloudRoles([{ id: 'lead', kind: 'lead', provider: 'kybernos', model: '' }, { id: 'loose', kind: '', provider: '', model: 'm9' }]).map((r) => r.fellBack), [false, true], 'a Kybernos provider with no model is its own default; a model with no provider is not known here')
   ok('kyber.yml is read for its roles, models and skills; a Mac-only model falls back')
 }
 
