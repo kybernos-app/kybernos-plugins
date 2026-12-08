@@ -3286,7 +3286,7 @@ window.__ModuleLoader__.load({
                 className: 'kbmp-bt' + (UI.tab === 'providers' ? ' on' : ''), onClick: () => uiSet('tab', 'providers'),
               },
                 h('span', { className: 'kbmp-ill kbmp-ill-prov', 'aria-hidden': 'true' },
-                  ['anthropic', 'openai', 'deepseek'].map((r) => h('i', { key: r }, h(LogoProv, { route: r, taille: 18 })))),
+                  kbProvRoutes().filter((r) => r !== 'kybernos').concat(['anthropic', 'deepseek', 'openrouter']).filter((r, i, all) => all.indexOf(r) === i).slice(0, 3).map((r) => h('i', { key: r }, h(LogoProv, { route: r, taille: 18 })))),
                 h('span', { className: 'kbmp-bt-t' }, h('b', null, m('kb.big.providers')),
                   h('small', null, m('kb.big.providers.sub', { n: kbProvRoutes().length + kbDsCardsOf(KBM.ds, KBM.dsDir, KBM.baseRows).length })))),
               h('button', {
