@@ -1,0 +1,186 @@
+// AI Routing: the score of each model in each field, and its price.
+//
+// The scores come from the snapshot the Models page keeps (`<DSH home>/kybernos-models/scores.json`, refreshed once a day by
+// kybernos-models): Artificial Analysis' ranking (its intelligence index and, per model, the evaluations of a field: Harvey
+// for legal, HealthBench for medical, Analyst Agent and τ³ Banking for finance, Terminal-Bench, SciCode and LiveCodeBench for
+// coding, IFBench for writing), BenchLM's category indices (coding, instruction following, multilingual) and AA's text-to-image
+// arena (Elo) for pictures. Bundles cannot import each other, so this file reads the snapshot itself.
+//
+// One scale for every field: each evaluation is divided by the best value any model has on it (×100), and a field is the mean
+// of the evaluations a model has. A model with no evaluation in a field gets its general score there, marked `estime` (the page
+// says « estimated from the general score »). A model with no general score either has no score: it is not ranked, never
+// guessed. Prices: what Kybernos Cloud bills (its catalogue), 0 for a local or free model, else AA's list price marked
+// `prixEstime`, else unknown (ranked after every known price).
+
+import { readFileSync, statSync } from 'node:fs'
+
+export const kbNorm = (v) => String(v === null || v === undefined ? '' : v)
+  .normalize('NFD').replace(/[̀-ͯ]/g, '')
+  .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+
+/** Where each field's score comes from: AA evaluation keys (`@x` = a top-level number of the entry), BenchLM categories (`@x` idem). */
+export const SOURCES = {
+  generic: { aa: ['@intelligenceIndex'], bl: ['@displayScore'] },
+  coding: { aa: ['terminalbench-4-1', 'terminalbench-4-0', 'scicode', 'livecodebench', 'frontiercode-2-0'], bl: ['coding'] },
+  finance: { aa: ['aa-analyst-agent', 'tau3-banking'], bl: [] },
+  legal: { aa: ['harvey-lab-aa'], bl: [] },
+  medical: { aa: ['healthbench', 'healthbench-professional'], bl: [] },
+  writing: { aa: ['ifbench'], bl: ['instructionFollowing', 'multilingual'] }
+}
+export const TEXT_FIELDS = Object.keys(SOURCES)
+
+const num = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
+const aaVal = (e, k) => (k.charAt(0) === '@' ? num(e[k.slice(1)]) : (e.evals !== null && typeof e.evals === 'object' ? num(e.evals[k]) : null))
+const blVal = (e, k) => {
+  if (k.charAt(0) === '@') { const v = num(e[k.slice(1)]); return v !== null ? v : num(e.provisionalDisplayScore) }
+  const c = e.verifiedCategories !== null && typeof e.verifiedCategories === 'object' && num(e.verifiedCategories[k]) !== null ? e.verifiedCategories : e.categories
+  return c !== null && typeof c === 'object' ? num(c[k]) : null
+}
+
+/** The best value of every source key over the whole snapshot (the ×100 scale). */
+export const maxima = (snap) => {
+  const out = { aa: {}, bl: {} }
+  const aa = snap !== null && snap !== undefined && snap.aa !== null && typeof snap.aa === 'object' ? Object.values(snap.aa) : []
+  const bl = snap !== null && snap !== undefined && snap.benchlm !== null && typeof snap.benchlm === 'object' ? Object.values(snap.benchlm) : []
+  for (const f of TEXT_FIELDS) {
+    for (const k of SOURCES[f].aa) for (const e of aa) { const v = e === null ? null : aaVal(e, k); if (v !== null && v > (out.aa[k] || 0)) out.aa[k] = v }
+    for (const k of SOURCES[f].bl) for (const e of bl) { const v = e === null ? null : blVal(e, k); if (v !== null && v > (out.bl[k] || 0)) out.bl[k] = v }
+  }
+  return out
+}
+
+/** The names a model id can be known by: its last segment, with and without its `:tag`, the tag joined with a dash. */
+export const cibles = (id, nom) => {
+  const brut = String(id === undefined || id === null ? '' : id)
+  const dernier = brut.split('/').filter((s) => s !== '').pop() || brut
+  const sansTag = dernier.replace(/:[A-Za-z0-9._-]+$/, '')
+  const out = [kbNorm(dernier), kbNorm(sansTag), kbNorm(dernier.replace(':', '-'))]
+  // A Kybernos Cloud or provider suffix that names the same model served otherwise.
+  out.push(kbNorm(sansTag.replace(/-(batch|fast|ultrafast|highspeed|thinking|instruct|it|preview)$/i, '')))
+  if (typeof nom === 'string' && nom !== '') out.push(kbNorm(nom.replace(/\([^)]*\)/g, ' ')))
+  return Array.from(new Set(out.filter((x) => x !== '')))
+}
+
+/** The AA entry of a model: its release (or its own slug) names the model; among the variants, the « Default » one, else the best. */
+export const matchAa = (aa, ids) => {
+  const trouves = []
+  for (const slug of Object.keys(aa || {})) {
+    const e = aa[slug]
+    if (e === null || typeof e !== 'object' || e.deprecated === true) continue
+    const rel = typeof e.release === 'string' ? kbNorm(e.release) : ''
+    if (ids.indexOf(slug) >= 0 || (rel !== '' && ids.indexOf(rel) >= 0) || ids.indexOf(kbNorm(String(e.name || '').replace(/\([^)]*\)/g, ' '))) >= 0) trouves.push(e)
+  }
+  if (trouves.length === 0) return null
+  const defaut = trouves.filter((e) => /default/i.test(String(e.suffix || '')))
+  const pool = defaut.length > 0 ? defaut : trouves
+  pool.sort((a, b) => (num(b.intelligenceIndex) || -1) - (num(a.intelligenceIndex) || -1))
+  return pool[0]
+}
+export const matchBl = (bl, ids) => {
+  for (const id of ids) if (bl !== null && bl !== undefined && bl[id] !== undefined && bl[id] !== null) return bl[id]
+  const trouves = Object.values(bl || {}).filter((e) => e !== null && typeof e === 'object' && ids.indexOf(kbNorm(e.name)) >= 0)
+  return trouves.length === 1 ? trouves[0] : null
+}
+
+/** The field scores of one text model: `{ scores: { field: 0..100 }, estimes: { field: true } }`, or null when nothing is known. */
+export const scoresTexte = (snap, mx, id, nom) => {
+  const ids = cibles(id, nom)
+  const a = matchAa(snap && snap.aa, ids)
+  const b = matchBl(snap && snap.benchlm, ids)
+  if (a === null && b === null) return null
+  const scores = {}
+  const estimes = {}
+  for (const f of TEXT_FIELDS) {
+    const vals = []
+    if (a !== null) for (const k of SOURCES[f].aa) { const v = aaVal(a, k); if (v !== null && mx.aa[k] > 0) vals.push(v / mx.aa[k] * 100) }
+    if (b !== null) for (const k of SOURCES[f].bl) { const v = blVal(b, k); if (v !== null && mx.bl[k] > 0) vals.push(v / mx.bl[k] * 100) }
+    if (vals.length > 0) scores[f] = Math.round(vals.reduce((s, v) => s + v, 0) / vals.length * 10) / 10
+  }
+  if (scores.generic === undefined) return null
+  for (const f of TEXT_FIELDS) if (scores[f] === undefined) { scores[f] = scores.generic; estimes[f] = true }
+  const prixAa = a === null ? null : (num(a.price1mInputTokens) !== null && num(a.price1mOutputTokens) !== null ? (3 * a.price1mInputTokens + a.price1mOutputTokens) / 4 : null)
+  return { scores, estimes, prixAa, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug }
+}
+
+/** The arena score of a picture model: Elo mapped onto 0..100 over [best − 400, best]. */
+export const scoreImage = (snap, nom, id) => {
+  const arena = snap !== null && snap !== undefined && snap.image !== null && typeof snap.image === 'object' ? snap.image : {}
+  const entrees = Object.values(arena).filter((e) => e !== null && typeof e === 'object' && num(e.elo) !== null)
+  if (entrees.length === 0) return null
+  const best = Math.max(...entrees.map((e) => e.elo))
+  const ids = cibles(id, nom)
+  const e = entrees.find((x) => ids.indexOf(kbNorm(x.slug)) >= 0 || ids.indexOf(kbNorm(String(x.name).replace(/\([^)]*\)/g, ' '))) >= 0)
+  if (e === undefined) return null
+  return Math.max(0, Math.round((100 - (best - e.elo) / 4) * 10) / 10)
+}
+
+/** A file read again only when it changed (mtime + size), parsed once. */
+export const lecteurJson = (chemin) => {
+  let cle = null
+  let valeur = null
+  return () => {
+    try {
+      const s = statSync(chemin())
+      const k = s.mtimeMs + ':' + s.size
+      if (k !== cle) { valeur = JSON.parse(readFileSync(chemin(), 'utf8')); cle = k }
+      return valeur
+    } catch (e) { cle = null; valeur = null; return null }
+  }
+}
+
+const PRIX_RE = /^\d{1,6}(?:\.\d{1,9})?$/
+const LIBRE = /(:free|-free)$/i
+
+/**
+ * The models AI Routing chooses among, with their field scores and prices.
+ * @param {object} o
+ * @param {string[]} o.cles the `route/id` the person allows (the scope of the page: all connected models by default)
+ * @param {Array<{cle,route,id,locale}>|null} o.connus what the host knows of them (local or not)
+ * @param {object|null} o.snap the scores snapshot
+ * @param {object|null} o.nuage the Kybernos Cloud state (`models.prices`, `models.creation`)
+ * @param {string[]} o.zdr the provider routes the person declared « zero data retention »
+ * @param {string} [o.routeNuage] the Kybernos Cloud route (`kybernos`)
+ */
+export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'kybernos', gratuite = 'opencode-free' }) => {
+  const mx = maxima(snap)
+  const parCle = new Map((Array.isArray(connus) ? connus : []).map((x) => [x.cle, x]))
+  const prixNuage = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && nuage.models.prices !== null && typeof nuage.models.prices === 'object' ? nuage.models.prices : {}
+  const out = []
+  for (const cle of Array.isArray(cles) ? cles : []) {
+    const coupe = cle.indexOf('/')
+    if (coupe <= 0) continue
+    const route = cle.slice(0, coupe)
+    const id = cle.slice(coupe + 1)
+    const k = parCle.get(cle) || {}
+    const local = k.locale === true
+    const s = scoresTexte(snap, mx, id, k.nom)
+    let prix = null
+    let prixEstime = false
+    const pn = route === routeNuage ? prixNuage[id] : undefined
+    if (local || route === gratuite || LIBRE.test(id)) prix = 0
+    else if (Array.isArray(pn) && PRIX_RE.test(String(pn[0])) && PRIX_RE.test(String(pn[1]))) prix = Math.round((3 * Number(pn[0]) + Number(pn[1])) / 4 * 1000) / 1000
+    else if (s !== null && s.prixAa !== null) { prix = Math.round(s.prixAa * 1000) / 1000; prixEstime = true }
+    out.push({
+      cle, route, id, nom: id, fournisseur: route, local, zdr: zdr.indexOf(route) >= 0, media: null, unite: 'M',
+      prix, prixEstime, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
+    })
+  }
+  // The picture and video models of Kybernos Cloud, while its route is allowed: priced per image and per second of video.
+  const creation = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && Array.isArray(nuage.models.creation) ? nuage.models.creation : []
+  const nuageAutorise = (Array.isArray(cles) ? cles : []).some((c) => c.indexOf(routeNuage + '/') === 0)
+  if (nuageAutorise) {
+    const videos = creation.filter((c) => c !== null && c.kind === 'video' && PRIX_RE.test(String(c.usd)))
+    // No public arena for video was readable: a video model has no measured score, so the page ranks them by price and says so.
+    const prixMax = videos.length > 0 ? Math.max(...videos.map((c) => Number(c.usd))) : 0
+    for (const c of creation) {
+      if (c === null || typeof c !== 'object' || (c.kind !== 'image' && c.kind !== 'video') || !PRIX_RE.test(String(c.usd))) continue
+      const sc = c.kind === 'image' ? scoreImage(snap, c.name, c.id) : (prixMax > 0 ? Math.round((40 + 60 * Number(c.usd) / prixMax) * 10) / 10 : null)
+      out.push({
+        cle: routeNuage + '/' + c.id, route: routeNuage, id: c.id, nom: c.name || c.id, fournisseur: routeNuage, local: false, zdr: zdr.indexOf(routeNuage) >= 0,
+        media: c.kind, unite: c.kind === 'video' ? 'second' : 'image', prix: Number(c.usd), prixEstime: false,
+        scores: sc === null ? {} : { [c.kind]: sc }, estimes: c.kind === 'video' && sc !== null ? { video: true } : {}, sources: null
+      })
+    }
+  }
+  return out
+}

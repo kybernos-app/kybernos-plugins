@@ -114,8 +114,7 @@ async function dit (lang, controle, reponse, { geste = 'onClick', statut = 400, 
   vm.createContext(sandbox)
   vm.runInContext(src, sandbox)
   const sets = []
-  const iAvance = indexOf('avance')
-  const over = { 0: { ok: true, global: false, whitelist: [], classifier: 'x/y', sessionOn: false, sante: [], total: 0, disponibles: 0, chaud: null, failover: { enabled: false, last: null }, sondeEnCours: false, plafond: 10, ttlSondeS: 60, checkedAt: 1792163152877, intervalS: 60, ...etat }, [iAvance]: true }
+  const over = { 0: { ok: true, global: false, whitelist: [], classifier: 'x/y', sessionOn: false, sante: [], total: 0, disponibles: 0, chaud: null, failover: { enabled: false, last: null }, sondeEnCours: false, plafond: 10, ttlSondeS: 60, checkedAt: 1792163152877, intervalS: 60, ...etat } }
   let n = 0
   const React = {
     createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
@@ -123,11 +122,8 @@ async function dit (lang, controle, reponse, { geste = 'onClick', statut = 400, 
     useEffect: noop
   }
   const plugin = loaded.factory((name) => (name === 'react' ? React : null))
-  let reg = null
-  try {
-    plugin.apply({ slots: { inject: (name, fn) => { if (name === 'settings.section') reg = fn(); return noop }, register: (meta, render) => ({ meta, render }) }, effect: (fn) => fn() })
-  } catch (e) { /* the composer part of apply needs a real DOM: the settings section is registered before it */ }
-  const page = reg.render().type()
+  // The delegations' settings, folded under « Advanced settings » of the AI Routing page, where these controls live.
+  const page = plugin.pages.delegations()
   const cible = walk(page, (nd) => nd.props && nd.props['data-kb'] === controle)[0]
   if (cible === undefined) return null
   cible.props[geste]()

@@ -756,6 +756,8 @@ const AA_KEEP = [
   'price1mInputTokens', 'price1mOutputTokens', 'cacheHitPrice', 'cacheWritePrice',
   'medianOutputTokensPerSecond', 'medianTimeToFirstTokenSeconds', 'medianTimeToFirstAnswerTokenSeconds',
   'medianEndToEndResponseTimeSeconds', 'medianReasoningTimeSeconds',
+  // The format of late November 2026 (kbScoreAaObjects): the release the variant belongs to, its qualifier, every evaluation.
+  'release', 'suffix', 'evals',
 ]
 /** AA's evaluations — the ones for which a readable label is looked for. */
 const AA_EVAL_KEYS = [
@@ -821,17 +823,91 @@ const kbScoreFromBenchlm = (it) => {
 
 const kbScoreUa = { 'user-agent': 'Mozilla/5.0 (Kybernos model panel; releve ponctuel)', accept: 'text/html,application/json' }
 
-const kbScoreLoadAa = async () => {
-  const html = await kbMdFetchDirect(AA_LB_URL, 12000000, kbScoreUa)
-  if (html === null) return null
-  const objs = kbScoreObjects(kbScoreRsc(html), 'slug', 'intelligenceIndex')
+/** Since late November 2026 the AA ranking writes each model as `{ id, release: { slug, name }, name, shortName, suffix, …,
+ *  scores: { "gpqa-diamond": 0.8, "harvey-lab-aa": 0.04, … } }`: the slug is the RELEASE's (shared by its variants: max,
+ *  medium, non-reasoning) and the evaluations moved into a `scores` map with kebab-case keys. The old reader anchored on a
+ *  `slug` next to `intelligenceIndex` in the same object, found none and kept the snapshot of 25 November. This reader takes
+ *  the new objects, gives each variant its own slug (its short name, normalised), keeps the whole `scores` map (the per-field
+ *  evaluations AI Routing reads: legal, medical, finance, coding…) and fills the old flat keys from it, so the model sheet keeps
+ *  its lines. A page in the old format still reads with the old anchor. */
+export const AA_KEBAB = {
+  scicode: 'scicode', terminalBench40: 'terminalbench-4-0', terminalBench21: 'terminalbench-2-1', terminalbenchHard: 'terminalbench-hard',
+  hle: 'humanitys-last-exam', gpqa: 'gpqa-diamond', critpt: 'critpt', lcr: 'artificial-analysis-long-context-reasoning',
+  tau2: 'tau2-bench', tauBanking: 'tau3-banking', mmmuPro: 'mmmu-pro', ifbench: 'ifbench', gdpvalNormalized: 'gdpval-aa-normalized',
+  analystAgent: 'aa-analyst-agent', apexAgents: 'apex-agents-aa', itbenchSre: 'itbench-aa',
+}
+/** The balanced object that starts at `deb` in `blob`, parsed, or null. */
+const kbScoreObjectAt = (blob, deb, cap = 20000) => {
+  let prof = 0
+  const plafond = Math.min(blob.length, deb + cap)
+  for (let i = deb; i < plafond; i += 1) {
+    const c = blob[i]
+    if (c === '{') prof += 1
+    else if (c === '}') { prof -= 1; if (prof === 0) { try { return JSON.parse(blob.slice(deb, i + 1)) } catch (e) { return null } } }
+  }
+  return null
+}
+export const kbScoreAaObjects = (blob) => {
+  const out = []
+  const re = /\{"id":"[0-9a-f-]{36}","release":\{/g
+  let m
+  while ((m = re.exec(blob)) !== null) {
+    const o = kbScoreObjectAt(blob, m.index)
+    if (o === null || o.release === null || typeof o.release !== 'object' || typeof o.release.slug !== 'string') continue
+    const nom = typeof o.shortName === 'string' && o.shortName !== '' ? o.shortName : (typeof o.name === 'string' ? o.name : o.release.slug)
+    const slug = kbScoreNorm(nom)
+    if (slug === '') continue
+    const flat = { ...o, slug, release: o.release.slug }
+    const ev = o.scores !== null && typeof o.scores === 'object' && !Array.isArray(o.scores) ? o.scores : {}
+    const evals = {}
+    for (const k of Object.keys(ev)) if (typeof ev[k] === 'number' && Number.isFinite(ev[k])) evals[k] = ev[k]
+    flat.evals = evals
+    for (const k of Object.keys(AA_KEBAB)) if (flat[k] === undefined && typeof evals[AA_KEBAB[k]] === 'number') flat[k] = evals[AA_KEBAB[k]]
+    if (flat.medianOutputTokensPerSecond === undefined && typeof o.outputSpeed === 'number') flat.medianOutputTokensPerSecond = o.outputSpeed
+    if (flat.medianTimeToFirstTokenSeconds === undefined && typeof o.timeToFirstToken === 'number') flat.medianTimeToFirstTokenSeconds = o.timeToFirstToken
+    out.push(flat)
+  }
+  return out
+}
+/** The page's models, by slug: the new format first, the old anchor as a fallback. */
+export const kbScoreAaFromHtml = (html) => {
+  const blob = kbScoreRsc(html)
+  let objs = kbScoreAaObjects(blob)
+  if (objs.length === 0) objs = kbScoreObjects(blob, 'slug', 'intelligenceIndex')
   const bySlug = {}
   for (const o of objs) {
-        // The same slug appears in several objects: the richest wins.
+    // The same slug appears in several objects: the richest wins.
     const precedent = bySlug[o.slug]
     if (precedent === undefined || Object.keys(o).length > Object.keys(precedent).length) bySlug[o.slug] = kbScoreFromAa(o)
   }
   return Object.keys(bySlug).length === 0 ? null : bySlug
+}
+const kbScoreLoadAa = async () => {
+  const html = await kbMdFetchDirect(AA_LB_URL, 12000000, kbScoreUa)
+  if (html === null) return null
+  return kbScoreAaFromHtml(html)
+}
+
+/** The text-to-image arena of AA: `{ slug, name, elo }` per model, the one public quality number for pictures. AI Routing ranks the
+ *  image models of Kybernos Cloud with it; a model the arena does not list has no score (never a guess). */
+const AA_IMAGE_URL = 'https://artificialanalysis.ai/text-to-image'
+export const kbScoreImageFromHtml = (html) => {
+  const blob = kbScoreRsc(html)
+  const out = {}
+  const re = /\{"id":"[0-9a-f-]{36}","slug":"([^"]{1,120})","name":"([^"]{1,160})","url":"[^"]*","elo":(-?[0-9.]+)/g
+  let m
+  while ((m = re.exec(blob)) !== null) {
+    const elo = Number(m[3])
+    if (!Number.isFinite(elo)) continue
+    const slug = kbScoreNorm(m[1])
+    // The same model may be listed in several tables (text to image, editing): the text-to-image one comes first and stays.
+    if (out[slug] === undefined) out[slug] = { slug, name: m[2], elo }
+  }
+  return Object.keys(out).length === 0 ? null : out
+}
+const kbScoreLoadImage = async () => {
+  const html = await kbMdFetchDirect(AA_IMAGE_URL, 12000000, kbScoreUa)
+  return html === null ? null : kbScoreImageFromHtml(html)
 }
 
 const kbScoreLoadBenchlm = async () => {
@@ -885,10 +961,13 @@ const kbScoresRefresh = async () => {
     try { aa = await kbScoreLoadAa() } catch (e) { aa = null }
     try { benchlm = await kbScoreLoadBenchlm() } catch (e) { benchlm = null }
     try { catalogue = await kbScoreLoadBenchlmCatalog() } catch (e) { catalogue = null }
+    let image = null
+    try { image = await kbScoreLoadImage() } catch (e) { image = null }
     const precAa = (precedent !== null && precedent.aa !== null && typeof precedent.aa === 'object') ? precedent.aa : {}
     const precBl = (precedent !== null && precedent.benchlm !== null && typeof precedent.benchlm === 'object') ? precedent.benchlm : {}
     const precCat = (precedent !== null && precedent.catalogue !== null && typeof precedent.catalogue === 'object') ? precedent.catalogue : {}
     const precSrc = (precedent !== null && precedent.sources !== null && typeof precedent.sources === 'object') ? precedent.sources : {}
+    const precImg = (precedent !== null && precedent.image !== null && typeof precedent.image === 'object') ? precedent.image : {}
     scoresJob.sources.aa = aa === null ? 0 : Object.keys(aa).length
     scoresJob.sources.benchlm = benchlm === null ? 0 : Object.keys(benchlm).length
     scoresJob.sources.catalogue = catalogue === null ? 0 : Object.keys(catalogue).length
@@ -900,7 +979,9 @@ const kbScoresRefresh = async () => {
       sources: {
         aa: aa === null ? (precSrc.aa === undefined ? null : precSrc.aa) : { at: Date.now(), count: Object.keys(aa).length, url: AA_LB_URL, source: 'Artificial Analysis' },
         benchlm: benchlm === null ? (precSrc.benchlm === undefined ? null : precSrc.benchlm) : { at: Date.now(), count: Object.keys(benchlm).length, url: BENCHLM_URL, source: 'BenchLM', licence: 'CC BY-NC 4.0' },
+        image: image === null ? (precSrc.image === undefined ? null : precSrc.image) : { at: Date.now(), count: Object.keys(image).length, url: AA_IMAGE_URL, source: 'Artificial Analysis · Text to Image arena' },
       },
+      image: image === null ? precImg : image,
       aa: aa === null ? precAa : aa,
       benchlm: benchlm === null ? precBl : benchlm,
       catalogue: catalogue === null ? precCat : catalogue,
@@ -1115,8 +1196,29 @@ export const kbDeclaredScan = (services, { waitMs = 2500, fetch: doFetch } = {})
   } catch (e) { resolve(null) }
 })
 
+/** The scores refresh by themselves once a day (AI Routing ranks models with them): a first look 10 minutes after the start, then
+ *  every hour; a snapshot younger than 24 h is left alone, so this costs the four page reads once a day. `KB_SCORES_AUTO=0` turns
+ *  it off (tests, a machine with no network). The timers never keep the process alive. Returns the stop function. */
+export const kbScoresSchedule = ({ refresh = () => kbScoresRefresh(), read = () => kbScoresRead(false), now = () => Date.now(), firstMs = 10 * 60 * 1000, everyMs = 60 * 60 * 1000 } = {}) => {
+  if (process.env.KB_SCORES_AUTO === '0') return () => {}
+  const look = () => {
+    try {
+      if (scoresInflight !== null) return
+      const snap = read()
+      if (snap !== null && snap !== undefined && typeof snap.at === 'number' && now() - snap.at < SCORES_TTL_MS) return
+      Promise.resolve().then(refresh).catch(() => { /* the status carries the error */ })
+    } catch (e) { /* a failed look never stops the next one */ }
+  }
+  const first = setTimeout(look, firstMs)
+  const every = setInterval(look, everyMs)
+  if (typeof first.unref === 'function') first.unref()
+  if (typeof every.unref === 'function') every.unref()
+  return () => { clearTimeout(first); clearInterval(every) }
+}
+
 export function apply(ctx) {
   bootedAt = new Date().toISOString()
+  try { if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => kbScoresSchedule(), 'kybernos-models: daily scores') } catch (e) { /* no schedule: « Refresh now » still works */ }
   try {
     ctx.inject(['webServer'], (hostCtx) => {
       const webServer = kbFenced(hostCtx.get('webServer'))

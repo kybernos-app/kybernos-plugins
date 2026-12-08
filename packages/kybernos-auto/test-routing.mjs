@@ -1,0 +1,253 @@
+// AI Routing (Auto Mode): the reading of a request, the pick, the chat hooks and the routes.
+//   node packages/kybernos-auto/test-routing.mjs
+// Pure parts with fixtures; the chat hooks with a fake agent (DSH 0.2.3-alpha.4 face: model.current/select, send,
+// session.requestHeader); the routes on a fake web server over a temporary DSH home. Never a real model call.
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { decider, donneesPrivees, jsonDansTexte, lectureSure, lireDemande, lireParRegles, vueDecision } from './routing.mjs'
+import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
+import { createChatRouting, decideursNuage, lireReglagesRoutage, texteDesMessages } from './chat.mjs'
+import { monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
+import { browserHeaders, installSession } from './lib-session-test.mjs'
+
+let failed = 0
+let passed = 0
+const check = (name, ok, detail) => {
+  if (ok) passed += 1; else failed += 1
+  console.log((ok ? '  ✓ ' : '  ✗ ') + name + (ok || detail === undefined ? '' : '  — ' + JSON.stringify(detail).slice(0, 300)))
+}
+
+const M = (cle, prix, scores, extra = {}) => ({ cle, route: cle.split('/')[0], id: cle.split('/').slice(1).join('/'), nom: cle.split('/').pop(), fournisseur: cle.split('/')[0], prix, scores, media: null, unite: 'M', ...extra })
+const POOL = [
+  M('kybernos/fable', 15, { generic: 95, finance: 96, coding: 94, legal: 93 }),
+  M('kybernos/sonnet', 5, { generic: 90, finance: 88, coding: 92, legal: 85 }),
+  M('kybernos/haiku', 1, { generic: 80, finance: 75, coding: 82, legal: 70 }),
+  M('kybernos/flash', 0.4, { generic: 78, finance: 70, coding: 76, legal: 66 }),
+  M('ollama-local/qwen', 0, { generic: 55, finance: 40, coding: 50, legal: 35 }, { local: true }),
+  M('mistral/large', 3, { generic: 84, finance: 80, coding: 80, legal: 82 }, { zdr: true }),
+  M('kybernos/muse-image', 0.04, { image: 90 }, { media: 'image', unite: 'image' }),
+  M('kybernos/pixel-draft', 0.003, { image: 70 }, { media: 'image', unite: 'image' })
+]
+
+console.log('reading a request')
+{
+  check('a balance sheet with ratios is finance, expert', JSON.stringify(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')) === '{"field":"finance","level":"expert"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
+  check('a logo draft is image, draft', JSON.stringify(lireParRegles('Brouillon de logo pour une boulangerie')) === '{"field":"image","level":"draft"}')
+  check('a bug is coding', lireParRegles('Corrige ce bug dans mon projet').field === 'coding')
+  check('a short question is generic, draft', JSON.stringify(lireParRegles('Quelle heure est-il à Tokyo ?')) === '{"field":"generic","level":"draft"}')
+  check('an ID card is private data', donneesPrivees('Vérifie cette carte d’identité') !== null)
+  check('an IBAN is private data', donneesPrivees('mon iban FR76 3000 6000 0112 3456 7890 189') !== null)
+  check('a name of the private list is private data', donneesPrivees('le dossier de Martin Dupont', ['Martin Dupont']) === 'liste')
+  check('a date is not a card number', donneesPrivees('rendez-vous le 12/03/2026 à 10h') === null)
+  check('the whole reading carries the reason', lireDemande('ma fiche de paie de mars').sensible === true)
+  check('a decision model\'s unknown field falls back to the rules', JSON.stringify(lectureSure({ field: 'astrology', level: 'expert' }, { field: 'generic', level: 'normal' })) === '{"field":"generic","level":"expert"}')
+  check('the JSON inside a chatty answer is found', jsonDansTexte('Sure! {"field":"legal","level":"normal"} hope it helps').field === 'legal')
+}
+
+console.log('the pick')
+{
+  const r = decider({ field: 'finance', level: 'expert' }, POOL)
+  check('expert finance: the bar is the top score minus 3', r.bar === 93, r.bar)
+  check('…and only the best qualifies, so it is picked', r.pick.m.cle === 'kybernos/fable')
+  const n = decider({ field: 'coding', level: 'normal' }, POOL)
+  check('normal coding: several qualify, the cheapest above the bar is picked', n.pick.m.cle === 'kybernos/haiku' && n.bar === 82, [n.pick.m.cle, n.bar])
+  check('fallbacks: the others above the bar cheapest first, then the best below', n.chain.map((x) => x.m.cle).join() === 'kybernos/haiku,kybernos/sonnet,kybernos/fable,mistral/large,kybernos/flash,ollama-local/qwen', n.chain.map((x) => x.m.cle))
+  const better = decider({ field: 'coding', level: 'normal' }, POOL, { biais: 2 })
+  check('leaning to Better raises the bar (fewer qualify)', better.bar > n.bar && better.n < n.n, [better.bar, better.n])
+  const cheaper = decider({ field: 'coding', level: 'normal' }, POOL, { biais: -2 })
+  check('leaning to Cheaper lowers it', cheaper.bar < n.bar && cheaper.pick.m.prix <= n.pick.m.prix)
+  const p = decider({ field: 'legal', level: 'normal', sensible: true }, POOL)
+  check('private data: only local or ZDR models (the local one is too weak here, the ZDR one answers)', p.list.every((x) => x.m.local || x.m.zdr) && p.chain[0].m.cle === 'mistral/large', p.chain.map((x) => x.m.cle))
+  const pl = decider({ field: 'generic', level: 'draft', sensible: true }, POOL.concat([M('ollama-local/big', 0, { generic: 83 }, { local: true })]))
+  check('private data: a local model good enough is preferred to a ZDR one', pl.pick.m.cle === 'ollama-local/big', pl.pick.m.cle)
+  const off = decider({ field: 'legal', level: 'normal', sensible: true }, POOL, { prive: false })
+  check('the private-data switch off: every model again', off.list.length === 6)
+  const none = decider({ field: 'legal', level: 'normal', sensible: true }, POOL.filter((m) => !m.local && !m.zdr))
+  check('private data and no local or ZDR model: no pick, Kaby asks', none.pick === null && none.raison === 'prive-aucun')
+  const img = decider({ field: 'image', level: 'draft' }, POOL)
+  check('a picture is made by a creation model, cheapest good enough for a draft', img.pick.m.cle === 'kybernos/pixel-draft' && img.list.every((x) => x.m.media === 'image'))
+  const free = decider({ field: 'generic', level: 'draft' }, POOL, { mode: 'free' })
+  check('Free first: a free model above the bar wins', free.pick.m.prix === 0 || free.ok.every((x) => x.m.prix > 0))
+  const local = decider({ field: 'generic', level: 'normal' }, POOL, { mode: 'local' })
+  check('Local only: nothing leaves the computer', local.list.every((x) => x.m.local === true))
+  const pin = decider({ field: 'coding', level: 'normal' }, POOL, { epingles: { 'coding/normal': 'kybernos/sonnet' } })
+  check('a pinned model wins its cell', pin.pick.m.cle === 'kybernos/sonnet' && pin.raison === 'epingle')
+  const unknown = decider({ field: 'generic', level: 'draft' }, [M('a/known', 2, { generic: 80 }), M('b/unknown', null, { generic: 80 })])
+  check('an unknown price is never taken for free', unknown.pick.m.cle === 'a/known')
+  const v = vueDecision({ field: 'coding', level: 'normal' }, n)
+  check('the view carries keys, not model objects', v.pick === 'kybernos/haiku' && typeof v.list[0].cle === 'string' && v.list[0].m === undefined && v.chain.length === n.chain.length)
+}
+
+console.log('scores by field')
+{
+  const snap = {
+    aa: { 'claude sonnet 5 5': { name: 'Claude Sonnet 5.5', suffix: 'Default', intelligenceIndex: 70, evals: { 'harvey-lab-aa': 0.8, 'terminalbench-4-x': 0.5, 'livecodebench': 0.7 } } },
+    benchlm: {},
+    image: { 'muse image 1 0': { name: 'Muse Image 1.0', elo: 1200 }, 'other': { name: 'Other', elo: 1100 } }
+  }
+  const mx = maxima(snap)
+  const s = scoresTexte(snap, mx, 'claude-sonnet-5.5')
+  check('a model is found by its name and gets field scores', s !== null && Number.isFinite(s.scores.legal) && Number.isFinite(s.scores.coding), s)
+  check('a field with no evaluation is estimated from the general score, and says so', s !== null && s.estimes !== undefined && Object.values(s.estimes).some((x) => x === true))
+  check('image arena: the best Elo scores 100, a weaker one less', scoreImage(snap, 'Muse Image 1.0') === 100 && scoreImage(snap, 'Other') < 100)
+  const cat = catalogue({ cles: ['kybernos/claude-sonnet-5.5', 'ollama-local/qwen3'], connus: [{ cle: 'ollama-local/qwen3', locale: true }], snap, nuage: { models: { prices: { 'claude-sonnet-5.5': ['3', '15'] }, creation: [{ id: 'muse-image-1.0', name: 'Muse Image 1.0', kind: 'image', unit: 'image', usd: 0.04 }] } } })
+  const sonnet = cat.find((m) => m.cle === 'kybernos/claude-sonnet-5.5')
+  check('a Kybernos Cloud price is blended (3 input + 1 output) / 4', sonnet !== undefined && sonnet.prix === 6, sonnet && sonnet.prix)
+  check('a local model costs nothing', cat.find((m) => m.cle === 'ollama-local/qwen3').prix === 0)
+  check('the creation models of Kybernos Cloud join the pool', cat.some((m) => m.media === 'image' && m.prix === 0.04))
+  const dec = decideursNuage([{ ...M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 }), nom: 'Claude Haiku 5.5' }, M('kybernos/claude-fable-5.2', 15, { generic: 95 }), M('kybernos/qwen-coder-flash', 0.2, { generic: 60 }), M('other/gemini-flash', 0.1, { generic: 80 })])
+  check('decision models: small and cheap Kybernos Cloud ones, no coder, no other route', dec.map((x) => x.cle).join() === 'kybernos/claude-haiku-5.5' && dec[0].nom === 'Claude Haiku 5.5', dec)
+}
+
+console.log('the settings and the cache')
+{
+  const r = lireReglagesRoutage({})
+  check('defaults: Auto Mode on, Kybernos Cloud decides, balanced, best answer, private rule on', r.auto === true && r.decider === 'cloud' && r.biais === 0 && r.mode === 'best' && r.prive === true && r.localModel === 'qwen3.5:2b')
+  check('a bias out of range is clamped', lireReglagesRoutage({ routingBias: 9 }).biais === 2)
+  const dir = mkdtempSync(join(tmpdir(), 'kar-cache-'))
+  const f = join(dir, 'c.json')
+  const t = Date.parse('2026-12-08T10:00:00Z')
+  noterCache(f, 'kybernos/x', 1000, 680, 2, t)
+  noterCache(f, 'kybernos/x', 1000, 680, 2, t)
+  const v = vueCache(JSON.parse(readFileSync(f, 'utf8')), t)
+  check('the cache line: share of input read from the cache, and what it saved', v.hitPct === 68 && v.savingPct > 0 && v.savingPct < 68, v)
+  check('no routed chat yet: no figure', vueCache({}, t).hitPct === null)
+  rmSync(dir, { recursive: true, force: true })
+}
+
+console.log('the worker of a coding task')
+{
+  const ws = [{ id: 'claude-code', label: 'Claude Code', model: 'opus', usedPct: 62 }, { id: 'antigravity', label: 'Antigravity', usedPct: 91 }]
+  check('a Claude model runs in Claude Code, on the plan', workerPour('kybernos/claude-sonnet-5.5', ws).label === 'Claude Code' && workerPour('kybernos/claude-sonnet-5.5', ws).ready === true)
+  check('a Gemini model would run in Antigravity, but it is near its limit', workerPour('kybernos/gemini-3-pro', ws).ready === false)
+  check('no worker for that family: none', workerPour('kybernos/deepseek-v4', ws) === null)
+}
+
+// ── the chat hooks ─────────────────────────────────────────────────────────────────────────────────────────────────────────
+const fakeAgent = (id, sel, { header } = {}) => {
+  const a = { id, sel: { ...sel }, selects: [], sent: [] }
+  a.session = { requestHeader: () => header }
+  a.model = { current: () => a.sel, select: (s) => { a.selects.push(s.provider + '/' + s.model); a.sel = { ...s } } }
+  a.send = (m, when, quiet) => { a.sent.push({ m, when, quiet }) }
+  return a
+}
+const routing = (opts = {}) => {
+  const w = { decisions: {}, notes: [], off: opts.off || [], reg: opts.reg || {}, asked: [] }
+  w.chat = createChatRouting({
+    reglagesBruts: () => w.reg,
+    catalogue: async () => POOL,
+    llm: () => opts.llm || null,
+    defaut: () => ({ provider: 'kybernos', model: 'default-model' }),
+    sessionOff: (id) => w.off.indexOf(id) >= 0,
+    decisions: () => w.decisions,
+    ecrireDecisions: (d) => { w.decisions = JSON.parse(JSON.stringify(d)) },
+    note: (cle, issue) => w.notes.push({ cle, issue }),
+    sains: (chain) => chain,
+    now: () => 1000,
+    log: () => {}
+  })
+  return w
+}
+const msg = (text) => ({ id: 'm1', role: 'user', content: [{ type: 'text', text }] })
+const DEFAULT = { provider: 'kybernos', model: 'default-model' }
+
+console.log('Auto Mode at the first message of a chat')
+{
+  const w = routing({ reg: { routingDecider: 'rules' } })
+  const a = fakeAgent('s1', DEFAULT)
+  let nexts = 0
+  const out = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => { nexts += 1 })
+  check('the picked model is selected before any call', a.selects.join() === 'kybernos/haiku', a.selects)
+  check('the message is sent again for the new model (a new id, next turn, quietly)', a.sent.length === 1 && a.sent[0].m.id !== 'm1' && a.sent[0].when === 'next-turn' && a.sent[0].quiet === true)
+  check('this step ends with no model call', out !== undefined && out.kind === 'enter' && out.messages.length === 0 && nexts === 0)
+  check('the decision is kept for the composer and the failover', w.decisions.s1.routed === true && w.decisions.s1.pick === 'kybernos/haiku' && w.decisions.s1.via === 'rules')
+  const again = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('autre chose')], modelSelection: a.sel }, async () => 'next')
+  check('a chat that was decided keeps its model (cache): never switched mid-conversation', again === 'next' && a.selects.length === 1)
+}
+{
+  const w = routing({ reg: { routingDecider: 'rules' } })
+  const a = fakeAgent('s2', { provider: 'openrouter', model: 'picked-by-me' })
+  const out = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug')], modelSelection: a.sel }, async () => 'next')
+  check('a model the person picked is never replaced', out === 'next' && a.selects.length === 0 && w.decisions.s2.cause === 'chosen')
+  const off = routing({ off: ['s3'] })
+  const b = fakeAgent('s3', DEFAULT)
+  check('Auto Mode off for this chat: nothing happens', await off.chat.onPreStep({ agent: b, step: 1, messages: [msg('x')], modelSelection: DEFAULT }, async () => 'next') === 'next' && b.selects.length === 0)
+  const glob = routing({ reg: { routingAuto: false } })
+  const c = fakeAgent('s4', DEFAULT)
+  check('Auto Mode off in Settings: nothing happens', await glob.chat.onPreStep({ agent: c, step: 1, messages: [msg('x')], modelSelection: DEFAULT }, async () => 'next') === 'next' && c.selects.length === 0)
+  const sub = fakeAgent('s5', DEFAULT, { header: { provider: 'x' } })
+  check('a delegation (its own request header) is left alone', await w.chat.onPreStep({ agent: sub, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next' && sub.selects.length === 0)
+  const d = fakeAgent('s6', DEFAULT)
+  check('step 2 is never routed', await w.chat.onPreStep({ agent: d, step: 2, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next')
+  const m = fakeAgent('s7', DEFAULT)
+  const pic = await w.chat.onPreStep({ agent: m, step: 1, messages: [msg('Brouillon de logo pour une boulangerie')], modelSelection: DEFAULT }, async () => 'next')
+  check('a picture request keeps the chat model (the creation tools make it), the suggestion is kept', pic === 'next' && m.selects.length === 0 && w.decisions.s7.cause === 'media' && w.decisions.s7.suggested === 'kybernos/pixel-draft')
+}
+{
+  // Private data is read on this computer: the cloud decision model is never asked.
+  let asked = 0
+  const llm = { stream: async function * () { asked += 1; yield { type: 'text-delta', text: '{"field":"legal","level":"normal"}' } } }
+  const w = routing({ llm })
+  const a = fakeAgent('p1', DEFAULT)
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Vérifie cette carte d’identité')], modelSelection: DEFAULT }, async () => 'next')
+  check('private data: the cloud decision model is not asked, a local or ZDR model is picked', asked === 0 && a.selects.join() === 'mistral/large' && w.decisions.p1.via === 'prive', [asked, a.selects])
+  const b = fakeAgent('p2', DEFAULT)
+  await w.chat.onPreStep({ agent: b, step: 1, messages: [msg('Relis ce texte')], modelSelection: DEFAULT }, async () => 'next')
+  check('otherwise the Kybernos Cloud decision model reads the request', asked === 1 && w.decisions.p2.sig.field === 'legal' && w.decisions.p2.via.indexOf('cloud:') === 0, w.decisions.p2)
+  const silent = routing({ llm: { stream: async function * () { throw new Error('down') } } })
+  const c = fakeAgent('p3', DEFAULT)
+  await silent.chat.onPreStep({ agent: c, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  check('a decision model that fails: the simple rules decide', silent.decisions.p3.via === 'rules-fallback' && silent.decisions.p3.sig.field === 'coding', silent.decisions.p3)
+}
+{
+  const w = routing({ reg: { routingDecider: 'rules' } })
+  const a = fakeAgent('f1', DEFAULT)
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  const r = await w.chat.onRequestError({ agent: a, failure: { code: 'QUOTA', message: 'quota' }, signal: new AbortController().signal }, async () => undefined)
+  check('a routed chat whose model fails moves to the next of its chain', r === undefined && a.sel.model === 'sonnet' && w.decisions.f1.notice.to === 'kybernos/sonnet' && w.decisions.f1.notice.from === 'kybernos/haiku', w.decisions.f1)
+  check('the failed model is noted for the cool-down', w.notes.length === 1 && w.notes[0].cle === 'kybernos/haiku')
+  const kept = await w.chat.onRequestError({ agent: a, failure: { code: 'SERVER' }, signal: new AbortController().signal }, async () => ({ kind: 'retry' }))
+  check('while the engine still retries, nothing moves', kept.kind === 'retry' && a.sel.model === 'sonnet')
+  const ctx = await w.chat.onRequestError({ agent: a, failure: { code: 'CONTEXT_WINDOW_EXCEEDED' }, signal: new AbortController().signal }, async () => 'engine')
+  check('a failure not about the model is the engine\'s', ctx === 'engine' && a.sel.model === 'sonnet')
+}
+check('the text of the messages leaves context snapshots out', texteDesMessages([msg('a'), { content: [{ type: 'text', text: 'snap' }], source: { form: 'snapshot' } }]) === 'a')
+
+console.log('the routes')
+{
+  const home = mkdtempSync(join(tmpdir(), 'kar-home-'))
+  // The write guard reads DSH's session secret from the DSH home: a temporary one, never the real profile.
+  process.env.DSH_HOME = home
+  installSession(home)
+  mkdirSync(join(home, 'kybernos'), { recursive: true })
+  const reglagesFichier = join(home, 'kybernos', 'settings.json')
+  writeFileSync(reglagesFichier, '{}')
+  const w = routing({ reg: { routingDecider: 'rules' } })
+  const routes = {}
+  const ws = { register: (r) => { routes[r.path] = r.handler } }
+  const fichiers = { reglagesFichier, sessionsFichier: join(home, 'kybernos', 'auto-sessions.json'), decisionsFichier: join(home, 'kybernos', 'routing-decisions.json'), cacheFichier: join(home, 'kybernos', 'routing-cache.json') }
+  monterRoutesRoutage(ws, { chat: { ...w.chat, reglages: () => lireReglagesRoutage(JSON.parse(readFileSync(reglagesFichier, 'utf8'))) }, pool: { lire: async () => POOL, scores: () => ({ at: 1, aa: {}, benchlm: {} }), nuage: () => null }, fichiers }, { home })
+  const call = (path, method, body, headers = {}) => new Promise((resolve) => {
+    const req = { method, url: path, socket: { localPort: 3080 }, headers: { host: '127.0.0.1:3080', 'content-type': 'application/json', ...browserHeaders(), ...headers }, on: (ev, fn) => { if (ev === 'data' && body !== undefined) fn(Buffer.from(JSON.stringify(body))); if (ev === 'end') fn() } }
+    const res = { statusCode: 200, writeHead (c) { this.statusCode = c }, setHeader () {}, end (t) { let j = null; try { j = JSON.parse(t) } catch (e) { j = t } resolve({ status: this.statusCode, body: j }) } }
+    routes[path.split('?')[0]](req, res)
+  })
+  check('the page, the settings, Try it and the composer each have a route', ['/kybernos-auto/routing', '/kybernos-auto/routing/settings', '/kybernos-auto/routing/try', '/kybernos-auto/routing/session'].every((p) => typeof routes[p] === 'function'))
+  const page = await call('/kybernos-auto/routing', 'GET')
+  check('GET /routing: settings, decision models, cache, workers, scores', page.status === 200 && page.body.ok === true && page.body.reglages.auto === true && Array.isArray(page.body.decideurs) && page.body.cache !== undefined && Array.isArray(page.body.workers), page)
+  const set = await call('/kybernos-auto/routing/settings', 'POST', { routingBias: 1, routingMode: 'free' })
+  check('a setting is written and read back', set.status === 200 && set.body.reglages.biais === 1 && set.body.reglages.mode === 'free', set)
+  const bad = await call('/kybernos-auto/routing/settings', 'POST', { routingBias: 7 })
+  check('a value out of range is refused with a code', bad.status === 400 && bad.body.code === 'bias')
+  const tried = await call('/kybernos-auto/routing/try', 'POST', { texte: 'Corrige ce bug dans mon projet' })
+  check('Try it answers the reading and the decision', tried.status === 200 && tried.body.sig.field === 'coding' && typeof tried.body.decision.pick === 'string', tried.body)
+  const fixed = await call('/kybernos-auto/routing/try', 'POST', { texte: 'x', sig: { field: 'legal', level: 'expert', sensible: false } })
+  check('a corrected reading is used as it is', fixed.body.via === 'person' && fixed.body.decision.field === 'legal' && fixed.body.decision.level === 'expert')
+  const empty = await call('/kybernos-auto/routing/try', 'POST', { texte: '  ' })
+  check('an empty request is refused', empty.status === 400 && empty.body.code === 'texte')
+  rmSync(home, { recursive: true, force: true })
+}
+
+console.log('\n' + passed + ' passed, ' + failed + ' failed')
+process.exit(failed === 0 ? 0 : 1)

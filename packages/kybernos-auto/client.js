@@ -1,13 +1,12 @@
 // ═══════════════════════════════════════════════════════════════════════════
 // kybernos-auto — client half.
 //
-// TWO surfaces, wired to /kybernos-auto/* (mock-up composer-auto-c-health):
-//   1. an « Auto » panel anchored in the composer's model-picker menu:
-//      PER-SESSION toggle, Model/Effort locked while Auto is on,
-//      « N of M models available » pill;
-//   2. the « Auto routing » Settings section: the models Auto may use, the classifier, the local health
-//      per model (latency, errors, cache hit, « warm cache »), automatic
-//      re-read every 60 s + « Re-check now ».
+// TWO surfaces, wired to /kybernos-auto/* (mock-up models-routing v9):
+//   1. « Auto Mode », the first line of the composer's model menu: on by default, off for one chat when the person
+//      picks another model, with one line on what Kaby picked there;
+//   2. the « AI Routing » Settings page: decision model, cheaper/better slider, mode, rules, « Try it » (reading,
+//      score × price map, ranking, pick and fallbacks), the scores' source line; the delegations' settings and the
+//      model health folded under « Advanced settings ».
 //
 // i18n: the kbt/kbf bridge lives in @local/kybernos, which exposes
 // window.__KB_LANG_RESOLVE__ — reused here (en/fr, falls back to fr).
@@ -72,19 +71,19 @@ window.__ModuleLoader__.load({
     const lireEtat = (sessionId) => fetch('/kybernos-auto/state?sessionId=' + encodeURIComponent(sessionId || ''))
       .then((r) => r.json()).catch(() => null)
 
-        // ── 1. the Auto row INSIDE the model picker's menu ───────────────
-        // The native menu (role=menu, position:fixed, managed by React) holds Model and
-        // Effort. OUR row is added as its last child: separator, Auto +
-        // « This session only » toggle, « N of M models available » pill.
-        // The menu is anchored by its TOP edge: growing, it would cover the composer's
-        // chip, so it is moved up by the same amount (transform, which the native menu
-        // does not touch). A foreign child survives React renders; the tick
-        // puts it back if the menu was recreated.
+        // ── 1. « Auto Mode », the first line of the composer's model menu ─────────
+        // The native menu (role=menu, position:fixed, managed by React) holds Model and Effort. OUR row is put first:
+        // « Auto Mode » with a switch for this chat, and one line on what Kaby did here (the model it picked, a switch after
+        // a failure). Picking another model in the menu turns Auto Mode off for this chat only. A foreign child survives
+        // React renders; the tick puts it back if the menu was recreated.
     let panneau = null
     let etatPanneau = null
     let chargement = false
 
-    const actif = (etat) => etat !== null && (etat.sessionOn === true || etat.global === true)
+    const lireRoutageSession = (sessionId) => fetch('/kybernos-auto/routing/session?sessionId=' + encodeURIComponent(sessionId || ''))
+      .then((r) => r.json()).catch(() => null)
+    const autoIci = (etat) => etat !== null && etat.auto === true && etat.off !== true
+    const nomCourt = (cle) => String(cle || '').split('/').pop()
 
     const menuOuvert = () => {
       const menus = [...document.querySelectorAll('[role="menu"], [class*="_menu"], .kbm-menu-list')]
@@ -95,68 +94,42 @@ window.__ModuleLoader__.load({
       return null
     }
 
-        // Lock: only Model and Effort (role=menuitem) are greyed out while Auto
-        // is on — our row stays active so that it can be switched off.
-    const verrouiller = (menu, on) => {
-      for (const it of menu.querySelectorAll('[role="menuitem"]')) {
-        it.style.opacity = on ? '0.4' : ''
-        it.style.pointerEvents = on ? 'none' : ''
-      }
-    }
-
-    // Lift the menu only as far as it still covers the model picker. Until DSH 0.2.1-alpha.4 the menu kept its top edge when the panel made it
-    // taller, so it was lifted by the panel's height; from 0.2.1-rc.2 the engine re-places it when its size changes, and lifting it again left a
-    // gap of the panel's height above the picker (measured on the real GUI). The offset is measured, not assumed.
+    // Lift the menu only as far as it still covers the model picker (measured, not assumed: the engine re-places it).
     const decaler = (menu) => {
       if (panneau === null || panneau.parentElement !== menu) return
       const bouton = document.querySelector('button[aria-label^="Select model"]')
       menu.style.transform = ''
-      if (bouton === null) { menu.style.transform = 'translateY(' + (-Math.round(panneau.offsetHeight)) + 'px)'; return }
+      if (bouton === null) return
       const m = menu.getBoundingClientRect()
       const b = bouton.getBoundingClientRect()
       const recouvre = m.top < b.top ? m.bottom - b.top + 8 : 0
       if (recouvre > 0) menu.style.transform = 'translateY(' + (-Math.round(recouvre)) + 'px)'
     }
 
+    const ecrireSessionAuto = (on) => fetch('/kybernos-auto/session', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      // null = back to the default (Auto Mode on); false = off for this chat.
+      body: JSON.stringify({ sessionId: sessionIdCourante(), on: on ? null : false })
+    }).then((r) => r.json()).catch(() => null)
+
     const construirePanneau = () => {
       const el = document.createElement('div')
       el.setAttribute('data-kb', 'auto-popover')
       el.className = 'kaa-pop'
-            // The native menu reacts to pointer / keyboard: nothing that happens
-            // in our row must bubble up to it.
+      // The native menu reacts to pointer / keyboard: nothing that happens in our row must bubble up to it.
       for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'keydown']) el.addEventListener(ev, (e) => e.stopPropagation())
       el.addEventListener('click', (e) => {
         e.stopPropagation()
         const b = e.target.closest ? e.target.closest('[data-kb="auto-chip-toggle"]') : null
-        if (b === null || b.disabled === true) return
-        const ecrireSession = (suivant) => fetch('/kybernos-auto/session', {
-          method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ sessionId: sessionIdCourante(), on: suivant })
-        }).then((r) => r.json())
-        const global = etatPanneau !== null && etatPanneau.global === true
-                // Global setting on (forced everywhere): switching it off HERE really turns it off,
-                // otherwise the toggle would stay stuck on « On ». Then the session's state.
-        const suite = global
-          ? fetch('/kybernos-auto/settings', {
-            method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ autoRouting: false })
-          }).then((r) => r.json()).then((j) => (j && j.ok === true ? ecrireSession(false) : j))
-          : ecrireSession(etatPanneau === null ? true : etatPanneau.sessionOn !== true)
-        suite.then((j) => {
-          if (j && j.ok === true) {
-            etatPanneau = j
-            rendrePanneau()
-            const m = menuOuvert()
-            if (m !== null) verrouiller(m, actif(j))
-          }
-        }).catch(() => {})
+        if (b === null || b.disabled === true || etatPanneau === null) return
+        ecrireSessionAuto(!autoIci(etatPanneau)).then(() => lireRoutageSession(sessionIdCourante())).then((j) => {
+          if (j && j.ok === true) { etatPanneau = j; rendrePanneau() }
+        })
       })
       return el
     }
 
-        // The row is built ONCE then updated in place: rebuilding
-        // the DOM removed the button that had the focus, and the native menu closed
-        // (focus lost). The nodes are kept in `refs`.
+    // The row is built ONCE then updated in place: rebuilding it removed the focused button and the native menu closed.
     let refs = null
     const construireRangee = () => {
       panneau.textContent = ''
@@ -164,100 +137,49 @@ window.__ModuleLoader__.load({
       ligne.className = 'kaa-pop-row'
       const txt = document.createElement('div')
       const t = document.createElement('b')
-      t.textContent = 'Auto'
-      const aide = document.createElement('span')
-      aide.className = 'kaa-help'
-      aide.textContent = '?'
-      aide.title = kt('Routage par classe pour cette session — le modèle de session ne change jamais.', 'Per-session class routing — the session model never changes.')
-      t.append(' ', aide)
+      t.textContent = 'Auto Mode'
       const sous = document.createElement('small')
+      sous.setAttribute('data-kb', 'auto-mode-line')
       txt.append(t, sous)
       const sw = document.createElement('button')
       sw.type = 'button'
       sw.setAttribute('data-kb', 'auto-chip-toggle')
-      sw.setAttribute('aria-label', 'Auto')
+      sw.setAttribute('role', 'switch')
+      sw.setAttribute('aria-label', 'Auto Mode')
       sw.append(document.createElement('span'))
-            // The button must not take the focus on a mouse press: the focus stays in the menu.
+      // The button must not take the focus on a mouse press: the focus stays in the menu.
       sw.addEventListener('mousedown', (e) => e.preventDefault())
       ligne.append(txt, sw)
-      const pastille = document.createElement('div')
-      pastille.className = 'kaa-pop-dispo'
-      pastille.setAttribute('data-kb', 'auto-available')
-      const pt = document.createElement('span')
-      const ptxt = document.createElement('span')
-      pastille.append(pt, ptxt)
-      panneau.append(ligne, pastille)
-      const sante = document.createElement('div')
-      sante.className = 'kaa-sante-mini'
-      sante.setAttribute('data-kb', 'auto-health-mini')
-      panneau.append(ligne, pastille, sante)
-      refs = { sous, sw, pt, ptxt, sante, pastille }
+      panneau.append(ligne)
+      refs = { sous, sw }
+    }
+
+    /** One line on what Auto Mode does in this chat. */
+    const ligneAuto = (etat) => {
+      if (etat.auto !== true) return kt('Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)')
+      if (etat.off === true) return kt('Éteint pour ce chat : il garde le modèle choisi', 'Off for this chat: it keeps the model you picked')
+      const d = etat.decision
+      if (d && d.notice && d.notice.to) return nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ') + nomCourt(d.notice.to)
+      if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick)
+      if (d && d.cause === 'media') return kt('Image ou vidéo : faite par les outils de création', 'Picture or video: made by the creation tools')
+      return kt('Kaby choisit le modèle à ton premier message', 'Kaby picks the model at your first message')
     }
 
     const rendrePanneau = () => {
       if (panneau === null || etatPanneau === null) return
       if (refs === null || panneau.contains(refs.sw) === false) construireRangee()
-            // Tolerant of an older host (before a restart): total/available are recomputed.
-      const etat = etatPanneau
-      const sante = Array.isArray(etat.sante) ? etat.sante : []
-      const total = typeof etat.total === 'number' ? etat.total : sante.length
-      const disponibles = typeof etat.disponibles === 'number' ? etat.disponibles : sante.filter((v) => v.etat !== 'down').length
-      const on = actif(etat)
-      refs.sous.textContent = etat.global === true
-        ? kt('Actif pour toutes les sessions — l’éteindre le coupe partout', 'On for all sessions — switching off disables it everywhere')
-        : kt('Cette session seulement', 'This session only')
-      refs.sw.setAttribute('aria-pressed', String(on))
+      const on = autoIci(etatPanneau)
+      refs.sous.textContent = ligneAuto(etatPanneau)
+      refs.sw.setAttribute('aria-checked', String(on))
+      refs.sw.disabled = etatPanneau.auto !== true
       refs.sw.className = 'kaa-switch-btn' + (on ? ' on' : '')
-      const ton = (total === 0 ? 'warn' : (disponibles === 0 ? 'down' : (disponibles < total ? 'warn' : 'ok')))
-      refs.pt.className = 'kaa-dot ' + ton
-      if (refs.pastille) refs.pastille.className = 'kaa-pop-dispo ' + ton
-      refs.ptxt.textContent = total === 0
-        ? kt('Aucun modèle dans la whitelist', 'No model in the whitelist')
-        : disponibles + kt(' sur ', ' of ') + total + (total > 1 ? kt(' modèles disponibles', ' models available') : kt(' modèle disponible', ' model available'))
-            // Compact health card (mock-up c-health): state, latency, errors.
-      refs.sante.textContent = ''
-      if (sante.length === 0) {
-        const vide = document.createElement('div')
-        vide.className = 'kaa-sm-vide'
-        vide.textContent = kt('Aucun modèle dans la whitelist', 'No model in the whitelist')
-        refs.sante.append(vide)
-      } else {
-        const entete = document.createElement('div')
-        entete.className = 'kaa-sm-head'
-        entete.textContent = kt('Modèle', 'Model') + '   ' + kt('Latence', 'Latency') + '   ' + kt('Erreurs', 'Errors')
-        refs.sante.append(entete)
-        for (const v of sante) {
-          const ligneS = document.createElement('div')
-          ligneS.className = 'kaa-sm-row' + (v.etat === 'down' ? ' out' : '')
-          const nom = document.createElement('span')
-          nom.className = 'kaa-sm-nom'
-          const dot = document.createElement('span')
-          dot.className = 'kaa-dot ' + (v.etat === 'ok' ? 'ok' : (v.etat === 'down' ? 'down' : (v.etat === 'degrade' ? 'warn' : 'idle')))
-          nom.append(dot, document.createTextNode(' ' + v.modele.split('/').pop()))
-          const etatL = document.createElement('small')
-          etatL.textContent = statutTxt(v, Date.now())
-          nom.append(etatL)
-          const lat = document.createElement('span')
-          lat.className = 'kaa-sm-num'
-          lat.textContent = v.lastLatencyMs !== null ? (v.lastLatencyMs / 1000).toFixed(1) + ' s' : '—'
-          const err = document.createElement('span')
-          err.className = 'kaa-sm-num'
-          err.textContent = v.erreurPct !== null ? v.erreurPct + '%' : '—'
-          ligneS.append(nom, lat, err)
-          refs.sante.append(ligneS)
-        }
-      }
-            // The native picker shows « Auto » when the mode is on for the
-            // session (the original text is kept and restored when it is switched off).
-      appliquerChipAuto(on)
+      appliquerChipAuto(on && !(etatPanneau.decision && etatPanneau.decision.routed === true))
       const menu = menuOuvert()
       if (menu !== null) decaler(menu)
     }
 
-        // « Auto » label on the native chip: the original text is remembered in
-        // a dataset and restored when switched off. A React re-render can bring back
-        // the model's name — so it is re-applied periodically (composer tick).
-    let chipOriginal = null
+    // « Auto » on the native chip while Kaby has not picked yet (a new chat on the default model): the original text is kept
+    // in a dataset and given back. A React re-render can bring back the model's name, so the tick re-applies it.
     const appliquerChipAuto = (on) => {
       const b = [...document.querySelectorAll('button')].find((x) => {
         const t = (x.textContent || '').trim()
@@ -265,7 +187,7 @@ window.__ModuleLoader__.load({
       })
       if (b === null || b === undefined) return
       if (on === true) {
-        if (b.dataset.kbAutoOriginal === undefined) { chipOriginal = b.textContent; b.dataset.kbAutoOriginal = chipOriginal }
+        if (b.dataset.kbAutoOriginal === undefined) b.dataset.kbAutoOriginal = b.textContent
         if ((b.textContent || '').indexOf('Auto') !== 0) b.textContent = 'Auto'
       } else if (b.dataset.kbAutoOriginal !== undefined) {
         b.textContent = b.dataset.kbAutoOriginal
@@ -279,36 +201,45 @@ window.__ModuleLoader__.load({
       refs = null
     }
 
-    // L1-03: one tick of the composer, started (and stopped) by `apply`; it used to run from the load of the module with no way to stop it,
-    // so every hot reload of the client left one more tick running and one more panel fighting over the menu.
+    // Picking another model in the native menu: Auto Mode goes off for this chat (the engine keeps that model).
+    // The Effort choices and the two submenu openers are not a model pick.
+    const EFFORT = /^(effort|model|modèle|auto|low|medium|high|max|minimal|none|off|faible|moyen|élevé|default)\b/i
+    const surChoixModele = (e) => {
+      try {
+        if (etatPanneau === null || !autoIci(etatPanneau)) return
+        const it = e.target && e.target.closest ? e.target.closest('[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],[role="menuitem"]') : null
+        if (it === null || (panneau !== null && panneau.contains(it)) || it.getAttribute('aria-haspopup')) return
+        if (it.closest('[role="menu"]') === null) return
+        const t = (it.textContent || '').trim()
+        if (t === '' || EFFORT.test(t)) return
+        ecrireSessionAuto(false).then(() => lireRoutageSession(sessionIdCourante())).then((j) => { if (j && j.ok === true) { etatPanneau = j; rendrePanneau() } })
+      } catch (err) { /* never in the way of the menu */ }
+    }
+
     const tictacComposer = () => {
       try {
-        if (etatPanneau !== null) appliquerChipAuto(actif(etatPanneau))
+        if (etatPanneau !== null) appliquerChipAuto(autoIci(etatPanneau) && !(etatPanneau.decision && etatPanneau.decision.routed === true))
         const menu = menuOuvert()
         if (menu === null) { if (panneau !== null) retirerPanneau(); return }
-                // De-duplication: several instances of the client (hot reloads) may
-                // each attach their panel — only ours is kept.
-        for (const ex of menu.querySelectorAll('[data-kb="auto-popover"], [data-kb="auto-menu-row"]')) {
-          if (ex !== panneau) ex.remove()
-        }
+        // De-duplication: several instances of the client (hot reloads) may each attach their panel; only ours is kept.
+        for (const ex of menu.querySelectorAll('[data-kb="auto-popover"]')) if (ex !== panneau) ex.remove()
         if (panneau === null || panneau.parentElement !== menu) {
           if (chargement === true) return
           chargement = true
-          lireEtat(sessionIdCourante()).then((j) => {
+          lireRoutageSession(sessionIdCourante()).then((j) => {
             chargement = false
             const m = menuOuvert()
             if (j === null || j.ok !== true || m === null) return
             etatPanneau = j
             if (panneau === null) panneau = construirePanneau()
-            m.appendChild(panneau)
+            m.insertBefore(panneau, m.firstChild)
             rendrePanneau()
-            verrouiller(m, actif(j))
           }).catch(() => { chargement = false })
         } else {
-          verrouiller(menu, actif(etatPanneau))
+          if (menu.firstChild !== panneau) menu.insertBefore(panneau, menu.firstChild)
           decaler(menu)
         }
-      } catch (e) { /* DOM en transition : réessai au prochain tick */ }
+      } catch (e) { /* DOM in transition: next tick */ }
     }
 
         // ── 2. the dedicated Settings section ───────────────────────────────
@@ -329,11 +260,15 @@ window.__ModuleLoader__.load({
       if (code === 'failover') return kt('Le repli du chat attend « activé » ou « désactivé ».', 'Chat fallback expects on or off.')
       if (code === 'classifieur') return kt('Le classifieur attend un nom de modèle de 200 caractères au plus.', 'The classifier expects a model name of 200 characters at most.')
       if (code === 'settings-illisible') return kt('Rien n’a été enregistré : settings.json est illisible ou n’est pas un objet JSON valide. Répare-le ou supprime-le (une copie du fichier abîmé est gardée à côté quand c’est possible), puis enregistre à nouveau.', 'Nothing was saved: settings.json cannot be read or is not a valid JSON object. Fix or remove it (a copy of the damaged file is kept next to it when possible), then save again.')
+      if (['decider', 'decider-model', 'local-model', 'bias', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
+      if (code === 'texte') return kt('Tape une demande d’abord.', 'Type a request first.')
       if (code === 'ecriture') return kt('Réglage non enregistré : ', 'Setting not saved: ') + (typeof j.erreur === 'string' ? j.erreur : '')
       if (code === 'llm-indisponible') return kt('Le service de modèles de Kybernos n’est pas disponible : rien à vérifier pour l’instant.', 'Kybernos’s model service is not available: nothing can be checked right now.')
       // A code this page does not know (a newer host) keeps the host's own sentence; no sentence at all is a plain refusal.
       return j !== null && typeof j === 'object' && j.erreur ? String(j.erreur) : kt('Refusé.', 'Rejected.')
     }
+    /** The delegations' settings (routing of delegated tasks, chat fallback, classifier, model health), folded under « Advanced
+     *  settings » of the AI Routing page: no head of its own. */
     const KbAutoSettings = () => {
       const etatPair = React.useState(null)
       const etat = etatPair[0]
@@ -352,9 +287,6 @@ window.__ModuleLoader__.load({
       const modelesPair = React.useState(null)
       const modeles = modelesPair[0]
       const setModeles = modelesPair[1]
-      const avancePair = React.useState(false)
-      const avance = avancePair[0]
-      const setAvance = avancePair[1]
       const toutPair = React.useState(false)
       const toutVoir = toutPair[0]
       const setToutVoir = toutPair[1]
@@ -380,27 +312,15 @@ window.__ModuleLoader__.load({
         return () => { clearInterval(relecture); clearInterval(horloge) }
       }, [])
 
-      // The page's head, the same on the page and on its failure state (the title stays: only the body is missing).
-      // The page's description lives in the « ? » card of the Suite's Help (its `lead`); it is drawn under the title only where that Help does not exist (no Suite).
-      const entete = () => {
-        const intro = kt(
-          'Auto envoie chaque tâche déléguée au modèle le plus adapté parmi ceux que tu autorises. Le modèle de ton chat n’est jamais changé.',
-          'Auto sends each delegated task to the best-fit model among the ones you allow. Your chat’s own model is never changed.')
-        return [
-          h('div', { key: 'h', className: 'kaa-titrerow' }, pageHead({ id: 'kybernos-auto', lead: intro, title: kt('Routage Auto', 'Auto Routing') })),
-          helpAbsent() ? h('p', { key: 'i', className: 'kaa-intro' }, intro) : null
-        ]
-      }
       if (etat === null && echec === true) {
-        return h('div', { className: 'kaa-page', 'data-kb': 'auto-settings' },
-          ...entete(),
+        return h('div', { className: 'kaa-embed', 'data-kb': 'auto-settings' },
           h('div', { className: 'kaa-down', 'data-kb': 'auto-down', role: 'alert' },
             h('span', null, kt(
               'L’assistant de cette page ne répond pas. Si l’appli vient d’être mise à jour, redémarre-la, puis appuie sur Réessayer.',
               'This page’s helper is not answering. If the app was just updated, restart it, then press Retry.')),
             h('button', { type: 'button', className: 'kaa-ajout-btn', 'data-kb': 'auto-retry', onClick: () => { setEchec(false); lire() } }, kt('Réessayer', 'Retry'))))
       }
-      if (etat === null) return h('div', { className: 'kaa-page', 'data-kb': 'auto-settings' }, '…')
+      if (etat === null) return h('div', { className: 'kaa-embed', 'data-kb': 'auto-settings' }, '…')
 
       const ecrire = (patch) => {
         fetch('/kybernos-auto/settings', {
@@ -462,11 +382,10 @@ window.__ModuleLoader__.load({
         : (total === 0
           ? kt('Ta liste est vide : le modèle de la session sera utilisé.', 'Your list is empty: the session model will be used.')
           : total + (total > 1 ? kt(' modèles autorisés', ' models allowed') : kt(' modèle autorisé', ' model allowed')) + ' · ' + disponibles + kt(' répondent', ' answering'))
-      return h('div', { className: 'kaa-page', 'data-kb': 'auto-settings' },
-        ...entete(),
+      return h('div', { className: 'kaa-embed', 'data-kb': 'auto-settings' },
         h('div', { className: 'kaa-ligne' },
           h('div', { className: 'kaa-ligne-txt' },
-            h('b', null, kt('Routage automatique', 'Automatic routing')),
+            h('b', null, kt('Routage des tâches déléguées', 'Routing of delegated tasks')),
             h('span', null, kt('Activé : Auto sert dans toutes les sessions. Désactivé : tu l’actives session par session, depuis le menu du modèle dans le composer.', 'On: Auto is used in every session. Off: you turn it on per session, from the model menu in the composer.'))),
           h('button', {
             type: 'button', className: 'kaa-switch-btn' + (etat.global === true ? ' on' : ''), 'data-kb': 'auto-global-toggle', role: 'switch',
@@ -509,10 +428,7 @@ window.__ModuleLoader__.load({
                   }, kt('Ajouter', 'Add'))),
                 refus !== '' ? h('p', { className: 'kaa-refus', id: 'kaa-refus', role: 'alert', 'data-kb': 'auto-whitelist-error' }, refus) : null)
               : null)),
-        h('button', {
-          type: 'button', className: 'kaa-pli', 'data-kb': 'auto-advanced', 'aria-expanded': String(avance), onClick: () => setAvance(!avance)
-        }, h('span', { 'aria-hidden': 'true' }, avance ? '▾ ' : '▸ '), kt('Réglages avancés', 'Advanced settings'), h('small', null, kt(' · repli du chat, classifieur, santé des modèles', ' · chat fallback, classifier, model health'))),
-        avance ? h('div', { className: 'kaa-avance', 'data-kb': 'auto-advanced-body' },
+        h('div', { className: 'kaa-avance', 'data-kb': 'auto-advanced-body' },
           h('div', { className: 'kaa-cache' },
             h('span', { 'aria-hidden': 'true' }, '⚡ '),
             h('span', null, kt('Optimisé cache : ', 'Cache-optimized: '), kt(
@@ -522,8 +438,8 @@ window.__ModuleLoader__.load({
             h('div', { className: 'kaa-ligne-txt' },
               h('b', null, kt('Repli du chat', 'Chat fallback')),
               h('span', null, kt(
-                'Activé : quand le modèle de ton chat ne peut pas répondre (clé refusée, fournisseur en panne), la même étape part vers le modèle suivant de la liste, puis le tien est réessayé après une pause. Le modèle de repli peut avoir un autre coût ; ni l\'effort de raisonnement ni le plafond de sortie ne sont repris. Désactivé par défaut.',
-                'On: when your chat\'s own model cannot answer (key refused, provider down), the same step goes to the next model of the list, then yours is tried again after a pause. The fallback model may cost differently; neither the reasoning effort nor the output cap carry over. Off by default.')),
+                'Activé : quand le modèle de ton chat ne peut pas répondre (clé refusée, fournisseur en panne), le chat passe au modèle suivant de la liste dès l\'essai suivant, puis le tien revient après une pause. Le modèle de repli peut avoir un autre coût. Un chat choisi par Auto Mode a ses propres replis. Désactivé par défaut.',
+                'On: when your chat\'s own model cannot answer (key refused, provider down), the chat moves to the next model of the list from the next attempt, then yours comes back after a pause. The fallback model may cost differently. A chat Auto Mode picked for has its own fallbacks. Off by default.')),
               failoverOn && failoverLast !== null
                 ? h('span', { className: 'kaa-why', 'data-kb': 'auto-failover-last' },
                   kt('Dernier repli : ', 'Last fallback: '), failoverLast.from, ' → ', failoverLast.to, ' (', failoverLast.code, ') · ',
@@ -580,12 +496,271 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'kaa-recheck', 'data-kb': 'auto-health-recheck', disabled: sondage, onClick: sonder }, sondage ? kt('Vérification…', 'Checking…') : kt('Vérifier maintenant', 'Check now'))),
             h('p', { className: 'kaa-note' }, kt(
               'Avant de choisir, Auto interroge les candidats (une vraie question minuscule, verdict gardé ' + (etat.ttlSondeS || 60) + ' s) et ne propose que des modèles qui répondent, avec jusqu’à ' + (etat.plafond || 10) + ' replis ordonnés. « Vérifier maintenant » interroge les ' + (etat.sondeMax || 20) + ' premiers de la liste. Latence, erreurs et cache hit viennent des délégations qui rapportent leur issue ; « — » tant qu’aucune n’a rapporté.',
-              'Before choosing, Auto asks the candidates a real, tiny question (the verdict is kept for ' + (etat.ttlSondeS || 60) + ' s) and only offers models that answer, with up to ' + (etat.plafond || 10) + ' ordered fallbacks. “Check now” asks the first ' + (etat.sondeMax || 20) + ' of the list. Latency, errors and cache hit come from delegations that report their outcome; "—" until one has.')))) : null,
+              'Before choosing, Auto asks the candidates a real, tiny question (the verdict is kept for ' + (etat.ttlSondeS || 60) + ' s) and only offers models that answer, with up to ' + (etat.plafond || 10) + ' ordered fallbacks. “Check now” asks the first ' + (etat.sondeMax || 20) + ' of the list. Latency, errors and cache hit come from delegations that report their outcome; "—" until one has.')))),
         msg !== '' ? h('p', { className: 'kaa-err' }, msg) : null)
     }
 
+        // ── 2. the « AI Routing » Settings page ─────────────────────────────────
+    const CHAMPS = { generic: ['Général', 'General'], finance: ['Finance', 'Finance'], legal: ['Juridique', 'Legal'], medical: ['Médical', 'Medical'], coding: ['Code', 'Coding'], writing: ['Rédaction', 'Writing'], image: ['Image', 'Image'], video: ['Vidéo', 'Video'] }
+    const NIVEAUX = { draft: ['Brouillon', 'Draft'], normal: ['Normal', 'Normal'], expert: ['Expert', 'Expert'] }
+    const champTxt = (f) => { const t = CHAMPS[f] || CHAMPS.generic; return kt(t[0], t[1]) }
+    const niveauTxt = (l) => { const t = NIVEAUX[l] || NIVEAUX.normal; return kt(t[0], t[1]) }
+    const EXEMPLES = [
+      'Analyse le bilan 2025 de ma société : ratio de liquidité et BFR',
+      'Brouillon de logo pour une boulangerie',
+      'Quelle heure est-il à Tokyo ?',
+      'Corrige ce bug dans mon projet',
+      'Relis ce contrat de bail commercial, clauses à risque',
+      'Vérifie cette carte d’identité'
+    ]
+    const PENTE = [
+      ['Bien moins cher : la barre baisse, plus de modèles passent', 'Much cheaper: a lower bar, more models qualify'],
+      ['Moins cher', 'Cheaper'],
+      ['Équilibré : assez bon pour la demande, puis le moins cher', 'Balanced: good enough for the request, then the cheapest'],
+      ['Meilleur', 'Better'],
+      ['Bien meilleur : seuls les meilleurs scores passent', 'Much better: only the top scores qualify']
+    ]
+    const prixTxt = (x) => {
+      if (x.prix === null || x.prix === undefined) return '—'
+      if (x.unite === 'image') return '$' + x.prix.toFixed(x.prix < 0.01 ? 3 : 2) + kt(' / image', ' an image')
+      if (x.unite === 'second') return '$' + x.prix.toFixed(2) + ' / s'
+      if (x.prix === 0) return '$0'
+      return (x.prixEstime ? '~' : '') + '$' + (x.prix < 1 ? x.prix.toFixed(2) : x.prix.toFixed(1)) + ' / M'
+    }
+    const raisonTxt = (d) => {
+      const r = d.raison
+      if (r === 'prive-aucun') return kt('Données privées et aucun modèle local ou ZDR : Kaby te demande avant d’envoyer quoi que ce soit.', 'Private data and no local or ZDR model: Kaby asks you before sending anything.')
+      if (r === 'local-aucun') return kt('Mode « local seulement » et aucun modèle sur cet ordinateur.', '“Local only” mode and no model on this computer.')
+      if (r === 'aucun') return kt('Aucun modèle noté pour ce domaine : le modèle du chat reste.', 'No scored model for this field: the chat keeps its model.')
+      if (r === 'epingle') return kt('Modèle épinglé pour ce domaine et ce niveau.', 'Pinned model for this field and level.')
+      if (r === 'prive') return kt('Données privées : seulement cet ordinateur ou un fournisseur ZDR.', 'Private data: only this computer or a ZDR provider.')
+      return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le moins cher.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the cheapest.')
+    }
+    const viaTxt = (via) => {
+      const v = String(via || '')
+      if (v === 'prive') return kt('Lu sur cet ordinateur (données privées).', 'Read on this computer (private data).')
+      if (v === 'person') return kt('Corrigé par toi.', 'Corrected by you.')
+      if (v.indexOf('cloud:') === 0) return kt('Lu par ', 'Read by ') + nomCourt(v.slice(6)) + '.'
+      if (v.indexOf('local:') === 0) return kt('Lu par ', 'Read by ') + v.slice(6) + kt(' sur cet ordinateur.', ' on this computer.')
+      if (v === 'rules-fallback') return kt('Le modèle de décision n’a pas répondu : règles simples.', 'The decision model did not answer: simple rules.')
+      return kt('Lu par les règles simples.', 'Read by the simple rules.')
+    }
+    const pastille = (x, s) => h('span', { className: 'kar-logo' + (x.local ? ' loc' : ''), style: { width: s, height: s, fontSize: Math.round(s * 0.45) } }, (x.local ? 'L' : String(x.fournisseur || x.nom || '?')[0] || '?').toUpperCase())
+    const ilYa = (ts) => {
+      if (typeof ts !== 'number') return kt('jamais', 'never')
+      const m = Math.max(0, Math.round((Date.now() - ts) / 60000))
+      if (m < 60) return kt('il y a ' + m + ' min', m + ' min ago')
+      const hh = Math.round(m / 60)
+      return hh < 48 ? kt('il y a ' + hh + ' h', hh + ' h ago') : kt('il y a ' + Math.round(hh / 24) + ' j', Math.round(hh / 24) + ' days ago')
+    }
+
+    /** The score × price map of the request (B of the mock-up): green zone above the bar, the pick in red, fallbacks numbered. */
+    const Carte = ({ d }) => {
+      const W = 760, H = 300, L = 46, B = 34
+      const media = d.field === 'image' || d.field === 'video'
+      const lo = media ? 0.002 : 0.1, hi = media ? 1 : 40
+      const X = (p) => L + (Math.log10(Math.min(hi, Math.max(p || 0, lo))) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (W - L - 20)
+      const smin = Math.max(0, Math.min(...d.list.map((x) => x.score), d.bar) - 6)
+      const Y = (v) => 14 + (100 - v) / Math.max(1, 100 - smin) * (H - B - 14)
+      const kids = [
+        h('rect', { key: 'z', className: 'kar-zone', x: L, y: 14, width: W - L - 20, height: Math.max(0, Y(d.bar) - 14) }),
+        h('line', { key: 'b', className: 'kar-barl', x1: L, x2: W - 20, y1: Y(d.bar), y2: Y(d.bar) }),
+        h('text', { key: 'bt', className: 'kar-ts', x: L + 6, y: Y(d.bar) + 16 }, kt('barre pour cette demande · ', 'bar for this request · ') + d.bar),
+        h('line', { key: 'ax', className: 'kar-ax', x1: L, x2: W - 20, y1: H - B, y2: H - B }),
+        h('text', { key: 'x0', className: 'kar-ts', x: L, y: H - 10 }, media ? '$0.002' : '$0'),
+        h('text', { key: 'x1', className: 'kar-ts', x: W - 20, y: H - 10, textAnchor: 'end' }, (media ? '$1' : '$40 / M') + kt(' · prix →', ' · price →')),
+        h('text', { key: 'y', className: 'kar-ts', x: 8, y: 20 }, '↑ ' + champTxt(d.field))
+      ]
+      d.list.forEach((x, i) => {
+        const me = x.cle === d.pick
+        const ci = d.chain.indexOf(x.cle)
+        const cx = X(x.prix), cy = Y(x.score)
+        const droite = cx > W - 220
+        kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : '') + (x.auDessus ? '' : ' below') },
+          h('title', null, x.nom + ' · ' + x.score + ' · ' + prixTxt(x)),
+          h('circle', { cx, cy, r: me ? 11 : (ci > 0 ? 8 : 6) }),
+          me || i === 0 ? h('text', { className: 'kar-ts', x: droite ? cx - 14 : cx + 14, y: cy - 12, textAnchor: droite ? 'end' : 'start' }, x.nom + (me ? kt(' · choisi', ' · picked') : kt(' · meilleur score', ' · best score'))) : null))
+        if (ci > 0) kids.push(h('text', { key: 'n' + i, className: 'kar-dn', x: cx, y: cy + 3.5, textAnchor: 'middle' }, String(ci + 1)))
+      })
+      return h('svg', { className: 'kar-map', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': kt('Scores et prix des modèles', 'Model scores and prices') }, kids)
+    }
+
+    const KbRoutingPage = () => {
+      const [info, setInfo] = React.useState(null)
+      const [echec, setEchec] = React.useState(false)
+      const [texte, setTexte] = React.useState(EXEMPLES[0])
+      const [sig, setSig] = React.useState(null)
+      const [res, setRes] = React.useState(null)
+      const [calcul, setCalcul] = React.useState(false)
+      const [msg, setMsg] = React.useState('')
+      const [rafraichi, setRafraichi] = React.useState('')
+      const [avance, setAvance] = React.useState(false)
+      const lire = () => fetch('/kybernos-auto/routing').then((r) => r.json()).then((j) => { if (j && j.ok === true) { setInfo(j); setEchec(false) } else setEchec(true) }).catch(() => setEchec(true))
+      React.useEffect(() => { lire() }, [])
+      // Try it: the request is read only when the person presses Try (or Enter, or an example), on the whole text. A change of
+      // the settings or a corrected label re-ranks the same reading without asking the decision model again.
+      const [demande, setDemande] = React.useState(EXEMPLES[0])
+      const reg = info !== null ? info.reglages : null
+      const lancer = (t) => { const v = String(t).trim(); if (v === '') return; setSig(null); setDemande(v); setTexte(v); setTour((n) => n + 1) }
+      const [tour, setTour] = React.useState(0)
+      const [lu, setLu] = React.useState('')
+      React.useEffect(() => {
+        if (info === null || demande === '') return undefined
+        let fini = false
+        setCalcul(true)
+        fetch('/kybernos-auto/routing/try', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: demande, sig }) })
+          .then((r) => r.json()).then((j) => { if (!fini) { setCalcul(false); if (j && j.ok === true) { setRes(j); if (sig === null) setLu(j.via) } else setMsg(refusTxt(j)) } })
+          .catch((e) => { if (!fini) { setCalcul(false); setMsg(String(e && e.message ? e.message : e)) } })
+        return () => { fini = true }
+      }, [demande, sig, tour, info === null ? 0 : JSON.stringify(info.reglages)])
+
+      const entete = () => {
+        const intro = kt(
+          'Auto Mode choisit le modèle de chaque nouveau chat : il lit la demande (domaine, niveau, données privées), garde les modèles assez bons et prend le moins cher. Le chat garde ensuite ce modèle, pour le cache.',
+          'Auto Mode picks the model of each new chat: it reads the request (field, level, private data), keeps the models good enough for it and takes the cheapest. The chat then keeps that model, for the cache.')
+        return [
+          h('div', { key: 'h', className: 'kaa-titrerow' }, pageHead({ id: 'kybernos-auto', lead: intro, title: kt('Routage IA', 'AI Routing') })),
+          helpAbsent() ? h('p', { key: 'i', className: 'kaa-intro' }, intro) : null
+        ]
+      }
+      if (info === null && echec !== true) return h('div', { className: 'kaa-page kar-page', 'data-kb': 'routing-page' }, '…')
+      if (info === null) {
+        return h('div', { className: 'kaa-page kar-page', 'data-kb': 'routing-page' }, ...entete(),
+          h('div', { className: 'kaa-down', 'data-kb': 'auto-down', role: 'alert' },
+            h('span', null, kt('L’assistant de cette page ne répond pas. Si l’appli vient d’être mise à jour, redémarre-la, puis appuie sur Réessayer.', 'This page’s helper is not answering. If the app was just updated, restart it, then press Retry.')),
+            h('button', { type: 'button', className: 'kaa-ajout-btn', 'data-kb': 'auto-retry', onClick: () => { setEchec(false); lire() } }, kt('Réessayer', 'Retry'))))
+      }
+      const ecrire = (patch) => fetch('/kybernos-auto/routing/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+        .then((r) => r.json()).then((j) => { if (j && j.ok === true) { if (res !== null && sig === null) setSig({ field: res.sig.field, level: res.sig.level, sensible: res.sig.sensible === true }); setInfo({ ...info, reglages: j.reglages }); setMsg('') } else setMsg(refusTxt(j)) })
+        .catch((e) => setMsg(String(e && e.message ? e.message : e)))
+      const rafraichir = () => {
+        setRafraichi(kt('lecture des classements…', 'reading the rankings…'))
+        fetch('/kybernos-models/scores/sync', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ force: true }) })
+          .then((r) => r.json()).then((j) => { setRafraichi(j && j.ok !== false ? '' : kt('échec : ', 'failed: ') + String(j && (j.erreur || j.error) || '')); lire() })
+          .catch((e) => setRafraichi(kt('échec : ', 'failed: ') + String(e && e.message ? e.message : e)))
+      }
+      const interrupteur = (on, cle, label) => h('button', { type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': label, 'data-kb': 'routing-' + cle, className: 'kaa-switch-btn' + (on ? ' on' : ''), onClick: () => ecrire({ [cle]: !on }) }, h('span', null))
+      const ligne = (titre, texteL, droite, extra) => h('div', { className: 'kaa-ligne' }, h('div', { className: 'kaa-ligne-txt' }, h('b', null, titre), h('span', null, texteL, extra || null)), droite || null)
+
+      // The decision model: Kybernos Cloud models fit to decide, the local one, or the simple rules (also the fallback).
+      const decideurs = Array.isArray(info.decideurs) ? info.decideurs : []
+      const valeurDec = reg.decider === 'rules' ? 'rules' : (reg.decider === 'local' ? 'local:' + reg.localModel : 'cloud:' + (reg.deciderModel || (decideurs[0] ? decideurs[0].cle : '')))
+      const choisirDec = (v) => {
+        if (v === 'rules') ecrire({ routingDecider: 'rules' })
+        else if (v.indexOf('local:') === 0) ecrire({ routingDecider: 'local', routingLocalModel: v.slice(6) })
+        else ecrire({ routingDecider: 'cloud', routingDeciderModel: v.slice(6) })
+      }
+      const decCourant = decideurs.find((x) => 'cloud:' + x.cle === valeurDec)
+      const decLigne = reg.decider === 'rules'
+        ? kt('Mots en français et en anglais · instantané · sans modèle. C’est aussi le repli quand le modèle de décision ne répond pas.', 'Words in French and English · instant · no model. Also the fallback when the decision model does not answer.')
+        : reg.decider === 'local'
+          ? kt('Sur cet ordinateur (Ollama) · gratuit · rien ne sort de la machine pour trier.', 'On this computer (Ollama) · free · nothing leaves the machine to be sorted.')
+          : kt('Kybernos Cloud · un modèle fait pour décider : rapide, peu cher, suit un format strict', 'Kybernos Cloud · a model suited to deciding: fast, cheap, follows a strict format') + (decCourant ? ' · ~$' + (decCourant.prix * 0.0003).toFixed(4) + kt(' par choix', ' per choice') : '') + '.'
+      const cache = info.cache || {}
+      const cacheTxt = typeof cache.hitPct === 'number'
+        ? cache.hitPct + ' % cache hit' + (typeof cache.savingPct === 'number' ? ' · −' + cache.savingPct + kt(' % sur l’entrée', ' % on input') : '')
+        : kt('pas encore de chat routé', 'no routed chat yet')
+
+      // Try it.
+      const d = res !== null ? res.decision : null
+      const s = res !== null ? res.sig : null
+      const cycle = (o, v) => { const k = Object.keys(o); return k[(k.indexOf(v) + 1) % k.length] }
+      const corriger = (k) => {
+        if (s === null) return
+        const base = { field: s.field, level: s.level, sensible: s.sensible === true }
+        if (k === 'field') base.field = cycle(CHAMPS, s.field)
+        if (k === 'level') base.level = cycle(NIVEAUX, s.level)
+        if (k === 'sensible') base.sensible = !base.sensible
+        setSig(base)
+        setLu('person')
+      }
+      const puce = (k, petit, grand) => h('button', { type: 'button', className: 'kar-sig', 'data-kb': 'routing-sig-' + k, title: kt('Clique pour corriger', 'Click to correct'), onClick: () => corriger(k) }, h('small', null, petit), h('b', null, grand))
+      const parCle = d !== null ? Object.fromEntries(d.list.map((x) => [x.cle, x])) : {}
+      const choisi = d !== null && d.pick ? parCle[d.pick] : null
+      const w = res !== null ? res.worker : null
+      const resultat = d === null ? null : h('div', { className: 'kar-m6', 'data-kb': 'routing-result' },
+        h('div', { className: 'kar-col' },
+          h('div', { className: 'kar-h' }, h('span', null, '1'), kt('Kaby lit la demande', 'Kaby reads it')),
+          h('div', { className: 'kar-sigs' },
+            puce('field', kt('Domaine', 'Field'), champTxt(s.field)),
+            puce('level', kt('Niveau', 'Level'), niveauTxt(s.level)),
+            puce('sensible', kt('Données privées', 'Private data'), s.sensible ? kt('Oui', 'Yes') : kt('Non', 'No'))),
+          h('p', { className: 'kar-note' }, viaTxt(lu), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.'))),
+        h('div', { className: 'kar-col' },
+          h('div', { className: 'kar-h' }, h('span', null, '2'), kt('Scores ', '') + champTxt(d.field) + kt(' × prix', ' scores × price')),
+          d.list.length > 0 ? h(Carte, { d }) : h('p', { className: 'kar-note' }, raisonTxt(d)),
+          d.list.length > 0 ? h('div', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
+          h('div', { className: 'kar-rks', 'data-kb': 'routing-ranking' }, d.list.slice(0, 14).map((x) => {
+            const ci = d.chain.indexOf(x.cle)
+            return h('div', { key: x.cle, className: 'kar-rk' + (x.cle === d.pick ? ' me' : '') + (x.auDessus ? '' : ' below') },
+              ci >= 0 ? h('span', { className: 'kar-nb' + (ci === 0 ? ' one' : '') }, String(ci + 1)) : h('span', null),
+              pastille(x, 22),
+              h('span', { className: 'kar-rk-n', title: x.cle }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : ''))),
+              h('span', { className: 'kar-rk-bar' }, h('i', { style: { width: Math.max(0, Math.min(100, x.score)) + '%' } }), h('em', { style: { left: Math.max(0, Math.min(100, d.bar)) + '%' } })),
+              h('span', { className: 'kar-rk-s' }, String(Math.round(x.score))),
+              h('span', { className: 'kar-rk-p' }, prixTxt(x)))
+          }))),
+        h('div', { className: 'kar-col' },
+          h('div', { className: 'kar-h' }, h('span', null, '3'), kt('Kaby choisit', 'Kaby picks')),
+          choisi !== null && choisi !== undefined
+            ? h('div', { className: 'kar-pick', 'data-kb': 'routing-pick' }, pastille(choisi, 40), h('b', null, choisi.nom), h('small', null, choisi.fournisseur),
+              h('div', { className: 'kar-pick-c' }, prixTxt(choisi)),
+              w !== null && w.ready ? h('div', { className: 'kar-pick-c', 'data-kb': 'routing-worker' }, 'Worker : ' + w.label + kt(' · 0 $ en plus · ton abonnement', ' · $0 extra · your plan')) : null)
+            : h('div', { className: 'kar-pick no' }, '—'),
+          h('p', { className: 'kar-note' }, raisonTxt(d), (d.field === 'image' || d.field === 'video') ? kt(' Le chat garde son modèle : l’image ou la vidéo est faite par les outils de création de Kaby.', ' The chat keeps its model: the picture or video is made by Kaby’s creation tools.') : ''),
+          w !== null && !w.ready ? h('p', { className: 'kar-note' }, w.label + kt(' est près de sa limite : une longue tâche de code ira au modèle ci-dessus.', ' is near its limit: a long coding task goes to the model above.')) : null,
+          d.chain.length > 1 ? h('div', { className: 'kar-fb', 'data-kb': 'routing-fallbacks' },
+            h('div', { className: 'kar-fb-h' }, kt('S’il ne répond pas', 'If it does not answer')),
+            d.chain.slice(1, 6).map((c, i) => { const x = parCle[c] || { cle: c, nom: nomCourt(c), fournisseur: '', score: 0 }; return h('div', { key: c, className: 'kar-fbr' + (x.auDessus === false ? ' low' : '') }, h('span', { className: 'kar-nb' }, String(i + 2)), pastille(x, 20), h('span', null, x.nom, h('small', null, Math.round(x.score) + ' · ' + prixTxt(x) + (x.auDessus === false ? kt(' · sous la barre', ' · below the bar') : '')))) }),
+            h('div', { className: 'kar-fbr end' }, h('span', { className: 'kar-nb' }, '…'), h('span', null, kt('puis Kaby te demande', 'then Kaby asks you')))) : null))
+
+      const sc = info.scores || {}
+      return h('div', { className: 'kaa-page kar-page', 'data-kb': 'routing-page' },
+        ...entete(),
+        ligne('Auto Mode', kt('Première ligne de la liste des modèles du composer, et le choix par défaut. Choisis un autre modèle et ce chat le garde : Auto Mode s’éteint pour ce chat seulement.', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.'),
+          interrupteur(reg.auto === true, 'routingAuto', 'Auto Mode')),
+        ligne(kt('Modèle de décision', 'Decision model'), decLigne,
+          h('label', { className: 'kar-sel' },
+            h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, onChange: (e) => choisirDec(e.target.value) },
+              h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
+                decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))),
+              h('optgroup', { label: kt('Sur cet ordinateur', 'On this computer') },
+                h('option', { value: 'local:' + reg.localModel }, reg.localModel),
+                reg.localModel !== 'qwen3.5:2b' ? h('option', { value: 'local:qwen3.5:2b' }, 'qwen3.5:2b') : null,
+                h('option', { value: 'local:arch-router', disabled: true }, 'Arch-Router 1.5B' + kt(' (bientôt)', ' (soon)'))),
+              h('optgroup', { label: kt('Sans modèle', 'No model') }, h('option', { value: 'rules' }, kt('Règles simples', 'Simple rules')))))),
+        ligne(kt('Kaby penche vers', 'Kaby leans to'), kt(PENTE[reg.biais + 2][0], PENTE[reg.biais + 2][1]),
+          h('div', { className: 'kar-bias' }, h('small', null, kt('Moins cher', 'Cheaper')),
+            h('input', { type: 'range', min: -2, max: 2, step: 1, value: reg.biais, 'data-kb': 'routing-bias', 'aria-label': kt('Moins cher ou meilleur', 'Cheaper or better'), onChange: (e) => { const v = Number(e.target.value); setInfo({ ...info, reglages: { ...reg, biais: v } }); ecrire({ routingBias: v }) } }),
+            h('small', null, kt('Meilleur', 'Better')))),
+        ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, ou cet ordinateur seulement.', 'Best answer, free models first, or this computer only.'),
+          h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')]].map(([k, l]) =>
+            h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l)))),
+        h('div', { className: 'kar-sec' }, kt('Règles', 'Rules')),
+        ligne(kt('Le cache d’abord', 'Cache first'), kt('Un chat garde son modèle, pour que le cache du fournisseur continue de servir.', 'A conversation keeps its model, so the provider’s cache keeps working.'), null,
+          h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
+        ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
+          interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'))),
+        ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
+          interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
+        h('div', { className: 'kar-sec' }, kt('Essayer', 'Try it')),
+        h('div', { className: 'kar-tryrow' },
+          h('div', { className: 'kar-try' },
+            h('input', { 'data-kb': 'routing-try', 'aria-label': kt('Essaie une demande', 'Try a request'), placeholder: kt('Tape une demande, puis Essayer', 'Type a request, then Try'), value: texte, onChange: (e) => setTexte(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') lancer(texte) } })),
+          h('button', { type: 'button', className: 'kaa-ajout-btn kar-trybtn', 'data-kb': 'routing-try-btn', disabled: calcul || texte.trim() === '', onClick: () => lancer(texte) }, calcul ? kt('Lecture…', 'Reading…') : kt('Essayer', 'Try'))),
+        h('div', { className: 'kar-exs' }, EXEMPLES.map((e) => h('button', { key: e, type: 'button', className: 'kar-tag' + (e === demande ? ' on' : ''), onClick: () => lancer(e) }, e))),
+        resultat,
+        h('div', { className: 'kar-src', 'data-kb': 'routing-source' },
+          kt('Scores : Artificial Analysis + BenchLM, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
+          h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-refresh', onClick: rafraichir }, kt('Rafraîchir maintenant', 'Refresh now')),
+          rafraichi !== '' ? ' · ' + rafraichi : null),
+        msg !== '' ? h('p', { className: 'kaa-err' }, msg) : null,
+        h('button', { type: 'button', className: 'kaa-pli', 'data-kb': 'auto-advanced', 'aria-expanded': String(avance), onClick: () => setAvance(!avance) },
+          h('span', { 'aria-hidden': 'true' }, avance ? '▾ ' : '▸ '), kt('Réglages avancés', 'Advanced settings'), h('small', null, kt(' · tâches déléguées, repli du chat, santé des modèles', ' · delegated tasks, chat fallback, model health'))),
+        avance ? h(KbAutoSettings, { embedded: true }) : null)
+    }
+
     const CSS = [
-      '.kaa-help{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;border:1px solid var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-tertiary);font-size:9px;font-weight:600}',
       '[data-kb=auto-popover]{position:relative;z-index:1;margin-top:4px;padding:4px 0 6px;border-top:0.5px solid var(--dsw-alias-border-l2);font:inherit;cursor:default}',
       '.kaa-pop-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 12px;border-radius:10px;font-size:13px}',
       '.kaa-pop-row b{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13.5px;color:var(--dsw-alias-label-primary)}',
@@ -594,19 +769,8 @@ window.__ModuleLoader__.load({
       '.kaa-switch-btn::before{content:"";position:absolute;inset:-2px 0}',
       '.kaa-switch-btn:disabled{cursor:default;opacity:.7}',
       '.kaa-switch-btn.on{background:var(--dsw-alias-state-warn-primary)}',
-      '.kaa-sante-mini{margin-top:8px;border-top:0.5px solid var(--dsw-alias-border-l2);padding-top:6px;width:100%}',
-      '.kaa-sm-head{font-size:10px;color:var(--dsw-alias-label-tertiary);padding:0 0 4px}',
-      '.kaa-sm-row{display:grid;grid-template-columns:minmax(0,1fr) 52px 44px;gap:6px;align-items:center;padding:5px 0;font-size:12.5px;color:var(--dsw-alias-label-primary)}',
-      '.kaa-sm-row.out{opacity:.55}',
-      '.kaa-sm-nom{display:flex;align-items:center;gap:6px;min-width:0;font-weight:500;flex-wrap:wrap}',
-      '.kaa-sm-nom small{flex-basis:100%;color:var(--dsw-alias-label-tertiary);font-size:11px}',
-      '.kaa-sm-num{font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);text-align:end}',
-      '.kaa-sm-vide{font-size:12.5px;color:var(--dsw-alias-label-tertiary);padding:4px 0}',
       '.kaa-switch-btn span{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--dsw-alias-label-secondary);transition:left 120ms ease}',
       '.kaa-switch-btn.on span{left:16px;background:var(--dsw-alias-label-primary-foreground)}',
-      '.kaa-pop-dispo{display:flex;align-items:center;gap:6px;margin:2px 8px 2px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-label-primary);font-size:13px}',
-      '.kaa-pop-dispo.ok{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
-      '.kaa-pop-dispo.down{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 14%,transparent)}',
       '.kaa-warm{font-size:10.5px;font-weight:500;margin-inline-start:6px;padding:1px 6px;border-radius:6px;white-space:nowrap;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-brand-primary)}',
       '.kaa-bar{display:block;height:6px;margin-top:3px;border-radius:999px;background:var(--dsw-alias-bg-layer-3);overflow:hidden}',
       '.kaa-bar i{display:block;height:100%;border-radius:999px;background:var(--dsw-alias-brand-primary)}',
@@ -673,10 +837,82 @@ window.__ModuleLoader__.load({
       // The page cannot reach its host half: one sentence and a Retry, in the place of the body.
       '.kaa-down{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border-radius:10px;font-size:12.5px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-label-primary)}',
       '.kaa-down span{flex:1;min-width:200px}',
-      '@media (max-width:640px){.kaa-ligne{flex-direction:column;gap:8px}.kaa-chips-col,.kaa-classifier{width:100%}}'
+      // ── AI Routing page (v9) ──
+      '.kar-page{max-width:1040px}',
+      '.kar-page>.kaa-ligne,.kar-page>.kaa-pli{max-width:760px}',
+      '.kaa-embed{max-width:760px}',
+      '.kar-sec{margin:22px 0 4px;font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.kar-sel{display:inline-flex;align-items:center;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:10px;background:var(--dsw-alias-bg-layer-1);min-width:210px;flex:none}',
+      '.kar-sel select{border:0;background:transparent;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary);flex:1;cursor:pointer;outline:none}',
+      '.kar-sel:focus-within{border-color:var(--dsw-alias-brand-primary)}',
+      '.kar-bias{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dsw-alias-label-tertiary);flex:none}',
+      '.kar-bias input{width:160px;accent-color:var(--dsw-alias-label-primary)}',
+      '.kar-cmini{display:inline-block;margin-left:6px;font-size:11.5px;color:var(--dsw-alias-label-tertiary);white-space:nowrap}',
+      '.kar-tryrow{display:flex;gap:8px;align-items:center;margin:10px 0 0}',
+      '.kar-try{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0 12px;height:42px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1)}',
+      '.kar-try input{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14.5px;color:var(--dsw-alias-label-primary);outline:none}',
+      '.kar-trybtn{height:42px;padding:0 18px;font-size:13.5px}',
+      '.kar-exs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}',
+      '.kar-tag{font:inherit;font-size:11.5px;line-height:22px;padding:0 10px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+      '.kar-tag.on{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground);border-color:var(--dsw-alias-label-primary)}',
+      '.kar-m6{display:grid;grid-template-columns:180px minmax(0,1fr) 220px;gap:14px;align-items:start}',
+      '.kar-col{padding:14px;border-radius:14px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);min-width:0}',
+      '.kar-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:10px;color:var(--dsw-alias-label-primary)}',
+      '.kar-h>span:first-child{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground);font-size:11px}',
+      '.kar-note{font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);margin:10px 0 0}',
+      '.kar-sigs{display:flex;flex-direction:column;gap:6px}',
+      '.kar-sig{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:6px 10px;border-radius:10px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);font:inherit;cursor:pointer;color:var(--dsw-alias-label-primary);text-align:start}',
+      '.kar-sig small{font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
+      '.kar-sig b{font-size:13px}',
+      '.kar-sig:hover{border-color:var(--dsw-alias-label-primary)}',
+      '.kar-map{display:block;width:100%;height:auto;margin:4px 0}',
+      '.kar-ts{font-size:12px;fill:var(--dsw-alias-label-secondary)}',
+      '.kar-zone{fill:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
+      '.kar-barl{stroke:var(--dsw-alias-state-error-primary);stroke-width:1.5;stroke-dasharray:5 4}',
+      '.kar-ax{stroke:var(--dsw-alias-border-l3)}',
+      '.kar-dot circle{fill:var(--dsw-alias-state-success-primary);stroke:var(--dsw-alias-bg-layer-1);stroke-width:2}',
+      '.kar-dot.below circle{fill:var(--dsw-alias-label-tertiary);opacity:.5}',
+      '.kar-dot.below text{opacity:.5}',
+      '.kar-dot.fb circle{fill:var(--dsw-alias-state-warn-primary)}',
+      '.kar-dot.me circle{fill:var(--dsw-alias-state-error-primary);stroke:color-mix(in srgb,var(--dsw-alias-state-error-primary) 30%,transparent);stroke-width:8}',
+      '.kar-dot.me text{font-weight:600}',
+      '.kar-dn{font-size:10px;font-weight:700;fill:var(--dsw-alias-label-primary-foreground);pointer-events:none}',
+      '.kar-rkh{font-size:12px;color:var(--dsw-alias-label-tertiary);margin:6px 0}',
+      '.kar-rks{display:flex;flex-direction:column;gap:5px}',
+      '.kar-rk{display:grid;grid-template-columns:18px 22px minmax(0,150px) minmax(60px,1fr) 26px 64px;gap:8px;align-items:center;font-size:12.5px;padding:3px 4px;border-radius:8px}',
+      '.kar-rk-n{line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '.kar-rk-n small{display:block;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
+      '.kar-rk-bar{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}',
+      '.kar-rk-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:var(--dsw-alias-state-success-primary)}',
+      '.kar-rk-bar em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--dsw-alias-state-error-primary)}',
+      '.kar-rk-s{font-variant-numeric:tabular-nums;font-weight:600;text-align:right}',
+      '.kar-rk-p{font-size:11.5px;color:var(--dsw-alias-label-tertiary);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}',
+      '.kar-rk.below{opacity:.42}.kar-rk.below .kar-rk-bar i{background:var(--dsw-alias-label-tertiary)}',
+      '.kar-rk.me{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 8%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--dsw-alias-state-error-primary) 40%,transparent)}',
+      '.kar-nb{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;font-size:10.5px;font-weight:700;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 22%,transparent);color:var(--dsw-alias-label-primary);flex:none}',
+      '.kar-nb.one{background:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-label-primary-foreground)}',
+      '.kar-logo{display:inline-grid;place-items:center;border-radius:8px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);font-weight:700;flex:none}',
+      '.kar-logo.loc{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 18%,transparent)}',
+      '.kar-pick{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:12px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground)}',
+      '.kar-pick b{font-size:16px;word-break:break-word}.kar-pick small{font-size:12px;opacity:.75}',
+      '.kar-pick .kar-logo{background:var(--dsw-alias-label-primary-foreground);color:var(--dsw-alias-label-primary)}',
+      '.kar-pick-c{margin-top:6px;font-size:12px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-label-primary-foreground) 16%,transparent)}',
+      '.kar-pick.no{align-items:center;font-size:20px}',
+      '.kar-fb{margin-top:12px;padding-top:10px;border-top:.5px solid var(--dsw-alias-border-l2)}',
+      '.kar-fb-h{font-size:12.5px;font-weight:600;margin-bottom:6px}',
+      '.kar-fbr{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 0;min-width:0}',
+      '.kar-fbr>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis}',
+      '.kar-fbr small{display:block;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
+      '.kar-fbr.low{opacity:.7}.kar-fbr.end{color:var(--dsw-alias-label-tertiary)}.kar-fbr.end .kar-nb{background:none}',
+      '.kar-src{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:12px 2px 0;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+      '.kar-linkb{border:0;background:none;padding:0;font:inherit;color:var(--dsw-alias-label-primary);text-decoration:underline;cursor:pointer}',
+      '@media (max-width:900px){.kar-m6{grid-template-columns:1fr}.kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-sig{width:auto}}',
+      '@media (max-width:640px){.kaa-ligne{flex-direction:column;gap:8px}.kaa-chips-col,.kaa-classifier{width:100%}.kar-tryrow{flex-wrap:wrap}}'
     ].join('\n')
 
     return {
+      // The two pages, for the tests (they render them with a fake React): the « AI Routing » page and its folded delegations part.
+      pages: { routing: KbRoutingPage, delegations: KbAutoSettings },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots
@@ -698,17 +934,19 @@ window.__ModuleLoader__.load({
         }, 'kybernos-auto: styles')
         effet(() => {
           const tic = setInterval(tictacComposer, 300)
+          if (typeof document.addEventListener === 'function') document.addEventListener('click', surChoixModele, true)
           return () => {
             clearInterval(tic)
+            if (typeof document.removeEventListener === 'function') document.removeEventListener('click', surChoixModele, true)
             // A menu left open keeps what this instance did to it: the greyed-out rows and the lift. Give them back before the panel goes.
-            try { const m = menuOuvert(); if (m !== null) { verrouiller(m, false); m.style.transform = '' } } catch (e) { /* the menu is gone with its DOM */ }
+            try { const m = menuOuvert(); if (m !== null) m.style.transform = '' } catch (e) { /* the menu is gone with its DOM */ }
             retirerPanneau(); appliquerChipAuto(false)
           }
         }, 'kybernos-auto: composer tick')
         try {
             slots.inject('settings.section', () => slots.register(
-            { name: 'settings.section', id: 'kybernos-auto-page', order: 14, label: kt('Routage Auto', 'Auto Routing') },
-            () => h(KbAutoSettings)))
+            { name: 'settings.section', id: 'kybernos-auto-page', order: 14, label: kt('Routage IA', 'AI Routing') },
+            () => h(KbRoutingPage)))
                 // « Auto » label from the mount: the current session's state is read
                 // without waiting for the menu to open (defect T6 of the 02/10 pass).
         try {
@@ -718,9 +956,8 @@ window.__ModuleLoader__.load({
               const j = JSON.parse(localStorage.getItem('dsh.sessions.current') || 'null')
               if (j && j.sessionId) sid = String(j.sessionId)
             } catch (e2) { /* localStorage absent */ }
-            fetch('/kybernos-auto/state?sessionId=' + encodeURIComponent(sid))
-              .then((r) => r.json())
-              .then((st) => { if (st && st.ok === true) appliquerChipAuto(st.sessionOn === true || st.global === true) })
+            lireRoutageSession(sid)
+              .then((st) => { if (st && st.ok === true) appliquerChipAuto(autoIci(st) && !(st.decision && st.decision.routed === true)) })
               .catch(() => { /* hors ligne : réessai au prochain tick */ })
           }
           effet(() => {
