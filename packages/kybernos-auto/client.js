@@ -618,6 +618,14 @@ window.__ModuleLoader__.load({
       const [avance, setAvance] = React.useState(false)
       const lire = () => fetch('/kybernos-auto/routing').then((r) => r.json()).then((j) => { if (j && j.ok === true) { setInfo(j); setEchec(false) } else setEchec(true) }).catch(() => setEchec(true))
       React.useEffect(() => { lire() }, [])
+      // Right after a start the host may not know its models yet: an empty list of decision models is read once more.
+      const relu = React.useRef(false)
+      React.useEffect(() => {
+        if (info === null || relu.current || (Array.isArray(info.decideurs) && info.decideurs.length > 0)) return undefined
+        relu.current = true
+        const t = setTimeout(lire, 3000)
+        return () => clearTimeout(t)
+      }, [info])
       // Try it: the request is read only when the person presses Try (or Enter, or an example), on the whole text. A change of
       // the settings or a corrected label re-ranks the same reading without asking the decision model again.
       const [demande, setDemande] = React.useState(EXEMPLES[0])
