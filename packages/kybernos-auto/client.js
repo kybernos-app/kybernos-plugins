@@ -830,8 +830,12 @@ window.__ModuleLoader__.load({
                 h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, disabled: localForce && reg.decider !== 'local', onChange: (e) => choisirDec(e.target.value) },
                   decisions.length > 0 ? h('optgroup', { label: kt('Kybernos Cloud · modèles de décision', 'Kybernos Cloud · decision models') },
                     decisions.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))) : null,
-                  h('optgroup', { label: decisions.length > 0 ? kt('Kybernos Cloud · modèles de langage', 'Kybernos Cloud · language models') : kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
-                    decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))),
+                  // Only the decision models of the server (owner, 2026-12-08): a language model is offered here only by a server that has none,
+                  // or when it is the one already chosen (kept visible so the menu does not lie about what reads).
+                  decisions.length === 0
+                    ? h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
+                      decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom)))
+                    : (decCourant !== undefined && decDecision === undefined ? h('optgroup', { label: kt('Choix actuel · modèle de langage', 'Current choice · language model') }, h('option', { value: 'cloud:' + decCourant.cle }, decCourant.nom)) : null),
                   h('optgroup', { label: kt('Sur cet ordinateur (Ollama)', 'On this computer (Ollama)') },
                     locaux.length === 0
                       ? h('option', { value: 'local:' + reg.localModel, disabled: true }, kt('aucun : Ollama n’a pas de modèle', 'none: Ollama has no model'))
