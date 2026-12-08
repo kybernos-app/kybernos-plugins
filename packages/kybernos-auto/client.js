@@ -557,6 +557,8 @@ window.__ModuleLoader__.load({
       if (r === 'aucun') return kt('Aucun modèle noté pour ce domaine : le modèle du chat reste.', 'No scored model for this field: the chat keeps its model.')
       if (r === 'epingle') return kt('Modèle épinglé pour ce domaine et ce niveau.', 'Pinned model for this field and level.')
       if (r === 'prive') return kt('Données privées : seulement cet ordinateur ou un fournisseur ZDR.', 'Private data: only this computer or a ZDR provider.')
+      if (d.vite >= 0.5) return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le plus rapide.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the fastest.')
+      if (d.vite > 0) return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby pèse le prix et la vitesse.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby weighs price and speed.')
       return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le moins cher.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the cheapest.')
     }
     const viaTxt = (via) => {
@@ -1141,9 +1143,9 @@ window.__ModuleLoader__.load({
       '.kar-l2{flex-direction:column;align-items:stretch}',
       '.kar-l2 .kar-sel{width:100%;min-width:0;box-sizing:border-box}',
       '.kar-l2 .kaa-seg-btn{white-space:nowrap;padding:0 10px;flex:0 0 auto}',
-      '.kar-tri{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:260px;margin:4px auto 0}',
+      '.kar-tri{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:260px;margin:4px auto 0;user-select:none;-webkit-user-select:none}',
       '.kar-tri svg{width:100%;height:auto;touch-action:none;cursor:pointer;overflow:visible}',
-      '.kar-tri svg:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:4px;border-radius:8px}',
+      '.kar-tri svg:focus{outline:none}.kar-tri svg:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:4px;border-radius:8px}',
       '.kar-tri-z{fill:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);stroke:var(--dsw-alias-border-l3);stroke-width:1.5;stroke-linejoin:round}',
       '.kar-tri-g{stroke:var(--dsw-alias-border-l3);stroke-dasharray:3 3}',
       '.kar-tri-c{fill:var(--dsw-alias-label-primary);stroke:var(--dsw-alias-bg-layer-1);stroke-width:3}',

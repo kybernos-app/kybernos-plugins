@@ -800,7 +800,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (texte.trim() === '') { envoyer(res, 400, { ok: false, code: 'texte', erreur: 'instructions are expected' }); return }
     const reg = chat.reglages()
     const snap = pool.scores()
-    const cle = [texte, reg.biais, reg.mode, reg.decider, reg.deciderModel, snap && snap.at].join('\u0000')
+    const cle = [texte, reg.biais, reg.vite, reg.mode, reg.decider, reg.deciderModel, snap && snap.at].join('\u0000')
     const vu = recos.get(cle)
     if (vu !== undefined && horloge() - vu.at < 30 * 60 * 1000) { envoyer(res, 200, vu.corps); return }
     const d = await chat.decide(texte)
