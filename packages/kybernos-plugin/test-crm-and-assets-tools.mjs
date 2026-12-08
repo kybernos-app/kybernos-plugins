@@ -32,6 +32,7 @@ import {
   fetchAssetEventRecording,
   fetchAssetEvents,
   assetsToolDefinitions,
+  PREMIUM_BLOCKED_TEXT,
   registerAssetsTools,
   ASSETS_CHUNK_NAME
 } from './assets-tools.mjs'
@@ -237,6 +238,12 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
       try { body = raw ? JSON.parse(raw) : null } catch (e) { body = null }
       requests.push({ method: req.method, url: req.url, auth: req.headers.authorization, body })
       res.setHeader('content-type', 'application/json')
+      // A premium-rate number is refused before any card (server, recette 2026-12 UC-05).
+      if (req.method === 'POST' && body !== null && typeof body.to === 'string' && body.to.startsWith('+3389')) {
+        res.statusCode = 422
+        res.end(JSON.stringify({ error: 'premium_number_blocked', message: 'This number cannot be called from a workspace number (premium rate).' }))
+        return
+      }
       if (req.url === '/v1/workspaces/ws_test/assets' && req.method === 'GET') {
         res.end(JSON.stringify({ assets: [{ id: 'ast_mail_1', kind: 'email', address: 'sales@acme.kybernos.app', status: 'active' }] }))
         return
@@ -384,6 +391,15 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     assert.deepEqual(requests[5].body, { to: '+33170000000', message: 'Join the meeting.', digits: 'wwww123456789#' })
     assert.equal(requests[7].url, '/v1/workspaces/ws_test/assets/ast_phone_1/spokesperson')
     assert.deepEqual(requests[7].body, { greeting: 'Bonjour, ici l’assistante virtuelle de Miled.', brief: 'Électricien à Paris.' })
+    // A premium-rate number: the person reads one plain sentence in the call's language (French by default), never the server's code.
+    const premiumFr = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+33899123456', message: 'Win a prize.' })
+    assert.equal(premiumFr.ok, false)
+    assert.equal(premiumFr.error, 'premium_number_blocked')
+    assert.equal(premiumFr.text, PREMIUM_BLOCKED_TEXT.fr)
+    assert.equal(registered.get('kaby_assets_call').output.render({}, premiumFr)[0].text, PREMIUM_BLOCKED_TEXT.fr)
+    const premiumEn = await registered.get('kaby_assets_record_voice').execute({ asset_id: 'ast_phone_1', to: '+33899123456', language: 'en' })
+    assert.equal(premiumEn.text, PREMIUM_BLOCKED_TEXT.en)
+    assert.doesNotMatch(premiumEn.text, /premium_number_blocked|422/)
     assert.equal(requests[6].url, '/v1/workspaces/ws_test/assets/ast_phone_1/voice/call')
     assert.deepEqual(requests[6].body, { to: '+33612345678', language: 'en', consent: true })
     assert.ok(requests.every((r) => r.auth === 'Bearer tok_secret_123'))

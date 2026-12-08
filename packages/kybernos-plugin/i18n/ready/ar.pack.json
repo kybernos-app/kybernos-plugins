@@ -4540,6 +4540,8 @@
     "cloud.oaTo": "إلى",
     "cloud.oaSubject": "الموضوع",
     "cloud.oaPurpose": "سبب المكالمة",
+    "cloud.oaPrice": "السعر",
+    "cloud.oaBlocked": "لم يتم إجراء أي مكالمة: هذا الرقم ذو تعرفة مرتفعة أو خاصة أو رقم قصير، ولا يمكن الاتصال به من رقمك.",
     "cloud.oaAllow": "سماح",
     "cloud.oaDeny": "رفض",
     "cloud.oaSent": "تم الإرسال.",

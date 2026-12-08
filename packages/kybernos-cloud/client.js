@@ -662,6 +662,8 @@ window.__ModuleLoader__.load({
         oaTo: 'À',
         oaSubject: 'Objet',
         oaPurpose: 'But de l’appel',
+        oaPrice: 'Prix',
+        oaBlocked: 'Rien n’a été appelé : ce numéro est surtaxé, à tarif spécial ou court, et ne peut pas être appelé depuis ton numéro.',
         oaAllow: 'Autoriser',
         oaDeny: 'Refuser',
         oaSent: 'Envoyé.',
@@ -1435,6 +1437,8 @@ window.__ModuleLoader__.load({
         oaTo: 'To',
         oaSubject: 'Subject',
         oaPurpose: 'Purpose of the call',
+        oaPrice: 'Price',
+        oaBlocked: 'Nothing was called: this is a premium-rate, special-tariff or short number, which cannot be called from your number.',
         oaAllow: 'Allow',
         oaDeny: 'Deny',
         oaSent: 'Sent.',
@@ -6565,7 +6569,7 @@ ${PADLOCK_CSS}
                 fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision }) })
                   .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
                   .then((j) => {
-                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
+                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : j && j.error === 'premium_number_blocked' ? t('oaBlocked') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
                     setSaid((prev) => Object.assign({}, prev, { [id]: text }))
                     setBusy('')
                     window.setTimeout(() => { setSaid((prev) => { const next = Object.assign({}, prev); delete next[id]; return next }); read() }, 4000)
@@ -6579,6 +6583,7 @@ ${PADLOCK_CSS}
                 a.kind === 'spokesperson' ? null : row(t('oaTo'), a.to),
                 a.kind === 'spokesperson' ? row(t('oaGreeting'), a.subject) : a.kind === 'call' ? row(t('oaDigits'), a.subject) : a.kind === 'voice_capture' ? null : row(t('oaSubject'), a.subject),
                 a.kind === 'voice_capture' ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-voice' }, t('oaVoiceNote')) : a.kind === 'spokesperson' ? row(t('oaBrief'), a.text) : a.kind === 'call' ? row(t('oaPurpose'), a.text) : h('p', { className: 'kbba-text', 'data-kb': 'outbound-text' }, a.text),
+                a.kind === 'call' || a.kind === 'voice_capture' ? row(t('oaPrice'), a.priceText) : null,
                 said[a.id] !== undefined
                   ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
                   : h('div', { className: 'kbba-acts' },

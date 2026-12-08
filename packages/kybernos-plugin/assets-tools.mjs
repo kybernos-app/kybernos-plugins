@@ -25,6 +25,17 @@ const cleanStr = (v) => (typeof v === 'string' ? v.trim() : '')
 
 /** The server kept the request for the user's « Allow » (ADR 0071 § 5.4): nothing was sent yet. */
 const waiting = (data) => data !== null && typeof data === 'object' && data.status === 'pending_approval'
+/**
+ * The server refuses a premium-rate, special-tariff or short number before any card (`422 premium_number_blocked`, recette 2026-12 UC-05): said to the person in plain words, in the
+ * call's language (French by default, as the call), never as a server code.
+ */
+export const PREMIUM_BLOCKED_TEXT = Object.freeze({
+  fr: 'Ce numéro est surtaxé, à tarif spécial ou court : il ne peut pas être appelé depuis ton numéro Kybernos. Rien n’a été appelé.',
+  en: 'This is a premium-rate, special-tariff or short number: it cannot be called from your Kybernos number. Nothing was called.'
+})
+const blockedOr = (res, language) => res && res.error === 'premium_number_blocked'
+  ? { ok: false, status: res.status, error: 'premium_number_blocked', text: PREMIUM_BLOCKED_TEXT[language === 'en' ? 'en' : 'fr'] }
+  : res
 const WAITING_TEXT = (what) => `${what} is waiting for the user's Allow (the card above the message box, or the app): nothing is sent until they allow it.`
 
 const readJsonSafe = (filePath) => {
@@ -405,7 +416,7 @@ export function assetsToolDefinitions (options = {}) {
           payload.digits = digits
         }
         const res = await callAssetsApi(cfg, path, { method: 'POST', body: payload, fetchImpl })
-        if (!res.ok) return res
+        if (!res.ok) return blockedOr(res, language)
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to}`) }
         return { ok: true, result: res.data, text: `Outbound call initiated to ${to}.` }
       },
@@ -434,7 +445,7 @@ export function assetsToolDefinitions (options = {}) {
         const path = `/v1/workspaces/${encodeURIComponent(cfg.workspaceId)}/assets/${encodeURIComponent(picked.id)}/voice/call`
         // The speaker's consent: the user's own request, made theirs by their Allow on the card.
         const res = await callAssetsApi(cfg, path, { method: 'POST', body: { to, language, consent: true }, fetchImpl })
-        if (!res.ok) return res
+        if (!res.ok) return blockedOr(res, language)
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to} that records the voice`) }
         return { ok: true, result: res.data, text: `Calling ${to} to record the voice.` }
       },
