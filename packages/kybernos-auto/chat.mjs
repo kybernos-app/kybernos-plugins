@@ -144,7 +144,8 @@ export async function demanderTexte (llm, cle, prompt, delaiMs) {
       messages: [{ id: randomUUID(), role: 'user', content: [{ type: 'text', text: prompt }], source: { kind: 'kybernos-routing' } }]
     })
     for await (const c of flux) if (c !== null && typeof c === 'object' && c.type === 'text-delta' && typeof c.text === 'string') texte += c.text
-    return texte
+    // An empty answer is no answer (seen live 2026-12-08: the account's budget held gave ''): the rules decide, and say so.
+    return texte.trim() === '' ? null : texte
   } catch (e) { return null } finally { clearTimeout(minuteur) }
 }
 
@@ -346,7 +347,12 @@ export function createChatRouting (io) {
       const failed = courant ? courant.provider + '/' + courant.model : rec.pick
       io.note(failed, { etat: 'bascule', code, message: payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message.slice(0, 300) : '' })
       const tried = Array.isArray(rec.tried) ? rec.tried.concat([failed]) : [failed]
-      const suite = io.sains((rec.chain || []).filter((c) => tried.indexOf(c) < 0))
+      // The account's own budget held (Kybernos Cloud: « budget_held »): every model of that route answers the same, so the next
+      // one on it would only cost more (seen live 2026-12-08: sonnet → opus). Only another route may take over.
+      const msg = payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message : ''
+      const route = failed.slice(0, failed.indexOf('/'))
+      const compte = /budget_held|budget for the last/i.test(msg)
+      const suite = io.sains((rec.chain || []).filter((c) => tried.indexOf(c) < 0 && !(compte && c.slice(0, c.indexOf('/')) === route)))
       const to = suite[0]
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
       const coupe = to.indexOf('/')

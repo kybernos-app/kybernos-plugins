@@ -252,6 +252,10 @@ console.log('Auto Mode at the first message of a chat')
   const c = fakeAgent('p3', DEFAULT)
   await silent.chat.onPreStep({ agent: c, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
   check('a decision model that fails: the simple rules decide', silent.decisions.p3.via === 'rules-fallback' && silent.decisions.p3.sig.field === 'coding', silent.decisions.p3)
+  const vide = routing({ llm: { stream: async function * () { yield { type: 'error', error: 'budget_held' } } } })
+  const v = fakeAgent('p4', DEFAULT)
+  await vide.chat.onPreStep({ agent: v, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  check('an empty answer is no answer: « did not answer », not « unreadable »', vide.decisions.p4.via === 'rules-fallback', vide.decisions.p4)
 }
 {
   const w = routing({ reg: { routingDecider: 'rules' } })
@@ -264,6 +268,12 @@ console.log('Auto Mode at the first message of a chat')
   check('while the engine still retries, nothing moves', kept.kind === 'retry' && a.sel.model === 'sonnet')
   const ctx = await w.chat.onRequestError({ agent: a, failure: { code: 'CONTEXT_WINDOW_EXCEEDED' }, signal: new AbortController().signal }, async () => 'engine')
   check('a failure not about the model is the engine\'s', ctx === 'engine' && a.sel.model === 'sonnet')
+  const b = fakeAgent('f9', DEFAULT)
+  await w.chat.onPreStep({ agent: b, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  const chaine = w.decisions.f9.chain
+  await w.chat.onRequestError({ agent: b, failure: { code: 'RATE_LIMIT', message: '429: {"message":"The rest of your budget for the last 7 days is held","code":"budget_held"}' }, signal: new AbortController().signal }, async () => undefined)
+  const versAutre = chaine.slice(1).find((c) => c.indexOf('kybernos/') !== 0)
+  check('the account budget held: no move to a dearer model of the same route, only to another route (or none)', b.sel.provider !== 'kybernos' ? b.sel.provider + '/' + b.sel.model === versAutre : (versAutre === undefined && b.selects.length === 1), { chaine, sel: b.sel, n: w.decisions.f9.notice })
 }
 console.log('Kaby’s Model page: primary, fallback, recommended models')
 {
