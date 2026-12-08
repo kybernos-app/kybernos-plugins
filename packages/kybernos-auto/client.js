@@ -995,10 +995,11 @@ window.__ModuleLoader__.load({
       '.kaa-down{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border-radius:10px;font-size:12.5px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-label-primary)}',
       '.kaa-down span{flex:1;min-width:200px}',
       // ── AI Routing page (v9) ──
-      '.kar-page{max-width:1280px}',
+      // The frame of the Settings pages keeps every page at 720 px; this one needs the room for its two columns (as the Theme page).
+      '.kaa-page.kar-page[data-kb="routing-page"]{max-width:1280px;width:100%}',
       '.kar-page>.kaa-pli{max-width:760px}',
       // Two columns: the settings, narrow, on the left; « Try it » on the right. One column under 1180px (the sidebar takes ~280px).
-      '.kar-cols{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:32px;align-items:start}',
+      '.kar-cols{display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);gap:28px;align-items:start}',
       '.kar-left .kaa-ligne{padding:12px 0;gap:12px}',
       '.kar-left .kaa-ligne-txt span{font-size:12px}',
       '.kar-l2{flex-direction:column;align-items:stretch}',
