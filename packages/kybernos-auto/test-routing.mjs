@@ -560,7 +560,13 @@ console.log('The size of a question, measured on this computer (Miled, 2026-12-0
 
 console.log('The routing triangle: Better, Cheaper, Faster (Miled, 2026-12-08)')
 {
-  const pool = [M('k/cheap-slow', 0.05, { generic: 80 }, { vitesse: 20 }), M('k/mid-fast', 0.3, { generic: 80 }, { vitesse: 300 }), M('k/dear-mid', 2, { generic: 80 }, { vitesse: 120 })]
+  const tortue = [M('k/tortue', 0.02, { generic: 80 }, { vitesse: 30 }), M('k/lievre', 0.1, { generic: 80 }, { vitesse: 200 })]
+  check('a model slower than 50 tokens a second is not the cheap pick (Gemma 4 31B at 30 t/s, 2026-12-08)', decider({ field: 'generic', level: 'draft', style: 'direct' }, tortue).pick.m.cle === 'k/lievre')
+  check('alone above the bar, a slow model still answers', decider({ field: 'generic', level: 'draft' }, [tortue[0]]).pick.m.cle === 'k/tortue')
+  const snap0 = { at: '2026-12-08', aa: { 'g-31b': { slug: 'g-31b', name: 'G 31B', gpqa: 0.8, price1mInputTokens: 0, price1mOutputTokens: 0, medianOutputTokensPerSecond: 30 } } }
+  const c0 = catalogue({ cles: ['deepinfra/g-31b'], connus: [{ cle: 'deepinfra/g-31b', route: 'deepinfra', id: 'g-31b', nom: 'G 31B', connecte: true }], snap: snap0, nuage: null })
+  check('0 and 0 at Artificial Analysis is an unknown price, not free', c0.length === 1 && c0[0].prix === null && c0[0].tarif === null, c0[0] && { prix: c0[0].prix, tarif: c0[0].tarif })
+  const pool = [M('k/cheap-slow', 0.05, { generic: 80 }, { vitesse: 60 }), M('k/mid-fast', 0.3, { generic: 80 }, { vitesse: 300 }), M('k/dear-mid', 2, { generic: 80 }, { vitesse: 120 })]
   check('no Faster weight: the cheapest above the bar', decider({ field: 'generic', level: 'normal' }, pool).pick.m.cle === 'k/cheap-slow')
   check('mostly Faster: the fastest above the bar', decider({ field: 'generic', level: 'normal' }, pool, { vite: 0.8 }).pick.m.cle === 'k/mid-fast')
   check('a third Faster: price still counts', decider({ field: 'generic', level: 'normal' }, pool, { vite: 0.3 }).pick.m.cle === 'k/cheap-slow')

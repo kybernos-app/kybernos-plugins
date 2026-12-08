@@ -98,11 +98,14 @@ export const scoresTexte = (snap, mx, id, nom) => {
   }
   if (scores.generic === undefined) return null
   for (const f of TEXT_FIELDS) if (scores[f] === undefined) { scores[f] = scores.generic; estimes[f] = true }
-  const prixAa = a === null ? null : (num(a.price1mInputTokens) !== null && num(a.price1mOutputTokens) !== null ? (3 * a.price1mInputTokens + a.price1mOutputTokens) / 4 : null)
+  // 0 and 0 at Artificial Analysis is a model it found no paid host for, not a free model: the price is unknown (it sorts last), never
+  // « free » (Miled, 2026-12-08: « Cheaper » picked Gemma 4 31B on DeepInfra, 30 tokens a second, for its 0/0 there).
+  const aaPrixConnu = a !== null && num(a.price1mInputTokens) !== null && num(a.price1mOutputTokens) !== null && (a.price1mInputTokens > 0 || a.price1mOutputTokens > 0)
+  const prixAa = aaPrixConnu ? (3 * a.price1mInputTokens + a.price1mOutputTokens) / 4 : null
   // How fast it writes (Artificial Analysis: median tokens per second), for the « Faster » corner of the routing triangle; null when not measured.
   const vitesse = a === null ? null : num(a.medianOutputTokensPerSecond)
   // The full price at Artificial Analysis, per million tokens: input, output, input read from the provider's cache.
-  const tarifAa = a === null || num(a.price1mInputTokens) === null || num(a.price1mOutputTokens) === null ? null : { in: a.price1mInputTokens, out: a.price1mOutputTokens, cache: num(a.cacheHitPrice) }
+  const tarifAa = !aaPrixConnu ? null : { in: a.price1mInputTokens, out: a.price1mOutputTokens, cache: num(a.cacheHitPrice) }
   return { scores, estimes, prixAa, tarifAa, vitesse: vitesse !== null && vitesse > 0 ? Math.round(vitesse) : null, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug }
 }
 

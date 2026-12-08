@@ -159,6 +159,8 @@ export const jsonDansTexte = (texte) => {
 // ── The pick ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const media = (f) => (f === 'image' || f === 'video' ? f : null)
 /** A price that is not known sorts after every known one (never taken for free). */
+/** Tokens a second under which a model is « slow » (about the median at Artificial Analysis is 60). */
+export const LENT = 50
 const prixTri = (m) => (typeof m.prix === 'number' && Number.isFinite(m.prix) ? m.prix : Number.POSITIVE_INFINITY)
 
 /**
@@ -196,7 +198,10 @@ export const decider = (sig, modeles, opts = {}) => {
   // With a « Faster » weight (the routing triangle), price and speed share the choice by rank: the cheaper and the faster, the better;
   // a model with no speed measured counts as the middle one.
   const vite = Number.isFinite(opts.vite) ? Math.max(0, Math.min(1, opts.vite)) : 0
-  let parPrix = (a, b) => prixTri(a.m) - prixTri(b.m) || a.sc - b.sc
+  // A model measured slower than LENT tokens a second comes after every other one, whatever the corner: cheap must not mean a long wait
+  // (Miled, 2026-12-08: Gemma 4 31B at 30 tokens a second for a « bonjour »). With nothing else above the bar it still answers.
+  const lent = (x) => Number.isFinite(x.m.vitesse) && x.m.vitesse > 0 && x.m.vitesse < LENT
+  let parPrix = (a, b) => (lent(a) ? 1 : 0) - (lent(b) ? 1 : 0) || prixTri(a.m) - prixTri(b.m) || a.sc - b.sc
   if (vite > 0 && ok.length > 1) {
     const rangDe = (cmp) => { const r = new Map(); ok.slice().sort(cmp).forEach((x, i) => r.set(x, ok.length > 1 ? i / (ok.length - 1) : 0)); return r }
     const rp = rangDe(parPrix)
@@ -205,7 +210,7 @@ export const decider = (sig, modeles, opts = {}) => {
     mesures.slice().sort((a, b) => b.m.vitesse - a.m.vitesse).forEach((x, i) => rv.set(x, mesures.length > 1 ? i / (mesures.length - 1) : 0))
     const cout = (x) => (1 - vite) * rp.get(x) + vite * (rv.has(x) ? rv.get(x) : 0.5)
     const avant = parPrix
-    parPrix = (a, b) => cout(a) - cout(b) || avant(a, b)
+    parPrix = (a, b) => (lent(a) ? 1 : 0) - (lent(b) ? 1 : 0) || cout(a) - cout(b) || avant(a, b)
   }
   const epingle = opts.epingles !== null && typeof opts.epingles === 'object' ? opts.epingles[f + '/' + level] : undefined
   const pin = typeof epingle === 'string' ? list.find((x) => x.m.cle === epingle) : undefined
