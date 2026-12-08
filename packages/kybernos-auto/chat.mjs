@@ -490,9 +490,17 @@ export function createChatRouting (io) {
   }
 
   /** The words a chat gets instead of a model's answer when nothing may answer it (recette AR-12, 2026-12-08). */
-  const motBloque = (raison) => raison === 'prive-aucun'
-    ? 'Ce message contient des données privées, et aucun modèle de cet ordinateur ni aucun fournisseur sans conservation (ZDR) ne peut le traiter : rien n’a été envoyé. Installe un modèle local (Ollama) ou déclare un fournisseur ZDR dans Routage IA.\n\nThis message holds private data, and no model on this computer nor any zero-retention (ZDR) provider can take it: nothing was sent. Install a local model (Ollama) or declare a ZDR provider in AI Routing.'
-    : 'Mode « Local seulement » : aucun modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé au cloud. Installe un modèle local (Ollama) ou repasse Routage IA sur « Meilleure réponse ».\n\n“Local only” mode: no model on this computer can answer, and nothing was sent to the cloud. Install a local model (Ollama) or set AI Routing back to “Best answer”.'
+  const MOTS_BLOQUE = {
+    'prive-aucun': {
+      fr: 'Ce message contient des données privées, et aucun modèle de cet ordinateur ni aucun fournisseur sans conservation (ZDR) ne peut le traiter : rien n’a été envoyé. Installe un modèle local (Ollama) ou déclare un fournisseur ZDR dans Routage IA.',
+      en: 'This message holds private data, and no model on this computer nor any zero-retention (ZDR) provider can take it: nothing was sent. Install a local model (Ollama) or declare a ZDR provider in AI Routing.',
+    },
+    'local-aucun': {
+      fr: 'Mode « Local seulement » : aucun modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé au cloud. Installe un modèle local (Ollama) ou repasse Routage IA sur « Meilleure réponse ».',
+      en: '“Local only” mode: no model on this computer can answer, and nothing was sent to the cloud. Install a local model (Ollama) or set AI Routing back to “Best answer”.',
+    },
+  }
+  const motBloque = (raison) => { const m = MOTS_BLOQUE[raison === 'prive-aucun' ? 'prive-aucun' : 'local-aucun']; return m.fr + '\n\n' + m.en }
   /** Why this chat must not reach any model, or null: Local only with no local model, or private data with no local or ZDR model. */
   const bloque = (id) => {
     if (typeof id !== 'string' || id === '') return null
