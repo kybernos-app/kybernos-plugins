@@ -120,7 +120,7 @@ const fakeServer = () => {
   const turn = createComputerTurn({
     apiCall: async (path, o) => {
       if (path === '/v1/me/kyby') return { status: 200, body: { kyber_id: 'kyby_abc123', thread_id: '7a6b5c4d-1111-4222-8333-444455556666' } }
-      if (o.method === 'POST') { posted.push(o.body); return { status: 202, body: { job: { id: JOB }, message: { position: 3 } } } }
+      if (o.method === 'POST' && path.includes('/dispatch')) { posted.push(o.body); return { status: 202, body: { job: { id: JOB }, message: { position: 3 } } } }
       if (answered) { srv.made(JOB, 'summary.md', '# Summary'); srv.made(JOB, '../evil.sh', 'x'); return { status: 200, body: { messages: [{ role: 'assistant', content: 'Done: summary.md' }] } } }
       answered = true
       return { status: 200, body: { messages: [] } }

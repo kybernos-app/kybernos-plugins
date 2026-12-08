@@ -27,6 +27,8 @@ const IDLE_MS = Number(process.env.KYBERNOS_RUNNER_IDLE_MS || 2000)
 // queued, 7 to 10 s on an awake one; the machine's log says « POST /v1/runner/claim could not be sent (TimeoutError) » 12 s after the wake). Short, so that the stall is a few seconds.
 export const CLAIM_TIMEOUT_MS = Number(process.env.KYBERNOS_RUNNER_CLAIM_TIMEOUT_MS || 4000)
 const LEASE_SECONDS = Number(process.env.KYBERNOS_RUNNER_LEASE_SECONDS || 120)
+/** How many turns this computer runs side by side (step 3, 2026-12-08): each is its own DSH session, its own lease and its own stop. */
+export const PARALLEL = Math.max(1, Math.min(8, Number(process.env.KYBERNOS_RUNNER_PARALLEL || 3) || 3))
 const TURN_TIMEOUT_MS = Number(process.env.KYBERNOS_RUNNER_TURN_TIMEOUT_MS || 10 * 60_000)
 // How often a running job is beaten: the lease is kept, and the platform's cancel is read (`{ cancel: true }`). The contract says a cancel stops the work within five seconds, so the beat is five.
 export const BEAT_MS = Number(process.env.KYBERNOS_RUNNER_BEAT_MS || 5000)
@@ -134,7 +136,8 @@ async function platform (method, path, body, timeoutMs = 15_000, extraHeaders = 
  * with the suspend; the polls that work reuse their connection as before.
  */
 export async function claimOnce (state, options = {}) {
-  const r = await platform('POST', '/v1/runner/claim', { kinds: ['agent_turn', 'journal_link'], limit: 1, lease_seconds: LEASE_SECONDS }, options.timeoutMs ?? CLAIM_TIMEOUT_MS, state.fresh ? { connection: 'close' } : {})
+  const limit = Math.max(1, Math.min(8, Number(options.limit) || 1))
+  const r = await platform('POST', '/v1/runner/claim', { kinds: ['agent_turn', 'journal_link'], limit, lease_seconds: LEASE_SECONDS }, options.timeoutMs ?? CLAIM_TIMEOUT_MS, state.fresh ? { connection: 'close' } : {})
   state.fresh = r.status === 0
   return r
 }
@@ -530,14 +533,29 @@ async function main () {
   while (!(await dshAnswers())) await sleep(2000)
   log(`waiting for turns addressed to this computer (${join(HOME, 'kybernos')})`)
   const claimState = { fresh: false }
+  await runLoop({
+    claim: (limit) => claimOnce(claimState, { limit }),
+    run: async (job) => { const out = await runOne(job); log(`a job ended: ${out}`) },
+    sleep,
+  })
+}
+
+/**
+ * The claim loop: up to `parallel` jobs at once, each run to its end on its own (one that fails or stops touches no other). Asks only for the free places; while every place is taken
+ * it waits for one to free up. A refused token sleeps five minutes. `stop()` (tests) ends the loop once nothing more is to be claimed. Exported for the tests.
+ */
+export async function runLoop ({ claim, run, sleep: wait, parallel = PARALLEL, idleMs = IDLE_MS, stop = () => false }) {
+  const running = new Set()
   for (;;) {
-    const r = await claimOnce(claimState)
-    if (r.status === 401 || r.status === 403 || r.status === 404) { await sleep(300_000); continue }
-    const jobs = r.status === 200 && r.json && Array.isArray(r.json.jobs) ? r.json.jobs : []
-    if (jobs.length === 0) { await sleep(IDLE_MS); continue }
+    if (stop()) { await Promise.allSettled([...running]); return }
+    if (running.size >= parallel) { await Promise.race([...running]); continue }
+    const r = await claim(parallel - running.size)
+    if (r.status === 401 || r.status === 403 || r.status === 404) { await wait(300_000); continue }
+    const jobs = r.status === 200 && r.json && Array.isArray(r.json.jobs) ? r.json.jobs.slice(0, parallel - running.size) : []
+    if (jobs.length === 0) { await wait(idleMs); continue }
     for (const job of jobs) {
-      const out = await runOne(job)
-      log(`a job ended: ${out}`)
+      const p = Promise.resolve().then(() => run(job)).catch(() => {}).finally(() => running.delete(p))
+      running.add(p)
     }
   }
 }

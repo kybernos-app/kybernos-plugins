@@ -58,6 +58,7 @@ import { computersOf } from './computers-view.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
 import { createMissionTransfer } from './mission-transfer.mjs'
+import { createCloudTasks } from './cloud-tasks.mjs'
 import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
@@ -5137,7 +5138,11 @@ const mountComputerTaskTool = (ctx) => {
   // The working folder is asked for apart: an engine without the service still gets the tool, and a mission then sends no file (it says so).
   try { ctx.inject(['workingDirectory'], (scope) => { try { const wd = typeof scope.get === 'function' ? scope.get('workingDirectory') : scope.workingDirectory; if (wd !== undefined && wd !== null && typeof wd.ensure === 'function') computerWorkingDir = wd } catch (e) { /* no folder: no files */ } }) } catch (e) { /* no folder: no files */ }
   // The files of a mission that answered after the tool stopped waiting: looked for every minute while some are expected (nothing is asked of the server otherwise).
-  const timer = setInterval(() => { if (missionTransfer.waiting() > 0) void computerTurn.collect().catch(() => {}) }, 60000)
+  // The tasks still running (step 3) are read at the same pace, so that their end is known (and their files fetched) even while no card is open.
+  const timer = setInterval(() => {
+    if (missionTransfer.waiting() > 0) void computerTurn.collect().catch(() => {})
+    if (cloudTasks.open() > 0) void cloudTasks.refresh().catch(() => {})
+  }, 60000)
   if (typeof timer.unref === 'function') timer.unref()
 }
 
@@ -6566,8 +6571,18 @@ const missionTransfer = createMissionTransfer({
     } catch (e) { return null }
   },
 })
+// The person's tasks on their cloud computer (step 3): one thread each on the server, followed by the « Tâches dans le cloud » card. Kept in a small file of the profile.
+const cloudTasksFile = () => join(dshHome(), 'kybernos', 'cloud-tasks.json')
+const cloudTasks = createCloudTasks({
+  apiCall,
+  token: computerTurnToken,
+  now: () => Date.now(),
+  load: () => readJson(cloudTasksFile()),
+  save: (list) => writeJson(cloudTasksFile(), list),
+})
 const computerTurn = createComputerTurn({
   transfer: missionTransfer,
+  tasks: cloudTasks,
   model: computerTaskModel,
   paid: computerPlanPaid,
   asksWaiting: async () => { const r = await computerAsks.list(); return r.ok === true ? r.approvals.length : 0 },
@@ -6667,6 +6682,9 @@ const ROUTES = [
   // What the chosen computer asks before an action that leaves it (a mission from Kybernos, « mixed » rule): the card reads it; answering lets an action out, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/computer/approvals', method: 'GET', guarded: true, run: () => computerAsks.list() },
   { path: '/kybernos-cloud/computer/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => computerAsks.decide(body) },
+  // The « Tâches dans le cloud » card (step 3): the tasks, read again from the server while some run, and « Arrêter ».
+  { path: '/kybernos-cloud/tasks', method: 'GET', guarded: true, run: async () => { if (cloudTasks.open() > 0) await cloudTasks.refresh(); return cloudTasks.view() } },
+  { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
   { path: '/kybernos-cloud/computers/publish', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 100000, run: (req, body) => computersPublish.publish(body) },
