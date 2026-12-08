@@ -226,7 +226,10 @@ window.__ModuleLoader__.load({
         // Which model answered, small and grey after « Auto » (Miled, 2026-12-08, recette AR-19): said, not shown as a choice of the person.
         const d = etat !== null && etat !== undefined ? etat.decision : null
         const choisi = d && d.notice && d.notice.to ? d.notice.to : (d && d.routed === true && d.pick ? d.pick : null)
-        const texte = 'Auto' + (choisi !== null ? ' · ' + nomCourt(choisi) : '')
+        // Its display name: the seat's own (hidden) label names the chat's current model, which is the one Kaby picked; else the id's last part.
+        const nomSiege = (seat.textContent || '').trim()
+        const nomChoisi = choisi === null ? '' : (nomSiege !== '' && nomSiege !== 'Auto' ? nomSiege : nomCourt(choisi))
+        const texte = 'Auto' + (choisi !== null ? ' · ' + nomChoisi : '')
         if (lab.getAttribute('data-txt') !== texte) {
           lab.setAttribute('data-txt', texte)
           lab.textContent = 'Auto'
@@ -234,9 +237,9 @@ window.__ModuleLoader__.load({
             const m = document.createElement('span')
             m.setAttribute('data-kb', 'auto-seat-model')
             m.style.cssText = 'opacity:.6;font-size:12px;font-weight:400;margin-left:4px'
-            m.textContent = '· ' + nomCourt(choisi)
+            m.textContent = '· ' + nomChoisi
             lab.appendChild(m)
-            lab.title = kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(choisi)
+            lab.title = kt('Kaby a choisi ', 'Kaby picked ') + nomChoisi
           } else lab.removeAttribute('title')
         }
         seat.style.display = 'none'
