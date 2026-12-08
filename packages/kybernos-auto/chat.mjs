@@ -316,13 +316,19 @@ export function createChatRouting (io) {
 
   /** Move a first step to `pick`: select the model, send the same messages again for the next turn, and reject this step. An empty
    *  `enter` still opens a step (« Enter supplies the complete message batch appended after step/start »): on alpha.4 it ran a ghost
-   *  turn with no user message, on the old model and with every tool (recette AR-01, 2026-12-08). `reject` opens no step. */
+   *  turn with no user message, on the old model and with every tool (recette AR-01, 2026-12-08). `reject` opens no step, but it ends the
+   *  driver: a message sent while it runs is never claimed (the turn ends « blocked » and the chat waits forever, measured on dev
+   *  2026-12-08). So the messages are sent again once the agent is idle, which wakes a new turn on the picked model. */
   const basculer = (agent, payload, pick, effort) => {
     const coupe = pick.indexOf('/')
     agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) })
-    for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
-      if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
+    const renvoyer = () => {
+      for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
+        if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
+      }
     }
+    if (typeof agent.whenIdle !== 'function') { renvoyer(); return { kind: 'enter', messages: [] } }
+    agent.whenIdle().then(renvoyer, (e) => log('routing: the message could not be sent again: ' + String(e && e.message ? e.message : e)))
     return { kind: 'reject' }
   }
   /** The reasoning effort for a style, among those the model offers (never one it refuses): direct → off (or the lowest),

@@ -133,6 +133,8 @@ const fakeAgent = (id, sel, { header } = {}) => {
   a.session = { requestHeader: () => header }
   a.model = { current: () => a.sel, select: (s) => { a.selects.push(s.provider + '/' + s.model); a.sel = { ...s } } }
   a.send = (m, when, quiet) => { a.sent.push({ m, when, quiet }) }
+  a.idle = Promise.resolve()
+  a.whenIdle = () => a.idle
   return a
 }
 const routing = (opts = {}) => {
@@ -209,10 +211,14 @@ console.log('Auto Mode at the first message of a chat')
 {
   const w = routing({ reg: { routingDecider: 'rules' } })
   const a = fakeAgent('s1', DEFAULT)
+  let idle
+  a.idle = new Promise((r) => { idle = r })
   let nexts = 0
   const out = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => { nexts += 1 })
   check('the picked model is selected before any call', a.selects.join() === 'kybernos/haiku', a.selects)
-  check('the message is sent again for the new model (a new id, next turn, quietly)', a.sent.length === 1 && a.sent[0].m.id !== 'm1' && a.sent[0].when === 'next-turn' && a.sent[0].quiet === true)
+  check('the message is not sent again while the rejected turn still runs (it would never be claimed)', a.sent.length === 0)
+  idle(); await a.idle; await Promise.resolve()
+  check('the message is sent again for the new model once the agent is idle (a new id, next turn, waking)', a.sent.length === 1 && a.sent[0].m.id !== 'm1' && a.sent[0].when === 'next-turn' && a.sent[0].quiet === true)
   check('this step is rejected: no step opens, so no ghost turn on the old model (AR-01)', out !== undefined && out.kind === 'reject' && nexts === 0, out)
   check('the decision is kept for the composer and the failover', w.decisions.s1.routed === true && w.decisions.s1.pick === 'kybernos/haiku' && w.decisions.s1.via === 'rules')
   const again = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('autre chose')], modelSelection: a.sel }, async () => 'next')
