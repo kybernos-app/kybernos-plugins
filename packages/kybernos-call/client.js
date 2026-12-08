@@ -1327,7 +1327,9 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-slot{border:1px solid ${T.line};border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:8px}
 .kbcl-found{border:1px dashed ${T.brand};border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px}
 .kbcl-prov{border:1px solid ${T.line};border-radius:12px;padding:14px 16px;display:flex;flex-direction:column;gap:12px;min-width:0}
-.kbcl-keys-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
+.kbcl-kcard{cursor:pointer}
+.kbcl-kdot{width:7px;height:7px;border-radius:50%;margin-left:8px;flex:none;background:var(--dsw-alias-state-success-primary)}
+.kbcl-nokey{font-size:12px;color:var(--dsw-alias-label-tertiary)}
 .kbcl-keyline{align-items:center;gap:8px}
 .kbcl-f{display:flex;flex-direction:column;gap:5px}
 .kbcl-foot{border-top:1px solid ${T.line};padding-top:12px}
@@ -1720,7 +1722,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         }
         const clones = Array.isArray(d.clones) ? d.clones : []
         return h('section', { className: 'kbcl-prov', 'data-kb': 'kybernos-call-provider', 'data-provider': p.id }, [
-          h('div', { key: 'hd', className: 'kbcl-row' }, [h('div', { key: 'n', style: { fontSize: '17px', fontWeight: 700 } }, tx(p.name)), Chip('', tx(d.slots.find((s) => s.id === p.slot).name)), p.source === 'models' && !noModels(c, p) ? Chip('ok', kt('Dans tes Modèles', 'In your Models')) : null, stateChip(p, c)]),
+          props.inPanel === true ? null : h('div', { key: 'hd', className: 'kbcl-row' }, [h('div', { key: 'n', style: { fontSize: '17px', fontWeight: 700 } }, tx(p.name)), Chip('', tx(d.slots.find((s) => s.id === p.slot).name)), p.source === 'models' && !noModels(c, p) ? Chip('ok', kt('Dans tes Modèles', 'In your Models')) : null, stateChip(p, c)]),
           h('div', { key: 'nt', className: 'kbcl-sub' }, tx(p.note)),
           h('div', { key: 'pr', className: 'kbcl-row kbcl-sub' }, [h('span', { key: 'p' }, tx(p.price)), p.url ? h('a', { key: 'u', href: p.url, target: '_blank', rel: 'noreferrer noopener' }, kt('Obtenir une clé ↗', 'Get a key ↗')) : null]),
           [
@@ -1749,19 +1751,57 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         ])
       }
 
-      // The Voice, Face and Phone line part of Settings › AI Providers and Models › Providers: every call service that has a key, its key fields only. kybernos-models draws it
-      // (window.__KB_CALL_KEYS__), so a person finds all their keys where the model keys are.
-      // Props: `slots`, the call slots to show (listen, speak, face, line: the use filter of that page), every slot when absent.
+      // The Voice, Face and Phone line part of Settings › AI Providers and Models › Providers: every call service that has a key, drawn as the
+      // page's own provider cards (kbpv-card: logo, name, what it does, whether its key is there, Add or Change), and the card opens the same
+      // panel on the right as every provider (kbpv-drawer) with its key fields (mock-up v11, 2026-12-08). kybernos-models draws it
+      // (window.__KB_CALL_KEYS__) and owns those classes. Props: `slots`, the call slots to show (listen, speak, face, line: the use filter of
+      // that page), every slot when absent.
+      const callInitials = (name) => String(name || '?').split(/[\s(]+/).filter((w) => w !== '').slice(0, 2).map((w) => w[0]).join('').toUpperCase()
       const CallKeysPanel = (props) => {
         const only = props !== null && props !== undefined && Array.isArray(props.slots) ? props.slots : null
         const c = useCalls()
+        const [open, setOpen] = React.useState(null)
+        React.useEffect(() => {
+          if (open === null) return undefined
+          const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setOpen(null) } }
+          document.addEventListener('keydown', key, true)
+          return () => document.removeEventListener('keydown', key, true)
+        }, [open])
         const d = c.data
         if (d === null) return h('div', { className: 'kbcl kbcl-sub' }, kt('Chargement…', 'Loading…'))
         if (d.ok !== true) return h('div', { className: 'kbcl kbcl-notice' }, d.down !== undefined ? String(d.error || hostFailure('unreachable').error) : hostFailure('unreachable').error)
         const withKeys = (d.providers || []).concat(Array.isArray(d.keyServices) ? d.keyServices : []).filter((p) => Array.isArray(p.fields) && p.fields.some(isKeyField) && (only === null || only.indexOf(p.slot) >= 0))
+        const keyed = (p) => p.fields.filter(isKeyField).every((f) => d.keys[f.name] && d.keys[f.name].set)
+        const slotName = (p) => { const sl = (d.slots || []).find((x) => x.id === p.slot); return sl !== undefined ? tx(sl.name) : '' }
+        const card = (p) => {
+          const ok = keyed(p)
+          return h('div', { key: p.id, className: 'kbpv-card kbcl-kcard' + (open === p.id ? ' kbpv-picked' : ''), 'data-kb': 'call-key-card', 'data-provider': p.id, onClick: () => setOpen(p.id) }, [
+            h('span', { key: 'l', className: 'kbpv-logo', 'aria-hidden': 'true' }, callInitials(tx(p.name))),
+            h('div', { key: 'b', className: 'kbpv-cbody' }, [
+              h('span', { key: 'n', className: 'kbpv-nm' }, [h('span', { key: 't', className: 'kbpv-link kbpv-static' }, tx(p.name)), ok ? h('i', { key: 'd', className: 'kbcl-kdot', title: kt('Clé enregistrée', 'Key saved') }) : null]),
+              h('span', { key: 'm', className: 'kbpv-meta' }, [h('span', { key: 's', className: 'kbpv-tag' }, slotName(p)), ok ? null : h('span', { key: 'k', className: 'kbcl-nokey' }, kt('Pas encore de clé', 'No key yet'))])
+            ]),
+            h('div', { key: 'r', className: 'kbpv-right' }, h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-act': 'open-key-' + p.id, onClick: (ev) => { ev.stopPropagation(); setOpen(p.id) } }, ok ? kt('Modifier', 'Change') : kt('Ajouter', 'Add')))
+          ])
+        }
+        const sel = withKeys.find((p) => p.id === open)
         return h('div', { className: 'kbcl kbcl-keys', 'data-kb': 'kybernos-call-keys' }, [
-          c.notice !== null ? h('div', { key: 'n', className: 'kbcl-notice' + (c.notice.bad ? ' kbcl-bad' : '') }, c.notice.text) : null,
-          h('div', { key: 'g', className: 'kbcl-keys-grid' }, withKeys.map((p) => h(ProviderForm, { key: p.id, provider: p, calls: c, compact: true, mode: 'keys' })))
+          c.notice !== null && sel === undefined ? h('div', { key: 'n', className: 'kbcl-notice' + (c.notice.bad ? ' kbcl-bad' : '') }, c.notice.text) : null,
+          h('div', { key: 'g', className: 'kbpv-cards' }, withKeys.map(card)),
+          sel !== undefined ? h('div', { key: 'dr', className: 'kbpv-layer', 'data-kb': 'call-key-panel' }, [
+            h('div', { key: 'm', className: 'kbpv-mask', onMouseDown: () => setOpen(null) }),
+            h('div', { key: 'd', className: 'kbpv-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': tx(sel.name) }, [
+              h('header', { key: 'h' }, [
+                h('span', { key: 't', className: 'kbpv-dh' }, [h('span', { key: 'l', className: 'kbpv-logo' }, callInitials(tx(sel.name))), h('span', { key: 'n', className: 'kbpv-dt' }, tx(sel.name)), h('span', { key: 's', className: 'kbpv-tag' }, slotName(sel))]),
+                h('button', { key: 'x', type: 'button', className: 'kbpv-ib', 'aria-label': kt('Fermer', 'Close'), onClick: () => setOpen(null) }, '×')
+              ]),
+              h('div', { key: 'b', className: 'kbpv-body' }, [
+                c.notice !== null ? h('div', { key: 'n', className: 'kbcl-notice' + (c.notice.bad ? ' kbcl-bad' : '') }, c.notice.text) : null,
+                h(ProviderForm, { key: sel.id, provider: sel, calls: c, compact: true, mode: 'keys', inPanel: true })
+              ]),
+              h('footer', { key: 'f' }, h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-act': 'close-key-panel', onClick: () => setOpen(null) }, kt('Terminé', 'Done')))
+            ])
+          ]) : null
         ])
       }
 

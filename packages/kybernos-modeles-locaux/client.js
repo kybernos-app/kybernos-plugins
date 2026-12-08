@@ -125,7 +125,6 @@ window.__ModuleLoader__.load({
         'kml.page.next': { fr: 'Page suivante', en: 'Next page' },
         'kml.lourd.n': { fr: 'Trop lourds pour cette machine ({n})', en: 'Too heavy for this machine ({n})' },
         'kml.aucun': { fr: 'Aucun modèle ne correspond à cette recherche.', en: 'No model matches this search.' },
-        'kml.detail.ouvrir': { fr: 'Détails du téléchargement', en: 'Download details' },
         'kml.detail.cmd': { fr: 'Commande', en: 'Command' },
         'kml.detail.recu': { fr: 'Reçu', en: 'Received' },
         'kml.detail.ligne': { fr: 'Dernière ligne', en: 'Last line' },
@@ -153,6 +152,16 @@ window.__ModuleLoader__.load({
         'kml.echec.brew': { fr: 'Homebrew est introuvable : installe Ollama à la main depuis ollama.com.', en: 'Homebrew was not found: install Ollama by hand from ollama.com.' },
         'kml.en.charge': { fr: 'en charge ≈ {go} Go', en: 'loaded ≈ {go} GB' },
         'kml.unit.go': { fr: 'Go', en: 'GB' },
+        'kml.fermer': { fr: 'Fermer', en: 'Close' },
+        'kml.installe': { fr: 'Installé', en: 'Installed' },
+        'kml.local.tag': { fr: 'Local', en: 'Local' },
+        'kml.panel.ici': { fr: 'Sur cet ordinateur', en: 'On this computer' },
+        'kml.panel.rien': { fr: 'Rien n’en sort : pas de clé, pas de compte, rien à payer.', en: 'Nothing leaves it: no key, no account, no cost.' },
+        'kml.panel.besoin': { fr: 'Ce qu’il lui faut', en: 'What it needs' },
+        'kml.panel.telecharge': { fr: 'Téléchargement', en: 'Download' },
+        'kml.panel.memoire': { fr: 'Mémoire pendant qu’il répond', en: 'Memory while it answers' },
+        'kml.panel.budget': { fr: 'Ton budget', en: 'Your budget' },
+        'kml.panel.score': { fr: 'Score', en: 'Score' },
         'kml.detection': { fr: 'détection…', en: 'Detecting…' },
         'kml.annuler': { fr: 'Annuler', en: 'Cancel' },
         'kml.retirer': { fr: 'Retirer de Kybernos', en: 'Remove from Kybernos' },
@@ -430,7 +439,6 @@ window.__ModuleLoader__.load({
         ".kml-hf-cours .kml-prog { flex: 1; }\n" +
         ".kml-outils { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 0 0 10px; }\n" +
         ".kml-section-inline { margin: 0 10px 0 0; }\n" +
-        ".kml-liste { display: flex; flex-direction: column; gap: 6px; margin: 0 0 6px; }\n" +
         ".kml-barre { position: sticky; top: 0; z-index: 2; margin: 0 -4px 8px; padding: 6px 4px 2px; background: var(--dsw-alias-bg-layer-2); }\n" +
         ".kml-recherche { flex: 1; min-width: 180px; max-width: 320px; }\n" +
         ".kml-score { font-variant-numeric: tabular-nums; }\n" +
@@ -444,25 +452,28 @@ window.__ModuleLoader__.load({
         ".kml-detail { flex: 1 0 100%; display: flex; flex-direction: column; gap: 3px; padding: 8px 0 0 42px; font-size: 12px; line-height: 17px; color: var(--dsw-alias-label-secondary); }\n" +
         ".kml-detail b { font-weight: 500; color: var(--dsw-alias-label-primary); }\n" +
         ".kml-detail code { font-family: var(--ds-font-family-code, monospace); font-size: 11.5px; overflow-wrap: anywhere; }\n" +
-        ".kml-detail-btn { padding: 0 8px; }\n" +
-        ".kml-mod { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); padding: 10px 12px; }\n" +
         ".kml-mod-chip { width: 30px; height: 30px; flex: none; display: inline-flex; align-items: center; justify-content: center; border-radius: 8px; font-size: 11px; font-weight: 700; letter-spacing: .3px; }\n" +
         ".kml-mod-chip[data-famille='q'] { background: color-mix(in srgb, var(--dsw-alias-brand-primary) 14%, transparent); color: var(--dsw-alias-brand-primary); }\n" +
         ".kml-mod-chip[data-famille='g'] { background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 14%, transparent); color: var(--dsw-alias-state-success-primary); }\n" +
         "body:not([data-ds-dark-theme]) .kml-mod-chip[data-famille='g'] { color: color-mix(in srgb,var(--dsw-alias-state-success-primary) 55%,var(--dsw-alias-label-primary)); }\n" +
-        ".kml-mod-corps { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }\n" +
-        ".kml-mod-tete { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }\n" +
-        ".kml-mod-nom { font-family: var(--ds-font-family-code, monospace); font-size: 14px; font-weight: 600; color: var(--dsw-alias-label-primary); }\n" +
-        ".kml-mod-desc { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n" +
-        ".kml-mod-etat { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; min-width: 150px; }\n" +
         ".kml-etat { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); }\n" +
-        ".kml-etat-sous { font-size: 11px; line-height: 16px; color: var(--dsw-alias-label-tertiary); }\n" +
-        ".kml-bar { width: 100%; max-width: 150px; height: 4px; border-radius: 2px; background: var(--dsw-alias-bg-layer-3); overflow: hidden; }\n" +
-        ".kml-bar-fill { display: block; height: 100%; border-radius: 2px; background: var(--dsw-alias-state-success-primary); }\n" +
-        ".kml-bar-fill[data-etat='juste'] { background: var(--dsw-alias-state-warn-primary); }\n" +
-        ".kml-bar-fill[data-etat='lourd'] { background: var(--dsw-alias-state-error-primary); }\n" +
-        ".kml-bar-fill[data-etat='inconnu'] { background: var(--dsw-alias-bg-module-platform); }\n" +
-        ".kml-mod-actions { flex: none; display: flex; align-items: center; gap: 8px; min-width: 132px; justify-content: flex-end; }\n" +
+        ".kml-mod-actions { display: flex; align-items: center; gap: 8px; }\n" +
+        ".kml-card { cursor: pointer; }\n" +
+        ".kml-card .kml-prog { min-width: 60px; }\n" +
+        ".kml-card .kml-mod-chip { width: 46px; height: 46px; border-radius: 12px; font-size: 13px; }\n" +
+        ".kml-ondot { width: 7px; height: 7px; border-radius: 50%; margin-left: 8px; flex: none; background: var(--dsw-alias-state-success-primary); }\n" +
+        ".kml-box { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border-radius: 12px; font-size: 13px; line-height: 1.5; border: .5px solid color-mix(in srgb, var(--dsw-alias-state-success-primary) 45%, transparent); background: color-mix(in srgb, var(--dsw-alias-state-success-primary) 7%, transparent); }\n" +
+        ".kml-box span { color: var(--dsw-alias-label-secondary); }\n" +
+        ".kml-box p { margin: 2px 0 0; font-size: 12px; color: var(--dsw-alias-label-tertiary); }\n" +
+        ".kml-faits-bloc { display: flex; flex-direction: column; gap: 6px; }\n" +
+        ".kml-faits-titre { font-size: 13px; color: var(--dsw-alias-label-secondary); }\n" +
+        ".kml-faits { margin: 0; padding: 0; list-style: none; border: .5px solid var(--dsw-alias-border-l2); border-radius: 12px; }\n" +
+        ".kml-faits li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; font-size: 13px; border-top: .5px solid var(--dsw-alias-border-l1); }\n" +
+        ".kml-faits li:first-child { border-top: 0; }\n" +
+        ".kml-faits li span { color: var(--dsw-alias-label-secondary); }\n" +
+        ".kml-faits b[data-tone='compatible'] { color: var(--dsw-alias-state-success-primary); }\n" +
+        ".kml-faits b[data-tone='juste'] { color: var(--dsw-alias-state-warn-primary); }\n" +
+        ".kml-faits b[data-tone='lourd'] { color: var(--dsw-alias-state-error-primary); }\n" +
         ".kml-prog { flex: 1; min-width: 90px; height: 6px; border-radius: 3px; background: var(--dsw-alias-bg-layer-3); overflow: hidden; }\n" +
         ".kml-prog-fill { height: 100%; border-radius: 3px; background: var(--dsw-alias-brand-primary); transition: width .4s ease; }\n" +
         ".kml-prog-texte { font-size: 13px; color: var(--dsw-alias-label-secondary); white-space: nowrap; }\n" +
@@ -480,7 +491,7 @@ window.__ModuleLoader__.load({
         ".kml-bandeau > span { flex: 1; min-width: 220px; }\n" +
         ".kml-scan-source { margin: 0 0 10px; font-size: 12px; color: var(--dsw-alias-label-tertiary); }\n" +
         "@media (max-width: 900px) { .kml-tuiles { grid-template-columns: 1fr; } }\n" +
-        "@media (max-width: 720px) { .kml-mod { flex-wrap: wrap; } .kml-mod-etat { align-items: flex-start; } .kml-mod-actions { justify-content: flex-start; } .kml-hf-saisie { min-width: 100%; } }\n"
+        "@media (max-width: 720px) { .kml-hf-saisie { min-width: 100%; } }\n"
 
             // ── the local route's profile, and what Kybernos's first run uses of it ──
             // The panel (wire) and the first-run wizard (window.__KB_LOCAL__, further down) build
@@ -615,7 +626,14 @@ window.__ModuleLoader__.load({
         const [scoreMin, setScoreMin] = React.useState(0)
         const [page, setPage] = React.useState(1)
         const [lourdsOuverts, setLourdsOuverts] = React.useState(false)
-        const [detailOuvert, setDetailOuvert] = React.useState(false)
+        // The model whose panel is open on the right (mock-up v11).
+        const [ouvert, setOuvert] = React.useState(null)
+        React.useEffect(() => {
+          if (ouvert === null) return undefined
+          const key = (ev) => { if (ev.key === 'Escape') { ev.stopPropagation(); setOuvert(null) } }
+          document.addEventListener('keydown', key, true)
+          return () => document.removeEventListener('keydown', key, true)
+        }, [ouvert])
         const jobVivant = React.useRef(null)
 
                 // ── real reads ─────────────────────────────────────────────────────
@@ -800,71 +818,81 @@ window.__ModuleLoader__.load({
         // Which rows keep their state words (the shared ones are dropped): one pass for the page.
         const marquesPage = kbEtatsAmarques(pageDe.tranche.map(etatListe))
 
-        const rangeeDe = (mod, marques, index) => {
+        // A model of the list is a card of the page's own grid (kbpv-card, as every provider: mock-up v11, 2026-12-08); the card opens the
+        // same panel on the right as every provider (kbpv-drawer) with what it needs and its action. kybernos-models owns those classes.
+        const etatMot = (etat) => m('kml.etat.' + etat)
+        const dotDe = (etat) => h('span', { className: 'kbm-dot', 'data-state': etat === 'compatible' ? 'done' : (etat === 'juste' ? 'warning' : (etat === 'lourd' ? 'error' : 'idle')) })
+        const etatsDe = (mod) => {
           const estInstalle = installees.some((x) => x.id === mod.id)
           const estBranche = branchees.some((x) => x.id === mod.id)
           const enCours = job !== null && job.cible === mod.id && job.running === true
-          const etat = etatDe(mod)
-          const ec = enChargeDe(mod)
-          // The last failed install of this model, if any: told here, under its description, with a Retry in place of Install.
-          const echec = enCours === true ? undefined : echecs[mod.id]
-          let actions
-          if (enCours === true) {
-            actions = [
+          return { estInstalle, estBranche, enCours, etat: etatDe(mod), ec: enChargeDe(mod), echec: enCours === true ? undefined : echecs[mod.id] }
+        }
+        // The one action of a model, small on its card and full size at the foot of its panel.
+        const actionDe = (mod, st, grand) => {
+          const taille = 'kbm-btn ' + (grand ? 'kbm-btn-md' : 'kbm-btn-sm') + ' '
+          if (st.enCours === true) {
+            return [
               h('div', { className: 'kml-prog', key: 'p' }, h('div', { className: 'kml-prog-fill', style: { width: (job.pct === null ? 4 : job.pct) + '%' } })),
               h('span', { className: 'kml-prog-texte', key: 't' }, job.pct === null ? m('kml.en.cours') : job.pct + ' %'),
-              h('button', { className: 'kbm-btn kbm-btn-sm kbm-btn-ghost kml-detail-btn', key: 'd', 'data-kml': 'detail-toggle', 'aria-expanded': String(detailOuvert), 'aria-label': m('kml.detail.ouvrir'), title: m('kml.detail.ouvrir'), onClick: () => setDetailOuvert(!detailOuvert) },
-                h('span', { className: 'kml-chev' + (detailOuvert ? ' open' : ''), 'aria-hidden': 'true' }, '›')),
-              h('button', { className: 'kbm-btn kbm-btn-sm kbm-btn-outline', key: 'a', onClick: annuler, title: m('kml.annuler'), 'aria-label': m('kml.annuler') }, '✕'),
-            ]
-          } else if (estBranche === true) {
-                        // The tag is clickable: wiring again re-syncs the
-                        // declaration (thinking levels, window…) without uninstalling.
-            actions = [h('button', { className: 'kbm-tag kbm-resync', 'data-tone': 'success', key: 'ok',
-              title: m('kml.resync.tip'), onClick: () => brancher(mod) }, Ic('check', 11), ' ', m('kml.branche.tag'))]
-          } else if (estInstalle === true) {
-            actions = [
-              h('button', { className: 'kbm-btn kbm-btn-md kbm-btn-primary', key: 'b', onClick: () => brancher(mod) }, Ic('link', 14), m('kml.brancher')),
-            ]
-          } else if (etat === 'lourd') {
-            actions = [h('button', { className: 'kbm-btn kbm-btn-md kbm-btn-outline', key: 'd', disabled: true, title: m('kml.hors-champ') }, m('kml.installer'))]
-          } else {
-            actions = [
-              h('button', { className: 'kbm-btn kbm-btn-md ' + (mod === reco ? 'kbm-btn-primary' : 'kbm-btn-outline'), key: 'd', onClick: () => installer(mod.id, true) },
-                Ic('download', 14), m(echec === undefined ? 'kml.installer' : 'kml.reessayer')),
+              h('button', { className: taille + 'kbm-btn-outline', key: 'a', onClick: annuler, title: m('kml.annuler'), 'aria-label': m('kml.annuler') }, '✕'),
             ]
           }
-          return h('div', { className: 'kml-mod', key: mod.id, 'data-kml-carte': mod.id, 'data-etat': etat },
-            h('span', { className: 'kml-mod-chip', 'data-famille': mod.famille }, mod.initiale),
-            h('span', { className: 'kml-mod-corps' },
-              h('span', { className: 'kml-mod-tete' },
-                h('span', { className: 'kml-mod-nom' }, mod.id),
-                h('span', { className: 'kbm-tag', 'data-tone': 'outline' }, 'Q4'),
+          // The tag is clickable: wiring again re-syncs the declaration (thinking levels, window…) without uninstalling.
+          if (st.estBranche === true) return [h('button', { className: 'kbm-tag kbm-resync', 'data-tone': 'success', key: 'ok', title: m('kml.resync.tip'), onClick: () => brancher(mod) }, Ic('check', 11), ' ', m('kml.branche.tag'))]
+          if (st.estInstalle === true) return [h('button', { className: taille + 'kbm-btn-primary', key: 'b', onClick: () => brancher(mod) }, Ic('link', 14), m('kml.brancher'))]
+          if (st.etat === 'lourd') return [h('button', { className: taille + 'kbm-btn-outline', key: 'd', disabled: true, title: m('kml.hors-champ') }, m('kml.installer'))]
+          return [h('button', { className: taille + (grand || mod === reco ? 'kbm-btn-primary' : 'kbm-btn-outline'), key: 'd', 'data-kml': 'installer', onClick: () => installer(mod.id, true) },
+            Ic('download', 14), m(st.echec === undefined ? 'kml.installer' : 'kml.reessayer'), grand && mod.tailleGo !== null ? ' · ≈ ' + kbNum(mod.tailleGo, kbLocaleRead()) + ' ' + m('kml.unit.go') : null)]
+        }
+        const rangeeDe = (mod, marques, index) => {
+          const st = etatsDe(mod)
+          return h('div', { className: 'kbpv-card kml-card' + (ouvert === mod.id ? ' kbpv-picked' : ''), key: mod.id, 'data-kml-carte': mod.id, 'data-etat': st.etat,
+            onClick: (ev) => { if (ev.target.closest('button') === null) setOuvert(mod.id) } },
+            h('span', { className: 'kbpv-logo kml-mod-chip', 'data-famille': mod.famille }, mod.initiale),
+            h('div', { className: 'kbpv-cbody' },
+              h('span', { className: 'kbpv-nm' }, h('span', { className: 'kbpv-link kbpv-static' }, mod.id), st.estBranche || st.estInstalle ? h('i', { className: 'kml-ondot', title: m(st.estBranche ? 'kml.branche.tag' : 'kml.installe') }) : null),
+              h('span', { className: 'kbpv-meta' },
+                h('span', { className: 'kbm-tag', 'data-tone': 'success' }, m('kml.local.tag')),
                 mod === reco ? h('span', { className: 'kbm-tag', 'data-tone': 'success' }, m('kml.reco.tag')) : null,
                 idsNouveaux.has(mod.id) ? h('span', { className: 'kbm-tag', 'data-tone': 'warning' }, m('kml.scan.tag')) : null,
                 mod.tailleGo !== null && mod.tailleGo <= 4 ? h('span', { className: 'kbm-tag', 'data-tone': 'quiet' }, m('kml.leger.tag')) : null,
-                kbScoreDe(mod.score) !== null ? h('span', { className: 'kbm-tag kml-score', 'data-tone': 'neutral', 'data-kml': 'score', title: m('kml.score.badge', { n: kbScoreDe(mod.score) }) }, 'II ' + String(kbScoreDe(mod.score))) : null),
-              h('span', { className: 'kml-mod-desc', title: descDe(mod) + (kbScoreSansII(mod.score) !== '' ? ' · ' + kbScoreSansII(mod.score) : '') }, descDe(mod) + (kbScoreSansII(mod.score) !== '' ? ' · ' + kbScoreSansII(mod.score) : '')),
-              echec === undefined ? null : h('span', { className: 'kml-mod-echec', role: 'alert', 'data-kml': 'echec', title: echec.brut },
-                m('kml.echec.titre') + ' ' + (echec.cle !== null ? m(echec.cle) : echec.brut))),
-            h('span', { className: 'kml-mod-etat' },
-              // Green fits, amber is tight, red is too heavy; grey is « no verdict » (size or machine not measured).
-              // The words only where the row differs from the rest of the list (a badge on every row carries nothing).
-              marques !== true
-                ? h('span', { className: 'kbm-dot', 'data-state': etat === 'compatible' ? 'done' : (etat === 'juste' ? 'warning' : (etat === 'lourd' ? 'error' : 'idle')) })
-                : h('span', { className: 'kml-etat' },
-                  h('span', { className: 'kbm-dot', 'data-state': etat === 'compatible' ? 'done' : (etat === 'juste' ? 'warning' : (etat === 'lourd' ? 'error' : 'idle')) }),
-                  m('kml.etat.' + etat)),
-              ec !== null ? h('span', { className: 'kml-etat-sous' }, m('kml.en.charge', { go: kbNum(ec, kbLocaleRead()) })) : null,
-              h('span', { className: 'kml-bar', 'aria-hidden': 'true' },
-                h('span', { className: 'kml-bar-fill', 'data-etat': etat, style: { width: ec === null || ramGo === null ? '0%' : Math.min(100, Math.round(ec / ramGo * 100)) + '%' } }))),
-            h('span', { className: 'kml-mod-actions' }, actions),
-            enCours === true && detailOuvert
-              ? h('div', { className: 'kml-detail', 'data-kml': 'detail' },
-                h('span', null, h('b', null, m('kml.detail.cmd')), ' ', h('code', null, job.cmd || '')),
-                h('span', null, h('b', null, m('kml.detail.recu')), ' ', job.octets !== null && job.octets !== undefined ? job.octets.recu + ' / ' + job.octets.total : m('kml.detail.attente')),
-                job.ligne ? h('span', { className: 'kml-detail-ligne' }, h('b', null, m('kml.detail.ligne')), ' ', h('code', null, String(job.ligne).slice(0, 160))) : null)
-              : null)
+                kbScoreDe(mod.score) !== null ? h('span', { className: 'kbm-tag kml-score', 'data-tone': 'neutral', 'data-kml': 'score', title: m('kml.score.badge', { n: kbScoreDe(mod.score) }) }, 'II ' + String(kbScoreDe(mod.score))) : null,
+                // Green fits, amber is tight, red is too heavy; grey is « no verdict ». The words only where the card differs from the rest.
+                h('span', { className: 'kml-etat' }, dotDe(st.etat), marques === true ? etatMot(st.etat) : null,
+                  mod.tailleGo !== null ? ' ≈ ' + kbNum(mod.tailleGo, kbLocaleRead()) + ' ' + m('kml.unit.go') : null)),
+              st.echec === undefined ? null : h('span', { className: 'kml-mod-echec', role: 'alert', 'data-kml': 'echec', title: st.echec.brut },
+                m('kml.echec.titre') + ' ' + (st.echec.cle !== null ? m(st.echec.cle) : st.echec.brut))),
+            h('div', { className: 'kbpv-right kml-mod-actions' }, actionDe(mod, st, false)))
+        }
+        const modOuvert = ouvert === null ? undefined : CATALOGUE.find((x) => x.id === ouvert)
+        const panneauDe = (mod) => {
+          const st = etatsDe(mod)
+          const ligne = (cle, val, ton) => h('li', { key: cle }, h('span', null, m(cle)), h('b', { 'data-tone': ton }, val))
+          const go = (x) => kbNum(x, kbLocaleRead()) + ' ' + m('kml.unit.go')
+          return h('div', { className: 'kbpv-layer', 'data-kml': 'panneau-modele' },
+            h('div', { className: 'kbpv-mask', onMouseDown: () => setOuvert(null) }),
+            h('div', { className: 'kbpv-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': mod.id },
+              h('header', null,
+                h('span', { className: 'kbpv-dh' }, h('span', { className: 'kbpv-logo kml-mod-chip', 'data-famille': mod.famille }, mod.initiale), h('span', { className: 'kbpv-dt' }, mod.id), h('span', { className: 'kbm-tag', 'data-tone': 'success' }, m('kml.local.tag'))),
+                h('button', { type: 'button', className: 'kbpv-ib', 'aria-label': m('kml.fermer'), onClick: () => setOuvert(null) }, '×')),
+              h('div', { className: 'kbpv-body' },
+                h('div', { className: 'kml-box' }, h('b', null, m('kml.panel.ici')), h('span', null, m('kml.panel.rien')), h('p', null, descDe(mod) + (kbScoreSansII(mod.score) !== '' ? ' · ' + kbScoreSansII(mod.score) : ''))),
+                h('div', { className: 'kml-faits-bloc' }, h('span', { className: 'kml-faits-titre' }, m('kml.panel.besoin')),
+                  h('ul', { className: 'kml-faits' },
+                    mod.tailleGo !== null ? ligne('kml.panel.telecharge', '≈ ' + go(mod.tailleGo)) : null,
+                    st.ec !== null ? ligne('kml.panel.memoire', '≈ ' + go(st.ec)) : null,
+                    budgetGo !== null ? ligne('kml.panel.budget', '≈ ' + go(budgetGo) + ' · ' + etatMot(st.etat), st.etat) : null,
+                    kbScoreDe(mod.score) !== null ? ligne('kml.panel.score', String(kbScoreDe(mod.score))) : null)),
+                st.enCours === true ? h('div', { className: 'kml-detail', 'data-kml': 'detail' },
+                  h('span', null, h('b', null, m('kml.detail.cmd')), ' ', h('code', null, job.cmd || '')),
+                  h('span', null, h('b', null, m('kml.detail.recu')), ' ', job.octets !== null && job.octets !== undefined ? job.octets.recu + ' / ' + job.octets.total : m('kml.detail.attente')),
+                  job.ligne ? h('span', { className: 'kml-detail-ligne' }, h('b', null, m('kml.detail.ligne')), ' ', h('code', null, String(job.ligne).slice(0, 160))) : null) : null,
+                st.echec === undefined ? null : h('p', { className: 'kml-mod-echec', role: 'alert' }, m('kml.echec.titre') + ' ' + (st.echec.cle !== null ? m(st.echec.cle) : st.echec.brut)),
+                st.estBranche === true && writable === true ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kml': 'retirer', onClick: () => { debrancher(mod.id); setOuvert(null) } }, Ic('trash', 13), m('kml.retirer')) : null),
+              h('footer', null,
+                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', onClick: () => setOuvert(null) }, m('kml.fermer')),
+                actionDe(mod, st, true))))
         }
 
         const ollamaAbsent = machine === null ? null : machine.ollama.present !== true
@@ -1022,7 +1050,7 @@ window.__ModuleLoader__.load({
                 }, n === 0 ? m('kml.score.any') : m('kml.score.min', { n })))
                 : null)),
           visibles.length === 0 && lourds.length === 0 ? h('p', { className: 'kml-vide', 'data-kml': 'aucun' }, m('kml.aucun')) : null,
-          h('div', { className: 'kml-liste', 'data-kml': 'liste' }, pageDe.tranche.map((mod, i) => rangeeDe(mod, marquesPage[i] === true, i))),
+          h('div', { className: 'kbpv-cards kml-liste', 'data-kml': 'liste' }, pageDe.tranche.map((mod, i) => rangeeDe(mod, marquesPage[i] === true, i))),
           visibles.length > KML_PAGE
             ? h('div', { className: 'kml-pager', 'data-kml': 'pager' },
               h('span', { className: 'kml-pager-info' }, m('kml.page.info', { a: pageDe.debut + 1, b: pageDe.fin, n: pageDe.total })),
@@ -1034,7 +1062,7 @@ window.__ModuleLoader__.load({
             ? h('button', { type: 'button', className: 'kml-fold', 'data-kml': 'lourds-toggle', 'aria-expanded': String(lourdsOuverts), onClick: () => setLourdsOuverts(!lourdsOuverts) },
               h('span', { className: 'kml-chev' + (lourdsOuverts ? ' open' : ''), 'aria-hidden': 'true' }, '›'), m('kml.lourd.n', { n: lourds.length }))
             : null,
-          lourds.length > 0 && lourdsOuverts ? h('div', { className: 'kml-liste', 'data-kml': 'lourds' }, lourds.map((mod) => rangeeDe(mod, lourds.length === 1, 0))) : null,
+          lourds.length > 0 && lourdsOuverts ? h('div', { className: 'kbpv-cards kml-liste', 'data-kml': 'lourds' }, lourds.map((mod) => rangeeDe(mod, lourds.length === 1, 0))) : null,
           h('div', { className: 'kml-section' }, m('kml.section')),
           branchees.length === 0
             ? h('p', { className: 'kml-vide' }, m('kml.vide'))
@@ -1048,7 +1076,8 @@ window.__ModuleLoader__.load({
                 h('span', { className: 'kbm-tag', 'data-tone': 'warning', title: m('kml.relance') }, '⟳'),
                 writable === true
                   ? h('button', { className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', title: m('kml.retirer'), 'aria-label': m('kml.retirer.id', { id: mod.id }), onClick: () => debrancher(mod.id) }, Ic('trash', 13))
-                  : null))))
+                  : null))),
+          modOuvert !== undefined ? panneauDe(modOuvert) : null)
       }
 
             // Wire a model that is already pulled, from outside the panel: what the first-run wizard does when its

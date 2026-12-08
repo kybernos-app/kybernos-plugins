@@ -886,4 +886,13 @@ console.log('kybernos-call: the voice test says when it has no sentence of its o
   ok('the pair helper answers French for French, English for every other language (also checked by scripts/test-no-french-literals.mjs)')
 }
 
+{
+  // Mock-up v11 (2026-12-08): the call services' keys are the page's own provider cards, and a card opens the same panel on the right
+  assert.ok(source.includes("className: 'kbpv-card kbcl-kcard'") && source.includes("'data-kb': 'call-key-card'"))
+  assert.ok(source.includes("className: 'kbpv-layer', 'data-kb': 'call-key-panel'") && source.includes("className: 'kbpv-drawer', role: 'dialog'"))
+  assert.ok(source.includes("h(ProviderForm, { key: sel.id, provider: sel, calls: c, compact: true, mode: 'keys', inPanel: true })"))
+  assert.ok(!source.includes('kbcl-keys-grid'))
+  ok('Voice, Face and Phone line keys are provider cards like the others; Add or the card opens the same side panel with the key fields (mock-up v11)')
+}
+
 console.log('\nkybernos-call client: ' + pass + ' checks')
