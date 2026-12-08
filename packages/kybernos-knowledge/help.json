@@ -5,8 +5,8 @@
   },
   "steps": [
     {
-      "fr": "Ouvre Réglages › Base de connaissances, indique un dossier local et lance l’indexation.",
-      "en": "Open Settings › Knowledge Base, pick a local folder, and run indexing."
+      "fr": "Ouvre Documents › Dossiers indexés, indique un dossier local et lance l’indexation.",
+      "en": "Open Documents › Indexed folders, pick a local folder, and run indexing."
     },
     {
       "fr": "Demande ensuite à Kaby de répondre à partir de tes documents : il cite le fichier, la section et la page ou les lignes.",
@@ -18,9 +18,9 @@
     }
   ],
   "where": {
-    "fr": "Réglages › Base de connaissances",
-    "en": "Settings › Knowledge Base",
-    "page": true
+    "fr": "Documents › Dossiers indexés",
+    "en": "Documents › Indexed folders",
+    "page": false
   },
   "good": {
     "fr": "Tout reste sur cet ordinateur, sans serveur externe ni clé supplémentaire. Les fichiers secrets (.env, clés privées) sont ignorés automatiquement.",

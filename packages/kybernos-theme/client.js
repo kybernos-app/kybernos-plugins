@@ -1113,6 +1113,141 @@ window.__ModuleLoader__.load({
       // Only while « no theme » is on (`data-kbth-warm`, appliquerJetons); one point of specificity above DSH's own dark rule.
       const warmCss = () => 'html[data-kbth-warm] body[data-ds-dark-theme]{' + Object.entries(warmDark()).map(([n, v]) => n + ':' + v).join(';') + '}'
 
+      // ── page width: the chat's width handles, on every page of the menu ─────────────────────────────────────────
+      // DSH draws two handles (left and right of the transcript) that widen or narrow the chat about its centre; the pages of the
+      // menu (Automations, Apps, Skills, Agent Teams, Documents, Creations, a pinned app…) are the `main` slot of @local/kybernos
+      // and had none. Same look and same gesture (pointer captured, both edges move, a 2 px bar near the pointer, the wheel still
+      // scrolls the page), one remembered width for every page. No preference keeps today's full width. Off under 768 px.
+      // The handles live in a fixed layer of their own on <body>: nothing is added inside the shell's React tree.
+      const PW_KEY = 'kybernos.page.contentWidth'
+      const PW_MIN = 640
+      const PW_PAD = 28
+      const PW_PHONE = 768
+      const PW_SLOT = '[data-plugin="@local/kybernos"][data-slot="main"]'
+      /** The width a page shows for a column of `col` px and a stored preference (null: the full width). */
+      const pwResolve = (col, pref) => {
+        const max = Math.max(0, col - 2 * PW_PAD)
+        if (pref === null || !Number.isFinite(pref) || pref <= 0) return max
+        return Math.min(Math.max(pref, Math.min(PW_MIN, max)), max)
+      }
+      const pwRead = () => {
+        try { const v = Number(localStorage.getItem(PW_KEY)); return Number.isFinite(v) && v > 0 ? v : null } catch (e) { return null }
+      }
+      const pwCss = () => [
+        '@media (min-width:' + PW_PHONE + 'px){' + PW_SLOT + '>[data-kb-pw]{padding-left:max(' + PW_PAD + 'px,calc((100% - var(--kb-page-w))/2))!important;padding-right:max(' + PW_PAD + 'px,calc((100% - var(--kb-page-w))/2))!important}}',
+        '.kbpw-h{position:fixed;width:10px;cursor:col-resize;z-index:5;touch-action:none}',
+        '.kbpw-h::after{content:"";position:absolute;top:0;bottom:0;width:2px;border-radius:2px;opacity:0;pointer-events:none;',
+        'background:linear-gradient(to bottom,transparent calc(var(--kbpw-y,50%) - 36px),var(--dsw-alias-scrollbar-bg-l1,rgba(128,128,128,.5)) calc(var(--kbpw-y,50%) - 8px),var(--dsw-alias-scrollbar-bg-l1,rgba(128,128,128,.5)) calc(var(--kbpw-y,50%) + 8px),transparent calc(var(--kbpw-y,50%) + 36px))}',
+        '.kbpw-h[data-side="left"]::after{right:4px}.kbpw-h[data-side="right"]::after{left:4px}',
+        '.kbpw-h[data-dragging]::after{opacity:1}@media (hover:hover){.kbpw-h:hover::after{opacity:1}}',
+        '@media (max-width:' + (PW_PHONE - 1) + 'px){.kbpw-h{display:none}}',
+      ].join('')
+      /** Mounts the handles; returns the disposer. */
+      const pwMount = () => {
+        if (typeof document === 'undefined' || typeof window === 'undefined' || document.body === null || document.body === undefined || typeof document.body.append !== 'function') return () => {}
+        if (typeof ResizeObserver !== 'function' || typeof MutationObserver !== 'function') return () => {}
+        const offCss = styles.insert(pwCss())
+        const layer = document.createElement('div')
+        layer.setAttribute('data-kb', 'page-width')
+        document.body.append(layer)
+        let root = null
+        let drag = null
+        const handles = ['left', 'right'].map((side) => {
+          const el = document.createElement('div')
+          el.className = 'kbpw-h'
+          el.setAttribute('data-side', side)
+          el.setAttribute('data-width-handle', side)
+          el.setAttribute('aria-hidden', 'true')
+          el.style.display = 'none'
+          layer.append(el)
+          return el
+        })
+        const shown = (el) => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0 }
+        const findRoot = () => {
+          for (const slot of document.querySelectorAll(PW_SLOT)) {
+            for (const c of slot.children) if (c.tagName !== 'STYLE' && shown(c)) return c
+          }
+          return null
+        }
+        const paint = (width) => {
+          if (root === null) { handles.forEach((el) => { el.style.display = 'none' }); return }
+          const r = root.getBoundingClientRect()
+          if (window.innerWidth < PW_PHONE || r.width < PW_MIN + 2 * PW_PAD) { handles.forEach((el) => { el.style.display = 'none' }); root.style.removeProperty('--kb-page-w'); return }
+          const w = pwResolve(r.width, width)
+          root.setAttribute('data-kb-pw', '')
+          root.style.setProperty('--kb-page-w', w + 'px')
+          const edge = (r.width - w) / 2
+          // the handles span the whole column, even when the page is shorter than it (the slot box itself has no box)
+          let col = root.parentElement
+          while (col !== null && col !== document.body && col.getBoundingClientRect().height < 1) col = col.parentElement
+          const v = col !== null && col !== document.body ? col.getBoundingClientRect() : r
+          // in the gutter, 9 px off the content (the 28 px gutter of a full-width page keeps clear of the sidebar's own handle)
+          const x = { left: r.left + Math.max(PW_PAD, edge) - 19, right: r.right - Math.max(PW_PAD, edge) + 9 }
+          handles.forEach((el) => {
+            const side = el.getAttribute('data-side')
+            el.style.display = ''
+            el.style.top = v.top + 'px'
+            el.style.height = v.height + 'px'
+            el.style.left = x[side] + 'px'
+          })
+        }
+        const sync = () => {
+          const next = findRoot()
+          if (next !== root) {
+            if (root !== null) { root.removeAttribute('data-kb-pw'); root.style.removeProperty('--kb-page-w') }
+            root = next
+            if (root !== null) ro.observe(root)
+          }
+          if (drag === null) paint(pwRead())
+        }
+        const ro = new ResizeObserver(() => sync())
+        const mo = new MutationObserver(() => sync())
+        mo.observe(document.body, { childList: true, subtree: true })
+        window.addEventListener('resize', sync)
+        handles.forEach((el) => {
+          const side = el.getAttribute('data-side')
+          el.addEventListener('pointerdown', (ev) => {
+            if (ev.button !== 0 || root === null) return
+            ev.preventDefault()
+            el.setPointerCapture(ev.pointerId)
+            const col = root.getBoundingClientRect().width
+            drag = { x0: ev.clientX, w0: pwResolve(col, pwRead()), w: null, col }
+            el.setAttribute('data-dragging', '')
+          })
+          el.addEventListener('pointermove', (ev) => {
+            if (drag === null || !el.hasPointerCapture(ev.pointerId)) return
+            el.style.setProperty('--kbpw-y', (ev.clientY - el.getBoundingClientRect().top) + 'px')
+            const dx = ev.clientX - drag.x0
+            drag.w = pwResolve(drag.col, drag.w0 + 2 * (side === 'right' ? dx : -dx))
+            paint(drag.w)
+          })
+          const end = (commit) => (ev) => {
+            if (drag === null) return
+            const d = drag
+            drag = null
+            el.removeAttribute('data-dragging')
+            try { if (el.hasPointerCapture(ev.pointerId)) el.releasePointerCapture(ev.pointerId) } catch (e) { /* gone */ }
+            // a press with no travel keeps the stored width (a narrow window must not overwrite a wider choice)
+            if (commit && d.w !== null && ev.clientX !== d.x0) { try { localStorage.setItem(PW_KEY, String(Math.round(d.w))) } catch (e) { /* storage off */ } }
+            paint(pwRead())
+          }
+          el.addEventListener('pointerup', end(true))
+          el.addEventListener('pointercancel', end(false))
+          el.addEventListener('wheel', (ev) => { if (root !== null && !ev.ctrlKey) root.scrollBy({ top: ev.deltaY, left: ev.deltaX }) }, { passive: true })
+          // a double click gives the page its full width back
+          el.addEventListener('dblclick', () => { try { localStorage.removeItem(PW_KEY) } catch (e) { /* storage off */ } paint(null) })
+        })
+        const onStore = (ev) => { if (ev.key === PW_KEY) sync() }
+        window.addEventListener('storage', onStore)
+        sync()
+        return () => {
+          mo.disconnect(); ro.disconnect()
+          window.removeEventListener('resize', sync); window.removeEventListener('storage', onStore)
+          if (root !== null) { root.removeAttribute('data-kb-pw'); root.style.removeProperty('--kb-page-w') }
+          layer.remove(); offCss()
+        }
+      }
+
       const accentsPropres = (S) => (estNaturel(S) ? [] : ['light', 'dark'].filter((mode) => Boolean(S.acc) || Boolean(S.ov && S.ov[mode + ':brand'])))
 
       // ── Wallpaper: filters, fit (also used by the glass preview) ─────────────
@@ -7677,6 +7812,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         inject: ['slots', 'theme', 'locale'],
         // Read-only handles for test-client.mjs (same convention as kybernos-language).
         __test: {
+          PW_KEY, PW_MIN, pwResolve, pwCss, pwMount,
           makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY, figtreeCss,
           skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, TAB_W, TAB_H, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
           LD_PRESETS, LD_PACKS, LD_DEF, LD_SIZES, LD_KEY, ld, ldClean, ldRead, ldSet, ldHash, ldChoose, ldChooseWord, ldWordList, ldById, ldPackById, ldNode, ldDestroy, ldCleanSvg, ldImport,
@@ -7745,6 +7881,13 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => styles.insert(figtreeCss(figtreeBase())), 'kybernos-theme: Figtree faces')
           } catch (e) {
             try { console.error('[kybernos-theme] default font not declared', e) } catch (e2) { /* console indisponible */ }
+          }
+
+          // The chat's width handles on every page of the menu (pwMount).
+          try {
+            if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => pwMount(), 'kybernos-theme: page width handles')
+          } catch (e) {
+            try { console.error('[kybernos-theme] page width handles not mounted', e) } catch (e2) { /* console indisponible */ }
           }
 
           // The default dark scheme (see warmCss), declared before the state applies: the boot sheet goes as soon as `data-kbth-warm` is set.

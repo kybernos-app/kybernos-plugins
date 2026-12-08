@@ -398,9 +398,9 @@ console.log('the phone link, mounted apart from the layout')
   // Two sheets since 2026-11-27: this one and the Assistant display's chat (its own `kb-kaby` / `kbk-` names).
   const linkCss = full.styles.map((s) => s.textContent).find((t) => /\.kbmr-/.test(t))
   check('its styles are its own, under a prefix nobody else uses', linkCss !== undefined && !/\.kbmob-/.test(linkCss) && full.styles.filter((s) => !/kb-kaby-writing/.test(s.textContent)).length === 1)
-  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 6, full.effects) // 6 since 2026-12-07: the remote card seam Kybernos Connect reads
+  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 7, full.effects) // 7 since 2026-12-08: the « Allow this … ? » watch (6 since 2026-12-07: the remote card seam Kybernos Connect reads)
   const seam = globalThis.window !== undefined ? globalThis.window.__KB_REMOTE_UI__ : undefined
-  check('Kybernos Connect gets the same remote card through a seam (the Kaby app as a channel)', seam !== undefined && seam !== null && seam.version === 1 && typeof seam.Panel === 'function', typeof seam)
+  check('Kybernos Connect gets « Your devices » through a seam (this bundle\'s own cards)', seam !== undefined && seam !== null && seam.version === 2 && typeof seam.Devices === 'function', typeof seam)
   full.disposers.forEach((d) => { if (typeof d === 'function') d() })
   check('...and the seam leaves with the bundle', globalThis.window === undefined || globalThis.window.__KB_REMOTE_UI__ === undefined)
   check('the cleanups take the styles away', full.styles.every((s) => s.removed === true))

@@ -28,7 +28,7 @@
         // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
         { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'automations', 'commandes', 'commands', 'agent presets'] },
         { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'vault', 'coffre', 'web search'] },
-        { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'atlas'] },
+        { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'learned skills', 'atlas'] },
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'audio & video calls', 'appels audio et vidéo'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
         // Servers sit under System (2026-12-07): Devices & cloud keeps only DSH's remote connection and the widget, and its header is not drawn when neither is there.
@@ -89,7 +89,6 @@
         'language': '<path d="m5 8 6 6" ' + trait + '/>' + '<path d="m4 14 6-6 2-3" ' + trait + '/>' + '<path d="M2 5h12" ' + trait + '/>' + '<path d="M7 2h1" ' + trait + '/>' + '<path d="m22 22-5-10-5 10" ' + trait + '/>' + '<path d="M14 18h6" ' + trait + '/>',
         'learned skills': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" ' + trait + '/><path d="M22 10v6" ' + trait + '/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" ' + trait + '/>',
         'memory & lessons': '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" ' + trait + '/><path d="M9 18h6" ' + trait + '/><path d="M10 22h4" ' + trait + '/>',
-        'knowledge base': '<path d="M2 5.5c3-1 6.5-1 10 1.5 3.5-2.5 7-2.5 10-1.5V19c-3-1-6.5-1-10 1-3.5-2-7-2-10-1z" ' + trait + '/><path d="M12 7v13" ' + trait + '/>',
         'ollama local models': '<path d="M12 2 2 7l10 5 10-5-10-5z" ' + trait + '/><path d="M2 12l10 5 10-5" ' + trait + '/>',
         'plugins kybernos': '<rect x="3" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="14" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="3" y="14" width="7" height="7" rx="1" ' + trait + '/>',
         'kybernos plugins': '<rect x="3" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="14" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="3" y="14" width="7" height="7" rx="1" ' + trait + '/>',
@@ -351,9 +350,9 @@ html[dir="rtl"] [class*="navList"] [data-kb="settings-group"][aria-expanded="tru
 html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold-cell]:not([data-kb-shown]){display:none}
 /* The pages of a group are drawn one step in under it. */
 [class*="navList"][data-kb-settings] [data-kb-sub]{padding-inline-start:30px}
-/* Pages merged into another one keep their cell (it is how the other page opens them) but leave the menu: DSH's « Remote connection » opens from Remote control
-   (owner, 2026-12-06). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
-[class*="navList"] [data-kb-t="remote connection"]:not(#kb-merged-page){display:none!important}
+/* Pages merged into another one keep their cell but leave the menu: DSH's « Remote connection » and « Remote control » are « Your devices » in Kybernos Connect
+   (owner, 2026-12-08). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
+[class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"]):not(#kb-merged-page){display:none!important}
 `), 'kybers: settings menu group styles')
 
     // (The French→English DOM rewriter of the Theme, Language and Commands pages lived here. Those bundles write their own English and French now: removed.)

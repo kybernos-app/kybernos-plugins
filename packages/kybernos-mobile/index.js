@@ -182,6 +182,8 @@ export function serveNotices (req, res, dir = process.env.KB_RUNTIME) {
 export const REMOTE_PREFIX = '/kybernos-mobile/remote/'
 export const REMOTE_ROUTES = Object.freeze({
   status: 'GET', enable: 'POST', pair: 'POST', 'pair/approve': 'POST', 'pair/deny': 'POST', 'pair/cancel': 'POST', 'devices/revoke': 'POST', 'devices/revoke-all': 'POST',
+  // The QR code of DSH's one-time sign-in address for another browser (Kybernos Connect › Your devices): drawn here, so the address never leaves this computer.
+  qr: 'POST',
 })
 export const TUNNEL_HEADER = 'x-kybernos-tunnel'
 
