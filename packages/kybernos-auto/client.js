@@ -619,10 +619,10 @@ window.__ModuleLoader__.load({
       const lire = () => fetch('/kybernos-auto/routing').then((r) => r.json()).then((j) => { if (j && j.ok === true) { setInfo(j); setEchec(false) } else setEchec(true) }).catch(() => setEchec(true))
       React.useEffect(() => { lire() }, [])
       // Right after a start the host may not know its models yet: an empty list of decision models is read once more.
-      const relu = React.useRef(false)
+      const [relu, setRelu] = React.useState(false)
       React.useEffect(() => {
-        if (info === null || relu.current || (Array.isArray(info.decideurs) && info.decideurs.length > 0)) return undefined
-        relu.current = true
+        if (info === null || relu || (Array.isArray(info.decideurs) && info.decideurs.length > 0)) return undefined
+        setRelu(true)
         const t = setTimeout(lire, 3000)
         return () => clearTimeout(t)
       }, [info])
