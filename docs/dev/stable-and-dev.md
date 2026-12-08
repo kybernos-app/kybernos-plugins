@@ -60,6 +60,15 @@ Starting DSH depends on the machine (a login item, a terminal, keys held in the 
 guess. It runs `~/.kybernos-stable/restart` when that file is executable. Without it, `promote` puts the version in
 place and asks you to restart, and nothing is checked.
 
+On macOS, `scripts/stable-restart-dsh.py` is the program to use (copy it beside `restart`, which runs
+`python3 -I "$(dirname "$0")/restart-dsh.py" --apply`). A `dsh web` started on its own is restarted with the same binary,
+arguments, environment and logs. A `dsh web` started by the Kybernos app (its parent is a `.app`) is restarted by
+quitting the app and opening it again (2026-12-08: before that, every « Update and restart » of an app-started copy failed
+and went back). Without `--apply` it only says what it would do.
+
+The page's « Update and restart » never cuts a running chat on its own: it names them and offers « Stop these chats and
+update », which sends `force` (the promote then runs with `--force`; the chats stop where they are, their history stays).
+
 ## The development install
 
 ```bash

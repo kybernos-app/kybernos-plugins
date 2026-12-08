@@ -1098,12 +1098,27 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         if (visible === true) b.removeAttribute('hidden'); else b.setAttribute('hidden', '')
       }
       const rendre = () => { btn.disabled = false; btn.textContent = libelle; barre(false) }
+      // Chats are running: the person may choose to stop them and update anyway (they end where they are, their history stays).
+      const ancienForcer = statut.parentNode ? statut.parentNode.querySelector('[data-kb="update-force"]') : null
+      if (ancienForcer) ancienForcer.remove()
+      const proposerForcer = () => {
+        if (!statut.parentNode || typeof document === 'undefined') return
+        const f = document.createElement('button')
+        f.type = 'button'
+        f.className = btn.className
+        f.setAttribute('data-kb', 'update-force')
+        f.style.marginTop = '8px'
+        f.textContent = kt('Arrêter ces conversations et mettre à jour', 'Stop these chats and update')
+        f.title = kt('Elles s’arrêtent là où elles en sont ; leur historique est gardé.', 'They stop where they are; their history is kept.')
+        f.addEventListener('click', () => { f.remove(); void updPromuRun(btn, statut, fin, Object.assign({}, d || {}, { force: true })) })
+        statut.parentNode.insertBefore(f, statut.nextSibling)
+      }
       btn.disabled = true
       btn.textContent = kt('Mise à jour…', 'Updating…')
       statut.textContent = kt('Démarrage…', 'Starting…')
       let r = null
       try {
-        const x = await dep.appel('/kybernos-maintenance/stable', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ confirm: true }) })
+        const x = await dep.appel('/kybernos-maintenance/stable', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(d && d.force === true ? { confirm: true, force: true } : { confirm: true }) })
         r = await x.json().catch(() => null)
       } catch (e) { r = null }
       if (r === null || typeof r !== 'object' || r.ok !== true) {
@@ -1111,6 +1126,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         statut.textContent = motPromu('refus', objet && typeof r.error === 'string' ? r.error : '', objet ? r.chats : undefined, objet ? r.count : undefined)
         statut.setAttribute('data-tone', 'warn')
         rendre()
+        if (objet && (r.error === 'busy' || r.error === 'busy-unknown')) proposerForcer()
         return false
       }
       barre(true)
@@ -1140,6 +1156,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
         statut.textContent = motPromu(run.why === 'busy' ? 'occupe' : 'echec')
         if (run.why === 'busy') statut.setAttribute('data-tone', 'warn')
         rendre()
+        if (run.why === 'busy') proposerForcer()
         return false
       }
     }

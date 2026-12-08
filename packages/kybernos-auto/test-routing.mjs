@@ -9,7 +9,7 @@ import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lecture
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
 import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
-import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
+import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 
 let failed = 0
@@ -18,6 +18,8 @@ const check = (name, ok, detail) => {
   if (ok) passed += 1; else failed += 1
   console.log((ok ? '  ✓ ' : '  ✗ ') + name + (ok || detail === undefined ? '' : '  — ' + JSON.stringify(detail).slice(0, 300)))
 }
+
+const sansAgentSur = ({ agentSur, ...r }) => r
 
 const M = (cle, prix, scores, extra = {}) => ({ cle, route: cle.split('/')[0], id: cle.split('/').slice(1).join('/'), nom: cle.split('/').pop(), fournisseur: cle.split('/')[0], prix, scores, media: null, unite: 'M', ...extra })
 const POOL = [
@@ -33,10 +35,10 @@ const POOL = [
 
 console.log('reading a request')
 {
-  check('a balance sheet with ratios is finance, expert', JSON.stringify(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')) === '{"field":"finance","level":"expert","style":"thinking"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
-  check('a logo draft is image, draft', JSON.stringify(lireParRegles('Brouillon de logo pour une boulangerie')) === '{"field":"image","level":"draft","style":"agent"}')
+  check('a balance sheet with ratios is finance, expert', JSON.stringify(sansAgentSur(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))) === '{"field":"finance","level":"expert","style":"thinking"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
+  check('a logo draft is image, draft', JSON.stringify(sansAgentSur(lireParRegles('Brouillon de logo pour une boulangerie'))) === '{"field":"image","level":"draft","style":"agent"}')
   check('a bug is coding', lireParRegles('Corrige ce bug dans mon projet').field === 'coding')
-  check('a short question is generic, draft', JSON.stringify(lireParRegles('Quelle heure est-il à Tokyo ?')) === '{"field":"generic","level":"draft","style":"direct"}')
+  check('a short question is generic, draft', JSON.stringify(sansAgentSur(lireParRegles('Quelle heure est-il à Tokyo ?'))) === '{"field":"generic","level":"draft","style":"direct"}')
   check('an ID card is private data', donneesPrivees('Vérifie cette carte d’identité') !== null)
   check('an IBAN is private data', donneesPrivees('mon iban FR76 3000 6000 0112 3456 7890 189') !== null)
   check('a name of the private list is private data', donneesPrivees('le dossier de Martin Dupont', ['Martin Dupont']) === 'liste')
@@ -83,7 +85,7 @@ console.log('the pick')
 console.log('scores by field')
 {
   const snap = {
-    aa: { 'claude sonnet 5 5': { name: 'Claude Sonnet 5.5', suffix: 'Default', intelligenceIndex: 70, evals: { 'harvey-lab-aa': 0.8, 'terminalbench-4-x': 0.5, 'livecodebench': 0.7 } } },
+    aa: { 'claude sonnet 5 5': { name: 'Claude Sonnet 5.5', suffix: 'Default', price1mInputTokens: 3, price1mOutputTokens: 15, cacheHitPrice: 0.3, intelligenceIndex: 70, evals: { 'harvey-lab-aa': 0.8, 'terminalbench-4-x': 0.5, 'livecodebench': 0.7 } } },
     benchlm: {},
     image: { 'muse image 1 0': { name: 'Muse Image 1.0', elo: 1200 }, 'other': { name: 'Other', elo: 1100 } }
   }
@@ -96,6 +98,11 @@ console.log('scores by field')
   const sonnet = cat.find((m) => m.cle === 'kybernos/claude-sonnet-5.5')
   check('a Kybernos Cloud price is blended (3 input + 1 output) / 4', sonnet !== undefined && sonnet.prix === 6, sonnet && sonnet.prix)
   check('a local model costs nothing', cat.find((m) => m.cle === 'ollama-local/qwen3').prix === 0)
+  check('the full price: Kybernos Cloud input and output, its cache at the share Artificial Analysis gives (estimated)', sonnet.tarif.in === 3 && sonnet.tarif.out === 15 && sonnet.tarif.cache === 0.3 && sonnet.tarif.cacheEstime === true && sonnet.tarif.source === 'kybernos', sonnet.tarif)
+  const cat3 = catalogue({ cles: ['kybernos/claude-sonnet-5.5'], connus: [], snap, nuage: { models: { prices: { 'claude-sonnet-5.5': ['3', '15', '0.25'] } } } })
+  check('a cache price the server sends is taken as is', cat3[0].tarif.cache === 0.25 && cat3[0].tarif.cacheEstime === false)
+  const cat4 = catalogue({ cles: ['other/claude-sonnet-5.5'], connus: [], snap, nuage: null })
+  check('off Kybernos Cloud, the full price of Artificial Analysis', cat4[0].tarif.source === 'aa' && cat4[0].tarif.in === 3 && cat4[0].tarif.cache === 0.3)
   check('the creation models of Kybernos Cloud join the pool', cat.some((m) => m.media === 'image' && m.prix === 0.04))
   const dec = decideursNuage([{ ...M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 }), nom: 'Claude Haiku 5.5' }, M('kybernos/claude-fable-5.2', 15, { generic: 95 }), M('kybernos/qwen-coder-flash', 0.2, { generic: 60 }), M('other/gemini-flash', 0.1, { generic: 80 })])
   const dec2 = decideursNuage([M('kybernos/deepseek-flash', 0.1, { generic: 90 }), M('kybernos/claude-haiku-4.5', 0.8, { generic: 60 }), M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 })])
@@ -337,6 +344,14 @@ console.log('a typed list of the old Auto mode')
   const pool3 = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier, llm })
   check('nothing of the list reachable: Auto works among the connected models', (await pool3.lire()).length === connus.length)
   check('and the page is told the list no longer answers', pool3.portee().reachable === 0)
+  let pret = false
+  let maintenant = 1000
+  const llmLent = () => ({ resolveModelInfo: async () => { if (!pret) throw new Error('no adapter registered yet'); return {} } })
+  writeFileSync(reglagesFichier, JSON.stringify({}))
+  const pool4 = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier, llm: llmLent, horloge: () => maintenant })
+  const avant = (await pool4.lire()).length
+  pret = true; maintenant += 6000
+  check('just after a start (engine not ready) the pool fills again within seconds, not a minute', avant === 0 && (await pool4.lire()).length === connus.length)
   rmSync(home, { recursive: true, force: true })
 }
 
@@ -468,6 +483,15 @@ console.log('How to answer: direct, thinking or agent (Miled, 2026-12-08: « bon
 {
   check('the effort of a style among what the model offers', effortDuStyle('direct', ['off', 'low', 'medium', 'high']) === 'off' && effortDuStyle('direct', ['low', 'high']) === 'low' && effortDuStyle('thinking', ['low', 'medium', 'high']) === 'high' && effortDuStyle('thinking', ['low', 'medium']) === 'medium' && effortDuStyle('agent', ['off', 'high']) === undefined && effortDuStyle('direct', []) === undefined)
   check('acting needs the tools: a decision model saying « direct » for a mail keeps agent', lectureSure({ style: 'direct' }, { field: 'generic', level: 'draft', style: 'agent' }).style === 'agent' && lectureSure({ style: 'thinking' }, { field: 'generic', level: 'normal', style: 'agent' }).style === 'thinking')
+  const long = 'Corrige les fautes de ce texte. ' + 'Il etait une fois un village au bord de la mer, ou les gens vivaient en paix. '.repeat(4) + 'Notre page de contact et le site sont en ligne, envoyez un mail a l equipe. '.repeat(4) + 'Et la vie continuait tranquillement dans le village. '.repeat(5)
+  const rl = lireParRegles(long)
+  check('AR-04: a long pasted text with « page », « mail » inside is not an action of its own', rl.agentSur === false, rl)
+  check('AR-04: the decision model\'s « direct » wins over the rules\' default agent', lectureSure({ style: 'direct' }, rl).style === 'direct')
+  const appel = lireParRegles('bonjour, appelle tous mes contacts')
+  check('AR-05: a greeting followed by an order (call my contacts) is agent, and sure', appel.style === 'agent' && appel.agentSur === true, appel)
+  check('AR-05: a decision model saying « direct » for it keeps agent', lectureSure({ style: 'direct' }, appel).style === 'agent')
+  check('a plain greeting is still direct', lireParRegles('bonjour ça va ?').style === 'direct')
+  check('private data keeps agent sure', lireDemande('quel est mon IBAN', { prives: [] }).agentSur !== undefined)
   const efforts = { 'kybernos/haiku': ['off', 'low', 'high'] }
   const llm = { resolveModelInfo: async (p, m) => ({ provider: p, id: m, name: m, reasoning: { efforts: (efforts[p + '/' + m] || ['off', 'low', 'high']).map((id) => ({ id, name: id })) } }) }
   const w = routing({ reg: { routingDecider: 'rules' }, llm })
@@ -500,9 +524,49 @@ console.log('A route the engine cannot reach is never switched to (Miled, 2026-1
   check('the unreachable pick is skipped for the next model of the chain', chain0.length > 1 && w.decisions.nr1.pick === chain0[1] && seen.every((x) => x.provider + '/' + x.model !== dead) && w.decisions.nr1.chain.indexOf(dead) === -1, [dead, w.decisions.nr1.pick, chain0])
 }
 
+console.log('Local only with no local model: nothing reaches a model, the chat says why (recette AR-12)')
+{
+  const w = routing({ reg: { routingMode: 'local' } })
+  w.decisions = { s9: { routed: true, pick: null, raison: 'local-aucun' }, s8: { routed: true, pick: 'kybernos/haiku', raison: 'normal' }, s7: { routed: true, pick: null, raison: 'prive-aucun' } }
+  let appels = 0
+  const next = () => { appels += 1; return (async function * () { yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  const lire = async (it) => { const out = []; for await (const c of it) out.push(c); return out }
+  const bloque = await lire(w.chat.onLlmStream({ sessionId: 's9', tools: [{ name: 'x' }] }, next))
+  check('a chat in Local only with no local model never calls the model', appels === 0)
+  const texte = bloque.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')
+  check('it answers one plain line that says nothing was sent and what to do', /Local seulement/.test(texte) && /nothing was sent to the cloud/.test(texte) && bloque.some((c) => c.type === 'finish' && c.reason.kind === 'stop'), texte)
+  await lire(w.chat.onLlmStream({ sessionId: 's8', tools: [{ name: 'x' }] }, next))
+  check('a routed chat with a pick goes to its model', appels === 1)
+  await lire(w.chat.onLlmStream({ sessionId: 's9' }, next))
+  check('a side request with no tools (the title) goes on', appels === 2)
+  const prive = await lire(w.chat.onLlmStream({ sessionId: 's7', tools: [{ name: 'x' }] }, next))
+  check('private data with no local or ZDR model: nothing sent either', appels === 2 && /données privées/.test(prive.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')))
+  w.reg = { routingMode: 'best' }
+  await lire(w.chat.onLlmStream({ sessionId: 's9', tools: [{ name: 'x' }] }, next))
+  check('back on « Best answer », the chat answers again', appels === 3)
+}
+
+console.log('The size of a question, measured on this computer (Miled, 2026-12-08)')
+{
+  const dir = mkdtempSync(join(tmpdir(), 'kb-req-'))
+  const f = join(dir, 'routing-requests.json')
+  check('no request yet: a typical first message (60k sent, 300 received)', JSON.stringify(vueRequete({})) === JSON.stringify({ input: 60000, cached: 0, output: 300, n: 0 }))
+  for (let i = 0; i < 45; i++) noterRequete(f, 1000 * (i + 1), 500 * i, 10 * i)
+  noterRequete(f, 0, 0, 0)
+  const v = vueRequete(JSON.parse(readFileSync(f, 'utf8')))
+  check('the median of the last 40 requests, an empty one ignored', v.n === 40 && v.input === 26000 && v.cached === 12500 && v.output === 250, v)
+  rmSync(dir, { recursive: true, force: true })
+}
+
 console.log('The routing triangle: Better, Cheaper, Faster (Miled, 2026-12-08)')
 {
-  const pool = [M('k/cheap-slow', 0.05, { generic: 80 }, { vitesse: 20 }), M('k/mid-fast', 0.3, { generic: 80 }, { vitesse: 300 }), M('k/dear-mid', 2, { generic: 80 }, { vitesse: 120 })]
+  const tortue = [M('k/tortue', 0.02, { generic: 80 }, { vitesse: 30 }), M('k/lievre', 0.1, { generic: 80 }, { vitesse: 200 })]
+  check('a model slower than 50 tokens a second is not the cheap pick (Gemma 4 31B at 30 t/s, 2026-12-08)', decider({ field: 'generic', level: 'draft', style: 'direct' }, tortue).pick.m.cle === 'k/lievre')
+  check('alone above the bar, a slow model still answers', decider({ field: 'generic', level: 'draft' }, [tortue[0]]).pick.m.cle === 'k/tortue')
+  const snap0 = { at: '2026-12-08', aa: { 'g-31b': { slug: 'g-31b', name: 'G 31B', gpqa: 0.8, price1mInputTokens: 0, price1mOutputTokens: 0, medianOutputTokensPerSecond: 30 } } }
+  const c0 = catalogue({ cles: ['deepinfra/g-31b'], connus: [{ cle: 'deepinfra/g-31b', route: 'deepinfra', id: 'g-31b', nom: 'G 31B', connecte: true }], snap: snap0, nuage: null })
+  check('0 and 0 at Artificial Analysis is an unknown price, not free', c0.length === 1 && c0[0].prix === null && c0[0].tarif === null, c0[0] && { prix: c0[0].prix, tarif: c0[0].tarif })
+  const pool = [M('k/cheap-slow', 0.05, { generic: 80 }, { vitesse: 60 }), M('k/mid-fast', 0.3, { generic: 80 }, { vitesse: 300 }), M('k/dear-mid', 2, { generic: 80 }, { vitesse: 120 })]
   check('no Faster weight: the cheapest above the bar', decider({ field: 'generic', level: 'normal' }, pool).pick.m.cle === 'k/cheap-slow')
   check('mostly Faster: the fastest above the bar', decider({ field: 'generic', level: 'normal' }, pool, { vite: 0.8 }).pick.m.cle === 'k/mid-fast')
   check('a third Faster: price still counts', decider({ field: 'generic', level: 'normal' }, pool, { vite: 0.3 }).pick.m.cle === 'k/cheap-slow')

@@ -250,7 +250,7 @@ export function createChatRouting (io) {
     const regles = lireDemande(texte, { prives: reg.privateList })
     const base = { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible, prive: regles.prive }
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
-    const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, ms: null, answer: null, raw: null }
+    const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, request: null, ms: null, answer: null, raw: null }
     if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
     if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
@@ -262,6 +262,7 @@ export function createChatRouting (io) {
       const installes = typeof io.modelesOllama === 'function' ? await io.modelesOllama() : null
       const local = Array.isArray(installes) && installes.length > 0 && installes.indexOf(reg.localModel) < 0 ? installes[0] : reg.localModel
       trace.model = 'local:' + local
+      trace.request = { prompt: promptDecision(texte) }
       brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(local, promptDecision(texte), delai)
       if (brut !== null) via = 'local:' + local
     } else {
@@ -270,6 +271,8 @@ export function createChatRouting (io) {
       const dec = reg.deciderModel !== '' ? decisions.find((x) => x.cle === reg.deciderModel) : decisions[0]
       if (dec !== undefined) {
         trace.model = 'decision:' + dec.cle
+        // What the decision model is sent, shown under « Details »: the request and the questions it answers, never a model name to push.
+        trace.request = { model: dec.id, input: String(texte).slice(0, 4000), questions: questionsDecision() }
         const corps = await demanderDecision(io.demanderDecision, dec.id, texte, delai)
         trace.ms = Math.max(0, now() - t0)
         const o = corps === null ? null : lectureDecision(corps)
@@ -282,6 +285,7 @@ export function createChatRouting (io) {
       const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(tous)[0] || {}).cle || '')
       if (choix !== '') {
         trace.model = 'cloud:' + choix
+        trace.request = { prompt: promptDecision(texte) }
         brut = await demanderTexte(io.llm(), choix, promptDecision(texte), delai)
         if (brut !== null) via = 'cloud:' + choix
       }
@@ -481,11 +485,53 @@ export function createChatRouting (io) {
       if (u === null || typeof u !== 'object' || agent === null || agent === undefined) return
       const c = typeof agent.model === 'object' && agent.model !== null && typeof agent.model.current === 'function' ? agent.model.current() : null
       if (c === null || c === undefined) return
-      if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0)
+      if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0, Number(u.outputTokens) || 0)
     } catch (e) { /* never breaks the chat */ }
   }
 
-  return { decide, onPreStep, onRequestError, onStream, reglages }
+  /** The words a chat gets instead of a model's answer when nothing may answer it (recette AR-12, 2026-12-08). */
+  const MOTS_BLOQUE = {
+    'prive-aucun': {
+      fr: 'Ce message contient des données privées, et aucun modèle de cet ordinateur ni aucun fournisseur sans conservation (ZDR) ne peut le traiter : rien n’a été envoyé. Installe un modèle local (Ollama) ou déclare un fournisseur ZDR dans Routage IA.',
+      en: 'This message holds private data, and no model on this computer nor any zero-retention (ZDR) provider can take it: nothing was sent. Install a local model (Ollama) or declare a ZDR provider in AI Routing.',
+    },
+    'local-aucun': {
+      fr: 'Mode « Local seulement » : aucun modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé au cloud. Installe un modèle local (Ollama) ou repasse Routage IA sur « Meilleure réponse ».',
+      en: '“Local only” mode: no model on this computer can answer, and nothing was sent to the cloud. Install a local model (Ollama) or set AI Routing back to “Best answer”.',
+    },
+  }
+  const motBloque = (raison) => { const m = MOTS_BLOQUE[raison === 'prive-aucun' ? 'prive-aucun' : 'local-aucun']; return m.fr + '\n\n' + m.en }
+  /** Why this chat must not reach any model, or null: Local only with no local model, or private data with no local or ZDR model. */
+  const bloque = (id) => {
+    if (typeof id !== 'string' || id === '') return null
+    let rec
+    try { rec = io.decisions()[id] } catch (e) { return null }
+    if (rec === undefined || rec === null || rec.routed !== true || rec.pick !== null) return null
+    if (rec.raison === 'local-aucun' && reglages().mode === 'local') return rec.raison
+    if (rec.raison === 'prive-aucun') return rec.raison
+    return null
+  }
+  /** `llm/stream`: a chat that nothing may answer gets one plain line instead of a model call, so it never falls silently on the cloud
+   *  model it was opened with (recette AR-12: « Local only » with no local model answered from Kybernos Cloud, and said nothing).
+   *  Only the chat's own turns (they carry tools); a title or another side request goes on. */
+  function onLlmStream (options, next) {
+    try {
+      const id = options !== null && typeof options === 'object' ? options.sessionId : undefined
+      const raison = Array.isArray(options && options.tools) && options.tools.length > 0 ? bloque(id) : null
+      if (raison === null) return next()
+      const text = motBloque(raison)
+      log('routing: ' + id + ' → no model may answer (' + raison + '), nothing sent')
+      return (async function * () {
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'text-delta', index: 0, text }
+        yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+        yield { type: 'usage', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      })()
+    } catch (e) { return next() }
+  }
+
+  return { decide, onPreStep, onRequestError, onStream, onLlmStream, reglages }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

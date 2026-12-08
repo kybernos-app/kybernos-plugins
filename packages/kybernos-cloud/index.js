@@ -1499,7 +1499,9 @@ export const chatPrices = (chat) => {
     if (p === null) continue
     const read = String(p.input_usd_per_million)
     const written = String(p.output_usd_per_million)
-    if (PRICE_RE.test(read) && PRICE_RE.test(written)) out[e.id] = [read, written]
+    // The price of input read from the provider's cache, when the server sends it (third value; AI Routing shows it).
+    const cached = p.cache_read_usd_per_million === undefined || p.cache_read_usd_per_million === null ? null : String(p.cache_read_usd_per_million)
+    if (PRICE_RE.test(read) && PRICE_RE.test(written)) out[e.id] = cached !== null && PRICE_RE.test(cached) ? [read, written, cached] : [read, written]
   }
   return out
 }

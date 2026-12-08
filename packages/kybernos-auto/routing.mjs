@@ -70,15 +70,22 @@ export const lireParRegles = (texte) => {
   if (DRAFT.test(t)) level = 'draft'
   else if (EXPERT.test(t)) level = 'expert'
   else if (field === 'generic' && t.length < 60) level = 'draft'
-  return { field, level, style: styleParRegles(t, field, level) }
+  const style = styleParRegles(t, field, level)
+  // `agentSur`: the rules SAW an action (a file, a call, code…), not their default « agent » for whatever is left (recette AR-04).
+  return { field, level, style, agentSur: style === 'agent' && actionVue(t, field) }
 }
 
 const SALUT = /^(bonjour|bonsoir|salut|coucou|hello|hi|hey|merci|thanks|thank you|ok|d'accord|ca va|cava|comment ca va|how are you)\b/
-const ACTION = /\b(fichiers?|files?|dossiers?|folders?|cree|creer|create|ecris dans|write to|envoie|envoyer|send|ouvre|open|lance|run|execute|installe|install|cherche sur|search|telecharge|download|planifie|schedule|rappelle|remind|code|bug|script|deploie|deploy|commit|mail|e-mail|calendrier|calendar|site|page|app)\b/
+const ACTION = /\b(fichiers?|files?|dossiers?|folders?|cree|creer|create|ecris dans|write to|envoie|envoyer|send|ouvre|open|lance|run|execute|installe|install|cherche sur|search|telecharge|download|planifie|schedule|rappelle|remind|code|bug|script|deploie|deploy|commit|mail|e-mail|calendrier|calendar|site|page|app|appelle|appeler|appelez|telephone|call|phone|sms|whatsapp|telegram|contacts?|messages? a)\b/
+/** Where the rules look for an action: the whole of a short request, only its two ends in a long one (a pasted text is read, not obeyed:
+ *  its own words « page », « site » or « mail » are no order; recette AR-04, 2026-12-08). */
+const zoneAction = (t) => (t.length <= 600 ? t : t.slice(0, 240) + ' \n ' + t.slice(-240))
+const actionVue = (t, field) => ACTION.test(zoneAction(t)) || field === 'coding' || field === 'image' || field === 'video'
 /** The rules' guess of how to answer: a greeting or a short plain question → direct; expert work → thinking; else agent (the tools, as before). */
 export const styleParRegles = (t, field, level) => {
-  if (ACTION.test(t) || field === 'coding' || field === 'image' || field === 'video') return 'agent'
-  if (SALUT.test(t) || (field === 'generic' && level === 'draft')) return 'direct'
+  if (actionVue(t, field)) return 'agent'
+  // A greeting is small talk only when nothing follows it (« bonjour, appelle tous mes contacts » is an order: recette AR-05).
+  if ((SALUT.test(t) && t.length <= 40) || (field === 'generic' && level === 'draft')) return 'direct'
   if (level === 'expert') return 'thinking'
   return 'agent'
 }
@@ -88,7 +95,7 @@ export const lireDemande = (texte, { prives = [] } = {}) => {
   const r = lireParRegles(texte)
   const p = donneesPrivees(texte, prives)
   // A document with private data in it is work on that document, never small talk.
-  return { field: r.field, level: r.level, style: p !== null && r.style === 'direct' ? 'agent' : r.style, sensible: p !== null, prive: p }
+  return { field: r.field, level: r.level, style: p !== null && r.style === 'direct' ? 'agent' : r.style, agentSur: r.agentSur === true || p !== null, sensible: p !== null, prive: p }
 }
 
 /** What a decision model answered, made safe: an unknown field or level is replaced by the rules' one. */
@@ -98,9 +105,10 @@ export const lectureSure = (brut, regles) => {
   let level = LEVELS.indexOf(o.level) >= 0 ? o.level : regles.level
   // A short, plain question the rules read as a draft stays one unless the model says it is expert work (a small model reads « normal » by habit).
   if (regles.level === 'draft' && level === 'normal') level = 'draft'
-  // Acting needs the tools: the rules' « agent » (a file, a mail, code…) is never turned into a plain reply.
+  // Acting needs the tools: an action the rules SAW (a file, a call, code…) is never turned into a plain reply. Their default « agent » is only
+  // a default: the decision model's « direct » wins over it (recette AR-04: « correct the mistakes » in a long text went to an agent).
   let style = STYLES.indexOf(o.style) >= 0 ? o.style : (regles.style || 'agent')
-  if (regles.style === 'agent' && style === 'direct') style = 'agent'
+  if (regles.style === 'agent' && style === 'direct' && regles.agentSur !== false) style = 'agent'
   return { field, level, style }
 }
 
@@ -151,6 +159,8 @@ export const jsonDansTexte = (texte) => {
 // ── The pick ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 const media = (f) => (f === 'image' || f === 'video' ? f : null)
 /** A price that is not known sorts after every known one (never taken for free). */
+/** Tokens a second under which a model is « slow » (about the median at Artificial Analysis is 60). */
+export const LENT = 50
 const prixTri = (m) => (typeof m.prix === 'number' && Number.isFinite(m.prix) ? m.prix : Number.POSITIVE_INFINITY)
 
 /**
@@ -188,7 +198,10 @@ export const decider = (sig, modeles, opts = {}) => {
   // With a « Faster » weight (the routing triangle), price and speed share the choice by rank: the cheaper and the faster, the better;
   // a model with no speed measured counts as the middle one.
   const vite = Number.isFinite(opts.vite) ? Math.max(0, Math.min(1, opts.vite)) : 0
-  let parPrix = (a, b) => prixTri(a.m) - prixTri(b.m) || a.sc - b.sc
+  // A model measured slower than LENT tokens a second comes after every other one, whatever the corner: cheap must not mean a long wait
+  // (Miled, 2026-12-08: Gemma 4 31B at 30 tokens a second for a « bonjour »). With nothing else above the bar it still answers.
+  const lent = (x) => Number.isFinite(x.m.vitesse) && x.m.vitesse > 0 && x.m.vitesse < LENT
+  let parPrix = (a, b) => (lent(a) ? 1 : 0) - (lent(b) ? 1 : 0) || prixTri(a.m) - prixTri(b.m) || a.sc - b.sc
   if (vite > 0 && ok.length > 1) {
     const rangDe = (cmp) => { const r = new Map(); ok.slice().sort(cmp).forEach((x, i) => r.set(x, ok.length > 1 ? i / (ok.length - 1) : 0)); return r }
     const rp = rangDe(parPrix)
@@ -197,7 +210,7 @@ export const decider = (sig, modeles, opts = {}) => {
     mesures.slice().sort((a, b) => b.m.vitesse - a.m.vitesse).forEach((x, i) => rv.set(x, mesures.length > 1 ? i / (mesures.length - 1) : 0))
     const cout = (x) => (1 - vite) * rp.get(x) + vite * (rv.has(x) ? rv.get(x) : 0.5)
     const avant = parPrix
-    parPrix = (a, b) => cout(a) - cout(b) || avant(a, b)
+    parPrix = (a, b) => (lent(a) ? 1 : 0) - (lent(b) ? 1 : 0) || cout(a) - cout(b) || avant(a, b)
   }
   const epingle = opts.epingles !== null && typeof opts.epingles === 'object' ? opts.epingles[f + '/' + level] : undefined
   const pin = typeof epingle === 'string' ? list.find((x) => x.m.cle === epingle) : undefined
@@ -211,7 +224,7 @@ export const decider = (sig, modeles, opts = {}) => {
 
 /** The decision as the page and the files carry it (no model object, only what is shown). */
 export const vueDecision = (sig, r) => {
-  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, auDessus: r.ok.indexOf(x) >= 0 })
+  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, tarif: x.m.tarif || null, vitesse: Number.isFinite(x.m.vitesse) ? x.m.vitesse : null, sources: x.m.sources || null, auDessus: r.ok.indexOf(x) >= 0 })
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
     bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0,

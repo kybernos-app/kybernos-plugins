@@ -5,7 +5,7 @@
 // Suite's signed-archive update refuses it on purpose; what it needs is that same promote. This module says whether THIS install is such a copy, what is new in `dev`,
 // and starts the promote from the page: detached (the restart kills the app that started it), with a result file the page reads again once the app is back.
 //
-// Never `--force`: a chat that is running is never cut by a click. Never a shell: the runner and the arguments are fixed. Every read answers null, never throws.
+// A chat that is running is never cut by a plain click: only when the person chose « stop them and update » (`force`, then `--force`). Never a shell: the runner and the arguments are fixed. Every read answers null, never throws.
 import { execFile, spawn } from 'node:child_process'
 import { mkdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -85,20 +85,21 @@ const ecrireRun = (root, objet) => {
  * A chat that is running refuses it HERE, before anything starts, so the page says so at once and names the chats (stable.mjs would refuse too, seconds later, with a count only).
  * @returns {Promise<{ ok: true, startedAt: number, from: string, to: string } | { ok: false, error: 'not-promoted' | 'up-to-date' | 'already-running' | 'busy' | 'busy-unknown' | 'launch-failed', chats?: string[], count?: number }>}
  */
-export async function demarrerMiseAJour ({ root, racine, port }, dep) {
+export async function demarrerMiseAJour ({ root, racine, port, force }, dep) {
   const d = avec(dep)
   const copie = await lireCopiePromue({ root, racine }, dep)
   if (copie === null) return { ok: false, error: 'not-promoted' }
   const avant = dernierRun(root, dep)
   if (avant !== null && avant.state === 'running') return { ok: false, error: 'already-running' }
   if (copie.retard < 1) return { ok: false, error: 'up-to-date' }
-  const chats = await d.actifs(racine, port)
+  // The person chose to stop the running chats: they end where they are (their history stays), and the promote is told so (`--force`).
+  const chats = force === true ? [] : await d.actifs(racine, port)
   if (!Array.isArray(chats)) return { ok: false, error: 'busy-unknown' }
   if (chats.length > 0) return { ok: false, error: 'busy', chats: chats.slice(0, 3).map((t) => String(t).replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 60)), count: chats.length }
   const startedAt = d.maintenant()
   try {
     ecrireRun(root, { state: 'running', pid: null, startedAt, from: copie.courant, to: copie.dev })
-    d.lancer(process.execPath, [RUNNER, root, join(racine, 'scripts', 'stable.mjs'), String(port)], { detached: true, stdio: 'ignore', env: process.env })
+    d.lancer(process.execPath, [RUNNER, root, join(racine, 'scripts', 'stable.mjs'), String(port), ...(force === true ? ['force'] : [])], { detached: true, stdio: 'ignore', env: process.env })
   } catch (e) {
     try { rmSync(join(root, RESULTAT), { force: true }) } catch (x) { /* nothing to take back */ }
     return { ok: false, error: 'launch-failed' }
@@ -118,7 +119,7 @@ export async function traiterStable ({ method, origin, corps, root, racine, port
   if (method !== 'POST') return { status: 405, body: { ok: false, error: 'method-not-allowed' } }
   if (typeof origin !== 'string' || origin === '') return { status: 403, body: { ok: false, error: 'origin required' } }
   if (corps === null || typeof corps !== 'object' || corps.confirm !== true) return { status: 400, body: { ok: false, error: 'confirmation-required' } }
-  const r = await demarrerMiseAJour({ root, racine, port }, dep)
+  const r = await demarrerMiseAJour({ root, racine, port, force: corps.force === true }, dep)
   if (r.ok === true) return { status: 202, body: { ok: true, startedAt: r.startedAt, from: r.from, to: r.to } }
   return { status: r.error === 'launch-failed' ? 500 : 409, body: { ok: false, error: r.error, ...(Array.isArray(r.chats) ? { chats: r.chats, count: r.count } : {}) } }
 }

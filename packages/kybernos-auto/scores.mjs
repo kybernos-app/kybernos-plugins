@@ -98,10 +98,15 @@ export const scoresTexte = (snap, mx, id, nom) => {
   }
   if (scores.generic === undefined) return null
   for (const f of TEXT_FIELDS) if (scores[f] === undefined) { scores[f] = scores.generic; estimes[f] = true }
-  const prixAa = a === null ? null : (num(a.price1mInputTokens) !== null && num(a.price1mOutputTokens) !== null ? (3 * a.price1mInputTokens + a.price1mOutputTokens) / 4 : null)
+  // 0 and 0 at Artificial Analysis is a model it found no paid host for, not a free model: the price is unknown (it sorts last), never
+  // « free » (Miled, 2026-12-08: « Cheaper » picked Gemma 4 31B on DeepInfra, 30 tokens a second, for its 0/0 there).
+  const aaPrixConnu = a !== null && num(a.price1mInputTokens) !== null && num(a.price1mOutputTokens) !== null && (a.price1mInputTokens > 0 || a.price1mOutputTokens > 0)
+  const prixAa = aaPrixConnu ? (3 * a.price1mInputTokens + a.price1mOutputTokens) / 4 : null
   // How fast it writes (Artificial Analysis: median tokens per second), for the « Faster » corner of the routing triangle; null when not measured.
   const vitesse = a === null ? null : num(a.medianOutputTokensPerSecond)
-  return { scores, estimes, prixAa, vitesse: vitesse !== null && vitesse > 0 ? Math.round(vitesse) : null, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug }
+  // The full price at Artificial Analysis, per million tokens: input, output, input read from the provider's cache.
+  const tarifAa = !aaPrixConnu ? null : { in: a.price1mInputTokens, out: a.price1mOutputTokens, cache: num(a.cacheHitPrice) }
+  return { scores, estimes, prixAa, tarifAa, vitesse: vitesse !== null && vitesse > 0 ? Math.round(vitesse) : null, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug }
 }
 
 /** The arena score of a picture model: Elo mapped onto 0..100 over [best − 400, best]. */
@@ -166,9 +171,19 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     if (local || route === gratuite || LIBRE.test(id) || abonnement) prix = 0
     else if (Array.isArray(pn) && PRIX_RE.test(String(pn[0])) && PRIX_RE.test(String(pn[1]))) prix = Math.round((3 * Number(pn[0]) + Number(pn[1])) / 4 * 1000) / 1000
     else if (s !== null && s.prixAa !== null) { prix = Math.round(s.prixAa * 1000) / 1000; prixEstime = true }
+    // The full price (input, output, cache read), per million tokens: Kybernos Cloud's billed price when it has one (its cache price, not sent yet, is
+    // taken at the share Artificial Analysis gives), else Artificial Analysis's; free and local models cost nothing. `source` says where it comes from.
+    const aa = s === null ? null : s.tarifAa
+    let tarif = null
+    if (prix === 0) tarif = { in: 0, out: 0, cache: 0, source: local ? 'local' : 'free' }
+    else if (Array.isArray(pn) && PRIX_RE.test(String(pn[0])) && PRIX_RE.test(String(pn[1]))) {
+      const i = Number(pn[0])
+      const c = pn[2] !== undefined && PRIX_RE.test(String(pn[2])) ? Number(pn[2]) : (aa !== null && aa.cache !== null && aa.in > 0 ? Math.round(i * aa.cache / aa.in * 10000) / 10000 : null)
+      tarif = { in: i, out: Number(pn[1]), cache: c, cacheEstime: pn[2] === undefined && c !== null, source: 'kybernos' }
+    } else if (aa !== null) tarif = { in: aa.in, out: aa.out, cache: aa.cache, source: 'aa' }
     out.push({
       cle, route, id, nom: id, fournisseur: route, local, abonnement, zdr: zdr.indexOf(route) >= 0, media: null, unite: 'M',
-      prix, prixEstime, vitesse: s === null ? null : s.vitesse, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
+      prix, prixEstime, tarif, vitesse: s === null ? null : s.vitesse, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
     })
   }
   // The picture and video models of Kybernos Cloud, while its route is allowed: priced per image and per second of video.
