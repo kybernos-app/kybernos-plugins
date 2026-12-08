@@ -55,6 +55,8 @@ export const lireReglagesRoutage = (brut) => {
     prive: b.routingPrivate !== false,
     askMedia: b.routingAskPaidMedia !== false,
     zdr: liste(b.routingZdr, 64),
+    zdrTout: b.routingZdrAll === true,
+    europe: b.routingEuOnly === true,
     privateList: liste(b.routingPrivateList, 200),
     pins,
     // Kaby's Model page: '' = Auto Mode picks; 'route/model' = always that model (routed the same way, with no decision call).
@@ -304,7 +306,7 @@ export function createChatRouting (io) {
     const reg = reglages()
     const cat = await io.catalogue()
     const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat)
-    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive })
+    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe })
     return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
   }
 
@@ -495,12 +497,20 @@ export function createChatRouting (io) {
       fr: 'Ce message contient des données privées, et aucun modèle de cet ordinateur ni aucun fournisseur sans conservation (ZDR) ne peut le traiter : rien n’a été envoyé. Installe un modèle local (Ollama) ou déclare un fournisseur ZDR dans Routage IA.',
       en: 'This message holds private data, and no model on this computer nor any zero-retention (ZDR) provider can take it: nothing was sent. Install a local model (Ollama) or declare a ZDR provider in AI Routing.',
     },
+    'zdr-aucun': {
+      fr: 'Option « ZDR seulement » : aucun modèle de cet ordinateur ni aucun fournisseur sans conservation (ZDR) ne peut répondre, et rien n’a été envoyé. Déclare un fournisseur ZDR ou coupe l’option dans Routage IA.',
+      en: '“ZDR only” option: no model on this computer nor any zero-retention (ZDR) provider can answer, and nothing was sent. Declare a ZDR provider or turn the option off in AI Routing.',
+    },
+    'europe-aucun': {
+      fr: 'Option « Hébergé en Europe » : aucun modèle de cet ordinateur ni aucun fournisseur hébergé en Europe ne peut répondre, et rien n’a été envoyé. Connecte un fournisseur européen (Mistral, Scaleway…) ou coupe l’option dans Routage IA.',
+      en: '“Hosted in Europe” option: no model on this computer nor any provider hosted in Europe can answer, and nothing was sent. Connect a European provider (Mistral, Scaleway…) or turn the option off in AI Routing.',
+    },
     'local-aucun': {
       fr: 'Mode « Local seulement » : aucun modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé au cloud. Installe un modèle local (Ollama) ou repasse Routage IA sur « Meilleure réponse ».',
       en: '“Local only” mode: no model on this computer can answer, and nothing was sent to the cloud. Install a local model (Ollama) or set AI Routing back to “Best answer”.',
     },
   }
-  const motBloque = (raison) => { const m = MOTS_BLOQUE[raison === 'prive-aucun' ? 'prive-aucun' : 'local-aucun']; return m.fr + '\n\n' + m.en }
+  const motBloque = (raison) => { const m = MOTS_BLOQUE[raison] || MOTS_BLOQUE['local-aucun']; return m.fr + '\n\n' + m.en }
   /** Why this chat must not reach any model, or null: Local only with no local model, or private data with no local or ZDR model. */
   const bloque = (id) => {
     if (typeof id !== 'string' || id === '') return null
@@ -509,6 +519,8 @@ export function createChatRouting (io) {
     if (rec === undefined || rec === null || rec.routed !== true || rec.pick !== null) return null
     if (rec.raison === 'local-aucun' && reglages().mode === 'local') return rec.raison
     if (rec.raison === 'prive-aucun') return rec.raison
+    if (rec.raison === 'zdr-aucun' && reglages().zdrTout === true) return rec.raison
+    if (rec.raison === 'europe-aucun' && reglages().europe === true) return rec.raison
     return null
   }
   /** `llm/stream`: a chat that nothing may answer gets one plain line instead of a model call, so it never falls silently on the cloud

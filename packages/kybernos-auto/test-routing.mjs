@@ -546,6 +546,30 @@ console.log('Local only with no local model: nothing reaches a model, the chat s
   check('back on « Best answer », the chat answers again', appels === 3)
 }
 
+console.log('ZDR only and Hosted in Europe only (Miled, 2026-12-08, both off by default)')
+{
+  const pool = [M('deepinfra/cheap', 0.05, { generic: 80 }, { vitesse: 200 }), M('mistral/small', 0.3, { generic: 80 }, { vitesse: 150, europe: true }), M('together/zdr-one', 0.4, { generic: 80 }, { vitesse: 150, zdr: true }), M('ollama/qwen', 0, { generic: 60 }, { local: true, europe: true })]
+  const sig = { field: 'generic', level: 'draft', style: 'direct' }
+  check('off by default: the cheapest provider', decider(sig, pool.slice(0, 3)).pick.m.cle === 'deepinfra/cheap')
+  const z = decider(sig, pool, { zdrTout: true })
+  check('ZDR only: only ZDR providers and this computer', z.list.every((x) => x.m.zdr === true || x.m.local === true) && z.list.length === 2, z.list.map((x) => x.m.cle))
+  const e = decider(sig, pool, { europe: true })
+  check('Europe only: only European hosting and this computer', e.list.every((x) => x.m.europe === true) && e.list.some((x) => x.m.cle === 'mistral/small') && e.list.length === 2, e.list.map((x) => x.m.cle))
+  check('nothing left: no pick, and the reason says which option', decider(sig, [pool[0]], { zdrTout: true }).raison === 'zdr-aucun' && decider(sig, [pool[0]], { europe: true }).raison === 'europe-aucun' && decider(sig, [pool[0]], { europe: true }).pick === null)
+  const cat = catalogue({ cles: ['mistral/mistral-small', 'deepinfra/x'], connus: [{ cle: 'mistral/mistral-small', route: 'mistral', id: 'mistral-small', connecte: true }, { cle: 'deepinfra/x', route: 'deepinfra', id: 'x', connecte: true }], snap: null, nuage: null })
+  check('a Mistral route is hosted in Europe, a DeepInfra one is not', cat.find((m) => m.route === 'mistral').europe === true && cat.find((m) => m.route === 'deepinfra').europe === false)
+  const w = routing({ reg: { routingZdrAll: true } })
+  w.decisions = { z1: { routed: true, pick: null, raison: 'zdr-aucun' } }
+  let appels = 0
+  const next = () => { appels += 1; return (async function * () { yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  const lire = async (it) => { const out = []; for await (const c of it) out.push(c); return out }
+  const out = await lire(w.chat.onLlmStream({ sessionId: 'z1', tools: [{ name: 'x' }] }, next))
+  check('ZDR only with nothing allowed: nothing is sent, the chat says why', appels === 0 && /ZDR seulement/.test(out.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')))
+  w.reg = {}
+  await lire(w.chat.onLlmStream({ sessionId: 'z1', tools: [{ name: 'x' }] }, next))
+  check('the option turned off, the chat answers again', appels === 1)
+}
+
 console.log('The size of a question, measured on this computer (Miled, 2026-12-08)')
 {
   const dir = mkdtempSync(join(tmpdir(), 'kb-req-'))
