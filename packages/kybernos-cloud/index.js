@@ -1438,14 +1438,18 @@ const isServerCatalog = (entries) => entries.length > 0 && entries.every((e) => 
  *  picker lists every model of a route and a picture or a video model is not a chat model, so they never go in `providers.kybernos.models`.
  *  The Models page reads them from `GET /kybernos-cloud/models` (read-only: nothing to configure and no key to paste). `unit_pricing` is
  *  `{ unit, usd }`, the price of ONE unit as the server writes it (at most nine decimals); a price that does not read is left out, never guessed. */
-const CREATION_KINDS = ['image', 'video', 'speech']
-const CREATION_UNITS = ['image', 'second', 'thousand_characters']
+const CREATION_KINDS = ['image', 'video', 'speech', 'decision']
+const CREATION_UNITS = ['image', 'second', 'thousand_characters', 'million_input_tokens']
 const MAX_CREATION = 200
 const creationEntry = (e) => {
   if (CREATION_KINDS.indexOf(e.kind) < 0) return null
   const id = typeof e.id === 'string' ? e.id.trim() : ''
   if (id === '' || id.length > 120) return null
-  const up = e.unit_pricing !== null && typeof e.unit_pricing === 'object' && Array.isArray(e.unit_pricing) === false ? e.unit_pricing : null
+  // A decision model (kind `decision`, `POST /v1/decisions`) is priced like a chat model, by the million tokens read, and writes nothing.
+  const pr = e.pricing !== null && typeof e.pricing === 'object' && Array.isArray(e.pricing) === false ? e.pricing : null
+  const up = e.kind === 'decision'
+    ? (pr !== null ? { unit: 'million_input_tokens', usd: String(pr.input_usd_per_million) } : null)
+    : (e.unit_pricing !== null && typeof e.unit_pricing === 'object' && Array.isArray(e.unit_pricing) === false ? e.unit_pricing : null)
   const priced = up !== null && CREATION_UNITS.indexOf(up.unit) >= 0 && typeof up.usd === 'string' && /^\d{1,6}(?:\.\d{1,9})?$/.test(up.usd)
   const shown = typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim().slice(0, 80) : id
   return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null }
@@ -5552,6 +5556,15 @@ const IMAGE_TIMEOUT_MS = 120_000
 const IMAGE_ARTIFACT_TIMEOUT_MS = 30_000
 const VIDEO_TIMEOUT_MS = 600_000
 const VIDEO_DOWNLOAD_TIMEOUT_MS = 120_000
+// globalThis[Symbol.for('kybernos.decide')] is a function ({ model, input, questions }) => Promise<{ status, body }> (the server's answer to `POST /v1/decisions`).
+// Removed when the plugin unloads (only if it is still ours).
+const DECIDE_SEAM = Symbol.for('kybernos.decide')
+const DECIDE_TIMEOUT_MS = 15_000
+const publishDecideSeam = (ask, target = globalThis) => {
+  const seam = async (body) => { try { return await ask(body) } catch (e) { return { status: 0, body: { error: 'unreachable' } } } }
+  try { target[DECIDE_SEAM] = seam } catch (e) { return () => {} }
+  return () => { try { if (target[DECIDE_SEAM] === seam) delete target[DECIDE_SEAM] } catch (e) { /* already gone */ } }
+}
 const mountKabyImages = (ctx) => {
   const onComputer = () => computerSelf().id !== ''
   const viaAccount = (method, path, body, timeoutMs) => {
@@ -5595,6 +5608,8 @@ const mountKabyImages = (ctx) => {
       return typeof url === 'string' ? { link: url } : null
     }
   }
+  // AI Routing (kybernos-auto) reads a request with a decision model through the seam below, by the same doors as a picture: the body goes, the answer comes back, the token stays here.
+  try { ctx.effect(() => publishDecideSeam((body) => call('POST', '/v1/decisions', body, DECIDE_TIMEOUT_MS)), 'kybernos-cloud: decide seam') } catch (e) { console.error('[kybernos-cloud] decide seam: ' + String((e && e.message) || e)) }
   // A video: the same doors and folder, a longer wait (the server waits on the provider up to nine minutes), and a clip the provider may hand back by address (fetched here, size-capped).
   const videoDeps = {
     ...deps,
@@ -7199,7 +7214,7 @@ export function apply(ctx) {
 // Exported for the out-of-DSH test (scripts/test-cloud-host.mjs): no other
 // public surface is promised.
 export {
-  cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
+  cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, creationEntry, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
   dshHome, resolveApi, stateFile, server, serverApply, serverRoute, deviceLabel, publicState, ROUTES, importCatalog, CRED_REF, PROVIDER_ID, connections,
   // Keeping the picture of the account current (test: kybernos-cloud/test-profile-refresh.mjs).
   profileRefreshTick, PROFILE_REFRESH_TUNING, ROUTE_REPAIR_TUNING, sameOrigin, hostAllowed,

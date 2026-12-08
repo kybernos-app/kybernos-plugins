@@ -561,6 +561,7 @@ window.__ModuleLoader__.load({
       const v = String(via || '')
       if (v === 'prive') return kt('Lu sur cet ordinateur (données privées).', 'Read on this computer (private data).')
       if (v === 'person') return kt('Corrigé par toi.', 'Corrected by you.')
+      if (v.indexOf('decision:') === 0) return kt('Lu par ', 'Read by ') + nomCourt(v.slice(9)) + kt(' (modèle de décision).', ' (decision model).')
       if (v.indexOf('cloud:') === 0) return kt('Lu par ', 'Read by ') + nomCourt(v.slice(6)) + '.'
       if (v.indexOf('local:') === 0) return kt('Lu par ', 'Read by ') + v.slice(6) + kt(' sur cet ordinateur.', ' on this computer.')
       if (v === 'rules-fallback') return kt('Le modèle de décision n’a pas répondu : règles simples.', 'The decision model did not answer: simple rules.')
@@ -675,20 +676,25 @@ window.__ModuleLoader__.load({
 
       // The decision model: Kybernos Cloud models fit to decide, the local one, or the simple rules (also the fallback).
       const decideurs = Array.isArray(info.decideurs) ? info.decideurs : []
+      // The decision models (Jev…): made to classify, not to write. The default when Kybernos Cloud has some.
+      const decisions = Array.isArray(info.decisions) ? info.decisions : []
       // The models Ollama has: a local decider is one of them (the first one when the one set is not installed).
       const locaux = Array.isArray(info.ollama) ? info.ollama : []
       const localEff = locaux.length > 0 && locaux.indexOf(reg.localModel) < 0 ? locaux[0] : reg.localModel
-      const valeurDec = reg.decider === 'rules' ? 'rules' : (reg.decider === 'local' ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decideurs[0] ? decideurs[0].cle : '')))
+      const valeurDec = reg.decider === 'rules' ? 'rules' : (reg.decider === 'local' ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decisions[0] ? decisions[0].cle : (decideurs[0] ? decideurs[0].cle : ''))))
       const choisirDec = (v) => {
         if (v === 'rules') ecrire({ routingDecider: 'rules' })
         else if (v.indexOf('local:') === 0) ecrire({ routingDecider: 'local', routingLocalModel: v.slice(6) })
         else ecrire({ routingDecider: 'cloud', routingDeciderModel: v.slice(6) })
       }
       const decCourant = decideurs.find((x) => 'cloud:' + x.cle === valeurDec)
+      const decDecision = decisions.find((x) => 'cloud:' + x.cle === valeurDec)
       const decLigne = reg.decider === 'rules'
         ? kt('Mots en français et en anglais · instantané · sans modèle. C’est aussi le repli quand le modèle de décision ne répond pas.', 'Words in French and English · instant · no model. Also the fallback when the decision model does not answer.')
         : reg.decider === 'local'
           ? kt('Sur cet ordinateur (Ollama) · gratuit · rien ne sort de la machine pour trier.', 'On this computer (Ollama) · free · nothing leaves the machine to be sorted.')
+          : decDecision !== undefined
+            ? kt('Kybernos Cloud · un modèle de décision : il classe la demande (domaine, niveau) avec une probabilité, il n’écrit rien', 'Kybernos Cloud · a decision model: it classifies the request (field, level) with a probability, it writes nothing') + (typeof decDecision.prix === 'number' ? ' · ~$' + (decDecision.prix * 0.0008).toFixed(5) + kt(' par choix', ' per choice') : '') + '.'
           : kt('Kybernos Cloud · un modèle fait pour décider : rapide, peu cher, suit un format strict', 'Kybernos Cloud · a model suited to deciding: fast, cheap, follows a strict format') + (decCourant ? ' · ~$' + (decCourant.prix * 0.0003).toFixed(4) + kt(' par choix', ' per choice') : '') + '.'
       const cache = info.cache || {}
       const cacheTxt = typeof cache.hitPct === 'number'
@@ -780,7 +786,9 @@ window.__ModuleLoader__.load({
             ligne(kt('Modèle de décision', 'Decision model'), decLigne,
               h('label', { className: 'kar-sel' },
                 h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, onChange: (e) => choisirDec(e.target.value) },
-                  h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
+                  decisions.length > 0 ? h('optgroup', { label: kt('Kybernos Cloud · modèles de décision', 'Kybernos Cloud · decision models') },
+                    decisions.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))) : null,
+                  h('optgroup', { label: decisions.length > 0 ? kt('Kybernos Cloud · modèles de langage', 'Kybernos Cloud · language models') : kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
                     decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))),
                   h('optgroup', { label: kt('Sur cet ordinateur (Ollama)', 'On this computer (Ollama)') },
                     locaux.length === 0

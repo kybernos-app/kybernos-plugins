@@ -91,6 +91,30 @@ export const promptDecision = (texte) => 'You route requests to AI models. Read 
   'level: draft = a quick or rough result is fine; expert = a pointed, high-stakes or final-quality answer; normal otherwise.\n' +
   'Request: ' + JSON.stringify(String(texte).slice(0, 1200))
 
+/** The questions put to a decision model (`POST /v1/decisions`): a choice of field and a choice of level, with what each one means. */
+const SENS_FIELD = {
+  generic: 'anything not in another field', finance: 'money, accounting, sales figures, prices, leads and deals', legal: 'law, contracts, compliance',
+  medical: 'health, medicine', coding: 'software, code, bugs, scripts', writing: 'texts to write or rewrite: e-mails, articles, posts',
+  image: 'the person wants a picture made', video: 'the person wants a video clip made'
+}
+const SENS_LEVEL = { draft: 'a quick or rough result is fine', normal: 'an ordinary request', expert: 'pointed, high-stakes or final-quality work' }
+export const questionsDecision = () => [
+  { type: 'choice', name: 'field', instructions: 'What is the request about?', choices: FIELDS.map((v) => ({ value: v, description: SENS_FIELD[v] })) },
+  { type: 'choice', name: 'level', instructions: 'How demanding is the request?', choices: LEVELS.map((v) => ({ value: v, description: SENS_LEVEL[v] })) }
+]
+
+/** A decision model's answers as `{ field, level }` (what the rules' safe reading takes), or null when neither reads. */
+export const lectureDecision = (body) => {
+  const answers = body !== null && typeof body === 'object' && Array.isArray(body.answers) ? body.answers : []
+  const o = {}
+  for (const a of answers) {
+    if (a === null || typeof a !== 'object') continue
+    if (a.name === 'field' && typeof a.choice === 'string') o.field = a.choice
+    if (a.name === 'level' && typeof a.choice === 'string') o.level = a.choice
+  }
+  return o.field === undefined && o.level === undefined ? null : o
+}
+
 /** The JSON object inside a model's answer, or null. */
 export const jsonDansTexte = (texte) => {
   const s = String(texte === undefined || texte === null ? '' : texte)

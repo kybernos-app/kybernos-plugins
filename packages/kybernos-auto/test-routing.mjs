@@ -5,9 +5,9 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { decider, donneesPrivees, jsonDansTexte, lectureSure, lireDemande, lireParRegles, vueDecision } from './routing.mjs'
+import { FIELDS, LEVELS, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { chaineAvecChoix, createChatRouting, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
+import { chaineAvecChoix, createChatRouting, decideursDecision, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { creerPoolRoutage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
@@ -384,6 +384,36 @@ console.log('Local only: the local decider is a model Ollama has')
   const w2 = routing({ reg: { routingMode: 'local', routingLocalModel: 'qwen3:4b' }, io: { ollama: async (m) => { asked2.push(m); return null }, modelesOllama: async () => ['tev1:0.8b', 'qwen3:4b'] } })
   await w2.chat.decide('Fix the bug in this function')
   check('the model set is kept when Ollama has it', asked2.join() === 'qwen3:4b', asked2)
+}
+
+console.log('Decision models (Jev…): Kybernos Cloud classifies the request, a language model only when there is none')
+{
+  const nuage = { models: { creation: [
+    { id: 'd1.3-ultra', name: 'D1.3 Ultra', kind: 'decision', unit: 'million_input_tokens', usd: '0.10' },
+    { id: 'seedream', name: 'Seedream', kind: 'image', unit: 'image', usd: '0.04' },
+    { id: 'jev', name: 'Jev', kind: 'decision', unit: 'million_input_tokens', usd: '0.042' }] } }
+  const dd = decideursDecision(nuage)
+  check('the decision models only, Jev first', dd.map((x) => x.cle).join() === 'kybernos/jev,kybernos/d1.3-ultra' && dd[0].prix === 0.042 && dd[0].decision === true, dd)
+  check('no catalogue, no decision model', decideursDecision(null).length === 0 && decideursDecision({ models: {} }).length === 0)
+  const q = questionsDecision()
+  check('two choice questions: the fields and the levels', q.length === 2 && q[0].type === 'choice' && q[0].choices.map((c) => c.value).join() === FIELDS.join() && q[1].choices.map((c) => c.value).join() === LEVELS.join() && q.every((x) => x.choices.every((c) => typeof c.description === 'string' && c.description !== '')))
+  check('the answers read as a field and a level', JSON.stringify(lectureDecision({ answers: [{ name: 'field', choice: 'coding', confidence: 0.9 }, { name: 'level', choice: 'expert' }] })) === JSON.stringify({ field: 'coding', level: 'expert' }) && lectureDecision({ answers: [] }) === null && lectureDecision(null) === null)
+
+  const sent = []
+  const ask = async (body) => { sent.push(body); return { status: 200, body: { model: 'jev', answers: [{ name: 'field', choice: 'coding', confidence: 0.93, probabilities: [{ value: 'coding', probability: 0.93 }] }, { name: 'level', choice: 'expert', confidence: 0.7 }], usage: { input_tokens: 310 } } } }
+  const w = routing({ io: { decideursDecision: () => dd, demanderDecision: ask, llm: () => { throw new Error('no language model may be asked') } } })
+  const r = await w.chat.decide('Rewrite our invoice parser in Rust and add tests')
+  check('Jev reads the request: one call, the model id and the two questions', sent.length === 1 && sent[0].model === 'jev' && sent[0].questions.length === 2 && sent[0].input.indexOf('invoice parser') >= 0, sent)
+  check('its answer is used, and kept for Details with the probabilities', r.via === 'decision:kybernos/jev' && r.sig.field === 'coding' && r.sig.level === 'expert' && r.trace.model === 'decision:kybernos/jev' && r.trace.answer.answers[0].probabilities[0].probability === 0.93 && r.trace.answer.usage.input_tokens === 310, r)
+  const w2 = routing({ reg: { routingDeciderModel: 'kybernos/d1.3-ultra' }, io: { decideursDecision: () => dd, demanderDecision: ask } })
+  await w2.chat.decide('Draft a tweet')
+  check('the decision model set is the one asked', sent[1].model === 'd1.3-ultra', sent[1])
+  const w3 = routing({ io: { decideursDecision: () => dd, demanderDecision: async () => ({ status: 402, body: { error: 'budget_held' } }) } })
+  const r3 = await w3.chat.decide('Fix the bug in this function')
+  check('a refused or failed call: the simple rules, and nothing invented', r3.via === 'rules-fallback' && r3.trace.answer === null && r3.sig.field === 'coding', r3.via)
+  const w4 = routing({ io: { decideursDecision: () => dd, demanderDecision: () => new Promise(() => {}), delaiMs: 30 } })
+  const r4 = await w4.chat.decide('Fix the bug in this function')
+  check('a decision model that never answers: the rules after the wait', r4.via === 'rules-fallback', r4.via)
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

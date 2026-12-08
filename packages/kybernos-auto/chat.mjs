@@ -18,7 +18,7 @@
 // Every effect is injected (files, llm, clock): the tests drive it with fakes.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { LEVELS, FIELDS, decider, lireDemande, lectureSure, promptDecision, jsonDansTexte, vueDecision } from './routing.mjs'
+import { LEVELS, FIELDS, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision } from './routing.mjs'
 
 /** The most chats remembered in the decisions file. */
 export const DECISIONS_MAX = 300
@@ -149,6 +149,27 @@ export async function demanderTexte (llm, cle, prompt, delaiMs) {
   } catch (e) { return null } finally { clearTimeout(minuteur) }
 }
 
+/** The decision models of Kybernos Cloud (kind `decision` in the server's catalogue, `POST /v1/decisions`): made to classify, not to write.
+ *  Jev first (zero data retention, the cheapest), then by price. `nuage` is the imported catalogue (kybernos-cloud.json). */
+export const decideursDecision = (nuage) => {
+  const c = nuage !== null && typeof nuage === 'object' && nuage.models !== null && typeof nuage.models === 'object' && Array.isArray(nuage.models.creation) ? nuage.models.creation : []
+  return c.filter((x) => x !== null && typeof x === 'object' && x.kind === 'decision' && typeof x.id === 'string' && x.id !== '')
+    .map((x) => ({ cle: 'kybernos/' + x.id, id: x.id, nom: typeof x.name === 'string' && x.name !== '' ? x.name : x.id, prix: Number.isFinite(Number(x.usd)) && x.usd !== null ? Number(x.usd) : null, decision: true }))
+    .sort((a, b) => ((b.id === 'jev') - (a.id === 'jev')) || ((a.prix === null ? 1e9 : a.prix) - (b.prix === null ? 1e9 : b.prix)) || a.id.localeCompare(b.id))
+}
+
+/** One request read by a decision model, through the seam kybernos-cloud publishes (the token stays there). The answer body, or null. */
+export async function demanderDecision (demander, modele, texte, delaiMs) {
+  if (typeof demander !== 'function') return null
+  try {
+    const r = await Promise.race([
+      demander({ model: modele, input: String(texte).slice(0, 4000), questions: questionsDecision() }),
+      new Promise((resolve) => setTimeout(() => resolve(null), delaiMs))
+    ])
+    return r !== null && typeof r === 'object' && r.status === 200 && r.body !== null && typeof r.body === 'object' ? r.body : null
+  } catch (e) { return null }
+}
+
 /** The local decision model, through Ollama's HTTP API (nothing leaves the machine). */
 export async function demanderOllama (base, modele, prompt, delaiMs, faire = fetch) {
   try {
@@ -225,6 +246,19 @@ export function createChatRouting (io) {
       brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(local, promptDecision(texte), delai)
       if (brut !== null) via = 'local:' + local
     } else {
+      // A decision model (Jev and the others) when the one set is one, or when none is set and Kybernos Cloud has some; else a language model.
+      const decisions = typeof io.decideursDecision === 'function' ? io.decideursDecision() : []
+      const dec = reg.deciderModel !== '' ? decisions.find((x) => x.cle === reg.deciderModel) : decisions[0]
+      if (dec !== undefined) {
+        trace.model = 'decision:' + dec.cle
+        const corps = await demanderDecision(io.demanderDecision, dec.id, texte, delai)
+        trace.ms = Math.max(0, now() - t0)
+        const o = corps === null ? null : lectureDecision(corps)
+        trace.answer = corps === null ? null : { answers: corps.answers, usage: corps.usage }
+        if (o === null) return { sig: base, via: 'rules-fallback', trace }
+        const s = lectureSure(o, regles)
+        return { sig: { ...base, field: s.field, level: s.level }, via: 'decision:' + dec.cle, trace }
+      }
       const tous = typeof io.catalogueDecideurs === 'function' ? await io.catalogueDecideurs() : cat
       const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(tous)[0] || {}).cle || '')
       if (choix !== '') {

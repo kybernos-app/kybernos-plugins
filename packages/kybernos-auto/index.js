@@ -25,7 +25,7 @@ import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
-import { TEAM_ID, createChatRouting, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
+import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { FIELDS, LEVELS, MODES } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
@@ -574,7 +574,7 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
 }
 
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
-export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, log } = {}) {
+export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, log } = {}) {
   const reglagesFichier = join(home, 'kybernos', 'settings.json')
   const sessionsFichier = join(home, 'kybernos', 'auto-sessions.json')
   const decisionsFichier = join(home, 'kybernos', 'routing-decisions.json')
@@ -600,6 +600,9 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     },
     ollama,
     modelesOllama: ollama ? null : () => modelesOllama(),
+    // The decision models (Jev…) of Kybernos Cloud, and the seam of kybernos-cloud that asks one (absent: a language model reads instead).
+    decideursDecision: () => decideursDecision(pool.nuage()),
+    demanderDecision: decide !== undefined ? decide : (body) => { const f = globalThis[Symbol.for('kybernos.decide')]; return typeof f === 'function' ? f(body) : Promise.resolve(null) },
     now: horloge,
     // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.
     nomDuMembre,
@@ -666,6 +669,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
       ok: true,
       reglages: chat.reglages(),
       decideurs: decideursNuage(typeof pool.lireTout === 'function' ? await pool.lireTout() : cat),
+      decisions: decideursDecision(typeof pool.nuage === 'function' ? pool.nuage() : null),
       portee: typeof pool.portee === 'function' ? pool.portee() : null,
       ollama: opts.ollamaModeles ? await opts.ollamaModeles() : await modelesOllama(),
       cache: vueCache(lireObjet(fichiers.cacheFichier), horloge()),
