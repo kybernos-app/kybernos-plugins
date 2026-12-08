@@ -191,7 +191,7 @@ export function createComputerTurn(deps) {
         const jobId = sent.body !== null && typeof sent.body === 'object' && sent.body.job !== null && typeof sent.body.job === 'object' && typeof sent.body.job.id === 'string' ? sent.body.job.id : null
         const workspace = jobId !== null && typeof sent.body.job.workspace_id === 'string' ? sent.body.job.workspace_id : null
         const tasks = deps.tasks
-        if (tasks !== undefined && tasks !== null && jobId !== null && workspace !== null) tasks.add({ id: jobId, workspace, thread: th.thread, title: team !== null ? team.name + ' · ' + mission : mission, startedAt: deps.now(), computer, ...(team !== null ? { team: { id: team.id, name: team.name, roles: team.roles.map((r) => ({ id: r.id, fellBack: r.fellBack })) } } : {}) })
+        if (tasks !== undefined && tasks !== null && jobId !== null && workspace !== null) tasks.add({ id: jobId, workspace, thread: th.thread, title: team !== null ? team.name + ' · ' + mission : mission, startedAt: deps.now(), computer, ...(team !== null ? { team: { id: team.id, name: team.name, roles: team.roles.map((r) => ({ id: r.id, fellBack: r.fellBack, ...(r.kind === 'lead' ? { lead: true } : {}) })) } } : {}) })
         const gone = named.length === 0 ? [] : named.filter((p) => !left.some((l) => l.path === p.slice(0, 300)))
         if (tf !== undefined && tf !== null && jobId !== null) {
           if (root === null) { const r = await tf.pick([], exec); root = r.root }

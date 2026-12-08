@@ -57,7 +57,7 @@ const stepClean = (x) => {
 /** A task's team (step 4): its id, name and roles, each marked when it runs on the computer's default model. */
 const teamClean = (x) => {
   if (x === null || typeof x !== 'object' || typeof x.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(x.id)) return null
-  const roles = Array.isArray(x.roles) ? x.roles.filter((r) => r !== null && typeof r === 'object' && typeof r.id === 'string').map((r) => ({ id: line(r.id, 64), fellBack: r.fellBack === true })).filter((r) => r.id !== '').slice(0, 24) : []
+  const roles = Array.isArray(x.roles) ? x.roles.filter((r) => r !== null && typeof r === 'object' && typeof r.id === 'string').map((r) => ({ id: line(r.id, 64), fellBack: r.fellBack === true, ...(r.lead === true ? { lead: true } : {}) })).filter((r) => r.id !== '').slice(0, 24) : []
   return { id: x.id, name: line(x.name, 80) || x.id, roles }
 }
 
@@ -180,7 +180,7 @@ export function createCloudTasks (deps) {
       const tasks = all()
         .filter((t) => !FINAL.has(t.state) || (t.endedAt !== null && t.endedAt >= cut))
         .slice().reverse()
-        .map((t) => ({ id: t.id, title: t.title, state: t.state, startedAt: new Date(t.startedAt).toISOString(), endedAt: t.endedAt === null ? null : new Date(t.endedAt).toISOString(), steps: t.steps.map((x) => ({ tool: x.tool, label: x.label, ...(x.who !== undefined ? { who: x.who } : {}) })), answer: t.answer, files: t.files.slice(), team: t.team === null ? null : { id: t.team.id, name: t.team.name, roles: t.team.roles.map((r) => ({ id: r.id, fellBack: r.fellBack })) } }))
+        .map((t) => ({ id: t.id, title: t.title, state: t.state, startedAt: new Date(t.startedAt).toISOString(), endedAt: t.endedAt === null ? null : new Date(t.endedAt).toISOString(), steps: t.steps.map((x) => ({ tool: x.tool, label: x.label, ...(x.who !== undefined ? { who: x.who } : {}) })), answer: t.answer, files: t.files.slice(), team: t.team === null ? null : { id: t.team.id, name: t.team.name, roles: t.team.roles.map((r) => ({ id: r.id, fellBack: r.fellBack, ...(r.lead === true ? { lead: true } : {}) })) } }))
       return { ok: true, tasks }
     },
     /** « Arrêter »: the server cancels the job, and the computer stops its turn. */

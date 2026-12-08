@@ -173,7 +173,7 @@ A second mission sent while the first runs is refused with `turn_pending`. The c
 - Server: a computer turn does not count as a hosted turn, and the 4th is refused.
 - The panel renders, « Arrêter » calls cancel, and the end is announced once.
 
-## Step 4 — an AI Agent Team on the cloud computer (design, 2026-12-08, not built, waiting for Miled's OK)
+## Step 4 — an AI Agent Team on the cloud computer (design 2026-12-08, BUILT 2026-12-09 on branch claude/cloud-delegation-step4, not deployed)
 
 **What exists today** (read 2026-12-08):
 - **The team.** An AI Agent Team is a folder `<DSH home>/kybers/<id>/` with a `kyber.yml`: its roles (prompt, provider/model, tools), topology and stages, budget, `skills:`.
@@ -236,3 +236,15 @@ A second mission sent while the first runs is refused with `turn_pending`. The c
 3. **A team mission counts as one task** among the three at once (recommended), or as many tasks as it has roles?
 4. **A role whose model needs a personal key:** fall back to your default Kybernos model and say so (recommended), or refuse to send the mission?
 5. **Cost per role:** shown in the card after the end (recommended, display only), or a real per-role bill (needs a server change)?
+
+### Built (2026-12-09), with Miled's five choices
+
+- **What travels.** `team-pack.mjs` (the same file in `packages/kybernos-cloud/` and `services/computer-image/`) packs `kybers/<id>/kyber.yml`, the team's own `skills/`, and the skills it names plus the three method skills; never `memory/`, `sessions/`, hidden files or a secret. The pack goes as a mission file only when its sha256 differs from what this computer last got (`kybernos/cloud-team-sent.json`); the first line of the message is `[kybernos-team id=… sha256=…]`.
+- **On the computer.** The runner takes that line out, installs the pack under `$DSH_HOME/kybers/<id>/` (checked digest, only `team/` and `skills/<name>/` paths) and tells the lead the roles. A role of kind `lead` is the lead itself (Kaby); every other role is started with `subagent`, its `description` set to the role id (DSH 0.2.2-rc.1, the image's engine, has no `name` parameter; alpha.4 has one, and the lines ask for both). A team the computer does not hold is answered with `[kybernos-team-missing id=…]` and no turn runs; the Mac forgets its digest and sends the pack with the next mission.
+- **Shown.** Each work line carries `who` (the role, from the sub-agent's catalog name or its descriptor label); the « Cloud tasks » card draws one line per role (the lead's lines are Kaby's). After the work the runner posts one `role_usage` line per role: the model and the tokens read from the engine's own events. Money per role is not computed (the server bills the whole task as before).
+- **Asked.** A member's outward action asks with the role first: « writer: Publish a page on the internet at … ».
+- **Mac-only model.** A role whose provider is not `kybernos` runs on the computer's default model, and the card and the answer say so.
+- **Launch.** From a chat with the team active (`Run on` → the cloud computer), or « Run in the cloud » on the team's sheet (`POST /kybernos-cloud/computer/team-task`). A team task is one of the three parallel tasks.
+
+Played on the real image, locally (2026-12-09, amd64 image on base `fe4266ed` = DSH 0.2.2-rc.1, emulated on arm64; stand-in platform and stand-in model): `node services/computer-image/play-team.mjs <image>` — 16/16: pack fetched, installed and kept out of the person's files; lead told the team and that it is the lead role; two roles started together and overlapping; work lines per role; the writer's `site_publish` asked « writer: … » while its shell command asked nothing; `role_usage` per role before the answer; job `done`; a second mission with no pack runs; an unknown team gets the missing line. Not played: a deployed computer, a real model choosing to follow the lead lines, alpha.4's `name` parameter on a computer.
+

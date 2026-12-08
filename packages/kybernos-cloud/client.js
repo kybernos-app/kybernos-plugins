@@ -6891,7 +6891,8 @@ ${PADLOCK_CSS}
                   x.team !== null && typeof x.team === 'object' && Array.isArray(x.team.roles) && x.team.roles.length > 0
                     // A team (step 4): one line per role, its state, its last step in words, and what it used once the task is over.
                     ? h('ul', { className: 'kbctask-steps kbctask-roles', 'data-kb': 'cloud-task-roles', 'aria-label': t('ctTeamRoles') }, x.team.roles.map((r) => {
-                        const mine = x.steps.filter((st) => st !== null && typeof st === 'object' && st.who === r.id)
+                        // The lead role is Kaby on the computer: its lines are Kaby's.
+                        const mine = x.steps.filter((st) => st !== null && typeof st === 'object' && st.who === (r.lead === true ? 'Kaby' : r.id))
                         const work = mine.filter((st) => st.tool !== 'role_usage')
                         const used = mine.filter((st) => st.tool === 'role_usage').pop()
                         const over = x.state !== 'waiting' && x.state !== 'running' && x.state !== 'stopping'

@@ -337,7 +337,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
     'GET /v1/threads/': () => ({ status: 200, body: { messages: [{ role: 'assistant', content: answer }] } }),
   }
   const calls = []
-  const pack = { ok: true, id: 'writers', name: 'Writers', hash: HASH, bytes: Buffer.from('{}'), roles: [{ id: 'researcher', fellBack: false }, { id: 'writer', fellBack: true }] }
+  const pack = { ok: true, id: 'writers', name: 'Writers', hash: HASH, bytes: Buffer.from('{}'), roles: [{ id: 'boss', kind: 'lead', fellBack: false }, { id: 'researcher', fellBack: false }, { id: 'writer', fellBack: true }] }
   const turn = createComputerTurn({
     apiCall: async (path, o) => { calls.push({ path, method: o.method, body: o.body }); for (const [k, a] of Object.entries(routes)) { const [m, pre] = k.split(' '); if (o.method === m && path.startsWith(pre)) return typeof a === 'function' ? a() : a } return { status: 404, body: {} } },
     token: () => 'tok', target: () => COMPUTER, sleep: async () => {}, now: (() => { let t = 0; return () => (t += 1000) })(), turnId: () => 'dshct_team',
@@ -359,7 +359,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   assert.equal(one.team, 'Writers')
   assert.deepEqual(one.roles_on_default_model, ['writer'], 'a role whose model is only on the Mac is said')
   assert.ok(/default Kybernos model: writer/.test(cloudComputerTaskTool(turn, (x) => x).output.render({}, one)))
-  assert.deepEqual(added[0].team, { id: 'writers', name: 'Writers', roles: [{ id: 'researcher', fellBack: false }, { id: 'writer', fellBack: true }] })
+  assert.deepEqual(added[0].team, { id: 'writers', name: 'Writers', roles: [{ id: 'boss', fellBack: false, lead: true }, { id: 'researcher', fellBack: false }, { id: 'writer', fellBack: true }] }, 'the lead role is marked: its lines are Kaby\'s')
   assert.equal(added[0].computer, COMPUTER)
   assert.ok(added[0].title.startsWith('Writers · '))
   await turn.run({ mission: 'Again' })

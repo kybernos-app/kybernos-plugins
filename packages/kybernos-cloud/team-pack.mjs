@@ -206,10 +206,14 @@ export async function hasTeam ({ home, id, hash, io }) {
  * The lines the lead is told on the computer: who it leads, where the definition is, and how to start the roles. `roles` as `cloudRoles` gives them.
  */
 export function leadLines ({ home, id, name, roles }) {
-  const list = roles.map((r) => '- ' + r.id + (r.kind !== '' ? ' (' + r.kind + ')' : '') + ': ' + (r.model !== '' ? 'provider ' + r.provider + ', model ' + r.model : 'no model given (use your own)')).join('\n')
+  // A role of kind `lead` is the lead itself, that is Kaby on this computer, on the computer's own model: it is not started as a sub-agent.
+  const leads = roles.filter((r) => r.kind === 'lead')
+  const members = roles.filter((r) => r.kind !== 'lead')
+  const list = members.map((r) => '- ' + r.id + (r.kind !== '' ? ' (' + r.kind + ')' : '') + ': ' + (r.model !== '' ? 'provider ' + r.provider + ', model ' + r.model : 'no model given (use your own)')).join('\n')
   return [
     'You lead the AI Agent Team « ' + (name || id) + ' » for this mission. Its definition is ' + join(home, 'kybers', id, 'kyber.yml') + ': read it first (its mission, roles, prompts, topology and stages), and its skills are installed.',
-    'Do the mission with the team: start one sub-agent per role with the subagent tool, setting `name` to the role id exactly (so the person sees which role does what), the role\'s prompt and its part of the work in `prompt`, and the model below when one is given. If the tool refuses a model, start that role without one. Roles that do not depend on each other start together, in the same step; a stage that needs another\'s output waits for it. To wait, run `sleep 30`, then list_agents. Then put the parts together and answer.',
+    'Do the mission with the team: start one sub-agent per role with the subagent tool, setting `description` to the role id exactly, and `name` too when the tool has it (so the person sees which role does what), the role\'s prompt and its part of the work in `prompt`, and the model below when one is given. If the tool refuses a model, start that role without one. Roles that do not depend on each other start together, in the same step; a stage that needs another\'s output waits for it. To wait, run `sleep 30`, then list_agents. Then put the parts together and answer.',
+    ...(leads.length > 0 ? ['You are the role « ' + leads.map((r) => r.id).join(', ') + ' » yourself: do not start it as a sub-agent.'] : []),
     'The roles and their models on this computer:\n' + list,
   ]
 }

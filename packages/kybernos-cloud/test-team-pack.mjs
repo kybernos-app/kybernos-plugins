@@ -104,7 +104,10 @@ const put = (root, path, text) => { mkdirSync(dirname(join(root, path)), { recur
   const lines = leadLines({ home: '/data/dsh', id: 'writers', name: 'The Writers', roles: cloudRoles(readTeam(YML).roles) }).join('\n')
   assert.ok(lines.includes('/data/dsh/kybers/writers/kyber.yml'))
   assert.ok(lines.includes('- researcher (scout): provider kybernos, model glm-5.3') && lines.includes('- writer (maker): no model given'))
-  assert.ok(/`name` to the role id/.test(lines) && /same step/.test(lines))
+  assert.ok(/`description` to the role id exactly, and `name` too/.test(lines) && /same step/.test(lines))
+  // A role of kind `lead` is the lead itself (Kaby on the computer): it is not listed among the sub-agents to start.
+  const led = leadLines({ home: '/data/dsh', id: 'desk', name: 'Desk', roles: cloudRoles(readTeam('roles:\n  - id: boss\n    kind: lead\n  - id: helper\n    kind: subagent\n').roles) }).join('\n')
+  assert.ok(/You are the role « boss » yourself/.test(led) && led.includes('- helper (subagent)') && !led.includes('- boss'))
   ok('the mission\'s first line names the team, a lost team is read from the answer, and the lead is told the roles and their models')
 }
 
