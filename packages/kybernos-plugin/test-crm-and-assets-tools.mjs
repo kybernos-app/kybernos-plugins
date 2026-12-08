@@ -735,3 +735,14 @@ test('every CRM and mailbox tool is a definition DSH accepts', async () => {
     }
   }
 })
+
+// DSH calls `render(args, value)` (tools.md: « render(args: unknown, value: JsonValue): ContentBlock[] »). These tools read their text from
+// the first argument, the call's arguments, so the model got the bare word « Done. » for every result: addresses, errors and « waiting for the
+// user's Allow » never reached it, and Kaby told the person a card existed when none did (recette phase 2, UC-08, 2026-12-08).
+test('every CRM and mailbox tool shows the model the text of its result, not « Done. »', () => {
+  const defs = [...assetsToolDefinitions({ getConfig: () => ({}) }), ...crmToolDefinitions(join(tmpdir(), 'kb-crm-never-written.json'))]
+  for (const d of defs) {
+    const blocks = d.output.render({ workspace_id: 'w1' }, { ok: true, text: 'the result text' })
+    assert.equal(blocks[0].text, 'the result text', d.name)
+  }
+})
