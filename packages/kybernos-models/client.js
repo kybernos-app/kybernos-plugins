@@ -3399,7 +3399,7 @@ window.__ModuleLoader__.load({
         '.kbmp-note{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:8px}',
         // ── « Free with your own key » (FreeKeyCard): a card of the providers grid; open, it takes the whole row for its steps ───
         '.kbfk-card.kbfk-open{grid-column:1/-1;flex-wrap:wrap}',
-        '.kbfk-free{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
+        '.kbpv-tag.kbfk-free{border-color:transparent;color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
         '.kbfk-quota{margin:0;font-size:12px;line-height:17px;font-weight:600;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
         '.kbfk-form{flex:1 0 100%;display:flex;flex-direction:column;gap:8px;padding:10px 0 2px 60px;box-sizing:border-box;min-width:0}',
         '.kbfk-note{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;max-width:80ch}',
