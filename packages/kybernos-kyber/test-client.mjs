@@ -1059,7 +1059,7 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   const one = (tree, kb) => all(tree).find((n) => n.props['data-kb'] === kb)
   const textOf = (n) => (typeof n === 'string' ? n : n.kids.map(textOf).join(' ')).replace(/\s+/g, ' ').trim()
   const QR = { size: 21, modules: Array.from({ length: 21 }, () => '101010101010101010101') }
-  // LocalConnect's state, in the order it asks for it: list, sel, ordering, busy, err, token, confirm.
+  // LocalConnect's state, in the order it asks for it: list, sel, ordering, busy, err, token, confirm, query, filter, page, panel (batch 5).
   const render = (vals) => {
     const real = React.useState
     let i = 0
@@ -1153,7 +1153,7 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   ok('seven bars, each focusable and saying its total', bars.length === 7 && bars.every((b) => b.props.tabIndex === 0 && /échanges$/.test(b.props['aria-label'])) && one(dash, 'kybernos-kyber-lc-tip') === undefined)
   ok('no figure until the pointer is on a bar', one(dash, 'kybernos-kyber-lc-tip') === undefined && typeof bars[6].props.onMouseEnter === 'function')
   // LcDash's own state comes after LocalConnect's ten: period, hover, agentHover.
-  const hovered = render([counted, 'wa-c', '', false, '', '', false, '', 'all', 0, 'w', 6, -1])
+  const hovered = render([counted, 'wa-c', '', false, '', '', false, '', 'all', 0, '', 'w', 6, -1])
   const tip = one(hovered, 'kybernos-kyber-lc-tip')
   ok('on a bar: its day, its total and each app\'s number', tip !== undefined && /5/.test(textOf(tip)) && /Telegram 1/.test(textOf(tip)) && /WhatsApp 4/.test(textOf(tip)), tip && textOf(tip))
   const quiet = render([[TG_NEW], 'tg-a', false, false, '', '', false])
@@ -1174,6 +1174,20 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   const noApp = render([[TG_NEW], 'tg-a', '', false, '', '', false])
   ok('no Kaby app tile and no phone row among the channels, even with a linked phone', one(noApp, 'kybernos-kyber-lc-add-kabyapp') === undefined && all(noApp).filter((n) => n.props && n.props['data-kb'] === 'kybernos-kyber-lc-item').length === 1)
   T.state.remote = keptRemote
+  // Batch 5 item 4 (owner, 2026-12-08): the devices that open this computer are tiles of the same grid, drawn from kybernos-mobile's own cards (seam v3), and a
+  // tile's panel opens under the grid; still no phone row among the channels.
+  const Phone = () => null
+  const Browsers = () => null
+  const PhoneState = () => null
+  globalThis.window.__KB_REMOTE_UI__ = { version: 3, Devices: () => null, Phone, Browsers, PhoneState }
+  const devTiles = render([[TG_NEW], 'tg-a', '', false, '', '', false])
+  ok('with kybernos-mobile, the Kaby app and Other browser are tiles of the grid, first, with no row among the channels', one(devTiles, 'kybernos-kyber-lc-add-kabyapp') !== undefined && one(devTiles, 'kybernos-kyber-lc-add-browser') !== undefined && one(devTiles, 'kybernos-kyber-lc-panel') === undefined && all(devTiles).filter((n) => n.props && n.props['data-kb'] === 'kybernos-kyber-lc-item').length === 1)
+  const opened = render([[TG_NEW], 'tg-a', '', false, '', '', false, '', 'all', 0, 'kabyapp'])
+  const pnl = one(opened, 'kybernos-kyber-lc-panel')
+  ok('a device tile opens its panel under the grid: the phone link card of kybernos-mobile, with a way to close it', pnl !== undefined && pnl.props['data-panel'] === 'kabyapp' && one(opened, 'kybernos-kyber-lc-panel-close') !== undefined)
+  const stale = render([[TG_NEW], 'tg-a', '', false, '', '', false, '', 'all', 0, 'mcp'])
+  ok('a panel whose bundle is not loaded is not drawn (no Kaby MCP here)', one(stale, 'kybernos-kyber-lc-panel') === undefined && one(stale, 'kybernos-kyber-lc-add-mcp') === undefined)
+  delete globalThis.window.__KB_REMOTE_UI__
 }
 
 process.exit(fail > 0 ? 1 : 0)

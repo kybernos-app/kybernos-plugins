@@ -797,6 +797,24 @@ window.__ModuleLoader__.load({
         rfpLink: 'Ton lien',
         rfpCopy: 'Copier',
         rfpCopyLink: 'Copier le lien',
+        rfpHeroOn: 'Invite tes amis, gagnez chacun {amount}',
+        rfpHeroOff: 'Invite tes amis sur Kybernos',
+        rfpYouGet: 'Toi',
+        rfpYouGetText: '{amount} de budget pour chaque ami qui utilise ton lien.',
+        rfpTheyGet: 'Ton ami',
+        rfpTheyGetText: '{amount} de budget à son inscription avec ton lien.',
+        rfpCopyInvite: 'Copier le lien d’invitation',
+        rfpShareWeb: 'Partager sur le web',
+        rfpShareMobile: 'Partager sur mobile',
+        rfpShareOn: 'Partager sur {where}',
+        rfpScan: 'Scanne ce code avec un téléphone : il ouvre ton lien d’invitation.',
+        rfpMailTitle: 'Inviter par e-mail',
+        rfpMailLabel: 'Adresse e-mail de ton ami',
+        rfpMailDo: 'Préparer l’e-mail',
+        rfpMailNote: 'Ton application de messagerie s’ouvre avec le message prêt : c’est toi qui l’envoies.',
+        rfpMailBad: 'Cette adresse ne ressemble pas à une adresse e-mail.',
+        rfpMailSubject: 'Une invitation pour Kybernos',
+        rfpHistory: 'Tes invitations',
         rfpShare: 'Partager',
         rfpShareText: 'Essaie Kybernos avec mon lien d’invitation :',
         rfpCopiedCode: 'Code copié.',
@@ -1604,6 +1622,24 @@ window.__ModuleLoader__.load({
         rfpLink: 'Your link',
         rfpCopy: 'Copy',
         rfpCopyLink: 'Copy link',
+        rfpHeroOn: 'Invite your friends, you each get {amount}',
+        rfpHeroOff: 'Invite your friends to Kybernos',
+        rfpYouGet: 'You',
+        rfpYouGetText: '{amount} of budget for each friend who uses your link.',
+        rfpTheyGet: 'Your friend',
+        rfpTheyGetText: '{amount} of budget when they sign up with your link.',
+        rfpCopyInvite: 'Copy invitation link',
+        rfpShareWeb: 'Share on web',
+        rfpShareMobile: 'Share on mobile',
+        rfpShareOn: 'Share on {where}',
+        rfpScan: 'Scan this code with a phone: it opens your invitation link.',
+        rfpMailTitle: 'Invite by e-mail',
+        rfpMailLabel: 'Your friend’s e-mail address',
+        rfpMailDo: 'Prepare the e-mail',
+        rfpMailNote: 'Your mail app opens with the message ready: you send it yourself.',
+        rfpMailBad: 'That does not look like an e-mail address.',
+        rfpMailSubject: 'An invitation to Kybernos',
+        rfpHistory: 'Your invitations',
         rfpShare: 'Share',
         rfpShareText: 'Try Kybernos with my invitation link:',
         rfpCopiedCode: 'Your code is copied.',
@@ -2288,6 +2324,24 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .kbl-btn.quiet{border-color:transparent}
 .kbl-btn:focus-visible,.kbl-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:2px}
 .kbl-sec{display:block}
+.rfp-hero{display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 24px 22px;border-radius:18px;text-align:center;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 35%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 16%,transparent),color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 3%,transparent))}
+.rfp-hero-mark{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--dsw-alias-brand-primary,#f07a2a);color:#fff}
+.rfp-hero-h{margin:0;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.rfp-both{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:520px}
+.rfp-side{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25));font-size:13px;color:var(--dsw-alias-label-secondary)}
+.rfp-side b{color:var(--dsw-alias-label-primary);font-size:14px}
+.rfp-cta{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.kbl-btn.rfp-big{height:42px;padding:0 26px;font-size:15px;font-weight:600}
+.rfp-mode{display:inline-flex;padding:3px;border-radius:999px;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.1));border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25))}
+.rfp-mode button{border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;padding:5px 14px;border-radius:999px;cursor:pointer}
+.rfp-mode button[aria-selected="true"]{background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.25));color:var(--dsw-alias-label-primary);font-weight:600}
+.rfp-services{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.rfp-svc{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.3));color:var(--dsw-alias-label-primary);text-decoration:none;font-size:13px}
+.rfp-svc:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
+.rfp-svc-dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;background:#6b7280}
+.rfp-svc-dot[data-svc="whatsapp"]{background:#128C7E}.rfp-svc-dot[data-svc="x"]{background:#000}.rfp-svc-dot[data-svc="linkedin"]{background:#0A66C2}.rfp-svc-dot[data-svc="facebook"]{background:#1877F2}.rfp-svc-dot[data-svc="email"]{background:#5B6CF0}
+.rfp-mobile{display:flex;flex-direction:column;align-items:center;gap:6px}
+.rfp-qr{width:168px;height:168px;border-radius:10px}
 .kbl-subtitle{margin:22px 0 4px;font-size:16px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
 .kbl-subtext{margin:12px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8a93)}
 .kbl-row{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
@@ -7432,6 +7486,9 @@ ${PADLOCK_CSS}
           const [closed, setClosed] = React.useState(false)
           const codeRef = React.useRef(null)
           const linkRef = React.useRef(null)
+          const [mode, setMode] = React.useState('web')
+          const [mailTo, setMailTo] = React.useState('')
+          const [mailSaid, setMailSaid] = React.useState('')
           const copy = (text, shown, done) => {
             const failed = () => {
               try { const range = document.createRange(); range.selectNodeContents(shown.current); const picked = window.getSelection(); picked.removeAllRanges(); picked.addRange(range) } catch (e) { /* nothing to select */ }
@@ -7501,18 +7558,66 @@ ${PADLOCK_CSS}
           }
           const hidden = card.redeemed - card.people.length
           const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+          // Batch 5 item 5 (owner, 2026-12-08): the page as an invitation. The amounts are the server's offer, never written here; with no offer the
+          // headline promises nothing. Share links open the service's own share page in the browser; e-mail opens the person's mail app (nothing is sent from here).
+          const amount = running ? accMoney(card.offer.amount_usd) : null
+          const link = card.share_url
+          const text = t('rfpShareText')
+          const enc = (v) => encodeURIComponent(v)
+          const services = [
+            ['whatsapp', 'WhatsApp', 'https://wa.me/?text=' + enc(text + ' ' + link)],
+            ['x', 'X', 'https://twitter.com/intent/tweet?text=' + enc(text) + '&url=' + enc(link)],
+            ['linkedin', 'LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + enc(link)],
+            ['facebook', 'Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(link)],
+            ['email', 'E-mail', 'mailto:?subject=' + enc(t('rfpMailSubject')) + '&body=' + enc(text + ' ' + link)],
+          ]
+          const qrPath = (q) => {
+            if (q === null || q === undefined || !Array.isArray(q.modules)) return null
+            let d = ''
+            for (let y = 0; y < q.size; y += 1) { const row = q.modules[y]; for (let x = 0; x < q.size; x += 1) if (row.charCodeAt(x) === 49) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z' }
+            return h('svg', { className: 'rfp-qr', viewBox: '0 0 ' + (q.size + 8) + ' ' + (q.size + 8), role: 'img', 'aria-label': t('rfpScan'), 'data-kb': 'rfp-qr', shapeRendering: 'crispEdges' },
+              h('rect', { width: q.size + 8, height: q.size + 8, fill: '#fff' }), h('path', { d, fill: '#000' }))
+          }
+          const sendMail = (e) => {
+            e.preventDefault()
+            const to = mailTo.trim()
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { setMailSaid(t('rfpMailBad')); return }
+            setMailSaid(t('rfpMailNote'))
+            try { window.open('mailto:' + enc(to) + '?subject=' + enc(t('rfpMailSubject')) + '&body=' + enc(text + ' ' + link), '_self') } catch (er) { /* no mail app: the note says what would have happened */ }
+          }
           return page(
+            h('section', { className: 'rfp-hero', 'data-kb': 'rfp-hero' },
+              h('div', { className: 'rfp-hero-mark' }, h(GiftMenuIcon, { size: 30 })),
+              h('h2', { className: 'rfp-hero-h' }, amount !== null ? quotaFill(t('rfpHeroOn'), { amount }) : t('rfpHeroOff')),
+              amount !== null ? h('div', { className: 'rfp-both', 'data-kb': 'rfp-both' },
+                h('div', { className: 'rfp-side' }, h('b', null, t('rfpYouGet')), h('span', null, quotaFill(t('rfpYouGetText'), { amount }))),
+                h('div', { className: 'rfp-side' }, h('b', null, t('rfpTheyGet')), h('span', null, quotaFill(t('rfpTheyGetText'), { amount })))) : null,
+              h('div', { className: 'rfp-cta' },
+                h('button', { type: 'button', className: 'kbl-btn primary rfp-big', 'data-kb': 'rfp-copy-invite', onClick: () => copy(link, linkRef, t('rfpCopiedLink')) }, t('rfpCopyInvite')),
+                canShare ? accButton('rfp-share', t('rfpShare'), () => share(link)) : null),
+              h('div', { className: 'rfp-mode', role: 'tablist', 'data-kb': 'rfp-mode' },
+                h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'web' ? 'true' : 'false', 'data-kb': 'rfp-mode-web', onClick: () => setMode('web') }, t('rfpShareWeb')),
+                h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'mobile' ? 'true' : 'false', 'data-kb': 'rfp-mode-mobile', onClick: () => setMode('mobile') }, t('rfpShareMobile'))),
+              mode === 'web'
+                ? h('div', { className: 'rfp-services', 'data-kb': 'rfp-services' }, services.map(([id, name, href]) => h('a', { key: id, className: 'rfp-svc', 'data-kb': 'rfp-svc-' + id, href, target: id === 'email' ? '_self' : '_blank', rel: 'noopener noreferrer', title: quotaFill(t('rfpShareOn'), { where: name }) }, h('span', { className: 'rfp-svc-dot', 'data-svc': id }, name.slice(0, 1)), name)))
+                : h('div', { className: 'rfp-mobile', 'data-kb': 'rfp-mobile' }, qrPath(data.qr), h('p', { className: 'kbl-subtext' }, t('rfpScan')))),
+
             offerCard(),
 
             h('div', { className: 'kbl-sec' },
               accRow('rfp-code-row', t('rfpCode'), h('code', { ref: codeRef, className: 'kbl-code', 'data-kb': 'rfp-code' }, card.code),
                 accButton('rfp-copy-code', t('rfpCopy'), () => copy(card.code, codeRef, t('rfpCopiedCode')))),
-              accRow('rfp-link-row', t('rfpLink'), h('span', { ref: linkRef, 'data-kb': 'rfp-link' }, card.share_url),
-                h(React.Fragment, null,
-                  accButton('rfp-copy-link', t('rfpCopyLink'), () => copy(card.share_url, linkRef, t('rfpCopiedLink'))),
-                  canShare ? accButton('rfp-share', t('rfpShare'), () => share(card.share_url), 'primary') : null))),
+              accRow('rfp-link-row', t('rfpLink'), h('span', { ref: linkRef, 'data-kb': 'rfp-link' }, link),
+                accButton('rfp-copy-link', t('rfpCopyLink'), () => copy(link, linkRef, t('rfpCopiedLink'))))),
 
-            accSection('rfp-brought', t('rfpBrought'),
+            h('form', { className: 'kbl-sec', 'data-kb': 'rfp-mail', onSubmit: sendMail },
+              h('h3', { className: 'kbl-subtitle' }, t('rfpMailTitle')),
+              h('div', { className: 'kbl-redeem' },
+                h('input', { className: 'kbl-input', type: 'email', 'aria-label': t('rfpMailLabel'), placeholder: t('rfpMailLabel'), value: mailTo, autoComplete: 'off', 'data-kb': 'rfp-mail-field', onChange: (e) => { setMailTo(e.target.value); setMailSaid('') } }),
+                h('button', { type: 'submit', className: 'kbl-btn', 'data-kb': 'rfp-mail-go' }, t('rfpMailDo'))),
+              h('p', { className: 'kbl-said', role: 'status', 'data-kb': 'rfp-mail-said' }, mailSaid)),
+
+            accSection('rfp-brought', t('rfpHistory'),
               card.redeemed === 0 ? t('rfpNobody') : quotaCount(t, 'rfpUsed', card.redeemed, { amount: accMoney(card.earned_usd) }),
               card.people.map((q, i) => accRow('rfp-person-' + i, q.who !== null ? q.who : t('rfpGone'),
                 accDay(q.at) !== null ? quotaFill(t('rfpUsedOn'), { date: accDay(q.at) }) : null,

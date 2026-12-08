@@ -2212,6 +2212,31 @@ window.__ModuleLoader__.load({
             h(BrowsersCard, { b }))
         }
 
+        /** Batch 5 item 4: the same cards one by one, so that Kybernos Connect draws them as tiles among its connections (details open on a click).
+         *  PhonePanel: the phone link card with its own « Link a phone » (the Kaby app); BrowsersPanel: the other browsers card; PhoneState: the pairing word
+         *  for the tile (null while there is nothing to say). Leaving the phone panel withdraws a code nobody scanned, as « Your devices » does. */
+        const PhonePanel = () => {
+          const r = useRemote()
+          const web = useWeb('')
+          const latest = React.useRef(null)
+          latest.current = r.s
+          React.useEffect(() => () => { const p = latest.current !== null && latest.current !== undefined ? latest.current.pairing : null; if (p !== null && p !== undefined && p.state !== 'verify') void api('pair/cancel', {}) }, [])
+          return h('div', { className: 'kbdv', 'data-kb': 'devices-phone-panel' }, h(RemoteCard, { r, web, onSwitchServer: switchServer }))
+        }
+        const BrowsersPanel = () => {
+          const b = useBrowsers()
+          return h('div', { className: 'kbdv', 'data-kb': 'devices-browsers-panel' }, b.st.there ? h(BrowsersCard, { b }) : h('div', { className: 'kbmr-sub' }, kt('Cette version du moteur ne propose pas encore d’autres navigateurs.', 'This engine does not offer other browsers yet.')))
+        }
+        const PhoneState = () => {
+          const r = useRemote()
+          const s = r.s
+          if (s === null || s.enabled === false) return h('span', { className: 'kbky-note', 'data-kb': 'devices-phone-tile-state' }, s === null ? '…' : kt('Désactivé', 'Off'))
+          const ready = s.available !== false && s.configured !== false && s.connected !== false && s.entitled !== false
+          const word = ready ? FACE_CHIP[faceOf(s, Date.now())](s) : null
+          const n = Array.isArray(s.devices) ? s.devices.length : 0
+          return word !== null ? h(Chip, { kind: word[0], face: faceOf(s, Date.now()), kb: 'devices-phone-tile-state' }, word[1]) : h('span', { className: 'kbky-note', 'data-kb': 'devices-phone-tile-state' }, n > 0 ? String(n) : kt('À relier', 'To link'))
+        }
+
         /** The « Allow this … ? » card, wherever the person is, while a device waits for an answer: a phone at its 4-digit check (after « Add a device »), or a request of another
          *  browser. It marks the page root too (`data-kb-pair-pending`): Settings puts a dot on Kybernos Connect. Hidden while the devices section already shows the same question. */
         const PAIR_ATTR = 'data-kb-pair-pending'
@@ -2279,7 +2304,7 @@ window.__ModuleLoader__.load({
           return () => { try { root.unmount() } catch (e) { /* gone */ } box.remove() }
         }
 
-        return { Page, CSS, DevicesSection, mountWatch }
+        return { Page, CSS, DevicesSection, PhonePanel, BrowsersPanel, PhoneState, mountWatch }
       }
 
       // ── Report an AI answer (store rules: kybernos-host/STORES.md item 4) ──
@@ -4003,7 +4028,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
                   }, 'kybernos-mobile: remote control styles')
                   // The seam Kybernos Connect reads to draw « Your devices » (kybernos-kyber): this bundle's own cards, never a copy of them.
                   ctx.effect(() => {
-                    const seam = Object.freeze({ version: 2, Devices: ui.DevicesSection })
+                    const seam = Object.freeze({ version: 3, Devices: ui.DevicesSection, Phone: ui.PhonePanel, Browsers: ui.BrowsersPanel, PhoneState: ui.PhoneState })
                     try { window.__KB_REMOTE_UI__ = seam; window.dispatchEvent(new Event('kybernos-mobile:changed')) } catch (e) { /* frozen window */ }
                     return () => { try { if (window.__KB_REMOTE_UI__ === seam) delete window.__KB_REMOTE_UI__ } catch (e) { /* gone */ } }
                   }, 'kybernos-mobile: remote card seam for Kybernos Connect')

@@ -161,6 +161,7 @@ body[data-ds-dark-theme] .kbmz-status[data-tone="warn"]{--kbmz-tc:#f5a524}
 .kbmz-tuile{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);min-width:0}
 .kbmz-tuile-l{font-size:12px;color:var(--dsw-alias-label-secondary)}
 .kbmz-tuile-v{font-family:ui-monospace,Menlo,monospace;font-size:15px;font-weight:600;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.kbmz-tuile-d{font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}
 .kbmz-nw{white-space:nowrap}
 /* Links row */
 .kbmz-liens{display:flex;flex-wrap:wrap;gap:4px 20px;font-size:13px;color:var(--dsw-alias-label-secondary)}
@@ -363,6 +364,15 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     // « Version unknown » while « The Kybernos app » next to it said « Version 0.1.0 · Android ». The app's own version is the last thing tried before « unknown ».
     const versionApp = (ua) => { const m = /KybernosHost\/([0-9][0-9A-Za-z.+-]*) \((?:ios|android)\)/.exec(String(ua)); return m === null ? null : m[1] }
     const uaCourant = () => { try { return window.navigator.userAgent } catch (e) { return '' } }
+    // The desktop app (Electron) says its version in its user agent (« kybernos-desktop/0.1.0 »); null in a browser or the phone app.
+    const versionBureau = (ua) => { const m = /kybernos-desktop\/([0-9][0-9A-Za-z.+-]*)/.exec(String(ua)); return m === null ? null : m[1] }
+    // A date of the host (ISO) as « 8 déc. 2026, 21:26 » in the page's language; a dash when there is none (never a made-up date).
+    const quand = (iso) => {
+      if (typeof iso !== 'string' || iso === '') return '—'
+      const d = new Date(iso)
+      if (Number.isNaN(d.getTime())) return '—'
+      try { return d.toLocaleString(lang() === 'fr' ? 'fr-FR' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' }) } catch (e) { return d.toISOString().slice(0, 16).replace('T', ' ') }
+    }
     const versionPlugin = (etat, ua = uaCourant()) => {
       if (typeof etat.version === 'string' && etat.version !== '') return etat.version
       if (typeof etat.plugin === 'string' && etat.plugin !== '' && etat.plugin !== 'unknown') return etat.plugin
@@ -550,12 +560,23 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
           : null)
 
       // ── the three key numbers ──────────────────────────────────────────────
-      const tuile = (cle, libelleTuile, valeur) => h('div', { className: 'kbmz-tuile', 'data-kb': 'maintenance-tile-' + cle },
+      // Batch 5 item 11 (owner, 2026-12-08): each part with the date it was made, so two machines (or the app and the development tree) can be
+      // told apart at a glance. Kybernos is the Suite: one number (VERSION) for both, its commit beside it.
+      const tuile = (cle, libelleTuile, valeur, sous) => h('div', { className: 'kbmz-tuile', 'data-kb': 'maintenance-tile-' + cle },
         h('span', { className: 'kbmz-tuile-l' }, libelleTuile),
-        h('span', { className: 'kbmz-tuile-v' }, valeur))
+        h('span', { className: 'kbmz-tuile-v' }, valeur),
+        sous === undefined || sous === null ? null : h('span', { className: 'kbmz-tuile-d', 'data-kb': 'maintenance-tile-' + cle + '-date' }, sous))
+      const fl = etat.faitLe !== null && typeof etat.faitLe === 'object' ? etat.faitLe : {}
+      const bureau = versionBureau(uaCourant())
+      const sousKybernos = [
+        (typeof etat.plugin === 'string' && /^[0-9a-f]{6,}$/.test(etat.plugin) && etat.plugin !== versionBrute ? etat.plugin + ' · ' : '') +
+          (fl.kybernosSource === 'version-file' ? kt('fichier du ', 'file of ') : kt('construit le ', 'built ')) + quand(fl.kybernos),
+        typeof fl.promue === 'string' ? kt('installé dans ton app le ', 'put in your app ') + quand(fl.promue) : null
+      ].filter(Boolean).join(' · ')
       const tuiles = h('div', { className: 'kbmz-tuiles', 'data-kb': 'maintenance-tiles' },
-        tuile('engine', t('moteurDsh'), hs(etat.global)),
-        tuile('kybernos', 'Kybernos', hs(versionBrute)),
+        tuile('engine', t('moteurDsh'), hs(etat.global), kt('installé le ', 'installed ') + quand(fl.moteur)),
+        tuile('kybernos', kt('Kybernos (Suite)', 'Kybernos (Suite)'), hs(versionBrute), sousKybernos),
+        bureau !== null ? tuile('desktop', kt('App de bureau', 'Desktop app'), bureau, kt('date de build non enregistrée par l’app', 'build date not recorded by the app')) : null,
         tuile('zone', t('zoneTestee'), compat !== null && compat.min !== null
           ? h(React.Fragment, null, h('span', { className: 'kbmz-nw' }, compat.min), compat.max ? ' → ' : null, compat.max ? h('span', { className: 'kbmz-nw' }, compat.max) : null)
           : zoneTexte(compat)))

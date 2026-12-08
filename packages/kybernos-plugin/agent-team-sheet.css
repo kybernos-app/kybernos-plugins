@@ -530,6 +530,8 @@
 .kb9m .ov9 .v{display: flex; align-items: center; gap: 8px; flex-wrap: wrap;}
 .kb8-page.kb9m.kb9m-frame{display:block;padding:0 0 36px;gap:0}
 .kb8-page.kb9m-frame>.top,.kb8-page.kb9m-frame>.body{max-width:1120px;margin-left:auto;margin-right:auto;box-sizing:border-box}
+/* Batch 5 item 7: under the page-width handles (kybernos-theme) the sheet follows the width they set; 1120 px stays its width until the person drags one. */
+.kb8-page.kb9m-frame[data-kb-pw]>.top,.kb8-page.kb9m-frame[data-kb-pw]>.body{max-width:none}
 .kb9m *,.kb9m *::before,.kb9m *::after{box-sizing:border-box}
 .kb9m{font-size:14px;line-height:22px;color:var(--dsw-alias-label-primary)}
 :where(.kb9m) button{font:inherit;color:inherit}
