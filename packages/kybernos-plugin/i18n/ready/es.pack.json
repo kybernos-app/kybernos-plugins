@@ -4951,7 +4951,10 @@
     "Aucun budget déclaré par cette équipe d’agents IA (section budget du fichier de l’équipe) — l’affichage reste une absence, jamais un zéro maquillé.": "Este equipo de agentes de IA no declara ningún presupuesto (sección de presupuesto del archivo del equipo): se muestra como ausencia, nunca como un cero maquillado.",
     "Consommation de cette session": "Consumo de esta sesión",
     "Budget : section budget des fichiers d’équipe des équipes d’agents IA qui ont tourné dans les threads de ce projet. Consommation : usage réel remonté par le host pour la session courante. Aucune estimation, aucun graphe inventé.": "Presupuesto: la sección de presupuesto de los archivos de equipo de los equipos de agentes de IA que se han ejecutado en los hilos de este proyecto. Consumo: uso real comunicado por el host para la sesión actual. Sin estimaciones ni gráficos inventados.",
-    "Les liens ne font pas partie de ton offre.": "Los enlaces no forman parte de tu plan."
+    "Les liens ne font pas partie de ton offre.": "Los enlaces no forman parte de tu plan.",
+    "cloud.paCodeLabel": "Código promocional",
+    "cloud.paCodeApply": "Aplicar",
+    "cloud.paCodeInvalid": "Este código es desconocido, ha caducado o ya se ha usado."
   },
   "dsh": {
     "agent-team::blocked": "Bloqueada por dependencias",

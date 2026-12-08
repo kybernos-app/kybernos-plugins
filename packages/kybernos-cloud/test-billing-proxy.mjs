@@ -269,6 +269,26 @@ console.log('a change of plan: the amount first, then the change')
   answer = { status: 403, body: { error: 'managed_on_web', url: 'https://example.test/account' } }
   r = await change(full)
   check('a team\'s money: managed on the website, and the address stays here', JSON.stringify(r) === '{"ok":false,"error":"managed_on_web"}', JSON.stringify(r))
+  // A promotion code typed in the question (owner, 2026-12-08): passed on trimmed, refused by the server in its own word.
+  answer = { status: 200, body: quote }
+  seen.length = 0
+  r = await preview({ component: 'studio', interval: 'month', promotion_code: '  OFFERT100 ' })
+  check('a typed promotion code goes with the preview, trimmed', r.ok === true && seen[0].body === '{"component":"studio","interval":"month","promotion_code":"OFFERT100"}', JSON.stringify(seen))
+  seen.length = 0
+  r = await preview({ component: 'studio', interval: 'month', promotion_code: '   ' })
+  check('a blank code is not sent', r.ok === true && seen[0].body === '{"component":"studio","interval":"month"}', JSON.stringify(seen))
+  for (const bad of [{ component: 'studio', promotion_code: 42 }, { component: 'studio', promotion_code: 'x'.repeat(65) }]) {
+    seen.length = 0
+    r = await preview(bad)
+    check('nothing is asked for a code that is not one', r.ok === false && r.error === 'bad_request' && seen.length === 0, JSON.stringify(r))
+  }
+  answer = { status: 200, body: { component: 'studio', quantity: 1, interval: 'month', status: 'active' } }
+  seen.length = 0
+  r = await change({ ...full, promotion_code: 'OFFERT100', max_charge: '0' })
+  check('the change carries the code with the moment and the ceiling', r.ok === true && seen[0].body === '{"component":"studio","interval":"month","promotion_code":"OFFERT100","proration_date":1795000000,"max_charge":"0"}', JSON.stringify(seen))
+  answer = { status: 422, body: { error: 'promotion_code_invalid', message: 'a sentence of the server' } }
+  r = await preview({ component: 'studio', interval: 'month', promotion_code: 'NOPE' })
+  check('an unknown code comes back as its word alone', JSON.stringify(r) === '{"ok":false,"error":"promotion_code_invalid"}', JSON.stringify(r))
 }
 
 console.log('what is left of the budgets')

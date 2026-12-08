@@ -4874,7 +4874,10 @@
     "Aucun budget déclaré par cette équipe d’agents IA (section budget du fichier de l’équipe) — l’affichage reste une absence, jamais un zéro maquillé.": "لم يصرّح فريق وكلاء الذكاء الاصطناعي هذا بأي ميزانية (قسم الميزانية في ملف الفريق): يبقى العرض غيابًا، لا صفرًا مُزيّفًا.",
     "Consommation de cette session": "استهلاك هذه الجلسة",
     "Budget : section budget des fichiers d’équipe des équipes d’agents IA qui ont tourné dans les threads de ce projet. Consommation : usage réel remonté par le host pour la session courante. Aucune estimation, aucun graphe inventé.": "الميزانية: قسم الميزانية في ملفات فرق وكلاء الذكاء الاصطناعي التي عملت في محادثات هذا المشروع. الاستهلاك: الاستخدام الفعلي الذي يبلّغ عنه المضيف للجلسة الحالية. لا تقديرات ولا رسوم بيانية مُختلقة.",
-    "Les liens ne font pas partie de ton offre.": "الروابط ليست ضمن خطتك."
+    "Les liens ne font pas partie de ton offre.": "الروابط ليست ضمن خطتك.",
+    "cloud.paCodeLabel": "رمز ترويجي",
+    "cloud.paCodeApply": "تطبيق",
+    "cloud.paCodeInvalid": "هذا الرمز غير معروف أو منتهي الصلاحية أو مستخدم من قبل."
   },
   "dsh": {
     "agent-team::blocked": "معطّل بسبب التبعيات",
