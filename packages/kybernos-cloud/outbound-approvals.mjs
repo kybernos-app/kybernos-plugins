@@ -23,6 +23,8 @@ export const itemOf = (a) => {
     subject: str(a.subject, 400),
     text: str(a.text, 32000),
     language: a.language === 'fr' || a.language === 'en' ? a.language : null,
+    // A call's price per minute as the person is billed it, in one sentence from the server (recette 2026-12 UC-04); null for anything else or an older server.
+    priceText: a.kind === 'call' || a.kind === 'voice_capture' ? str(a.price_text, 200) : null,
     expiresAt: str(a.expires_at, 40),
   }
 }

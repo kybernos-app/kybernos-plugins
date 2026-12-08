@@ -18,12 +18,15 @@ const host = (answer) => {
 
 test('a waiting request is shown word for word, anything else is dropped', () => {
   const item = itemOf({ id: ID, kind: 'email', from: 'quotes@kaby.app', to: 'client@example.org', subject: 'Quote', text: 'Tuesday 10am', language: null, expires_at: '2026-12-05T12:00:00Z' })
-  assert.deepEqual(item, { id: ID, kind: 'email', from: 'quotes@kaby.app', to: 'client@example.org', subject: 'Quote', text: 'Tuesday 10am', language: null, expiresAt: '2026-12-05T12:00:00Z' })
+  assert.deepEqual(item, { id: ID, kind: 'email', from: 'quotes@kaby.app', to: 'client@example.org', subject: 'Quote', text: 'Tuesday 10am', language: null, priceText: null, expiresAt: '2026-12-05T12:00:00Z' })
   assert.equal(itemOf({ id: 'x', kind: 'email', from: 'a', to: 'b' }), null)
   assert.equal(itemOf({ id: ID, kind: 'sms', from: 'a', to: 'b' }), null)
   // The recording of the person's voice on a call (server ADR 0083): a number to call, no words.
-  assert.deepEqual(itemOf({ id: ID, kind: 'voice_capture', from: '+33189319188', to: '+33612345678', subject: null, text: null, language: 'fr', expires_at: '2026-12-05T12:00:00Z' }), { id: ID, kind: 'voice_capture', from: '+33189319188', to: '+33612345678', subject: null, text: null, language: 'fr', expiresAt: '2026-12-05T12:00:00Z' })
+  assert.deepEqual(itemOf({ id: ID, kind: 'voice_capture', from: '+33189319188', to: '+33612345678', subject: null, text: null, language: 'fr', expires_at: '2026-12-05T12:00:00Z' }), { id: ID, kind: 'voice_capture', from: '+33189319188', to: '+33612345678', subject: null, text: null, language: 'fr', priceText: null, expiresAt: '2026-12-05T12:00:00Z' })
   assert.equal(itemOf({ id: ID, kind: 'call', from: '+33100000001', to: '' }), null)
+  // A call's billed price per minute, as the server words it (recette 2026-12 UC-04); an e-mail never carries one.
+  assert.equal(itemOf({ id: ID, kind: 'call', from: '+33100000001', to: '+33612345678', price_text: '0.03 USD per minute, at most 30 minutes.' }).priceText, '0.03 USD per minute, at most 30 minutes.')
+  assert.equal(itemOf({ id: ID, kind: 'email', from: 'a@kaby.app', to: 'b@x.org', price_text: '1 USD' }).priceText, null)
 })
 
 test('lists with the person\'s token; a server without the route has nothing waiting', async () => {
