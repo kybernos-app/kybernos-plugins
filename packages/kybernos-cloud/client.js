@@ -1475,7 +1475,7 @@ window.__ModuleLoader__.load({
         caFailed: 'Answer not sent ({code}).',
         caRegion: 'OKs your cloud computer asks for',
         ctRegion: 'Cloud tasks',
-        ctSummary: 'Cloud tasks · {n} running · {d} done',
+        ctSummary: 'Cloud tasks · {n} running · {d} finished',
         ctWaiting: 'Waiting',
         ctRunning: 'Running',
         ctDone: 'Done',
