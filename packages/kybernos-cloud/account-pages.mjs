@@ -7,6 +7,8 @@
 // Pure where it can be: the server is reached through `deps.apiCall`, and every answer is reduced to what the page shows. The token stays here.
 // What is printed is checked, not trusted: a card that is missing a part, or contradicts itself, is an error and never a card with holes.
 
+import { encodeQr } from './qr.mjs'
+
 const REF_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 /** The shape of a referral code (the server's own: eight characters of its alphabet), whatever case and spaces around it; null otherwise. */
 export const referralCodeOf = (text) => {
@@ -141,7 +143,11 @@ export const createAccountPages = (deps) => {
     if (await deps.sessionEndedBy(res, state.token)) return revoked()
     if (res.status !== 200) return failed(res)
     const card = referralCardView(res.body, deps.apiBase())
-    return card === null ? { ok: false, connected: true, error: 'invalid_card' } : { ok: true, connected: true, card }
+    if (card === null) return { ok: false, connected: true, error: 'invalid_card' }
+    // The QR code of the link, for « Share on mobile » (batch 5 item 5): modules only, drawn by the page; none when the link cannot be encoded.
+    let qr = null
+    try { const q = encodeQr(card.share_url, { ecc: 'M' }); qr = { size: q.size, modules: q.modules } } catch (e) { qr = null }
+    return { ok: true, connected: true, card, qr }
   }
 
   const redeem = async (req, body) => {
