@@ -208,7 +208,7 @@ window.__ModuleLoader__.load({
     // in a dataset and given back. A React re-render can bring back the model's name, so the tick re-applies it.
     // The seat's own label is never written to: it is hidden, and « Auto » is a label of ours beside it. Writing « Auto » into React's text
     // node detached it, so the model picked by hand afterwards showed the PREVIOUS name (recette AR-14, 2026-12-08: « one pick behind »).
-    const appliquerChipAuto = (on) => {
+    const appliquerChipAuto = (on, etat = etatPanneau) => {
       const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label')
       if (seat === null || seat.parentElement === null) return
       // The effort badge beside the name (« Off », « High ») belongs to a model, not to « Auto »: « Auto Off » read as Auto switched off.
@@ -222,7 +222,7 @@ window.__ModuleLoader__.load({
           seat.after(lab)
         }
         // Which model answered, small and grey after « Auto » (Miled, 2026-12-08, recette AR-19): said, not shown as a choice of the person.
-        const d = etatPanneau !== null ? etatPanneau.decision : null
+        const d = etat !== null && etat !== undefined ? etat.decision : null
         const choisi = d && d.notice && d.notice.to ? d.notice.to : (d && d.routed === true && d.pick ? d.pick : null)
         const texte = 'Auto' + (choisi !== null ? ' · ' + nomCourt(choisi) : '')
         if (lab.getAttribute('data-txt') !== texte) {
@@ -1428,7 +1428,7 @@ window.__ModuleLoader__.load({
               if (j && j.sessionId) sid = String(j.sessionId)
             } catch (e2) { /* localStorage absent */ }
             lireRoutageSession(sid)
-              .then((st) => { if (st && st.ok === true) appliquerChipAuto(autoIci(st)) })
+              .then((st) => { if (st && st.ok === true) appliquerChipAuto(autoIci(st), st) })
               .catch(() => { /* hors ligne : réessai au prochain tick */ })
           }
           effet(() => {
