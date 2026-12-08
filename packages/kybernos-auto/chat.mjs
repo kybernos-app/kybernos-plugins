@@ -136,9 +136,11 @@ export async function demanderTexte (llm, cle, prompt, delaiMs) {
   const coupe = cle.indexOf('/')
   if (coupe <= 0) return null
   const ctl = new AbortController()
-  const minuteur = setTimeout(() => ctl.abort(), delaiMs)
-  let texte = ''
-  try {
+  let minuteur
+  // The wait is the delay, whatever the engine does with the abort: seen live 2026-12-08, a held budget kept the stream retrying ~19 s.
+  const attente = new Promise((resolve) => { minuteur = setTimeout(() => { ctl.abort(); resolve(null) }, delaiMs) })
+  const lecture = (async () => {
+    let texte = ''
     const flux = llm.stream({
       provider: cle.slice(0, coupe), model: cle.slice(coupe + 1), maxTokens: 60, purpose: 'kybernos-routing', signal: ctl.signal,
       messages: [{ id: randomUUID(), role: 'user', content: [{ type: 'text', text: prompt }], source: { kind: 'kybernos-routing' } }]
@@ -146,7 +148,8 @@ export async function demanderTexte (llm, cle, prompt, delaiMs) {
     for await (const c of flux) if (c !== null && typeof c === 'object' && c.type === 'text-delta' && typeof c.text === 'string') texte += c.text
     // An empty answer is no answer (seen live 2026-12-08: the account's budget held gave ''): the rules decide, and say so.
     return texte.trim() === '' ? null : texte
-  } catch (e) { return null } finally { clearTimeout(minuteur) }
+  })().catch(() => null)
+  try { return await Promise.race([lecture, attente]) } finally { clearTimeout(minuteur) }
 }
 
 /** The decision models of Kybernos Cloud (kind `decision` in the server's catalogue, `POST /v1/decisions`): made to classify, not to write.

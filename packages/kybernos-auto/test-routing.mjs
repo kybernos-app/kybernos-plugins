@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FIELDS, LEVELS, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { chaineAvecChoix, createChatRouting, decideursDecision, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
+import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { creerPoolRoutage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
@@ -414,6 +414,14 @@ console.log('Decision models (Jev…): Kybernos Cloud classifies the request, a 
   const w4 = routing({ io: { decideursDecision: () => dd, demanderDecision: () => new Promise(() => {}), delaiMs: 30 } })
   const r4 = await w4.chat.decide('Fix the bug in this function')
   check('a decision model that never answers: the rules after the wait', r4.via === 'rules-fallback', r4.via)
+}
+
+console.log('A language model that keeps the stream open past the wait')
+{
+  const lent = { stream: () => ({ async * [Symbol.asyncIterator] () { await new Promise((r) => setTimeout(r, 2000)); yield { type: 'text-delta', text: '{"field":"coding"}' } } }) }
+  const t0 = Date.now()
+  const r = await demanderTexte(lent, 'kybernos/haiku', 'x', 50)
+  check('the wait ends at the delay, the engine ignoring the abort or not', r === null && Date.now() - t0 < 1000, Date.now() - t0)
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
