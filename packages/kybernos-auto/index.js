@@ -713,6 +713,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
   // The composer: what Auto Mode did in this chat (the pick, a switch after a failure), and whether it is off here.
   webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/session', handler: async (req, res) => {
     if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
     const id = new URL(req.url, 'http://x').searchParams.get('sessionId') || ''
     const rec = id === '' ? null : (lireObjet(fichiers.decisionsFichier)[id] || null)
     envoyer(res, 200, { ok: true, auto: chat.reglages().auto, off: id !== '' && lireSessions(fichiers.sessionsFichier)[id] === false, decision: rec })

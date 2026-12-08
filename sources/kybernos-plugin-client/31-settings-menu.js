@@ -21,7 +21,7 @@
         // Workers (the coding assistants Kaby delegates to) sit with the models, not with the agents (2026-12-06).
         { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
           'fournisseur ia et modeles', 'ai providers and models',
-          'auto routing',
+          'ai routing',
           'usage', 'workers'
         ] },
         // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
@@ -94,7 +94,7 @@
         'listing': '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" ' + trait + '/>',
         'built-in plugins': '<path d="M21 8l-9-5-9 5v8l9 5 9-5z" ' + trait + '/><path d="M3 8l9 5 9-5" ' + trait + '/><path d="M12 13v8" ' + trait + '/>',
         // The pages the Suite's plugins add under « Third party plugins »: each its own picture instead of the shell's gear.
-        'auto routing': '<path d="M16 3h5v5" ' + trait + '/><path d="M8 3H3v5" ' + trait + '/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3" ' + trait + '/><path d="m15 9 6-6" ' + trait + '/>',
+        'ai routing': '<path d="M16 3h5v5" ' + trait + '/><path d="M8 3H3v5" ' + trait + '/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3" ' + trait + '/><path d="m15 9 6-6" ' + trait + '/>',
         'kybernos suite': '<path d="M19.44 7.85c-.05.32.06.65.29.88l1.57 1.57c.47.47.7 1.09.7 1.7s-.23 1.23-.7 1.7l-1.61 1.61a.98.98 0 0 1-.84.28c-.47-.07-.8-.48-.97-.93a2.5 2.5 0 1 0-3.21 3.21c.45.17.86.5.93.97a.98.98 0 0 1-.28.84l-1.61 1.61a2.4 2.4 0 0 1-1.7.7 2.4 2.4 0 0 1-1.7-.7l-1.57-1.57a1.03 1.03 0 0 0-.88-.29c-.49.07-.84.5-1.02.97a2.5 2.5 0 1 1-3.24-3.24c.46-.18.89-.53.97-1.02a1.03 1.03 0 0 0-.29-.88l-1.57-1.57A2.4 2.4 0 0 1 2 12c0-.62.24-1.23.7-1.7l1.53-1.53c.24-.24.58-.35.92-.3.52.08.88.53 1.07 1.01a2.5 2.5 0 1 0 3.26-3.26c-.48-.2-.93-.56-1.01-1.07-.05-.34.06-.68.3-.92l1.53-1.53A2.4 2.4 0 0 1 12 2c.62 0 1.23.24 1.7.7l1.57 1.57c.23.23.56.34.88.29.49-.07.84-.5 1.02-.97a2.5 2.5 0 1 1 3.24 3.24c-.46.18-.89.53-.97 1.02z" ' + trait + '/>',
         // Kaby's own face (it wore « My account »'s person until 2026-11-26), the one of the welcome: a rounded square, two tall eyes, a smile.
         'kaby': '<rect x="3" y="3.5" width="18" height="17" rx="7" ' + trait + '/><path d="M9.3 9.2v2.6M14.7 9.2v2.6" ' + trait + '/><path d="M9.2 15.2c1.7 1.5 3.9 1.5 5.6 0" ' + trait + '/>',

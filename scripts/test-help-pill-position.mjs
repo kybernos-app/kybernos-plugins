@@ -43,7 +43,7 @@ console.log('the pill is on the title row of the other pages too')
   check('Dashboards: the pill beside the title (card of the bundle)', /h\('h1', \{ className: 'kb6-title' \}, pageName\(\)\), typeof window !== 'undefined' && window\.__KB_HELP__ && window\.__KB_HELP__\.Help \? h\(window\.__KB_HELP__\.Help, \{ id: 'kybernos-dashboards', lead: galleryLead\(\), title: pageName\(\) \}\)/.test(dash))
   check('Dashboards: the built client holds it', read('kybernos-dashboards', 'client.js').includes("{ id: 'kybernos-dashboards' }"))
   const auto = read('kybernos-auto', 'client.js')
-  check('Auto Routing: the pill right after the title text', /pageHead\(\{ id: 'kybernos-auto', lead: intro, title: kt\('Routage Auto', 'Auto Routing'\) \}\)/.test(auto) && !/kaa-titrerow\{[^}]*justify-content/.test(auto))
+  check('AI Routing: the pill right after the title text', /pageHead\(\{ id: 'kybernos-auto', lead: intro, title: kt\('Routage IA', 'AI Routing'\) \}\)/.test(auto) && !/kaa-titrerow\{[^}]*justify-content/.test(auto))
 }
 
 console.log('Workers and Calls: the pill left its own row')

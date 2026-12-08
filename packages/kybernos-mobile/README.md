@@ -276,7 +276,7 @@ Found page by page on a real Android phone (Chrome, 406 px, 2026-11-07), fixed i
   at the bottom right but its menu stayed in the header. Both are bottom sheets now, like the engine's menus (same rule, handle, scrim; rows of 52 px). They are layers too: Back, a swipe down and a tap
   on the dimmed page close them. Agent Teams' menu listens to neither Escape nor a press outside it, so the page presses the button that opened it a moment after (`DROPDOWN_SEL` in `client.js`; a
   dropdown that closed by itself is not toggled back open).
-- **Back from a Settings page went to the menu instead of the Settings list** (Settings > Auto Routing > Back). The page set `data-kbmob-page` on the dialog when a page was picked and the arrow of its
+- **Back from a Settings page went to the menu instead of the Settings list** (Settings > AI Routing > Back). The page set `data-kbmob-page` on the dialog when a page was picked and the arrow of its
   title strip cleared it, but the layer logic knew only « Settings is open ». Back (the system's, the shell's `close-layer`) now clears the mark first (the list shows) and the next Back closes Settings.
 - **Settings pages: no « Open configuration file »** (a computer's notion; the one action all 29 pages have, found by its slot `settings.action`), a 44 px cross, a back chevron drawn apart from its
   label at a thumb's size, more room above the first row of the list, and the « Advanced settings » summary of Auto Routing wraps under its title instead of sitting in a second column.
