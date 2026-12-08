@@ -459,7 +459,14 @@ export function createChatRouting (io) {
       agent = payload !== null && typeof payload === 'object' ? payload.agent : null
       const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
       if (id === '' || payload.step !== 1) return next()
-      if (estMembre(agent)) { const r = await onPreStepMembre(payload, next, agent, id); if (r !== NOT_A_MEMBER) return r }
+      if (estMembre(agent)) {
+        const r = await onPreStepMembre(payload, next, agent, id)
+        if (r !== NOT_A_MEMBER) return r
+        // A plain delegation (a subagent the chat spawned) keeps the model it was given: the chat's own choice holds for its
+        // children. Routing it on the first step put five free-model subagents on a paid model and spent the 5 h budget (owner, 2026-12-09).
+        if (io.decisions()[id] === undefined) memoire(id, { routed: false, cause: 'delegation' })
+        return next()
+      }
       const reg = reglages()
       if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
       if (io.decisions()[id] !== undefined) return next()
