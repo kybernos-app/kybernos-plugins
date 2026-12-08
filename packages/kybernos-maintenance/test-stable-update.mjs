@@ -121,6 +121,13 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   assert.equal((await demarrerMiseAJour({ root, racine, port: 3080 }, d({ actifs: async () => null }))).error, 'busy-unknown', 'cannot tell: refused, like stable.mjs')
   assert.equal(lances.length, 0, 'nothing launched'); assert.equal(existsSync(join(root, 'app-promote.json')), false, 'and no file written')
   ok('a running chat (or no way to tell) refuses the start at once, before any file or launch, with the titles of what runs')
+  // the person chose « stop these chats and update »: no question asked, and the runner is told to force
+  let compte = 0
+  const force = await demarrerMiseAJour({ root, racine, port: 3080, force: true }, d({ actifs: async () => { compte += 1; return ['x'] } }))
+  assert.equal(force.ok, true); assert.equal(compte, 0, 'the running chats are not asked for')
+  assert.equal(lances.length, 1); assert.equal(lances[0].args[lances[0].args.length - 1], 'force', 'the runner gets force')
+  rmSync(join(root, 'app-promote.json')); lances.length = 0
+  ok('stop and update: the start goes through running chats and tells the runner to force')
 }
 
 // ── the route: what the page may ask ─────────────────────────────────────────────────────────────────────────────
@@ -150,6 +157,11 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   assert.equal(nonPromue.status, 409); assert.equal(nonPromue.body.error, 'not-promoted')
   const occupe = await traiterStable({ method: 'POST', origin: 'http://127.0.0.1:3080', corps: { confirm: true }, root, racine, port: 3080 }, d({ actifs: async () => ['Une'] }))
   assert.deepEqual(occupe, { status: 409, body: { ok: false, error: 'busy', chats: ['Une'], count: 1 } })
+  const force = await traiterStable({ method: 'POST', origin: 'http://127.0.0.1:3080', corps: { confirm: true, force: true }, root, racine, port: 3080 }, d({ actifs: async () => ['Une'] }))
+  assert.equal(force.status, 202, 'force: true goes through running chats')
+  rmSync(join(root, 'app-promote.json'))
+  const pasVrai = await traiterStable({ method: 'POST', origin: 'http://127.0.0.1:3080', corps: { confirm: true, force: 'yes' }, root, racine, port: 3080 }, d({ actifs: async () => ['Une'] }))
+  assert.equal(pasVrai.status, 409, 'only the boolean true forces')
   ok('POST needs an Origin and the boolean confirmation, answers 202 once, 409 while it runs or off a promoted copy; PUT is 405')
 }
 
@@ -192,8 +204,8 @@ const gitDouble = (rep = {}) => async (dir, args) => {
   assert.ok(/path: '\/kybernos-maintenance\/stable'/.test(index), 'the route is registered')
   assert.ok(/origineOK\(req\)/.test(index.slice(index.indexOf("path: '/kybernos-maintenance/stable'"), index.indexOf('registered\')', index.indexOf("path: '/kybernos-maintenance/stable'")))), 'behind the same origin guard as its neighbours')
   const runner = readFileSync(join(ici, 'stable-promote-run.mjs'), 'utf8')
-  assert.ok(!/--force/.test(runner.replace(/\/\/.*$/gm, '')), 'the runner never passes --force')
-  ok('the route sits behind the origin guard; the runner has no --force')
+  assert.ok(/force === 'force' \? \['--force'\] : \[\]/.test(runner), 'the runner passes --force only when told force')
+  ok('the route sits behind the origin guard; the runner forces only when told')
 }
 
 rmSync(bac, { recursive: true, force: true })
