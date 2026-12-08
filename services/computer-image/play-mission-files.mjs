@@ -21,7 +21,9 @@ const log = (line) => console.log('  ' + line)
 
 const server = createServer(async (req, res) => {
   const chunks = []
-  for await (const c of req) chunks.push(c)
+  let size = 0
+  // Capped like any host route (scripts/test-body-caps.mjs): a mission file is at most 25 MB.
+  for await (const c of req) { size += c.length; if (size > 26 * 1024 * 1024) { res.writeHead(413).end(); return } chunks.push(c) }
   const body = Buffer.concat(chunks)
   const u = new URL(req.url, 'http://x')
   const who = req.headers.authorization === 'Bearer ' + PERSON_TOKEN ? 'person' : req.headers.authorization === 'Bearer ' + COMPUTER_TOKEN ? 'computer' : null
