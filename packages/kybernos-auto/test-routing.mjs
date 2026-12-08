@@ -374,5 +374,17 @@ console.log('the routes')
   rmSync(home, { recursive: true, force: true })
 }
 
+console.log('Local only: the local decider is a model Ollama has')
+{
+  const asked = []
+  const w = routing({ reg: { routingMode: 'local' }, io: { ollama: async (m) => { asked.push(m); return '{"field":"coding","level":"normal"}' }, modelesOllama: async () => ['tev1:0.8b'] } })
+  const r = await w.chat.decide('Fix the bug in this function')
+  check('the default qwen3.5:2b is not installed: the first model Ollama has decides', asked.join() === 'tev1:0.8b' && r.via === 'local:tev1:0.8b' && r.trace.model === 'local:tev1:0.8b', { asked, via: r.via })
+  const asked2 = []
+  const w2 = routing({ reg: { routingMode: 'local', routingLocalModel: 'qwen3:4b' }, io: { ollama: async (m) => { asked2.push(m); return null }, modelesOllama: async () => ['tev1:0.8b', 'qwen3:4b'] } })
+  await w2.chat.decide('Fix the bug in this function')
+  check('the model set is kept when Ollama has it', asked2.join() === 'qwen3:4b', asked2)
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

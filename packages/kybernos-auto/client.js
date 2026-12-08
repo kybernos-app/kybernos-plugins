@@ -551,7 +551,7 @@ window.__ModuleLoader__.load({
     const raisonTxt = (d) => {
       const r = d.raison
       if (r === 'prive-aucun') return kt('Données privées et aucun modèle local ou ZDR : Kaby te demande avant d’envoyer quoi que ce soit.', 'Private data and no local or ZDR model: Kaby asks you before sending anything.')
-      if (r === 'local-aucun') return kt('Mode « local seulement » et aucun modèle sur cet ordinateur.', '“Local only” mode and no model on this computer.')
+      if (r === 'local-aucun') return kt('Mode « local seulement » : aucun des modèles que le routage peut prendre ne tourne sur cet ordinateur, donc rien n’est choisi.', '“Local only” mode: none of the models AI Routing may pick runs on this computer, so nothing is picked.')
       if (r === 'aucun') return kt('Aucun modèle noté pour ce domaine : le modèle du chat reste.', 'No scored model for this field: the chat keeps its model.')
       if (r === 'epingle') return kt('Modèle épinglé pour ce domaine et ce niveau.', 'Pinned model for this field and level.')
       if (r === 'prive') return kt('Données privées : seulement cet ordinateur ou un fournisseur ZDR.', 'Private data: only this computer or a ZDR provider.')
@@ -675,7 +675,10 @@ window.__ModuleLoader__.load({
 
       // The decision model: Kybernos Cloud models fit to decide, the local one, or the simple rules (also the fallback).
       const decideurs = Array.isArray(info.decideurs) ? info.decideurs : []
-      const valeurDec = reg.decider === 'rules' ? 'rules' : (reg.decider === 'local' ? 'local:' + reg.localModel : 'cloud:' + (reg.deciderModel || (decideurs[0] ? decideurs[0].cle : '')))
+      // The models Ollama has: a local decider is one of them (the first one when the one set is not installed).
+      const locaux = Array.isArray(info.ollama) ? info.ollama : []
+      const localEff = locaux.length > 0 && locaux.indexOf(reg.localModel) < 0 ? locaux[0] : reg.localModel
+      const valeurDec = reg.decider === 'rules' ? 'rules' : (reg.decider === 'local' ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decideurs[0] ? decideurs[0].cle : '')))
       const choisirDec = (v) => {
         if (v === 'rules') ecrire({ routingDecider: 'rules' })
         else if (v.indexOf('local:') === 0) ecrire({ routingDecider: 'local', routingLocalModel: v.slice(6) })
@@ -752,6 +755,7 @@ window.__ModuleLoader__.load({
               w !== null && w.ready ? h('div', { className: 'kar-pick-c', 'data-kb': 'routing-worker' }, 'Worker : ' + w.label + kt(' · 0 $ en plus · ton abonnement', ' · $0 extra · your plan')) : null)
             : h('div', { className: 'kar-pick no' }, '—'),
           h('p', { className: 'kar-note' }, raisonTxt(d), (d.field === 'image' || d.field === 'video') ? kt(' Le chat garde son modèle : l’image ou la vidéo est faite par les outils de création de Kaby.', ' The chat keeps its model: the picture or video is made by Kaby’s creation tools.') : ''),
+          d.raison === 'local-aucun' ? h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-mode-best', onClick: () => ecrire({ routingMode: 'best' }) }, kt('Revenir à « Meilleure réponse »', 'Back to “Best answer”')) : null,
           w !== null && !w.ready ? h('p', { className: 'kar-note' }, w.label + kt(' est près de sa limite : une longue tâche de code ira au modèle ci-dessus.', ' is near its limit: a long coding task goes to the model above.')) : null,
           d.chain.length > 1 ? h('div', { className: 'kar-fb', 'data-kb': 'routing-fallbacks' },
             h('div', { className: 'kar-fb-h' }, kt('S’il ne répond pas', 'If it does not answer')),
@@ -778,10 +782,10 @@ window.__ModuleLoader__.load({
                 h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, onChange: (e) => choisirDec(e.target.value) },
                   h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
                     decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))),
-                  h('optgroup', { label: kt('Sur cet ordinateur', 'On this computer') },
-                    h('option', { value: 'local:' + reg.localModel }, reg.localModel),
-                    reg.localModel !== 'qwen3.5:2b' ? h('option', { value: 'local:qwen3.5:2b' }, 'qwen3.5:2b') : null,
-                    h('option', { value: 'local:arch-router', disabled: true }, 'Arch-Router 1.5B' + kt(' (bientôt)', ' (soon)'))),
+                  h('optgroup', { label: kt('Sur cet ordinateur (Ollama)', 'On this computer (Ollama)') },
+                    locaux.length === 0
+                      ? h('option', { value: 'local:' + reg.localModel, disabled: true }, kt('aucun : Ollama n’a pas de modèle', 'none: Ollama has no model'))
+                      : locaux.map((n) => h('option', { key: n, value: 'local:' + n }, n))),
                   h('optgroup', { label: kt('Sans modèle', 'No model') }, h('option', { value: 'rules' }, kt('Règles simples', 'Simple rules'))))), null, true),
             ligne(kt('Kaby penche vers', 'Kaby leans to'), kt(PENTE[reg.biais + 2][0], PENTE[reg.biais + 2][1]),
               h('div', { className: 'kar-bias' }, h('small', null, kt('Moins cher', 'Cheaper')),

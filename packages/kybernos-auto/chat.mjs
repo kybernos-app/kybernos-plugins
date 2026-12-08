@@ -163,6 +163,16 @@ export async function demanderOllama (base, modele, prompt, delaiMs, faire = fet
   } catch (e) { return null }
 }
 
+/** The models Ollama has on this computer (names), or null when it does not answer. */
+export async function modelesOllama (base = 'http://127.0.0.1:11434', faire = fetch) {
+  try {
+    const r = await faire(base + '/api/tags', { signal: AbortSignal.timeout(1500) })
+    if (!r.ok) return null
+    const j = await r.json()
+    return Array.isArray(j && j.models) ? j.models.map((m) => m && m.name).filter((x) => typeof x === 'string' && x !== '') : null
+  } catch (e) { return null }
+}
+
 /** The workers (external coding agents) and the model each would run, ranked by coding score, for a coding request. */
 export const vueWorkers = (harness, scorer) => {
   const inst = harness !== null && typeof harness === 'object' && Array.isArray(harness.instances) ? harness.instances : []
@@ -208,9 +218,12 @@ export function createChatRouting (io) {
     let via = 'rules'
     const t0 = now()
     if (reg.decider === 'local' || reg.mode === 'local') {
-      trace.model = 'local:' + reg.localModel
-      brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(reg.localModel, promptDecision(texte), delai)
-      if (brut !== null) via = 'local:' + reg.localModel
+      // The model set for it when Ollama has it, else the first one Ollama has: a default never installed is no decider.
+      const installes = typeof io.modelesOllama === 'function' ? await io.modelesOllama() : null
+      const local = Array.isArray(installes) && installes.length > 0 && installes.indexOf(reg.localModel) < 0 ? installes[0] : reg.localModel
+      trace.model = 'local:' + local
+      brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(local, promptDecision(texte), delai)
+      if (brut !== null) via = 'local:' + local
     } else {
       const tous = typeof io.catalogueDecideurs === 'function' ? await io.catalogueDecideurs() : cat
       const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(tous)[0] || {}).cle || '')

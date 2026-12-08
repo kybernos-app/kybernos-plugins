@@ -25,7 +25,7 @@ import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
-import { TEAM_ID, createChatRouting, decideursNuage, lireObjet, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
+import { TEAM_ID, createChatRouting, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { FIELDS, LEVELS, MODES } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
@@ -599,6 +599,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
       noterCache(cacheFichier, cle, entree, lus, Array.isArray(p) ? Number(p[0]) : null, horloge())
     },
     ollama,
+    modelesOllama: ollama ? null : () => modelesOllama(),
     now: horloge,
     // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.
     nomDuMembre,
@@ -666,6 +667,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
       reglages: chat.reglages(),
       decideurs: decideursNuage(typeof pool.lireTout === 'function' ? await pool.lireTout() : cat),
       portee: typeof pool.portee === 'function' ? pool.portee() : null,
+      ollama: opts.ollamaModeles ? await opts.ollamaModeles() : await modelesOllama(),
       cache: vueCache(lireObjet(fichiers.cacheFichier), horloge()),
       workers: vueWorkersRoutage(home, pool, horloge()),
       scores: { at: snap && typeof snap.at === 'number' ? snap.at : null, aa: snap && snap.aa ? Object.keys(snap.aa).length : 0, benchlm: snap && snap.benchlm ? Object.keys(snap.benchlm).length : 0, image: snap && snap.image ? Object.keys(snap.image).length : 0 },
