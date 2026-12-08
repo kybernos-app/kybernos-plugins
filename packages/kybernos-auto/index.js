@@ -749,7 +749,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     const texte = typeof c.texte === 'string' ? c.texte.slice(0, 4000) : ''
     if (texte.trim() === '' && (c.sig === undefined || c.sig === null)) { envoyer(res, 400, { ok: false, code: 'texte', erreur: 'a request is expected' }); return }
     const opts = {}
-    if (c.sig !== undefined && c.sig !== null && typeof c.sig === 'object') opts.sig = { field: FIELDS.indexOf(c.sig.field) >= 0 ? c.sig.field : 'generic', level: LEVELS.indexOf(c.sig.level) >= 0 ? c.sig.level : 'normal', sensible: c.sig.sensible === true }
+    if (c.sig !== undefined && c.sig !== null && typeof c.sig === 'object') opts.sig = { field: FIELDS.indexOf(c.sig.field) >= 0 ? c.sig.field : 'generic', level: LEVELS.indexOf(c.sig.level) >= 0 ? c.sig.level : 'normal', style: ['direct', 'thinking', 'agent'].indexOf(c.sig.style) >= 0 ? c.sig.style : 'agent', sensible: c.sig.sensible === true }
     if (Number.isInteger(c.biais)) opts.biais = c.biais
     if (MODES.indexOf(c.mode) >= 0) opts.mode = c.mode
     const d = await chat.decide(texte, opts)

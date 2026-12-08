@@ -712,7 +712,8 @@ window.__ModuleLoader__.load({
       const cycle = (o, v) => { const k = Object.keys(o); return k[(k.indexOf(v) + 1) % k.length] }
       const corriger = (k) => {
         if (s === null) return
-        const base = { field: s.field, level: s.level, sensible: s.sensible === true }
+        const base = { field: s.field, level: s.level, style: s.style || 'agent', sensible: s.sensible === true }
+        if (k === 'style') base.style = cycle({ direct: 1, thinking: 1, agent: 1 }, base.style)
         if (k === 'field') base.field = cycle(CHAMPS, s.field)
         if (k === 'level') base.level = cycle(NIVEAUX, s.level)
         if (k === 'sensible') base.sensible = !base.sensible
@@ -730,6 +731,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kar-sigs' },
             puce('field', kt('Domaine', 'Field'), champTxt(s.field)),
             puce('level', kt('Niveau', 'Level'), niveauTxt(s.level)),
+            puce('style', kt('Réponse', 'Answer'), s.style === 'direct' ? kt('Directe', 'Direct') : (s.style === 'thinking' ? kt('Réflexion', 'Thinking') : kt('Agent', 'Agent'))),
             puce('sensible', kt('Données privées', 'Private data'), s.sensible ? kt('Oui', 'Yes') : kt('Non', 'No'))),
           h('p', { className: 'kar-note' }, viaTxt(lu), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.')),
           // The decision model's answer behind « Details »; the chart takes the room (Miled, 2026-12-08).

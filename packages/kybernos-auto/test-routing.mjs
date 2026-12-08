@@ -5,9 +5,9 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FIELDS, LEVELS, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
+import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
+import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
@@ -33,16 +33,16 @@ const POOL = [
 
 console.log('reading a request')
 {
-  check('a balance sheet with ratios is finance, expert', JSON.stringify(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')) === '{"field":"finance","level":"expert"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
-  check('a logo draft is image, draft', JSON.stringify(lireParRegles('Brouillon de logo pour une boulangerie')) === '{"field":"image","level":"draft"}')
+  check('a balance sheet with ratios is finance, expert', JSON.stringify(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')) === '{"field":"finance","level":"expert","style":"thinking"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
+  check('a logo draft is image, draft', JSON.stringify(lireParRegles('Brouillon de logo pour une boulangerie')) === '{"field":"image","level":"draft","style":"agent"}')
   check('a bug is coding', lireParRegles('Corrige ce bug dans mon projet').field === 'coding')
-  check('a short question is generic, draft', JSON.stringify(lireParRegles('Quelle heure est-il à Tokyo ?')) === '{"field":"generic","level":"draft"}')
+  check('a short question is generic, draft', JSON.stringify(lireParRegles('Quelle heure est-il à Tokyo ?')) === '{"field":"generic","level":"draft","style":"direct"}')
   check('an ID card is private data', donneesPrivees('Vérifie cette carte d’identité') !== null)
   check('an IBAN is private data', donneesPrivees('mon iban FR76 3000 6000 0112 3456 7890 189') !== null)
   check('a name of the private list is private data', donneesPrivees('le dossier de Martin Dupont', ['Martin Dupont']) === 'liste')
   check('a date is not a card number', donneesPrivees('rendez-vous le 12/03/2026 à 10h') === null)
   check('the whole reading carries the reason', lireDemande('ma fiche de paie de mars').sensible === true)
-  check('a decision model\'s unknown field falls back to the rules', JSON.stringify(lectureSure({ field: 'astrology', level: 'expert' }, { field: 'generic', level: 'normal' })) === '{"field":"generic","level":"expert"}')
+  check('a decision model\'s unknown field falls back to the rules', JSON.stringify(lectureSure({ field: 'astrology', level: 'expert' }, { field: 'generic', level: 'normal' })) === '{"field":"generic","level":"expert","style":"agent"}')
   check('the JSON inside a chatty answer is found', jsonDansTexte('Sure! {"field":"legal","level":"normal"} hope it helps').field === 'legal')
 }
 
@@ -396,14 +396,14 @@ console.log('Decision models (Jev…): Kybernos Cloud classifies the request, a 
   check('the decision models only, Jev first', dd.map((x) => x.cle).join() === 'kybernos/jev,kybernos/d1.3-ultra' && dd[0].prix === 0.042 && dd[0].decision === true, dd)
   check('no catalogue, no decision model', decideursDecision(null).length === 0 && decideursDecision({ models: {} }).length === 0)
   const q = questionsDecision()
-  check('two choice questions: the fields and the levels', q.length === 2 && q[0].type === 'choice' && q[0].choices.map((c) => c.value).join() === FIELDS.join() && q[1].choices.map((c) => c.value).join() === LEVELS.join() && q.every((x) => x.choices.every((c) => typeof c.description === 'string' && c.description !== '')))
+  check('three choice questions: the fields, the levels and how to answer', q.length === 3 && q[2].choices.map((c) => c.value).join() === STYLES.join() && q[0].type === 'choice' && q[0].choices.map((c) => c.value).join() === FIELDS.join() && q[1].choices.map((c) => c.value).join() === LEVELS.join() && q.every((x) => x.choices.every((c) => typeof c.description === 'string' && c.description !== '')))
   check('the answers read as a field and a level', JSON.stringify(lectureDecision({ answers: [{ name: 'field', choice: 'coding', confidence: 0.9 }, { name: 'level', choice: 'expert' }] })) === JSON.stringify({ field: 'coding', level: 'expert' }) && lectureDecision({ answers: [] }) === null && lectureDecision(null) === null)
 
   const sent = []
   const ask = async (body) => { sent.push(body); return { status: 200, body: { model: 'jev', answers: [{ name: 'field', choice: 'coding', confidence: 0.93, probabilities: [{ value: 'coding', probability: 0.93 }] }, { name: 'level', choice: 'expert', confidence: 0.7 }], usage: { input_tokens: 310 } } } }
   const w = routing({ io: { decideursDecision: () => dd, demanderDecision: ask, llm: () => { throw new Error('no language model may be asked') } } })
   const r = await w.chat.decide('Rewrite our invoice parser in Rust and add tests')
-  check('Jev reads the request: one call, the model id and the two questions', sent.length === 1 && sent[0].model === 'jev' && sent[0].questions.length === 2 && sent[0].input.indexOf('invoice parser') >= 0, sent)
+  check('Jev reads the request: one call, the model id and the three questions', sent.length === 1 && sent[0].model === 'jev' && sent[0].questions.length === 3 && sent[0].input.indexOf('invoice parser') >= 0, sent)
   check('its answer is used, and kept for Details with the probabilities', r.via === 'decision:kybernos/jev' && r.sig.field === 'coding' && r.sig.level === 'expert' && r.trace.model === 'decision:kybernos/jev' && r.trace.answer.answers[0].probabilities[0].probability === 0.93 && r.trace.answer.usage.input_tokens === 310, r)
   const w2 = routing({ reg: { routingDeciderModel: 'kybernos/d1.3-ultra' }, io: { decideursDecision: () => dd, demanderDecision: ask } })
   await w2.chat.decide('Draft a tweet')
@@ -447,6 +447,25 @@ console.log('A plain question on two subscription models (Miled, 2026-12-08: « 
   const rules = lireDemande('Quelle heure est-il à Tokyo ?')
   check('a short plain question is a draft for the rules', rules.level === 'draft', rules)
   check('a small model saying « normal » does not lift it; « expert » does', lectureSure({ field: 'generic', level: 'normal' }, rules).level === 'draft' && lectureSure({ field: 'generic', level: 'expert' }, rules).level === 'expert')
+}
+
+console.log('How to answer: direct, thinking or agent (Miled, 2026-12-08: « bonjour ça va » needs no thinking)')
+{
+  check('the effort of a style among what the model offers', effortDuStyle('direct', ['off', 'low', 'medium', 'high']) === 'off' && effortDuStyle('direct', ['low', 'high']) === 'low' && effortDuStyle('thinking', ['low', 'medium', 'high']) === 'high' && effortDuStyle('thinking', ['low', 'medium']) === 'medium' && effortDuStyle('agent', ['off', 'high']) === undefined && effortDuStyle('direct', []) === undefined)
+  check('acting needs the tools: a decision model saying « direct » for a mail keeps agent', lectureSure({ style: 'direct' }, { field: 'generic', level: 'draft', style: 'agent' }).style === 'agent' && lectureSure({ style: 'thinking' }, { field: 'generic', level: 'normal', style: 'agent' }).style === 'thinking')
+  const efforts = { 'kybernos/haiku': ['off', 'low', 'high'] }
+  const llm = { resolveModelInfo: async (p, m) => ({ provider: p, id: m, name: m, reasoning: { efforts: (efforts[p + '/' + m] || ['off', 'low', 'high']).map((id) => ({ id, name: id })) } }) }
+  const w = routing({ reg: { routingDecider: 'rules' }, llm })
+  const a = fakeAgent('st1', DEFAULT)
+  const seen = []
+  a.model.select = (s) => { seen.push(s); a.sel = { ...s } }
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Bonjour, ça va ?')], modelSelection: DEFAULT }, async () => 'next')
+  check('« Bonjour, ça va ? »: a direct answer, thinking off', seen.length === 1 && seen[0].reasoningEffort === 'off' && w.decisions.st1.sig.style === 'direct', seen)
+  const b = fakeAgent('st2', DEFAULT)
+  const seen2 = []
+  b.model.select = (s) => { seen2.push(s); b.sel = { ...s } }
+  await w.chat.onPreStep({ agent: b, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  check('an action keeps the model\'s own effort (agent)', seen2.length === 1 && seen2[0].reasoningEffort === undefined, seen2)
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

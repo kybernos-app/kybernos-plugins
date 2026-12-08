@@ -14,6 +14,8 @@
 
 export const FIELDS = ['generic', 'finance', 'legal', 'medical', 'coding', 'writing', 'image', 'video']
 export const LEVELS = ['draft', 'normal', 'expert']
+/** How the answer is made: direct (a plain reply, no thinking), thinking (reasoning on), agent (the tools, as today). */
+export const STYLES = ['direct', 'thinking', 'agent']
 export const MODES = ['best', 'free', 'local']
 export const MARGIN = { draft: 28, normal: 12, expert: 3 }
 /** How many models the chain keeps (the pick and its fallbacks). */
@@ -66,14 +68,24 @@ export const lireParRegles = (texte) => {
   if (DRAFT.test(t)) level = 'draft'
   else if (EXPERT.test(t)) level = 'expert'
   else if (field === 'generic' && t.length < 60) level = 'draft'
-  return { field, level }
+  return { field, level, style: styleParRegles(t, field, level) }
+}
+
+const SALUT = /^(bonjour|bonsoir|salut|coucou|hello|hi|hey|merci|thanks|thank you|ok|d'accord|ca va|cava|comment ca va|how are you)\b/
+const ACTION = /\b(fichiers?|files?|dossiers?|folders?|cree|creer|create|ecris dans|write to|envoie|envoyer|send|ouvre|open|lance|run|execute|installe|install|cherche sur|search|telecharge|download|planifie|schedule|rappelle|remind|code|bug|script|deploie|deploy|commit|mail|e-mail|calendrier|calendar|site|page|app)\b/
+/** The rules' guess of how to answer: a greeting or a short plain question → direct; expert work → thinking; else agent (the tools, as before). */
+export const styleParRegles = (t, field, level) => {
+  if (ACTION.test(t) || field === 'coding' || field === 'image' || field === 'video') return 'agent'
+  if (SALUT.test(t) || (field === 'generic' && level === 'draft')) return 'direct'
+  if (level === 'expert') return 'thinking'
+  return 'agent'
 }
 
 /** The whole reading of a request with the rules: field, level and private data. */
 export const lireDemande = (texte, { prives = [] } = {}) => {
   const r = lireParRegles(texte)
   const p = donneesPrivees(texte, prives)
-  return { field: r.field, level: r.level, sensible: p !== null, prive: p }
+  return { field: r.field, level: r.level, style: r.style, sensible: p !== null, prive: p }
 }
 
 /** What a decision model answered, made safe: an unknown field or level is replaced by the rules' one. */
@@ -83,12 +95,16 @@ export const lectureSure = (brut, regles) => {
   let level = LEVELS.indexOf(o.level) >= 0 ? o.level : regles.level
   // A short, plain question the rules read as a draft stays one unless the model says it is expert work (a small model reads « normal » by habit).
   if (regles.level === 'draft' && level === 'normal') level = 'draft'
-  return { field, level }
+  // Acting needs the tools: the rules' « agent » (a file, a mail, code…) is never turned into a plain reply.
+  let style = STYLES.indexOf(o.style) >= 0 ? o.style : (regles.style || 'agent')
+  if (regles.style === 'agent' && style === 'direct') style = 'agent'
+  return { field, level, style }
 }
 
 /** The prompt sent to a decision model. It never sees anything but the request (the first 1,200 characters). */
 export const promptDecision = (texte) => 'You route requests to AI models. Read the request and answer ONLY one line of JSON: ' +
-  '{"field": one of ' + JSON.stringify(FIELDS) + ', "level": one of ' + JSON.stringify(LEVELS) + '}. ' +
+  '{"field": one of ' + JSON.stringify(FIELDS) + ', "level": one of ' + JSON.stringify(LEVELS) + ', "style": one of ' + JSON.stringify(STYLES) + '}. ' +
+  'style: direct = a plain reply is enough (greeting, small talk, a quick fact); thinking = it needs careful reasoning; agent = it needs to act (files, tools, the web, code, mail). ' +
   'field: what the request is about (image or video = the person wants a picture or a clip made). ' +
   'level: draft = a quick or rough result is fine; expert = a pointed, high-stakes or final-quality answer; normal otherwise.\n' +
   'Request: ' + JSON.stringify(String(texte).slice(0, 1200))
@@ -99,10 +115,12 @@ const SENS_FIELD = {
   medical: 'health, medicine', coding: 'software, code, bugs, scripts', writing: 'texts to write or rewrite: e-mails, articles, posts',
   image: 'the person wants a picture made', video: 'the person wants a video clip made'
 }
+const SENS_STYLE = { direct: 'a plain reply is enough: a greeting, small talk, a quick fact', thinking: 'it needs careful step-by-step reasoning before answering', agent: 'it needs to act: files, tools, the web, code, e-mail, an app' }
 const SENS_LEVEL = { draft: 'a quick or rough result is fine', normal: 'an ordinary request', expert: 'pointed, high-stakes or final-quality work' }
 export const questionsDecision = () => [
   { type: 'choice', name: 'field', instructions: 'What is the request about?', choices: FIELDS.map((v) => ({ value: v, description: SENS_FIELD[v] })) },
-  { type: 'choice', name: 'level', instructions: 'How demanding is the request?', choices: LEVELS.map((v) => ({ value: v, description: SENS_LEVEL[v] })) }
+  { type: 'choice', name: 'level', instructions: 'How demanding is the request?', choices: LEVELS.map((v) => ({ value: v, description: SENS_LEVEL[v] })) },
+  { type: 'choice', name: 'style', instructions: 'How should it be answered?', choices: STYLES.map((v) => ({ value: v, description: SENS_STYLE[v] })) }
 ]
 
 /** A decision model's answers as `{ field, level }` (what the rules' safe reading takes), or null when neither reads. */
@@ -113,8 +131,9 @@ export const lectureDecision = (body) => {
     if (a === null || typeof a !== 'object') continue
     if (a.name === 'field' && typeof a.choice === 'string') o.field = a.choice
     if (a.name === 'level' && typeof a.choice === 'string') o.level = a.choice
+    if (a.name === 'style' && typeof a.choice === 'string') o.style = a.choice
   }
-  return o.field === undefined && o.level === undefined ? null : o
+  return o.field === undefined && o.level === undefined && o.style === undefined ? null : o
 }
 
 /** The JSON object inside a model's answer, or null. */

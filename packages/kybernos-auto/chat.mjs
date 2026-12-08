@@ -187,6 +187,16 @@ export async function demanderOllama (base, modele, prompt, delaiMs, faire = fet
   } catch (e) { return null }
 }
 
+/** The effort a style asks for, among the ids a model offers (in its order, lowest first), or undefined. */
+const BAS = ['off', 'none', 'minimal', 'low']
+const HAUT = ['high', 'xhigh', 'max', 'medium']
+export const effortDuStyle = (style, ids) => {
+  if (!Array.isArray(ids) || ids.length === 0) return undefined
+  if (style === 'direct') return BAS.find((x) => ids.indexOf(x) >= 0)
+  if (style === 'thinking') return HAUT.find((x) => ids.indexOf(x) >= 0)
+  return undefined
+}
+
 /** The models Ollama has on this computer (names), or null when it does not answer. */
 export async function modelesOllama (base = 'http://127.0.0.1:11434', faire = fetch) {
   try {
@@ -232,9 +242,9 @@ export function createChatRouting (io) {
   /** Read a request: private data first, on this computer; then the decision model (never sent private data); else the rules. */
   async function lire (texte, reg, cat) {
     const regles = lireDemande(texte, { prives: reg.privateList })
-    const base = { field: regles.field, level: regles.level, sensible: regles.sensible, prive: regles.prive }
+    const base = { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible, prive: regles.prive }
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
-    const trace = { rules: { field: regles.field, level: regles.level, sensible: regles.sensible }, model: null, ms: null, answer: null, raw: null }
+    const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, ms: null, answer: null, raw: null }
     if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
     if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
@@ -260,7 +270,7 @@ export function createChatRouting (io) {
         trace.answer = corps === null ? null : { answers: corps.answers, usage: corps.usage }
         if (o === null) return { sig: base, via: 'rules-fallback', trace }
         const s = lectureSure(o, regles)
-        return { sig: { ...base, field: s.field, level: s.level }, via: 'decision:' + dec.cle, trace }
+        return { sig: { ...base, field: s.field, level: s.level, style: s.style }, via: 'decision:' + dec.cle, trace }
       }
       const tous = typeof io.catalogueDecideurs === 'function' ? await io.catalogueDecideurs() : cat
       const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(tous)[0] || {}).cle || '')
@@ -276,7 +286,7 @@ export function createChatRouting (io) {
     if (o === null && brut !== null) trace.raw = String(brut).slice(0, 2000)
     if (o === null) return { sig: base, via: brut === null ? 'rules-fallback' : 'rules-unreadable', trace }
     const s = lectureSure(o, regles)
-    return { sig: { ...base, field: s.field, level: s.level }, via, trace }
+    return { sig: { ...base, field: s.field, level: s.level, style: s.style }, via, trace }
   }
 
   /** The whole decision for one request: what was read, by whom, the pick and its chain. */
@@ -299,13 +309,25 @@ export function createChatRouting (io) {
   }
 
   /** Move a first step to `pick`: select the model, send the same messages again for the next turn, and enter it. */
-  const basculer = (agent, payload, pick) => {
+  const basculer = (agent, payload, pick, effort) => {
     const coupe = pick.indexOf('/')
-    agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1) })
+    agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) })
     for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
       if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
     }
     return { kind: 'enter', messages: [] }
+  }
+  /** The reasoning effort for a style, among those the model offers (never one it refuses): direct → off (or the lowest),
+   *  thinking → high (or the highest), agent → none named (the model's default). Undefined when the model has no reasoning control. */
+  const effortPour = async (pick, style) => {
+    if (style !== 'direct' && style !== 'thinking') return undefined
+    try {
+      const llm = io.llm()
+      if (llm === null || llm === undefined || typeof llm.resolveModelInfo !== 'function') return undefined
+      const coupe = pick.indexOf('/')
+      const info = await llm.resolveModelInfo(pick.slice(0, coupe), pick.slice(coupe + 1))
+      return effortDuStyle(style, info && info.reasoning ? info.reasoning.efforts.map((e) => e.id) : [])
+    } catch (e) { return undefined }
   }
   const NOT_A_MEMBER = Symbol('not a team member')
   const estMembre = (agent) => {
@@ -368,9 +390,11 @@ export function createChatRouting (io) {
       if (d !== null && (d.sig.field === 'image' || d.sig.field === 'video')) { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, suggested: d.vue.pick }); return next() }
       const { pick, chain } = chaineAvecChoix(reg, d === null ? null : d.vue)
       memoire(id, { routed: true, sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), notice: null, from: sel.provider + '/' + sel.model })
-      if (pick === null || pick === sel.provider + '/' + sel.model) return next()
-      log('routing: ' + id + ' → ' + pick + (d === null ? ' (fixed)' : ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')'))
-      return basculer(agent, payload, pick)
+      // How to answer (Jev's third question): a plain reply without thinking, thinking on, or the default effort for an agent turn.
+      const effort = pick === null || d === null ? undefined : await effortPour(pick, d.sig.style)
+      if (pick === null || (pick === sel.provider + '/' + sel.model && (effort === undefined || effort === sel.reasoningEffort))) return next()
+      log('routing: ' + id + ' → ' + pick + (effort !== undefined ? ' [' + effort + ']' : '') + (d === null ? ' (fixed)' : ' (' + d.sig.field + '/' + d.sig.level + '/' + d.sig.style + ', ' + d.via + ')'))
+      return basculer(agent, payload, pick, effort)
     } catch (e) {
       log('routing: pre-step failed, the chat keeps its model: ' + String(e && e.message ? e.message : e))
       return next()
