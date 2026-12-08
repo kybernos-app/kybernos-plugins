@@ -307,14 +307,16 @@ export function createChatRouting (io) {
     } catch (e) { /* a lost note never breaks the chat */ }
   }
 
-  /** Move a first step to `pick`: select the model, send the same messages again for the next turn, and enter it. */
+  /** Move a first step to `pick`: select the model, send the same messages again for the next turn, and reject this step. An empty
+   *  `enter` still opens a step (« Enter supplies the complete message batch appended after step/start »): on alpha.4 it ran a ghost
+   *  turn with no user message, on the old model and with every tool (recette AR-01, 2026-12-08). `reject` opens no step. */
   const basculer = (agent, payload, pick, effort) => {
     const coupe = pick.indexOf('/')
     agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) })
     for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
       if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
     }
-    return { kind: 'enter', messages: [] }
+    return { kind: 'reject' }
   }
   /** The reasoning effort for a style, among those the model offers (never one it refuses): direct → off (or the lowest),
    *  thinking → high (or the highest), agent → none named (the model's default). Undefined when the model has no reasoning control. */
