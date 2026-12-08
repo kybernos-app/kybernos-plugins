@@ -4988,7 +4988,19 @@
     "Les liens ne font pas partie de ton offre.": "Los enlaces no forman parte de tu plan.",
     "cloud.paCodeLabel": "Código promocional",
     "cloud.paCodeApply": "Aplicar",
-    "cloud.paCodeInvalid": "Este código es desconocido, ha caducado o ya se ha usado."
+    "cloud.paCodeInvalid": "Este código es desconocido, ha caducado o ya se ha usado.",
+    "cloud.ctStopping": "Deteniéndose",
+    "cloud.ctStepRun": "Ejecuta un comando: {x}",
+    "cloud.ctStepWrite": "Escribe {x}",
+    "cloud.ctStepRead": "Lee {x}",
+    "cloud.ctStepSkill": "Abre la habilidad {x}",
+    "cloud.ctStepAgent": "Confía una parte a un agente: {x}",
+    "cloud.ctStepImage": "Crea una imagen",
+    "cloud.ctStepVideo": "Crea un vídeo",
+    "cloud.ctStepSearch": "Busca en la web",
+    "cloud.ctStepPage": "Lee una página web",
+    "cloud.ctStepApp": "Usa una app conectada: {x}",
+    "cloud.ctStepOther": "Trabaja ({x})"
   },
   "dsh": {
     "agent-team::blocked": "Bloqueada por dependencias",

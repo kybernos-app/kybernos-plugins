@@ -691,6 +691,18 @@ window.__ModuleLoader__.load({
         ctDone: 'Terminée',
         ctFailed: 'Échouée',
         ctStopped: 'Arrêtée',
+        ctStopping: 'Arrêt en cours',
+        ctStepRun: 'Lance une commande : {x}',
+        ctStepWrite: 'Écrit {x}',
+        ctStepRead: 'Lit {x}',
+        ctStepSkill: 'Ouvre la compétence {x}',
+        ctStepAgent: 'Confie une partie à un agent : {x}',
+        ctStepImage: 'Crée une image',
+        ctStepVideo: 'Crée une vidéo',
+        ctStepSearch: 'Cherche sur le web',
+        ctStepPage: 'Lit une page web',
+        ctStepApp: 'Utilise une app connectée : {x}',
+        ctStepOther: 'Travaille ({x})',
         ctSince: 'depuis {m} min',
         ctTook: 'en {m} min',
         ctStop: 'Arrêter',
@@ -1481,6 +1493,18 @@ window.__ModuleLoader__.load({
         ctDone: 'Done',
         ctFailed: 'Failed',
         ctStopped: 'Stopped',
+        ctStopping: 'Stopping',
+        ctStepRun: 'Runs a command: {x}',
+        ctStepWrite: 'Writes {x}',
+        ctStepRead: 'Reads {x}',
+        ctStepSkill: 'Opens the skill {x}',
+        ctStepAgent: 'Hands a part to an agent: {x}',
+        ctStepImage: 'Makes a picture',
+        ctStepVideo: 'Makes a video',
+        ctStepSearch: 'Searches the web',
+        ctStepPage: 'Reads a web page',
+        ctStepApp: 'Uses a connected app: {x}',
+        ctStepOther: 'Works ({x})',
         ctSince: 'for {m} min',
         ctTook: 'in {m} min',
         ctStop: 'Stop',
@@ -6724,14 +6748,26 @@ ${PADLOCK_CSS}
                   .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
                   .then((j) => {
                     setBusy('')
+                    // The server took the stop: the row says it at once, the next read brings the rest.
+                    if (j !== null && typeof j === 'object' && j.ok === true && typeof j.state === 'string') setItems((prev) => prev.map((x) => x.id === id ? Object.assign({}, x, { state: j.state }) : x))
                     if (!(j !== null && typeof j === 'object' && j.ok === true)) setSaid((prev) => Object.assign({}, prev, { [id]: t('ctStopFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')) }))
                     read()
                   })
               }
               if (items.length === 0) return null
-              const LABEL = { waiting: 'ctWaiting', running: 'ctRunning', done: 'ctDone', failed: 'ctFailed', stopped: 'ctStopped' }
+              const LABEL = { waiting: 'ctWaiting', running: 'ctRunning', stopping: 'ctStopping', done: 'ctDone', failed: 'ctFailed', stopped: 'ctStopped' }
+              // A step in words: the tool is a closed code (kyby-steps.mjs), the label a name. A step with no tool (kept by an older version) is its label.
+              const STEP = { bash: 'ctStepRun', shell: 'ctStepRun', write: 'ctStepWrite', edit: 'ctStepWrite', multi_edit: 'ctStepWrite', apply_patch: 'ctStepWrite', notebook_edit: 'ctStepWrite', read: 'ctStepRead', read_image: 'ctStepRead', skill: 'ctStepSkill', subagent: 'ctStepAgent', subagent_fork: 'ctStepAgent', team_task_create: 'ctStepAgent', create_image: 'ctStepImage', create_video: 'ctStepVideo', web_search: 'ctStepSearch', web_fetch: 'ctStepPage', connections_execute: 'ctStepApp' }
+              const stepText = (st) => {
+                if (st === null || typeof st !== 'object') return typeof st === 'string' ? st : ''
+                const label = typeof st.label === 'string' ? st.label : ''
+                if (typeof st.tool !== 'string' || st.tool === '') return label
+                const key = STEP[st.tool] || 'ctStepOther'
+                const x = key === 'ctStepOther' ? (label !== '' ? st.tool + ' · ' + label : st.tool) : label
+                return t(key).split('{x}').join(x).replace(/\s*:\s*$/u, '').trim()
+              }
               const minutes = (a, b) => Math.max(0, Math.round(((b === null ? Date.now() : Date.parse(b)) - Date.parse(a)) / 60000))
-              const live = items.filter((x) => x.state === 'waiting' || x.state === 'running').length
+              const live = items.filter((x) => x.state === 'waiting' || x.state === 'running' || x.state === 'stopping').length
               const summary = t('ctSummary').split('{n}').join(String(live)).split('{d}').join(String(items.length - live))
               return h('div', { role: 'region', 'aria-label': t('ctRegion'), 'data-kb': 'cloud-tasks', className: 'kbba', 'data-kind': 'cloud-tasks', 'data-tone': 'info' },
                 h('div', { className: 'kbctask-head' },
@@ -6744,8 +6780,8 @@ ${PADLOCK_CSS}
                     x.state === 'waiting' || x.state === 'running'
                       ? h('button', { type: 'button', className: 'kbctask-stop', 'data-kb': 'cloud-task-stop', disabled: busy !== '', onClick: () => stop(x.id) }, t('ctStop'))
                       : null),
-                  x.steps.length === 0 && (x.state === 'waiting' || x.state === 'running') ? h('p', { className: 'kbba-text' }, t('ctNoStep')) : null,
-                  x.steps.length > 0 ? h('ul', { className: 'kbctask-steps' }, x.steps.slice(-4).map((st, i) => h('li', { key: i }, st))) : null,
+                  x.steps.length === 0 && (x.state === 'waiting' || x.state === 'running' || x.state === 'stopping') ? h('p', { className: 'kbba-text' }, t('ctNoStep')) : null,
+                  x.steps.length > 0 ? h('ul', { className: 'kbctask-steps' }, x.steps.slice(-4).map((st, i) => h('li', { key: i }, stepText(st)))) : null,
                   typeof x.answer === 'string' && x.answer !== '' ? h('p', { className: 'kbba-text', 'data-kb': 'cloud-task-answer' }, h('strong', null, t('ctAnswer')), ' ', x.answer.length > 280 ? x.answer.slice(0, 279) + '…' : x.answer) : null,
                   x.files.length > 0 ? h('p', { className: 'kbba-text', 'data-kb': 'cloud-task-files' }, h('strong', null, t('ctFiles')), ' ', x.files.map((f) => f.split('/').pop()).join(', ')) : null,
                   said[x.id] !== undefined ? h('p', { className: 'kbba-text', role: 'status' }, said[x.id]) : null)) : null)

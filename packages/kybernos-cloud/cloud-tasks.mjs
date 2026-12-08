@@ -11,7 +11,8 @@ export const STEPS_KEPT = 6
 export const TITLE_MAX = 60
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
-const STATES = ['waiting', 'running', 'done', 'failed', 'stopped']
+// `stopping`: « Arrêter » was asked and the server took it, the computer has not acknowledged yet (its next heartbeat, a few seconds).
+const STATES = ['waiting', 'running', 'stopping', 'done', 'failed', 'stopped']
 const FINAL = new Set(['done', 'failed', 'stopped'])
 
 /** A server job's status in the card's words. */
@@ -33,13 +34,22 @@ export const taskTitle = (mission) => {
   return t.length <= TITLE_MAX ? t : t.slice(0, TITLE_MAX - 1).trimEnd() + '…'
 }
 
-/** A step of the computer's runner (`{ tool, label?, path? }`) as one short line, or null. */
-export const stepLine = (data) => {
-  if (data === null || typeof data !== 'object' || typeof data.tool !== 'string') return null
+const TOOL = /^[a-z0-9_.:-]{1,40}$/
+/**
+ * A step of the computer's runner (`{ tool, label?, path? }`, kyby-steps.mjs) as `{ tool, label }`, or null. The card words it in the person's language from the tool (« Lance une
+ * commande : sleep »), so the tool stays a closed code and the label a name.
+ */
+export const stepOf = (data) => {
+  if (data === null || typeof data !== 'object' || typeof data.tool !== 'string' || !TOOL.test(data.tool)) return null
   const label = line(data.label, 80)
   const path = line(data.path, 120)
-  const what = label !== '' ? label : line(data.tool, 40)
-  return what === '' ? null : (path !== '' && !what.includes(path) ? what + ' · ' + path : what)
+  return { tool: data.tool, label: label === '' ? path : label }
+}
+/** A stored step, checked again; a step kept as plain text by an older version is a step with no tool. */
+const stepClean = (x) => {
+  if (typeof x === 'string') { const label = line(x, 220); return label === '' ? null : { tool: '', label } }
+  if (x === null || typeof x !== 'object' || typeof x.tool !== 'string' || (x.tool !== '' && !TOOL.test(x.tool))) return null
+  return { tool: x.tool, label: line(x.label, 220) }
 }
 
 /** A stored task, checked again: the file is the host's own, but a broken one reads as nothing rather than as anything else. */
@@ -54,7 +64,7 @@ const clean = (t) => {
     state: STATES.includes(t.state) ? t.state : 'waiting',
     startedAt: t.startedAt,
     endedAt: Number.isFinite(t.endedAt) ? t.endedAt : null,
-    steps: Array.isArray(t.steps) ? t.steps.map((s) => line(s, 220)).filter((s) => s !== '').slice(-STEPS_KEPT) : [],
+    steps: Array.isArray(t.steps) ? t.steps.map(stepClean).filter((s) => s !== null).slice(-STEPS_KEPT) : [],
     seq: Number.isInteger(t.seq) && t.seq >= -1 ? t.seq : -1,
     answer: typeof t.answer === 'string' ? t.answer.slice(0, 600) : null,
     files: Array.isArray(t.files) ? t.files.filter((f) => typeof f === 'string').map((f) => line(f, 200)).slice(0, 20) : [],
@@ -89,15 +99,16 @@ export function createCloudTasks (deps) {
     const job = await deps.apiCall(base, { method: 'GET', token, timeoutMs: 10000 })
     if (job !== null && job !== undefined && job.status === 404) { t.state = 'failed'; t.endedAt = deps.now(); return }
     if (!ok(job) || job.body.job === null || typeof job.body.job !== 'object') return
-    const state = stateOf(job.body.job.status)
+    let state = stateOf(job.body.job.status)
     if (state === null) return
+    if (state === 'running' && job.body.job.cancel_requested === true) state = 'stopping'
     const ev = await deps.apiCall(base + '/events?since=' + String(t.seq) + '&limit=200', { method: 'GET', token, timeoutMs: 10000 })
     if (ok(ev) && Array.isArray(ev.body.events)) {
       for (const e of ev.body.events) {
         if (e === null || typeof e !== 'object' || !Number.isInteger(e.seq)) continue
         if (e.seq > t.seq) t.seq = e.seq
         if (e.type !== 'step') continue
-        const s = stepLine(e.data)
+        const s = stepOf(e.data)
         if (s !== null) t.steps.push(s)
       }
       t.steps = t.steps.slice(-STEPS_KEPT)
@@ -158,7 +169,7 @@ export function createCloudTasks (deps) {
       const tasks = all()
         .filter((t) => !FINAL.has(t.state) || (t.endedAt !== null && t.endedAt >= cut))
         .slice().reverse()
-        .map((t) => ({ id: t.id, title: t.title, state: t.state, startedAt: new Date(t.startedAt).toISOString(), endedAt: t.endedAt === null ? null : new Date(t.endedAt).toISOString(), steps: t.steps.slice(), answer: t.answer, files: t.files.slice() }))
+        .map((t) => ({ id: t.id, title: t.title, state: t.state, startedAt: new Date(t.startedAt).toISOString(), endedAt: t.endedAt === null ? null : new Date(t.endedAt).toISOString(), steps: t.steps.map((x) => ({ tool: x.tool, label: x.label })), answer: t.answer, files: t.files.slice() }))
       return { ok: true, tasks }
     },
     /** « Arrêter »: the server cancels the job, and the computer stops its turn. */
@@ -172,6 +183,8 @@ export function createCloudTasks (deps) {
         const res = await deps.apiCall('/v1/workspaces/' + encodeURIComponent(t.workspace) + '/runner/jobs/' + encodeURIComponent(t.id) + '/cancel', { method: 'POST', token, timeoutMs: 15000 })
         if (res === null || res === undefined || (res.status !== 200 && res.status !== 202)) return { ok: false, error: res && res.status === 409 ? 'over' : 'refused' }
         await readOne(token, t).catch(() => null)
+        // The server took the stop: the card says so at once, without waiting for the computer's acknowledgement.
+        if (t.state === 'waiting' || t.state === 'running') t.state = 'stopping'
         persist()
         return { ok: true, state: t.state }
       } catch (e) { return { ok: false, error: 'refused' } }

@@ -4911,7 +4911,19 @@
     "Les liens ne font pas partie de ton offre.": "الروابط ليست ضمن خطتك.",
     "cloud.paCodeLabel": "رمز ترويجي",
     "cloud.paCodeApply": "تطبيق",
-    "cloud.paCodeInvalid": "هذا الرمز غير معروف أو منتهي الصلاحية أو مستخدم من قبل."
+    "cloud.paCodeInvalid": "هذا الرمز غير معروف أو منتهي الصلاحية أو مستخدم من قبل.",
+    "cloud.ctStopping": "جارٍ الإيقاف",
+    "cloud.ctStepRun": "يشغّل أمرًا: {x}",
+    "cloud.ctStepWrite": "يكتب {x}",
+    "cloud.ctStepRead": "يقرأ {x}",
+    "cloud.ctStepSkill": "يفتح المهارة {x}",
+    "cloud.ctStepAgent": "يكلّف وكيلًا بجزء: {x}",
+    "cloud.ctStepImage": "ينشئ صورة",
+    "cloud.ctStepVideo": "ينشئ فيديو",
+    "cloud.ctStepSearch": "يبحث في الويب",
+    "cloud.ctStepPage": "يقرأ صفحة ويب",
+    "cloud.ctStepApp": "يستخدم تطبيقًا متصلًا: {x}",
+    "cloud.ctStepOther": "يعمل ({x})"
   },
   "dsh": {
     "agent-team::blocked": "معطّل بسبب التبعيات",

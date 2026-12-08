@@ -1,7 +1,7 @@
 // The « Tâches dans le cloud » list (cloud-tasks.mjs, step 3): a task's state from the server's job, its steps, its answer, « Arrêter », the notice at the end, the stored list.
 // Nothing leaves the machine: the server, the clock and the file are fakes.
 import assert from 'node:assert/strict'
-import { SHOWN_AFTER_END_MS, STEPS_KEPT, TASKS_MAX, TASK_KEEP_MS, createCloudTasks, stateOf, stepLine, taskTitle } from './cloud-tasks.mjs'
+import { SHOWN_AFTER_END_MS, STEPS_KEPT, TASKS_MAX, TASK_KEEP_MS, createCloudTasks, stateOf, stepOf, taskTitle } from './cloud-tasks.mjs'
 
 let passed = 0
 const ok = (name) => { passed += 1; console.log('  ✓ ' + name) }
@@ -24,7 +24,8 @@ const world = (opts = {}) => {
       const m = path.match(/runner\/jobs\/([0-9a-f-]{36})(\/[a-z]+)?/)
       if (m !== null && m[2] === undefined && o.method === 'GET') return jobs[m[1]] === undefined ? { status: 404, body: {} } : { status: 200, body: { job: jobs[m[1]] } }
       if (m !== null && m[2] === '/events') return { status: 200, body: { events: events[m[1]] || [] } }
-      if (m !== null && m[2] === '/cancel') { if (jobs[m[1]].status === 'done') return { status: 409, body: {} }; jobs[m[1]] = Object.assign({}, jobs[m[1]], { status: 'canceled', finished_at: new Date(clock).toISOString() }); return { status: 200, body: {} } }
+      if (m !== null && m[2] === '/cancel') { if (jobs[m[1]].status === 'done') return { status: 409, body: {} }; // Like the server: a job that runs is only flagged, the computer ends it at its next heartbeat; one still waiting ends at once.
+        jobs[m[1]] = jobs[m[1]].status === 'claimed' ? Object.assign({}, jobs[m[1]], { cancel_requested: true }) : Object.assign({}, jobs[m[1]], { status: 'canceled', finished_at: new Date(clock).toISOString() }); return { status: 200, body: {} } }
       if (path.startsWith('/v1/threads/')) return { status: 200, body: { messages: [{ role: 'user', content: 'x' }, { role: 'assistant', content: 'Total : 1234,50' }] } }
       return { status: 404, body: {} }
     },
@@ -46,31 +47,31 @@ const world = (opts = {}) => {
   assert.equal(stateOf('weird'), null)
   assert.equal(taskTitle('  Make\nthe report  '), 'Make the report')
   assert.ok(taskTitle('x'.repeat(200)).length <= 60 && taskTitle('x'.repeat(200)).endsWith('…'))
-  assert.equal(stepLine({ tool: 'shell', label: 'Ran sleep 140' }), 'Ran sleep 140')
-  assert.equal(stepLine({ tool: 'write', path: '/home/node/out/a.txt' }), 'write · /home/node/out/a.txt')
-  assert.equal(stepLine({ nope: 1 }), null)
-  assert.equal(stepLine({ tool: 'x', label: 'a b' }), 'x'.length > 0 ? 'a b' : '')
+  assert.deepEqual(stepOf({ tool: 'bash', label: 'sleep' }), { tool: 'bash', label: 'sleep' })
+  assert.deepEqual(stepOf({ tool: 'write', path: '/home/node/out/a.txt' }), { tool: 'write', label: '/home/node/out/a.txt' })
+  assert.equal(stepOf({ nope: 1 }), null)
+  assert.equal(stepOf({ tool: 'Not A Code', label: 'x' }), null, 'the tool stays a closed code')
   ok('a job\'s status, a mission\'s title and a step are said in plain words')
 }
 
 {
-  const w = world({ jobs: { [J1]: { status: 'claimed' } }, events: { [J1]: [{ seq: 0, type: 'started', data: {} }, { seq: 1, type: 'step', data: { tool: 'shell', label: 'Ran sleep 140' } }] } })
+  const w = world({ jobs: { [J1]: { status: 'claimed' } }, events: { [J1]: [{ seq: 0, type: 'started', data: {} }, { seq: 1, type: 'step', data: { tool: 'bash', label: 'sleep' } }] } })
   assert.equal(w.tasks.add({ id: J1, workspace: WS, thread: TH, title: 'Lance sleep 140 puis écris un fichier', startedAt: w.now() }), true)
   assert.equal(w.tasks.add({ id: 'not-a-uuid', workspace: WS, thread: TH, title: 'x', startedAt: w.now() }), false, 'a broken task is refused')
   assert.equal(w.tasks.view().tasks[0].state, 'waiting')
   await w.tasks.refresh()
   let v = w.tasks.view().tasks[0]
   assert.equal(v.state, 'running')
-  assert.deepEqual(v.steps, ['Ran sleep 140'])
+  assert.deepEqual(v.steps, [{ tool: 'bash', label: 'sleep' }])
   assert.ok(w.calls.some((c) => c.path.endsWith('/events?since=-1&limit=200')))
   // Only the new events are asked for next time; the end is read with its answer and announced once.
-  w.events[J1] = [{ seq: 2, type: 'step', data: { tool: 'write', label: 'Wrote rapport.txt' } }]
+  w.events[J1] = [{ seq: 2, type: 'step', data: { tool: 'write', label: 'rapport.txt' } }]
   w.jobs[J1] = { status: 'done', finished_at: new Date(w.now() + 1000).toISOString() }
   await w.tasks.refresh()
   assert.ok(w.calls.some((c) => c.path.endsWith('/events?since=1&limit=200')))
   v = w.tasks.view().tasks[0]
   assert.equal(v.state, 'done')
-  assert.deepEqual(v.steps, ['Ran sleep 140', 'Wrote rapport.txt'])
+  assert.deepEqual(v.steps, [{ tool: 'bash', label: 'sleep' }, { tool: 'write', label: 'rapport.txt' }])
   assert.equal(v.answer, 'Total : 1234,50')
   assert.deepEqual(w.ended, [J1])
   await w.tasks.refresh()
@@ -91,9 +92,14 @@ const world = (opts = {}) => {
   w.tasks.add({ id: J1, workspace: WS, thread: TH, title: 'a', startedAt: w.now() })
   w.tasks.add({ id: J2, workspace: WS, thread: TH, title: 'b', startedAt: w.now() })
   const stopped = await w.tasks.stop({ id: J1 })
-  assert.deepEqual(stopped, { ok: true, state: 'stopped' })
+  assert.deepEqual(stopped, { ok: true, state: 'stopping' }, 'the card says « Arrêt en cours » at once, before the computer acknowledges')
   assert.ok(w.calls.some((c) => c.method === 'POST' && c.path === '/v1/workspaces/' + WS + '/runner/jobs/' + J1 + '/cancel'))
   await w.tasks.refresh()
+  assert.equal(w.tasks.view().tasks.find((x) => x.id === J1).state, 'stopping', 'still flagged on the server: still stopping')
+  assert.equal(w.tasks.open(), 1)
+  w.jobs[J1] = { status: 'canceled', cancel_requested: true, finished_at: new Date(w.now()).toISOString() }
+  await w.tasks.refresh()
+  assert.equal(w.tasks.view().tasks.find((x) => x.id === J1).state, 'stopped', 'the computer acknowledged: stopped')
   assert.deepEqual((await w.tasks.stop({ id: J2 })), { ok: false, error: 'over' }, 'a task that ended is not stopped')
   assert.deepEqual((await w.tasks.stop({ id: 'nope' })), { ok: false, error: 'unknown' })
   assert.deepEqual((await w.tasks.stop(null)), { ok: false, error: 'unknown' })
@@ -119,6 +125,9 @@ const world = (opts = {}) => {
   await gone.tasks.refresh()
   assert.equal(gone.tasks.view().tasks[0].state, 'failed')
   assert.ok(STEPS_KEPT >= 5)
+  // A list kept by the first version of step 3 had its steps as plain text: they read as steps with no tool, a broken one is dropped.
+  const older = world({ stored: [{ id: J1, workspace: WS, thread: TH, title: 'x', state: 'running', startedAt: 10_000_000, steps: ['sleep', 7, { tool: 'NOT CODE' }, { tool: 'read', label: 'a.txt' }] }] })
+  assert.deepEqual(older.tasks.view().tasks[0].steps, [{ tool: '', label: 'sleep' }, { tool: 'read', label: 'a.txt' }])
   ok('the list survives a restart, keeps 20 tasks and a day, reads a broken file as nothing, and a job gone is a failed task')
 }
 
