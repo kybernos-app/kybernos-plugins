@@ -710,7 +710,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (MODES.indexOf(c.mode) >= 0) opts.mode = c.mode
     const d = await chat.decide(texte, opts)
     const worker = d.sig.field === 'coding' ? workerPour(d.vue.pick, vueWorkersRoutage(home, pool, horloge()), horloge()) : null
-    envoyer(res, 200, { ok: true, sig: d.sig, via: d.via, decision: d.vue, worker })
+    envoyer(res, 200, { ok: true, sig: d.sig, via: d.via, trace: d.trace, decision: d.vue, worker })
   } })
 
   // « Recommended models » of an agent or a role: its instructions read like a request, then the best answer and the best

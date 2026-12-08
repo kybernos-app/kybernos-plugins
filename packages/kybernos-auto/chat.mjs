@@ -163,34 +163,42 @@ export function createChatRouting (io) {
   async function lire (texte, reg, cat) {
     const regles = lireDemande(texte, { prives: reg.privateList })
     const base = { field: regles.field, level: regles.level, sensible: regles.sensible, prive: regles.prive }
-    if (regles.sensible && reg.prive) return { sig: base, via: 'prive' }
-    if (reg.decider === 'rules') return { sig: base, via: 'rules' }
+    // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
+    const trace = { rules: { field: regles.field, level: regles.level, sensible: regles.sensible }, model: null, ms: null, answer: null, raw: null }
+    if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
+    if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
     let brut = null
     let via = 'rules'
+    const t0 = now()
     if (reg.decider === 'local' || reg.mode === 'local') {
+      trace.model = 'local:' + reg.localModel
       brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(reg.localModel, promptDecision(texte), delai)
       if (brut !== null) via = 'local:' + reg.localModel
     } else {
       const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(cat)[0] || {}).cle || '')
       if (choix !== '') {
+        trace.model = 'cloud:' + choix
         brut = await demanderTexte(io.llm(), choix, promptDecision(texte), delai)
         if (brut !== null) via = 'cloud:' + choix
       }
     }
+    trace.ms = Math.max(0, now() - t0)
     const o = brut === null ? null : jsonDansTexte(brut)
-    if (o === null) return { sig: base, via: brut === null ? 'rules-fallback' : 'rules-unreadable' }
+    trace.answer = o
+    if (o === null && brut !== null) trace.raw = String(brut).slice(0, 2000)
+    if (o === null) return { sig: base, via: brut === null ? 'rules-fallback' : 'rules-unreadable', trace }
     const s = lectureSure(o, regles)
-    return { sig: { ...base, field: s.field, level: s.level }, via }
+    return { sig: { ...base, field: s.field, level: s.level }, via, trace }
   }
 
   /** The whole decision for one request: what was read, by whom, the pick and its chain. */
   async function decide (texte, opts = {}) {
     const reg = reglages()
     const cat = await io.catalogue()
-    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person' } : await lire(texte, reg, cat)
+    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat)
     const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive })
-    return { sig: lu.sig, via: lu.via, vue: vueDecision(lu.sig, r), r, cat, reg }
+    return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
   }
 
   const memoire = (id, patch) => {

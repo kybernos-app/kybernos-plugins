@@ -577,7 +577,7 @@ window.__ModuleLoader__.load({
 
     /** The score × price map of the request (B of the mock-up): green zone above the bar, the pick in red, fallbacks numbered. */
     const Carte = ({ d }) => {
-      const W = 760, H = 300, L = 46, B = 34
+      const W = 600, H = 300, L = 46, B = 34
       const media = d.field === 'image' || d.field === 'video'
       const lo = media ? 0.002 : 0.1, hi = media ? 1 : 40
       const X = (p) => L + (Math.log10(Math.min(hi, Math.max(p || 0, lo))) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (W - L - 20)
@@ -596,7 +596,7 @@ window.__ModuleLoader__.load({
         const me = x.cle === d.pick
         const ci = d.chain.indexOf(x.cle)
         const cx = X(x.prix), cy = Y(x.score)
-        const droite = cx > W - 220
+        const droite = cx > W - 200
         kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : '') + (x.auDessus ? '' : ' below') },
           h('title', null, x.nom + ' · ' + x.score + ' · ' + prixTxt(x)),
           h('circle', { cx, cy, r: me ? 11 : (ci > 0 ? 8 : 6) }),
@@ -625,12 +625,13 @@ window.__ModuleLoader__.load({
       const lancer = (t) => { const v = String(t).trim(); if (v === '') return; setSig(null); setDemande(v); setTexte(v); setTour((n) => n + 1) }
       const [tour, setTour] = React.useState(0)
       const [lu, setLu] = React.useState('')
+      const [trace, setTrace] = React.useState(null)
       React.useEffect(() => {
         if (info === null || demande === '') return undefined
         let fini = false
         setCalcul(true)
         fetch('/kybernos-auto/routing/try', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: demande, sig }) })
-          .then((r) => r.json()).then((j) => { if (!fini) { setCalcul(false); if (j && j.ok === true) { setRes(j); if (sig === null) setLu(j.via) } else setMsg(refusTxt(j)) } })
+          .then((r) => r.json()).then((j) => { if (!fini) { setCalcul(false); if (j && j.ok === true) { setRes(j); if (sig === null) { setLu(j.via); setTrace(j.trace || null) } } else setMsg(refusTxt(j)) } })
           .catch((e) => { if (!fini) { setCalcul(false); setMsg(String(e && e.message ? e.message : e)) } })
         return () => { fini = true }
       }, [demande, sig, tour, info === null ? 0 : JSON.stringify(info.reglages)])
@@ -661,7 +662,7 @@ window.__ModuleLoader__.load({
           .catch((e) => setRafraichi(kt('échec : ', 'failed: ') + String(e && e.message ? e.message : e)))
       }
       const interrupteur = (on, cle, label) => h('button', { type: 'button', role: 'switch', 'aria-checked': String(on), 'aria-label': label, 'data-kb': 'routing-' + cle, className: 'kaa-switch-btn' + (on ? ' on' : ''), onClick: () => ecrire({ [cle]: !on }) }, h('span', null))
-      const ligne = (titre, texteL, droite, extra) => h('div', { className: 'kaa-ligne' }, h('div', { className: 'kaa-ligne-txt' }, h('b', null, titre), h('span', null, texteL, extra || null)), droite || null)
+      const ligne = (titre, texteL, droite, extra, empile) => h('div', { className: 'kaa-ligne' + (empile ? ' kar-l2' : '') }, h('div', { className: 'kaa-ligne-txt' }, h('b', null, titre), h('span', null, texteL, extra || null)), droite || null)
 
       // The decision model: Kybernos Cloud models fit to decide, the local one, or the simple rules (also the fallback).
       const decideurs = Array.isArray(info.decideurs) ? info.decideurs : []
@@ -700,14 +701,25 @@ window.__ModuleLoader__.load({
       const choisi = d !== null && d.pick ? parCle[d.pick] : null
       const w = res !== null ? res.worker : null
       const resultat = d === null ? null : h('div', { className: 'kar-m6', 'data-kb': 'routing-result' },
-        h('div', { className: 'kar-col' },
+        h('div', { className: 'kar-col kar-ca' },
           h('div', { className: 'kar-h' }, h('span', null, '1'), kt('Kaby lit la demande', 'Kaby reads it')),
           h('div', { className: 'kar-sigs' },
             puce('field', kt('Domaine', 'Field'), champTxt(s.field)),
             puce('level', kt('Niveau', 'Level'), niveauTxt(s.level)),
             puce('sensible', kt('Données privées', 'Private data'), s.sensible ? kt('Oui', 'Yes') : kt('Non', 'No'))),
-          h('p', { className: 'kar-note' }, viaTxt(lu), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.'))),
-        h('div', { className: 'kar-col' },
+          h('p', { className: 'kar-note' }, viaTxt(lu), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.')),
+          h('div', { className: 'kar-json', 'data-kb': 'routing-json' },
+            h('div', { className: 'kar-json-h' }, kt('Réponse du modèle de décision', 'Decision model answer')),
+            h('pre', null, JSON.stringify({
+              read_by: lu || null,
+              decision_model: trace !== null ? trace.model : null,
+              time_ms: trace !== null ? trace.ms : null,
+              answer: trace !== null ? trace.answer : null,
+              ...(trace !== null && trace.raw ? { raw: trace.raw } : {}),
+              rules: trace !== null ? trace.rules : null,
+              used: { field: s.field, level: s.level, private_data: s.sensible === true }
+            }, null, 2)))),
+        h('div', { className: 'kar-col kar-cb' },
           h('div', { className: 'kar-h' }, h('span', null, '2'), kt('Scores ', '') + champTxt(d.field) + kt(' × prix', ' scores × price')),
           d.list.length > 0 ? h(Carte, { d }) : h('p', { className: 'kar-note' }, raisonTxt(d)),
           d.list.length > 0 ? h('div', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
@@ -721,7 +733,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'kar-rk-s' }, String(Math.round(x.score))),
               h('span', { className: 'kar-rk-p' }, prixTxt(x)))
           }))),
-        h('div', { className: 'kar-col' },
+        h('div', { className: 'kar-col kar-cc' },
           h('div', { className: 'kar-h' }, h('span', null, '3'), kt('Kaby choisit', 'Kaby picks')),
           choisi !== null && choisi !== undefined
             ? h('div', { className: 'kar-pick', 'data-kb': 'routing-pick' }, pastille(choisi, 40), h('b', null, choisi.nom), h('small', null, choisi.fournisseur),
@@ -738,44 +750,48 @@ window.__ModuleLoader__.load({
       const sc = info.scores || {}
       return h('div', { className: 'kaa-page kar-page', 'data-kb': 'routing-page' },
         ...entete(),
-        ligne('Auto Mode', kt('Première ligne de la liste des modèles du composer, et le choix par défaut. Choisis un autre modèle et ce chat le garde : Auto Mode s’éteint pour ce chat seulement.', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.'),
-          interrupteur(reg.auto === true, 'routingAuto', 'Auto Mode')),
-        ligne(kt('Modèle de décision', 'Decision model'), decLigne,
-          h('label', { className: 'kar-sel' },
-            h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, onChange: (e) => choisirDec(e.target.value) },
-              h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
-                decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))),
-              h('optgroup', { label: kt('Sur cet ordinateur', 'On this computer') },
-                h('option', { value: 'local:' + reg.localModel }, reg.localModel),
-                reg.localModel !== 'qwen3.5:2b' ? h('option', { value: 'local:qwen3.5:2b' }, 'qwen3.5:2b') : null,
-                h('option', { value: 'local:arch-router', disabled: true }, 'Arch-Router 1.5B' + kt(' (bientôt)', ' (soon)'))),
-              h('optgroup', { label: kt('Sans modèle', 'No model') }, h('option', { value: 'rules' }, kt('Règles simples', 'Simple rules')))))),
-        ligne(kt('Kaby penche vers', 'Kaby leans to'), kt(PENTE[reg.biais + 2][0], PENTE[reg.biais + 2][1]),
-          h('div', { className: 'kar-bias' }, h('small', null, kt('Moins cher', 'Cheaper')),
-            h('input', { type: 'range', min: -2, max: 2, step: 1, value: reg.biais, 'data-kb': 'routing-bias', 'aria-label': kt('Moins cher ou meilleur', 'Cheaper or better'), onChange: (e) => { const v = Number(e.target.value); setInfo({ ...info, reglages: { ...reg, biais: v } }); ecrire({ routingBias: v }) } }),
-            h('small', null, kt('Meilleur', 'Better')))),
-        ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, ou cet ordinateur seulement.', 'Best answer, free models first, or this computer only.'),
-          h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')]].map(([k, l]) =>
-            h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l)))),
-        h('div', { className: 'kar-sec' }, kt('Règles', 'Rules')),
-        ligne(kt('Le cache d’abord', 'Cache first'), kt('Un chat garde son modèle, pour que le cache du fournisseur continue de servir.', 'A conversation keeps its model, so the provider’s cache keeps working.'), null,
-          h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
-        ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
-          interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'))),
-        ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
-          interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
-        h('div', { className: 'kar-sec' }, kt('Essayer', 'Try it')),
-        h('div', { className: 'kar-tryrow' },
-          h('div', { className: 'kar-try' },
-            h('input', { 'data-kb': 'routing-try', 'aria-label': kt('Essaie une demande', 'Try a request'), placeholder: kt('Tape une demande, puis Essayer', 'Type a request, then Try'), value: texte, onChange: (e) => setTexte(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') lancer(texte) } })),
-          h('button', { type: 'button', className: 'kaa-ajout-btn kar-trybtn', 'data-kb': 'routing-try-btn', disabled: calcul || texte.trim() === '', onClick: () => lancer(texte) }, calcul ? kt('Lecture…', 'Reading…') : kt('Essayer', 'Try'))),
-        h('div', { className: 'kar-exs' }, EXEMPLES.map((e) => h('button', { key: e, type: 'button', className: 'kar-tag' + (e === demande ? ' on' : ''), onClick: () => lancer(e) }, e))),
-        resultat,
-        h('div', { className: 'kar-src', 'data-kb': 'routing-source' },
-          kt('Scores : Artificial Analysis + BenchLM, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
-          h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-refresh', onClick: rafraichir }, kt('Rafraîchir maintenant', 'Refresh now')),
-          rafraichi !== '' ? ' · ' + rafraichi : null),
-        msg !== '' ? h('p', { className: 'kaa-err' }, msg) : null,
+        // Settings on the left, narrow; « Try it » and its result on the right, where the chart has room (Miled, 2026-12-08).
+        h('div', { className: 'kar-cols' },
+          h('div', { className: 'kar-left', 'data-kb': 'routing-settings' },
+            ligne('Auto Mode', kt('Première ligne de la liste des modèles du composer, et le choix par défaut. Choisis un autre modèle et ce chat le garde : Auto Mode s’éteint pour ce chat seulement.', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.'),
+              interrupteur(reg.auto === true, 'routingAuto', 'Auto Mode')),
+            ligne(kt('Modèle de décision', 'Decision model'), decLigne,
+              h('label', { className: 'kar-sel' },
+                h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, onChange: (e) => choisirDec(e.target.value) },
+                  h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
+                    decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))),
+                  h('optgroup', { label: kt('Sur cet ordinateur', 'On this computer') },
+                    h('option', { value: 'local:' + reg.localModel }, reg.localModel),
+                    reg.localModel !== 'qwen3.5:2b' ? h('option', { value: 'local:qwen3.5:2b' }, 'qwen3.5:2b') : null,
+                    h('option', { value: 'local:arch-router', disabled: true }, 'Arch-Router 1.5B' + kt(' (bientôt)', ' (soon)'))),
+                  h('optgroup', { label: kt('Sans modèle', 'No model') }, h('option', { value: 'rules' }, kt('Règles simples', 'Simple rules'))))), null, true),
+            ligne(kt('Kaby penche vers', 'Kaby leans to'), kt(PENTE[reg.biais + 2][0], PENTE[reg.biais + 2][1]),
+              h('div', { className: 'kar-bias' }, h('small', null, kt('Moins cher', 'Cheaper')),
+                h('input', { type: 'range', min: -2, max: 2, step: 1, value: reg.biais, 'data-kb': 'routing-bias', 'aria-label': kt('Moins cher ou meilleur', 'Cheaper or better'), onChange: (e) => { const v = Number(e.target.value); setInfo({ ...info, reglages: { ...reg, biais: v } }); ecrire({ routingBias: v }) } }),
+                h('small', null, kt('Meilleur', 'Better'))), null, true),
+            ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, ou cet ordinateur seulement.', 'Best answer, free models first, or this computer only.'),
+              h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')]].map(([k, l]) =>
+                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
+            h('div', { className: 'kar-sec' }, kt('Règles', 'Rules')),
+            ligne(kt('Le cache d’abord', 'Cache first'), kt('Un chat garde son modèle, pour que le cache du fournisseur continue de servir.', 'A conversation keeps its model, so the provider’s cache keeps working.'), null,
+              h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
+            ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
+              interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'))),
+            ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
+              interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
+            h('div', { className: 'kar-src', 'data-kb': 'routing-source' },
+              kt('Scores : Artificial Analysis + BenchLM, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
+              h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-refresh', onClick: rafraichir }, kt('Rafraîchir maintenant', 'Refresh now')),
+              rafraichi !== '' ? ' · ' + rafraichi : null)),
+          h('div', { className: 'kar-right', 'data-kb': 'routing-tryit' },
+            h('div', { className: 'kar-sec' }, kt('Essayer', 'Try it')),
+            h('div', { className: 'kar-tryrow' },
+              h('div', { className: 'kar-try' },
+                h('input', { 'data-kb': 'routing-try', 'aria-label': kt('Essaie une demande', 'Try a request'), placeholder: kt('Tape une demande, puis Essayer', 'Type a request, then Try'), value: texte, onChange: (e) => setTexte(e.target.value), onKeyDown: (e) => { if (e.key === 'Enter') lancer(texte) } })),
+              h('button', { type: 'button', className: 'kaa-ajout-btn kar-trybtn', 'data-kb': 'routing-try-btn', disabled: calcul || texte.trim() === '', onClick: () => lancer(texte) }, calcul ? kt('Lecture…', 'Reading…') : kt('Essayer', 'Try'))),
+            h('div', { className: 'kar-exs' }, EXEMPLES.map((e) => h('button', { key: e, type: 'button', className: 'kar-tag' + (e === demande ? ' on' : ''), onClick: () => lancer(e) }, e))),
+            resultat,
+            msg !== '' ? h('p', { className: 'kaa-err' }, msg) : null)),
         h('button', { type: 'button', className: 'kaa-pli', 'data-kb': 'auto-advanced', 'aria-expanded': String(avance), onClick: () => setAvance(!avance) },
           h('span', { 'aria-hidden': 'true' }, avance ? '▾ ' : '▸ '), kt('Réglages avancés', 'Advanced settings'), h('small', null, kt(' · tâches déléguées, repli du chat, santé des modèles', ' · delegated tasks, chat fallback, model health'))),
         avance ? h(KbAutoSettings, { embedded: true }) : null)
@@ -979,8 +995,21 @@ window.__ModuleLoader__.load({
       '.kaa-down{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 12px;border-radius:10px;font-size:12.5px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 16%,transparent);color:var(--dsw-alias-label-primary)}',
       '.kaa-down span{flex:1;min-width:200px}',
       // ── AI Routing page (v9) ──
-      '.kar-page{max-width:1040px}',
-      '.kar-page>.kaa-ligne,.kar-page>.kaa-pli{max-width:760px}',
+      '.kar-page{max-width:1280px}',
+      '.kar-page>.kaa-pli{max-width:760px}',
+      // Two columns: the settings, narrow, on the left; « Try it » on the right. One column under 1180px (the sidebar takes ~280px).
+      '.kar-cols{display:grid;grid-template-columns:minmax(260px,330px) minmax(0,1fr);gap:32px;align-items:start}',
+      '.kar-left .kaa-ligne{padding:12px 0;gap:12px}',
+      '.kar-left .kaa-ligne-txt span{font-size:12px}',
+      '.kar-l2{flex-direction:column;align-items:stretch}',
+      '.kar-l2 .kar-sel{width:100%;min-width:0}',
+      '.kar-l2 .kar-bias input{flex:1;width:auto;min-width:0}',
+      '.kar-l2 .kaa-seg{align-self:flex-start;max-width:100%}',
+      '.kar-left .kar-src{margin-top:12px}',
+      '.kar-right>.kar-sec:first-child{margin-top:0}',
+      '.kar-json{margin-top:12px}',
+      '.kar-json-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);margin-bottom:4px}',
+      '.kar-json pre{margin:0;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:.5px solid var(--dsw-alias-border-l2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;color:var(--dsw-alias-label-primary)}',
       '.kaa-embed{max-width:760px}',
       '.kar-sec{margin:22px 0 4px;font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.kar-sel{display:inline-flex;align-items:center;height:32px;padding:0 10px;border:.5px solid var(--dsw-alias-border-l3);border-radius:10px;background:var(--dsw-alias-bg-layer-1);min-width:210px;flex:none}',
@@ -996,7 +1025,10 @@ window.__ModuleLoader__.load({
       '.kar-exs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}',
       '.kar-tag{font:inherit;font-size:11.5px;line-height:22px;padding:0 10px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.kar-tag.on{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground);border-color:var(--dsw-alias-label-primary)}',
-      '.kar-m6{display:grid;grid-template-columns:180px minmax(0,1fr) 220px;gap:14px;align-items:start}',
+      // The result: what Kaby read (with the decision model's JSON) and its pick side by side, then the chart across the whole width.
+      '.kar-m6{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"a c" "b b";gap:14px;align-items:start}',
+      '.kar-ca{grid-area:a}.kar-cb{grid-area:b}.kar-cc{grid-area:c}',
+      '.kar-ca .kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-ca .kar-sig{width:auto;flex:1 1 90px}',
       '.kar-col{padding:14px;border-radius:14px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);min-width:0}',
       '.kar-h{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:600;margin-bottom:10px;color:var(--dsw-alias-label-primary)}',
       '.kar-h>span:first-child{display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground);font-size:11px}',
@@ -1074,7 +1106,8 @@ window.__ModuleLoader__.load({
       '.kam-kind2{font-size:11px;font-weight:600;margin-left:6px}',
       '.kam-score{font-size:11.5px;margin-left:6px;opacity:.8}',
       '.kam-why{font-size:12px;color:var(--dsw-alias-label-tertiary);padding:2px 12px 6px}',
-      '@media (max-width:900px){.kar-m6{grid-template-columns:1fr}.kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-sig{width:auto}}',
+      '@media (max-width:1180px){.kar-cols{grid-template-columns:1fr}}',
+      '@media (max-width:900px){.kar-m6{grid-template-columns:1fr;grid-template-areas:"a" "c" "b"}.kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-sig{width:auto}}',
       '@media (max-width:640px){.kaa-ligne{flex-direction:column;gap:8px}.kaa-chips-col,.kaa-classifier{width:100%}.kar-tryrow{flex-wrap:wrap}}'
     ].join('\n')
 
