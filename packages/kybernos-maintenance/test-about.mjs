@@ -296,15 +296,29 @@ console.log('── above the fold ──')
   check('ONE status block, green, with state and one-line verdict', statut.length === 1 && statut[0].props['data-tone'] === 'ok' && texte(parClasse(statut[0], 'kbmz-kicker')[0]) === 'In sync' && texte(parClasse(statut[0], 'kbmz-verdict')[0]) === 'All good — engine and plugin in sync')
   check('green and nothing to do: no action hint', parKb(tree, 'maintenance-copy-upgrade').length === 0)
   const tuiles = parClasse(tree, 'kbmz-tuile')
-  check('three tiles: Engine, Kybernos, Tested zone', tuiles.length === 3 && tuiles.map((x) => texte(parClasse(x, 'kbmz-tuile-l')[0])).join('|') === 'Engine|Kybernos|Tested zone', tuiles.map(texte))
+  check('three tiles: Engine, Kybernos (Suite), Tested zone', tuiles.length === 3 && tuiles.map((x) => texte(parClasse(x, 'kbmz-tuile-l')[0])).join('|') === 'Engine|Kybernos (Suite)|Tested zone', tuiles.map(texte))
   check('tile values: engine version, shipped semver, min → max', tuiles.map((x) => texte(parClasse(x, 'kbmz-tuile-v')[0])).join('|') === '0.2.0-rc.2|1.0.0-beta.1|0.1.6-alpha.2 → 0.2.0-rc.2')
+  // Batch 5 item 11 (owner, 2026-12-08): each part says when it was made; a dash when the host does not know, never a made-up date.
+  const dateDe = (tr, cle) => texte(parKb(tr, 'maintenance-tile-' + cle + '-date')[0] || { kids: [] })
+  check('dates: unknown → a dash under the engine and Kybernos', dateDe(tree, 'engine') === 'installed —' && /built —$/.test(dateDe(tree, 'kybernos')))
+  {
+    const avecDates = rendrePage(avec({ faitLe: { moteur: '2026-12-05T20:56:36.716Z', kybernos: '2026-12-08T20:26:14.000Z', kybernosSource: 'commit', promue: '2026-12-08T19:52:39.738Z' } }), 'en')
+    check('dates: the engine\'s install date, Kybernos\'s commit and build date, and when it was put in the app', /^installed \d/.test(dateDe(avecDates, 'engine')) && /^a1b2c3d · built \d.*2026.* · put in your app \d/.test(dateDe(avecDates, 'kybernos')), [dateDe(avecDates, 'engine'), dateDe(avecDates, 'kybernos')])
+    const archive = rendrePage(avec({ plugin: 'unknown', faitLe: { kybernos: '2026-12-08T20:26:14.000Z', kybernosSource: 'version-file' } }), 'en')
+    check('dates: an archive says the date of its VERSION file, not « built »', /^file of \d/.test(dateDe(archive, 'kybernos')), dateDe(archive, 'kybernos'))
+    const avant = win.navigator
+    win.navigator = { userAgent: 'Mozilla/5.0 (Macintosh) kybernos-desktop/0.1.0 Chrome/156 Electron/45.1.0' }
+    const bureau = rendrePage(ETAT, 'en')
+    win.navigator = avant
+    check('desktop app: its own tile with the version from its user agent, and no tile in a browser', texte(parClasse(parKb(bureau, 'maintenance-tile-desktop')[0], 'kbmz-tuile-v')[0]) === '0.1.0' && parKb(tree, 'maintenance-tile-desktop').length === 0)
+  }
   const liens = texte(parKb(tree, 'maintenance-links')[0])
   check('links row: licence, trademark policy, modules', liens === 'License Apache-2.0Trademark policyModules: Kybernos Suite', liens)
   check('links are plain text: no anchor, no button, no handler', trouver(parKb(tree, 'maintenance-links')[0], (x) => x.tag === 'a' || x.tag === 'button' || x.props.onClick !== undefined || x.props.href !== undefined).length === 0)
   check('none of the technical cards leaks above the fold', ['maintenance-engine-card', 'maintenance-plugin-card', 'maintenance-compat-card', 'maintenance-update-card', 'maintenance-last-op', 'maintenance-journal', 'maintenance-contract-card', 'maintenance-compat-matrix', 'maintenance-surfaces', 'maintenance-copy'].every((kb) => horsPanneau(kb).length === 0), ['maintenance-last-op'].map(horsPanneau).map((x) => x.length))
   check('no old Simple/Advanced toggle anywhere (hook, pressed state, words)', parKb(tree, 'maintenance-vue-simple').length === 0 && parKb(tree, 'maintenance-vue-avance').length === 0 && trouver(tree, (x) => x.props['aria-pressed'] !== undefined).length === 0 && !/Simple|Advanced/.test(texte(tree)))
   const fr = rendrePage(ETAT, 'fr')
-  check('French: title, tiles, links, status', texte(fr.kids[0]) === 'À propos' && parClasse(fr, 'kbmz-tuile').map((x) => texte(parClasse(x, 'kbmz-tuile-l')[0])).join('|') === 'Moteur|Kybernos|Zone testée' && texte(parKb(fr, 'maintenance-links')[0]) === 'Licence Apache-2.0Politique de marqueModules : Kybernos Suite' && texte(parClasse(fr, 'kbmz-kicker')[0]) === 'Synchronisé')
+  check('French: title, tiles, links, status', texte(fr.kids[0]) === 'À propos' && parClasse(fr, 'kbmz-tuile').map((x) => texte(parClasse(x, 'kbmz-tuile-l')[0])).join('|') === 'Moteur|Kybernos (Suite)|Zone testée' && texte(parKb(fr, 'maintenance-links')[0]) === 'Licence Apache-2.0Politique de marqueModules : Kybernos Suite' && texte(parClasse(fr, 'kbmz-kicker')[0]) === 'Synchronisé')
   check('French: the check button and the disclosure', texte(parKb(fr, 'maintenance-refresh')[0]) === 'Vérifier maintenant' && texte(parKb(fr, 'maintenance-details-toggle')[0]).startsWith('Détails techniques'))
 }
 

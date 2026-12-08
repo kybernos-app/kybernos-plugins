@@ -317,6 +317,7 @@ try {
     'node ~/.dsh/kybers/memory.cjs lesson --kyber default --text "x"',
     'cat ~/.dsh/kybers/default/memory/lessons.jsonl',
     'cat ' + lessonsFile,
+    // the account state holds the device token: kybernos-cloud's approval gate refuses it everywhere, with its own sentence (recette UC-08)
     'cat ~/.dsh/kybernos-cloud.json',
     'curl -s http://127.0.0.1:3080/kybernos-cloud/memory/list',
     'curl -s -X POST http://localhost:3080/kybernos-search/query -d \'{"q":"x"}\'',
@@ -324,7 +325,7 @@ try {
   inTeam()
   const denied = []
   for (const d of doors) denied.push(await chain(bash(d)))
-  check('team: a shell that names a side door of the personal memory is refused, with the sentence', denied.every((r) => r.kind === 'deny' && String(r.reason).includes('Propose to team')), JSON.stringify(denied))
+  check('team: a shell that names a side door of the personal memory is refused, with the sentence', denied.every((r) => r.kind === 'deny' && (String(r.reason).includes('Propose to team') || (r === denied[3] && String(r.reason).includes('only the person answers')))), JSON.stringify(denied))
   const readTool = await chain({ name: 'read', arguments: { file_path: lessonsFile } })
   check('team: so is a file tool on the lessons file', readTool.kind === 'deny')
   const fine = await Promise.all(['ls -la', 'git status', 'node build.mjs', 'ls ~/.dsh/kybers'].map((c) => chain(bash(c))))

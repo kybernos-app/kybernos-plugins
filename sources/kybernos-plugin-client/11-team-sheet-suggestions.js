@@ -525,32 +525,6 @@
       const v = Math.round(n * 10) / 10
       return String(v) + 'h'
     }
-    // Graphe d'aire, sans dépendance : un axe continu (les jours sans activité
-    // sont des zéros explicites côté hôte) et un état vide honnête.
-    const kbiChart = (points, tint) => {
-      const list = Array.isArray(points) === true ? points : []
-      const w = 100
-      const vh = 34
-      let max = 0
-      for (let i = 0; i < list.length; i += 1) {
-        const v = list[i] !== null && list[i] !== undefined && typeof list[i].n === 'number' ? list[i].n : 0
-        if (v > max) max = v
-      }
-      if (max <= 0) {
-        return h('svg', { className: 'kbi-chart', viewBox: '0 0 ' + w + ' ' + vh, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-          h('line', { x1: '0', y1: String(vh - 1), x2: String(w), y2: String(vh - 1), className: 'kbi-chart-base' }))
-      }
-      const step = list.length > 1 ? w / (list.length - 1) : w
-      const pts = list.map((p, i) => {
-        const v = p !== null && p !== undefined && typeof p.n === 'number' && p.n > 0 ? p.n : 0
-        const x = (i * step).toFixed(2)
-        const y = (vh - 2 - (v / max) * (vh - 6)).toFixed(2)
-        return x + ',' + y
-      }).join(' ')
-      return h('svg', { className: 'kbi-chart', viewBox: '0 0 ' + w + ' ' + vh, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-        h('polygon', { points: '0,' + (vh - 1) + ' ' + pts + ' ' + w + ',' + (vh - 1), fill: tint, opacity: '0.14' }),
-        h('polyline', { points: pts, fill: 'none', stroke: tint, strokeWidth: '1.5', vectorEffect: 'non-scaling-stroke', strokeLinejoin: 'round' }))
-    }
     const kbiFormInit = (settings) => {
       const st = settings !== null && settings !== undefined && typeof settings === 'object' ? settings : {}
       const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) === true ? v : d)

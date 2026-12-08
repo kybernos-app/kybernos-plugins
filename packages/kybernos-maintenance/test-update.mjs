@@ -115,5 +115,19 @@ console.log('the « Update available » card on a phone (batch 3, 2026-12-07)')
   verifie('the desktop card is unchanged', src.includes("'.kbmu-card{position:fixed;right:16px;bottom:16px;z-index:2147482000;box-sizing:border-box;width:256px;"))
 }
 
+// Batch 5 item 11 (owner, 2026-12-08): the dates of the About page come from the host, each one what it says, null when unknown.
+{
+  const { datesDeBuild } = await import('./index.js')
+  const fichiers = { '/r/.kb-ready': '2026-12-08T19:52:39.738Z\n' }
+  const lire = (f) => { if (fichiers[f] === undefined) throw new Error('ENOENT'); return fichiers[f] }
+  const st = (f) => ({ '/r/VERSION': { mtime: new Date('2026-12-01T10:00:00Z') }, '/n/dsh': { birthtime: new Date('2026-12-05T20:56:36Z'), mtime: new Date('2026-12-06T00:00:00Z') } })[f] || (() => { throw new Error('ENOENT') })()
+  const d1 = datesDeBuild({ racine: '/r', binDsh: '/n/dsh/bin/dsh.js', commitDate: '2026-12-08T21:26:14+01:00\n', lire, stat: st, vrai: (x) => x })
+  verifie('dates: the commit date for a git copy, the promotion date when there is one', d1.kybernos === '2026-12-08T20:26:14.000Z' && d1.kybernosSource === 'commit' && d1.promue === '2026-12-08T19:52:39.738Z', d1)
+  const d2 = datesDeBuild({ racine: '/r', binDsh: '', commitDate: '', lire: () => { throw new Error('x') }, stat: st, vrai: (x) => { throw new Error('none') } })
+  verifie('dates: no git → the VERSION file\'s date; no engine found, no promotion → null, never a guess', d2.kybernos === '2026-12-01T10:00:00.000Z' && d2.kybernosSource === 'version-file' && d2.moteur === null && d2.promue === null, d2)
+  const d3 = datesDeBuild({ racine: '/x', binDsh: '', commitDate: 'not a date', lire, stat: () => ({ mtime: new Date('1985-10-26T08:15:00Z') }), vrai: (x) => x })
+  verifie('dates: npm\'s 1985 file date is no date', d3.kybernos === null && d3.kybernosSource === null, d3)
+}
+
 console.log('\n' + ok + ' ✓  ' + ko + ' ✗')
 process.exit(ko === 0 ? 0 : 1)

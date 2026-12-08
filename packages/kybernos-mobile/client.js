@@ -1311,7 +1311,9 @@ window.__ModuleLoader__.load({
         undo.push(() => { closeChatMenu(); if (chatBar !== null) { chatBar.remove(); chatBar = null } })
         // The empty message box of a phone says « Ask Kaby » (mock-up of 2026-11-26), not the engine's sentence about « / » and « @ » keys a phone does not have. Kaby mode writes the same one on every width (mountKaby).
         try {
-          const sentence = startPlaceholder(window, document, () => (phone() && !inKaby() ? kabyAsk() : null))
+          // A computer in Simple (the Assistant themes) says it too: the « / » and « @ » sentence is the workbench's (recette VS-02).
+          const simpleNow = () => { try { return document.documentElement.getAttribute('data-kb-mode') === 'simple' } catch (err) { return false } }
+          const sentence = startPlaceholder(window, document, () => ((phone() || simpleNow()) && !inKaby() ? kabyAsk() : null))
           undo.push(() => sentence.stop())
         } catch (err) { /* the engine's sentence */ }
         /** The drawer's cross (mock-up of 2026-11-26): beside the search, it presses the engine's own collapse button (kept in the head, not seen). */
@@ -2210,6 +2212,31 @@ window.__ModuleLoader__.load({
             h(BrowsersCard, { b }))
         }
 
+        /** Batch 5 item 4: the same cards one by one, so that Kybernos Connect draws them as tiles among its connections (details open on a click).
+         *  PhonePanel: the phone link card with its own « Link a phone » (the Kaby app); BrowsersPanel: the other browsers card; PhoneState: the pairing word
+         *  for the tile (null while there is nothing to say). Leaving the phone panel withdraws a code nobody scanned, as « Your devices » does. */
+        const PhonePanel = () => {
+          const r = useRemote()
+          const web = useWeb('')
+          const latest = React.useRef(null)
+          latest.current = r.s
+          React.useEffect(() => () => { const p = latest.current !== null && latest.current !== undefined ? latest.current.pairing : null; if (p !== null && p !== undefined && p.state !== 'verify') void api('pair/cancel', {}) }, [])
+          return h('div', { className: 'kbdv', 'data-kb': 'devices-phone-panel' }, h(RemoteCard, { r, web, onSwitchServer: switchServer }))
+        }
+        const BrowsersPanel = () => {
+          const b = useBrowsers()
+          return h('div', { className: 'kbdv', 'data-kb': 'devices-browsers-panel' }, b.st.there ? h(BrowsersCard, { b }) : h('div', { className: 'kbmr-sub' }, kt('Cette version du moteur ne propose pas encore d’autres navigateurs.', 'This engine does not offer other browsers yet.')))
+        }
+        const PhoneState = () => {
+          const r = useRemote()
+          const s = r.s
+          if (s === null || s.enabled === false) return h('span', { className: 'kbky-note', 'data-kb': 'devices-phone-tile-state' }, s === null ? '…' : kt('Désactivé', 'Off'))
+          const ready = s.available !== false && s.configured !== false && s.connected !== false && s.entitled !== false
+          const word = ready ? FACE_CHIP[faceOf(s, Date.now())](s) : null
+          const n = Array.isArray(s.devices) ? s.devices.length : 0
+          return word !== null ? h(Chip, { kind: word[0], face: faceOf(s, Date.now()), kb: 'devices-phone-tile-state' }, word[1]) : h('span', { className: 'kbky-note', 'data-kb': 'devices-phone-tile-state' }, n > 0 ? String(n) : kt('À relier', 'To link'))
+        }
+
         /** The « Allow this … ? » card, wherever the person is, while a device waits for an answer: a phone at its 4-digit check (after « Add a device »), or a request of another
          *  browser. It marks the page root too (`data-kb-pair-pending`): Settings puts a dot on Kybernos Connect. Hidden while the devices section already shows the same question. */
         const PAIR_ATTR = 'data-kb-pair-pending'
@@ -2277,7 +2304,7 @@ window.__ModuleLoader__.load({
           return () => { try { root.unmount() } catch (e) { /* gone */ } box.remove() }
         }
 
-        return { Page, CSS, DevicesSection, mountWatch }
+        return { Page, CSS, DevicesSection, PhonePanel, BrowsersPanel, PhoneState, mountWatch }
       }
 
       // ── Report an AI answer (store rules: kybernos-host/STORES.md item 4) ──
@@ -2566,10 +2593,14 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       /** What the person reads, in the page's language. One word for a display, a field of work and a look: « Thème ». */
       const modeText = (id) => ({
         title: kt('Thème', 'Theme'),
-        simpleSub: kt('Menu court, sans le raisonnement.', 'Short menu, no thinking shown.'),
-        completeSub: kt('Menu complet, toutes les étapes.', 'Full menu, all steps.'),
-        creatorSub: kt('Menu court, avec les créations.', 'Short menu, with Creations.'),
-        tradeSub: kt('Menu court, conseils pour ton métier.', 'Short menu, advice for your line of work.'),
+        simpleSub: kt('Simple : menu court, sans le raisonnement.', 'Simple: short menu, no thinking shown.'),
+        completeSub: kt('Complet : menu complet, toutes les étapes.', 'Complete: full menu, all steps.'),
+        creatorSub: kt('Simple : menu court, avec les créations.', 'Simple: short menu, with Creations.'),
+        tradeSub: kt('Simple : menu court, conseils pour ton métier.', 'Simple: short menu, advice for your line of work.'),
+        // the two words a person looks for (recette VS-01): every theme is one of them, and the menu row, the sheet and the palette say which
+        simple: kt('Simple', 'Simple'),
+        complete: kt('Complet', 'Complete'),
+        sheetTitle: kt('Thème : Simple ou Complet', 'Theme: Simple or Complete'),
         now: (name) => kt('Actuellement : ', 'Currently: ') + name,
         note: kt('Changer de thème ne fait rien perdre.', 'Switching theme loses nothing.'),
         reloading: kt('Rechargement…', 'Reloading…'),
@@ -2720,7 +2751,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           const panel = box.querySelector('.kbmob-modesheet')
           while (panel.firstChild) panel.removeChild(panel.firstChild)
           const grab = doc.createElement('div'); grab.className = 'kbmob-modegrab'; panel.appendChild(grab)
-          const h = doc.createElement('h2'); h.id = 'kbmob-mode-title'; h.textContent = modeText('title'); panel.appendChild(h)
+          const h = doc.createElement('h2'); h.id = 'kbmob-mode-title'; h.textContent = modeText('sheetTitle'); panel.appendChild(h)
           const group = doc.createElement('div'); group.setAttribute('role', 'radiogroup'); group.setAttribute('aria-labelledby', 'kbmob-mode-title'); panel.appendChild(group)
           let moving = false
           try { moving = themesOf(win) !== null && themesOf(win).busy() === true } catch (e) { moving = false }
@@ -2780,9 +2811,11 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       /** The commands of the palette (⌘K's box, kybernos-search): « Theme… » opens the sheet, one command per general theme takes it. They are listed in `window.__KB_COMMANDS__` while the layout lives. */
       const buildModeCommands = (seam, sheet, win) => {
         const keywords = ['theme', 'mode', 'display', 'affichage', 'view', 'vue', 'assistant', 'cowork', 'creator', 'creations', 'simple', 'complete', 'complet']
-        const list = [{ id: 'display-open', label: () => modeText('title') + '…', keywords, hint: () => modeText('now')(wornName(win, seam.state())), run: () => { sheet.open() } }]
+        // each label says Simple or Complete beside the theme's name, so the switch is found and read by the word a person knows (recette VS-01)
+        const word = (mode) => modeText(mode === 'complete' ? 'complete' : 'simple')
+        const list = [{ id: 'display-open', label: () => modeText('title') + '…', keywords, hint: () => modeText('now')(wornName(win, seam.state()) + ' · ' + word(seam.state().mode)), run: () => { sheet.open() } }]
         for (const id of ['simple', 'complete', 'creator']) {
-          list.push({ id: 'display-' + id, label: () => modeText('title') + kt(' : ', ': ') + displayName(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { const themes = themesOf(win); if (themes !== null) themes.use(THEME_OF_DISPLAY[id]); else seam.set(id) } })
+          list.push({ id: 'display-' + id, label: () => modeText('title') + kt(' : ', ': ') + displayName(id) + ' · ' + word(id), keywords, hint: () => modeText(id + 'Sub'), run: () => { const themes = themesOf(win); if (themes !== null) themes.use(THEME_OF_DISPLAY[id]); else seam.set(id) } })
         }
         return list
       }
@@ -3231,6 +3264,14 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         ASSIST + '[data-step-process]:not(:has([data-chat-flow-kind]:not([data-chat-flow-kind="context"]):not([data-chat-group-part="reasoning"]))){display:none!important}',
         ASSIST + '[data-step-process] [data-process-activity="thinking"]{display:none!important}',
         ASSIST + '[data-chat-flow-kind="turn-process"]:has([data-turn-process-tool-calls="0"][data-turn-process-subagents="0"]){display:none!important}',
+        // The workbench's words are not Simple's (recette VS-02): the access-mode chip of the composer (« Full access »), the engine's own rows of the sidebar (its pinned pages such as
+        // « Code review », and its « More » launcher: the same rows the phone's preset leaves out, `panels-hidden` of kybernos-theme), and in Settings › General the rows about permissions,
+        // tool calls and the engine's recommendations, and « Open configuration file ». Keyed on the engine's slots and plugin names, never on a word (a descendant, so that both shapes of a
+        // list slot, with and without the `data-slot-item` box, are met). Cowork shows them all.
+        ASSIST + '[data-slot="conversation.input.permission"]{display:none!important}',
+        ASSIST + '[data-slot="sidebar"] nav > [class*="panelEntry"]:not(:has(.kb4-menu)),' + ASSIST + '[data-slot="sidebar"] nav > [class*="moreAnchor"]{display:none!important}',
+        ASSIST + '[data-slot="settings.general.group.display.item"] :is([data-plugin="@deepseek-ai/dsh-client-ui-permission-presets"],[data-plugin="@deepseek-ai/dsh-client-ui-chat"],[data-plugin="@deepseek-ai/dsh-client-ui-action-cards"]){display:none!important}',
+        ASSIST + '[data-slot="settings.action"] [data-plugin="@deepseek-ai/dsh-client-ui-settings-general"]{display:none!important}',
         '.kb-kaby-writing{display:none}',
         ASSIST + '[data-chat-running] > :not(.kb-kaby-writing){display:none!important}',
         ASSIST + '[data-chat-running] > .kb-kaby-writing{display:flex;align-items:center;min-height:48px}',
@@ -3987,7 +4028,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
                   }, 'kybernos-mobile: remote control styles')
                   // The seam Kybernos Connect reads to draw « Your devices » (kybernos-kyber): this bundle's own cards, never a copy of them.
                   ctx.effect(() => {
-                    const seam = Object.freeze({ version: 2, Devices: ui.DevicesSection })
+                    const seam = Object.freeze({ version: 3, Devices: ui.DevicesSection, Phone: ui.PhonePanel, Browsers: ui.BrowsersPanel, PhoneState: ui.PhoneState })
                     try { window.__KB_REMOTE_UI__ = seam; window.dispatchEvent(new Event('kybernos-mobile:changed')) } catch (e) { /* frozen window */ }
                     return () => { try { if (window.__KB_REMOTE_UI__ === seam) delete window.__KB_REMOTE_UI__ } catch (e) { /* gone */ } }
                   }, 'kybernos-mobile: remote card seam for Kybernos Connect')

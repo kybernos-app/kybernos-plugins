@@ -861,6 +861,8 @@ const KB_NAV_KEYS = {
   'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'ai routing', 'kybernos-websearch-page': 'web search',
   plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai providers and models',
   'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands',
+  // Settings › Plugins drawn inside Settings by the Suite (batch 5 item 6); the engine's own cell (« built-in plugins ») is hidden when this one is there.
+  'kybernos-plugins-page': 'plugins',
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'audio & video calls', 'kybernos-kaby-customisation': 'kaby',
   // The pages the Suite's bundles add (their section id is the cell's key in every language).
   'kybernos-usage': 'usage', 'kybernos-pulse': 'widget', 'kybernos-log': 'activity log', 'kybernos-automations': 'automations', 'kybernos-skills': 'skills', 'kybernos-skills-learned': 'learned skills', 'kybernos-composio': 'connectors',
@@ -966,7 +968,7 @@ const KB_SS_INDEX = [
   ['ai routing', '', 'Private data', '', '', 'donnees privees carte identite rib iban fiche de paie zdr local confidentiel'],
   ['ai routing', '', 'Try it', '', 'try', 'essayer tester simulation classement scores prix'],
   ['ai providers and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
-  ['kaby mcp', '', 'Connect an assistant', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
+  ['kybernos connect', '', 'Kaby MCP', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
   ['vault', '', 'Logins, API keys and cards', 'Sealed on this computer; the assistant uses them without ever reading them. Showing one asks you to confirm.', 'add a login import a CSV recovery kit', 'coffre mots de passe identifiants cles api cartes bancaires secrets totp 2fa kit de secours'],
   ['ai providers and models', '', 'Machine', '', '', 'ram memoire gpu puce materiel processeur', '', 'Machine · measured'],
   ['ai providers and models', '', 'Model memory budget', '', '', 'memoire budget ram modele local hors ligne offline', '', 'Model memory budget · estimated'],
@@ -1014,6 +1016,7 @@ const KB_SS_INDEX = [
 
   ['atlas', '', 'Update', 'The Atlas reads your files and plugins only when you ask.', '', 'carte graphe relations projets cartographie mapa'],
   ['kybernos suite', '', 'Check for updates', '', '', 'plugins modules extensions installer catalogue'],
+  ['plugins', '', 'Plugins made by other people', 'Add a plugin, switch one on or off, read what it asks for. The engine’s own manager is one button away.', 'add a plugin native manager', 'plugins extensions ajouter un plugin gestionnaire natif tiers'],
   ['built-in plugins', '', 'Session plugins', 'Inspect the plugins this deployment ships.', '', 'plugins integres extensions moteur'],
   ['about', '', 'Replay welcome', 'Choose your theme, your goal and your starter kit again.', 'replay', 'rejouer accueil bienvenue premiers pas onboarding tutoriel profession bienvenida repetir'],
   ['about', '', 'Check for updates automatically', '', '', 'mise a jour version reseau github npm verification actualizacion'],
@@ -1097,7 +1100,8 @@ const KB_SS_FR = {
   'ai routing|Private data': ['Données privées', ''],
   'ai routing|Try it': ['Essayer', ''],
   'ai providers and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
-  'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
+  'plugins|Plugins made by other people': ['Les plugins faits par d’autres', 'Ajoute un plugin, allume-le ou éteins-le, lis ce qu’il demande. Le gestionnaire du moteur est à un bouton.'],
+  'kybernos connect|Kaby MCP': ['Kaby MCP', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
   'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],
   'ai providers and models|Machine': ['Machine', '', 'Machine · mesurée'],
   'ai providers and models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
@@ -7516,6 +7520,13 @@ const CSS = `
 .kb4-ncsolo:hover{filter:brightness(.965)}
 .kb4-ncsolo:active{filter:brightness(.93)}
 .kb4-ncsolo:focus-visible{outline:2px solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:2px}
+/* Batch 5 item 8 (owner, 2026-12-08): on a wide screen « New chat » is a row like the others under it (the big filled pill is gone); a phone keeps its own sizes (the Theme's drawer). */
+@media (min-width:701px){
+.kb4-menu .kb4-ncsolo{background:transparent;color:var(--dsw-alias-label-primary);min-height:34px;height:34px;padding:0 .55em;margin:.1em 0 .35em;border-radius:8px;gap:.6em}
+.kb4-menu .kb4-ncsolo:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));filter:none}
+.kb4-menu .kb4-ncsolo .kb4-plus{width:1.45em;height:1.45em;border-radius:.45em;background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.2));color:var(--dsw-alias-label-primary);font-size:1em}
+.kb4-menu .kb4-ncsolo .kb4-nct{font-weight:600;font-size:1em}
+}
 .kb4-chev{margin-left:auto;opacity:.7;font-size:1em}
 /* Bouton partage : la zone principale demarre, le chevron choisit l'equipe.
    Couleurs prises au THEME (aucun rouge en dur) : brand-primary suit le theme
@@ -12971,7 +12982,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const kabyHeadAct = section === 'conversations' ? kbConvHeadAct() : section === 'skills' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'kaby-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } }, Icon('externalLink', 14), ' ' + kbe('Browse the repository', 'Parcourir le dépôt'))
         : (section === 'connectors' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'kaby-apps-connect', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* page unavailable */ } } }, Icon('plus', 14), ' ' + kbe('Connect an app', 'Connecter une app')) : null)
       // The frame of the mockup v9, the same as any agent's sheet: header (crumb, face, name, state, Ask Kaby), then the menu beside the page.
-      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb': 'kaby-agent-sheet' },
+      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb-pw-default': '1120', 'data-kb': 'kaby-agent-sheet' },
         h('header', { className: 'top', 'data-kb': 'kaby-head' },
           h('div', { className: 'crumbrow' }, h('button', { type: 'button', className: 'crumb', 'data-kb': 'kaby-back', onClick: () => set({ view: 'gallery' }) }, Icon('chevronLeft', 14), kbe('Agent Teams', 'Équipes d’agents'))),
           h('button', { type: 'button', className: 'tile kfacetile', 'data-kb': 'kaby-tile', 'aria-label': kbe('Change the face', 'Changer le visage'), onClick: () => set({ kabySection: 'identity' }) }, h('span', { className: 'kft' }, face), h('span', { className: 'edit' }, Icon('pencil', 11))),
@@ -14355,32 +14366,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (typeof n !== 'number' || Number.isFinite(n) === false) return '—'
       const v = Math.round(n * 10) / 10
       return String(v) + 'h'
-    }
-    // Graphe d'aire, sans dépendance : un axe continu (les jours sans activité
-    // sont des zéros explicites côté hôte) et un état vide honnête.
-    const kbiChart = (points, tint) => {
-      const list = Array.isArray(points) === true ? points : []
-      const w = 100
-      const vh = 34
-      let max = 0
-      for (let i = 0; i < list.length; i += 1) {
-        const v = list[i] !== null && list[i] !== undefined && typeof list[i].n === 'number' ? list[i].n : 0
-        if (v > max) max = v
-      }
-      if (max <= 0) {
-        return h('svg', { className: 'kbi-chart', viewBox: '0 0 ' + w + ' ' + vh, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-          h('line', { x1: '0', y1: String(vh - 1), x2: String(w), y2: String(vh - 1), className: 'kbi-chart-base' }))
-      }
-      const step = list.length > 1 ? w / (list.length - 1) : w
-      const pts = list.map((p, i) => {
-        const v = p !== null && p !== undefined && typeof p.n === 'number' && p.n > 0 ? p.n : 0
-        const x = (i * step).toFixed(2)
-        const y = (vh - 2 - (v / max) * (vh - 6)).toFixed(2)
-        return x + ',' + y
-      }).join(' ')
-      return h('svg', { className: 'kbi-chart', viewBox: '0 0 ' + w + ' ' + vh, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-        h('polygon', { points: '0,' + (vh - 1) + ' ' + pts + ' ' + w + ',' + (vh - 1), fill: tint, opacity: '0.14' }),
-        h('polyline', { points: pts, fill: 'none', stroke: tint, strokeWidth: '1.5', vectorEffect: 'non-scaling-stroke', strokeLinejoin: 'round' }))
     }
     const kbiFormInit = (settings) => {
       const st = settings !== null && settings !== undefined && typeof settings === 'object' ? settings : {}
@@ -16450,34 +16435,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           // `kybers/save` (écriture ciblée du kyber.yml + .bak). Les états vivent
           // en tête de composant (règle des hooks : l'onglet est conditionnel).
           const catalog = (s.data !== null && s.data !== undefined && s.data.catalog !== null && s.data.catalog !== undefined && s.data.catalog.providers !== null && s.data.catalog.providers !== undefined && typeof s.data.catalog.providers === 'object') ? s.data.catalog.providers : null
-          const crewDirty = (kyber !== null && Array.isArray(kyber.roles) === true ? kyber.roles : []).filter((r) => {
-            const d = crewDraft[r.id]
-            if (d === undefined) return false
-            return d.provider !== (r.provider || '') || d.model !== (r.model || '') || String(d.fallback) !== (typeof r.fallback === 'string' ? r.fallback : '') || String(d.prompt) !== (r.prompt || '')
-          }).length
-          const saveCrew = async () => {
-            if (typeof s.detailPath !== 'string' || kyber === null) return
-            setCrewState('saving')
-            try {
-              const payload = {}
-              for (const r of (Array.isArray(kyber.roles) === true ? kyber.roles : [])) {
-                const d = crewDraft[r.id]
-                if (d === undefined) continue
-                if (d.provider !== (r.provider || '') || d.model !== (r.model || '') || String(d.fallback) !== (typeof r.fallback === 'string' ? r.fallback : '') || String(d.prompt) !== (r.prompt || '')) {
-                  payload[r.id] = { provider: d.provider, model: d.model, fallback: String(d.fallback), prompt: String(d.prompt) }
-                }
-              }
-              const res = await host.call('kybers/save', { path: s.detailPath, roles: payload })
-              if (res !== null && res !== undefined && res.ok === true) {
-                setCrewState('ok')
-                try { load() } catch (e) { /* rechargement */ }
-              } else {
-                setCrewState('err' + ((res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbe('unknown error')))
-              }
-            } catch (e) {
-              setCrewState('err' + ((e !== null && e !== undefined && typeof e.message === 'string') ? e.message : String(e)))
-            }
-          }
           // ── Visages d'équipe : la carte posée au-dessus de l'éditeur du Crew ──
           // Elle décrit le casting (une phrase par rôle), lance l'appel unique et
           // montre les visages déjà en place. La re-découpe ne coûte rien : elle
@@ -16494,57 +16451,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               for (const x of plancheUi.people) { if (x !== null && x !== undefined && String(x.id) === String(id) && typeof x.look === 'string' && x.look.length > 0) return String(x.look) }
             }
             return kbLookDeRole(id, rang)
-          }
-          const visagesGo = async (recrop, model) => {
-            const parPortrait = visagesMode === 'person' && recrop !== true
-            if (parPortrait !== true && rolesVisages.length < 2) { setVisagesEtat('err'); setVisagesMsg(kbt('kbui.visages.needroles')); return }
-            if (parPortrait === true && rolesVisages.length < 1) { setVisagesEtat('err'); setVisagesMsg(kbt('kbui.visages.needroles')); return }
-            setVisagesEtat('busy')
-            setVisagesMsg('')
-            const people = rolesVisages.map((r, i) => ({ id: String(r.id), look: String(lookDe(String(r.id), i)) }))
-            const modele = (model !== undefined && model !== null && model !== '') ? String(model) : visagesModel
-            try {
-              const res = await host.call('kybers/team-portraits', recrop === true
-                ? { rootId: rootId, kyberId: kyber.id, recrop: true }
-                : { rootId: rootId, kyberId: kyber.id, people: people, mode: visagesMode, model: modele })
-              const ok = res !== null && res !== undefined && res.ok === true
-              setVisagesEtat(ok === true ? 'ok' : 'err')
-              if (ok === true) {
-                const avert = (Array.isArray(res.warnings) === true && res.warnings.length > 0) ? ' — ' + res.warnings.join(' · ') : ''
-                const n = (typeof res.avatars === 'number') ? res.avatars : res.faces
-                const sec = (Number(res.ms) / 1000).toFixed(1)
-                setVisagesMsg(String(res.faces) + '/' + String(people.length) + ' ' + kbt('kbui.visages.face') + ' · ' + String(res.ms) + ' ms · ' + String(res.model) + avert)
-                setVisagesDern(String(n) + '/' + String(people.length) + ' ' + kbt('kbui.visages.face') + ' · ' + String(res.model) + ' · ' + sec + ' s')
-                if (modele !== '') setVisagesModel(modele)
-                setVisagesRev((n2) => n2 + 1)
-                try { load() } catch (e) { /* rechargement */ }
-              } else {
-                setVisagesMsg((res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbt('kbui.visages.failed'))
-              }
-            } catch (e) {
-              setVisagesEtat('err')
-              setVisagesMsg(String((e !== null && e !== undefined && e.message !== undefined) ? e.message : e))
-            }
-          }
-          // Un seul portrait : un appel image, la scène d'équipe n'est pas relue.
-          const regenererUn = async (roleId) => {
-            if (visagesPortrait !== '') return
-            const id = String(roleId)
-            const rang = rolesVisages.findIndex((r) => String(r.id) === id)
-            const look = lookDe(id, rang < 0 ? 0 : rang)
-            setVisagesPortrait(id)
-            setVisagesMsg('')
-            try {
-              if (visagesCast[id] === undefined || visagesCast[id] === '') setVisagesCast((old) => Object.assign({}, old, { [id]: look }))
-              const res = await host.call('kybers/member-portrait', { rootId: rootId, kyberId: kyber.id, memberId: id, look: look, model: visagesModel })
-              const ok = res !== null && res !== undefined && res.ok === true
-              setVisagesMsg(ok === true
-                ? (id + ' · ' + String(res.model) + ' · ' + (Number(res.ms) / 1000).toFixed(1) + ' s')
-                : ((res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbt('kbui.visages.failed')))
-              if (ok === true) { setVisagesRev((n2) => n2 + 1); try { load() } catch (e) { /* rechargement */ } }
-            } catch (e) {
-              setVisagesMsg(String((e !== null && e !== undefined && e.message !== undefined) ? e.message : e))
-            } finally { setVisagesPortrait('') }
           }
           // ── La maquette « Team members & modèles », portée au pixel ───────────
           // Le balisage, les styles et les classes sont repris tels quels de la
@@ -16716,7 +16622,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const headKind = roleInfo !== null ? kbe('Role', 'Rôle') : (teamRoles.length === 1 ? kbe('Agent · 1 member', 'Agent · 1 membre') : kbe('Team · {n} members', 'Équipe · {n} membres').replace('{n}', String(teamRoles.length)))
       const headMeta = roleInfo !== null ? kbe('in {t}', 'dans {t}').replace('{t}', draft.name || kyber.id) : [teamRoles.map((r) => String(r.name || r.id)).join(', '), (kyber.ui !== null && kyber.ui !== undefined && typeof kyber.ui.category === 'string' && kyber.ui.category.length > 0) ? kyber.ui.category : ''].filter((x) => x !== '').join(' · ')
       const headWarn = roleInfo !== null ? (roleInfo.ready === false ? 1 : 0) : teamNoModel
-      return h('div', { className: 'kb8-page kb9m kb9m-frame' },
+      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb-pw-default': '1120' },
         (delAsk === true ? h(KbConfirm, { title: kbt('kbui.delete.confirm.title'), body: kbt('kbui.delete.confirm.body'), confirmLabel: kbt('kbui.delete.kyber'), onConfirm: deleteTeam, onClose: () => setDelAsk(false) }) : null),
         h('header', { className: 'top', 'data-kb': roleInfo !== null ? 'role-head' : 'team-head' },
           h('div', { className: 'crumbrow' },
@@ -32472,6 +32378,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'widget', title: 'widget', group: 'devices' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
+      // Batch 5 (2026-12-08): the Suite's own Plugins page, drawn inside Settings; the engine's page (« built-in plugins ») is kept for « Native manager ».
+      { id: 'plugins-page', title: 'plugins', group: 'system' },
       { id: 'plugins', title: 'built-in plugins', group: 'system' },
       { id: 'models', title: 'models', group: 'system' },
       { id: 'servers', title: 'servers', group: 'system' },
@@ -32507,8 +32415,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     /** The `data-kb-t` values of the Settings pages an arrangement hides (what the search must not offer either). */
     const kbSurfaceHiddenTitles = (doc) => {
       const gone = kbSurfaceHidden(doc, 'settings')
-      // « remote connection » and « remote control » are always out of the menu: both are Kybernos Connect › Your devices (the merged-page rule in the menu's styles).
-      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection', 'remote control'])
+      // « remote connection », « remote control » and « kaby mcp » are always out of the menu: they are tiles of Kybernos Connect (the merged-page rule in the menu's styles).
+      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection', 'remote control', 'kaby mcp'])
     }
     /** The stylesheet that hides what an arrangement hides on the account menu and on Settings' navigation ('' when nothing). A group whose pages are all hidden loses its header too. */
     const kbSurfaceCss = (doc) => {
@@ -33767,14 +33675,24 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const chosen = sp.chosen
       const list = chosen === null ? [] : kbNcExamples(sp.cat, chosen, sp.kits)
       const info = chosen === null || sp.cat === null ? undefined : (sp.cat.types || []).filter((t) => t.id === chosen)[0]
+      // Batch 5 (owner, 2026-12-08): one row of the first seven types and « More »; « More » shows them all (and « Less » folds them back). A lit type beyond the row stays shown.
+      const [all, setAll] = React.useState(false)
+      const total = groups.reduce((n, g) => n + g.templates.length, 0)
+      const ROW = 7
+      const folds = total > ROW + 1 && !all
+      const order = [].concat(...groups.map((g) => g.templates.map((t) => t.id)))
+      const extra = (id) => folds && order.indexOf(id) >= ROW && id !== chosen
       return h('div', { className: 'kb8-sh', 'data-kb': 'newchat-shelf' },
-        h('div', { className: 'kb8-sh-types' + (chosen !== null ? ' has-sel' : ''), role: 'group', 'aria-label': kbt('kbnc.sl.label'), 'data-kb': 'newchat-visuals', style: { '--kb-cols': kbNcCols(groups.reduce((n, g) => n + g.templates.length, 0)) } },
+        h('div', { className: 'kb8-sh-types' + (chosen !== null ? ' has-sel' : '') + (folds ? ' is-folded' : ''), role: 'group', 'aria-label': kbt('kbnc.sl.label'), 'data-kb': 'newchat-visuals', style: { '--kb-cols': folds ? ROW + 1 : kbNcCols(total + (total > ROW + 1 ? 1 : 0)) } },
           groups.map((g) => h('div', { key: g.id, className: 'kb8-sl-group', 'data-group': g.id, role: 'group', 'aria-label': kbt('kbnc.g.' + g.id) },
             h('div', { className: 'kb8-sl-cards' }, g.templates.map((t) =>
-              h('button', { type: 'button', key: t.id, className: 'kb8-sl-card' + (sp.match === t.id ? ' is-match' : '') + (chosen === t.id ? ' is-on' : '') + (t.off === true ? ' is-off' : ''), 'aria-pressed': chosen === t.id ? 'true' : 'false', 'data-kb': 'newchat-visual', 'data-id': t.id, onClick: () => sp.onPick(t.id) },
+              extra(t.id) ? null : h('button', { type: 'button', key: t.id, className: 'kb8-sl-card' + (sp.match === t.id ? ' is-match' : '') + (chosen === t.id ? ' is-on' : '') + (t.off === true ? ' is-off' : ''), 'aria-pressed': chosen === t.id ? 'true' : 'false', 'data-kb': 'newchat-visual', 'data-id': t.id, onClick: () => sp.onPick(t.id) },
                 h('span', { className: 'kb8-sl-stage', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: '<svg viewBox="0 0 64 44" aria-hidden="true">' + KB_NC_ART[t.id] + '</svg>' } }),
                 t.off === true ? h('span', { className: 'kb8-sl-tag' }, kbt('kbnc.sl.off')) : null,
-                h('span', { className: 'kb8-sl-label' }, kbt('kbnc.t.' + t.id)))))))),
+                h('span', { className: 'kb8-sl-label' }, kbt('kbnc.t.' + t.id))))))),
+          total > ROW + 1 ? h('button', { type: 'button', className: 'kb8-sl-card kb8-sl-more', 'aria-expanded': all ? 'true' : 'false', 'data-kb': 'newchat-more', onClick: () => setAll(!all) },
+            h('span', { className: 'kb8-sl-stage', 'aria-hidden': 'true' }, h('span', { className: 'kb8-sl-moreg' }, all ? '−' : '+' + (total - ROW))),
+            h('span', { className: 'kb8-sl-label' }, kbt(all ? 'kbnc.sl.less' : 'kbnc.sl.more'))) : null),
         list.length === 0 ? null : h('section', { className: 'kb8-sh-sec', 'data-kb': 'newchat-examples', 'aria-label': kbt('kbnc.sh.head') },
           h('div', { className: 'kb8-sh-h' }, h('h2', null, kbt('kbnc.sh.head')), info !== undefined && typeof info.blurb === 'string' && info.blurb !== '' ? h('span', null, info.blurb) : null),
           h('div', { className: 'kb8-sh-grid' }, list.map((e, i) => e.kind === 'prompt'
@@ -34172,6 +34090,9 @@ html body [class*="scrollBody"]:has(.kb8-ncs){justify-content:flex-end !importan
    height follow the card's width. Under 80 px per cell the grid drops to fewer columns by itself (auto-fit); the quiet cards never get narrower than their label (70 px). */
 .kb8-sh-types{--kb-cell:clamp(80px,calc((100cqw - 32px) / var(--kb-cols,8)),112px);--kb-w:calc(var(--kb-cell) - 10px);display:grid;grid-template-columns:repeat(auto-fit,var(--kb-cell));gap:12px 0;justify-content:center;align-items:center;width:100%;max-width:calc(var(--kb-cols,8) * var(--kb-cell));margin:0 auto}
 .kb8-sh-types .kb8-sl-group,.kb8-sh-types .kb8-sl-cards{display:contents}
+/* Batch 5: smaller tiles on a wide screen (one row of seven and « More »), the « More » tile itself quieter. */
+@container kbnc (min-width:481px){.kb8-sh-types{--kb-cell:clamp(76px,calc((100cqw - 32px) / var(--kb-cols,8)),96px)}}
+.kb8-sl-more .kb8-sl-moreg{display:grid;place-items:center;width:100%;height:100%;font-size:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .kb8-sh-types .kb8-sl-card{justify-self:center;width:var(--kb-w);height:calc(var(--kb-w) * 1.17);font-size:12px}
 .kb8-sh-types .kb8-sl-stage{height:calc(var(--kb-w) * .72)}
 .kb8-sh-types .kb8-sl-stage svg{width:calc(var(--kb-w) * .77);height:calc(var(--kb-w) * .53)}
@@ -35917,6 +35838,17 @@ html[dir="rtl"] .kbsb svg{transform:scaleX(-1)}
    The strip of the title (_navTitle) tells this panel from the 0.2.1 one, a flex row that ignores both rules. */
 @media (min-width:768px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]){grid-template-columns:248px minmax(0,1fr)}}
 @media (max-width:767px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) nav{width:auto}}
+/* Batch 5 item 1 (2026-12-08): the page's title sat under the height of the menu's own top strip (« Back to workspace » and the search,
+   ~108 px), with the empty band above it. The page now starts at the top of its column, its title on the line of « Back to workspace »;
+   the corner buttons (configuration file, close) stay where they were, over the page's top-right corner, which a title never reaches. */
+@media (min-width:768px){
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]{grid-row:1 / span 2;grid-column:2;min-height:0}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_header"]{grid-row:1;grid-column:2;justify-self:end;align-self:start;z-index:2;width:auto}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]{padding-top:12px}
+/* The corner buttons' place is kept free by a float: a page's own head row (a flex row, title on the left, its actions on the right) is laid
+   beside it, so its actions end before the corner buttons; everything below them has the whole width. */
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]::before{content:"";float:inline-end;width:var(--kb-settings-corner,210px);height:46px}
+}
 /* V-39: the close cross of the Settings dialog is DSH's own icon button, 28 px with a 14 px icon (the owner asked for a bigger
    one): a 40 px target with an 18 px icon, anchored on the class suffix like the rules above. */
 [role="dialog"]:has(nav [class$="_navCell"]) [class$="_close"]{min-width:40px;min-height:40px}
@@ -42845,7 +42777,12 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
           // page) — else the observer re-arms itself on its own mutations and loops (seen 30/09: the nav flickered out of order).
           const signature = dessines.join('|')
           const tetes = liste.querySelectorAll('[data-kb="settings-group"]')
-          const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1)).length
+          // A page that is never on screen (merged into another, or hidden by the arrangement) does not make its group's header appear:
+          // « Devices & cloud » showed with nothing under it once DSH's remote connection page became a hidden cell (batch 5 item 2).
+          let caches = []
+          try { caches = kbSurfaceHiddenTitles(kbSurfaceDoc()) } catch (e) { caches = ['remote connection', 'remote control', 'kaby mcp'] }
+          const visible = (t) => caches.indexOf(t) === -1
+          const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1 && visible(t))).length
           if (liste.dataset.kbSig === signature && tetes.length === attendues) { suivrePli(liste, cellules); continue }
           liste.dataset.kbSig = signature
           Array.from(tetes).forEach((e) => e.remove())
@@ -42868,7 +42805,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
             if (g === -1) { cellule.style.order = String(450 + idx); return }
             cellule.dataset.kbG = GROUPES[g].id
             if (GROUPES[g].pliable === true) { cellule.dataset.kbFoldCell = '1'; cellule.dataset.kbSub = '1' }
-            if (vus[g] !== true) {
+            if (vus[g] !== true && visible(n)) {
               vus[g] = true
               if (GROUPES[g].titre !== null) {
                 const tete = teteDeGroupe(GROUPES[g], () => basculer(liste, GROUPES[g].id))
@@ -42973,8 +42910,10 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
 /* The pages of a group are drawn one step in under it. */
 [class*="navList"][data-kb-settings] [data-kb-sub]{padding-inline-start:30px}
 /* Pages merged into another one keep their cell but leave the menu: DSH's « Remote connection » and « Remote control » are « Your devices » in Kybernos Connect
-   (owner, 2026-12-08). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
-[class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"]):not(#kb-merged-page){display:none!important}
+   (owner, 2026-12-08); Kaby MCP is a tile of Kybernos Connect too (batch 5 item 3). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
+[class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"],[data-kb-t="kaby mcp"]):not(#kb-merged-page){display:none!important}
+/* Batch 5 item 6: the engine's « Plugins » cell closes Settings; the Suite's page of the same name, inside Settings, takes its place when it is there. */
+[class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"]{display:none!important}
 `), 'kybers: settings menu group styles')
 
     // (The French→English DOM rewriter of the Theme, Language and Commands pages lived here. Those bundles write their own English and French now: removed.)

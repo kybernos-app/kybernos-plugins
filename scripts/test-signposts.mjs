@@ -43,6 +43,7 @@ const PLACES = {
   servers: ['serveurs'],
   'ai routing': ['routage ia'],
   'web search': ['recherche web'],
+  plugins: [],
   'built-in plugins': ['plugins intégrés', 'plugins integrados'],
   atlas: [],
   'ai providers and models': ['fournisseur ia et modèles'],
@@ -147,7 +148,7 @@ export const goneOfLine = (line) => { const m = GONE.exec(line); return m === nu
 console.log('the checker')
 {
   const bad = (t) => problemsOfLine(t).length > 0
-  check('it refuses a Plugins page that does not exist', bad('Add your key under Settings → Plugins → kybernos-composio to enable connections.') && bad('Réglages › Plugins › Ordinateurs cloud'))
+  check('it refuses a page put under Plugins (Plugins is a page of its own since batch 5, nothing lives inside it)', bad('Settings → Plugins → About') && bad('Réglages › Plugins › Parrainage') && !bad('Settings › Plugins'))
   check('it refuses Usage under Kybernos (a page of its own)', bad('Settings › Kybernos › Usage') && bad('Réglages › Kybernos › Usage pour le détail par jour'))
   check('it refuses a card taken for a page (Kybernos Settings, Starter kit, Mobile)', bad('Settings → Kybernos Settings → Starter kit → Open') && bad('the Settings › Mobile page') && bad('Settings → Starter kit'))
   check('it refuses a page of the menu put inside another one', bad('Settings › General › Usage') && bad('Réglages › Appels audio et vidéo › Atlas'))

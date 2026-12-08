@@ -311,6 +311,8 @@
       { id: 'widget', title: 'widget', group: 'devices' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
+      // Batch 5 (2026-12-08): the Suite's own Plugins page, drawn inside Settings; the engine's page (« built-in plugins ») is kept for « Native manager ».
+      { id: 'plugins-page', title: 'plugins', group: 'system' },
       { id: 'plugins', title: 'built-in plugins', group: 'system' },
       { id: 'models', title: 'models', group: 'system' },
       { id: 'servers', title: 'servers', group: 'system' },
@@ -346,8 +348,8 @@
     /** The `data-kb-t` values of the Settings pages an arrangement hides (what the search must not offer either). */
     const kbSurfaceHiddenTitles = (doc) => {
       const gone = kbSurfaceHidden(doc, 'settings')
-      // « remote connection » and « remote control » are always out of the menu: both are Kybernos Connect › Your devices (the merged-page rule in the menu's styles).
-      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection', 'remote control'])
+      // « remote connection », « remote control » and « kaby mcp » are always out of the menu: they are tiles of Kybernos Connect (the merged-page rule in the menu's styles).
+      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection', 'remote control', 'kaby mcp'])
     }
     /** The stylesheet that hides what an arrangement hides on the account menu and on Settings' navigation ('' when nothing). A group whose pages are all hidden loses its header too. */
     const kbSurfaceCss = (doc) => {

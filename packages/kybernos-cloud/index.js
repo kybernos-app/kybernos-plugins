@@ -58,10 +58,12 @@ import { computersOf } from './computers-view.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
 import { createMissionTransfer } from './mission-transfer.mjs'
+import { createCloudTasks } from './cloud-tasks.mjs'
 import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
+import { approvalDoorGate, fromAnotherSite } from './approval-guard.mjs'
 import { createEmailSignIn } from './signin-email.mjs'
 import { createSubscription } from './subscription.mjs'
 import { createPayments } from './pay.mjs'
@@ -5159,7 +5161,11 @@ const mountComputerTaskTool = (ctx) => {
   // The working folder is asked for apart: an engine without the service still gets the tool, and a mission then sends no file (it says so).
   try { ctx.inject(['workingDirectory'], (scope) => { try { const wd = typeof scope.get === 'function' ? scope.get('workingDirectory') : scope.workingDirectory; if (wd !== undefined && wd !== null && typeof wd.ensure === 'function') computerWorkingDir = wd } catch (e) { /* no folder: no files */ } }) } catch (e) { /* no folder: no files */ }
   // The files of a mission that answered after the tool stopped waiting: looked for every minute while some are expected (nothing is asked of the server otherwise).
-  const timer = setInterval(() => { if (missionTransfer.waiting() > 0) void computerTurn.collect().catch(() => {}) }, 60000)
+  // The tasks still running (step 3) are read at the same pace, so that their end is known (and their files fetched) even while no card is open.
+  const timer = setInterval(() => {
+    if (missionTransfer.waiting() > 0) void computerTurn.collect().catch(() => {})
+    if (cloudTasks.open() > 0) void cloudTasks.refresh().catch(() => {})
+  }, 60000)
   if (typeof timer.unref === 'function') timer.unref()
 }
 
@@ -6137,7 +6143,15 @@ const toolGate = (ctx) => {
 const publishPendingAsks = () => {
   try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
 }
-const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx); publishPendingAsks() }
+// Kaby's work never reaches the answer of an approval (the routes, the device token, the session secret): only the person's tap on the card does
+// (approval-guard.mjs, recette UC-08). It is asked first, on every computer and in every chat, before the turn gate.
+const mountTurnGate = (ctx) => {
+  const approvals = approvalDoorGate()
+  const gate = toolGate(ctx)
+  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => gate(exec, next)))
+  mountUntrusted(ctx)
+  publishPendingAsks()
+}
 const turnStart = async (req, body) => {
   if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }
   const prompt = body !== null && typeof body === 'object' && typeof body.prompt === 'string' ? body.prompt.trim() : ''
@@ -6588,8 +6602,18 @@ const missionTransfer = createMissionTransfer({
     } catch (e) { return null }
   },
 })
+// The person's tasks on their cloud computer (step 3): one thread each on the server, followed by the « Tâches dans le cloud » card. Kept in a small file of the profile.
+const cloudTasksFile = () => join(dshHome(), 'kybernos', 'cloud-tasks.json')
+const cloudTasks = createCloudTasks({
+  apiCall,
+  token: computerTurnToken,
+  now: () => Date.now(),
+  load: () => readJson(cloudTasksFile()),
+  save: (list) => writeJson(cloudTasksFile(), list),
+})
 const computerTurn = createComputerTurn({
   transfer: missionTransfer,
+  tasks: cloudTasks,
   model: computerTaskModel,
   paid: computerPlanPaid,
   asksWaiting: async () => { const r = await computerAsks.list(); return r.ok === true ? r.approvals.length : 0 },
@@ -6689,15 +6713,19 @@ const ROUTES = [
   // What the chosen computer asks before an action that leaves it (a mission from Kybernos, « mixed » rule): the card reads it; answering lets an action out, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/computer/approvals', method: 'GET', guarded: true, run: () => computerAsks.list() },
   { path: '/kybernos-cloud/computer/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => computerAsks.decide(body) },
+  // The « Tâches dans le cloud » card (step 3): the tasks, read again from the server while some run, and « Arrêter ».
+  { path: '/kybernos-cloud/tasks', method: 'GET', guarded: true, run: async () => { if (cloudTasks.open() > 0) await cloudTasks.refresh(); return cloudTasks.view() } },
+  { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
   { path: '/kybernos-cloud/computers/publish', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 100000, run: (req, body) => computersPublish.publish(body) },
   { path: '/kybernos-cloud/computers/tasks', method: 'GET', guarded: true, run: (req) => computersPublish.states(queryOf(req)) },
   { path: '/kybernos-cloud/computers/runs', method: 'GET', guarded: true, run: (req) => computersPublish.runs(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals', method: 'GET', guarded: true, run: (req) => computersPublish.approvals(queryOf(req)) },
-  { path: '/kybernos-cloud/outbound-approvals', method: 'GET', guarded: true, run: () => outboundAsk.list() },
+  // The list hands the card a one-time value per request that « Allow » must carry back (approval-guard.mjs, recette UC-08), so the read is guarded like the write.
+  { path: '/kybernos-cloud/outbound-approvals', method: 'GET', guarded: true, strict: true, session: true, run: () => outboundAsk.list() },
   // Allowing sends an e-mail or places a call in the person's name: same origin strictly AND DSH's signed browser session, and never from the phone link's replay.
-  { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => outboundAsk.decide(body) },
+  { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_card' } : outboundAsk.decide(body)) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
   // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },

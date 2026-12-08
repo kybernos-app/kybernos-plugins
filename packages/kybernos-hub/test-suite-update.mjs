@@ -79,6 +79,7 @@ console.log('what the panel is told')
   const base = { evaluation: ev, cle: true, urlConfiguree: true, plateforme: 'mac', racineDev: false }
   ok('an update can be applied from here', etatDistant(base).miseAJour.possible === true && etatDistant(base).plusRecent === true && etatDistant(base).suite === '1.1.0')
   ok('each reason it cannot', etatDistant({ ...base, cle: false }).miseAJour.raison === 'no-key' && etatDistant({ ...base, evaluation: null }).miseAJour.raison === 'no-release' && etatDistant({ ...base, evaluation: { ok: false, erreur: 'signature' } }).evaluation === 'signature' && etatDistant({ ...base, evaluation: { ...ev, plusRecent: false } }).miseAJour.raison === 'up-to-date' && etatDistant({ ...base, plateforme: 'linux' }).miseAJour.raison === 'no-archive-for-platform' && etatDistant({ ...base, racineDev: true }).miseAJour.raison === 'development-checkout')
+  ok('a copy promoted into the owner\'s app is named as such, not as a development checkout (Batch 5 item 11)', etatDistant({ ...base, racineDev: true, racinePromue: true }).miseAJour.raison === 'promoted-copy' && etatDistant({ ...base, racineDev: false, racinePromue: true }).miseAJour.possible === true)
   ok('platform names', plateformeDe('darwin') === 'mac' && plateformeDe('win32') === 'windows' && plateformeDe('linux') === 'linux' && plateformeDe('freebsd') === 'linux')
 }
 

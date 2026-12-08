@@ -805,7 +805,7 @@ const RAW = {
       ],
       where: "Kaby › computer · the Cloud Computer page", source: "docs/dev/computers.md · docs/dev/cloud-computer-run-on.md",
       evidence: [
-        { repo: "plugins", path: "services/computer-image/runner.mjs", has: "limit: 1" },
+        { repo: "plugins", path: "services/computer-image/runner.mjs", has: "KYBERNOS_RUNNER_PARALLEL" },
         { repo: "plugins", path: "services/computer-image/runner.mjs", has: "status: 'canceled'" },
         { repo: "plugins", path: "packages/kybernos-cloud/index.js", has: "/kybernos-cloud/turn/stop" },
         { repo: "plugins", path: "services/computer-image/runner.mjs", has: "/kybernos-cloud/turn/stop" },
