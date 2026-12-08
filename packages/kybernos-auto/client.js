@@ -602,17 +602,28 @@ window.__ModuleLoader__.load({
         h('text', { key: 'x1', className: 'kar-ts', x: W - 20, y: H - 10, textAnchor: 'end' }, (media ? '$1' : '$40 / M') + kt(' · prix →', ' · price →')),
         h('text', { key: 'y', className: 'kar-ts', x: 8, y: 20 }, '↑ ' + champTxt(d.field))
       ]
-      d.list.forEach((x, i) => {
+      // Drawn from the back to the front (owner, 2026-12-08: the pick was hidden under the crowd): the other models small and faint, then
+      // the fallbacks numbered, then the pick on top. Only the pick is named, inside the frame, on a backing so no dot crosses its words.
+      const rang = (x) => (x.cle === d.pick ? 2 : (d.chain.indexOf(x.cle) > 0 ? 1 : 0))
+      const ordre = d.list.map((x, i) => ({ x, i })).sort((a, b) => rang(a.x) - rang(b.x))
+      let etiquette = null
+      ordre.forEach(({ x, i }) => {
         const me = x.cle === d.pick
         const ci = d.chain.indexOf(x.cle)
         const cx = X(x.prix), cy = Y(x.score)
-        const droite = cx > W - 170
-        kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : '') + (x.auDessus ? '' : ' below') },
+        kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') },
           h('title', null, x.nom + ' · ' + x.score + ' · ' + prixTxt(x)),
-          h('circle', { cx, cy, r: me ? 11 : (ci > 0 ? 8 : 6) }),
-          me || i === 0 ? h('text', { className: 'kar-ts', x: droite ? cx - 14 : cx + 14, y: cy - 12, textAnchor: droite ? 'end' : 'start' }, x.nom + (me ? kt(' · choisi', ' · picked') : kt(' · meilleur score', ' · best score'))) : null))
+          h('circle', { cx, cy, r: me ? 10 : (ci > 0 ? 8 : 3.5) })))
         if (ci > 0) kids.push(h('text', { key: 'n' + i, className: 'kar-dn', x: cx, y: cy + 3.5, textAnchor: 'middle' }, String(ci + 1)))
+        if (me) {
+          const mot = '1 · ' + x.nom
+          const larg = Math.min(W - L - 24, 12 + mot.length * 6.4)
+          const ex = Math.max(L + 2, Math.min(W - 22 - larg, cx - larg / 2))
+          const ey = cy - 34 < 16 ? cy + 16 : cy - 34
+          etiquette = h('g', { key: 'lab', className: 'kar-lab' }, h('rect', { x: ex, y: ey, width: larg, height: 20, rx: 6 }), h('text', { className: 'kar-ts', x: ex + larg / 2, y: ey + 14, textAnchor: 'middle' }, mot))
+        }
       })
+      if (etiquette !== null) kids.push(etiquette)
       return h('svg', { className: 'kar-map', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': kt('Scores et prix des modèles', 'Model scores and prices') }, kids)
     }
 
@@ -756,8 +767,8 @@ window.__ModuleLoader__.load({
             }, null, 2))) : null,
           h('div', { className: 'kar-h kar-h2' }, h('span', null, '2'), kt('Scores ', '') + champTxt(d.field) + kt(' × prix', ' scores × price')),
           d.list.length > 0 ? h(Carte, { d }) : h('p', { className: 'kar-note' }, raisonTxt(d))),
-        d.list.length === 0 ? null : h('div', { className: 'kar-col kar-cb' },
-          d.list.length > 0 ? h('div', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
+        d.list.length === 0 ? null : h('details', { className: 'kar-col kar-cb kar-rkd' },
+          d.list.length > 0 ? h('summary', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
           h('div', { className: 'kar-rks', 'data-kb': 'routing-ranking' }, d.list.slice(0, 14).map((x) => {
             const ci = d.chain.indexOf(x.cle)
             return h('div', { key: x.cle, className: 'kar-rk' + (x.cle === d.pick ? ' me' : '') + (x.auDessus ? '' : ' below') },
@@ -791,13 +802,14 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kar-left', 'data-kb': 'routing-settings' },
             // The old Auto mode's typed list limits the models AI Routing picks from: said here, with the way out in one click.
             info.portee && info.portee.scope !== 'all' ? h('div', { className: 'kaa-cache kar-scope', 'data-kb': 'routing-scope', role: 'note' },
-              h('span', null, info.portee.scope === 'custom'
+              h('span', null, info.portee.scope === 'custom' && info.portee.reachable === 0
+                ? kt('Les ' + info.portee.count + ' modèles de ta liste ne répondent plus : le routage choisit parmi tous tes modèles connectés.', 'The ' + info.portee.count + ' models of your list no longer answer: AI Routing picks among all your connected models.')
+                : info.portee.scope === 'custom'
                 ? kt('Le routage ne choisit que parmi les ' + info.portee.count + ' modèles de ta liste (Réglages avancés › Modèles).', 'AI Routing only picks among the ' + info.portee.count + ' models of your list (Advanced settings › Models).')
                 : kt('Le routage ne choisit que parmi les modèles gratuits.', 'AI Routing only picks among the free models.')),
               h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-scope-all', onClick: () => fetch('/kybernos-auto/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ autoScope: 'all' }) }).then((r) => r.json()).then((j) => { if (j && j.ok !== false) lire(); else setMsg(refusTxt(j)) }).catch((e) => setMsg(String(e && e.message ? e.message : e))) },
                 kt('Utiliser tous les modèles connectés', 'Use all connected models'))) : null,
-            ligne('Auto Mode', kt('Première ligne de la liste des modèles du composer, et le choix par défaut. Choisis un autre modèle et ce chat le garde : Auto Mode s’éteint pour ce chat seulement.', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.'),
-              interrupteur(reg.auto === true, 'routingAuto', 'Auto Mode')),
+            // No « Auto Mode » switch here (owner, 2026-12-08): Auto is always there, picked in the composer like any model.
             ligne(kt('Modèle de décision', 'Decision model'), decLigne,
               h('label', { className: 'kar-sel' },
                 h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, disabled: localForce && reg.decider !== 'local', onChange: (e) => choisirDec(e.target.value) },
@@ -1104,6 +1116,10 @@ window.__ModuleLoader__.load({
       '.kar-dot.fb circle{fill:var(--dsw-alias-state-warn-primary)}',
       '.kar-dot.me circle{fill:var(--dsw-alias-state-error-primary);stroke:color-mix(in srgb,var(--dsw-alias-state-error-primary) 30%,transparent);stroke-width:8}',
       '.kar-dot.me text{font-weight:600}',
+      '.kar-dot.bg circle{opacity:.45;stroke-width:0}',
+      '.kar-lab rect{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-state-error-primary);stroke-width:1}',
+      '.kar-lab text{font-weight:600;fill:var(--dsw-alias-label-primary)}',
+      '.kar-rkd>summary{cursor:pointer;list-style:revert}',
       '.kar-dn{font-size:10px;font-weight:700;fill:var(--dsw-alias-label-primary-foreground);pointer-events:none}',
       '.kar-rkh{font-size:12px;color:var(--dsw-alias-label-tertiary);margin:6px 0}',
       '.kar-rks{display:flex;flex-direction:column;gap:5px}',

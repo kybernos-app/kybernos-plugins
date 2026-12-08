@@ -575,6 +575,8 @@ const filtreJoignable = (llm, horloge) => {
 
 export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = () => Date.now(), llm = () => null }) {
   const joignable = filtreJoignable(llm, horloge)
+  // How many models of a typed list the engine reached at the last read (null: not a typed list, or not read yet).
+  let joignablesListe = null
   const scores = lecteurJson(() => join(home, 'kybernos-models', 'scores.json'))
   const nuage = lecteurJson(() => fichierNuage(home))
   let memo = null
@@ -583,7 +585,8 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
     const rr = lireReglagesRoutage(lireObjet(reglagesFichier))
     // A typed list whose routes the engine no longer reaches (a provider removed since) is not a list: Auto works among the connected models then.
     let cles = await joignable(await listeEffective(reg, univers))
-    if (cles.length === 0 && reg.scope === 'custom') cles = await joignable(await listeEffective({ scope: 'all', whitelist: [] }, univers))
+    joignablesListe = reg.scope === 'custom' ? reg.whitelist.filter((c) => cles.indexOf(c) >= 0).length : null
+    if (joignablesListe === 0) cles = await joignable(await listeEffective({ scope: 'all', whitelist: [] }, univers))
     const snap = scores()
     const cle = cles.join('|') + '#' + (snap && snap.at) + '#' + rr.zdr.join(',') + '#' + (nuage() && nuage().models && nuage().models.imported_at)
     if (memo !== null && memo.cle === cle && horloge() - memo.at < 60000) return memo.cat
@@ -603,7 +606,7 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
     memoTout = { cle, at: horloge(), cat }
     return cat
   }
-  const portee = () => { const reg = lireReglagesAuto(reglagesFichier); return { scope: reg.scope, count: reg.scope === 'custom' ? reg.whitelist.length : null } }
+  const portee = () => { const reg = lireReglagesAuto(reglagesFichier); return { scope: reg.scope, count: reg.scope === 'custom' ? reg.whitelist.length : null, ...(reg.scope === 'custom' && joignablesListe !== null ? { reachable: joignablesListe } : {}) } }
   return { lire, lireTout, portee, scores, nuage }
 }
 
