@@ -277,7 +277,7 @@ export function assetsToolDefinitions (options = {}) {
         const lines = assets.map((a) => `• ${a.kind || a.type || 'asset'}: ${a.address || a.value || a.label || a.id} (id: ${a.id || 'n/a'}, status: ${a.status || 'active'})`)
         return { ok: true, assets, text: `Workspace assets (${assets.length}):\n` + lines.join('\n') }
       },
-      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.') }
     },
     {
       name: 'kaby_assets_list_events',
@@ -309,7 +309,7 @@ export function assetsToolDefinitions (options = {}) {
         // Said with every list, before what the senders wrote: the guard warns only when a known pattern matches, and a mail can say anything.
         return { ok: true, events, data_notice: EVENTS_DATA_NOTICE, text: EVENTS_DATA_NOTICE + `\n\nWorkspace asset events (${events.length}):\n` + lines.join('\n') }
       },
-      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.') }
     },
     {
       name: 'kaby_assets_send_email',
@@ -341,7 +341,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The email to ${to} (“${subject}”)`) }
         return { ok: true, result: res.data, text: `Email sent to ${to} (“${subject}”).` }
       },
-      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.') }
     },
     {
       name: 'kaby_assets_reply_email',
@@ -368,7 +368,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT('The reply') }
         return { ok: true, result: res.data, text: 'Reply sent in the same email conversation.' }
       },
-      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.') }
     },
     {
       name: 'kaby_assets_call',
@@ -409,7 +409,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to}`) }
         return { ok: true, result: res.data, text: `Outbound call initiated to ${to}.` }
       },
-      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.') }
     },
     {
       name: 'kaby_assets_record_voice',
@@ -438,7 +438,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT(`The call to ${to} that records the voice`) }
         return { ok: true, result: res.data, text: `Calling ${to} to record the voice.` }
       },
-      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.') }
     },
     {
       name: 'kaby_assets_set_spokesperson',
@@ -468,7 +468,7 @@ export function assetsToolDefinitions (options = {}) {
         if (waiting(res.data)) return { ok: true, result: res.data, text: WAITING_TEXT('The new greeting and brief of the number') }
         return { ok: true, result: res.data, text: 'The number now answers with this greeting and knows this brief.' }
       },
-      output: { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+      output: { schema: {}, render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.') }
     }
   ]
 }

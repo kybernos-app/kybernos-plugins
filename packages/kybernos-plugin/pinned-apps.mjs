@@ -375,7 +375,7 @@ export function pinnedAppsToolDefinitions (filePath) {
         return { ok: true, app: res.app, text: 'Pinned “' + res.app.title + '” to the sidebar (id: ' + res.app.id + ').' }
       },
       output: {
-        render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.')
+        render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.')
       }
     },
     {
@@ -396,7 +396,7 @@ export function pinnedAppsToolDefinitions (filePath) {
         return { ok: true, removed: res.removed, text: 'Unpinned “' + res.removed.title + '” from the sidebar.' }
       },
       output: {
-        render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.')
+        render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.')
       }
     },
     {
@@ -412,7 +412,7 @@ export function pinnedAppsToolDefinitions (filePath) {
         return { ok: true, apps, text: 'Pinned sidebar apps (' + apps.length + '):\n' + summary }
       },
       output: {
-        render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.')
+        render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.')
       }
     }
   ]
