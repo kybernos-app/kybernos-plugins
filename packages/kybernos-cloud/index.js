@@ -1196,6 +1196,9 @@ const catalogChanged = async (state, known) => {
     || creationKey(known.creation).join('\n') !== creationKey(cat.creation).join('\n')
     || key(Array.isArray(known.vision) ? known.vision : []) !== key(visionIds(cat.models))
     || key(Array.isArray(known.reasoning) ? known.reasoning : []) !== key(reasoningKey(cat.models))
+    // A price or a provider's answer (zero retention, region) changed on the server: AI Routing chooses by them (2026-12-08, they stayed stale until a manual sync).
+    || priceKey(known.prices).join('\n') !== priceKey(cat.prices).join('\n')
+    || factsKey(known.facts).join('\n') !== factsKey(cat.facts).join('\n')
 }
 
 /** The server's own error envelope (`{ error: 'unauthorized', message, request_id }`), as opposed to JSON some intermediary wrote. */
