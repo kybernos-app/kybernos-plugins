@@ -237,7 +237,7 @@
         },
         {
           "fr": "Chaque ligne est un fournisseur ; un modèle sans clé ou hors ligne est marqué, et se corrige dans Fournisseur IA et modèles.",
-          "en": "Each row is a provider; a model without a key or offline is marked, and is fixed in AI provider and models."
+          "en": "Each row is a provider; a model without a key or offline is marked, and is fixed in AI Providers and Models."
         },
         {
           "fr": "Le menu du chat change le modèle d’une seule tâche, sans toucher au défaut.",

@@ -23,7 +23,7 @@ How much your work uses, in two separate columns because the data comes from two
   window is used. Plus gives you 20 times more.") with a "See the plans" button and a cross; the cross hides it until that window
   has gone back under 75 % (kept in this browser). Used up: a panel that says which window and when it opens again, the next
   level with its price per month and how many times more it allows (read from the plans the account page sells, never written
-  here), a way to a key of one's own or a free model (Settings › AI provider and models), and the four windows with their return
+  here), a way to a key of one's own or a free model (Settings › AI Providers and Models), and the four windows with their return
   time. A member of a team gets the same facts and is told to ask an admin. At the end of a turn it asks the footer's meter to
   read again (`kybernos-cloud:quota-read`), so neither lags behind the call. No credits wording: whether top-ups lift the short
   windows is the owner's decision (SRV-B1), the strip does not say.

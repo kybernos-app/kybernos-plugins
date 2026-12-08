@@ -140,7 +140,7 @@ export function createAdmin ({ store, services, call, health = null, installer =
     const price = KEY_SERVICES.find((p) => p.id === 'anam').price
     if (action === 'status' || action === undefined) return { ok: true, hasKey, face, price }
     if (action === 'create') {
-      if (!hasKey) return { ok: false, code: 'no-key', error: 'no Anam key is set (Settings › AI provider and models › Your keys)' }
+      if (!hasKey) return { ok: false, code: 'no-key', error: 'no Anam key is set (Settings › AI Providers and Models › Your keys)' }
       if (consent !== true) return { ok: false, code: 'consent', error: 'the person has not agreed to send the portrait to Anam' }
       if (face !== null) return { ok: false, code: 'exists', error: 'this agent already has a photo face: delete it first' }
       const m = typeof photo === 'string' ? /^data:(image\/(?:png|jpeg|jpg));base64,([A-Za-z0-9+/=]+)$/.exec(photo) : null

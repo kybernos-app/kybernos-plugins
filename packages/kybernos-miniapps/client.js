@@ -59,7 +59,7 @@ window.__ModuleLoader__.load({
     // ── les panneaux reconnus : sélecteur racine + où poser le bouton ─────────
     const PANNEAUX = [
       // The Modeleur has its own prefix: `.kbm-root` is the root of kybernos-models' Settings page (`.kbm-root.kbmp`) and of the core's Models page, and
-      // the button once landed twice on AI provider and models.
+      // the button once landed twice on AI Providers and Models.
       { racine: '.kbmo-root', id: 'modeleur', tete: '.kbmo-head', get defaut () { return kt('Modeleur', '3D modeller') }, l: 320, h: 420 },
       // Slides renders `.kbsd-root` / `.kbsd-head`. This entry used to say `.kbs-root`, which is the root of the SKILLS page (and `.kbs-` is also
       // the prefix of the sessions and cloud bundles): the button landed on Skills, and Slides, whose classes had been renamed, got none.

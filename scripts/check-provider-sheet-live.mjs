@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Settings › AI provider and models, the provider sheet, in a real GUI: a click on the card opens it, the key is checked on its own, every model is
+// Settings › AI Providers and Models, the provider sheet, in a real GUI: a click on the card opens it, the key is checked on its own, every model is
 // listed in the sheet (no popup, no « + N more »), a custom model is checked in the background, and Apply never waits for any of it.
 //
 //   source scripts/sandbox/env.sh && node scripts/check-provider-sheet-live.mjs [--shots <dir>]
@@ -94,8 +94,8 @@ const dropTestProvider = async () => {
 try {
   await sleep(2500)
   check('Settings open', (await openSettings(page)) === true)
-  const went = await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI provider and models'); if (!b) return false; b.click(); return true })()`)
-  check('the AI provider and models entry is in the Settings menu', went === true)
+  const went = await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI Providers and Models'); if (!b) return false; b.click(); return true })()`)
+  check('the AI Providers and Models entry is in the Settings menu', went === true)
   check('the provider list mounts', (await poll(() => q('[data-kbm="prov-add"]'))) !== null)
   await sleep(800)
   await dropTestProvider()
@@ -194,7 +194,7 @@ try {
   console.log('\n── narrow screen: the sheet is opened AT 400 px (Settings changes layout there) ──')
   await page.send('Emulation.setDeviceMetricsOverride', { width: 400, height: 800, deviceScaleFactor: 1, mobile: false })
   await sleep(800)
-  await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI provider and models'); if (b) b.click(); return true })()`)
+  await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI Providers and Models'); if (b) b.click(); return true })()`)
   check('the provider list mounts at 400 px', (await poll(() => q(CARD + ' [data-kbm="prov-voir"]'), 8000)) !== null)
   check('a tap on the card opens the sheet', (await click(CARD + ' [data-kbm="prov-voir"]')) === true && (await poll(() => q('[data-kbm="pv-drawer"]'))) !== null)
   await waitCk('ok')

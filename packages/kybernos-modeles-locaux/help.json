@@ -22,9 +22,9 @@
     }
   ],
   "where": {
-    "fr": "Réglages › Modèles locaux Ollama",
-    "en": "Settings › Ollama local models",
-    "page": true
+    "fr": "Réglages › Fournisseur IA et modèles › Fournisseurs › Local",
+    "en": "Settings › AI Providers and Models › Providers › Local",
+    "page": false
   },
   "good": {
     "fr": "Le modèle tourne sur ta machine et rien n’est téléchargé sans ton clic. S’il manque dans le sélecteur de modèles après « Brancher sur Kybernos », relance Kybernos.",

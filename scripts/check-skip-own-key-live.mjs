@@ -4,7 +4,7 @@
 //
 //   1. the wizard opens on a profile that never finished it; « Skip » closes it, writes « completed », and two reloads later no wizard and no
 //      dialog asks for an account (what is left is read: the inline « No model to answer with yet » notice, the sidebar footer, the Cloud Computer tile).
-//   2. Settings > AI provider and models > Add provider > Custom API, pointed at a stand-in on this machine's loopback, with a made-up key the
+//   2. Settings > AI Providers and Models > Add provider > Custom API, pointed at a stand-in on this machine's loopback, with a made-up key the
 //      stand-in refuses (401): the sheet must say that the key is refused, in words, and name no secret.
 //   3. the right key (a made-up one the stand-in accepts) is pasted: the key is accepted, the model is listed, and a message typed in a new chat
 //      is answered by the stand-in (scripted text, streamed): « chat works ».
@@ -108,7 +108,7 @@ const dropProvider = async () => {
 }
 const openProviders = async () => {
   await openSettings(page)
-  const went = await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI provider and models'); if (!b) return false; b.click(); return true })()`)
+  const went = await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI Providers and Models'); if (!b) return false; b.click(); return true })()`)
   return went === true && (await poll(() => q('[data-kbm="prov-add"]'))) !== null
 }
 
@@ -143,7 +143,7 @@ try {
   await shot('2-after-skip-reload')
 
   console.log('2. A made-up key')
-  check('Settings > AI provider and models opens', await openProviders() === true)
+  check('Settings > AI Providers and Models opens', await openProviders() === true)
   await sleep(600)
   await dropProvider()
   check('Add provider opens the drawer', (await click('[data-kbm="prov-add"]')) === true && (await poll(() => q('[data-kbm="pv-drawer"]'))) !== null)

@@ -340,13 +340,13 @@ console.log('\n── DSH’s native page: which menu cell to hide ──')
   const bl = (name) => { const i = src.indexOf('// ' + name + '-BEGIN'); const j = src.indexOf('// ' + name + '-END'); return src.slice(i, j) }
   const { kbNatPick, kbNatHidden } = new Function(bl('KB-NATIVE-PURE') + '\nreturn { kbNatPick, kbNatHidden }')()
   ok('the native cell is hidden by default (this page does everything the native one does); a stored choice still wins', /const KB_NAT_DEFAULT_HIDDEN = true/.test(src) && new Function(src.slice(src.indexOf('// KB-NATIVE-PURE-BEGIN'), src.indexOf('// KB-NATIVE-PURE-END')) + '\nreturn kbNatHidden')()(null, true) === true && new Function(src.slice(src.indexOf('// KB-NATIVE-PURE-BEGIN'), src.indexOf('// KB-NATIVE-PURE-END')) + '\nreturn kbNatHidden')()('0', true) === false)
-  const nav = ['Theme', 'AI provider and models', 'Models', 'Ollama local models', 'Voice']
-  ok('the native cell is found beside ours', JSON.stringify(kbNatPick([nav], 'Models', 'AI provider and models')) === JSON.stringify([{ group: 0, index: 2 }]))
-  ok('only the exact label matches, never "Ollama local models"', kbNatPick([nav], 'Models', 'AI provider and models').length === 1)
-  ok('a list that does not hold our cell is never touched', kbNatPick([['Models', 'Chat', 'Files', 'More']], 'Models', 'AI provider and models').length === 0)
-  ok('a list too short to be a menu is ignored', kbNatPick([['Models', 'AI provider and models']], 'Models', 'AI provider and models').length === 0)
-  ok('with no native label (locale did not answer) nothing is hidden', kbNatPick([nav], null, 'AI provider and models').length === 0 && kbNatPick([nav], '', 'AI provider and models').length === 0)
-  ok('never hides our own cell if the labels collide', kbNatPick([nav], 'AI provider and models', 'AI provider and models').length === 0)
+  const nav = ['Theme', 'AI Providers and Models', 'Models', 'Ollama local models', 'Voice']
+  ok('the native cell is found beside ours', JSON.stringify(kbNatPick([nav], 'Models', 'AI Providers and Models')) === JSON.stringify([{ group: 0, index: 2 }]))
+  ok('only the exact label matches, never "Ollama local models"', kbNatPick([nav], 'Models', 'AI Providers and Models').length === 1)
+  ok('a list that does not hold our cell is never touched', kbNatPick([['Models', 'Chat', 'Files', 'More']], 'Models', 'AI Providers and Models').length === 0)
+  ok('a list too short to be a menu is ignored', kbNatPick([['Models', 'AI Providers and Models']], 'Models', 'AI Providers and Models').length === 0)
+  ok('with no native label (locale did not answer) nothing is hidden', kbNatPick([nav], null, 'AI Providers and Models').length === 0 && kbNatPick([nav], '', 'AI Providers and Models').length === 0)
+  ok('never hides our own cell if the labels collide', kbNatPick([nav], 'AI Providers and Models', 'AI Providers and Models').length === 0)
   ok('the translated label is matched as is', kbNatPick([['Thème', 'Fournisseur IA et modèles', 'Modèles', 'Voix']], 'Modèles', 'Fournisseur IA et modèles').length === 1)
   ok('the stored choice wins, otherwise the default', kbNatHidden('1', false) === true && kbNatHidden('0', true) === false && kbNatHidden(null, false) === false && kbNatHidden(null, true) === true && kbNatHidden('junk', false) === false)
 }
@@ -1221,7 +1221,7 @@ console.log('\n── The provider sheet: key checked on paste, every model list
 }
 
 console.log('\n── the page title: one head, no style of its own ──')
-ok('the « AI provider and models » page draws its title and its « ? » as one pageHead (h1, hook kbm-h1), not a button in the providers toolbar', /pageHead\(\{ id: 'kybernos-models', title: m\('kb\.models\.surface\.entry'\), as: 'h1', className: 'kbm-h1' \}\)/.test(src) && !/h\(window\.__KB_HELP__\.Help, \{ id: 'kybernos-models' \}\)/.test(src))
+ok('the « AI Providers and Models » page draws its title and its « ? » as one pageHead (h1, hook kbm-h1), not a button in the providers toolbar', /pageHead\(\{ id: 'kybernos-models', title: m\('kb\.models\.surface\.entry'\), as: 'h1', className: 'kbm-h1' \}\)/.test(src) && !/h\(window\.__KB_HELP__\.Help, \{ id: 'kybernos-models' \}\)/.test(src))
 ok('no rule of the bundle sizes or weighs the title (.kbm-h1): the Settings frame sets it', !/\.kbm-h1\s*[{,]/.test(src))
 
 console.log('\n── contrast: the warning tag keeps its amber border and reads in a darker amber (UJ-49) ──')

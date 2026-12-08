@@ -78,10 +78,10 @@ check('one row that differs keeps its words, the shared ones go', JSON.stringify
 check('the minority can be the fits too (six tight, one fits)', JSON.stringify(kbEtatsAmarques(['juste', 'juste', 'compatible', 'juste'])) === JSON.stringify([false, false, true, false]))
 check('an even split marks nothing (either side would be noise)', kbEtatsAmarques(['compatible', 'juste', 'compatible', 'juste']).every((x) => x === false) && kbEtatsAmarques([]).length === 0)
 
-console.log('\n── the screen is the Local filter of AI provider and models (2026-12-08) ──')
+console.log('\n── the screen is the Local filter of AI Providers and Models (2026-12-08) ──')
 check('no Settings section of its own: nothing registers « settings.section » and the bundle no longer asks for slots', !/settings\.section/.test(src) && !/inject: \[[^\]]*'slots'/.test(src))
 check('the Panel is published in the seam and the page is told it is there', /connect: kbConnect,[\s\S]{0,200}Panel,/.test(src) && has("window.dispatchEvent(new Event('kybernos-local:ready'))"))
-check('no title of its own (the page has it): one line says what it is, above the tiles', !/pageHead\(/.test(src) && (src.match(/m\('kml\.soustitre'\)/g) || []).length === 1 && has('.kml-soustitre { margin: 0 0 12px;'))
+check('no title of its own (the page has it): one line says what it is, above the tiles', !/pageHead\(/.test(src) && (src.match(/m\('kml\.soustitre'\)/g) || []).length === 1 && has('.kml-soustitre { margin: 0;') && has("h(window.__KB_HELP__.Help, { id: 'kybernos-modeles-locaux' })"))
 
 console.log('\n' + pass + ' ✓  ' + fail + ' ✗')
 process.exit(fail === 0 ? 0 : 1)

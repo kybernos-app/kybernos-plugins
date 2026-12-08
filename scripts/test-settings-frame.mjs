@@ -30,7 +30,7 @@ console.log('the title and its help button')
   check('no page gives the button a row of its own, with an inline style or with the old shared row (it pushed the title down, or sat at the far right of the column)', left.length === 0, left)
   const hub = read('kybernos-hub')
   check('the hub draws the title and the button as one head: the title inline, the button after its last word (a long title wraps, the button stays with it)', /\.kbhp-head>\.kbhp-title\{display:inline;/.test(hub) && /\.kbhp-head>\.kbhp-wrap,\.kbhp-tail,\.kbhp-nhead\{vertical-align:middle;margin-inline-start:8px\}/.test(hub))
-  for (const b of ['kybernos-door', 'kybernos-free-llms', 'kybernos-modeles-locaux', 'kybernos-plugin', 'kybernos-sessions', 'kybernos-skills', 'kybernos-slash', 'kybernos-theme']) check(b + ' draws its head through pageHead', /\bpageHead\(\{/.test(read(b)))
+  for (const b of ['kybernos-door', 'kybernos-free-llms', 'kybernos-plugin', 'kybernos-sessions', 'kybernos-skills', 'kybernos-slash', 'kybernos-theme']) check(b + ' draws its head through pageHead', /\bpageHead\(\{/.test(read(b)))
   check('the class prefix stays the hub\'s alone: no other bundle declares a .kbhp- rule (the core frame names .kbhp-title once, to size it; the phone page places .kbhp-head in its grid)', readdirSync(PACKAGES).filter((b) => b !== 'kybernos-hub' && b !== 'kybernos-plugin' && b !== 'kybernos-mobile').every((b) => { try { return !/\.kbhp-/.test(read(b).replace(/\/\/ kb-pres:begin[\s\S]*?\/\/ kb-pres:end/g, '')) } catch (e) { return true } }))
 }
 

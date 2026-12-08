@@ -859,7 +859,7 @@ const kbt = (key) => {
 const KB_NAV_KEYS = {
   general: 'general', 'kybernos-theme': 'theme', 'kybernos-language': 'language', 'kybernos-memory': 'memory & lessons', models: 'models',
   'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'auto routing', 'kybernos-websearch-page': 'web search',
-  plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai provider and models',
+  plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai providers and models',
   'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands',
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'audio & video calls', 'kybernos-kaby-customisation': 'kaby',
   // The pages the Suite's bundles add (their section id is the cell's key in every language).
@@ -959,16 +959,16 @@ const KB_SS_INDEX = [
   ['memory & lessons', '', 'Memories', '', '', 'memoire souvenirs faits personnels retenir apprentissage memoria contexte'],
   ['memory & lessons', '', 'Lessons learned', '', '', 'lecons apprentissage corrections erreurs'],
 
-  ['ai provider and models', '', 'Add provider', '', '', 'cle api api key fournisseur openai anthropic deepseek jeton token ajouter proveedor erreur panne hors service sante health indisponible'],
-  ['ai provider and models', '', 'Kybernos Cloud', '', 'manage kybernos cloud', 'compte cloud abonnement forfait'],
+  ['ai providers and models', '', 'Add provider', '', '', 'cle api api key fournisseur openai anthropic deepseek jeton token ajouter proveedor erreur panne hors service sante health indisponible'],
+  ['ai providers and models', '', 'Kybernos Cloud', '', 'manage kybernos cloud', 'compte cloud abonnement forfait'],
   ['auto routing', '', 'Automatic routing', 'On: Auto is used in every session. Off: you turn it on per session, from the model menu in the composer.', '', 'routage automatique choix modele bascule routeur'],
   ['auto routing', '', 'Models Auto may use', 'Only the models you pick below. The list order is the fallback order.', 'all models free models my list', 'secours fallback liste modeles autorises'],
-  ['ai provider and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
+  ['ai providers and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
   ['kaby mcp', '', 'Connect an assistant', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
   ['vault', '', 'Logins, API keys and cards', 'Sealed on this computer; the assistant uses them without ever reading them. Showing one asks you to confirm.', 'add a login import a CSV recovery kit', 'coffre mots de passe identifiants cles api cartes bancaires secrets totp 2fa kit de secours'],
-  ['ai provider and models', '', 'Machine', '', '', 'ram memoire gpu puce materiel processeur', '', 'Machine · measured'],
-  ['ai provider and models', '', 'Model memory budget', '', '', 'memoire budget ram modele local hors ligne offline', '', 'Model memory budget · estimated'],
-  ['ai provider and models', '', 'Local engine', '', '', 'moteur ollama local hors ligne offline'],
+  ['ai providers and models', '', 'Machine', '', '', 'ram memoire gpu puce materiel processeur', '', 'Machine · measured'],
+  ['ai providers and models', '', 'Model memory budget', '', '', 'memoire budget ram modele local hors ligne offline', '', 'Model memory budget · estimated'],
+  ['ai providers and models', '', 'Local engine', '', '', 'moteur ollama local hors ligne offline'],
   ['usage', '', 'Your Kybernos plan', '', '', 'quota limite consommation forfait abonnement jetons facture cuota'],
   ['usage', '', 'Your keys and local models', '', '', 'cout depenses tokens cles consommation'],
   ['widget', '', 'Floating window', 'Always on top of the other windows. Kybernos must stay open in a tab.', '', 'fenetre flottante toujours au dessus widget lanceur picture in picture'],
@@ -1032,8 +1032,8 @@ const KB_SS_INDEX = [
 ]
 // What people call a page, by its key: found by « voix » when the page is called Voice.
 const KB_SS_PAGE_KW = {
-  'ai provider and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter gratuit gratis free ollama local hors ligne offline', 'auto routing': 'routage routeur choix modele secours router fallback failover',
-  'kaby mcp': 'mcp assistant claude code codex brancher connecter jeton token', vault: 'coffre mots de passe identifiants secrets cartes password login', 'ollama local models': 'local hors ligne offline gpu on device',
+  'ai providers and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter gratuit gratis free ollama local hors ligne offline', 'auto routing': 'routage routeur choix modele secours router fallback failover',
+  'kaby mcp': 'mcp assistant claude code codex brancher connecter jeton token', vault: 'coffre mots de passe identifiants secrets cartes password login',
   usage: 'consommation quota forfait cout cost price spend spending money bill billing dollars tokens', 'agent presets': 'agent mode persona',
   workers: 'assistants code delegation cli codex claude gemini', automations: 'planification taches cron schedule scheduler tasks timer recurring reminders',
   commands: 'slash raccourcis prompts saved', skills: 'competences habilidades abilities library',
@@ -1088,16 +1088,16 @@ const KB_SS_FR = {
   'my account|Your data': ['Tes données', 'Gardées sur ton compte Kybernos.'],
   'referral|Your code': ['Ton code', ''],
   'referral|Have a code?': ['Tu as un code ?', 'Si quelqu’un t’a donné un code de parrainage, utilise-le ici. Un compte peut en utiliser un seul, une seule fois, et seulement peu après sa création.'],
-  'ai provider and models|Add provider': ['Ajouter un fournisseur', ''],
-  'ai provider and models|Kybernos Cloud': ['Kybernos Cloud', ''],
+  'ai providers and models|Add provider': ['Ajouter un fournisseur', ''],
+  'ai providers and models|Kybernos Cloud': ['Kybernos Cloud', ''],
   'auto routing|Automatic routing': ['Routage automatique', 'Activé : Auto sert dans toutes les sessions. Désactivé : tu l’actives session par session, depuis le menu du modèle dans le composer.'],
   'auto routing|Models Auto may use': ['Modèles qu’Auto peut utiliser', 'Seulement les modèles que tu choisis ci-dessous. L’ordre de la liste est l’ordre de repli.'],
-  'ai provider and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
+  'ai providers and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
   'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],
-  'ai provider and models|Machine': ['Machine', '', 'Machine · mesurée'],
-  'ai provider and models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
-  'ai provider and models|Local engine': ['Moteur local', ''],
+  'ai providers and models|Machine': ['Machine', '', 'Machine · mesurée'],
+  'ai providers and models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
+  'ai providers and models|Local engine': ['Moteur local', ''],
   'usage|Your Kybernos plan': ['Ton plan Kybernos', ''],
   'usage|Your keys and local models': ['Tes clés et modèles locaux', ''],
   'widget|Floating window': ['Fenêtre flottante', 'Toujours au-dessus des autres fenêtres. Kybernos doit rester ouvert dans un onglet.'],
@@ -2360,7 +2360,7 @@ const KB_FR_EN = {
   ' pièces': ' pieces',
   'Reste ': 'Remaining ',
   'Tes modèles': 'Your models',
-  'Le texte de la réponse est envoyé au fournisseur du modèle que tu choisis, avec la clé déjà configurée dans Fournisseur IA et modèles.': 'The reply text is sent to the provider of the model you choose, with the key already set up in AI provider and models.',
+  'Le texte de la réponse est envoyé au fournisseur du modèle que tu choisis, avec la clé déjà configurée dans Fournisseur IA et modèles.': 'The reply text is sent to the provider of the model you choose, with the key already set up in AI Providers and Models.',
   'hors tarif': 'unpriced',
   'date inconnue': 'unknown date',
   'sonde OK': 'probe OK',
@@ -32425,7 +32425,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'remote-control', title: 'remote control', group: 'connect' },
       { id: 'kaby-connect', title: 'kybernos connect', group: 'connect' },
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
-      { id: 'ai-models', title: 'ai provider and models', group: 'models' },
+      { id: 'ai-models', title: 'ai providers and models', group: 'models' },
       { id: 'auto-routing', title: 'auto routing', group: 'models' },
       { id: 'usage', title: 'usage', group: 'models' },
       { id: 'workers', title: 'workers', group: 'models' },
@@ -38016,7 +38016,7 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
     }
     const kbttsTexte = (lg) => (typeof KBTTS_ESSAI[lg] === 'string' ? KBTTS_ESSAI[lg] : KBTTS_ESSAI.en)
     const kbttsDir = (lg) => (KBTTS_RTL.indexOf(lg) >= 0 ? 'rtl' : 'ltr')
-    const kbttsConfidentialite = (txt) => txt.indexOf('Stays on this Mac') >= 0 ? kbe('Stays on this Mac. Nothing leaves it.') : (txt.indexOf('Stays on this computer') >= 0 ? kbe('Stays on this computer. Nothing leaves it.') : (txt.indexOf('sent to Microsoft') >= 0 ? kbe('The reply text is sent to Microsoft to be synthesized.') : (txt.indexOf('sent to the provider of the model') >= 0 ? kbe('The reply text is sent to the provider of the model you choose, with the key already set up in AI provider and models.') : txt)))
+    const kbttsConfidentialite = (txt) => txt.indexOf('Stays on this Mac') >= 0 ? kbe('Stays on this Mac. Nothing leaves it.') : (txt.indexOf('Stays on this computer') >= 0 ? kbe('Stays on this computer. Nothing leaves it.') : (txt.indexOf('sent to Microsoft') >= 0 ? kbe('The reply text is sent to Microsoft to be synthesized.') : (txt.indexOf('sent to the provider of the model') >= 0 ? kbe('The reply text is sent to the provider of the model you choose, with the key already set up in AI Providers and Models.') : txt)))
     const kbttsOctets = (n) => {
       const v = typeof n === 'number' && n > 0 ? n : 0
       if (v < 1024) return v + ' B'
@@ -42623,7 +42623,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'connect', titre: null, mots: ['remote control', 'kybernos connect', 'kybernos app'] },
         // Workers (the coding assistants Kaby delegates to) sit with the models, not with the agents (2026-12-06).
         { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
-          'fournisseur ia et modeles', 'ai provider and models',
+          'fournisseur ia et modeles', 'ai providers and models',
           'auto routing',
           'usage', 'workers'
         ] },
@@ -42675,7 +42675,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'atlas': '<polygon points="3 6 9 3 15 6 21 3 21 18 15 21 9 18 3 21" ' + trait + '/><line x1="9" y1="3" x2="9" y2="18" ' + trait + '/><line x1="15" y1="6" x2="15" y2="21" ' + trait + '/>',
         'usage': '<path d="m12 14 4-4" ' + trait + '/><path d="M3.34 19a10 10 0 1 1 17.32 0" ' + trait + '/>',
         'fournisseur ia et modeles': '<rect x="16" y="16" width="6" height="6" rx="1" ' + trait + '/>' + '<rect x="2" y="16" width="6" height="6" rx="1" ' + trait + '/>' + '<rect x="9" y="2" width="6" height="6" rx="1" ' + trait + '/>' + '<path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" ' + trait + '/>' + '<path d="M12 12V8" ' + trait + '/>',
-        'ai provider and models': '<rect x="16" y="16" width="6" height="6" rx="1" ' + trait + '/>' + '<rect x="2" y="16" width="6" height="6" rx="1" ' + trait + '/>' + '<rect x="9" y="2" width="6" height="6" rx="1" ' + trait + '/>' + '<path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" ' + trait + '/>' + '<path d="M12 12V8" ' + trait + '/>',
+        'ai providers and models': '<rect x="16" y="16" width="6" height="6" rx="1" ' + trait + '/>' + '<rect x="2" y="16" width="6" height="6" rx="1" ' + trait + '/>' + '<rect x="9" y="2" width="6" height="6" rx="1" ' + trait + '/>' + '<path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3" ' + trait + '/>' + '<path d="M12 12V8" ' + trait + '/>',
         // The « Models & routing » group keeps the key it always wore: the page inside it has its own drawing now (no two entries share one).
         'models & routing': '<path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4" ' + trait + '/>' + '<path d="m21 2-9.6 9.6" ' + trait + '/>' + '<circle cx="7.5" cy="15.5" r="5.5" ' + trait + '/>',
         'models': '<path d="M12 2 2 7l10 5 10-5-10-5z" ' + trait + '/><path d="M2 12l10 5 10-5" ' + trait + '/><path d="M2 17l10 5 10-5" ' + trait + '/>',

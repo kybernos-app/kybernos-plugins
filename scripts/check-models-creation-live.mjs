@@ -62,7 +62,7 @@ const openModels = async () => {
   await sleep(3500)
   await val(`document.querySelector('[class*="settingsArea"] button[class*="trigger"]').click()`)
   await waitFor(page, `/Back to workspace/.test(document.body.innerText)`, 8000)
-  await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI provider and models'); if (b) b.click() })()`)
+  await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI Providers and Models'); if (b) b.click() })()`)
   if ((await waitFor(page, `!!document.querySelector('[data-kbm="tab-models"]')`, 15000)) === null) return false
   await click('[data-kbm="tab-models"]')
   return (await waitFor(page, `document.querySelectorAll('[data-kbm="item"]').length > 0`, 15000)) !== null

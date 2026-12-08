@@ -5555,9 +5555,9 @@ ${PADLOCK_CSS}
           const spacePlanRef = React.useRef(null)
           // The same page, for a screen that has to say « this needs a paid plan » (the Kaby page): it asks, it does not own the page.
           React.useEffect(() => {
-            // `settings`: DSH's Settings on the page of the AI provider and models, for the limit strip's « use my own key » (true when it was asked for).
+            // `settings`: DSH's Settings on the page of the AI Providers and Models, for the limit strip's « use my own key » (true when it was asked for).
             // `pitch`: the next level of the plan for the active space, with its prices worded in the person's language (null when there is nothing to offer or the catalogue is out of reach).
-            try { window.__KB_UPGRADE__ = { open: (screen, preset) => { if (openOffersRef.current !== null) openOffersRef.current(screen, preset) }, settings: () => { ouvrirReglagesCompte('AI provider and models', 'kybernos-models'); return true }, pitch: () => planPitchNow(spacePlanRef.current) } } catch (e) { /* no window */ }
+            try { window.__KB_UPGRADE__ = { open: (screen, preset) => { if (openOffersRef.current !== null) openOffersRef.current(screen, preset) }, settings: () => { ouvrirReglagesCompte('AI Providers and Models', 'kybernos-models'); return true }, pitch: () => planPitchNow(spacePlanRef.current) } } catch (e) { /* no window */ }
             return () => { try { delete window.__KB_UPGRADE__ } catch (e) { /* gone */ } }
           }, [])
           // A one-line notice above the footer (a page that could not be opened): it goes by itself.

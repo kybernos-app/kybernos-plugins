@@ -19,7 +19,7 @@ const check = (name, ok, detail) => {
   else { fail += 1; console.log('  ✗ ' + name + (detail === undefined ? '' : ' — ' + JSON.stringify(detail))) }
 }
 // Wide by design: a map, a provider grid, a card grid of modules.
-const WIDE = new Set(['Atlas', 'AI provider and models', 'Kybernos Suite', 'Workers'])
+const WIDE = new Set(['Atlas', 'AI Providers and Models', 'Kybernos Suite', 'Workers'])
 // DSH's own page (its title is the engine's, not ours) and a page whose title is not a heading.
 const SKIP = new Set(['IM bots', 'Connectors'])
 // A row of the Settings list that leaves Settings: DSH's own Plugins page, a page of its own with no Settings frame (nothing to measure).

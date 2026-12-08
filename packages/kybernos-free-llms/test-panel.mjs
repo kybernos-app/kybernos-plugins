@@ -95,14 +95,14 @@ const open = async (suite) => {
   const plugin = def.factory((name) => (name === 'react' ? r.React : undefined))
   globalThis.window.dispatchEvent = () => true
   plugin.apply({ get: (n) => (n === 'locale' ? 'en' : undefined), effect: (fn) => fn() })
-  // Since 2026-12-07 the panel is the « Free models » tab of AI provider and models: the bundle publishes it on window, no Settings page of its own.
+  // Since 2026-12-07 the panel is the « Free models » tab of AI Providers and Models: the bundle publishes it on window, no Settings page of its own.
   const Panel = globalThis.window.__KB_FREE_LLMS__.Panel
   const view = r.mount(r.React.createElement(Panel))
   await view.settle()
   return view
 }
 
-console.log('one door, inside AI provider and models (2026-12-07)')
+console.log('one door, inside AI Providers and Models (2026-12-07)')
 {
   check('the bundle registers no Settings page of its own any more', !/settings\.section/.test(SOURCE) && !/inject: \['slots'/.test(SOURCE))
   check('it publishes its panel for the « Free models » tab and takes it back when switched off', /window\.__KB_FREE_LLMS__ = seam/.test(SOURCE) && /delete window\.__KB_FREE_LLMS__/.test(SOURCE) && /kybernos-free-llms:ready/.test(SOURCE))

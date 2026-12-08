@@ -1173,7 +1173,7 @@ window.__ModuleLoader__.load({
       'kybernos-usage': 'kybernos-usage', 'kybernos-mobile': 'kybernos-mobile', 'kybernos-pulse': 'kybernos-pulse'
     }
     // A module whose screen is a tab of another page: the tab that page opens on (it reads the wish from sessionStorage when it mounts,
-    // or from the window event when it is already up). Free LLMs is the « Free models » tab of AI provider and models since 2026-12-07.
+    // or from the window event when it is already up). Free LLMs is the « Free models » tab of AI Providers and Models since 2026-12-07.
     // The Ollama screen is the « Local » filter of its Providers tab since 2026-12-08.
     const ONGLETS = { 'kybernos-free-llms': ['kybernos.models.tab', 'kybernos-models:tab', 'free'], 'kybernos-modeles-locaux': ['kybernos.models.tab', 'kybernos-models:tab', 'local'] }
 

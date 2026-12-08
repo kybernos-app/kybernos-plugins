@@ -7,7 +7,7 @@ page reaches it through that plugin's routes; the account token never leaves the
 
 ## The page
 
-Settings → **Memory & Lessons** (one of the essentials at the top of the menu, after AI provider and models) opens on one screen of plain rows, in the
+Settings → **Memory & Lessons** (one of the essentials at the top of the menu, after AI Providers and Models) opens on one screen of plain rows, in the
 rhythm of DSH's General page: **Instructions** (the same text and routes as the Kybernos Cloud page), three switches (**Use memory in chats**, **Learn from
 chats**, **Include sensitive topics**), **Look for repeats** with its mode, **Your memory** (Manage), **Import**, **Export**. Everything else is one level down.
 The defaults are already on: the first screen is the data, and nothing has to be set up.

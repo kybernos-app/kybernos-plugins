@@ -2,7 +2,7 @@
 // @local/kybernos-modeles-locaux — client: the « Local models » panel, carried
 // by ONE door only: the dedicated « Ollama local models » section of Settings.
 // Since 02/10, neither the foot of the native Models page (`settings.models.footer`)
-// nor the « AI provider and models » page (the old mount) repeat it.
+// nor the « AI Providers and Models » page (the old mount) repeat it.
 //
 // The path (mock-up v1, validated, docs/handoff/modeles-locaux):
 //   1. DETECT    — GET /modeles-locaux/machine (sysctl, ollama --version,
@@ -401,8 +401,9 @@ window.__ModuleLoader__.load({
         ".kml-root { max-width: 720px; margin-bottom: 16px; }\n" +
         "/* Light schemes: label-tertiary is 3.7:1 on white. Inside this page it reads as label-secondary, 5.8:1 (audit A1-05); the dark scheme keeps its hierarchy. */\n" +
         "body:not([data-ds-dark-theme]) .kml-root{--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary)}\n" +
-        // The one line under the filters of AI provider and models, above the tiles.
-        ".kml-soustitre { margin: 0 0 12px; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.5; }\n" +
+        // The one line under the filters of AI Providers and Models, above the tiles.
+        ".kml-lead { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; }\n" +
+        ".kml-soustitre { margin: 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.5; }\n" +
         ".kml-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }\n" +
         ".kml-tuile { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); padding: 10px 12px; min-width: 0; }\n" +
         ".kml-tuile-legend { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }\n" +
@@ -878,9 +879,11 @@ window.__ModuleLoader__.load({
           h('span', { className: 'kml-tuile-legend' }, legende),
           h('span', { className: 'kml-tuile-valeur' }, contenu))
 
-        // Drawn inside AI provider and models (Providers › Local): that page has the title, this screen keeps one line saying what it is.
+        // Drawn inside AI Providers and Models (Providers › Local): that page has the title, this screen keeps one line saying what it is.
         return h('div', { className: 'kml-root', 'data-kml': 'panneau' },
-          h('p', { className: 'kml-soustitre' }, m('kml.soustitre')),
+          h('div', { className: 'kml-lead' },
+            h('p', { className: 'kml-soustitre' }, m('kml.soustitre')),
+            typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-modeles-locaux' }) : null),
           h('div', { className: 'kml-tuiles' },
             machine === null
               ? tuile(m('kml.tuile.machine'),
@@ -1082,7 +1085,7 @@ window.__ModuleLoader__.load({
             const seam = {
               recommend: (ramGo) => { const r = kbRecommend(ramGo); return r === null ? null : { id: r.id, tailleGo: r.tailleGo, ramMin: r.ramMin } },
               connect: kbConnect,
-              // The Ollama screen: since 2026-12-08 it is the « Local » filter of Settings › AI provider and models › Providers.
+              // The Ollama screen: since 2026-12-08 it is the « Local » filter of Settings › AI Providers and Models › Providers.
               Panel,
             }
             try { window.__KB_LOCAL__ = seam; window.dispatchEvent(new Event('kybernos-local:ready')) } catch (e) { /* no window */ }
@@ -1090,7 +1093,7 @@ window.__ModuleLoader__.load({
           }, 'modeles-locaux: wizard seam')
           styles.insert(KBM_CSS, '@local/kybernos-modeles-locaux')
           styles.insert(KML_CSS, '@local/kybernos-modeles-locaux')
-          // No Settings section of its own since 2026-12-08: the screen is drawn by AI provider and models (Providers › Local),
+          // No Settings section of its own since 2026-12-08: the screen is drawn by AI Providers and Models (Providers › Local),
           // through the seam above.
         },
       }
