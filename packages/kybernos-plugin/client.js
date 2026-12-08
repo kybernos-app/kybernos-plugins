@@ -968,7 +968,7 @@ const KB_SS_INDEX = [
   ['ai routing', '', 'Private data', '', '', 'donnees privees carte identite rib iban fiche de paie zdr local confidentiel'],
   ['ai routing', '', 'Try it', '', 'try', 'essayer tester simulation classement scores prix'],
   ['ai providers and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
-  ['kaby mcp', '', 'Connect an assistant', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
+  ['kybernos connect', '', 'Kaby MCP', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
   ['vault', '', 'Logins, API keys and cards', 'Sealed on this computer; the assistant uses them without ever reading them. Showing one asks you to confirm.', 'add a login import a CSV recovery kit', 'coffre mots de passe identifiants cles api cartes bancaires secrets totp 2fa kit de secours'],
   ['ai providers and models', '', 'Machine', '', '', 'ram memoire gpu puce materiel processeur', '', 'Machine · measured'],
   ['ai providers and models', '', 'Model memory budget', '', '', 'memoire budget ram modele local hors ligne offline', '', 'Model memory budget · estimated'],
@@ -1016,6 +1016,7 @@ const KB_SS_INDEX = [
 
   ['atlas', '', 'Update', 'The Atlas reads your files and plugins only when you ask.', '', 'carte graphe relations projets cartographie mapa'],
   ['kybernos suite', '', 'Check for updates', '', '', 'plugins modules extensions installer catalogue'],
+  ['plugins', '', 'Plugins made by other people', 'Add a plugin, switch one on or off, read what it asks for. The engine’s own manager is one button away.', 'add a plugin native manager', 'plugins extensions ajouter un plugin gestionnaire natif tiers'],
   ['built-in plugins', '', 'Session plugins', 'Inspect the plugins this deployment ships.', '', 'plugins integres extensions moteur'],
   ['about', '', 'Replay welcome', 'Choose your theme, your goal and your starter kit again.', 'replay', 'rejouer accueil bienvenue premiers pas onboarding tutoriel profession bienvenida repetir'],
   ['about', '', 'Check for updates automatically', '', '', 'mise a jour version reseau github npm verification actualizacion'],
@@ -1099,7 +1100,8 @@ const KB_SS_FR = {
   'ai routing|Private data': ['Données privées', ''],
   'ai routing|Try it': ['Essayer', ''],
   'ai providers and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
-  'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
+  'plugins|Plugins made by other people': ['Les plugins faits par d’autres', 'Ajoute un plugin, allume-le ou éteins-le, lis ce qu’il demande. Le gestionnaire du moteur est à un bouton.'],
+  'kybernos connect|Kaby MCP': ['Kaby MCP', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
   'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],
   'ai providers and models|Machine': ['Machine', '', 'Machine · mesurée'],
   'ai providers and models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
@@ -12973,7 +12975,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const kabyHeadAct = section === 'conversations' ? kbConvHeadAct() : section === 'skills' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'kaby-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } }, Icon('externalLink', 14), ' ' + kbe('Browse the repository', 'Parcourir le dépôt'))
         : (section === 'connectors' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'kaby-apps-connect', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* page unavailable */ } } }, Icon('plus', 14), ' ' + kbe('Connect an app', 'Connecter une app')) : null)
       // The frame of the mockup v9, the same as any agent's sheet: header (crumb, face, name, state, Ask Kaby), then the menu beside the page.
-      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb': 'kaby-agent-sheet' },
+      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb-pw-default': '1120', 'data-kb': 'kaby-agent-sheet' },
         h('header', { className: 'top', 'data-kb': 'kaby-head' },
           h('div', { className: 'crumbrow' }, h('button', { type: 'button', className: 'crumb', 'data-kb': 'kaby-back', onClick: () => set({ view: 'gallery' }) }, Icon('chevronLeft', 14), kbe('Agent Teams', 'Équipes d’agents'))),
           h('button', { type: 'button', className: 'tile kfacetile', 'data-kb': 'kaby-tile', 'aria-label': kbe('Change the face', 'Changer le visage'), onClick: () => set({ kabySection: 'identity' }) }, h('span', { className: 'kft' }, face), h('span', { className: 'edit' }, Icon('pencil', 11))),
@@ -16718,7 +16720,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const headKind = roleInfo !== null ? kbe('Role', 'Rôle') : (teamRoles.length === 1 ? kbe('Agent · 1 member', 'Agent · 1 membre') : kbe('Team · {n} members', 'Équipe · {n} membres').replace('{n}', String(teamRoles.length)))
       const headMeta = roleInfo !== null ? kbe('in {t}', 'dans {t}').replace('{t}', draft.name || kyber.id) : [teamRoles.map((r) => String(r.name || r.id)).join(', '), (kyber.ui !== null && kyber.ui !== undefined && typeof kyber.ui.category === 'string' && kyber.ui.category.length > 0) ? kyber.ui.category : ''].filter((x) => x !== '').join(' · ')
       const headWarn = roleInfo !== null ? (roleInfo.ready === false ? 1 : 0) : teamNoModel
-      return h('div', { className: 'kb8-page kb9m kb9m-frame' },
+      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb-pw-default': '1120' },
         (delAsk === true ? h(KbConfirm, { title: kbt('kbui.delete.confirm.title'), body: kbt('kbui.delete.confirm.body'), confirmLabel: kbt('kbui.delete.kyber'), onConfirm: deleteTeam, onClose: () => setDelAsk(false) }) : null),
         h('header', { className: 'top', 'data-kb': roleInfo !== null ? 'role-head' : 'team-head' },
           h('div', { className: 'crumbrow' },
@@ -32509,8 +32511,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     /** The `data-kb-t` values of the Settings pages an arrangement hides (what the search must not offer either). */
     const kbSurfaceHiddenTitles = (doc) => {
       const gone = kbSurfaceHidden(doc, 'settings')
-      // « remote connection » and « remote control » are always out of the menu: both are Kybernos Connect › Your devices (the merged-page rule in the menu's styles).
-      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection', 'remote control'])
+      // « remote connection », « remote control » and « kaby mcp » are always out of the menu: they are tiles of Kybernos Connect (the merged-page rule in the menu's styles).
+      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection', 'remote control', 'kaby mcp'])
     }
     /** The stylesheet that hides what an arrangement hides on the account menu and on Settings' navigation ('' when nothing). A group whose pages are all hidden loses its header too. */
     const kbSurfaceCss = (doc) => {
@@ -42861,7 +42863,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
           // A page that is never on screen (merged into another, or hidden by the arrangement) does not make its group's header appear:
           // « Devices & cloud » showed with nothing under it once DSH's remote connection page became a hidden cell (batch 5 item 2).
           let caches = []
-          try { caches = kbSurfaceHiddenTitles(kbSurfaceDoc()) } catch (e) { caches = ['remote connection', 'remote control'] }
+          try { caches = kbSurfaceHiddenTitles(kbSurfaceDoc()) } catch (e) { caches = ['remote connection', 'remote control', 'kaby mcp'] }
           const visible = (t) => caches.indexOf(t) === -1
           const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1 && visible(t))).length
           if (liste.dataset.kbSig === signature && tetes.length === attendues) { suivrePli(liste, cellules); continue }
@@ -42991,8 +42993,8 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
 /* The pages of a group are drawn one step in under it. */
 [class*="navList"][data-kb-settings] [data-kb-sub]{padding-inline-start:30px}
 /* Pages merged into another one keep their cell but leave the menu: DSH's « Remote connection » and « Remote control » are « Your devices » in Kybernos Connect
-   (owner, 2026-12-08). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
-[class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"]):not(#kb-merged-page){display:none!important}
+   (owner, 2026-12-08); Kaby MCP is a tile of Kybernos Connect too (batch 5 item 3). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
+[class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"],[data-kb-t="kaby mcp"]):not(#kb-merged-page){display:none!important}
 /* Batch 5 item 6: the engine's « Plugins » cell closes Settings; the Suite's page of the same name, inside Settings, takes its place when it is there. */
 [class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"]{display:none!important}
 `), 'kybers: settings menu group styles')

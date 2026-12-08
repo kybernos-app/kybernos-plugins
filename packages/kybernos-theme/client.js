@@ -1173,7 +1173,9 @@ window.__ModuleLoader__.load({
           if (root === null) { handles.forEach((el) => { el.style.display = 'none' }); return }
           const r = root.getBoundingClientRect()
           if (window.innerWidth < PW_PHONE || r.width < PW_MIN + 2 * PW_PAD) { handles.forEach((el) => { el.style.display = 'none' }); root.style.removeProperty('--kb-page-w'); return }
-          const w = pwResolve(r.width, width)
+          // A page may name the width it shows before any drag (`data-kb-pw-default`, the Agent Team sheet's 1120 px): the handles then sit at its edges.
+          const def = Number(root.getAttribute('data-kb-pw-default'))
+          const w = pwResolve(r.width, width !== null && width !== undefined ? width : (Number.isFinite(def) && def > 0 ? def : null))
           root.setAttribute('data-kb-pw', '')
           root.style.setProperty('--kb-page-w', w + 'px')
           const edge = (r.width - w) / 2
@@ -1211,7 +1213,9 @@ window.__ModuleLoader__.load({
             ev.preventDefault()
             el.setPointerCapture(ev.pointerId)
             const col = root.getBoundingClientRect().width
-            drag = { x0: ev.clientX, w0: pwResolve(col, pwRead()), w: null, col }
+            const def = Number(root.getAttribute('data-kb-pw-default'))
+            const pref = pwRead()
+            drag = { x0: ev.clientX, w0: pwResolve(col, pref !== null ? pref : (Number.isFinite(def) && def > 0 ? def : null)), w: null, col }
             el.setAttribute('data-dragging', '')
           })
           el.addEventListener('pointermove', (ev) => {

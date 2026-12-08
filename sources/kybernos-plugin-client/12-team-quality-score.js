@@ -1623,7 +1623,7 @@
       const headKind = roleInfo !== null ? kbe('Role', 'Rôle') : (teamRoles.length === 1 ? kbe('Agent · 1 member', 'Agent · 1 membre') : kbe('Team · {n} members', 'Équipe · {n} membres').replace('{n}', String(teamRoles.length)))
       const headMeta = roleInfo !== null ? kbe('in {t}', 'dans {t}').replace('{t}', draft.name || kyber.id) : [teamRoles.map((r) => String(r.name || r.id)).join(', '), (kyber.ui !== null && kyber.ui !== undefined && typeof kyber.ui.category === 'string' && kyber.ui.category.length > 0) ? kyber.ui.category : ''].filter((x) => x !== '').join(' · ')
       const headWarn = roleInfo !== null ? (roleInfo.ready === false ? 1 : 0) : teamNoModel
-      return h('div', { className: 'kb8-page kb9m kb9m-frame' },
+      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb-pw-default': '1120' },
         (delAsk === true ? h(KbConfirm, { title: kbt('kbui.delete.confirm.title'), body: kbt('kbui.delete.confirm.body'), confirmLabel: kbt('kbui.delete.kyber'), onConfirm: deleteTeam, onClose: () => setDelAsk(false) }) : null),
         h('header', { className: 'top', 'data-kb': roleInfo !== null ? 'role-head' : 'team-head' },
           h('div', { className: 'crumbrow' },
