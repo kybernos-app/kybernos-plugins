@@ -152,6 +152,8 @@ window.__ModuleLoader__.load({
         profAssets: 'Ressources',
         profApparence: 'Clair ou sombre',
         menuDisplay: 'Thème',
+        menuDisplaySimple: 'Simple',
+        menuDisplayComplete: 'Complet',
         menuThemeRefused: 'Le thème n’a pas changé. Réessaie.',
         menuLanguage: 'Langue',
         profLogout: 'Se déconnecter',
@@ -661,7 +663,10 @@ window.__ModuleLoader__.load({
         oaFrom: 'De',
         oaTo: 'À',
         oaSubject: 'Objet',
+        oaFiles: 'Pièces jointes',
         oaPurpose: 'But de l’appel',
+        oaPrice: 'Prix',
+        oaBlocked: 'Rien n’a été appelé : ce numéro est surtaxé, à tarif spécial ou court, et ne peut pas être appelé depuis ton numéro.',
         oaAllow: 'Autoriser',
         oaDeny: 'Refuser',
         oaSent: 'Envoyé.',
@@ -957,6 +962,8 @@ window.__ModuleLoader__.load({
         profAssets: 'Assets',
         profApparence: 'Light or dark',
         menuDisplay: 'Theme',
+        menuDisplaySimple: 'Simple',
+        menuDisplayComplete: 'Complete',
         menuThemeRefused: 'The theme did not change. Try again.',
         menuLanguage: 'Language',
         profLogout: 'Sign out',
@@ -1463,7 +1470,10 @@ window.__ModuleLoader__.load({
         oaFrom: 'From',
         oaTo: 'To',
         oaSubject: 'Subject',
+        oaFiles: 'Attachments',
         oaPurpose: 'Purpose of the call',
+        oaPrice: 'Price',
+        oaBlocked: 'Nothing was called: this is a premium-rate, special-tariff or short number, which cannot be called from your number.',
         oaAllow: 'Allow',
         oaDeny: 'Deny',
         oaSent: 'Sent.',
@@ -4451,7 +4461,10 @@ ${PADLOCK_CSS}
             const now = seam.state()
             const mode = now.pref === 'creator' ? 'creator' : now.mode
             const themed = themeChoices()
-            const word = themed !== null ? themed.name : (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
+            const named = themed !== null ? themed.name : (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
+            // the tail also says Simple or Complete, the words a person looks for (recette VS-01); the name alone when it is that word already
+            const level = now.mode === 'complete' ? t('menuDisplayComplete') : t('menuDisplaySimple')
+            const word = named === '' ? level : (named === level ? named : named + ' · ' + level)
             return entree('display', h(DisplayIcon, { size: 18 }), t('menuDisplay'), () => { try { seam.openSheet() } catch (e) { /* the sheet is not there */ } }, { tail: word })
           } catch (e) { return null }
         }
@@ -6633,7 +6646,7 @@ ${PADLOCK_CSS}
                 fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision }) })
                   .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
                   .then((j) => {
-                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
+                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : j && j.error === 'premium_number_blocked' ? t('oaBlocked') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
                     setSaid((prev) => Object.assign({}, prev, { [id]: text }))
                     setBusy('')
                     window.setTimeout(() => { setSaid((prev) => { const next = Object.assign({}, prev); delete next[id]; return next }); read() }, 4000)
@@ -6646,7 +6659,11 @@ ${PADLOCK_CSS}
                 row(t('oaFrom'), a.from),
                 a.kind === 'spokesperson' ? null : row(t('oaTo'), a.to),
                 a.kind === 'spokesperson' ? row(t('oaGreeting'), a.subject) : a.kind === 'call' ? row(t('oaDigits'), a.subject) : a.kind === 'voice_capture' ? null : row(t('oaSubject'), a.subject),
+                (a.kind === 'email' || a.kind === 'reply') && Array.isArray(a.attachments) && a.attachments.length > 0
+                  ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-files' }, h('strong', null, t('oaFiles')), ' ', a.attachments.map((f) => f.name + (typeof f.size === 'number' ? ' (' + (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB') + ')' : '')).join(', '))
+                  : null,
                 a.kind === 'voice_capture' ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-voice' }, t('oaVoiceNote')) : a.kind === 'spokesperson' ? row(t('oaBrief'), a.text) : a.kind === 'call' ? row(t('oaPurpose'), a.text) : h('p', { className: 'kbba-text', 'data-kb': 'outbound-text' }, a.text),
+                a.kind === 'call' || a.kind === 'voice_capture' ? row(t('oaPrice'), a.priceText) : null,
                 said[a.id] !== undefined
                   ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
                   : h('div', { className: 'kbba-acts' },

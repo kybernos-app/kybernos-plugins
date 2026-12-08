@@ -226,7 +226,10 @@ window.__ModuleLoader__.load({
         // Which model answered, small and grey after « Auto » (Miled, 2026-12-08, recette AR-19): said, not shown as a choice of the person.
         const d = etat !== null && etat !== undefined ? etat.decision : null
         const choisi = d && d.notice && d.notice.to ? d.notice.to : (d && d.routed === true && d.pick ? d.pick : null)
-        const texte = 'Auto' + (choisi !== null ? ' · ' + nomCourt(choisi) : '')
+        // Its display name: the seat's own (hidden) label names the chat's current model, which is the one Kaby picked; else the id's last part.
+        const nomSiege = (seat.textContent || '').trim()
+        const nomChoisi = choisi === null ? '' : (nomSiege !== '' && nomSiege !== 'Auto' ? nomSiege : nomCourt(choisi))
+        const texte = 'Auto' + (choisi !== null ? ' · ' + nomChoisi : '')
         if (lab.getAttribute('data-txt') !== texte) {
           lab.setAttribute('data-txt', texte)
           lab.textContent = 'Auto'
@@ -234,9 +237,9 @@ window.__ModuleLoader__.load({
             const m = document.createElement('span')
             m.setAttribute('data-kb', 'auto-seat-model')
             m.style.cssText = 'opacity:.6;font-size:12px;font-weight:400;margin-left:4px'
-            m.textContent = '· ' + nomCourt(choisi)
+            m.textContent = '· ' + nomChoisi
             lab.appendChild(m)
-            lab.title = kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(choisi)
+            lab.title = kt('Kaby a choisi ', 'Kaby picked ') + nomChoisi
           } else lab.removeAttribute('title')
         }
         seat.style.display = 'none'
@@ -1018,9 +1021,9 @@ window.__ModuleLoader__.load({
               h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
             ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
               interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'))),
-            ligne(kt('ZDR seulement', 'ZDR only'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR). Fewer models to choose from.'),
+            ligne(kt('ZDR seulement', 'ZDR only'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR, et les modèles Kybernos Cloud que le serveur dit ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR, and the Kybernos Cloud models the server says are ZDR). Fewer models to choose from.'),
               interrupteur(reg.zdrTout === true, 'routingZdrAll', kt('ZDR seulement', 'ZDR only'))),
-            ligne(kt('Hébergé en Europe seulement', 'Hosted in Europe only'), kt('Auto ne prend que cet ordinateur et les fournisseurs hébergés en Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). Les modèles de Kybernos Cloud n’en font pas encore partie.', 'Auto only takes this computer and the providers hosted in Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). Kybernos Cloud models are not part of it yet.'),
+            ligne(kt('Hébergé en Europe seulement', 'Hosted in Europe only'), kt('Auto ne prend que cet ordinateur et les fournisseurs hébergés en Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). Un modèle Kybernos Cloud compte quand le serveur le dit hébergé en Europe.', 'Auto only takes this computer and the providers hosted in Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). A Kybernos Cloud model counts when the server says it is hosted in Europe.'),
               interrupteur(reg.europe === true, 'routingEuOnly', kt('Hébergé en Europe seulement', 'Hosted in Europe only'))),
             ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
               interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
