@@ -4494,9 +4494,8 @@
     "cloud.paKeepYear": "الإبقاء على الدفع السنوي",
     "cloud.paKeepMonth": "الإبقاء على الدفع الشهري",
     "cloud.paRenewalStopping": "ينتهي اشتراكك بالفعل بتاريخ {date}. بعد ذلك التاريخ، اشترك في الخطة الشهرية.",
-    "cloud.paRenewalOn": "لا يمكن جدولة الانتقال إلى الدفع الشهري. أوقف اشتراكك: تحتفظ به حتى {date}، ثم اشترك في الخطة الشهرية.",
-    "cloud.paRenewal": "لا يمكن جدولة الانتقال إلى الدفع الشهري. أوقف اشتراكك، ثم اشترك في الخطة الشهرية بعد انتهائه.",
-    "cloud.paRenewalStop": "معرفة طريقة الإيقاف",
+    "cloud.paRenewalOn": "يتم الانتقال إلى الدفع الشهري عند التجديد، ولا يستطيع هذا الخادم جدولته بعد. لن يتغير شيء: تستمر خطتك السنوية حتى {date}.",
+    "cloud.paRenewal": "يتم الانتقال إلى الدفع الشهري عند التجديد، ولا يستطيع هذا الخادم جدولته بعد. لن يتغير شيء في الوقت الحالي.",
     "cloud.paDoYear": "الانتقال إلى الدفع السنوي",
     "cloud.paDoMonth": "الانتقال إلى الدفع الشهري",
     "cloud.paDoLevel": "الانتقال إلى {name}",
@@ -4947,7 +4946,16 @@
     "cloud.ctStepSearch": "يبحث في الويب",
     "cloud.ctStepPage": "يقرأ صفحة ويب",
     "cloud.ctStepApp": "يستخدم تطبيقًا متصلًا: {x}",
-    "cloud.ctStepOther": "يعمل ({x})"
+    "cloud.ctStepOther": "يعمل ({x})",
+    "cloud.paRowFrom": "اعتبارًا من {date}",
+    "cloud.paLaterLevel": "تحتفظ بـ {name} حتى {date}، ثم يُطبَّق التغيير. لا يُخصم أي مبلغ ولا يُسترد.",
+    "cloud.paLaterMonthly": "تواصل الدفع سنويًا حتى {date}، ثم شهريًا. لا يُخصم أي مبلغ ولا يُسترد.",
+    "cloud.paLaterPlain": "يُطبَّق التغيير في نهاية الفترة المدفوعة بالفعل. لا يُخصم أي مبلغ ولا يُسترد.",
+    "cloud.paLaterStopping": "ينتهي اشتراكك في {date}. لاختيار ما يليه، استأنفه أولًا من صفحة اشتراكي.",
+    "cloud.paDoLater": "التغيير في {date}",
+    "cloud.paKeptYear": "تبقى فوترتك سنوية.",
+    "cloud.paChStopping": "ينتهي اشتراكك في نهاية فترته. استأنفه أولًا، ثم اختر ما يليه.",
+    "cloud.paDoneLater": "تم: تنتقل إلى {name} في {date}"
   },
   "dsh": {
     "agent-team::blocked": "معطّل بسبب التبعيات",
@@ -11721,9 +11729,8 @@
     "kb:cloud.paKeepYear": "82658aaf",
     "kb:cloud.paKeepMonth": "4f064df9",
     "kb:cloud.paRenewalStopping": "5934dde9",
-    "kb:cloud.paRenewalOn": "5a167e28",
-    "kb:cloud.paRenewal": "08d18429",
-    "kb:cloud.paRenewalStop": "6451c5ed",
+    "kb:cloud.paRenewalOn": "65f3ec55",
+    "kb:cloud.paRenewal": "32d2329a",
     "kb:cloud.paDoYear": "da192689",
     "kb:cloud.paDoMonth": "5ec56f99",
     "kb:cloud.paDoLevel": "bd633e6b",
@@ -12117,6 +12124,15 @@
     "kb:Aucun budget déclaré par cette équipe d’agents IA (section budget du fichier de l’équipe) — l’affichage reste une absence, jamais un zéro maquillé.": "9b9c8b38",
     "kb:Consommation de cette session": "668807fc",
     "kb:Budget : section budget des fichiers d’équipe des équipes d’agents IA qui ont tourné dans les threads de ce projet. Consommation : usage réel remonté par le host pour la session courante. Aucune estimation, aucun graphe inventé.": "1f6d4acf",
-    "kb:Les liens ne font pas partie de ton offre.": "8da4a843"
+    "kb:Les liens ne font pas partie de ton offre.": "8da4a843",
+    "kb:cloud.paRowFrom": "00dfff09",
+    "kb:cloud.paLaterLevel": "a7601c2d",
+    "kb:cloud.paLaterMonthly": "56785470",
+    "kb:cloud.paLaterPlain": "676568d3",
+    "kb:cloud.paLaterStopping": "585a593c",
+    "kb:cloud.paDoLater": "17fa3a04",
+    "kb:cloud.paKeptYear": "ac6c1817",
+    "kb:cloud.paChStopping": "57d51763",
+    "kb:cloud.paDoneLater": "545d2e6c"
   }
 }

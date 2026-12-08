@@ -4571,9 +4571,8 @@
     "cloud.paKeepYear": "Seguir con el pago anual",
     "cloud.paKeepMonth": "Seguir con el pago mensual",
     "cloud.paRenewalStopping": "Tu suscripción ya termina el {date}. Después de esa fecha, contrata el plan mensual.",
-    "cloud.paRenewalOn": "No se puede programar el paso al pago mensual. Cancela tu suscripción: la conservas hasta el {date} y después contratas el plan mensual.",
-    "cloud.paRenewal": "No se puede programar el paso al pago mensual. Cancela tu suscripción y contrata el plan mensual cuando haya terminado.",
-    "cloud.paRenewalStop": "Ver cómo cancelar",
+    "cloud.paRenewalOn": "El paso al pago mensual se hace en tu renovación, y este servidor todavía no puede programarlo. No cambia nada: tu plan anual continúa hasta el {date}.",
+    "cloud.paRenewal": "El paso al pago mensual se hace en tu renovación, y este servidor todavía no puede programarlo. Por ahora no cambia nada.",
     "cloud.paDoYear": "Pasar al pago anual",
     "cloud.paDoMonth": "Pasar al pago mensual",
     "cloud.paDoLevel": "Cambiar a {name}",
@@ -5024,7 +5023,16 @@
     "cloud.ctStepSearch": "Busca en la web",
     "cloud.ctStepPage": "Lee una página web",
     "cloud.ctStepApp": "Usa una app conectada: {x}",
-    "cloud.ctStepOther": "Trabaja ({x})"
+    "cloud.ctStepOther": "Trabaja ({x})",
+    "cloud.paRowFrom": "A partir del {date}",
+    "cloud.paLaterLevel": "Conservas {name} hasta el {date}; después se aplica el cambio. No se cobra ni se reembolsa nada.",
+    "cloud.paLaterMonthly": "Sigues pagando por año hasta el {date}, y después por mes. No se cobra ni se reembolsa nada.",
+    "cloud.paLaterPlain": "El cambio se aplica al final del periodo ya pagado. No se cobra ni se reembolsa nada.",
+    "cloud.paLaterStopping": "Tu suscripción termina el {date}. Para elegir lo que sigue, reanúdala primero en Mi suscripción.",
+    "cloud.paDoLater": "Cambiar el {date}",
+    "cloud.paKeptYear": "Tu facturación sigue siendo anual.",
+    "cloud.paChStopping": "Tu suscripción termina al final de su periodo. Reanúdala primero y después elige lo que sigue.",
+    "cloud.paDoneLater": "Hecho: pasas a {name} el {date}"
   },
   "dsh": {
     "agent-team::blocked": "Bloqueada por dependencias",
@@ -11827,9 +11835,8 @@
     "kb:cloud.paKeepYear": "82658aaf",
     "kb:cloud.paKeepMonth": "4f064df9",
     "kb:cloud.paRenewalStopping": "5934dde9",
-    "kb:cloud.paRenewalOn": "5a167e28",
-    "kb:cloud.paRenewal": "08d18429",
-    "kb:cloud.paRenewalStop": "6451c5ed",
+    "kb:cloud.paRenewalOn": "65f3ec55",
+    "kb:cloud.paRenewal": "32d2329a",
     "kb:cloud.paDoYear": "da192689",
     "kb:cloud.paDoMonth": "5ec56f99",
     "kb:cloud.paDoLevel": "bd633e6b",
@@ -12223,6 +12230,15 @@
     "kb:Aucun budget déclaré par cette équipe d’agents IA (section budget du fichier de l’équipe) — l’affichage reste une absence, jamais un zéro maquillé.": "9b9c8b38",
     "kb:Consommation de cette session": "668807fc",
     "kb:Budget : section budget des fichiers d’équipe des équipes d’agents IA qui ont tourné dans les threads de ce projet. Consommation : usage réel remonté par le host pour la session courante. Aucune estimation, aucun graphe inventé.": "1f6d4acf",
-    "kb:Les liens ne font pas partie de ton offre.": "8da4a843"
+    "kb:Les liens ne font pas partie de ton offre.": "8da4a843",
+    "kb:cloud.paRowFrom": "00dfff09",
+    "kb:cloud.paLaterLevel": "a7601c2d",
+    "kb:cloud.paLaterMonthly": "56785470",
+    "kb:cloud.paLaterPlain": "676568d3",
+    "kb:cloud.paLaterStopping": "585a593c",
+    "kb:cloud.paDoLater": "17fa3a04",
+    "kb:cloud.paKeptYear": "ac6c1817",
+    "kb:cloud.paChStopping": "57d51763",
+    "kb:cloud.paDoneLater": "545d2e6c"
   }
 }

@@ -649,17 +649,24 @@ Writes and the status are same origin strictly with the signed session; the pers
 address is sent (the provider comes back to a neutral page of the server). Refusals, one word each: `network`, `session_ended`, `unsupported`,
 `billing_disabled`, `forbidden`, `not_found`, `rate_limited`, `provider`, `subscription_exists`, `currency_locked`, `topup_not_usable`,
 `plan_scope`, `already_paid`, `managed_on_web`, `refused`, `failed`, `bad_link`, `bad_request`, `not_connected`, `no_personal_space`, and for a
-change `no_subscription`, `not_billed_here`, `payment_past_due`, `no_change`, `interval_change_at_renewal`, `change_in_progress`,
+change `no_subscription`, `not_billed_here`, `payment_past_due`, `no_change`, `interval_change_at_renewal`, `subscription_stopping`, `change_in_progress`,
 `preview_expired`, `price_changed`, `payment_declined`, `payment_authentication_required`.
 
 **A team's money.** The app buys and manages for a person's own space only. Should the server answer `managed_on_web` (a team's workspace),
 these screens and « My subscription » say that a team's subscription is managed on the website, and open it.
 
-**Changing plan.** A subscriber's card asks first: what is taken today, then what each period costs and gives (going down: no refund is said,
-and staying is the red button). The change is sent with the moment and the amount that were shown, never more; an amount that moved is worked
-out again and shown before anything. After the button, a lost or unknown answer never says « nothing happened »: it sends to « My subscription ».
-Yearly to monthly cannot be scheduled: the question says so and offers to stop (« My subscription » opens on its stop question). A bank
-confirmation cannot be done on a change: another card is offered. Words: the `<change-words>` block.
+**Changing plan.** A subscriber's card asks first: what is taken today, then what each period costs and gives. The change is sent with the
+moment and the amount that were shown, never more; an amount that moved is worked out again and shown before anything. After the button, a
+lost or unknown answer never says « nothing happened »: it sends to « My subscription ». A bank confirmation cannot be done on a change:
+another card is offered. Words: the `<change-words>` block.
+
+- **Up is always possible now, whatever tab is shown** (owner, 2026-12-09; `payChangeAsk`): a yearly plan that picks a higher level on the
+  Monthly tab is offered that level **yearly**, prorated and charged now, the amount on the button, with one line « Your billing stays
+  yearly ». Monthly to a higher level yearly is charged now as asked.
+- **Down** (`rule: at_period_end`, UP-04): kept until `effective_at`, nothing charged or refunded; the button says the date, staying is the
+  red button. A plan that stops is resumed first (the question offers « My subscription »). Yearly to monthly at the same level is the same
+  rule on a server of 2026-12-09 or later; an older server answers `at_renewal`: the question says plainly that nothing changes and offers
+  only « keep ». Never « stop » as the way out. `no_refund` (a move down at once, servers before 2026-12-08) is still read.
 
 Texts: `pa*` keys (French and English). Tests: `test-billing-proxy.mjs` (host), `test-pay-screen.mjs` (screens);
 `scripts/check-pay-live.mjs` clicks through them on a sandbox against a stand-in server (`scripts/fake-billing.mjs`).
