@@ -1084,10 +1084,10 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
       Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Kybernos Electron/38.0.0' }, configurable: true })
       const x = css({})
       return !/data-kb-electron/.test(web)
-        && /\[data-slot="sidebar"\] \[class\*="_logoRow"\]\{height:40px;min-height:40px;[^}]*-webkit-app-region:drag;app-region:drag\}/.test(x)
+        && /\[data-slot="sidebar"\] \[class\*="_logoRow"\]\{height:40px!important;min-height:40px!important;[^}]*justify-content:flex-start;-webkit-app-region:drag;app-region:drag\}/.test(x)
         && /_logoRow"\] :is\(button,a,input,select,\[role="button"\]\)\{-webkit-app-region:no-drag;app-region:no-drag\}/.test(x)
         // The brand is matched by its own class only: [class*="_brand"] also caught _brandMark and _brandName and squeezed the logo to 0 px.
-        && /_logoRow"\] :is\(\[class\$="_brand"\],\[class\*="_brand "\]\)\{margin-inline-start:64px;/.test(x) && !/\[class\*="_brand"\]/.test(x)
+        && /_logoRow"\] :is\(\[class\$="_brand"\],\[class\*="_brand "\]\)\{margin-inline-start:70px;/.test(x) && !/\[class\*="_brand"\]/.test(x)
         && x.split('{').length === x.split('}').length
     } finally {
       if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator

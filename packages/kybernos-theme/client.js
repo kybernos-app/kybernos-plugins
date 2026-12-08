@@ -1869,13 +1869,14 @@ window.__ModuleLoader__.load({
         if (typeof navigator !== 'undefined' && /Electron\//i.test(String(navigator.userAgent || '')) && /Mac/i.test(String(navigator.userAgent || ''))) {
           css.push(
             // Batch 5 items 8-9 (owner, 2026-12-08): the sidebar's top row is the window's handle, 40 px, the traffic lights on its line (the desktop app puts them at
-            // x 14, y 14), the logo 72 px in to clear them, the search and panel buttons at its end and still clickable. The logo itself is part of the handle (the « New session » row just under it does what a
-            // click on it did), else the strip left to grab would be a few pixels wide. Before, a 34 px band pushed the row down and
+            // x 14, y 14), the logo about 80 px in to clear them, the search and panel buttons at its end and still clickable. The logo is part of the handle too (the « New
+            // session » row under it does what a click on it did): without it the strip left to grab would be a few pixels wide. Before, a 34 px band pushed the row down and
             // nothing in the sidebar dragged the window. The web keeps the logo at the left (no data-kb-electron there).
             'html[data-kb-electron="darwin"] [data-slot="sidebar"]{padding-top:0}',
-            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"]{height:40px;min-height:40px;margin-top:-6px;padding-top:0;padding-bottom:0;align-items:center;-webkit-app-region:drag;app-region:drag}',
+            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"]{height:40px!important;min-height:40px!important;margin-top:-6px;padding-top:0;padding-bottom:0;align-items:center;justify-content:flex-start;-webkit-app-region:drag;app-region:drag}',
             'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"] :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}',
-            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"] :is([class$="_brand"],[class*="_brand "]){margin-inline-start:64px;flex:0 1 auto;width:auto;justify-content:flex-start;overflow:hidden;-webkit-app-region:drag;app-region:drag}',
+            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"] :is([class$="_brand"],[class*="_brand "]){margin-inline-start:70px;flex:0 1 auto;width:auto;justify-content:flex-start;overflow:hidden;-webkit-app-region:drag;app-region:drag}',
+            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"] :is([class$="_brand"],[class*="_brand "]) + *{margin-inline-start:auto}',
             // The collapsed rail is narrower than the traffic lights: its first row starts under them.
             'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_collapsed"] [class*="_logoRow"],html[data-kb-electron="darwin"] [class*="_sidebarCol"]:has([class*="_collapsed"]) [class*="_logoRow"]{margin-top:30px}',
             'html[data-kb-electron="darwin"] header[class*="_header"]{-webkit-app-region:drag}',

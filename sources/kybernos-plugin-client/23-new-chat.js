@@ -153,7 +153,7 @@
               extra(t.id) ? null : h('button', { type: 'button', key: t.id, className: 'kb8-sl-card' + (sp.match === t.id ? ' is-match' : '') + (chosen === t.id ? ' is-on' : '') + (t.off === true ? ' is-off' : ''), 'aria-pressed': chosen === t.id ? 'true' : 'false', 'data-kb': 'newchat-visual', 'data-id': t.id, onClick: () => sp.onPick(t.id) },
                 h('span', { className: 'kb8-sl-stage', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: '<svg viewBox="0 0 64 44" aria-hidden="true">' + KB_NC_ART[t.id] + '</svg>' } }),
                 t.off === true ? h('span', { className: 'kb8-sl-tag' }, kbt('kbnc.sl.off')) : null,
-                h('span', { className: 'kb8-sl-label' }, kbt('kbnc.t.' + t.id)))))),
+                h('span', { className: 'kb8-sl-label' }, kbt('kbnc.t.' + t.id))))))),
           total > ROW + 1 ? h('button', { type: 'button', className: 'kb8-sl-card kb8-sl-more', 'aria-expanded': all ? 'true' : 'false', 'data-kb': 'newchat-more', onClick: () => setAll(!all) },
             h('span', { className: 'kb8-sl-stage', 'aria-hidden': 'true' }, h('span', { className: 'kb8-sl-moreg' }, all ? '−' : '+' + (total - ROW))),
             h('span', { className: 'kb8-sl-label' }, kbt(all ? 'kbnc.sl.less' : 'kbnc.sl.more'))) : null),
