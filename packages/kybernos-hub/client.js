@@ -1770,7 +1770,7 @@ window.__ModuleLoader__.load({
           if (k === null || k === undefined || typeof k.bone !== 'function' || typeof k.wrap !== 'function') return h('div', { className: 'kbsu' }, h('div', { className: 'kbsu-empty' }, kt('Chargement de la suite…', 'Loading the suite…')))
           return h('div', { className: 'kbsu', 'data-kb': 'suite' },
             h('div', { className: 'kbsu-head' },
-              h('div', null, pageHead({ title: 'Kybernos Suite' }), h('p', null, kt('Les modules Kybernos de ce poste. Active, installe ou ouvre les paramètres sans quitter les Réglages.', 'The Kybernos modules on this machine. Switch, install or open settings without leaving Settings.'))),
+              h('div', null, pageHead({ title: pluginsPage ? 'Plugins' : 'Kybernos Suite' }), h('p', null, pluginsPage ? kt('Les plugins faits par d’autres, et l’ajout d’un plugin.', 'Plugins made by other people, and adding one.') : kt('Les modules Kybernos de ce poste. Active, installe ou ouvre les paramètres sans quitter les Réglages.', 'The Kybernos modules on this machine. Switch, install or open settings without leaving Settings.'))),
               h('div', { className: 'kbsu-headr' },
                 h('span', { className: 'kbsu-right' }, k.bone(150, 34, null, 10), k.bone(190, 34, null, 10)),
                 h('div', { className: 'kbsu-meta' }, k.bone(240, 12)))),
