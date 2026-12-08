@@ -172,3 +172,67 @@ A second mission sent while the first runs is refused with `turn_pending`. The c
 - The runner runs 3 jobs side by side and a cancel stops only its own.
 - Server: a computer turn does not count as a hosted turn, and the 4th is refused.
 - The panel renders, « Arrêter » calls cancel, and the end is announced once.
+
+## Step 4 — an AI Agent Team on the cloud computer (design, 2026-12-08, not built, waiting for Miled's OK)
+
+**What exists today** (read 2026-12-08):
+- **The team.** An AI Agent Team is a folder `<DSH home>/kybers/<id>/` with a `kyber.yml`: its roles (prompt, provider/model, tools), topology and stages, budget, `skills:`.
+- **How it runs.** The chat's agent is the team lead and starts one teammate per role (`spawn_teammate`, named `<team>-<role>`). Teammates are separate sessions and run side by side. The rules are in the `kyber-*` skills of the person's profile.
+- **Per-role model.** It is the role's own model; AI Routing can switch it on a teammate's first step.
+- **Billing.** There is none per role: everything goes to the space of the DSH that runs it. The Journal shows each member's cost after the run.
+- **The cloud computer has none of this.** Its profile is the install seed: no `kybers/`, no `kyber-*` skills, no `kyber` preset.
+- **Missions are always Kaby's.** `cloud_computer_task` always dispatches to Kaby's server kyber, and no route copies a local team to the server.
+- **Steps.** They carry `{agent, who}`, where `who` is « Agent n », never a role name.
+
+**1. How the team reaches the computer: with the mission, every time (no background sync).**
+- When a mission names a team, the plugin packs the team folder: `kyber.yml`, plus the skills its `skills:` list names that live in the person's profile.
+  - It sends the pack as one more mission file (step 2's encrypted `mission_files`, 7 days at most), with its content hash.
+  - Portraits, `.kyber-ui.json` drafts and `.active/` are left out.
+  - A file that looks secret is refused by the step 2 filter, as today.
+- On the computer, the plugin unpacks it into `<computer DSH home>/kybers/<id>/` before the turn starts. It replaces an older copy only when the hash differs.
+  - The computer keeps that copy, so a later mission with the same hash sends only the hash.
+  - An edit made on the computer is not sent back: the person's own Kybernos is the only source.
+- **The image** gains the three `kyber-*` skills (brought into this repo first: today they live only in the owner's profile) and the `kyber` preset. This needs a new computer image, not a server change.
+
+**2. How a mission names a team.**
+- **From the chat (« Run on » a cloud computer).** When the chat has an active team, the mission carries it. The tool gains an optional `team`, which can only be one of the person's own team ids (the roster). The model never invents one.
+- **From the Agent Team page.** A « Run in the cloud » button on the team's sheet opens a short box: the mission, the files, which computer. It sends the same dispatch.
+- **From an automation: not in step 4.** Automations have no team field today (`04-agent-teams-seam-load.js:465`), and an automation published to a computer carries only its prompt. Naming the team in the prompt keeps working once the team is on the computer.
+
+**3. How the roles run there.**
+- The turn's session starts with the `kyber` preset and the team's roster. The prompt line says « you lead team X; start one teammate per role as its topology says ».
+- **Side by side.** Roles run in parallel exactly as on the Mac (teammates are separate sessions of the same turn).
+- **One place.** A team mission takes one of the computer's three places (step 3); a role is not a place.
+- **Per-role model.** Each role uses its `kyber.yml` model through the computer's Kybernos route.
+  - A role set to a provider whose key is only on the Mac (a personal key) falls back to the person's default Kybernos model.
+  - The card says which roles fell back.
+- **Billing.** Everything goes to the person's space, as any computer turn: there is no new money path. After the end, the card shows the cost per role, read from the Journal of the turn (display only).
+
+**4. Progress per role in « Cloud tasks ».**
+- On the computer, the step log names a teammate by its role. It reads `spawn_teammate`'s answer (`<team>-<role>`) and links the child session to it, so `who` becomes « Writer » instead of « Agent 2 ».
+- The runner already carries `who` (60 characters) in the step event, so this needs no server change.
+- **Opened, a team task shows one line per role:** its name, its state (working, waiting, done) and its last step in words.
+
+**5. Approvals: the same mixed rule.**
+- A teammate's call is attributed to the root turn (`turnRootOf`). So work on the computer runs at once, and what leaves it (connected apps, mail, publishing, shop, `mcp__*`) asks the person.
+- The ask names the role that wants it (« Writer wants to send a mail »).
+- The limits stay: 3 questions per turn, 5 minutes each.
+
+**Server changes:** none needed. Optional later: a role field on usage rows, for a real per-role bill.
+
+**Out of scope:** two-way team sync; the team's memory on the computer; teams of a human team space; automations bound to a team; Telegram or calls starting a team.
+
+**Tests (when built):**
+- the pack is made, refuses secrets, and is unpacked only when its hash changed;
+- the tool refuses a team the person does not have;
+- the step log maps a teammate to its role;
+- the card groups the steps by role;
+- the ask names the role;
+- live: a 3-role team on a temporary computer, then the computer is deleted.
+
+**Questions for Miled (with my recommendation):**
+1. **The team goes with each mission** (recommended: always current, nothing to keep in sync), or a copy kept on the computer and updated when the team changes?
+2. **Where to start a team in the cloud:** from the chat and from the team's sheet (recommended), automations later?
+3. **A team mission counts as one task** among the three at once (recommended), or as many tasks as it has roles?
+4. **A role whose model needs a personal key:** fall back to your default Kybernos model and say so (recommended), or refuse to send the mission?
+5. **Cost per role:** shown in the card after the end (recommended, display only), or a real per-role bill (needs a server change)?
