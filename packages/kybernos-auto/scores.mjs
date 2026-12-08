@@ -2,7 +2,7 @@
 //
 // The scores come from the snapshot the Models page keeps (`<DSH home>/kybernos-models/scores.json`, refreshed once a day by
 // kybernos-models): Artificial Analysis' ranking (its intelligence index and, per model, the evaluations of a field: Harvey
-// for legal, HealthBench for medical, Analyst Agent and τ³ Banking for finance, Terminal-Bench, SciCode and LiveCodeBench for
+// for legal, HealthBench for medical (both with AA-Omniscience accuracy), Analyst Agent and τ³ Banking for finance, Terminal-Bench, SciCode and LiveCodeBench for
 // coding, IFBench for writing), BenchLM's category indices (coding, instruction following, multilingual) and AA's text-to-image
 // arena (Elo) for pictures. Bundles cannot import each other, so this file reads the snapshot itself.
 //
@@ -23,8 +23,9 @@ export const SOURCES = {
   generic: { aa: ['@intelligenceIndex'], bl: ['@displayScore'] },
   coding: { aa: ['terminalbench-4-1', 'terminalbench-4-0', 'scicode', 'livecodebench', 'frontiercode-2-0'], bl: ['coding'] },
   finance: { aa: ['aa-analyst-agent', 'tau3-banking'], bl: [] },
-  legal: { aa: ['harvey-lab-aa'], bl: [] },
-  medical: { aa: ['healthbench', 'healthbench-professional'], bl: [] },
+  // Legal and medical answers rest on knowledge: AA-Omniscience's accuracy counts beside the field's own test (Harvey, HealthBench).
+  legal: { aa: ['harvey-lab-aa', 'omniscience-accuracy'], bl: [] },
+  medical: { aa: ['healthbench', 'healthbench-professional', 'omniscience-accuracy'], bl: [] },
   writing: { aa: ['ifbench'], bl: ['instructionFollowing', 'multilingual'] }
 }
 export const TEXT_FIELDS = Object.keys(SOURCES)
@@ -109,6 +110,29 @@ export const scoresTexte = (snap, mx, id, nom) => {
   return { scores, estimes, prixAa, tarifAa, vitesse: vitesse !== null && vitesse > 0 ? Math.round(vitesse) : null, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug }
 }
 
+/**
+ * A field score that was not measured is the general score brought onto the field's own scale. The general score (intelligence index,
+ * BenchLM's overall) sits high and close together, a field's evaluation (Harvey for legal…) much lower and spread: taken as it is, any model
+ * with no field evaluation outranked every model that has one (owner, 2026-12-09: « legal » picked GPT-6.1 Sol, never measured there, over
+ * GPT-6.2 Sol, measured). The scale is the median ratio field ÷ general of the models measured in both, among those listed; an estimate
+ * never rises above the median measured score of its field: a model proven good there ranks before one only guessed to be. Fewer than 3 measured models: the estimate is left as it was. In place.
+ */
+export const calibrer = (liste) => {
+  const vus = new Set()
+  const uniques = liste.filter((m) => { const k = m.sources === null || m.sources === undefined ? null : (m.sources.aa || '') + '|' + (m.sources.benchlm || ''); if (k === null || vus.has(k)) return false; vus.add(k); return true })
+  for (const f of TEXT_FIELDS) {
+    if (f === 'generic') continue
+    const mesures = uniques.filter((m) => m.scores && typeof m.scores[f] === 'number' && !(m.estimes && m.estimes[f]) && typeof m.scores.generic === 'number' && m.scores.generic > 0)
+    if (mesures.length < 3) continue
+    const r = mesures.map((m) => m.scores[f] / m.scores.generic).sort((a, b) => a - b)
+    const mediane = r.length % 2 === 1 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2
+    const vals = mesures.map((m) => m.scores[f]).sort((a, b) => a - b)
+    const plafond = vals.length % 2 === 1 ? vals[(vals.length - 1) / 2] : (vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2
+    for (const m of liste) if (m.estimes && m.estimes[f] === true && typeof m.scores.generic === 'number') m.scores[f] = Math.round(Math.min(plafond, m.scores.generic * mediane) * 10) / 10
+  }
+  return liste
+}
+
 /** The arena score of a picture model: Elo mapped onto 0..100 over [best − 400, best]. */
 export const scoreImage = (snap, nom, id) => {
   const arena = snap !== null && snap !== undefined && snap.image !== null && typeof snap.image === 'object' ? snap.image : {}
@@ -166,6 +190,9 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     if (coupe <= 0) continue
     const route = cle.slice(0, coupe)
     const id = cle.slice(coupe + 1)
+    // A « -batch » model is made for asynchronous batch jobs, behind a provider that keeps the data and that a workspace must accept first
+    // (403 provider_not_accepted, seen live 2026-12-09 on claude-sonnet-5.5-batch): never a chat's pick, though it is half the price.
+    if (/-batch$/i.test(id)) continue
     const k = parCle.get(cle) || {}
     const local = k.locale === true
     const s = scoresTexte(snap, mx, id, k.nom)
@@ -194,6 +221,7 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
       prix, prixEstime, tarif, vitesse: s === null ? null : s.vitesse, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
     })
   }
+  calibrer(out)
   // The picture and video models of Kybernos Cloud, while its route is allowed: priced per image and per second of video.
   const creation = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && Array.isArray(nuage.models.creation) ? nuage.models.creation : []
   const nuageAutorise = (Array.isArray(cles) ? cles : []).some((c) => c.indexOf(routeNuage + '/') === 0)
