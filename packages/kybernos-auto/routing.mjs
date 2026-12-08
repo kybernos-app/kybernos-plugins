@@ -211,7 +211,7 @@ export const decider = (sig, modeles, opts = {}) => {
 
 /** The decision as the page and the files carry it (no model object, only what is shown). */
 export const vueDecision = (sig, r) => {
-  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, auDessus: r.ok.indexOf(x) >= 0 })
+  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, tarif: x.m.tarif || null, vitesse: Number.isFinite(x.m.vitesse) ? x.m.vitesse : null, sources: x.m.sources || null, auDessus: r.ok.indexOf(x) >= 0 })
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
     bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0,

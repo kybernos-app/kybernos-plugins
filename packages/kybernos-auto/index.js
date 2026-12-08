@@ -519,6 +519,22 @@ export function noterCache (fichier, cle, entree, lus, prixEntree, maintenant = 
   for (const k of Object.keys(d).sort().slice(0, Math.max(0, Object.keys(d).length - CACHE_JOURS))) delete d[k]
   try { writeFileAtomically(fichier, JSON.stringify(d) + '\n') } catch { /* a lost counter never breaks a chat */ }
 }
+/** The size of the last requests of the chats (input, part read from the cache, output), to tell what one question costs on each model. */
+export const REQUETES_MAX = 40
+export function noterRequete (fichier, entree, lus, sortie) {
+  if (!(entree > 0)) return
+  const d = lireObjet(fichier)
+  const l = Array.isArray(d.recent) ? d.recent : []
+  l.push([Math.round(entree), Math.max(0, Math.round(lus) || 0), Math.max(0, Math.round(sortie) || 0)])
+  try { writeFileAtomically(fichier, JSON.stringify({ recent: l.slice(-REQUETES_MAX) }) + '\n') } catch { /* a lost counter never breaks a chat */ }
+}
+/** The median request: measured on this computer's chats, else a typical first message of a Kybernos chat (its context is about 60,000 tokens). */
+export function vueRequete (d) {
+  const l = d !== null && typeof d === 'object' && Array.isArray(d.recent) ? d.recent.filter((x) => Array.isArray(x) && x[0] > 0) : []
+  if (l.length === 0) return { input: 60000, cached: 0, output: 300, n: 0 }
+  const med = (k) => { const v = l.map((x) => Number(x[k]) || 0).sort((a, b) => a - b); return v[Math.floor(v.length / 2)] }
+  return { input: med(0), cached: Math.min(med(0), med(1)), output: med(2), n: l.length }
+}
 /** The « Cache first » figures: hit rate and input saving over 30 days, dollars saved this month, a daily series. */
 export function vueCache (d, maintenant = Date.now()) {
   const jours = Object.keys(d || {}).sort()
@@ -616,6 +632,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const sessionsFichier = join(home, 'kybernos', 'auto-sessions.json')
   const decisionsFichier = join(home, 'kybernos', 'routing-decisions.json')
   const cacheFichier = join(home, 'kybernos', 'routing-cache.json')
+  const requetesFichier = join(home, 'kybernos', 'routing-requests.json')
   const santeFichier = join(home, 'kybernos', 'auto-health.json')
   const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge, llm })
   const chat = createChatRouting({
@@ -629,7 +646,8 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     ecrireDecisions: (d) => writeFileAtomically(decisionsFichier, JSON.stringify(d) + '\n'),
     note: (cle, issue) => { noterIssue(santeFichier, cle, issue, { rapport: true, maintenant: horloge() }) },
     sains: (chain) => triCandidats(chain, lireSante(santeFichier), horloge(), {}).eligibles,
-    cache: (cle, entree, lus) => {
+    cache: (cle, entree, lus, sortie) => {
+      noterRequete(requetesFichier, entree, lus, sortie)
       const n = pool.nuage()
       const coupe = cle.indexOf('/')
       const p = n && n.models && n.models.prices && cle.slice(0, coupe) === 'kybernos' ? n.models.prices[cle.slice(coupe + 1)] : null
@@ -646,7 +664,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     roleDeLEquipe: lecteurEquipes(home),
     log: log || ((l) => console.log('[kybernos-auto] ' + l))
   })
-  return { chat, pool, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier } }
+  return { chat, pool, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier } }
 }
 
 /** The workers (external coding agents) as the page shows them: plan usage, next-task model, tasks this week. Read-only. */
@@ -710,8 +728,9 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
       portee: typeof pool.portee === 'function' ? pool.portee() : null,
       ollama: opts.ollamaModeles ? await opts.ollamaModeles() : await modelesOllama(),
       cache: vueCache(lireObjet(fichiers.cacheFichier), horloge()),
+      requete: vueRequete(lireObjet(fichiers.requetesFichier)),
       workers: vueWorkersRoutage(home, pool, horloge()),
-      scores: { at: snap && typeof snap.at === 'number' ? snap.at : null, aa: snap && snap.aa ? Object.keys(snap.aa).length : 0, benchlm: snap && snap.benchlm ? Object.keys(snap.benchlm).length : 0, image: snap && snap.image ? Object.keys(snap.image).length : 0 },
+      scores: { sources: snap && snap.sources && typeof snap.sources === 'object' ? snap.sources : null, at: snap && typeof snap.at === 'number' ? snap.at : null, aa: snap && snap.aa ? Object.keys(snap.aa).length : 0, benchlm: snap && snap.benchlm ? Object.keys(snap.benchlm).length : 0, image: snap && snap.image ? Object.keys(snap.image).length : 0 },
       pool: { total: cat.length, notes: cat.filter((m) => m.scores && Object.keys(m.scores).length > 0).length },
       routes: Array.from(new Set(cat.map((m) => m.route))).sort(),
       fields: FIELDS, levels: LEVELS

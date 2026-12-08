@@ -250,7 +250,7 @@ export function createChatRouting (io) {
     const regles = lireDemande(texte, { prives: reg.privateList })
     const base = { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible, prive: regles.prive }
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
-    const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, ms: null, answer: null, raw: null }
+    const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, request: null, ms: null, answer: null, raw: null }
     if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
     if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
@@ -262,6 +262,7 @@ export function createChatRouting (io) {
       const installes = typeof io.modelesOllama === 'function' ? await io.modelesOllama() : null
       const local = Array.isArray(installes) && installes.length > 0 && installes.indexOf(reg.localModel) < 0 ? installes[0] : reg.localModel
       trace.model = 'local:' + local
+      trace.request = { prompt: promptDecision(texte) }
       brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(local, promptDecision(texte), delai)
       if (brut !== null) via = 'local:' + local
     } else {
@@ -270,6 +271,8 @@ export function createChatRouting (io) {
       const dec = reg.deciderModel !== '' ? decisions.find((x) => x.cle === reg.deciderModel) : decisions[0]
       if (dec !== undefined) {
         trace.model = 'decision:' + dec.cle
+        // What the decision model is sent, shown under « Details »: the request and the questions it answers, never a model name to push.
+        trace.request = { model: dec.id, input: String(texte).slice(0, 4000), questions: questionsDecision() }
         const corps = await demanderDecision(io.demanderDecision, dec.id, texte, delai)
         trace.ms = Math.max(0, now() - t0)
         const o = corps === null ? null : lectureDecision(corps)
@@ -282,6 +285,7 @@ export function createChatRouting (io) {
       const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(tous)[0] || {}).cle || '')
       if (choix !== '') {
         trace.model = 'cloud:' + choix
+        trace.request = { prompt: promptDecision(texte) }
         brut = await demanderTexte(io.llm(), choix, promptDecision(texte), delai)
         if (brut !== null) via = 'cloud:' + choix
       }
@@ -481,7 +485,7 @@ export function createChatRouting (io) {
       if (u === null || typeof u !== 'object' || agent === null || agent === undefined) return
       const c = typeof agent.model === 'object' && agent.model !== null && typeof agent.model.current === 'function' ? agent.model.current() : null
       if (c === null || c === undefined) return
-      if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0)
+      if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0, Number(u.outputTokens) || 0)
     } catch (e) { /* never breaks the chat */ }
   }
 
