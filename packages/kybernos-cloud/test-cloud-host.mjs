@@ -769,6 +769,8 @@ try {
     '/kybernos-cloud/computer/claimed', '/kybernos-cloud/computer/route',
     // The cloud computer a chat hands its work to, read and set by the composer's menu (computer-turn.mjs).
     '/kybernos-cloud/computer/target', '/kybernos-cloud/computer/target/set',
+    // What the chosen computer asks before an action that leaves it, and the person's answer (the card above the message box).
+    '/kybernos-cloud/computer/approvals', '/kybernos-cloud/computer/approvals/decide',
     // The footer menu's catalogue; the offers, the payment page, where it stands and the card page (pay.mjs; test-billing-proxy.mjs holds their rules).
     '/kybernos-cloud/plans', '/kybernos-cloud/offers', '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/checkout/status', '/kybernos-cloud/billing/checkout/reopen', '/kybernos-cloud/billing/checkout/cancel', '/kybernos-cloud/billing/portal',
     // « My subscription » (subscription.mjs; test-subscription.mjs holds its rules).
@@ -2197,6 +2199,22 @@ try {
             const beforeSuspect = questions()
             assert.equal((await run('bash', { command: 'touch x' }, doorSuspect)).kind, 'deny', 'a suspect request gets nothing for free')
             assert.equal(questions(), beforeSuspect + 1)
+            // A mission the person's own Kybernos handed over (channel `desktop`, 2026-12-08, the owner chose « mixed »): the same rule. Its commands and files run with no question; what leaves the
+            // computer asks (and the person answers in Kybernos, from GET /v1/me/approvals).
+            const desk = await turnOf('s-desk', { channel: 'desktop' })
+            assert.equal(mod.isDesktopTurn('s-desk'), true)
+            assert.equal(mod.isAssistantTurn('s-desk'), false, 'not an outside assistant: its words are the person\'s own mission')
+            const beforeDesk = questions()
+            for (const [name, args] of [['bash', { command: 'echo "$(date)" > hello.txt; ls -la' }], ['write', { file_path: '/home/node/hello.txt', content: 'x' }], ['edit', { file_path: '/home/node/hello.txt' }]]) {
+              assert.deepEqual(await run(name, args, desk), { kind: 'allow' }, name + ' runs at once in a mission from Kybernos')
+            }
+            assert.equal(questions(), beforeDesk, 'no question for the computer\'s own commands and files')
+            for (const [name, args] of [['connections_execute', { tool: 'GMAIL_SEND_EMAIL' }], ['site_publish', { name: 'x' }], ['shop_stock', { sku: 'a' }]]) {
+              answers = []
+              const before = questions()
+              const out = await run(name, args, await turnOf('s-desk-' + name, { channel: 'desktop' }))
+              assert.deepEqual([out.kind, questions() - before], ['deny', 1], name + ' leaves the computer: a mission from Kybernos still asks')
+            }
             // Only the door: an ordinary turn (a phone message) has no such permission.
             answers = []
             const beforePhone = questions()
@@ -2731,7 +2749,7 @@ try {
       const section = promptContexts.get('kybernos:cloud-computer-target')
       assert.ok(section !== undefined && Number.isFinite(section.order) && typeof section.text === 'function', 'the prompt section is mounted with a finite order')
       assert.equal(section.text(), '', 'no choice: nothing is added to the prompt')
-      assert.deepEqual((await hit('/kybernos-cloud/computer/target', 'GET')).body, { ok: true, target: null })
+      assert.deepEqual((await hit('/kybernos-cloud/computer/target', 'GET')).body, { ok: true, target: null, paid: true }, 'a paid plan of the personal space opens the beta')
       const picked = await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home' })
       assert.deepEqual(picked.body, { ok: true, target: { computer_id: COMPUTER_ID, name: 'Home' } })
       assert.deepEqual((await hit('/kybernos-cloud/computer/target', 'GET')).body.target, { computer_id: COMPUTER_ID, name: 'Home' })
@@ -2742,8 +2760,38 @@ try {
       assert.deepEqual((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: null })).body, { ok: true, target: null })
       assert.equal(section.text(), '', 'the choice taken away: the prompt is as before')
       assert.equal(existsSync(join(targetHome, 'kybernos-cloud-computer.json')), false)
+      // The beta is for paid plans (owner, 2026-12-08): a free plan (the trial) and no plan read as not paid; the choice is refused, the tool sends nothing, taking the choice away stays open.
+      const savedPlan = spacePlanBody
+      try {
+        for (const [body, paid, why] of [
+          [{ ...savedPlan, status: 'free', plan: { key: 'free', name: 'Free', kind: 'individual' } }, false, 'the free plan (the trial included)'],
+          [{ ...savedPlan, plan: null }, false, 'no plan at all'],
+          [{ ...savedPlan, status: 'trialing' }, false, 'a paid plan still in its trial'],
+          [{ ...savedPlan, status: 'past_due' }, true, 'a paid plan whose payment failed is still paid here (the server says payment_past_due itself)'],
+        ]) {
+          spacePlanBody = body
+          mod.computerPlanPaid.forget()
+          assert.equal((await hit('/kybernos-cloud/computer/target', 'GET')).body.paid, paid, why)
+        }
+        spacePlanBody = savedPlan
+        mod.computerPlanPaid.forget()
+        assert.equal((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home' })).body.ok, true, 'chosen while the plan was paid')
+        spacePlanBody = { ...savedPlan, status: 'free', plan: { key: 'free', name: 'Free', kind: 'individual' } }
+        mod.computerPlanPaid.forget()
+        const refused = await registeredTools.get('cloud_computer_task').execute({ mission: 'list the folder' })
+        assert.equal(refused.ok, false)
+        assert.equal(refused.error, 'abonnement_requis', 'a choice left from a paid time: the tool refuses before any dispatch')
+        assert.deepEqual((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: null })).body, { ok: true, target: null }, 'going back to this machine is always open')
+        assert.deepEqual((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home' })).body, { ok: false, error: 'abonnement_requis' }, 'a free account cannot choose a computer')
+        assert.equal(existsSync(join(targetHome, 'kybernos-cloud-computer.json')), false, 'and nothing is written')
+      } finally { spacePlanBody = savedPlan; mod.computerPlanPaid.forget() }
       const noSession = await hit('/kybernos-cloud/computer/target/set', 'POST', 'https://evil.example', { computer_id: COMPUTER_ID, name: 'x' })
       assert.notEqual(noSession.body && noSession.body.ok, true, 'a foreign origin cannot choose the computer that spends the budget')
+      // The card above the message box: no computer chosen, nothing is asked of the server; a bad answer or a foreign origin is refused.
+      assert.deepEqual((await hit('/kybernos-cloud/computer/approvals', 'GET')).body, { ok: true, approvals: [] }, 'no computer chosen: nothing waits')
+      assert.deepEqual((await hit('/kybernos-cloud/computer/approvals/decide', 'POST', undefined, { id: 'x', decision: 'allowed' })).body, { ok: false, error: 'invalid_request' })
+      const foreignAnswer = await hit('/kybernos-cloud/computer/approvals/decide', 'POST', 'https://evil.example', { id: COMPUTER_ID, decision: 'allowed' })
+      assert.notEqual(foreignAnswer.body && foreignAnswer.body.ok, true, 'a foreign origin cannot let an action out of the computer')
       // The model a task runs with (the server asks for one): a fast one of the account's own list, never a premium one by default.
       const savedState = readFileSync(statePath, 'utf8')
       try {

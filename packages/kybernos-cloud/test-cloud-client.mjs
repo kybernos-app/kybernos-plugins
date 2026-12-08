@@ -333,6 +333,44 @@ sok('application connectee en Full access : la carte du moteur dans le dock du c
   assert.ok(/'data-kb': 'padlock-later', onClick: props\.onClose/.test(clientSource), '« Not now » only closes')
   sok('the padlock: drawn by a stylesheet keyed on the html attribute, taken at the capture phase, removed when somebody signs in; « Sign in » is the shell\'s door when listed, else the card')
 }
+// Where the work of a chat runs: the cloud plugin's own menu, for a DSH where the E2B plugin (and its menu) is off. Pinned at source level, in the static part so that it runs
+// without react (it sat in the rendered part, which the gate skips, until 2026-12-08).
+{
+  const i = clientSource.indexOf('const RunOn = ')
+  const comp = clientSource.slice(i, clientSource.indexOf("'kybernos-cloud: where the work runs (cloud computer)'", i))
+  assert.ok(i > 0 && comp.length > 0, 'the component exists and is mounted')
+  assert.ok(/id: 'kybernos-cloud-run-on', order: 61/.test(comp) && comp.includes("slots.inject('conversation.input.left'"), 'it sits in the composer, right after the E2B menu (order 60)')
+  assert.ok(/window\.__KB_ENV_SELECTOR__ === true \|\| list === null \|\| list\.length === 0\) return null/.test(comp), 'it draws nothing where the E2B menu is up, signed out, or with no computer: never two buttons')
+  assert.ok(!/RUNON_ALWAYS/.test(clientSource) && !/target === null\) return null/.test(comp), 'it shows as soon as the person has a cloud computer (the menu is the only place the choice is made)')
+  assert.ok(/'\/kybernos-cloud\/computers'/.test(comp) && /'\/kybernos-cloud\/computer\/target'/.test(comp), 'it reads the computers and the choice from the host')
+  assert.ok(/'\/kybernos-cloud\/computer\/target\/set', 'POST', id === '' \? \{ computer_id: null \} : \{ computer_id: id, name: row\.name \}/.test(comp), '« This machine » forgets the choice, a row stores it')
+  assert.ok(/disabled: locked \|\| key === 'off' \|\| key === 'waking'/.test(comp), 'a computer that is off or being set up cannot be chosen, nor any while the plan does not open the beta')
+  assert.ok(/const locked = paid !== true/.test(comp) && /setPaid\(g\.paid === true \? true : \(g\.paid === false \? false : null\)\)/.test(comp), 'only a plan the host says is paid opens the cloud rows; unknown is locked too')
+  assert.ok(/sub: locked \? t\('runOnPaidOnly'\)/.test(comp) && /title: opt\.locked === true \? t\('runOnPaidOnly'\)/.test(comp), 'a locked row says « Available with a subscription », under its name and as its tooltip')
+  assert.ok(/opt\.beta === true \? h\('span', \{ className: 'kbro-beta', 'data-kb': 'run-on-beta' \}, t\('runOnBeta'\)\)/.test(comp) && /beta: true, locked \}/.test(comp), 'every cloud row carries the Beta badge, « This machine » none')
+  assert.ok(/paid !== false && list\.some\(\(c\) => c\.id === target\.id\) === true\)\) return/.test(comp), 'a computer that left the list, or a plan that no longer opens the beta, clears the choice')
+  assert.ok(/set\.error === 'abonnement_requis'\) setPaid\(false\)/.test(comp), 'a choice the host refuses for the plan locks the rows at once')
+  assert.ok(/addEventListener\('kybernos-env-selector'/.test(comp), 'it hears the E2B menu come and go')
+  assert.ok(/try \{ return h\(RunOn, null\) \} catch \(e\) \{ return null \}/.test(clientSource), 'a failure of the component leaves the composer as DSH draws it')
+  assert.ok(/\.kbro-beta\{/.test(clientSource), 'the badge has its style')
+  for (const k of ['runOnTitle', 'runOnHere', 'runOnHereSub', 'runOnAwake', 'runOnAsleep', 'runOnWinding', 'runOnWaking', 'runOnOff', 'runOnPaidOnly', 'runOnBeta']) assert.equal((clientSource.match(new RegExp('\\n        ' + k + ': ', 'g')) || []).length, 2, k + ' exists in English and in French')
+  assert.ok(clientSource.includes("runOnPaidOnly: 'Disponible avec un abonnement'") && clientSource.includes("runOnPaidOnly: 'Available with a subscription'"), 'the owner\'s words, in both languages')
+  sok('where the work runs: a menu of the cloud plugin, silent while the E2B menu is up, one row per computer with a Beta badge, greyed unless the plan is paid, fr/en')
+}
+// What the chosen cloud computer asks before an action that leaves it: a card above the message box, read from the host, answered there (2026-12-08).
+{
+  const i = clientSource.indexOf('const KbComputerAsk = ')
+  const comp = clientSource.slice(i, clientSource.indexOf("'kybernos-cloud: what the cloud computer asks, above the message box'", i))
+  assert.ok(i > 0 && comp.length > 0, 'the card exists and is mounted')
+  assert.ok(/id: 'kybernos-cloud-computer-ask', order: 16/.test(comp) && comp.includes("slots.inject('conversation.input.dock'"), 'it sits above the message box')
+  assert.ok(comp.includes("fetch('/kybernos-cloud/computer/approvals', { cache: 'no-store'") && /setInterval\(read, 10000\)/.test(comp), 'it reads the host every 10 s')
+  assert.ok(/'\/kybernos-cloud\/computer\/approvals\/decide', \{ method: 'POST'/.test(comp) && /JSON\.stringify\(\{ id, decision \}\)/.test(comp), 'the answer goes to the host')
+  for (const d of ['allowed', 'allowed_turn', 'denied']) assert.ok(comp.includes("answer(a.id, '" + d + "')"), d + ' is a button')
+  assert.ok(/if \(items\.length === 0\) return null/.test(comp), 'nothing waits, nothing is drawn')
+  assert.ok(!/dangerouslySetInnerHTML/.test(comp), 'the summary the computer wrote is shown as text')
+  for (const k of ['caTitle', 'caShell', 'caWrite', 'caEdit', 'caConnector', 'caOther', 'caWhat', 'caAllow', 'caAllowTurn', 'caDeny', 'caAllowed', 'caDenied', 'caLate', 'caFailed', 'caRegion']) assert.equal((clientSource.match(new RegExp('\\n        ' + k + ': ', 'g')) || []).length, 2, k + ' exists in English and in French')
+  sok('what the cloud computer asks: a card above the message box with Allow, Allow for the mission and Deny, fr/en')
+}
 console.log('  ' + staticPass + ' verifications statiques OK')
 
 let React = null
@@ -1136,23 +1174,6 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
   ok('the account card tells the member\'s extra budget (figure, « none » for the default 0, per-pot hint) and draws nothing where the plan carries none')
 }
 
-// Where the work of a chat runs: the cloud plugin's own menu, for a DSH where the E2B plugin (and its menu) is off. Pinned at source level (the rendered part needs react).
-{
-  const i = source.indexOf('const RunOn = ')
-  const comp = source.slice(i, source.indexOf("'kybernos-cloud: where the work runs (cloud computer)'", i))
-  assert.ok(i > 0 && comp.length > 0, 'the component exists and is mounted')
-  assert.ok(/id: 'kybernos-cloud-run-on', order: 61/.test(comp) && comp.includes("slots.inject('conversation.input.left'"), 'it sits in the composer, right after the E2B menu (order 60)')
-  assert.ok(/window\.__KB_ENV_SELECTOR__ === true \|\| list === null \|\| list\.length === 0\) return null/.test(comp), 'it draws nothing where the E2B menu is up, signed out, or with no computer: never two buttons')
-  assert.ok(/const RUNON_ALWAYS = false/.test(source) && /RUNON_ALWAYS !== true && target === null\) return null/.test(comp), 'it is off the composer unless a cloud computer is the target (then it lets the person go back to this one)')
-  assert.ok(/'\/kybernos-cloud\/computers'/.test(comp) && /'\/kybernos-cloud\/computer\/target'/.test(comp), 'it reads the computers and the choice from the host')
-  assert.ok(/'\/kybernos-cloud\/computer\/target\/set', 'POST', id === '' \? \{ computer_id: null \} : \{ computer_id: id, name: row\.name \}/.test(comp), '« This machine » forgets the choice, a row stores it')
-  assert.ok(/disabled: key === 'off' \|\| key === 'waking'/.test(comp), 'a computer that is off or being set up cannot be chosen')
-  assert.ok(/list\.some\(\(c\) => c\.id === target\.id\) === true\) return/.test(comp), 'a computer that left the list clears the choice')
-  assert.ok(/addEventListener\('kybernos-env-selector'/.test(comp), 'it hears the E2B menu come and go')
-  assert.ok(/try \{ return h\(RunOn, null\) \} catch \(e\) \{ return null \}/.test(source), 'a failure of the component leaves the composer as DSH draws it')
-  for (const k of ['runOnTitle', 'runOnHere', 'runOnHereSub', 'runOnAwake', 'runOnAsleep', 'runOnWinding', 'runOnWaking', 'runOnOff']) assert.equal((source.match(new RegExp('\\n        ' + k + ': ', 'g')) || []).length, 2, k + ' exists in English and in French')
-  ok('where the work runs: a menu of the cloud plugin, silent while the E2B menu is up, one row per computer, fr/en')
-}
 
 // AC-09 / AC-02 wiring that needs a click to see: the dialog has its heading and what a team is, the plan slot offers « Choose a plan » on the plan page.
 {
