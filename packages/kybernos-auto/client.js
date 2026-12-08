@@ -139,9 +139,10 @@ window.__ModuleLoader__.load({
       for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'keydown']) el.addEventListener(ev, (e) => e.stopPropagation())
       el.addEventListener('click', (e) => {
         e.stopPropagation()
+        // « Auto » is picked like any model (owner, 2026-12-08: no switch): a click on the row turns it on for this chat; picking another model turns it off.
         const b = e.target.closest ? e.target.closest('[data-kb="auto-chip-toggle"]') : null
-        if (b === null || b.disabled === true || etatPanneau === null) return
-        ecrireSessionAuto(!autoIci(etatPanneau)).then(() => lireRoutageSession(sessionIdCourante())).then((j) => {
+        if (b === null || b.getAttribute('aria-disabled') === 'true' || etatPanneau === null || autoIci(etatPanneau)) return
+        ecrireSessionAuto(true).then(() => lireRoutageSession(sessionIdCourante())).then((j) => {
           if (j && j.ok === true) { etatPanneau = j; rendrePanneau() }
         })
       })
@@ -152,31 +153,33 @@ window.__ModuleLoader__.load({
     let refs = null
     const construireRangee = () => {
       panneau.textContent = ''
-      const ligne = document.createElement('div')
-      ligne.className = 'kaa-pop-row'
+      // The row itself is the choice, like a model of the list: « Auto », what Kaby did in this chat, a check mark when it is the one in use.
+      const ligne = document.createElement('button')
+      ligne.type = 'button'
+      ligne.className = 'kaa-pop-row kaa-pop-pick'
+      ligne.setAttribute('data-kb', 'auto-chip-toggle')
+      ligne.setAttribute('role', 'menuitemradio')
       const txt = document.createElement('div')
       const t = document.createElement('b')
-      t.textContent = 'Auto Mode'
+      t.textContent = 'Auto'
       const sous = document.createElement('small')
       sous.setAttribute('data-kb', 'auto-mode-line')
       txt.append(t, sous)
-      const sw = document.createElement('button')
-      sw.type = 'button'
-      sw.setAttribute('data-kb', 'auto-chip-toggle')
-      sw.setAttribute('role', 'switch')
-      sw.setAttribute('aria-label', 'Auto Mode')
-      sw.append(document.createElement('span'))
-      // The button must not take the focus on a mouse press: the focus stays in the menu.
-      sw.addEventListener('mousedown', (e) => e.preventDefault())
-      ligne.append(txt, sw)
+      const coche = document.createElement('span')
+      coche.className = 'kaa-pop-check'
+      coche.setAttribute('aria-hidden', 'true')
+      coche.textContent = '✓'
+      // The row must not take the focus on a mouse press: the focus stays in the menu.
+      ligne.addEventListener('mousedown', (e) => e.preventDefault())
+      ligne.append(txt, coche)
       panneau.append(ligne)
-      refs = { sous, sw }
+      refs = { sous, sw: ligne, coche }
     }
 
     /** One line on what Auto Mode does in this chat. */
     const ligneAuto = (etat) => {
       if (etat.auto !== true) return kt('Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)')
-      if (etat.off === true) return kt('Éteint pour ce chat : il garde le modèle choisi', 'Off for this chat: it keeps the model you picked')
+      if (etat.off === true) return kt('Kaby choisit le modèle pour toi', 'Kaby picks the model for you')
       const d = etat.decision
       if (d && d.notice && d.notice.to) return nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ') + nomCourt(d.notice.to)
       if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick)
@@ -190,8 +193,9 @@ window.__ModuleLoader__.load({
       const on = autoIci(etatPanneau)
       refs.sous.textContent = ligneAuto(etatPanneau)
       refs.sw.setAttribute('aria-checked', String(on))
-      refs.sw.disabled = etatPanneau.auto !== true
-      refs.sw.className = 'kaa-switch-btn' + (on ? ' on' : '')
+      refs.sw.setAttribute('aria-disabled', String(etatPanneau.auto !== true))
+      refs.sw.className = 'kaa-pop-row kaa-pop-pick' + (on ? ' on' : '')
+      refs.coche.style.visibility = on ? 'visible' : 'hidden'
       appliquerChipAuto(on)
       const menu = menuOuvert()
       if (menu !== null) decaler(menu)
@@ -285,7 +289,7 @@ window.__ModuleLoader__.load({
       if (code === 'failover') return kt('Le repli du chat attend « activé » ou « désactivé ».', 'Chat fallback expects on or off.')
       if (code === 'classifieur') return kt('Le classifieur attend un nom de modèle de 200 caractères au plus.', 'The classifier expects a model name of 200 characters at most.')
       if (code === 'settings-illisible') return kt('Rien n’a été enregistré : settings.json est illisible ou n’est pas un objet JSON valide. Répare-le ou supprime-le (une copie du fichier abîmé est gardée à côté quand c’est possible), puis enregistre à nouveau.', 'Nothing was saved: settings.json cannot be read or is not a valid JSON object. Fix or remove it (a copy of the damaged file is kept next to it when possible), then save again.')
-      if (['decider', 'decider-model', 'local-model', 'bias', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
+      if (['decider', 'decider-model', 'local-model', 'bias', 'triangle', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
       if (code === 'texte') return kt('Tape une demande d’abord.', 'Type a request first.')
       if (code === 'ecriture') return kt('Réglage non enregistré : ', 'Setting not saved: ') + (typeof j.erreur === 'string' ? j.erreur : '')
       if (code === 'llm-indisponible') return kt('Le service de modèles de Kybernos n’est pas disponible : rien à vérifier pour l’instant.', 'Kybernos’s model service is not available: nothing can be checked right now.')
@@ -538,13 +542,6 @@ window.__ModuleLoader__.load({
       'Relis ce contrat de bail commercial, clauses à risque',
       'Vérifie cette carte d’identité'
     ]
-    const PENTE = [
-      ['Bien moins cher : la barre baisse, plus de modèles passent', 'Much cheaper: a lower bar, more models qualify'],
-      ['Moins cher', 'Cheaper'],
-      ['Équilibré : assez bon pour la demande, puis le moins cher', 'Balanced: good enough for the request, then the cheapest'],
-      ['Meilleur', 'Better'],
-      ['Bien meilleur : seuls les meilleurs scores passent', 'Much better: only the top scores qualify']
-    ]
     const prixTxt = (x) => {
       if (x.prix === null || x.prix === undefined) return '—'
       if (x.unite === 'image') return '$' + x.prix.toFixed(x.prix < 0.01 ? 3 : 2) + kt(' / image', ' an image')
@@ -560,6 +557,8 @@ window.__ModuleLoader__.load({
       if (r === 'aucun') return kt('Aucun modèle noté pour ce domaine : le modèle du chat reste.', 'No scored model for this field: the chat keeps its model.')
       if (r === 'epingle') return kt('Modèle épinglé pour ce domaine et ce niveau.', 'Pinned model for this field and level.')
       if (r === 'prive') return kt('Données privées : seulement cet ordinateur ou un fournisseur ZDR.', 'Private data: only this computer or a ZDR provider.')
+      if (d.vite >= 0.5) return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le plus rapide.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the fastest.')
+      if (d.vite > 0) return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby pèse le prix et la vitesse.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby weighs price and speed.')
       return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le moins cher.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the cheapest.')
     }
     const viaTxt = (via) => {
@@ -583,6 +582,8 @@ window.__ModuleLoader__.load({
 
     /** The score × price map of the request (B of the mock-up): green zone above the bar, the pick in red, fallbacks numbered. */
     const Carte = ({ d }) => {
+      // A dot is pointed at or clicked: its card shows under the chart (owner, 2026-12-08: « the chart is a picture, nothing to select »).
+      const [vu, setVu] = React.useState(null)
       const W = 440, H = 300, L = 40, B = 34
       const media = d.field === 'image' || d.field === 'video'
       const lo = media ? 0.002 : 0.1, hi = media ? 1 : 40
@@ -598,18 +599,102 @@ window.__ModuleLoader__.load({
         h('text', { key: 'x1', className: 'kar-ts', x: W - 20, y: H - 10, textAnchor: 'end' }, (media ? '$1' : '$40 / M') + kt(' · prix →', ' · price →')),
         h('text', { key: 'y', className: 'kar-ts', x: 8, y: 20 }, '↑ ' + champTxt(d.field))
       ]
-      d.list.forEach((x, i) => {
+      // Drawn from the back to the front (owner, 2026-12-08: the pick was hidden under the crowd): the other models small and faint, then
+      // the fallbacks numbered, then the pick on top. Only the pick is named, inside the frame, on a backing so no dot crosses its words.
+      const rang = (x) => (x.cle === d.pick ? 2 : (d.chain.indexOf(x.cle) > 0 ? 1 : 0))
+      const ordre = d.list.map((x, i) => ({ x, i })).sort((a, b) => rang(a.x) - rang(b.x))
+      let etiquette = null
+      ordre.forEach(({ x, i }) => {
         const me = x.cle === d.pick
         const ci = d.chain.indexOf(x.cle)
         const cx = X(x.prix), cy = Y(x.score)
-        const droite = cx > W - 170
-        kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : '') + (x.auDessus ? '' : ' below') },
+        const sel = vu === x.cle
+        kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') + (sel ? ' sel' : ''), tabIndex: 0, role: 'button', 'aria-label': x.nom + ' · ' + Math.round(x.score) + ' · ' + prixTxt(x), onMouseEnter: () => setVu(x.cle), onFocus: () => setVu(x.cle), onClick: () => setVu(x.cle) },
           h('title', null, x.nom + ' · ' + x.score + ' · ' + prixTxt(x)),
-          h('circle', { cx, cy, r: me ? 11 : (ci > 0 ? 8 : 6) }),
-          me || i === 0 ? h('text', { className: 'kar-ts', x: droite ? cx - 14 : cx + 14, y: cy - 12, textAnchor: droite ? 'end' : 'start' }, x.nom + (me ? kt(' · choisi', ' · picked') : kt(' · meilleur score', ' · best score'))) : null))
+          // A wider invisible target: the small dots are hard to point at.
+          h('circle', { className: 'kar-hit', cx, cy, r: 9 }),
+          h('circle', { cx, cy, r: me ? 10 : (ci > 0 ? 8 : (sel ? 6 : 3.5)) })))
         if (ci > 0) kids.push(h('text', { key: 'n' + i, className: 'kar-dn', x: cx, y: cy + 3.5, textAnchor: 'middle' }, String(ci + 1)))
+        if (me) {
+          const mot = '1 · ' + x.nom
+          const larg = Math.min(W - L - 24, 12 + mot.length * 6.4)
+          const ex = Math.max(L + 2, Math.min(W - 22 - larg, cx - larg / 2))
+          const ey = cy - 34 < 16 ? cy + 16 : cy - 34
+          etiquette = h('g', { key: 'lab', className: 'kar-lab' }, h('rect', { x: ex, y: ey, width: larg, height: 20, rx: 6 }), h('text', { className: 'kar-ts', x: ex + larg / 2, y: ey + 14, textAnchor: 'middle' }, mot))
+        }
       })
-      return h('svg', { className: 'kar-map', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': kt('Scores et prix des modèles', 'Model scores and prices') }, kids)
+      if (etiquette !== null) kids.push(etiquette)
+      const cle = vu !== null ? vu : d.pick
+      const x = d.list.find((m) => m.cle === cle) || null
+      const ci = x === null ? -1 : d.chain.indexOf(x.cle)
+      return h('div', { className: 'kar-mapw' },
+        h('svg', { className: 'kar-map', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': kt('Scores et prix des modèles', 'Model scores and prices'), onMouseLeave: () => setVu(null) }, kids),
+        x === null ? null : h('div', { className: 'kar-mapd', 'data-kb': 'routing-map-detail', 'aria-live': 'polite' },
+          pastille(x, 22),
+          h('span', { className: 'kar-mapd-n' }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : ''))),
+          h('span', null, kt('Score ', 'Score ') + Math.round(x.score)),
+          h('span', null, prixTxt(x)),
+          h('span', { className: 'kar-mapd-s' }, x.cle === d.pick ? kt('Choisi', 'Picked') : (ci > 0 ? kt('Essai n° ', 'Try no. ') + (ci + 1) : (x.auDessus ? kt('Au-dessus de la barre', 'Above the bar') : kt('Sous la barre', 'Below the bar'))))))
+    }
+
+    /** The routing triangle (owner, 2026-12-08): one cursor between Better, Cheaper and Faster. Its weights are whole percents adding up
+     *  to 100; it is saved when the cursor is let go. Keyboard: the arrows move it by 5 points. */
+    const Triangle = ({ valeur, onChange }) => {
+      const W = 220, H = 196, P = 18
+      const A = [W / 2, P], B = [P, H - P], C = [W - P, H - P] // Better (top), Cheaper (left), Faster (right)
+      const [t, setT] = React.useState(valeur)
+      const refSvg = React.useRef(null)
+      const tire = React.useRef(false)
+      React.useEffect(() => { if (!tire.current) setT(valeur) }, [valeur[0], valeur[1], valeur[2]])
+      const pt = (w) => [(w[0] * A[0] + w[1] * B[0] + w[2] * C[0]) / 100, (w[0] * A[1] + w[1] * B[1] + w[2] * C[1]) / 100]
+      const versPoids = (x, y) => {
+        const d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1])
+        let a = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / d
+        let b = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / d
+        let c = 1 - a - b
+        a = Math.max(0, a); b = Math.max(0, b); c = Math.max(0, c)
+        const s = a + b + c || 1
+        const w = [Math.round(a / s * 100), Math.round(b / s * 100)]
+        return [w[0], w[1], 100 - w[0] - w[1]]
+      }
+      const depuis = (e) => {
+        const r = refSvg.current.getBoundingClientRect()
+        return versPoids((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H)
+      }
+      const fin = (w) => { tire.current = false; onChange(w) }
+      const clavier = (e) => {
+        const pas = { ArrowUp: [5, -2.5, -2.5], ArrowDown: [-5, 2.5, 2.5], ArrowLeft: [-2.5, 5, -2.5], ArrowRight: [-2.5, -2.5, 5] }[e.key]
+        if (pas === undefined) return
+        e.preventDefault()
+        const [x, y] = pt(t.map((v, i) => v + pas[i]))
+        const w = versPoids(x, y)
+        setT(w); onChange(w)
+      }
+      const [cx, cy] = pt(t)
+      const coin = (p, txt, ancre, dy) => h('text', { className: 'kar-tri-l', x: p[0], y: p[1] + dy, textAnchor: ancre }, txt)
+      return h('div', { className: 'kar-tri', 'data-kb': 'routing-triangle' },
+        h('svg', { ref: refSvg, viewBox: '0 0 ' + W + ' ' + (H + 18), role: 'slider', tabIndex: 0, 'aria-label': kt('Meilleur, moins cher ou plus rapide', 'Better, cheaper or faster'), 'aria-valuetext': kt('Meilleur ', 'Better ') + t[0] + ' %, ' + kt('moins cher ', 'cheaper ') + t[1] + ' %, ' + kt('plus rapide ', 'faster ') + t[2] + ' %',
+          onPointerDown: (e) => { tire.current = true; e.currentTarget.setPointerCapture(e.pointerId); setT(depuis(e)) },
+          onPointerMove: (e) => { if (tire.current) setT(depuis(e)) },
+          onPointerUp: (e) => { if (tire.current) fin(depuis(e)) },
+          onKeyDown: clavier },
+          h('polygon', { className: 'kar-tri-z', points: [A, B, C].map((p) => p.join(',')).join(' ') }),
+          h('line', { className: 'kar-tri-g', x1: cx, y1: cy, x2: A[0], y2: A[1] }),
+          h('line', { className: 'kar-tri-g', x1: cx, y1: cy, x2: B[0], y2: B[1] }),
+          h('line', { className: 'kar-tri-g', x1: cx, y1: cy, x2: C[0], y2: C[1] }),
+          h('circle', { className: 'kar-tri-c', cx, cy, r: 9 }),
+          coin(A, kt('Meilleur', 'Better'), 'middle', -4),
+          coin(B, kt('Moins cher', 'Cheaper'), 'start', 16),
+          coin(C, kt('Plus rapide', 'Faster'), 'end', 16)),
+        h('div', { className: 'kar-tri-v' }, [[kt('Meilleur', 'Better'), t[0]], [kt('Moins cher', 'Cheaper'), t[1]], [kt('Plus rapide', 'Faster'), t[2]]].map(([l, v]) => h('span', { key: l }, l, h('b', null, v + ' %')))))
+    }
+    /** One line on where the cursor stands. */
+    const triTxt = (t) => {
+      const [b, c, f] = t
+      if (Math.max(b, c, f) - Math.min(b, c, f) <= 20) return kt('Équilibré entre qualité, prix et vitesse.', 'Balanced between quality, price and speed.')
+      if (f >= b && f >= c) return kt('Surtout rapide : parmi les modèles assez bons, le plus rapide.', 'Mostly fast: among the good enough models, the fastest.')
+      if (b >= c) return kt('Surtout la qualité : seuls les meilleurs scores passent.', 'Mostly quality: only the top scores qualify.')
+      return kt('Surtout le prix : assez bon pour la demande, puis le moins cher.', 'Mostly price: good enough for the request, then the cheapest.')
     }
 
     const KbRoutingPage = () => {
@@ -752,8 +837,8 @@ window.__ModuleLoader__.load({
             }, null, 2))) : null,
           h('div', { className: 'kar-h kar-h2' }, h('span', null, '2'), kt('Scores ', '') + champTxt(d.field) + kt(' × prix', ' scores × price')),
           d.list.length > 0 ? h(Carte, { d }) : h('p', { className: 'kar-note' }, raisonTxt(d))),
-        d.list.length === 0 ? null : h('div', { className: 'kar-col kar-cb' },
-          d.list.length > 0 ? h('div', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
+        d.list.length === 0 ? null : h('details', { className: 'kar-col kar-cb kar-rkd' },
+          d.list.length > 0 ? h('summary', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
           h('div', { className: 'kar-rks', 'data-kb': 'routing-ranking' }, d.list.slice(0, 14).map((x) => {
             const ci = d.chain.indexOf(x.cle)
             return h('div', { key: x.cle, className: 'kar-rk' + (x.cle === d.pick ? ' me' : '') + (x.auDessus ? '' : ' below') },
@@ -787,29 +872,37 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kar-left', 'data-kb': 'routing-settings' },
             // The old Auto mode's typed list limits the models AI Routing picks from: said here, with the way out in one click.
             info.portee && info.portee.scope !== 'all' ? h('div', { className: 'kaa-cache kar-scope', 'data-kb': 'routing-scope', role: 'note' },
-              h('span', null, info.portee.scope === 'custom'
+              h('span', null, info.portee.scope === 'custom' && info.portee.reachable === 0
+                ? kt('Les ' + info.portee.count + ' modèles de ta liste ne répondent plus : le routage choisit parmi tous tes modèles connectés.', 'The ' + info.portee.count + ' models of your list no longer answer: AI Routing picks among all your connected models.')
+                : info.portee.scope === 'custom'
                 ? kt('Le routage ne choisit que parmi les ' + info.portee.count + ' modèles de ta liste (Réglages avancés › Modèles).', 'AI Routing only picks among the ' + info.portee.count + ' models of your list (Advanced settings › Models).')
                 : kt('Le routage ne choisit que parmi les modèles gratuits.', 'AI Routing only picks among the free models.')),
               h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-scope-all', onClick: () => fetch('/kybernos-auto/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ autoScope: 'all' }) }).then((r) => r.json()).then((j) => { if (j && j.ok !== false) lire(); else setMsg(refusTxt(j)) }).catch((e) => setMsg(String(e && e.message ? e.message : e))) },
                 kt('Utiliser tous les modèles connectés', 'Use all connected models'))) : null,
-            ligne('Auto Mode', kt('Première ligne de la liste des modèles du composer, et le choix par défaut. Choisis un autre modèle et ce chat le garde : Auto Mode s’éteint pour ce chat seulement.', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.'),
-              interrupteur(reg.auto === true, 'routingAuto', 'Auto Mode')),
+            // No « Auto Mode » switch here (owner, 2026-12-08): Auto is always there, picked in the composer like any model.
             ligne(kt('Modèle de décision', 'Decision model'), decLigne,
               h('label', { className: 'kar-sel' },
                 h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, disabled: localForce && reg.decider !== 'local', onChange: (e) => choisirDec(e.target.value) },
                   decisions.length > 0 ? h('optgroup', { label: kt('Kybernos Cloud · modèles de décision', 'Kybernos Cloud · decision models') },
                     decisions.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))) : null,
-                  h('optgroup', { label: decisions.length > 0 ? kt('Kybernos Cloud · modèles de langage', 'Kybernos Cloud · language models') : kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
-                    decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))),
+                  // Only the decision models of the server (owner, 2026-12-08): a language model is offered here only by a server that has none,
+                  // or when it is the one already chosen (kept visible so the menu does not lie about what reads).
+                  decisions.length === 0
+                    ? h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
+                      decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom)))
+                    : (decCourant !== undefined && decDecision === undefined ? h('optgroup', { label: kt('Choix actuel · modèle de langage', 'Current choice · language model') }, h('option', { value: 'cloud:' + decCourant.cle }, decCourant.nom)) : null),
                   h('optgroup', { label: kt('Sur cet ordinateur (Ollama)', 'On this computer (Ollama)') },
                     locaux.length === 0
                       ? h('option', { value: 'local:' + reg.localModel, disabled: true }, kt('aucun : Ollama n’a pas de modèle', 'none: Ollama has no model'))
                       : locaux.map((n) => h('option', { key: n, value: 'local:' + n }, n))),
                   h('optgroup', { label: kt('Sans modèle', 'No model') }, h('option', { value: 'rules' }, kt('Règles simples', 'Simple rules'))))), null, true),
-            ligne(kt('Kaby penche vers', 'Kaby leans to'), kt(PENTE[reg.biais + 2][0], PENTE[reg.biais + 2][1]),
-              h('div', { className: 'kar-bias' }, h('small', null, kt('Moins cher', 'Cheaper')),
-                h('input', { type: 'range', min: -2, max: 2, step: 1, value: reg.biais, 'data-kb': 'routing-bias', 'aria-label': kt('Moins cher ou meilleur', 'Cheaper or better'), onChange: (e) => { const v = Number(e.target.value); setInfo({ ...info, reglages: { ...reg, biais: v } }); ecrire({ routingBias: v }) } }),
-                h('small', null, kt('Meilleur', 'Better'))), null, true),
+            // One cursor between Better, Cheaper and Faster (owner, 2026-12-08), in place of the Cheaper–Better slider. A profile that only
+            // has the old slider starts from its position, with no speed.
+            (() => {
+              const tri = Array.isArray(reg.triangle) ? reg.triangle : (() => { const bb = Math.max(0, Math.min(100, 50 + reg.biais * 25)); return [bb, 100 - bb, 0] })()
+              return ligne(kt('Kaby penche vers', 'Kaby leans to'), triTxt(tri),
+                h(Triangle, { valeur: tri, onChange: (w) => { setInfo({ ...info, reglages: { ...reg, triangle: w } }); ecrire({ routingTriangle: w }) } }), null, true)
+            })(),
             ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, ou cet ordinateur seulement.', 'Best answer, free models first, or this computer only.'),
               h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')]].map(([k, l]) =>
                 h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
@@ -963,6 +1056,10 @@ window.__ModuleLoader__.load({
       '.kaa-pop-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 12px;border-radius:10px;font-size:13px}',
       '.kaa-pop-row b{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13.5px;color:var(--dsw-alias-label-primary)}',
       '.kaa-pop-row small{display:block;color:var(--dsw-alias-label-tertiary);font-size:12px;margin-top:2px}',
+      '.kaa-pop-pick{width:100%;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit;color:inherit}',
+      '.kaa-pop-pick:hover,.kaa-pop-pick:focus-visible{background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}',
+      '.kaa-pop-pick[aria-disabled="true"]{cursor:default;opacity:.6}',
+      '.kaa-pop-check{flex:none;font-size:14px;color:var(--dsw-alias-label-primary)}',
       '.kaa-switch-btn{width:34px;height:20px;border:0;border-radius:999px;cursor:pointer;position:relative;flex:none;background:var(--dsw-alias-border-l3)}',
       '.kaa-switch-btn::before{content:"";position:absolute;inset:-2px 0}',
       '.kaa-switch-btn:disabled{cursor:default;opacity:.7}',
@@ -1045,7 +1142,15 @@ window.__ModuleLoader__.load({
       '.kar-left .kaa-ligne-txt span{font-size:12px}',
       '.kar-l2{flex-direction:column;align-items:stretch}',
       '.kar-l2 .kar-sel{width:100%;min-width:0;box-sizing:border-box}',
-      '.kar-l2 .kaa-seg-btn{white-space:nowrap}',
+      '.kar-l2 .kaa-seg-btn{white-space:nowrap;padding:0 10px;flex:0 0 auto}',
+      '.kar-tri{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:260px;margin:4px auto 0;user-select:none;-webkit-user-select:none}',
+      '.kar-tri svg{width:100%;height:auto;touch-action:none;cursor:pointer;overflow:visible}',
+      '.kar-tri svg:focus{outline:none}.kar-tri svg:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:4px;border-radius:8px}',
+      '.kar-tri-z{fill:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);stroke:var(--dsw-alias-border-l3);stroke-width:1.5;stroke-linejoin:round}',
+      '.kar-tri-g{stroke:var(--dsw-alias-border-l3);stroke-dasharray:3 3}',
+      '.kar-tri-c{fill:var(--dsw-alias-label-primary);stroke:var(--dsw-alias-bg-layer-1);stroke-width:3}',
+      '.kar-tri-l{font-size:11.5px;fill:var(--dsw-alias-label-secondary)}',
+      '.kar-tri-v{display:flex;gap:12px;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}.kar-tri-v b{margin-left:4px;color:var(--dsw-alias-label-primary);font-weight:600}',
       '.kar-l2 .kar-bias input{flex:1;width:auto;min-width:0}',
       '.kar-l2 .kaa-seg{align-self:flex-start;max-width:100%}',
       '.kar-left .kar-src{margin-top:12px}',
@@ -1096,6 +1201,15 @@ window.__ModuleLoader__.load({
       '.kar-dot.fb circle{fill:var(--dsw-alias-state-warn-primary)}',
       '.kar-dot.me circle{fill:var(--dsw-alias-state-error-primary);stroke:color-mix(in srgb,var(--dsw-alias-state-error-primary) 30%,transparent);stroke-width:8}',
       '.kar-dot.me text{font-weight:600}',
+      '.kar-dot.bg circle{opacity:.45;stroke-width:0}',
+      '.kar-dot{cursor:pointer;outline:none}.kar-dot .kar-hit{fill:transparent;stroke:none}',
+      '.kar-dot.sel circle:not(.kar-hit){opacity:1;stroke:var(--dsw-alias-label-primary);stroke-width:2}',
+      '.kar-mapd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
+      '.kar-mapd-n{display:flex;flex-direction:column;font-weight:600;color:var(--dsw-alias-label-primary);flex:1;min-width:120px}.kar-mapd-n small{font-weight:400;color:var(--dsw-alias-label-tertiary)}',
+      '.kar-mapd-s{font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.kar-lab rect{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-state-error-primary);stroke-width:1}',
+      '.kar-lab text{font-weight:600;fill:var(--dsw-alias-label-primary)}',
+      '.kar-rkd>summary{cursor:pointer;list-style:revert}',
       '.kar-dn{font-size:10px;font-weight:700;fill:var(--dsw-alias-label-primary-foreground);pointer-events:none}',
       '.kar-rkh{font-size:12px;color:var(--dsw-alias-label-tertiary);margin:6px 0}',
       '.kar-rks{display:flex;flex-direction:column;gap:5px}',

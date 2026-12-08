@@ -99,7 +99,9 @@ export const scoresTexte = (snap, mx, id, nom) => {
   if (scores.generic === undefined) return null
   for (const f of TEXT_FIELDS) if (scores[f] === undefined) { scores[f] = scores.generic; estimes[f] = true }
   const prixAa = a === null ? null : (num(a.price1mInputTokens) !== null && num(a.price1mOutputTokens) !== null ? (3 * a.price1mInputTokens + a.price1mOutputTokens) / 4 : null)
-  return { scores, estimes, prixAa, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug }
+  // How fast it writes (Artificial Analysis: median tokens per second), for the « Faster » corner of the routing triangle; null when not measured.
+  const vitesse = a === null ? null : num(a.medianOutputTokensPerSecond)
+  return { scores, estimes, prixAa, vitesse: vitesse !== null && vitesse > 0 ? Math.round(vitesse) : null, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug }
 }
 
 /** The arena score of a picture model: Elo mapped onto 0..100 over [best − 400, best]. */
@@ -166,7 +168,7 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     else if (s !== null && s.prixAa !== null) { prix = Math.round(s.prixAa * 1000) / 1000; prixEstime = true }
     out.push({
       cle, route, id, nom: id, fournisseur: route, local, abonnement, zdr: zdr.indexOf(route) >= 0, media: null, unite: 'M',
-      prix, prixEstime, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
+      prix, prixEstime, vitesse: s === null ? null : s.vitesse, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
     })
   }
   // The picture and video models of Kybernos Cloud, while its route is allowed: priced per image and per second of video.

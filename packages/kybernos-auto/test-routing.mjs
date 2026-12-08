@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
+import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
@@ -321,7 +321,7 @@ console.log('a typed list of the old Auto mode')
   const tout = await pool.lireTout()
   check('the routing picks among the typed list only', liste.length === 1 && liste[0].cle === 'mistral/large', liste.map((m) => m.cle))
   check('but the decision models come from every connected model', tout.length === connus.length && tout.some((m) => m.cle === 'kybernos/haiku'))
-  check('and the page is told so (scope and count)', JSON.stringify(pool.portee()) === JSON.stringify({ scope: 'custom', count: 1 }))
+  check('and the page is told so (scope and count)', JSON.stringify(pool.portee()) === JSON.stringify({ scope: 'custom', count: 1, reachable: 1 }))
   // Miled, 2026-12-08: his list named ollama-cloud and claude-code routes the engine no longer has; the turn failed.
   writeFileSync(reglagesFichier, JSON.stringify({ autoScope: 'custom', autoWhitelist: ['ollama-cloud/deepseek-v4.1-flash', 'mistral/large'] }))
   const llm = () => ({ resolveModelInfo: async (p) => { if (p === 'ollama-cloud') throw new Error('no adapter registered for provider "ollama-cloud"'); return {} } })
@@ -330,6 +330,7 @@ console.log('a typed list of the old Auto mode')
   writeFileSync(reglagesFichier, JSON.stringify({ autoScope: 'custom', autoWhitelist: ['ollama-cloud/deepseek-v4.1-flash'] }))
   const pool3 = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier, llm })
   check('nothing of the list reachable: Auto works among the connected models', (await pool3.lire()).length === connus.length)
+  check('and the page is told the list no longer answers', pool3.portee().reachable === 0)
   rmSync(home, { recursive: true, force: true })
 }
 
@@ -491,6 +492,18 @@ console.log('A route the engine cannot reach is never switched to (Miled, 2026-1
   a.model.select = (s) => { seen.push(s); a.sel = { ...s } }
   await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Bonjour, ça va ?')], modelSelection: DEFAULT }, async () => 'next')
   check('the unreachable pick is skipped for the next model of the chain', chain0.length > 1 && w.decisions.nr1.pick === chain0[1] && seen.every((x) => x.provider + '/' + x.model !== dead) && w.decisions.nr1.chain.indexOf(dead) === -1, [dead, w.decisions.nr1.pick, chain0])
+}
+
+console.log('The routing triangle: Better, Cheaper, Faster (Miled, 2026-12-08)')
+{
+  const pool = [M('k/cheap-slow', 0.05, { generic: 80 }, { vitesse: 20 }), M('k/mid-fast', 0.3, { generic: 80 }, { vitesse: 300 }), M('k/dear-mid', 2, { generic: 80 }, { vitesse: 120 })]
+  check('no Faster weight: the cheapest above the bar', decider({ field: 'generic', level: 'normal' }, pool).pick.m.cle === 'k/cheap-slow')
+  check('mostly Faster: the fastest above the bar', decider({ field: 'generic', level: 'normal' }, pool, { vite: 0.8 }).pick.m.cle === 'k/mid-fast')
+  check('a third Faster: price still counts', decider({ field: 'generic', level: 'normal' }, pool, { vite: 0.3 }).pick.m.cle === 'k/cheap-slow')
+  check('a triangle is three whole percents adding up to 100', triangleOk([40, 40, 20]) && !triangleOk([40, 40, 30]) && !triangleOk([40.5, 39.5, 20]) && !triangleOk('x'))
+  const w = routing({ reg: { routingTriangle: [10, 30, 60] } })
+  const r = w.chat.reglages()
+  check('the settings read Better against Cheaper as the bias and Faster as the speed share', r.biais === -1 && r.vite === 0.6 && r.triangle.join() === '10,30,60', r)
 }
 
 console.log('A plain reply goes to the cheapest decent model, Claude or not (Miled, 2026-12-08)')

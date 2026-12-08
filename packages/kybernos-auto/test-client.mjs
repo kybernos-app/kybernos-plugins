@@ -16,7 +16,7 @@ const ok = (nom, cond, detail) => {
 }
 const aDataKb = (id) => src.indexOf("'data-kb': '" + id + "'") !== -1 || src.indexOf("setAttribute('data-kb', '" + id + "')") !== -1
 
-const IDS = ['auto-popover', 'auto-chip-toggle', 'auto-mode-line', 'routing-page', 'routing-decider', 'routing-bias', 'routing-mode', 'routing-cache', 'routing-try', 'routing-try-btn', 'routing-result', 'routing-ranking', 'routing-pick', 'routing-fallbacks', 'routing-worker', 'routing-source', 'routing-refresh', 'auto-settings', 'auto-whitelist-chips', 'auto-whitelist-add', 'auto-health', 'auto-health-recheck', 'auto-last-check', 'auto-warm-cache', 'auto-global-toggle']
+const IDS = ['auto-popover', 'auto-chip-toggle', 'auto-mode-line', 'routing-page', 'routing-decider', 'routing-triangle', 'routing-mode', 'routing-cache', 'routing-try', 'routing-try-btn', 'routing-result', 'routing-ranking', 'routing-pick', 'routing-fallbacks', 'routing-worker', 'routing-source', 'routing-refresh', 'auto-settings', 'auto-whitelist-chips', 'auto-whitelist-add', 'auto-health', 'auto-health-recheck', 'auto-last-check', 'auto-warm-cache', 'auto-global-toggle', 'routing-map-detail']
 ok('data-kb in English on every surface (composer row, AI Routing page, Try it, delegations, health)', IDS.every(aDataKb), IDS.filter((i) => !aDataKb(i)).join(','))
 ok('aucune couleur en dur (jetons --dsw-alias uniquement)', !/#[0-9a-fA-F]{6}\b/.test(src), (src.match(/#[0-9a-fA-F]{6}\b/g) || []).slice(0, 4))
 ok('titles traduits par kt() (pas de français nu en attribut title)', !/title:\s*'[^']*[éèàêç][^']*'/.test(src) && !/\.title = '[^']*[éèàêç]/.test(src))

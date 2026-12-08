@@ -156,7 +156,7 @@ const prixTri = (m) => (typeof m.prix === 'number' && Number.isFinite(m.prix) ? 
 /**
  * @param {{ field: string, level: string, sensible?: boolean }} sig what was read
  * @param {Array<{ cle: string, prix: number|null, local?: boolean, zdr?: boolean, media?: string|null, scores: object }>} modeles
- * @param {{ biais?: number, mode?: string, epingles?: object, prive?: boolean }} opts biais -2..2 (Cheaper..Better); prive false
+ * @param {{ biais?: number, vite?: number, mode?: string, epingles?: object, prive?: boolean }} opts biais -2..2 (Cheaper..Better); vite 0..1 (the Faster weight); prive false
  *        turns the private-data rule off (the switch of the page)
  * @returns {{ list, bar, pick, ok, chain, raison, n }}
  */
@@ -185,7 +185,20 @@ export const decider = (sig, modeles, opts = {}) => {
   if (privee) { const l = ok.filter((x) => x.m.local === true); if (l.length > 0) ok = l }
   if (mode === 'free') { const g = ok.filter((x) => x.m.prix === 0); if (g.length > 0) ok = g }
   // At the same price, the lightest model that clears the bar: a subscription's quota or a free model's limits are kept for what needs more.
-  const parPrix = (a, b) => prixTri(a.m) - prixTri(b.m) || a.sc - b.sc
+  // With a « Faster » weight (the routing triangle), price and speed share the choice by rank: the cheaper and the faster, the better;
+  // a model with no speed measured counts as the middle one.
+  const vite = Number.isFinite(opts.vite) ? Math.max(0, Math.min(1, opts.vite)) : 0
+  let parPrix = (a, b) => prixTri(a.m) - prixTri(b.m) || a.sc - b.sc
+  if (vite > 0 && ok.length > 1) {
+    const rangDe = (cmp) => { const r = new Map(); ok.slice().sort(cmp).forEach((x, i) => r.set(x, ok.length > 1 ? i / (ok.length - 1) : 0)); return r }
+    const rp = rangDe(parPrix)
+    const mesures = ok.filter((x) => Number.isFinite(x.m.vitesse))
+    const rv = new Map()
+    mesures.slice().sort((a, b) => b.m.vitesse - a.m.vitesse).forEach((x, i) => rv.set(x, mesures.length > 1 ? i / (mesures.length - 1) : 0))
+    const cout = (x) => (1 - vite) * rp.get(x) + vite * (rv.has(x) ? rv.get(x) : 0.5)
+    const avant = parPrix
+    parPrix = (a, b) => cout(a) - cout(b) || avant(a, b)
+  }
   const epingle = opts.epingles !== null && typeof opts.epingles === 'object' ? opts.epingles[f + '/' + level] : undefined
   const pin = typeof epingle === 'string' ? list.find((x) => x.m.cle === epingle) : undefined
   const pick = pin !== undefined ? pin : ok.slice().sort(parPrix)[0]
@@ -193,7 +206,7 @@ export const decider = (sig, modeles, opts = {}) => {
   const below = list.filter((x) => ok.indexOf(x) < 0 && x !== pick)
   const chain = [pick].concat(rest, below).slice(0, CHAIN_MAX)
   const raison = pin !== undefined ? 'epingle' : (privee ? 'prive' : level)
-  return { list, bar, pick, ok, chain, raison, n: ok.length, sansScore: pool.length - list.length }
+  return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length }
 }
 
 /** The decision as the page and the files carry it (no model object, only what is shown). */
@@ -201,7 +214,7 @@ export const vueDecision = (sig, r) => {
   const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, auDessus: r.ok.indexOf(x) >= 0 })
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
-    bar: r.bar, raison: r.raison, n: r.n, sansScore: r.sansScore || 0,
+    bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0,
     pick: r.pick ? r.pick.m.cle : null,
     chain: r.chain.map((x) => x.m.cle),
     list: r.list.map(ligne)

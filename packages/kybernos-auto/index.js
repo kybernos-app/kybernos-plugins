@@ -25,7 +25,7 @@ import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
-import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
+import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { FIELDS, LEVELS, MODES } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
@@ -575,6 +575,8 @@ const filtreJoignable = (llm, horloge) => {
 
 export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = () => Date.now(), llm = () => null }) {
   const joignable = filtreJoignable(llm, horloge)
+  // How many models of a typed list the engine reached at the last read (null: not a typed list, or not read yet).
+  let joignablesListe = null
   const scores = lecteurJson(() => join(home, 'kybernos-models', 'scores.json'))
   const nuage = lecteurJson(() => fichierNuage(home))
   let memo = null
@@ -583,7 +585,8 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
     const rr = lireReglagesRoutage(lireObjet(reglagesFichier))
     // A typed list whose routes the engine no longer reaches (a provider removed since) is not a list: Auto works among the connected models then.
     let cles = await joignable(await listeEffective(reg, univers))
-    if (cles.length === 0 && reg.scope === 'custom') cles = await joignable(await listeEffective({ scope: 'all', whitelist: [] }, univers))
+    joignablesListe = reg.scope === 'custom' ? reg.whitelist.filter((c) => cles.indexOf(c) >= 0).length : null
+    if (joignablesListe === 0) cles = await joignable(await listeEffective({ scope: 'all', whitelist: [] }, univers))
     const snap = scores()
     const cle = cles.join('|') + '#' + (snap && snap.at) + '#' + rr.zdr.join(',') + '#' + (nuage() && nuage().models && nuage().models.imported_at)
     if (memo !== null && memo.cle === cle && horloge() - memo.at < 60000) return memo.cat
@@ -603,7 +606,7 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
     memoTout = { cle, at: horloge(), cat }
     return cat
   }
-  const portee = () => { const reg = lireReglagesAuto(reglagesFichier); return { scope: reg.scope, count: reg.scope === 'custom' ? reg.whitelist.length : null } }
+  const portee = () => { const reg = lireReglagesAuto(reglagesFichier); return { scope: reg.scope, count: reg.scope === 'custom' ? reg.whitelist.length : null, ...(reg.scope === 'custom' && joignablesListe !== null ? { reachable: joignablesListe } : {}) } }
   return { lire, lireTout, portee, scores, nuage }
 }
 
@@ -726,6 +729,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingDecider !== undefined) { if (['cloud', 'local', 'rules'].indexOf(c.routingDecider) < 0) return refus('decider'); maj.routingDecider = c.routingDecider }
     if (c.routingDeciderModel !== undefined) { if (typeof c.routingDeciderModel !== 'string' || c.routingDeciderModel.length > 200) return refus('decider-model'); maj.routingDeciderModel = c.routingDeciderModel }
     if (c.routingLocalModel !== undefined) { if (typeof c.routingLocalModel !== 'string' || !/^[A-Za-z0-9._:/-]{1,120}$/.test(c.routingLocalModel)) return refus('local-model'); maj.routingLocalModel = c.routingLocalModel }
+    if (c.routingTriangle !== undefined) { if (!triangleOk(c.routingTriangle)) return refus('triangle'); maj.routingTriangle = c.routingTriangle.slice() }
     if (c.routingBias !== undefined) { if (!Number.isInteger(c.routingBias) || c.routingBias < -2 || c.routingBias > 2) return refus('bias'); maj.routingBias = c.routingBias }
     if (c.routingMode !== undefined) { if (MODES.indexOf(c.routingMode) < 0) return refus('mode'); maj.routingMode = c.routingMode }
     const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
@@ -796,7 +800,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (texte.trim() === '') { envoyer(res, 400, { ok: false, code: 'texte', erreur: 'instructions are expected' }); return }
     const reg = chat.reglages()
     const snap = pool.scores()
-    const cle = [texte, reg.biais, reg.mode, reg.decider, reg.deciderModel, snap && snap.at].join('\u0000')
+    const cle = [texte, reg.biais, reg.vite, reg.mode, reg.decider, reg.deciderModel, snap && snap.at].join('\u0000')
     const vu = recos.get(cle)
     if (vu !== undefined && horloge() - vu.at < 30 * 60 * 1000) { envoyer(res, 200, vu.corps); return }
     const d = await chat.decide(texte)
@@ -818,13 +822,16 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
 
 /** The three events of Auto Mode in the chat. Each registration is guarded on its own. */
 export function mountRouting (ctx, chat) {
+  // The pre-step runs OUTSIDE the other listeners (prepend): when it switches model it ends the first step with no message, and a
+  // listener wrapped around it that adds its context whatever the step (the time context of DSH 0.2.3-alpha.4 does) turned that empty
+  // step into a real one, run on the OLD model with no request in it (owner, 2026-12-08: « I see this is a fresh session… » before « hello »).
   const hooks = [
-    ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next)],
+    ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next), { prepend: true }],
     ['agent/request-error', (payload, next) => chat.onRequestError(payload, next)],
     ['agent/assistant-stream', (payload) => chat.onStream(payload)]
   ]
-  for (const [event, handler] of hooks) {
-    try { ctx.effect(() => ctx.on(event, handler), 'kybernos-auto: routing ' + event) } catch (e) { console.error('[kybernos-auto] routing: ' + event + ' not hooked', e) }
+  for (const [event, handler, options] of hooks) {
+    try { ctx.effect(() => (options === undefined ? ctx.on(event, handler) : ctx.on(event, handler, options)), 'kybernos-auto: routing ' + event) } catch (e) { console.error('[kybernos-auto] routing: ' + event + ' not hooked', e) }
   }
 }
 
