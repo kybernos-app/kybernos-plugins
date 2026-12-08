@@ -219,6 +219,9 @@ window.__ModuleLoader__.load({
         'kb.use.line': { kybernos: 'Ligne téléphonique', en: 'Phone line' },
         'kb.use.media': { kybernos: 'Image et vidéo', en: 'Image and video' },
         'kb.use.calls': { kybernos: 'Voix, visage et ligne téléphonique', en: 'Voice, face and phone line' },
+        'kb.use.off.local': { kybernos: 'Seuls le texte et le code tournent sur cet ordinateur pour l’instant', en: 'Only text and code runs on this computer today' },
+        'kb.use.off.tier': { kybernos: 'Rien de ce genre pour cet usage pour l’instant', en: 'Nothing of this kind for this use yet' },
+        'kb.tier.off': { kybernos: 'Rien de ce genre pour cet usage pour l’instant', en: 'Nothing of this kind for this use yet' },
         'kb.tier.aria': { kybernos: 'Quel genre', en: 'Which kind' },
         'kb.models.filter.tier': { kybernos: 'Genre', en: 'Kind' },
         'kb.tier.all': { kybernos: 'Tout', en: 'All' },
@@ -230,15 +233,17 @@ window.__ModuleLoader__.load({
         'kb.use.none': { kybernos: 'Rien ici avec ces filtres.', en: 'Nothing here with these filters.' },
         'kb.fk.lead': { kybernos: 'Ces fournisseurs offrent des modèles gratuits à toute personne qui crée un compte chez eux. La clé est la tienne, ses quotas aussi : rien ne passe par un compte Kybernos.', en: 'These providers give free models to anyone who makes an account with them. The key is yours, and so are its quotas: nothing goes through a Kybernos account.' },
         'kb.fk.step1': { kybernos: 'Crée ta clé gratuite chez {nom}', en: 'Make your free key at {nom}' },
-        'kb.fk.step2': { kybernos: 'Colle-la ici :', en: 'Paste it here:' },
-        'kb.fk.step3': { kybernos: 'Ses modèles gratuits sont trouvés, ajoutés et essayés tout seuls.', en: 'Its free models are found, added and tried for you.' },
-        'kb.fk.key.ph': { kybernos: 'Ta clé API', en: 'Your API key' },
         'kb.fk.key.aria': { kybernos: 'Clé API {nom}', en: '{nom} API key' },
-        'kb.fk.go': { kybernos: 'Connecter', en: 'Connect' },
         'kb.fk.busy': { kybernos: 'Connexion…', en: 'Connecting…' },
         'kb.fk.again': { kybernos: 'Changer la clé ou mettre à jour la liste', en: 'Change the key or refresh the list' },
         'kb.fk.add': { kybernos: 'Ajouter', en: 'Add' },
-        'kb.fk.cancel': { kybernos: 'Annuler', en: 'Cancel' },
+        'kb.fk.addname': { kybernos: 'Ajouter {nom}', en: 'Add {nom}' },
+        'kb.fk.nokey': { kybernos: 'Pas encore de clé', en: 'No key yet' },
+        'kb.fk.tier': { kybernos: 'Offre gratuite', en: 'Free tier' },
+        'kb.fk.keylabel': { kybernos: 'Clé API', en: 'API key' },
+        'kb.fk.key.ph2': { kybernos: 'Colle ta clé {nom}', en: 'Paste your {nom} key' },
+        'kb.fk.step2b': { kybernos: 'Colle-la ci-dessous : ses modèles gratuits sont trouvés, cochés et essayés pour toi.', en: 'Paste it below: its free models are found, ticked and tried for you.' },
+        'kb.fk.step3b': { kybernos: 'Colle la clé : ses modèles gratuits sont trouvés et listés ici.', en: 'Paste the key: its free models are found and listed here.' },
         'kb.fk.done': { kybernos: '{n} modèles gratuits ajoutés.', en: '{n} free models added.' },
         'kb.fk.proof.ok': { kybernos: 'Clé vérifiée : {model} a répondu.', en: 'Key checked: {model} answered.' },
         'kb.fk.proof.busy': { kybernos: 'Clé enregistrée ; {model} est occupé pour l’instant (quota), réessaie dans une minute.', en: 'Key saved; {model} is busy right now (quota), try again in a minute.' },
@@ -659,6 +664,13 @@ window.__ModuleLoader__.load({
         // All / Premium / Free / Local: layers for the filter, a chip for « on this computer »
         layers: ['M12 2 2 7l10 5 10-5-10-5z', 'M2 17l10 5 10-5', 'M2 12l10 5 10-5'],
         cpu: ['M6 6h12v12H6z', 'M9 2v4M15 2v4M9 18v4M15 18v4M2 9h4M2 15h4M18 9h4M18 15h4'],
+        // the use tabs of the Providers tab (mock-up v11): all, text and code, voice, face, phone line, image and video
+        grid: ['M3 3h7v7H3z', 'M14 3h7v7h-7z', 'M3 14h7v7H3z', 'M14 14h7v7h-7z'],
+        code: ['m16 18 6-6-6-6', 'm8 6-6 6 6 6'],
+        mic: ['M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z', 'M19 10v2a7 7 0 0 1-14 0v-2', 'M12 19v3'],
+        smile: ['M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z', 'M8 14s1.5 2 4 2 4-2 4-2', 'M9 9h.01', 'M15 9h.01'],
+        phone: ['M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z'],
+        photo: ['M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z', 'M9 7a2 2 0 1 0 0 4 2 2 0 0 0 0-4z', 'm21 15-3.1-3.1a2 2 0 0 0-2.8 0L6 21'],
       }
       const Ic = (name, size) => {
         const d = ICONS[name]
@@ -2388,15 +2400,18 @@ window.__ModuleLoader__.load({
         return cleanup
       }
       /** « Free with your own key »: a provider of KB_FREE_KEYS that has no working key yet, drawn as a card of the providers grid like
-       *  the others (logo, name, Free tag, Add). Add unfolds the three steps under it (make the key there, paste it here, the free models
-       *  are found and checked); nothing is written before « Connect ». Once connected it becomes the provider's ordinary card and the
-       *  result is said in the list's note (props.onDone). The same card comes back, open, from the ordinary card's menu to change the key. */
+       *  the others (logo, name, Free tag, « No key yet », Add). The card, or Add, opens the same panel on the right as every provider
+       *  (PvDrawer): the free tier and where the key is made, the key, then « Add <name> » finds the free models and tries them; nothing
+       *  is written before that. Once connected it becomes the provider's ordinary card and the result is said in the list's note
+       *  (props.onDone). The same panel comes back from the ordinary card's menu to change the key (props.open). Mock-up v11. */
       const FreeKeyCard = (props) => {
         const e = props.e
         const [cur, setCur] = React.useState({ open: props.open === true })
         const put = (v) => setCur((o) => ({ ...o, ...v }))
         const ro = KBM.writable !== true
+        const can = !ro && cur.busy !== true && String(cur.key || '').trim() !== ''
         const go = async () => {
+          if (!can) return
           put({ busy: true, err: null })
           try {
             const out = await kbFreeConnect(e, cur.key)
@@ -2405,32 +2420,38 @@ window.__ModuleLoader__.load({
           } catch (err) { put({ busy: false, err: String(err && err.message ? err.message : err) }) }
         }
         const close = () => { put({ open: false, err: null, key: '' }); if (typeof props.onClose === 'function') props.onClose() }
-        return h('div', { className: 'kbpv-card kbfk-card' + (cur.open === true ? ' kbfk-open' : ''), 'data-kbm': 'fk-card', 'data-prov': e.id },
-          h('span', { className: 'kbpv-logo', 'data-kbm': 'fk-logo' }, h(LogoProv, { route: e.id, taille: 30 })),
-          h('div', { className: 'kbpv-cbody' },
-            h('span', { className: 'kbpv-nm' }, h('span', { className: 'kbpv-link kbpv-static' }, e.nom)),
-            h('span', { className: 'kbpv-meta' },
-              h('span', { className: 'kbpv-tag kbfk-free', title: m('kb.fk.lead') }, m('kb.tier.free')))),
-          h('div', { className: 'kbpv-right' },
-            cur.open === true
-              ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'fk-cancel', onClick: close }, m('kb.fk.cancel'))
-              : h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'fk-add', disabled: ro, title: ro ? m('kb.models.readonly') : undefined, onClick: () => put({ open: true }) }, m('kb.fk.add'))),
-          cur.open === true ? h('div', { className: 'kbfk-form' },
-            h('p', { className: 'kbfk-quota', 'data-kbm': 'fk-quota' }, m('kb.fk.' + e.id + '.quota')),
-            h('p', { className: 'kbfk-note', 'data-kbm': 'fk-note' }, m('kb.fk.' + e.id + '.note')),
-            h('ol', { className: 'kbfk-steps' },
-              h('li', null, h('a', { href: e.cle, target: '_blank', rel: 'noreferrer', 'data-kbm': 'fk-make' }, m('kb.fk.step1', { nom: e.nom }), ' ↗')),
-              h('li', null,
-                h('span', null, m('kb.fk.step2')),
-                h('span', { className: 'kbfk-row' },
-                  h('input', { type: 'password', className: 'kbm-input kbfk-key', 'data-kbm': 'fk-key', autoComplete: 'off', spellCheck: false, value: cur.key || '', autoFocus: true,
-                    placeholder: m('kb.fk.key.ph'), 'aria-label': m('kb.fk.key.aria', { nom: e.nom }), disabled: ro || cur.busy === true,
-                    onChange: (ev) => put({ key: ev.target.value, err: null }),
-                    onKeyDown: (ev) => { if (ev.key === 'Enter' && String(cur.key || '').trim() !== '') go(); if (ev.key === 'Escape') close() } }),
-                  h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'fk-go', disabled: ro || cur.busy === true || String(cur.key || '').trim() === '', onClick: go },
-                    cur.busy === true ? m('kb.fk.busy') : m('kb.fk.go')))),
-              h('li', null, m('kb.fk.step3'))),
-            cur.err ? h('p', { className: 'kbfk-err', role: 'alert', 'data-kbm': 'fk-err' }, cur.err) : null) : null)
+        const open = () => { if (!ro) put({ open: true }) }
+        return h(React.Fragment, null,
+          h('div', { className: 'kbpv-card kbfk-card' + (cur.open === true ? ' kbpv-picked' : ''), 'data-kbm': 'fk-card', 'data-prov': e.id, onClick: (ev) => { if (ev.target.closest('button') === null) open() } },
+            h('span', { className: 'kbpv-logo', 'data-kbm': 'fk-logo' }, h(LogoProv, { route: e.id, taille: 30 })),
+            h('div', { className: 'kbpv-cbody' },
+              h('span', { className: 'kbpv-nm' }, h('span', { className: 'kbpv-link kbpv-static' }, e.nom)),
+              h('span', { className: 'kbpv-meta' },
+                h('span', { className: 'kbpv-tag kbfk-free', title: m('kb.fk.lead') }, m('kb.tier.free')),
+                h('span', { className: 'kbfk-nokey' }, m('kb.fk.nokey')))),
+            h('div', { className: 'kbpv-right' },
+              h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'fk-add', disabled: ro, title: ro ? m('kb.models.readonly') : undefined, onClick: open }, m('kb.fk.add')))),
+          cur.open === true ? h(PvDrawer, {
+            label: e.nom, onClose: close,
+            head: h('span', { className: 'kbpv-dh' }, h('span', { className: 'kbpv-logo' }, h(LogoProv, { route: e.id, taille: 20 })), h('span', { className: 'kbpv-dt' }, e.nom), h('span', { className: 'kbpv-tag kbfk-free' }, m('kb.tier.free'))),
+            footer: [h('button', { key: 'c', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kbm': 'fk-cancel', onClick: close }, m('kb.pv.cancel')),
+              h('button', { key: 'a', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kbm': 'fk-go', disabled: !can, onClick: go }, cur.busy === true ? m('kb.fk.busy') : m('kb.fk.addname', { nom: e.nom }))],
+          },
+            h('div', { className: 'kbfk-box', 'data-kbm': 'fk-box' },
+              h('b', null, m('kb.fk.tier')),
+              h('span', { className: 'kbfk-quota', 'data-kbm': 'fk-quota' }, m('kb.fk.' + e.id + '.quota')),
+              h('ol', { className: 'kbfk-steps' },
+                h('li', null, h('a', { href: e.cle, target: '_blank', rel: 'noreferrer', 'data-kbm': 'fk-make' }, m('kb.fk.step1', { nom: e.nom }), ' ↗')),
+                h('li', null, m('kb.fk.step2b'))),
+              h('p', { className: 'kbfk-note', 'data-kbm': 'fk-note' }, m('kb.fk.' + e.id + '.note'))),
+            h('div', { className: 'kbpv-fld' },
+              h('label', { className: 'kbpv-fl', htmlFor: 'fk-key-' + e.id }, m('kb.fk.keylabel')),
+              h('input', { id: 'fk-key-' + e.id, type: 'password', className: 'kbm-in-input kbpv-in', 'data-kbm': 'fk-key', autoComplete: 'off', spellCheck: false, value: cur.key || '', autoFocus: true,
+                placeholder: m('kb.fk.key.ph2', { nom: e.nom }), 'aria-label': m('kb.fk.key.aria', { nom: e.nom }), disabled: ro || cur.busy === true,
+                onChange: (ev) => put({ key: ev.target.value, err: null }), onKeyDown: (ev) => { if (ev.key === 'Enter') go() } }),
+              h('span', { className: 'kbpv-hint' }, m('kb.prov.add.cle.note'))),
+            cur.err ? h('p', { className: 'kbfk-err', role: 'alert', 'data-kbm': 'fk-err' }, cur.err) : null,
+            h('div', { className: 'kbfk-wait', 'data-kbm': 'fk-wait' }, Ic('key', 16), h('span', null, m('kb.fk.step3b')))) : null)
       }
       const ProviderList = (props) => {
         // The All / Premium / Free / Local filter of the Providers tab (kbPvTier); « all » shows every card.
@@ -3170,15 +3191,45 @@ window.__ModuleLoader__.load({
       const KB_TIERS = ['all', 'premium', 'free', 'local']
       // The call services' slots (kybernos-call) under each use; « calls » is the three together (the old « Your keys » tab).
       const KB_USE_SLOTS = { voice: ['listen', 'speak'], face: ['face'], line: ['line'], calls: ['listen', 'speak', 'face', 'line'] }
+      // Each use tab's icon and colour (the capability colours of the Models tab), mock-up v11.
+      const KB_USE_ICON = { any: ['grid', '#64748b'], text: ['code', '#4f46e5'], voice: ['mic', '#f59e0b'], face: ['smile', '#a855f7'], line: ['phone', '#16a34a'], media: ['photo', '#ec4899'] }
+      /** Whether a use and a tier have something to show together. Pure. Local runs text and code only (Ollama); the call
+       *  services and the image and video providers are paid keys (Premium). A choice with nothing is greyed, never hidden. */
+      const kbUseTierOk = (use, tier) => {
+        if (tier === 'local') return use === 'text'
+        if (use === 'any' || tier === 'all') return true
+        if (tier === 'free') return use === 'text'
+        return true
+      }
       const ProvidersView = (props) => {
         kbmUse()
         const tier = KB_TIERS.indexOf(UI.tier) >= 0 ? UI.tier : 'all'
-        const use = UI.use === 'calls' || KB_USES.indexOf(UI.use) >= 0 ? UI.use : 'any'
-        const seg = (kind, list, cur, label) => h('div', { className: 'kbmp-seg', role: 'radiogroup', 'aria-label': m('kb.' + kind + '.aria'), 'data-kbm': kind },
-          list.map((k) => h('button', {
-            key: k, type: 'button', role: 'radio', 'aria-checked': cur === k ? 'true' : 'false', 'data-kbm': kind + '-' + k,
-            className: 'kbmp-seg-btn' + (cur === k ? ' on' : ''), onClick: () => { UI[kind] = k; kbmNotify() },
-          }, label(k))))
+        let use = UI.use === 'calls' || KB_USES.indexOf(UI.use) >= 0 ? UI.use : 'any'
+        // Local is text and code only: the use follows it there, and comes back to All when another tier is picked.
+        if (tier === 'local') use = 'text'
+        else if (use !== 'calls' && !kbUseTierOk(use, tier)) use = 'any'
+        const uses = h('div', { className: 'kbmp-uses', role: 'radiogroup', 'aria-label': m('kb.use.aria'), 'data-kbm': 'use' },
+          KB_USES.map((k) => {
+            const ok = kbUseTierOk(k, tier)
+            const on = (use === 'calls' ? 'any' : use) === k
+            return h('button', {
+              key: k, type: 'button', role: 'radio', 'aria-checked': on ? 'true' : 'false', 'data-kbm': 'use-' + k, disabled: !ok,
+              title: ok ? undefined : m(tier === 'local' ? 'kb.use.off.local' : 'kb.use.off.tier'),
+              className: 'kbmp-use' + (on ? ' on' : ''), style: { '--kbmp-uc': KB_USE_ICON[k][1] },
+              onClick: () => { UI.use = k; kbmNotify() },
+            }, h('span', { className: 'kbmp-uico', 'aria-hidden': 'true' }, Ic(KB_USE_ICON[k][0], 14)), m('kb.use.' + k))
+          }))
+        const tiers = h('div', { className: 'kbmp-seg', role: 'radiogroup', 'aria-label': m('kb.tier.aria'), 'data-kbm': 'tier' },
+          KB_TIERS.map((k) => {
+            const u = use === 'calls' ? 'voice' : use
+            const ok = u === 'any' || kbUseTierOk(u, k)
+            return h('button', {
+              key: k, type: 'button', role: 'radio', 'aria-checked': tier === k ? 'true' : 'false', 'data-kbm': 'tier-' + k, disabled: !ok,
+              title: ok ? undefined : m('kb.tier.off'),
+              className: 'kbmp-seg-btn' + (tier === k ? ' on' : ''),
+              onClick: () => { if (UI.tier === 'local' && k !== 'local') UI.use = 'any'; UI.tier = k; kbmNotify() },
+            }, m('kb.tier.' + k))
+          }))
         const head = (key, label) => use === 'any' ? h('div', { className: 'kbmp-sech', 'data-kbm': 'sec-' + key }, label) : null
         const showText = use === 'any' || use === 'text'
         const callsUse = use === 'any' ? 'calls' : (KB_USE_SLOTS[use] !== undefined ? use : null)
@@ -3188,9 +3239,8 @@ window.__ModuleLoader__.load({
           ? h(props.callKeys.Panel, { slots: KB_USE_SLOTS[callsUse] })
           : h('div', { className: 'kbmp-note', 'data-kbm': 'keys-none' }, m('kb.keys.none'))
         return h('div', { className: 'kbmp-provs', 'data-kbm': 'providers', 'data-tier': tier, 'data-use': use },
-          h('div', { className: 'kbmp-filters' },
-            tier === 'local' ? null : seg('use', KB_USES, use === 'calls' ? 'any' : use, (k) => m('kb.use.' + k)),
-            seg('tier', KB_TIERS, tier, (k) => m('kb.tier.' + k))),
+          uses,
+          h('div', { className: 'kbmp-filters' }, tiers),
           tier === 'local'
             ? h('div', { className: 'kbmp-local', 'data-kbm': 'local' },
               props.localPanel !== null ? h(props.localPanel.Panel, { embedded: true }) : h('div', { className: 'kbmp-note', 'data-kbm': 'local-none' }, m('kb.local.none')))
@@ -3388,7 +3438,16 @@ window.__ModuleLoader__.load({
         '@container (max-width:560px){.kbmp-big{grid-template-columns:1fr}}',
         // The filters at the top of the Providers tab: what it is for, then All / Premium / Free / Local.
         '.kbmp-provs{display:flex;flex-direction:column;gap:4px}',
-        '.kbmp-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 10px}',
+        '.kbmp-filters{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 14px}',
+        // The use tabs (first level, coloured icons), then the tier seg on its own line under them (mock-up v11).
+        '.kbmp-uses{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 10px;padding:0 0 10px;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
+        '.kbmp-use{display:inline-flex;align-items:center;gap:7px;height:34px;padding:0 12px 0 6px;border:0;border-radius:10px;background:none;cursor:pointer;font:inherit;font-size:13.5px;color:var(--dsw-alias-label-secondary)}',
+        '.kbmp-use:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}',
+        '.kbmp-use.on{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-base);font-weight:600}',
+        '.kbmp-use:disabled,.kbmp-seg-btn:disabled{opacity:.38;cursor:not-allowed}',
+        '.kbmp-use:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}',
+        '.kbmp-uico{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;color:var(--kbmp-uc);background:color-mix(in srgb,var(--kbmp-uc) 14%,transparent)}',
+        '.kbmp-use.on .kbmp-uico{color:#fff;background:var(--kbmp-uc)}',
         '.kbmp-seg{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border:.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
         '.kbmp-seg-btn{flex:none;height:28px;padding:0 12px;border:0;border-radius:8px;cursor:pointer;font:inherit;font-size:12.5px;white-space:nowrap;color:var(--dsw-alias-label-secondary);background:transparent}',
         '.kbmp-seg-btn:hover{background:var(--dsw-alias-interactive-bg-hover)}',
@@ -3397,17 +3456,18 @@ window.__ModuleLoader__.load({
         '.kbmp-sec{display:flex;flex-direction:column;gap:10px;margin:0 0 18px}',
         '.kbmp-sech{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-secondary);margin:4px 0 0}',
         '.kbmp-note{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-left:8px}',
-        // ── « Free with your own key » (FreeKeyCard): a card of the providers grid; open, it takes the whole row for its steps ───
-        '.kbfk-card.kbfk-open{grid-column:1/-1;flex-wrap:wrap}',
+        // ── « Free with your own key » (FreeKeyCard): a card of the providers grid; Add opens the provider panel (mock-up v11) ───
+        '.kbpv-card.kbfk-card{cursor:pointer}',
+        '.kbpv-card.kbpv-picked{border-color:var(--dsw-alias-label-primary);box-shadow:0 0 0 1px var(--dsw-alias-label-primary)}',
         '.kbpv-tag.kbfk-free{border-color:transparent;color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
-        '.kbfk-quota{margin:0;font-size:12px;line-height:17px;font-weight:600;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
-        '.kbfk-form{flex:1 0 100%;display:flex;flex-direction:column;gap:8px;padding:10px 0 2px 60px;box-sizing:border-box;min-width:0}',
-        '.kbfk-note{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;max-width:80ch}',
-        '.kbfk-steps{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-primary)}',
-        '.kbfk-steps a{color:var(--dsw-alias-brand-primary)}',
-        '.kbfk-row{display:flex;gap:6px;margin-top:4px;min-width:0;max-width:520px}',
-        '.kbfk-key{flex:1;min-width:0}',
+        '.kbfk-nokey{font-size:12px;color:var(--dsw-alias-label-tertiary)}',
+        '.kbfk-box{display:flex;flex-direction:column;gap:4px;padding:12px 14px;border-radius:12px;font-size:13px;line-height:1.5;border:.5px solid color-mix(in srgb,var(--dsw-alias-state-success-primary) 45%,transparent);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 7%,transparent)}',
+        '.kbfk-quota{color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere}',
+        '.kbfk-note{margin:2px 0 0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-tertiary);overflow-wrap:anywhere}',
+        '.kbfk-steps{margin:6px 0 0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:4px;color:var(--dsw-alias-label-primary)}',
+        '.kbfk-steps a{color:var(--dsw-alias-label-primary);text-decoration:underline}',
         '.kbfk-err{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-state-error-primary);overflow-wrap:anywhere}',
+        '.kbfk-wait{display:flex;align-items:center;gap:10px;padding:16px 14px;border:.5px dashed var(--dsw-alias-border-l3);border-radius:12px;font-size:13px;color:var(--dsw-alias-label-secondary)}',
         '.kbmp-dim{color:var(--dsw-alias-label-tertiary)}',
         '.kbmp-pager{display:flex;align-items:center;gap:6px;padding:9px 12px;border-top:.5px solid var(--dsw-alias-border-l1)}',
         '.kbmp-pageinfo{font-size:12px;color:var(--dsw-alias-label-tertiary);margin-right:auto}',
