@@ -74,6 +74,12 @@ the way, and the cloud computer follows it:
   free plan by itself (its feature `hosted_runs` is in every plan until an owner publishes one without it). The menu shows as soon as the person has a cloud computer; from 2026-12-04
   to 12-08 it only showed once a computer was already the target, which nothing else could set, so nobody could reach it.
 
+- **Approvals, the « mixed » rule** (owner, 2026-12-08): a mission sent from Kybernos carries `origin: "desktop"` in the dispatch (kybernos-server branch `feature/desktop-origin`,
+  not deployed yet: an older server drops the field and the computer asks as for the phone app). The computer then runs its own commands, files, memory, skills and sub-agents with
+  no question; what leaves it (connected apps, e-mail, payments, publishing, `mcp__*`) asks, as for Kaby's own turns (`isMixedTurn` of the host gate, channel `desktop` in the image's
+  runner). The question waits on the server (`GET /v1/me/approvals`); a card above the message box (`KbComputerAsk`, routes `/kybernos-cloud/computer/approvals[/decide]`) shows the
+  chosen computer's questions with Allow, Allow for the whole mission and Deny. The tool's « still working » answer says when a question waits.
+
 First live run, 2026-12-08 (Fly dev, a sandbox DSH, a free trial account whose budget was used up): the local agent (free model) called `cloud_computer_task`, the server refused with
 `insufficient_quota` before waking the computer, and the refusal came back in words. A run that the computer actually answers was not made: no paid test account had a computer.
 

@@ -60,6 +60,7 @@ const refusal = (res) => {
 /**
  * deps: `apiCall(path, { method, token, body, timeoutMs })` → `{ status, body }` (never throws), `token()` → string | null, `target()` → the computer id the person chose (or null),
  * `sleep(ms)`, `now()` → ms, `turnId()` → a fresh id matching `[A-Za-z0-9_-]{8,64}`, `model()` → the model route the task runs with (the server asks for one when Kaby's crew names none), or null,
+ * `asksWaiting()` → (a promise of) how many questions the chosen computer has put to the person (said in the « still working » hint), optional,
  * `paid()` → (a promise of) true / false / null, whether the account's plan opens this beta (isPaidPlan). The server does not refuse a free plan by itself (its feature `hosted_runs`
  * is in every plan until an owner publishes one without it), so this check is the gate, and anything but `true` sends nothing. Absent: no check (the unit tests of the dispatch).
  */
@@ -108,7 +109,9 @@ export function createComputerTurn(deps) {
         if (th === null) return { ok: false, error: 'assistant_indisponible', hint: 'This server has no assistant conversation to run the task in (an older server, or none made yet).' }
         const sent = await deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
           method: 'POST', token, timeoutMs: 30000,
-          body: { thread_id: th.thread, message: mission, client_turn_id: deps.turnId(), computer_id: computer, ...(model !== null ? { model } : {}) },
+          // `origin: desktop` (2026-12-08): the computer runs its own commands and files with no question and asks only for what leaves it, a question the person answers in
+          // Kybernos (createComputerAsks below). A server that does not know the field ignores it, and the computer then asks as for the phone app.
+          body: { thread_id: th.thread, message: mission, client_turn_id: deps.turnId(), computer_id: computer, origin: 'desktop', ...(model !== null ? { model } : {}) },
         })
         if (sent === null || sent === undefined || (sent.status !== 202 && sent.status !== 200)) {
           if (sent !== null && sent !== undefined && sent.status === 404) identity = { at: 0, token: '', value: null }
@@ -123,12 +126,53 @@ export function createComputerTurn(deps) {
           if (answer !== null) return { ok: true, answer: answer.slice(0, ANSWER_MAX) }
           if (deps.now() >= deadline) break
         }
-        return { ok: false, error: 'toujours_en_cours', pending: true, hint: 'The cloud computer is still working on it: its answer will arrive in the person\'s Kaby conversation when it is done. Say so, and do not send the task again.' }
+        const waiting = typeof deps.asksWaiting === 'function' ? await deps.asksWaiting().catch(() => 0) : 0
+        const asking = waiting > 0 ? ' It is waiting for the person\'s OK on an action that leaves the computer: they answer it in Kybernos, in the card above the message box. Tell them so.' : ''
+        return { ok: false, error: 'toujours_en_cours', pending: true, hint: 'The cloud computer is still working on it: its answer will arrive in the person\'s Kaby conversation when it is done. Say so, and do not send the task again.' + asking }
       } catch (e) {
         return { ok: false, error: 'erreur_interne', hint: 'The task could not be sent.' }
       }
     },
   }
+}
+
+const ASK_KINDS = ['shell', 'write', 'edit', 'connector', 'other']
+const ASK_DECISIONS = ['allowed', 'allowed_turn', 'denied']
+
+/**
+ * What the chosen cloud computer asks the person before an action that leaves it (a mission from Kybernos runs on the « mixed » rule, 2026-12-08): the server keeps each question
+ * (`GET /v1/me/approvals`, the person's own, every computer's), this keeps those of the chosen computer and carries the answer (`POST /v1/me/approvals/{id}/decision`). The summary is
+ * what the computer wrote, shown as plain text. deps: `apiCall`, `token()`, `target()` (as above). Never throws.
+ */
+export function createComputerAsks (deps) {
+  const list = async () => {
+    try {
+      const token = deps.token()
+      const computer = deps.target()
+      if (token === null || typeof computer !== 'string' || !UUID.test(computer)) return { ok: true, approvals: [] }
+      const res = await deps.apiCall('/v1/me/approvals', { method: 'GET', token, timeoutMs: 10000 })
+      if (res !== null && res !== undefined && res.status === 404) return { ok: true, approvals: [] }
+      if (res === null || res === undefined || res.status !== 200 || res.body === null || typeof res.body !== 'object' || !Array.isArray(res.body.approvals)) return { ok: false, error: 'unreachable' }
+      const approvals = res.body.approvals
+        .filter((a) => a !== null && typeof a === 'object' && typeof a.id === 'string' && UUID.test(a.id) && typeof a.computer_id === 'string' && a.computer_id.toLowerCase() === computer.toLowerCase())
+        .slice(0, 5)
+        .map((a) => ({ id: a.id, kind: ASK_KINDS.indexOf(a.kind) >= 0 ? a.kind : 'other', summary: typeof a.summary === 'string' ? a.summary.slice(0, 400) : '', expiresAt: typeof a.expires_at === 'string' ? a.expires_at.slice(0, 40) : null }))
+      return { ok: true, approvals }
+    } catch (e) { return { ok: false, error: 'unreachable' } }
+  }
+  const decide = async (body) => {
+    try {
+      const token = deps.token()
+      if (token === null) return { ok: false, error: 'not_connected' }
+      if (body === null || typeof body !== 'object' || typeof body.id !== 'string' || !UUID.test(body.id) || ASK_DECISIONS.indexOf(body.decision) < 0) return { ok: false, error: 'invalid_request' }
+      const res = await deps.apiCall('/v1/me/approvals/' + encodeURIComponent(body.id) + '/decision', { method: 'POST', token, body: { decision: body.decision }, timeoutMs: 15000 })
+      if (res !== null && res !== undefined && res.status === 200) return { ok: true, state: body.decision }
+      if (res !== null && res !== undefined && res.status === 409) return { ok: false, error: 'late' }
+      if (res !== null && res !== undefined && res.status === 404) return { ok: false, error: 'unknown' }
+      return { ok: false, error: 'refused' }
+    } catch (e) { return { ok: false, error: 'refused' } }
+  }
+  return { list, decide }
 }
 
 /** The cloud computer the person chose, as the file keeps it: `{ computer_id, name }` or null. Anything else on disk reads as no choice. */

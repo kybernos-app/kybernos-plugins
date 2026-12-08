@@ -106,8 +106,22 @@ test('the channel of a turn comes from what the platform says of the message, in
   // A request an outside assistant relayed through the MCP door (Claude Code, a Slack bot...) is its own closed word; the guard changes nothing about where it came from.
   assert.equal(channelOf({ source: 'mcp' }), 'assistant')
   assert.equal(channelOf({ source: 'mcp', guard: 'suspect' }), 'assistant')
+  // A mission the person's own Kybernos handed over (the dispatch's `origin: desktop`, 2026-12-08).
+  assert.equal(channelOf({ source: 'desktop' }), 'desktop')
   // The list is closed and exact: a near miss is a phone, never an assistant.
-  for (const near of ['MCP', 'mcp ', 'assistant', 'api', '', 42, null]) assert.equal(channelOf({ source: near }), 'phone', String(near))
+  for (const near of ['MCP', 'mcp ', 'assistant', 'api', 'Desktop', 'desktop ', '', 42, null]) assert.equal(channelOf({ source: near }), 'phone', String(near))
+})
+
+test('the prompt of a mission from Kybernos says where it came from, that the computer\'s own work runs at once, and that only what leaves it waits for the person', () => {
+  const p = buildPrompt({ source: 'desktop', person: { name: 'Amina' }, messages: HI })
+  assert.equal(tailOf(p), 'Their message:\n\nhi', 'the mission still ends the prompt')
+  assert.match(p, /the app on the person's own computer, which handed you this mission/, 'the channel line')
+  const instruction = paragraphs(p).at(-1)
+  assert.match(instruction, /handed to you by the person's own Kybernos/)
+  assert.match(instruction, /shell commands, files, memory, skills and sub-agents run at once, with no question/)
+  assert.match(instruction, /Only what leaves this computer .* waits for the person's OK, which they give in Kybernos/)
+  assert.doesNotMatch(p, /outside assistant|planted/, 'not a relayed request')
+  assert.doesNotMatch(instruction, /sent back to that chat as one message/, 'not the phone line')
 })
 
 // What a turn of 'hi' was told before the assistant channel existed, rebuilt from the shared identity text and the two old lines: a telegram or phone turn stays byte for byte that.

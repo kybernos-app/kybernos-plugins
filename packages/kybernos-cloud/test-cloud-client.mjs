@@ -357,6 +357,20 @@ sok('application connectee en Full access : la carte du moteur dans le dock du c
   assert.ok(clientSource.includes("runOnPaidOnly: 'Disponible avec un abonnement'") && clientSource.includes("runOnPaidOnly: 'Available with a subscription'"), 'the owner\'s words, in both languages')
   sok('where the work runs: a menu of the cloud plugin, silent while the E2B menu is up, one row per computer with a Beta badge, greyed unless the plan is paid, fr/en')
 }
+// What the chosen cloud computer asks before an action that leaves it: a card above the message box, read from the host, answered there (2026-12-08).
+{
+  const i = clientSource.indexOf('const KbComputerAsk = ')
+  const comp = clientSource.slice(i, clientSource.indexOf("'kybernos-cloud: what the cloud computer asks, above the message box'", i))
+  assert.ok(i > 0 && comp.length > 0, 'the card exists and is mounted')
+  assert.ok(/id: 'kybernos-cloud-computer-ask', order: 16/.test(comp) && comp.includes("slots.inject('conversation.input.dock'"), 'it sits above the message box')
+  assert.ok(comp.includes("fetch('/kybernos-cloud/computer/approvals', { cache: 'no-store'") && /setInterval\(read, 10000\)/.test(comp), 'it reads the host every 10 s')
+  assert.ok(/'\/kybernos-cloud\/computer\/approvals\/decide', \{ method: 'POST'/.test(comp) && /JSON\.stringify\(\{ id, decision \}\)/.test(comp), 'the answer goes to the host')
+  for (const d of ['allowed', 'allowed_turn', 'denied']) assert.ok(comp.includes("answer(a.id, '" + d + "')"), d + ' is a button')
+  assert.ok(/if \(items\.length === 0\) return null/.test(comp), 'nothing waits, nothing is drawn')
+  assert.ok(!/dangerouslySetInnerHTML/.test(comp), 'the summary the computer wrote is shown as text')
+  for (const k of ['caTitle', 'caShell', 'caWrite', 'caEdit', 'caConnector', 'caOther', 'caWhat', 'caAllow', 'caAllowTurn', 'caDeny', 'caAllowed', 'caDenied', 'caLate', 'caFailed', 'caRegion']) assert.equal((clientSource.match(new RegExp('\\n        ' + k + ': ', 'g')) || []).length, 2, k + ' exists in English and in French')
+  sok('what the cloud computer asks: a card above the message box with Allow, Allow for the mission and Deny, fr/en')
+}
 console.log('  ' + staticPass + ' verifications statiques OK')
 
 let React = null

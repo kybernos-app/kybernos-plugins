@@ -668,6 +668,22 @@ window.__ModuleLoader__.load({
         oaDenied: 'Refusé : rien n’a été envoyé.',
         oaLate: 'Déjà répondu, ou expiré.',
         oaFailed: 'Rien n’a été envoyé ({code}).',
+        // What the chosen cloud computer asks before an action that leaves it (a mission from this chat, « mixed » rule).
+        caTitle: 'Ton ordinateur cloud demande ton accord',
+        caShell: 'Lancer une commande',
+        caWrite: 'Écrire un fichier',
+        caEdit: 'Modifier un fichier',
+        caConnector: 'Utiliser une app connectée',
+        caOther: 'Une action qui sort de l’ordinateur',
+        caWhat: 'Ce qu’il va faire :',
+        caAllow: 'Autoriser',
+        caAllowTurn: 'Autoriser pour toute la mission',
+        caDeny: 'Refuser',
+        caAllowed: 'Autorisé : l’ordinateur continue.',
+        caDenied: 'Refusé : l’ordinateur ne le fera pas.',
+        caLate: 'Déjà répondu, ou expiré.',
+        caFailed: 'Réponse non envoyée ({code}).',
+        caRegion: 'Accords demandés par ton ordinateur cloud',
         // Settings > Account: « My account » and « Referral » (what the web app says, in this bundle's voice).
         myaNav: 'Mon compte',
         myaLead: 'Ton compte Kybernos : formule, connexion, appareils et données. Ce qui engage le compte se change sur le web.',
@@ -1425,6 +1441,22 @@ window.__ModuleLoader__.load({
         oaDenied: 'Denied: nothing was sent.',
         oaLate: 'Already answered, or expired.',
         oaFailed: 'Nothing was sent ({code}).',
+        // What the chosen cloud computer asks before an action that leaves it (a mission from this chat, « mixed » rule).
+        caTitle: 'Your cloud computer asks for your OK',
+        caShell: 'Run a command',
+        caWrite: 'Write a file',
+        caEdit: 'Edit a file',
+        caConnector: 'Use a connected app',
+        caOther: 'An action that leaves the computer',
+        caWhat: 'What it will do:',
+        caAllow: 'Allow',
+        caAllowTurn: 'Allow for the whole mission',
+        caDeny: 'Deny',
+        caAllowed: 'Allowed: the computer carries on.',
+        caDenied: 'Denied: the computer will not do it.',
+        caLate: 'Already answered, or expired.',
+        caFailed: 'Answer not sent ({code}).',
+        caRegion: 'OKs your cloud computer asks for',
         // Settings > Account: « My account » and « Referral » (what the web app says, in this bundle's voice).
         myaNav: 'My account',
         myaLead: 'Your Kybernos account: plan, sign-in, devices and data. What commits your account is changed on the web.',
@@ -6555,6 +6587,54 @@ ${PADLOCK_CSS}
             }
             scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
               { name: 'conversation.input.dock', id: 'kybernos-cloud-outbound-ask', order: 17 }, () => { try { return h(KbOutboundAsk) } catch (e) { return null } })), 'kybernos-cloud: what Kaby asked to send, above the message box')
+          })
+        } catch (e) { /* no slots: no card */ }
+
+        // ── What the chosen cloud computer asks before an action that leaves it (`conversation.input.dock`) ──────────────────────────────────────────
+        // A mission handed over with `cloud_computer_task` runs its own commands and files with no question; an e-mail, a payment, a connected app asks the person first
+        // (the « mixed » rule, 2026-12-08). The server keeps the question (`GET /v1/me/approvals`); this card shows the chosen computer's ones, read every 10 s and when
+        // the window comes back, and carries the answer. Nothing chosen, nothing asked: the host answers an empty list without calling the server.
+        try {
+          ctx.inject(['slots'], (scope) => {
+            if (inPhoneApp === true) return
+            const KbComputerAsk = () => {
+              const [items, setItems] = React.useState([])
+              const [said, setSaid] = React.useState({})
+              const [busy, setBusy] = React.useState('')
+              const read = React.useCallback(() => fetch('/kybernos-cloud/computer/approvals', { cache: 'no-store', credentials: 'same-origin' })
+                .then((r) => r.json()).then((j) => { if (j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.approvals)) setItems(j.approvals) }).catch(() => null), [])
+              React.useEffect(() => {
+                read()
+                const timer = window.setInterval(read, 10000)
+                window.addEventListener('focus', read)
+                return () => { window.clearInterval(timer); window.removeEventListener('focus', read) }
+              }, [read])
+              const answer = (id, decision) => {
+                setBusy(id)
+                fetch('/kybernos-cloud/computer/approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision }) })
+                  .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
+                  .then((j) => {
+                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'denied' ? t('caDenied') : t('caAllowed')) : (j && j.error === 'late' ? t('caLate') : t('caFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
+                    setSaid((prev) => Object.assign({}, prev, { [id]: text }))
+                    setBusy('')
+                    window.setTimeout(() => { setSaid((prev) => { const next = Object.assign({}, prev); delete next[id]; return next }); read() }, 4000)
+                  })
+              }
+              if (items.length === 0) return null
+              const KIND = { shell: 'caShell', write: 'caWrite', edit: 'caEdit', connector: 'caConnector' }
+              return h('div', { role: 'region', 'aria-label': t('caRegion'), 'data-kb': 'computer-ask' }, items.map((a) => h('div', { key: a.id, className: 'kbba', 'data-kind': 'computer', 'data-tone': 'warn' },
+                h('p', { className: 'kbba-title' }, t('caTitle')),
+                h('p', { className: 'kbba-text' }, h('strong', null, t(KIND[a.kind] || 'caOther'))),
+                a.summary === '' ? null : h('p', { className: 'kbba-text', 'data-kb': 'computer-ask-text' }, h('strong', null, t('caWhat')), ' ', a.summary),
+                said[a.id] !== undefined
+                  ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
+                  : h('div', { className: 'kbba-acts' },
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'computer-ask-allow', disabled: busy !== '', onClick: () => answer(a.id, 'allowed') }, t('caAllow')),
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'computer-ask-allow-turn', disabled: busy !== '', onClick: () => answer(a.id, 'allowed_turn') }, t('caAllowTurn')),
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'computer-ask-deny', disabled: busy !== '', onClick: () => answer(a.id, 'denied') }, t('caDeny'))))))
+            }
+            scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
+              { name: 'conversation.input.dock', id: 'kybernos-cloud-computer-ask', order: 16 }, () => { try { return h(KbComputerAsk) } catch (e) { return null } })), 'kybernos-cloud: what the cloud computer asks, above the message box')
           })
         } catch (e) { /* no slots: no card */ }
 
