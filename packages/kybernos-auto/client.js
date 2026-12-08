@@ -587,6 +587,8 @@ window.__ModuleLoader__.load({
 
     /** The score × price map of the request (B of the mock-up): green zone above the bar, the pick in red, fallbacks numbered. */
     const Carte = ({ d }) => {
+      // A dot is pointed at or clicked: its card shows under the chart (owner, 2026-12-08: « the chart is a picture, nothing to select »).
+      const [vu, setVu] = React.useState(null)
       const W = 440, H = 300, L = 40, B = 34
       const media = d.field === 'image' || d.field === 'video'
       const lo = media ? 0.002 : 0.1, hi = media ? 1 : 40
@@ -611,9 +613,12 @@ window.__ModuleLoader__.load({
         const me = x.cle === d.pick
         const ci = d.chain.indexOf(x.cle)
         const cx = X(x.prix), cy = Y(x.score)
-        kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') },
+        const sel = vu === x.cle
+        kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') + (sel ? ' sel' : ''), tabIndex: 0, role: 'button', 'aria-label': x.nom + ' · ' + Math.round(x.score) + ' · ' + prixTxt(x), onMouseEnter: () => setVu(x.cle), onFocus: () => setVu(x.cle), onClick: () => setVu(x.cle) },
           h('title', null, x.nom + ' · ' + x.score + ' · ' + prixTxt(x)),
-          h('circle', { cx, cy, r: me ? 10 : (ci > 0 ? 8 : 3.5) })))
+          // A wider invisible target: the small dots are hard to point at.
+          h('circle', { className: 'kar-hit', cx, cy, r: 9 }),
+          h('circle', { cx, cy, r: me ? 10 : (ci > 0 ? 8 : (sel ? 6 : 3.5)) })))
         if (ci > 0) kids.push(h('text', { key: 'n' + i, className: 'kar-dn', x: cx, y: cy + 3.5, textAnchor: 'middle' }, String(ci + 1)))
         if (me) {
           const mot = '1 · ' + x.nom
@@ -624,7 +629,17 @@ window.__ModuleLoader__.load({
         }
       })
       if (etiquette !== null) kids.push(etiquette)
-      return h('svg', { className: 'kar-map', viewBox: '0 0 ' + W + ' ' + H, role: 'img', 'aria-label': kt('Scores et prix des modèles', 'Model scores and prices') }, kids)
+      const cle = vu !== null ? vu : d.pick
+      const x = d.list.find((m) => m.cle === cle) || null
+      const ci = x === null ? -1 : d.chain.indexOf(x.cle)
+      return h('div', { className: 'kar-mapw' },
+        h('svg', { className: 'kar-map', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': kt('Scores et prix des modèles', 'Model scores and prices'), onMouseLeave: () => setVu(null) }, kids),
+        x === null ? null : h('div', { className: 'kar-mapd', 'data-kb': 'routing-map-detail', 'aria-live': 'polite' },
+          pastille(x, 22),
+          h('span', { className: 'kar-mapd-n' }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : ''))),
+          h('span', null, kt('Score ', 'Score ') + Math.round(x.score)),
+          h('span', null, prixTxt(x)),
+          h('span', { className: 'kar-mapd-s' }, x.cle === d.pick ? kt('Choisi', 'Picked') : (ci > 0 ? kt('Essai n° ', 'Try no. ') + (ci + 1) : (x.auDessus ? kt('Au-dessus de la barre', 'Above the bar') : kt('Sous la barre', 'Below the bar'))))))
     }
 
     const KbRoutingPage = () => {
@@ -1117,6 +1132,11 @@ window.__ModuleLoader__.load({
       '.kar-dot.me circle{fill:var(--dsw-alias-state-error-primary);stroke:color-mix(in srgb,var(--dsw-alias-state-error-primary) 30%,transparent);stroke-width:8}',
       '.kar-dot.me text{font-weight:600}',
       '.kar-dot.bg circle{opacity:.45;stroke-width:0}',
+      '.kar-dot{cursor:pointer;outline:none}.kar-dot .kar-hit{fill:transparent;stroke:none}',
+      '.kar-dot.sel circle:not(.kar-hit){opacity:1;stroke:var(--dsw-alias-label-primary);stroke-width:2}',
+      '.kar-mapd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
+      '.kar-mapd-n{display:flex;flex-direction:column;font-weight:600;color:var(--dsw-alias-label-primary);flex:1;min-width:120px}.kar-mapd-n small{font-weight:400;color:var(--dsw-alias-label-tertiary)}',
+      '.kar-mapd-s{font-weight:600;color:var(--dsw-alias-label-primary)}',
       '.kar-lab rect{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-state-error-primary);stroke-width:1}',
       '.kar-lab text{font-weight:600;fill:var(--dsw-alias-label-primary)}',
       '.kar-rkd>summary{cursor:pointer;list-style:revert}',
