@@ -1749,14 +1749,16 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         ])
       }
 
-      // The « Your keys » tab of Settings › AI provider and models: every call service that has a key, its key fields only. kybernos-models draws it
+      // The Voice, Face and Phone line part of Settings › AI provider and models › Providers: every call service that has a key, its key fields only. kybernos-models draws it
       // (window.__KB_CALL_KEYS__), so a person finds all their keys where the model keys are.
-      const CallKeysPanel = () => {
+      // Props: `slots`, the call slots to show (listen, speak, face, line: the use filter of that page), every slot when absent.
+      const CallKeysPanel = (props) => {
+        const only = props !== null && props !== undefined && Array.isArray(props.slots) ? props.slots : null
         const c = useCalls()
         const d = c.data
         if (d === null) return h('div', { className: 'kbcl kbcl-sub' }, kt('Chargement…', 'Loading…'))
         if (d.ok !== true) return h('div', { className: 'kbcl kbcl-notice' }, d.down !== undefined ? String(d.error || hostFailure('unreachable').error) : hostFailure('unreachable').error)
-        const withKeys = (d.providers || []).concat(Array.isArray(d.keyServices) ? d.keyServices : []).filter((p) => Array.isArray(p.fields) && p.fields.some(isKeyField))
+        const withKeys = (d.providers || []).concat(Array.isArray(d.keyServices) ? d.keyServices : []).filter((p) => Array.isArray(p.fields) && p.fields.some(isKeyField) && (only === null || only.indexOf(p.slot) >= 0))
         return h('div', { className: 'kbcl kbcl-keys', 'data-kb': 'kybernos-call-keys' }, [
           c.notice !== null ? h('div', { key: 'n', className: 'kbcl-notice' + (c.notice.bad ? ' kbcl-bad' : '') }, c.notice.text) : null,
           h('div', { key: 'g', className: 'kbcl-keys-grid' }, withKeys.map((p) => h(ProviderForm, { key: p.id, provider: p, calls: c, compact: true, mode: 'keys' })))

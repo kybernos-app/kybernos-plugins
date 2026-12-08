@@ -68,7 +68,7 @@ check('the card draws the line without the index', has("kbScoreSansII(mod.score)
 check('the pager reads « 1–8 of 21 models » with previous / next, only when there is more than a page', has("m('kml.page.info', { a: pageDe.debut + 1, b: pageDe.fin, n: pageDe.total })") && has('visibles.length > KML_PAGE') && has("'data-kml': 'page-prev'") && has("'data-kml': 'page-next'"))
 check('V-38: the install shows a bar and a percent; the command, the bytes and the last line open under a small chevron', has("'data-kml': 'detail-toggle'") && has("'aria-expanded': String(detailOuvert)") && has("'data-kml': 'detail'") && has("job.pct === null ? m('kml.en.cours') : job.pct + ' %'),") && has("m('kml.detail.cmd')") && has("m('kml.detail.recu')") && has("m('kml.detail.ligne')"))
 const ids = [...src.matchAll(/'(kml\.(?:search|score\.[a-z]+|page\.[a-z]+|lourd\.n|aucun|detail\.[a-z]+))': \{ fr: '((?:[^'\\]|\\.)*)', en: '((?:[^'\\]|\\.)*)' \}/g)]
-check('every new sentence exists in French and English, with the same {variables}', ids.length >= 15 && ids.every((k) => k[2].length > 0 && k[3].length > 0 && (k[2].match(/\{[a-z]+\}/g) || []).sort().join() === (k[3].match(/\{[a-z]+\}/g) || []).sort().join()), ids.length)
+check('every new sentence exists in French and English, with the same {variables}', ids.length >= 14 && ids.every((k) => k[2].length > 0 && k[3].length > 0 && (k[2].match(/\{[a-z]+\}/g) || []).sort().join() === (k[3].match(/\{[a-z]+\}/g) || []).sort().join()), ids.length)
 const used = [...src.matchAll(/m\('(kml\.(?:search|score\.[a-z]+|page\.[a-z]+|lourd\.n|aucun|detail\.[a-z]+))'/g)].map((x) => x[1])
 check('every one of them that the code asks for is declared', used.every((k) => ids.some((x) => x[1] === k)), used.filter((k) => !ids.some((x) => x[1] === k)))
 
@@ -78,12 +78,10 @@ check('one row that differs keeps its words, the shared ones go', JSON.stringify
 check('the minority can be the fits too (six tight, one fits)', JSON.stringify(kbEtatsAmarques(['juste', 'juste', 'compatible', 'juste'])) === JSON.stringify([false, false, true, false]))
 check('an even split marks nothing (either side would be noise)', kbEtatsAmarques(['compatible', 'juste', 'compatible', 'juste']).every((x) => x === false) && kbEtatsAmarques([]).length === 0)
 
-console.log('\n── the page description lives in the « ? » card, not under the title ──')
-check('with the Suite the head gets the description as `lead` and the page name as `title`, through the shared pageHead (no row of its own for the « ? »)', has("pageHead({ id: 'kybernos-modeles-locaux', lead: m('kml.soustitre'), title: m('kml.page.titre'), className: 'kml-titre' })") && !has('kbhp-row'))
-check('the shared head helper is the Suite\'s Title with a bare-title fallback', has("const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) }"))
-check('the line under the title is drawn only where the Suite\'s Help does not exist (the fallback)', has("helpAbsent ? h('p', { className: 'kml-soustitre' }, m('kml.soustitre')) : null") && (src.match(/m\('kml\.soustitre'\)/g) || []).length === 2)
-check('the head keeps a 20 px gap to the tiles with or without the line (the line sits 6 px under the title)', has('.kml-head { margin: 0 0 20px; }') && has('.kml-soustitre { margin: 6px 0 0;'))
-check('the page title carries no size, weight or font of its own: the Settings frame sets them (no `.kml-titre` declaration)', !/\.kml-titre\s*\{/.test(src))
+console.log('\n── the screen is the Local filter of AI provider and models (2026-12-08) ──')
+check('no Settings section of its own: nothing registers « settings.section » and the bundle no longer asks for slots', !/settings\.section/.test(src) && !/inject: \[[^\]]*'slots'/.test(src))
+check('the Panel is published in the seam and the page is told it is there', /connect: kbConnect,[\s\S]{0,200}Panel,/.test(src) && has("window.dispatchEvent(new Event('kybernos-local:ready'))"))
+check('no title of its own (the page has it): one line says what it is, above the tiles', !/pageHead\(/.test(src) && (src.match(/m\('kml\.soustitre'\)/g) || []).length === 1 && has('.kml-soustitre { margin: 0 0 12px;'))
 
 console.log('\n' + pass + ' ✓  ' + fail + ' ✗')
 process.exit(fail === 0 ? 0 : 1)

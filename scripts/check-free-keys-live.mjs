@@ -30,7 +30,7 @@ const routes = async () => {
   await val(`document.querySelector('[data-kbm="tab-providers"]').click(); true`)
   await sleep(1200)
   const r = await val(`Array.from(document.querySelectorAll('[data-kbm="prov-card"]')).map((c) => c.getAttribute('data-prov')).sort().join(',')`)
-  await val(`document.querySelector('[data-kbm="tab-free"]').click(); true`)
+  await val(`document.querySelector('[data-kbm="tier-free"]').click(); true`)
   await sleep(1200)
   return r
 }
@@ -46,7 +46,7 @@ try {
   const cloudOn = (await val(`!!window.__KB_FREE_LLMS__`)) === true
   check('Settings opens', (await openSettings(page)) === true)
   check('AI provider and models opens', (await goToSettingsPage(page, 'AI provider and models', { marker: `!!document.querySelector('[data-kbm="tabs"]')` })) === true)
-  await val(`document.querySelector('[data-kbm="tab-free"]').click(); true`)
+  await val(`document.querySelector('[data-kbm="tier-free"]').click(); true`)
   await sleep(1500)
   const cards = await val(`Array.from(document.querySelectorAll('[data-kbm="fk-card"]')).map((c) => ({ id: c.getAttribute('data-prov'), quota: (c.querySelector('[data-kbm="fk-quota"]') || {}).innerText || '', note: (c.querySelector('[data-kbm="fk-note"]') || {}).innerText || '', link: (c.querySelector('[data-kbm="fk-make"]') || {}).href || '', go: (c.querySelector('[data-kbm="fk-go"]') || {}).disabled }))`)
   if (cloudOn) check('the « Free with your own key » section is under the Free LLMs panel', (await val(`(() => { const p = document.querySelector('[data-kfl="panneau"]'); const s = document.querySelector('[data-kbm="free-keys"]'); return p !== null && s !== null && (p.compareDocumentPosition(s) & 4) !== 0 })()`)) === true)
@@ -101,7 +101,7 @@ try {
       await sleep(3000)
       const off = await val(`!!document.querySelector('[data-kbm="prov-card-off"][data-prov="kilo"]')`)
       check('switched off on the Providers tab (parked)', off === true, off)
-      await val(`document.querySelector('[data-kbm="tab-free"]').click(); true`)
+      await val(`document.querySelector('[data-kbm="tier-free"]').click(); true`)
       await sleep(1500)
       await val(`(() => { const b = document.querySelector('${card('kilo')} [data-kbm="fk-again"]'); if (b) b.click(); return true })()`)
       await sleep(300)

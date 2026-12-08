@@ -166,7 +166,6 @@ window.__ModuleLoader__.load({
         'kml.section': { fr: 'Branché sur Kybernos', en: 'Wired into Kybernos' },
                 // (01/10) Dedicated Settings section — the panel leaves the foot of the
                 // native Models page for its own navigation entry.
-        'kml.page.titre': { fr: 'Modèles locaux Ollama', en: 'Ollama local models' },
         'kml.vide': { fr: 'Aucun modèle local branché — installe une recommandation ci-dessus.', en: 'No local model wired yet — install a recommendation above.' },
         'kml.relance': { fr: 'relance Kybernos si absent du sélecteur', en: 'restart Kybernos if missing from the picker' },
         'kml.contexte': { fr: 'Contexte', en: 'Context' },
@@ -402,9 +401,8 @@ window.__ModuleLoader__.load({
         ".kml-root { max-width: 720px; margin-bottom: 16px; }\n" +
         "/* Light schemes: label-tertiary is 3.7:1 on white. Inside this page it reads as label-secondary, 5.8:1 (audit A1-05); the dark scheme keeps its hierarchy. */\n" +
         "body:not([data-ds-dark-theme]) .kml-root{--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary)}\n" +
-        ".kml-head { margin: 0 0 20px; }\n" +
-        // The description sits in the « ? » card; this line is the fallback where there is no Suite: 6px under the title.
-        ".kml-soustitre { margin: 6px 0 0; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.5; }\n" +
+        // The one line under the filters of AI provider and models, above the tiles.
+        ".kml-soustitre { margin: 0 0 12px; color: var(--dsw-alias-label-secondary); font-size: 13px; line-height: 1.5; }\n" +
         ".kml-tuiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 12px; }\n" +
         ".kml-tuile { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--dsw-alias-border-l2); border-radius: 10px; background: var(--dsw-alias-bg-layer-1); padding: 10px 12px; min-width: 0; }\n" +
         ".kml-tuile-legend { font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); }\n" +
@@ -880,14 +878,9 @@ window.__ModuleLoader__.load({
           h('span', { className: 'kml-tuile-legend' }, legende),
           h('span', { className: 'kml-tuile-valeur' }, contenu))
 
-        /** The page's head: its title and its « ? » through the Suite's Title (one style for every page title, the button right after the text); the bare title where the Suite is not there. */
-        const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
-        // True where the Suite's « ? » card does not exist (read at render time). The page's description lives in the card (`lead`); it stays under the title only without it.
-        const helpAbsent = (() => { try { return !(typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help) } catch (e) { return true } })()
+        // Drawn inside AI provider and models (Providers › Local): that page has the title, this screen keeps one line saying what it is.
         return h('div', { className: 'kml-root', 'data-kml': 'panneau' },
-          h('div', { className: 'kml-head' },
-            pageHead({ id: 'kybernos-modeles-locaux', lead: m('kml.soustitre'), title: m('kml.page.titre'), className: 'kml-titre' }),
-            helpAbsent ? h('p', { className: 'kml-soustitre' }, m('kml.soustitre')) : null),
+          h('p', { className: 'kml-soustitre' }, m('kml.soustitre')),
           h('div', { className: 'kml-tuiles' },
             machine === null
               ? tuile(m('kml.tuile.machine'),
@@ -1079,7 +1072,7 @@ window.__ModuleLoader__.load({
       }
 
       return {
-        inject: ['slots', 'remote', 'remote.settings', 'remote.llm'],
+        inject: ['remote', 'remote.settings', 'remote.llm'],
         // Pure pieces, exposed for test-client.mjs.
         __test: { kbEtatsAmarques },
         apply(ctx) {
@@ -1089,25 +1082,16 @@ window.__ModuleLoader__.load({
             const seam = {
               recommend: (ramGo) => { const r = kbRecommend(ramGo); return r === null ? null : { id: r.id, tailleGo: r.tailleGo, ramMin: r.ramMin } },
               connect: kbConnect,
+              // The Ollama screen: since 2026-12-08 it is the « Local » filter of Settings › AI provider and models › Providers.
+              Panel,
             }
-            try { window.__KB_LOCAL__ = seam } catch (e) { /* no window */ }
+            try { window.__KB_LOCAL__ = seam; window.dispatchEvent(new Event('kybernos-local:ready')) } catch (e) { /* no window */ }
             return () => { try { if (window.__KB_LOCAL__ === seam) delete window.__KB_LOCAL__ } catch (e) { /* no window */ } }
           }, 'modeles-locaux: wizard seam')
           styles.insert(KBM_CSS, '@local/kybernos-modeles-locaux')
           styles.insert(KML_CSS, '@local/kybernos-modeles-locaux')
-                    // (02/10) One door only: the dedicated section below. The foot of the
-                    // native Models page and the mount in « AI provider and models » are removed.
-                    // ── DEDICATED Settings section ─────────────────────────────────────
-                    // Same Panel component, with its own seat in the Settings navigation.
-          ctx.effect(() => {
-            const slots2 = ctx.get('slots')
-            if (slots2 === undefined || slots2 === null) return undefined
-            return slots2.inject('settings.section', () => slots2.register(
-              { name: 'settings.section', id: 'kybernos-ollama', order: 28, label: m('kml.page.titre') },
-              Panel))
-          }, 'modeles-locaux: dedicated Settings section')
-                    // (02/10) The mount in the « AI provider and models » page is removed:
-                    // the panel now only exists in the dedicated section above.
+          // No Settings section of its own since 2026-12-08: the screen is drawn by AI provider and models (Providers › Local),
+          // through the seam above.
         },
       }
     } catch (bootError) {
