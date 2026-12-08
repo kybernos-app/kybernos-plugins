@@ -85,7 +85,11 @@ window.__ModuleLoader__.load({
     const autoIci = (etat) => etat !== null && etat.auto === true && etat.off !== true
     const nomCourt = (cle) => String(cle || '').split('/').pop()
 
+    // Two menus: the Kybernos model seat (`.kbmsl-menu`, the composer's picker since DSH alpha.4) and the engine's own
+    // menu (Model + Effort), kept for a profile where the seat is not mounted.
     const menuOuvert = () => {
+      const seat = document.querySelector('.kbmsl-menu')
+      if (seat !== null && seat.getBoundingClientRect().width > 40) return seat
       const menus = [...document.querySelectorAll('[role="menu"], [class*="_menu"], .kbm-menu-list')]
       for (const m of menus) {
         const r = m.getBoundingClientRect()
@@ -94,9 +98,24 @@ window.__ModuleLoader__.load({
       return null
     }
 
+    // Where the row goes: in the seat, first line of the model list (under its search field); in the engine's menu, first child.
+    const estSeat = (menu) => menu.classList.contains('kbmsl-menu')
+    const placer = (menu) => {
+      if (estSeat(menu)) {
+        const mid = menu.querySelector('.kbmsl-mid')
+        if (mid === null) return
+        const rech = mid.querySelector('.kbmsl-search')
+        const apres = rech !== null ? rech.nextSibling : mid.firstChild
+        if (panneau.parentElement !== mid || panneau.previousSibling !== rech) mid.insertBefore(panneau, apres)
+        return
+      }
+      if (panneau.parentElement !== menu || menu.firstChild !== panneau) menu.insertBefore(panneau, menu.firstChild)
+    }
+    const dansMenu = (menu) => panneau !== null && menu.contains(panneau)
+
     // Lift the menu only as far as it still covers the model picker (measured, not assumed: the engine re-places it).
     const decaler = (menu) => {
-      if (panneau === null || panneau.parentElement !== menu) return
+      if (panneau === null || !dansMenu(menu) || estSeat(menu)) return
       const bouton = document.querySelector('button[aria-label^="Select model"]')
       menu.style.transform = ''
       if (bouton === null) return
@@ -181,7 +200,8 @@ window.__ModuleLoader__.load({
     // « Auto » on the native chip while Kaby has not picked yet (a new chat on the default model): the original text is kept
     // in a dataset and given back. A React re-render can bring back the model's name, so the tick re-applies it.
     const appliquerChipAuto = (on) => {
-      const b = [...document.querySelectorAll('button')].find((x) => {
+      const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label')
+      const b = seat !== null ? seat : [...document.querySelectorAll('button')].find((x) => {
         const t = (x.textContent || '').trim()
         return x.dataset.kbAutoOriginal !== undefined || (/Default/.test(t) && t.length < 60)
       })
@@ -190,7 +210,8 @@ window.__ModuleLoader__.load({
         if (b.dataset.kbAutoOriginal === undefined) b.dataset.kbAutoOriginal = b.textContent
         if ((b.textContent || '').indexOf('Auto') !== 0) b.textContent = 'Auto'
       } else if (b.dataset.kbAutoOriginal !== undefined) {
-        b.textContent = b.dataset.kbAutoOriginal
+        // React may have written the new model's name meanwhile: give the old one back only over our « Auto ».
+        if ((b.textContent || '').trim() === 'Auto') b.textContent = b.dataset.kbAutoOriginal
         delete b.dataset.kbAutoOriginal
       }
     }
@@ -223,7 +244,7 @@ window.__ModuleLoader__.load({
         if (menu === null) { if (panneau !== null) retirerPanneau(); return }
         // De-duplication: several instances of the client (hot reloads) may each attach their panel; only ours is kept.
         for (const ex of menu.querySelectorAll('[data-kb="auto-popover"]')) if (ex !== panneau) ex.remove()
-        if (panneau === null || panneau.parentElement !== menu) {
+        if (!dansMenu(menu)) {
           if (chargement === true) return
           chargement = true
           lireRoutageSession(sessionIdCourante()).then((j) => {
@@ -232,11 +253,11 @@ window.__ModuleLoader__.load({
             if (j === null || j.ok !== true || m === null) return
             etatPanneau = j
             if (panneau === null) panneau = construirePanneau()
-            m.insertBefore(panneau, m.firstChild)
+            placer(m)
             rendrePanneau()
           }).catch(() => { chargement = false })
         } else {
-          if (menu.firstChild !== panneau) menu.insertBefore(panneau, menu.firstChild)
+          placer(menu)
           decaler(menu)
         }
       } catch (e) { /* DOM in transition: next tick */ }
@@ -879,7 +900,7 @@ window.__ModuleLoader__.load({
       '.kar-dn{font-size:10px;font-weight:700;fill:var(--dsw-alias-label-primary-foreground);pointer-events:none}',
       '.kar-rkh{font-size:12px;color:var(--dsw-alias-label-tertiary);margin:6px 0}',
       '.kar-rks{display:flex;flex-direction:column;gap:5px}',
-      '.kar-rk{display:grid;grid-template-columns:18px 22px minmax(84px,1.4fr) minmax(36px,1fr) 24px 52px;gap:8px;align-items:center;font-size:12.5px;padding:3px 4px;border-radius:8px}',
+      '.kar-rk{display:grid;grid-template-columns:18px 22px minmax(70px,1.6fr) minmax(24px,1fr) 22px 46px;gap:6px;align-items:center;font-size:12.5px;padding:3px 4px;border-radius:8px}',
       '.kar-rk-n{line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.kar-rk-n small{display:block;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
       '.kar-rk-bar{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}',
