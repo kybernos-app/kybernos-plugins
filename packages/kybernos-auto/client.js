@@ -231,7 +231,7 @@ window.__ModuleLoader__.load({
           if (choisi !== null) {
             const m = document.createElement('span')
             m.setAttribute('data-kb', 'auto-seat-model')
-            m.style.cssText = 'opacity:.6;font-size:.86em;font-weight:400;margin-left:4px'
+            m.style.cssText = 'opacity:.6;font-size:12px;font-weight:400;margin-left:4px'
             m.textContent = '· ' + nomCourt(choisi)
             lab.appendChild(m)
             lab.title = kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(choisi)
