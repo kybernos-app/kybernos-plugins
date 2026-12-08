@@ -151,6 +151,9 @@ export const ABONNEMENTS = ['claude-code', 'ollama-cloud', 'codex', 'openai-code
  * @param {string[]} o.zdr the provider routes the person declared « zero data retention »
  * @param {string} [o.routeNuage] the Kybernos Cloud route (`kybernos`)
  */
+/** The provider routes whose models are hosted in Europe (their own data centres, in the EU or Switzerland). A Kybernos Cloud model is not
+ *  counted: the server does not say yet where its provider hosts it. */
+export const ROUTES_EUROPE = ['mistral', 'scaleway', 'ovhcloud', 'ionos', 'infomaniak', 'regolo', 'berget']
 export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'kybernos', gratuite = 'opencode-free' }) => {
   const mx = maxima(snap)
   const parCle = new Map((Array.isArray(connus) ? connus : []).map((x) => [x.cle, x]))
@@ -182,7 +185,7 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
       tarif = { in: i, out: Number(pn[1]), cache: c, cacheEstime: pn[2] === undefined && c !== null, source: 'kybernos' }
     } else if (aa !== null) tarif = { in: aa.in, out: aa.out, cache: aa.cache, source: 'aa' }
     out.push({
-      cle, route, id, nom: id, fournisseur: route, local, abonnement, zdr: zdr.indexOf(route) >= 0, media: null, unite: 'M',
+      cle, route, id, nom: id, fournisseur: route, local, abonnement, zdr: zdr.indexOf(route) >= 0, europe: local || ROUTES_EUROPE.indexOf(route) >= 0, media: null, unite: 'M',
       prix, prixEstime, tarif, vitesse: s === null ? null : s.vitesse, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
     })
   }

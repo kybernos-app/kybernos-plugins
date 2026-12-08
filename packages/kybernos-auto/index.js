@@ -629,7 +629,7 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
 }
 
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
-export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, log } = {}) {
+export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, politique, log } = {}) {
   const reglagesFichier = join(home, 'kybernos', 'settings.json')
   const sessionsFichier = join(home, 'kybernos', 'auto-sessions.json')
   const decisionsFichier = join(home, 'kybernos', 'routing-decisions.json')
@@ -659,6 +659,8 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     modelesOllama: ollama ? null : () => modelesOllama(),
     // The decision models (Jev…) of Kybernos Cloud, and the seam of kybernos-cloud that asks one (absent: a language model reads instead).
     decideursDecision: () => decideursDecision(pool.nuage()),
+    // The owner's AI Routing policy, through kybernos-cloud's seam (absent: the app's own questions and every model).
+    politique: politique !== undefined ? politique : () => { const f = globalThis[Symbol.for('kybernos.routingPolicy')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
     demanderDecision: decide !== undefined ? decide : (body) => { const f = globalThis[Symbol.for('kybernos.decide')]; return typeof f === 'function' ? f(body) : Promise.resolve(null) },
     now: horloge,
     // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.
@@ -756,7 +758,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
     if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }
     if (c.routingFallback !== undefined) { if (c.routingFallback !== 'auto' && c.routingFallback !== 'none' && !cleModele(c.routingFallback)) return refus('fallback'); maj.routingFallback = c.routingFallback }
-    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
+    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
     for (const k of ['routingZdr', 'routingPrivateList']) if (c[k] !== undefined) {
       if (!Array.isArray(c[k]) || c[k].length > 200 || !c[k].every((x) => typeof x === 'string' && x.length > 0 && x.length <= 120)) return refus(k)
       maj[k] = Array.from(new Set(c[k]))

@@ -181,11 +181,15 @@ export const decider = (sig, modeles, opts = {}) => {
     .filter((m) => (media(f) ? m.media === f : !m.media))
     .filter((m) => !privee || m.local === true || m.zdr === true)
     .filter((m) => (mode === 'local' ? m.local === true : true))
+    // The two options of the page (Miled, 2026-12-08, both off by default): only providers that keep no data, only hosting in Europe.
+    // This computer's own models count for both: nothing leaves it.
+    .filter((m) => opts.zdrTout !== true || m.local === true || m.zdr === true)
+    .filter((m) => opts.europe !== true || m.local === true || m.europe === true)
   const list = pool
     .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : null }))
     .filter((x) => x.sc !== null)
     .sort((a, b) => b.sc - a.sc || prixTri(a.m) - prixTri(b.m) || (a.m.cle < b.m.cle ? -1 : 1))
-  if (list.length === 0) return { list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : 'aucun'), n: 0, sansScore: pool.length }
+  if (list.length === 0) return { list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : 'aucun'))), n: 0, sansScore: pool.length }
   const top = list[0].sc
   // A plain reply (a greeting, small talk, a quick fact) needs no strong model: any decent one clears the bar, and the cheapest wins
   // (Miled, 2026-12-08: « bonjour » must not go to Haiku when many models cost far less).
@@ -224,7 +228,7 @@ export const decider = (sig, modeles, opts = {}) => {
 
 /** The decision as the page and the files carry it (no model object, only what is shown). */
 export const vueDecision = (sig, r) => {
-  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, tarif: x.m.tarif || null, vitesse: Number.isFinite(x.m.vitesse) ? x.m.vitesse : null, sources: x.m.sources || null, auDessus: r.ok.indexOf(x) >= 0 })
+  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, europe: x.m.europe === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, tarif: x.m.tarif || null, vitesse: Number.isFinite(x.m.vitesse) ? x.m.vitesse : null, sources: x.m.sources || null, auDessus: r.ok.indexOf(x) >= 0 })
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
     bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0,

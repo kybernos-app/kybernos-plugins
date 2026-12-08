@@ -184,6 +184,8 @@ window.__ModuleLoader__.load({
       if (d && d.notice && d.notice.to) return nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ') + nomCourt(d.notice.to)
       if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick)
       if (d && d.routed === true && d.pick === null && d.raison === 'local-aucun') return kt('Local seulement : aucun modèle sur cet ordinateur, rien n’est envoyé', 'Local only: no model on this computer, nothing is sent')
+      if (d && d.routed === true && d.pick === null && d.raison === 'zdr-aucun') return kt('ZDR seulement : aucun modèle local ou ZDR, rien n’est envoyé', 'ZDR only: no local or ZDR model, nothing is sent')
+      if (d && d.routed === true && d.pick === null && d.raison === 'europe-aucun') return kt('Europe seulement : aucun modèle hébergé en Europe, rien n’est envoyé', 'Europe only: no model hosted in Europe, nothing is sent')
       if (d && d.routed === true && d.pick === null && d.raison === 'prive-aucun') return kt('Données privées : aucun modèle local ou ZDR, rien n’est envoyé', 'Private data: no local or ZDR model, nothing is sent')
       if (d && d.cause === 'media') return kt('Image ou vidéo : faite par les outils de création', 'Picture or video: made by the creation tools')
       return kt('Kaby choisit le modèle à ton premier message', 'Kaby picks the model at your first message')
@@ -311,7 +313,7 @@ window.__ModuleLoader__.load({
       if (code === 'failover') return kt('Le repli du chat attend « activé » ou « désactivé ».', 'Chat fallback expects on or off.')
       if (code === 'classifieur') return kt('Le classifieur attend un nom de modèle de 200 caractères au plus.', 'The classifier expects a model name of 200 characters at most.')
       if (code === 'settings-illisible') return kt('Rien n’a été enregistré : settings.json est illisible ou n’est pas un objet JSON valide. Répare-le ou supprime-le (une copie du fichier abîmé est gardée à côté quand c’est possible), puis enregistre à nouveau.', 'Nothing was saved: settings.json cannot be read or is not a valid JSON object. Fix or remove it (a copy of the damaged file is kept next to it when possible), then save again.')
-      if (['decider', 'decider-model', 'local-model', 'bias', 'triangle', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
+      if (['decider', 'decider-model', 'local-model', 'bias', 'triangle', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList', 'routingZdrAll', 'routingEuOnly'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
       if (code === 'texte') return kt('Tape une demande d’abord.', 'Type a request first.')
       if (code === 'ecriture') return kt('Réglage non enregistré : ', 'Setting not saved: ') + (typeof j.erreur === 'string' ? j.erreur : '')
       if (code === 'llm-indisponible') return kt('Le service de modèles de Kybernos n’est pas disponible : rien à vérifier pour l’instant.', 'Kybernos’s model service is not available: nothing can be checked right now.')
@@ -597,6 +599,8 @@ window.__ModuleLoader__.load({
     const raisonTxt = (d) => {
       const r = d.raison
       if (r === 'prive-aucun') return kt('Données privées et aucun modèle local ou ZDR : Kaby te demande avant d’envoyer quoi que ce soit.', 'Private data and no local or ZDR model: Kaby asks you before sending anything.')
+      if (r === 'zdr-aucun') return kt('Option « ZDR seulement » : aucun modèle de cet ordinateur ni fournisseur ZDR, donc rien n’est choisi ni envoyé.', '“ZDR only” option: no model on this computer and no ZDR provider, so nothing is picked or sent.')
+      if (r === 'europe-aucun') return kt('Option « Hébergé en Europe » : aucun modèle de cet ordinateur ni fournisseur européen, donc rien n’est choisi ni envoyé.', '“Hosted in Europe” option: no model on this computer and no European provider, so nothing is picked or sent.')
       if (r === 'local-aucun') return kt('Mode « local seulement » : aucun des modèles que le routage peut prendre ne tourne sur cet ordinateur, donc rien n’est choisi.', '“Local only” mode: none of the models AI Routing may pick runs on this computer, so nothing is picked.')
       if (r === 'aucun') return kt('Aucun modèle noté pour ce domaine : le modèle du chat reste.', 'No scored model for this field: the chat keeps its model.')
       if (r === 'epingle') return kt('Modèle épinglé pour ce domaine et ce niveau.', 'Pinned model for this field and level.')
@@ -1014,6 +1018,10 @@ window.__ModuleLoader__.load({
               h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
             ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
               interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'))),
+            ligne(kt('ZDR seulement', 'ZDR only'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR). Fewer models to choose from.'),
+              interrupteur(reg.zdrTout === true, 'routingZdrAll', kt('ZDR seulement', 'ZDR only'))),
+            ligne(kt('Hébergé en Europe seulement', 'Hosted in Europe only'), kt('Auto ne prend que cet ordinateur et les fournisseurs hébergés en Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). Les modèles de Kybernos Cloud n’en font pas encore partie.', 'Auto only takes this computer and the providers hosted in Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). Kybernos Cloud models are not part of it yet.'),
+              interrupteur(reg.europe === true, 'routingEuOnly', kt('Hébergé en Europe seulement', 'Hosted in Europe only'))),
             ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
               interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
             h('div', { className: 'kar-src', 'data-kb': 'routing-source' },

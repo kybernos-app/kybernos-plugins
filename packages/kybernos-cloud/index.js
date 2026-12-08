@@ -5593,11 +5593,15 @@ const VIDEO_DOWNLOAD_TIMEOUT_MS = 120_000
 // Removed when the plugin unloads (only if it is still ours).
 const DECIDE_SEAM = Symbol.for('kybernos.decide')
 const DECIDE_TIMEOUT_MS = 15_000
-const publishDecideSeam = (ask, target = globalThis) => {
+const publishDecideSeam = (ask, target = globalThis, symbol = DECIDE_SEAM) => {
   const seam = async (body) => { try { return await ask(body) } catch (e) { return { status: 0, body: { error: 'unreachable' } } } }
-  try { target[DECIDE_SEAM] = seam } catch (e) { return () => {} }
-  return () => { try { if (target[DECIDE_SEAM] === seam) delete target[DECIDE_SEAM] } catch (e) { /* already gone */ } }
+  try { target[symbol] = seam } catch (e) { return () => {} }
+  return () => { try { if (target[symbol] === seam) delete target[symbol] } catch (e) { /* already gone */ } }
 }
+// globalThis[Symbol.for('kybernos.routingPolicy')] is a function () => Promise<{ status, body }>: the owner's AI Routing policy (`GET /v1/routing/policy`:
+// the questions a decision model is put, the models Auto may pick; null for either keeps the app's own).
+const POLICY_SEAM = Symbol.for('kybernos.routingPolicy')
+const POLICY_TIMEOUT_MS = 10_000
 const mountKabyImages = (ctx) => {
   const onComputer = () => computerSelf().id !== ''
   const viaAccount = (method, path, body, timeoutMs) => {
@@ -5643,6 +5647,7 @@ const mountKabyImages = (ctx) => {
   }
   // AI Routing (kybernos-auto) reads a request with a decision model through the seam below, by the same doors as a picture: the body goes, the answer comes back, the token stays here.
   try { ctx.effect(() => publishDecideSeam((body) => call('POST', '/v1/decisions', body, DECIDE_TIMEOUT_MS)), 'kybernos-cloud: decide seam') } catch (e) { console.error('[kybernos-cloud] decide seam: ' + String((e && e.message) || e)) }
+  try { ctx.effect(() => publishDecideSeam(() => call('GET', '/v1/routing/policy', undefined, POLICY_TIMEOUT_MS), globalThis, POLICY_SEAM), 'kybernos-cloud: routing policy seam') } catch (e) { console.error('[kybernos-cloud] routing policy seam: ' + String((e && e.message) || e)) }
   // A video: the same doors and folder, a longer wait (the server waits on the provider up to nine minutes), and a clip the provider may hand back by address (fetched here, size-capped).
   const videoDeps = {
     ...deps,
@@ -7327,7 +7332,7 @@ export function apply(ctx) {
 // Exported for the out-of-DSH test (scripts/test-cloud-host.mjs): no other
 // public surface is promised.
 export {
-  cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, creationEntry, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
+  cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, POLICY_SEAM, creationEntry, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
   dshHome, resolveApi, stateFile, server, serverApply, serverRoute, deviceLabel, publicState, ROUTES, importCatalog, CRED_REF, PROVIDER_ID, connections,
   // Keeping the picture of the account current (test: kybernos-cloud/test-profile-refresh.mjs).
   profileRefreshTick, PROFILE_REFRESH_TUNING, ROUTE_REPAIR_TUNING, sameOrigin, hostAllowed,
