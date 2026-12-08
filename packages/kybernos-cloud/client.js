@@ -6695,9 +6695,10 @@ ${PADLOCK_CSS}
                 window.addEventListener('focus', read)
                 return () => { window.clearInterval(timer); window.removeEventListener('focus', read) }
               }, [read])
-              const answer = (id, decision) => {
+              // « Allow » carries back the one-time value the host handed this card for the request (recette UC-08): only what drew the card can send.
+              const answer = (id, decision, nonce) => {
                 setBusy(id)
-                fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision }) })
+                fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(decision === 'allowed' ? { id, decision, nonce } : { id, decision }) })
                   .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
                   .then((j) => {
                     const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : j && j.error === 'premium_number_blocked' ? t('oaBlocked') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
@@ -6721,7 +6722,7 @@ ${PADLOCK_CSS}
                 said[a.id] !== undefined
                   ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
                   : h('div', { className: 'kbba-acts' },
-                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'outbound-allow', disabled: busy !== '', onClick: () => answer(a.id, 'allowed') }, t('oaAllow')),
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'outbound-allow', disabled: busy !== '', onClick: (ev) => { if (ev && ev.nativeEvent && ev.nativeEvent.isTrusted === false) return; answer(a.id, 'allowed', a.nonce) } }, t('oaAllow')),
                     h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'outbound-deny', disabled: busy !== '', onClick: () => answer(a.id, 'denied') }, t('oaDeny'))))))
             }
             scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
