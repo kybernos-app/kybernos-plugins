@@ -26,6 +26,9 @@ window.__ModuleLoader__.load({
       const RECENT_MAX = 60
       const FAV = '\u0000fav'
       const TRASH = '\u0000trash'
+      // The Knowledge Base's folders (kybernos-knowledge), shown in this page since 2026-12-08: it was a Settings page that said the same thing as Documents.
+      const KNOW = '\u0000know'
+      const knowPage = () => { try { const k = window.__KB_KNOWLEDGE__; return k !== undefined && k !== null && typeof k.Page === 'function' ? k.Page : null } catch (e) { return null } }
       const INBOX = 'Inbox'
       const TIP_KEY = 'kybernos.documents.tip'
 
@@ -162,6 +165,7 @@ window.__ModuleLoader__.load({
           arrowDown: 'M12 5v14M19 12l-7 7-7-7',
           grip: 'M9 4v2M9 11v2M9 18v2M15 4v2M15 11v2M15 18v2',
           check: 'M5 12l5 5 9-10',
+          book: 'M2 5.5c3-1 6.5-1 10 1.5 3.5-2.5 7-2.5 10-1.5V19c-3-1-6.5-1-10 1-3.5-2-7-2-10-1zM12 7v13',
         }
         const kindIcon = (k) => (k === 'image' ? ICON.image : ICON.file)
         /** A row that is a button for the keyboard and the screen reader but a plain box for the browser, so it can be dragged in every browser. */
@@ -540,12 +544,14 @@ window.__ModuleLoader__.load({
           if (data === null) {
             return shell(error !== '' ? h('div', { className: 'kbdoc-banner', role: 'alert' }, error) : h('p', { className: 'kbdoc-muted' }, kt('Chargement…', 'Loading…')))
           }
-          if (s.files.length === 0 && s.folders.length === 0) {
+          if (s.files.length === 0 && s.folders.length === 0 && cwd !== KNOW) {
             return shell(h('div', { className: 'kbdoc-blank', 'data-kb': 'documents-empty' },
               h(Icon, { d: ICON.folder, size: 40 }),
               h('h2', null, kt('Aucun document pour l’instant', 'No document yet')),
               h('p', null, kt('Glisse des fichiers ici, ou envoie-en un à Kaby : il le range dans le bon dossier, et il apparaît ici.', 'Drop files here, or send one to Kaby: it files it in the right folder, and it shows here.')),
-              h('div', { className: 'kbdoc-blankbtns' }, addButton, h('button', { type: 'button', className: 'kbdoc-btn', onClick: mkdirDialog }, h(Icon, { d: ICON.folderPlus, size: 15 }), kt('Nouveau dossier', 'New folder'))), pickerInputs, filesOver ? h('div', { className: 'kbdoc-veilfiles' }, kt('Dépose tes fichiers ici', 'Drop your files here')) : null))
+              h('div', { className: 'kbdoc-blankbtns' }, addButton, h('button', { type: 'button', className: 'kbdoc-btn', onClick: mkdirDialog }, h(Icon, { d: ICON.folderPlus, size: 15 }), kt('Nouveau dossier', 'New folder')),
+                // the indexed folders (once in Settings) stay reachable with no document here
+                knowPage() !== null ? h('button', { type: 'button', className: 'kbdoc-btn', onClick: () => setCwd(KNOW), 'data-kb': 'documents-knowledge' }, h(Icon, { d: ICON.book, size: 15 }), kt('Dossiers indexés', 'Indexed folders')) : null), pickerInputs, filesOver ? h('div', { className: 'kbdoc-veilfiles' }, kt('Dépose tes fichiers ici', 'Drop your files here')) : null))
           }
 
           const searching = q.trim() !== ''
@@ -641,9 +647,11 @@ window.__ModuleLoader__.load({
                 s.kids('').filter((f) => f.path !== INBOX).map((f) => treeRow(f, 0)),
                 data.truncated ? h('p', { className: 'kbdoc-muted kbdoc-small' }, kt('Le dossier est très grand : seule une partie est montrée.', 'The folder is very large: only part of it is shown.')) : null,
                 h('button', { type: 'button', className: 'kbdoc-tn kbdoc-trashrow' + (cwd === TRASH ? ' on' : ''), onClick: () => go(TRASH), 'data-kb': 'documents-trash' }, h('span', { className: 'kbdoc-tw' }), h(Icon, { d: ICON.trash, size: 15 }), h('span', { className: 'kbdoc-nm' }, kt('Corbeille', 'Trash')), trash.length > 0 ? h('span', { className: 'kbdoc-ct' }, String(trash.length)) : null),
+                knowPage() !== null ? h('button', { type: 'button', className: 'kbdoc-tn' + (cwd === KNOW ? ' on' : ''), onClick: () => go(KNOW), 'data-kb': 'documents-knowledge' }, h('span', { className: 'kbdoc-tw' }), h(Icon, { d: ICON.book, size: 15 }), h('span', { className: 'kbdoc-nm' }, kt('Dossiers indexés', 'Indexed folders'))) : null,
                 kbRow,
                 sideFoot),
-              h('section', { className: 'kbdoc-main' },
+              // Indexed folders: the Knowledge Base's own page (its folders anywhere on this computer, Front Desk sharing, re-index, a test search), drawn here.
+              cwd === KNOW ? h('section', { className: 'kbdoc-main kbdoc-know', 'data-kb': 'documents-knowledge-page' }, knowPage() !== null ? h(knowPage(), { embedded: true }) : h('p', { className: 'kbdoc-muted' }, kt('La Base de connaissances est éteinte.', 'The Knowledge Base is off.'))) : h('section', { className: 'kbdoc-main' },
                 h('div', { className: 'kbdoc-bar' },
                   h('div', { className: 'kbdoc-crumbs' },
                     h('button', { type: 'button', className: 'kbdoc-cb', onClick: () => go('') }, kt('Documents', 'Documents')),
@@ -713,6 +721,7 @@ window.__ModuleLoader__.load({
         .kbdoc-nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--dsw-alias-label-primary)}
         .kbdoc-ct{font-size:12px;color:var(--dsw-alias-label-tertiary)}
         .kbdoc-main{display:flex;flex-direction:column;min-width:0;min-height:0;overflow:auto;padding:0 20px 24px}
+        .kbdoc-know{padding-top:14px}
         .kbdoc-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;min-height:52px;position:sticky;top:0;background:var(--dsw-alias-bg-base);z-index:2}
         .kbdoc-crumbs{flex:1;display:flex;align-items:center;gap:4px;min-width:0;flex-wrap:wrap}
         .kbdoc-cb{border:none;background:none;cursor:pointer;color:var(--dsw-alias-label-secondary);padding:2px 4px;border-radius:6px;font:inherit}.kbdoc-cb:hover{background:var(--dsw-alias-interactive-bg-hover)}

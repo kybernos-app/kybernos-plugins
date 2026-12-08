@@ -5,7 +5,7 @@
 //   - BM25 search, citations, secret masking, auto-maintained Markdown wiki
 //   - Kaby brief, DSH tools (knowledge_search, knowledge_list)
 //   - kybernos-front-desk seam & candidate fact export
-//   - client.js factory, bilingual kt(), and settings.section slot
+//   - client.js factory, bilingual kt(), and the seam the Documents page draws
 //
 //   node packages/kybernos-knowledge/test-knowledge.mjs
 
@@ -239,7 +239,7 @@ try {
   fn(fakeWindow, { createElement: () => ({ dataset: {}, remove: () => {} }), head: { append: () => {} } })
   const plugin = loadedDef.factory(() => fakeReact)
   check('client.js registers @local/kybernos-knowledge and exports __test',
-    loadedDef && loadedDef.id === '@local/kybernos-knowledge' && typeof plugin.apply === 'function' && plugin.inject.join() === 'slots')
+    loadedDef && loadedDef.id === '@local/kybernos-knowledge' && typeof plugin.apply === 'function' && plugin.inject === undefined)
   check('client.js kt() returns French in fr and English in en/es',
     plugin.__test.kt('Base', 'Knowledge') === 'Base' &&
     (() => { fakeWindow.__KB_LANG_RESOLVE__ = () => 'en'; return plugin.__test.kt('Base', 'Knowledge') === 'Knowledge' })() &&
@@ -253,8 +253,11 @@ try {
     },
     effect: (run, label) => { effects.push(label); run() }
   })
-  check('client.js mounts settings.section slot with labelled effects',
-    mountedSlots.includes('settings.section') && effects.every((l) => l.startsWith('kybernos-knowledge: ')))
+  check('client.js no longer has a Settings page: it hands its view to the Documents page (« Indexed folders »), with labelled effects',
+    mountedSlots.length === 0 && fakeWindow.__KB_KNOWLEDGE__ !== undefined && fakeWindow.__KB_KNOWLEDGE__.version === 1 && typeof fakeWindow.__KB_KNOWLEDGE__.Page === 'function' && effects.every((l) => l.startsWith('kybernos-knowledge: ')))
+  const embedded = plugin.__test.Page({ embedded: true })
+  check('embedded in Documents the view is titled « Indexed folders » (Dossiers indexés), not a Settings page title',
+    JSON.stringify(embedded).includes('Dossiers indexés') || JSON.stringify(embedded).includes('Indexed folders'))
 } finally {
   try { rmSync(root, { recursive: true, force: true }) } catch { /* ignore */ }
 }

@@ -2736,5 +2736,16 @@ section('the docs name the screen in English (A2-14)')
   check('the Settings label is French for « kybernos », fr and fr-CA, and when no language is known', ['kybernos', 'fr', 'fr-CA'].every((l) => label(l) === 'fr') && label(undefined) === 'fr')
   check('it is English for en and for an added language (es, ar, zh, de)', ['en', 'en-GB', 'es', 'ar', 'zh', 'de'].every((l) => label(l) === 'en'))
 }
+{
+  // Batch 4: the chat's width handles on every page of the menu, one remembered width, full width when none is stored
+  check('page width: no preference keeps the full width (column less the 28 px gutters)', T.pwResolve(1120, null) === 1064)
+  check('page width: a stored width is kept inside [640, full]', T.pwResolve(1120, 800) === 800 && T.pwResolve(1120, 100) === 640 && T.pwResolve(1120, 5000) === 1064)
+  check('page width: a column narrower than the floor shows its full width', T.pwResolve(600, 800) === 544)
+  check('page width: one key for every page', T.PW_KEY === 'kybernos.page.contentWidth')
+  const css = T.pwCss()
+  check('page width: the padding only applies from 768 px up, and the handles hide below', /@media \(min-width:768px\)/.test(css) && /@media \(max-width:767px\)\{\.kbpw-h\{display:none\}\}/.test(css))
+  check('page width: the handle looks like the chat one (col-resize, 2 px bar on hover or drag)', /cursor:col-resize/.test(css) && /width:2px/.test(css) && /\[data-dragging\]::after\{opacity:1\}/.test(css))
+  check('page width: mounted as an effect of the theme, not inside the shell tree', /ctx\.effect\(\(\) => pwMount\(\), 'kybernos-theme: page width handles'\)/.test(SOURCE) && /document\.body\.append\(layer\)/.test(SOURCE))
+}
 console.log('\n' + (fail === 0 ? '✓ ' : '✗ ') + pass + ' passed, ' + fail + ' failed' + (skipped > 0 ? ', ' + skipped + ' part SKIPPED (not covered)' : ''))
 process.exit(fail === 0 ? 0 : 1)

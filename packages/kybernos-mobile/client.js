@@ -1579,7 +1579,7 @@ window.__ModuleLoader__.load({
       // What the page shows is decided by the host half (GET /kybernos-mobile/remote/status): this is only a view and a few
       // buttons. The QR code is drawn from the modules the host computed; it is black on white on purpose, whatever the theme (a
       // scanner needs the contrast), the only colours this file names.
-      const buildRemoteUi = (React, roots) => {
+      const buildRemoteUi = (React, roots, getRc) => {
         const h = React.createElement
         const BASE = (() => { try { return new URL('kybernos-mobile/remote/', document.baseURI).pathname } catch (e) { return '/kybernos-mobile/remote/' } })()
         const api = async (name, body) => {
@@ -1834,7 +1834,7 @@ window.__ModuleLoader__.load({
               face === 'none' && s.pairing == null ? h('div', { className: 'kbmr-sub', 'data-kb': 'mobile-none-note' }, kt('Aucun téléphone n’est relié : rien ne peut atteindre cet ordinateur.', 'No phone is linked yet, so nothing can reach this computer.')) : null,
               s.pairing != null
                 ? h(Pairing, { pairing: s.pairing, busy, onApprove: () => run('pair/approve'), onDeny: () => run('pair/deny'), onNew: () => run('pair'), onStop: () => run('pair/cancel') })
-                : h('div', { className: 'kbmr-row kbmr-start' },
+                : props.noAdd === true ? null : h('div', { className: 'kbmr-row kbmr-start' },
                   h('button', { type: 'button', className: 'kbmr-btn' + (devices.length === 0 ? ' kbmr-primary' : ''), 'data-kb': 'mobile-pair', disabled: busy, onClick: () => { void run('pair') } }, kt('Ajouter un téléphone', 'Add a phone')))),
             // With no phone linked the state above already says so: no empty « Linked phones (0) » section under it.
             devices.length === 0 && !(s.refused > 0) ? null : h('div', { className: 'kbmr-section' },
@@ -1880,7 +1880,7 @@ window.__ModuleLoader__.load({
           const state = word !== null ? h(Chip, { kind: word[0], face: faceOf(s, Date.now()), kb: 'mobile-chip' }, word[1])
             : h('span', { className: 'kbmr-sub', 'data-kb': 'phone-remote-state' }, s === null ? kt('Chargement…', 'Loading…') : !enabled ? kt('Désactivé', 'Off') : locked ? kt('Non inclus dans ton offre', 'Not included in your plan') : kt('Pas encore prêt', 'Not ready yet'))
           const body = enabled
-            ? h(Body, { r: props.r, web: props.web, onSwitchServer: props.onSwitchServer, quiet: ready })
+            ? h(Body, { r: props.r, web: props.web, onSwitchServer: props.onSwitchServer, quiet: ready, noAdd: props.noAdd })
             : h('div', { className: 'kbmr-body', 'data-kb': 'phone-remote-off' },
               h('div', { className: 'kbpc-state' },
                 h('div', { className: 'kbmr-row kbmr-start' }, h(Chip, { kind: '', kb: 'mobile-chip', face: 'off' }, kt('Désactivé : aucun téléphone ne peut se connecter à cet ordinateur.', 'Off. No phone can connect to this computer.'))),
@@ -2045,28 +2045,239 @@ window.__ModuleLoader__.load({
 .kbmr-dot.on{background:rgb(74,222,128)}
 .kbmr-lockbox{color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
 .kbmr-paywall .kbmr-sub{text-align:center;max-width:440px}
+/* Kybernos Connect › Your devices */
+.kbdv{display:flex;flex-direction:column;gap:14px;padding-bottom:18px;margin-bottom:4px;border-bottom:1px solid var(--dsw-alias-border-l1, rgb(46,46,52))}
+.kbdv .kbmr-page,.kbdv .kbpc-card{max-width:none}
+.kbdv-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.kbdv-titles{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 260px}
+.kbdv-h{margin:0;font-size:16px;font-weight:650;color:var(--dsw-alias-label-primary, rgb(243,243,245))}
+.kbdv-titles .kbmr-sub{margin:0}
+.kbdv-addwrap{position:relative;flex:none}
+.kbdv-menu{position:absolute;right:0;top:calc(100% + 6px);z-index:20;display:flex;flex-direction:column;min-width:260px;padding:6px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2, rgb(46,46,52));background:var(--dsw-alias-bg-layer-2, rgb(27,27,31));box-shadow:0 8px 24px rgba(0,0,0,.22)}
+.kbdv-menu button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 10px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary, rgb(243,243,245));font:inherit;font-size:13px;text-align:left;cursor:pointer}
+.kbdv-menu button span{font-size:12px;color:var(--dsw-alias-label-secondary, rgb(161,161,171))}
+.kbdv-menu button:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover, rgba(127,127,127,.12))}.kbdv-menu button:disabled{opacity:.5;cursor:default}
+.kbdv-note{padding:0 4px}
+.kbdv-asks{display:flex;flex-direction:column;gap:8px}
+.kbdv-ask{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:10px 14px;border-radius:12px;border:1px solid var(--dsw-alias-state-warn-primary, rgb(229,161,58))}
+.kbdv-asktxt{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:2px;color:var(--dsw-alias-label-primary, rgb(243,243,245))}.kbdv-asktxt .kbmr-sub{margin:0}
+.kbdv-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:22px;font-weight:700;letter-spacing:.12em;color:var(--dsw-alias-label-primary, rgb(243,243,245))}
+.kbdv-pop{position:fixed;right:20px;bottom:20px;z-index:2147483000;width:340px;max-width:calc(100vw - 24px);box-sizing:border-box;display:flex;flex-direction:column;align-items:center;gap:10px;padding:18px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2, rgb(46,46,52));background:var(--dsw-alias-bg-layer-2, rgb(27,27,31));color:var(--dsw-alias-label-primary, rgb(243,243,245));box-shadow:0 12px 32px rgba(0,0,0,.3);text-align:center}
+.kbdv-pop .kbmr-sub{margin:0}
+@media (max-width:760px){.kbdv-pop{left:12px;right:12px;bottom:12px;width:auto}.kbdv-pop .kbmr-btn{flex:1;min-height:44px}.kbdv-pop .kbmr-row{align-self:stretch}.kbdv-addwrap,.kbdv-addwrap>.kbmr-btn{width:100%}.kbdv-addwrap>.kbmr-btn{min-height:44px}.kbdv-menu{left:0;right:0;min-width:0}}
 `
-        /** The same card inside Kybernos Connect (kybernos-kyber), where the Kaby phone app is one channel among the others (owner, 2026-12-07: one installation, channels plugged
-         *  into it). One source of truth: the switch, the QR code, the 4-digit check and the linked phones are this page's own. `autoPair`: « + New connection › Kaby app » shows a
-         *  code at once (only when the link is ready and no code is in progress). Leaving withdraws a code nobody scanned, as the page does. */
-        const ConnectPanel = (props) => {
-          const r = useRemote()
-          const web = useWeb('')
-          const latest = React.useRef(null)
-          latest.current = r.s
-          const asked = React.useRef(false)
-          React.useEffect(() => () => { const p = latest.current !== null && latest.current !== undefined ? latest.current.pairing : null; if (p !== null && p !== undefined && p.state !== 'verify') void api('pair/cancel', {}) }, [])
+        // ── Kybernos Connect › Your devices (owner, 2026-12-08) ─────────────────────────────────────────────────────────────────
+        // Remote control and DSH's « Remote connection » were two Settings pages for one need: the devices that open THIS computer. They are one section of
+        // Kybernos Connect now, apart from the channels where people talk to the agents. One « Add a device » button: a phone gets a QR code that opens straight on
+        // it; another browser gets DSH's one-time sign-in code (no raw 127.0.0.1 or token link is ever shown). A device waiting for « Allow » shows wherever the
+        // person is: a dot on the Connect row of Settings and the « Allow this … ? » card (DeviceWatch below), with the code to compare.
+        // The other browsers go through DSH's own remote service (`remote.remoteConnection`, handed by `getRc`): null on the desktop app and before it answers.
+        const rcOk = (r) => r !== null && r !== undefined && r.ok === true
+        const rcCall = async (name, ...args) => {
+          const rc = typeof getRc === 'function' ? getRc() : null
+          if (rc === null || rc === undefined || typeof rc[name] !== 'function') return null
+          try { return await rc[name](...args) } catch (e) { return { ok: false } }
+        }
+        /** The QR code of a text (DSH's one-time sign-in address), drawn by this bundle's host: the address goes to this computer only. */
+        const qrOf = async (text) => {
+          const j = await api('qr', { text })
+          return j !== null && typeof j === 'object' && j.ok === true ? j.qr : null
+        }
+        /** DSH's code for another browser, cut in two like DSH shows it (« 1234 5678 »). */
+        const codeText = (c) => { const s = String(c || ''); return s.length > 4 ? s.slice(0, 4) + ' ' + s.slice(4) : s }
+        /** Other browsers: where this computer can be reached from, the one-time code being shown, and the requests waiting for « Allow ». */
+        const useBrowsers = () => {
+          const [st, setSt] = React.useState({ there: false, availability: '', requests: [], invite: null, phase: '', error: '' })
+          const live = React.useRef(true)
+          const put = (o) => { if (live.current) setSt((s) => Object.assign({}, s, o)) }
+          const read = React.useCallback(async () => {
+            const [s, p] = await Promise.all([rcCall('status', null), rcCall('pairingRequests')])
+            if (s === null && p === null) { put({ there: false }); return }
+            const o = { there: true }
+            if (rcOk(s)) o.availability = s.value.availability
+            if (rcOk(p)) o.requests = Array.isArray(p.value.requests) ? p.value.requests : []
+            put(o)
+          }, [])
           React.useEffect(() => {
-            const s = r.s
-            if (props.autoPair !== true || asked.current || s === null) return
-            asked.current = true
-            const ready = s.enabled !== false && s.available !== false && s.configured !== false && s.connected !== false && s.entitled !== false
-            if (ready && (s.pairing === null || s.pairing === undefined)) void r.act('pair')
-          }, [r.s, props.autoPair])
-          return h('div', { className: 'kbmr-page kbpc-page kbpc-inconnect', 'data-kb': 'mobile-connect-panel' }, h(RemoteCard, { r, web, onSwitchServer: switchServer }))
+            live.current = true
+            void read()
+            const t = setInterval(() => { if (document.visibilityState === 'visible') void read() }, 3000)
+            return () => { live.current = false; clearInterval(t) }
+          }, [read])
+          const latest = React.useRef(null)
+          latest.current = st.invite
+          // A code nobody used is withdrawn when the section goes (a code is a way into this computer).
+          React.useEffect(() => () => { const i = latest.current; if (i !== null) void rcCall('cancel', i.id) }, [])
+          // While a code is shown: its countdown, and what became of it (used on the other browser, expired, replaced).
+          React.useEffect(() => {
+            if (st.invite === null) return undefined
+            const id = st.invite.id
+            const t = setInterval(async () => {
+              const s = await rcCall('status', id)
+              if (!rcOk(s)) return
+              const ticket = s.value.ticket
+              if (ticket !== 'pending') put({ invite: null, phase: ticket === 'used' ? 'used' : 'expired' })
+              else put({ phase: 'pending' })
+            }, 1500)
+            return () => clearInterval(t)
+          }, [st.invite === null ? '' : st.invite.id])
+          const invite = async () => {
+            put({ phase: 'creating', error: '' })
+            const r = await rcCall('create')
+            if (!rcOk(r)) { put({ phase: '', error: kt('Le code n’a pas pu être créé. Réessaie.', 'The code could not be made. Try again.') }); return }
+            const qr = await qrOf(r.value.url)
+            put({ invite: { id: r.value.id, until: Date.now() + Number(r.value.lifetimeMs || 0), qr }, phase: 'pending' })
+          }
+          const stop = async () => { const i = st.invite; put({ invite: null, phase: '' }); if (i !== null) await rcCall('cancel', i.id) }
+          const decide = async (id, decision) => {
+            const r = await rcCall('decidePairing', id, decision)
+            if (!rcOk(r)) put({ error: kt('La réponse n’a pas pu être envoyée. Réessaie.', 'The answer could not be sent. Try again.') })
+            await read()
+            try { window.dispatchEvent(new Event('kybernos-mobile:changed')) } catch (e) { /* no window events */ }
+          }
+          return { st, invite, stop, decide }
         }
 
-        return { Page, CSS, ConnectPanel }
+        /** A request of another browser: its code to compare with the one on its screen, where it comes from, Allow or Refuse. */
+        const BrowserAsk = (props) => h('div', { className: 'kbdv-ask', 'data-kb': 'devices-browser-ask' },
+          h('div', { className: 'kbdv-asktxt' },
+            h('b', null, kt('Autoriser ce navigateur ?', 'Allow this browser?')),
+            h('span', { className: 'kbmr-sub' }, kt('Vérifie que ce code est le même sur son écran', 'Check that this code is the same on its screen') + (props.req.sourceIp ? ' · ' + props.req.sourceIp : ''))),
+          h('code', { className: 'kbdv-code', 'data-kb': 'devices-browser-code' }, codeText(props.req.code)),
+          h('div', { className: 'kbmr-row' },
+            h('button', { type: 'button', className: 'kbmr-btn', 'data-kb': 'devices-browser-deny', onClick: () => { void props.decide(props.req.id, 'deny') } }, kt('Refuser', 'Refuse')),
+            h('button', { type: 'button', className: 'kbmr-btn kbmr-primary', 'data-kb': 'devices-browser-allow', onClick: () => { void props.decide(props.req.id, 'allow') } }, kt('Autoriser', 'Allow'))))
+
+        /** Other browsers: one card. The address problem in plain words (never the raw address), the code being shown, the requests waiting. */
+        const BrowsersCard = (props) => {
+          const b = props.b
+          const s = b.st
+          useTick(s.invite !== null)
+          if (!s.there) return null
+          const reachable = s.availability === 'available'
+          const left = s.invite !== null ? s.invite.until - Date.now() : 0
+          return h('section', { className: 'kbpc-card', 'data-kb': 'devices-browsers' },
+            h('div', { className: 'kbpc-swrow' },
+              h('div', { className: 'kbpc-swtext' },
+                h('b', null, kt('Autres navigateurs', 'Other browsers')),
+                h('span', { className: 'kbmr-sub' }, kt('Un ordinateur ou une tablette sur le même réseau, sans compte.', 'A computer or a tablet on the same network, with no account.'))),
+              reachable && s.invite === null ? h('button', { type: 'button', className: 'kbmr-btn', 'data-kb': 'devices-browser-code-new', disabled: s.phase === 'creating', onClick: () => { void b.invite() } }, kt('Afficher un code', 'Show a code')) : null),
+            s.error !== '' ? h('div', { className: 'kbmr-error', role: 'alert' }, s.error) : null,
+            !reachable && s.availability !== ''
+              ? h('div', { className: 'kbmr-sub kbdv-note', 'data-kb': 'devices-browser-unreachable' }, s.availability === 'untrusted-host'
+                ? kt('Kybernos est ouvert ici sous une adresse qu’il ne connaît pas encore : ajoute-la aux adresses de confiance de cet ordinateur pour connecter un autre navigateur.', 'Kybernos is open here under an address it does not trust yet: add it to this computer’s trusted addresses to sign another browser in.')
+                : kt('Pour l’instant, seul cet ordinateur peut ouvrir Kybernos : il n’écoute pas encore sur le réseau. Le téléphone, lui, passe par le relais Kybernos et marche partout.', 'For now only this computer can open Kybernos: it does not listen on the network yet. The phone goes through the Kybernos relay and works anywhere.'))
+              : null,
+            s.invite !== null
+              ? h('div', { className: 'kbmr-pairing', 'data-kb': 'devices-browser-invite' },
+                s.invite.qr !== null ? h(Qr, { qr: s.invite.qr }) : null,
+                h('div', { className: 'kbmr-sub kbmr-center' }, kt('Scanne ce code avec l’autre appareil · à usage unique · expire dans ', 'Scan this code with the other device · single use · expires in ') + clock(left)),
+                h('div', { className: 'kbmr-row' }, h('button', { type: 'button', className: 'kbmr-btn', 'data-kb': 'devices-browser-code-stop', onClick: () => { void b.stop() } }, kt('Arrêter', 'Stop'))))
+              : s.phase === 'used' ? h('div', { className: 'kbmr-sub' }, kt('Code utilisé : regarde l’autre appareil.', 'Code used: look at the other device.'))
+                : s.phase === 'expired' ? h('div', { className: 'kbmr-sub' }, kt('Le code n’est plus valable.', 'The code is no longer valid.')) : null,
+            s.requests.length > 0
+              ? h('div', { className: 'kbdv-asks', 'data-kb': 'devices-requests' }, s.requests.map((req) => h(BrowserAsk, { key: req.id, req, decide: b.decide })))
+              : !reachable ? null : h('div', { className: 'kbmr-sub', 'data-kb': 'devices-no-request' }, kt('Aucune demande en attente. Une demande faite depuis un autre navigateur apparaît ici, avec un code à comparer.', 'No request waiting. A request made from another browser shows here, with a code to compare.')))
+        }
+
+        /** Kybernos Connect › Your devices: the phone link card and the other browsers card under one « Add a device » button. */
+        const DevicesSection = () => {
+          const r = useRemote()
+          const web = useWeb('')
+          const b = useBrowsers()
+          const [menu, setMenu] = React.useState(false)
+          const latest = React.useRef(null)
+          latest.current = r.s
+          // Leaving withdraws a phone code nobody scanned, as the page does; one a phone is waiting on stays, so it can still be allowed (DeviceWatch asks).
+          React.useEffect(() => () => { const p = latest.current !== null && latest.current !== undefined ? latest.current.pairing : null; if (p !== null && p !== undefined && p.state !== 'verify') void api('pair/cancel', {}) }, [])
+          const s = r.s
+          const phoneReady = s !== null && s.enabled !== false && s.available !== false && s.configured !== false && s.connected !== false && s.entitled !== false
+          const browsersReady = b.st.there && b.st.availability === 'available'
+          const addPhone = () => { setMenu(false); if (phoneReady && (s.pairing === null || s.pairing === undefined)) void r.act('pair') }
+          const addBrowser = () => { setMenu(false); void b.invite() }
+          const add = () => { if (!browsersReady) addPhone(); else setMenu(!menu) }
+          return h('section', { className: 'kbdv', 'data-kb': 'devices' },
+            h('div', { className: 'kbdv-head' },
+              h('div', { className: 'kbdv-titles' },
+                h('h2', { className: 'kbdv-h' }, kt('Tes appareils', 'Your devices')),
+                h('span', { className: 'kbmr-sub' }, kt('Ils ouvrent cet ordinateur, en contrôle complet. Les canaux plus bas, eux, servent à parler à tes agents.', 'They open this computer, with full control. The channels below are where people talk to your agents.'))),
+              h('div', { className: 'kbdv-addwrap' },
+                h('button', { type: 'button', className: 'kbmr-btn kbmr-primary', 'data-kb': 'devices-add', 'aria-expanded': browsersReady ? (menu ? 'true' : 'false') : undefined, disabled: !phoneReady && !browsersReady, onClick: add }, kt('Ajouter un appareil', 'Add a device')),
+                menu ? h('div', { className: 'kbdv-menu', role: 'menu', 'data-kb': 'devices-add-menu' },
+                  h('button', { type: 'button', role: 'menuitem', 'data-kb': 'devices-add-phone', disabled: !phoneReady, onClick: addPhone }, h('b', null, kt('Un téléphone', 'A phone')), h('span', null, kt('App Kaby · partout, par le relais chiffré', 'Kaby app · anywhere, through the encrypted relay'))),
+                  h('button', { type: 'button', role: 'menuitem', 'data-kb': 'devices-add-browser', onClick: addBrowser }, h('b', null, kt('Un autre navigateur', 'Another browser')), h('span', null, kt('Même réseau, sans compte', 'Same network, no account')))) : null)),
+            h(RemoteCard, { r, web, onSwitchServer: switchServer, noAdd: true }),
+            h(BrowsersCard, { b }))
+        }
+
+        /** The « Allow this … ? » card, wherever the person is, while a device waits for an answer: a phone at its 4-digit check (after « Add a device »), or a request of another
+         *  browser. It marks the page root too (`data-kb-pair-pending`): Settings puts a dot on Kybernos Connect. Hidden while the devices section already shows the same question. */
+        const PAIR_ATTR = 'data-kb-pair-pending'
+        const DeviceWatch = () => {
+          const [phone, setPhone] = React.useState(null)
+          const [reqs, setReqs] = React.useState([])
+          const [busy, setBusy] = React.useState(false)
+          const phoneUntil = React.useRef(0)
+          React.useEffect(() => {
+            let live = true
+            const tick = async () => {
+              if (document.visibilityState !== 'visible') return
+              const p = await rcCall('pairingRequests')
+              if (live && rcOk(p)) setReqs(Array.isArray(p.value.requests) ? p.value.requests : [])
+              // The phone's status is read only for a while after a gesture of the phone link (it may reach the server): a phone check only follows « Add a device ».
+              if (Date.now() < phoneUntil.current) {
+                const j = await api('status')
+                const pr = j !== null && typeof j === 'object' && j.ok === true ? j.pairing : null
+                if (live) setPhone(pr !== null && pr !== undefined && pr.state === 'verify' ? pr : null)
+                if (pr !== null && pr !== undefined) phoneUntil.current = Math.max(phoneUntil.current, Date.now() + 60000)
+              } else if (live) setPhone(null)
+            }
+            const heard = () => { phoneUntil.current = Date.now() + 5 * 60000; void tick() }
+            const t = setInterval(() => { void tick() }, 3000)
+            void tick()
+            try { window.addEventListener('kybernos-mobile:changed', heard) } catch (e) { /* no window events */ }
+            return () => { live = false; clearInterval(t); try { window.removeEventListener('kybernos-mobile:changed', heard) } catch (e) { /* gone */ } }
+          }, [])
+          const pending = phone !== null || reqs.length > 0
+          React.useEffect(() => {
+            try { const el = document.documentElement; if (pending) el.setAttribute(PAIR_ATTR, '1'); else el.removeAttribute(PAIR_ATTR) } catch (e) { /* no page */ }
+          })
+          React.useEffect(() => () => { try { document.documentElement.removeAttribute(PAIR_ATTR) } catch (e) { /* no page */ } }, [])
+          const shown = (sel) => { try { const el = document.querySelector(sel); return el !== null && el.getClientRects().length > 0 } catch (e) { return false } }
+          const answer = async (fn) => { setBusy(true); await fn(); setBusy(false); try { window.dispatchEvent(new Event('kybernos-mobile:changed')) } catch (e) { /* no window events */ } }
+          if (phone !== null && !shown('[data-kb="mobile-verify"]')) {
+            return h('div', { className: 'kbdv-pop', role: 'alertdialog', 'aria-label': kt('Autoriser ce téléphone ?', 'Allow this phone?'), 'data-kb': 'devices-pop-phone' },
+              h('b', null, kt('Autoriser ce téléphone ?', 'Allow this phone?')),
+              h('span', { className: 'kbmr-sub' }, (phone.phone_label ? phone.phone_label + ' · ' : '') + kt('vérifie que ce code est le même sur son écran', 'check that this code is the same on its screen')),
+              h('div', { className: 'kbmr-sas' }, phone.sas),
+              h('div', { className: 'kbmr-row' },
+                h('button', { type: 'button', className: 'kbmr-btn', disabled: busy, 'data-kb': 'devices-pop-deny', onClick: () => { void answer(() => api('pair/deny', {})) } }, kt('Refuser', 'Refuse')),
+                h('button', { type: 'button', className: 'kbmr-btn kbmr-primary', disabled: busy, 'data-kb': 'devices-pop-allow', onClick: () => { void answer(() => api('pair/approve', {})) } }, kt('Autoriser', 'Allow'))))
+          }
+          if (reqs.length > 0 && !shown('[data-kb="devices-requests"]')) {
+            const req = reqs[0]
+            return h('div', { className: 'kbdv-pop', role: 'alertdialog', 'aria-label': kt('Autoriser ce navigateur ?', 'Allow this browser?'), 'data-kb': 'devices-pop-browser' },
+              h('b', null, kt('Autoriser ce navigateur ?', 'Allow this browser?')),
+              h('span', { className: 'kbmr-sub' }, kt('Un autre appareil demande à ouvrir cet ordinateur. Vérifie que ce code est le même sur son écran', 'Another device asks to open this computer. Check that this code is the same on its screen') + (req.sourceIp ? ' · ' + req.sourceIp : '')),
+              h('code', { className: 'kbdv-code' }, codeText(req.code)),
+              h('div', { className: 'kbmr-row' },
+                h('button', { type: 'button', className: 'kbmr-btn', disabled: busy, 'data-kb': 'devices-pop-deny', onClick: () => { void answer(() => rcCall('decidePairing', req.id, 'deny')) } }, kt('Refuser', 'Refuse')),
+                h('button', { type: 'button', className: 'kbmr-btn kbmr-primary', disabled: busy, 'data-kb': 'devices-pop-allow', onClick: () => { void answer(() => rcCall('decidePairing', req.id, 'allow')) } }, kt('Autoriser', 'Allow'))))
+          }
+          return null
+        }
+        /** Puts the watch in a box of its own on the page; returns the function that takes it away. */
+        const mountWatch = () => {
+          if (roots === null || roots === undefined || typeof roots.createRoot !== 'function') return () => {}
+          const box = document.createElement('div')
+          box.setAttribute('data-kb', 'devices-watch')
+          document.body.appendChild(box)
+          const root = roots.createRoot(box)
+          root.render(h(DeviceWatch))
+          return () => { try { root.unmount() } catch (e) { /* gone */ } box.remove() }
+        }
+
+        return { Page, CSS, DevicesSection, mountWatch }
       }
 
       // ── Report an AI answer (store rules: kybernos-host/STORES.md item 4) ──
@@ -3759,7 +3970,11 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
                 })
                 return
               }
-              const ui = buildRemoteUi(React, roots)
+              // DSH's own remote service for the other browsers (its one-time sign-in code and the requests to allow). Absent on the desktop app: the section then shows the phone only.
+              let rc = null
+              try { ctx.inject(['remote', 'remote.remoteConnection'], (scope) => { try { if (scope !== undefined && scope !== null && scope.remote !== undefined && scope.remote !== null && scope.remote.remoteConnection !== undefined) rc = scope.remote.remoteConnection } catch (e) { /* the section shows the phone only */ } }) } catch (e) { rc = null }
+              const ui = buildRemoteUi(React, roots, () => rc)
+              ctx.effect(() => { try { return ui.mountWatch() } catch (e) { return () => {} } }, 'kybernos-mobile: a device waiting for « Allow » is shown wherever the person is')
               ctx.inject(['slots'], (scope) => {
                 try {
                   const slots = scope !== undefined && scope !== null ? scope.slots : null
@@ -3770,9 +3985,9 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
                     document.head.appendChild(style)
                     return () => style.remove()
                   }, 'kybernos-mobile: remote control styles')
-                  // The seam Kybernos Connect reads to draw the Kaby app as a channel (kybernos-kyber): the same card, never a copy of it.
+                  // The seam Kybernos Connect reads to draw « Your devices » (kybernos-kyber): this bundle's own cards, never a copy of them.
                   ctx.effect(() => {
-                    const seam = Object.freeze({ version: 1, Panel: ui.ConnectPanel })
+                    const seam = Object.freeze({ version: 2, Devices: ui.DevicesSection })
                     try { window.__KB_REMOTE_UI__ = seam; window.dispatchEvent(new Event('kybernos-mobile:changed')) } catch (e) { /* frozen window */ }
                     return () => { try { if (window.__KB_REMOTE_UI__ === seam) delete window.__KB_REMOTE_UI__ } catch (e) { /* gone */ } }
                   }, 'kybernos-mobile: remote card seam for Kybernos Connect')

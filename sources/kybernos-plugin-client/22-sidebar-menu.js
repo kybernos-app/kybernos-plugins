@@ -301,7 +301,6 @@
       { id: 'vault', title: 'vault', group: 'tools' },
       { id: 'web-search', title: 'web search', group: 'tools' },
       { id: 'memory', title: 'memory & lessons', group: 'memory' },
-      { id: 'knowledge', title: 'knowledge base', group: 'memory' },
       { id: 'learned-skills', title: 'learned skills', group: 'memory' },
       { id: 'atlas', title: 'atlas', group: 'memory' },
       { id: 'voice', title: 'voice', group: 'voice' },
@@ -348,8 +347,8 @@
     /** The `data-kb-t` values of the Settings pages an arrangement hides (what the search must not offer either). */
     const kbSurfaceHiddenTitles = (doc) => {
       const gone = kbSurfaceHidden(doc, 'settings')
-      // « remote connection » is always out of the menu: it opens from Remote control (see the merged-page rule in the menu's styles).
-      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection'])
+      // « remote connection » and « remote control » are always out of the menu: both are Kybernos Connect › Your devices (the merged-page rule in the menu's styles).
+      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection', 'remote control'])
     }
     /** The stylesheet that hides what an arrangement hides on the account menu and on Settings' navigation ('' when nothing). A group whose pages are all hidden loses its header too. */
     const kbSurfaceCss = (doc) => {

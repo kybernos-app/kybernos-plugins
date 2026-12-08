@@ -36,10 +36,10 @@ const pagesOf = (list) => list.filter((x) => x.kind === 'page').map((x) => x.key
 console.log('the index')
 check('there are rows, each with a page, a label and its fields', ENTRIES.length >= 60 && KB_SS_INDEX.every((r) => r.length >= 6 && r.length <= 8 && r.slice(0, 6).every((x) => typeof x === 'string') && r[0] !== '' && r[2] !== '' && (r[7] === undefined || (typeof r[7] === 'string' && r[7] !== ''))), ENTRIES.length)
 check('every row points at a page the menu has (a key of KB_NAV_KEYS)', KB_SS_INDEX.every((r) => PAGES.indexOf(r[0]) >= 0), KB_SS_INDEX.filter((r) => PAGES.indexOf(r[0]) < 0).map((r) => r[0]))
-// « remote connection » left the menu (it opens from Remote control, whose row « Sign in another browser » finds it).
-const MERGED = ['remote connection']
+// « remote connection » and « remote control » left the menu (2026-12-08): both are Kybernos Connect › Your devices, whose rows find them.
+const MERGED = ['remote connection', 'remote control']
 check('every page of the menu has at least one row: what is on it can be found, not only its title', PAGES.filter((k) => MERGED.indexOf(k) < 0).every((k) => KB_SS_INDEX.some((r) => r[0] === k)), PAGES.filter((k) => MERGED.indexOf(k) < 0 && !KB_SS_INDEX.some((r) => r[0] === k)))
-check('the merged page has no row of its own: its row points at Remote control', !KB_SS_INDEX.some((r) => r[0] === 'remote connection') && KB_SS_INDEX.some((r) => r[0] === 'remote control' && r[2] === 'Sign in another browser'))
+check('the merged pages have no row of their own: their rows point at Kybernos Connect', !KB_SS_INDEX.some((r) => MERGED.indexOf(r[0]) >= 0) && KB_SS_INDEX.some((r) => r[0] === 'kybernos connect' && r[2] === 'Your devices') && KB_SS_INDEX.some((r) => r[0] === 'kybernos connect' && r[2] === 'Other browsers'))
 check('every page a person could look for by a word of theirs has related words (French, Spanish) for its own title', Object.keys(KB_SS_PAGE_KW).every((k) => PAGES.indexOf(k) >= 0))
 check('a description is either what the page shows or empty: none ends mid-word, none is a placeholder', KB_SS_INDEX.every((r) => r[3] === '' || (/[.a-z)”’!?]$/.test(r[3]) && !/lorem|todo|xxx/i.test(r[3]))), KB_SS_INDEX.filter((r) => r[3] !== '' && !/[.a-z)”’!?]$/.test(r[3])).map((r) => r[2]))
 check('no two rows are the same setting by accident: label and page are unique', new Set(KB_SS_INDEX.map((r) => r[0] + '|' + r[1] + '|' + r[2])).size === KB_SS_INDEX.length)
@@ -160,7 +160,7 @@ console.log('French: the results read as the French pages do')
   check('a French reader can still type the English words: « font size », « api key »', frLabels(frRun('font size'))[0] === 'general/Font size' && frLabels(frRun('api key')).indexOf('connectors/Clé Composio') >= 0, frLabels(frRun('api key')))
   check('« nommer conversation » finds the French label', frLabels(frRun('nommer conversation'))[0] === 'general/Nommer chaque conversation à sa fin', frLabels(frRun('nommer conversation')))
   check('a typo is forgiven in French too: « apparance » finds the mode on the Theme page', frLabels(frRun('apparance')).indexOf('theme/Apparence') >= 0, frLabels(frRun('apparance')))
-  check('a row with its own target keeps it in French (the plan of the phone link, the engine of the version)', FR.find((e) => e.key === 'remote control|Link a phone').at === 'Relier un téléphone en trois étapes' && FR.find((e) => e.key === 'about|Version').at === 'Moteur')
+  check('a row with its own target keeps it in French (Kaby\'s identity, the engine of the version)', FR.find((e) => e.key === 'kaby|Name, portrait and voice').at === 'Identité' && FR.find((e) => e.key === 'about|Version').at === 'Moteur')
   check('English stays as it was: no French in the English index', kbSsBuild(KB_SS_INDEX).every((e) => e.label === KB_SS_INDEX.find((r) => key(r) === e.key)[2]))
   check('« fr » and « fr-CA » take the French too (the shell may say either)', kbSsLocalise(KB_SS_INDEX[0], 'fr', null).label === 'Nommer chaque conversation à sa fin' && kbSsLocalise(KB_SS_INDEX[0], 'fr-CA', null).label === 'Nommer chaque conversation à sa fin')
 }
@@ -171,7 +171,7 @@ console.log('other languages: served from the translation pack, English when it 
   check('the pack has a key per label, in the shape the Language page reads ({ fr, en }, both non-empty)', Object.keys(keys).length > KB_SS_INDEX.length && Object.values(keys).every((v) => typeof v.fr === 'string' && v.fr !== '' && typeof v.en === 'string' && v.en !== ''))
   check('the keys are stable and unique: from the page and the label, not from the position', new Set(KB_SS_INDEX.map((r) => kbSsSlug(r[0], r[2]))).size === KB_SS_INDEX.length && kbSsSlug('general', 'Font size') === 'general-font-size')
   check('the French half of the pack is the French twin, the English half the English row', keys['about-replay-welcome.l'].fr === 'Rejouer l’accueil' && keys['about-replay-welcome.l'].en === 'Replay welcome' && keys['sec.behaviour'].fr === 'Comportement')
-  check('a row with a text to go to publishes it too', keys['remote-control-link-a-phone.a'].fr === 'Relier un téléphone en trois étapes' && keys['remote-control-link-a-phone.a'].en === 'Link a phone in three steps')
+  check('a row with a text to go to publishes it too', keys['kaby-name-portrait-and-voice.a'].fr === 'Identité' && keys['kaby-name-portrait-and-voice.a'].en === 'Identity')
   const es = { 'settingsidx.general-font-size.l': 'Tamaño de fuente', 'settingsidx.general-font-size.d': 'Solo afecta al contenido de la conversación', 'settingsidx.sec.behaviour': 'Comportamiento' }
   const row = KB_SS_INDEX.find((r) => r[2] === 'Font size')
   const L = kbSsLocalise(row, 'es', es)

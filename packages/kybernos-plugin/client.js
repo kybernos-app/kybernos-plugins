@@ -874,8 +874,6 @@ const KB_NAV_KEYS = {
   'kybernos-door': 'kaby mcp',
   // The local vault of logins, API keys and cards (kybernos-vault).
   'kybernos-vault': 'vault',
-  // The local document knowledge base and Markdown wiki (kybernos-knowledge).
-  'kybernos-knowledge': 'knowledge base',
   // DSH's own QR / private-link sign-in page, new in 0.2.3-alpha.2: it goes under Devices & cloud, not loose between General and the folds.
   'remote-connection': 'remote connection',
 }
@@ -960,7 +958,6 @@ const KB_SS_INDEX = [
 
   ['memory & lessons', '', 'Memories', '', '', 'memoire souvenirs faits personnels retenir apprentissage memoria contexte'],
   ['memory & lessons', '', 'Lessons learned', '', '', 'lecons apprentissage corrections erreurs'],
-  ['knowledge base', '', 'Indexed collections', 'Local documents indexed as citable passages and a Markdown wiki for Kaby and Front Desk.', 'add a folder re-index search', 'base connaissances documents wiki rag pdf docx csv markdown indexation'],
 
   ['ai provider and models', '', 'Add provider', '', '', 'cle api api key fournisseur openai anthropic deepseek jeton token ajouter proveedor erreur panne hors service sante health indisponible'],
   ['ai provider and models', '', 'Kybernos Cloud', '', 'manage kybernos cloud', 'compte cloud abonnement forfait'],
@@ -1002,11 +999,10 @@ const KB_SS_INDEX = [
   ['audio & video calls', '', 'Audio & Video Calls', 'Talk live to your assistant, or to a team member, out loud, from any session.', 'check everything', 'appel telephone vocal visio conversation orale llamada'],
 
   ['servers', '', 'Add a server', '', '', 'serveur servidor equipe team entreprise self hosted reseau adresse address ajouter connecter'],
-  ['remote control', '', 'Remote control', '', 'add a phone show the qr allow', 'telephone mobile qr code telecommande smartphone movil remote control controle a distance'],
-  ['remote control', '', 'Link a phone', '', '', 'appairer relier telephone scanner code qr smartphone movil', '', 'Link a phone in three steps'],
+  ['kybernos connect', '', 'Your devices', '', 'add a device phone link other browsers', 'telephone mobile qr code telecommande smartphone movil remote control controle a distance appairer relier'],
   ['kybernos connect', '', 'Messaging apps', '', 'telegram whatsapp wechat imessage', 'messagerie canal bot assistant kaby mensajeria'],
   ['kybernos connect', '', 'Kaby’s computer', '', 'this computer cloud computer', 'ordinateur cloud machine ordenador'],
-  ['remote control', '', 'Sign in another browser', 'On the same network, with no account: a QR code that opens a private link, or a request to allow.', 'open', 'connexion a distance navigateur qr code lien prive appairage conexion remota login remote connection'],
+  ['kybernos connect', '', 'Other browsers', 'A computer or a tablet on the same network, with no account.', 'show a code', 'connexion a distance navigateur qr code lien prive appairage conexion remota login remote connection pairing'],
   ['learned skills', '', 'How much may Kaby do on its own?', 'Three levels: ask me every time, improve its own skills, create and improve.', 'ask me every time improve its own skills create and improve', 'autonomie niveau validation automatique creer ameliorer competences apprises'],
   ['learned skills', '', 'Confidence threshold', 'Kaby acts on its own only when the score reaches this line.', '', 'seuil confiance score ligne arrets durs'],
   ['learned skills', '', 'Audit trail', 'Every creation, improvement, acceptance, refusal and undo, with the score and its parts.', 'open the journal stop and undo the last 7 days', 'journal audit trace annuler arret urgence'],
@@ -1044,12 +1040,11 @@ const KB_SS_PAGE_KW = {
   'learned skills': 'competences apprises apprentissage confiance seuil autonomie audit journal learning', tools: 'outils mcp backup experimental browser computer use',
   connectors: 'integrations applications gmail slack email mcp composio', 'web search': 'recherche internet moteur navigateur browse brave duckduckgo',
   'memory & lessons': 'memoire memoria souvenirs lecons memories remember notes',
-  'knowledge base': 'base connaissances documents wiki rag pdf docx csv markdown',
   atlas: 'carte graphe', voice: 'voix voz micro dictee audio speech sound speaker dictation tts read aloud',
   'audio & video calls': 'appels audio video telephone visio call calls sound camera speaker live setups',
   theme: 'couleurs palette fond police colors style skin import export share reset apparence aspecto mode sombre clair look dark light night system', language: 'langue idioma traduction translate locale french spanish',
   servers: 'serveurs equipe reseau server team enterprise',
-  'remote control': 'telephone mobile qr telecommande phone remote controle a distance', 'kybernos connect': 'messagerie telegram whatsapp wechat imessage kaby messaging canal bot', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
+  'kybernos connect': 'messagerie telegram whatsapp wechat imessage kaby messaging canal bot appareils devices telephone mobile qr telecommande phone remote controle a distance', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
   'activity log': 'journal activite envoie appels modeles connectors web search tools tokens metadata',
   'built-in plugins': 'plugins integres', about: 'a propos version licence mise a jour update restart relaunch',
   'my account': 'compte profil abonnement formule mot de passe appareils profile account sign in', referral: 'parrainage inviter ami code lien invite friend reward'
@@ -1100,7 +1095,6 @@ const KB_SS_FR = {
   'ai provider and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
   'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],
-  'knowledge base|Indexed collections': ['Collections indexées', 'Documents locaux indexés en passages citables et wiki Markdown pour Kaby et l’Accueil client.'],
   'ollama local models|Machine': ['Machine', '', 'Machine · mesurée'],
   'ollama local models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
   'ollama local models|Local engine': ['Moteur local', ''],
@@ -1129,11 +1123,10 @@ const KB_SS_FR = {
   'voice|Voice engines': ['Moteurs de voix', '', 'Apple say'],
   'audio & video calls|Audio & Video Calls': ['Appels audio et vidéo', 'Parler en direct à ton assistant ou à un membre de ton équipe, à voix haute, depuis n’importe quelle session.'],
   'servers|Add a server': ['Ajouter un serveur', ''],
-  'remote control|Remote control': ['Contrôle à distance', ''],
-  'remote control|Link a phone': ['Relier un téléphone', '', 'Relier un téléphone en trois étapes'],
+  'kybernos connect|Your devices': ['Tes appareils', ''],
   'kybernos connect|Messaging apps': ['Messageries', ''],
   'kybernos connect|Kaby’s computer': ['Ordinateur de Kaby', ''],
-  'remote control|Sign in another browser': ['Connecter un autre navigateur', 'Sur le même réseau, sans compte : un code QR qui ouvre un lien privé, ou une demande à autoriser.'],
+  'kybernos connect|Other browsers': ['Autres navigateurs', 'Un ordinateur ou une tablette sur le même réseau, sans compte.'],
   'learned skills|How much may Kaby do on its own?': ['Que peut faire Kaby tout seul ?', 'Trois niveaux : me demander à chaque fois, améliorer ses propres skills, créer et améliorer.'],
   'learned skills|Confidence threshold': ['Seuil de confiance', 'Kaby n’agit seul que si le score atteint cette ligne.'],
   'learned skills|Audit trail': ['Journal d’audit', 'Chaque création, amélioration, acceptation, refus et annulation, avec le score et ses parties.'],
@@ -32439,7 +32432,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'vault', title: 'vault', group: 'tools' },
       { id: 'web-search', title: 'web search', group: 'tools' },
       { id: 'memory', title: 'memory & lessons', group: 'memory' },
-      { id: 'knowledge', title: 'knowledge base', group: 'memory' },
       { id: 'learned-skills', title: 'learned skills', group: 'memory' },
       { id: 'atlas', title: 'atlas', group: 'memory' },
       { id: 'voice', title: 'voice', group: 'voice' },
@@ -32486,8 +32478,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     /** The `data-kb-t` values of the Settings pages an arrangement hides (what the search must not offer either). */
     const kbSurfaceHiddenTitles = (doc) => {
       const gone = kbSurfaceHidden(doc, 'settings')
-      // « remote connection » is always out of the menu: it opens from Remote control (see the merged-page rule in the menu's styles).
-      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection'])
+      // « remote connection » and « remote control » are always out of the menu: both are Kybernos Connect › Your devices (the merged-page rule in the menu's styles).
+      return KB_SETTINGS_PAGES.filter((p) => gone.indexOf(p.id) >= 0).map((p) => p.title).concat(['remote connection', 'remote control'])
     }
     /** The stylesheet that hides what an arrangement hides on the account menu and on Settings' navigation ('' when nothing). A group whose pages are all hidden loses its header too. */
     const kbSurfaceCss = (doc) => {
@@ -42631,7 +42623,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
         { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'automations', 'commandes', 'commands', 'agent presets'] },
         { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'vault', 'coffre', 'web search'] },
-        { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'knowledge base', 'learned skills', 'atlas'] },
+        { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'learned skills', 'atlas'] },
         { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'audio & video calls', 'appels audio et vidéo'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
         // Servers sit under System (2026-12-07): Devices & cloud keeps only DSH's remote connection and the widget, and its header is not drawn when neither is there.
@@ -42692,7 +42684,6 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'language': '<path d="m5 8 6 6" ' + trait + '/>' + '<path d="m4 14 6-6 2-3" ' + trait + '/>' + '<path d="M2 5h12" ' + trait + '/>' + '<path d="M7 2h1" ' + trait + '/>' + '<path d="m22 22-5-10-5 10" ' + trait + '/>' + '<path d="M14 18h6" ' + trait + '/>',
         'learned skills': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" ' + trait + '/><path d="M22 10v6" ' + trait + '/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" ' + trait + '/>',
         'memory & lessons': '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" ' + trait + '/><path d="M9 18h6" ' + trait + '/><path d="M10 22h4" ' + trait + '/>',
-        'knowledge base': '<path d="M2 5.5c3-1 6.5-1 10 1.5 3.5-2.5 7-2.5 10-1.5V19c-3-1-6.5-1-10 1-3.5-2-7-2-10-1z" ' + trait + '/><path d="M12 7v13" ' + trait + '/>',
         'ollama local models': '<path d="M12 2 2 7l10 5 10-5-10-5z" ' + trait + '/><path d="M2 12l10 5 10-5" ' + trait + '/>',
         'plugins kybernos': '<rect x="3" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="14" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="3" y="14" width="7" height="7" rx="1" ' + trait + '/>',
         'kybernos plugins': '<rect x="3" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="14" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="3" y="14" width="7" height="7" rx="1" ' + trait + '/>',
@@ -42954,9 +42945,9 @@ html[dir="rtl"] [class*="navList"] [data-kb="settings-group"][aria-expanded="tru
 html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold-cell]:not([data-kb-shown]){display:none}
 /* The pages of a group are drawn one step in under it. */
 [class*="navList"][data-kb-settings] [data-kb-sub]{padding-inline-start:30px}
-/* Pages merged into another one keep their cell (it is how the other page opens them) but leave the menu: DSH's « Remote connection » opens from Remote control
-   (owner, 2026-12-06). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
-[class*="navList"] [data-kb-t="remote connection"]:not(#kb-merged-page){display:none!important}
+/* Pages merged into another one keep their cell but leave the menu: DSH's « Remote connection » and « Remote control » are « Your devices » in Kybernos Connect
+   (owner, 2026-12-08). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
+[class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"]):not(#kb-merged-page){display:none!important}
 `), 'kybers: settings menu group styles')
 
     // (The French→English DOM rewriter of the Theme, Language and Commands pages lived here. Those bundles write their own English and French now: removed.)

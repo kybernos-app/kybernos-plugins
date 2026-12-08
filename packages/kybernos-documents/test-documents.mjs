@@ -384,4 +384,14 @@ await it('the page\'s drag rules: where a drop falls, how folders are put in ord
   assert.equal(t.shownName('Clients/Dupont'), 'Dupont')
 })
 
+// Batch 4 (2026-12-08): Settings › Knowledge Base moved here, as « Indexed folders »
+await it('the indexed folders open from the folder list and from the empty page, through the knowledge seam', async () => {
+  const src = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  assert.match(src, /window\.__KB_KNOWLEDGE__/, 'the page reads the seam of kybernos-knowledge')
+  assert.equal((src.match(/'data-kb': 'documents-knowledge'/g) || []).length, 2, 'a row in the folder list and a button on the empty page')
+  assert.match(src, /s\.folders\.length === 0 && cwd !== KNOW\)/, 'an empty Documents still opens the indexed folders')
+  assert.match(src, /onClick: \(\) => setCwd\(KNOW\)/, 'the empty page goes there with setCwd (go is declared after its early return)')
+  assert.match(src, /h\(knowPage\(\), \{ embedded: true \}\)/, 'the knowledge page is drawn embedded')
+})
+
 console.log(`kybernos-documents: ${n} checks passed`)
