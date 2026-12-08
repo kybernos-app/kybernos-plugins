@@ -818,13 +818,16 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
 
 /** The three events of Auto Mode in the chat. Each registration is guarded on its own. */
 export function mountRouting (ctx, chat) {
+  // The pre-step runs OUTSIDE the other listeners (prepend): when it switches model it ends the first step with no message, and a
+  // listener wrapped around it that adds its context whatever the step (the time context of DSH 0.2.3-alpha.4 does) turned that empty
+  // step into a real one, run on the OLD model with no request in it (owner, 2026-12-08: « I see this is a fresh session… » before « hello »).
   const hooks = [
-    ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next)],
+    ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next), { prepend: true }],
     ['agent/request-error', (payload, next) => chat.onRequestError(payload, next)],
     ['agent/assistant-stream', (payload) => chat.onStream(payload)]
   ]
-  for (const [event, handler] of hooks) {
-    try { ctx.effect(() => ctx.on(event, handler), 'kybernos-auto: routing ' + event) } catch (e) { console.error('[kybernos-auto] routing: ' + event + ' not hooked', e) }
+  for (const [event, handler, options] of hooks) {
+    try { ctx.effect(() => (options === undefined ? ctx.on(event, handler) : ctx.on(event, handler, options)), 'kybernos-auto: routing ' + event) } catch (e) { console.error('[kybernos-auto] routing: ' + event + ' not hooked', e) }
   }
 }
 

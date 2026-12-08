@@ -139,9 +139,10 @@ window.__ModuleLoader__.load({
       for (const ev of ['pointerdown', 'mousedown', 'touchstart', 'keydown']) el.addEventListener(ev, (e) => e.stopPropagation())
       el.addEventListener('click', (e) => {
         e.stopPropagation()
+        // « Auto » is picked like any model (owner, 2026-12-08: no switch): a click on the row turns it on for this chat; picking another model turns it off.
         const b = e.target.closest ? e.target.closest('[data-kb="auto-chip-toggle"]') : null
-        if (b === null || b.disabled === true || etatPanneau === null) return
-        ecrireSessionAuto(!autoIci(etatPanneau)).then(() => lireRoutageSession(sessionIdCourante())).then((j) => {
+        if (b === null || b.getAttribute('aria-disabled') === 'true' || etatPanneau === null || autoIci(etatPanneau)) return
+        ecrireSessionAuto(true).then(() => lireRoutageSession(sessionIdCourante())).then((j) => {
           if (j && j.ok === true) { etatPanneau = j; rendrePanneau() }
         })
       })
@@ -152,31 +153,33 @@ window.__ModuleLoader__.load({
     let refs = null
     const construireRangee = () => {
       panneau.textContent = ''
-      const ligne = document.createElement('div')
-      ligne.className = 'kaa-pop-row'
+      // The row itself is the choice, like a model of the list: « Auto », what Kaby did in this chat, a check mark when it is the one in use.
+      const ligne = document.createElement('button')
+      ligne.type = 'button'
+      ligne.className = 'kaa-pop-row kaa-pop-pick'
+      ligne.setAttribute('data-kb', 'auto-chip-toggle')
+      ligne.setAttribute('role', 'menuitemradio')
       const txt = document.createElement('div')
       const t = document.createElement('b')
-      t.textContent = 'Auto Mode'
+      t.textContent = 'Auto'
       const sous = document.createElement('small')
       sous.setAttribute('data-kb', 'auto-mode-line')
       txt.append(t, sous)
-      const sw = document.createElement('button')
-      sw.type = 'button'
-      sw.setAttribute('data-kb', 'auto-chip-toggle')
-      sw.setAttribute('role', 'switch')
-      sw.setAttribute('aria-label', 'Auto Mode')
-      sw.append(document.createElement('span'))
-      // The button must not take the focus on a mouse press: the focus stays in the menu.
-      sw.addEventListener('mousedown', (e) => e.preventDefault())
-      ligne.append(txt, sw)
+      const coche = document.createElement('span')
+      coche.className = 'kaa-pop-check'
+      coche.setAttribute('aria-hidden', 'true')
+      coche.textContent = '✓'
+      // The row must not take the focus on a mouse press: the focus stays in the menu.
+      ligne.addEventListener('mousedown', (e) => e.preventDefault())
+      ligne.append(txt, coche)
       panneau.append(ligne)
-      refs = { sous, sw }
+      refs = { sous, sw: ligne, coche }
     }
 
     /** One line on what Auto Mode does in this chat. */
     const ligneAuto = (etat) => {
       if (etat.auto !== true) return kt('Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)')
-      if (etat.off === true) return kt('Éteint pour ce chat : il garde le modèle choisi', 'Off for this chat: it keeps the model you picked')
+      if (etat.off === true) return kt('Kaby choisit le modèle pour toi', 'Kaby picks the model for you')
       const d = etat.decision
       if (d && d.notice && d.notice.to) return nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ') + nomCourt(d.notice.to)
       if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick)
@@ -190,8 +193,9 @@ window.__ModuleLoader__.load({
       const on = autoIci(etatPanneau)
       refs.sous.textContent = ligneAuto(etatPanneau)
       refs.sw.setAttribute('aria-checked', String(on))
-      refs.sw.disabled = etatPanneau.auto !== true
-      refs.sw.className = 'kaa-switch-btn' + (on ? ' on' : '')
+      refs.sw.setAttribute('aria-disabled', String(etatPanneau.auto !== true))
+      refs.sw.className = 'kaa-pop-row kaa-pop-pick' + (on ? ' on' : '')
+      refs.coche.style.visibility = on ? 'visible' : 'hidden'
       appliquerChipAuto(on)
       const menu = menuOuvert()
       if (menu !== null) decaler(menu)
@@ -963,6 +967,10 @@ window.__ModuleLoader__.load({
       '.kaa-pop-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 12px;border-radius:10px;font-size:13px}',
       '.kaa-pop-row b{display:flex;align-items:center;gap:6px;font-weight:500;font-size:13.5px;color:var(--dsw-alias-label-primary)}',
       '.kaa-pop-row small{display:block;color:var(--dsw-alias-label-tertiary);font-size:12px;margin-top:2px}',
+      '.kaa-pop-pick{width:100%;border:0;background:transparent;text-align:left;cursor:pointer;font:inherit;color:inherit}',
+      '.kaa-pop-pick:hover,.kaa-pop-pick:focus-visible{background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}',
+      '.kaa-pop-pick[aria-disabled="true"]{cursor:default;opacity:.6}',
+      '.kaa-pop-check{flex:none;font-size:14px;color:var(--dsw-alias-label-primary)}',
       '.kaa-switch-btn{width:34px;height:20px;border:0;border-radius:999px;cursor:pointer;position:relative;flex:none;background:var(--dsw-alias-border-l3)}',
       '.kaa-switch-btn::before{content:"";position:absolute;inset:-2px 0}',
       '.kaa-switch-btn:disabled{cursor:default;opacity:.7}',
