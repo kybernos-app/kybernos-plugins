@@ -4,12 +4,12 @@
   "kind": "code",
   "version": "0.1.0",
   "name": {
-    "en": "Auto Routing",
-    "fr": "Routage Auto"
+    "en": "AI Routing",
+    "fr": "Routage IA"
   },
   "description": {
-    "en": "Auto routing: picks a model from your list by request class.",
-    "fr": "Routage Auto : choisit un modèle de ta liste selon la classe de la demande."
+    "en": "Auto Mode: picks the model of each new chat from its field, level and private data, the cheapest good enough.",
+    "fr": "Auto Mode : choisit le modèle de chaque nouveau chat selon son domaine, son niveau et ses données privées, le moins cher qui suffit."
   },
   "icon": "route",
   "family": "models",

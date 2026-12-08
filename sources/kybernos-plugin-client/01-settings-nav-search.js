@@ -6,7 +6,7 @@
 // title the organiser knows. A cell with no known key (a section added later, React internals that moved) keeps its drawn title.
 const KB_NAV_KEYS = {
   general: 'general', 'kybernos-theme': 'theme', 'kybernos-language': 'language', 'kybernos-memory': 'memory & lessons', models: 'models',
-  'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'auto routing', 'kybernos-websearch-page': 'web search',
+  'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'ai routing', 'kybernos-websearch-page': 'web search',
   plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai providers and models',
   'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands',
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'audio & video calls', 'kybernos-kaby-customisation': 'kaby',
@@ -109,8 +109,10 @@ const KB_SS_INDEX = [
 
   ['ai providers and models', '', 'Add provider', '', '', 'cle api api key fournisseur openai anthropic deepseek jeton token ajouter proveedor erreur panne hors service sante health indisponible'],
   ['ai providers and models', '', 'Kybernos Cloud', '', 'manage kybernos cloud', 'compte cloud abonnement forfait'],
-  ['auto routing', '', 'Automatic routing', 'On: Auto is used in every session. Off: you turn it on per session, from the model menu in the composer.', '', 'routage automatique choix modele bascule routeur'],
-  ['auto routing', '', 'Models Auto may use', 'Only the models you pick below. The list order is the fallback order.', 'all models free models my list', 'secours fallback liste modeles autorises'],
+  ['ai routing', '', 'Auto Mode', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.', '', 'routage automatique auto mode choix modele bascule routeur'],
+  ['ai routing', '', 'Decision model', '', '', 'modele de decision decideur lire la demande classifieur classifier'],
+  ['ai routing', '', 'Private data', '', '', 'donnees privees carte identite rib iban fiche de paie zdr local confidentiel'],
+  ['ai routing', '', 'Try it', '', 'try', 'essayer tester simulation classement scores prix'],
   ['ai providers and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
   ['kaby mcp', '', 'Connect an assistant', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
   ['vault', '', 'Logins, API keys and cards', 'Sealed on this computer; the assistant uses them without ever reading them. Showing one asks you to confirm.', 'add a login import a CSV recovery kit', 'coffre mots de passe identifiants cles api cartes bancaires secrets totp 2fa kit de secours'],
@@ -180,7 +182,7 @@ const KB_SS_INDEX = [
 ]
 // What people call a page, by its key: found by « voix » when the page is called Voice.
 const KB_SS_PAGE_KW = {
-  'ai providers and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter gratuit gratis free ollama local hors ligne offline', 'auto routing': 'routage routeur choix modele secours router fallback failover',
+  'ai providers and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter gratuit gratis free ollama local hors ligne offline', 'ai routing': 'routage routeur choix modele secours router fallback failover auto mode cache moins cher',
   'kaby mcp': 'mcp assistant claude code codex brancher connecter jeton token', vault: 'coffre mots de passe identifiants secrets cartes password login',
   usage: 'consommation quota forfait cout cost price spend spending money bill billing dollars tokens', 'agent presets': 'agent mode persona',
   workers: 'assistants code delegation cli codex claude gemini', automations: 'planification taches cron schedule scheduler tasks timer recurring reminders',
@@ -238,8 +240,10 @@ const KB_SS_FR = {
   'referral|Have a code?': ['Tu as un code ?', 'Si quelqu’un t’a donné un code de parrainage, utilise-le ici. Un compte peut en utiliser un seul, une seule fois, et seulement peu après sa création.'],
   'ai providers and models|Add provider': ['Ajouter un fournisseur', ''],
   'ai providers and models|Kybernos Cloud': ['Kybernos Cloud', ''],
-  'auto routing|Automatic routing': ['Routage automatique', 'Activé : Auto sert dans toutes les sessions. Désactivé : tu l’actives session par session, depuis le menu du modèle dans le composer.'],
-  'auto routing|Models Auto may use': ['Modèles qu’Auto peut utiliser', 'Seulement les modèles que tu choisis ci-dessous. L’ordre de la liste est l’ordre de repli.'],
+  'ai routing|Auto Mode': ['Auto Mode', 'Première ligne de la liste des modèles du composer, et le choix par défaut. Choisis un autre modèle et ce chat le garde : Auto Mode s’éteint pour ce chat seulement.'],
+  'ai routing|Decision model': ['Modèle de décision', ''],
+  'ai routing|Private data': ['Données privées', ''],
+  'ai routing|Try it': ['Essayer', ''],
   'ai providers and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
   'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],

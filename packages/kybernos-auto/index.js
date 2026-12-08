@@ -24,6 +24,9 @@ import { createFailover } from './failover.mjs'
 import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './modeles.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
+import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
+import { createChatRouting, decideursNuage, lireObjet, lireReglagesRoutage, vueWorkers } from './chat.mjs'
+import { FIELDS, LEVELS, MODES } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -233,7 +236,10 @@ export function ecrireSession (fichier, sessionId, on) {
   const id = String(sessionId || '').trim()
   if (id === '' || id.length > 200) return { ok: false, erreur: 'sessionId expected' }
   const sessions = lireSessions(fichier)
+  // true: the old per-session switch of delegations; false: Auto Mode is off for this chat (the person picked a model);
+  // null: back to the default (Auto Mode on, delegations by the global switch).
   if (on === true) sessions[id] = true
+  else if (on === false) sessions[id] = false
   else delete sessions[id]
   try {
     mkdirSync(dirname(fichier), { recursive: true })
@@ -483,9 +489,247 @@ export function creerFailover (opts = {}) {
       univers.lire() // refresh for the next failure: this call cannot wait
       return candidats(listeEffectiveCache(lireReglagesAuto(reglagesFichier), univers), 'agent-task')
     },
+    skip: opts.skip || (() => false),
     now: horloge,
     log: opts.log || ((ligne) => console.log('[kybernos-auto] ' + ligne))
   })
+}
+
+
+// ── AI Routing (routing.mjs, scores.mjs, chat.mjs): the files it reads and the pool it chooses among ─────────────────────────
+/** The cache of the routed chats, by day: input tokens and tokens read from the provider's cache, and what that saved. */
+export const CACHE_JOURS = 35
+export function noterCache (fichier, cle, entree, lus, prixEntree, maintenant = Date.now()) {
+  if (!(entree > 0) || lus < 0) return
+  const d = lireObjet(fichier)
+  const jour = new Date(maintenant).toISOString().slice(0, 10)
+  const j = d[jour] !== null && typeof d[jour] === 'object' ? d[jour] : { input: 0, read: 0, saved: 0, paid: 0 }
+  // `inputTokens` counts the whole prompt and `cacheReadTokens` the part of it read from the cache (the convention of the
+  // workers' runs.json); a provider that counts them apart gives a read larger than the input, which is taken as the whole.
+  const total = lus > entree ? entree + lus : entree
+  j.input += total
+  j.read += lus
+  if (typeof prixEntree === 'number' && prixEntree > 0) {
+    // A cached token costs about a tenth of a fresh one at the providers Kybernos Cloud serves; the page says « about ».
+    j.saved = Math.round((j.saved + lus * prixEntree * 0.9 / 1e6) * 1e6) / 1e6
+    j.paid = Math.round((j.paid + total * prixEntree / 1e6) * 1e6) / 1e6
+  }
+  d[jour] = j
+  for (const k of Object.keys(d).sort().slice(0, Math.max(0, Object.keys(d).length - CACHE_JOURS))) delete d[k]
+  try { writeFileAtomically(fichier, JSON.stringify(d) + '\n') } catch { /* a lost counter never breaks a chat */ }
+}
+/** The « Cache first » figures: hit rate and input saving over 30 days, dollars saved this month, a daily series. */
+export function vueCache (d, maintenant = Date.now()) {
+  const jours = Object.keys(d || {}).sort()
+  const depuis = new Date(maintenant - 30 * 86400000).toISOString().slice(0, 10)
+  const mois = new Date(maintenant).toISOString().slice(0, 7)
+  let input = 0, read = 0, saved = 0, paid = 0, mensuel = 0
+  const serie = []
+  for (const k of jours) {
+    const j = d[k]
+    if (j === null || typeof j !== 'object') continue
+    if (k >= depuis) { input += j.input || 0; read += j.read || 0; saved += j.saved || 0; paid += j.paid || 0; serie.push({ jour: k, hit: j.input > 0 ? Math.round(j.read / j.input * 100) : 0 }) }
+    if (k.slice(0, 7) === mois) mensuel += j.saved || 0
+  }
+  return {
+    hitPct: input > 0 ? Math.round(read / input * 100) : null,
+    savingPct: paid > 0 ? Math.round(saved / paid * 100) : null,
+    savedMonth: Math.round(mensuel * 100) / 100,
+    serie: serie.slice(-14),
+    tokens: input
+  }
+}
+
+/** The pool AI Routing chooses among: the models the page allows (the scope), with their field scores and prices. Kept 60 s. */
+export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = () => Date.now() }) {
+  const scores = lecteurJson(() => join(home, 'kybernos-models', 'scores.json'))
+  const nuage = lecteurJson(() => join(home, 'kybernos-cloud.json'))
+  let memo = null
+  const lire = async () => {
+    const reg = lireReglagesAuto(reglagesFichier)
+    const rr = lireReglagesRoutage(lireObjet(reglagesFichier))
+    const cles = await listeEffective(reg, univers)
+    const snap = scores()
+    const cle = cles.join('|') + '#' + (snap && snap.at) + '#' + rr.zdr.join(',') + '#' + (nuage() && nuage().models && nuage().models.imported_at)
+    if (memo !== null && memo.cle === cle && horloge() - memo.at < 60000) return memo.cat
+    const cat = catalogueRoutage({ cles, connus: univers.cache(), snap, nuage: nuage(), zdr: rr.zdr })
+    memo = { cle, at: horloge(), cat }
+    return cat
+  }
+  return { lire, scores, nuage }
+}
+
+/** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
+export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, log } = {}) {
+  const reglagesFichier = join(home, 'kybernos', 'settings.json')
+  const sessionsFichier = join(home, 'kybernos', 'auto-sessions.json')
+  const decisionsFichier = join(home, 'kybernos', 'routing-decisions.json')
+  const cacheFichier = join(home, 'kybernos', 'routing-cache.json')
+  const santeFichier = join(home, 'kybernos', 'auto-health.json')
+  const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge })
+  const chat = createChatRouting({
+    reglagesBruts: () => lireObjet(reglagesFichier),
+    catalogue: pool.lire,
+    llm,
+    defaut,
+    sessionOff: (id) => lireSessions(sessionsFichier)[id] === false,
+    decisions: () => lireObjet(decisionsFichier),
+    ecrireDecisions: (d) => writeFileAtomically(decisionsFichier, JSON.stringify(d) + '\n'),
+    note: (cle, issue) => { noterIssue(santeFichier, cle, issue, { rapport: true, maintenant: horloge() }) },
+    sains: (chain) => triCandidats(chain, lireSante(santeFichier), horloge(), {}).eligibles,
+    cache: (cle, entree, lus) => {
+      const n = pool.nuage()
+      const coupe = cle.indexOf('/')
+      const p = n && n.models && n.models.prices && cle.slice(0, coupe) === 'kybernos' ? n.models.prices[cle.slice(coupe + 1)] : null
+      noterCache(cacheFichier, cle, entree, lus, Array.isArray(p) ? Number(p[0]) : null, horloge())
+    },
+    ollama,
+    now: horloge,
+    log: log || ((l) => console.log('[kybernos-auto] ' + l))
+  })
+  return { chat, pool, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier } }
+}
+
+/** The workers (external coding agents) as the page shows them: plan usage, next-task model, tasks this week. Read-only. */
+export function vueWorkersRoutage (home, pool, maintenant = Date.now()) {
+  const harness = lireObjet(join(home, 'kybernos-workers', 'harness.json'))
+  const runs = lireObjet(join(home, 'kybernos-workers', 'runs.json'))
+  const snap = pool.scores()
+  const mx = maxima(snap)
+  const scorer = (id) => { const s = scoresTexte(snap, mx, id); return s === null ? null : s.scores.coding }
+  const base = vueWorkers(harness, scorer)
+  const quotas = runs.quotas !== null && typeof runs.quotas === 'object' ? runs.quotas : {}
+  const semaine = maintenant - 7 * 86400000
+  const liste = Array.isArray(runs.runs) ? runs.runs : []
+  return base.map((w) => {
+    const q = quotas[w.id] || {}
+    const fen = Array.isArray(q.windows) ? q.windows.filter((x) => x && typeof x.usedPct === 'number') : []
+    const pire = fen.sort((a, b) => b.usedPct - a.usedPct)[0]
+    return {
+      ...w,
+      billing: typeof q.billingMode === 'string' ? q.billingMode : 'unknown',
+      usedPct: pire ? Math.round(pire.usedPct) : null,
+      resetAt: pire && pire.resetAt ? pire.resetAt : null,
+      cooldownUntil: typeof q.cooldownUntil === 'string' ? q.cooldownUntil : null,
+      authRequired: q.authRequired === true,
+      tasksWeek: liste.filter((r) => r && r.workerId === w.id && Date.parse(r.startedAt) >= semaine).length
+    }
+  })
+}
+
+// The coding assistants a worker runs, by model family (a Claude model runs in Claude Code, a Gemini one in Antigravity…).
+const FAMILLES_WORKER = [[/claude|fable|opus|sonnet|haiku/i, /claude/i], [/gemini/i, /antigravity|gemini/i], [/gpt|codex|openai/i, /codex|openai/i]]
+/** The worker that would run a long coding task on the picked model, on the person's own plan; null when none fits or the one
+ *  that fits is near its limit (85 % of a window used), paused or signed out. */
+export function workerPour (pick, workers, maintenant = Date.now()) {
+  if (typeof pick !== 'string' || !Array.isArray(workers)) return null
+  const fam = FAMILLES_WORKER.find(([m]) => m.test(pick))
+  if (fam === undefined) return null
+  const w = workers.find((x) => fam[1].test(x.id + ' ' + x.label))
+  if (w === undefined) return null
+  const pret = !(typeof w.usedPct === 'number' && w.usedPct >= 85) && !(w.cooldownUntil && Date.parse(w.cooldownUntil) > maintenant) && w.authRequired !== true
+  return { id: w.id, label: w.label, model: w.model, usedPct: w.usedPct, billing: w.billing, ready: pret }
+}
+
+/** Mount the routes of the « AI Routing » page on the web server. */
+export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
+  const home = opts.home || dshHome()
+  const { chat, pool, fichiers } = routage
+  const horloge = opts.horloge || (() => Date.now())
+  const lireOrigine = (req, res) => { if (!origineOK(req)) { res.writeHead(403); res.end('origin refused'); return false } return true }
+
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
+    const cat = await pool.lire()
+    const snap = pool.scores()
+    envoyer(res, 200, {
+      ok: true,
+      reglages: chat.reglages(),
+      decideurs: decideursNuage(cat),
+      cache: vueCache(lireObjet(fichiers.cacheFichier), horloge()),
+      workers: vueWorkersRoutage(home, pool, horloge()),
+      scores: { at: snap && typeof snap.at === 'number' ? snap.at : null, aa: snap && snap.aa ? Object.keys(snap.aa).length : 0, benchlm: snap && snap.benchlm ? Object.keys(snap.benchlm).length : 0, image: snap && snap.image ? Object.keys(snap.image).length : 0 },
+      pool: { total: cat.length, notes: cat.filter((m) => m.scores && Object.keys(m.scores).length > 0).length },
+      routes: Array.from(new Set(cat.map((m) => m.route))).sort(),
+      fields: FIELDS, levels: LEVELS
+    })
+  } })
+
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/settings', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'POST') { res.writeHead(405); res.end('POST expected'); return }
+    if (!ecritureAutorisee(req, res)) return
+    const c = await lireCorps(req, res)
+    if (c === null) return
+    const maj = {}
+    const refus = (code) => { envoyer(res, 400, { ok: false, code, erreur: code + ': bad value' }) }
+    if (c.routingDecider !== undefined) { if (['cloud', 'local', 'rules'].indexOf(c.routingDecider) < 0) return refus('decider'); maj.routingDecider = c.routingDecider }
+    if (c.routingDeciderModel !== undefined) { if (typeof c.routingDeciderModel !== 'string' || c.routingDeciderModel.length > 200) return refus('decider-model'); maj.routingDeciderModel = c.routingDeciderModel }
+    if (c.routingLocalModel !== undefined) { if (typeof c.routingLocalModel !== 'string' || !/^[A-Za-z0-9._:/-]{1,120}$/.test(c.routingLocalModel)) return refus('local-model'); maj.routingLocalModel = c.routingLocalModel }
+    if (c.routingBias !== undefined) { if (!Number.isInteger(c.routingBias) || c.routingBias < -2 || c.routingBias > 2) return refus('bias'); maj.routingBias = c.routingBias }
+    if (c.routingMode !== undefined) { if (MODES.indexOf(c.routingMode) < 0) return refus('mode'); maj.routingMode = c.routingMode }
+    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
+    for (const k of ['routingZdr', 'routingPrivateList']) if (c[k] !== undefined) {
+      if (!Array.isArray(c[k]) || c[k].length > 200 || !c[k].every((x) => typeof x === 'string' && x.length > 0 && x.length <= 120)) return refus(k)
+      maj[k] = Array.from(new Set(c[k]))
+    }
+    if (c.routingPins !== undefined) {
+      if (c.routingPins === null || typeof c.routingPins !== 'object' || Array.isArray(c.routingPins)) return refus('pins')
+      const ok = Object.keys(c.routingPins).every((k) => { const [f, l] = k.split('/'); const v = c.routingPins[k]; return FIELDS.indexOf(f) >= 0 && LEVELS.indexOf(l) >= 0 && (v === null || (typeof v === 'string' && v.length <= 200)) })
+      if (!ok) return refus('pins')
+      const avant = lireReglagesRoutage(lireObjet(fichiers.reglagesFichier)).pins
+      const pins = { ...avant }
+      for (const k of Object.keys(c.routingPins)) { if (c.routingPins[k] === null) delete pins[k]; else pins[k] = c.routingPins[k] }
+      maj.routingPins = pins
+    }
+    const lu = readRawSettings(fichiers.reglagesFichier)
+    const bloque = settingsFileBlocked(lu, fichiers.reglagesFichier)
+    if (bloque !== null) { envoyer(res, 500, { ok: false, code: 'settings-illisible', erreur: bloque }); return }
+    try {
+      writeFileAtomically(fichiers.reglagesFichier, JSON.stringify({ ...lu.raw, ...maj }, null, 2) + '\n')
+      envoyer(res, 200, { ok: true, reglages: chat.reglages() })
+    } catch (e) { envoyer(res, 500, { ok: false, code: 'ecriture', erreur: String(e && e.message ? e.message : e) }) }
+  } })
+
+  // « Try it »: the decision for a typed request. It may call the decision model (a real, tiny call): the page's own session only.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/try', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'POST') { res.writeHead(405); res.end('POST expected'); return }
+    if (!ecritureAutorisee(req, res)) return
+    const c = await lireCorps(req, res)
+    if (c === null) return
+    const texte = typeof c.texte === 'string' ? c.texte.slice(0, 4000) : ''
+    if (texte.trim() === '' && (c.sig === undefined || c.sig === null)) { envoyer(res, 400, { ok: false, code: 'texte', erreur: 'a request is expected' }); return }
+    const opts = {}
+    if (c.sig !== undefined && c.sig !== null && typeof c.sig === 'object') opts.sig = { field: FIELDS.indexOf(c.sig.field) >= 0 ? c.sig.field : 'generic', level: LEVELS.indexOf(c.sig.level) >= 0 ? c.sig.level : 'normal', sensible: c.sig.sensible === true }
+    if (Number.isInteger(c.biais)) opts.biais = c.biais
+    if (MODES.indexOf(c.mode) >= 0) opts.mode = c.mode
+    const d = await chat.decide(texte, opts)
+    const worker = d.sig.field === 'coding' ? workerPour(d.vue.pick, vueWorkersRoutage(home, pool, horloge()), horloge()) : null
+    envoyer(res, 200, { ok: true, sig: d.sig, via: d.via, decision: d.vue, worker })
+  } })
+
+  // The composer: what Auto Mode did in this chat (the pick, a switch after a failure), and whether it is off here.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/session', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
+    const id = new URL(req.url, 'http://x').searchParams.get('sessionId') || ''
+    const rec = id === '' ? null : (lireObjet(fichiers.decisionsFichier)[id] || null)
+    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, off: id !== '' && lireSessions(fichiers.sessionsFichier)[id] === false, decision: rec })
+  } })
+}
+
+/** The three events of Auto Mode in the chat. Each registration is guarded on its own. */
+export function mountRouting (ctx, chat) {
+  const hooks = [
+    ['agent/pre-step', (payload, next) => chat.onPreStep(payload, next)],
+    ['agent/request-error', (payload, next) => chat.onRequestError(payload, next)],
+    ['agent/assistant-stream', (payload) => chat.onStream(payload)]
+  ]
+  for (const [event, handler] of hooks) {
+    try { ctx.effect(() => ctx.on(event, handler), 'kybernos-auto: routing ' + event) } catch (e) { console.error('[kybernos-auto] routing: ' + event + ' not hooked', e) }
+  }
 }
 
 export function monterRoutes (webServerSvc, opts = {}) {
@@ -569,7 +813,7 @@ export function monterRoutes (webServerSvc, opts = {}) {
     if (!ecritureAutorisee(req, res)) return
     const corps = await lireCorps(req, res)
     if (corps === null) return
-    const r = ecrireSession(sessionsFichier, corps.sessionId, corps.on === true)
+    const r = ecrireSession(sessionsFichier, corps.sessionId, corps.on === null ? null : corps.on === true)
     envoyer(res, r.ok === true ? 200 : 400, r.ok === true
       ? { ...(await etatComplet(corps.sessionId)), on: r.on }
       : { ok: false, erreur: r.erreur })
@@ -723,14 +967,15 @@ export function monterRoutes (webServerSvc, opts = {}) {
     envoyer(res, 200, r)
   } })
 
+  // AI Routing: the page's routes, on the same fenced server (the routing itself is made by `apply`, or by a test).
+  if (opts.routage !== undefined && opts.routage !== null) monterRoutesRoutage(webServerSvc, opts.routage, { home, horloge })
   return { failover }
 }
 
-/** The three events of the main-session failover (failover.mjs). Each registration is guarded on its own: a DSH
+/** The two events of the main-session failover (failover.mjs). Each registration is guarded on its own: a DSH
  *  that lacks one of them goes without the feature, and nothing here can stop it from starting. */
 export function mountFailover (ctx, failover) {
   const hooks = [
-    ['agent/request', (payload, next) => failover.onRequest(payload, next), undefined],
     // First in line: the transient failures are handed on with `next()` to the engine's own retries, the immediate ones are not.
     ['agent/request-error', (payload, next) => failover.onRequestError(payload, next), { prepend: true }],
     ['agent/assistant-stream', (payload) => failover.onStream(payload), undefined]
@@ -748,15 +993,30 @@ export function apply (ctx) {
   if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => kbRetirerRoutes, 'kybernos-auto: routes')
   // The failover needs no web server: its hooks are mounted first, and guarded on their own.
   let failover = null
+  let routage = null
   // One reading of the configured models for the failover and the routes: « all models » means what is connected NOW.
   const univers = creerUnivers({ modeles: modelesDeLHote(ctx) })
   try {
-    failover = creerFailover({ univers })
+    // A chat that Auto Mode routed has its own chain (chat.mjs): the failover leaves it alone.
+    failover = creerFailover({ univers, skip: (id) => { try { return routage !== null && lireObjet(routage.fichiers.decisionsFichier)[id]?.routed === true } catch (e) { return false } } })
     univers.lire() // first reading in the background, so the first failover already knows the list
     mountFailover(ctx, failover)
   } catch (e) {
     failover = null
     console.error('[kybernos-auto] failover non monte', e)
+  }
+  // AI Routing (Auto Mode in the chat): its hooks need no web server either.
+  try {
+    const service = (nom) => { try { const v = ctx.get(nom); return v === undefined ? null : v } catch (e) { return null } }
+    routage = creerRoutage({
+      univers,
+      llm: () => service('llm'),
+      defaut: () => { const s = service('agentDefaultModel'); try { return s !== null && typeof s.currentSelection === 'function' ? s.currentSelection() : null } catch (e) { return null } }
+    })
+    mountRouting(ctx, routage.chat)
+  } catch (e) {
+    routage = null
+    console.error('[kybernos-auto] routing non monte', e)
   }
   try {
     const monter = (hostCtx) => {
@@ -770,7 +1030,7 @@ export function apply (ctx) {
         }
       }
       // `get`, not `hostCtx.webServer`: with the plugin's own context a property read of a service it did not inject throws.
-      monterRoutes(hostCtx.get('webServer'), { llm: llmParesseux, failover, univers })
+      monterRoutes(hostCtx.get('webServer'), { llm: llmParesseux, failover, univers, routage })
       console.log('[kybernos-auto] routes /kybernos-auto/* enregistrees (state, session, settings, router, report, probe)')
     }
     if (ctx.get('webServer') !== undefined) monter(ctx)

@@ -858,7 +858,7 @@ const kbt = (key) => {
 // title the organiser knows. A cell with no known key (a section added later, React internals that moved) keeps its drawn title.
 const KB_NAV_KEYS = {
   general: 'general', 'kybernos-theme': 'theme', 'kybernos-language': 'language', 'kybernos-memory': 'memory & lessons', models: 'models',
-  'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'auto routing', 'kybernos-websearch-page': 'web search',
+  'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'ai routing', 'kybernos-websearch-page': 'web search',
   plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai providers and models',
   'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands',
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'audio & video calls', 'kybernos-kaby-customisation': 'kaby',
@@ -961,8 +961,10 @@ const KB_SS_INDEX = [
 
   ['ai providers and models', '', 'Add provider', '', '', 'cle api api key fournisseur openai anthropic deepseek jeton token ajouter proveedor erreur panne hors service sante health indisponible'],
   ['ai providers and models', '', 'Kybernos Cloud', '', 'manage kybernos cloud', 'compte cloud abonnement forfait'],
-  ['auto routing', '', 'Automatic routing', 'On: Auto is used in every session. Off: you turn it on per session, from the model menu in the composer.', '', 'routage automatique choix modele bascule routeur'],
-  ['auto routing', '', 'Models Auto may use', 'Only the models you pick below. The list order is the fallback order.', 'all models free models my list', 'secours fallback liste modeles autorises'],
+  ['ai routing', '', 'Auto Mode', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.', '', 'routage automatique auto mode choix modele bascule routeur'],
+  ['ai routing', '', 'Decision model', '', '', 'modele de decision decideur lire la demande classifieur classifier'],
+  ['ai routing', '', 'Private data', '', '', 'donnees privees carte identite rib iban fiche de paie zdr local confidentiel'],
+  ['ai routing', '', 'Try it', '', 'try', 'essayer tester simulation classement scores prix'],
   ['ai providers and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
   ['kaby mcp', '', 'Connect an assistant', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
   ['vault', '', 'Logins, API keys and cards', 'Sealed on this computer; the assistant uses them without ever reading them. Showing one asks you to confirm.', 'add a login import a CSV recovery kit', 'coffre mots de passe identifiants cles api cartes bancaires secrets totp 2fa kit de secours'],
@@ -1032,7 +1034,7 @@ const KB_SS_INDEX = [
 ]
 // What people call a page, by its key: found by « voix » when the page is called Voice.
 const KB_SS_PAGE_KW = {
-  'ai providers and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter gratuit gratis free ollama local hors ligne offline', 'auto routing': 'routage routeur choix modele secours router fallback failover',
+  'ai providers and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter gratuit gratis free ollama local hors ligne offline', 'ai routing': 'routage routeur choix modele secours router fallback failover auto mode cache moins cher',
   'kaby mcp': 'mcp assistant claude code codex brancher connecter jeton token', vault: 'coffre mots de passe identifiants secrets cartes password login',
   usage: 'consommation quota forfait cout cost price spend spending money bill billing dollars tokens', 'agent presets': 'agent mode persona',
   workers: 'assistants code delegation cli codex claude gemini', automations: 'planification taches cron schedule scheduler tasks timer recurring reminders',
@@ -1090,8 +1092,10 @@ const KB_SS_FR = {
   'referral|Have a code?': ['Tu as un code ?', 'Si quelqu’un t’a donné un code de parrainage, utilise-le ici. Un compte peut en utiliser un seul, une seule fois, et seulement peu après sa création.'],
   'ai providers and models|Add provider': ['Ajouter un fournisseur', ''],
   'ai providers and models|Kybernos Cloud': ['Kybernos Cloud', ''],
-  'auto routing|Automatic routing': ['Routage automatique', 'Activé : Auto sert dans toutes les sessions. Désactivé : tu l’actives session par session, depuis le menu du modèle dans le composer.'],
-  'auto routing|Models Auto may use': ['Modèles qu’Auto peut utiliser', 'Seulement les modèles que tu choisis ci-dessous. L’ordre de la liste est l’ordre de repli.'],
+  'ai routing|Auto Mode': ['Auto Mode', 'Première ligne de la liste des modèles du composer, et le choix par défaut. Choisis un autre modèle et ce chat le garde : Auto Mode s’éteint pour ce chat seulement.'],
+  'ai routing|Decision model': ['Modèle de décision', ''],
+  'ai routing|Private data': ['Données privées', ''],
+  'ai routing|Try it': ['Essayer', ''],
   'ai providers and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
   'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],
@@ -32426,7 +32430,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'kaby-connect', title: 'kybernos connect', group: 'connect' },
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
       { id: 'ai-models', title: 'ai providers and models', group: 'models' },
-      { id: 'auto-routing', title: 'auto routing', group: 'models' },
+      { id: 'auto-routing', title: 'ai routing', group: 'models' },
       { id: 'usage', title: 'usage', group: 'models' },
       { id: 'workers', title: 'workers', group: 'models' },
       { id: 'kaby', title: 'kaby', group: 'agents' },
@@ -42624,7 +42628,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         // Workers (the coding assistants Kaby delegates to) sit with the models, not with the agents (2026-12-06).
         { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
           'fournisseur ia et modeles', 'ai providers and models',
-          'auto routing',
+          'ai routing',
           'usage', 'workers'
         ] },
         // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
@@ -42697,7 +42701,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'listing': '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" ' + trait + '/>',
         'built-in plugins': '<path d="M21 8l-9-5-9 5v8l9 5 9-5z" ' + trait + '/><path d="M3 8l9 5 9-5" ' + trait + '/><path d="M12 13v8" ' + trait + '/>',
         // The pages the Suite's plugins add under « Third party plugins »: each its own picture instead of the shell's gear.
-        'auto routing': '<path d="M16 3h5v5" ' + trait + '/><path d="M8 3H3v5" ' + trait + '/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3" ' + trait + '/><path d="m15 9 6-6" ' + trait + '/>',
+        'ai routing': '<path d="M16 3h5v5" ' + trait + '/><path d="M8 3H3v5" ' + trait + '/><path d="M12 22v-8.3a4 4 0 0 0-1.17-2.87L3 3" ' + trait + '/><path d="m15 9 6-6" ' + trait + '/>',
         'kybernos suite': '<path d="M19.44 7.85c-.05.32.06.65.29.88l1.57 1.57c.47.47.7 1.09.7 1.7s-.23 1.23-.7 1.7l-1.61 1.61a.98.98 0 0 1-.84.28c-.47-.07-.8-.48-.97-.93a2.5 2.5 0 1 0-3.21 3.21c.45.17.86.5.93.97a.98.98 0 0 1-.28.84l-1.61 1.61a2.4 2.4 0 0 1-1.7.7 2.4 2.4 0 0 1-1.7-.7l-1.57-1.57a1.03 1.03 0 0 0-.88-.29c-.49.07-.84.5-1.02.97a2.5 2.5 0 1 1-3.24-3.24c.46-.18.89-.53.97-1.02a1.03 1.03 0 0 0-.29-.88l-1.57-1.57A2.4 2.4 0 0 1 2 12c0-.62.24-1.23.7-1.7l1.53-1.53c.24-.24.58-.35.92-.3.52.08.88.53 1.07 1.01a2.5 2.5 0 1 0 3.26-3.26c-.48-.2-.93-.56-1.01-1.07-.05-.34.06-.68.3-.92l1.53-1.53A2.4 2.4 0 0 1 12 2c.62 0 1.23.24 1.7.7l1.57 1.57c.23.23.56.34.88.29.49-.07.84-.5 1.02-.97a2.5 2.5 0 1 1 3.24 3.24c-.46.18-.89.53-.97 1.02z" ' + trait + '/>',
         // Kaby's own face (it wore « My account »'s person until 2026-11-26), the one of the welcome: a rounded square, two tall eyes, a smile.
         'kaby': '<rect x="3" y="3.5" width="18" height="17" rx="7" ' + trait + '/><path d="M9.3 9.2v2.6M14.7 9.2v2.6" ' + trait + '/><path d="M9.2 15.2c1.7 1.5 3.9 1.5 5.6 0" ' + trait + '/>',

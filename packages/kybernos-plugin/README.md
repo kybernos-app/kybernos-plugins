@@ -24,7 +24,7 @@ Socle = `kybernos-plugin`, `kybernos-hub`, `kybernos-theme`, `kybernos-sessions`
   data and support are the server's pages, opened in the browser.
 - **The Settings menu is grouped, and ordered for everyone** (`GROUPES` in `client.js`, by the section id each cell carries, so it holds in every
   language). **General** is a row of its own; nine **folds** follow, one open at a time (an accordion): **Account** (My account, Referral), **Models & routing** (AI Providers and Models,
-  Auto Routing, Free LLMs, Ollama local models, Usage), **Agents** (Agent presets, Workers, Automations, Commands), **Skills & tools** (Skills, Tools,
+  AI Routing, Free LLMs, Ollama local models, Usage), **Agents** (Agent presets, Workers, Automations, Commands), **Skills & tools** (Skills, Tools,
   Connectors, Web Search), **Memory & context** (Memory & Lessons, Kybernos, Atlas), **Voice & calls**, **Interface** (Theme, Language),
   **Devices & cloud** (remote connection, widget; not drawn when empty), **System** (Kybernos Suite, Built-in plugins, Servers, About, which closes the list). A group
   opens by itself when the person lands on a page inside it (a deep link, a help pointer, a search result, a click on a row of the Suite) and the open

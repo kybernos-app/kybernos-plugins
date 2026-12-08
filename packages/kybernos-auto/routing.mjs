@@ -1,0 +1,157 @@
+// AI Routing: how Kaby reads a request and picks a model with the benchmark scores (mock-up v8, validated 2026-12-08).
+//
+//   1. read the request: its FIELD (general, finance, legal, medical, coding, writing, image, video), its LEVEL (draft,
+//      normal, expert) and whether it carries PRIVATE data (an ID, bank details, a payslip, a word of the private list);
+//   2. the BAR: the best score of that field among the models allowed, minus a margin that depends on the level
+//      (draft 28, normal 12, expert 3) and on the « Cheaper ↔ Better » slider (each step moves it by 4);
+//   3. the PICK: the cheapest model whose score clears the bar (private data: this computer first, else a provider the
+//      person declared « zero data retention »; « Free first »: a free one when one clears the bar);
+//   4. the FALLBACKS: the other models above the bar, cheapest first, then the best ones below the bar; after them Kaby
+//      asks the person.
+//
+// Pure: no file, no network, no clock. The host feeds it the models (with their field scores and prices, scores.mjs) and
+// the settings; the page draws what it answers.
+
+export const FIELDS = ['generic', 'finance', 'legal', 'medical', 'coding', 'writing', 'image', 'video']
+export const LEVELS = ['draft', 'normal', 'expert']
+export const MODES = ['best', 'free', 'local']
+export const MARGIN = { draft: 28, normal: 12, expert: 3 }
+/** How many models the chain keeps (the pick and its fallbacks). */
+export const CHAIN_MAX = 10
+
+const norm = (t) => String(t === undefined || t === null ? '' : t).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’‘]/g, "'").toLowerCase()
+
+// ── Private data, read on this computer before anything leaves it ────────────────────────────────────────────────────────────
+const PRIVATE_WORDS = /\b(carte d'?identite|piece d'?identite|id card|identity card|passeport|passport|permis de conduire|driving licen[cs]e|iban|\brib\b|releve d'?identite bancaire|bank details|coordonnees bancaires|fiche de paie|bulletin de (?:salaire|paie)|payslip|pay slip|securite sociale|carte vitale|social security|numero fiscal|avis d'?imposition|tax return|dossier medical|medical record|mot de passe|password)/
+// An IBAN (two letters, two digits, then 11 to 30 letters or digits, spaces allowed) and a card number of 13 to 19 digits.
+const IBAN = /\b[a-z]{2}\d{2}(?:\s?[a-z0-9]{4}){2,7}\s?[a-z0-9]{1,4}\b/
+const CARTE = /\b(?:\d[ -]?){13,19}\b/
+// A French social security number: 1 or 2, then 12 digits and a key of 2.
+const SECU = /\b[12]\s?\d{2}\s?\d{2}\s?(?:\d{2}|2a|2b)\s?\d{3}\s?\d{3}\s?\d{2}\b/
+
+/** Does the request carry private data? `prives` is the person's private list (names, words). Answers the reason, or null. */
+export const donneesPrivees = (texte, prives = []) => {
+  const t = norm(texte)
+  const m = t.match(PRIVATE_WORDS)
+  if (m !== null) return 'mot:' + m[1]
+  if (IBAN.test(t)) return 'iban'
+  if (SECU.test(t)) return 'secu'
+  if (CARTE.test(t.replace(/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/g, ''))) return 'carte'
+  for (const p of Array.isArray(prives) ? prives : []) {
+    const w = norm(p).trim()
+    if (w.length >= 2 && t.indexOf(w) >= 0) return 'liste'
+  }
+  return null
+}
+
+// ── Field and level, in French and English (the « Simple rules » decision model) ────────────────────────────────────────────
+const R = {
+  video: /\b(videos?|clips?|anim(?:ation|e|er)?s?|reels?|tiktok|court metrage|short film|motion)\b/,
+  image: /\b(logos?|images?|illustrations?|dessins?|dessine|photos? de|pictures?|affiches?|posters?|icones?|icons?|visuels?|banniere|banner|miniature|thumbnail)\b/,
+  finance: /\b(bilan|financ\w*|ratio|bfr|tresorerie|ifrs|bourse|invest\w*|impots?|tax(?:es)?|marges?|compta\w*|ebitda|budget|cash.?flow|bilan comptable|valuation|valorisation|dcf|p&l|compte de resultat)\b/,
+  legal: /\b(contrats?|bail|juridi\w*|clauses?|rgpd|gdpr|legal|droit|litiges?|avocat|lawyer|contract|lease|cgv|statuts|mise en demeure|prud'?hom\w*)\b/,
+  medical: /\b(medic\w*|symptomes?|symptoms?|diagnos\w*|sante|health|doses?|posologie|ordonnance|maladie|disease|traitement|treatment|patient)\b/,
+  coding: /\b(code|bugs?|projet|repo|tests?|api|scripts?|fonctions?|functions?|refactor\w*|debug\w*|typescript|javascript|python|rust|sql|regex|compile|deploy\w*|endpoint|stack ?trace)\b/,
+  writing: /\b(redige|rediger|ecris|ecrire|articles?|posts?|newsletter|write|e-?mails?|courriers?|lettres?|letter|texte|blog|resume|traduis|translate|reformule|rewrite)\b/,
+}
+const DRAFT = /\b(brouillon|draft|rapide|rapidement|quick|idees?|ideas?|esquisse|sketch|vite|simple|petit|basique|test)\b/
+const EXPERT = /\b(haute qualite|high quality|final|definiti\w*|impression|print|expert|pointu|precis|precise|ratio|bfr|ifrs|clauses?|risques?|4k|hd|professionnel|professional|approfondi|in.?depth|audit|analyse detaillee|detailed)\b/
+
+/** What « Simple rules » read in a request: `{ field, level }`. */
+export const lireParRegles = (texte) => {
+  const t = norm(texte)
+  let field = 'generic'
+  for (const f of ['video', 'image', 'finance', 'legal', 'medical', 'coding', 'writing']) if (R[f].test(t)) { field = f; break }
+  let level = 'normal'
+  if (DRAFT.test(t)) level = 'draft'
+  else if (EXPERT.test(t)) level = 'expert'
+  else if (field === 'generic' && t.length < 60) level = 'draft'
+  return { field, level }
+}
+
+/** The whole reading of a request with the rules: field, level and private data. */
+export const lireDemande = (texte, { prives = [] } = {}) => {
+  const r = lireParRegles(texte)
+  const p = donneesPrivees(texte, prives)
+  return { field: r.field, level: r.level, sensible: p !== null, prive: p }
+}
+
+/** What a decision model answered, made safe: an unknown field or level is replaced by the rules' one. */
+export const lectureSure = (brut, regles) => {
+  const o = brut !== null && typeof brut === 'object' ? brut : {}
+  const field = FIELDS.indexOf(o.field) >= 0 ? o.field : regles.field
+  const level = LEVELS.indexOf(o.level) >= 0 ? o.level : regles.level
+  return { field, level }
+}
+
+/** The prompt sent to a decision model. It never sees anything but the request (the first 1,200 characters). */
+export const promptDecision = (texte) => 'You route requests to AI models. Read the request and answer ONLY one line of JSON: ' +
+  '{"field": one of ' + JSON.stringify(FIELDS) + ', "level": one of ' + JSON.stringify(LEVELS) + '}. ' +
+  'field: what the request is about (image or video = the person wants a picture or a clip made). ' +
+  'level: draft = a quick or rough result is fine; expert = a pointed, high-stakes or final-quality answer; normal otherwise.\n' +
+  'Request: ' + JSON.stringify(String(texte).slice(0, 1200))
+
+/** The JSON object inside a model's answer, or null. */
+export const jsonDansTexte = (texte) => {
+  const s = String(texte === undefined || texte === null ? '' : texte)
+  const a = s.indexOf('{')
+  const b = s.lastIndexOf('}')
+  if (a < 0 || b <= a) return null
+  try { const o = JSON.parse(s.slice(a, b + 1)); return o !== null && typeof o === 'object' ? o : null } catch (e) { return null }
+}
+
+// ── The pick ────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+const media = (f) => (f === 'image' || f === 'video' ? f : null)
+/** A price that is not known sorts after every known one (never taken for free). */
+const prixTri = (m) => (typeof m.prix === 'number' && Number.isFinite(m.prix) ? m.prix : Number.POSITIVE_INFINITY)
+
+/**
+ * @param {{ field: string, level: string, sensible?: boolean }} sig what was read
+ * @param {Array<{ cle: string, prix: number|null, local?: boolean, zdr?: boolean, media?: string|null, scores: object }>} modeles
+ * @param {{ biais?: number, mode?: string, epingles?: object, prive?: boolean }} opts biais -2..2 (Cheaper..Better); prive false
+ *        turns the private-data rule off (the switch of the page)
+ * @returns {{ list, bar, pick, ok, chain, raison, n }}
+ */
+export const decider = (sig, modeles, opts = {}) => {
+  const biais = Number.isFinite(opts.biais) ? Math.max(-2, Math.min(2, Math.round(opts.biais))) : 0
+  const mode = MODES.indexOf(opts.mode) >= 0 ? opts.mode : 'best'
+  const level = LEVELS.indexOf(sig.level) >= 0 ? sig.level : 'normal'
+  const f = FIELDS.indexOf(sig.field) >= 0 ? sig.field : 'generic'
+  const privee = sig.sensible === true && opts.prive !== false
+  const pool = (Array.isArray(modeles) ? modeles : [])
+    .filter((m) => m !== null && typeof m === 'object' && typeof m.cle === 'string')
+    .filter((m) => (media(f) ? m.media === f : !m.media))
+    .filter((m) => !privee || m.local === true || m.zdr === true)
+    .filter((m) => (mode === 'local' ? m.local === true : true))
+  const list = pool
+    .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : null }))
+    .filter((x) => x.sc !== null)
+    .sort((a, b) => b.sc - a.sc || prixTri(a.m) - prixTri(b.m) || (a.m.cle < b.m.cle ? -1 : 1))
+  if (list.length === 0) return { list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : 'aucun'), n: 0, sansScore: pool.length }
+  const top = list[0].sc
+  const bar = Math.max(0, Math.round((top - Math.max(1, MARGIN[level] - biais * 4)) * 10) / 10)
+  let ok = list.filter((x) => x.sc >= bar)
+  if (privee) { const l = ok.filter((x) => x.m.local === true); if (l.length > 0) ok = l }
+  if (mode === 'free') { const g = ok.filter((x) => x.m.prix === 0); if (g.length > 0) ok = g }
+  const parPrix = (a, b) => prixTri(a.m) - prixTri(b.m) || b.sc - a.sc
+  const epingle = opts.epingles !== null && typeof opts.epingles === 'object' ? opts.epingles[f + '/' + level] : undefined
+  const pin = typeof epingle === 'string' ? list.find((x) => x.m.cle === epingle) : undefined
+  const pick = pin !== undefined ? pin : ok.slice().sort(parPrix)[0]
+  const rest = ok.filter((x) => x !== pick).sort(parPrix)
+  const below = list.filter((x) => ok.indexOf(x) < 0 && x !== pick)
+  const chain = [pick].concat(rest, below).slice(0, CHAIN_MAX)
+  const raison = pin !== undefined ? 'epingle' : (privee ? 'prive' : level)
+  return { list, bar, pick, ok, chain, raison, n: ok.length, sansScore: pool.length - list.length }
+}
+
+/** The decision as the page and the files carry it (no model object, only what is shown). */
+export const vueDecision = (sig, r) => {
+  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, auDessus: r.ok.indexOf(x) >= 0 })
+  return {
+    field: sig.field, level: sig.level, sensible: sig.sensible === true,
+    bar: r.bar, raison: r.raison, n: r.n, sansScore: r.sansScore || 0,
+    pick: r.pick ? r.pick.m.cle : null,
+    chain: r.chain.map((x) => x.m.cle),
+    list: r.list.map(ligne)
+  }
+}

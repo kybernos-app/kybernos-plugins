@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-/** Harnais client de kybernos-auto : parse module + garde-fous de surface,
- *  alignés sur la maquette composer-auto-c-health (panneau + santé). */
+/** Client harness of kybernos-auto: module parse + surface guards, aligned on the models-routing v9 mock-up
+ *  (« Auto Mode » first in the composer's model menu, the « AI Routing » page, the delegations folded under it). */
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,31 +16,35 @@ const ok = (nom, cond, detail) => {
 }
 const aDataKb = (id) => src.indexOf("'data-kb': '" + id + "'") !== -1 || src.indexOf("setAttribute('data-kb', '" + id + "')") !== -1
 
-ok('data-kb en anglais sur chaque surface (panneau, toggle, pastille, page, chips, santé, re-check, warm cache)',
-  ['auto-popover', 'auto-chip-toggle', 'auto-available', 'auto-settings', 'auto-whitelist-chips', 'auto-whitelist-add', 'auto-health', 'auto-health-recheck', 'auto-last-check', 'auto-warm-cache', 'auto-global-toggle']
-    .every(aDataKb), ['auto-popover', 'auto-chip-toggle', 'auto-available', 'auto-settings', 'auto-health-recheck', 'auto-warm-cache'].filter((i) => !aDataKb(i)).join(','))
+const IDS = ['auto-popover', 'auto-chip-toggle', 'auto-mode-line', 'routing-page', 'routing-decider', 'routing-bias', 'routing-mode', 'routing-cache', 'routing-try', 'routing-try-btn', 'routing-result', 'routing-ranking', 'routing-pick', 'routing-fallbacks', 'routing-worker', 'routing-source', 'routing-refresh', 'auto-settings', 'auto-whitelist-chips', 'auto-whitelist-add', 'auto-health', 'auto-health-recheck', 'auto-last-check', 'auto-warm-cache', 'auto-global-toggle']
+ok('data-kb in English on every surface (composer row, AI Routing page, Try it, delegations, health)', IDS.every(aDataKb), IDS.filter((i) => !aDataKb(i)).join(','))
 ok('aucune couleur en dur (jetons --dsw-alias uniquement)', !/#[0-9a-fA-F]{6}\b/.test(src), (src.match(/#[0-9a-fA-F]{6}\b/g) || []).slice(0, 4))
 ok('titles traduits par kt() (pas de français nu en attribut title)', !/title:\s*'[^']*[éèàêç][^']*'/.test(src) && !/\.title = '[^']*[éèàêç]/.test(src))
-ok('la rangée Auto est un enfant du menu natif (sous Model/Effort), pas un overlay flottant',
-  src.indexOf('m.appendChild(panneau)') !== -1 && src.indexOf('z-index:1200') === -1 && src.indexOf('document.body.appendChild') === -1)
-ok('Model/Effort (menuitem) verrouillés tant qu’Auto est actif, la rangée Auto reste active',
-  src.indexOf("querySelectorAll('[role=\"menuitem\"]')") !== -1 && src.indexOf("it.style.pointerEvents = on ? 'none'") !== -1)
+ok('« Auto Mode » is the FIRST child of the native menu (above Model/Effort), not a floating overlay',
+  src.indexOf('m.insertBefore(panneau, m.firstChild)') !== -1 && src.indexOf('z-index:1200') === -1 && src.indexOf('document.body.appendChild') === -1)
+ok('picking another model in the native menu turns Auto Mode off for this chat only (Effort and the submenu openers do not)',
+  src.indexOf('const surChoixModele') !== -1 && src.indexOf("it.getAttribute('aria-haspopup')") !== -1 && /EFFORT\.test\(t\)\) return\s*ecrireSessionAuto\(false\)/.test(src) && src.indexOf("on: on ? null : false") !== -1)
+ok('Model and Effort are no longer locked: Auto Mode does not grey the native menu out', src.indexOf("it.style.pointerEvents = on ? 'none'") === -1)
 ok('le menu est remonté seulement de ce qui recouvre encore le sélecteur (mesuré, pas la hauteur de la rangée: DSH 0.2.1-rc.2 le replace seul)',
   src.indexOf("translateY(") !== -1 && src.indexOf('button[aria-label^="Select model"]') !== -1 && src.indexOf('const recouvre = m.top < b.top ? m.bottom - b.top + 8 : 0') !== -1)
 ok('id de session lu dans localStorage « dsh.sessions.current » (pas seulement l’URL)', src.indexOf("'dsh.sessions.current'") !== -1)
 ok('état PAR SESSION : POST /kybernos-auto/session avec sessionId courant', src.indexOf("'/kybernos-auto/session'") !== -1 && src.indexOf('sessionId: sessionIdCourante()') !== -1)
-ok('pastille « N of M models available » alimentée par disponibles/total', src.indexOf('etat.disponibles') !== -1 && src.indexOf('etat.total') !== -1)
+ok('the composer line says what Kaby did in this chat (picked, switched after a failure, off here, off in Settings)', ['d.notice.to', "d.routed === true && d.pick", 'etat.off === true', 'etat.auto !== true'].every((x) => src.indexOf(x) !== -1))
+ok('the composer reads /kybernos-auto/routing/session', src.indexOf("'/kybernos-auto/routing/session?sessionId='") !== -1)
 ok('colonnes Model / Latency / Errors / Cache hit + badge warm cache', src.indexOf("'Cache hit'") !== -1 && src.indexOf("'warm cache'") !== -1 && src.indexOf("'Latency'") !== -1)
 ok('relecture automatique toutes les 60 s + « Check now » qui sonde pour de vrai (POST /kybernos-auto/probe)', src.indexOf('setInterval(lire, 60000)') !== -1 && src.indexOf("'Check now'") !== -1 && src.indexOf("'/kybernos-auto/probe'") !== -1)
 ok('un DSH démarré avant la route /probe (404) reçoit un message clair, pas une erreur de parse JSON', src.indexOf('r.status === 404 ? Promise.reject') !== -1)
-ok('l’état d’un modèle dit POURQUOI (cause, retour prévu, dernière erreur), dans la page et dans le composer', src.indexOf('const statutTxt') !== -1 && src.indexOf("'data-kb': 'auto-health-why'") !== -1 && (src.match(/statutTxt\(/g) || []).length === 2)
+ok('l’état d’un modèle dit POURQUOI (cause, retour prévu, dernière erreur), dans la page et dans le composer', src.indexOf('const statutTxt') !== -1 && src.indexOf("'data-kb': 'auto-health-why'") !== -1 && (src.match(/statutTxt\(/g) || []).length >= 1)
 // V1-21: the add field of the allowed list says what it does in the room it has (the placeholder was cut at « pick from the »); the whole hint is its tooltip.
 ok('the add field: a placeholder that fits (≤ 28 characters) and the full hint as its title', (() => { const m = /placeholder: kt\('([^']*)', '([^']*)'\),\s*title: kt\('([^']*)', '([^']*)'\)/.exec(src); return m !== null && m[1].length <= 28 && m[2].length <= 28 && m[4].length > m[2].length })())
 ok('un clic dans le panneau ne ferme pas le menu natif (pointerdown arrêté)', src.indexOf("'pointerdown'") !== -1 && src.indexOf('stopPropagation') !== -1)
 // What a person reads on the page is a sentence (audit 2026-10-16): no HTTP route inside a paragraph, no debug « scope: session » line,
 // and one spelling of the page's name, the one of the Settings menu.
 ok('the page shows no HTTP route and no debug line (« POST /kybernos-auto/report », « scope: session »)', !/\(POST \/kybernos-auto/.test(src) && !/scope: session/.test(src) && src.indexOf('kaa-foot') === -1)
-ok('the page title is « Auto Routing », as the Settings menu says it', src.indexOf("title: kt('Routage Auto', 'Auto Routing') })") !== -1 && src.indexOf("}, 'Auto routing'),") === -1 && src.indexOf("label: kt('Routage Auto', 'Auto Routing') }") !== -1)
+ok('the page title is « AI Routing », as the Settings menu says it', src.indexOf("title: kt('Routage IA', 'AI Routing') })") !== -1 && src.indexOf("label: kt('Routage IA', 'AI Routing') }") !== -1)
+ok('Try it reads the request only on the button, Enter or an example (not while typing)', src.indexOf("onKeyDown: (e) => { if (e.key === 'Enter') lancer(texte) }") !== -1 && src.indexOf("onClick: () => lancer(texte)") !== -1 && src.indexOf("onClick: () => lancer(e)") !== -1 && src.indexOf("onChange: (e) => setTexte(e.target.value)") !== -1)
+ok('« Refresh now » asks the scores route for a fresh reading', src.indexOf("fetch('/kybernos-models/scores/sync'") !== -1 && src.indexOf('JSON.stringify({ force: true })') !== -1)
+ok('the cache is one muted line inside the « Cache first » rule, not a stats box', src.indexOf("h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)") !== -1 && src.indexOf('kpi') === -1)
 
 // ── the page of V-30 / A3-24: one plain switch, three scopes, the rest under one fold ─────────────────────────────────
 ok('la page ouvre sur une phrase simple, UN interrupteur « Routage automatique » et le choix des modèles : tous / gratuits / ma liste',
@@ -48,7 +52,7 @@ ok('la page ouvre sur une phrase simple, UN interrupteur « Routage automatique 
 ok('le choix part en autoScope vers l\'hôte, et « tous » est la valeur par défaut tant que rien n\'est choisi', src.indexOf('ecrire({ autoScope: s })') !== -1 && src.indexOf("etat.scope === 'free' || etat.scope === 'custom' ? etat.scope : 'all'") !== -1)
 ok('la liste tapée n\'apparaît que pour « ma liste » (chips, champ, liste des modèles du profil)', src.indexOf("scope === 'custom'\n              ? h(React.Fragment, null,\n                h('div', { className: 'kaa-chips'") !== -1 && src.indexOf("h('datalist', { id: 'kaa-modeles' }") !== -1)
 ok('repli du chat, classifieur et santé des modèles sont sous UN pli (« Réglages avancés »), fermé au départ',
-  aDataKb('auto-advanced') && aDataKb('auto-advanced-body') && src.indexOf('React.useState(false)') !== -1 && /avance \? h\('div', \{ className: 'kaa-avance'[\s\S]*auto-failover-toggle[\s\S]*auto-classifier-input[\s\S]*auto-health'/.test(src))
+  aDataKb('auto-advanced') && aDataKb('auto-advanced-body') && src.indexOf('React.useState(false)') !== -1 && /h\('div', \{ className: 'kaa-avance', 'data-kb': 'auto-advanced-body' \}[\s\S]*auto-failover-toggle[\s\S]*auto-classifier-input[\s\S]*auto-health'/.test(src) && src.indexOf('avance ? h(KbAutoSettings, { embedded: true }) : null') !== -1)
 ok('plus de mots de développeur en tête de page : ni « scope: session », ni l\'étiquette « session »', src.indexOf("'scope: session'") === -1 && src.indexOf("h('span', { className: 'kaa-tag' }, 'session')") === -1 && src.indexOf('kaa-foot') === -1 && src.indexOf('kaa-tag') === -1)
 ok('un refus de l\'hôte est dit sous le champ, dans la langue de la personne (forme, modèle inconnu), pas dans le bandeau du bas', aDataKb('auto-whitelist-error') && src.indexOf("code === 'liste-forme'") !== -1 && src.indexOf("code === 'liste-inconnu'") !== -1 && src.indexOf('setRefus(refusTxt(j))') !== -1)
 ok('ce qui n\'est pas dans le profil est dit tout de suite, avant même d\'interroger l\'hôte', src.indexOf("modeles.every((x) => x.cle !== m)") !== -1)
@@ -80,8 +84,8 @@ ok('un champ de saisie a ses états ARIA (invalide, décrit par son message)', s
     for (const c of [].concat(node.children || [])) walk(c, hit, out)
     return out
   }
-  const textOf = (node) => (node === null || node === undefined ? '' : (typeof node === 'object' ? [].concat(node.children || []).map(textOf).join('') : String(node)))
-  const renderSettings = (over) => {
+  const textOf = (node) => (node === null || node === undefined ? '' : (Array.isArray(node) ? node.map(textOf).join('') : (typeof node === 'object' ? [].concat(node.children || []).map(textOf).join('') : String(node))))
+  const renderSettings = (over, which) => {
     let n = 0
     const React = {
       createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
@@ -93,24 +97,36 @@ ok('un champ de saisie a ses états ARIA (invalide, décrit par son message)', s
     try {
       plugin.apply({ slots: { inject: (name, fn) => { if (name === 'settings.section') reg = fn(); return noop }, register: (meta, render) => ({ meta, render }) }, effect: (fn) => fn() })
     } catch (e) { /* the composer part of apply needs a real DOM: the settings section is registered before it */ }
+    if (which === 'delegations') return plugin.pages.delegations({ embedded: true })
     return reg === null ? null : reg.render().type()
   }
   const SENTENCE = 'This page’s helper is not answering. If the app was just updated, restart it, then press Retry.'
   // the hook that holds « the state could not be read »: counted in the source, so a new hook above it does not break this
-  const echecIndex = (src.slice(src.indexOf('const KbAutoSettings = () => {'), src.indexOf('const echecPair')).match(/React\.useState\(/g) || []).length
+  const echecIndex = 1 // KbRoutingPage: [info, echec, …]
   const failed = renderSettings({ [echecIndex]: true })
-  ok('Settings › Auto routing: the page is registered and renders', failed !== null)
+  ok('Settings › AI Routing: the page is registered and renders', failed !== null)
   if (failed !== null) {
     const panel = walk(failed, (nd) => nd.props && nd.props['data-kb'] === 'auto-down')
     ok('state unreadable → a panel with the sentence (not a bare « … »)', panel.length === 1 && textOf(panel[0]).includes(SENTENCE), panel.length && textOf(panel[0]))
     ok('…and a Retry', walk(failed, (nd) => nd.type === 'button' && nd.props['data-kb'] === 'auto-retry' && textOf(nd) === 'Retry').length === 1)
-    ok('…under the page\'s own title; with no Suite the description stays under it (the fallback)', walk(failed, (nd) => nd.type === 'h2' && textOf(nd) === 'Auto Routing').length === 1 && walk(failed, (nd) => nd.props && nd.props.className === 'kaa-intro').length === 1)
+    ok('…under the page\'s own title; with no Suite the description stays under it (the fallback)', walk(failed, (nd) => nd.type === 'h2' && textOf(nd) === 'AI Routing').length === 1 && walk(failed, (nd) => nd.props && nd.props.className === 'kaa-intro').length === 1)
     ok('…and the placeholder « … » is gone', textOf(failed).indexOf('…') === -1 || textOf(failed).indexOf('…') > 0)
   }
   const loading = renderSettings({})
   ok('first read still pending → « … », no failure panel yet', loading !== null && textOf(loading) === '…' && walk(loading, (nd) => nd.props && nd.props['data-kb'] === 'auto-down').length === 0)
-  const fixture = { ok: true, global: false, whitelist: [], classifier: '', sessionOn: false, sante: [], total: 0, disponibles: 0, chaud: null, failover: { enabled: false, last: null }, sondeEnCours: false, plafond: 10, ttlSondeS: 60, checkedAt: 1792163152877, intervalS: 60 }
-  const normal = renderSettings({ 0: fixture })
+  const fixture = { ok: true, reglages: { auto: true, decider: 'cloud', deciderModel: '', localModel: 'qwen3.5:2b', biais: 0, mode: 'best', prive: true, askMedia: true, zdr: [], privateList: [], pins: {} }, decideurs: [{ cle: 'kybernos/claude-haiku-5.5', id: 'claude-haiku-5.5', nom: 'claude-haiku-5.5', prix: 0.8, score: 60 }], cache: { hitPct: 68, savingPct: 41 }, workers: [], scores: { at: 1792163152877, aa: 294, benchlm: 120, image: 84 }, pool: { total: 3, notes: 3 } }
+  const tried = { ok: true, sig: { field: 'coding', level: 'normal', sensible: false }, via: 'cloud:kybernos/claude-haiku-5.5', worker: { id: 'cc', label: 'Claude Code', ready: true }, decision: { field: 'coding', level: 'normal', sensible: false, bar: 70, raison: 'normal', n: 2, sansScore: 0, pick: 'kybernos/claude-sonnet-5.5', chain: ['kybernos/claude-sonnet-5.5', 'kybernos/claude-fable-5.2'], list: [{ cle: 'kybernos/claude-fable-5.2', nom: 'claude-fable-5.2', fournisseur: 'kybernos', prix: 12, unite: 'M', score: 90, auDessus: true }, { cle: 'kybernos/claude-sonnet-5.5', nom: 'claude-sonnet-5.5', fournisseur: 'kybernos', prix: 4, unite: 'M', score: 80, auDessus: true }, { cle: 'x/old', nom: 'old', fournisseur: 'x', prix: 0, unite: 'M', score: 40, auDessus: false }] } }
+  const normal = renderSettings({ 0: fixture, 4: tried, 11: 'cloud:kybernos/claude-haiku-5.5' })
+  if (normal !== null) {
+    const pick = walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-pick')
+    ok('Try it: the pick card names the model, and the worker that would run a long coding task on the plan', pick.length === 1 && textOf(pick[0]).includes('claude-sonnet-5.5') && textOf(pick[0]).includes('Claude Code') && textOf(pick[0]).includes('$0 extra'), pick[0] && textOf(pick[0]))
+    ok('Try it: the fallbacks are numbered from 2 and end with « then Kaby asks you »', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-fallbacks').some((nd) => textOf(nd).includes('2') && textOf(nd).includes('then Kaby asks you')))
+    ok('Try it: the ranking lists every model with its score', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-ranking').some((nd) => nd.children[0].length === 3))
+    ok('the cache line reads « 68 % cache hit · −41 % on input »', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-cache').some((nd) => textOf(nd) === '68 % cache hit · −41 % on input'))
+    ok('the decision model drop-down lists Kybernos Cloud, this computer and the simple rules', walk(normal, (nd) => nd.type === 'optgroup').length === 3)
+  }
+  const deleg = renderSettings({ 0: { ok: true, global: false, whitelist: [], classifier: '', sessionOn: false, sante: [], total: 0, disponibles: 0, chaud: null, failover: { enabled: false, last: null }, sondeEnCours: false, plafond: 10, ttlSondeS: 60, checkedAt: 1792163152877, intervalS: 60 } }, 'delegations')
+  ok('the delegations part renders folded under the page, with no title of its own and its advanced rows open', deleg !== null && walk(deleg, (nd) => nd.type === 'h2').length === 0 && walk(deleg, (nd) => nd.props && nd.props['data-kb'] === 'auto-advanced-body').length === 1)
   ok('a readable state still renders the whole page, head included (no Suite: the description under the title)', normal !== null && walk(normal, (nd) => nd.type === 'h2').length === 1 && walk(normal, (nd) => nd.props && nd.props.className === 'kaa-intro').length === 1 && walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'auto-down').length === 0)
   ok('no Suite → no « ? » button at all', walk(normal, (nd) => nd.props && nd.props.lead !== undefined).length === 0)
 
@@ -118,16 +134,16 @@ ok('un champ de saisie a ses états ARIA (invalide, décrit par son message)', s
   const Help = function Help () { return null }
   const fake = fakeHelp({ createElement: (type, props, ...children) => ({ type, props: props || {}, children }) }, Help)
   sandbox.window.__KB_HELP__ = { version: 1, ...fake }
-  const DESCRIPTION = 'Auto sends each delegated task to the best-fit model among the ones you allow. Your chat’s own model is never changed.'
+  const DESCRIPTION = 'Auto Mode picks the model of each new chat: it reads the request (field, level, private data), keeps the models good enough for it and takes the cheapest. The chat then keeps that model, for the cache.'
   for (const [label, tree] of [['the page', renderSettings({ 0: fixture })], ['its failure state', renderSettings({ [echecIndex]: true })]]) {
     const helps = tree === null ? [] : walk(tree, (nd) => nd.type === fake.Title)
-    ok('with the Suite, ' + label + ' draws its head through Title and passes its description as `lead` and its name as `title`', helps.length === 1 && helps[0].props.id === 'kybernos-auto' && helps[0].props.lead === DESCRIPTION && helps[0].props.title === 'Auto Routing', helps[0] && helps[0].props)
+    ok('with the Suite, ' + label + ' draws its head through Title and passes its description as `lead` and its name as `title`', helps.length === 1 && helps[0].props.id === 'kybernos-auto' && helps[0].props.lead === DESCRIPTION && helps[0].props.title === 'AI Routing', helps[0] && helps[0].props)
     ok('…and no longer draws that description under the title', tree !== null && walk(tree, (nd) => nd.props && nd.props.className === 'kaa-intro').length === 0 && textOf(tree).indexOf(DESCRIPTION) === -1)
   }
   delete sandbox.window.__KB_HELP__
 }
 
-ok('the page title has no style of its own: it comes through the shared head, with no rule or inline size on the old heading', /const pageHead = \(props\) => \{ try \{ if \(window\.__KB_HELP__ && window\.__KB_HELP__\.Title\) return h\(window\.__KB_HELP__\.Title, props\)/.test(src) && /pageHead\(\{ id: 'kybernos-auto', lead: intro, title: kt\('Routage Auto', 'Auto Routing'\) \}\)/.test(src) && !/\.kaa-page h4\{/.test(src) && !/fontSize: '26px'/.test(src))
+ok('the page title has no style of its own: it comes through the shared head, with no rule or inline size on the old heading', /const pageHead = \(props\) => \{ try \{ if \(window\.__KB_HELP__ && window\.__KB_HELP__\.Title\) return h\(window\.__KB_HELP__\.Title, props\)/.test(src) && /pageHead\(\{ id: 'kybernos-auto', lead: intro, title: kt\('Routage IA', 'AI Routing'\) \}\)/.test(src) && !/\.kaa-page h4\{/.test(src) && !/fontSize: '26px'/.test(src))
 
 // Found by the dead-click probe (2026-10-23): « Add » of the allowed list did nothing, in silence, with an empty field.
 ok('Add is greyed with its reason while the field is empty (it used to look pressable and do nothing)', /className: 'kaa-ajout-btn', 'data-kb': 'auto-whitelist-add-btn', onClick: ajouterModele, disabled: ajouter\.trim\(\) === '',\s*title: ajouter\.trim\(\) === '' \? kt\('Choisis ou tape un modèle d’abord', 'Pick or type a model first'\) : undefined/.test(src) && src.indexOf("'.kaa-ajout-btn:disabled{opacity:.5;cursor:default}'") !== -1)

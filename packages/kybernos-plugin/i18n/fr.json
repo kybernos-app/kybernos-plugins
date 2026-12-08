@@ -685,7 +685,7 @@
   "menu.page.my-account": "Mon compte",
   "menu.page.referral": "Parrainage",
   "menu.page.ai-models": "Fournisseur IA et modèles",
-  "menu.page.auto-routing": "Routage Auto",
+  "menu.page.auto-routing": "Routage IA",
   "menu.page.free-llms": "Modèles gratuits",
   "menu.page.ollama": "Modèles locaux Ollama",
   "menu.page.usage": "Usage",

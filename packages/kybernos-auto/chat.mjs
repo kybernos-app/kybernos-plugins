@@ -1,0 +1,271 @@
+// AI Routing in the chat: « Auto Mode ».
+//
+// A new chat on the default model is routed at its FIRST message: Kaby reads the request (decision model), picks a model with
+// the scores (routing.mjs) and the chat keeps that model (a conversation never changes model by itself: its cache stays warm).
+// A chat whose model the person picked is left alone: picking a model turns Auto Mode off for that chat only.
+//
+// The engine (DSH 0.2.3-alpha.4) fixes a step's model BEFORE `agent/pre-step` runs and refuses a model change in
+// `agent/request`. So the first message is caught in `agent/pre-step` (the one async seam that sees it): when the pick is not
+// the model the step was prepared with, Kaby selects the pick (`agent.model.select`), gives the message back to the inbox
+// under a new id and lets this empty step end with no model call; the engine opens the next turn at once, on the picked model.
+// The message is written to the chat only once, by that next turn.
+//
+// When the routed model fails (a refused key, a quota, an outage that the engine's own retries did not fix), the next model of
+// the chain is selected for the next message, the failed one is paused (the breaker of auto-health.json) and the chat says so
+// (`notice`, drawn by the page under the composer). The engine does not let a failed step change model, so the switch shows
+// from the next message.
+//
+// Every effect is injected (files, llm, clock): the tests drive it with fakes.
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { LEVELS, FIELDS, decider, lireDemande, lectureSure, promptDecision, jsonDansTexte, vueDecision } from './routing.mjs'
+
+/** The most chats remembered in the decisions file. */
+export const DECISIONS_MAX = 300
+/** How long a decision model may think before the rules decide. */
+export const DELAI_DECISION_MS = 4000
+export const DECIDERS = ['cloud', 'local', 'rules']
+const PETIT = /(flash|lite|mini|nano|haiku|small|fast|instant|\bair\b|micro|turbo)/i
+
+/** The settings of AI Routing, read from the shared settings.json (keys `routing*`), with their defaults. */
+export const lireReglagesRoutage = (brut) => {
+  const b = brut !== null && typeof brut === 'object' ? brut : {}
+  const liste = (v, max) => (Array.isArray(v) ? v.filter((x) => typeof x === 'string' && x !== '' && x.length <= 120).slice(0, max) : [])
+  const pins = {}
+  if (b.routingPins !== null && typeof b.routingPins === 'object' && !Array.isArray(b.routingPins)) {
+    for (const k of Object.keys(b.routingPins)) {
+      const [f, l] = k.split('/')
+      if (FIELDS.indexOf(f) >= 0 && LEVELS.indexOf(l) >= 0 && typeof b.routingPins[k] === 'string' && b.routingPins[k].length <= 200) pins[k] = b.routingPins[k]
+    }
+  }
+  return {
+    auto: b.routingAuto !== false,
+    decider: DECIDERS.indexOf(b.routingDecider) >= 0 ? b.routingDecider : 'cloud',
+    deciderModel: typeof b.routingDeciderModel === 'string' ? b.routingDeciderModel : '',
+    localModel: typeof b.routingLocalModel === 'string' && b.routingLocalModel !== '' ? b.routingLocalModel : 'qwen3.5:2b',
+    biais: Number.isFinite(b.routingBias) ? Math.max(-2, Math.min(2, Math.round(b.routingBias))) : 0,
+    mode: ['best', 'free', 'local'].indexOf(b.routingMode) >= 0 ? b.routingMode : 'best',
+    prive: b.routingPrivate !== false,
+    askMedia: b.routingAskPaidMedia !== false,
+    zdr: liste(b.routingZdr, 64),
+    privateList: liste(b.routingPrivateList, 200),
+    pins
+  }
+}
+
+/** The Kybernos Cloud models fit to decide (small, fast, cheap: at most $1 per million tokens): Claude Haiku first (the default
+ * Miled validated, mock-up v9; the newest version first), then the best general score. */
+const estHaiku = (m) => /haiku/i.test(m.id)
+export const decideursNuage = (cat, routeNuage = 'kybernos') => cat
+  .filter((m) => m.route === routeNuage && !m.media && PETIT.test(m.id) && !/batch|vision|-vl|omni|embed|guard|safeguard|coder|code/i.test(m.id))
+  .filter((m) => typeof m.prix === 'number' && m.prix > 0 && m.prix <= 1 && m.scores !== null && Number.isFinite(m.scores.generic))
+  .sort((a, b) => (estHaiku(b) - estHaiku(a)) || (estHaiku(a) ? b.id.localeCompare(a.id, 'en', { numeric: true }) : 0) || b.scores.generic - a.scores.generic || a.prix - b.prix)
+  .slice(0, 12)
+  .map((m) => ({ cle: m.cle, id: m.id, nom: m.nom || m.id, prix: m.prix, score: m.scores.generic }))
+
+/** The text of the person's messages (context snapshots left out). */
+export const texteDesMessages = (messages) => (Array.isArray(messages) ? messages : [])
+  .filter((m) => m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot'))
+  .map((m) => (Array.isArray(m.content) ? m.content.filter((c) => c !== null && c.type === 'text' && typeof c.text === 'string').map((c) => c.text).join('\n') : (typeof m.content === 'string' ? m.content : '')))
+  .join('\n').trim()
+
+/** One call to a model through DSH's llm service, its text, bounded in time; null on any failure. */
+export async function demanderTexte (llm, cle, prompt, delaiMs) {
+  if (llm === null || llm === undefined || typeof llm.stream !== 'function') return null
+  const coupe = cle.indexOf('/')
+  if (coupe <= 0) return null
+  const ctl = new AbortController()
+  const minuteur = setTimeout(() => ctl.abort(), delaiMs)
+  let texte = ''
+  try {
+    const flux = llm.stream({
+      provider: cle.slice(0, coupe), model: cle.slice(coupe + 1), maxTokens: 60, purpose: 'kybernos-routing', signal: ctl.signal,
+      messages: [{ id: randomUUID(), role: 'user', content: [{ type: 'text', text: prompt }], source: { kind: 'kybernos-routing' } }]
+    })
+    for await (const c of flux) if (c !== null && typeof c === 'object' && c.type === 'text-delta' && typeof c.text === 'string') texte += c.text
+    return texte
+  } catch (e) { return null } finally { clearTimeout(minuteur) }
+}
+
+/** The local decision model, through Ollama's HTTP API (nothing leaves the machine). */
+export async function demanderOllama (base, modele, prompt, delaiMs, faire = fetch) {
+  try {
+    const r = await faire(base + '/api/generate', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: modele, stream: false, think: false, format: 'json', options: { temperature: 0 }, prompt }),
+      signal: AbortSignal.timeout(delaiMs)
+    })
+    if (!r.ok) return null
+    const j = await r.json()
+    return typeof j.response === 'string' ? j.response : null
+  } catch (e) { return null }
+}
+
+/** The workers (external coding agents) and the model each would run, ranked by coding score, for a coding request. */
+export const vueWorkers = (harness, scorer) => {
+  const inst = harness !== null && typeof harness === 'object' && Array.isArray(harness.instances) ? harness.instances : []
+  const out = []
+  for (const w of inst) {
+    if (w === null || typeof w !== 'object' || w.enabled !== true || w.active === false) continue
+    const models = Array.isArray(w.models) ? w.models.map((m) => (m !== null && typeof m === 'object' ? m.id : m)).filter((x) => typeof x === 'string') : []
+    let best = null
+    for (const id of models) { const s = scorer(id); if (s !== null && (best === null || s > best.score)) best = { id, score: s } }
+    out.push({ id: String(w.id), label: String(w.label || w.id), model: best !== null ? best.id : (models[0] || null), score: best !== null ? best.score : null })
+  }
+  return out.sort((a, b) => (b.score === null ? -1 : b.score) - (a.score === null ? -1 : a.score)).slice(0, 6)
+}
+
+/**
+ * @param {object} io
+ * @param {() => object} io.reglagesBruts     settings.json as an object
+ * @param {() => Promise<Array>} io.catalogue the routing pool (scores.mjs catalogue)
+ * @param {() => object} io.llm               DSH's llm service, read at call time (or null)
+ * @param {() => {provider,model}|null} io.defaut the default model of a new chat
+ * @param {(id: string) => boolean} io.sessionOff the person picked a model for this chat
+ * @param {() => object} io.decisions / io.ecrireDecisions  the decisions file
+ * @param {(cle: string, issue: object) => void} io.note  the breaker
+ * @param {(chain: string[]) => string[]} io.sains  the chain minus the paused models
+ */
+export function createChatRouting (io) {
+  const now = io.now || (() => Date.now())
+  const log = io.log || (() => {})
+  const enCours = new Map()
+
+  const reglages = () => lireReglagesRoutage(io.reglagesBruts())
+
+  /** Read a request: private data first, on this computer; then the decision model (never sent private data); else the rules. */
+  async function lire (texte, reg, cat) {
+    const regles = lireDemande(texte, { prives: reg.privateList })
+    const base = { field: regles.field, level: regles.level, sensible: regles.sensible, prive: regles.prive }
+    if (regles.sensible && reg.prive) return { sig: base, via: 'prive' }
+    if (reg.decider === 'rules') return { sig: base, via: 'rules' }
+    const delai = io.delaiMs || DELAI_DECISION_MS
+    let brut = null
+    let via = 'rules'
+    if (reg.decider === 'local' || reg.mode === 'local') {
+      brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(reg.localModel, promptDecision(texte), delai)
+      if (brut !== null) via = 'local:' + reg.localModel
+    } else {
+      const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(cat)[0] || {}).cle || '')
+      if (choix !== '') {
+        brut = await demanderTexte(io.llm(), choix, promptDecision(texte), delai)
+        if (brut !== null) via = 'cloud:' + choix
+      }
+    }
+    const o = brut === null ? null : jsonDansTexte(brut)
+    if (o === null) return { sig: base, via: brut === null ? 'rules-fallback' : 'rules-unreadable' }
+    const s = lectureSure(o, regles)
+    return { sig: { ...base, field: s.field, level: s.level }, via }
+  }
+
+  /** The whole decision for one request: what was read, by whom, the pick and its chain. */
+  async function decide (texte, opts = {}) {
+    const reg = reglages()
+    const cat = await io.catalogue()
+    const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person' } : await lire(texte, reg, cat)
+    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive })
+    return { sig: lu.sig, via: lu.via, vue: vueDecision(lu.sig, r), r, cat, reg }
+  }
+
+  const memoire = (id, patch) => {
+    try {
+      const d = io.decisions()
+      d[id] = { ...(d[id] || {}), ...patch, at: now() }
+      const ids = Object.keys(d)
+      if (ids.length > DECISIONS_MAX) ids.sort((a, b) => (d[a].at || 0) - (d[b].at || 0)).slice(0, ids.length - DECISIONS_MAX).forEach((k) => { delete d[k] })
+      io.ecrireDecisions(d)
+    } catch (e) { /* a lost note never breaks the chat */ }
+  }
+
+  /** `agent/pre-step`: route the first message of a new chat on the default model. */
+  async function onPreStep (payload, next) {
+    let agent = null
+    try {
+      agent = payload !== null && typeof payload === 'object' ? payload.agent : null
+      const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
+      if (id === '' || payload.step !== 1) return next()
+      const reg = reglages()
+      if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
+      if (io.decisions()[id] !== undefined) return next()
+      if (agent.session === null || agent.session === undefined || typeof agent.session.requestHeader !== 'function' || agent.session.requestHeader() !== undefined) return next()
+      if (agent.model === null || agent.model === undefined || typeof agent.model.select !== 'function' || typeof agent.send !== 'function') return next()
+      const sel = payload.modelSelection
+      const def = io.defaut()
+      // A model the person (or a delegation) chose is never replaced.
+      if (def === null || sel === null || sel === undefined || sel.provider !== def.provider || sel.model !== def.model) { memoire(id, { routed: false, cause: 'chosen' }); return next() }
+      const texte = texteDesMessages(payload.messages)
+      if (texte === '') return next()
+      enCours.set(id, true)
+      let d
+      try { d = await decide(texte) } finally { enCours.delete(id) }
+      // A picture or a video is made by Kaby's creation tools from the chat's own model: the chat model is not swapped for a creation model.
+      if (d.sig.field === 'image' || d.sig.field === 'video') { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, suggested: d.vue.pick }); return next() }
+      const pick = d.vue.pick
+      memoire(id, { routed: true, sig: d.sig, via: d.via, pick, chain: d.vue.chain, raison: d.vue.raison, notice: null, from: sel.provider + '/' + sel.model })
+      if (pick === null || pick === sel.provider + '/' + sel.model) return next()
+      const coupe = pick.indexOf('/')
+      agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1) })
+      for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
+        if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
+      }
+      log('routing: ' + id + ' → ' + pick + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
+      return { kind: 'enter', messages: [] }
+    } catch (e) {
+      log('routing: pre-step failed, the chat keeps its model: ' + String(e && e.message ? e.message : e))
+      return next()
+    }
+  }
+
+  const IMMEDIATE = ['AUTH', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER']
+  const TRANSIENT = ['RATE_LIMIT', 'QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
+
+  /** `agent/request-error`: a routed chat whose model failed moves to the next model of its chain, from the next message. */
+  async function onRequestError (payload, next) {
+    const agent = payload !== null && typeof payload === 'object' ? payload.agent : null
+    const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
+    const code = payload !== null && typeof payload === 'object' && payload.failure !== null && payload.failure !== undefined && typeof payload.failure.code === 'string' ? payload.failure.code : 'UNKNOWN'
+    let rec
+    try {
+      rec = id === '' ? undefined : io.decisions()[id]
+      if (rec === undefined || rec.routed !== true || (payload.signal && payload.signal.aborted === true)) return next()
+      if (IMMEDIATE.indexOf(code) < 0 && TRANSIENT.indexOf(code) < 0) return next()
+    } catch (e) { return next() }
+    const downstream = await next()
+    if (downstream !== undefined && downstream !== null && downstream.kind === 'retry') return downstream
+    try {
+      const courant = agent.model.current()
+      const failed = courant ? courant.provider + '/' + courant.model : rec.pick
+      io.note(failed, { etat: 'bascule', code, message: payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message.slice(0, 300) : '' })
+      const tried = Array.isArray(rec.tried) ? rec.tried.concat([failed]) : [failed]
+      const suite = io.sains((rec.chain || []).filter((c) => tried.indexOf(c) < 0))
+      const to = suite[0]
+      if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
+      const coupe = to.indexOf('/')
+      agent.model.select({ provider: to.slice(0, coupe), model: to.slice(coupe + 1) })
+      memoire(id, { tried, pick: to, notice: { from: failed, to, code, at: now() } })
+      log('routing: ' + id + ' ' + failed + ' → ' + to + ' (' + code + ')')
+    } catch (e) { log('routing: request-error hook failed: ' + String(e && e.message ? e.message : e)) }
+    return downstream
+  }
+
+  /** `agent/assistant-stream`: the cache of a routed chat (tokens read from the provider's cache), for the page's « cache hit ». */
+  function onStream (payload) {
+    try {
+      const f = payload !== null && typeof payload === 'object' ? payload.frame : null
+      if (f === null || f === undefined || f.type !== 'chunk' || f.chunk === null || typeof f.chunk !== 'object' || f.chunk.type !== 'usage') return
+      const u = f.chunk.usage
+      const agent = payload.agent
+      if (u === null || typeof u !== 'object' || agent === null || agent === undefined) return
+      const c = typeof agent.model === 'object' && agent.model !== null && typeof agent.model.current === 'function' ? agent.model.current() : null
+      if (c === null || c === undefined) return
+      if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0)
+    } catch (e) { /* never breaks the chat */ }
+  }
+
+  return { decide, onPreStep, onRequestError, onStream, reglages }
+}
+
+/** Read a JSON object file, `{}` when absent or broken. */
+export const lireObjet = (chemin) => {
+  try { const v = JSON.parse(readFileSync(chemin, 'utf8')); return v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {} } catch (e) { return {} }
+}

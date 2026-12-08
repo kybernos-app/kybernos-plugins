@@ -41,7 +41,7 @@ const PLACES = {
   models: ['modèles', 'modelos'],
   about: ['à propos'],
   servers: ['serveurs'],
-  'auto routing': ['routage auto'],
+  'ai routing': ['routage ia'],
   'web search': ['recherche web'],
   'built-in plugins': ['plugins intégrés', 'plugins integrados'],
   atlas: [],

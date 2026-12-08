@@ -51,15 +51,15 @@ console.log('what has no known key keeps what is drawn')
 console.log('the table is consistent with the organiser')
 {
   const missing = Object.entries(KB_NAV_KEYS).filter(([, title]) => !ORGANISER.has(title)).map(([k, t]) => k + ' → ' + t)
-  check('every title of the table appears in the organiser\'s own lists or is a plugin page it leaves in the tail', missing.length === 0 || missing.every((m) => /workers|kybernos suite|tools|auto routing/.test(m)), missing)
+  check('every title of the table appears in the organiser\'s own lists or is a plugin page it leaves in the tail', missing.length === 0 || missing.every((m) => /workers|kybernos suite|tools|ai routing/.test(m)), missing)
   check('no two keys name the same title', new Set(Object.values(KB_NAV_KEYS)).size === Object.values(KB_NAV_KEYS).length)
 }
 
 console.log('the pages the Suite adds have their own icon, not the shell\'s gear')
 {
   check('Calls is a known cell, whatever the language', KB_NAV_KEYS['kybernos-call'] === 'audio & video calls' && JSON.stringify(kbNavTitles(['llamadas'], ['kybernos-call'])) === JSON.stringify(['audio & video calls']))
-  for (const t of ['auto routing', 'kybernos suite', 'workers', 'audio & video calls']) check('« ' + t + ' » has a drawing', new RegExp("^        '" + t + "': '<", 'm').test(SRC))
-  const drawn = [...SRC.matchAll(/^        '(auto routing|kybernos suite|workers|audio & video calls)': '(.*)',$/gm)].map((m) => m[2])
+  for (const t of ['ai routing', 'kybernos suite', 'workers', 'audio & video calls']) check('« ' + t + ' » has a drawing', new RegExp("^        '" + t + "': '<", 'm').test(SRC))
+  const drawn = [...SRC.matchAll(/^        '(ai routing|kybernos suite|workers|audio & video calls)': '(.*)',$/gm)].map((m) => m[2])
   check('and the four are four different ones', drawn.length === 4 && new Set(drawn).size === 4)
   const iconBeforeGroupTest = SRC.indexOf('poserIcone(cellule, n)') > 0 && SRC.indexOf('poserIcone(cellule, n)') < SRC.indexOf('if (g === -1) { cellule.style.order')
   check('the icon is put on before a cell with no group is left in the tail (that is where they kept the gear)', iconBeforeGroupTest)

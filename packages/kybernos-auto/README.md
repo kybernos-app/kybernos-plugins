@@ -1,34 +1,63 @@
 # `@local/kybernos-auto`
 
-Auto mode: a per-session switch, the models it may use (every connected model by default, the free ones, or a list the person
-types) and a router that picks one of them for each
+Two things. **Auto Mode** (AI Routing) picks the model of each new chat; the older **delegation router** picks a model for each
+delegated request by class and keeps the probes, the circuit breaker and the chat fallback.
+
+## AI Routing: Auto Mode (mock-up models-routing v9, validated 2026-12-08)
+
+- **Composer**: « Auto Mode » is the FIRST line of the native model menu (the one with Model and Effort), on by default. Its
+  switch turns it off for this chat only; picking another model in the menu does the same. One line under it says what Kaby did
+  here (the model it picked, a switch after a failure). The chip reads « Auto » until Kaby has picked.
+- **When**: step 1 of a new chat that still runs on the default model, with no request header (a delegation is left alone),
+  Auto Mode on in Settings and not off for this chat (`auto-sessions.json`: `false`). The decision is kept per chat in
+  `kybernos/routing-decisions.json`; a decided chat never changes model again (the provider's cache), except on failure.
+- **Reading** (`routing.mjs`): field (generic, finance, legal, medical, coding, writing, image, video), level (draft, normal,
+  expert) and private data (ID, passport, IBAN, payslip, card or social security number, the person's private list). Private
+  data is always checked on this computer first and never sent to a cloud decision model. The decision model is a Kybernos Cloud
+  model suited to deciding (small, fast, at most $1 per million tokens; `decideursNuage`), a local Ollama model (`qwen3.5:2b` by
+  default) or the simple rules, which are also the fallback when the model does not answer in 4 s.
+- **Pick**: bar = top score of the field − margin (draft 28, normal 12, expert 3; the Cheaper↔Better slider moves it by 4 per
+  step); the cheapest model above the bar wins; fallbacks are the others above the bar cheapest first, then the best below; then
+  Kaby asks. Private data: local or ZDR providers only (ZDR is the person's declaration, `routingZdr`), a local one first when it
+  is good enough. Free first and Local only modes. A pinned model wins its field/level cell (`routingPins`).
+- **The switch** (`chat.mjs`): DSH 0.2.3-alpha.4 fixes a step's model before `agent/request`, so `agent/pre-step` selects the
+  pick with `agent.model.select()`, sends the person's messages again for the next turn (a new id, quietly) and ends this step
+  with no model call. A picture or video request keeps the chat model: Kaby's creation tools make it.
+- **Failure**: `agent/request-error`, once the engine's retries gave up on a model failure, notes the breaker and selects the next
+  healthy model of the chain for the next attempt; the composer line says so.
+- **Scores** (`scores.mjs`, from `kybernos-models`' snapshot): Artificial Analysis per-field evaluations (legal: harvey-lab-aa;
+  medical: healthbench; finance: analyst agent, τ³ banking; coding: terminal-bench, SciCode, LiveCodeBench…) and BenchLM
+  categories, normalised to 0-100; a field with no evaluation is estimated from the general score and marked « estimated ».
+  Pictures: AA's text-to-image arena (Elo). Videos have no readable public arena: their score is derived from their price and
+  marked estimated. Prices: Kybernos Cloud's own, blended (3 input + 1 output) / 4; else AA's price, marked « ~ ». The snapshot
+  is refreshed every day by itself (`kbScoresSchedule`, `KB_SCORES_AUTO=0` turns it off) and by « Refresh now ».
+- **Settings › AI Routing** (order 14): Auto Mode, decision model, « Kaby leans to », Mode, the rules (Cache first with one muted
+  cache line, Private data, Ask before a paid image or video), « Try it » (read only on the button, Enter or an example: the
+  reading with clickable labels, the score × price map, the ranking, the pick with the worker that would run a long coding task
+  on the person's plan, the numbered fallbacks) and the scores' source line. The delegations' settings below are folded under
+  « Advanced settings ».
+- **Routes**: `GET /kybernos-auto/routing`, `POST /kybernos-auto/routing/settings`, `POST /kybernos-auto/routing/try`,
+  `GET /kybernos-auto/routing/session?sessionId=`. Tests: `test-routing.mjs`.
+- **Not done yet**: « Ask before a paid image or video » is stored, not enforced by this plugin; a private request with no
+  local or ZDR model keeps the chat's model (the page says Kaby asks: that question is not wired in the chat yet).
+
+## Delegation router
+
+Its settings (folded under « Advanced settings » of the AI Routing page): the models it may use (every connected model by
+default, the free ones, or a list the person types) and a router that picks one of them for each
 delegated request by class (`chat`, `code`, `vision`, `media`, `design`, `agent-task`). The router is **resilient**: it probes
 the candidates before it answers, keeps a circuit breaker per model, and hands back an ordered fallback chain (see
-`docs/dev/auto-resilience.md`). The session's own model is never changed; only the routing decision is served.
-
-## What the user sees
-
-- **Composer**: an "Auto" row appended to the native model menu (the one with Model and Effort): a
-  "This session only" switch, an "N of M models available" pill and a small health table (model, latency,
-  errors). While Auto is on, Model and Effort are greyed out and the model chip reads "Auto".
-- **Settings**: a section "Auto routing" (order 14), simple first. It opens on one plain sentence, one switch ("Automatic
-  routing": on forces Auto in every session, off leaves it to the composer's per-session switch) and the choice of the models Auto
-  may use: **All models** (the default: every model of the providers that are connected, the Kybernos Cloud first, cheap ones before
-  costly ones, a local model last, so a model connected tomorrow is included by itself), **Free models** (the Free LLMs route, ids
-  marked `:free` or `-free`, local models) or **My list** (`provider/model` chips, max 64, typed with a picker fed by the profile; an
-  entry that is not a configured model is refused with the reason under the field). Everything else is under one fold, "Advanced
-  settings": the chat fallback, the classifier model (empty by default: the rules decide the class and a message they do not recognise is routed as chat; the field's placeholder `ollama-local/tev1:0.8b` is only an example) and the local health table (latency,
-  errors, cache hit, "warm cache" badge; eight rows, the rest one click away). Each model says WHY it is skipped (cause, retry time,
-  last error). It refreshes every 60 s; "Check now" probes the first 20 models of the list for real. If the state cannot be read (the host
-  half does not answer) the page keeps its title and says "This page's helper is not answering. If DSH was just updated, restart
-  DSH, then press Retry." with a Retry button, instead of staying on a bare "…".
+`docs/dev/auto-resilience.md`). The fold holds the routing switch of delegated tasks, the models it may use, the chat fallback,
+the classifier model and the local health table (latency, errors, cache hit, "warm cache" badge; eight rows, the rest one click
+away), each model saying WHY it is skipped; "Check now" probes the first 20 models of the list for real.
 
 ## Chat fallback (main-session failover, opt-in)
 
-Auto protects delegations; this protects the person's own chat. With `autoFailover` on (the "Chat fallback" switch of
-the Auto routing page, off by default), a step whose model cannot answer is served by the next healthy whitelist model
-instead of ending the turn on an error. No engine patch: it uses DSH's own `agent/request` and `agent/request-error`
-waterfalls (`failover.mjs`).
+Auto protects delegations; this protects the person's own chat. With `autoFailover` on (the "Chat fallback" switch under
+« Advanced settings », off by default), a chat whose model cannot answer moves to the next healthy whitelist model from the
+next attempt. No engine patch: it uses `agent/request-error` and `agent.model.select()` (`failover.mjs`). DSH 0.2.3-alpha.4
+fixes a step's model before `agent/request`, so the failed step itself is no longer re-served on another model; a chat Auto
+Mode routed is left to its own chain.
 
 - **When**: a failure retrying cannot fix (`AUTH`, `UNKNOWN_MODEL`, `INVALID_MODEL`, `NO_ADAPTER`) moves on at once. A
   transient one (`RATE_LIMIT`, `QUOTA`, `OVERLOADED`, `SERVER`, `TIMEOUT`, `TRANSPORT`, `NETWORK`) first goes through the
@@ -37,8 +66,8 @@ waterfalls (`failover.mjs`).
 - **Which model**: the chosen model stays the primary; then the whitelist in its order, minus the models whose breaker
   is open. The breaker is the SAME as the delegations' (`auto-health.json`): a refused key opens it for 10 minutes, a
   model that could not serve just now for 1, 2, 4, 8 then 10 minutes, then one trial decides. A model that failed is
-  never asked twice for the same step, so the chain is finite, and the primary comes back as soon as its pause ends.
-- **What does not carry over**: the reasoning effort and the output cap of the primary (both are model-specific).
+  not selected again until an answer comes, so the chain is finite, and the primary is selected back at the first answer
+  after its pause ends.
 - **Scope**: every agent of this DSH, delegations' children included. The fallback is always a model of YOUR whitelist,
   and the switch is the opt-in.
 - **Seen**: the page shows the last move ("Last fallback: a → b (CODE)"), the health table shows why a model is
@@ -52,7 +81,7 @@ JSON; the exact-origin guard answers `403` (an absent `Origin` passes). `POST` r
 | --- | --- |
 | `GET /kybernos-auto/models` | the configured models, read-only: `{ok, models:[{cle, route, id, connecte, locale}]}` (feeds the picker of « My list ») |
 | `GET /kybernos-auto/state?sessionId=` | `{global, whitelist, scope, explicite, sondeMax, classifier, sessionOn, sante[], total, disponibles, chaud, failover:{enabled,last}, sondeEnCours, plafond, ttlSondeS, checkedAt, intervalS}`; each `sante` entry: `{modele, etat (jamais\|ok\|degrade\|down), disjoncteur (closed\|open\|half-open), jusqua, cause, consecutive, calls, errors, erreurPct, lastLatencyMs, cacheHitPct, lastError, sonde}` |
-| `POST /kybernos-auto/session` | `{sessionId, on}` turns Auto on or off for one session |
+| `POST /kybernos-auto/session` | `{sessionId, on}`: `false` turns Auto Mode off for one chat, `null` gives it back its default (on); `true` is the older per-session switch of the delegation router |
 | `POST /kybernos-auto/settings` | any of `autoWhitelist` (unique `provider/model` strings, 64 max; when the host can read the profile each must be a configured model, otherwise only the form is judged; a refusal answers `400` with a `code` — `liste-forme`, `liste-inconnu`, `liste-type` (not an array of strings), `liste` (over 64 or a duplicate) — and the entries at fault in `cles`), `autoScope` (`all`, `free` or `custom`), `autoRouting` (boolean), `autoFailover` (boolean), `autoClassifier` (a string, 200 characters at most). Every refusal of the route carries a `code` and an English `erreur`, and the page words the code in the person's language: `scope`, `routage`, `failover`, `classifieur`, `settings-illisible` and `ecriture` (`500`) join the `liste*` codes |
 | `POST /kybernos-auto/report` | `{modele, latenceMs?, erreur?, code?, message?, inputTokens?, cacheReadTokens?}` outcome of one delegation; an error keeps its reason and feeds the breaker |
 | `POST /kybernos-auto/router` | `{demande, sessionId?, exclure?[], sonde?}` returns `{actif, classe, via, modele, verifie, candidats[], chaine[], ecartes[], sondes, sonde, delai, plafond, raison}` |
@@ -62,7 +91,11 @@ JSON; the exact-origin guard answers `403` (an absent `Origin` passes). `POST` r
 
 All under `$DSH_HOME/kybernos/` (default `~/.dsh/kybernos/`):
 
-- `settings.json`: keys `autoRouting`, `autoFailover`, `autoScope`, `autoWhitelist`, `autoClassifier`. `autoScope` absent means « all
+- `settings.json`: keys `autoRouting`, `autoFailover`, `autoScope`, `autoWhitelist`, `autoClassifier`; AI Routing's
+  `routingAuto`, `routingDecider` (`cloud`, `local`, `rules`), `routingDeciderModel`, `routingLocalModel`, `routingBias` (-2..2),
+  `routingMode` (`best`, `free`, `local`), `routingPrivate`, `routingAskPaidMedia`, `routingZdr`, `routingPrivateList`,
+  `routingPins`. `routing-decisions.json` (the decision per chat, 300 kept), `routing-cache.json` (input and cache-read tokens per
+  day, 35 days). `autoScope` absent means « all
   models », unless a list was typed before scopes existed (then it stays « my list »); `whitelist` in `/state` is always the list Auto
   really uses, `explicite` the typed one, kept when the person goes back to « all models ». The file is shared (the core reads
   `pairingToken`, `gatewayBase`, `wsAdminKey`; `kybernos-sessions` writes its own keys): a save here merges into what is on

@@ -31,12 +31,11 @@ const here = dirname(fileURLToPath(import.meta.url))
   ok('kybernos-composio: the connection id is masked on screen (full id kept in the title)')
 }
 
-// 3. kybernos-auto: the availability badge keeps a neutral/success tint when healthy (FV2).
+// 3. kybernos-auto: the composer's availability badge (FV2) is gone with the « Auto Mode » row (2026-12-08): no amber pill left.
 {
   const src = readFileSync(join(here, '..', 'kybernos-auto', 'client.js'), 'utf8')
-  assert.ok(/\.kaa-pop-dispo\.ok\{/.test(src), 'the badge has a healthy (ok) tint rule')
-  assert.ok(/refs\.pastille\.className = 'kaa-pop-dispo ' \+ ton/.test(src), 'the badge tint follows the health state')
-  ok('kybernos-auto: the availability badge is only amber when degraded')
+  assert.ok(!/kaa-pop-dispo/.test(src), 'no availability badge in the composer any more')
+  ok('kybernos-auto: no availability badge in the composer')
 }
 
 console.log('\n' + pass + ' verifications OK')
