@@ -152,6 +152,10 @@ window.__ModuleLoader__.load({
         limitPitch: ['{name} donne {n} fois plus.', '{name} gives you {n} times more.'],
         limitPlans: ['Voir les plans', 'See the plans'],
         limitHide: ['Masquer ce message', 'Hide this message'],
+        freeOnPlan: ['{model} est gratuit : il ne touche pas ton budget.', '{model} is free: it does not touch your budget.'],
+        freeOnPlanTitle: ['{model} · gratuit', '{model} · free'],
+        freeOnPlanLine: ['Ce modèle ne touche pas ton budget. Tu peux continuer.', 'This model does not touch your budget. You can keep going.'],
+        planLimitsPaid: ['Budget du plan (modèles payants)', 'Plan budget (paid models)'],
         limitOut: ['Ta fenêtre de {window} est épuisée.', 'Your {window} window is used up.'],
         limitBackAt: ['Retour à {at}.', 'Back at {at}.'],
         limitBackTomorrow: ['Retour demain à {at}.', 'Back tomorrow at {at}.'],
@@ -423,6 +427,20 @@ window.__ModuleLoader__.load({
         const gift = left > 0 ? { over: false, used: shareSaid(cents(w.granted) - left, cents(w.granted)) } : (money === 0 ? { over: true } : null)
         return { gift, added: money > 0 ? money / 100 : null }
       }
+      /** The Kybernos models the server prices at nothing (a free model with its own quota): they never touch the plan's budget. Read from the imported
+       *  catalogue (`state.models.prices`, an older host at the top), the same test as the model picker's « Free models » group. */
+      const freeIdsOf = (status) => {
+        try {
+          const top = isObj(status) && isObj(status.models) ? status.models : null
+          const st = isObj(status) && isObj(status.state) && isObj(status.state.models) ? status.state.models : null
+          const prices = isObj((top || st || {}).prices) ? (top || st).prices : {}
+          return Object.keys(prices).filter((id) => { const v = prices[id]; return Array.isArray(v) && v.length === 2 && v.every((x) => typeof x === 'string' && /^0+(\.0+)?$/.test(x.trim())) })
+        } catch (e) { return [] }
+      }
+      /** A Kybernos model the plan gives for free (its own quota, not the budget). */
+      /** A model id said as a name: « muse-ember-1.1 » → « Muse Ember 1.1 ». */
+      const nameOfId = (id) => String(id || '').split(/[-_]/).filter((w) => w !== '').map((w) => w.charAt(0).toUpperCase() + w.slice(1)).join(' ')
+      const isFreeOnPlan = (plan, model) => isObj(plan) && Array.isArray(plan.free) && typeof model === 'string' && plan.free.indexOf(model) >= 0
       const planStore = { at: 0, value: undefined, inflight: null }
       const loadPlan = (force) => {
         if (force !== true && planStore.value !== undefined && Date.now() - planStore.at < 45000) return Promise.resolve(planStore.value)
@@ -449,6 +467,7 @@ window.__ModuleLoader__.load({
               workspaceId: typeof ws.id === 'string' ? ws.id : null,
               spacePlan: sp,
               windows: (Array.isArray(quota.usage) ? quota.usage : []).map((w) => windowView(w, now)).filter((w) => w !== null),
+              free: freeIdsOf(status),
             }
             // The budgets are only read for the person's own space (the route's), and only where there is a balance to say.
             v.beside = v.usd === null ? null : (v.personal ? besideOf(await getJson('/kybernos-cloud/budgets'), v.usd, Date.now()) : { gift: null, added: v.usd })
@@ -488,6 +507,9 @@ window.__ModuleLoader__.load({
 .kbus-pill .kbus-n{font-weight:600;font-variant-numeric:tabular-nums;color:var(--dsw-alias-state-business-primary,#4176e6)}
 .kbus-pill.is-muted .kbus-n{color:var(--dsw-alias-label-tertiary,#8a9096);font-weight:500}
 .kbus-pill.is-warn .kbus-n{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
+.kbus-pill.is-free .kbus-n{color:var(--dsw-alias-state-success-primary,#22c55e)}
+.kbus-free b{display:block;font-size:14px;font-weight:600;color:var(--dsw-alias-state-success-primary,#22c55e)}
+.kbus-free p{margin:4px 0 0;font-size:13px}
 .kbus-pill.is-err .kbus-n{color:var(--dsw-alias-state-error-primary,#f87171)}
 .kbus-wrap{position:relative;display:inline-flex}
 .kbus-pop{position:absolute;bottom:calc(100% + 10px);left:var(--kbus-pop-left,0px);box-sizing:border-box;z-index:70;width:min(340px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(560px,calc(100vh - 180px));overflow-y:auto;text-align:left;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:18px;padding:12px 18px;color:var(--dsw-alias-label-primary,#e8eaec);box-shadow:0 16px 44px rgba(0,0,0,.30);font-size:14px}
@@ -893,7 +915,10 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
 
         // What the chip says: the plan's busiest window on a Kybernos model, the session's cost on a key of one's own.
         let label = null; let cls = ''; let aria = ''
-        if (onPlan && nothing) { label = L('noAllowance'); cls = limitState(plan) === 'out' ? 'is-err' : 'is-muted'; aria = L('pillPlan', { pct: label }) }
+        // A free Kybernos model does not draw on the budget: the chip says so, in place of the busiest window (owner, 2026-12-09: « free » read 100 % in red).
+        const freeModel = onPlan && isFreeOnPlan(plan, splitKey(key).model)
+        if (freeModel) { label = L('gratis'); cls = 'is-free'; aria = L('freeOnPlan', { model: nameOfId(splitKey(key).model) }) }
+        else if (onPlan && nothing) { label = L('noAllowance'); cls = limitState(plan) === 'out' ? 'is-err' : 'is-muted'; aria = L('pillPlan', { pct: label }) }
         else if (onPlan && worst !== null) { label = worst + NB + '%'; cls = limitState(plan) === 'out' ? 'is-err' : (worst >= LIMIT_NEAR ? 'is-warn' : ''); aria = L('pillPlan', { pct: label }) }
         else if (onPlan && windows.length > 0) { label = L('onCredit'); cls = 'is-muted'; aria = L('onCreditLine') }
         else if (!onPlan && key !== null && tokens !== null) {
@@ -913,21 +938,22 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
               h('div', { className: 'kbus-meter' }, h('i', { style: { width: Math.min(100, pressure.pressureTokens / pressure.contextWindow * 100) + '%' } }))))
             : null,
           ContextInsightBlock({ insight: ctxInsight }),
+          freeModel ? h('div', null, h('div', { className: 'kbus-sep' }), h('div', { className: 'kbus-free' }, h('b', null, L('freeOnPlanTitle', { model: nameOfId(splitKey(key).model) })), h('p', null, L('freeOnPlanLine')))) : null,
           !onPlan && tokens !== null ? h('div', null, h('div', { className: 'kbus-sep' }), OwnBlock({ key, kind, tokens, price, month })) : null,
           h('div', { className: 'kbus-sep' }),
           plan === undefined ? h('p', { className: 'kbus-line', style: { margin: 0 } }, L('loading'))
             : (plan === null || plan.connected === false) ? h('p', { className: 'kbus-line', style: { margin: 0 } }, plan === null ? L('planUnavailable') : L('signIn'))
               : h('div', null,
-                h('div', { className: 'kbus-hd' }, h('span', null, plan.name !== null ? L('planLimits', { name: plan.name }) : L('planLimitsNoName'))),
+                h('div', { className: 'kbus-hd' }, h('span', null, freeModel ? L('planLimitsPaid') : (plan.name !== null ? L('planLimits', { name: plan.name }) : L('planLimitsNoName')))),
                 h(LimitRows, { windows }),
                 h(RollingNote, { windows }),
                 balanceShown(plan) ? h('div', null, h('div', { className: 'kbus-sep' }), h(BalanceRow, { beside: plan.beside, blocked: plan.blocked })) : null),
-          onPlan ? h('p', { className: 'kbus-line' }, L('viaPlan')) : null,
+          onPlan && !freeModel ? h('p', { className: 'kbus-line' }, L('viaPlan')) : null,
           h('p', { className: 'kbus-line' }, L('detailHint')))
 
         return h('span', { className: 'kbus-wrap', ref: wrap, 'data-kb': 'usage-chip' },
           h('button', { type: 'button', className: 'kbus-pill ' + cls, 'aria-expanded': open ? 'true' : 'false', 'aria-haspopup': 'dialog', 'data-kb': 'kybernos-usage-pill', 'data-act': 'toggle', title: aria, onClick: () => setOpen(!open) },
-            h('span', { className: 'kbus-ico' }, onPlan ? h(Ring, { pct: nothing || worst === null ? 0 : worst }) : svg(ICON.coin)),
+            h('span', { className: 'kbus-ico' }, onPlan && !freeModel ? h(Ring, { pct: nothing || worst === null ? 0 : worst }) : svg(ICON.coin)),
             h('span', { className: 'kbus-n' }, label)),
           card)
       }
@@ -1226,7 +1252,8 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const [, bump] = React.useState(0)
         const [pitch, setPitch] = React.useState(pitchStore.value) // undefined: not read · null: nothing to offer · the next level
         useLangTick()
-        const state = onPlan ? limitState(plan) : null
+        // On a free Kybernos model the chat goes on whatever the budget says: no strip (owner, 2026-12-09).
+        const state = onPlan && !isFreeOnPlan(plan, String(model.model || '')) ? limitState(plan) : null
         const shown = state === 'out' || state === 'near'
         React.useEffect(() => { placeCss() }, [])
         React.useEffect(() => { if (isObj(plan) && Array.isArray(plan.windows)) forgetHidden(plan.windows) }, [plan])
@@ -1288,7 +1315,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       return {
         name: 'kybernos-usage',
         inject: ['slots'],
-        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, balanceShown, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
+        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, freeIdsOf, isFreeOnPlan, nameOfId, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, balanceShown, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
         apply (ctx) {
           // After the sessions pills (order 5) and the changes chip (order 4). The id must NOT be `kybernos-usage`:
           // the core's usage probe already registers that id in this slot.
