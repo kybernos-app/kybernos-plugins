@@ -736,6 +736,15 @@ body { font-size: 15px; overflow: hidden; }
   .rec-grid, .rec-form { grid-template-columns: 1fr; }
   .bv-map.real { height: 62vh; }
 }
+.rec-head.person { grid-template-columns: 72px 1fr; }
+.rec-ava { width: 72px; height: 72px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; font-size: 24px; font-weight: 650; }
+.rec-ava.co { border-radius: 16px; }
+.rec-acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.rec-form .inline-edit-actions { display: flex; justify-content: flex-end; gap: 8px; }
+@media (max-width: 640px) {
+  .rec-head.person { grid-template-columns: 56px 1fr; }
+  .rec-ava { width: 56px; height: 56px; font-size: 19px; }
+}
 </style>
 </head>
 <body>
@@ -1240,7 +1249,7 @@ body { font-size: 15px; overflow: hidden; }
 
   // Helpers
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const fmtMoney = (n) => '$' + Number(n || 0).toLocaleString('en-US');
+  const fmtMoney = (n) => { try { return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 }).format(Number(n || 0)); } catch (e) { return Number(n || 0) + ' EUR'; } };
   const initials = (name) => String(name || '?').split(/\s+/).slice(0, 2).map((w) => w[0] || '').join('').toUpperCase();
   const companyById = (id) => db.companies.find((c) => c.id === id);
   const contactById = (id) => db.contacts.find((c) => c.id === id);
@@ -1836,15 +1845,25 @@ body { font-size: 15px; overflow: hidden; }
     if (!c) return lempty('users', 'Contact not found');
     const co = companyById(c.companyId);
     const acts = db.activities.filter((a) => a.contactId === c.id);
-    const actions = `<div class="lacts">
-      ${roundAction(`data-kaby-call="${esc(c.id)}"`, 'phone', 'Ask Kaby to call back', 'Call back')}
-      ${roundAction(`data-kaby-email="${esc(c.id)}"`, 'mail', 'Ask Kaby to reply', 'Reply')}
-      ${ui.editingContact ? '' : roundAction('id="edit-contact-btn"', 'edit', 'Edit this contact', 'Edit')}
-    </div>`;
-
-    const info = ui.editingContact ? `
-      <section class="card">
-        <form class="inline-edit-form" id="edit-contact-form" data-contact-id="${esc(c.id)}">
+    // a sheet like the rows of the base: who, where they stand and what the deal is worth, the ways to reach them, then only the fields that are filled
+    const actBtn = (attrs, icon, label, primary) => '<button type="button" class="btn btn-sm' + (primary ? ' btn-primary' : '') + '" ' + attrs + '>' + ic(icon, 'sm') + ' ' + label + '</button>';
+    const head = '<section class="rec-head person"><div class="rec-ava">' + esc(initials(c.name)) + '</div><div class="rec-main">' +
+      '<div class="rec-kicker">' + esc([c.role || 'Contact', co ? co.name : ''].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title">' + esc(c.name) + '</h2>' +
+      '<div class="rec-chips">' + crmStagePill(c.stage) + (c.needsAction ? '<span class="bv-pill" style="--pc:' + BV_COLORS.red + '">Needs action</span>' : '') + '</div>' +
+      (Number(c.dealValue) > 0 ? '<div class="rec-hero">' + esc(fmtMoney(c.dealValue)) + '<span>Deal value</span></div>' : '') +
+      (ui.editingContact ? '' : '<div class="rec-acts">' + actBtn('data-kaby-call="' + esc(c.id) + '" title="Ask Kaby to call back"', 'phone', 'Call back', true) + actBtn('data-kaby-email="' + esc(c.id) + '" title="Ask Kaby to reply"', 'mail', 'Reply') + actBtn('id="edit-contact-btn"', 'edit', 'Edit') + '</div>') +
+      '</div></section>';
+    const details = [
+      co ? ['Company', '<button type="button" class="bv-link" data-open-company="' + esc(co.id) + '">' + ic('building', 'sm') + ' ' + esc(co.name) + '</button>'] : null,
+      c.email ? ['Email', '<a class="bv-link" href="mailto:' + esc(c.email) + '">' + esc(c.email) + '</a>'] : null,
+      c.phone ? ['Phone', '<a class="bv-link" href="tel:' + esc(String(c.phone).replace(/[^+0-9]/g, '')) + '">' + esc(c.phone) + '</a>'] : null,
+      ['Assigned agent', esc(c.agent || 'Kaby Sales')],
+      c.source ? ['Source', esc(c.source)] : null,
+      c.lastTouch ? ['Last touch', esc(c.lastTouch)] : null
+    ].filter(Boolean);
+    const info = ui.editingContact ? head + `
+      <section class="rec-card"><h3>Edit contact</h3>
+        <form class="inline-edit-form rec-form" id="edit-contact-form" data-contact-id="${esc(c.id)}">
           <div class="field"><label>Name</label><input name="name" required value="${esc(c.name)}"></div>
           <div class="field"><label>Role</label><input name="role" value="${esc(c.role || '')}"></div>
           <div class="field"><label>Company</label>
@@ -1860,28 +1879,15 @@ body { font-size: 15px; overflow: hidden; }
               ${STAGES.map((st) => `<option value="${esc(st)}" ${st === c.stage ? 'selected' : ''}>${esc(st)}</option>`).join('')}
             </select>
           </div>
-          <div class="field"><label>Deal value ($)</label><input name="dealValue" type="number" min="0" value="${Number(c.dealValue || 0)}"></div>
+          <div class="field"><label>Deal value (EUR)</label><input name="dealValue" type="number" min="0" value="${Number(c.dealValue || 0)}"></div>
           <div class="field"><label>Assigned agent</label><input name="agent" value="${esc(c.agent || 'Kaby Sales')}"></div>
-          <div class="inline-edit-actions">
+          <div class="inline-edit-actions wide">
             <button type="button" class="btn btn-sm" id="cancel-edit-contact">Cancel</button>
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
           </div>
         </form>
-      </section>` : lgroup([
-        lrow({
-          cls: 'static', lead: lav(initials(c.name), c.needsAction), t: esc(c.name),
-          s: esc([c.role || 'Contact', co ? co.name : '', c.stage].filter(Boolean).join(' · ')),
-          right: `<span class="amt">${fmtMoney(c.dealValue)}</span>`
-        }),
-        co ? tapRow(`data-open-company="${esc(co.id)}"`, { lead: lavIc('building'), t: esc(co.name), s: 'Company', right: ic('chev') }) : '',
-        lrow({ cls: 'static', lead: lavIc('mail'), t: esc(c.email || '—'), s: 'Email' }),
-        lrow({ cls: 'static', lead: lavIc('phone'), t: esc(c.phone || '—'), s: 'Phone' }),
-        lrow({ cls: 'static', lead: lavIc('users'), t: esc(c.agent || 'Kaby Sales'), s: 'Assigned agent' }),
-        c.source ? lrow({ cls: 'static', lead: lavIc('activity'), t: esc(c.source), s: 'Source' }) : ''
-      ].filter(Boolean));
-
+      </section>` : head + '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>';
     return `
-      ${actions}
       ${info}
       <div class="sect-h">Activity <span style="font-weight:500">${acts.length}</span></div>
       <form class="note-form" id="add-note-form" data-contact-id="${esc(c.id)}" data-company-id="${esc(c.companyId || '')}">
@@ -1930,36 +1936,41 @@ body { font-size: 15px; overflow: hidden; }
     if (!co) return lempty('building', 'Company not found');
     const people = db.contacts.filter((c) => c.companyId === co.id);
     const acts = db.activities.filter((a) => a.companyId === co.id);
-    const actions = ui.editingCompany ? '' : `<div class="lacts">${roundAction('id="edit-company-btn"', 'edit', 'Edit this company', 'Edit')}</div>`;
-
-    const info = ui.editingCompany ? `
-      <section class="card">
-        <form class="inline-edit-form" id="edit-company-form" data-company-id="${esc(co.id)}">
+    const site = co.domain ? (/^https?:\/\//i.test(co.domain) ? co.domain : 'https://' + co.domain) : '';
+    const head = '<section class="rec-head person"><div class="rec-ava co">' + esc(initials(co.name)) + '</div><div class="rec-main">' +
+      '<div class="rec-kicker">' + esc(['Company', co.industry].filter(Boolean).join(' · ')) + '</div><h2 class="rec-title">' + esc(co.name) + '</h2>' +
+      (Number(co.arr) > 0 ? '<div class="rec-hero">' + esc(fmtMoney(co.arr)) + '<span>Annual value</span></div>' : '') +
+      (ui.editingCompany ? '' : '<div class="rec-acts"><button type="button" class="btn btn-sm btn-primary" id="edit-company-btn">' + ic('edit', 'sm') + ' Edit</button></div>') +
+      '</div></section>';
+    const details = [
+      site ? ['Website', '<a class="bv-link" href="' + esc(site) + '" target="_blank" rel="noopener">' + esc(co.domain) + '</a>'] : null,
+      co.workspaceLine ? ['Workspace line', esc(co.workspaceLine)] : null,
+      co.size ? ['Size', esc(co.size)] : null,
+      co.location ? ['Location', esc(co.location)] : null
+    ].filter(Boolean);
+    const info = ui.editingCompany ? head + `
+      <section class="rec-card"><h3>Edit company</h3>
+        <form class="inline-edit-form rec-form" id="edit-company-form" data-company-id="${esc(co.id)}">
           <div class="field"><label>Name</label><input name="name" required value="${esc(co.name)}"></div>
           <div class="field"><label>Industry</label><input name="industry" value="${esc(co.industry || '')}"></div>
           <div class="field"><label>Domain</label><input name="domain" value="${esc(co.domain || '')}"></div>
           <div class="field"><label>Workspace line</label><input name="workspaceLine" placeholder="+1 312-555-0100" value="${esc(co.workspaceLine || '')}"></div>
           <div class="field"><label>Location</label><input name="location" value="${esc(co.location || '')}"></div>
-          <div class="field"><label>Annual value ($)</label><input name="arr" type="number" min="0" value="${Number(co.arr || 0)}"></div>
-          <div class="inline-edit-actions">
+          <div class="field"><label>Annual value (EUR)</label><input name="arr" type="number" min="0" value="${Number(co.arr || 0)}"></div>
+          <div class="inline-edit-actions wide">
             <button type="button" class="btn btn-sm" id="cancel-edit-company">Cancel</button>
             <button type="submit" class="btn btn-sm btn-primary">Save</button>
           </div>
         </form>
-      </section>` : `<div class="lgroup">
-        ${lrow({ cls: 'static', lead: lav(initials(co.name), false, true), t: esc(co.name), s: esc(co.domain || '—'), right: `<span class="amt">${fmtMoney(co.arr)}</span>` })}
-        ${[['Industry', co.industry], ['Workspace line', co.workspaceLine], ['Size', co.size], ['Location', co.location]]
-          .map(([label, val]) => `<div class="kv"><span>${esc(label)}</span><b>${esc(val || '—')}</b></div>`).join('')}
-      </div>`;
+      </section>` : head + (details.length ? '<section class="rec-card"><h3>Details</h3><dl class="rec-grid">' + details.map(([k, v]) => '<div class="rec-f"><dt>' + esc(k) + '</dt><dd>' + v + '</dd></div>').join('') + '</dl></section>' : '');
 
     const peopleRows = people.length
       ? lgroup(people.map((p) => tapRow(`data-open-contact="${esc(p.id)}"`, {
-        lead: lav(initials(p.name), p.needsAction), t: esc(p.name), s: esc(p.role || 'Contact'), right: `<span>${esc(p.stage)}</span>`
+        lead: lav(initials(p.name), p.needsAction), t: esc(p.name), s: esc(p.role || 'Contact'), right: crmStagePill(p.stage)
       })))
       : '<div class="lgroup"><div class="lrow"><span class="lb"><span class="ls">No contacts linked yet.</span></span></div></div>';
 
     return `
-      ${actions}
       ${info}
       <div class="sect-h">Contacts <span style="font-weight:500">${people.length}</span></div>
       ${peopleRows}
@@ -2292,6 +2303,9 @@ body { font-size: 15px; overflow: hidden; }
 
   // a value as the page shows it, with a coloured pill for a choice and the title of a linked row when it is at hand
   const BV_COLORS = { gray: '#8a94a6', blue: '#2563eb', green: '#16a34a', amber: '#d97706', red: '#dc2626', purple: '#7c3aed', pink: '#db2777', teal: '#0d9488', orange: '#ea580c', yellow: '#ca8a04' };
+  // a contact's stage as a coloured pill, with the colours of the base's pipeline board
+  const CRM_STAGE_COLOR = { Lead: 'gray', Qualified: 'blue', Proposal: 'amber', Customer: 'green' };
+  const crmStagePill = (stage) => (stage ? '<span class="bv-pill" style="--pc:' + (BV_COLORS[CRM_STAGE_COLOR[stage]] || BV_COLORS.gray) + '">' + esc(stage) + '</span>' : '');
   function bvPill(f, key) {
     const op = (f.options || []).find((x) => x.key === key);
     const c = BV_COLORS[op && op.color] || BV_COLORS.gray;
