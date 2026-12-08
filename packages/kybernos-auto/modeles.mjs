@@ -40,7 +40,7 @@ export const scopeEnVigueur = (stocke, liste) => {
 }
 
 /**
- * The ordered `route/id` list of a scope. `custom` is the typed list as it is. `all` and `free` read the models the host knows:
+ * The ordered `route/id` list of a scope. `custom` is the typed list, less the routes the host does not know (all the connected models when none is left). `all` and `free` read the models the host knows:
  * connected ones, no embedding or moderation model, the Kybernos Cloud first, then the cheap ones before the costly ones, a model
  * on this machine after the remote ones (a small local model is the last resort, not the first pick), then by name.
  * With nothing known (no service, nothing configured) the answer is an empty list, never a made-up one.
@@ -50,7 +50,16 @@ export const scopeEnVigueur = (stocke, liste) => {
  * @returns {string[]}
  */
 export const etendre = (scope, liste, modeles) => {
-  if (scope === 'custom') return Array.isArray(liste) ? liste : []
+  if (scope === 'custom') {
+    const tape = Array.isArray(liste) ? liste : []
+    // A typed route the host no longer knows (a provider removed since, a subscription not connected) is left out: switching to it fails the turn
+    // (« no adapter registered for provider »). When the host's models are not known the list stays as typed; when none of it is left, Auto
+    // works among the connected models rather than not at all.
+    if (!Array.isArray(modeles)) return tape
+    const connus = new Set(modeles.filter((x) => x !== null && typeof x === 'object' && x.connecte !== false && typeof x.route === 'string' && typeof x.id === 'string').map(cleDe))
+    const restent = tape.filter((c) => connus.has(c))
+    return restent.length > 0 ? restent : etendre('all', [], modeles)
+  }
   if (!Array.isArray(modeles)) return []
   const bons = modeles
     .filter((x) => x !== null && typeof x === 'object' && typeof x.route === 'string' && x.route !== '' && typeof x.id === 'string' && x.id !== '')

@@ -192,12 +192,13 @@ window.__ModuleLoader__.load({
       refs.sw.setAttribute('aria-checked', String(on))
       refs.sw.disabled = etatPanneau.auto !== true
       refs.sw.className = 'kaa-switch-btn' + (on ? ' on' : '')
-      appliquerChipAuto(on && !(etatPanneau.decision && etatPanneau.decision.routed === true))
+      appliquerChipAuto(on)
       const menu = menuOuvert()
       if (menu !== null) decaler(menu)
     }
 
-    // « Auto » on the native chip while Kaby has not picked yet (a new chat on the default model): the original text is kept
+    // « Auto » on the native chip for as long as Auto Mode is on in this chat, also after Kaby picked a model (owner, 2026-12-08: the chip showed
+    // the picked model as if it were a choice; what Kaby picked is said in the menu's Auto Mode line). The original text is kept
     // in a dataset and given back. A React re-render can bring back the model's name, so the tick re-applies it.
     const appliquerChipAuto = (on) => {
       const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label')
@@ -239,7 +240,7 @@ window.__ModuleLoader__.load({
 
     const tictacComposer = () => {
       try {
-        if (etatPanneau !== null) appliquerChipAuto(autoIci(etatPanneau) && !(etatPanneau.decision && etatPanneau.decision.routed === true))
+        if (etatPanneau !== null) appliquerChipAuto(autoIci(etatPanneau))
         const menu = menuOuvert()
         if (menu === null) { if (panneau !== null) retirerPanneau(); return }
         // De-duplication: several instances of the client (hot reloads) may each attach their panel; only ours is kept.
@@ -1201,7 +1202,7 @@ window.__ModuleLoader__.load({
               if (j && j.sessionId) sid = String(j.sessionId)
             } catch (e2) { /* localStorage absent */ }
             lireRoutageSession(sid)
-              .then((st) => { if (st && st.ok === true) appliquerChipAuto(autoIci(st) && !(st.decision && st.decision.routed === true)) })
+              .then((st) => { if (st && st.ok === true) appliquerChipAuto(autoIci(st)) })
               .catch(() => { /* hors ligne : réessai au prochain tick */ })
           }
           effet(() => {

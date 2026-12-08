@@ -214,9 +214,9 @@ export function creerUnivers ({ modeles, horloge = () => Date.now(), ttlMs = 150
   return { lire, cache: () => (derniere === null ? null : derniere.liste), oublier: () => { derniere = null } }
 }
 /** The list Auto routes among right now: the typed one, or the connected (free) models. */
-export const listeEffective = async (reg, univers) => etendre(reg.scope, reg.whitelist, reg.scope === 'custom' ? null : await univers.lire())
+export const listeEffective = async (reg, univers) => etendre(reg.scope, reg.whitelist, await univers.lire())
 /** The same from what was last read, for the callers that cannot wait (the chat failover). */
-export const listeEffectiveCache = (reg, univers) => etendre(reg.scope, reg.whitelist, reg.scope === 'custom' ? null : univers.cache())
+export const listeEffectiveCache = (reg, univers) => etendre(reg.scope, reg.whitelist, univers.cache())
 /** The models the host's services can name, for the host to build with `modelesConnus` at call time. */
 const modelesDeLHote = (ctx) => async () => {
   const service = (nom) => {

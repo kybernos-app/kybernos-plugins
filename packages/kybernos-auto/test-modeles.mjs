@@ -34,7 +34,14 @@ ok('cheap models come before costly ones (opus after the flash and the chat mode
 ok('the order is stable: the same input, the same list', JSON.stringify(etendre('all', [], MODELES.slice().reverse())) === JSON.stringify(tous))
 const libres = etendre('free', ['x/typed'], MODELES)
 ok('« free models »: the Free LLMs route, the « :free » id and the local model, nothing else', libres.slice().sort().join() === ['ollama-local/qwen3.5:4b', 'openrouter/cohere/north-mini-code:free', 'opencode-free/big-pickle'].sort().join(), libres)
-ok('« my list »: exactly what was typed, the models are not looked at', etendre('custom', ['a/b', 'c/d'], MODELES).join() === 'a/b,c/d' && etendre('custom', ['a/b'], null).join() === 'a/b')
+ok('« my list »: what was typed, as typed when the host models are not known', etendre('custom', ['a/b', 'c/d'], null).join() === 'a/b,c/d')
+{
+  const known = MODELES.filter((x) => x.connecte !== false).map((x) => x.cle || x.route + '/' + x.id)
+  const kept = etendre('custom', ['gone/deepseek-v4.1-flash', known[0]], MODELES)
+  ok('« my list »: a typed route the host does not know is left out (switching to it fails the turn)', kept.join() === known[0], kept.join())
+  const none = etendre('custom', ['gone/a', 'gone/b'], MODELES)
+  ok('« my list »: nothing of it known → the connected models, never no model at all', none.join() === etendre('all', [], MODELES).join() && none.length > 0)
+}
 ok('nothing known (no service): an empty list, never a made-up one', etendre('all', ['a/b'], null).length === 0 && etendre('free', [], undefined).length === 0 && etendre('all', [], []).length === 0)
 ok('junk in the models is skipped, a duplicate is listed once', etendre('all', [], [null, 7, { route: '', id: 'x' }, { route: 'r' }, m('r', 'a'), m('r', 'a')]).join() === 'r/a')
 
