@@ -9,7 +9,7 @@ import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lecture
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
 import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
-import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
+import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 
 let failed = 0
@@ -83,7 +83,7 @@ console.log('the pick')
 console.log('scores by field')
 {
   const snap = {
-    aa: { 'claude sonnet 5 5': { name: 'Claude Sonnet 5.5', suffix: 'Default', intelligenceIndex: 70, evals: { 'harvey-lab-aa': 0.8, 'terminalbench-4-x': 0.5, 'livecodebench': 0.7 } } },
+    aa: { 'claude sonnet 5 5': { name: 'Claude Sonnet 5.5', suffix: 'Default', price1mInputTokens: 3, price1mOutputTokens: 15, cacheHitPrice: 0.3, intelligenceIndex: 70, evals: { 'harvey-lab-aa': 0.8, 'terminalbench-4-x': 0.5, 'livecodebench': 0.7 } } },
     benchlm: {},
     image: { 'muse image 1 0': { name: 'Muse Image 1.0', elo: 1200 }, 'other': { name: 'Other', elo: 1100 } }
   }
@@ -96,6 +96,11 @@ console.log('scores by field')
   const sonnet = cat.find((m) => m.cle === 'kybernos/claude-sonnet-5.5')
   check('a Kybernos Cloud price is blended (3 input + 1 output) / 4', sonnet !== undefined && sonnet.prix === 6, sonnet && sonnet.prix)
   check('a local model costs nothing', cat.find((m) => m.cle === 'ollama-local/qwen3').prix === 0)
+  check('the full price: Kybernos Cloud input and output, its cache at the share Artificial Analysis gives (estimated)', sonnet.tarif.in === 3 && sonnet.tarif.out === 15 && sonnet.tarif.cache === 0.3 && sonnet.tarif.cacheEstime === true && sonnet.tarif.source === 'kybernos', sonnet.tarif)
+  const cat3 = catalogue({ cles: ['kybernos/claude-sonnet-5.5'], connus: [], snap, nuage: { models: { prices: { 'claude-sonnet-5.5': ['3', '15', '0.25'] } } } })
+  check('a cache price the server sends is taken as is', cat3[0].tarif.cache === 0.25 && cat3[0].tarif.cacheEstime === false)
+  const cat4 = catalogue({ cles: ['other/claude-sonnet-5.5'], connus: [], snap, nuage: null })
+  check('off Kybernos Cloud, the full price of Artificial Analysis', cat4[0].tarif.source === 'aa' && cat4[0].tarif.in === 3 && cat4[0].tarif.cache === 0.3)
   check('the creation models of Kybernos Cloud join the pool', cat.some((m) => m.media === 'image' && m.prix === 0.04))
   const dec = decideursNuage([{ ...M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 }), nom: 'Claude Haiku 5.5' }, M('kybernos/claude-fable-5.2', 15, { generic: 95 }), M('kybernos/qwen-coder-flash', 0.2, { generic: 60 }), M('other/gemini-flash', 0.1, { generic: 80 })])
   const dec2 = decideursNuage([M('kybernos/deepseek-flash', 0.1, { generic: 90 }), M('kybernos/claude-haiku-4.5', 0.8, { generic: 60 }), M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 })])
@@ -498,6 +503,18 @@ console.log('A route the engine cannot reach is never switched to (Miled, 2026-1
   a.model.select = (s) => { seen.push(s); a.sel = { ...s } }
   await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Bonjour, ça va ?')], modelSelection: DEFAULT }, async () => 'next')
   check('the unreachable pick is skipped for the next model of the chain', chain0.length > 1 && w.decisions.nr1.pick === chain0[1] && seen.every((x) => x.provider + '/' + x.model !== dead) && w.decisions.nr1.chain.indexOf(dead) === -1, [dead, w.decisions.nr1.pick, chain0])
+}
+
+console.log('The size of a question, measured on this computer (Miled, 2026-12-08)')
+{
+  const dir = mkdtempSync(join(tmpdir(), 'kb-req-'))
+  const f = join(dir, 'routing-requests.json')
+  check('no request yet: a typical first message (60k sent, 300 received)', JSON.stringify(vueRequete({})) === JSON.stringify({ input: 60000, cached: 0, output: 300, n: 0 }))
+  for (let i = 0; i < 45; i++) noterRequete(f, 1000 * (i + 1), 500 * i, 10 * i)
+  noterRequete(f, 0, 0, 0)
+  const v = vueRequete(JSON.parse(readFileSync(f, 'utf8')))
+  check('the median of the last 40 requests, an empty one ignored', v.n === 40 && v.input === 26000 && v.cached === 12500 && v.output === 250, v)
+  rmSync(dir, { recursive: true, force: true })
 }
 
 console.log('The routing triangle: Better, Cheaper, Faster (Miled, 2026-12-08)')

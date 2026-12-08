@@ -764,6 +764,7 @@ window.__ModuleLoader__.load({
     const triTxt = (t) => {
       const [b, c, f] = t
       if (Math.max(b, c, f) - Math.min(b, c, f) <= 20) return kt('Équilibré entre qualité, prix et vitesse.', 'Balanced between quality, price and speed.')
+      if (Math.abs(b - c) <= 20 && f < Math.min(b, c)) return kt('Entre qualité et prix, sans regarder la vitesse.', 'Between quality and price, speed left aside.')
       if (f >= b && f >= c) return kt('Surtout rapide : parmi les modèles assez bons, le plus rapide.', 'Mostly fast: among the good enough models, the fastest.')
       if (b >= c) return kt('Surtout la qualité : seuls les meilleurs scores passent.', 'Mostly quality: only the top scores qualify.')
       return kt('Surtout le prix : assez bon pour la demande, puis le moins cher.', 'Mostly price: good enough for the request, then the cheapest.')
@@ -932,7 +933,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kar-h' }, h('span', null, '3'), kt('Kaby choisit', 'Kaby picks')),
           choisi !== null && choisi !== undefined
             ? h('div', { className: 'kar-pick', 'data-kb': 'routing-pick' }, pastille(choisi, 40), h('b', null, choisi.nom), h('small', null, choisi.fournisseur),
-              h('div', { className: 'kar-pick-c', 'data-kb': 'routing-pick-cost' }, kt('Cette question ≈ ', 'This question ≈ ') + coutTxt(choisi, info.requete)),
+              h('div', { className: 'kar-pick-c', 'data-kb': 'routing-pick-cost' }, kt('Cette question : ', 'This question: ') + coutTxt(choisi, info.requete)),
               choisi.tarif ? h('small', { className: 'kar-pick-t' }, tarifTxt(choisi)) : null,
               w !== null && w.ready ? h('div', { className: 'kar-pick-c', 'data-kb': 'routing-worker' }, 'Worker : ' + w.label + kt(' · 0 $ en plus · ton abonnement', ' · $0 extra · your plan')) : null)
             : h('div', { className: 'kar-pick no' }, '—'),
