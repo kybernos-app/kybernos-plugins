@@ -123,7 +123,7 @@ console.log('the « ? How it works » buttons')
     if (/pageHead\(\{/.test(src.replace(/const pageHead = .*/, '')) && !/const pageHead = \(props\) => \{ try \{ if \(window\.__KB_HELP__ && window\.__KB_HELP__\.Title\) return h\(window\.__KB_HELP__\.Title, props\) \} catch/.test(src)) wrong.push(d + ': pageHead without its guard')
   }
   check('a page asks for the help of its own bundle, and always behind a guard', wrong.length === 0, wrong)
-  check('the pages that carry the button', ['kybernos-theme', 'kybernos-models', 'kybernos-slash', 'kybernos-workers', 'kybernos-maintenance', 'kybernos-modeles-locaux', 'kybernos-memory', 'kybernos-skills', 'kybernos-sessions', 'kybernos-hub', 'kybernos-mobile'].every((d) => placed.includes(d + '→' + d)), placed)
+  check('the pages that carry the button', ['kybernos-theme', 'kybernos-models', 'kybernos-slash', 'kybernos-workers', 'kybernos-maintenance', 'kybernos-memory', 'kybernos-skills', 'kybernos-sessions', 'kybernos-hub', 'kybernos-mobile'].every((d) => placed.includes(d + '→' + d)), placed)
   const hub = readFileSync(join(REPO, 'packages', 'kybernos-hub', 'client.js'), 'utf8')
   check('the Suite publishes it (version 1) and shows the same help on a module’s page', /aide = construireAide\(React\); window\.__KB_HELP__ = aide/.test(hub) && /return \{ version: 1, actions: true, Help, Intro, Title \}/.test(hub) && /'data-kb': 'suite-aide'/.test(hub))
   check('the host reads the shipped help of a module by its id', /aides\.get\(m\.id\)/.test(readFileSync(join(REPO, 'packages', 'kybernos-hub', 'suite-host.mjs'), 'utf8')))

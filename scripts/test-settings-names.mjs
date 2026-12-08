@@ -7,7 +7,7 @@
 // Born from the audit of 2026-10-16: the nav said « Ollama local models », « Skills », « Commands » and « Memory & Lessons » while the
 // pages said « Local models », « Skills — catalogue », « Commands & actions » and « Memory & Lessons learned », and the Suite had a
 // fifth spelling (« Slash commands », « About & Maintenance », « Web search »). Sentence case everywhere (UX audit 2): the pages of
-// ours follow the menu's own house style, so « AI provider and models » and « Ollama local models » read like « Agent presets ».
+// ours follow the menu's own house style, so « AI Providers and Models » and « Ollama local models » read like « Agent presets ».
 import { readFileSync, readdirSync, existsSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -26,7 +26,7 @@ const read = (...p) => readFileSync(join(REPO, ...p), 'utf8')
 const NAV = {
   general: 'General', models: 'Models', 'kybernos-theme': 'Theme', 'kybernos-language': 'Language', 'kybernos-memory': 'Memory & Lessons',
   'kybernos-maintenance': 'About', 'kybernos-servers': 'Servers', 'kybernos-auto-page': 'Auto Routing', 'kybernos-websearch-page': 'Web Search',
-  plugins: 'Built-in plugins', 'kybernos-atlas': 'Atlas', 'kybernos-models': 'AI provider and models', 'agent-presets': 'Agent presets', voice: 'Voice',
+  plugins: 'Built-in plugins', 'kybernos-atlas': 'Atlas', 'kybernos-models': 'AI Providers and Models', 'agent-presets': 'Agent presets', voice: 'Voice',
   'kybernos-slash': 'Commands', 'kybernos-suite': 'Kybernos Suite', 'kybernos-tools': 'Tools',
   'kybernos-workers': 'Workers', 'kybernos-call': 'Audio & Video Calls', 'kybernos-kaby-customisation': 'Kaby', 'kybernos-usage': 'Usage', 'kybernos-pulse': 'Widget', 'kybernos-log': 'Activity log', 'kybernos-automations': 'Automations', 'kybernos-skills': 'Skills', 'kybernos-skills-learned': 'Learned skills',
   'kybernos-composio': 'Connectors', 'kybernos-door': 'Kaby MCP', 'kybernos-vault': 'Vault', 'kybernos-mobile': 'Remote control', 'kybernos-kyber': 'Kybernos Connect',
@@ -62,7 +62,7 @@ const slNav = /label: kbslLabel\('([^']+)', '([^']+)'\)/.exec(slash)
 check('Commands: the title of its page is the nav entry, in both languages (not « Commands & actions »)', slTitle !== null && slNav !== null && slTitle[1] === slNav[1] && slTitle[2] === slNav[2] && slTitle[2] === NAV['kybernos-slash'], [slTitle && slTitle[0], slNav && slNav[0]])
 
 const ollama = read('packages', 'kybernos-modeles-locaux', 'client.js')
-check('Ollama local models: no page of its own since 2026-12-08 (the Local filter of AI provider and models), so no title to match', !/settings\.section/.test(ollama) && !/'kml\.page\.titre'/.test(ollama))
+check('Ollama local models: no page of its own since 2026-12-08 (the Local filter of AI Providers and Models), so no title to match', !/settings\.section/.test(ollama) && !/'kml\.page\.titre'/.test(ollama))
 
 console.log('the card of the module in the Suite is the nav entry too')
 // One module, one page: the card is named like the page. A module whose card names something else than one page keeps its own name:

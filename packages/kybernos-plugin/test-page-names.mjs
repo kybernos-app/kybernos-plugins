@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// One name for the models page everywhere a message sends people to it (A2-06): the label of its Settings entry — « AI provider and models »
-// (« Fournisseur IA et modèles » in French). The first-run wizard said « Settings → Models » in four places and « → AI provider and models » in a fifth.
+// One name for the models page everywhere a message sends people to it (A2-06): the label of its Settings entry — « AI Providers and Models »
+// (« Fournisseur IA et modèles » in French). The first-run wizard said « Settings → Models » in four places and « → AI Providers and Models » in a fifth.
 //
 //   node packages/kybernos-plugin/test-page-names.mjs
 import assert from 'node:assert/strict'

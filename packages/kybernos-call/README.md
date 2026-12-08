@@ -70,7 +70,7 @@ once if it stops working.
 ## First call
 
 1. Click the phone in the chat header (open « Show chat tools » first if the header is folded; the arrow beside it is for the video call and the call settings). On a machine with nothing set up the panel says so and opens Settings › Audio & Video Calls: the Overview lists what is missing, each with a "Set up" button.
-   By hand, every key is in Settings › AI provider and models › **Your keys** (since 2026-12-07; this bundle draws that tab through
+   By hand, every key is in Settings › AI Providers and Models › **Your keys** (since 2026-12-07; this bundle draws that tab through
    `window.__KB_CALL_KEYS__`): the LiveKit address, key and secret (a free LiveKit Cloud project is enough), the Groq key (listening), the
    ElevenLabs and LiveAvatar keys. Each has a **Test** button. A block of a setup only says whether its key is there, with « Add it in Your keys › ». Keys are written to `kybernos/livekit.env` (private file) and are
    never shown again.
@@ -241,7 +241,7 @@ button is clicked.
 - **An agent's photo face can be made and deleted at Anam (2026-12-07), not used by a call.** On an agent's Face page (kybernos-plugin draws
   `window.__KB_CALL_PHOTO_FACE__`), the person ticks a consent box, then « Create the face » sends the portrait once through
   `POST /kybernos-call/photo-face` (`createPhotoAvatar`); « Delete this face » deletes it at Anam for good (`deletePhotoAvatar`, hard). The
-  Anam key lives with the call keys (`ANAM_API_KEY` in `KEY_SPECS`) and shows in Settings › AI provider and models › Your keys only
+  Anam key lives with the call keys (`ANAM_API_KEY` in `KEY_SPECS`) and shows in Settings › AI Providers and Models › Your keys only
   (`KEY_SERVICES` of `providers.mjs`, not a call block); without it the panel says where to add it and sends nothing. Only the face's id is
   kept (`kybernos/kybernos-call/faces.json`, 0600). Tested with a fake Anam only (`test-photo-face`, `test-client-photo-face`): a real
   creation at Anam has never run.

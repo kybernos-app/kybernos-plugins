@@ -489,7 +489,7 @@
   ' pièces': ' pieces',
   'Reste ': 'Remaining ',
   'Tes modèles': 'Your models',
-  'Le texte de la réponse est envoyé au fournisseur du modèle que tu choisis, avec la clé déjà configurée dans Fournisseur IA et modèles.': 'The reply text is sent to the provider of the model you choose, with the key already set up in AI provider and models.',
+  'Le texte de la réponse est envoyé au fournisseur du modèle que tu choisis, avec la clé déjà configurée dans Fournisseur IA et modèles.': 'The reply text is sent to the provider of the model you choose, with the key already set up in AI Providers and Models.',
   'hors tarif': 'unpriced',
   'date inconnue': 'unknown date',
   'sonde OK': 'probe OK',

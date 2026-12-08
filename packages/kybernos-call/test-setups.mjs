@@ -239,7 +239,7 @@ console.log('kybernos-call setups: the Calls page')
   assert.equal(find(linePicker, (p, n) => n.props.provider !== undefined && n.props.provider.id === 'elevenlabs'), null, 'and only there')
   ok('nothing of the old « Shared settings » is lost: sounds, limits and the face wait at the bottom of a setup, cloned voices in the Speak block')
 
-  // Every key in one place (2026-12-07): Settings › AI provider and models › Your keys. A block says whether its key is there and links to it.
+  // Every key in one place (2026-12-07): Settings › AI Providers and Models › Your keys. A block says whether its key is there and links to it.
   const prov = (id) => data.providers.find((p) => p.id === id)
   const groqBlock = t.ProviderForm({ provider: prov('groq'), calls, compact: true })
   assert.equal(find(groqBlock, (p) => p['data-field'] === 'GROQ_API_KEY'), null, 'no key field in a block')

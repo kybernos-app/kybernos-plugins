@@ -101,7 +101,7 @@ export const KEY_SPECS = Object.freeze({
   LIVEAVATAR_AVATAR_ID: { re: /^[A-Za-z0-9._-]{1,128}$/, what: 'letters, digits, dots, dashes' },
   LIVEAVATAR_SANDBOX: { re: /^[01]$/, what: '0 or 1' },
   ELEVENLABS_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' },
-  // The photo face (anam-avatar.mjs): kept with the other call keys so it shows in Settings › AI provider and models › Your keys.
+  // The photo face (anam-avatar.mjs): kept with the other call keys so it shows in Settings › AI Providers and Models › Your keys.
   ANAM_API_KEY: { re: /^\S{8,300}$/, what: 'no spaces' }
 })
 

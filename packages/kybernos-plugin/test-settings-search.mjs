@@ -54,7 +54,7 @@ console.log('what people type')
   check('« police » also offers the Theme page, but only after the settings', pagesOf(police).join() === 'theme' && police[police.length - 1].kind === 'page', police.map((x) => x.kind))
   check('« font size » finds the same setting; the words of the label come first', labels(run('font size'))[0] === 'general/Font size')
   const key = run('clé api')
-  check('« clé api » (French, with the accent) finds every place an API key goes', ['connectors/Composio key', 'ai provider and models/Add provider', 'web search/Default engine'].every((l) => labels(key).indexOf(l) >= 0), labels(key))
+  check('« clé api » (French, with the accent) finds every place an API key goes', ['connectors/Composio key', 'ai providers and models/Add provider', 'web search/Default engine'].every((l) => labels(key).indexOf(l) >= 0), labels(key))
   check('« API KEY » in capitals finds the same rows as « api key »', labels(run('API KEY')).join() === labels(run('api key')).join())
   check('« mémoire » finds the memory page\'s rows and the settings that talk about memory', labels(run('mémoire')).indexOf('memory & lessons/Memories') >= 0)
   check('« mode sombre » finds the mode', labels(run('mode sombre'))[0] === 'theme/Appearance')
@@ -186,7 +186,7 @@ console.log('other languages: served from the translation pack, English when it 
 console.log('the words an English reader types for a page that is not called that')
 // The related words of the pages were French and Spanish only, so « cost » found nothing on a Settings menu that has a Usage page (measured on the
 // real GUI: 34 of 98 everyday queries found nothing, among them cost, price, sound, export, reset, backup, restart, email, schedule).
-for (const [q, page] of [['cost', 'usage'], ['price', 'usage'], ['spending', 'usage'], ['sound', 'audio & video calls'], ['sound', 'voice'], ['speaker', 'voice'], ['camera', 'audio & video calls'], ['export', 'theme'], ['reset', 'theme'], ['backup', 'tools'], ['restart', 'kybernos suite'], ['restart', 'about'], ['email', 'connectors'], ['schedule', 'automations'], ['openrouter', 'ai provider and models'], ['translate', 'language'], ['memories', 'memory & lessons'], ['firewall', null]]) {
+for (const [q, page] of [['cost', 'usage'], ['price', 'usage'], ['spending', 'usage'], ['sound', 'audio & video calls'], ['sound', 'voice'], ['speaker', 'voice'], ['camera', 'audio & video calls'], ['export', 'theme'], ['reset', 'theme'], ['backup', 'tools'], ['restart', 'kybernos suite'], ['restart', 'about'], ['email', 'connectors'], ['schedule', 'automations'], ['openrouter', 'ai providers and models'], ['translate', 'language'], ['memories', 'memory & lessons'], ['firewall', null]]) {
   const found = pagesOf(run(q, Object.fromEntries([...PAGES, 'tools'].map((k) => [k, k]))))
   check('« ' + q + ' » ' + (page === null ? 'still finds no page (a word that is nowhere stays nowhere)' : 'leads to the ' + page + ' page'), page === null ? found.length === 0 : found.indexOf(page) >= 0, found)
 }

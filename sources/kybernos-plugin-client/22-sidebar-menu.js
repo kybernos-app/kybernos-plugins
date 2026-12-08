@@ -285,7 +285,7 @@
       { id: 'remote-control', title: 'remote control', group: 'connect' },
       { id: 'kaby-connect', title: 'kybernos connect', group: 'connect' },
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
-      { id: 'ai-models', title: 'ai provider and models', group: 'models' },
+      { id: 'ai-models', title: 'ai providers and models', group: 'models' },
       { id: 'auto-routing', title: 'auto routing', group: 'models' },
       { id: 'usage', title: 'usage', group: 'models' },
       { id: 'workers', title: 'workers', group: 'models' },

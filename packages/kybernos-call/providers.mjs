@@ -166,7 +166,7 @@ export const AGENT_MODES = Object.freeze([
 ])
 export const AGENT_MODE_IDS = Object.freeze(AGENT_MODES.map((m) => m.id))
 
-// Keys that belong to no block of a call yet: listed only in Settings › AI provider and models › Your keys, never in a slot.
+// Keys that belong to no block of a call yet: listed only in Settings › AI Providers and Models › Your keys, never in a slot.
 // Anam: the photo face an agent's page makes once from its portrait (anam-avatar.mjs, the route /kybernos-call/photo-face). The call
 // worker does not draw an Anam face yet, so Anam is not a face provider of a call (see the rule at the top of this file).
 // `price` is Anam's own, read on its page on 2026-10-22; the price of making a face is not published.

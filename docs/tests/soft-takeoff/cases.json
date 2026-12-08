@@ -561,7 +561,7 @@
       "wave": "W2",
       "prio": "P1",
       "area": "own key",
-      "title": "The AI provider and models page: a short first view, the providers with no key folded under one line, the sheet of a model",
+      "title": "The AI Providers and Models page: a short first view, the providers with no key folded under one line, the sheet of a model",
       "runner": "script",
       "cmd": "source scripts/sandbox/env.sh && node scripts/check-models-live.mjs",
       "env": "sandbox",

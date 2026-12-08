@@ -45,7 +45,7 @@ const PLACES = {
   'web search': ['recherche web'],
   'built-in plugins': ['plugins intégrés', 'plugins integrados'],
   atlas: [],
-  'ai provider and models': ['fournisseur ia et modèles'],
+  'ai providers and models': ['fournisseur ia et modèles'],
   'agent presets': ['préréglages d’agent', 'preajustes de agente'],
   voice: ['voix', 'voz'],
   skills: ['compétences'],
@@ -68,7 +68,7 @@ const PLACES = {
 }
 // A page that lives INSIDE another one under the same name as a page of the menu (a tab or a row, not a second entry): the Voice
 // tab of Calls, the Language row of General (it opens the Language page), the Models list of the AI provider page.
-const NESTED_OK = new Set(['audio & video calls>voice', 'general>language', 'general>langue', 'ai provider and models>models', 'fournisseur ia et modèles>models'])
+const NESTED_OK = new Set(['audio & video calls>voice', 'general>language', 'general>langue', 'ai providers and models>models', 'fournisseur ia et modèles>models'])
 // The sidebar rows (a flat list; « Kybernos » is the wordmark on top, not a menu).
 const SIDEBAR_ROWS = ['kaby', 'dashboards', 'tableaux de bord', 'ai agent teams', 'équipes d’agents ia', 'workspaces', 'creations', 'automations', 'automatisations', 'skills', 'compétences', 'connectors', 'connecteurs']
 // Pointers that are NOT ours, by the snippet that follows the arrow: the Composio dashboard's own menu.

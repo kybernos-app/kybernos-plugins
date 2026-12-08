@@ -1,4 +1,4 @@
-// « Free with your own key » (Free models tab of Settings › AI provider and models), checked on a running GUI: the eight provider
+// « Free with your own key » (Free models tab of Settings › AI Providers and Models), checked on a running GUI: the eight provider
 // cards are drawn with their quota, note and key link; Connect stays off with no key; a key the provider refuses (Groq answers 401)
 // is said as a key problem and writes nothing. With --write, a junk key on Kilo Gateway (whose model list is public) goes the whole way:
 // route created with only its free models, key stored, then the proof call refused; the route is removed afterwards.
@@ -45,7 +45,7 @@ try {
   if (withoutCloud) await val(`(() => { delete window.__KB_FREE_LLMS__; return true })()`)
   const cloudOn = (await val(`!!window.__KB_FREE_LLMS__`)) === true
   check('Settings opens', (await openSettings(page)) === true)
-  check('AI provider and models opens', (await goToSettingsPage(page, 'AI provider and models', { marker: `!!document.querySelector('[data-kbm="tabs"]')` })) === true)
+  check('AI Providers and Models opens', (await goToSettingsPage(page, 'AI Providers and Models', { marker: `!!document.querySelector('[data-kbm="tabs"]')` })) === true)
   await val(`document.querySelector('[data-kbm="tier-free"]').click(); true`)
   await sleep(1500)
   const cards = await val(`Array.from(document.querySelectorAll('[data-kbm="fk-card"]')).map((c) => ({ id: c.getAttribute('data-prov'), quota: (c.querySelector('[data-kbm="fk-quota"]') || {}).innerText || '', note: (c.querySelector('[data-kbm="fk-note"]') || {}).innerText || '', link: (c.querySelector('[data-kbm="fk-make"]') || {}).href || '', go: (c.querySelector('[data-kbm="fk-go"]') || {}).disabled }))`)

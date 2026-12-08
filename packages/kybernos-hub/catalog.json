@@ -331,7 +331,7 @@
               },
               {
                 "fr": "Chaque ligne est un fournisseur ; un modèle sans clé ou hors ligne est marqué, et se corrige dans Fournisseur IA et modèles.",
-                "en": "Each row is a provider; a model without a key or offline is marked, and is fixed in AI provider and models."
+                "en": "Each row is a provider; a model without a key or offline is marked, and is fixed in AI Providers and Models."
               },
               {
                 "fr": "Le menu du chat change le modèle d’une seule tâche, sans toucher au défaut.",
@@ -645,7 +645,7 @@
     {
       "id": "kybernos-models",
       "nom": "@local/kybernos-models",
-      "titre": "AI provider and models",
+      "titre": "AI Providers and Models",
       "glyphe": "cpu",
       "famille": "models",
       "palier": "core",
@@ -682,7 +682,7 @@
         ],
         "where": {
           "fr": "Réglages › Fournisseur IA et modèles",
-          "en": "Settings › AI provider and models",
+          "en": "Settings › AI Providers and Models",
           "page": true
         },
         "good": {
@@ -1245,7 +1245,7 @@
         ],
         "where": {
           "fr": "Réglages › Fournisseur IA et modèles › onglet Modèles gratuits",
-          "en": "Settings › AI provider and models › Free models tab",
+          "en": "Settings › AI Providers and Models › Free models tab",
           "page": false
         },
         "good": {
@@ -1367,7 +1367,7 @@
           },
           {
             "fr": "Une fois connecté, tes modèles Kybernos s'ajoutent d'eux-mêmes dans Réglages › Fournisseur IA et modèles, selon ta formule.",
-            "en": "Once connected, your Kybernos models add themselves in Settings › AI provider and models, according to your plan."
+            "en": "Once connected, your Kybernos models add themselves in Settings › AI Providers and Models, according to your plan."
           },
           {
             "fr": "Le bas de la barre latérale montre ton espace et ta formule ; clique-le pour « Compte », « Réglages » ou « Se déconnecter ».",
@@ -1845,9 +1845,9 @@
           }
         ],
         "where": {
-          "fr": "Réglages › Modèles locaux Ollama",
-          "en": "Settings › Ollama local models",
-          "page": true
+          "fr": "Réglages › Fournisseur IA et modèles › Fournisseurs › Local",
+          "en": "Settings › AI Providers and Models › Providers › Local",
+          "page": false
         },
         "good": {
           "fr": "Le modèle tourne sur ta machine et rien n’est téléchargé sans ton clic. S’il manque dans le sélecteur de modèles après « Brancher sur Kybernos », relance Kybernos.",

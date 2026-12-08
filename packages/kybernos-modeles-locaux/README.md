@@ -1,6 +1,6 @@
 # `@local/kybernos-modeles-locaux` — Ollama local models
 
-Settings › **Ollama local models**: measure the machine, recommend the models that fit its memory, install one with Ollama
+Settings › AI Providers and Models › Providers › **Local** (its own Settings page until 2026-12-08): measure the machine, recommend the models that fit its memory, install one with Ollama
 and wire it into DSH so it can be used in the model picker. Nothing is downloaded without a click.
 
 ## The path, wired for real

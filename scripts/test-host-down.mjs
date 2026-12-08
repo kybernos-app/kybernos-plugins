@@ -18,7 +18,7 @@ const FR = 'L’assistant de cette page ne répond pas. Si l’appli vient d’�
 const PAGES = [
   ['kybernos-websearch', 'Web Search'],
   ['kybernos-auto', 'Auto routing'],
-  ['kybernos-models', 'AI provider and models'],
+  ['kybernos-models', 'AI Providers and Models'],
   ['kybernos-door', 'Kaby MCP'],
   ['kybernos-modeles-locaux', 'Ollama local models'],
 ]

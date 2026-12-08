@@ -335,7 +335,7 @@ window.__ModuleLoader__.load({
       const cloneNote = (c) => {
         const why = (c === null || c === undefined) ? kt('le service de clonage ne répond pas', 'the clone service did not answer')
           : c.code === 'upload-off' ? kt('l’envoi des enregistrements est désactivé (Réglages › Appels audio et vidéo)', 'sending recordings is off (Settings › Audio & Video Calls)')
-            : c.code === 'no-key' ? kt('aucune clé ElevenLabs (Réglages › Fournisseur IA et modèles › Tes clés)', 'no ElevenLabs key (Settings › AI provider and models › Your keys)')
+            : c.code === 'no-key' ? kt('aucune clé ElevenLabs (Réglages › Fournisseur IA et modèles › Tes clés)', 'no ElevenLabs key (Settings › AI Providers and Models › Your keys)')
               : c.code === 'no-sample' ? kt('l’enregistrement est introuvable sur cette machine', 'the recording is not on this machine')
                 : (typeof c.error === 'string' && c.error !== '' ? c.error : kt('le service de clonage a refusé', 'the clone service refused'))
         return kt(' · voix enregistrée non utilisée : ', ' · recorded voice not used: ') + why + kt(' — voix par défaut', ' — default voice')
@@ -1507,7 +1507,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             h('button', { type: 'button', className: 'kbcl-hbtn kbcl-hlive', 'data-act': 'hangup-header', title: kt('Raccrocher l’appel en cours', 'Hang up the call in progress'), 'aria-label': kt('Raccrocher', 'Hang up'), onClick: () => hangUp() }, [PHONE(15), h('span', { key: 't' }, kt('Raccrocher', 'Hang up'))]))
         }
         const noFace = headerStatus.provider === 'none'
-        const videoTip = noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Fournisseur IA et modèles › Tes clés)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › AI provider and models › Your keys)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
+        const videoTip = noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Fournisseur IA et modèles › Tes clés)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › AI Providers and Models › Your keys)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
         const setupTip = kt('Réglages des appels : micro, voix, visage, clés', 'Call settings: microphone, voice, face, keys')
         const openSetup = () => { openCallSettings({ tab: 'setups' }) }
         const choose = (fn) => () => { setMenuOpen(false); fn() }
@@ -1584,7 +1584,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           [kt('Kybernos.', 'Kybernos.'), kt('Les setups Kybernos sont gérés et facturés par Kybernos, sans clé à coller. Duplique-en un pour changer un bloc.', 'Kybernos setups are managed and billed by Kybernos, with no key to paste. Duplicate one to change a block.')],
           [kt('Agents.', 'Agents.'), kt('Un setup sert de défaut ; un agent (Kaby, le porte-parole, un rôle) peut être relié à un autre. La voix de l’agent reste la sienne.', 'One setup is the default; an agent (Kaby, the spokesperson, a role) can be linked to another one. The agent keeps its own voice.')],
           [kt('Santé.', 'Health.'), kt('Chaque bloc a sa pastille (verte, orange, rouge ; survole-la pour la raison). « Vérifier ce setup » teste le micro puis chaque bloc avec tes clés, après un changement ou quand un appel reste muet.', 'Each block has its dot (green, amber, red; hover it for the reason). “Check this setup” tests the microphone then each block with your keys, after a change or when a call is silent.')],
-          [kt('Où sont les réglages.', 'Where things are.'), kt('Toutes les clés sont dans Réglages › Fournisseur IA et modèles › Tes clés ; un bloc dit seulement si la sienne est là. Les modèles trouvés dans tes Modèles se choisissent dans le bloc d’un setup. Les voix clonées sont dans le bloc Voix. Les sons, la durée d’un appel et l’attente du visage sont en bas d’un setup (ils valent pour tous).', 'Every key is in Settings › AI provider and models › Your keys; a block only says whether its own is there. The models found in your Models are picked in a setup’s block. Cloned voices are in the Speak block. Sounds, call length and the wait for the face are at the bottom of a setup (they hold for all).')],
+          [kt('Où sont les réglages.', 'Where things are.'), kt('Toutes les clés sont dans Réglages › Fournisseur IA et modèles › Tes clés ; un bloc dit seulement si la sienne est là. Les modèles trouvés dans tes Modèles se choisissent dans le bloc d’un setup. Les voix clonées sont dans le bloc Voix. Les sons, la durée d’un appel et l’attente du visage sont en bas d’un setup (ils valent pour tous).', 'Every key is in Settings › AI Providers and Models › Your keys; a block only says whether its own is there. The models found in your Models are picked in a setup’s block. Cloned voices are in the Speak block. Sounds, call length and the wait for the face are at the bottom of a setup (they hold for all).')],
           [kt('Casque.', 'Headphones.'), kt('Un casque ou des écouteurs sont conseillés : sinon l’assistant entend sa propre voix et se coupe la parole.', 'Headphones are recommended: without them the assistant hears its own voice and interrupts itself.')]
         ],
       })
@@ -1650,10 +1650,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         return String(code)
       }
 
-      // The keys live in ONE place, Settings › AI provider and models › Your keys (2026-12-07): a block only says whether its key is there and
+      // The keys live in ONE place, Settings › AI Providers and Models › Your keys (2026-12-07): a block only says whether its key is there and
       // links to it. A key field is a secret, or the LiveKit address that goes with LiveKit's key and secret.
       const isKeyField = (f) => f.kind === 'secret' || f.name === 'LIVEKIT_URL'
-      /** Settings › AI provider and models on its « Your keys » tab (kybernos-models reads the wish when the page comes up, or hears it when it is up). */
+      /** Settings › AI Providers and Models on its « Your keys » tab (kybernos-models reads the wish when the page comes up, or hears it when it is up). */
       const openKeys = () => {
         try { window.sessionStorage.setItem('kybernos.models.tab', 'keys') } catch (e) { /* no storage: the event below */ }
         try { window.dispatchEvent(new CustomEvent('kybernos-models:tab', { detail: 'keys' })) } catch (e) { /* no window events */ }
@@ -1698,7 +1698,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             const cur = (p.config || {})[f.name] || ''
             const inList = list.some((m) => m.provider + ':' + m.id === cur)
             return h('div', { key: f.name, className: 'kbcl-f' }, [label, list.length === 0
-              ? h('div', { key: 'n', className: 'kbcl-notice', 'data-kb': 'kybernos-call-no-models' }, kt('Aucun modèle de ce genre dans tes fournisseurs. Ajoutes-en un dans Réglages › Fournisseur IA et modèles.', 'No model of this kind in your providers. Add one in Settings › AI provider and models.'))
+              ? h('div', { key: 'n', className: 'kbcl-notice', 'data-kb': 'kybernos-call-no-models' }, kt('Aucun modèle de ce genre dans tes fournisseurs. Ajoutes-en un dans Réglages › Fournisseur IA et modèles.', 'No model of this kind in your providers. Add one in Settings › AI Providers and Models.'))
               : h('select', { key: 's', id: 'kbcl-f-' + f.name, 'data-field': f.name, className: 'kbcl-in', value: inList ? cur : '', disabled: c.busy, onChange: (e) => c.save({ providers: { [p.id]: { [f.name]: e.target.value } } }) }, [h('option', { key: '', value: '' }, kt('Choisir un modèle…', 'Choose a model…'))].concat(list.map((m) => h('option', { key: m.provider + ':' + m.id, value: m.provider + ':' + m.id }, m.id + ' · ' + m.provider))))])
           }
           if (f.kind === 'switch') {
@@ -1749,7 +1749,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         ])
       }
 
-      // The Voice, Face and Phone line part of Settings › AI provider and models › Providers: every call service that has a key, its key fields only. kybernos-models draws it
+      // The Voice, Face and Phone line part of Settings › AI Providers and Models › Providers: every call service that has a key, its key fields only. kybernos-models draws it
       // (window.__KB_CALL_KEYS__), so a person finds all their keys where the model keys are.
       // Props: `slots`, the call slots to show (listen, speak, face, line: the use filter of that page), every slot when absent.
       const CallKeysPanel = (props) => {
@@ -1767,7 +1767,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 
       // ── An agent's photo face at Anam (2026-12-07): made once from its portrait, on its Face page (kybernos-plugin draws this panel there,
       // window.__KB_CALL_PHOTO_FACE__). The person ticks their consent before the portrait is sent; « Delete this face » deletes it at Anam.
-      // Without the Anam key (Settings › AI provider and models › Your keys) nothing can be done here and the panel says where to add it.
+      // Without the Anam key (Settings › AI Providers and Models › Your keys) nothing can be done here and the panel says where to add it.
       // Props: `agent`, `name`, `portrait` (the address of the picture to send). Calls do not use this face yet: the panel says so.
       const PHOTO_FACE_PROBLEM = {
         'no-key': ['Ajoute d’abord ta clé Anam dans Tes clés.', 'Add your Anam key in Your keys first.'],
@@ -1819,7 +1819,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           body = [
             h('div', { key: 'nk', className: 'kbcl-notice', 'data-kb': 'call-photo-face-no-key' }, face !== null
               ? kt('Ce visage existe chez Anam, mais la clé Anam n’est plus là : remets-la dans Tes clés pour pouvoir le supprimer.', 'This face exists at Anam, but the Anam key is gone: put it back in Your keys to be able to delete it.')
-              : kt('Pour faire ce visage, ajoute ta clé Anam dans Réglages › Fournisseur IA et modèles › Tes clés. Sans clé, rien n’est envoyé.', 'To make this face, add your Anam key in Settings › AI provider and models › Your keys. Without a key, nothing is sent.')),
+              : kt('Pour faire ce visage, ajoute ta clé Anam dans Réglages › Fournisseur IA et modèles › Tes clés. Sans clé, rien n’est envoyé.', 'To make this face, add your Anam key in Settings › AI Providers and Models › Your keys. Without a key, nothing is sent.')),
             h('button', { key: 'go', type: 'button', className: 'kbcl-btn', 'data-act': 'photo-face-open-keys', onClick: openKeys }, kt('Ajouter dans Tes clés ›', 'Add it in Your keys ›'))
           ]
         } else if (face !== null) {
@@ -2471,7 +2471,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               window.__KB_CALL_PHOTO_FACE__ = faceSeam
               try { window.dispatchEvent(new Event('kybernos-call:keys-ready')) } catch (e) { /* no window events */ }
               return () => { try { if (window.__KB_CALL_KEYS__ === keysSeam) delete window.__KB_CALL_KEYS__; if (window.__KB_CALL_PHOTO_FACE__ === faceSeam) delete window.__KB_CALL_PHOTO_FACE__ } catch (e) { /* window gone */ } }
-            }, 'kybernos-call: the « Your keys » panel for Settings › AI provider and models')
+            }, 'kybernos-call: the « Your keys » panel for Settings › AI Providers and Models')
             ctx.effect(() => {
               window.__KB_CALL__ = seam
               return () => { try { if (window.__KB_CALL__ === seam) delete window.__KB_CALL__ } catch (e) { /* window gone */ } }

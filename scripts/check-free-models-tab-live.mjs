@@ -1,4 +1,4 @@
-// Free LLMs is the « Free models » tab of Settings › AI provider and models (owner decision 2026-12-07), checked on a running GUI:
+// Free LLMs is the « Free models » tab of Settings › AI Providers and Models (owner decision 2026-12-07), checked on a running GUI:
 // the tab is there while the bundle is on, it draws the Free LLMs panel, the menu has no « Free LLMs » page any more, and the Suite's
 // Settings button of Free LLMs lands on that tab. Read-only (nothing is clicked that writes). Run it on the development install or a
 // sandbox where kybernos-free-llms is on, never on :3080:
@@ -31,8 +31,8 @@ try {
   check('Settings opens', opened === true)
   const cells = await val(`Array.from(document.querySelectorAll('[class*="navCell"]')).map((e) => e.innerText.trim())`)
   check('the menu has no « Free LLMs » page any more', Array.isArray(cells) && !cells.some((t) => /free llms|modèles gratuits disponibles/i.test(t)), cells)
-  const models = await goToSettingsPage(page, 'AI provider and models', { marker: `!!document.querySelector('[data-kbm="tabs"]')` })
-  check('AI provider and models opens with its tabs', models === true)
+  const models = await goToSettingsPage(page, 'AI Providers and Models', { marker: `!!document.querySelector('[data-kbm="tabs"]')` })
+  check('AI Providers and Models opens with its tabs', models === true)
   await sleep(1000)
   const tabs = await val(`Array.from(document.querySelectorAll('[data-kbm="tabs"] [role="tab"]')).map((b) => b.getAttribute('data-kbm'))`)
   check('two big tabs, Providers and Models (2026-12-08)', JSON.stringify(tabs) === JSON.stringify(['tab-providers', 'tab-models']), tabs)

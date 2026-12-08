@@ -362,7 +362,7 @@ eq('the verdict follows the last value even while the catalog reloads (no flicke
   eq('a failed turn that wants a key keeps its own card: the empty one is only for when there is no such failure', /need === null/.test(card) && /kbObNoModel\(/.test(card), true)
   eq('it says it is signed in or not from the account status, and offers the sign-in only to someone who is not', /fetch\('\/kybernos-cloud\/status'/.test(card) && /connected === true/.test(card), true)
   eq('« Sign in to Kybernos » opens the account sheet (the window event the Models page uses)', /new CustomEvent\('kybernos-cloud:open'\)/.test(card), true)
-  eq('« Add a model » opens Settings on the AI provider and models page', /kbOpenSettingsPage\(\['kybernos-models'/.test(card), true)
+  eq('« Add a model » opens Settings on the AI Providers and Models page', /kbOpenSettingsPage\(\['kybernos-models'/.test(card), true)
   eq('it can be dismissed for the rest of the page (no nag on every chat)', /kbNoModelAway/.test(card), true)
   eq('and it carries a hook for the checks', /'data-kb': 'no-model'/.test(card), true)
   eq('the wizard\'s « open Settings » and the card\'s are ONE helper (the wizard had its own copy)', (src.match(/const kbOpenSettingsPage = /g) || []).length === 1 && /openSettings: \(names\) => kbOpenSettingsPage\(names\)/.test(src), true)
@@ -411,7 +411,7 @@ eq('the wizard never calls a host route it does not know', [...ui[1].matchAll(/'
 const navKeys = src.match(/const KB_NAV_KEYS = \{([\s\S]*?)\n\}/)[1]
 const known = new Set([...navKeys.matchAll(/(?:'([a-z0-9-]+)'|\b([a-z]+)):\s*'/g)].map((m) => m[1] || m[2]))
 const handedTo = new Set([...ui[1].matchAll(/toSettings\(\[([^\]]+)\]\)/g)].flatMap((m) => [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map((x) => x[1])))
-eq('the wizard hands over to pages that exist in the Settings nav, the two it needs (Ollama is the Local filter of AI provider and models)', [[...handedTo].filter((k) => !known.has(k)), [...handedTo].sort()], [[], ['kybernos-models', 'models']])
+eq('the wizard hands over to pages that exist in the Settings nav, the two it needs (Ollama is the Local filter of AI Providers and Models)', [[...handedTo].filter((k) => !known.has(k)), [...handedTo].sort()], [[], ['kybernos-models', 'models']])
 eq('the two seams it reads are the ones the bundles publish', [/__KB_MODELS__/.test(ui[1]), /__KB_LOCAL__/.test(ui[1])], [true, true])
 // Installing is reached only from a tap: one function installs one row; it is run by the kit's tap (withKit), by « Retry » and by the first request's send
 // (quietKit), each inside a button's own handler.

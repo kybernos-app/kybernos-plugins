@@ -1,6 +1,6 @@
 # @local/kybernos-free-llms — « Free LLMs »
 
-The first section of the « Free models » tab of Settings › AI provider and models. The tab itself (and the « Free with your own key »
+The first section of the « Free models » tab of Settings › AI Providers and Models. The tab itself (and the « Free with your own key »
 cards below this section) belongs to `kybernos-models`; this bundle publishes its panel on `window.__KB_FREE_LLMS__`.
 
 - **client (`client.js`)**: Kybernos Cloud's free models. It lists the chat models the signed-in catalogue prices `0` in and out

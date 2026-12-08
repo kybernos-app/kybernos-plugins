@@ -161,7 +161,7 @@ window.__ModuleLoader__.load({
         limitUpgradeMonth: ['{price} par mois', '{price} a month'],
         limitUpgradeMore: ['{price} · {n} fois plus', '{price} · {n} times more'],
         limitOwn: ['Utiliser ma propre clé ou un modèle gratuit', 'Use my own key or a free model'],
-        limitOwnSub: ['Réglages › Fournisseur IA et modèles', 'Settings › AI provider and models'],
+        limitOwnSub: ['Réglages › Fournisseur IA et modèles', 'Settings › AI Providers and Models'],
         limitAsk: ['Demande à un administrateur de ton équipe de choisir un plan.', 'Ask an admin of your team to choose a plan.'],
         pageFor: ['Il couvre tous les modèles utilisés ici : un modèle du plan Kybernos, une clé à toi ou un modèle local. La console Kybernos garde le détail du plan par membre et par jour.', 'It covers every model you use here: a Kybernos plan model, a key of your own or a local model. The Kybernos console keeps the plan’s detail per member and per day.'],
         workersSec: ['Workers externes', 'External workers'],
