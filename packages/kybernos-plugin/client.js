@@ -14367,32 +14367,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const v = Math.round(n * 10) / 10
       return String(v) + 'h'
     }
-    // Graphe d'aire, sans dépendance : un axe continu (les jours sans activité
-    // sont des zéros explicites côté hôte) et un état vide honnête.
-    const kbiChart = (points, tint) => {
-      const list = Array.isArray(points) === true ? points : []
-      const w = 100
-      const vh = 34
-      let max = 0
-      for (let i = 0; i < list.length; i += 1) {
-        const v = list[i] !== null && list[i] !== undefined && typeof list[i].n === 'number' ? list[i].n : 0
-        if (v > max) max = v
-      }
-      if (max <= 0) {
-        return h('svg', { className: 'kbi-chart', viewBox: '0 0 ' + w + ' ' + vh, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-          h('line', { x1: '0', y1: String(vh - 1), x2: String(w), y2: String(vh - 1), className: 'kbi-chart-base' }))
-      }
-      const step = list.length > 1 ? w / (list.length - 1) : w
-      const pts = list.map((p, i) => {
-        const v = p !== null && p !== undefined && typeof p.n === 'number' && p.n > 0 ? p.n : 0
-        const x = (i * step).toFixed(2)
-        const y = (vh - 2 - (v / max) * (vh - 6)).toFixed(2)
-        return x + ',' + y
-      }).join(' ')
-      return h('svg', { className: 'kbi-chart', viewBox: '0 0 ' + w + ' ' + vh, preserveAspectRatio: 'none', 'aria-hidden': 'true' },
-        h('polygon', { points: '0,' + (vh - 1) + ' ' + pts + ' ' + w + ',' + (vh - 1), fill: tint, opacity: '0.14' }),
-        h('polyline', { points: pts, fill: 'none', stroke: tint, strokeWidth: '1.5', vectorEffect: 'non-scaling-stroke', strokeLinejoin: 'round' }))
-    }
     const kbiFormInit = (settings) => {
       const st = settings !== null && settings !== undefined && typeof settings === 'object' ? settings : {}
       const num = (v, d) => (typeof v === 'number' && Number.isFinite(v) === true ? v : d)
@@ -16461,34 +16435,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           // `kybers/save` (écriture ciblée du kyber.yml + .bak). Les états vivent
           // en tête de composant (règle des hooks : l'onglet est conditionnel).
           const catalog = (s.data !== null && s.data !== undefined && s.data.catalog !== null && s.data.catalog !== undefined && s.data.catalog.providers !== null && s.data.catalog.providers !== undefined && typeof s.data.catalog.providers === 'object') ? s.data.catalog.providers : null
-          const crewDirty = (kyber !== null && Array.isArray(kyber.roles) === true ? kyber.roles : []).filter((r) => {
-            const d = crewDraft[r.id]
-            if (d === undefined) return false
-            return d.provider !== (r.provider || '') || d.model !== (r.model || '') || String(d.fallback) !== (typeof r.fallback === 'string' ? r.fallback : '') || String(d.prompt) !== (r.prompt || '')
-          }).length
-          const saveCrew = async () => {
-            if (typeof s.detailPath !== 'string' || kyber === null) return
-            setCrewState('saving')
-            try {
-              const payload = {}
-              for (const r of (Array.isArray(kyber.roles) === true ? kyber.roles : [])) {
-                const d = crewDraft[r.id]
-                if (d === undefined) continue
-                if (d.provider !== (r.provider || '') || d.model !== (r.model || '') || String(d.fallback) !== (typeof r.fallback === 'string' ? r.fallback : '') || String(d.prompt) !== (r.prompt || '')) {
-                  payload[r.id] = { provider: d.provider, model: d.model, fallback: String(d.fallback), prompt: String(d.prompt) }
-                }
-              }
-              const res = await host.call('kybers/save', { path: s.detailPath, roles: payload })
-              if (res !== null && res !== undefined && res.ok === true) {
-                setCrewState('ok')
-                try { load() } catch (e) { /* rechargement */ }
-              } else {
-                setCrewState('err' + ((res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbe('unknown error')))
-              }
-            } catch (e) {
-              setCrewState('err' + ((e !== null && e !== undefined && typeof e.message === 'string') ? e.message : String(e)))
-            }
-          }
           // ── Visages d'équipe : la carte posée au-dessus de l'éditeur du Crew ──
           // Elle décrit le casting (une phrase par rôle), lance l'appel unique et
           // montre les visages déjà en place. La re-découpe ne coûte rien : elle
@@ -16505,57 +16451,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               for (const x of plancheUi.people) { if (x !== null && x !== undefined && String(x.id) === String(id) && typeof x.look === 'string' && x.look.length > 0) return String(x.look) }
             }
             return kbLookDeRole(id, rang)
-          }
-          const visagesGo = async (recrop, model) => {
-            const parPortrait = visagesMode === 'person' && recrop !== true
-            if (parPortrait !== true && rolesVisages.length < 2) { setVisagesEtat('err'); setVisagesMsg(kbt('kbui.visages.needroles')); return }
-            if (parPortrait === true && rolesVisages.length < 1) { setVisagesEtat('err'); setVisagesMsg(kbt('kbui.visages.needroles')); return }
-            setVisagesEtat('busy')
-            setVisagesMsg('')
-            const people = rolesVisages.map((r, i) => ({ id: String(r.id), look: String(lookDe(String(r.id), i)) }))
-            const modele = (model !== undefined && model !== null && model !== '') ? String(model) : visagesModel
-            try {
-              const res = await host.call('kybers/team-portraits', recrop === true
-                ? { rootId: rootId, kyberId: kyber.id, recrop: true }
-                : { rootId: rootId, kyberId: kyber.id, people: people, mode: visagesMode, model: modele })
-              const ok = res !== null && res !== undefined && res.ok === true
-              setVisagesEtat(ok === true ? 'ok' : 'err')
-              if (ok === true) {
-                const avert = (Array.isArray(res.warnings) === true && res.warnings.length > 0) ? ' — ' + res.warnings.join(' · ') : ''
-                const n = (typeof res.avatars === 'number') ? res.avatars : res.faces
-                const sec = (Number(res.ms) / 1000).toFixed(1)
-                setVisagesMsg(String(res.faces) + '/' + String(people.length) + ' ' + kbt('kbui.visages.face') + ' · ' + String(res.ms) + ' ms · ' + String(res.model) + avert)
-                setVisagesDern(String(n) + '/' + String(people.length) + ' ' + kbt('kbui.visages.face') + ' · ' + String(res.model) + ' · ' + sec + ' s')
-                if (modele !== '') setVisagesModel(modele)
-                setVisagesRev((n2) => n2 + 1)
-                try { load() } catch (e) { /* rechargement */ }
-              } else {
-                setVisagesMsg((res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbt('kbui.visages.failed'))
-              }
-            } catch (e) {
-              setVisagesEtat('err')
-              setVisagesMsg(String((e !== null && e !== undefined && e.message !== undefined) ? e.message : e))
-            }
-          }
-          // Un seul portrait : un appel image, la scène d'équipe n'est pas relue.
-          const regenererUn = async (roleId) => {
-            if (visagesPortrait !== '') return
-            const id = String(roleId)
-            const rang = rolesVisages.findIndex((r) => String(r.id) === id)
-            const look = lookDe(id, rang < 0 ? 0 : rang)
-            setVisagesPortrait(id)
-            setVisagesMsg('')
-            try {
-              if (visagesCast[id] === undefined || visagesCast[id] === '') setVisagesCast((old) => Object.assign({}, old, { [id]: look }))
-              const res = await host.call('kybers/member-portrait', { rootId: rootId, kyberId: kyber.id, memberId: id, look: look, model: visagesModel })
-              const ok = res !== null && res !== undefined && res.ok === true
-              setVisagesMsg(ok === true
-                ? (id + ' · ' + String(res.model) + ' · ' + (Number(res.ms) / 1000).toFixed(1) + ' s')
-                : ((res !== null && res !== undefined && typeof res.error === 'string') ? res.error : kbt('kbui.visages.failed')))
-              if (ok === true) { setVisagesRev((n2) => n2 + 1); try { load() } catch (e) { /* rechargement */ } }
-            } catch (e) {
-              setVisagesMsg(String((e !== null && e !== undefined && e.message !== undefined) ? e.message : e))
-            } finally { setVisagesPortrait('') }
           }
           // ── La maquette « Team members & modèles », portée au pixel ───────────
           // Le balisage, les styles et les classes sont repris tels quels de la
@@ -32483,6 +32378,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'widget', title: 'widget', group: 'devices' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
+      // Batch 5 (2026-12-08): the Suite's own Plugins page, drawn inside Settings; the engine's page (« built-in plugins ») is kept for « Native manager ».
+      { id: 'plugins-page', title: 'plugins', group: 'system' },
       { id: 'plugins', title: 'built-in plugins', group: 'system' },
       { id: 'models', title: 'models', group: 'system' },
       { id: 'servers', title: 'servers', group: 'system' },

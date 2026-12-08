@@ -4934,6 +4934,7 @@
     "menu.page.activity-log": "Registro de actividad",
     "menu.page.suite": "Kybernos Suite",
     "menu.page.plugins": "Plugins integrados",
+    "menu.page.plugins-page": "Plugins",
     "menu.page.models": "Modelos",
     "menu.page.about": "Acerca de",
     "kbwr.err.budget": "Este equipo ha alcanzado su límite de gasto.",

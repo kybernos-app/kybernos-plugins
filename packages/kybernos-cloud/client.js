@@ -2261,7 +2261,7 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .rfp-svc{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.3));color:var(--dsw-alias-label-primary);text-decoration:none;font-size:13px}
 .rfp-svc:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
 .rfp-svc-dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;background:#6b7280}
-.rfp-svc-dot[data-svc="whatsapp"]{background:#25D366}.rfp-svc-dot[data-svc="x"]{background:#000}.rfp-svc-dot[data-svc="linkedin"]{background:#0A66C2}.rfp-svc-dot[data-svc="facebook"]{background:#1877F2}.rfp-svc-dot[data-svc="email"]{background:#5B6CF0}
+.rfp-svc-dot[data-svc="whatsapp"]{background:#128C7E}.rfp-svc-dot[data-svc="x"]{background:#000}.rfp-svc-dot[data-svc="linkedin"]{background:#0A66C2}.rfp-svc-dot[data-svc="facebook"]{background:#1877F2}.rfp-svc-dot[data-svc="email"]{background:#5B6CF0}
 .rfp-mobile{display:flex;flex-direction:column;align-items:center;gap:6px}
 .rfp-qr{width:168px;height:168px;border-radius:10px}
 .kbl-subtitle{margin:22px 0 4px;font-size:16px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}

@@ -29,7 +29,7 @@ const NAV = {
   plugins: 'Built-in plugins', 'kybernos-atlas': 'Atlas', 'kybernos-models': 'AI Providers and Models', 'agent-presets': 'Agent presets', voice: 'Voice',
   'kybernos-slash': 'Commands', 'kybernos-suite': 'Kybernos Suite', 'kybernos-tools': 'Tools',
   'kybernos-workers': 'Workers', 'kybernos-call': 'Audio & Video Calls', 'kybernos-kaby-customisation': 'Kaby', 'kybernos-usage': 'Usage', 'kybernos-pulse': 'Widget', 'kybernos-log': 'Activity log', 'kybernos-automations': 'Automations', 'kybernos-skills': 'Skills', 'kybernos-skills-learned': 'Learned skills',
-  'kybernos-composio': 'Connectors', 'kybernos-door': 'Kaby MCP', 'kybernos-vault': 'Vault', 'kybernos-mobile': 'Remote control', 'kybernos-kyber': 'Kybernos Connect',
+  'kybernos-composio': 'Connectors', 'kybernos-door': 'Kaby MCP', 'kybernos-vault': 'Vault', 'kybernos-mobile': 'Remote control', 'kybernos-kyber': 'Kybernos Connect', 'kybernos-plugins-page': 'Plugins',
   // The account's two pages (kybernos-cloud).
   'kybernos-my-account': 'My account', 'kybernos-referral': 'Referral',
   // DSH's own page (0.2.3-alpha.2): QR sign-in for another browser.

@@ -311,6 +311,8 @@
       { id: 'widget', title: 'widget', group: 'devices' },
       { id: 'activity-log', title: 'activity log', group: 'system' },
       { id: 'suite', title: 'kybernos suite', group: 'system' },
+      // Batch 5 (2026-12-08): the Suite's own Plugins page, drawn inside Settings; the engine's page (« built-in plugins ») is kept for « Native manager ».
+      { id: 'plugins-page', title: 'plugins', group: 'system' },
       { id: 'plugins', title: 'built-in plugins', group: 'system' },
       { id: 'models', title: 'models', group: 'system' },
       { id: 'servers', title: 'servers', group: 'system' },
