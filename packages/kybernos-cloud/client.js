@@ -608,6 +608,9 @@ window.__ModuleLoader__.load({
         paChPastDue: 'Un paiement a été refusé. Change d’abord ta carte.',
         paChSame: 'Tu as déjà cette offre.',
         paChBusy: 'Un changement est déjà en cours. Réessaie dans un instant.',
+        paCodeLabel: 'Code promo',
+        paCodeApply: 'Appliquer',
+        paCodeInvalid: 'Ce code est inconnu, expiré ou déjà utilisé.',
         paChDeclined: 'Ta carte a été refusée. Rien n’a changé.',
         paChBank: 'Ta banque demande une confirmation qui ne peut pas se faire ici. Rien n’a changé. Essaie une autre carte.',
         paChUnsupported: 'Changer d’offre n’est pas encore possible avec ce serveur.',
@@ -1360,6 +1363,9 @@ window.__ModuleLoader__.load({
         paChPastDue: 'A payment was refused. Change your card first.',
         paChSame: 'You already have this plan.',
         paChBusy: 'A change is already in progress. Try again in a moment.',
+        paCodeLabel: 'Promo code',
+        paCodeApply: 'Apply',
+        paCodeInvalid: 'This code is unknown, expired or already used.',
         paChDeclined: 'Your card was declined. Nothing changed.',
         paChBank: 'Your bank asks for a confirmation that cannot be done here. Nothing changed. Try another card.',
         paChUnsupported: 'Changing plans is not possible with this server yet.',
@@ -1969,6 +1975,8 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbpay-ask:focus{outline:none}
 .kbpay-ask .kbpay-rows{background:transparent}
 .kbpay-ask .kbpay-askerr{overflow-wrap:anywhere}
+.kbpay-ask .kbpay-code{display:flex;gap:8px;align-items:center}
+.kbpay-ask .kbpay-code .kbpay-input{height:42px;flex:1;min-width:0}
 @keyframes kbpay-turn{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.kbpay-spin{animation:none}}
 .kbpay a:focus-visible,.kbpay button:focus-visible,.kbpay input:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
@@ -2899,6 +2907,8 @@ ${PADLOCK_CSS}
       session_ended: ['paErrEnded', null], not_connected: ['paErrEnded', null], rate_limited: ['paErrRate', 'retry'], forbidden: ['paErrForbidden', null],
       billing_disabled: ['paChUnsupported', 'web'], not_found: ['paChUnsupported', 'web'], refused: ['paChRefused', 'web'], managed_on_web: ['paErrTeam', 'web'],
       interval_change_at_renewal: ['paRenewal', 'look'], preview_expired: ['paRecalc', 'retry'], price_changed: ['paRecalc', 'retry'],
+      // A code typed with a change of plan: « Retry » asks again without it.
+      promotion_code_invalid: ['paCodeInvalid', 'retry'],
     }
     const payChangeError = (res, applying) => {
       const error = res !== null && res !== undefined ? String(res.error) : 'network'
@@ -4688,6 +4698,8 @@ ${PADLOCK_CSS}
           const [closed, setClosed] = React.useState('expired')
           // The question of a change of plan: { body, title, view (the previewed amounts) | null, error: { text, act } | null, again, applying }
           const [question, setQuestion] = React.useState(null)
+          // The promotion code typed in the question of a change (owner, 2026-12-08: a 100 % code moves up a plan with nothing to pay and no card).
+          const [codeText, setCodeText] = React.useState('')
           const turnRef = React.useRef(0)
           const presetRef = React.useRef(typeof props.preset === 'string' ? props.preset : null)
           const askBoxRef = React.useRef(null)
@@ -5026,7 +5038,8 @@ ${PADLOCK_CSS}
             const words = q.view !== null ? payChange(q.view, read.sub !== null && read.sub.ok === true ? read.sub.card : null) : null
             const shut = (kb, tone, label, onClick, focus) => h('button', { key: kb, type: 'button', className: 'kbpay-btn', 'data-tone': tone, 'data-kb': 'pay-ask-' + kb, disabled: q.applying, autoFocus: focus === true, onClick: onClick }, label)
             const choice = (c, tone) => (c === null ? null : shut(c.id, tone, c.id === 'apply' && q.applying ? t('paChanging') : kbSay(c.label), c.id === 'apply' ? apply : (c.id === 'stop' ? props.onStop : closeQuestion), c.id === 'keep'))
-            const fix = { retry: ['paRetry', () => preview(q.body, q.title, false)], card: ['paChCard', openCard], web: ['paOnWeb', props.onWeb], look: ['paChLook', props.onMine], reload: ['paSeeOffers', () => { closeQuestion(); load() }] }
+            const withoutCode = () => { const b = Object.assign({}, q.body); delete b.promotion_code; return b }
+            const fix = { retry: ['paRetry', () => preview(q.error !== null && q.body.promotion_code !== undefined ? withoutCode() : q.body, q.title, false)], card: ['paChCard', openCard], web: ['paOnWeb', props.onWeb], look: ['paChLook', props.onMine], reload: ['paSeeOffers', () => { closeQuestion(); load() }] }
             let inside
             if (q.error !== null) {
               const how = q.error.act !== null ? fix[q.error.act] : null
@@ -5039,6 +5052,10 @@ ${PADLOCK_CSS}
                 words.rows.length === 0 ? null : h('dl', { key: 'rows', className: 'kbpay-box kbpay-rows' }, words.rows.map((r) => h('div', { key: r.id, 'data-row': r.id }, h('dt', null, kbSay(r.name)), h('dd', null, kbSay(r.value))))),
                 words.notes.map((n) => h('p', { key: n[0], className: 'kbpay-muted' }, kbSay(n))),
                 words.minor ? minor() : null,
+                // A code can be typed where something is charged now: the amount is worked out again with it before the button.
+                words.rule === 'charged_now' ? h('div', { key: 'code', className: 'kbpay-code', 'data-kb': 'pay-code' },
+                  h('input', { type: 'text', autoComplete: 'off', className: 'kbpay-input', 'data-kb': 'pay-code-input', maxLength: 64, value: codeText, placeholder: t('paCodeLabel'), 'aria-label': t('paCodeLabel'), disabled: q.applying, onChange: (ev) => setCodeText(String(ev.target.value).slice(0, 64)) }),
+                  shut('code', 'plain', t('paCodeApply'), () => { const code = codeText.trim(); if (code !== '') preview(Object.assign({}, q.body, { promotion_code: code }), q.title, false) })) : null,
                 choice(words.main, 'main'),
                 choice(words.other, 'plain'),
               ]

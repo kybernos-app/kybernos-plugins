@@ -156,7 +156,10 @@ const changeAsked = (b) => {
   const component = b.component === undefined ? null : b.component
   const interval = b.interval === undefined ? null : b.interval
   if ((component === null && interval === null) || (component !== null && (typeof component !== 'string' || !COMPONENT_KEY.test(component))) || (interval !== null && interval !== 'year' && interval !== 'month')) return null
-  return { ...(component === null ? {} : { component }), ...(interval === null ? {} : { interval }) }
+  // A promotion code the person typed: passed on as typed (trimmed), the server says whether it exists.
+  const code = typeof b.promotion_code === 'string' ? b.promotion_code.trim() : ''
+  if (b.promotion_code !== undefined && (typeof b.promotion_code !== 'string' || code.length > 64)) return null
+  return { ...(component === null ? {} : { component }), ...(interval === null ? {} : { interval }), ...(code === '' ? {} : { promotion_code: code }) }
 }
 
 /**
@@ -182,7 +185,7 @@ export const createPayments = ({ call, ownSpace, ended, handOver }) => {
     if (res.status === 429) return no('rate_limited')
     if (res.status === 502) return no('provider')
     if (res.status === 409 && (CONFLICTS.indexOf(code) >= 0 || CHANGE_CONFLICTS.indexOf(code) >= 0 || code === 'already_paid')) return no(code)
-    if (res.status === 422) return no('refused')
+    if (res.status === 422) return no(code === 'promotion_code_invalid' ? code : 'refused')
     return no('failed')
   }
   const checkoutPath = (own, session) => '/v1/workspaces/' + encodeURIComponent(own.workspaceId) + '/billing/checkout' + (session === undefined ? '' : '/' + session)
