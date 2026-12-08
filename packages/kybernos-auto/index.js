@@ -550,14 +550,40 @@ export const fichierNuage = (home) => {
 }
 
 /** The pool AI Routing chooses among: the models the page allows (the scope), with their field scores and prices. Kept 60 s. */
-export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = () => Date.now() }) {
+/** The keys the engine can reach (`resolveModelInfo` answers), remembered a minute; with no engine to ask, all of them. */
+const filtreJoignable = (llm, horloge) => {
+  const vu = new Map()
+  return async (cles) => {
+    let l = null
+    try { l = llm() } catch (e) { l = null }
+    if (l === null || l === undefined || typeof l.resolveModelInfo !== 'function') return cles
+    const out = []
+    for (const c of cles) {
+      const m = vu.get(c)
+      let ok
+      if (m !== undefined && horloge() - m.at < 60000) ok = m.ok
+      else {
+        const coupe = c.indexOf('/')
+        try { await l.resolveModelInfo(c.slice(0, coupe), c.slice(coupe + 1)); ok = true } catch (e) { ok = false }
+        vu.set(c, { at: horloge(), ok })
+      }
+      if (ok) out.push(c)
+    }
+    return out
+  }
+}
+
+export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = () => Date.now(), llm = () => null }) {
+  const joignable = filtreJoignable(llm, horloge)
   const scores = lecteurJson(() => join(home, 'kybernos-models', 'scores.json'))
   const nuage = lecteurJson(() => fichierNuage(home))
   let memo = null
   const lire = async () => {
     const reg = lireReglagesAuto(reglagesFichier)
     const rr = lireReglagesRoutage(lireObjet(reglagesFichier))
-    const cles = await listeEffective(reg, univers)
+    // A typed list whose routes the engine no longer reaches (a provider removed since) is not a list: Auto works among the connected models then.
+    let cles = await joignable(await listeEffective(reg, univers))
+    if (cles.length === 0 && reg.scope === 'custom') cles = await joignable(await listeEffective({ scope: 'all', whitelist: [] }, univers))
     const snap = scores()
     const cle = cles.join('|') + '#' + (snap && snap.at) + '#' + rr.zdr.join(',') + '#' + (nuage() && nuage().models && nuage().models.imported_at)
     if (memo !== null && memo.cle === cle && horloge() - memo.at < 60000) return memo.cat
@@ -588,7 +614,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const decisionsFichier = join(home, 'kybernos', 'routing-decisions.json')
   const cacheFichier = join(home, 'kybernos', 'routing-cache.json')
   const santeFichier = join(home, 'kybernos', 'auto-health.json')
-  const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge })
+  const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge, llm })
   const chat = createChatRouting({
     reglagesBruts: () => lireObjet(reglagesFichier),
     catalogue: pool.lire,

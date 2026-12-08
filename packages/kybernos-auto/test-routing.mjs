@@ -322,6 +322,14 @@ console.log('a typed list of the old Auto mode')
   check('the routing picks among the typed list only', liste.length === 1 && liste[0].cle === 'mistral/large', liste.map((m) => m.cle))
   check('but the decision models come from every connected model', tout.length === connus.length && tout.some((m) => m.cle === 'kybernos/haiku'))
   check('and the page is told so (scope and count)', JSON.stringify(pool.portee()) === JSON.stringify({ scope: 'custom', count: 1 }))
+  // Miled, 2026-12-08: his list named ollama-cloud and claude-code routes the engine no longer has; the turn failed.
+  writeFileSync(reglagesFichier, JSON.stringify({ autoScope: 'custom', autoWhitelist: ['ollama-cloud/deepseek-v4.1-flash', 'mistral/large'] }))
+  const llm = () => ({ resolveModelInfo: async (p) => { if (p === 'ollama-cloud') throw new Error('no adapter registered for provider "ollama-cloud"'); return {} } })
+  const pool2 = creerPoolRoutage({ home, univers: { lire: async () => connus.concat([{ cle: 'ollama-cloud/deepseek-v4.1-flash', route: 'ollama-cloud', id: 'deepseek-v4.1-flash', connecte: true }]), cache: () => connus }, reglagesFichier, llm })
+  check('a typed route the engine cannot reach is left out of the pool', (await pool2.lire()).map((m) => m.cle).join() === 'mistral/large')
+  writeFileSync(reglagesFichier, JSON.stringify({ autoScope: 'custom', autoWhitelist: ['ollama-cloud/deepseek-v4.1-flash'] }))
+  const pool3 = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier, llm })
+  check('nothing of the list reachable: Auto works among the connected models', (await pool3.lire()).length === connus.length)
   rmSync(home, { recursive: true, force: true })
 }
 

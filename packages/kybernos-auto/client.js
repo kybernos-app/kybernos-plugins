@@ -207,6 +207,9 @@ window.__ModuleLoader__.load({
         return x.dataset.kbAutoOriginal !== undefined || (/Default/.test(t) && t.length < 60)
       })
       if (b === null || b === undefined) return
+      // The effort badge beside the name (« Off », « High ») belongs to a model, not to « Auto »: « Auto Off » read as Auto switched off.
+      const eff = seat !== null && seat.parentElement !== null ? seat.parentElement.querySelector('.kbmsl-effort') : null
+      if (eff !== null) eff.style.display = on === true ? 'none' : ''
       if (on === true) {
         if (b.dataset.kbAutoOriginal === undefined) b.dataset.kbAutoOriginal = b.textContent
         if ((b.textContent || '').indexOf('Auto') !== 0) b.textContent = 'Auto'
