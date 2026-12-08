@@ -13,7 +13,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "check": "node --check client.js && node --check index.js && node --check sonde.mjs && node --check resilience.mjs",
+    "check": "node --check client.js && node --check index.js && node --check sonde.mjs && node --check resilience.mjs && node --check equipes.mjs",
     "test": "node test-host.mjs && node test-client.mjs && node test-resilience.mjs"
   },
   "dsh": {

@@ -2280,6 +2280,19 @@
       // ── données dérivées : catalogue réel → lignes de la maquette ──────────
       const prefsMode = (prefs !== null && prefs !== undefined && prefs.mode === 'auto') ? 'auto' : ((prefs !== null && prefs !== undefined && prefs.mode === 'per-role') ? 'per-role' : 'manual')
       const prefsPriority = (prefs !== null && prefs !== undefined && (prefs.priority === 'cost' || prefs.priority === 'quality')) ? prefs.priority : 'balanced'
+      // AI Routing at run time (kybernos-auto): the team's mode, its roles on Automatic and its priority are told to the routing,
+      // which picks each teammate's model when the Team Lead starts it. Teams of your own folder only (the routing reads
+      // <DSH home>/kybers); without kybernos-auto the call fails quietly and the team runs on the models written for its roles.
+      const routedRoles = (prefsMode === 'auto') ? ['*'] : ((prefsMode === 'per-role') ? roleList.map((r0, i0) => roleStateOf(r0, i0)).filter((s0) => s0.auto === true && s0.local !== true).map((s0) => String(s0.id)) : [])
+      const routedSig = (rootId === 'installed' && kyberId !== '') ? JSON.stringify([kyberId, routedRoles, prefsPriority]) : ''
+      const routedSent = React.useRef(null)
+      React.useEffect(() => {
+        if (routedSig === '' || routedSent.current === routedSig) return
+        routedSent.current = routedSig
+        try {
+          fetch('/kybernos-auto/routing/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ routingTeam: { id: kyberId, roles: routedRoles, biais: prefsPriority === 'cost' ? -1 : (prefsPriority === 'quality' ? 1 : 0) } }) }).catch(() => {})
+        } catch (e) { /* no kybernos-auto: the written models run */ }
+      }, [routedSig])
       const prefsFaceMode = (prefs !== null && prefs !== undefined && prefs.faceMode === 'each') ? 'each' : 'group'
       // Where a model's details show: the side panel (the page used to carry a designer's Tooltip / Side panel toggle for this, since removed).
       const panelVariant = (((prefs !== null && prefs !== undefined && typeof prefs.variant === 'string') ? prefs.variant : 'panel') === 'panel')
@@ -2840,9 +2853,9 @@
         pick: () => setPrefs({ mode: k })
       }))
       const modeSummary = (prefsMode === 'auto')
-        ? 'Declared: AI Routing would pick a primary and fallback for every role from its prompt, each run. Its picker shows the 2 models it recommends. Today the model written for each role is the one that runs.'
+        ? 'AI Routing picks the model of each role from its prompt and its task when the Team Lead starts it, then the next ones if that model fails. Its picker shows the 2 models it recommends. Needs the Auto plugin; a team of the project folder runs on the models written for its roles.'
         : ((prefsMode === 'per-role')
-          ? 'Declared: each role chooses manual, or handed over to Kybernos with the toggle on the role, once automatic routing is switched on. Today the model written for each role is the one that runs.'
+          ? 'Each role is manual, or handed to AI Routing with the toggle on the role: the model of that role is then picked when the Team Lead starts it. Needs the Auto plugin.'
           : 'You choose the primary and fallback model for each role.')
       const priorities = [['cost', 'Cost'], ['balanced', 'Balanced'], ['quality', 'Quality']].map(([k, label]) => ({
         label: label,

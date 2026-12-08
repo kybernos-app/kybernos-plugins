@@ -7,7 +7,8 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { decider, donneesPrivees, jsonDansTexte, lectureSure, lireDemande, lireParRegles, vueDecision } from './routing.mjs'
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { chaineAvecChoix, createChatRouting, decideursNuage, lireReglagesRoutage, recommandes, texteDesMessages } from './chat.mjs'
+import { chaineAvecChoix, createChatRouting, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
+import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 
@@ -147,12 +148,62 @@ const routing = (opts = {}) => {
     note: (cle, issue) => w.notes.push({ cle, issue }),
     sains: (chain) => chain,
     now: () => 1000,
-    log: () => {}
+    log: () => {},
+    ...(opts.io || {})
   })
   return w
 }
 const msg = (text) => ({ id: 'm1', role: 'user', content: [{ type: 'text', text }] })
 const DEFAULT = { provider: 'kybernos', model: 'default-model' }
+
+console.log('Agent Teams in AI Routing: a teammate starts on the model its role needs')
+{
+  const YML = 'name: inbound-closer\nroles:\n  - id: qualifier\n    provider: kybernos\n    model: flash\n    prompt: |\n      Qualify inbound leads.\n      Fix the bug in their code sample.\n  - id: closer\n    prompt: Write the closing e-mail\n    needs:\n      modality: image\n  - id: data-analyst\n    prompt: |\n      Analyse the figures\nworkflow:\n  - x\n'
+  const r = lireRoles(YML)
+  check('the roles of a kyber.yml: ids, block and one-line prompts, modality', r.ids.join() === 'qualifier,closer,data-analyst' && r.roles.qualifier.prompt === 'Qualify inbound leads.\nFix the bug in their code sample.' && r.roles.closer.prompt === 'Write the closing e-mail' && r.roles.closer.modality === 'image' && r.roles['data-analyst'].prompt === 'Analyse the figures', r)
+  const eq = lireEquipes({ 'inbound-closer': { roles: ['*'], biais: 1 }, 'Bad Id': { roles: ['*'] }, empty: { roles: [] } })
+  check('the routed teams: a valid id with roles only', JSON.stringify(eq) === JSON.stringify({ 'inbound-closer': { roles: ['*'], biais: 1 } }), eq)
+  const ids = () => ['qualifier', 'closer', 'data-analyst']
+  check('a teammate name is its team and role, a second run too, a dashed role kept whole', JSON.stringify(membreDuNom('inbound-closer-qualifier', eq, ids)) === JSON.stringify({ team: 'inbound-closer', role: 'qualifier' }) && membreDuNom('inbound-closer-qualifier-2', eq, ids).role === 'qualifier' && membreDuNom('root/inbound-closer-data-analyst', eq, ids).role === 'data-analyst')
+  check('another team or an unknown role is no member', membreDuNom('audit-qualifier', eq, ids) === null && membreDuNom('inbound-closer-boss', eq, ids) === null && membreDuNom('', eq, ids) === null)
+
+  const dir = mkdtempSync(join(tmpdir(), 'kar-teams-'))
+  mkdirSync(join(dir, 'kybers', 'inbound-closer'), { recursive: true })
+  writeFileSync(join(dir, 'kybers', 'inbound-closer', 'kyber.yml'), YML)
+  const lect = lecteurEquipes(dir)
+  check('the team reader: the ids, a role, an unknown team', lect('inbound-closer', null).ids.length === 3 && lect('inbound-closer', 'qualifier').prompt.indexOf('Qualify') === 0 && lect('nope', null) === null && lect('../x', null) === null)
+
+  // A child session as DSH makes it: its parent records its name in a « subagent/catalog » event.
+  const LEAD = { provider: 'kybernos', model: 'flash' }
+  const enfant = (id, nom) => {
+    const a = fakeAgent(id, LEAD)
+    const parent = { session: { ownEvents: () => [{ type: 'subagent/catalog', data: { childId: id, name: nom } }] } }
+    a.session.header = { origin: 'subagent', parentSession: 'lead', delegationDepth: 1 }
+    a.session.ownEvents = () => []
+    a.ctx = { agents: { get: (pid) => (pid === 'lead' ? parent : undefined) } }
+    return a
+  }
+  check('the name comes from the parent\'s catalog', await nomDuMembre(enfant('c0', 'inbound-closer-qualifier')) === 'inbound-closer-qualifier')
+  const io = { nomDuMembre: (a) => nomDuMembre(a, { essais: 1, pause: 0 }), roleDeLEquipe: lect }
+  const w = routing({ reg: { routingDecider: 'rules', routingTeams: { 'inbound-closer': { roles: ['*'], biais: 0 } } }, io })
+  const c1 = enfant('c1', 'inbound-closer-qualifier')
+  const out = await w.chat.onPreStep({ agent: c1, step: 1, messages: [msg('Here is the lead: ACME')], modelSelection: LEAD }, async () => 'next')
+  check('a teammate in AI Routing: its role and task are read, it starts on the pick (coding here)', out !== 'next' && out.kind === 'enter' && c1.selects.join() === 'kybernos/haiku' && w.decisions.c1.team === 'inbound-closer' && w.decisions.c1.role === 'qualifier' && w.decisions.c1.sig.field === 'coding' && w.decisions.c1.from === 'kybernos/flash', { sel: c1.selects, d: w.decisions.c1 })
+  check('its chain is kept, so a failed model moves to the next one as for Kaby', Array.isArray(w.decisions.c1.chain) && w.decisions.c1.chain[0] === 'kybernos/haiku' && w.decisions.c1.chain.length > 1)
+  const c2 = enfant('c2', 'inbound-closer-closer')
+  check('a role that makes pictures keeps the Lead\'s model', await w.chat.onPreStep({ agent: c2, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next') === 'next' && c2.selects.length === 0 && w.decisions.c2.cause === 'role')
+  const c3 = enfant('c3', 'audit-qualifier')
+  const o3 = await w.chat.onPreStep({ agent: c3, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next')
+  check('a child of a team that is not routed is a plain delegation, as before (the Lead\'s model is kept)', o3 === 'next' && c3.selects.length === 0 && w.decisions.c3.cause === 'chosen')
+  const w2 = routing({ reg: { routingDecider: 'rules', routingTeams: { 'inbound-closer': { roles: ['closer'], biais: 0 } } }, io })
+  const c4 = enfant('c4', 'inbound-closer-qualifier')
+  check('a role left in manual (per role) keeps the Lead\'s model', await w2.chat.onPreStep({ agent: c4, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next') === 'next' && c4.selects.length === 0)
+  const w3 = routing({ reg: { routingDecider: 'rules', routingAuto: false, routingTeams: { 'inbound-closer': { roles: ['*'], biais: 0 } } }, io })
+  const c5 = enfant('c5', 'inbound-closer-qualifier')
+  await w3.chat.onPreStep({ agent: c5, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next')
+  check('a team\'s own setting holds even with Auto Mode off for Kaby\'s chats', c5.selects.length === 1)
+  rmSync(dir, { recursive: true, force: true })
+}
 
 console.log('Auto Mode at the first message of a chat')
 {
@@ -274,6 +325,11 @@ console.log('the routes')
   check('a setting is written and read back', set.status === 200 && set.body.reglages.biais === 1 && set.body.reglages.mode === 'free', set)
   const bad = await call('/kybernos-auto/routing/settings', 'POST', { routingBias: 7 })
   check('a value out of range is refused with a code', bad.status === 400 && bad.body.code === 'bias')
+  const team = await call('/kybernos-auto/routing/settings', 'POST', { routingTeam: { id: 'inbound-closer', roles: ['*'], biais: -1 } })
+  check('a team in AI Routing is written, with its priority', team.status === 200 && JSON.stringify(team.body.reglages.teams['inbound-closer']) === JSON.stringify({ roles: ['*'], biais: -1 }), team.body)
+  const teamOff = await call('/kybernos-auto/routing/settings', 'POST', { routingTeam: { id: 'inbound-closer', roles: [] } })
+  check('no role: the team is no longer routed', teamOff.status === 200 && teamOff.body.reglages.teams['inbound-closer'] === undefined)
+  check('a bad team id is refused', (await call('/kybernos-auto/routing/settings', 'POST', { routingTeam: { id: '../x', roles: ['*'] } })).body.code === 'team')
   const tried = await call('/kybernos-auto/routing/try', 'POST', { texte: 'Corrige ce bug dans mon projet' })
   check('Try it answers the reading and the decision', tried.status === 200 && tried.body.sig.field === 'coding' && typeof tried.body.decision.pick === 'string', tried.body)
   check('Try it carries the trace of the reading (the rules, the decision model, its answer)', tried.body.trace !== null && typeof tried.body.trace === 'object' && tried.body.trace.rules.field === 'coding' && 'answer' in tried.body.trace && 'model' in tried.body.trace, tried.body.trace)

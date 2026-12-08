@@ -53,9 +53,44 @@ export const lireReglagesRoutage = (brut) => {
     // Kaby's Model page: '' = Auto Mode picks; 'route/model' = always that model (routed the same way, with no decision call).
     primary: typeof b.routingPrimary === 'string' && /^[^/\s]+\/\S+$/.test(b.routingPrimary) && b.routingPrimary.length <= 200 ? b.routingPrimary : '',
     // 'auto' = the routing's next models; 'none' = no fallback; 'route/model' = always that one.
-    fallback: b.routingFallback === 'none' ? 'none' : (typeof b.routingFallback === 'string' && /^[^/\s]+\/\S+$/.test(b.routingFallback) && b.routingFallback.length <= 200 ? b.routingFallback : 'auto')
+    fallback: b.routingFallback === 'none' ? 'none' : (typeof b.routingFallback === 'string' && /^[^/\s]+\/\S+$/.test(b.routingFallback) && b.routingFallback.length <= 200 ? b.routingFallback : 'auto'),
+    teams: lireEquipes(b.routingTeams)
   }
 }
+
+/** The Agent Teams whose models AI Routing picks at run time, as their Model page set them: `{ <team>: { roles: ['*'] | [ids], biais } }`. */
+export const TEAM_ID = /^[a-z0-9][a-z0-9-]{0,62}$/
+export const lireEquipes = (v) => {
+  const out = {}
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return out
+  for (const k of Object.keys(v).slice(0, 64)) {
+    const e = v[k]
+    if (!TEAM_ID.test(k) || e === null || typeof e !== 'object') continue
+    const roles = Array.isArray(e.roles) ? e.roles.filter((r) => typeof r === 'string' && (r === '*' || /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(r))).slice(0, 64) : []
+    if (roles.length === 0) continue
+    out[k] = { roles: roles.indexOf('*') >= 0 ? ['*'] : roles, biais: Number.isFinite(e.biais) ? Math.max(-2, Math.min(2, Math.round(e.biais))) : 0 }
+  }
+  return out
+}
+
+/** Which team and role a teammate's name stands for: the Team Lead names each member `<team>-<role>` (`-2`, `-3`… for a second
+ *  run). The longest team id that prefixes the name wins; `roleIds(team)` lists the team's roles, so a role id with a dash is kept whole. */
+export const membreDuNom = (nom, equipes, roleIds) => {
+  const n = String(nom || '').split('/').pop().trim().toLowerCase()
+  if (n === '') return null
+  const ids = Object.keys(equipes).filter((t) => n.indexOf(t + '-') === 0).sort((a, b) => b.length - a.length)
+  for (const team of ids) {
+    const reste = n.slice(team.length + 1)
+    const roles = (roleIds(team) || []).map((r) => String(r))
+    const exact = roles.find((r) => r.toLowerCase() === reste)
+    if (exact !== undefined) return { team, role: exact }
+    const sansN = reste.replace(/-\d+$/, '')
+    const deux = roles.find((r) => r.toLowerCase() === sansN)
+    if (deux !== undefined) return { team, role: deux }
+  }
+  return null
+}
+export const roleRoute = (cfg, role) => cfg !== undefined && cfg !== null && (cfg.roles.indexOf('*') >= 0 || cfg.roles.indexOf(role) >= 0)
 
 /** The Kybernos Cloud models fit to decide (small, fast, cheap: at most $1 per million tokens): Claude Haiku first (the default
  * Miled validated, mock-up v9; the newest version first), then the best general score. */
@@ -211,13 +246,56 @@ export function createChatRouting (io) {
     } catch (e) { /* a lost note never breaks the chat */ }
   }
 
-  /** `agent/pre-step`: route the first message of a new chat on the default model. */
+  /** Move a first step to `pick`: select the model, send the same messages again for the next turn, and enter it. */
+  const basculer = (agent, payload, pick) => {
+    const coupe = pick.indexOf('/')
+    agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1) })
+    for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
+      if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
+    }
+    return { kind: 'enter', messages: [] }
+  }
+  const NOT_A_MEMBER = Symbol('not a team member')
+  const estMembre = (agent) => {
+    try { const h = agent.session.header; return h !== null && typeof h === 'object' && (h.origin === 'subagent' || (typeof h.delegationDepth === 'number' && h.delegationDepth > 0)) } catch (e) { return false }
+  }
+
+  /** A teammate of an Agent Team whose Model page says « AI Routing »: its role's prompt and its task are read like a request, and
+   *  the teammate starts on the pick; its fallbacks are the routing's next models, as for Kaby. Any doubt keeps the Lead's choice.
+   *  Returns NOT_A_MEMBER when the child is no teammate of such a team: it is then a plain delegation, handled as before. */
+  async function onPreStepMembre (payload, next, agent, id) {
+    const reg = reglages()
+    if (Object.keys(reg.teams).length === 0 || typeof io.nomDuMembre !== 'function' || typeof io.roleDeLEquipe !== 'function') return NOT_A_MEMBER
+    if (enCours.has(id) || io.decisions()[id] !== undefined) return next()
+    if (agent.model === null || agent.model === undefined || typeof agent.model.select !== 'function' || typeof agent.send !== 'function') return NOT_A_MEMBER
+    enCours.set(id, true)
+    try {
+      const nom = await io.nomDuMembre(agent)
+      const m = membreDuNom(nom, reg.teams, (t) => { const r = io.roleDeLEquipe(t, null); return r === null ? [] : r.ids })
+      if (m === null || !roleRoute(reg.teams[m.team], m.role)) return NOT_A_MEMBER
+      const role = io.roleDeLEquipe(m.team, m.role)
+      if (role === null || (role.modality !== null && role.modality !== undefined && role.modality !== 'text')) { memoire(id, { routed: false, cause: 'role', team: m.team, role: m.role }); return next() }
+      const texte = [role.prompt || '', texteDesMessages(payload.messages)].filter((x) => x !== '').join('\n\n').slice(0, 4000)
+      if (texte === '') return next()
+      const d = await decide(texte, { biais: reg.teams[m.team].biais })
+      const sel = payload.modelSelection
+      const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
+      if (d.sig.field === 'image' || d.sig.field === 'video' || d.vue.pick === null) { memoire(id, { routed: false, cause: d.vue.pick === null ? 'none' : 'media', team: m.team, role: m.role, sig: d.sig, via: d.via, from }); return next() }
+      memoire(id, { routed: true, team: m.team, role: m.role, sig: d.sig, via: d.via, pick: d.vue.pick, chain: d.vue.chain, raison: d.vue.raison, notice: null, from })
+      log('routing: teammate ' + m.team + '/' + m.role + ' (' + id + ') → ' + d.vue.pick + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
+      if (d.vue.pick === from) return next()
+      return basculer(agent, payload, d.vue.pick)
+    } finally { enCours.delete(id) }
+  }
+
+  /** `agent/pre-step`: route the first message of a new chat on the default model, and the first step of a teammate in AI Routing. */
   async function onPreStep (payload, next) {
     let agent = null
     try {
       agent = payload !== null && typeof payload === 'object' ? payload.agent : null
       const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
       if (id === '' || payload.step !== 1) return next()
+      if (estMembre(agent)) { const r = await onPreStepMembre(payload, next, agent, id); if (r !== NOT_A_MEMBER) return r }
       const reg = reglages()
       if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
       if (io.decisions()[id] !== undefined) return next()
@@ -239,13 +317,8 @@ export function createChatRouting (io) {
       const { pick, chain } = chaineAvecChoix(reg, d === null ? null : d.vue)
       memoire(id, { routed: true, sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), notice: null, from: sel.provider + '/' + sel.model })
       if (pick === null || pick === sel.provider + '/' + sel.model) return next()
-      const coupe = pick.indexOf('/')
-      agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1) })
-      for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
-        if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
-      }
       log('routing: ' + id + ' → ' + pick + (d === null ? ' (fixed)' : ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')'))
-      return { kind: 'enter', messages: [] }
+      return basculer(agent, payload, pick)
     } catch (e) {
       log('routing: pre-step failed, the chat keeps its model: ' + String(e && e.message ? e.message : e))
       return next()

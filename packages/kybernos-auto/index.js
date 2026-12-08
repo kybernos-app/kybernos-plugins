@@ -25,7 +25,8 @@ import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
-import { createChatRouting, decideursNuage, lireObjet, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
+import { TEAM_ID, createChatRouting, decideursNuage, lireObjet, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
+import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { FIELDS, LEVELS, MODES } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
@@ -585,6 +586,9 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     },
     ollama,
     now: horloge,
+    // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.
+    nomDuMembre,
+    roleDeLEquipe: lecteurEquipes(home),
     log: log || ((l) => console.log('[kybernos-auto] ' + l))
   })
   return { chat, pool, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier } }
@@ -685,6 +689,17 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
       const pins = { ...avant }
       for (const k of Object.keys(c.routingPins)) { if (c.routingPins[k] === null) delete pins[k]; else pins[k] = c.routingPins[k] }
       maj.routingPins = pins
+    }
+    // One Agent Team's Model page: `{ id, roles: ['*'] | [role ids] | [], biais }`; no role = the team is no longer routed.
+    if (c.routingTeam !== undefined) {
+      const t = c.routingTeam
+      if (t === null || typeof t !== 'object' || !TEAM_ID.test(String(t.id || '')) || !Array.isArray(t.roles) || t.roles.length > 64) return refus('team')
+      if (!t.roles.every((r) => typeof r === 'string' && (r === '*' || /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/.test(r)))) return refus('team')
+      if (t.biais !== undefined && (!Number.isInteger(t.biais) || t.biais < -2 || t.biais > 2)) return refus('team')
+      const equipes = { ...lireReglagesRoutage(lireObjet(fichiers.reglagesFichier)).teams }
+      if (t.roles.length === 0) delete equipes[t.id]
+      else equipes[t.id] = { roles: t.roles.indexOf('*') >= 0 ? ['*'] : Array.from(new Set(t.roles)), biais: t.biais === undefined ? 0 : t.biais }
+      maj.routingTeams = equipes
     }
     const lu = readRawSettings(fichiers.reglagesFichier)
     const bloque = settingsFileBlocked(lu, fichiers.reglagesFichier)

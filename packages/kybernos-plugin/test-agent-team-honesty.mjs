@@ -2,7 +2,8 @@
 /** The Agent Team pages say only what they do (T2-17, T2-18, T2-19, 2026-10-24). Source-level: the page is checked on the real GUI (docs/dev/live-testing.md).
  *   - the designer's « Mockup · model info as Tooltip / Side panel » toggle is gone from the live Roles tab (it was a dashed box with hard-coded hex colours, and its choice was lost on reopening);
  *   - the marketplace preview (read-only) draws neither the « Model management » bar of pills that do nothing nor the inert « + Add a role » chip;
- *   - the Roles tab says "Declared … Today the model written for each role is the one that runs" for the automatic and per-role modes, whose routing the host does not do.
+ *   - the automatic and per-role modes say what they do at run time (AI Routing picks the model when the Team Lead starts the teammate,
+ *     2026-12-08) and their limits: the Auto plugin is needed, a team of the project folder keeps its written models.
  *  Usage: node packages/kybernos-plugin/test-agent-team-honesty.mjs   (exit 0 = all pass) */
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -25,10 +26,13 @@ console.log('  ✓ the marketplace preview (read-only) draws neither the model-m
 const m = /const modeSummary = \(prefsMode === 'auto'\)\s*\? '([^']*)'\s*: \(\(prefsMode === 'per-role'\)\s*\? '([^']*)'/.exec(src)
 assert.ok(m !== null, 'modeSummary exists')
 for (const [mode, text] of [['auto', m[1]], ['per-role', m[2]]]) {
-  assert.match(text, /^Declared:/, mode + ': says it is declared')
-  assert.match(text, /Today the model written for each role is the one that runs\.$/, mode + ': says what runs today')
+  assert.match(text, /when the Team Lead starts/, mode + ': says when the model is picked')
+  assert.match(text, /Needs the Auto plugin/, mode + ': says what it needs')
 }
-console.log('  ✓ the automatic and per-role summaries say they are declared and what runs today')
+assert.match(m[1], /project folder runs on the models written for its roles/, 'auto: says where it does not apply')
+// and it is real: the page tells kybernos-auto, whose pre-step routes the teammate (packages/kybernos-auto/test-routing.mjs)
+assert.match(nocomment, /routingTeam: \{ id: kyberId, roles: routedRoles/, 'the team page tells the routing its mode')
+console.log('  ✓ the automatic and per-role summaries say what happens at run time, and the page tells the routing')
 
 // ── « Delete this Agent Team » (AGT-14, built 2026-11-08): it works for a team of the person's own DSH home and, everywhere else, it is off AND says why in a sentence on the page ──
 // (it was a disabled button with a hover title « Not available yet »: invisible on a phone, and a person could not remove an installed team at all)
