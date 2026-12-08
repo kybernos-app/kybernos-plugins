@@ -18,6 +18,8 @@ export const LEVELS = ['draft', 'normal', 'expert']
 export const STYLES = ['direct', 'thinking', 'agent']
 export const MODES = ['best', 'free', 'local']
 export const MARGIN = { draft: 28, normal: 12, expert: 3 }
+/** The bar of a plain reply: an absolute score any decent model clears. */
+export const BAR_DIRECT = 35
 /** How many models the chain keeps (the pick and its fallbacks). */
 export const CHAIN_MAX = 10
 
@@ -85,7 +87,8 @@ export const styleParRegles = (t, field, level) => {
 export const lireDemande = (texte, { prives = [] } = {}) => {
   const r = lireParRegles(texte)
   const p = donneesPrivees(texte, prives)
-  return { field: r.field, level: r.level, style: r.style, sensible: p !== null, prive: p }
+  // A document with private data in it is work on that document, never small talk.
+  return { field: r.field, level: r.level, style: p !== null && r.style === 'direct' ? 'agent' : r.style, sensible: p !== null, prive: p }
 }
 
 /** What a decision model answered, made safe: an unknown field or level is replaced by the rules' one. */
@@ -174,7 +177,10 @@ export const decider = (sig, modeles, opts = {}) => {
     .sort((a, b) => b.sc - a.sc || prixTri(a.m) - prixTri(b.m) || (a.m.cle < b.m.cle ? -1 : 1))
   if (list.length === 0) return { list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : 'aucun'), n: 0, sansScore: pool.length }
   const top = list[0].sc
-  const bar = Math.max(0, Math.round((top - Math.max(1, MARGIN[level] - biais * 4)) * 10) / 10)
+  // A plain reply (a greeting, small talk, a quick fact) needs no strong model: any decent one clears the bar, and the cheapest wins
+  // (Miled, 2026-12-08: « bonjour » must not go to Haiku when many models cost far less).
+  const barRelative = Math.max(0, Math.round((top - Math.max(1, MARGIN[level] - biais * 4)) * 10) / 10)
+  const bar = sig.style === 'direct' ? Math.min(barRelative, BAR_DIRECT + biais * 5) : barRelative
   let ok = list.filter((x) => x.sc >= bar)
   if (privee) { const l = ok.filter((x) => x.m.local === true); if (l.length > 0) ok = l }
   if (mode === 'free') { const g = ok.filter((x) => x.m.prix === 0); if (g.length > 0) ok = g }

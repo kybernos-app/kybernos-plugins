@@ -92,13 +92,12 @@ export const membreDuNom = (nom, equipes, roleIds) => {
 }
 export const roleRoute = (cfg, role) => cfg !== undefined && cfg !== null && (cfg.roles.indexOf('*') >= 0 || cfg.roles.indexOf(role) >= 0)
 
-/** The Kybernos Cloud models fit to decide (small, fast, cheap: at most $1 per million tokens): Claude Haiku first (the default
- * Miled validated, mock-up v9; the newest version first), then the best general score. */
-const estHaiku = (m) => /haiku/i.test(m.id)
+/** The Kybernos Cloud language models fit to decide (small, fast, cheap: at most $1 per million tokens), the cheapest first, then the best
+ *  general score. No family comes first (Miled, 2026-12-08: no Claude preference); the decision models (Jev…) come before them all. */
 export const decideursNuage = (cat, routeNuage = 'kybernos') => cat
   .filter((m) => m.route === routeNuage && !m.media && PETIT.test(m.id) && !/batch|vision|-vl|omni|embed|guard|safeguard|coder|code/i.test(m.id))
   .filter((m) => typeof m.prix === 'number' && m.prix > 0 && m.prix <= 1 && m.scores !== null && Number.isFinite(m.scores.generic))
-  .sort((a, b) => (estHaiku(b) - estHaiku(a)) || (estHaiku(a) ? b.id.localeCompare(a.id, 'en', { numeric: true }) : 0) || b.scores.generic - a.scores.generic || a.prix - b.prix)
+  .sort((a, b) => a.prix - b.prix || b.scores.generic - a.scores.generic)
   .slice(0, 12)
   .map((m) => ({ cle: m.cle, id: m.id, nom: m.nom || m.id, prix: m.prix, score: m.scores.generic }))
 

@@ -99,7 +99,7 @@ console.log('scores by field')
   check('the creation models of Kybernos Cloud join the pool', cat.some((m) => m.media === 'image' && m.prix === 0.04))
   const dec = decideursNuage([{ ...M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 }), nom: 'Claude Haiku 5.5' }, M('kybernos/claude-fable-5.2', 15, { generic: 95 }), M('kybernos/qwen-coder-flash', 0.2, { generic: 60 }), M('other/gemini-flash', 0.1, { generic: 80 })])
   const dec2 = decideursNuage([M('kybernos/deepseek-flash', 0.1, { generic: 90 }), M('kybernos/claude-haiku-4.5', 0.8, { generic: 60 }), M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 })])
-  check('decision models: Claude Haiku first (the newest), whatever the scores', dec2.map((x) => x.id).join() === 'claude-haiku-5.5,claude-haiku-4.5,deepseek-flash', dec2.map((x) => x.id))
+  check('language deciders: the cheapest first, no family preferred', dec2.map((x) => x.id).join() === 'deepseek-flash,claude-haiku-5.5,claude-haiku-4.5', dec2.map((x) => x.id))
   check('decision models: small and cheap Kybernos Cloud ones, no coder, no other route', dec.map((x) => x.cle).join() === 'kybernos/claude-haiku-5.5' && dec[0].nom === 'Claude Haiku 5.5', dec)
 }
 
@@ -466,6 +466,16 @@ console.log('How to answer: direct, thinking or agent (Miled, 2026-12-08: « bon
   b.model.select = (s) => { seen2.push(s); b.sel = { ...s } }
   await w.chat.onPreStep({ agent: b, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
   check('an action keeps the model\'s own effort (agent)', seen2.length === 1 && seen2[0].reasoningEffort === undefined, seen2)
+}
+
+console.log('A plain reply goes to the cheapest decent model, Claude or not (Miled, 2026-12-08)')
+{
+  const pool = [M('kybernos/claude-haiku-5.5', 0.2, { generic: 62 }), M('kybernos/qwen3.7-flash', 0.055, { generic: 45 }), M('kybernos/opus', 8, { generic: 90 }), M('kybernos/tiny', 0.01, { generic: 20 })]
+  const r = decider({ field: 'generic', level: 'draft', style: 'direct' }, pool)
+  check('« bonjour »: the cheapest model above an absolute bar, not a near-top one', r.pick.m.cle === 'kybernos/qwen3.7-flash' && r.bar <= 35, [r.pick.m.cle, r.bar])
+  const r2 = decider({ field: 'generic', level: 'draft', style: 'agent' }, pool)
+  check('an agent turn keeps the relative bar', r2.pick.m.cle === 'kybernos/claude-haiku-5.5', r2.pick.m.cle)
+  check('private data is never a plain reply', lireDemande('Vérifie cette carte d’identité').style === 'agent')
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
