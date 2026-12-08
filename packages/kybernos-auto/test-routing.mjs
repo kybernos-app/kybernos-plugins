@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
+import { catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
@@ -435,9 +435,26 @@ console.log('Decision models (Jev…): Kybernos Cloud classifies the request, a 
   const r = await w.chat.decide('Rewrite our invoice parser in Rust and add tests')
   check('Jev reads the request: one call, the model id and the three questions', sent.length === 1 && sent[0].model === 'jev' && sent[0].questions.length === 3 && sent[0].input.indexOf('invoice parser') >= 0, sent)
   check('its answer is used, and kept for Details with the probabilities', r.via === 'decision:kybernos/jev' && r.sig.field === 'coding' && r.sig.level === 'expert' && r.trace.model === 'decision:kybernos/jev' && r.trace.answer.answers[0].probabilities[0].probability === 0.93 && r.trace.answer.usage.input_tokens === 310, r)
+  // The owner's policy from the server admin (Miled, 2026-12-08): his words for the questions, his list of the models Auto may pick.
+  const qOwner = questionsDecision().map((x) => ({ ...x, instructions: 'OWNER ' + x.instructions }))
+  let lectures = 0
+  const wp = routing({ io: { decideursDecision: () => dd, demanderDecision: ask, politique: async () => { lectures += 1; return { status: 200, body: { questions: qOwner, allowed_models: ['flash', 'mistral/large'], updated_at: '2026-12-08T19:00:00Z' } } } } })
+  const rp = await wp.chat.decide('Draft a tweet')
+  const envoi = sent[sent.length - 1]
+  check('the owner\'s questions are what the decision model is sent, and Details shows them', envoi.questions[0].instructions.startsWith('OWNER ') && rp.trace.request.questions[0].instructions.startsWith('OWNER '))
+  check('Auto picks among the owner\'s list only (a plain id is a Kybernos Cloud model)', rp.vue.chain.every((c) => c === 'kybernos/flash' || c === 'mistral/large' || POOL.find((m) => m.cle === c && m.local === true)), rp.vue.chain)
+  await wp.chat.decide('Draft a tweet')
+  check('the policy is read once, not at every message (10 minutes)', lectures === 1)
+  check('a question with a value the app does not know is not taken', politiqueSure({ questions: [{ type: 'choice', name: 'field', instructions: 'x', choices: [{ value: 'astrology' }] }] }).questions === null)
+  check('a question set with a value missing is not taken either', politiqueSure({ questions: [{ type: 'choice', name: 'level', instructions: 'x', choices: [{ value: 'draft' }, { value: 'expert' }] }] }).questions === null)
+  check('null keeps the app\'s own', JSON.stringify(politiqueSure({ questions: null, allowed_models: null })) === JSON.stringify({ questions: null, allowed: null }))
+  check('a list naming none of the connected models is not applied', catalogueAutorise(POOL, ['nobody/here']).applique === false && catalogueAutorise(POOL, ['nobody/here']).cat.length === POOL.length)
+  const wf = routing({ io: { decideursDecision: () => dd, demanderDecision: ask, politique: async () => { throw new Error('offline') } } })
+  const rf = await wf.chat.decide('Draft a tweet')
+  check('the server cannot be reached: the app\'s own questions and every model', sent[sent.length - 1].questions[0].instructions === questionsDecision()[0].instructions && rf.vue.pick !== null)
   const w2 = routing({ reg: { routingDeciderModel: 'kybernos/d1.3-ultra' }, io: { decideursDecision: () => dd, demanderDecision: ask } })
   await w2.chat.decide('Draft a tweet')
-  check('the decision model set is the one asked', sent[1].model === 'd1.3-ultra', sent[1])
+  check('the decision model set is the one asked', sent[sent.length - 1].model === 'd1.3-ultra', sent[sent.length - 1])
   const w3 = routing({ io: { decideursDecision: () => dd, demanderDecision: async () => ({ status: 402, body: { error: 'budget_held' } }) } })
   const r3 = await w3.chat.decide('Fix the bug in this function')
   check('a refused or failed call: the simple rules, and nothing invented', r3.via === 'rules-fallback' && r3.trace.answer === null && r3.sig.field === 'coding', r3.via)

@@ -629,7 +629,7 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
 }
 
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
-export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, log } = {}) {
+export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, politique, log } = {}) {
   const reglagesFichier = join(home, 'kybernos', 'settings.json')
   const sessionsFichier = join(home, 'kybernos', 'auto-sessions.json')
   const decisionsFichier = join(home, 'kybernos', 'routing-decisions.json')
@@ -659,6 +659,8 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     modelesOllama: ollama ? null : () => modelesOllama(),
     // The decision models (Jev…) of Kybernos Cloud, and the seam of kybernos-cloud that asks one (absent: a language model reads instead).
     decideursDecision: () => decideursDecision(pool.nuage()),
+    // The owner's AI Routing policy, through kybernos-cloud's seam (absent: the app's own questions and every model).
+    politique: politique !== undefined ? politique : () => { const f = globalThis[Symbol.for('kybernos.routingPolicy')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
     demanderDecision: decide !== undefined ? decide : (body) => { const f = globalThis[Symbol.for('kybernos.decide')]; return typeof f === 'function' ? f(body) : Promise.resolve(null) },
     now: horloge,
     // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.
