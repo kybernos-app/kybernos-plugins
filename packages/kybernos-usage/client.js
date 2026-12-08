@@ -775,15 +775,28 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       }
 
       /** Computes a horizontal offset (relative to the chip wrapper) that keeps the usage popover inside the viewport. */
-      const clampPopOffset = (anchorRect, popWidth, viewportWidth, margin, rtl) => {
+      /** The box the card must stay in: the nearest ancestor that clips its overflow (the chat column when a side panel is open), else null. */
+      const clipBox = (el) => {
+        try {
+          for (let n = el === null || el === undefined ? null : el.parentElement; n !== null && n !== document.body; n = n.parentElement) {
+            const o = window.getComputedStyle(n).overflowX
+            if (o === 'hidden' || o === 'clip' || o === 'auto' || o === 'scroll') { const r = n.getBoundingClientRect(); if (r.width > 0) return { left: r.left, right: r.right } }
+          }
+        } catch (e) { /* no box: the window */ }
+        return null
+      }
+      const clampPopOffset = (anchorRect, popWidth, viewportWidth, margin, rtl, bounds) => {
         const m = typeof margin === 'number' && Number.isFinite(margin) ? margin : 16
         const vw = typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) ? viewportWidth : 0
         if (vw <= 760 || !isObj(anchorRect) || typeof anchorRect.left !== 'number' || !Number.isFinite(anchorRect.left)) return null
         const pw = typeof popWidth === 'number' && Number.isFinite(popWidth) && popWidth > 0 ? popWidth : Math.min(340, Math.max(0, vw - m * 2))
         const anchorRight = typeof anchorRect.right === 'number' && Number.isFinite(anchorRect.right) ? anchorRect.right : anchorRect.left
         const desired = rtl === true ? anchorRight - pw : anchorRect.left
-        const maxLeft = Math.max(m, vw - m - pw)
-        const clamped = Math.min(Math.max(desired, m), maxLeft)
+        // Inside the clipping box when there is one (a side panel open on the right cut the card's values, owner 2026-12-09).
+        const lo = isObj(bounds) && Number.isFinite(bounds.left) ? Math.max(m, bounds.left + m) : m
+        const hi = isObj(bounds) && Number.isFinite(bounds.right) ? Math.min(vw, bounds.right) - m - pw : vw - m - pw
+        const maxLeft = Math.max(lo, hi)
+        const clamped = Math.min(Math.max(desired, lo), maxLeft)
         return Math.round(clamped - anchorRect.left)
       }
 
@@ -862,7 +875,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
               const rect = wrap.current.getBoundingClientRect()
               const pw = popRef.current !== null ? (popRef.current.getBoundingClientRect().width || 340) : 340
               const rtl = typeof document !== 'undefined' && document.documentElement !== null && document.documentElement.dir === 'rtl'
-              setPopLeft(clampPopOffset(rect, pw, typeof window !== 'undefined' ? window.innerWidth : 0, 16, rtl))
+              setPopLeft(clampPopOffset(rect, pw, typeof window !== 'undefined' ? window.innerWidth : 0, 16, rtl, clipBox(wrap.current)))
             } catch (e) { /* keep default offset */ }
           }
           align()

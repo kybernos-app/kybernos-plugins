@@ -496,6 +496,8 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
     ok('1280px roomy chip keeps offset 0 (aligned to chip left)', leftSide === 0, String(leftSide))
     const rtlLeft = T.clampPopOffset({ left: 100, right: 160 }, 340, 1280, 16, true)
     ok('1280px RTL chip near left edge clamps inside viewport left margin', rtlLeft === -84 && 100 + rtlLeft === 16, String(rtlLeft))
+    const boxed = T.clampPopOffset({ left: 500, right: 560 }, 340, 1280, 16, false, { left: 0, right: 600 })
+    ok('a clipping column on the right (side panel open) keeps the whole card inside it', boxed === 600 - 16 - 340 - 500, boxed)
     const mobile = T.clampPopOffset({ left: 300, right: 360 }, 340, 760, 16, false)
     ok('mobile viewport (<= 760px) yields null so fixed mobile sheet CSS applies', mobile === null, String(mobile))
   }
