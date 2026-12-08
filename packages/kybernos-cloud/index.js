@@ -37,6 +37,7 @@
 // applied by the proxy on every request — this plugin filters nothing.
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
+import * as fsPromises from 'node:fs/promises'
 import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { homedir, hostname, platform } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
@@ -56,6 +57,7 @@ import { createKybyRoutes, pairingSupport } from './kyby.mjs'
 import { computersOf } from './computers-view.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
+import { createMissionTransfer } from './mission-transfer.mjs'
 import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
@@ -5132,6 +5134,11 @@ const mountMemoryPrompt = (ctx) => {
 
 const mountComputerTaskTool = (ctx) => {
   ctx.inject(['tools'], (scope) => { scope.tools.register(cloudComputerTaskTool(computerTurn, TEXT_RESULT)) })
+  // The working folder is asked for apart: an engine without the service still gets the tool, and a mission then sends no file (it says so).
+  try { ctx.inject(['workingDirectory'], (scope) => { try { const wd = typeof scope.get === 'function' ? scope.get('workingDirectory') : scope.workingDirectory; if (wd !== undefined && wd !== null && typeof wd.ensure === 'function') computerWorkingDir = wd } catch (e) { /* no folder: no files */ } }) } catch (e) { /* no folder: no files */ }
+  // The files of a mission that answered after the tool stopped waiting: looked for every minute while some are expected (nothing is asked of the server otherwise).
+  const timer = setInterval(() => { if (missionTransfer.waiting() > 0) void computerTurn.collect().catch(() => {}) }, 60000)
+  if (typeof timer.unref === 'function') timer.unref()
 }
 
 const mountMemoryTools = (ctx) => {
@@ -6514,7 +6521,53 @@ const computerTurnToken = () => { try { const s = readState(); return isConnecte
 const computerTurnTarget = () => { const t = currentComputerTarget(); return t === null ? null : t.computer_id }
 // What the chosen computer asks before an action that leaves it, answered from the card above the message box (computer-turn.mjs, createComputerAsks).
 const computerAsks = createComputerAsks({ apiCall, token: computerTurnToken, target: computerTurnTarget })
+// A mission's files (step 2): sent as they are (bytes, not JSON) and read back as bytes, so this is a call of its own beside apiFetch. Same server, same token, no redirect,
+// a bounded answer. Never throws: `{ status: 0 }` when nothing came back.
+const apiBinary = async (o) => {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), Number.isFinite(o.timeoutMs) && o.timeoutMs > 0 ? o.timeoutMs : REQUEST_TIMEOUT_MS)
+  try {
+    const headers = Object.assign({}, o.headers || {})
+    if (typeof o.token === 'string') headers.authorization = 'Bearer ' + o.token
+    if (o.bytes !== undefined && o.bytes !== null) headers['content-type'] = 'application/octet-stream'
+    const res = await fetch(resolveApi() + o.path, { method: o.method, headers, signal: ctrl.signal, redirect: 'manual', body: o.bytes === undefined || o.bytes === null ? undefined : o.bytes })
+    if (res.status >= 300 && res.status < 400) { try { await res.body.cancel() } catch (e) { /* nothing */ } return { status: 0, json: null, bytes: null } }
+    const max = Number.isFinite(o.maxBytes) && o.maxBytes > 0 ? o.maxBytes : MAX_RESPONSE_BYTES
+    const declared = Number(res.headers.get('content-length'))
+    if (Number.isFinite(declared) && declared > max) { try { await res.body.cancel() } catch (e) { /* nothing */ } return { status: 0, json: null, bytes: null } }
+    const chunks = []
+    let size = 0
+    if (res.body !== null) {
+      for await (const chunk of res.body) {
+        size += chunk.length
+        if (size > max) { try { await res.body.cancel() } catch (e) { /* nothing */ } return { status: 0, json: null, bytes: null } }
+        chunks.push(Buffer.from(chunk))
+      }
+    }
+    const bytes = Buffer.concat(chunks)
+    let json = null
+    if (String(res.headers.get('content-type') || '').includes('json')) { try { json = JSON.parse(bytes.toString('utf8')) } catch (e) { json = null } }
+    return { status: res.status, json, bytes }
+  } catch (e) {
+    return { status: 0, json: null, bytes: null }
+  } finally { clearTimeout(timer) }
+}
+// The chat's working folder, from DSH's `workingDirectory` service (mountComputerTaskTool keeps it): where a mission's files are read and where they come back.
+let computerWorkingDir = null
+const missionTransfer = createMissionTransfer({
+  binary: apiBinary,
+  io: fsPromises,
+  now: () => Date.now(),
+  workingDir: async (exec) => {
+    try {
+      if (computerWorkingDir === null || exec === null || exec === undefined || exec.agent === undefined) return null
+      const dir = await computerWorkingDir.ensure(exec.agent, exec.signal)
+      return typeof dir === 'string' && dir !== '' ? dir : null
+    } catch (e) { return null }
+  },
+})
 const computerTurn = createComputerTurn({
+  transfer: missionTransfer,
   model: computerTaskModel,
   paid: computerPlanPaid,
   asksWaiting: async () => { const r = await computerAsks.list(); return r.ok === true ? r.approvals.length : 0 },

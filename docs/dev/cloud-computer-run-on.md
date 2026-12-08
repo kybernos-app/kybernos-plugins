@@ -80,6 +80,52 @@ the way, and the cloud computer follows it:
   runner). The question waits on the server (`GET /v1/me/approvals`); a card above the message box (`KbComputerAsk`, routes `/kybernos-cloud/computer/approvals[/decide]`) shows the
   chosen computer's questions with Allow, Allow for the whole mission and Deny. The tool's « still working » answer says when a question waits.
 
+## Step 2 — the mission package (design, 2026-12-08, not built yet)
+
+Today `cloud_computer_task` sends one line of text. The computer sees neither the chat it came from nor any file, so the person has to retell everything.
+Step 2 sends a **package**: the mission, a short summary of the local chat, and files, then brings back the files the computer made.
+
+**What goes.**
+- `mission`: as today.
+- `context`: the agent writes at most 2,000 characters summing up what the chat already settled. The tool asks for it, and the host clips it.
+- `files`: paths inside the chat's workspace folders, which the agent picks when the person names or attaches them. Each file is read by the host, never by the model.
+- Refused, and named in the chat: a path outside the workspace, a symbolic link that leads out, a folder (zip it first), and a secret-looking file. Secret-looking means `.env*`, `*.pem`, `*.key`, `id_rsa*`/`id_ed25519*`, `*.tfvars`, `*credentials*`, `*.p12`/`*.pfx`, `.npmrc`/`.pypirc`/`.netrc`, plus any text file in which the existing secret scan finds a key.
+- The tool answers « sent: a, b; left here: .env (secret), x (outside the folder) », so the chat always says what was left out.
+
+**Limits (proposed).** 25 MB a file, 100 MB a mission, 20 files. Files are kept 7 days at most, and deleted as soon as the computer has fetched them.
+The server has no object storage: bytes live in Postgres like artifacts (`BlobStore`). So 100 MB is a ceiling, not a target. A bucket would plug in behind the same three verbs.
+
+**How it travels (server, new tables `mission_files`).**
+1. The host uploads each file to `POST /v1/kybers/{id}/mission-files`, in slices.
+2. The server encrypts each file with a key of the platform's keyring (AES-256-GCM, one data key per file), answers an id, and stores it with its owner, size, sha256 and an expiry.
+3. The dispatch carries `file_ids`. The server checks they are the person's, not yet sent, not expired, and puts them in the job context.
+4. On the computer, the runner fetches each file with its computer token (`GET /v1/computer/mission-files/{id}`) into `<work folder>/missions/<job>/in/`, checks the sha256, and then the server deletes the bytes.
+5. The prompt line tells the agent where the files are.
+
+**How results come back.**
+- What the agent writes under `<work folder>/missions/<job>/out/` is uploaded by the runner after the turn, within the same limits and the same secret filter. That is the outbox: kept 7 days, deleted once the host has fetched it.
+- The answer lists the files. The local tool, or the next look at the thread for a mission over 2 min, downloads them into the chat's Créations folder (`Créations/cloud/<date>-<mission>/`) and says where they are.
+
+**Built (plugins side, branch `claude/cloud-delegation-step2`).**
+- `mission-files.mjs`: what may travel. It is shared byte for byte with the image.
+- `mission-transfer.mjs`: up, back, withdrawing the files of a refused dispatch, and a look every minute for a mission that answered late.
+- `cloud_computer_task`: gains `context` and `files`. The answer says `files_sent`, `files_left_here` (with the reason) and `files_back`.
+- The runner: `receiveMission` and `sendBack`, plus a line in the prompt saying where the files are.
+- The server side is kybernos-server branch `feature/mission-files`.
+- A restart forgets which missions still owe files. Those files wait on the server and expire after 7 days.
+
+**Not in step 2.**
+- Folders synced both ways.
+- Files bigger than 25 MB.
+- A file picker of its own: the existing attach and @-file of the composer are what the person uses.
+- Telegram attachments (already handled elsewhere).
+
+**Tests.**
+- Host: package building, secret filter, path escape, limits, the « left here » wording.
+- Server: upload, encryption at rest (bytes in the DB differ from the file), ownership, expiry sweep, delete-after-fetch, computer download only for its own job.
+- Image: runner fetch with sha256 check, out/ upload.
+- A local play script runs the whole loop against a local server.
+
 First live run, 2026-12-08 (Fly dev, a sandbox DSH, a free trial account whose budget was used up): the local agent (free model) called `cloud_computer_task`, the server refused with
 `insufficient_quota` before waking the computer, and the refusal came back in words. A run that the computer actually answers was not made: no paid test account had a computer.
 

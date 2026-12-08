@@ -8,11 +8,16 @@
 // The server decides everything that is a decision: whether the person may run a turn on that computer, wake it, and pay for it (the plan, the budget, the member's extra budget).
 // This file only carries the request, bounds the wait and puts each refusal in words the model can pass on. Pure: the network, the clock and the token are handed in.
 
+import { leftLine } from './mission-files.mjs'
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const KYBER_ID = /^[A-Za-z0-9_-]{4,64}$/
 
 export const MISSION_MAX = 20000
 export const ANSWER_MAX = 20000
+/** What the agent may add about the chat the mission comes from (step 2): the computer does not see that chat. */
+export const CONTEXT_MAX = 2000
+const NAMED_FILES_MAX = 40
 export const POLL_MS = 3000
 export const MAX_WAIT_MS = 120000
 const IDENTITY_TTL_MS = 5 * 60 * 1000
@@ -87,9 +92,11 @@ export function createComputerTurn(deps) {
 
   return {
     /** Hands `mission` to the chosen cloud computer and waits, bounded, for its answer. Never throws; every outcome is a plain object the model can read. */
-    async run(input) {
+    async run(input, exec) {
+      let sentIds = []
+      let token = null
       try {
-        const token = deps.token()
+        token = deps.token()
         if (token === null) return { ok: false, error: 'compte_kybernos_non_connecte', hint: 'The Kybernos account is not connected on this machine.' }
         const mission = input !== null && input !== undefined && typeof input.mission === 'string' ? input.mission.trim() : ''
         if (mission === '') return { ok: false, error: 'mission_vide', hint: 'The mission is empty.' }
@@ -107,15 +114,43 @@ export function createComputerTurn(deps) {
         const model = typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
         const th = await thread(token)
         if (th === null) return { ok: false, error: 'assistant_indisponible', hint: 'This server has no assistant conversation to run the task in (an older server, or none made yet).' }
+        // The package (step 2): what the chat already settled, and the files named, read from the chat's own folder. A secret, a file outside the folder or past the limits stays.
+        const context = input !== null && input !== undefined && typeof input.context === 'string' ? input.context.trim().slice(0, CONTEXT_MAX) : ''
+        const named = input !== null && input !== undefined && Array.isArray(input.files) ? input.files.filter((p) => typeof p === 'string' && p.trim() !== '').slice(0, NAMED_FILES_MAX) : []
+        const tf = deps.transfer
+        let left = []
+        let root = null
+        if (named.length > 0) {
+          if (tf === undefined || tf === null) left = named.map((p) => ({ path: p, why: 'unsupported' }))
+          else {
+            const picked = await tf.pick(named, exec)
+            root = picked.root
+            left = picked.left
+            if (picked.files.length > 0) {
+              const up = await tf.upload(token, picked.files)
+              sentIds = up.ids
+              left = left.concat(up.left)
+            }
+          }
+        }
+        const message = context === '' ? mission : mission + '\n\nWhat the person\'s chat already settled (for context):\n' + context
         const sent = await deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
           method: 'POST', token, timeoutMs: 30000,
           // `origin: desktop` (2026-12-08): the computer runs its own commands and files with no question and asks only for what leaves it, a question the person answers in
           // Kybernos (createComputerAsks below). A server that does not know the field ignores it, and the computer then asks as for the phone app.
-          body: { thread_id: th.thread, message: mission, client_turn_id: deps.turnId(), computer_id: computer, origin: 'desktop', ...(model !== null ? { model } : {}) },
+          body: { thread_id: th.thread, message, client_turn_id: deps.turnId(), computer_id: computer, origin: 'desktop', ...(sentIds.length > 0 ? { file_ids: sentIds } : {}), ...(model !== null ? { model } : {}) },
         })
         if (sent === null || sent === undefined || (sent.status !== 202 && sent.status !== 200)) {
           if (sent !== null && sent !== undefined && sent.status === 404) identity = { at: 0, token: '', value: null }
-          return refusal(sent)
+          if (sentIds.length > 0) await tf.withdraw(token, sentIds)
+          return withFiles(refusal(sent), [], left, [])
+        }
+        sentIds = []
+        const jobId = sent.body !== null && typeof sent.body === 'object' && sent.body.job !== null && typeof sent.body.job === 'object' && typeof sent.body.job.id === 'string' ? sent.body.job.id : null
+        const gone = named.length === 0 ? [] : named.filter((p) => !left.some((l) => l.path === p.slice(0, 300)))
+        if (tf !== undefined && tf !== null && jobId !== null) {
+          if (root === null) { const r = await tf.pick([], exec); root = r.root }
+          tf.remember(jobId, root, mission)
         }
         const position = sent.body !== null && typeof sent.body === 'object' && sent.body.message !== null && typeof sent.body.message === 'object' && Number.isInteger(sent.body.message.position) ? sent.body.message.position : null
         if (position === null) return { ok: false, error: 'reponse_inattendue', hint: 'The server accepted the task but did not say where its answer will be.' }
@@ -123,15 +158,28 @@ export function createComputerTurn(deps) {
         for (;;) {
           await deps.sleep(POLL_MS)
           const answer = await answerAfter(token, th, position)
-          if (answer !== null) return { ok: true, answer: answer.slice(0, ANSWER_MAX) }
+          if (answer !== null) {
+            const back = tf !== undefined && tf !== null && jobId !== null ? await tf.finish(token, jobId) : { saved: [], failed: 0 }
+            return withFiles({ ok: true, answer: answer.slice(0, ANSWER_MAX) }, gone, left, back.saved, back.failed)
+          }
           if (deps.now() >= deadline) break
         }
         const waiting = typeof deps.asksWaiting === 'function' ? await deps.asksWaiting().catch(() => 0) : 0
         const asking = waiting > 0 ? ' It is waiting for the person\'s OK on an action that leaves the computer: they answer it in Kybernos, in the card above the message box. Tell them so.' : ''
-        return { ok: false, error: 'toujours_en_cours', pending: true, hint: 'The cloud computer is still working on it: its answer will arrive in the person\'s Kaby conversation when it is done. Say so, and do not send the task again.' + asking }
+        const later = tf !== undefined && tf !== null && jobId !== null ? ' Files it makes will be put in the chat\'s folder, under cloud/, when it is done.' : ''
+        return withFiles({ ok: false, error: 'toujours_en_cours', pending: true, hint: 'The cloud computer is still working on it: its answer will arrive in the person\'s Kaby conversation when it is done. Say so, and do not send the task again.' + asking + later }, gone, left, [])
       } catch (e) {
+        if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
         return { ok: false, error: 'erreur_interne', hint: 'The task could not be sent.' }
       }
+    },
+    /** The files of missions that answered after the tool stopped waiting: brought into their chat's folder (index.js calls it now and then). */
+    async collect() {
+      try {
+        const token = deps.token()
+        if (token === null || deps.transfer === undefined || deps.transfer === null || deps.transfer.waiting() === 0) return []
+        return await deps.transfer.collect(token)
+      } catch (e) { return [] }
     },
   }
 }
@@ -175,6 +223,19 @@ export function createComputerAsks (deps) {
   return { list, decide }
 }
 
+/** The tool's answer with what travelled: the files sent, the ones that stayed here and why (the person is told), the ones that came back. */
+const withFiles = (out, sent, left, back, failed = 0) => {
+  const r = Object.assign({}, out)
+  if (sent.length > 0) r.files_sent = sent
+  if (left.length > 0) {
+    r.files_left_here = left.map((l) => ({ path: l.path, why: l.why }))
+    r.hint = (typeof r.hint === 'string' ? r.hint + ' ' : '') + 'Some files were not sent and stayed on this machine: ' + leftLine(left) + '. Tell the person which ones and why.'
+  }
+  if (back.length > 0) r.files_back = back
+  if (failed > 0) r.files_back_failed = failed
+  return r
+}
+
 /** The cloud computer the person chose, as the file keeps it: `{ computer_id, name }` or null. Anything else on disk reads as no choice. */
 export const targetOf = (raw) => {
   if (raw === null || raw === undefined || typeof raw !== 'object' || typeof raw.computer_id !== 'string' || !UUID.test(raw.computer_id)) return null
@@ -197,17 +258,40 @@ export const renderTargetPrompt = (target) => {
 }
 
 /** The tool the model sees. `computer_id` is deliberately not a parameter: the person chose the computer, a model must not pick another (the rule of `kyber_id` for the memory tools). */
+/** What the model reads: the answer or the reason, then what travelled. */
+export const renderAnswer = (value) => {
+  const lines = [value.ok === true ? String(value.answer) : 'The cloud computer did not answer: ' + String(value.hint !== undefined ? value.hint : value.error)]
+  if (Array.isArray(value.files_sent) && value.files_sent.length > 0) lines.push('Files sent: ' + value.files_sent.join(', ') + '.')
+  if (Array.isArray(value.files_left_here) && value.files_left_here.length > 0 && value.ok === true) lines.push('Stayed on this machine: ' + leftLine(value.files_left_here) + '.')
+  if (Array.isArray(value.files_back) && value.files_back.length > 0) lines.push('Files it made, now in this chat\'s folder: ' + value.files_back.join(', ') + '.')
+  if (Number(value.files_back_failed) > 0) lines.push(String(value.files_back_failed) + ' file(s) it made could not be brought back.')
+  return lines.join('\n')
+}
+
 export const cloudComputerTaskTool = (turn, textResult) => ({
   name: 'cloud_computer_task',
   description: 'Hands a MISSION to the user\'s Kybernos cloud computer (the one they chose in the composer): its own DSH agent runs it with its own tools and answers. It may wake a sleeping computer and spends the workspace\'s budget like any cloud run. Waits up to about two minutes for the answer; the mission must be complete and self-contained, the computer does not see this chat.',
   parameters: {
     type: 'object', additionalProperties: false,
-    properties: { mission: { type: 'string', description: 'The complete mission: the goal, the context the computer needs, and what it must return.' } },
+    properties: {
+      mission: { type: 'string', description: 'The complete mission: the goal, the context the computer needs, and what it must return.' },
+      context: { type: 'string', description: 'Optional, at most 2,000 characters: what this chat already settled that the mission needs (decisions, names, constraints). The computer does not see this chat.' },
+      files: { type: 'array', items: { type: 'string' }, description: 'Optional: files of this chat\'s working folder the computer needs (paths relative to it), at most 20 and 100 MB in all. Secret-looking files (.env, keys, credentials) and anything outside the folder are never sent: the answer says which stayed. Files the computer makes come back into this folder, under cloud/.' },
+    },
     required: ['mission'],
   },
   output: {
-    schema: { type: 'object', additionalProperties: false, properties: { ok: { type: 'boolean' }, answer: { type: 'string' }, pending: { type: 'boolean' }, error: { type: 'string' }, hint: { type: 'string' } }, required: ['ok'] },
-    render: (args, value) => textResult(value.ok === true ? String(value.answer) : 'The cloud computer did not answer: ' + String(value.hint !== undefined ? value.hint : value.error)),
+    schema: { type: 'object', additionalProperties: false, properties: {
+      ok: { type: 'boolean' }, answer: { type: 'string' }, pending: { type: 'boolean' }, error: { type: 'string' }, hint: { type: 'string' },
+      files_sent: { type: 'array', items: { type: 'string' } },
+      files_left_here: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { path: { type: 'string' }, why: { type: 'string' } }, required: ['path', 'why'] } },
+      files_back: { type: 'array', items: { type: 'string' } },
+      files_back_failed: { type: 'number' },
+    }, required: ['ok'] },
+    render: (args, value) => textResult(renderAnswer(value)),
   },
-  async execute(args) { return await turn.run({ mission: args !== null && args !== undefined ? args.mission : '' }) },
+  async execute(args, exec) {
+    const a = args !== null && args !== undefined ? args : {}
+    return await turn.run({ mission: a.mission, context: a.context, files: a.files }, exec)
+  },
 })
