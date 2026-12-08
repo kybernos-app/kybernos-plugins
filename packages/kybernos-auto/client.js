@@ -289,7 +289,7 @@ window.__ModuleLoader__.load({
       if (code === 'failover') return kt('Le repli du chat attend « activé » ou « désactivé ».', 'Chat fallback expects on or off.')
       if (code === 'classifieur') return kt('Le classifieur attend un nom de modèle de 200 caractères au plus.', 'The classifier expects a model name of 200 characters at most.')
       if (code === 'settings-illisible') return kt('Rien n’a été enregistré : settings.json est illisible ou n’est pas un objet JSON valide. Répare-le ou supprime-le (une copie du fichier abîmé est gardée à côté quand c’est possible), puis enregistre à nouveau.', 'Nothing was saved: settings.json cannot be read or is not a valid JSON object. Fix or remove it (a copy of the damaged file is kept next to it when possible), then save again.')
-      if (['decider', 'decider-model', 'local-model', 'bias', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
+      if (['decider', 'decider-model', 'local-model', 'bias', 'triangle', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
       if (code === 'texte') return kt('Tape une demande d’abord.', 'Type a request first.')
       if (code === 'ecriture') return kt('Réglage non enregistré : ', 'Setting not saved: ') + (typeof j.erreur === 'string' ? j.erreur : '')
       if (code === 'llm-indisponible') return kt('Le service de modèles de Kybernos n’est pas disponible : rien à vérifier pour l’instant.', 'Kybernos’s model service is not available: nothing can be checked right now.')
@@ -542,13 +542,6 @@ window.__ModuleLoader__.load({
       'Relis ce contrat de bail commercial, clauses à risque',
       'Vérifie cette carte d’identité'
     ]
-    const PENTE = [
-      ['Bien moins cher : la barre baisse, plus de modèles passent', 'Much cheaper: a lower bar, more models qualify'],
-      ['Moins cher', 'Cheaper'],
-      ['Équilibré : assez bon pour la demande, puis le moins cher', 'Balanced: good enough for the request, then the cheapest'],
-      ['Meilleur', 'Better'],
-      ['Bien meilleur : seuls les meilleurs scores passent', 'Much better: only the top scores qualify']
-    ]
     const prixTxt = (x) => {
       if (x.prix === null || x.prix === undefined) return '—'
       if (x.unite === 'image') return '$' + x.prix.toFixed(x.prix < 0.01 ? 3 : 2) + kt(' / image', ' an image')
@@ -640,6 +633,66 @@ window.__ModuleLoader__.load({
           h('span', null, kt('Score ', 'Score ') + Math.round(x.score)),
           h('span', null, prixTxt(x)),
           h('span', { className: 'kar-mapd-s' }, x.cle === d.pick ? kt('Choisi', 'Picked') : (ci > 0 ? kt('Essai n° ', 'Try no. ') + (ci + 1) : (x.auDessus ? kt('Au-dessus de la barre', 'Above the bar') : kt('Sous la barre', 'Below the bar'))))))
+    }
+
+    /** The routing triangle (owner, 2026-12-08): one cursor between Better, Cheaper and Faster. Its weights are whole percents adding up
+     *  to 100; it is saved when the cursor is let go. Keyboard: the arrows move it by 5 points. */
+    const Triangle = ({ valeur, onChange }) => {
+      const W = 220, H = 196, P = 18
+      const A = [W / 2, P], B = [P, H - P], C = [W - P, H - P] // Better (top), Cheaper (left), Faster (right)
+      const [t, setT] = React.useState(valeur)
+      const refSvg = React.useRef(null)
+      const tire = React.useRef(false)
+      React.useEffect(() => { if (!tire.current) setT(valeur) }, [valeur[0], valeur[1], valeur[2]])
+      const pt = (w) => [(w[0] * A[0] + w[1] * B[0] + w[2] * C[0]) / 100, (w[0] * A[1] + w[1] * B[1] + w[2] * C[1]) / 100]
+      const versPoids = (x, y) => {
+        const d = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1])
+        let a = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / d
+        let b = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / d
+        let c = 1 - a - b
+        a = Math.max(0, a); b = Math.max(0, b); c = Math.max(0, c)
+        const s = a + b + c || 1
+        const w = [Math.round(a / s * 100), Math.round(b / s * 100)]
+        return [w[0], w[1], 100 - w[0] - w[1]]
+      }
+      const depuis = (e) => {
+        const r = refSvg.current.getBoundingClientRect()
+        return versPoids((e.clientX - r.left) / r.width * W, (e.clientY - r.top) / r.height * H)
+      }
+      const fin = (w) => { tire.current = false; onChange(w) }
+      const clavier = (e) => {
+        const pas = { ArrowUp: [5, -2.5, -2.5], ArrowDown: [-5, 2.5, 2.5], ArrowLeft: [-2.5, 5, -2.5], ArrowRight: [-2.5, -2.5, 5] }[e.key]
+        if (pas === undefined) return
+        e.preventDefault()
+        const [x, y] = pt(t.map((v, i) => v + pas[i]))
+        const w = versPoids(x, y)
+        setT(w); onChange(w)
+      }
+      const [cx, cy] = pt(t)
+      const coin = (p, txt, ancre, dy) => h('text', { className: 'kar-tri-l', x: p[0], y: p[1] + dy, textAnchor: ancre }, txt)
+      return h('div', { className: 'kar-tri', 'data-kb': 'routing-triangle' },
+        h('svg', { ref: refSvg, viewBox: '0 0 ' + W + ' ' + (H + 18), role: 'slider', tabIndex: 0, 'aria-label': kt('Meilleur, moins cher ou plus rapide', 'Better, cheaper or faster'), 'aria-valuetext': kt('Meilleur ', 'Better ') + t[0] + ' %, ' + kt('moins cher ', 'cheaper ') + t[1] + ' %, ' + kt('plus rapide ', 'faster ') + t[2] + ' %',
+          onPointerDown: (e) => { tire.current = true; e.currentTarget.setPointerCapture(e.pointerId); setT(depuis(e)) },
+          onPointerMove: (e) => { if (tire.current) setT(depuis(e)) },
+          onPointerUp: (e) => { if (tire.current) fin(depuis(e)) },
+          onKeyDown: clavier },
+          h('polygon', { className: 'kar-tri-z', points: [A, B, C].map((p) => p.join(',')).join(' ') }),
+          h('line', { className: 'kar-tri-g', x1: cx, y1: cy, x2: A[0], y2: A[1] }),
+          h('line', { className: 'kar-tri-g', x1: cx, y1: cy, x2: B[0], y2: B[1] }),
+          h('line', { className: 'kar-tri-g', x1: cx, y1: cy, x2: C[0], y2: C[1] }),
+          h('circle', { className: 'kar-tri-c', cx, cy, r: 9 }),
+          coin(A, kt('Meilleur', 'Better'), 'middle', -4),
+          coin(B, kt('Moins cher', 'Cheaper'), 'start', 16),
+          coin(C, kt('Plus rapide', 'Faster'), 'end', 16)),
+        h('div', { className: 'kar-tri-v' }, [[kt('Meilleur', 'Better'), t[0]], [kt('Moins cher', 'Cheaper'), t[1]], [kt('Plus rapide', 'Faster'), t[2]]].map(([l, v]) => h('span', { key: l }, l, h('b', null, v + ' %')))))
+    }
+    /** One line on where the cursor stands. */
+    const triTxt = (t) => {
+      const [b, c, f] = t
+      if (Math.max(b, c, f) - Math.min(b, c, f) <= 20) return kt('Équilibré entre qualité, prix et vitesse.', 'Balanced between quality, price and speed.')
+      if (f >= b && f >= c) return kt('Surtout rapide : parmi les modèles assez bons, le plus rapide.', 'Mostly fast: among the good enough models, the fastest.')
+      if (b >= c) return kt('Surtout la qualité : seuls les meilleurs scores passent.', 'Mostly quality: only the top scores qualify.')
+      return kt('Surtout le prix : assez bon pour la demande, puis le moins cher.', 'Mostly price: good enough for the request, then the cheapest.')
     }
 
     const KbRoutingPage = () => {
@@ -841,10 +894,13 @@ window.__ModuleLoader__.load({
                       ? h('option', { value: 'local:' + reg.localModel, disabled: true }, kt('aucun : Ollama n’a pas de modèle', 'none: Ollama has no model'))
                       : locaux.map((n) => h('option', { key: n, value: 'local:' + n }, n))),
                   h('optgroup', { label: kt('Sans modèle', 'No model') }, h('option', { value: 'rules' }, kt('Règles simples', 'Simple rules'))))), null, true),
-            ligne(kt('Kaby penche vers', 'Kaby leans to'), kt(PENTE[reg.biais + 2][0], PENTE[reg.biais + 2][1]),
-              h('div', { className: 'kar-bias' }, h('small', null, kt('Moins cher', 'Cheaper')),
-                h('input', { type: 'range', min: -2, max: 2, step: 1, value: reg.biais, 'data-kb': 'routing-bias', 'aria-label': kt('Moins cher ou meilleur', 'Cheaper or better'), onChange: (e) => { const v = Number(e.target.value); setInfo({ ...info, reglages: { ...reg, biais: v } }); ecrire({ routingBias: v }) } }),
-                h('small', null, kt('Meilleur', 'Better'))), null, true),
+            // One cursor between Better, Cheaper and Faster (owner, 2026-12-08), in place of the Cheaper–Better slider. A profile that only
+            // has the old slider starts from its position, with no speed.
+            (() => {
+              const tri = Array.isArray(reg.triangle) ? reg.triangle : (() => { const bb = Math.max(0, Math.min(100, 50 + reg.biais * 25)); return [bb, 100 - bb, 0] })()
+              return ligne(kt('Kaby penche vers', 'Kaby leans to'), triTxt(tri),
+                h(Triangle, { valeur: tri, onChange: (w) => { setInfo({ ...info, reglages: { ...reg, triangle: w } }); ecrire({ routingTriangle: w }) } }), null, true)
+            })(),
             ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, ou cet ordinateur seulement.', 'Best answer, free models first, or this computer only.'),
               h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')]].map(([k, l]) =>
                 h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
@@ -1084,7 +1140,15 @@ window.__ModuleLoader__.load({
       '.kar-left .kaa-ligne-txt span{font-size:12px}',
       '.kar-l2{flex-direction:column;align-items:stretch}',
       '.kar-l2 .kar-sel{width:100%;min-width:0;box-sizing:border-box}',
-      '.kar-l2 .kaa-seg-btn{white-space:nowrap}',
+      '.kar-l2 .kaa-seg-btn{white-space:nowrap;padding:0 10px;flex:0 0 auto}',
+      '.kar-tri{display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;max-width:260px;margin:4px auto 0}',
+      '.kar-tri svg{width:100%;height:auto;touch-action:none;cursor:pointer;overflow:visible}',
+      '.kar-tri svg:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:4px;border-radius:8px}',
+      '.kar-tri-z{fill:color-mix(in srgb,var(--dsw-alias-brand-primary) 10%,transparent);stroke:var(--dsw-alias-border-l3);stroke-width:1.5;stroke-linejoin:round}',
+      '.kar-tri-g{stroke:var(--dsw-alias-border-l3);stroke-dasharray:3 3}',
+      '.kar-tri-c{fill:var(--dsw-alias-label-primary);stroke:var(--dsw-alias-bg-layer-1);stroke-width:3}',
+      '.kar-tri-l{font-size:11.5px;fill:var(--dsw-alias-label-secondary)}',
+      '.kar-tri-v{display:flex;gap:12px;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}.kar-tri-v b{margin-left:4px;color:var(--dsw-alias-label-primary);font-weight:600}',
       '.kar-l2 .kar-bias input{flex:1;width:auto;min-width:0}',
       '.kar-l2 .kaa-seg{align-self:flex-start;max-width:100%}',
       '.kar-left .kar-src{margin-top:12px}',

@@ -27,6 +27,9 @@ export const DELAI_DECISION_MS = 4000
 export const DECIDERS = ['cloud', 'local', 'rules']
 const PETIT = /(flash|lite|mini|nano|haiku|small|fast|instant|\bair\b|micro|turbo)/i
 
+/** A routing triangle as stored: three whole percents (Better, Cheaper, Faster) that add up to 100. */
+export const triangleOk = (t) => Array.isArray(t) && t.length === 3 && t.every((v) => Number.isInteger(v) && v >= 0 && v <= 100) && t[0] + t[1] + t[2] === 100
+
 /** The settings of AI Routing, read from the shared settings.json (keys `routing*`), with their defaults. */
 export const lireReglagesRoutage = (brut) => {
   const b = brut !== null && typeof brut === 'object' ? brut : {}
@@ -43,7 +46,11 @@ export const lireReglagesRoutage = (brut) => {
     decider: DECIDERS.indexOf(b.routingDecider) >= 0 ? b.routingDecider : 'cloud',
     deciderModel: typeof b.routingDeciderModel === 'string' ? b.routingDeciderModel : '',
     localModel: typeof b.routingLocalModel === 'string' && b.routingLocalModel !== '' ? b.routingLocalModel : 'qwen3.5:2b',
-    biais: Number.isFinite(b.routingBias) ? Math.max(-2, Math.min(2, Math.round(b.routingBias))) : 0,
+    // The routing triangle (Better, Cheaper, Faster, in percent, summing to 100): Better against Cheaper sets the bar as the old slider did,
+    // Faster is the share speed takes in the choice among the models above it. Without it, the old slider (`routingBias`) and no speed.
+    triangle: triangleOk(b.routingTriangle) ? b.routingTriangle.slice() : null,
+    biais: triangleOk(b.routingTriangle) ? Math.max(-2, Math.min(2, Math.round((b.routingTriangle[0] - b.routingTriangle[1]) / 25))) : (Number.isFinite(b.routingBias) ? Math.max(-2, Math.min(2, Math.round(b.routingBias))) : 0),
+    vite: triangleOk(b.routingTriangle) ? b.routingTriangle[2] / 100 : 0,
     mode: ['best', 'free', 'local'].indexOf(b.routingMode) >= 0 ? b.routingMode : 'best',
     prive: b.routingPrivate !== false,
     askMedia: b.routingAskPaidMedia !== false,
@@ -293,7 +300,7 @@ export function createChatRouting (io) {
     const reg = reglages()
     const cat = await io.catalogue()
     const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat)
-    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive })
+    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive })
     return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
   }
 

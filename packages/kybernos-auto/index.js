@@ -25,7 +25,7 @@ import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
-import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
+import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
 import { FIELDS, LEVELS, MODES } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
@@ -729,6 +729,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingDecider !== undefined) { if (['cloud', 'local', 'rules'].indexOf(c.routingDecider) < 0) return refus('decider'); maj.routingDecider = c.routingDecider }
     if (c.routingDeciderModel !== undefined) { if (typeof c.routingDeciderModel !== 'string' || c.routingDeciderModel.length > 200) return refus('decider-model'); maj.routingDeciderModel = c.routingDeciderModel }
     if (c.routingLocalModel !== undefined) { if (typeof c.routingLocalModel !== 'string' || !/^[A-Za-z0-9._:/-]{1,120}$/.test(c.routingLocalModel)) return refus('local-model'); maj.routingLocalModel = c.routingLocalModel }
+    if (c.routingTriangle !== undefined) { if (!triangleOk(c.routingTriangle)) return refus('triangle'); maj.routingTriangle = c.routingTriangle.slice() }
     if (c.routingBias !== undefined) { if (!Number.isInteger(c.routingBias) || c.routingBias < -2 || c.routingBias > 2) return refus('bias'); maj.routingBias = c.routingBias }
     if (c.routingMode !== undefined) { if (MODES.indexOf(c.routingMode) < 0) return refus('mode'); maj.routingMode = c.routingMode }
     const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
