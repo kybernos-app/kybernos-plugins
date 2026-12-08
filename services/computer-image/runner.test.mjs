@@ -10,7 +10,7 @@ process.env.DSH_HOME = home
 process.env.KYBERNOS_API = 'https://api.example.test'
 process.env.KYBERNOS_COMPUTER_TOKEN = 'kyd_test_token'
 process.env.KYBERNOS_RUNNER_LEASE_SECONDS = '3000'
-const { buildPrompt, channelOf, claimOnce, filesLine, journalLink, receiveMission, runOne, sendBack, stepData } = await import('./runner.mjs')
+const { buildPrompt, channelOf, claimOnce, filesLine, gatherNamed, journalLink, receiveMission, runOne, sendBack, stepData } = await import('./runner.mjs')
 const { sha256 } = await import('./mission-files.mjs')
 const { identityBlock } = await import('./kyby-identity.mjs')
 
@@ -613,7 +613,7 @@ test('a mission from Kybernos fetches the files the person sent, checks them, an
   const line = filesLine(m)
   assert.match(line, /in .*job-7\/in: brief\.md\./)
   assert.match(line, /could not be fetched: x\.csv, y\./)
-  assert.match(line, /write it in .*job-7\/out/)
+  assert.match(line, /MUST be written in .*job-7\/out/)
   const prompt = buildPrompt(ctx, m)
   assert.ok(prompt.indexOf(line) > 0 && prompt.indexOf(line) < prompt.indexOf('Their message:'), 'the files line comes before the message')
   assert.equal(buildPrompt(ctx), buildPrompt(ctx, null), 'no mission, no line')
@@ -654,4 +654,20 @@ test('a mission turn: files on the disk before the turn, the prompt says where, 
     const ackAt = s.calls.findIndex((c) => c.path.endsWith('/ack'))
     assert.ok(ackAt > 0)
   } finally { s.restore() }
+})
+
+test('a file the answer names by its full path, made during the turn under the home folder, is copied into out; the profile, old files and other places are not', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'kb-home-'))
+  const m = { inDir: join(home, 'missions', 'j', 'in'), outDir: join(home, 'missions', 'j', 'out'), got: [], missing: [] }
+  mkdirSync(m.outDir, { recursive: true }); mkdirSync(m.inDir, { recursive: true }); mkdirSync(join(home, '.dsh'), { recursive: true })
+  const since = Date.now() - 1000
+  writeFileSync(join(home, 'rapport-lent.txt'), 'fini')
+  writeFileSync(join(home, '.dsh', 'secret.json'), '{}')
+  const other = mkdtempSync(join(tmpdir(), 'kb-other-'))
+  writeFileSync(join(other, 'x.txt'), 'x')
+  const answer = 'Fichier écrit : `' + join(home, 'rapport-lent.txt') + '`, aussi ' + join(home, '.dsh', 'secret.json') + ' et ' + join(other, 'x.txt') + ' et ' + join(home, 'nope.txt')
+  assert.deepEqual(await gatherNamed(answer, m, since, { home }), ['rapport-lent.txt'])
+  assert.equal(readFileSync(join(m.outDir, 'rapport-lent.txt'), 'utf8'), 'fini')
+  assert.deepEqual(await gatherNamed(answer, m, Date.now() + 60_000, { home }), [], 'a file older than the turn is not taken')
+  assert.deepEqual(await gatherNamed(answer, null, since, { home }), [])
 })

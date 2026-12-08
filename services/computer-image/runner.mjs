@@ -74,7 +74,7 @@ export function filesLine (mission) {
   const parts = []
   if (mission.got.length > 0) parts.push('The person sent these files; they are in ' + mission.inDir + ': ' + mission.got.join(', ') + '.')
   if (mission.missing.length > 0) parts.push('These files they sent could not be fetched: ' + mission.missing.join(', ') + '. Say so in your answer.')
-  parts.push('Any file you make for them (a report, a table, a picture): write it in ' + mission.outDir + '; it is sent back to their chat after your answer (at most 20 files, 25 MB each, never a secret). Name the files in your answer.')
+  parts.push('Any file you make for them (a report, a table, a picture) MUST be written in ' + mission.outDir + ' (not in your home folder): only what is in that folder is sent back to their chat after your answer (at most 20 files, 25 MB each, never a secret). Name the files in your answer.')
   return parts.join(' ')
 }
 
@@ -211,6 +211,32 @@ export async function receiveMission (job, context, options = {}) {
     await call('DELETE', '/v1/computer/mission-files/' + encodeURIComponent(f.id))
   }
   return { inDir, outDir, got, missing }
+}
+
+const ABS_PATH = /(\/[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+ -]+)*\.[A-Za-z0-9]{1,8})/g
+
+/**
+ * A turn that wrote its file somewhere else than `out` and named it in its answer (measured 2026-12-08: « /home/node/rapport-lent.txt ») still sends it: a file the answer names by
+ * its full path, under the home folder (never the DSH profile), made during the turn, is copied into `out`. Nothing else is looked at. Returns the names copied.
+ */
+export async function gatherNamed (answer, mission, since, options = {}) {
+  if (mission === null || mission === undefined || typeof answer !== 'string') return []
+  const home = options.home ?? String(process.env.HOME || '/home/node')
+  const copied = []
+  for (const m of answer.matchAll(ABS_PATH)) {
+    const path = m[1].trim()
+    if (!path.startsWith(home + '/') || path.slice(home.length + 1).startsWith('.') || path.startsWith(mission.outDir + '/') || path.startsWith(mission.inDir + '/') || path.includes('/..')) continue
+    try {
+      const st = await fsp.stat(path)
+      if (!st.isFile() || st.mtimeMs < since || st.size > FILE_MAX_BYTES) continue
+      const name = safeName(path)
+      if (name === null || copied.includes(name)) continue
+      await fsp.copyFile(path, join(mission.outDir, name))
+      copied.push(name)
+    } catch (e) { /* not there: nothing to copy */ }
+    if (copied.length >= FILES_MAX) break
+  }
+  return copied
 }
 
 /** What the mission wrote in `out`, sent to the platform for the person's chat (the same limits and the same secret filter as on their side): `{ sent, left }`. */
@@ -403,6 +429,7 @@ export async function runOne (job, options = {}) {
     // A mission from Kybernos brings its files: they are on the disk before the turn starts. A file that cannot be fetched is said in the prompt, the turn still runs.
     let mission = null
     try { mission = await receiveMission(job, ctx.json, options) } catch (e) { mission = null }
+    const turnStartedAt = Date.now() - 1000
     const prompt = buildPrompt(ctx.json, mission)
     if (prompt === null) {
       await ack(job.id, { status: 'failed', error: 'no_message' })
@@ -465,7 +492,10 @@ export async function runOne (job, options = {}) {
       return error
     }
     // What the mission made goes back before the answer is acknowledged: when the person's chat sees the answer, the files are there to fetch.
-    if (mission !== null) { try { await sendBack(job, mission, options) } catch (e) { /* the answer is not lost for a file */ } }
+    if (mission !== null) {
+      try { await gatherNamed(answer.text, mission, turnStartedAt, options) } catch (e) { /* only a help */ }
+      try { await sendBack(job, mission, options) } catch (e) { /* the answer is not lost for a file */ }
+    }
     await emit('answered')
     // The Journal of the turn as a page behind a link that expires (the plugin makes it, the computer's gate serves it): the platform hands it to the person's assistant with the answer.
     // Whatever goes wrong here is no reason to lose the answer: the turn is acknowledged without a link.
