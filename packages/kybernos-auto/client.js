@@ -206,23 +206,28 @@ window.__ModuleLoader__.load({
     // « Auto » on the native chip for as long as Auto Mode is on in this chat, also after Kaby picked a model (owner, 2026-12-08: the chip showed
     // the picked model as if it were a choice; what Kaby picked is said in the menu's Auto Mode line). The original text is kept
     // in a dataset and given back. A React re-render can bring back the model's name, so the tick re-applies it.
+    // The seat's own label is never written to: it is hidden, and « Auto » is a label of ours beside it. Writing « Auto » into React's text
+    // node detached it, so the model picked by hand afterwards showed the PREVIOUS name (recette AR-14, 2026-12-08: « one pick behind »).
     const appliquerChipAuto = (on) => {
       const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label')
-      const b = seat !== null ? seat : [...document.querySelectorAll('button')].find((x) => {
-        const t = (x.textContent || '').trim()
-        return x.dataset.kbAutoOriginal !== undefined || (/Default/.test(t) && t.length < 60)
-      })
-      if (b === null || b === undefined) return
+      if (seat === null || seat.parentElement === null) return
       // The effort badge beside the name (« Off », « High ») belongs to a model, not to « Auto »: « Auto Off » read as Auto switched off.
-      const eff = seat !== null && seat.parentElement !== null ? seat.parentElement.querySelector('.kbmsl-effort') : null
-      if (eff !== null) eff.style.display = on === true ? 'none' : ''
+      const eff = seat.parentElement.querySelector('.kbmsl-effort')
+      let lab = seat.parentElement.querySelector('[data-kb="auto-seat-label"]')
       if (on === true) {
-        if (b.dataset.kbAutoOriginal === undefined) b.dataset.kbAutoOriginal = b.textContent
-        if ((b.textContent || '').indexOf('Auto') !== 0) b.textContent = 'Auto'
-      } else if (b.dataset.kbAutoOriginal !== undefined) {
-        // React may have written the new model's name meanwhile: give the old one back only over our « Auto ».
-        if ((b.textContent || '').trim() === 'Auto') b.textContent = b.dataset.kbAutoOriginal
-        delete b.dataset.kbAutoOriginal
+        if (lab === null) {
+          lab = document.createElement('span')
+          lab.className = seat.className
+          lab.setAttribute('data-kb', 'auto-seat-label')
+          lab.textContent = 'Auto'
+          seat.after(lab)
+        }
+        seat.style.display = 'none'
+        if (eff !== null) eff.style.display = 'none'
+      } else {
+        if (lab !== null) lab.remove()
+        seat.style.display = ''
+        if (eff !== null) eff.style.display = ''
       }
     }
 

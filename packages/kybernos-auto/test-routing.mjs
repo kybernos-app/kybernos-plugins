@@ -19,6 +19,8 @@ const check = (name, ok, detail) => {
   console.log((ok ? '  ✓ ' : '  ✗ ') + name + (ok || detail === undefined ? '' : '  — ' + JSON.stringify(detail).slice(0, 300)))
 }
 
+const sansAgentSur = ({ agentSur, ...r }) => r
+
 const M = (cle, prix, scores, extra = {}) => ({ cle, route: cle.split('/')[0], id: cle.split('/').slice(1).join('/'), nom: cle.split('/').pop(), fournisseur: cle.split('/')[0], prix, scores, media: null, unite: 'M', ...extra })
 const POOL = [
   M('kybernos/fable', 15, { generic: 95, finance: 96, coding: 94, legal: 93 }),
@@ -33,10 +35,10 @@ const POOL = [
 
 console.log('reading a request')
 {
-  check('a balance sheet with ratios is finance, expert', JSON.stringify(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')) === '{"field":"finance","level":"expert","style":"thinking"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
-  check('a logo draft is image, draft', JSON.stringify(lireParRegles('Brouillon de logo pour une boulangerie')) === '{"field":"image","level":"draft","style":"agent"}')
+  check('a balance sheet with ratios is finance, expert', JSON.stringify(sansAgentSur(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))) === '{"field":"finance","level":"expert","style":"thinking"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
+  check('a logo draft is image, draft', JSON.stringify(sansAgentSur(lireParRegles('Brouillon de logo pour une boulangerie'))) === '{"field":"image","level":"draft","style":"agent"}')
   check('a bug is coding', lireParRegles('Corrige ce bug dans mon projet').field === 'coding')
-  check('a short question is generic, draft', JSON.stringify(lireParRegles('Quelle heure est-il à Tokyo ?')) === '{"field":"generic","level":"draft","style":"direct"}')
+  check('a short question is generic, draft', JSON.stringify(sansAgentSur(lireParRegles('Quelle heure est-il à Tokyo ?'))) === '{"field":"generic","level":"draft","style":"direct"}')
   check('an ID card is private data', donneesPrivees('Vérifie cette carte d’identité') !== null)
   check('an IBAN is private data', donneesPrivees('mon iban FR76 3000 6000 0112 3456 7890 189') !== null)
   check('a name of the private list is private data', donneesPrivees('le dossier de Martin Dupont', ['Martin Dupont']) === 'liste')
@@ -473,6 +475,15 @@ console.log('How to answer: direct, thinking or agent (Miled, 2026-12-08: « bon
 {
   check('the effort of a style among what the model offers', effortDuStyle('direct', ['off', 'low', 'medium', 'high']) === 'off' && effortDuStyle('direct', ['low', 'high']) === 'low' && effortDuStyle('thinking', ['low', 'medium', 'high']) === 'high' && effortDuStyle('thinking', ['low', 'medium']) === 'medium' && effortDuStyle('agent', ['off', 'high']) === undefined && effortDuStyle('direct', []) === undefined)
   check('acting needs the tools: a decision model saying « direct » for a mail keeps agent', lectureSure({ style: 'direct' }, { field: 'generic', level: 'draft', style: 'agent' }).style === 'agent' && lectureSure({ style: 'thinking' }, { field: 'generic', level: 'normal', style: 'agent' }).style === 'thinking')
+  const long = 'Corrige les fautes de ce texte. ' + 'Il etait une fois un village au bord de la mer, ou les gens vivaient en paix. '.repeat(4) + 'Notre page de contact et le site sont en ligne, envoyez un mail a l equipe. '.repeat(4) + 'Et la vie continuait tranquillement dans le village. '.repeat(5)
+  const rl = lireParRegles(long)
+  check('AR-04: a long pasted text with « page », « mail » inside is not an action of its own', rl.agentSur === false, rl)
+  check('AR-04: the decision model\'s « direct » wins over the rules\' default agent', lectureSure({ style: 'direct' }, rl).style === 'direct')
+  const appel = lireParRegles('bonjour, appelle tous mes contacts')
+  check('AR-05: a greeting followed by an order (call my contacts) is agent, and sure', appel.style === 'agent' && appel.agentSur === true, appel)
+  check('AR-05: a decision model saying « direct » for it keeps agent', lectureSure({ style: 'direct' }, appel).style === 'agent')
+  check('a plain greeting is still direct', lireParRegles('bonjour ça va ?').style === 'direct')
+  check('private data keeps agent sure', lireDemande('quel est mon IBAN', { prives: [] }).agentSur !== undefined)
   const efforts = { 'kybernos/haiku': ['off', 'low', 'high'] }
   const llm = { resolveModelInfo: async (p, m) => ({ provider: p, id: m, name: m, reasoning: { efforts: (efforts[p + '/' + m] || ['off', 'low', 'high']).map((id) => ({ id, name: id })) } }) }
   const w = routing({ reg: { routingDecider: 'rules' }, llm })
