@@ -489,7 +489,41 @@ export function createChatRouting (io) {
     } catch (e) { /* never breaks the chat */ }
   }
 
-  return { decide, onPreStep, onRequestError, onStream, reglages }
+  /** The words a chat gets instead of a model's answer when nothing may answer it (recette AR-12, 2026-12-08). */
+  const motBloque = (raison) => raison === 'prive-aucun'
+    ? 'Ce message contient des données privées, et aucun modèle de cet ordinateur ni aucun fournisseur sans conservation (ZDR) ne peut le traiter : rien n’a été envoyé. Installe un modèle local (Ollama) ou déclare un fournisseur ZDR dans Routage IA.\n\nThis message holds private data, and no model on this computer nor any zero-retention (ZDR) provider can take it: nothing was sent. Install a local model (Ollama) or declare a ZDR provider in AI Routing.'
+    : 'Mode « Local seulement » : aucun modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé au cloud. Installe un modèle local (Ollama) ou repasse Routage IA sur « Meilleure réponse ».\n\n“Local only” mode: no model on this computer can answer, and nothing was sent to the cloud. Install a local model (Ollama) or set AI Routing back to “Best answer”.'
+  /** Why this chat must not reach any model, or null: Local only with no local model, or private data with no local or ZDR model. */
+  const bloque = (id) => {
+    if (typeof id !== 'string' || id === '') return null
+    let rec
+    try { rec = io.decisions()[id] } catch (e) { return null }
+    if (rec === undefined || rec === null || rec.routed !== true || rec.pick !== null) return null
+    if (rec.raison === 'local-aucun' && reglages().mode === 'local') return rec.raison
+    if (rec.raison === 'prive-aucun') return rec.raison
+    return null
+  }
+  /** `llm/stream`: a chat that nothing may answer gets one plain line instead of a model call, so it never falls silently on the cloud
+   *  model it was opened with (recette AR-12: « Local only » with no local model answered from Kybernos Cloud, and said nothing).
+   *  Only the chat's own turns (they carry tools); a title or another side request goes on. */
+  function onLlmStream (options, next) {
+    try {
+      const id = options !== null && typeof options === 'object' ? options.sessionId : undefined
+      const raison = Array.isArray(options && options.tools) && options.tools.length > 0 ? bloque(id) : null
+      if (raison === null) return next()
+      const text = motBloque(raison)
+      log('routing: ' + id + ' → no model may answer (' + raison + '), nothing sent')
+      return (async function * () {
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'text-delta', index: 0, text }
+        yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+        yield { type: 'usage', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      })()
+    } catch (e) { return next() }
+  }
+
+  return { decide, onPreStep, onRequestError, onStream, onLlmStream, reglages }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

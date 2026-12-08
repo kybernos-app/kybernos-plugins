@@ -183,6 +183,8 @@ window.__ModuleLoader__.load({
       const d = etat.decision
       if (d && d.notice && d.notice.to) return nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ') + nomCourt(d.notice.to)
       if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick)
+      if (d && d.routed === true && d.pick === null && d.raison === 'local-aucun') return kt('Local seulement : aucun modèle sur cet ordinateur, rien n’est envoyé', 'Local only: no model on this computer, nothing is sent')
+      if (d && d.routed === true && d.pick === null && d.raison === 'prive-aucun') return kt('Données privées : aucun modèle local ou ZDR, rien n’est envoyé', 'Private data: no local or ZDR model, nothing is sent')
       if (d && d.cause === 'media') return kt('Image ou vidéo : faite par les outils de création', 'Picture or video: made by the creation tools')
       return kt('Kaby choisit le modèle à ton premier message', 'Kaby picks the model at your first message')
     }

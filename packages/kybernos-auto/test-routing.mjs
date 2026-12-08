@@ -505,6 +505,28 @@ console.log('A route the engine cannot reach is never switched to (Miled, 2026-1
   check('the unreachable pick is skipped for the next model of the chain', chain0.length > 1 && w.decisions.nr1.pick === chain0[1] && seen.every((x) => x.provider + '/' + x.model !== dead) && w.decisions.nr1.chain.indexOf(dead) === -1, [dead, w.decisions.nr1.pick, chain0])
 }
 
+console.log('Local only with no local model: nothing reaches a model, the chat says why (recette AR-12)')
+{
+  const w = routing({ reg: { routingMode: 'local' } })
+  w.decisions = { s9: { routed: true, pick: null, raison: 'local-aucun' }, s8: { routed: true, pick: 'kybernos/haiku', raison: 'normal' }, s7: { routed: true, pick: null, raison: 'prive-aucun' } }
+  let appels = 0
+  const next = () => { appels += 1; return (async function * () { yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  const lire = async (it) => { const out = []; for await (const c of it) out.push(c); return out }
+  const bloque = await lire(w.chat.onLlmStream({ sessionId: 's9', tools: [{ name: 'x' }] }, next))
+  check('a chat in Local only with no local model never calls the model', appels === 0)
+  const texte = bloque.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')
+  check('it answers one plain line that says nothing was sent and what to do', /Local seulement/.test(texte) && /nothing was sent to the cloud/.test(texte) && bloque.some((c) => c.type === 'finish' && c.reason.kind === 'stop'), texte)
+  await lire(w.chat.onLlmStream({ sessionId: 's8', tools: [{ name: 'x' }] }, next))
+  check('a routed chat with a pick goes to its model', appels === 1)
+  await lire(w.chat.onLlmStream({ sessionId: 's9' }, next))
+  check('a side request with no tools (the title) goes on', appels === 2)
+  const prive = await lire(w.chat.onLlmStream({ sessionId: 's7', tools: [{ name: 'x' }] }, next))
+  check('private data with no local or ZDR model: nothing sent either', appels === 2 && /données privées/.test(prive.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')))
+  w.reg = { routingMode: 'best' }
+  await lire(w.chat.onLlmStream({ sessionId: 's9', tools: [{ name: 'x' }] }, next))
+  check('back on « Best answer », the chat answers again', appels === 3)
+}
+
 console.log('The size of a question, measured on this computer (Miled, 2026-12-08)')
 {
   const dir = mkdtempSync(join(tmpdir(), 'kb-req-'))
