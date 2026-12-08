@@ -55,7 +55,7 @@ export const CORE_TOOLS = [
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */
 export const BUSINESS_TOOLS = [
   'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_send_email', 'kaby_assets_reply_email', 'kaby_assets_call',
-  'kaby_assets_set_spokesperson', 'kaby_assets_record_voice',
+  'kaby_assets_set_spokesperson', 'kaby_assets_record_voice', 'kaby_assets_get_attachment',
   'crm_list_contacts', 'crm_upsert_contact', 'crm_delete_contact', 'crm_list_companies', 'crm_upsert_company',
   'crm_list_activities', 'crm_add_activity', 'crm_list_changes', 'crm_undo_change',
 ]

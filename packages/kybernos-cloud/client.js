@@ -661,6 +661,7 @@ window.__ModuleLoader__.load({
         oaFrom: 'De',
         oaTo: 'À',
         oaSubject: 'Objet',
+        oaFiles: 'Pièces jointes',
         oaPurpose: 'But de l’appel',
         oaAllow: 'Autoriser',
         oaDeny: 'Refuser',
@@ -1434,6 +1435,7 @@ window.__ModuleLoader__.load({
         oaFrom: 'From',
         oaTo: 'To',
         oaSubject: 'Subject',
+        oaFiles: 'Attachments',
         oaPurpose: 'Purpose of the call',
         oaAllow: 'Allow',
         oaDeny: 'Deny',
@@ -6578,6 +6580,9 @@ ${PADLOCK_CSS}
                 row(t('oaFrom'), a.from),
                 a.kind === 'spokesperson' ? null : row(t('oaTo'), a.to),
                 a.kind === 'spokesperson' ? row(t('oaGreeting'), a.subject) : a.kind === 'call' ? row(t('oaDigits'), a.subject) : a.kind === 'voice_capture' ? null : row(t('oaSubject'), a.subject),
+                (a.kind === 'email' || a.kind === 'reply') && Array.isArray(a.attachments) && a.attachments.length > 0
+                  ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-files' }, h('strong', null, t('oaFiles')), ' ', a.attachments.map((f) => f.name + (typeof f.size === 'number' ? ' (' + (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB') + ')' : '')).join(', '))
+                  : null,
                 a.kind === 'voice_capture' ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-voice' }, t('oaVoiceNote')) : a.kind === 'spokesperson' ? row(t('oaBrief'), a.text) : a.kind === 'call' ? row(t('oaPurpose'), a.text) : h('p', { className: 'kbba-text', 'data-kb': 'outbound-text' }, a.text),
                 said[a.id] !== undefined
                   ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
