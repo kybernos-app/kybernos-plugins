@@ -1166,7 +1166,7 @@ window.__ModuleLoader__.load({
     // Where a module's own Settings page is: the id of the section it registers (`settings.section`), the same in every language.
     const REGLAGES = {
       'kybernos-plugin': 'kybernos-tools', 'kybernos-models': 'kybernos-models', 'kybernos-auto': 'kybernos-auto-page',
-      'kybernos-modeles-locaux': 'kybernos-ollama', 'kybernos-memory': 'kybernos-memory', 'kybernos-theme': 'kybernos-theme', 'kybernos-language': 'kybernos-language',
+      'kybernos-modeles-locaux': 'kybernos-models', 'kybernos-memory': 'kybernos-memory', 'kybernos-theme': 'kybernos-theme', 'kybernos-language': 'kybernos-language',
       'kybernos-slash': 'kybernos-slash', 'kybernos-atlas': 'kybernos-atlas', 'kybernos-workers': 'kybernos-workers', 'kybernos-maintenance': 'kybernos-maintenance',
       'kybernos-call': 'kybernos-call',
       'kybernos-websearch': 'kybernos-websearch-page', 'kybernos-free-llms': 'kybernos-models', 'kybernos-door': 'kybernos-door',
@@ -1174,7 +1174,8 @@ window.__ModuleLoader__.load({
     }
     // A module whose screen is a tab of another page: the tab that page opens on (it reads the wish from sessionStorage when it mounts,
     // or from the window event when it is already up). Free LLMs is the « Free models » tab of AI provider and models since 2026-12-07.
-    const ONGLETS = { 'kybernos-free-llms': ['kybernos.models.tab', 'kybernos-models:tab', 'free'] }
+    // The Ollama screen is the « Local » filter of its Providers tab since 2026-12-08.
+    const ONGLETS = { 'kybernos-free-llms': ['kybernos.models.tab', 'kybernos-models:tab', 'free'], 'kybernos-modeles-locaux': ['kybernos.models.tab', 'kybernos-models:tab', 'local'] }
 
     const ICONES = {
       box: 'M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16ZM3.3 7l8.7 5 8.7-5M12 22V12',

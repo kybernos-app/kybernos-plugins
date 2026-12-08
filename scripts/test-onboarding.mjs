@@ -411,7 +411,7 @@ eq('the wizard never calls a host route it does not know', [...ui[1].matchAll(/'
 const navKeys = src.match(/const KB_NAV_KEYS = \{([\s\S]*?)\n\}/)[1]
 const known = new Set([...navKeys.matchAll(/(?:'([a-z0-9-]+)'|\b([a-z]+)):\s*'/g)].map((m) => m[1] || m[2]))
 const handedTo = new Set([...ui[1].matchAll(/toSettings\(\[([^\]]+)\]\)/g)].flatMap((m) => [...m[1].matchAll(/'([a-z0-9-]+)'/g)].map((x) => x[1])))
-eq('the wizard hands over to pages that exist in the Settings nav, the three it needs', [[...handedTo].filter((k) => !known.has(k)), [...handedTo].sort()], [[], ['kybernos-models', 'kybernos-ollama', 'models']])
+eq('the wizard hands over to pages that exist in the Settings nav, the two it needs (Ollama is the Local filter of AI provider and models)', [[...handedTo].filter((k) => !known.has(k)), [...handedTo].sort()], [[], ['kybernos-models', 'models']])
 eq('the two seams it reads are the ones the bundles publish', [/__KB_MODELS__/.test(ui[1]), /__KB_LOCAL__/.test(ui[1])], [true, true])
 // Installing is reached only from a tap: one function installs one row; it is run by the kit's tap (withKit), by « Retry » and by the first request's send
 // (quietKit), each inside a button's own handler.

@@ -860,7 +860,7 @@ const KB_NAV_KEYS = {
   general: 'general', 'kybernos-theme': 'theme', 'kybernos-language': 'language', 'kybernos-memory': 'memory & lessons', models: 'models',
   'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'auto routing', 'kybernos-websearch-page': 'web search',
   plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai provider and models',
-  'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands', 'kybernos-ollama': 'ollama local models',
+  'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands',
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'audio & video calls', 'kybernos-kaby-customisation': 'kaby',
   // The pages the Suite's bundles add (their section id is the cell's key in every language).
   'kybernos-usage': 'usage', 'kybernos-pulse': 'widget', 'kybernos-log': 'activity log', 'kybernos-automations': 'automations', 'kybernos-skills': 'skills', 'kybernos-skills-learned': 'learned skills', 'kybernos-composio': 'connectors',
@@ -966,9 +966,9 @@ const KB_SS_INDEX = [
   ['ai provider and models', '', 'Available free models', 'Free models, no account or API key.', 're-check', 'gratuit sans cle opencode gratis'],
   ['kaby mcp', '', 'Connect an assistant', 'Paste a message into Claude Code, Codex or another assistant on this computer: it connects itself to your Kaby.', 'copy the message copy the address copy the token change the token', 'mcp assistant claude code codex brancher connecter outil jeton token adresse serveur agent externe cowork'],
   ['vault', '', 'Logins, API keys and cards', 'Sealed on this computer; the assistant uses them without ever reading them. Showing one asks you to confirm.', 'add a login import a CSV recovery kit', 'coffre mots de passe identifiants cles api cartes bancaires secrets totp 2fa kit de secours'],
-  ['ollama local models', '', 'Machine', '', '', 'ram memoire gpu puce materiel processeur', '', 'Machine · measured'],
-  ['ollama local models', '', 'Model memory budget', '', '', 'memoire budget ram modele local hors ligne offline', '', 'Model memory budget · estimated'],
-  ['ollama local models', '', 'Local engine', '', '', 'moteur ollama local hors ligne offline'],
+  ['ai provider and models', '', 'Machine', '', '', 'ram memoire gpu puce materiel processeur', '', 'Machine · measured'],
+  ['ai provider and models', '', 'Model memory budget', '', '', 'memoire budget ram modele local hors ligne offline', '', 'Model memory budget · estimated'],
+  ['ai provider and models', '', 'Local engine', '', '', 'moteur ollama local hors ligne offline'],
   ['usage', '', 'Your Kybernos plan', '', '', 'quota limite consommation forfait abonnement jetons facture cuota'],
   ['usage', '', 'Your keys and local models', '', '', 'cout depenses tokens cles consommation'],
   ['widget', '', 'Floating window', 'Always on top of the other windows. Kybernos must stay open in a tab.', '', 'fenetre flottante toujours au dessus widget lanceur picture in picture'],
@@ -1032,7 +1032,7 @@ const KB_SS_INDEX = [
 ]
 // What people call a page, by its key: found by « voix » when the page is called Voice.
 const KB_SS_PAGE_KW = {
-  'ai provider and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter gratuit gratis free', 'auto routing': 'routage routeur choix modele secours router fallback failover',
+  'ai provider and models': 'modeles fournisseurs cle api openai provider providers key keys llm gpt claude anthropic openrouter gratuit gratis free ollama local hors ligne offline', 'auto routing': 'routage routeur choix modele secours router fallback failover',
   'kaby mcp': 'mcp assistant claude code codex brancher connecter jeton token', vault: 'coffre mots de passe identifiants secrets cartes password login', 'ollama local models': 'local hors ligne offline gpu on device',
   usage: 'consommation quota forfait cout cost price spend spending money bill billing dollars tokens', 'agent presets': 'agent mode persona',
   workers: 'assistants code delegation cli codex claude gemini', automations: 'planification taches cron schedule scheduler tasks timer recurring reminders',
@@ -1095,9 +1095,9 @@ const KB_SS_FR = {
   'ai provider and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
   'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],
-  'ollama local models|Machine': ['Machine', '', 'Machine · mesurée'],
-  'ollama local models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
-  'ollama local models|Local engine': ['Moteur local', ''],
+  'ai provider and models|Machine': ['Machine', '', 'Machine · mesurée'],
+  'ai provider and models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
+  'ai provider and models|Local engine': ['Moteur local', ''],
   'usage|Your Kybernos plan': ['Ton plan Kybernos', ''],
   'usage|Your keys and local models': ['Tes clés et modèles locaux', ''],
   'widget|Floating window': ['Fenêtre flottante', 'Toujours au-dessus des autres fenêtres. Kybernos doit rester ouvert dans un onglet.'],
@@ -32427,7 +32427,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       { id: 'kybernos-app', title: 'kybernos app', group: 'connect' },
       { id: 'ai-models', title: 'ai provider and models', group: 'models' },
       { id: 'auto-routing', title: 'auto routing', group: 'models' },
-      { id: 'ollama', title: 'ollama local models', group: 'models' },
       { id: 'usage', title: 'usage', group: 'models' },
       { id: 'workers', title: 'workers', group: 'models' },
       { id: 'kaby', title: 'kaby', group: 'agents' },
@@ -42626,7 +42625,6 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
           'fournisseur ia et modeles', 'ai provider and models',
           'auto routing',
-          'ollama local models',
           'usage', 'workers'
         ] },
         // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
@@ -42693,7 +42691,6 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         'language': '<path d="m5 8 6 6" ' + trait + '/>' + '<path d="m4 14 6-6 2-3" ' + trait + '/>' + '<path d="M2 5h12" ' + trait + '/>' + '<path d="M7 2h1" ' + trait + '/>' + '<path d="m22 22-5-10-5 10" ' + trait + '/>' + '<path d="M14 18h6" ' + trait + '/>',
         'learned skills': '<path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" ' + trait + '/><path d="M22 10v6" ' + trait + '/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5" ' + trait + '/>',
         'memory & lessons': '<path d="M15 14c.2-1 .7-1.7 1.5-2.5 1-.9 1.5-2.2 1.5-3.5A6 6 0 0 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5" ' + trait + '/><path d="M9 18h6" ' + trait + '/><path d="M10 22h4" ' + trait + '/>',
-        'ollama local models': '<path d="M12 2 2 7l10 5 10-5-10-5z" ' + trait + '/><path d="M2 12l10 5 10-5" ' + trait + '/>',
         'plugins kybernos': '<rect x="3" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="14" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="3" y="14" width="7" height="7" rx="1" ' + trait + '/>',
         'kybernos plugins': '<rect x="3" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="14" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="3" y="14" width="7" height="7" rx="1" ' + trait + '/>',
         'plugins': '<rect x="3" y="3" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="14" y="3" width="7" height="7" rx="1" ' + trait + '/><rect x="3" y="14" width="7" height="7" rx="1" ' + trait + '/><rect x="14" y="14" width="7" height="7" rx="1" ' + trait + '/>',
@@ -46948,7 +46945,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           if (noEngine) add(box, note(T('loc.noengine')))
           if (have) add(box, primary(T('loc.use', { id: reco.id }), () => { if (S.busy) return; S.busy = true; S.localId = reco.id; S.localError = null; render(false); connectLocal() }, 'cpu'))
           else if (reco !== null && !noEngine) add(box, primary(T('loc.install', { id: reco.id }), () => startInstall(reco), 'cpu'))
-          return add(box, second(T('loc.settings'), () => toSettings(['kybernos-ollama', 'models'])), link(T('si.other'), () => show('other')))
+          return add(box, second(T('loc.settings'), () => { try { win.sessionStorage.setItem('kybernos.models.tab', 'local') } catch (e) { /* no storage: the page opens on its first tab */ } toSettings(['kybernos-models', 'models']) }), link(T('si.other'), () => show('other')))
         }
         if (S.view === 'installing') {
           add(box, h('p', 'kb-ob-lead', T('loc.ins', { id: S.localId })))

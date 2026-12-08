@@ -35,7 +35,12 @@ try {
   }
   await val(`document.querySelector('[class*="settingsArea"] button[class*="trigger"]').click()`)
   check('Settings open', (await poll(() => val(`/Back to workspace/.test(document.body.innerText)`), 8000)) === true)
-  const went = await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'Ollama local models'); if (!b) return false; b.click(); return true })()`)
+  // Since 2026-12-08 the Ollama screen is the « Local » filter of AI provider and models › Providers.
+  const went = await val(`(() => { const b = Array.from(document.querySelectorAll('button[class*="navCell"]')).find((x) => x.innerText.trim().split('\\n')[0] === 'AI provider and models'); if (!b) return false; b.click(); return true })()`)
+  await poll(() => val(`!!document.querySelector('[data-kbm="tab-providers"]')`), 8000)
+  await val(`(() => { const t = document.querySelector('[data-kbm="tab-providers"]'); if (t) t.click(); return true })()`)
+  await sleep(300)
+  await val(`document.querySelector('[data-kbm="tier-local"]').click(); true`)
   check('the page opens', went === true)
   await poll(() => val(`!!document.querySelector('.kml-scan-source')`), 8000)
 

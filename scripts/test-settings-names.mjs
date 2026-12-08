@@ -27,7 +27,7 @@ const NAV = {
   general: 'General', models: 'Models', 'kybernos-theme': 'Theme', 'kybernos-language': 'Language', 'kybernos-memory': 'Memory & Lessons',
   'kybernos-maintenance': 'About', 'kybernos-servers': 'Servers', 'kybernos-auto-page': 'Auto Routing', 'kybernos-websearch-page': 'Web Search',
   plugins: 'Built-in plugins', 'kybernos-atlas': 'Atlas', 'kybernos-models': 'AI provider and models', 'agent-presets': 'Agent presets', voice: 'Voice',
-  'kybernos-slash': 'Commands', 'kybernos-ollama': 'Ollama local models', 'kybernos-suite': 'Kybernos Suite', 'kybernos-tools': 'Tools',
+  'kybernos-slash': 'Commands', 'kybernos-suite': 'Kybernos Suite', 'kybernos-tools': 'Tools',
   'kybernos-workers': 'Workers', 'kybernos-call': 'Audio & Video Calls', 'kybernos-kaby-customisation': 'Kaby', 'kybernos-usage': 'Usage', 'kybernos-pulse': 'Widget', 'kybernos-log': 'Activity log', 'kybernos-automations': 'Automations', 'kybernos-skills': 'Skills', 'kybernos-skills-learned': 'Learned skills',
   'kybernos-composio': 'Connectors', 'kybernos-door': 'Kaby MCP', 'kybernos-vault': 'Vault', 'kybernos-mobile': 'Remote control', 'kybernos-kyber': 'Kybernos Connect',
   // The account's two pages (kybernos-cloud).
@@ -62,9 +62,7 @@ const slNav = /label: kbslLabel\('([^']+)', '([^']+)'\)/.exec(slash)
 check('Commands: the title of its page is the nav entry, in both languages (not « Commands & actions »)', slTitle !== null && slNav !== null && slTitle[1] === slNav[1] && slTitle[2] === slNav[2] && slTitle[2] === NAV['kybernos-slash'], [slTitle && slTitle[0], slNav && slNav[0]])
 
 const ollama = read('packages', 'kybernos-modeles-locaux', 'client.js')
-check('Ollama local models: the page draws its heading from the key the nav label comes from (not from « Local models »)', /pageHead\(\{ id: 'kybernos-modeles-locaux', lead: m\('kml\.soustitre'\), title: m\('kml\.page\.titre'\), className: 'kml-titre' \}\)/.test(ollama) && /label: m\('kml\.page\.titre'\)/.test(ollama) && !/'kml\.titre'/.test(ollama))
-const ollamaEn = /'kml\.page\.titre': \{ fr: '[^']+', en: '([^']+)' \}/.exec(ollama)
-check('and that string is the nav entry', ollamaEn !== null && ollamaEn[1] === NAV['kybernos-ollama'], ollamaEn && ollamaEn[1])
+check('Ollama local models: no page of its own since 2026-12-08 (the Local filter of AI provider and models), so no title to match', !/settings\.section/.test(ollama) && !/'kml\.page\.titre'/.test(ollama))
 
 console.log('the card of the module in the Suite is the nav entry too')
 // One module, one page: the card is named like the page. A module whose card names something else than one page keeps its own name:

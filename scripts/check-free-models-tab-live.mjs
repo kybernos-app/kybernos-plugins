@@ -34,12 +34,13 @@ try {
   const models = await goToSettingsPage(page, 'AI provider and models', { marker: `!!document.querySelector('[data-kbm="tabs"]')` })
   check('AI provider and models opens with its tabs', models === true)
   await sleep(1000)
-  const tabs = await val(`Array.from(document.querySelectorAll('[data-kbm="tabs"] [role="tab"]')).map((b) => b.getAttribute('data-kbm') + ':' + b.innerText.trim())`)
-  check('a « Free models » tab sits after « Your keys »', Array.isArray(tabs) && tabs.findIndex((t) => t.startsWith('tab-free:')) === tabs.findIndex((t) => t.startsWith('tab-keys:')) + 1, tabs)
-  await val(`document.querySelector('[data-kbm="tab-free"]').click(); true`)
+  const tabs = await val(`Array.from(document.querySelectorAll('[data-kbm="tabs"] [role="tab"]')).map((b) => b.getAttribute('data-kbm'))`)
+  check('two big tabs, Providers and Models (2026-12-08)', JSON.stringify(tabs) === JSON.stringify(['tab-providers', 'tab-models']), tabs)
+  await val(`document.querySelector('[data-kbm="tab-providers"]').click(); true`)
+  await sleep(500)
+  await val(`document.querySelector('[data-kbm="tier-free"]').click(); true`)
   await sleep(1500)
-  check('the tab draws the Free LLMs panel', (await val(`!!document.querySelector('[data-kbm="free"] [data-kfl="panneau"]')`)) === true)
-  check('the native provider rows stay hidden on that tab', (await val(`(() => { const s = document.querySelector('[data-slot="settings.section"][data-kbm-tab]'); return s !== null && s.getAttribute('data-kbm-tab') === 'models' })()`)) === true)
+  check('the Free filter draws the Free LLMs panel', (await val(`!!document.querySelector('[data-kbm="free"] [data-kfl="panneau"]')`)) === true)
   await shot('free-models-tab')
   // The Kybernos Cloud free models (Vercel at $0, 2026-12-07): listed when the instance is signed in to a server that has them.
   await sleep(2500)
@@ -64,7 +65,7 @@ try {
   // The Suite's Settings button for Free LLMs: the wish a page leaves, then the event, land on the tab.
   await val(`window.dispatchEvent(new CustomEvent('kybernos-models:tab', { detail: 'free' })); true`)
   await sleep(500)
-  check('the « kybernos-models:tab » event with « free » opens the tab', (await val(`document.querySelector('[data-kbm="tab-free"]').getAttribute('aria-selected') === 'true'`)) === true)
+  check('the « kybernos-models:tab » event with « free » opens Providers under the Free filter', (await val(`document.querySelector('[data-kbm="tab-providers"]').getAttribute('aria-selected') === 'true' && document.querySelector('[data-kbm="tier-free"]').getAttribute('aria-checked') === 'true'`)) === true)
   const errs = await val(`(window.__kbErrors || []).length`)
   check('no error caught by the page', errs === undefined || errs === 0, errs)
 } finally {

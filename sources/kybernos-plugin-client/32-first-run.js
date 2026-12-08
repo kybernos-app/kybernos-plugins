@@ -1701,7 +1701,7 @@
           if (noEngine) add(box, note(T('loc.noengine')))
           if (have) add(box, primary(T('loc.use', { id: reco.id }), () => { if (S.busy) return; S.busy = true; S.localId = reco.id; S.localError = null; render(false); connectLocal() }, 'cpu'))
           else if (reco !== null && !noEngine) add(box, primary(T('loc.install', { id: reco.id }), () => startInstall(reco), 'cpu'))
-          return add(box, second(T('loc.settings'), () => toSettings(['kybernos-ollama', 'models'])), link(T('si.other'), () => show('other')))
+          return add(box, second(T('loc.settings'), () => { try { win.sessionStorage.setItem('kybernos.models.tab', 'local') } catch (e) { /* no storage: the page opens on its first tab */ } toSettings(['kybernos-models', 'models']) }), link(T('si.other'), () => show('other')))
         }
         if (S.view === 'installing') {
           add(box, h('p', 'kb-ob-lead', T('loc.ins', { id: S.localId })))

@@ -50,7 +50,6 @@ const PLACES = {
   voice: ['voix', 'voz'],
   skills: ['compétences'],
   commands: ['commandes'],
-  'ollama local models': ['modèles locaux ollama'],
   automations: ['automatisations'],
   'kaby mcp': [],
   vault: ['coffre'],
