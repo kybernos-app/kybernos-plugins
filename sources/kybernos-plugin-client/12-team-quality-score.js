@@ -1561,6 +1561,8 @@
           (headWarn > 0
             ? h('button', { type: 'button', className: 'pill warn', 'data-kb': 'team-state', onClick: () => setTab('Roles') }, h('span', { className: 'd' }), roleInfo !== null ? kbe('No model', 'Sans modèle') : kbe(headWarn + ' without a model', headWarn + ' sans modèle'))
             : h('span', { className: 'pill ok', 'data-kb': 'team-state' }, h('span', { className: 'd' }), kbe('Ready', 'Prête'))),
+          // « Run in the cloud » (kybernos-cloud, step 4), when that bundle offers it: it draws its own button and box.
+          (roleInfo === null ? (() => { try { const f = globalThis[Symbol.for('kybernos.teamSheetActions')]; return typeof f === 'function' ? f(h, { id: kyber.id, name: draft.name || kyber.id }) : null } catch (e) { return null } })() : null),
           h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kb': 'team-ask-kaby', onClick: () => kbStartChatText(kbe('About my AI Agent Team “' + (draft.name || kyber.id) + '”: ', 'À propos de mon équipe d’agents IA « ' + (draft.name || kyber.id) + ' » : ')) }, kbe('Ask Kaby', 'Demander à Kaby')),
           h('span', { className: 'kb8-th-more' },
             h('button', { type: 'button', className: 'iconbtn', 'aria-label': kbe('More actions', 'Plus d’actions'), 'aria-expanded': headMenu === true ? 'true' : 'false', 'data-kb': 'team-more', onClick: () => setHeadMenu(headMenu !== true) }, Icon('more', 16)),

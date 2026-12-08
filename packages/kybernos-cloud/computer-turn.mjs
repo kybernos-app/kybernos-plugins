@@ -10,6 +10,7 @@
 
 import { leftLine } from './mission-files.mjs'
 import { taskTitle } from './cloud-tasks.mjs'
+import { TEAM_ID, missingTeamOf, packName, teamLine } from './team-pack.mjs'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const KYBER_ID = /^[A-Za-z0-9_-]{4,64}$/
@@ -38,6 +39,8 @@ const REFUSALS = {
   personal_workspace: 'Hosted turns are not offered in a personal workspace.',
   rate_limited: 'Too many tasks were sent in a minute: wait a moment.',
   hosted_busy: 'Too many tasks are already waiting on the cloud: wait for one to finish.',
+  team_unknown: 'There is no AI Agent Team by that id on this machine: name one of the person\'s own teams, or send the mission without a team.',
+  team_unpackable: 'The team could not be packed to go with the mission (a file is too large, or it could not be read).',
   computer_busy: 'This cloud computer already runs as many tasks at once as it may (three): wait for one to finish; the « Cloud tasks » card above the message box shows them.',
   queue_full: 'The queue of this workspace is full: wait for some tasks to finish.',
 }
@@ -126,7 +129,19 @@ export function createComputerTurn(deps) {
         const model = typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
         const kaby = await thread(token)
         if (kaby === null) return { ok: false, error: 'assistant_indisponible', hint: 'This server has no assistant conversation to run the task in (an older server, or none made yet).' }
-        const th = (await taskThread(token, kaby, mission)) || kaby
+        // An AI Agent Team (step 4): the one the tool names, else the one this chat has turned on. Its folder goes with the mission, unless this computer already has the same pack.
+        const asked = input !== null && input !== undefined && typeof input.team === 'string' && input.team.trim() !== '' ? input.team.trim() : null
+        const teams = deps.teams
+        let team = null
+        if (asked !== null && (teams === undefined || teams === null || !TEAM_ID.test(asked))) return { ok: false, error: 'team_unknown', hint: REFUSALS.team_unknown }
+        const teamId = asked !== null ? asked : (teams !== undefined && teams !== null && typeof teams.active === 'function' ? await teams.active(exec) : null)
+        if (typeof teamId === 'string' && teams !== undefined && teams !== null) {
+          const pack = await teams.pack(teamId)
+          if (pack.ok !== true) {
+            if (asked !== null) return { ok: false, error: pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable', hint: REFUSALS[pack.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable'] }
+          } else team = pack
+        }
+        const th = (await taskThread(token, kaby, team !== null ? team.name + ' · ' + mission : mission)) || kaby
         // The package (step 2): what the chat already settled, and the files named, read from the chat's own folder. A secret, a file outside the folder or past the limits stays.
         const context = input !== null && input !== undefined && typeof input.context === 'string' ? input.context.trim().slice(0, CONTEXT_MAX) : ''
         const named = input !== null && input !== undefined && Array.isArray(input.files) ? input.files.filter((p) => typeof p === 'string' && p.trim() !== '').slice(0, NAMED_FILES_MAX) : []
@@ -146,7 +161,20 @@ export function createComputerTurn(deps) {
             }
           }
         }
-        const message = context === '' ? mission : mission + '\n\nWhat the person\'s chat already settled (for context):\n' + context
+        if (team !== null) {
+          const known = typeof teams.sent === 'function' ? await teams.sent(computer, team.id) : null
+          if (known !== team.hash) {
+            if (tf === undefined || tf === null) return { ok: false, error: 'team_unpackable', hint: REFUSALS.team_unpackable }
+            const up = await tf.upload(token, [{ path: packName(team.id), name: packName(team.id), bytes: team.bytes, size: team.bytes.length, sha256: team.hash }])
+            if (up.ids.length !== 1) {
+              if (sentIds.length > 0) await tf.withdraw(token, sentIds)
+              return { ok: false, error: 'team_unpackable', hint: REFUSALS.team_unpackable }
+            }
+            sentIds = sentIds.concat(up.ids)
+          }
+        }
+        const body = context === '' ? mission : mission + '\n\nWhat the person\'s chat already settled (for context):\n' + context
+        const message = team !== null ? teamLine(team.id, team.hash) + '\n' + body : body
         const sent = await deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
           method: 'POST', token, timeoutMs: 30000,
           // `origin: desktop` (2026-12-08): the computer runs its own commands and files with no question and asks only for what leaves it, a question the person answers in
@@ -159,15 +187,21 @@ export function createComputerTurn(deps) {
           return withFiles(refusal(sent), [], left, [])
         }
         sentIds = []
+        if (team !== null && typeof teams.remember === 'function') await teams.remember(computer, team.id, team.hash)
         const jobId = sent.body !== null && typeof sent.body === 'object' && sent.body.job !== null && typeof sent.body.job === 'object' && typeof sent.body.job.id === 'string' ? sent.body.job.id : null
         const workspace = jobId !== null && typeof sent.body.job.workspace_id === 'string' ? sent.body.job.workspace_id : null
         const tasks = deps.tasks
-        if (tasks !== undefined && tasks !== null && jobId !== null && workspace !== null) tasks.add({ id: jobId, workspace, thread: th.thread, title: mission, startedAt: deps.now() })
+        if (tasks !== undefined && tasks !== null && jobId !== null && workspace !== null) tasks.add({ id: jobId, workspace, thread: th.thread, title: team !== null ? team.name + ' · ' + mission : mission, startedAt: deps.now(), computer, ...(team !== null ? { team: { id: team.id, name: team.name, roles: team.roles.map((r) => ({ id: r.id, fellBack: r.fellBack })) } } : {}) })
         const gone = named.length === 0 ? [] : named.filter((p) => !left.some((l) => l.path === p.slice(0, 300)))
         if (tf !== undefined && tf !== null && jobId !== null) {
           if (root === null) { const r = await tf.pick([], exec); root = r.root }
-          tf.remember(jobId, root, mission)
+          // Launched from a page and not from a chat (the team's sheet, step 4): the host says where its files come back (`<Documents>/Kybernos/Cloud`); the model never does.
+          if (root === null && typeof input.root === 'string' && input.root !== '') root = input.root
+          if (root !== null) tf.remember(jobId, root, mission)
         }
+        const fell = team !== null ? team.roles.filter((r) => r.fellBack).map((r) => r.id) : []
+        const teamNote = team !== null ? { team: team.name, roles: team.roles.map((r) => r.id), ...(fell.length > 0 ? { roles_on_default_model: fell } : {}) } : {}
+        if (input !== null && input !== undefined && input.wait === false) return { ok: true, pending: true, task_id: jobId, ...teamNote }
         const position = sent.body !== null && typeof sent.body === 'object' && sent.body.message !== null && typeof sent.body.message === 'object' && Number.isInteger(sent.body.message.position) ? sent.body.message.position : null
         if (position === null) return { ok: false, error: 'reponse_inattendue', hint: 'The server accepted the task but did not say where its answer will be.' }
         const deadline = deps.now() + MAX_WAIT_MS
@@ -177,7 +211,9 @@ export function createComputerTurn(deps) {
           if (answer !== null) {
             const back = tf !== undefined && tf !== null && jobId !== null ? await tf.finish(token, jobId) : { saved: [], failed: 0 }
             if (tasks !== undefined && tasks !== null && jobId !== null) tasks.filesBack(jobId, back.saved)
-            return withFiles({ ok: true, answer: answer.slice(0, ANSWER_MAX) }, gone, left, back.saved, back.failed)
+            const lost = missingTeamOf(answer)
+            if (lost !== null && teams !== undefined && teams !== null && typeof teams.remember === 'function') await teams.remember(computer, lost, null)
+            return withFiles({ ok: true, answer: answer.slice(0, ANSWER_MAX), ...teamNote }, gone, left, back.saved, back.failed)
           }
           if (deps.now() >= deadline) break
         }
@@ -187,7 +223,7 @@ export function createComputerTurn(deps) {
         const where = th.own === true
           ? 'its progress and its answer show in the « Cloud tasks » card above the message box, where the person can also stop it, and they are told when it ends.'
           : 'its answer will arrive in the person\'s Kaby conversation when it is done.'
-        return withFiles({ ok: false, error: 'toujours_en_cours', pending: true, hint: 'The cloud computer is still working on it: ' + where + ' Say so, and do not send the task again. Another task may be sent meanwhile: up to three run at once.' + asking + later }, gone, left, [])
+        return withFiles({ ok: false, error: 'toujours_en_cours', pending: true, ...teamNote, hint: 'The cloud computer is still working on it: ' + where + ' Say so, and do not send the task again. Another task may be sent meanwhile: up to three run at once.' + asking + later }, gone, left, [])
       } catch (e) {
         if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
         return { ok: false, error: 'erreur_interne', hint: 'The task could not be sent.' }
@@ -286,6 +322,8 @@ export const renderAnswer = (value) => {
   if (Array.isArray(value.files_sent) && value.files_sent.length > 0) lines.push('Files sent: ' + value.files_sent.join(', ') + '.')
   if (Array.isArray(value.files_left_here) && value.files_left_here.length > 0 && value.ok === true) lines.push('Stayed on this machine: ' + leftLine(value.files_left_here) + '.')
   if (Array.isArray(value.files_back) && value.files_back.length > 0) lines.push('Files it made, now in this chat\'s folder: ' + value.files_back.join(', ') + '.')
+  if (typeof value.team === 'string') lines.push('Team: ' + value.team + (Array.isArray(value.roles) ? ' (' + value.roles.join(', ') + ')' : '') + '.')
+  if (Array.isArray(value.roles_on_default_model) && value.roles_on_default_model.length > 0) lines.push('These roles use a model that is only on this machine, so they run on the computer\'s default Kybernos model: ' + value.roles_on_default_model.join(', ') + '. Say so.')
   if (Number(value.files_back_failed) > 0) lines.push(String(value.files_back_failed) + ' file(s) it made could not be brought back.')
   return lines.join('\n')
 }
@@ -298,6 +336,7 @@ export const cloudComputerTaskTool = (turn, textResult) => ({
     properties: {
       mission: { type: 'string', description: 'The complete mission: the goal, the context the computer needs, and what it must return.' },
       context: { type: 'string', description: 'Optional, at most 2,000 characters: what this chat already settled that the mission needs (decisions, names, constraints). The computer does not see this chat.' },
+      team: { type: 'string', description: 'Optional: the id of one of the person\'s own AI Agent Teams to run this mission with, its roles side by side on the computer. Without it, the team this chat has turned on goes, if any.' },
       files: { type: 'array', items: { type: 'string' }, description: 'Optional: files of this chat\'s working folder the computer needs (paths relative to it), at most 20 and 100 MB in all. Secret-looking files (.env, keys, credentials) and anything outside the folder are never sent: the answer says which stayed. Files the computer makes come back into this folder, under cloud/.' },
     },
     required: ['mission'],
@@ -309,11 +348,12 @@ export const cloudComputerTaskTool = (turn, textResult) => ({
       files_left_here: { type: 'array', items: { type: 'object', additionalProperties: false, properties: { path: { type: 'string' }, why: { type: 'string' } }, required: ['path', 'why'] } },
       files_back: { type: 'array', items: { type: 'string' } },
       files_back_failed: { type: 'number' },
+      task_id: { type: 'string' }, team: { type: 'string' }, roles: { type: 'array', items: { type: 'string' } }, roles_on_default_model: { type: 'array', items: { type: 'string' } },
     }, required: ['ok'] },
     render: (args, value) => textResult(renderAnswer(value)),
   },
   async execute(args, exec) {
     const a = args !== null && args !== undefined ? args : {}
-    return await turn.run({ mission: a.mission, context: a.context, files: a.files }, exec)
+    return await turn.run({ mission: a.mission, context: a.context, files: a.files, team: a.team }, exec)
   },
 })

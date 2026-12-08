@@ -7,7 +7,8 @@ export const TASKS_MAX = 20
 export const TASK_KEEP_MS = 24 * 60 * 60 * 1000
 /** How long a finished task stays on the card. */
 export const SHOWN_AFTER_END_MS = 60 * 60 * 1000
-export const STEPS_KEPT = 6
+/** Steps kept per task: enough for every role of a team (step 4) to keep its last one. */
+export const STEPS_KEPT = 40
 export const TITLE_MAX = 60
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -43,13 +44,21 @@ export const stepOf = (data) => {
   if (data === null || typeof data !== 'object' || typeof data.tool !== 'string' || !TOOL.test(data.tool)) return null
   const label = line(data.label, 80)
   const path = line(data.path, 120)
-  return { tool: data.tool, label: label === '' ? path : label }
+  const who = line(data.who, 60)
+  return { tool: data.tool, label: label === '' ? path : label, ...(who !== '' ? { who } : {}) }
 }
 /** A stored step, checked again; a step kept as plain text by an older version is a step with no tool. */
 const stepClean = (x) => {
   if (typeof x === 'string') { const label = line(x, 220); return label === '' ? null : { tool: '', label } }
   if (x === null || typeof x !== 'object' || typeof x.tool !== 'string' || (x.tool !== '' && !TOOL.test(x.tool))) return null
-  return { tool: x.tool, label: line(x.label, 220) }
+  const who = line(x.who, 60)
+  return { tool: x.tool, label: line(x.label, 220), ...(who !== '' ? { who } : {}) }
+}
+/** A task's team (step 4): its id, name and roles, each marked when it runs on the computer's default model. */
+const teamClean = (x) => {
+  if (x === null || typeof x !== 'object' || typeof x.id !== 'string' || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(x.id)) return null
+  const roles = Array.isArray(x.roles) ? x.roles.filter((r) => r !== null && typeof r === 'object' && typeof r.id === 'string').map((r) => ({ id: line(r.id, 64), fellBack: r.fellBack === true })).filter((r) => r.id !== '').slice(0, 24) : []
+  return { id: x.id, name: line(x.name, 80) || x.id, roles }
 }
 
 /** A stored task, checked again: the file is the host's own, but a broken one reads as nothing rather than as anything else. */
@@ -69,6 +78,8 @@ const clean = (t) => {
     answer: typeof t.answer === 'string' ? t.answer.slice(0, 600) : null,
     files: Array.isArray(t.files) ? t.files.filter((f) => typeof f === 'string').map((f) => line(f, 200)).slice(0, 20) : [],
     told: t.told === true,
+    computer: typeof t.computer === 'string' && UUID.test(t.computer) ? t.computer.toLowerCase() : null,
+    team: teamClean(t.team),
   }
 }
 
@@ -169,7 +180,7 @@ export function createCloudTasks (deps) {
       const tasks = all()
         .filter((t) => !FINAL.has(t.state) || (t.endedAt !== null && t.endedAt >= cut))
         .slice().reverse()
-        .map((t) => ({ id: t.id, title: t.title, state: t.state, startedAt: new Date(t.startedAt).toISOString(), endedAt: t.endedAt === null ? null : new Date(t.endedAt).toISOString(), steps: t.steps.map((x) => ({ tool: x.tool, label: x.label })), answer: t.answer, files: t.files.slice() }))
+        .map((t) => ({ id: t.id, title: t.title, state: t.state, startedAt: new Date(t.startedAt).toISOString(), endedAt: t.endedAt === null ? null : new Date(t.endedAt).toISOString(), steps: t.steps.map((x) => ({ tool: x.tool, label: x.label, ...(x.who !== undefined ? { who: x.who } : {}) })), answer: t.answer, files: t.files.slice(), team: t.team === null ? null : { id: t.team.id, name: t.team.name, roles: t.team.roles.map((r) => ({ id: r.id, fellBack: r.fellBack })) } }))
       return { ok: true, tasks }
     },
     /** « Arrêter »: the server cancels the job, and the computer stops its turn. */
