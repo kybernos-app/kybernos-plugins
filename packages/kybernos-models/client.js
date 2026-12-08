@@ -3221,7 +3221,8 @@ window.__ModuleLoader__.load({
           }))
         const tiers = h('div', { className: 'kbmp-seg', role: 'radiogroup', 'aria-label': m('kb.tier.aria'), 'data-kbm': 'tier' },
           KB_TIERS.map((k) => {
-            const ok = k === 'local' || kbUseTierOk(use === 'calls' ? 'voice' : use, k)
+            const u = use === 'calls' ? 'voice' : use
+            const ok = u === 'any' || kbUseTierOk(u, k)
             return h('button', {
               key: k, type: 'button', role: 'radio', 'aria-checked': tier === k ? 'true' : 'false', 'data-kbm': 'tier-' + k, disabled: !ok,
               title: ok ? undefined : m('kb.tier.off'),
