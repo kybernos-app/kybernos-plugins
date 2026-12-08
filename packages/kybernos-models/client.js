@@ -3227,6 +3227,8 @@ window.__ModuleLoader__.load({
           window.addEventListener('kybernos-local:ready', onKeys)
           return () => { window.removeEventListener('kybernos-models:tab', onTab); window.removeEventListener('kybernos-call:keys-ready', onKeys); window.removeEventListener('kybernos-free-llms:ready', onKeys); window.removeEventListener('kybernos-local:ready', onKeys) }
         }, [])
+        // The logos of the Providers tab's drawing come from the full catalogue: drawn again once it is read.
+        React.useEffect(() => kbCatLoad(() => keysTick((n) => n + 1)), [KBM.live])
         const callKeys = (() => { try { const k = window.__KB_CALL_KEYS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
         // « Free models »: the Free LLMs module's panel (kybernos-free-llms publishes window.__KB_FREE_LLMS__); no tab while it is off.
         const freeModels = (() => { try { const k = window.__KB_FREE_LLMS__; return k !== null && typeof k === 'object' && typeof k.Panel === 'function' ? k : null } catch (e) { return null } })()
