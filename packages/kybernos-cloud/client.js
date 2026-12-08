@@ -144,6 +144,8 @@ window.__ModuleLoader__.load({
         runOnWinding: 'Cloud Computer · se met en veille.',
         runOnWaking: 'Cloud Computer · en préparation, pas encore prêt.',
         runOnOff: 'Cloud Computer · indisponible pour le moment.',
+        runOnPaidOnly: 'Disponible avec un abonnement',
+        runOnBeta: 'Bêta',
         planChoose: 'Choisir une formule',
         profCompte: 'Compte',
         profParrain: 'Parrainage',
@@ -902,6 +904,8 @@ window.__ModuleLoader__.load({
         runOnWinding: 'Cloud Computer · going to sleep.',
         runOnWaking: 'Cloud Computer · being set up, not ready yet.',
         runOnOff: 'Cloud Computer · not available right now.',
+        runOnPaidOnly: 'Available with a subscription',
+        runOnBeta: 'Beta',
         planChoose: 'Choose a plan',
         profCompte: 'Account',
         profParrain: 'Referral',
@@ -1628,6 +1632,7 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbro-opt:disabled{opacity:.45;cursor:default}
 .kbro-name{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .kbro-sub{display:block;font-size:11px;color:var(--dsw-alias-label-tertiary,#8a8a93);font-weight:400}
+.kbro-beta{display:inline-block;margin-inline-start:6px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:600;line-height:16px;vertical-align:1px;color:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 70%,var(--dsw-alias-label-primary,#e9e9ee));background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 14%,transparent);border:.5px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 35%,transparent)}
 /* Le sélecteur d'espace : la rangée du pied montre l'espace ACTIF ; sa page
    (classes kbws-*) porte la liste des espaces puis le réglage de synchronisation.
    ATTENTION : ce bloc vit DANS un template literal — jamais de backtick ici, il
@@ -6249,7 +6254,8 @@ ${PADLOCK_CSS}
         // The same choice as the « This machine ▾ » menu of the E2B plugin (kybernos-computers), for a DSH where that plugin is off: the choice is kept by this host
         // (`/kybernos-cloud/computer/target`), which tells the agent where to do the work and gives it the cloud_computer_task tool (computer-turn.mjs). Where the E2B menu is on, it
         // carries the cloud rows itself and says so with `window.__KB_ENV_SELECTOR__`: this one draws nothing then, so there are never two buttons.
-        const RUNON_ALWAYS = false
+        // Handing work to a cloud computer is a beta for paid plans (owner, 2026-12-08): the host says whether the account's plan opens it (`paid` of the target read); anything but
+        // true shows the rows greyed with « Available with a subscription ». The host refuses the choice and the tool refuses the task too: this is only what the person sees.
         const RUNON_SUB = { awake: 'runOnAwake', asleep: 'runOnAsleep', winding_down: 'runOnWinding', waking: 'runOnWaking', off: 'runOnOff' }
         const runOnCall = async (path, method, payload) => {
           try {
@@ -6264,6 +6270,7 @@ ${PADLOCK_CSS}
           const [open, setOpen] = React.useState(false)
           const [list, setList] = React.useState(null)
           const [target, setTarget] = React.useState(null)
+          const [paid, setPaid] = React.useState(null)
           const bump = React.useState(0)[1]
           const boxRef = React.useRef(null)
           React.useEffect(() => {
@@ -6273,7 +6280,10 @@ ${PADLOCK_CSS}
               const k = await runOnCall('/kybernos-cloud/computers', 'GET')
               if (alive === true) setList(k !== null && k.ok === true && k.connected === true && Array.isArray(k.computers) ? k.computers.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string').map((c) => ({ id: c.id, name: String(c.name || ''), state: String(c.state || 'off') })) : null)
               const g = await runOnCall('/kybernos-cloud/computer/target', 'GET')
-              if (alive === true && g !== null && g.ok === true) setTarget(g.target !== null && typeof g.target === 'object' ? { id: String(g.target.computer_id), name: String(g.target.name || '') } : null)
+              if (alive === true && g !== null && g.ok === true) {
+                setTarget(g.target !== null && typeof g.target === 'object' ? { id: String(g.target.computer_id), name: String(g.target.name || '') } : null)
+                setPaid(g.paid === true ? true : (g.paid === false ? false : null))
+              }
             }
             void probe()
             const timer = setInterval(() => { void probe() }, 30000)
@@ -6281,12 +6291,13 @@ ${PADLOCK_CSS}
             window.addEventListener('kybernos-env-selector', again)
             return () => { alive = false; clearInterval(timer); window.removeEventListener('kybernos-env-selector', again) }
           }, [])
-          // A computer that is gone from the list (deleted, or another account signed in) is no longer the choice: the host forgets it, so the agent is not told to use it.
+          // A computer that is gone from the list (deleted, or another account signed in), or a plan that no longer opens the beta, is no longer the choice: the host forgets it,
+          // so the agent is not told to use it.
           React.useEffect(() => {
-            if (list === null || target === null || list.some((c) => c.id === target.id) === true) return
+            if (list === null || target === null || (paid !== false && list.some((c) => c.id === target.id) === true)) return
             setTarget(null)
             void runOnCall('/kybernos-cloud/computer/target/set', 'POST', { computer_id: null })
-          }, [list, target])
+          }, [list, target, paid])
           React.useEffect(() => {
             if (open !== true) return
             const away = (e) => { if (boxRef.current !== null && boxRef.current.contains(e.target) !== true) setOpen(false) }
@@ -6295,21 +6306,22 @@ ${PADLOCK_CSS}
             document.addEventListener('keydown', esc)
             return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
           }, [open])
+          // Shown as soon as the person has a cloud computer: the menu is the only place the choice is made (2026-12-08; from 12-04 it only showed once a computer was already
+          // the target, which nothing else could set, so no one could reach it).
           if (window.__KB_ENV_SELECTOR__ === true || list === null || list.length === 0) return null
-          // The selector is off the composer (the choice lives in Settings › Devices & cloud, and with Kaby's computer): it only shows while a cloud computer is the target, so the person can go back to this one.
-          if (RUNON_ALWAYS !== true && target === null) return null
           const choose = async (id) => {
             setOpen(false)
             const row = id === '' ? undefined : list.find((c) => c.id === id)
             if (id !== '' && row === undefined) return
             const set = await runOnCall('/kybernos-cloud/computer/target/set', 'POST', id === '' ? { computer_id: null } : { computer_id: id, name: row.name })
-            if (set === null || set.ok !== true) return
+            if (set === null || set.ok !== true) { if (set !== null && set.error === 'abonnement_requis') setPaid(false); return }
             setTarget(set.target !== null && typeof set.target === 'object' ? { id: String(set.target.computer_id), name: String(set.target.name || '') } : null)
           }
-          const options = [{ id: '', name: t('runOnHere'), sub: t('runOnHereSub'), disabled: false }]
+          const options = [{ id: '', name: t('runOnHere'), sub: t('runOnHereSub'), disabled: false, beta: false, locked: false }]
           for (const c of list) {
             const key = RUNON_SUB[c.state] !== undefined ? c.state : 'off'
-            options.push({ id: c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: t(RUNON_SUB[key]), disabled: key === 'off' || key === 'waking' })
+            const locked = paid !== true
+            options.push({ id: c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: locked ? t('runOnPaidOnly') : t(RUNON_SUB[key]), disabled: locked || key === 'off' || key === 'waking', beta: true, locked })
           }
           const chosen = target !== null ? target.id : ''
           return h('div', { ref: boxRef, className: 'kbro-root', 'data-kb': 'run-on-selector' },
@@ -6325,9 +6337,12 @@ ${PADLOCK_CSS}
               ? h('div', { className: 'kbro-menu', role: 'menu' },
                   options.map((opt) => h('button', {
                     key: opt.id === '' ? 'here' : opt.id, type: 'button', className: 'kbro-opt', role: 'menuitem', 'data-kb': 'run-on-' + (opt.id === '' ? 'here' : 'computer'),
-                    'data-on': opt.id === chosen ? 'true' : 'false', disabled: opt.disabled === true, onClick: () => { void choose(opt.id) },
+                    'data-on': opt.id === chosen ? 'true' : 'false', 'data-locked': opt.locked === true ? 'true' : undefined, disabled: opt.disabled === true,
+                    title: opt.locked === true ? t('runOnPaidOnly') : undefined, onClick: () => { void choose(opt.id) },
                   },
-                    h('span', { style: { minWidth: 0 } }, h('span', { className: 'kbro-name' }, opt.name), h('span', { className: 'kbro-sub' }, opt.sub)))))
+                    h('span', { style: { minWidth: 0 } },
+                      h('span', { className: 'kbro-name' }, opt.name, opt.beta === true ? h('span', { className: 'kbro-beta', 'data-kb': 'run-on-beta' }, t('runOnBeta')) : null),
+                      h('span', { className: 'kbro-sub' }, opt.sub)))))
               : null)
         }
         try {

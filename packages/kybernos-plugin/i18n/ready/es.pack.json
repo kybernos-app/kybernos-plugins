@@ -4211,6 +4211,8 @@
     "cloud.runOnWinding": "Cloud Computer · entrando en reposo.",
     "cloud.runOnWaking": "Cloud Computer · preparándose, aún no está listo.",
     "cloud.runOnOff": "Cloud Computer · no disponible ahora mismo.",
+    "cloud.runOnPaidOnly": "Disponible con una suscripción",
+    "cloud.runOnBeta": "Beta",
     "cloud.menuDisplay": "Tema",
     "cloud.menuThemeRefused": "El tema no ha cambiado. Inténtalo de nuevo.",
     "cloud.menuLanguage": "Idioma",

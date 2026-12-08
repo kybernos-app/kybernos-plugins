@@ -35,6 +35,22 @@ const REFUSALS = {
   queue_full: 'The queue of this workspace is full: wait for some tasks to finish.',
 }
 
+/**
+ * Whether a plan pays for handing tasks to a cloud computer (owner, 2026-12-08: a beta for paid accounts only). `plan` is the host's reading of `GET /v1/workspaces/{id}/plan`
+ * (`{ key, status }`): `free` (the trial included) and `none` (no plan) are not paid, nor a subscription still in its trial (`trialing`). Null when there is no reading.
+ */
+export const isPaidPlan = (plan) => {
+  if (plan === null || plan === undefined || typeof plan !== 'object' || typeof plan.key !== 'string') return null
+  if (plan.key === '' || plan.key === 'free' || plan.key === 'none') return false
+  return plan.status !== 'trialing'
+}
+
+/** What the person is told when the plan does not open the beta, or could not be read. */
+export const PAID_ONLY = {
+  abonnement_requis: 'Running a task on a cloud computer is a beta for paid plans: this account has no paid plan. Say so; the person can take a plan, or do the work on this machine.',
+  offre_inconnue: 'The plan of this account could not be checked just now, so the task was not sent: try again in a moment.',
+}
+
 /** `{ ok:false, error, hint }` from an answer of the server that is not a success. */
 const refusal = (res) => {
   const code = res !== null && res !== undefined && res.body !== null && typeof res.body === 'object' && typeof res.body.error === 'string' && /^[a-z_]{3,60}$/.test(res.body.error) ? res.body.error : 'http_' + String(res === null || res === undefined ? 0 : res.status)
@@ -43,7 +59,9 @@ const refusal = (res) => {
 
 /**
  * deps: `apiCall(path, { method, token, body, timeoutMs })` → `{ status, body }` (never throws), `token()` → string | null, `target()` → the computer id the person chose (or null),
- * `sleep(ms)`, `now()` → ms, `turnId()` → a fresh id matching `[A-Za-z0-9_-]{8,64}`, `model()` → the model route the task runs with (the server asks for one when Kaby's crew names none), or null.
+ * `sleep(ms)`, `now()` → ms, `turnId()` → a fresh id matching `[A-Za-z0-9_-]{8,64}`, `model()` → the model route the task runs with (the server asks for one when Kaby's crew names none), or null,
+ * `paid()` → (a promise of) true / false / null, whether the account's plan opens this beta (isPaidPlan). The server does not refuse a free plan by itself (its feature `hosted_runs`
+ * is in every plan until an owner publishes one without it), so this check is the gate, and anything but `true` sends nothing. Absent: no check (the unit tests of the dispatch).
  */
 export function createComputerTurn(deps) {
   let identity = { at: 0, token: '', value: null }
@@ -77,6 +95,13 @@ export function createComputerTurn(deps) {
         if (mission.length > MISSION_MAX) return { ok: false, error: 'mission_trop_longue', hint: 'The mission is too long: send the essentials, under ' + String(MISSION_MAX) + ' characters.' }
         const computer = deps.target()
         if (typeof computer !== 'string' || !UUID.test(computer)) return { ok: false, error: 'aucun_ordinateur_choisi', hint: 'No cloud computer is chosen: the person picks one in the composer\'s menu.' }
+        if (typeof deps.paid === 'function') {
+          const paid = await deps.paid()
+          if (paid !== true) {
+            const code = paid === false ? 'abonnement_requis' : 'offre_inconnue'
+            return { ok: false, error: code, hint: PAID_ONLY[code] }
+          }
+        }
         const picked = typeof deps.model === 'function' ? deps.model() : null
         const model = typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
         const th = await thread(token)

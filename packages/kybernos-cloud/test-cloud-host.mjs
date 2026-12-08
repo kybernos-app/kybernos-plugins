@@ -2731,7 +2731,7 @@ try {
       const section = promptContexts.get('kybernos:cloud-computer-target')
       assert.ok(section !== undefined && Number.isFinite(section.order) && typeof section.text === 'function', 'the prompt section is mounted with a finite order')
       assert.equal(section.text(), '', 'no choice: nothing is added to the prompt')
-      assert.deepEqual((await hit('/kybernos-cloud/computer/target', 'GET')).body, { ok: true, target: null })
+      assert.deepEqual((await hit('/kybernos-cloud/computer/target', 'GET')).body, { ok: true, target: null, paid: true }, 'a paid plan of the personal space opens the beta')
       const picked = await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home' })
       assert.deepEqual(picked.body, { ok: true, target: { computer_id: COMPUTER_ID, name: 'Home' } })
       assert.deepEqual((await hit('/kybernos-cloud/computer/target', 'GET')).body.target, { computer_id: COMPUTER_ID, name: 'Home' })
@@ -2742,6 +2742,31 @@ try {
       assert.deepEqual((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: null })).body, { ok: true, target: null })
       assert.equal(section.text(), '', 'the choice taken away: the prompt is as before')
       assert.equal(existsSync(join(targetHome, 'kybernos-cloud-computer.json')), false)
+      // The beta is for paid plans (owner, 2026-12-08): a free plan (the trial) and no plan read as not paid; the choice is refused, the tool sends nothing, taking the choice away stays open.
+      const savedPlan = spacePlanBody
+      try {
+        for (const [body, paid, why] of [
+          [{ ...savedPlan, status: 'free', plan: { key: 'free', name: 'Free', kind: 'individual' } }, false, 'the free plan (the trial included)'],
+          [{ ...savedPlan, plan: null }, false, 'no plan at all'],
+          [{ ...savedPlan, status: 'trialing' }, false, 'a paid plan still in its trial'],
+          [{ ...savedPlan, status: 'past_due' }, true, 'a paid plan whose payment failed is still paid here (the server says payment_past_due itself)'],
+        ]) {
+          spacePlanBody = body
+          mod.computerPlanPaid.forget()
+          assert.equal((await hit('/kybernos-cloud/computer/target', 'GET')).body.paid, paid, why)
+        }
+        spacePlanBody = savedPlan
+        mod.computerPlanPaid.forget()
+        assert.equal((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home' })).body.ok, true, 'chosen while the plan was paid')
+        spacePlanBody = { ...savedPlan, status: 'free', plan: { key: 'free', name: 'Free', kind: 'individual' } }
+        mod.computerPlanPaid.forget()
+        const refused = await registeredTools.get('cloud_computer_task').execute({ mission: 'list the folder' })
+        assert.equal(refused.ok, false)
+        assert.equal(refused.error, 'abonnement_requis', 'a choice left from a paid time: the tool refuses before any dispatch')
+        assert.deepEqual((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: null })).body, { ok: true, target: null }, 'going back to this machine is always open')
+        assert.deepEqual((await hit('/kybernos-cloud/computer/target/set', 'POST', undefined, { computer_id: COMPUTER_ID, name: 'Home' })).body, { ok: false, error: 'abonnement_requis' }, 'a free account cannot choose a computer')
+        assert.equal(existsSync(join(targetHome, 'kybernos-cloud-computer.json')), false, 'and nothing is written')
+      } finally { spacePlanBody = savedPlan; mod.computerPlanPaid.forget() }
       const noSession = await hit('/kybernos-cloud/computer/target/set', 'POST', 'https://evil.example', { computer_id: COMPUTER_ID, name: 'x' })
       assert.notEqual(noSession.body && noSession.body.ok, true, 'a foreign origin cannot choose the computer that spends the budget')
       // The model a task runs with (the server asks for one): a fast one of the account's own list, never a premium one by default.

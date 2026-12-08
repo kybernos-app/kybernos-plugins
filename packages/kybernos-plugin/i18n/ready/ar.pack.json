@@ -4128,6 +4128,8 @@
     "cloud.runOnWinding": "الكمبيوتر السحابي · في طريقه إلى النوم.",
     "cloud.runOnWaking": "الكمبيوتر السحابي · قيد الإعداد، ليس جاهزًا بعد.",
     "cloud.runOnOff": "الكمبيوتر السحابي · غير متاح حاليًا.",
+    "cloud.runOnPaidOnly": "متاح مع اشتراك",
+    "cloud.runOnBeta": "تجريبي",
     "cloud.menuDisplay": "السمة",
     "cloud.menuThemeRefused": "لم تتغير السمة. أعد المحاولة.",
     "cloud.menuLanguage": "اللغة",

@@ -1,7 +1,7 @@
 // Handing a task to a cloud computer from a chat (computer-turn.mjs): the dispatch, the bounded wait, each refusal in words, the prompt section and the tool.
 // Nothing leaves the machine: the server, the clock and the token are fakes.
 import assert from 'node:assert/strict'
-import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerTurn, renderTargetPrompt, targetOf } from './computer-turn.mjs'
+import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerTurn, isPaidPlan, renderTargetPrompt, targetOf } from './computer-turn.mjs'
 
 let passed = 0
 const ok = (name) => { passed += 1; console.log('  ✓ ' + name) }
@@ -27,6 +27,7 @@ const world = (routes, opts = {}) => {
     token: () => (opts.signedOut === true ? null : 'tok-secret'),
     target: () => (opts.target === undefined ? COMPUTER : opts.target),
     ...(opts.model !== undefined ? { model: () => opts.model } : {}),
+    ...(opts.paid !== undefined ? { paid: async () => (typeof opts.paid === 'function' ? opts.paid() : opts.paid) } : {}),
     sleep: async (ms) => { clock += ms },
     now: () => clock,
     turnId: () => 'dshct_test' + String((turns += 1)),
@@ -187,6 +188,36 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   assert.ok(text.includes('“Home”') && text.includes('cloud_computer_task') && text.includes('do not send the task again') && text.includes('a budget is used up'))
   assert.ok(renderTargetPrompt({ computer_id: COMPUTER, name: '' }).includes('their cloud computer'))
   ok('the chosen computer is read safely from disk and told to the agent; no choice, no section')
+}
+
+{
+  // A beta for paid plans (owner, 2026-12-08): what counts as paid, and the tool sends nothing unless the plan is known to be paid.
+  assert.equal(isPaidPlan(null), null, 'no reading: unknown')
+  assert.equal(isPaidPlan({ key: 'free', status: 'free' }), false, 'the free plan, the trial included')
+  assert.equal(isPaidPlan({ key: 'none', status: 'none' }), false, 'no plan at all')
+  assert.equal(isPaidPlan({ key: '', status: 'active' }), false)
+  assert.equal(isPaidPlan({ key: 'solo', status: 'trialing' }), false, 'a paid plan still in its trial')
+  assert.equal(isPaidPlan({ key: 'solo', status: 'active' }), true)
+  assert.equal(isPaidPlan({ key: 'team', status: 'active' }), true)
+  assert.equal(isPaidPlan({ key: 'solo', status: 'past_due' }), true, 'a failed payment is the server\'s refusal (payment_past_due), not this one')
+  for (const [paid, code] of [[false, 'abonnement_requis'], [null, 'offre_inconnue'], [undefined, 'offre_inconnue'], ['yes', 'offre_inconnue']]) {
+    const w = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED }, { paid: () => paid })
+    const out = await w.turn.run({ mission: 'List the folder.' })
+    assert.equal(out.ok, false)
+    assert.equal(out.error, code, String(paid) + ' → ' + code)
+    assert.ok(typeof out.hint === 'string' && out.hint.length > 20, 'said in words')
+    assert.equal(w.calls.length, 0, 'nothing is read or sent to the server')
+  }
+  let reads = 0
+  const w = world({
+    'GET /v1/me/kyby': IDENTITY,
+    'POST /v1/kybers/': ACCEPTED,
+    'GET /v1/threads/': () => { reads += 1; return { status: 200, body: { messages: [{ role: 'assistant', content: 'ok', position: 8 }] } } },
+  }, { paid: true })
+  assert.deepEqual(await w.turn.run({ mission: 'List the folder.' }), { ok: true, answer: 'ok' }, 'a paid plan: the task goes')
+  const signedOut = world({}, { paid: false, signedOut: true })
+  assert.equal((await signedOut.turn.run({ mission: 'x' })).error, 'compte_kybernos_non_connecte', 'signed out is said first, as before')
+  ok('the beta is for paid plans: free, no plan, a trial and an unknown plan send nothing and say why; a paid plan sends')
 }
 
 console.log('\ncomputer-turn: ' + passed + ' groups of checks OK')

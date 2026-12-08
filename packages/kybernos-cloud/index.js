@@ -56,7 +56,7 @@ import { createKybyRoutes, pairingSupport } from './kyby.mjs'
 import { computersOf } from './computers-view.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
-import { createComputerTurn, targetOf, renderTargetPrompt, cloudComputerTaskTool } from './computer-turn.mjs'
+import { createComputerTurn, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
@@ -6443,8 +6443,31 @@ const currentComputerTarget = () => {
   computerTargetCache = { file, value }
   return value
 }
-const computerTargetRoute = async () => ({ ok: true, target: currentComputerTarget() })
-/** `{ computer_id, name }` chooses a computer, `{ computer_id: null }` takes the choice away. The server decides later whether the person may use it: this only remembers a choice. */
+/** Whether the account's plan opens this beta (owner, 2026-12-08: paid accounts only): the plan of the PERSONAL space, the one the computers and Kaby's conversation belong to
+ *  (`computersRoute`, `GET /v1/me/kyby`). The server's existing read (`GET /v1/workspaces/{id}/plan`, readSpacePlan), kept a minute per token; the plan already read for the active
+ *  space stands in when the read fails. True / false / null (unknown: signed in but no personal space listed, or no reading at all). Never throws. */
+const COMPUTER_PLAN_KEPT_MS = 60000
+let computerPlanCache = { at: 0, token: '', value: null }
+const computerPlanPaid = async () => {
+  try {
+    const state = readState()
+    if (!isConnected(state)) return false
+    if (computerPlanCache.token === state.token && Date.now() - computerPlanCache.at < COMPUTER_PLAN_KEPT_MS) return computerPlanCache.value
+    const spaces = Array.isArray(state.workspaces) ? state.workspaces : []
+    const personal = spaces.find((w) => w !== null && typeof w === 'object' && w.personal === true && typeof w.id === 'string')
+    if (personal === undefined) return null
+    const known = state.space_plan !== null && typeof state.space_plan === 'object' && state.space_plan.workspace_id === personal.id ? state.space_plan : null
+    const read = await readSpacePlan(state, personal.id)
+    const value = isPaidPlan(read !== null ? read : known)
+    if (value !== null) computerPlanCache = { at: Date.now(), token: state.token, value }
+    return value
+  } catch (e) { return null }
+}
+/** Forgets the kept answer (the tests change the plan between two reads). */
+computerPlanPaid.forget = () => { computerPlanCache = { at: 0, token: '', value: null } }
+const computerTargetRoute = async () => ({ ok: true, target: currentComputerTarget(), paid: await computerPlanPaid() })
+/** `{ computer_id, name }` chooses a computer, `{ computer_id: null }` takes the choice away. The server decides later whether the person may use it; a plan known NOT to open the
+ *  beta is refused here already (the menu greys the row, this is the second lock). Taking the choice away is always allowed. */
 const computerTargetSet = async (req, body) => {
   const file = computerTargetFile()
   const raw = body !== null && typeof body === 'object' ? body : {}
@@ -6456,6 +6479,7 @@ const computerTargetSet = async (req, body) => {
     }
     const target = targetOf(raw)
     if (target === null) return { ok: false, error: 'ordinateur_invalide' }
+    if ((await computerPlanPaid()) === false) return { ok: false, error: 'abonnement_requis' }
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, JSON.stringify({ version: 1, ...target }), { mode: 0o600 })
     computerTargetCache = { file, value: target }
@@ -6475,6 +6499,7 @@ const computerTaskModel = () => {
 }
 const computerTurn = createComputerTurn({
   model: computerTaskModel,
+  paid: computerPlanPaid,
   apiCall,
   token: () => { try { const s = readState(); return isConnected(s) === true && typeof s.token === 'string' ? s.token : null } catch (e) { return null } },
   target: () => { const t = currentComputerTarget(); return t === null ? null : t.computer_id },
@@ -7246,7 +7271,7 @@ export {
   embedTexts, putEmbedding, meaningStatus, indexMemories, findByMeaning, meaningCache, EMBED_DIM, EMBED_MODEL,
   teamCache, teamPickStore, refreshTeamCache, emptyTeamCache, teamSelection, renderTeamPrompt, activeKybersOf, lessonsSwitches, TEAM_RELEVANCE,
   tidyScan, tidyRun, tidyApply, tidyUndo, tidyDismiss, tidySettings, tidyTick, tidyView, tidyFlags, TIDY_TUNING, TIDY_MAX_REMOVALS, studyModel,
-  refreshMemoryCache, memoryCache, computerTaskModel,
+  refreshMemoryCache, memoryCache, computerTaskModel, computerPlanPaid,
   emptyMemoryCache, bumpMemoryCache, localLessons, localKybers, stateKyberMap,
   listMemories, lastTurnText, isLasting, keepCaptured, nearKnown, CAPTURE_PROMPT, memoryWriteTool, memorySearchTool, MEMORY_KINDS, MEMORY_SOURCES,
   captureTurn, lastCapture, extractFacts, capturePromptFor, stripMemoryBlock, normalizeMemory,
