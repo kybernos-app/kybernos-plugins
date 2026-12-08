@@ -20,8 +20,9 @@ const IDS = ['auto-popover', 'auto-chip-toggle', 'auto-mode-line', 'routing-page
 ok('data-kb in English on every surface (composer row, AI Routing page, Try it, delegations, health)', IDS.every(aDataKb), IDS.filter((i) => !aDataKb(i)).join(','))
 ok('aucune couleur en dur (jetons --dsw-alias uniquement)', !/#[0-9a-fA-F]{6}\b/.test(src), (src.match(/#[0-9a-fA-F]{6}\b/g) || []).slice(0, 4))
 ok('titles traduits par kt() (pas de français nu en attribut title)', !/title:\s*'[^']*[éèàêç][^']*'/.test(src) && !/\.title = '[^']*[éèàêç]/.test(src))
-ok('« Auto Mode » is the FIRST child of the native menu (above Model/Effort), not a floating overlay',
-  src.indexOf('m.insertBefore(panneau, m.firstChild)') !== -1 && src.indexOf('z-index:1200') === -1 && src.indexOf('document.body.appendChild') === -1)
+ok('« Auto Mode » is the first line of the Kybernos model seat (under its search), else the FIRST child of the engine menu; never a floating overlay',
+  src.indexOf("document.querySelector('.kbmsl-menu')") !== -1 && src.indexOf("mid.insertBefore(panneau, apres)") !== -1 && src.indexOf('menu.insertBefore(panneau, menu.firstChild)') !== -1 &&
+  src.indexOf("[data-kb=\"model-seat\"] .kbmsl-label") !== -1 && src.indexOf('z-index:1200') === -1 && src.indexOf('document.body.appendChild') === -1)
 ok('picking another model in the native menu turns Auto Mode off for this chat only (Effort and the submenu openers do not)',
   src.indexOf('const surChoixModele') !== -1 && src.indexOf("it.getAttribute('aria-haspopup')") !== -1 && /EFFORT\.test\(t\)\) return\s*ecrireSessionAuto\(false\)/.test(src) && src.indexOf("on: on ? null : false") !== -1)
 ok('Model and Effort are no longer locked: Auto Mode does not grey the native menu out', src.indexOf("it.style.pointerEvents = on ? 'none'") === -1)
