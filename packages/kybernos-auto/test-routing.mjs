@@ -436,5 +436,18 @@ console.log('The catalogue of the active Kybernos server')
   rmSync(h, { recursive: true, force: true })
 }
 
+console.log('A plain question on two subscription models (Miled, 2026-12-08: « quelle heure à Tokyo » went to Sonnet)')
+{
+  const snap = { at: 1, aa: {}, benchlm: {} }
+  const cat = catalogue({ cles: ['claude-code/claude-sonnet-5-5', 'ollama-cloud/deepseek-v4.1-flash'], connus: [], snap, nuage: null })
+  check('a subscription route costs nothing more: $0, « in your plan »', cat.every((m) => m.prix === 0 && m.abonnement === true), cat.map((m) => [m.cle, m.prix, m.abonnement]))
+  const two = [M('claude-code/claude-sonnet-5-5', 0, { generic: 84 }, { abonnement: true }), M('ollama-cloud/deepseek-v4.1-flash', 0, { generic: 75 }, { abonnement: true })]
+  const r = decider({ field: 'generic', level: 'draft' }, two)
+  check('both clear the bar at the same price: the lighter one is picked', r.pick.m.cle === 'ollama-cloud/deepseek-v4.1-flash', r.pick.m.cle)
+  const rules = lireDemande('Quelle heure est-il à Tokyo ?')
+  check('a short plain question is a draft for the rules', rules.level === 'draft', rules)
+  check('a small model saying « normal » does not lift it; « expert » does', lectureSure({ field: 'generic', level: 'normal' }, rules).level === 'draft' && lectureSure({ field: 'generic', level: 'expert' }, rules).level === 'expert')
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

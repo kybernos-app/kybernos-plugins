@@ -130,6 +130,9 @@ export const lecteurJson = (chemin) => {
 
 const PRIX_RE = /^\d{1,6}(?:\.\d{1,9})?$/
 const LIBRE = /(:free|-free)$/i
+/** The routes paid by a subscription the person already has (Claude Code, Ollama Cloud, Codex…): a call costs nothing more, so the
+ *  pick counts them at $0, « in your plan », and never as an unknown price that would sort after a dear one. */
+export const ABONNEMENTS = ['claude-code', 'ollama-cloud', 'codex', 'openai-codex', 'gemini-cli', 'github-copilot', 'copilot', 'zai-coding-plan', 'kimi-coding']
 
 /**
  * The models AI Routing chooses among, with their field scores and prices.
@@ -157,11 +160,12 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     let prix = null
     let prixEstime = false
     const pn = route === routeNuage ? prixNuage[id] : undefined
-    if (local || route === gratuite || LIBRE.test(id)) prix = 0
+    const abonnement = !local && ABONNEMENTS.indexOf(route) >= 0
+    if (local || route === gratuite || LIBRE.test(id) || abonnement) prix = 0
     else if (Array.isArray(pn) && PRIX_RE.test(String(pn[0])) && PRIX_RE.test(String(pn[1]))) prix = Math.round((3 * Number(pn[0]) + Number(pn[1])) / 4 * 1000) / 1000
     else if (s !== null && s.prixAa !== null) { prix = Math.round(s.prixAa * 1000) / 1000; prixEstime = true }
     out.push({
-      cle, route, id, nom: id, fournisseur: route, local, zdr: zdr.indexOf(route) >= 0, media: null, unite: 'M',
+      cle, route, id, nom: id, fournisseur: route, local, abonnement, zdr: zdr.indexOf(route) >= 0, media: null, unite: 'M',
       prix, prixEstime, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
     })
   }

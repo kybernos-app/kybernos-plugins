@@ -80,7 +80,9 @@ export const lireDemande = (texte, { prives = [] } = {}) => {
 export const lectureSure = (brut, regles) => {
   const o = brut !== null && typeof brut === 'object' ? brut : {}
   const field = FIELDS.indexOf(o.field) >= 0 ? o.field : regles.field
-  const level = LEVELS.indexOf(o.level) >= 0 ? o.level : regles.level
+  let level = LEVELS.indexOf(o.level) >= 0 ? o.level : regles.level
+  // A short, plain question the rules read as a draft stays one unless the model says it is expert work (a small model reads « normal » by habit).
+  if (regles.level === 'draft' && level === 'normal') level = 'draft'
   return { field, level }
 }
 
@@ -157,7 +159,8 @@ export const decider = (sig, modeles, opts = {}) => {
   let ok = list.filter((x) => x.sc >= bar)
   if (privee) { const l = ok.filter((x) => x.m.local === true); if (l.length > 0) ok = l }
   if (mode === 'free') { const g = ok.filter((x) => x.m.prix === 0); if (g.length > 0) ok = g }
-  const parPrix = (a, b) => prixTri(a.m) - prixTri(b.m) || b.sc - a.sc
+  // At the same price, the lightest model that clears the bar: a subscription's quota or a free model's limits are kept for what needs more.
+  const parPrix = (a, b) => prixTri(a.m) - prixTri(b.m) || a.sc - b.sc
   const epingle = opts.epingles !== null && typeof opts.epingles === 'object' ? opts.epingles[f + '/' + level] : undefined
   const pin = typeof epingle === 'string' ? list.find((x) => x.m.cle === epingle) : undefined
   const pick = pin !== undefined ? pin : ok.slice().sort(parPrix)[0]
@@ -170,7 +173,7 @@ export const decider = (sig, modeles, opts = {}) => {
 
 /** The decision as the page and the files carry it (no model object, only what is shown). */
 export const vueDecision = (sig, r) => {
-  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, auDessus: r.ok.indexOf(x) >= 0 })
+  const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, auDessus: r.ok.indexOf(x) >= 0 })
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
     bar: r.bar, raison: r.raison, n: r.n, sansScore: r.sansScore || 0,

@@ -545,6 +545,7 @@ window.__ModuleLoader__.load({
       if (x.prix === null || x.prix === undefined) return '—'
       if (x.unite === 'image') return '$' + x.prix.toFixed(x.prix < 0.01 ? 3 : 2) + kt(' / image', ' an image')
       if (x.unite === 'second') return '$' + x.prix.toFixed(2) + ' / s'
+      if (x.abonnement) return kt('abonnement', 'plan')
       if (x.prix === 0) return '$0'
       return (x.prixEstime ? '~' : '') + '$' + (x.prix < 1 ? x.prix.toFixed(2) : x.prix.toFixed(1)) + ' / M'
     }
