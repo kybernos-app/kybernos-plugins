@@ -209,7 +209,7 @@ test('Kaby tools: pin_sidebar_app, list_sidebar_apps, unpin_sidebar_app & regist
     const pinRes = await byName.pin_sidebar_app.execute({ title: 'Invoice App', url: 'https://invoices.kaby.app', source: 'cloud' })
     assert.equal(pinRes.ok, true)
     assert.equal(pinRes.app.pinnedBy, 'kaby')
-    assert.ok(byName.pin_sidebar_app.output.render(pinRes)[0].text.includes('Invoice App'))
+    assert.ok(byName.pin_sidebar_app.output.render({ title: "Invoice App" }, pinRes)[0].text.includes('Invoice App'))
 
     const listRes = await byName.list_sidebar_apps.execute({})
     assert.equal(listRes.ok, true)
