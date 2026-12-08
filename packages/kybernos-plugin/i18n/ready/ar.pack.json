@@ -4539,6 +4539,7 @@
     "cloud.oaFrom": "من",
     "cloud.oaTo": "إلى",
     "cloud.oaSubject": "الموضوع",
+    "cloud.oaFiles": "المرفقات",
     "cloud.oaPurpose": "سبب المكالمة",
     "cloud.oaPrice": "السعر",
     "cloud.oaBlocked": "لم يتم إجراء أي مكالمة: هذا الرقم ذو تعرفة مرتفعة أو خاصة أو رقم قصير، ولا يمكن الاتصال به من رقمك.",

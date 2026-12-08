@@ -9,6 +9,11 @@ const DECISIONS = Object.freeze(['allowed', 'denied'])
 
 const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : null)
 
+/** The files of a waiting e-mail as the card shows them: a plain name and a size in bytes (null when the server gave none), at most 10. */
+export const filesOf = (list) => (Array.isArray(list) ? list : []).slice(0, 10)
+  .map((f) => (f !== null && typeof f === 'object' ? { name: str(f.name, 200), size: Number.isSafeInteger(f.size) && f.size >= 0 ? f.size : null } : null))
+  .filter((f) => f !== null && typeof f.name === 'string' && f.name !== '')
+
 /** One waiting request as the card reads it, or null for anything that is not one. */
 export const itemOf = (a) => {
   if (a === null || typeof a !== 'object' || typeof a.id !== 'string' || UUID.test(a.id) !== true || KINDS.indexOf(a.kind) < 0) return null
@@ -25,6 +30,8 @@ export const itemOf = (a) => {
     language: a.language === 'fr' || a.language === 'en' ? a.language : null,
     // A call's price per minute as the person is billed it, in one sentence from the server (recette 2026-12 UC-04); null for anything else or an older server.
     priceText: a.kind === 'call' || a.kind === 'voice_capture' ? str(a.price_text, 200) : null,
+    // The files an e-mail carries (recette 2026-12-08, UC-09): each name and size is shown before « Allow ».
+    attachments: filesOf(a.attachments),
     expiresAt: str(a.expires_at, 40),
   }
 }

@@ -4616,6 +4616,7 @@
     "cloud.oaFrom": "De",
     "cloud.oaTo": "Para",
     "cloud.oaSubject": "Asunto",
+    "cloud.oaFiles": "Adjuntos",
     "cloud.oaPurpose": "Motivo de la llamada",
     "cloud.oaPrice": "Precio",
     "cloud.oaBlocked": "No se ha llamado a nadie: este número es de tarificación adicional, de tarifa especial o corto, y no se puede llamar desde tu número.",
