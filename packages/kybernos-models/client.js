@@ -2410,13 +2410,13 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kbpv-cbody' },
             h('span', { className: 'kbpv-nm' }, h('span', { className: 'kbpv-link kbpv-static' }, e.nom)),
             h('span', { className: 'kbpv-meta' },
-              h('span', { className: 'kbpv-tag kbfk-free', title: m('kb.fk.lead') }, m('kb.tier.free')),
-              h('span', { className: 'kbfk-quota', 'data-kbm': 'fk-quota' }, m('kb.fk.' + e.id + '.quota')))),
+              h('span', { className: 'kbpv-tag kbfk-free', title: m('kb.fk.lead') }, m('kb.tier.free')))),
           h('div', { className: 'kbpv-right' },
             cur.open === true
               ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'fk-cancel', onClick: close }, m('kb.fk.cancel'))
               : h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kbm': 'fk-add', disabled: ro, title: ro ? m('kb.models.readonly') : undefined, onClick: () => put({ open: true }) }, m('kb.fk.add'))),
           cur.open === true ? h('div', { className: 'kbfk-form' },
+            h('p', { className: 'kbfk-quota', 'data-kbm': 'fk-quota' }, m('kb.fk.' + e.id + '.quota')),
             h('p', { className: 'kbfk-note', 'data-kbm': 'fk-note' }, m('kb.fk.' + e.id + '.note')),
             h('ol', { className: 'kbfk-steps' },
               h('li', null, h('a', { href: e.cle, target: '_blank', rel: 'noreferrer', 'data-kbm': 'fk-make' }, m('kb.fk.step1', { nom: e.nom }), ' ↗')),
@@ -3400,7 +3400,7 @@ window.__ModuleLoader__.load({
         // ── « Free with your own key » (FreeKeyCard): a card of the providers grid; open, it takes the whole row for its steps ───
         '.kbfk-card.kbfk-open{grid-column:1/-1;flex-wrap:wrap}',
         '.kbfk-free{color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent)}',
-        '.kbfk-quota{font-size:12px;line-height:17px;color:var(--dsw-alias-label-tertiary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}',
+        '.kbfk-quota{margin:0;font-size:12px;line-height:17px;font-weight:600;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}',
         '.kbfk-form{flex:1 0 100%;display:flex;flex-direction:column;gap:8px;padding:10px 0 2px 60px;box-sizing:border-box;min-width:0}',
         '.kbfk-note{margin:0;font-size:12px;line-height:1.5;color:var(--dsw-alias-label-secondary);overflow-wrap:anywhere;max-width:80ch}',
         '.kbfk-steps{margin:0;padding:0 0 0 18px;display:flex;flex-direction:column;gap:6px;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-primary)}',
