@@ -9,6 +9,8 @@ const KB_NAV_KEYS = {
   'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'ai routing', 'kybernos-websearch-page': 'web search',
   plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai providers and models',
   'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands',
+  // Settings › Plugins drawn inside Settings by the Suite (batch 5 item 6); the engine's own cell (« built-in plugins ») is hidden when this one is there.
+  'kybernos-plugins-page': 'plugins',
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'audio & video calls', 'kybernos-kaby-customisation': 'kaby',
   // The pages the Suite's bundles add (their section id is the cell's key in every language).
   'kybernos-usage': 'usage', 'kybernos-pulse': 'widget', 'kybernos-log': 'activity log', 'kybernos-automations': 'automations', 'kybernos-skills': 'skills', 'kybernos-skills-learned': 'learned skills', 'kybernos-composio': 'connectors',

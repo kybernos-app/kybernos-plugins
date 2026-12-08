@@ -861,6 +861,8 @@ const KB_NAV_KEYS = {
   'kybernos-maintenance': 'about', 'kybernos-servers': 'servers', 'kybernos-auto-page': 'ai routing', 'kybernos-websearch-page': 'web search',
   plugins: 'built-in plugins', 'kybernos-atlas': 'atlas', 'kybernos-models': 'ai providers and models',
   'agent-presets': 'agent presets', voice: 'voice', 'kybernos-slash': 'commands',
+  // Settings › Plugins drawn inside Settings by the Suite (batch 5 item 6); the engine's own cell (« built-in plugins ») is hidden when this one is there.
+  'kybernos-plugins-page': 'plugins',
   'kybernos-suite': 'kybernos suite', 'kybernos-tools': 'tools', 'kybernos-workers': 'workers', 'kybernos-call': 'audio & video calls', 'kybernos-kaby-customisation': 'kaby',
   // The pages the Suite's bundles add (their section id is the cell's key in every language).
   'kybernos-usage': 'usage', 'kybernos-pulse': 'widget', 'kybernos-log': 'activity log', 'kybernos-automations': 'automations', 'kybernos-skills': 'skills', 'kybernos-skills-learned': 'learned skills', 'kybernos-composio': 'connectors',
@@ -35917,6 +35919,17 @@ html[dir="rtl"] .kbsb svg{transform:scaleX(-1)}
    The strip of the title (_navTitle) tells this panel from the 0.2.1 one, a flex row that ignores both rules. */
 @media (min-width:768px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]){grid-template-columns:248px minmax(0,1fr)}}
 @media (max-width:767px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) nav{width:auto}}
+/* Batch 5 item 1 (2026-12-08): the page's title sat under the height of the menu's own top strip (« Back to workspace » and the search,
+   ~108 px), with the empty band above it. The page now starts at the top of its column, its title on the line of « Back to workspace »;
+   the corner buttons (configuration file, close) stay where they were, over the page's top-right corner, which a title never reaches. */
+@media (min-width:768px){
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]{grid-row:1 / span 2;grid-column:2;min-height:0}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_header"]{grid-row:1;grid-column:2;justify-self:end;align-self:start;z-index:2;width:auto}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]{padding-top:12px}
+/* The corner buttons' place is kept free by a float: a page's own head row (a flex row, title on the left, its actions on the right) is laid
+   beside it, so its actions end before the corner buttons; everything below them has the whole width. */
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]::before{content:"";float:inline-end;width:var(--kb-settings-corner,210px);height:46px}
+}
 /* V-39: the close cross of the Settings dialog is DSH's own icon button, 28 px with a 14 px icon (the owner asked for a bigger
    one): a 40 px target with an 18 px icon, anchored on the class suffix like the rules above. */
 [role="dialog"]:has(nav [class$="_navCell"]) [class$="_close"]{min-width:40px;min-height:40px}
@@ -42845,7 +42858,12 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
           // page) — else the observer re-arms itself on its own mutations and loops (seen 30/09: the nav flickered out of order).
           const signature = dessines.join('|')
           const tetes = liste.querySelectorAll('[data-kb="settings-group"]')
-          const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1)).length
+          // A page that is never on screen (merged into another, or hidden by the arrangement) does not make its group's header appear:
+          // « Devices & cloud » showed with nothing under it once DSH's remote connection page became a hidden cell (batch 5 item 2).
+          let caches = []
+          try { caches = kbSurfaceHiddenTitles(kbSurfaceDoc()) } catch (e) { caches = ['remote connection', 'remote control'] }
+          const visible = (t) => caches.indexOf(t) === -1
+          const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1 && visible(t))).length
           if (liste.dataset.kbSig === signature && tetes.length === attendues) { suivrePli(liste, cellules); continue }
           liste.dataset.kbSig = signature
           Array.from(tetes).forEach((e) => e.remove())
@@ -42868,7 +42886,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
             if (g === -1) { cellule.style.order = String(450 + idx); return }
             cellule.dataset.kbG = GROUPES[g].id
             if (GROUPES[g].pliable === true) { cellule.dataset.kbFoldCell = '1'; cellule.dataset.kbSub = '1' }
-            if (vus[g] !== true) {
+            if (vus[g] !== true && visible(n)) {
               vus[g] = true
               if (GROUPES[g].titre !== null) {
                 const tete = teteDeGroupe(GROUPES[g], () => basculer(liste, GROUPES[g].id))
@@ -42975,6 +42993,8 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
 /* Pages merged into another one keep their cell but leave the menu: DSH's « Remote connection » and « Remote control » are « Your devices » in Kybernos Connect
    (owner, 2026-12-08). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
 [class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"]):not(#kb-merged-page){display:none!important}
+/* Batch 5 item 6: the engine's « Plugins » cell closes Settings; the Suite's page of the same name, inside Settings, takes its place when it is there. */
+[class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"]{display:none!important}
 `), 'kybers: settings menu group styles')
 
     // (The French→English DOM rewriter of the Theme, Language and Commands pages lived here. Those bundles write their own English and French now: removed.)

@@ -1170,7 +1170,10 @@ window.__ModuleLoader__.load({
       'kybernos-slash': 'kybernos-slash', 'kybernos-atlas': 'kybernos-atlas', 'kybernos-workers': 'kybernos-workers', 'kybernos-maintenance': 'kybernos-maintenance',
       'kybernos-call': 'kybernos-call',
       'kybernos-websearch': 'kybernos-websearch-page', 'kybernos-free-llms': 'kybernos-models', 'kybernos-door': 'kybernos-door',
-      'kybernos-usage': 'kybernos-usage', 'kybernos-mobile': 'kybernos-mobile', 'kybernos-pulse': 'kybernos-pulse'
+      'kybernos-usage': 'kybernos-usage', 'kybernos-mobile': 'kybernos-mobile', 'kybernos-pulse': 'kybernos-pulse',
+      // 2026-12-08 (batch 5): every module that registers a Settings page of its own gets the link on its page here.
+      'kybernos-skills': 'kybernos-skills', 'kybernos-cloud': 'kybernos-my-account', 'kybernos-composio': 'kybernos-composio', 'kybernos-kyber': 'kybernos-kyber',
+      'kybernos-log': 'kybernos-log', 'kybernos-servers': 'kybernos-servers', 'kybernos-vault': 'kybernos-vault'
     }
     // A module whose screen is a tab of another page: the tab that page opens on (it reads the wish from sessionStorage when it mounts,
     // or from the window event when it is already up). Free LLMs is the « Free models » tab of AI Providers and Models since 2026-12-07.
@@ -1660,10 +1663,12 @@ window.__ModuleLoader__.load({
 
       let Plugins = null
       try { Plugins = construirePlugins(React, { ic, artwork, lireJson, ReactDOM: ReactDOM || null }) } catch (e) { Plugins = null } // the segment is optional: a failure here must not take the Suite page with it
-      const Panneau = () => {
+      const Panneau = (props) => {
+        // `mode: 'plugins'`: the Settings › Plugins page (batch 5 item 6), the same panel opened on its Plugins segment, titled « Plugins ».
+        const pluginsPage = props !== null && props !== undefined && props.mode === 'plugins'
         const [charge, setCharge] = React.useState({ etat: 'loading', suite: null, bundles: null, maint: null, registre: null, brouillons: [] })
         const [dlg, setDlg] = React.useState(null)
-        const [filtreChoisi, setFiltre] = React.useState('all')
+        const [filtreChoisi, setFiltre] = React.useState(pluginsPage ? 'plugins' : 'all')
         const [famille, setFamille] = React.useState('')
         const [detail, setDetail] = React.useState(null)
         const [ongletFiche, setOngletFiche] = React.useState('description')
@@ -2075,6 +2080,9 @@ window.__ModuleLoader__.load({
                   h('dt', null, kt('Famille', 'Family')), h('dd', null, kt(p.fam.fr, p.fam.en)),
                   h('dt', null, kt('Poids', 'Size')), h('dd', null, tailleTexte(m.poids_ko)),
                   h('dt', null, 'Id'), h('dd', null, h('code', null, m.id)),
+                  // Batch 5 item 12: the module's own Settings page, from its page here (when it has one and it is switched on).
+                  p.etat === 'active' && celluleReglages(m.id) !== null ? h('dt', null, kt('Réglages', 'Settings')) : null,
+                  p.etat === 'active' && celluleReglages(m.id) !== null ? h('dd', null, h('button', { type: 'button', className: 'kbsu-btn ghost sm', 'data-kb': 'suite-reglages-detail', title: kt('Ouvrir sa page de réglages', 'Open its Settings page'), onClick: () => ouvrirReglages(m.id) }, kt('Ouvrir', 'Open') + ' →')) : null,
                   h('dt', null, 'Source'), h('dd', null, signe(m, suite.catalogue.source) ? kt('Catalogue signé', 'Signed catalogue') : kt('Catalogue livré avec la suite', 'Catalogue shipped with the suite'))))))
         }
 
@@ -2158,10 +2166,10 @@ window.__ModuleLoader__.load({
         const orderLine = custom ? (orderSaved ? kt('Ordre personnalisé, enregistré dans ce navigateur', 'Custom order, saved in this browser') : kt('Ordre personnalisé, non enregistré (stockage du navigateur indisponible)', 'Custom order, not saved (browser storage unavailable)')) : kt('Ordre par défaut', 'Default order')
 
         // The page's description lives in its « ? » card (the loading skeleton above has no button, so it keeps the line).
-        const suiteLead = kt('Les modules Kybernos de ce poste. Active, installe ou ouvre les paramètres sans quitter les Réglages.', 'The Kybernos modules on this machine. Switch, install or open settings without leaving Settings.')
+        const suiteLead = pluginsPage ? kt('Les plugins faits par d’autres, et l’ajout d’un plugin. Les réglages des plugins intégrés, les plugins expérimentaux et les index : « Gestionnaire natif ».', 'Plugins made by other people, and adding one. Built-in plugin settings, experimental plugins and plugin indexes: « Native manager ».') : kt('Les modules Kybernos de ce poste. Active, installe ou ouvre les paramètres sans quitter les Réglages.', 'The Kybernos modules on this machine. Switch, install or open settings without leaving Settings.')
         return h('div', { className: 'kbsu', 'data-kb': 'suite', ref: rootRef },
           detail !== null ? null : h('div', { className: 'kbsu-head' },
-            h('div', null, pageHead({ id: 'kybernos-hub', lead: suiteLead, title: 'Kybernos Suite' }), typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', null, suiteLead)),
+            h('div', null, pageHead({ id: 'kybernos-hub', lead: suiteLead, title: pluginsPage ? 'Plugins' : 'Kybernos Suite' }), typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', null, suiteLead)),
             h('div', { className: 'kbsu-headr' },
               h('span', { className: 'kbsu-right' },
                 enPlugins ? h('button', { type: 'button', className: 'kbsu-btn accent', 'data-kb': 'plugins-add', onClick: () => setDlg({ type: 'ajout' }) }, ic('plug'), kt('Ajouter un plugin', 'Add a plugin'), h('span', { 'aria-hidden': 'true', style: { opacity: 0.6 } }, '▾')) : null,
@@ -2460,6 +2468,12 @@ window.__ModuleLoader__.load({
         ctx.effect(() => slots.inject('settings.section', () => slots.register(
           { name: 'settings.section', id: 'kybernos-suite', order: 29, label: 'Kybernos Suite' },
           () => React.createElement(Panneau))), 'kybernos-hub: suite section')
+        // Settings › Plugins inside Settings (batch 5 item 6). DSH 0.2.3-alpha.3+ turned its own « Plugins » section into a link that closes Settings and
+        // draws the manager in the main panel; the menu now shows this page in its place (the engine's cell is hidden by the core's menu rules). Its
+        // « Native manager » button still opens the engine's manager (built-in plugin settings, experimental plugins, plugin indexes), with its way back.
+        ctx.effect(() => slots.inject('settings.section', () => slots.register(
+          { name: 'settings.section', id: 'kybernos-plugins-page', order: 30, label: 'Plugins' },
+          () => React.createElement(Panneau, { mode: 'plugins' }))), 'kybernos-hub: plugins section')
       } catch (e) { /* the panel is optional: the boot beacon must survive it */ }
     }
 
