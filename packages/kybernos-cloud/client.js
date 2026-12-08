@@ -152,6 +152,8 @@ window.__ModuleLoader__.load({
         profAssets: 'Ressources',
         profApparence: 'Clair ou sombre',
         menuDisplay: 'Thème',
+        menuDisplaySimple: 'Simple',
+        menuDisplayComplete: 'Complet',
         menuThemeRefused: 'Le thème n’a pas changé. Réessaie.',
         menuLanguage: 'Langue',
         profLogout: 'Se déconnecter',
@@ -928,6 +930,8 @@ window.__ModuleLoader__.load({
         profAssets: 'Assets',
         profApparence: 'Light or dark',
         menuDisplay: 'Theme',
+        menuDisplaySimple: 'Simple',
+        menuDisplayComplete: 'Complete',
         menuThemeRefused: 'The theme did not change. Try again.',
         menuLanguage: 'Language',
         profLogout: 'Sign out',
@@ -4383,7 +4387,10 @@ ${PADLOCK_CSS}
             const now = seam.state()
             const mode = now.pref === 'creator' ? 'creator' : now.mode
             const themed = themeChoices()
-            const word = themed !== null ? themed.name : (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
+            const named = themed !== null ? themed.name : (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
+            // the tail also says Simple or Complete, the words a person looks for (recette VS-01); the name alone when it is that word already
+            const level = now.mode === 'complete' ? t('menuDisplayComplete') : t('menuDisplaySimple')
+            const word = named === '' ? level : (named === level ? named : named + ' · ' + level)
             return entree('display', h(DisplayIcon, { size: 18 }), t('menuDisplay'), () => { try { seam.openSheet() } catch (e) { /* the sheet is not there */ } }, { tail: word })
           } catch (e) { return null }
         }
