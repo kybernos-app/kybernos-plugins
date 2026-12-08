@@ -328,6 +328,21 @@ export function createChatRouting (io) {
       return effortDuStyle(style, info && info.reasoning ? info.reasoning.efforts.map((e) => e.id) : [])
     } catch (e) { return undefined }
   }
+  /** The chain less the models the engine cannot reach: a route a list still names after its provider was removed (« no adapter registered
+   *  for provider ») fails the whole turn when switched to (owner, 2026-12-08). Asked of the engine itself; when it cannot be asked the
+   *  chain stays as it is. Never empty when the chain was not: nothing reachable keeps the session's model (pick null). */
+  const joignables = async (chain) => {
+    const liste = Array.isArray(chain) ? chain.filter((c) => typeof c === 'string' && c.indexOf('/') > 0) : []
+    let llm = null
+    try { llm = io.llm() } catch (e) { llm = null }
+    if (llm === null || llm === undefined || typeof llm.resolveModelInfo !== 'function') return liste
+    const out = []
+    for (const c of liste) {
+      const coupe = c.indexOf('/')
+      try { await llm.resolveModelInfo(c.slice(0, coupe), c.slice(coupe + 1)); out.push(c) } catch (e) { /* not reachable from this engine */ }
+    }
+    return out
+  }
   const NOT_A_MEMBER = Symbol('not a team member')
   const estMembre = (agent) => {
     try { const h = agent.session.header; return h !== null && typeof h === 'object' && (h.origin === 'subagent' || (typeof h.delegationDepth === 'number' && h.delegationDepth > 0)) } catch (e) { return false }
@@ -353,11 +368,13 @@ export function createChatRouting (io) {
       const d = await decide(texte, { biais: reg.teams[m.team].biais })
       const sel = payload.modelSelection
       const from = sel !== null && sel !== undefined ? sel.provider + '/' + sel.model : null
-      if (d.sig.field === 'image' || d.sig.field === 'video' || d.vue.pick === null) { memoire(id, { routed: false, cause: d.vue.pick === null ? 'none' : 'media', team: m.team, role: m.role, sig: d.sig, via: d.via, from }); return next() }
-      memoire(id, { routed: true, team: m.team, role: m.role, sig: d.sig, via: d.via, pick: d.vue.pick, chain: d.vue.chain, raison: d.vue.raison, notice: null, from })
-      log('routing: teammate ' + m.team + '/' + m.role + ' (' + id + ') → ' + d.vue.pick + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
-      if (d.vue.pick === from) return next()
-      return basculer(agent, payload, d.vue.pick)
+      const chaineM = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
+      const pickM = chaineM.length > 0 ? chaineM[0] : null
+      if (d.sig.field === 'image' || d.sig.field === 'video' || pickM === null) { memoire(id, { routed: false, cause: pickM === null && d.sig.field !== 'image' && d.sig.field !== 'video' ? 'none' : 'media', team: m.team, role: m.role, sig: d.sig, via: d.via, from }); return next() }
+      memoire(id, { routed: true, team: m.team, role: m.role, sig: d.sig, via: d.via, pick: pickM, chain: chaineM, raison: d.vue.raison, notice: null, from })
+      log('routing: teammate ' + m.team + '/' + m.role + ' (' + id + ') → ' + pickM + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
+      if (pickM === from) return next()
+      return basculer(agent, payload, pickM)
     } finally { enCours.delete(id) }
   }
 
@@ -387,7 +404,9 @@ export function createChatRouting (io) {
       try { if (lecture) d = await decide(texte) } finally { enCours.delete(id) }
       // A picture or a video is made by Kaby's creation tools from the chat's own model: the chat model is not swapped for a creation model.
       if (d !== null && (d.sig.field === 'image' || d.sig.field === 'video')) { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, suggested: d.vue.pick }); return next() }
-      const { pick, chain } = chaineAvecChoix(reg, d === null ? null : d.vue)
+      const voulu = chaineAvecChoix(reg, d === null ? null : d.vue)
+      const chain = voulu.pick === null ? voulu.chain : await joignables(voulu.chain && voulu.chain.length > 0 ? voulu.chain : [voulu.pick])
+      const pick = voulu.pick === null || chain.length === 0 ? null : chain[0]
       memoire(id, { routed: true, sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), notice: null, from: sel.provider + '/' + sel.model })
       // How to answer (Jev's third question): a plain reply without thinking, thinking on, or the default effort for an agent turn.
       const effort = pick === null || d === null ? undefined : await effortPour(pick, d.sig.style)

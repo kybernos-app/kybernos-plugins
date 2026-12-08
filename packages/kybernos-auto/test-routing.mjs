@@ -468,6 +468,23 @@ console.log('How to answer: direct, thinking or agent (Miled, 2026-12-08: « bon
   check('an action keeps the model\'s own effort (agent)', seen2.length === 1 && seen2[0].reasoningEffort === undefined, seen2)
 }
 
+console.log('A route the engine cannot reach is never switched to (Miled, 2026-12-08: « no adapter registered for provider ollama-cloud »)')
+{
+  const ok = { resolveModelInfo: async (p, m) => ({ provider: p, id: m, name: m }) }
+  const w0 = routing({ reg: { routingDecider: 'rules' }, llm: ok })
+  const a0 = fakeAgent('nr0', DEFAULT)
+  await w0.chat.onPreStep({ agent: a0, step: 1, messages: [msg('Bonjour, ça va ?')], modelSelection: DEFAULT }, async () => 'next')
+  const dead = w0.decisions.nr0.pick
+  const chain0 = w0.decisions.nr0.chain
+  const gone = { resolveModelInfo: async (p, m) => { if (p + '/' + m === dead) { const e = new Error('no adapter registered for provider "' + p + '"'); e.code = 'NO_ADAPTER'; throw e } return { provider: p, id: m, name: m } } }
+  const w = routing({ reg: { routingDecider: 'rules' }, llm: gone })
+  const a = fakeAgent('nr1', DEFAULT)
+  const seen = []
+  a.model.select = (s) => { seen.push(s); a.sel = { ...s } }
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Bonjour, ça va ?')], modelSelection: DEFAULT }, async () => 'next')
+  check('the unreachable pick is skipped for the next model of the chain', chain0.length > 1 && w.decisions.nr1.pick === chain0[1] && seen.every((x) => x.provider + '/' + x.model !== dead) && w.decisions.nr1.chain.indexOf(dead) === -1, [dead, w.decisions.nr1.pick, chain0])
+}
+
 console.log('A plain reply goes to the cheapest decent model, Claude or not (Miled, 2026-12-08)')
 {
   const pool = [M('kybernos/claude-haiku-5.5', 0.2, { generic: 62 }), M('kybernos/qwen3.7-flash', 0.055, { generic: 45 }), M('kybernos/opus', 8, { generic: 90 }), M('kybernos/tiny', 0.01, { generic: 20 })]
