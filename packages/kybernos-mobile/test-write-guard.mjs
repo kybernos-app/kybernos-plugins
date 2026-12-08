@@ -40,7 +40,7 @@ const send = async (name, method, headers) => {
 const before = () => readdirSync(home, { recursive: true }).sort().join('|')
 
 const WRITES = Object.entries(REMOTE_ROUTES).filter(([, method]) => method === 'POST').map(([name]) => name)
-check('the seven POST routes are the ones this file covers', WRITES.length === 7 && ['enable', 'pair', 'pair/approve', 'pair/deny', 'pair/cancel', 'devices/revoke', 'devices/revoke-all'].every((n) => WRITES.includes(n)), WRITES)
+check('the eight POST routes are the ones this file covers', WRITES.length === 8 && ['enable', 'pair', 'pair/approve', 'pair/deny', 'pair/cancel', 'devices/revoke', 'devices/revoke-all', 'qr'].every((n) => WRITES.includes(n)), WRITES)
 
 const forged = cookie({ secret: OTHER_SECRET })
 const untouched = before()

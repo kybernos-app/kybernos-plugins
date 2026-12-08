@@ -1,0 +1,83 @@
+// Kaby makes a video (kyby-video.mjs): `create_video` asks one of the account's video models through the server, writes the clip inside the working folder and says what it cost. What this file
+// holds the line on: the clip never leaves the working folder, the seconds and the shape are bounded before anything is paid, a clip handed back by address is fetched and checked, a refusal is
+// told in one plain sentence about a video and leaves no file, and the price is the price a second times the seconds billed. Pure: the network and the disk are scripted. Run: node test-kyby-video.mjs
+import { DEFAULT_SECONDS, MAX_SECONDS, sayRefusal, videoKind, videoModels, videoShown, videoTool } from './kyby-video.mjs'
+
+let fail = 0
+const ok = (name, cond, detail) => { if (cond) console.log('ok   ' + name); else { fail += 1; console.log('FAIL ' + name + (detail === undefined ? '' : '  ' + JSON.stringify(detail).slice(0, 500))) } }
+
+const MP4 = Buffer.concat([Buffer.from([0, 0, 0, 0x18]), Buffer.from('ftypisom'), Buffer.from('rest-of-an-mp4')])
+const WEBM = Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3]), Buffer.from('rest')])
+const CATALOGUE = {
+  status: 200,
+  body: { data: [
+    { id: 'glm-5.3', kind: 'chat' },
+    { id: 'flux-2-dev', kind: 'image', unit_pricing: { unit: 'image', usd: '0.03' } },
+    { id: 'veo-lite', kind: 'video', display_name: 'Video Lite', unit_pricing: { unit: 'second', usd: '0.40' } },
+    { id: 'veo-std', kind: 'video', display_name: 'Video Standard', unit_pricing: { unit: 'second', usd: '1.60' } }
+  ] }
+}
+
+const world = (options = {}) => {
+  const disk = new Map()
+  const calls = { generate: [], download: [] }
+  const deps = {
+    models: async () => options.catalogue ?? CATALOGUE,
+    generate: async (body) => { calls.generate.push(body); return options.answer ?? { status: 200, body: { created: 1, model: body.model, seconds: body.duration, data: [{ b64_json: MP4.toString('base64'), media_type: 'video/mp4' }] } } },
+    download: async (url) => { calls.download.push(url); return options.downloaded === undefined ? MP4 : options.downloaded },
+    workingFolder: async () => '/work/chat-1',
+    io: { mkdir: () => { if (options.diskFull === true) throw new Error('ENOSPC') }, writeFile: (f, b) => { disk.set(f, b) } },
+    now: () => new Date('2026-12-08T10:04:05.678Z')
+  }
+  return { tool: videoTool(deps), disk, calls }
+}
+
+ok('the kinds read from the first bytes', videoKind(MP4)?.ext === 'mp4' && videoKind(WEBM)?.ext === 'webm' && videoKind(Buffer.from('<html>not a video')) === null)
+ok('only video models are listed, with their price a second', JSON.stringify(videoModels(CATALOGUE.body)) === JSON.stringify([{ id: 'veo-lite', name: 'Video Lite', usd: '0.40' }, { id: 'veo-std', name: 'Video Standard', usd: '1.60' }]))
+ok('the definition is one DSH accepts: plain JSON schema, an output with a schema and a render', (() => { const t = world().tool; return t.parameters.required[0] === 'prompt' && Object.values(t.parameters.properties).every((p) => !('required' in p) && typeof p.type === 'string') && typeof t.output.schema === 'object' && typeof t.output.render === 'function' })())
+
+{
+  const w = world()
+  const r = await w.tool.execute({ prompt: 'a croissant turning slowly on a marble table', aspect_ratio: '9:16' })
+  ok('a video is made with the default model and the default length', r.ok === true && w.calls.generate[0].model === 'veo-lite' && w.calls.generate[0].duration === DEFAULT_SECONDS && w.calls.generate[0].aspect_ratio === '9:16', { r, g: w.calls.generate })
+  const file = [...w.disk.keys()][0]
+  ok('...written inside the working folder as an mp4', w.disk.size === 1 && file.startsWith('/work/chat-1/videos/') && file.endsWith('.mp4'), file)
+  ok('...and the price is the price a second times the seconds', /2\.00 USD/.test(r.text) && /5-second/.test(r.text), r.text)
+}
+{
+  const w = world({ answer: { status: 200, body: { seconds: 3, data: [{ url: 'https://cdn.example/v.mp4', media_type: 'video/mp4' }] } } })
+  const r = await w.tool.execute({ prompt: 'waves', seconds: 3, model: 'veo-std' })
+  ok('a clip handed back by address is fetched and written', r.ok === true && w.calls.download[0] === 'https://cdn.example/v.mp4' && w.disk.size === 1 && /4\.80 USD/.test(r.text), r)
+}
+{
+  const w = world({ answer: { status: 200, body: { seconds: 5, data: [{ url: 'https://cdn.example/v.mp4' }] } }, downloaded: Buffer.from('<html>error page</html>') })
+  const r = await w.tool.execute({ prompt: 'waves' })
+  ok('a page that is not a video is not written', r.ok === false && w.disk.size === 0 && /could not be read/.test(r.text), r)
+}
+{
+  const w = world({ answer: { status: 200, body: { data: [{ url: 'http://plain.example/v.mp4' }] } } })
+  const r = await w.tool.execute({ prompt: 'waves' })
+  ok('an address that is not https is never fetched', r.ok === false && w.calls.download.length === 0, r)
+}
+for (const [args, why] of [[{ prompt: '' }, 'an empty prompt'], [{ prompt: 'x', seconds: MAX_SECONDS + 1 }, 'too many seconds'], [{ prompt: 'x', seconds: 2.5 }, 'a part of a second'], [{ prompt: 'x', aspect_ratio: '4:3' }, 'a shape not offered'], [{ prompt: 'x', folder: '../../etc' }, 'a folder outside'], [{ prompt: 'x', folder: '/etc' }, 'an absolute folder'], [{ prompt: 'x', model: 'flux-2-dev' }, 'a picture model']]) {
+  const w = world()
+  const r = await w.tool.execute(args)
+  ok('nothing is asked or paid for ' + why, r.ok === false && w.calls.generate.length === 0 && w.disk.size === 0, r)
+}
+{
+  const w = world({ catalogue: { status: 200, body: { data: [{ id: 'flux', kind: 'image' }] } } })
+  const r = await w.tool.execute({ prompt: 'x' })
+  ok('no video model: said, and stopped', r.ok === false && /no video model/.test(r.text) && w.calls.generate.length === 0, r)
+}
+ok('a used-up budget is told about a video', /budget/.test(sayRefusal({ status: 402, body: { error: { code: 'insufficient_quota' } } })) && /no video was made/.test(sayRefusal({ status: 402, body: {} })))
+ok('a timeout is told as too long, nothing charged', /too long/.test(sayRefusal({ status: 504, body: {} })))
+ok('the refusal sentences never speak of pictures', !/picture/.test(sayRefusal({ status: 503, body: {} })) && !/picture/.test(sayRefusal({ status: 404, body: {} })) && !/picture/.test(sayRefusal({ status: 0 })))
+{
+  const w = world({ answer: { status: 502, body: { error: { code: 'upstream_unavailable', message: 'The model is temporarily unavailable.' } } } })
+  const r = await w.tool.execute({ prompt: 'x' })
+  ok('a refusal leaves no file', r.ok === false && w.disk.size === 0, r)
+}
+ok('the gate shows the video, not the arguments', videoShown({ prompt: 'waves', seconds: 4 }) === 'Make a 4-second video: waves')
+
+if (fail > 0) { console.log(fail + ' failed'); process.exit(1) }
+console.log('all passed')

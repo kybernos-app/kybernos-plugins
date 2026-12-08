@@ -361,7 +361,7 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     ok('one button per line: Régler… (remote), Connecter (Telegram is not connected yet), Régler… (computer)', buttons.map((b) => textOf(b)).join() === 'Régler…,Connecter,Régler…', buttons.map((b) => textOf(b)))
     pageOpens.length = 0
     await press(tile, 'kybernos-kyber-set-remote'); await press(tile, 'kybernos-kyber-set-telegram'); await press(tile, 'kybernos-kyber-set-computer')
-    ok('each opens its own Settings page (Remote control, then Kybernos Connect twice), calling no server', pageOpens.join('|') === 'kybernos-mobile|kybernos-kyber|kybernos-kyber' && calls.length === 0, pageOpens)
+    ok('each opens Kybernos Connect (the phone link is « Your devices » there since 2026-12-08), calling no server', pageOpens.join('|') === 'kybernos-kyber|kybernos-kyber|kybernos-kyber' && calls.length === 0, pageOpens)
     const was = globalThis.window.__KB_SETTINGS_PAGE__
     delete globalThis.window.__KB_SETTINGS_PAGE__
     const bare = ui(T.views.StatusList)
@@ -1168,29 +1168,11 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   const nothing = render([many, 'tg-1', '', false, '', '', false, 'zzz', 'all', 0])
   ok('a search with no answer says so', one(nothing, 'kybernos-kyber-lc-none') !== undefined && one(nothing, 'kybernos-kyber-lc-pager') === undefined)
 
-  // The Kaby phone app as a channel (2026-12-07): its tile in « New connection », one row per linked phone, and kybernos-mobile's own card on the right.
+  // The phone app is a device of this computer, not a channel (2026-12-08): it lives under « Your devices » (kybernos-mobile), never in this list.
   const keptRemote = T.state.remote
-  T.state.remote = null
-  ok('no phone link here (phone app engine, no bundle): no Kaby app tile and no phone row', one(render([[TG_NEW], 'tg-a', '', false, '', '', false]), 'kybernos-kyber-lc-add-kabyapp') === undefined && T.appConns(false).length === 0)
-  T.state.remote = { ok: true, available: true, enabled: true, configured: true, entitled: true, pairing: null, devices: [{ id: 'd1', label: 'iPhone de Miled', online: true }, { id: 'd2', label: 'Pixel', online: false }] }
-  const rows = T.appConns(false)
-  ok('one row per linked phone: linked, the dot says online or offline', rows.length === 2 && rows.every((r) => r.kind === 'kabyapp' && r.state === 'ready') && T.lcDot(rows[0]) === 'ok' && T.lcDot(rows[1]) === 'off' && T.lcName(rows[0]) === 'iPhone de Miled' && /hors ligne/.test(T.lcSub(rows[1])))
-  ok('« Link a phone » is a row only while asked or while a code is shown', T.appConns(true)[0].id === 'app-new' && T.lcName(T.appConns(true)[0]) === 'Relier un téléphone' && T.appConns(false).every((r) => r.id !== 'app-new'))
-  ok('the search reads the phone and its kind', T.lcFilter(rows, 'all', 'pixel').length === 1 && T.lcFilter(rows, 'all', 'app kaby').length === 2 && T.lcFilter(rows, 'kabyapp', '').length === 2)
-  const phoneView = render([[TG_NEW], 'app-d1', '', false, '', '', false])
-  const tileApp = one(phoneView, 'kybernos-kyber-lc-add-kabyapp')
-  ok('the picker offers « Kaby app » first, enabled, with its logo and its tooltip; the phone number to order stays', tileApp !== undefined && tileApp.props.disabled === false && /QR/.test(tileApp.props.title) && all([tileApp]).some((n) => n.tag === 'svg') && one(phoneView, 'kybernos-kyber-lc-add-phone') !== undefined && all(phoneView).filter((n) => n.props && typeof n.props['data-kb'] === 'string' && n.props['data-kb'].indexOf('kybernos-kyber-lc-add-') === 0).length === 7)
-  const appItems = all(phoneView).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-item')
-  ok('the list shows the two phones first, under « App Kaby », then the Telegram bot', appItems.length === 3 && appItems[0].props['data-id'] === 'app-d1' && appItems[2].props['data-id'] === 'tg-a' && /App Kaby \(2\)/.test(textOf(one(phoneView, 'kybernos-kyber-local'))))
-  ok('without kybernos-mobile\'s card the detail says where to go', one(phoneView, 'kybernos-kyber-lc-app-gone') !== undefined && /Téléphone · app Kaby/.test(textOf(one(phoneView, 'kybernos-kyber-lc-detail'))))
-  const Panel = (p) => ({ type: 'div', props: { 'data-kb': 'test-remote-panel', 'data-auto': String(p.autoPair) }, kids: [] })
-  globalThis.window = Object.assign(globalThis.window || {}, { __KB_REMOTE_UI__: { version: 1, Panel } })
-  const withCard = render([[TG_NEW], 'app-new', '', false, '', '', false])
-  const card = one(withCard, 'test-remote-panel')
-  ok('« Link a phone » draws kybernos-mobile\'s own card and asks it for a code at once', card !== undefined && card.props['data-auto'] === 'true' && one(withCard, 'kybernos-kyber-lc-app-gone') === undefined)
-  const onPhone = one(render([[TG_NEW], 'app-d2', '', false, '', '', false]), 'test-remote-panel')
-  ok('a linked phone draws the same card, without asking for a code', onPhone !== undefined && onPhone.props['data-auto'] === 'false')
-  delete globalThis.window.__KB_REMOTE_UI__
+  T.state.remote = { ok: true, available: true, enabled: true, configured: true, entitled: true, pairing: null, devices: [{ id: 'd1', label: 'iPhone', online: true }] }
+  const noApp = render([[TG_NEW], 'tg-a', '', false, '', '', false])
+  ok('no Kaby app tile and no phone row among the channels, even with a linked phone', one(noApp, 'kybernos-kyber-lc-add-kabyapp') === undefined && all(noApp).filter((n) => n.props && n.props['data-kb'] === 'kybernos-kyber-lc-item').length === 1)
   T.state.remote = keptRemote
 }
 

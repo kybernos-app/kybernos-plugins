@@ -82,6 +82,7 @@ import { makeJournalLink, pagesDir } from './kyby-journal-link.mjs'
 import { accountTool } from './kyby-account.mjs'
 import { createSiteTools, siteShown } from './site-publish.mjs'
 import { imageTool, imageShown } from './kyby-image.mjs'
+import { videoTool, videoShown, MAX_BYTES as VIDEO_MAX_BYTES } from './kyby-video.mjs'
 import { createShopTools, shopShown } from './shop-stock.mjs'
 import { createLazyRetouch } from './shop-photo.mjs'
 import { createPageMap, createSitePages } from './site-page.mjs'
@@ -5549,6 +5550,8 @@ const mountKabySites = (ctx) => {
 // person's own files (`POST /v1/artifacts`, tagged with the turn) so that a private link can be given back: that is what carries a picture to an outside assistant (the MCP door).
 const IMAGE_TIMEOUT_MS = 120_000
 const IMAGE_ARTIFACT_TIMEOUT_MS = 30_000
+const VIDEO_TIMEOUT_MS = 600_000
+const VIDEO_DOWNLOAD_TIMEOUT_MS = 120_000
 const mountKabyImages = (ctx) => {
   const onComputer = () => computerSelf().id !== ''
   const viaAccount = (method, path, body, timeoutMs) => {
@@ -5592,7 +5595,20 @@ const mountKabyImages = (ctx) => {
       return typeof url === 'string' ? { link: url } : null
     }
   }
-  ctx.inject(['tools'], (scope) => { scope.tools.register(imageTool(deps)) })
+  // A video: the same doors and folder, a longer wait (the server waits on the provider up to nine minutes), and a clip the provider may hand back by address (fetched here, size-capped).
+  const videoDeps = {
+    ...deps,
+    generate: (body) => call('POST', '/v1/videos/generations', body, VIDEO_TIMEOUT_MS),
+    async download (url) {
+      const res = await fetch(url, { signal: AbortSignal.timeout(VIDEO_DOWNLOAD_TIMEOUT_MS), redirect: 'follow' })
+      if (!res.ok) return null
+      const size = Number(res.headers.get('content-length'))
+      if (Number.isFinite(size) && size > VIDEO_MAX_BYTES) return null
+      const bytes = Buffer.from(await res.arrayBuffer())
+      return bytes.length > VIDEO_MAX_BYTES ? null : bytes
+    }
+  }
+  ctx.inject(['tools'], (scope) => { scope.tools.register(imageTool(deps)); scope.tools.register(videoTool(videoDeps)) })
 }
 
 // ── The trial shop: Kaby runs the shop the person sees in their Telegram Mini App and sells from at its own address (shop-stock.mjs, docs/dev/shop-poc-contract.md) ──────────────────────────────
@@ -5666,6 +5682,7 @@ const turnApprovalSubject = (exec) => {
   // Filing a document: the person reads where it goes, in a sentence, never the arguments.
   if (name === 'kaby_file') { const shown = fileShown(args); return { kind: 'other', summary: shown, shown } }
   if (name === 'create_image') { const shown = imageShown(args); return { kind: 'other', summary: shown, shown } }
+  if (name === 'create_video') { const shown = videoShown(args); return { kind: 'other', summary: shown, shown } }
   // Changing the trial shop: the person reads the product and the number, the shop's name and prices, or that Stripe will be asked for a link, not the arguments (`shop_stock`, `shop_define`, `shop_connect`, `shop_photo` and `shop_terms_save` are asked, like any change; `shop_list` and `shop_terms` are reads).
   if (name === 'shop_stock' || name === 'shop_define' || name === 'shop_connect' || name === 'shop_photo' || name === 'shop_terms_save') { const shown = shopShown(args, name); return { kind: 'other', summary: shown, shown } }
   let raw = ''
@@ -5723,7 +5740,7 @@ const turnGate = (ctx) => async (exec, next) => {
     // A tool the server published that changes nothing outside the person's own Kybernos data (the bridge: connections.mjs, `bridgeKind`) passes here, as in a request the door relayed.
     if (connections.bridgedKind(name) === 'own') return next()
     // A picture is made with the person's own budget (the server holds and caps it) and written in the chat's own folder: nothing leaves the computer but the words of the prompt, sent to our own server. A strict turn still asks.
-    if (name === 'create_image') return next()
+    if (name === 'create_image' || name === 'create_video') return next()
     // A connected app's action that the server says only reads (Composio's `readOnlyHint`, asked once per action: connections-host.mjs `readAction`) passes in a request the door relayed: the person signed
     // in there, and reading changes nothing in the app. A send, a delete, anything the server does not call a read still asks (DOOR_ASKED_TOOLS); so does every action in a strict turn, which never gets here.
     if (name === 'connections_execute' && isAssistantTurn(root) && await doorRead(exec)) return next()

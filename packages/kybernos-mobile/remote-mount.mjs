@@ -65,6 +65,14 @@ export function stop () {
 /** What the phone layout can say about the remote half, for the settings page. */
 export async function route (name, req, res) {
   try {
+    // A QR code needs no phone link: DSH's sign-in address for another browser, at most 2 KB, encoded and sent back (never kept, never logged).
+    if (name === 'qr') {
+      const body = await readBody(req).catch(() => null)
+      const text = body !== null && typeof body.text === 'string' && body.text !== '' && body.text.length <= 2048 ? body.text : null
+      if (text === null) return json(res, 400, { ok: false, error: 'bad_body' })
+      const q = (await import('./qr.mjs')).encodeQr(text, { ecc: 'M' })
+      return json(res, 200, { ok: true, qr: { size: q.size, modules: q.modules } })
+    }
     if (remote === null) return json(res, 503, { ok: false, error: 'remote_not_running' })
     // a request of the page reveals DSH's own port, in case the web server did not publish it
     try { if (reach !== null && req.socket && typeof req.socket.localPort === 'number') reach.learn(req.socket.localPort) } catch (e) { /* no socket */ }

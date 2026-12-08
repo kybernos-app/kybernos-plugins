@@ -362,7 +362,7 @@ console.log('the switch, in the page')
   const off = runPage({ ua: IOS + ' KabyMode/0' })
   check('KabyMode/0 gives the full app', off.win.__KB_APP__.mode === undefined && !off.classes.has('kb-kaby') && JSON.stringify(off.kinds()) === '["app-entry"]')
   const browser = runPage({ ua: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15 KabyMode/1' })
-  check('a browser that carries the words is not Kaby mode (it is not the app): the phone link stays, nothing of the app', browser.win.__KB_APP__ === undefined && browser.classes.size === 0 && browser.posted.length === 0 && browser.roots.length === 0)
+  check('a browser that carries the words is not Kaby mode (it is not the app): the phone link stays, nothing of the app', browser.win.__KB_APP__ === undefined && browser.classes.size === 0 && browser.posted.length === 0 && browser.roots.every((r) => r.attrs['data-kb'] === 'devices-watch'))
 }
 
 console.log('inside Kaby mode')

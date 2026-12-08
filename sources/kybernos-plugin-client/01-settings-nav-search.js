@@ -22,8 +22,6 @@ const KB_NAV_KEYS = {
   'kybernos-door': 'kaby mcp',
   // The local vault of logins, API keys and cards (kybernos-vault).
   'kybernos-vault': 'vault',
-  // The local document knowledge base and Markdown wiki (kybernos-knowledge).
-  'kybernos-knowledge': 'knowledge base',
   // DSH's own QR / private-link sign-in page, new in 0.2.3-alpha.2: it goes under Devices & cloud, not loose between General and the folds.
   'remote-connection': 'remote connection',
 }
@@ -108,7 +106,6 @@ const KB_SS_INDEX = [
 
   ['memory & lessons', '', 'Memories', '', '', 'memoire souvenirs faits personnels retenir apprentissage memoria contexte'],
   ['memory & lessons', '', 'Lessons learned', '', '', 'lecons apprentissage corrections erreurs'],
-  ['knowledge base', '', 'Indexed collections', 'Local documents indexed as citable passages and a Markdown wiki for Kaby and Front Desk.', 'add a folder re-index search', 'base connaissances documents wiki rag pdf docx csv markdown indexation'],
 
   ['ai provider and models', '', 'Add provider', '', '', 'cle api api key fournisseur openai anthropic deepseek jeton token ajouter proveedor erreur panne hors service sante health indisponible'],
   ['ai provider and models', '', 'Kybernos Cloud', '', 'manage kybernos cloud', 'compte cloud abonnement forfait'],
@@ -150,11 +147,10 @@ const KB_SS_INDEX = [
   ['audio & video calls', '', 'Audio & Video Calls', 'Talk live to your assistant, or to a team member, out loud, from any session.', 'check everything', 'appel telephone vocal visio conversation orale llamada'],
 
   ['servers', '', 'Add a server', '', '', 'serveur servidor equipe team entreprise self hosted reseau adresse address ajouter connecter'],
-  ['remote control', '', 'Remote control', '', 'add a phone show the qr allow', 'telephone mobile qr code telecommande smartphone movil remote control controle a distance'],
-  ['remote control', '', 'Link a phone', '', '', 'appairer relier telephone scanner code qr smartphone movil', '', 'Link a phone in three steps'],
+  ['kybernos connect', '', 'Your devices', '', 'add a device phone link other browsers', 'telephone mobile qr code telecommande smartphone movil remote control controle a distance appairer relier'],
   ['kybernos connect', '', 'Messaging apps', '', 'telegram whatsapp wechat imessage', 'messagerie canal bot assistant kaby mensajeria'],
   ['kybernos connect', '', 'Kaby’s computer', '', 'this computer cloud computer', 'ordinateur cloud machine ordenador'],
-  ['remote control', '', 'Sign in another browser', 'On the same network, with no account: a QR code that opens a private link, or a request to allow.', 'open', 'connexion a distance navigateur qr code lien prive appairage conexion remota login remote connection'],
+  ['kybernos connect', '', 'Other browsers', 'A computer or a tablet on the same network, with no account.', 'show a code', 'connexion a distance navigateur qr code lien prive appairage conexion remota login remote connection pairing'],
   ['learned skills', '', 'How much may Kaby do on its own?', 'Three levels: ask me every time, improve its own skills, create and improve.', 'ask me every time improve its own skills create and improve', 'autonomie niveau validation automatique creer ameliorer competences apprises'],
   ['learned skills', '', 'Confidence threshold', 'Kaby acts on its own only when the score reaches this line.', '', 'seuil confiance score ligne arrets durs'],
   ['learned skills', '', 'Audit trail', 'Every creation, improvement, acceptance, refusal and undo, with the score and its parts.', 'open the journal stop and undo the last 7 days', 'journal audit trace annuler arret urgence'],
@@ -192,12 +188,11 @@ const KB_SS_PAGE_KW = {
   'learned skills': 'competences apprises apprentissage confiance seuil autonomie audit journal learning', tools: 'outils mcp backup experimental browser computer use',
   connectors: 'integrations applications gmail slack email mcp composio', 'web search': 'recherche internet moteur navigateur browse brave duckduckgo',
   'memory & lessons': 'memoire memoria souvenirs lecons memories remember notes',
-  'knowledge base': 'base connaissances documents wiki rag pdf docx csv markdown',
   atlas: 'carte graphe', voice: 'voix voz micro dictee audio speech sound speaker dictation tts read aloud',
   'audio & video calls': 'appels audio video telephone visio call calls sound camera speaker live setups',
   theme: 'couleurs palette fond police colors style skin import export share reset apparence aspecto mode sombre clair look dark light night system', language: 'langue idioma traduction translate locale french spanish',
   servers: 'serveurs equipe reseau server team enterprise',
-  'remote control': 'telephone mobile qr telecommande phone remote controle a distance', 'kybernos connect': 'messagerie telegram whatsapp wechat imessage kaby messaging canal bot', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
+  'kybernos connect': 'messagerie telegram whatsapp wechat imessage kaby messaging canal bot appareils devices telephone mobile qr telecommande phone remote controle a distance', 'remote connection': 'connexion a distance qr navigateur lien prive remote login pairing', 'kybernos suite': 'plugins modules extensions install update restart',
   'activity log': 'journal activite envoie appels modeles connectors web search tools tokens metadata',
   'built-in plugins': 'plugins integres', about: 'a propos version licence mise a jour update restart relaunch',
   'my account': 'compte profil abonnement formule mot de passe appareils profile account sign in', referral: 'parrainage inviter ami code lien invite friend reward'
@@ -248,7 +243,6 @@ const KB_SS_FR = {
   'ai provider and models|Available free models': ['Modèles gratuits disponibles', 'Des modèles gratuits, sans compte ni clé API.'],
   'kaby mcp|Connect an assistant': ['Brancher un assistant', 'Colle un message dans Claude Code, Codex ou un autre assistant de cet ordinateur : il se branche tout seul à ton Kaby.'],
   'vault|Logins, API keys and cards': ['Identifiants, clés d’API et cartes', 'Chiffrés sur cet ordinateur ; l’assistant s’en sert sans jamais les lire. Pour en afficher un, tu confirmes que c’est toi.'],
-  'knowledge base|Indexed collections': ['Collections indexées', 'Documents locaux indexés en passages citables et wiki Markdown pour Kaby et l’Accueil client.'],
   'ollama local models|Machine': ['Machine', '', 'Machine · mesurée'],
   'ollama local models|Model memory budget': ['Budget mémoire modèle', '', 'Budget mémoire modèle · estimé'],
   'ollama local models|Local engine': ['Moteur local', ''],
@@ -277,11 +271,10 @@ const KB_SS_FR = {
   'voice|Voice engines': ['Moteurs de voix', '', 'Apple say'],
   'audio & video calls|Audio & Video Calls': ['Appels audio et vidéo', 'Parler en direct à ton assistant ou à un membre de ton équipe, à voix haute, depuis n’importe quelle session.'],
   'servers|Add a server': ['Ajouter un serveur', ''],
-  'remote control|Remote control': ['Contrôle à distance', ''],
-  'remote control|Link a phone': ['Relier un téléphone', '', 'Relier un téléphone en trois étapes'],
+  'kybernos connect|Your devices': ['Tes appareils', ''],
   'kybernos connect|Messaging apps': ['Messageries', ''],
   'kybernos connect|Kaby’s computer': ['Ordinateur de Kaby', ''],
-  'remote control|Sign in another browser': ['Connecter un autre navigateur', 'Sur le même réseau, sans compte : un code QR qui ouvre un lien privé, ou une demande à autoriser.'],
+  'kybernos connect|Other browsers': ['Autres navigateurs', 'Un ordinateur ou une tablette sur le même réseau, sans compte.'],
   'learned skills|How much may Kaby do on its own?': ['Que peut faire Kaby tout seul ?', 'Trois niveaux : me demander à chaque fois, améliorer ses propres skills, créer et améliorer.'],
   'learned skills|Confidence threshold': ['Seuil de confiance', 'Kaby n’agit seul que si le score atteint cette ligne.'],
   'learned skills|Audit trail': ['Journal d’audit', 'Chaque création, amélioration, acceptation, refus et annulation, avec le score et ses parties.'],

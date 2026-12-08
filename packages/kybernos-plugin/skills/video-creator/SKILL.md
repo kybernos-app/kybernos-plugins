@@ -66,16 +66,16 @@ State the price of the clip as `usd` times the seconds, read from that answer, a
 
 ## 5. What you can do, honestly
 
-The one generation tool that exists today is `create_image`: it makes a picture from a description with the account's picture models and saves it in the working folder (the answer gives the path and the price). Use it for a first frame that is described in words (a scene, a product on a background, a poster frame). It cannot start from the person's own photo (try-on, restyle of their photo) and it makes no video: for those, say so and stay at the brief.
+Two generation tools exist. `create_image` makes a picture from a description with the account's picture models and saves it in the working folder (the answer gives the path and the price): use it for a first frame described in words (a scene, a product on a background, a poster frame). `create_video` makes a clip of 1 to 10 seconds from a description with the account's video models (`seconds`, `aspect_ratio` 16:9, 9:16 or 1:1) and saves it as an MP4 in the working folder, with its price. Neither starts from the person's own photo (try-on, restyle of their photo): for those, say so and stay at the brief.
 
-Look at your tools. If none of them generates a video with the account's models, **the clip cannot be made yet**. Then:
+If `create_video` is not among your tools, or it answers that there is no video model or no budget, **the clip cannot be made yet**. Then:
 
 1. Write `video-brief.md` in the project: the example, the inputs (paths), the approved first frame, the shape, the length, the chosen model and the prompt.
-2. Say in two lines what is saved and that the clip will be produced when generation is wired. Do not run any other tool to generate it, do not use a key you found somewhere, never ask for one.
+2. Say in two lines what is saved and that the clip will be produced when generation is available. Do not run any other tool to generate it, do not use a key you found somewhere, never ask for one.
 
 The prompt for the model is short and concrete: the subject, ONE movement, the camera (static, slow push-in, glide), the light, the mood. No text, no logo, no words on screen.
 
-When a generation tool exists: send the approved first frame and the prompt, show the clip, take the person's instruction ("slower", "another angle") and redo at most twice, then save the MP4 in the project. Remind them that a video made with AI should be labelled as such when they publish it.
+With `create_video`: say the price first (seconds times the price a second), send the prompt, show the clip, take the person's instruction ("slower", "another angle") and redo at most twice, then save the MP4 in the project. Remind them that a video made with AI should be labelled as such when they publish it.
 
 ## Rules
 

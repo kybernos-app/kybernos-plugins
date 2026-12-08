@@ -37,7 +37,6 @@ const PLACES = {
   templates: ['more themes', 'plus de thèmes'],
   language: ['langue', 'idioma'],
   'memory & lessons': ['mémoire & leçons'],
-  'knowledge base': ['base de connaissances'],
   'learned skills': ['compétences apprises'],
   models: ['modèles', 'modelos'],
   about: ['à propos'],

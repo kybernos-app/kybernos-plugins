@@ -1,4 +1,5 @@
-// kybernos-knowledge — browser half: Settings -> Knowledge Base.
+// kybernos-knowledge — browser half: the « Indexed folders » view of the Documents page (it was Settings › Knowledge Base until 2026-12-08:
+// the owner found it said the same thing as Documents, so it moved there, whole).
 // Lets the user register local workspaces or document folders (.md, .txt, .csv,
 // .docx, .pdf), re-index them incrementally, share collections with Front Desk,
 // and run live citable BM25 searches.
@@ -49,7 +50,9 @@ window.__ModuleLoader__.load({
 
       const css = [
         '.kbkn-wrap{max-width:740px;display:flex;flex-direction:column;gap:16px;padding:4px 0 28px}',
+        '.kbkn-wrap.kbkn-embedded{max-width:none}',
         '.kbkn-sub{margin:0;font-size:13px;opacity:.78;line-height:1.45}',
+        '.kbkn-h{margin:0;font-size:16px;font-weight:650}',
         '.kbkn-card{border:1px solid var(--border-subtle,rgba(128,128,128,.22));border-radius:10px;padding:14px 16px;background:var(--surface-1,transparent);display:flex;flex-direction:column;gap:10px}',
         '.kbkn-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}',
         '.kbkn-input{flex:1;min-width:180px;padding:7px 10px;border-radius:7px;border:1px solid var(--border-subtle,rgba(128,128,128,.3));background:transparent;color:inherit;font:inherit;font-size:13px}',
@@ -64,7 +67,8 @@ window.__ModuleLoader__.load({
         '.kbkn-snip{font-size:12.5px;opacity:.88;line-height:1.45}'
       ].join('\n')
 
-      const Page = () => {
+      const Page = (props) => {
+        const embedded = props !== undefined && props !== null && props.embedded === true
         const [collections, setCollections] = useState([])
         const [summary, setSummary] = useState({ collections: 0, docs: 0, chunks: 0 })
         const [loading, setLoading] = useState(true)
@@ -137,8 +141,8 @@ window.__ModuleLoader__.load({
           setHits(r.json)
         }
 
-        return h('div', { className: 'kbkn-wrap', 'data-kb': 'knowledge-page' },
-          pageHead({ id: 'kybernos-knowledge', title: kt('Base de connaissances', 'Knowledge Base') }),
+        return h('div', { className: 'kbkn-wrap' + (embedded ? ' kbkn-embedded' : ''), 'data-kb': 'knowledge-page' },
+          embedded ? h('h2', { className: 'kbkn-h' }, kt('Dossiers indexés', 'Indexed folders')) : pageHead({ id: 'kybernos-knowledge', title: kt('Base de connaissances', 'Knowledge Base') }),
           h('p', { className: 'kbkn-sub' },
             kt(
               'Indexe tes dossiers locaux (.md, .txt, .csv, .docx, .pdf) en passages citables et wiki Markdown, accessibles à Kaby et à l’Accueil client.',
@@ -239,15 +243,16 @@ window.__ModuleLoader__.load({
 
       return {
         name: 'kybernos-knowledge',
-        inject: ['slots'],
         __test: { kt, friendlyError, formatCount, api, Page, css },
         apply (ctx) {
-          if (!ctx || !ctx.slots) return
+          if (!ctx || typeof ctx.effect !== 'function') return
           ctx.effect(() => insertStyle(css), 'kybernos-knowledge: styles')
-          ctx.effect(() => ctx.slots.inject('settings.section', () => ctx.slots.register(
-            { name: 'settings.section', id: 'kybernos-knowledge', order: 18, label: kt('Base de connaissances', 'Knowledge Base') },
-            (props) => h(Page, props)
-          )), 'kybernos-knowledge: settings section')
+          // The Documents page draws this view (« Indexed folders »); no Settings page of its own any more.
+          ctx.effect(() => {
+            const seam = Object.freeze({ version: 1, Page })
+            try { window.__KB_KNOWLEDGE__ = seam } catch (e) { /* frozen window */ }
+            return () => { try { if (window.__KB_KNOWLEDGE__ === seam) delete window.__KB_KNOWLEDGE__ } catch (e) { /* gone */ } }
+          }, 'kybernos-knowledge: Indexed folders seam for Documents')
         }
       }
     } catch (e) {
