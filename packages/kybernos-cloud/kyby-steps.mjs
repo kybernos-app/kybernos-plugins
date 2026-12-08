@@ -97,6 +97,12 @@ export function describeCall (name, args) {
       label = [model, size].filter((x) => x !== '').join(' ')
       break
     }
+    case 'create_video': {
+      const model = clean(arg(args, 'model') || '', 40)
+      const seconds = Number.isInteger(args && args.seconds) ? args.seconds + ' s' : ''
+      label = [model, seconds].filter((x) => x !== '').join(' ')
+      break
+    }
     case 'bash':
       label = firstWord(arg(args, 'command') || '')
       break
