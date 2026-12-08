@@ -163,7 +163,7 @@ export const plateformeDe = (processPlatform) => (processPlatform === 'darwin' ?
  * installed, `urlConfiguree`, `plateforme`, `racineDev` = this is a development checkout (a git working tree: it is updated with git).
  * `miseAJour.possible` is true only when an update can really be applied from here.
  */
-export function etatDistant ({ evaluation, cle, urlConfiguree, plateforme, racineDev, derniere, hebergement }) {
+export function etatDistant ({ evaluation, cle, urlConfiguree, plateforme, racineDev, racinePromue, derniere, hebergement }) {
   const ok = evaluation !== null && evaluation !== undefined && evaluation.ok === true
   let raison = null
   if (!cle) raison = 'no-key'
@@ -173,6 +173,7 @@ export function etatDistant ({ evaluation, cle, urlConfiguree, plateforme, racin
   // built from a git clone, so it would otherwise be told to run `git pull` inside a container.
   else if (hebergement !== undefined && hebergement !== null && hebergement.heberge === true) raison = 'hosted-instance'
   else if (archivePour(evaluation.doc, plateforme) === null) raison = 'no-archive-for-platform'
+  else if (racineDev === true && racinePromue === true) raison = 'promoted-copy'
   else if (racineDev === true) raison = 'development-checkout'
   return {
     cle: Boolean(cle),

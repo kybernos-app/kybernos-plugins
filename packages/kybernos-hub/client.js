@@ -611,6 +611,7 @@ window.__ModuleLoader__.load({
       if (distant === null || distant === undefined || distant.miseAJour === undefined || distant.miseAJour.possible === true) return null
       const t = {
         'development-checkout': ['Ce poste est une copie de développement (git) : mets-la à jour avec git, pas avec une archive.', 'This machine is a development checkout (git): update it with git, not with an archive.'],
+        'promoted-copy': ['Ton app tourne sur une copie promue depuis l’arbre de développement : elle se met à jour par une promotion (Réglages › À propos › « Mettre à jour et redémarrer »), pas avec l’archive de la Suite.', 'Your app runs a copy promoted from the development tree: it is updated by a promotion (Settings › About › « Update and restart »), not with the Suite\'s archive.'],
         'no-archive-for-platform': ['Cette version n’a pas d’archive pour ce système.', 'This release has no archive for this system.'],
         'hosted-instance': ['Cette instance est hébergée : elle se met à jour en la reconstruisant, pas depuis cette page.', 'This instance is hosted: it is updated by rebuilding it, not from this page.'],
         'no-key': ['Aucune clé de signature n’est installée.', 'No signing key is installed.'],

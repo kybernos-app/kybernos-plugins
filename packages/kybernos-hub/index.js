@@ -103,6 +103,9 @@ export function suiteDeps (dshHome, hub) {
     },
     // A git working tree is a development checkout: it is updated with git, never by replacing it with an archive.
     racineDev: () => existsSync(join(racineDepot, '.git')),
+    // A copy promoted into the owner's app (scripts/stable.mjs leaves .kb-ready in it) is a git tree too, but it is updated by promotion
+    // (About › « Update and restart »), not with git in that folder: the panel says so instead of « development checkout ».
+    racinePromue: () => existsSync(join(racineDepot, '.kb-ready')),
     // A server or container deployment is rebuilt, not updated in place (see detecterHebergement).
     hebergement: () => detecterHebergement({ env: process.env, existe: existsSync }),
     plateforme: plateformeDe(process.platform),
