@@ -166,7 +166,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   const w = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED, 'GET /v1/threads/': { status: 200, body: { messages: [{ role: 'assistant', content: 'All good' }] } } })
   const tool = cloudComputerTaskTool(w.turn, (text) => [{ type: 'text', text }])
   assert.equal(tool.name, 'cloud_computer_task')
-  assert.deepEqual(Object.keys(tool.parameters.properties), ['mission'], 'the model chooses no computer')
+  assert.deepEqual(Object.keys(tool.parameters.properties), ['mission', 'context', 'files'], 'the model chooses no computer')
   assert.equal(tool.parameters.additionalProperties, false)
   assert.deepEqual(tool.parameters.required, ['mission'])
   const value = await tool.execute({ mission: 'do it' })

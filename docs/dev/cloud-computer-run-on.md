@@ -106,6 +106,14 @@ The server has no object storage: bytes live in Postgres like artifacts (`BlobSt
 - What the agent writes under `<work folder>/missions/<job>/out/` is uploaded by the runner after the turn, within the same limits and the same secret filter. That is the outbox: kept 7 days, deleted once the host has fetched it.
 - The answer lists the files. The local tool, or the next look at the thread for a mission over 2 min, downloads them into the chat's Créations folder (`Créations/cloud/<date>-<mission>/`) and says where they are.
 
+**Built (plugins side, branch `claude/cloud-delegation-step2`).**
+- `mission-files.mjs`: what may travel. It is shared byte for byte with the image.
+- `mission-transfer.mjs`: up, back, withdrawing the files of a refused dispatch, and a look every minute for a mission that answered late.
+- `cloud_computer_task`: gains `context` and `files`. The answer says `files_sent`, `files_left_here` (with the reason) and `files_back`.
+- The runner: `receiveMission` and `sendBack`, plus a line in the prompt saying where the files are.
+- The server side is kybernos-server branch `feature/mission-files`.
+- A restart forgets which missions still owe files. Those files wait on the server and expire after 7 days.
+
 **Not in step 2.**
 - Folders synced both ways.
 - Files bigger than 25 MB.

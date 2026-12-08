@@ -1,7 +1,7 @@
 // The turn runner's own parts: what DSH is told of a turn, and one turn from its claim to its acknowledgement, against a stand-in for the platform and for DSH's routes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -10,7 +10,8 @@ process.env.DSH_HOME = home
 process.env.KYBERNOS_API = 'https://api.example.test'
 process.env.KYBERNOS_COMPUTER_TOKEN = 'kyd_test_token'
 process.env.KYBERNOS_RUNNER_LEASE_SECONDS = '3000'
-const { buildPrompt, channelOf, claimOnce, journalLink, runOne, stepData } = await import('./runner.mjs')
+const { buildPrompt, channelOf, claimOnce, filesLine, journalLink, receiveMission, runOne, sendBack, stepData } = await import('./runner.mjs')
+const { sha256 } = await import('./mission-files.mjs')
 const { identityBlock } = await import('./kyby-identity.mjs')
 
 const closed = (sid) => {
@@ -25,6 +26,8 @@ const opened = (sid) => {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, sid + '.json'), JSON.stringify({ record: { rows: { turnBoundary: { val: { openTurnStartSeq: 5 } }, sessionStats: { val: { steps: 1 } } } } }))
 }
+
+const HI_DESKTOP = [{ role: 'user', content: 'Summarise the brief' }]
 
 const CONTEXT = {
   kyber: { name: 'Kyber', agents: [] },
@@ -574,5 +577,81 @@ test('the engine\'s stop is confirmed by DSH showing no open turn, also for a tu
     assert.equal(await stopEngine('', {}), false, 'no session, nothing to stop')
     opened('s-still')
     assert.equal(await stopEngine('s-still', { stopSettleMs: 60, pollMs: 5 }), false, 'a turn that stays open is not confirmed')
+  } finally { s.restore() }
+})
+
+// ── a mission's files (step 2, 2026-12-08) ─────────────────────────────────────────────────────────────────
+const F1 = 'aaaaaaaa-0000-4000-8000-000000000001'
+const F2 = 'aaaaaaaa-0000-4000-8000-000000000002'
+/** The platform's mission-files routes, for the bytes calls only. */
+const filesPlatform = (store) => {
+  const calls = []
+  const bytes = async (method, path, body = null, headers = {}) => {
+    calls.push({ method, path, size: body === null ? 0 : body.length, headers })
+    const m = path.match(/^\/v1\/computer\/mission-files\/(.+)$/)
+    if (method === 'GET' && m) return store.has(m[1]) ? { status: 200, json: null, bytes: store.get(m[1]) } : { status: 404, json: null, bytes: null }
+    if (method === 'DELETE' && m) { store.delete(m[1]); return { status: 204, json: null, bytes: null } }
+    if (method === 'POST' && path.startsWith('/v1/computer/mission-files?job_id=')) return headers['x-content-sha256'] === sha256(body) ? { status: 201, json: { id: 'x' }, bytes: null } : { status: 400, json: null, bytes: null }
+    return { status: 404, json: null, bytes: null }
+  }
+  return { calls, bytes }
+}
+
+test('a mission from Kybernos fetches the files the person sent, checks them, and deletes each one taken on the platform; another turn fetches nothing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kb-missions-'))
+  const store = new Map([[F1, Buffer.from('the brief')], [F2, Buffer.from('tampered')]])
+  const p = filesPlatform(store)
+  const ctx = { source: 'desktop', messages: HI_DESKTOP, files: [{ id: F1, name: 'brief.md', size: 9, sha256: sha256(Buffer.from('the brief')) }, { id: F2, name: '../x.csv', size: 3, sha256: sha256(Buffer.from('abc')) }, { id: 'bad', name: 'y' }] }
+  const m = await receiveMission({ id: 'job-7' }, ctx, { bytes: p.bytes, missionsDir: dir })
+  assert.deepEqual(m.got, ['brief.md'])
+  assert.deepEqual(m.missing, ['x.csv', 'y'], 'a file whose sum does not match, or with no proper id, is said missing')
+  assert.equal(readFileSync(join(dir, 'job-7', 'in', 'brief.md'), 'utf8'), 'the brief')
+  assert.equal(existsSync(join(dir, 'job-7', 'out')), true)
+  assert.equal(store.has(F1), false, 'taken, so deleted on the platform')
+  assert.equal(store.has(F2), true, 'a file that did not arrive whole is left to expire')
+  assert.equal(await receiveMission({ id: 'job-8' }, { messages: HI_DESKTOP }, { bytes: p.bytes, missionsDir: dir }), null, 'a phone turn has no mission folder')
+  const line = filesLine(m)
+  assert.match(line, /in .*job-7\/in: brief\.md\./)
+  assert.match(line, /could not be fetched: x\.csv, y\./)
+  assert.match(line, /write it in .*job-7\/out/)
+  const prompt = buildPrompt(ctx, m)
+  assert.ok(prompt.indexOf(line) > 0 && prompt.indexOf(line) < prompt.indexOf('Their message:'), 'the files line comes before the message')
+  assert.equal(buildPrompt(ctx), buildPrompt(ctx, null), 'no mission, no line')
+})
+
+test('what a mission wrote in out goes back to the platform, a secret stays on the computer', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kb-missions-'))
+  const m = { inDir: join(dir, 'in'), outDir: join(dir, 'out'), got: [], missing: [] }
+  mkdirSync(join(m.outDir, 'charts'), { recursive: true })
+  writeFileSync(join(m.outDir, 'report.md'), '# Report')
+  writeFileSync(join(m.outDir, 'charts', 'q3.svg'), '<svg/>')
+  writeFileSync(join(m.outDir, '.env'), 'X=1')
+  const p = filesPlatform(new Map())
+  const r = await sendBack({ id: 'job-7' }, m, { bytes: p.bytes })
+  assert.deepEqual(r.sent.sort(), ['.env', 'q3.svg', 'report.md'].filter((n) => n !== '.env').sort())
+  assert.deepEqual(r.left, [{ path: '.env', why: 'secret' }])
+  assert.ok(p.calls.every((c) => c.path.startsWith('/v1/computer/mission-files?job_id=job-7&name=')))
+  assert.deepEqual(await sendBack({ id: 'job-7' }, null, { bytes: p.bytes }), { sent: [], left: [] })
+})
+
+test('a mission turn: files on the disk before the turn, the prompt says where, and what it made is sent before the answer is acknowledged', async () => {
+  closed('s-1')
+  const dir = mkdtempSync(join(tmpdir(), 'kb-missions-'))
+  const store = new Map([[F1, Buffer.from('the brief')]])
+  const p = filesPlatform(store)
+  const order = []
+  const bytes = async (...a) => { order.push(a[0] + ' ' + a[1].split('?')[0]); return p.bytes(...a) }
+  const s = standIn({ context: { source: 'desktop', messages: HI_DESKTOP, files: [{ id: F1, name: 'brief.md', size: 9, sha256: sha256(Buffer.from('the brief')) }] } })
+  // The turn « writes » its report: the answer route is asked once the turn closed, and the file is there by then.
+  mkdirSync(join(dir, 'job-5', 'out'), { recursive: true })
+  writeFileSync(join(dir, 'job-5', 'out', 'summary.md'), 'done')
+  try {
+    assert.equal(await runOne({ id: 'job-5', next_event_seq: 1 }, { pollMs: 5, openMs: 30, bytes, missionsDir: dir }), 'done')
+    const post = s.calls.find((c) => c.path === '/kybernos-cloud/turn')
+    assert.equal(post.body.channel, 'desktop')
+    assert.match(post.body.prompt, /they are in .*job-5\/in: brief\.md/)
+    assert.deepEqual(order, ['GET /v1/computer/mission-files/' + F1, 'DELETE /v1/computer/mission-files/' + F1, 'POST /v1/computer/mission-files'])
+    const ackAt = s.calls.findIndex((c) => c.path.endsWith('/ack'))
+    assert.ok(ackAt > 0)
   } finally { s.restore() }
 })

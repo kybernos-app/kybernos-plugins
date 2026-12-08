@@ -2745,7 +2745,7 @@ try {
     try {
       const COMPUTER_ID = '3f0c2a52-8d2f-4a35-9c11-0a5e6f6a7b01'
       assert.ok(registeredTools.has('cloud_computer_task'), 'the cloud computer tool is registered')
-      assert.deepEqual(Object.keys(registeredTools.get('cloud_computer_task').parameters.properties), ['mission'], 'the model names no computer')
+      assert.deepEqual(Object.keys(registeredTools.get('cloud_computer_task').parameters.properties), ['mission', 'context', 'files'], 'the model names no computer')
       const section = promptContexts.get('kybernos:cloud-computer-target')
       assert.ok(section !== undefined && Number.isFinite(section.order) && typeof section.text === 'function', 'the prompt section is mounted with a finite order')
       assert.equal(section.text(), '', 'no choice: nothing is added to the prompt')
