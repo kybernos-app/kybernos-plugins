@@ -574,6 +574,11 @@ console.log('ZDR only and Hosted in Europe only (Miled, 2026-12-08, both off by 
   check('Europe only: only European hosting and this computer', e.list.every((x) => x.m.europe === true) && e.list.some((x) => x.m.cle === 'mistral/small') && e.list.length === 2, e.list.map((x) => x.m.cle))
   check('nothing left: no pick, and the reason says which option', decider(sig, [pool[0]], { zdrTout: true }).raison === 'zdr-aucun' && decider(sig, [pool[0]], { europe: true }).raison === 'europe-aucun' && decider(sig, [pool[0]], { europe: true }).pick === null)
   const cat = catalogue({ cles: ['mistral/mistral-small', 'deepinfra/x'], connus: [{ cle: 'mistral/mistral-small', route: 'mistral', id: 'mistral-small', connecte: true }, { cle: 'deepinfra/x', route: 'deepinfra', id: 'x', connecte: true }], snap: null, nuage: null })
+  const nuageF = { models: { prices: {}, facts: { 'mistral-small': { zdr: true, region: 'eu' }, 'gpt-6-luna': { region: 'us' } } } }
+  const catN = catalogue({ cles: ['kybernos/mistral-small', 'kybernos/gpt-6-luna', 'kybernos/qwen'], connus: [], snap: null, nuage: nuageF })
+  const f = (c) => catN.find((m) => m.cle === c)
+  check('a Kybernos Cloud model the server says is ZDR and in the EU counts for both options (Fly dev v321)', f('kybernos/mistral-small').zdr === true && f('kybernos/mistral-small').europe === true)
+  check('one in the US or unknown counts for neither', f('kybernos/gpt-6-luna').europe === false && f('kybernos/gpt-6-luna').zdr === false && f('kybernos/qwen').europe === false && f('kybernos/qwen').zdr === false)
   check('a Mistral route is hosted in Europe, a DeepInfra one is not', cat.find((m) => m.route === 'mistral').europe === true && cat.find((m) => m.route === 'deepinfra').europe === false)
   const w = routing({ reg: { routingZdrAll: true } })
   w.decisions = { z1: { routed: true, pick: null, raison: 'zdr-aucun' } }
