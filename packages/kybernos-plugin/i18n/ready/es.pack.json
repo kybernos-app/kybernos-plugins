@@ -4229,6 +4229,8 @@
     "cloud.caFailed": "Respuesta no enviada ({code}).",
     "cloud.caRegion": "Aprobaciones que pide tu ordenador en la nube",
     "cloud.menuDisplay": "Tema",
+    "cloud.menuDisplaySimple": "Simple",
+    "cloud.menuDisplayComplete": "Completo",
     "cloud.menuThemeRefused": "El tema no ha cambiado. Inténtalo de nuevo.",
     "cloud.menuLanguage": "Idioma",
     "cloud.footUnreadable": "No se pudo leer la sesión",

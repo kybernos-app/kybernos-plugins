@@ -4146,6 +4146,8 @@
     "cloud.caFailed": "لم تُرسل الإجابة ({code}).",
     "cloud.caRegion": "موافقات يطلبها حاسوبك السحابي",
     "cloud.menuDisplay": "السمة",
+    "cloud.menuDisplaySimple": "بسيط",
+    "cloud.menuDisplayComplete": "كامل",
     "cloud.menuThemeRefused": "لم تتغير السمة. أعد المحاولة.",
     "cloud.menuLanguage": "اللغة",
     "cloud.footUnreadable": "تعذّرت قراءة الجلسة",
