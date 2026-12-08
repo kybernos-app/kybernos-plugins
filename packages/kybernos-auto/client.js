@@ -753,6 +753,13 @@ window.__ModuleLoader__.load({
         // Settings on the left, narrow; « Try it » and its result on the right, where the chart has room (Miled, 2026-12-08).
         h('div', { className: 'kar-cols' },
           h('div', { className: 'kar-left', 'data-kb': 'routing-settings' },
+            // The old Auto mode's typed list limits the models AI Routing picks from: said here, with the way out in one click.
+            info.portee && info.portee.scope !== 'all' ? h('div', { className: 'kaa-cache kar-scope', 'data-kb': 'routing-scope', role: 'note' },
+              h('span', null, info.portee.scope === 'custom'
+                ? kt('Le routage ne choisit que parmi les ' + info.portee.count + ' modèles de ta liste (Réglages avancés › Modèles).', 'AI Routing only picks among the ' + info.portee.count + ' models of your list (Advanced settings › Models).')
+                : kt('Le routage ne choisit que parmi les modèles gratuits.', 'AI Routing only picks among the free models.')),
+              h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-scope-all', onClick: () => fetch('/kybernos-auto/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ autoScope: 'all' }) }).then((r) => r.json()).then((j) => { if (j && j.ok !== false) lire(); else setMsg(refusTxt(j)) }).catch((e) => setMsg(String(e && e.message ? e.message : e))) },
+                kt('Utiliser tous les modèles connectés', 'Use all connected models'))) : null,
             ligne('Auto Mode', kt('Première ligne de la liste des modèles du composer, et le choix par défaut. Choisis un autre modèle et ce chat le garde : Auto Mode s’éteint pour ce chat seulement.', 'The first line of the composer’s model list, and the default. Pick another model and that chat keeps it: Auto Mode is off for that chat only.'),
               interrupteur(reg.auto === true, 'routingAuto', 'Auto Mode')),
             ligne(kt('Modèle de décision', 'Decision model'), decLigne,
@@ -1008,6 +1015,7 @@ window.__ModuleLoader__.load({
       '.kar-l2 .kar-bias input{flex:1;width:auto;min-width:0}',
       '.kar-l2 .kaa-seg{align-self:flex-start;max-width:100%}',
       '.kar-left .kar-src{margin-top:12px}',
+      '.kar-scope{flex-direction:column;gap:6px;margin:0 0 4px}',
       '.kar-right>.kar-sec:first-child{margin-top:0}',
       '.kar-json{margin-top:12px}',
       '.kar-json-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);margin-bottom:4px}',

@@ -557,7 +557,20 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
     memo = { cle, at: horloge(), cat }
     return cat
   }
-  return { lire, scores, nuage }
+  // Every connected model, whatever the scope of the list: the decision models are a tool of the routing, not a pick of it
+  // (a list of 2 models typed for the old Auto mode left « none: connect Kybernos Cloud », seen on 2026-12-08).
+  let memoTout = null
+  const lireTout = async () => {
+    const cles = await listeEffective({ scope: 'all', whitelist: [] }, univers)
+    const snap = scores()
+    const cle = cles.join('|') + '#' + (snap && snap.at)
+    if (memoTout !== null && memoTout.cle === cle && horloge() - memoTout.at < 60000) return memoTout.cat
+    const cat = catalogueRoutage({ cles, connus: univers.cache(), snap, nuage: nuage(), zdr: [] })
+    memoTout = { cle, at: horloge(), cat }
+    return cat
+  }
+  const portee = () => { const reg = lireReglagesAuto(reglagesFichier); return { scope: reg.scope, count: reg.scope === 'custom' ? reg.whitelist.length : null } }
+  return { lire, lireTout, portee, scores, nuage }
 }
 
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
@@ -571,6 +584,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const chat = createChatRouting({
     reglagesBruts: () => lireObjet(reglagesFichier),
     catalogue: pool.lire,
+    catalogueDecideurs: pool.lireTout,
     llm,
     defaut,
     sessionOff: (id) => lireSessions(sessionsFichier)[id] === false,
@@ -650,7 +664,8 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     envoyer(res, 200, {
       ok: true,
       reglages: chat.reglages(),
-      decideurs: decideursNuage(cat),
+      decideurs: decideursNuage(typeof pool.lireTout === 'function' ? await pool.lireTout() : cat),
+      portee: typeof pool.portee === 'function' ? pool.portee() : null,
       cache: vueCache(lireObjet(fichiers.cacheFichier), horloge()),
       workers: vueWorkersRoutage(home, pool, horloge()),
       scores: { at: snap && typeof snap.at === 'number' ? snap.at : null, aa: snap && snap.aa ? Object.keys(snap.aa).length : 0, benchlm: snap && snap.benchlm ? Object.keys(snap.benchlm).length : 0, image: snap && snap.image ? Object.keys(snap.image).length : 0 },

@@ -9,7 +9,7 @@ import { decider, donneesPrivees, jsonDansTexte, lectureSure, lireDemande, lireP
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
 import { chaineAvecChoix, createChatRouting, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
-import { monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
+import { creerPoolRoutage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 
 let failed = 0
@@ -308,6 +308,22 @@ console.log('Kaby’s Model page: primary, fallback, recommended models')
   check('a fixed fallback takes over after the routing’s pick', b.selects.join() === 'kybernos/haiku,openrouter/fixed-one', b.selects)
 }
 check('the text of the messages leaves context snapshots out', texteDesMessages([msg('a'), { content: [{ type: 'text', text: 'snap' }], source: { form: 'snapshot' } }]) === 'a')
+
+console.log('a typed list of the old Auto mode')
+{
+  const home = mkdtempSync(join(tmpdir(), 'kar-scope-'))
+  mkdirSync(join(home, 'kybernos'), { recursive: true })
+  const reglagesFichier = join(home, 'kybernos', 'settings.json')
+  writeFileSync(reglagesFichier, JSON.stringify({ autoScope: 'custom', autoWhitelist: ['mistral/large'] }))
+  const connus = POOL.filter((m) => !m.media).map((m) => ({ cle: m.cle, route: m.route, id: m.id, connecte: true, locale: m.local === true }))
+  const pool = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier })
+  const liste = await pool.lire()
+  const tout = await pool.lireTout()
+  check('the routing picks among the typed list only', liste.length === 1 && liste[0].cle === 'mistral/large', liste.map((m) => m.cle))
+  check('but the decision models come from every connected model', tout.length === connus.length && tout.some((m) => m.cle === 'kybernos/haiku'))
+  check('and the page is told so (scope and count)', JSON.stringify(pool.portee()) === JSON.stringify({ scope: 'custom', count: 1 }))
+  rmSync(home, { recursive: true, force: true })
+}
 
 console.log('the routes')
 {

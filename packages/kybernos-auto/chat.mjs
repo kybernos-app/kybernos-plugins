@@ -212,7 +212,8 @@ export function createChatRouting (io) {
       brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(reg.localModel, promptDecision(texte), delai)
       if (brut !== null) via = 'local:' + reg.localModel
     } else {
-      const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(cat)[0] || {}).cle || '')
+      const tous = typeof io.catalogueDecideurs === 'function' ? await io.catalogueDecideurs() : cat
+      const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(tous)[0] || {}).cle || '')
       if (choix !== '') {
         trace.model = 'cloud:' + choix
         brut = await demanderTexte(io.llm(), choix, promptDecision(texte), delai)
