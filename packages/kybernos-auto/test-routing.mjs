@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { decider, donneesPrivees, jsonDansTexte, lectureSure, lireDemande, lireParRegles, vueDecision } from './routing.mjs'
 import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { createChatRouting, decideursNuage, lireReglagesRoutage, texteDesMessages } from './chat.mjs'
+import { chaineAvecChoix, createChatRouting, decideursNuage, lireReglagesRoutage, recommandes, texteDesMessages } from './chat.mjs'
 import { monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 
@@ -214,6 +214,38 @@ console.log('Auto Mode at the first message of a chat')
   const ctx = await w.chat.onRequestError({ agent: a, failure: { code: 'CONTEXT_WINDOW_EXCEEDED' }, signal: new AbortController().signal }, async () => 'engine')
   check('a failure not about the model is the engine\'s', ctx === 'engine' && a.sel.model === 'sonnet')
 }
+console.log('Kaby’s Model page: primary, fallback, recommended models')
+{
+  const r0 = lireReglagesRoutage({})
+  check('defaults: Auto Mode picks the primary, the routing gives the fallbacks', r0.primary === '' && r0.fallback === 'auto')
+  const r1 = lireReglagesRoutage({ routingPrimary: 'kybernos/sonnet', routingFallback: 'none' })
+  check('a fixed primary and no fallback are read back', r1.primary === 'kybernos/sonnet' && r1.fallback === 'none')
+  check('a value that is not route/model is ignored', lireReglagesRoutage({ routingPrimary: 'sonnet', routingFallback: 'x y' }).primary === '' && lireReglagesRoutage({ routingFallback: 'x y' }).fallback === 'auto')
+  const vue = { pick: 'k/b', chain: ['k/b', 'k/c', 'k/a'] }
+  check('Auto Mode: the routing’s pick and chain', JSON.stringify(chaineAvecChoix({ primary: '', fallback: 'auto' }, vue)) === JSON.stringify({ pick: 'k/b', chain: ['k/b', 'k/c', 'k/a'] }))
+  check('a fixed primary goes first, the routing’s next models follow (without it twice)', chaineAvecChoix({ primary: 'k/a', fallback: 'auto' }, vue).chain.join() === 'k/a,k/b,k/c')
+  check('a fixed fallback is the only one; « none » leaves the primary alone', chaineAvecChoix({ primary: '', fallback: 'x/y' }, vue).chain.join() === 'k/b,x/y' && chaineAvecChoix({ primary: 'k/a', fallback: 'none' }, null).chain.join() === 'k/a')
+  const list = [{ cle: 'k/a', nom: 'a', score: 90, prix: 8 }, { cle: 'k/b', nom: 'b', score: 83, prix: 2 }, { cle: 'k/c', nom: 'c', score: 90, prix: 4 }]
+  const rec = recommandes({ pick: 'k/b', list })
+  check('recommended: the best answer (highest score, cheaper on a tie) and the best value (the pick)', rec.best.cle === 'k/c' && rec.value.cle === 'k/b', rec)
+  const same = recommandes({ pick: 'k/c', list })
+  check('when the pick is also the best score, the best answer is the next one, never the same model twice', same.value.cle === 'k/c' && same.best.cle === 'k/a', same)
+  check('no list: no recommendation', recommandes({ pick: null, list: [] }).best === null)
+  // A fixed primary in a chat: selected with no decision call at all.
+  let asked = 0
+  const llm = { stream: async function * () { asked += 1; yield { type: 'text-delta', text: '{}' } } }
+  const w = routing({ llm, reg: { routingPrimary: 'kybernos/sonnet', routingFallback: 'none' } })
+  const a = fakeAgent('k1', DEFAULT)
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  check('a fixed primary is selected at the first message, no decision model asked', a.selects.join() === 'kybernos/sonnet' && asked === 0 && w.decisions.k1.via === 'fixed' && w.decisions.k1.chain.join() === 'kybernos/sonnet', w.decisions.k1)
+  const r = await w.chat.onRequestError({ agent: a, failure: { code: 'QUOTA' }, signal: new AbortController().signal }, async () => undefined)
+  check('« no fallback »: a failure moves nowhere, the chat says so', r === undefined && a.sel.model === 'sonnet' && w.decisions.k1.notice.to === null, w.decisions.k1)
+  const f = routing({ reg: { routingDecider: 'rules', routingFallback: 'openrouter/fixed-one' } })
+  const b = fakeAgent('k2', DEFAULT)
+  await f.chat.onPreStep({ agent: b, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  await f.chat.onRequestError({ agent: b, failure: { code: 'QUOTA' }, signal: new AbortController().signal }, async () => undefined)
+  check('a fixed fallback takes over after the routing’s pick', b.selects.join() === 'kybernos/haiku,openrouter/fixed-one', b.selects)
+}
 check('the text of the messages leaves context snapshots out', texteDesMessages([msg('a'), { content: [{ type: 'text', text: 'snap' }], source: { form: 'snapshot' } }]) === 'a')
 
 console.log('the routes')
@@ -246,6 +278,14 @@ console.log('the routes')
   check('Try it answers the reading and the decision', tried.status === 200 && tried.body.sig.field === 'coding' && typeof tried.body.decision.pick === 'string', tried.body)
   const fixed = await call('/kybernos-auto/routing/try', 'POST', { texte: 'x', sig: { field: 'legal', level: 'expert', sensible: false } })
   check('a corrected reading is used as it is', fixed.body.via === 'person' && fixed.body.decision.field === 'legal' && fixed.body.decision.level === 'expert')
+  const reco = await call('/kybernos-auto/routing/recommend', 'POST', { texte: 'Corrige ce bug dans mon projet' })
+  check('POST /routing/recommend: the reading, the best answer and the best value', reco.status === 200 && reco.body.sig.field === 'coding' && reco.body.value !== null && reco.body.best !== null && reco.body.best.cle !== reco.body.value.cle, reco.body)
+  check('recommend needs instructions', (await call('/kybernos-auto/routing/recommend', 'POST', { texte: '' })).body.code === 'texte')
+  check('recommend is POST only', (await call('/kybernos-auto/routing/recommend', 'GET')).status === 405)
+  const pf = await call('/kybernos-auto/routing/settings', 'POST', { routingPrimary: 'kybernos/sonnet', routingFallback: 'none' })
+  check('the primary and the fallback of Kaby’s Model page are written', pf.status === 200 && pf.body.reglages.primary === 'kybernos/sonnet' && pf.body.reglages.fallback === 'none', pf.body)
+  check('a primary that is not route/model is refused', (await call('/kybernos-auto/routing/settings', 'POST', { routingPrimary: 'sonnet' })).body.code === 'primary')
+  check('« auto » brings the routing back', (await call('/kybernos-auto/routing/settings', 'POST', { routingPrimary: '', routingFallback: 'auto' })).body.reglages.primary === '')
   const empty = await call('/kybernos-auto/routing/try', 'POST', { texte: '  ' })
   check('an empty request is refused', empty.status === 400 && empty.body.code === 'texte')
   rmSync(home, { recursive: true, force: true })

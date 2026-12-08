@@ -29,6 +29,7 @@
       "kybernos-plugin"
     ],
     "kb8": [
+      "kybernos-auto",
       "kybernos-dashboards",
       "kybernos-db",
       "kybernos-mobile",
@@ -194,8 +195,7 @@
     "kybernos-kyber": [
       "#07c160",
       "#25d366",
-      "#34c759",
-      "#f07a2a"
+      "#34c759"
     ],
     "kybernos-maintenance": [
       "#2fae52",
@@ -228,7 +228,6 @@
     "kybernos-plugin": [
       "#15803d",
       "#16a34a",
-      "#2f9e63",
       "#34d399",
       "#6ee7b7",
       "#78cc9a",
@@ -246,9 +245,7 @@
       "#c94522",
       "#c9a45c",
       "#dc2626",
-      "#e08a2e",
       "#e1502a",
-      "#e2cdae",
       "#e4d9bd",
       "#f0bd70",
       "#f59e0b",

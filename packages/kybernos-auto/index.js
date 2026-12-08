@@ -25,7 +25,7 @@ import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
-import { createChatRouting, decideursNuage, lireObjet, lireReglagesRoutage, vueWorkers } from './chat.mjs'
+import { createChatRouting, decideursNuage, lireObjet, lireReglagesRoutage, recommandes, vueWorkers } from './chat.mjs'
 import { FIELDS, LEVELS, MODES } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
@@ -669,6 +669,9 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingLocalModel !== undefined) { if (typeof c.routingLocalModel !== 'string' || !/^[A-Za-z0-9._:/-]{1,120}$/.test(c.routingLocalModel)) return refus('local-model'); maj.routingLocalModel = c.routingLocalModel }
     if (c.routingBias !== undefined) { if (!Number.isInteger(c.routingBias) || c.routingBias < -2 || c.routingBias > 2) return refus('bias'); maj.routingBias = c.routingBias }
     if (c.routingMode !== undefined) { if (MODES.indexOf(c.routingMode) < 0) return refus('mode'); maj.routingMode = c.routingMode }
+    const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
+    if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }
+    if (c.routingFallback !== undefined) { if (c.routingFallback !== 'auto' && c.routingFallback !== 'none' && !cleModele(c.routingFallback)) return refus('fallback'); maj.routingFallback = c.routingFallback }
     for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
     for (const k of ['routingZdr', 'routingPrivateList']) if (c[k] !== undefined) {
       if (!Array.isArray(c[k]) || c[k].length > 200 || !c[k].every((x) => typeof x === 'string' && x.length > 0 && x.length <= 120)) return refus(k)
@@ -708,6 +711,29 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     const d = await chat.decide(texte, opts)
     const worker = d.sig.field === 'coding' ? workerPour(d.vue.pick, vueWorkersRoutage(home, pool, horloge()), horloge()) : null
     envoyer(res, 200, { ok: true, sig: d.sig, via: d.via, decision: d.vue, worker })
+  } })
+
+  // « Recommended models » of an agent or a role: its instructions read like a request, then the best answer and the best
+  // value. Kept 30 minutes per text and settings, so a team page with several members does not ask the decision model again.
+  const recos = new Map()
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/recommend', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'POST') { res.writeHead(405); res.end('POST expected'); return }
+    if (!ecritureAutorisee(req, res)) return
+    const c = await lireCorps(req, res)
+    if (c === null) return
+    const texte = typeof c.texte === 'string' ? c.texte.slice(0, 4000) : ''
+    if (texte.trim() === '') { envoyer(res, 400, { ok: false, code: 'texte', erreur: 'instructions are expected' }); return }
+    const reg = chat.reglages()
+    const snap = pool.scores()
+    const cle = [texte, reg.biais, reg.mode, reg.decider, reg.deciderModel, snap && snap.at].join('\u0000')
+    const vu = recos.get(cle)
+    if (vu !== undefined && horloge() - vu.at < 30 * 60 * 1000) { envoyer(res, 200, vu.corps); return }
+    const d = await chat.decide(texte)
+    const corps = { ok: true, sig: d.sig, via: d.via, bar: d.vue.bar, ...recommandes(d.vue) }
+    recos.set(cle, { at: horloge(), corps })
+    if (recos.size > 200) recos.delete(recos.keys().next().value)
+    envoyer(res, 200, corps)
   } })
 
   // The composer: what Auto Mode did in this chat (the pick, a switch after a failure), and whether it is off here.

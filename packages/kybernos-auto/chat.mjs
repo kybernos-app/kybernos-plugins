@@ -49,7 +49,11 @@ export const lireReglagesRoutage = (brut) => {
     askMedia: b.routingAskPaidMedia !== false,
     zdr: liste(b.routingZdr, 64),
     privateList: liste(b.routingPrivateList, 200),
-    pins
+    pins,
+    // Kaby's Model page: '' = Auto Mode picks; 'route/model' = always that model (routed the same way, with no decision call).
+    primary: typeof b.routingPrimary === 'string' && /^[^/\s]+\/\S+$/.test(b.routingPrimary) && b.routingPrimary.length <= 200 ? b.routingPrimary : '',
+    // 'auto' = the routing's next models; 'none' = no fallback; 'route/model' = always that one.
+    fallback: b.routingFallback === 'none' ? 'none' : (typeof b.routingFallback === 'string' && /^[^/\s]+\/\S+$/.test(b.routingFallback) && b.routingFallback.length <= 200 ? b.routingFallback : 'auto')
   }
 }
 
@@ -62,6 +66,28 @@ export const decideursNuage = (cat, routeNuage = 'kybernos') => cat
   .sort((a, b) => (estHaiku(b) - estHaiku(a)) || (estHaiku(a) ? b.id.localeCompare(a.id, 'en', { numeric: true }) : 0) || b.scores.generic - a.scores.generic || a.prix - b.prix)
   .slice(0, 12)
   .map((m) => ({ cle: m.cle, id: m.id, nom: m.nom || m.id, prix: m.prix, score: m.scores.generic }))
+
+/** The pick and the chain of a chat once Kaby's Model page is applied: a fixed primary first, then the fallback asked for
+ *  (the routing's next models, one fixed model, or none). `vue` is the routing's decision, or null when none was needed. */
+export const chaineAvecChoix = (reg, vue) => {
+  const routee = vue !== null && vue !== undefined && Array.isArray(vue.chain) ? vue.chain : []
+  const pick = reg.primary !== '' ? reg.primary : (vue !== null && vue !== undefined ? vue.pick : null)
+  if (pick === null || pick === undefined) return { pick: null, chain: [] }
+  const suite = reg.fallback === 'none' ? [] : (reg.fallback === 'auto' ? routee.filter((c) => c !== pick) : (reg.fallback !== pick ? [reg.fallback] : []))
+  return { pick, chain: [pick].concat(suite) }
+}
+
+/** The two « Recommended models » of a request (an agent's instructions, a role's prompt): the best answer (the highest score
+ *  of the field, the cheaper one on a tie) and the best value (the routing's own pick). Never twice the same model. */
+export const recommandes = (vue) => {
+  const list = vue !== null && vue !== undefined && Array.isArray(vue.list) ? vue.list : []
+  const value = list.find((x) => x.cle === vue.pick) || null
+  const parScore = list.filter((x) => x.score !== null && Number.isFinite(x.score)).slice().sort((a, b) => b.score - a.score || a.prix - b.prix)
+  const best = parScore.find((x) => value === null || x.cle !== value.cle) || null
+  const court = (x) => x === null ? null : { cle: x.cle, nom: x.nom, fournisseur: x.fournisseur, score: Math.round(x.score), prix: x.prix, unite: x.unite, estime: x.estime === true, local: x.local === true, zdr: x.zdr === true }
+  // When the best answer is the pick itself, the pick stays « best value » and the best answer is the next highest score.
+  return { best: court(best), value: court(value) }
+}
 
 /** The text of the person's messages (context snapshots left out). */
 export const texteDesMessages = (messages) => (Array.isArray(messages) ? messages : [])
@@ -196,19 +222,21 @@ export function createChatRouting (io) {
       const texte = texteDesMessages(payload.messages)
       if (texte === '') return next()
       enCours.set(id, true)
-      let d
-      try { d = await decide(texte) } finally { enCours.delete(id) }
+      let d = null
+      // A fixed primary with a fixed or no fallback needs no reading at all.
+      const lecture = reg.primary === '' || reg.fallback === 'auto'
+      try { if (lecture) d = await decide(texte) } finally { enCours.delete(id) }
       // A picture or a video is made by Kaby's creation tools from the chat's own model: the chat model is not swapped for a creation model.
-      if (d.sig.field === 'image' || d.sig.field === 'video') { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, suggested: d.vue.pick }); return next() }
-      const pick = d.vue.pick
-      memoire(id, { routed: true, sig: d.sig, via: d.via, pick, chain: d.vue.chain, raison: d.vue.raison, notice: null, from: sel.provider + '/' + sel.model })
+      if (d !== null && (d.sig.field === 'image' || d.sig.field === 'video')) { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, suggested: d.vue.pick }); return next() }
+      const { pick, chain } = chaineAvecChoix(reg, d === null ? null : d.vue)
+      memoire(id, { routed: true, sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), notice: null, from: sel.provider + '/' + sel.model })
       if (pick === null || pick === sel.provider + '/' + sel.model) return next()
       const coupe = pick.indexOf('/')
       agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1) })
       for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
         if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
       }
-      log('routing: ' + id + ' → ' + pick + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
+      log('routing: ' + id + ' → ' + pick + (d === null ? ' (fixed)' : ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')'))
       return { kind: 'enter', messages: [] }
     } catch (e) {
       log('routing: pre-step failed, the chat keeps its model: ' + String(e && e.message ? e.message : e))

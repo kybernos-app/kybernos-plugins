@@ -258,6 +258,8 @@
 
     // Kaby's Instructions page: the person's own instructions (their field, the custom instructions every agent reads, Kaby's suggestions). Kept by the
     // « Kybernos » plugin (kybernos-cloud) and drawn by its panel, lent through `window.__KB_KY_INSTR__`.
+    // AI Routing lends Kaby's Model page and a role picker's « Recommended » group (window.__KB_AUTO__, kybernos-auto).
+    const kbAutoUi = (k, p) => { try { const A = window.__KB_AUTO__; return A && typeof A[k] === 'function' ? h(A[k], p) : null } catch (e) { return null } }
     const kbKyInstr = () => { try { const k = window.__KB_KY_INSTR__; return k !== undefined && k !== null && typeof k.panel === 'function' ? k : null } catch (e) { return null } }
     const KbKabyInstructions = () => {
       const tickPair = React.useState(0)
@@ -883,7 +885,7 @@
       if (section === 'conversations') return h(KbConversations, { key: 'conversations', agent: 'kaby' })
       if (section === 'instructions') return h(KbKabyInstructions, { key: 'instructions' })
       // Not built for Kaby yet: drawn as the mockup draws them, every control off, and said to be coming (as the spokesperson's pages are).
-      if (section === 'model') return h(KbV9KabyModel, { key: 'model', name: who.name, body: kabyModelSoon(), settings: kabyModelSetSoon() })
+      if (section === 'model') return kbAutoUi('KabyModel', { key: 'model', name: who.name }) || h(KbV9KabyModel, { key: 'model', name: who.name, body: kabyModelSoon(), settings: kabyModelSetSoon() })
       if (section === 'settings') return h('div', { className: 'kb8-sp', key: 'settings', 'data-kb': 'kaby-settings' },
         kbSoonBanner(kbe('How the agent is filed and how people start talking to it. Nothing here works yet for Kaby.', 'Comment l’agent est rangé et comment on commence à lui parler. Rien ici ne fonctionne encore pour Kaby.')),
         kbSoonCard(kbe('Category', 'Catégorie'), null, kbSoonSeg([['sales', 'Sales'], ['marketing', 'Marketing'], ['support', 'Support'], ['finance', 'Finance'], ['eng', 'Engineering']], 'sales'), 'cat'),

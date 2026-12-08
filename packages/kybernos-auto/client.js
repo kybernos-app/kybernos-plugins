@@ -781,6 +781,126 @@ window.__ModuleLoader__.load({
         avance ? h(KbAutoSettings, { embedded: true }) : null)
     }
 
+    // ── 3. AI Routing in the agents' sheets (validated mock-up agent-model-routing, 2026-12-08) ─────────────────
+    // Lent to the Agent Team sheet (kybernos-plugin) through window.__KB_AUTO__: `KabyModel` is Kaby's Model page, `Reco` the
+    // « Recommended » group at the top of a role's model picker. Without this plugin the sheet keeps its own page.
+    // What Kaby is asked, for its two recommended models (Kaby's instructions are the person's own and vary too much to read).
+    const KABY_TACHE = 'Personal assistant: e-mails, calendar, documents, research, small tasks on the computer'
+    const nomDe = (cle) => String(cle || '').split('/').slice(1).join('/') || String(cle || '')
+    const recoCache = new Map()
+    const lireReco = (texte) => {
+      const t = String(texte || '').trim()
+      if (t === '') return Promise.resolve(null)
+      if (recoCache.has(t)) return recoCache.get(t)
+      const p = fetch('/kybernos-auto/routing/recommend', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ texte: t }) })
+        .then((r) => r.json()).then((j) => (j && j.ok === true ? j : null)).catch(() => null)
+      recoCache.set(t, p)
+      p.then((j) => { if (j === null) recoCache.delete(t) })
+      return p
+    }
+    const lectureTxt = (j) => [champTxt(j.sig.field), kt('niveau ', 'level ') + niveauTxt(j.sig.level).toLowerCase(), j.sig.sensible ? kt('données privées', 'private data') : kt('pas de données privées', 'no private data')].join(' · ')
+    const radio = (on, onPick, ic, titre, sous, fin, kb) => h('div', {
+      role: 'radio', tabIndex: 0, 'aria-checked': String(on), className: 'kb8-sp-row kam-r' + (on ? ' on' : ''), 'data-kb': kb,
+      onClick: (ev) => { if (ev.target.closest && ev.target.closest('select,button')) return; onPick() },
+      onKeyDown: (ev) => { if (ev.key === 'Enter' || ev.key === ' ') { ev.preventDefault(); onPick() } }
+    }, h('span', { className: 'kam-dot', 'aria-hidden': 'true' }), h('span', { className: 'kb8-sp-ic', 'aria-hidden': 'true' }, ic), h('span', { className: 'kb8-sp-tx' }, h('strong', null, titre), sous ? h('span', { className: 'sub' }, sous) : null), fin || null)
+    const ICS = { auto: '✦', fixe: '▣', non: '✕', chat: '◌' }
+
+    const KabyModel = (props) => {
+      const [info, setInfo] = React.useState(null)
+      const [reco, setReco] = React.useState(null)
+      const [modeles, setModeles] = React.useState([])
+      const [choix, setChoix] = React.useState(null)
+      const [reglagesOuverts, setReglagesOuverts] = React.useState(false)
+      const [msg, setMsg] = React.useState('')
+      React.useEffect(() => {
+        fetch('/kybernos-auto/routing').then((r) => r.json()).then((j) => { if (j && j.ok === true) setInfo(j) }).catch(() => setMsg(kt('Routage IA ne répond pas.', 'AI Routing is not answering.')))
+        fetch('/kybernos-auto/models').then((r) => r.json()).then((j) => { if (j && j.ok === true) setModeles((j.models || []).filter((m) => m.connecte === true).map((m) => m.cle).sort()) }).catch(() => {})
+        lireReco(KABY_TACHE).then(setReco)
+      }, [])
+      const ecrire = (patch) => fetch('/kybernos-auto/routing/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch) })
+        .then((r) => r.json()).then((j) => { if (j && j.ok === true) { setInfo((o) => ({ ...(o || {}), reglages: j.reglages })); setMsg(''); setChoix(null) } else setMsg(refusTxt(j)) }).catch(() => setMsg(kt('Non enregistré.', 'Not saved.')))
+      const tete = h('div', { className: 'ph', 'data-kb': 'agent-page-head' },
+        h('div', { className: 'grow' }, h('h2', null, kt('Modèle', 'Model')), h('p', null, kt('Le modèle avec lequel ' + props.name + ' parle, et son secours.', 'The model ' + props.name + ' talks with, and its fallback.'))),
+        h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline kb9v-ib', 'aria-label': kt('Réglages des modèles', 'Model settings'), title: kt('Réglages des modèles', 'Model settings'), 'aria-pressed': String(reglagesOuverts), 'data-kb': 'agent-model-settings', onClick: () => setReglagesOuverts(!reglagesOuverts) }, '⚙'))
+      if (info === null) return h('div', { className: 'kb8-sp', 'data-kb': 'agent-model-page' }, tete, h('p', { className: 'sub' }, msg !== '' ? msg : kt('Chargement…', 'Loading…')))
+      const reg = info.reglages
+      const modeP = reg.auto !== true ? 'chat' : (reg.primary !== '' ? 'fixe' : 'auto')
+      const modeF = reg.fallback === 'auto' ? 'auto' : (reg.fallback === 'none' ? 'non' : 'fixe')
+      const liste = (val, onVal) => h('select', { className: 'field kam-sel', 'data-kb': 'agent-model-select', value: val, onChange: (e) => onVal(e.target.value), 'aria-label': kt('Modèle', 'Model') },
+        h('option', { value: '' }, kt('Choisir un modèle…', 'Pick a model…')), modeles.map((c) => h('option', { key: c, value: c }, c)))
+      const changer = (qui, actuel) => choix === qui
+        ? liste(actuel, (v) => { if (v !== '') ecrire(qui === 'p' ? { routingAuto: true, routingPrimary: v } : { routingFallback: v }) })
+        : h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'agent-model-change', onClick: () => setChoix(qui) }, kt('Changer…', 'Change…'))
+      const valeur = reco && reco.value ? reco.value : null
+      const carte = (x, genre, pick) => x === null ? null : h('div', { className: 'kam-reco' + (reg.primary === x.cle || reg.fallback === x.cle ? ' used' : ''), key: genre, 'data-kb': 'agent-model-reco', 'data-model': x.cle },
+        h('div', { className: 'kam-rh' }, h('span', { className: 'kam-kind' }, genre), pick ? h('span', { className: 'kam-badge' }, kt('Le choix de Kaby', 'Kaby’s pick')) : null),
+        h('div', { className: 'kam-rm' }, h('span', { className: 'kar-logo', style: { width: '30px', height: '30px' } }, String(x.fournisseur || '?').charAt(0).toUpperCase()), h('span', null, h('strong', { className: 'kam-mono' }, x.nom), h('span', { className: 'sub' }, x.fournisseur))),
+        h('div', { className: 'kam-rs' }, h('span', null, champTxt(reco.sig.field) + ' ', h('b', null, String(x.score)), x.estime ? kt(' (estimé)', ' (estimated)') : ''), h('span', null, h('b', null, prixTxt(x)))),
+        h('div', { className: 'kam-ra' },
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm ' + (reg.primary === x.cle ? 'kbm-btn-outline' : 'kbm-btn-primary'), 'data-kb': 'agent-model-use-primary', disabled: reg.primary === x.cle && reg.auto === true, onClick: () => ecrire({ routingAuto: true, routingPrimary: x.cle }) }, reg.primary === x.cle && reg.auto === true ? kt('✓ Principal', '✓ Primary') : kt('Utiliser comme principal', 'Use as primary')),
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'agent-model-use-fallback', disabled: reg.fallback === x.cle, onClick: () => ecrire({ routingFallback: x.cle }) }, reg.fallback === x.cle ? kt('✓ Secours', '✓ Fallback') : kt('Utiliser comme secours', 'Use as fallback'))))
+      const seg = (opts, val, onVal, kb) => h('div', { className: 'kb8-sp-seg kam-seg', role: 'radiogroup', 'data-kb': kb }, opts.map((o) => h('button', { type: 'button', key: o[0], role: 'radio', 'aria-checked': String(o[0] === val), className: o[0] === val ? 'on' : '', onClick: () => onVal(o[0]) }, o[1])))
+      const pente = reg.biais < 0 ? 'cost' : (reg.biais > 0 ? 'quality' : 'balanced')
+      return h('div', { className: 'kb8-sp', 'data-kb': 'agent-model-page' }, tete,
+        h('section', { className: 'c4', 'data-kb': 'agent-model-primary' },
+          h('div', { className: 'c4h' }, h('span', { className: 'grow' }, h('strong', null, kt('Principal', 'Primary')), h('span', { className: 'sub' }, kt('Le modèle avec lequel Kaby répond.', 'The model Kaby answers with.')))),
+          h('div', { className: 'kb8-sp-list kam-radios', role: 'radiogroup' },
+            radio(modeP === 'auto', () => ecrire({ routingAuto: true, routingPrimary: '' }), ICS.auto, kt('Auto Mode · Routage IA', 'Auto Mode · AI Routing'),
+              kt('Kaby choisit le modèle de chaque nouveau chat selon ta demande : le moins cher qui suffit.', 'Kaby picks the model of each new chat from what you ask: the cheapest one good enough for the request.') + (valeur ? kt(' Pour son travail habituel : ', ' Kaby’s usual work today: ') + valeur.nom + '.' : ''), null, 'agent-model-auto'),
+            radio(modeP === 'fixe', () => { if (reg.primary !== '') ecrire({ routingAuto: true }); else setChoix('p') }, ICS.fixe, kt('Toujours le même modèle', 'Always the same model'),
+              reg.primary !== '' ? reg.primary : kt('Aucun choisi pour l’instant.', 'None picked yet.'), changer('p', reg.primary), 'agent-model-fixed'),
+            radio(modeP === 'chat', () => ecrire({ routingAuto: false }), ICS.chat, kt('Choisi dans le chat', 'Picked in the chat'),
+              kt('Le sélecteur de modèle du chat, comme avant : Auto Mode est éteint pour tous les chats.', 'The chat’s model selector, as before: Auto Mode is off for every chat.'), null, 'agent-model-chat'))),
+        h('section', { className: 'c4' + (modeP === 'chat' ? ' kam-dim' : ''), 'data-kb': 'agent-model-fallback' },
+          h('div', { className: 'c4h' }, h('span', { className: 'grow' }, h('strong', null, kt('Secours', 'Fallback')), h('span', { className: 'sub' }, modeP === 'chat'
+            ? kt('Pour les chats que Kaby route (Auto Mode ou un modèle fixe). Le repli d’un modèle choisi dans le chat est dans Routage IA › Réglages avancés.', 'For the chats Kaby routes (Auto Mode or a fixed model). The fallback of a model picked in the chat is in AI Routing › Advanced settings.')
+            : kt('Le modèle qui prend le relais quand le principal ne répond pas.', 'The model that takes over when the primary does not answer.')))),
+          h('div', { className: 'kb8-sp-list kam-radios', role: 'radiogroup' },
+            radio(modeF === 'auto', () => ecrire({ routingFallback: 'auto' }), ICS.auto, kt('Le modèle suivant du routage', 'The routing’s next model'), kt('Le suivant au-dessus de la barre, le moins cher d’abord. Kaby le dit dans le chat, puis revient au principal.', 'The next one above the bar, cheapest first. Kaby says so in the chat, then goes back to the primary.'), null, 'agent-model-fb-auto'),
+            radio(modeF === 'fixe', () => { if (modeF !== 'fixe') setChoix('f') }, ICS.fixe, kt('Toujours le même modèle', 'Always the same model'), modeF === 'fixe' ? reg.fallback : kt('Aucun choisi pour l’instant.', 'None picked yet.'), changer('f', modeF === 'fixe' ? reg.fallback : ''), 'agent-model-fb-fixed'),
+            radio(modeF === 'non', () => ecrire({ routingFallback: 'none' }), ICS.non, kt('Pas de secours', 'No fallback'), kt('Kaby s’arrête et te le dit quand le principal tombe.', 'Kaby stops and tells you when the primary fails.'), null, 'agent-model-fb-none'))),
+        h('section', { className: 'c4', 'data-kb': 'agent-model-recos' },
+          h('div', { className: 'c4h' }, h('span', { className: 'grow' }, h('strong', null, kt('Modèles recommandés', 'Recommended models')),
+            h('span', { className: 'sub' }, reco === null ? kt('Le routage lit le travail de Kaby…', 'The routing reads Kaby’s work…') : kt('Pour le travail de Kaby, lu par le routage : ', 'For Kaby’s work, read by the routing: ') + lectureTxt(reco)))),
+          reco !== null && (reco.best || reco.value) ? h('div', { className: 'kam-recos' }, carte(reco.best, kt('Meilleure réponse', 'Best answer'), false), carte(reco.value, kt('Meilleur rapport', 'Best value'), true)) : null,
+          h('p', { className: 'kam-src' }, kt('Scores : Artificial Analysis + BenchLM, mis à jour chaque jour.', 'Scores: Artificial Analysis + BenchLM, refreshed every day.'))),
+        reglagesOuverts ? h('section', { className: 'c4', 'data-kb': 'agent-model-settings-card' },
+          h('div', { className: 'c4h' }, h('span', { className: 'grow' }, h('strong', null, kt('Réglages des modèles', 'Model settings')), h('span', { className: 'sub' }, kt('Les mêmes que Réglages › Routage IA.', 'The same as Settings › AI Routing.')))),
+          h('div', { className: 'kb8-sp-form' },
+            h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kt('Qui choisit les modèles', 'Who picks the models')), seg([['auto', kt('Auto (Routage IA)', 'Auto (AI Routing)')], ['manual', kt('Manuel', 'Manual')]], reg.auto === true ? 'auto' : 'manual', (v) => ecrire({ routingAuto: v === 'auto' }), 'agent-model-who')),
+            h('div', { className: 'kb8-sp-field' }, h('span', { className: 'kb8-sp-lbl' }, kt('Kaby penche vers', 'Kaby leans to')), seg([['cost', kt('Moins cher', 'Cheaper')], ['balanced', kt('Équilibré', 'Balanced')], ['quality', kt('Meilleur', 'Better')]], pente, (v) => ecrire({ routingBias: v === 'cost' ? -1 : (v === 'quality' ? 1 : 0) }), 'agent-model-lean')),
+            h('div', { className: 'kb8-sp-row kam-swrow' }, h('span', { className: 'kb8-sp-tx' }, h('strong', null, kt('Remplacer un modèle en panne par le suivant', 'Replace a failed model with the next one')), h('span', { className: 'sub' }, kt('Quand un modèle ne répond plus, Kaby passe au secours, le dit dans le chat, et revient quand il répond à nouveau.', 'When a model stops answering, Kaby moves to the fallback, says so in the chat, and goes back once it answers again.'))),
+              h('button', { type: 'button', role: 'switch', className: 'sw' + (reg.fallback !== 'none' ? ' on' : ''), 'aria-checked': String(reg.fallback !== 'none'), 'data-kb': 'agent-model-replace', 'aria-label': kt('Remplacer un modèle en panne', 'Replace a failed model'), onClick: () => ecrire({ routingFallback: reg.fallback === 'none' ? 'auto' : 'none' }) })))) : null,
+        msg !== '' ? h('p', { className: 'kaa-err' }, msg) : null)
+    }
+
+    // The « Recommended for <role> » group at the top of a role's model picker: the role's prompt read by the routing, then its
+    // best answer and its best value, drawn as the picker's own rows (click to look, double-click to use).
+    const Reco = (props) => {
+      const [j, setJ] = React.useState(null)
+      React.useEffect(() => { let vivant = true; lireReco(props.text).then((r) => { if (vivant) setJ(r) }); return () => { vivant = false } }, [props.text])
+      if (j === null || (!j.best && !j.value)) return null
+      const pool = Array.isArray(props.pool) ? props.pool : []
+      const trouver = (x) => { const route = x.cle.split('/')[0]; const id = nomDe(x.cle); return pool.find((m) => m.provider === route && m.id === id) || pool.find((m) => m.id === id) || null }
+      const rangee = (x, genre, pick) => {
+        if (x === null) return null
+        const m = trouver(x)
+        return h('div', { key: x.cle, role: 'option', 'aria-selected': String(m !== null && props.sel === m), 'aria-disabled': String(m === null), className: 'kbm-pk-row kam-rr' + (m !== null && props.sel === m ? ' pick' : '') + (m === null ? ' dis' : ''), 'data-kb': 'model-picker-reco', 'data-model': x.cle,
+          title: m === null ? kt('Pas dans cette liste (fournisseur non connecté ou autre type de modèle)', 'Not in this list (provider not connected, or another kind of model)') : '',
+          onClick: () => { if (m !== null) props.pick(m) }, onDoubleClick: () => { if (m !== null) props.use(m) } },
+        h('span', { className: 'kbm-pk-tile', 'aria-hidden': 'true' }, String(x.fournisseur || '?').charAt(0).toUpperCase()),
+        h('span', { className: 'kbm-pk-rn' }, h('span', { className: 'kbm-mono kbm-pk-id' }, x.nom),
+          h('span', { className: 'kbm-pk-caps' }, h('span', { className: 'kbm-pk-prov' }, x.fournisseur), h('span', { className: 'kam-kind2' }, genre), h('span', { className: 'kam-score' }, champTxt(j.sig.field) + ' ' + x.score), pick ? h('span', { className: 'kam-badge' }, kt('Le choix de Kaby', 'Kaby’s pick')) : null)),
+        h('span', { className: 'kbm-mono kbm-pk-meta' }, m !== null && m.short ? m.short : prixTxt(x)))
+      }
+      return h(React.Fragment, null,
+        h('div', { className: 'kbm-cb-grp kam-rg', role: 'presentation' }, h('span', null, kt('Recommandés pour ', 'Recommended for ') + (props.role || '') + ' · ' + kt('Routage IA', 'AI Routing')), h('span', null, '2')),
+        h('div', { className: 'kam-why' }, kt('Lu dans le prompt du rôle : ', 'Read from the role’s prompt: ') + lectureTxt(j) + ' · ' + kt('barre ', 'bar ') + j.bar),
+        rangee(j.best, kt('Meilleure réponse', 'Best answer'), false), rangee(j.value, kt('Meilleur rapport', 'Best value'), true))
+    }
+    try { if (typeof window !== 'undefined') window.__KB_AUTO__ = Object.assign(window.__KB_AUTO__ || {}, { KabyModel, Reco }) } catch (e) { /* no window */ }
+
     const CSS = [
       '[data-kb=auto-popover]{position:relative;z-index:1;margin-top:4px;padding:4px 0 6px;border-top:0.5px solid var(--dsw-alias-border-l2);font:inherit;cursor:default}',
       '.kaa-pop-row{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:10px 12px;border-radius:10px;font-size:13px}',
@@ -927,6 +1047,33 @@ window.__ModuleLoader__.load({
       '.kar-fbr.low{opacity:.7}.kar-fbr.end{color:var(--dsw-alias-label-tertiary)}.kar-fbr.end .kar-nb{background:none}',
       '.kar-src{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:12px 2px 0;font-size:12px;color:var(--dsw-alias-label-tertiary)}',
       '.kar-linkb{border:0;background:none;padding:0;font:inherit;color:var(--dsw-alias-label-primary);text-decoration:underline;cursor:pointer}',
+      '.kam-radios{display:flex;flex-direction:column;gap:6px}',
+      '.kam-r{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;cursor:pointer;flex-wrap:nowrap}',
+      '.kam-r.on{border-color:var(--dsw-alias-label-primary);background:color-mix(in srgb,var(--dsw-alias-label-primary) 4%,transparent)}',
+      '.kam-r .kb8-sp-tx{flex:1;min-width:0}.kam-r .kb8-sp-tx .sub{overflow-wrap:anywhere}',
+      '.kam-r:focus-visible{outline:2px solid var(--dsw-alias-label-primary);outline-offset:2px}',
+      '.kam-dot{width:16px;height:16px;border-radius:50%;border:1.5px solid var(--dsw-alias-label-tertiary);flex:0 0 auto;position:relative}',
+      '.kam-r.on .kam-dot{border-color:var(--dsw-alias-label-primary)}.kam-r.on .kam-dot::after{content:"";position:absolute;inset:3px;border-radius:50%;background:var(--dsw-alias-label-primary)}',
+      '.kam-sel{max-width:280px;min-width:0}',
+      '.kam-dim .kam-radios{opacity:.55}',
+      '.kam-mono{font-family:ui-monospace,Menlo,monospace;font-size:12.5px}',
+      '.kam-recos{display:grid;grid-template-columns:1fr 1fr;gap:10px}',
+      '@media (max-width:700px){.kam-recos{grid-template-columns:1fr}.kam-r{flex-wrap:wrap}}',
+      '.kam-reco{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}',
+      '.kam-reco.used{border-color:var(--dsw-alias-state-success-primary)}',
+      '.kam-rh{display:flex;align-items:center;justify-content:space-between;gap:8px}',
+      '.kam-kind{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--dsw-alias-label-secondary)}',
+      '.kam-badge{font-size:11px;padding:2px 8px;border-radius:999px;margin-left:6px;background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 16%,transparent);color:var(--dsw-alias-state-success-primary);white-space:nowrap}',
+      '.kam-rm{display:flex;align-items:center;gap:10px;min-width:0}.kam-rm .sub{display:block}.kam-rm strong{overflow-wrap:anywhere}',
+      '.kam-rs{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}.kam-rs b{color:var(--dsw-alias-label-primary)}',
+      '.kam-ra{display:flex;gap:6px;flex-wrap:wrap}',
+      '.kam-src{font-size:12px;color:var(--dsw-alias-label-tertiary);margin:10px 0 0}',
+      '.kam-swrow{padding:10px 0}.kam-swrow .kb8-sp-tx{flex:1}',
+      '.kam-rg{color:var(--dsw-alias-state-success-primary)}',
+      '.kam-rr{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 7%,transparent)}',
+      '.kam-kind2{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.03em;margin-left:6px}',
+      '.kam-score{font-size:11.5px;margin-left:6px;opacity:.8}',
+      '.kam-why{font-size:12px;color:var(--dsw-alias-label-tertiary);padding:2px 12px 6px}',
       '@media (max-width:900px){.kar-m6{grid-template-columns:1fr}.kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-sig{width:auto}}',
       '@media (max-width:640px){.kaa-ligne{flex-direction:column;gap:8px}.kaa-chips-col,.kaa-classifier{width:100%}.kar-tryrow{flex-wrap:wrap}}'
     ].join('\n')

@@ -12485,6 +12485,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 
     // Kaby's Instructions page: the person's own instructions (their field, the custom instructions every agent reads, Kaby's suggestions). Kept by the
     // « Kybernos » plugin (kybernos-cloud) and drawn by its panel, lent through `window.__KB_KY_INSTR__`.
+    // AI Routing lends Kaby's Model page and a role picker's « Recommended » group (window.__KB_AUTO__, kybernos-auto).
+    const kbAutoUi = (k, p) => { try { const A = window.__KB_AUTO__; return A && typeof A[k] === 'function' ? h(A[k], p) : null } catch (e) { return null } }
     const kbKyInstr = () => { try { const k = window.__KB_KY_INSTR__; return k !== undefined && k !== null && typeof k.panel === 'function' ? k : null } catch (e) { return null } }
     const KbKabyInstructions = () => {
       const tickPair = React.useState(0)
@@ -13110,7 +13112,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (section === 'conversations') return h(KbConversations, { key: 'conversations', agent: 'kaby' })
       if (section === 'instructions') return h(KbKabyInstructions, { key: 'instructions' })
       // Not built for Kaby yet: drawn as the mockup draws them, every control off, and said to be coming (as the spokesperson's pages are).
-      if (section === 'model') return h(KbV9KabyModel, { key: 'model', name: who.name, body: kabyModelSoon(), settings: kabyModelSetSoon() })
+      if (section === 'model') return kbAutoUi('KabyModel', { key: 'model', name: who.name }) || h(KbV9KabyModel, { key: 'model', name: who.name, body: kabyModelSoon(), settings: kabyModelSetSoon() })
       if (section === 'settings') return h('div', { className: 'kb8-sp', key: 'settings', 'data-kb': 'kaby-settings' },
         kbSoonBanner(kbe('How the agent is filed and how people start talking to it. Nothing here works yet for Kaby.', 'Comment l’agent est rangé et comment on commence à lui parler. Rien ici ne fonctionne encore pour Kaby.')),
         kbSoonCard(kbe('Category', 'Catégorie'), null, kbSoonSeg([['sales', 'Sales'], ['marketing', 'Marketing'], ['support', 'Support'], ['finance', 'Finance'], ['eng', 'Engineering']], 'sales'), 'cat'),
@@ -28026,6 +28028,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                     h('span', { className: 'kbm-pk-rn' }, h('span', { className: 'kbm-pk-id' }, kbe('No fallback', 'Pas de secours'))),
                     (cur === null ? h('span', { className: 'kbm-pk-cur' }, Icon('check', 14)) : null))
                   : null),
+                kbAutoUi('Reco', { text: f.prompt, role: f.roleName, pool: pool0, sel: st.sel, pick: (m) => set({ sel: m, none: false }), use: (m) => use(m, false) }),
                 groups.map((x) => [h('div', { key: 'g' + x.g.k, className: 'kbm-cb-grp', role: 'presentation' }, h('span', null, x.g.label), h('span', null, String(x.list.length)))].concat(x.list.map(row))),
                 (shown.length === 0 ? emptyView() : null),
                 ((hidden > 0 && shown.length > 0) ? h('div', { className: 'kbm-pk-hid' }, kbe('{n} more hidden by the needs.', '{n} de plus masqués par les besoins.').replace('{n}', String(hidden)), ' ', h('button', { type: 'button', className: 'kbm-pk-lnk', onClick: () => set({ on: false }) }, kbe('Show them', 'Les montrer'))) : null)),
@@ -29393,7 +29396,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           pickFallback: (m) => { if (isAuto !== true) patchRole(id, { fallback: m.id }) },
           clearFallback: () => { if (isAuto !== true) patchRole(id, { fallback: '' }) },
           fallbackWhy: (m) => ((selected !== null && selected.id === m.id) ? 'is the primary' : (m.health === 'down' ? 'down' : '')),
-          runCheck: () => runCheck(id)
+          runCheck: () => runCheck(id),
+          prompt: rs.prompt
         }
         return Object.assign({
           id: id, initial: rs.name.charAt(0).toUpperCase(), name: rs.name, tag: rs.tag, color: rs.color,
@@ -29748,15 +29752,15 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         if (n.local > 0) out.push({ text: n.local + ' local' })
         return out
       })()
-      const gearTitle = 'Model management · ' + (prefsMode === 'auto' ? 'All auto' : (prefsMode === 'per-role' ? 'Per role' : 'Manual')) + ' · ' + (prefsPriority === 'cost' ? 'Cost' : (prefsPriority === 'quality' ? 'Quality' : 'Balanced')) + (updRows.length > 0 ? ' · ' + (updRows.length === 1 ? '1 role cannot reach its model' : updRows.length + ' roles cannot reach their model') : '')
+      const gearTitle = 'Model management · ' + (prefsMode === 'auto' ? 'AI Routing' : (prefsMode === 'per-role' ? 'Per role' : 'Manual')) + ' · ' + (prefsPriority === 'cost' ? 'Cost' : (prefsPriority === 'quality' ? 'Quality' : 'Balanced')) + (updRows.length > 0 ? ' · ' + (updRows.length === 1 ? '1 role cannot reach its model' : updRows.length + ' roles cannot reach their model') : '')
       const gridStyle = 'grid-template-columns: minmax(0, 1fr);'
-      const modes = [['manual', 'Manual'], ['auto', 'All auto'], ['per-role', 'Per role']].map(([k, label]) => ({
+      const modes = [['manual', 'Manual'], ['auto', 'AI Routing'], ['per-role', 'Per role']].map(([k, label]) => ({
         label: label,
         pressed: String(prefsMode === k),
         pick: () => setPrefs({ mode: k })
       }))
       const modeSummary = (prefsMode === 'auto')
-        ? 'Declared: Kybernos would pick a primary and fallback for every role, re-evaluated each run, once automatic routing is switched on. Today the model written for each role is the one that runs.'
+        ? 'Declared: AI Routing would pick a primary and fallback for every role from its prompt, each run. Its picker shows the 2 models it recommends. Today the model written for each role is the one that runs.'
         : ((prefsMode === 'per-role')
           ? 'Declared: each role chooses manual, or handed over to Kybernos with the toggle on the role, once automatic routing is switched on. Today the model written for each role is the one that runs.'
           : 'You choose the primary and fallback model for each role.')
