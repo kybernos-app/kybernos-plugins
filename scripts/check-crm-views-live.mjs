@@ -87,6 +87,13 @@ try {
   const sheet = await fe(`return { head: !!document.querySelector('.rec-head .rec-title'), grid: document.querySelectorAll('.rec-grid .rec-f').length, edit: !!document.getElementById('edit-biz-btn') }`)
   check('a row opens as a sheet: title, details in a grid, Edit', sheet && sheet.head && sheet.grid > 0 && sheet.edit, sheet)
   await shot('03-sheet')
+  // the form edits every field of the row: its photos as a gallery that takes new ones, its tags and its links as pickers (nothing is saved here)
+  await fe(`document.getElementById('edit-biz-btn').click(); return 1`)
+  await sleep(3000)
+  const form = await fe(`return { gallery: document.querySelectorAll('.bz-gal [data-bz-up]').length, linked: document.querySelectorAll('#biz-form .bz-opts, #biz-form select').length, aside: /on the Apps page/.test(document.getElementById('biz-form').textContent) }`)
+  const editable = obj.fields.filter((f) => f.type === 'attachment').length
+  check('the form edits the photos, the tags and the links of the row', form && form.gallery === editable && form.aside === false, form)
+  await fe(`document.getElementById('cancel-biz').click(); return 1`)
   await fe(`document.querySelector('[data-page="biz:${key}"]').click(); return 1`)
   await sleep(2000)
   if (choice && table) {

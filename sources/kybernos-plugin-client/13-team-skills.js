@@ -934,11 +934,20 @@
                     .then(([js, css]) => reply(true, { js, css }, null)).catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
                   return
                 }
+                else if (action === 'db:upload') {
+                  // one file for an attachment field (a product's photos), as raw bytes: the base answers with the value to write into the row
+                  const b = payload.bytes
+                  if (!(b instanceof ArrayBuffer) || b.byteLength === 0 || b.byteLength > 26214400) { reply(false, null, 'invalid'); return }
+                  fetch('/kybernos-db/upload?' + q({ db: payload.db, object: payload.object, field: payload.field, name: String(payload.name || '').slice(0, 200), type: String(payload.type || '').slice(0, 100) }), { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/octet-stream' }, body: b })
+                    .then((r) => r.json()).then((j) => { if (j && j.ok === true) reply(true, j, null); else reply(false, null, String((j && j.error) || 'failed')) })
+                    .catch((err) => reply(false, null, String(err && err.message ? err.message : 'network_error')))
+                  return
+                }
                 else if (action === 'db:file') {
                   fetch('/kybernos-db/file?' + q({ db: payload.db, object: payload.object, id: payload.id, field: payload.field, hash: payload.hash }), { credentials: 'same-origin' })
                     .then((r) => { if (!r.ok) throw new Error('http_' + String(r.status)); return r.blob() })
                     .then((b) => {
-                      if (!/^image\//.test(b.type) || b.size > 1048576) { reply(false, null, 'not_image'); return }
+                      if (!/^image\//.test(b.type) || b.size > 8388608) { reply(false, null, 'not_image'); return }
                       const fr = new FileReader()
                       fr.onload = () => reply(true, { url: String(fr.result) }, null)
                       fr.onerror = () => reply(false, null, 'read_failed')

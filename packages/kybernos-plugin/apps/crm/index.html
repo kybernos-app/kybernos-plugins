@@ -745,6 +745,36 @@ body { font-size: 15px; overflow: hidden; }
   .rec-head.person { grid-template-columns: 56px 1fr; }
   .rec-ava { width: 56px; height: 56px; font-size: 19px; }
 }
+.bz-gal { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 10px; }
+.bz-ph { position: relative; margin: 0; aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--surface-2); border: 1px solid var(--border); }
+.bz-ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.bz-doc { display: flex; align-items: center; gap: 4px; padding: 8px; font-size: 12px; overflow-wrap: anywhere; }
+.bz-btn { position: absolute; top: 6px; width: 26px; height: 26px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(16, 24, 40, 0.62); color: #fff; cursor: pointer; padding: 0; }
+.bz-btn:hover, .bz-btn:focus-visible { background: rgba(16, 24, 40, 0.85); }
+.bz-del { right: 6px; }
+.bz-first { left: 6px; }
+.bz-cover { position: absolute; left: 6px; bottom: 6px; font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: #fff; }
+.bz-add { aspect-ratio: 1; border: 1.5px dashed var(--border-strong); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; color: var(--ink-2); font-size: 12.5px; cursor: pointer; text-align: center; padding: 6px; }
+.bz-add:hover { border-color: var(--accent); color: var(--accent); }
+.bz-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.bz-opts.bz-many { max-height: 180px; overflow: auto; padding: 2px; }
+.bz-opt { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border: 1px solid var(--border); border-radius: 999px; font-size: 13px; cursor: pointer; }
+.bz-opt:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.bz-opt input { margin: 0; }
+.rec-pic { position: relative; }
+.bz-slider { touch-action: pan-y; user-select: none; }
+.bz-nav { position: absolute; top: 50%; transform: translateY(-50%); width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; background: rgba(255, 255, 255, 0.9); color: #111; cursor: pointer; box-shadow: 0 1px 4px rgba(16, 24, 40, 0.25); padding: 0; }
+.bz-nav.prev { left: 8px; }
+.bz-nav.next { right: 8px; }
+.bz-count { position: absolute; top: 8px; right: 8px; font-size: 11.5px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: rgba(16, 24, 40, 0.62); color: #fff; }
+.bz-dots { position: absolute; bottom: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 6px; }
+.bz-dots button { width: 7px; height: 7px; border-radius: 50%; border: 0; padding: 0; background: rgba(255, 255, 255, 0.6); cursor: pointer; box-shadow: 0 0 2px rgba(0, 0, 0, 0.4); }
+.rec-pic > img[data-bz-zoom] { cursor: zoom-in; }
+.rec-pic.bz-full { position: fixed; inset: 0; z-index: 90; aspect-ratio: auto; max-height: none; border-radius: 0; background: rgba(0, 0, 0, 0.92); }
+.rec-pic.bz-full img { object-fit: contain; cursor: zoom-out; }
+.bz-close { top: 14px; right: 14px; width: 36px; height: 36px; }
+.bz-full .bz-count { top: 20px; left: 16px; right: auto; }
+.bz-dots button.on { background: #fff; width: 18px; border-radius: 4px; }
 </style>
 </head>
 <body>
@@ -777,6 +807,9 @@ body { font-size: 15px; overflow: hidden; }
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-filter" viewBox="0 0 24 24"><path d="M3 5h18l-7 8.5V19l-4 2v-7.5z"/></symbol>
     <symbol id="i-sort" viewBox="0 0 24 24"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1.1 6.2L12 17.3 6.4 20.2l1.1-6.2L3 9.6l6.2-.9z"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/></symbol>
   </defs>
 </svg>
 <div class="app">
@@ -2118,39 +2151,90 @@ body { font-size: 15px; overflow: hidden; }
   }
   const bizTitle = (o, rec) => { const v = rec.values[o.title]; return typeof v === 'string' && v !== '' ? v : 'Untitled'; };
   const bizPictureField = (o) => o.fields.find((f) => (f.type === 'file' || f.type === 'files' || f.type === 'attachment' || f.type === 'image') && f.key !== o.title) || null;
+  // the pictures a row holds in a field, in their order (the first is the cover)
+  const bizFiles = (rec, f) => { const v = rec && f ? rec.values[f.key] : null; return (Array.isArray(v) ? v : v && typeof v === 'object' ? [v] : []).filter((x) => x && typeof x.hash === 'string'); };
+  const bizIsImage = (x) => /^image\//.test(String(x.type || x.mime || 'image/'));
+  function bizPhoto(o, recId, f, file) {
+    const cached = bizState.photos[file.hash];
+    if (cached !== undefined) return cached || null;
+    bizState.photos[file.hash] = null;
+    bridgeCall('db:file', { db: bizState.db, object: o.key, id: recId, field: f.key, hash: file.hash }, 20000)
+      .then((r) => {
+        const url = r && typeof r.url === 'string' && r.url.indexOf('data:image/') === 0 ? r.url : false;
+        bizState.photos[file.hash] = url;
+        if (!url) return;
+        // a form open on the page keeps what is being typed: the picture goes into its place only
+        const slots = document.querySelectorAll('img[data-ph="' + file.hash + '"]');
+        if (slots.length) slots.forEach((im) => { im.src = url; });
+        else if (!ui.editingBiz && (isBizPage(ui.page) || ui.page === 'contacts')) renderBody();
+      })
+      .catch(() => { bizState.photos[file.hash] = false; });
+    return null;
+  }
   function bizPicture(o, rec) {
     const f = bizPictureField(o);
-    if (!f) return null;
-    const list = Array.isArray(rec.values[f.key]) ? rec.values[f.key] : rec.values[f.key] && typeof rec.values[f.key] === 'object' ? [rec.values[f.key]] : [];
-    const img = list.find((x) => x && typeof x.hash === 'string' && /^image\//.test(String(x.type || x.mime || 'image/')));
-    if (!img) return null;
-    const cached = bizState.photos[img.hash];
-    if (cached === undefined) {
-      bizState.photos[img.hash] = null;
-      bridgeCall('db:file', { db: bizState.db, object: o.key, id: rec.id, field: f.key, hash: img.hash }, 15000)
-        .then((r) => { bizState.photos[img.hash] = r && typeof r.url === 'string' && r.url.indexOf('data:image/') === 0 ? r.url : false; if (isBizPage(ui.page)) renderBody(); })
-        .catch(() => { bizState.photos[img.hash] = false; });
-      return null;
-    }
-    return cached || null;
+    const img = bizFiles(rec, f).find(bizIsImage);
+    return img ? bizPhoto(o, rec.id, f, img) : null;
   }
 
   const BIZ_NEW = '__new__';
-  const BIZ_EDITABLE = ['text', 'longtext', 'email', 'phone', 'url', 'number', 'money', 'date', 'checkbox', 'choice'];
+  const BIZ_EDITABLE = ['text', 'longtext', 'email', 'phone', 'url', 'number', 'money', 'date', 'checkbox', 'choice', 'multichoice', 'relation', 'attachment'];
+  // the photos of the form being edited, per field: the files the row holds, plus the ones just sent, in the order they will be saved
+  const bz = { files: {}, busy: {}, err: {} };
+  function bzGallery(f) {
+    const list = bz.files[f.key] || [];
+    const o = bizObject(ui.page && isBizPage(ui.page) ? bizKey(ui.page) : 'contact');
+    const tile = (x, i) => '<figure class="bz-ph">' + (bizIsImage(x) ? '<img alt="" data-ph="' + esc(x.hash) + '" src="' + esc((o && ui.recordId !== BIZ_NEW ? bizPhoto(o, ui.recordId, f, x) : bizState.photos[x.hash]) || 'data:,') + '">' : '<span class="bz-doc">' + ic('doc', 'sm') + ' ' + esc(x.name || 'File') + '</span>') +
+      (i === 0 ? '<span class="bz-cover">Cover</span>' : '<button type="button" class="bz-btn bz-first" data-bz-first="' + esc(f.key + '|' + i) + '" title="Make it the cover" aria-label="Make it the cover">' + ic('star', 'sm') + '</button>') +
+      '<button type="button" class="bz-btn bz-del" data-bz-del="' + esc(f.key + '|' + i) + '" title="Remove" aria-label="Remove">' + ic('x', 'sm') + '</button></figure>';
+    return '<div class="bz-gal" data-bz-field="' + esc(f.key) + '">' + list.map(tile).join('') +
+      '<label class="bz-add">' + ic('plus', 'sm') + '<span>' + (bz.busy[f.key] ? 'Sending…' : 'Add photos') + '</span><input type="file" accept="image/*" multiple data-bz-up="' + esc(f.key) + '" hidden></label>' +
+      (bz.err[f.key] ? '<p class="ls" role="alert" style="color:var(--warn);margin:0;grid-column:1/-1">' + esc(bz.err[f.key]) + '</p>' : '') + '</div>';
+  }
+  const bzRedraw = (f) => { const el = document.querySelector('.bz-gal[data-bz-field="' + f.key + '"]'); if (el) el.outerHTML = bzGallery(f); };
+  async function bzUpload(o, f, fileList) {
+    bz.busy[f.key] = true; bz.err[f.key] = ''; bzRedraw(f);
+    for (const file of Array.from(fileList || [])) {
+      try {
+        if (file.size > 26214400) throw new Error('more than 25 MB');
+        const bytes = await file.arrayBuffer();
+        const r = await bridgeCall('db:upload', { db: bizState.db, object: o.key, field: f.key, name: file.name, type: file.type, bytes }, 90000);
+        if (!r || !r.file || typeof r.file.hash !== 'string') throw new Error('no answer');
+        if (file.size <= 8388608 && /^image\//.test(file.type)) bizState.photos[r.file.hash] = await new Promise((ok) => { const rd = new FileReader(); rd.onload = () => ok(String(rd.result)); rd.onerror = () => ok(false); rd.readAsDataURL(file); });
+        (bz.files[f.key] = bz.files[f.key] || []).push(r.file);
+      } catch (e) { bz.err[f.key] = file.name + ' was not added: ' + String(e && e.message || e).replace(/_/g, ' '); }
+      bzRedraw(f);
+    }
+    bz.busy[f.key] = false; bzRedraw(f);
+  }
+  // the titles of a linked table, sorted, for a picker
+  const bzChoices = (f) => { const map = bvTitlesOf(f.to); return map ? Object.keys(map).map((id) => ({ id, t: map[id].title })).sort((a, b) => a.t.localeCompare(b.t)) : null; };
   function bizInput(f, v) {
     const name = 'name="f_' + esc(f.key) + '"';
     const req = f.required ? ' required' : '';
     if (f.type === 'longtext') return '<textarea class="textarea" ' + name + req + '>' + esc(v == null ? '' : v) + '</textarea>';
     if (f.type === 'checkbox') return '<input type="checkbox" ' + name + (v ? ' checked' : '') + '>';
     if (f.type === 'choice') return '<select ' + name + req + '><option value="">—</option>' + (f.options || []).map((op) => '<option value="' + esc(op.key) + '"' + (op.key === v ? ' selected' : '') + '>' + esc(op.label) + '</option>').join('') + '</select>';
+    if (f.type === 'multichoice') { const on = Array.isArray(v) ? v : []; return '<div class="bz-opts">' + (f.options || []).map((op) => '<label class="bz-opt"><input type="checkbox" ' + name + ' value="' + esc(op.key) + '"' + (on.includes(op.key) ? ' checked' : '') + '>' + esc(op.label) + '</label>').join('') + '</div>'; }
+    if (f.type === 'relation') {
+      const list = bzChoices(f) || [];
+      const on = Array.isArray(v) ? v : v ? [v] : [];
+      if (!f.many) return '<select ' + name + req + '><option value="">None</option>' + list.map((x) => '<option value="' + esc(x.id) + '"' + (on.includes(x.id) ? ' selected' : '') + '>' + esc(x.t) + '</option>').join('') + '</select>';
+      return '<div class="bz-opts bz-many">' + list.map((x) => '<label class="bz-opt"><input type="checkbox" ' + name + ' value="' + esc(x.id) + '"' + (on.includes(x.id) ? ' checked' : '') + '>' + esc(x.t) + '</label>').join('') + '</div>';
+    }
+    if (f.type === 'attachment') return bzGallery(f);
     const type = f.type === 'number' || f.type === 'money' ? 'number" step="any' : f.type === 'date' ? 'date' : f.type === 'email' ? 'email' : f.type === 'phone' ? 'tel' : f.type === 'url' ? 'url' : 'text';
     return '<input type="' + type + '" ' + name + req + ' value="' + esc(v == null ? '' : v) + '">';
   }
   function renderBizForm(o, rec) {
-    const fields = o.fields.filter((f) => BIZ_EDITABLE.includes(f.type));
-    const other = o.fields.filter((f) => !BIZ_EDITABLE.includes(f.type)).map((f) => f.label);
+    // the linked tables are read before the form is drawn, so that nothing typed is lost to a redraw
+    if (o.fields.some((f) => f.type === 'relation' && BIZ_EDITABLE.includes(f.type) && bzChoices(f) === null && bizObject(f.to))) return '<section class="rec-card"><p class="ls" style="margin:0">Loading…</p></section>';
+    const formKey = o.key + '|' + (rec ? rec.id : BIZ_NEW);
+    if (bz.for !== formKey) { bz.for = formKey; bz.files = {}; bz.busy = {}; bz.err = {}; for (const f of o.fields) if (f.type === 'attachment') bz.files[f.key] = bizFiles(rec, f).slice(); }
+    const fields = o.fields.filter((f) => BIZ_EDITABLE.includes(f.type) && (f.type !== 'relation' || bizObject(f.to)));
+    const other = o.fields.filter((f) => !fields.includes(f)).map((f) => f.label);
     return '<section class="rec-card"><h3>' + esc(rec ? 'Edit · ' + bizTitle(o, rec) : 'New · ' + o.label) + '</h3><form class="rec-form" id="biz-form" data-object="' + esc(o.key) + '" data-id="' + esc(rec ? rec.id : BIZ_NEW) + '">' +
-      fields.map((f) => '<div class="field' + (f.type === 'longtext' ? ' wide' : '') + '"><label>' + esc(f.label) + (f.type === 'money' && f.currency ? ' (' + esc(f.currency) + ')' : '') + '</label>' + bizInput(f, rec ? rec.values[f.key] : null) + '</div>').join('') +
+      fields.map((f) => '<div class="field' + (f.type === 'longtext' || f.type === 'attachment' || f.type === 'multichoice' || (f.type === 'relation' && f.many) ? ' wide' : '') + '"><label>' + esc(f.label) + (f.type === 'money' && f.currency ? ' (' + esc(f.currency) + ')' : '') + '</label>' + bizInput(f, rec ? rec.values[f.key] : null) + '</div>').join('') +
       (other.length ? '<p class="ls wide" style="margin:0">' + esc(other.join(', ')) + ': on the Apps page, or ask Kaby.</p>' : '') +
       '<p class="ls wide" id="biz-form-error" role="alert" style="color:var(--warn);margin:0"></p>' +
       '<div class="inline-edit-actions wide"><button type="button" class="btn btn-sm" id="cancel-biz">Cancel</button><button type="submit" class="btn btn-sm btn-primary">Save</button></div>' +
@@ -2160,6 +2244,9 @@ body { font-size: 15px; overflow: hidden; }
     const fd = new FormData(form);
     const out = {};
     for (const f of o.fields.filter((x) => BIZ_EDITABLE.includes(x.type))) {
+      if (f.type === 'relation' && !bizObject(f.to)) continue;
+      if (f.type === 'attachment') { out[f.key] = bz.files[f.key] || []; continue; }
+      if (f.type === 'multichoice' || (f.type === 'relation' && f.many)) { out[f.key] = fd.getAll('f_' + f.key).map(String); continue; }
       const raw = fd.get('f_' + f.key);
       if (f.type === 'checkbox') { out[f.key] = raw === 'on'; continue; }
       const t = raw == null ? '' : String(raw).trim();
@@ -2204,8 +2291,13 @@ body { font-size: 15px; overflow: hidden; }
     if (ui.editingBiz) return renderBizForm(o, rec);
     // a sheet: the picture and what matters most side by side (title, statuses, the amount), then every field in a two-column grid
     const pf = bizPictureField(o);
-    const pic = bizPicture(o, rec);
+    const imgs = bizFiles(rec, pf).filter(bizIsImage);
+    const at = Math.min(Math.max(0, ui.slide && ui.slide.id === rec.id ? ui.slide.i : 0), Math.max(0, imgs.length - 1));
+    imgs.forEach((x) => bizPhoto(o, rec.id, pf, x));
+    const pic = imgs.length ? bizState.photos[imgs[at].hash] || null : null;
     const title = bizTitle(o, rec);
+    const slider = imgs.length > 1 ? '<button type="button" class="bz-nav prev" data-bz-slide="-1" aria-label="Previous photo">' + ic('back') + '</button><button type="button" class="bz-nav next" data-bz-slide="1" aria-label="Next photo">' + ic('chev') + '</button>' +
+      '<span class="bz-count">' + (at + 1) + ' / ' + imgs.length + '</span><span class="bz-dots">' + imgs.map((x, i) => '<button type="button" class="' + (i === at ? 'on' : '') + '" data-bz-go="' + i + '" aria-label="Photo ' + (i + 1) + '"></button>').join('') + '</span>' : '';
     const fields = o.fields.filter((f) => f.key !== o.title && f !== pf);
     const chips = fields.filter((f) => f.type === 'choice' && rec.values[f.key]).map((f) => { const op = (f.options || []).find((x) => x.key === rec.values[f.key]); const short = op && String(op.label).length <= 3; return '<span title="' + esc(f.label) + '">' + (short ? '<span class="rec-chipl">' + esc(f.label) + '</span>' : '') + bvPill(f, rec.values[f.key]) + '</span>'; }).join('');
     const hero = fields.find((f) => f.type === 'money' && typeof rec.values[f.key] === 'number');
@@ -2215,7 +2307,8 @@ body { font-size: 15px; overflow: hidden; }
     const shown = fields.filter((f) => f.type !== 'choice' && f !== hero && !(mapView && (f.key === mapView.lat || f.key === mapView.lng)));
     const val = (f) => { const h = f.type === 'longtext' ? esc(rec.values[f.key] || '') : bvCell(o, f, rec); return h === '' ? '<span class="rec-none">—</span>' : h; };
     return '<section class="rec-head' + (pf ? '' : ' nopic') + '">' +
-      (pf ? '<div class="rec-pic">' + (pic ? '<img alt="" src="' + esc(pic) + '">' : '<span>' + esc(bvInitials(title)) + '</span>') + '</div>' : '') +
+      (pf ? '<div class="rec-pic' + (imgs.length > 1 ? ' bz-slider' : '') + (ui.zoom === rec.id && pic ? ' bz-full' : '') + '" data-bz-n="' + imgs.length + '">' + (pic ? '<img alt="' + esc(title) + '" src="' + esc(pic) + '" data-bz-zoom="1" title="' + (ui.zoom === rec.id ? '' : 'Show it large') + '">' : '<span>' + esc(bvInitials(title)) + '</span>') + slider +
+        (ui.zoom === rec.id && pic ? '<button type="button" class="bz-btn bz-close" data-bz-zoom="0" aria-label="Close">' + ic('x') + '</button>' : '') + '</div>' : '') +
       '<div class="rec-main"><div class="rec-kicker">' + esc(o.label) + '</div><h2 class="rec-title">' + esc(title) + '</h2>' +
       (chips ? '<div class="rec-chips">' + chips + '</div>' : '') +
       (hero ? '<div class="rec-hero">' + esc(bizText(hero, rec.values[hero.key])) + '<span>' + esc(hero.label) + '</span></div>' : '') +
@@ -3051,6 +3144,25 @@ body { font-size: 15px; overflow: hidden; }
 
     if (byId('edit-contact-btn')) { ui.editingContact = true; render(); return; }
     if (byId('edit-biz-btn')) { ui.editingBiz = true; render(); return; }
+    const zoomEl = e.target.closest('[data-bz-zoom]');
+    if (zoomEl) { ui.zoom = zoomEl.dataset.bzZoom === '1' && ui.zoom !== ui.recordId ? ui.recordId : null; renderBody(); return; }
+    const bzEl = e.target.closest('[data-bz-del],[data-bz-first],[data-bz-slide],[data-bz-go]');
+    if (bzEl) {
+      const o = bizObject(isBizPage(ui.page) ? bizKey(ui.page) : 'contact');
+      if (bzEl.dataset.bzSlide || bzEl.dataset.bzGo) {
+        const n = Number(bzEl.closest('.rec-pic').dataset.bzN) || 1;
+        const cur = ui.slide && ui.slide.id === ui.recordId ? ui.slide.i : 0;
+        ui.slide = { id: ui.recordId, i: bzEl.dataset.bzGo ? Number(bzEl.dataset.bzGo) : (cur + Number(bzEl.dataset.bzSlide) + n) % n };
+        renderBody(); return;
+      }
+      const [key, i] = (bzEl.dataset.bzDel || bzEl.dataset.bzFirst).split('|');
+      const list = bz.files[key] || [];
+      const [item] = list.splice(Number(i), 1);
+      if (bzEl.dataset.bzFirst && item) list.unshift(item);
+      const f = o && o.fields.find((x) => x.key === key);
+      if (f) bzRedraw(f);
+      return;
+    }
     if (byId('cancel-biz')) { ui.editingBiz = false; if (ui.recordId === BIZ_NEW) { ui.recordType = null; ui.recordId = null; } render(); return; }
     if (byId('cancel-edit-contact')) { ui.editingContact = false; render(); return; }
     if (byId('edit-company-btn')) { ui.editingCompany = true; render(); return; }
@@ -3201,12 +3313,33 @@ body { font-size: 15px; overflow: hidden; }
     }
   });
 
-  document.addEventListener('change', (e) => { bvInput(e); });
+  document.addEventListener('change', (e) => {
+    const up = e.target.closest && e.target.closest('[data-bz-up]');
+    if (up) { const o = bizObject(isBizPage(ui.page) ? bizKey(ui.page) : 'contact'); const f = o && o.fields.find((x) => x.key === up.dataset.bzUp); if (f) void bzUpload(o, f, up.files); return; }
+    bvInput(e);
+  });
+  // a swipe on the photos of a sheet moves to the next or the previous one
+  let bzSwipe = null;
+  document.addEventListener('pointerdown', (e) => { const el = e.target.closest && e.target.closest('.bz-slider'); bzSwipe = el && !e.target.closest('button') ? { x: e.clientX, el } : null; });
+  document.addEventListener('pointerup', (e) => {
+    if (!bzSwipe) return;
+    const dx = e.clientX - bzSwipe.x; const el = bzSwipe.el; bzSwipe = null;
+    if (Math.abs(dx) < 40) return;
+    const btn = el.querySelector(dx < 0 ? '.bz-nav.next' : '.bz-nav.prev');
+    if (btn) btn.click();
+  });
 
   // A row that opens something is a div with role=button: Enter and Space open it, as on a button.
   document.addEventListener('keydown', (e) => {
     const t = e.target;
     if ((e.key === 'Enter' || e.key === ' ') && t && t.classList && t.classList.contains('tap')) { e.preventDefault(); t.click(); }
+    // the photos of a sheet: the arrows move between them, Escape closes the large view
+    if (ui.recordType === 'biz' && !ui.editingBiz && !(t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) {
+      if (e.key === 'Escape' && ui.zoom) { ui.zoom = null; renderBody(); }
+      const nav = e.key === 'ArrowRight' ? '.bz-nav.next' : e.key === 'ArrowLeft' ? '.bz-nav.prev' : null;
+      const btn = nav && document.querySelector(nav);
+      if (btn) { e.preventDefault(); btn.click(); }
+    }
   });
 
   document.addEventListener('submit', (e) => {
