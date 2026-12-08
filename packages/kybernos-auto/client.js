@@ -577,7 +577,7 @@ window.__ModuleLoader__.load({
 
     /** The score × price map of the request (B of the mock-up): green zone above the bar, the pick in red, fallbacks numbered. */
     const Carte = ({ d }) => {
-      const W = 600, H = 300, L = 46, B = 34
+      const W = 440, H = 300, L = 40, B = 34
       const media = d.field === 'image' || d.field === 'video'
       const lo = media ? 0.002 : 0.1, hi = media ? 1 : 40
       const X = (p) => L + (Math.log10(Math.min(hi, Math.max(p || 0, lo))) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (W - L - 20)
@@ -596,7 +596,7 @@ window.__ModuleLoader__.load({
         const me = x.cle === d.pick
         const ci = d.chain.indexOf(x.cle)
         const cx = X(x.prix), cy = Y(x.score)
-        const droite = cx > W - 200
+        const droite = cx > W - 170
         kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : '') + (x.auDessus ? '' : ' below') },
           h('title', null, x.nom + ' · ' + x.score + ' · ' + prixTxt(x)),
           h('circle', { cx, cy, r: me ? 11 : (ci > 0 ? 8 : 6) }),
@@ -634,6 +634,7 @@ window.__ModuleLoader__.load({
       const [tour, setTour] = React.useState(0)
       const [lu, setLu] = React.useState('')
       const [trace, setTrace] = React.useState(null)
+      const [details, setDetails] = React.useState(false)
       React.useEffect(() => {
         if (info === null || demande === '') return undefined
         let fini = false
@@ -710,13 +711,15 @@ window.__ModuleLoader__.load({
       const w = res !== null ? res.worker : null
       const resultat = d === null ? null : h('div', { className: 'kar-m6', 'data-kb': 'routing-result' },
         h('div', { className: 'kar-col kar-ca' },
-          h('div', { className: 'kar-h' }, h('span', null, '1'), kt('Kaby lit la demande', 'Kaby reads it')),
+          h('div', { className: 'kar-h' }, h('span', null, '1'), kt('Kaby lit la demande', 'Kaby reads it'),
+            h('button', { type: 'button', className: 'kar-det', 'data-kb': 'routing-details', 'aria-expanded': String(details), onClick: () => setDetails(!details) }, kt('Détails', 'Details'), h('span', { 'aria-hidden': 'true' }, details ? ' ▾' : ' ▸'))),
           h('div', { className: 'kar-sigs' },
             puce('field', kt('Domaine', 'Field'), champTxt(s.field)),
             puce('level', kt('Niveau', 'Level'), niveauTxt(s.level)),
             puce('sensible', kt('Données privées', 'Private data'), s.sensible ? kt('Oui', 'Yes') : kt('Non', 'No'))),
           h('p', { className: 'kar-note' }, viaTxt(lu), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.')),
-          h('div', { className: 'kar-json', 'data-kb': 'routing-json' },
+          // The decision model's answer behind « Details »; the chart takes the room (Miled, 2026-12-08).
+          details ? h('div', { className: 'kar-json', 'data-kb': 'routing-json' },
             h('div', { className: 'kar-json-h' }, kt('Réponse du modèle de décision', 'Decision model answer')),
             h('pre', null, JSON.stringify({
               read_by: lu || null,
@@ -726,10 +729,10 @@ window.__ModuleLoader__.load({
               ...(trace !== null && trace.raw ? { raw: trace.raw } : {}),
               rules: trace !== null ? trace.rules : null,
               used: { field: s.field, level: s.level, private_data: s.sensible === true }
-            }, null, 2)))),
+            }, null, 2))) : null,
+          h('div', { className: 'kar-h kar-h2' }, h('span', null, '2'), kt('Scores ', '') + champTxt(d.field) + kt(' × prix', ' scores × price')),
+          d.list.length > 0 ? h(Carte, { d }) : h('p', { className: 'kar-note' }, raisonTxt(d))),
         h('div', { className: 'kar-col kar-cb' },
-          h('div', { className: 'kar-h' }, h('span', null, '2'), kt('Scores ', '') + champTxt(d.field) + kt(' × prix', ' scores × price')),
-          d.list.length > 0 ? h(Carte, { d }) : h('p', { className: 'kar-note' }, raisonTxt(d)),
           d.list.length > 0 ? h('div', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
           h('div', { className: 'kar-rks', 'data-kb': 'routing-ranking' }, d.list.slice(0, 14).map((x) => {
             const ci = d.chain.indexOf(x.cle)
@@ -1026,6 +1029,9 @@ window.__ModuleLoader__.load({
       '.kar-scope{flex-direction:column;gap:6px;margin:0 0 4px}',
       '.kar-right>.kar-sec:first-child{margin-top:0}',
       '.kar-json{margin-top:12px}',
+      '.kar-det{margin-left:auto;font:inherit;font-size:12px;font-weight:400;padding:2px 10px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer}',
+      '.kar-det:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-primary)}',
+      '.kar-h2{margin-top:16px}',
       '.kar-json-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);margin-bottom:4px}',
       '.kar-json pre{margin:0;padding:8px 10px;border-radius:8px;background:var(--dsw-alias-bg-layer-2);border:.5px solid var(--dsw-alias-border-l2);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;line-height:1.45;white-space:pre-wrap;word-break:break-word;max-height:320px;overflow:auto;color:var(--dsw-alias-label-primary)}',
       '.kaa-embed{max-width:760px}',
@@ -1043,8 +1049,8 @@ window.__ModuleLoader__.load({
       '.kar-exs{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}',
       '.kar-tag{font:inherit;font-size:11.5px;line-height:22px;padding:0 10px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-secondary);cursor:pointer;max-width:330px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
       '.kar-tag.on{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground);border-color:var(--dsw-alias-label-primary)}',
-      // The result: what Kaby read (with the decision model's JSON) and its pick side by side, then the chart across the whole width.
-      '.kar-m6{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-areas:"a c" "b b";gap:14px;align-items:start}',
+      // The result: what Kaby read, its chart (the decision model's JSON behind « Details ») and its pick side by side, then the ranking.
+      '.kar-m6{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);grid-template-areas:"a c" "b b";gap:14px;align-items:start}',
       '.kar-ca{grid-area:a}.kar-cb{grid-area:b}.kar-cc{grid-area:c}',
       '.kar-ca .kar-sigs{flex-direction:row;flex-wrap:wrap}.kar-ca .kar-sig{width:auto;flex:1 1 90px}',
       '.kar-col{padding:14px;border-radius:14px;border:.5px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);min-width:0}',
