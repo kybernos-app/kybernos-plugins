@@ -1664,6 +1664,13 @@ const CSS = `
 .kb4-ncsolo:hover{filter:brightness(.965)}
 .kb4-ncsolo:active{filter:brightness(.93)}
 .kb4-ncsolo:focus-visible{outline:2px solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:2px}
+/* Batch 5 item 8 (owner, 2026-12-08): on a wide screen « New chat » is a row like the others under it (the big filled pill is gone); a phone keeps its own sizes (the Theme's drawer). */
+@media (min-width:701px){
+.kb4-menu .kb4-ncsolo{background:transparent;color:var(--dsw-alias-label-primary);min-height:34px;height:34px;padding:0 .55em;margin:.1em 0 .35em;border-radius:8px;gap:.6em}
+.kb4-menu .kb4-ncsolo:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));filter:none}
+.kb4-menu .kb4-ncsolo .kb4-plus{width:1.45em;height:1.45em;border-radius:.45em;background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.2));color:var(--dsw-alias-label-primary);font-size:1em}
+.kb4-menu .kb4-ncsolo .kb4-nct{font-weight:600;font-size:1em}
+}
 .kb4-chev{margin-left:auto;opacity:.7;font-size:1em}
 /* Bouton partage : la zone principale demarre, le chevron choisit l'equipe.
    Couleurs prises au THEME (aucun rouge en dur) : brand-primary suit le theme

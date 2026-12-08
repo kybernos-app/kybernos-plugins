@@ -1076,6 +1076,23 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
     const x = css({ autoHideBars: true })
     return /_headerLeading"\]\)\{[^}]*translateY\(calc\(-100% \+ 6px\)\)[^}]*app-region:no-drag;-webkit-app-region:no-drag\}/.test(x) && !/_sidebarCol"\]\{[^}]*app-region/.test(x)
   })())
+  // Batch 5 items 8-9 (owner, 2026-12-08): in the Mac desktop app the sidebar's 40 px top row is the window's handle, on the traffic lights' line.
+  check('desktop app (Mac): the logo row is a 40 px drag strip, its buttons stay clickable, the logo clears the traffic lights, nothing of this on the web', (() => {
+    const had = Object.getOwnPropertyDescriptor(globalThis, 'navigator')
+    const web = css({})
+    try {
+      Object.defineProperty(globalThis, 'navigator', { value: { userAgent: 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Kybernos Electron/38.0.0' }, configurable: true })
+      const x = css({})
+      return !/data-kb-electron/.test(web)
+        && /\[data-slot="sidebar"\] \[class\*="_logoRow"\]\{height:40px;min-height:40px;[^}]*-webkit-app-region:drag;app-region:drag\}/.test(x)
+        && /_logoRow"\] :is\(button,a,input,select,\[role="button"\]\)\{-webkit-app-region:no-drag;app-region:no-drag\}/.test(x)
+        // The brand is matched by its own class only: [class*="_brand"] also caught _brandMark and _brandName and squeezed the logo to 0 px.
+        && /_logoRow"\] :is\(\[class\$="_brand"\],\[class\*="_brand "\]\)\{margin-inline-start:64px;/.test(x) && !/\[class\*="_brand"\]/.test(x)
+        && x.split('{').length === x.split('}').length
+    } finally {
+      if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator
+    }
+  })())
   check('bars on hover: the peek state brings the top bar down like a hover, inside the same media query', (() => {
     const x = css({ autoHideBars: true })
     return /html\[data-kbth-peek\] \[class\*="_centerCol"\] header\[class\*="_header"\]:has\(>\[class\*="_headerLeading"\]\)\{transform:none;transition-delay:0s;/.test(x) && x.indexOf('html[data-kbth-peek]') < x.lastIndexOf('}') && x.split('{').length === x.split('}').length && x.startsWith('@media (hover:hover) and (pointer:fine) and (min-width:601px){')
@@ -2746,6 +2763,9 @@ section('the docs name the screen in English (A2-14)')
   check('page width: the padding only applies from 768 px up, and the handles hide below', /@media \(min-width:768px\)/.test(css) && /@media \(max-width:767px\)\{\.kbpw-h\{display:none\}\}/.test(css))
   check('page width: the handle looks like the chat one (col-resize, 2 px bar on hover or drag)', /cursor:col-resize/.test(css) && /width:2px/.test(css) && /\[data-dragging\]::after\{opacity:1\}/.test(css))
   check('page width: mounted as an effect of the theme, not inside the shell tree', /ctx\.effect\(\(\) => pwMount\(\), 'kybernos-theme: page width handles'\)/.test(SOURCE) && /document\.body\.append\(layer\)/.test(SOURCE))
+  check('page width: a page can name the width shown before any drag (data-kb-pw-default, the Agent Team sheet)', (SOURCE.match(/getAttribute\('data-kb-pw-default'\)/g) || []).length >= 2)
+  // Batch 5 item 8 (owner, 2026-12-08): the Complete view's « New session » is a 34 px row on a wide screen, its share button beside it.
+  check('New session: a 34 px transparent row from 701 px up, the label at the start', /@media \(min-width:701px\)\{\[data-slot="sidebar"\] \[class\$="_newSessionRow"\]/.test(css) && /_newSessionRow"\] button\{height:34px;min-height:34px;background:transparent/.test(css) && /_newSessionContent"\]\{justify-content:flex-start\}/.test(css) && css.split('{').length === css.split('}').length)
 }
 console.log('\n' + (fail === 0 ? '✓ ' : '✗ ') + pass + ' passed, ' + fail + ' failed' + (skipped > 0 ? ', ' + skipped + ' part SKIPPED (not covered)' : ''))
 process.exit(fail === 0 ? 0 : 1)

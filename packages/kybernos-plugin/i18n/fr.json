@@ -1182,6 +1182,8 @@
   "kbnc.g.auto": "Automatiser",
   "kbnc.sl.label": "Ce que tu peux créer",
   "kbnc.sl.off": "Non activé",
+  "kbnc.sl.more": "Plus",
+  "kbnc.sl.less": "Moins",
   "kbnc.sh.head": "Pars d’un exemple",
   "kbnc.sh.preview": "Aperçu",
   "kbnc.sh.close": "Fermer",

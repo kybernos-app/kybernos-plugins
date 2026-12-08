@@ -139,14 +139,24 @@
       const chosen = sp.chosen
       const list = chosen === null ? [] : kbNcExamples(sp.cat, chosen, sp.kits)
       const info = chosen === null || sp.cat === null ? undefined : (sp.cat.types || []).filter((t) => t.id === chosen)[0]
+      // Batch 5 (owner, 2026-12-08): one row of the first seven types and « More »; « More » shows them all (and « Less » folds them back). A lit type beyond the row stays shown.
+      const [all, setAll] = React.useState(false)
+      const total = groups.reduce((n, g) => n + g.templates.length, 0)
+      const ROW = 7
+      const folds = total > ROW + 1 && !all
+      const order = [].concat(...groups.map((g) => g.templates.map((t) => t.id)))
+      const extra = (id) => folds && order.indexOf(id) >= ROW && id !== chosen
       return h('div', { className: 'kb8-sh', 'data-kb': 'newchat-shelf' },
-        h('div', { className: 'kb8-sh-types' + (chosen !== null ? ' has-sel' : ''), role: 'group', 'aria-label': kbt('kbnc.sl.label'), 'data-kb': 'newchat-visuals', style: { '--kb-cols': kbNcCols(groups.reduce((n, g) => n + g.templates.length, 0)) } },
+        h('div', { className: 'kb8-sh-types' + (chosen !== null ? ' has-sel' : '') + (folds ? ' is-folded' : ''), role: 'group', 'aria-label': kbt('kbnc.sl.label'), 'data-kb': 'newchat-visuals', style: { '--kb-cols': folds ? ROW + 1 : kbNcCols(total + (total > ROW + 1 ? 1 : 0)) } },
           groups.map((g) => h('div', { key: g.id, className: 'kb8-sl-group', 'data-group': g.id, role: 'group', 'aria-label': kbt('kbnc.g.' + g.id) },
             h('div', { className: 'kb8-sl-cards' }, g.templates.map((t) =>
-              h('button', { type: 'button', key: t.id, className: 'kb8-sl-card' + (sp.match === t.id ? ' is-match' : '') + (chosen === t.id ? ' is-on' : '') + (t.off === true ? ' is-off' : ''), 'aria-pressed': chosen === t.id ? 'true' : 'false', 'data-kb': 'newchat-visual', 'data-id': t.id, onClick: () => sp.onPick(t.id) },
+              extra(t.id) ? null : h('button', { type: 'button', key: t.id, className: 'kb8-sl-card' + (sp.match === t.id ? ' is-match' : '') + (chosen === t.id ? ' is-on' : '') + (t.off === true ? ' is-off' : ''), 'aria-pressed': chosen === t.id ? 'true' : 'false', 'data-kb': 'newchat-visual', 'data-id': t.id, onClick: () => sp.onPick(t.id) },
                 h('span', { className: 'kb8-sl-stage', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: '<svg viewBox="0 0 64 44" aria-hidden="true">' + KB_NC_ART[t.id] + '</svg>' } }),
                 t.off === true ? h('span', { className: 'kb8-sl-tag' }, kbt('kbnc.sl.off')) : null,
-                h('span', { className: 'kb8-sl-label' }, kbt('kbnc.t.' + t.id)))))))),
+                h('span', { className: 'kb8-sl-label' }, kbt('kbnc.t.' + t.id)))))),
+          total > ROW + 1 ? h('button', { type: 'button', className: 'kb8-sl-card kb8-sl-more', 'aria-expanded': all ? 'true' : 'false', 'data-kb': 'newchat-more', onClick: () => setAll(!all) },
+            h('span', { className: 'kb8-sl-stage', 'aria-hidden': 'true' }, h('span', { className: 'kb8-sl-moreg' }, all ? '−' : '+' + (total - ROW))),
+            h('span', { className: 'kb8-sl-label' }, kbt(all ? 'kbnc.sl.less' : 'kbnc.sl.more'))) : null),
         list.length === 0 ? null : h('section', { className: 'kb8-sh-sec', 'data-kb': 'newchat-examples', 'aria-label': kbt('kbnc.sh.head') },
           h('div', { className: 'kb8-sh-h' }, h('h2', null, kbt('kbnc.sh.head')), info !== undefined && typeof info.blurb === 'string' && info.blurb !== '' ? h('span', null, info.blurb) : null),
           h('div', { className: 'kb8-sh-grid' }, list.map((e, i) => e.kind === 'prompt'
@@ -544,6 +554,9 @@ html body [class*="scrollBody"]:has(.kb8-ncs){justify-content:flex-end !importan
    height follow the card's width. Under 80 px per cell the grid drops to fewer columns by itself (auto-fit); the quiet cards never get narrower than their label (70 px). */
 .kb8-sh-types{--kb-cell:clamp(80px,calc((100cqw - 32px) / var(--kb-cols,8)),112px);--kb-w:calc(var(--kb-cell) - 10px);display:grid;grid-template-columns:repeat(auto-fit,var(--kb-cell));gap:12px 0;justify-content:center;align-items:center;width:100%;max-width:calc(var(--kb-cols,8) * var(--kb-cell));margin:0 auto}
 .kb8-sh-types .kb8-sl-group,.kb8-sh-types .kb8-sl-cards{display:contents}
+/* Batch 5: smaller tiles on a wide screen (one row of seven and « More »), the « More » tile itself quieter. */
+@container kbnc (min-width:481px){.kb8-sh-types{--kb-cell:clamp(76px,calc((100cqw - 32px) / var(--kb-cols,8)),96px)}}
+.kb8-sl-more .kb8-sl-moreg{display:grid;place-items:center;width:100%;height:100%;font-size:18px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .kb8-sh-types .kb8-sl-card{justify-self:center;width:var(--kb-w);height:calc(var(--kb-w) * 1.17);font-size:12px}
 .kb8-sh-types .kb8-sl-stage{height:calc(var(--kb-w) * .72)}
 .kb8-sh-types .kb8-sl-stage svg{width:calc(var(--kb-w) * .77);height:calc(var(--kb-w) * .53)}

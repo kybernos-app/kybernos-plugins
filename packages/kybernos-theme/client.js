@@ -1141,6 +1141,14 @@ window.__ModuleLoader__.load({
         '.kbpw-h[data-side="left"]::after{right:4px}.kbpw-h[data-side="right"]::after{left:4px}',
         '.kbpw-h[data-dragging]::after{opacity:1}@media (hover:hover){.kbpw-h:hover::after{opacity:1}}',
         '@media (max-width:' + (PW_PHONE - 1) + 'px){.kbpw-h{display:none}}',
+        // Batch 5 item 8 (owner, 2026-12-08): not a page-width rule, but this sheet is the one the theme always mounts. On a wide screen the
+        // Complete view's « New session » pill becomes a 34 px row like the ones under it; its share button stays beside it. The Simple view's
+        // own button gets the same in the core plugin (kb4-ncsolo).
+        '@media (min-width:701px){[data-slot="sidebar"] [class$="_newSessionRow"]{min-height:0;align-items:center}' +
+        '[data-slot="sidebar"] [class$="_newSessionRow"] button{height:34px;min-height:34px;background:transparent;border-color:transparent;box-shadow:none}' +
+        '[data-slot="sidebar"] [class$="_newSessionRow"] button[class$="_newSession"]{padding:0 .55em;border-radius:8px}' +
+        '[data-slot="sidebar"] [class$="_newSessionRow"] [class$="_newSessionContent"]{justify-content:flex-start}' +
+        '[data-slot="sidebar"] [class$="_newSessionRow"] button:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}}',
       ].join('')
       /** Mounts the handles; returns the disposer. */
       const pwMount = () => {
@@ -1860,7 +1868,16 @@ window.__ModuleLoader__.load({
         }
         if (typeof navigator !== 'undefined' && /Electron\//i.test(String(navigator.userAgent || '')) && /Mac/i.test(String(navigator.userAgent || ''))) {
           css.push(
-            'html[data-kb-electron="darwin"] [data-slot="sidebar"]{padding-top:34px}',
+            // Batch 5 items 8-9 (owner, 2026-12-08): the sidebar's top row is the window's handle, 40 px, the traffic lights on its line (the desktop app puts them at
+            // x 14, y 14), the logo 72 px in to clear them, the search and panel buttons at its end and still clickable. The logo itself is part of the handle (the « New session » row just under it does what a
+            // click on it did), else the strip left to grab would be a few pixels wide. Before, a 34 px band pushed the row down and
+            // nothing in the sidebar dragged the window. The web keeps the logo at the left (no data-kb-electron there).
+            'html[data-kb-electron="darwin"] [data-slot="sidebar"]{padding-top:0}',
+            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"]{height:40px;min-height:40px;margin-top:-6px;padding-top:0;padding-bottom:0;align-items:center;-webkit-app-region:drag;app-region:drag}',
+            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"] :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}',
+            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_logoRow"] :is([class$="_brand"],[class*="_brand "]){margin-inline-start:64px;flex:0 1 auto;width:auto;justify-content:flex-start;overflow:hidden;-webkit-app-region:drag;app-region:drag}',
+            // The collapsed rail is narrower than the traffic lights: its first row starts under them.
+            'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_collapsed"] [class*="_logoRow"],html[data-kb-electron="darwin"] [class*="_sidebarCol"]:has([class*="_collapsed"]) [class*="_logoRow"]{margin-top:30px}',
             'html[data-kb-electron="darwin"] header[class*="_header"]{-webkit-app-region:drag}',
             'html[data-kb-electron="darwin"] header[class*="_header"] :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag}'
           )
