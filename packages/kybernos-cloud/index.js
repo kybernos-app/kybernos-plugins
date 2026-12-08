@@ -63,6 +63,7 @@ import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, c
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
+import { approvalDoorGate, fromAnotherSite } from './approval-guard.mjs'
 import { createEmailSignIn } from './signin-email.mjs'
 import { createSubscription } from './subscription.mjs'
 import { createPayments } from './pay.mjs'
@@ -6142,7 +6143,15 @@ const toolGate = (ctx) => {
 const publishPendingAsks = () => {
   try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
 }
-const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx); publishPendingAsks() }
+// Kaby's work never reaches the answer of an approval (the routes, the device token, the session secret): only the person's tap on the card does
+// (approval-guard.mjs, recette UC-08). It is asked first, on every computer and in every chat, before the turn gate.
+const mountTurnGate = (ctx) => {
+  const approvals = approvalDoorGate()
+  const gate = toolGate(ctx)
+  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => gate(exec, next)))
+  mountUntrusted(ctx)
+  publishPendingAsks()
+}
 const turnStart = async (req, body) => {
   if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }
   const prompt = body !== null && typeof body === 'object' && typeof body.prompt === 'string' ? body.prompt.trim() : ''
@@ -6713,9 +6722,10 @@ const ROUTES = [
   { path: '/kybernos-cloud/computers/tasks', method: 'GET', guarded: true, run: (req) => computersPublish.states(queryOf(req)) },
   { path: '/kybernos-cloud/computers/runs', method: 'GET', guarded: true, run: (req) => computersPublish.runs(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals', method: 'GET', guarded: true, run: (req) => computersPublish.approvals(queryOf(req)) },
-  { path: '/kybernos-cloud/outbound-approvals', method: 'GET', guarded: true, run: () => outboundAsk.list() },
+  // The list hands the card a one-time value per request that « Allow » must carry back (approval-guard.mjs, recette UC-08), so the read is guarded like the write.
+  { path: '/kybernos-cloud/outbound-approvals', method: 'GET', guarded: true, strict: true, session: true, run: () => outboundAsk.list() },
   // Allowing sends an e-mail or places a call in the person's name: same origin strictly AND DSH's signed browser session, and never from the phone link's replay.
-  { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => outboundAsk.decide(body) },
+  { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_card' } : outboundAsk.decide(body)) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
   // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },

@@ -369,6 +369,11 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     assert.equal(meetRes.ok, true)
     const badDigits = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+33170000000', message: 'Join.', digits: '12a' })
     assert.equal(badDigits.ok, false)
+    // An id of « .. » would climb out of the workspace's routes with the same token (recette UC-08): refused before any request.
+    for (const climb of [{ workspace_id: '..', asset_id: '..' }, { asset_id: '..' }, { asset_id: '.' }]) {
+      const climbed = await registered.get('kaby_assets_call').execute({ ...climb, to: '+33170000000', message: 'x' })
+      assert.equal(climbed.error, 'invalid_arguments', JSON.stringify(climb))
+    }
 
     // A call without its purpose is refused before any request: the voice agent would not know why it calls.
     const noPurpose = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+13125550148' })
