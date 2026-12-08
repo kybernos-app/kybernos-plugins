@@ -9,6 +9,7 @@
 // This file only carries the request, bounds the wait and puts each refusal in words the model can pass on. Pure: the network, the clock and the token are handed in.
 
 import { leftLine } from './mission-files.mjs'
+import { taskTitle } from './cloud-tasks.mjs'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const KYBER_ID = /^[A-Za-z0-9_-]{4,64}$/
@@ -37,6 +38,7 @@ const REFUSALS = {
   personal_workspace: 'Hosted turns are not offered in a personal workspace.',
   rate_limited: 'Too many tasks were sent in a minute: wait a moment.',
   hosted_busy: 'Too many tasks are already waiting on the cloud: wait for one to finish.',
+  computer_busy: 'This cloud computer already runs as many tasks at once as it may (three): wait for one to finish; the « Cloud tasks » card above the message box shows them.',
   queue_full: 'The queue of this workspace is full: wait for some tasks to finish.',
 }
 
@@ -82,6 +84,16 @@ export function createComputerTurn(deps) {
     return identity.value
   }
 
+  /**
+   * A thread of its own for one task (step 3, 2026-12-08), so that several run at once: the server keeps one turn per thread. Its title is the mission's first words, marked as a cloud
+   * task. Null when the server would not make one: the task then goes into the Kaby conversation, as before.
+   */
+  const taskThread = async (token, th, mission) => {
+    const res = await deps.apiCall('/v1/threads', { method: 'POST', token, timeoutMs: 15000, body: { kyber_id: th.kyber, title: '☁ ' + taskTitle(mission) } })
+    const id = res !== null && res !== undefined && res.status === 201 && res.body !== null && typeof res.body === 'object' ? res.body.id : null
+    return typeof id === 'string' && UUID.test(id) ? { kyber: th.kyber, thread: id, own: true } : null
+  }
+
   /** Reads what the thread holds after the person's message: the first answer, or null while there is none. */
   const answerAfter = async (token, th, position) => {
     const res = await deps.apiCall('/v1/threads/' + encodeURIComponent(th.thread) + '/messages?after=' + String(position) + '&limit=5', { method: 'GET', token, timeoutMs: 15000 })
@@ -112,8 +124,9 @@ export function createComputerTurn(deps) {
         }
         const picked = typeof deps.model === 'function' ? deps.model() : null
         const model = typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
-        const th = await thread(token)
-        if (th === null) return { ok: false, error: 'assistant_indisponible', hint: 'This server has no assistant conversation to run the task in (an older server, or none made yet).' }
+        const kaby = await thread(token)
+        if (kaby === null) return { ok: false, error: 'assistant_indisponible', hint: 'This server has no assistant conversation to run the task in (an older server, or none made yet).' }
+        const th = (await taskThread(token, kaby, mission)) || kaby
         // The package (step 2): what the chat already settled, and the files named, read from the chat's own folder. A secret, a file outside the folder or past the limits stays.
         const context = input !== null && input !== undefined && typeof input.context === 'string' ? input.context.trim().slice(0, CONTEXT_MAX) : ''
         const named = input !== null && input !== undefined && Array.isArray(input.files) ? input.files.filter((p) => typeof p === 'string' && p.trim() !== '').slice(0, NAMED_FILES_MAX) : []
@@ -147,6 +160,9 @@ export function createComputerTurn(deps) {
         }
         sentIds = []
         const jobId = sent.body !== null && typeof sent.body === 'object' && sent.body.job !== null && typeof sent.body.job === 'object' && typeof sent.body.job.id === 'string' ? sent.body.job.id : null
+        const workspace = jobId !== null && typeof sent.body.job.workspace_id === 'string' ? sent.body.job.workspace_id : null
+        const tasks = deps.tasks
+        if (tasks !== undefined && tasks !== null && jobId !== null && workspace !== null) tasks.add({ id: jobId, workspace, thread: th.thread, title: mission, startedAt: deps.now() })
         const gone = named.length === 0 ? [] : named.filter((p) => !left.some((l) => l.path === p.slice(0, 300)))
         if (tf !== undefined && tf !== null && jobId !== null) {
           if (root === null) { const r = await tf.pick([], exec); root = r.root }
@@ -160,6 +176,7 @@ export function createComputerTurn(deps) {
           const answer = await answerAfter(token, th, position)
           if (answer !== null) {
             const back = tf !== undefined && tf !== null && jobId !== null ? await tf.finish(token, jobId) : { saved: [], failed: 0 }
+            if (tasks !== undefined && tasks !== null && jobId !== null) tasks.filesBack(jobId, back.saved)
             return withFiles({ ok: true, answer: answer.slice(0, ANSWER_MAX) }, gone, left, back.saved, back.failed)
           }
           if (deps.now() >= deadline) break
@@ -167,7 +184,10 @@ export function createComputerTurn(deps) {
         const waiting = typeof deps.asksWaiting === 'function' ? await deps.asksWaiting().catch(() => 0) : 0
         const asking = waiting > 0 ? ' It is waiting for the person\'s OK on an action that leaves the computer: they answer it in Kybernos, in the card above the message box. Tell them so.' : ''
         const later = tf !== undefined && tf !== null && jobId !== null ? ' Files it makes will be put in the chat\'s folder, under cloud/, when it is done.' : ''
-        return withFiles({ ok: false, error: 'toujours_en_cours', pending: true, hint: 'The cloud computer is still working on it: its answer will arrive in the person\'s Kaby conversation when it is done. Say so, and do not send the task again.' + asking + later }, gone, left, [])
+        const where = th.own === true
+          ? 'its progress and its answer show in the « Cloud tasks » card above the message box, where the person can also stop it, and they are told when it ends.'
+          : 'its answer will arrive in the person\'s Kaby conversation when it is done.'
+        return withFiles({ ok: false, error: 'toujours_en_cours', pending: true, hint: 'The cloud computer is still working on it: ' + where + ' Say so, and do not send the task again. Another task may be sent meanwhile: up to three run at once.' + asking + later }, gone, left, [])
       } catch (e) {
         if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
         return { ok: false, error: 'erreur_interne', hint: 'The task could not be sent.' }
@@ -178,7 +198,9 @@ export function createComputerTurn(deps) {
       try {
         const token = deps.token()
         if (token === null || deps.transfer === undefined || deps.transfer === null || deps.transfer.waiting() === 0) return []
-        return await deps.transfer.collect(token)
+        const got = await deps.transfer.collect(token)
+        if (deps.tasks !== undefined && deps.tasks !== null) for (const g of got) deps.tasks.filesBack(g.jobId, g.saved)
+        return got
       } catch (e) { return [] }
     },
   }
@@ -252,7 +274,7 @@ export const renderTargetPrompt = (target) => {
     'The user chose their Kybernos cloud computer in the composer. Hand the work to it with the cloud_computer_task tool',
     '(one complete, self-contained mission: the goal, the context it needs, what to return) instead of doing it on this machine,',
     'unless the user says otherwise or the work only touches files on this machine. Report its answer faithfully.',
-    'If the tool says the computer is still working, tell the user the answer will arrive in their Kaby conversation and do not send the task again.',
+    'If the tool says the computer is still working, tell the user where its answer will show (the tool says it) and do not send that task again; another task may be sent meanwhile.',
     'If it says a budget is used up, say so and stop: do not retry or work around it.',
   ].join('\n')
 }

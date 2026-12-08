@@ -49,7 +49,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   })
   const out = await w.turn.run({ mission: '  Count the files.  ' })
   assert.deepEqual(out, { ok: true, answer: 'Done: 3 files.' })
-  const sent = w.calls.find((c) => c.method === 'POST')
+  const sent = w.calls.find((c) => c.method === 'POST' && c.path.includes('/dispatch'))
   assert.equal(sent.path, '/v1/kybers/' + KYBER + '/threads/dispatch')
   assert.deepEqual(sent.body, { thread_id: THREAD, message: 'Count the files.', client_turn_id: 'dshct_test1', computer_id: COMPUTER, origin: 'desktop' })
   assert.equal(sent.token, 'tok-secret')
@@ -64,11 +64,11 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   const routes = { 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED, 'GET /v1/threads/': { status: 200, body: { messages: [{ role: 'assistant', content: 'ok' }] } } }
   const withModel = world(routes, { model: 'deepseek-v4.1-flash' })
   await withModel.turn.run({ mission: 'go' })
-  assert.equal(withModel.calls.find((c) => c.method === 'POST').body.model, 'deepseek-v4.1-flash')
+  assert.equal(withModel.calls.find((c) => c.method === 'POST' && c.path.includes('/dispatch')).body.model, 'deepseek-v4.1-flash')
   for (const bad of ['', 'a b', '<x>', 5, null]) {
     const w = world(routes, { model: bad })
     await w.turn.run({ mission: 'go' })
-    assert.equal('model' in w.calls.find((c) => c.method === 'POST').body, false, 'no model sent for ' + JSON.stringify(bad))
+    assert.equal('model' in w.calls.find((c) => c.method === 'POST' && c.path.includes('/dispatch')).body, false, 'no model sent for ' + JSON.stringify(bad))
   }
   const none = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': { status: 400, body: { error: 'model_required' } } }, { model: null })
   assert.ok(/no model/.test((await none.turn.run({ mission: 'go' })).hint))
@@ -95,7 +95,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   assert.equal(out.error, 'toujours_en_cours')
   assert.equal(out.pending, true)
   assert.ok(/Kaby conversation/.test(out.hint) && /do not send the task again/.test(out.hint))
-  assert.equal(w.calls.filter((c) => c.method === 'POST').length, 1, 'one dispatch only')
+  assert.equal(w.calls.filter((c) => c.method === 'POST' && c.path.includes('/dispatch')).length, 1, 'one dispatch only')
   assert.ok(w.clock() - 1_000_000 >= MAX_WAIT_MS && w.clock() - 1_000_000 <= MAX_WAIT_MS + POLL_MS, 'it gives up at the bound')
   ok('the wait is bounded and a task still running is said so, never sent twice')
 }
@@ -186,7 +186,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   assert.equal(targetOf({ computer_id: COMPUTER, name: 5 }).name, '')
   assert.equal(renderTargetPrompt(null), '', 'no choice: no section, nothing changes in a chat')
   const text = renderTargetPrompt({ computer_id: COMPUTER, name: 'Home' })
-  assert.ok(text.includes('“Home”') && text.includes('cloud_computer_task') && text.includes('do not send the task again') && text.includes('a budget is used up'))
+  assert.ok(text.includes('“Home”') && text.includes('cloud_computer_task') && text.includes('do not send that task again') && text.includes('a budget is used up'))
   assert.ok(renderTargetPrompt({ computer_id: COMPUTER, name: '' }).includes('their cloud computer'))
   ok('the chosen computer is read safely from disk and told to the agent; no choice, no section')
 }
@@ -287,6 +287,37 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   const quiet = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED, 'GET /v1/threads/': { status: 200, body: { messages: [] } } }, { asks: 0 })
   assert.ok(!(await quiet.turn.run({ mission: 'x' })).hint.includes('card above'), 'nothing waits: the hint stays as it was')
   ok('a mission that waits for the person\'s OK says where they answer it')
+}
+
+{
+  // Step 3: each task gets a thread of its own (several at once), is added to the card's list, and a computer that runs as many as it may is said in words.
+  const OWN = '9a9b9c9d-2222-4333-8444-555566667777'
+  const WS = '01a2522d-7a4b-74bc-8189-8f676be01143'
+  const added = []
+  const files = []
+  const routes = {
+    'GET /v1/me/kyby': IDENTITY,
+    'POST /v1/threads': { status: 201, body: { id: OWN, title: 'x' } },
+    'POST /v1/kybers/': { status: 202, body: { job: { id: 'b7c0e3f2-1111-4222-8333-444455556666', workspace_id: WS }, thread_id: OWN, message: { position: 1 } } },
+    'GET /v1/threads/': { status: 200, body: { messages: [] } },
+  }
+  const w = world(routes)
+  const turn = createComputerTurn({ ...(() => { const d = {}; return d })(), apiCall: async (path, o) => { w.calls.push({ path, method: o.method, body: o.body }); for (const [k, a] of Object.entries(routes)) { const [m, pre] = k.split(' '); if (o.method === m && path.startsWith(pre)) return a } return { status: 404, body: {} } }, token: () => 'tok', target: () => COMPUTER, sleep: async () => {}, now: (() => { let t = 0; return () => (t += 5000) })(), turnId: () => 'dshct_step3', tasks: { add: (t) => added.push(t), filesBack: (id, f) => files.push([id, f]) } })
+  const out = await turn.run({ mission: 'Make the monthly report\nwith the sales of November and December, then send it back to me as a PDF please' })
+  const made = w.calls.find((c) => c.path === '/v1/threads')
+  assert.equal(made.body.kyber_id, KYBER)
+  assert.ok(made.body.title.startsWith('☁ Make the monthly report with the sales'), 'the title is the mission\'s first words on one line')
+  assert.ok(made.body.title.length <= 62)
+  assert.equal(w.calls.find((c) => c.path.includes('/dispatch')).body.thread_id, OWN, 'the task goes into its own thread, not the Kaby conversation')
+  assert.equal(added.length, 1)
+  assert.deepEqual({ id: added[0].id, workspace: added[0].workspace, thread: added[0].thread }, { id: 'b7c0e3f2-1111-4222-8333-444455556666', workspace: WS, thread: OWN })
+  assert.equal(out.error, 'toujours_en_cours')
+  assert.ok(/Cloud tasks/.test(out.hint) && /up to three/.test(out.hint), 'the person is told where to follow it, and that another may go')
+  const busy = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/threads': { status: 201, body: { id: OWN } }, 'POST /v1/kybers/': { status: 429, body: { error: 'computer_busy' } } })
+  const b = await busy.turn.run({ mission: 'one more' })
+  assert.equal(b.error, 'computer_busy')
+  assert.ok(/three/.test(b.hint) && /Cloud tasks/.test(b.hint))
+  ok('each task has a thread of its own, is added to the card, and a computer that runs three at once is said in words')
 }
 
 console.log('\ncomputer-turn: ' + passed + ' groups of checks OK')

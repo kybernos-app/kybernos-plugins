@@ -10,7 +10,7 @@ process.env.DSH_HOME = home
 process.env.KYBERNOS_API = 'https://api.example.test'
 process.env.KYBERNOS_COMPUTER_TOKEN = 'kyd_test_token'
 process.env.KYBERNOS_RUNNER_LEASE_SECONDS = '3000'
-const { buildPrompt, channelOf, claimOnce, filesLine, gatherNamed, journalLink, receiveMission, runOne, sendBack, stepData } = await import('./runner.mjs')
+const { buildPrompt, channelOf, claimOnce, filesLine, runLoop, gatherNamed, journalLink, receiveMission, runOne, sendBack, stepData } = await import('./runner.mjs')
 const { sha256 } = await import('./mission-files.mjs')
 const { identityBlock } = await import('./kyby-identity.mjs')
 
@@ -670,4 +670,35 @@ test('a file the answer names by its full path, made during the turn under the h
   assert.equal(readFileSync(join(m.outDir, 'rapport-lent.txt'), 'utf8'), 'fini')
   assert.deepEqual(await gatherNamed(answer, m, Date.now() + 60_000, { home }), [], 'a file older than the turn is not taken')
   assert.deepEqual(await gatherNamed(answer, null, since, { home }), [])
+})
+
+test('the claim loop runs up to three turns side by side, asks only for the free places, and one that fails stops no other (step 3)', async () => {
+  const asked = []
+  const queue = [1, 2, 3, 4, 5].map((n) => ({ id: 'job-' + n }))
+  const started = []
+  const ended = []
+  const gates = new Map()
+  let rounds = 0
+  const claim = async (limit) => {
+    asked.push(limit)
+    const jobs = queue.splice(0, limit)
+    return { status: 200, json: { jobs } }
+  }
+  const run = (job) => {
+    started.push(job.id)
+    return new Promise((resolve, reject) => gates.set(job.id, () => { ended.push(job.id); job.id === 'job-2' ? reject(new Error('boom')) : resolve() }))
+  }
+  const loop = runLoop({ claim, run, sleep: async () => { rounds += 1; await new Promise((r) => setTimeout(r, 1)) }, parallel: 3, idleMs: 1, stop: () => ended.length === 5 || rounds > 200 })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(started, ['job-1', 'job-2', 'job-3'], 'three at once, never a fourth while they run')
+  assert.equal(asked[0], 3)
+  gates.get('job-2')()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(started, ['job-1', 'job-2', 'job-3', 'job-4'], 'a failed turn frees its place for the next')
+  assert.equal(asked[asked.length - 1], 1, 'only the free place is asked for')
+  gates.get('job-1')()
+  await new Promise((r) => setTimeout(r, 20))
+  for (const id of ['job-3', 'job-4', 'job-5']) gates.get(id)()
+  await loop
+  assert.deepEqual(ended.sort(), ['job-1', 'job-2', 'job-3', 'job-4', 'job-5'])
 })
