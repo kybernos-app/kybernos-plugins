@@ -566,7 +566,9 @@ export const fichierNuage = (home) => {
 }
 
 /** The pool AI Routing chooses among: the models the page allows (the scope), with their field scores and prices. Kept 60 s. */
-/** The keys the engine can reach (`resolveModelInfo` answers), remembered a minute; with no engine to ask, all of them. */
+/** The keys the engine can reach (`resolveModelInfo` answers), remembered a minute; with no engine to ask, all of them. A « no » is
+ *  remembered 5 s only: just after a start the engine has not loaded its providers yet, and a minute of « no » left the pool empty
+ *  (« No scored model » for about a minute after a restart, 2026-12-08). */
 const filtreJoignable = (llm, horloge) => {
   const vu = new Map()
   return async (cles) => {
@@ -577,7 +579,7 @@ const filtreJoignable = (llm, horloge) => {
     for (const c of cles) {
       const m = vu.get(c)
       let ok
-      if (m !== undefined && horloge() - m.at < 60000) ok = m.ok
+      if (m !== undefined && horloge() - m.at < (m.ok ? 60000 : 5000)) ok = m.ok
       else {
         const coupe = c.indexOf('/')
         try { await l.resolveModelInfo(c.slice(0, coupe), c.slice(coupe + 1)); ok = true } catch (e) { ok = false }

@@ -344,6 +344,14 @@ console.log('a typed list of the old Auto mode')
   const pool3 = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier, llm })
   check('nothing of the list reachable: Auto works among the connected models', (await pool3.lire()).length === connus.length)
   check('and the page is told the list no longer answers', pool3.portee().reachable === 0)
+  let pret = false
+  let maintenant = 1000
+  const llmLent = () => ({ resolveModelInfo: async () => { if (!pret) throw new Error('no adapter registered yet'); return {} } })
+  writeFileSync(reglagesFichier, JSON.stringify({}))
+  const pool4 = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier, llm: llmLent, horloge: () => maintenant })
+  const avant = (await pool4.lire()).length
+  pret = true; maintenant += 6000
+  check('just after a start (engine not ready) the pool fills again within seconds, not a minute', avant === 0 && (await pool4.lire()).length === connus.length)
   rmSync(home, { recursive: true, force: true })
 }
 
