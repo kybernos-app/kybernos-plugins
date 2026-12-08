@@ -681,7 +681,9 @@ window.__ModuleLoader__.load({
       // The models Ollama has: a local decider is one of them (the first one when the one set is not installed).
       const locaux = Array.isArray(info.ollama) ? info.ollama : []
       const localEff = locaux.length > 0 && locaux.indexOf(reg.localModel) < 0 ? locaux[0] : reg.localModel
-      const valeurDec = reg.decider === 'rules' ? 'rules' : (reg.decider === 'local' ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decisions[0] ? decisions[0].cle : (decideurs[0] ? decideurs[0].cle : ''))))
+      // « Local only »: nothing leaves this computer, so the request is read here too, whatever decision model is set.
+      const localForce = reg.mode === 'local' && reg.decider !== 'rules'
+      const valeurDec = reg.decider === 'rules' ? 'rules' : (reg.decider === 'local' || localForce ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decisions[0] ? decisions[0].cle : (decideurs[0] ? decideurs[0].cle : ''))))
       const choisirDec = (v) => {
         if (v === 'rules') ecrire({ routingDecider: 'rules' })
         else if (v.indexOf('local:') === 0) ecrire({ routingDecider: 'local', routingLocalModel: v.slice(6) })
@@ -691,6 +693,8 @@ window.__ModuleLoader__.load({
       const decDecision = decisions.find((x) => 'cloud:' + x.cle === valeurDec)
       const decLigne = reg.decider === 'rules'
         ? kt('Mots en français et en anglais · instantané · sans modèle. C’est aussi le repli quand le modèle de décision ne répond pas.', 'Words in French and English · instant · no model. Also the fallback when the decision model does not answer.')
+        : localForce && reg.decider !== 'local'
+          ? kt('Mode « Local seulement » : la demande est lue sur cet ordinateur (Ollama), rien ne sort. Repasse en « Meilleure réponse » pour un modèle de Kybernos Cloud.', '“Local only” mode: the request is read on this computer (Ollama), nothing leaves. Switch back to “Best answer” for a Kybernos Cloud model.')
         : reg.decider === 'local'
           ? kt('Sur cet ordinateur (Ollama) · gratuit · rien ne sort de la machine pour trier.', 'On this computer (Ollama) · free · nothing leaves the machine to be sorted.')
           : decDecision !== undefined
@@ -741,7 +745,7 @@ window.__ModuleLoader__.load({
             }, null, 2))) : null,
           h('div', { className: 'kar-h kar-h2' }, h('span', null, '2'), kt('Scores ', '') + champTxt(d.field) + kt(' × prix', ' scores × price')),
           d.list.length > 0 ? h(Carte, { d }) : h('p', { className: 'kar-note' }, raisonTxt(d))),
-        h('div', { className: 'kar-col kar-cb' },
+        d.list.length === 0 ? null : h('div', { className: 'kar-col kar-cb' },
           d.list.length > 0 ? h('div', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
           h('div', { className: 'kar-rks', 'data-kb': 'routing-ranking' }, d.list.slice(0, 14).map((x) => {
             const ci = d.chain.indexOf(x.cle)
@@ -785,7 +789,7 @@ window.__ModuleLoader__.load({
               interrupteur(reg.auto === true, 'routingAuto', 'Auto Mode')),
             ligne(kt('Modèle de décision', 'Decision model'), decLigne,
               h('label', { className: 'kar-sel' },
-                h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, onChange: (e) => choisirDec(e.target.value) },
+                h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, disabled: localForce && reg.decider !== 'local', onChange: (e) => choisirDec(e.target.value) },
                   decisions.length > 0 ? h('optgroup', { label: kt('Kybernos Cloud · modèles de décision', 'Kybernos Cloud · decision models') },
                     decisions.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))) : null,
                   h('optgroup', { label: decisions.length > 0 ? kt('Kybernos Cloud · modèles de langage', 'Kybernos Cloud · language models') : kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
