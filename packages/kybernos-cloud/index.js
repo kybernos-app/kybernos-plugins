@@ -1193,6 +1193,7 @@ const catalogChanged = async (state, known) => {
   return key(known.ids) !== key(cat.models.map((e) => e.id)) || (known.embed === undefined || known.embed === null ? null : known.embed) !== (cat.embed === undefined || cat.embed === null ? null : cat.embed)
     || creationKey(known.creation).join('\n') !== creationKey(cat.creation).join('\n')
     || key(Array.isArray(known.vision) ? known.vision : []) !== key(visionIds(cat.models))
+    || key(Array.isArray(known.reasoning) ? known.reasoning : []) !== key(reasoningKey(cat.models))
 }
 
 /** The server's own error envelope (`{ error: 'unauthorized', message, request_id }`), as opposed to JSON some intermediary wrote. */
@@ -1423,9 +1424,24 @@ const modelEntry = (id, info) => {
     // The server lists what a model can do (`capabilities`: chat, vision, tools…). The engine takes a model for text-only unless its entry says `input` and refuses any image sent
     // to it (session/attachment-invalid), so a model the server declares as seeing pictures says so here; every other model is left as it was (L1-58).
     if (Array.isArray(info.capabilities) && info.capabilities.includes('vision')) entry.input = ['text', 'image']
+    // A model the server lists as `reasoning` gets its thinking levels, so that the engine can choose one per turn (AI Routing turns thinking off for a plain reply).
+    // Without them the engine knows no level for a route model and always sends none: the model thinks at its own default, even for « bonjour ».
+    if (Array.isArray(info.capabilities) && info.capabilities.includes('reasoning')) entry.reasoningEfforts = reasoningEffortsOf(id)
   }
   return entry
 }
+
+/** The thinking levels of a reasoning model, as `reasoning_effort` values the server passes on (Vercel's gateway takes them; the server translates them for Claude).
+ *  `none` turns thinking off on most models. Two families read it otherwise: Gemini 3 and later map every level but `low` to `high` (so they get no `off`,
+ *  and a plain reply goes out at `low`), and the first GPT-5 models know `minimal` but not `none`. */
+export const reasoningEffortsOf = (id) => {
+  const name = String(id).toLowerCase().replace(/^.*\//, '')
+  if (/^gemini-/.test(name)) return { low: 'low', high: 'high' }
+  const off = /^gpt-5(?:-(?:mini|nano|codex|fast|mini-fast|nano-fast))?$/.test(name) ? 'minimal' : 'none'
+  return { off, low: 'low', medium: 'medium', high: 'high' }
+}
+/** Sorted `id|levels` lines of the entries that think: an import from before the levels were declared is rewritten once. */
+const reasoningKey = (entries) => entries.filter((e) => e.reasoningEfforts !== undefined && e.reasoningEfforts !== false).map((e) => e.id + '|' + Object.keys(e.reasoningEfforts).join(',')).sort()
 /** The sorted ids of the entries that read pictures: part of what tells a new catalogue from the one already imported (a model that learns to see must rewrite the route). */
 const visionIds = (entries) => entries.filter((e) => Array.isArray(e.input) && e.input.includes('image')).map((e) => e.id).sort()
 
@@ -1564,7 +1580,7 @@ const providerValue = (state, entries) => {
 }
 
 /** Already imported identically? (comparison of sorted ids + plan + base) */
-const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices) => JSON.stringify([
+const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices, reasoning) => JSON.stringify([
   baseUrl(state),
   plan,
   entries.map((e) => e.id).slice().sort(),
@@ -1573,6 +1589,7 @@ const catalogFingerprint = (state, entries, plan, embed, space, creation, vision
   creationKey(creation),
   Array.isArray(vision) ? vision : [],
   priceKey(prices),
+  Array.isArray(reasoning) ? reasoning.slice().sort() : [],
 ])
 
 /** Import (or refresh): catalogue → settings → credential → state.
@@ -1600,7 +1617,7 @@ const importCatalog = async (cause, options = {}) => {
     && known.settings === true && known.credential === true
     && known.plan === plan && known.base_url === baseUrl(state)
     && Array.isArray(known.ids) === true
-    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices)
+    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices, known.reasoning) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices, reasoningKey(cat.models))
     && routeHolds(liveRouteIds(), known.ids)) {
     if (appliedServerId() === null) markApplied()   // an install from before servers existed: this route is the active server's
     return { ok: true, connected: true, current: true, summary: publicModels(known) }
@@ -1620,6 +1637,8 @@ const importCatalog = async (cause, options = {}) => {
     prices: cat.prices,
     // The models that read pictures (`input: [text, image]` in the route): an import from before this field has none, and is rewritten once if the server lists some.
     vision: visionIds(cat.models),
+    // The models that think, with their levels (see `reasoningEffortsOf`).
+    reasoning: reasoningKey(cat.models),
     // The space this route names on every call (and whose catalogue it lists): a later refresh compares it with the active one.
     workspace: espaceActif(state),
     provider: PROVIDER_ID,

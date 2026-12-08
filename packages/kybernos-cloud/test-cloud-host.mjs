@@ -1487,6 +1487,39 @@ try {
   ok('vision: a model that lists « vision » is written input [text, image] (the engine refuses images otherwise); the others are untouched; an older import is rewritten once at the next profile read')
   }
 
+  {
+  // 6d-ter. A model the server lists as `reasoning` gets its thinking levels (`reasoningEfforts`, as `reasoning_effort` values), so that the engine can pick one per turn: without
+  //         them it knows no level for a route model, and AI Routing could not turn thinking off for « bonjour ». Gemini gets no `off` (its gateway maps `none` to `high`).
+  const before = catalog
+  catalog = { object: 'list', data: [
+    { id: 'qwen3.7-flash', object: 'model', owned_by: 'kybernos', kind: 'chat', display_name: 'Qwen', capabilities: ['chat', 'tools', 'reasoning'] },
+    { id: 'gemini-3.8-flash', object: 'model', owned_by: 'kybernos', kind: 'chat', display_name: 'Gemini', capabilities: ['chat', 'reasoning'] },
+    { id: 'gpt-5-mini', object: 'model', owned_by: 'kybernos', kind: 'chat', display_name: 'GPT-5 mini', capabilities: ['chat', 'reasoning'] },
+    { id: 'gpt-4.1', object: 'model', owned_by: 'kybernos', kind: 'chat', display_name: 'GPT-4.1', capabilities: ['chat', 'tools'] },
+  ] }
+  const synced = await hit('/kybernos-cloud/models/sync', 'POST')
+  assert.equal(synced.body.ok, true)
+  const route = settingsCalls.at(-1).value.models
+  assert.deepEqual(route.find((m) => m.id === 'qwen3.7-flash').reasoningEfforts, { off: 'none', low: 'low', medium: 'medium', high: 'high' })
+  assert.deepEqual(route.find((m) => m.id === 'gemini-3.8-flash').reasoningEfforts, { low: 'low', high: 'high' })
+  assert.equal(route.find((m) => m.id === 'gpt-5-mini').reasoningEfforts.off, 'minimal')
+  assert.equal(Object.prototype.hasOwnProperty.call(route.find((m) => m.id === 'gpt-4.1'), 'reasoningEfforts'), false, 'a model that does not think is left as it was')
+  assert.equal(readState().models.reasoning.length, 3)
+  // An import from before the levels: rewritten once at the next profile read.
+  const older = readState()
+  delete older.models.reasoning
+  writeFileSync(statePath, JSON.stringify(older), { mode: 0o600 })
+  const w0 = settingsCalls.length
+  await hit('/kybernos-cloud/refresh', 'POST')
+  assert.ok(settingsCalls.length > w0, 'the route was rewritten by the profile read')
+  const w1 = settingsCalls.length
+  await hit('/kybernos-cloud/refresh', 'POST')
+  assert.equal(settingsCalls.length, w1, 'and only once')
+  catalog = before
+  await hit('/kybernos-cloud/models/sync', 'POST')
+  ok('reasoning: a model that lists « reasoning » carries its thinking levels (off = none, minimal for the first GPT-5, no off for Gemini); an older import is rewritten once')
+  }
+
   // 6e. Creation models (kind image / video / speech): listed for the Models page, NEVER written to the chat route (DSH's chat picker lists every
   //     model of a route). The price of one unit is kept as the server writes it; a price that does not read is left out, not guessed; a kind the
   //     plugin does not know (rerank) is dropped.
