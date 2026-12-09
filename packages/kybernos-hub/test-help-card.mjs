@@ -320,10 +320,10 @@ console.log('a page of DSH itself: the animation on the native Agent presets pag
   const d2 = docWith({ active: presets, host: existing })
   const again = T.findNativeHost(d2)
   check('a second look finds the same host and makes none', again !== null && again.el === existing && d2.made.length === 0)
-  check('another page of Settings: nothing', T.findNativeHost(docWith({ active: cell('general') })) === null && T.findNativeHost(docWith({ active: cell('account') })) === null)
+  check('another page of Settings: nothing', T.findNativeHost(docWith({ active: cell('appearance') })) === null && T.findNativeHost(docWith({ active: cell('account') })) === null)
   // A-06: the two DSH pages that had no help at all (Models, Built-in plugins) get the card of a page of the core bundle, and no
   // animated introduction (none is written for them). Appearance is not one of them (it is no page any more: the mode is on Theme).
-  check('the DSH pages that lack help get their card, and no animation', ['models', 'plugins'].every((key) => { const c = T.nativeContent(key); return c !== null && c.help !== undefined && c.help.id === 'kybernos-plugin' && c.help.page === key && c.intro === undefined }) && T.nativeContent('general') === null && T.nativeContent('appearance') === null)
+  check('the DSH pages that lack help get their card, and no animation', ['models', 'plugins', 'general'].every((key) => { const c = T.nativeContent(key); return c !== null && c.help !== undefined && c.help.id === 'kybernos-plugin' && c.help.page === key && c.intro === undefined }) && T.nativeContent('appearance') === null)
   check('a DSH page without an introduction paragraph gets the host at the top of its section (Built-in plugins)', (() => { const sec = node(); const d = docWith({ active: cell('plugins'), intro: null, section: sec }); const g = T.findNativeHost(d); return g !== null && g.key === 'plugins' && d.made.length === 1 && sec.inserted !== null && sec.inserted[0] === 'before-first' })())
   check('no open cell, an unreadable key, or no introduction on the page: nothing', T.findNativeHost(docWith({ active: null })) === null && T.findNativeHost(docWith({ active: node() })) === null && T.findNativeHost(docWith({ active: presets, intro: null })) === null)
   check('a page the shell no longer draws like this never throws', T.findNativeHost(docWith({ throws: true })) === null && T.findNativeHost(null) === null && T.findNativeHost(undefined) === null)
@@ -335,7 +335,10 @@ console.log('a page of DSH itself: the animation on the native Agent presets pag
   check('the mock uses the page’s own mode name', en !== null && /Standard mode/.test(JSON.stringify(en.intro.mock.rows)))
   const fr = content('kybernos')
   check('in French: the same, in French', fr !== null && /trois étapes/.test(fr.intro.title) && /modes/i.test(fr.intro.steps[0].t) && fr.intro.title !== en.intro.title)
-  check('a page that is not listed has no content', T.nativeContent('general') === null && T.nativeContent(null) === null)
+  check('a page that is not listed has no content', T.nativeContent('appearance') === null && T.nativeContent(null) === null)
+  // Golden recette M.1 (2026-12-09): General had no « ? » of its own, so the first one on the page was the Sessions card of the « Kybernos Settings » block. General is DSH's own page:
+  // its title gets the card of a page of the core bundle, like Models and Built-in plugins.
+  check('General (a page of DSH itself) gets its own « ? » in its title, with the card of the core bundle’s « general » page', (() => { const g = T.findNativeHost(docWith({ active: cell('general') })); const c = T.nativeContent('general'); return g !== null && g.key === 'general' && c !== null && c.help.id === 'kybernos-plugin' && c.help.page === 'general' && c.intro === undefined })())
 
   // The « ? » of a native page sits inside the page's own title, right after its text (no row of its own).
   {
@@ -380,7 +383,7 @@ console.log('a page of DSH itself: the animation on the native Agent presets pag
   check('a page with both: the button goes into the title and the animation into the host, and the host has no row for the button', Array.isArray(outBoth) && outBoth.length === 2 && outBoth[0].el === headEl && outBoth[1].el === hostEl && find(outBoth[1].child, (n) => n.type === api.Help).length === 0 && find(outBoth[1].child, (n) => n.type === api.Intro).length === 1 && find(outBoth[1].child, attr('className', 'kbni-row')).length === 0)
   hubReact.next([null])
   check('without a host (another page): nothing is drawn', Natives() === null)
-  hubReact.next([{ el: hostEl, key: 'general' }])
+  hubReact.next([{ el: hostEl, key: 'appearance' }])
   check('a host of a page that has no content draws nothing', Natives() === null)
 }
 

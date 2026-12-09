@@ -182,7 +182,8 @@ window.__ModuleLoader__.load({
     // language), measured in the engine's client bundles on 2026-10-21: models, plugins (Built-in plugins), plus Agent presets,
     // which also has an animated introduction. A page whose markup changes simply gets no pill: never a broken button.
     // Appearance is NOT here (and is no page any more: the light / dark mode is on the Theme page, which draws its own pill).
-    const NATIVE_PAGES = ['agent-presets', 'models', 'plugins']
+    // General joined on 2026-12-09 (golden recette M.1): without a « ? » of its own, the first one on the page was the Sessions card of the « Kybernos Settings » block.
+    const NATIVE_PAGES = ['agent-presets', 'models', 'plugins', 'general']
     /** The React key of a DOM node (the id of the Settings section a cell stands for), or null. */
     const nativeKeyOf = (el) => {
       try {
@@ -269,9 +270,9 @@ window.__ModuleLoader__.load({
     }
     /** What the animation of a native page says: the card of its button (a page of the core bundle) and its own animation. */
     const nativeContent = (key) => {
-      // The two DSH pages that carry a help card only (their animated introduction is not written): the card itself is a page of
+      // The DSH pages that carry a help card only (their animated introduction is not written): the card itself is a page of
       // `kybernos-plugin/help.json`, published with the catalogue like the others (see construireAide).
-      const CARD = { models: 'models', plugins: 'plugins' }
+      const CARD = { models: 'models', plugins: 'plugins', general: 'general' }
       if (CARD[key] !== undefined) return { help: { id: 'kybernos-plugin', page: CARD[key] } }
       if (key !== 'agent-presets') return null
       return {
