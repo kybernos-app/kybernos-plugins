@@ -858,7 +858,7 @@ ok('instructions suggerees : bloc en pointilles sous les instructions, Ajouter (
     const r = ReactClient.createRoot(root)
     await act(async () => { r.render(createElement(Panel, null)); await new Promise((res) => setTimeout(res, 150)) })
     const html = htmlDe(root)
-    assert.ok(html.includes('data-kb="ky-instr-moved"') && html.includes('Your field and custom instructions moved here from Settings › Kybernos.'), 'the banner says where the settings were')
+    assert.ok(html.includes('data-kb="ky-instr-moved"') && html.includes('Your field and custom instructions moved here (they were in Settings).'), 'the banner says where the settings were')
     assert.ok(html.includes('Your field') && html.includes('/ 600') && propsOf(find(root, byKb('ky-guid-field'))).value === 'Drafts only, never send.', 'the field card: its text and its 600 counter')
     assert.ok(html.includes('Custom instructions') && html.includes('Shared with all agents') && html.includes('/ 2000') && propsOf(find(root, byKb('ky-instr-field'))).value === 'Be direct. Short sentences.', 'the custom instructions card: badge, 2000 counter, the stored text')
     assert.ok(html.includes('Kaby suggests adding this') && html.includes('Add to my custom instructions') && html.includes('Not now') && html.includes('Answer in French.'), 'the dashed suggestion: Add to my custom instructions / Not now')
