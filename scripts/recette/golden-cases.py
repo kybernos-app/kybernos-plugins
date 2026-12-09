@@ -1,0 +1,71 @@
+#!/usr/bin/env python3
+"""Turn the golden-source recette doc (exported as Markdown) into docs/recette/cases-golden.json.
+
+The doc is the source: https://claude.ai/artifact/6sSS8ssec6tc8Uv3ReZTtg . Never edit the JSON by hand.
+  python3 -I scripts/recette/golden-cases.py <export.md> docs/recette/cases-golden.json
+"""
+import json, re, sys, datetime
+
+SKILLS = {
+    '0': ['recette-kybernos'], 'A': ['chasse-bugs-ui', 'ux-bug-hunter', 'webapp-testing'], 'B': ['recette-kybernos'],
+    'C': ['dsh-update-recette'], 'D': ['recette-kybernos', 'preuve-parcours-ui'], 'E': ['recette-kybernos'], 'F': ['recette-kybernos'],
+    'G': ['recette-kybernos', 'break-ui'], 'H': ['dsh-local-recette', 'dsh-update-recette', 'chasse-bugs-ui'], 'I': ['recette-kybernos'],
+    'J': ['recette-kybernos'], 'K': ['dsh-update-recette', 'dsh-local-recette', 'plugin-bug-hunter'], 'L': ['recette-kybernos', 'chasse-bugs-ui'],
+    'M': ['ux-bug-hunter', 'ui-homogeneity-audit', 'chasse-bugs-ui'], 'N': ['recette-kybernos'], 'O': ['recette-kybernos', 'preuve-parcours-ui'],
+    'P': ['recette-kybernos'], 'Q': ['recette-kybernos'], 'R': ['recette-kybernos'], 'S': ['recette-kybernos', 'preuve-parcours-ui'],
+    'T': ['recette-kybernos', 'plugin-bug-hunter'], 'U': ['recette-kybernos'], 'V': ['dsh-update-recette', 'dsh-local-recette'], 'W': ['recette-kybernos'],
+}
+RUNNER = {'MILED': 'owner', 'PROD-LECTURE': 'prod-read', 'ABSENT': 'absent'}
+
+
+def cells(line):
+    return [x.strip() for x in line.strip().strip('|').split(' | ')]
+
+
+def main(src, dst):
+    md = open(src, encoding='utf-8').read()
+    cases, phase, title, k, m = [], None, None, 0, 0
+    for line in md.splitlines():
+        h = re.match(r'^## Phase ([0-9A-Z]+) · (.*)', line)
+        if h:
+            phase, title = h.group(1), h.group(2)
+            continue
+        if line.startswith('## '):
+            phase = None
+            continue
+        if not phase or not line.startswith('| ') or line.startswith('| ---'):
+            continue
+        c = cells(line)
+        if phase == 'K' and c[0] != 'Famille' and len(c) >= 4:
+            k += 1
+            cases.append({'id': f'K.{k}', 'step': f'Plugin {c[1]} ({c[0]}) : contrôle de base puis test propre : {c[2]}',
+                          'expect': 'Contrôle de base OK et test propre OK', 'also': c[3], 'who': 'ABSENT' if c[3] == 'ABSENT' else 'AUTO'})
+        elif phase == 'M' and c[0] != 'Groupe' and len(c) >= 3:
+            m += 1
+            cases.append({'id': f'M.{m}', 'step': f'Settings › {c[1]} ({c[0]}) : grille des 10 points, FR et EN, 1440 et 375 px, clair et sombre',
+                          'expect': 'Note sur 10, aides tronquées listées avec leur texte complet attendu', 'look': c[2], 'who': 'AUTO'})
+        elif re.match(r'^[0-9A-Z]+\.\d+$', c[0]) and len(c) >= 4:
+            d = {'id': c[0], 'step': c[1], 'expect': c[2]}
+            if len(c) >= 5:
+                d['look'], d['who'] = c[3], c[4]
+            else:
+                d['who'] = c[3]
+            cases.append(d)
+        else:
+            continue
+        cases[-1]['phase'], cases[-1]['phase_title'] = phase, title
+    for c in cases:
+        c['skills'] = SKILLS.get(c['phase'], [])
+        c['runner'] = RUNNER.get(c['who'], 'agent')
+    ids = [c['id'] for c in cases]
+    assert len(ids) == len(set(ids)), 'duplicate step id'
+    out = {'source': 'https://claude.ai/artifact/6sSS8ssec6tc8Uv3ReZTtg', 'title': 'Recette complète Kybernos / Kaby (golden source)',
+           'generated': datetime.date.today().isoformat(),
+           'rule': 'Generated from the golden-source doc; never edit by hand. Step ids never change. Regenerate after each doc update.',
+           'count': len(cases), 'cases': cases}
+    json.dump(out, open(dst, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
+    print(len(cases), 'cases ->', dst)
+
+
+if __name__ == '__main__':
+    main(sys.argv[1], sys.argv[2])

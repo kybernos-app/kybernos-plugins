@@ -5,6 +5,12 @@ description: Run the Kybernos customer-journey recette (acceptance test) against
 
 # Kybernos recette on the dev server
 
+**Golden source (since 2026-12-09):** the full recette is the doc https://claude.ai/artifact/6sSS8ssec6tc8Uv3ReZTtg . Its machine list is
+`docs/recette/cases-golden.json` (generated from the doc by `scripts/recette/golden-cases.py` from a Markdown export kept as
+`docs/recette/golden-source.md`; never edit the JSON by hand; step ids such as D.4 never change). Take the cases whose `skills` contain
+`recette-kybernos`, record results under the doc's step id, and skip `runner: owner` (Miled), `prod-read` (production, read only) and `absent`
+(feature not built: confirm the gap and note it). The older plan below stays the reference for tools and rules.
+
 The plan is `docs/recette/strategie-recette-2026-12-07.md` (why, scenarios, triage, what is not tested) and its machine list
 `docs/recette/cases-flydev.json` (69 cases, threads F0-F8). This skill is how a thread runs its part of it.
 

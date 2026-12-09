@@ -3,6 +3,11 @@ name: dsh-update-recette
 description: Use when DSH is updated, when a Kybernos plugin changes, or when the owner asks for a complete acceptance pass. Runs the DSH update recipe end to end: static gate, boot, shell and navigation, composer and chat, pages and plugins, responsive 320–1400 px, i18n and theme, interactions, vision and safety. Records every required screenshot in an interactive HTML checklist, then drives a test → fix → test loop with an independent validator.
 ---
 
+**Golden source (since 2026-12-09):** the 102 cases below stay this skill's battery. The full recette lives in the doc
+https://claude.ai/artifact/6sSS8ssec6tc8Uv3ReZTtg and its list `docs/recette/cases-golden.json`: also run the cases whose `skills` contain
+`dsh-update-recette` (phases C.10, C.11, H, K, V) and record them under the doc's step id.
+
+
 # DSH update acceptance recipe
 
 A DSH update can break the bundles, the shell, the composer, Settings, the plugin pages or the mobile layout without failing a single unit test. This skill is the repeatable pass that catches that. It is not a design review and not a code review: it proves what a person sees and does, then the loop fixes the smallest cause.
