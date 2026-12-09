@@ -5779,12 +5779,20 @@ export const connectorShown = (name, args) => {
   const [, app, ...rest] = String(name).split('__')
   const words = (v) => String(v ?? '').replace(/[_-]+/gu, ' ').trim()
   const head = rest.length > 0 ? words(app) + ': ' + words(rest.join(' ')) : words(app || name)
+  // The action's own inputs are often nested one level down (connections_execute: { tool_slug, params: { to, subject, body } }): they are spread into the fields
+  // shown, so the person reads the recipient and the subject before tapping Allow, not « params: {…} » (bug hunt 2026-12-09, cloud-02). One level only.
+  const NESTED = new Set(['params', 'arguments', 'input'])
+  const plain = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
+  const entries = []
+  for (const [key, value] of Object.entries(plain(args) ? args : {})) {
+    if (NESTED.has(key) && plain(value)) { for (const pair of Object.entries(value)) entries.push(pair) } else entries.push([key, value])
+  }
   const fields = []
-  for (const [key, value] of Object.entries(args !== null && typeof args === 'object' ? args : {})) {
-    if (fields.length >= 5) { fields.push('…'); break }
-    const shown = Array.isArray(value) ? value.length + ' items' : value !== null && typeof value === 'object' ? '{…}' : String(value ?? '').replace(/\s+/gu, ' ').trim()
+  for (const [key, value] of entries.slice(0, 5)) {
+    const shown = Array.isArray(value) ? value.length + ' items' : plain(value) ? '{…}' : String(value ?? '').replace(/\s+/gu, ' ').trim()
     fields.push(key + ': ' + (shown.length > 40 ? shown.slice(0, 39) + '…' : shown))
   }
+  if (entries.length > 5) fields.push('… +' + (entries.length - 5) + ' more')
   return approvalShown(fields.join(', '), head)
 }
 const turnApprovalSubject = (exec) => {
