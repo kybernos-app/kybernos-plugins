@@ -193,7 +193,7 @@ export const decider = (sig, modeles, opts = {}) => {
   // The best model the two options left out, when it scores above every one kept: the page says so (Miled, 2026-12-09: « ZDR only » hid
   // every GPT-6.2 and the card gave no reason).
   const score = (m) => (m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : null)
-  const horsOptions = avantOptions.filter((m) => pool.indexOf(m) < 0 && score(m) !== null).sort((a, b) => score(b) - score(a))[0]
+  const horsOptions = avantOptions.filter((m) => pool.indexOf(m) < 0 && score(m) !== null).sort((a, b) => score(b) - score(a) || prixTri(a) - prixTri(b) || a.cle.length - b.cle.length)[0]
   const ecarte = horsOptions === undefined || (list.length > 0 && score(horsOptions) <= list[0].sc) ? null
     : { cle: horsOptions.cle, nom: horsOptions.nom || horsOptions.cle, score: Math.round(score(horsOptions) * 10) / 10, cause: opts.zdrTout === true && horsOptions.local !== true && horsOptions.zdr !== true ? 'zdr' : 'europe' }
   if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : 'aucun'))), n: 0, sansScore: pool.length }
