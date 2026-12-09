@@ -248,3 +248,10 @@ A second mission sent while the first runs is refused with `turn_pending`. The c
 
 Played on the real image, locally (2026-12-09, amd64 image on base `fe4266ed` = DSH 0.2.2-rc.1, emulated on arm64; stand-in platform and stand-in model): `node services/computer-image/play-team.mjs <image>` — 16/16: pack fetched, installed and kept out of the person's files; lead told the team and that it is the lead role; two roles started together and overlapping; work lines per role; the writer's `site_publish` asked « writer: … » while its shell command asked nothing; `role_usage` per role before the answer; job `done`; a second mission with no pack runs; an unknown team gets the missing line. Not played: a deployed computer, a real model choosing to follow the lead lines, alpha.4's `name` parameter on a computer.
 
+
+## Tokens of a team mission (2026-12-09)
+
+Measured on the real image (`play-team.mjs`, `SIZES=<file>`): every model call of a team mission carried 112 tool descriptions, about 131,000 characters (some 33,000 tokens), before the conversation itself.
+Now the lead and its roles are offered the work tools only (`packages/kybernos-cloud/team-tools.mjs`, applied with `agent.ctx.tools.restrict` when each agent is created; the runner says `team: true`): 34 tools (42,000 characters) for the lead, 27 (33,000) for a role, which no longer starts other agents. The lead is told to brief each role whole, not to redo a role's work, to leave the computer once, and to wait 60 s between looks.
+Live on P1 (dev), same team and mission (three linen suppliers, a report, a page put online): before 1,884,909 tokens in 4 min 38 s (lead 788,580, researcher 166,391, writer 929,938); after 336,675 in about 2 min (159,179 / 48,618 / 128,878) and 357,877 on a second run. At the model's list price ($0.20 per million read) that is about $0.38 before and $0.07 after, an upper bound (cached reads cost less).
+Not done: a team whose `kyber.yml` needs the house's records (CRM, shop) does not get those tools on the computer yet; a `tools:` family in the team's file could lift them.
