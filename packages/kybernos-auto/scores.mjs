@@ -218,6 +218,9 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     // A « -batch » model is made for asynchronous batch jobs, behind a provider that keeps the data and that a workspace must accept first
     // (403 provider_not_accepted, seen live 2026-12-09 on claude-sonnet-5.5-batch): never a chat's pick, though it is half the price.
     if (/-batch$/i.test(id)) continue
+    // A Kybernos Cloud model whose provider this workspace has not accepted yet (kybernos-cloud `chatFacts`, `blocked`): every call is refused
+    // 403 provider_not_accepted, so it is never a pick until the acceptance (golden recette H.2 and K.27, 2026-12-09: gpt-6.2-sol, gemini-4-neon).
+    if (route === routeNuage && faitsNuage[id] !== null && typeof faitsNuage[id] === 'object' && faitsNuage[id].blocked === true) continue
     const k = parCle.get(cle) || {}
     const local = k.locale === true
     const s = scoresTexte(snap, mx, id, k.nom)
@@ -255,7 +258,7 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     // No public arena for video was readable: a video model has no measured score, so the page ranks them by price and says so.
     const prixMax = videos.length > 0 ? Math.max(...videos.map((c) => Number(c.usd))) : 0
     for (const c of creation) {
-      if (c === null || typeof c !== 'object' || (c.kind !== 'image' && c.kind !== 'video') || !PRIX_RE.test(String(c.usd))) continue
+      if (c === null || typeof c !== 'object' || (c.kind !== 'image' && c.kind !== 'video') || c.blocked === true || !PRIX_RE.test(String(c.usd))) continue
       const sc = c.kind === 'image' ? scoreImage(snap, c.name, c.id) : (prixMax > 0 ? Math.round((40 + 60 * Number(c.usd) / prixMax) * 10) / 10 : null)
       out.push({
         cle: routeNuage + '/' + c.id, route: routeNuage, id: c.id, nom: c.name || c.id, fournisseur: routeNuage, local: false, zdr: zdr.indexOf(routeNuage) >= 0,

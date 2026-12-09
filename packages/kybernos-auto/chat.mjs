@@ -164,7 +164,8 @@ export async function demanderTexte (llm, cle, prompt, delaiMs) {
  *  Jev first (zero data retention, the cheapest), then by price. `nuage` is the imported catalogue (kybernos-cloud.json). */
 export const decideursDecision = (nuage) => {
   const c = nuage !== null && typeof nuage === 'object' && nuage.models !== null && typeof nuage.models === 'object' && Array.isArray(nuage.models.creation) ? nuage.models.creation : []
-  return c.filter((x) => x !== null && typeof x === 'object' && x.kind === 'decision' && typeof x.id === 'string' && x.id !== '')
+  // A decision model whose provider waits for this workspace's acceptance (`blocked`) would answer 403 provider_not_accepted: left out.
+  return c.filter((x) => x !== null && typeof x === 'object' && x.kind === 'decision' && x.blocked !== true && typeof x.id === 'string' && x.id !== '')
     .map((x) => ({ cle: 'kybernos/' + x.id, id: x.id, nom: typeof x.name === 'string' && x.name !== '' ? x.name : x.id, prix: Number.isFinite(Number(x.usd)) && x.usd !== null ? Number(x.usd) : null, decision: true }))
     .sort((a, b) => ((b.id === 'jev') - (a.id === 'jev')) || ((a.prix === null ? 1e9 : a.prix) - (b.prix === null ? 1e9 : b.prix)) || a.id.localeCompare(b.id))
 }

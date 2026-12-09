@@ -9,6 +9,7 @@ import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lecture
 import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
 import { catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
+import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
 import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 
@@ -570,6 +571,28 @@ console.log('Local only with no local model: nothing reaches a model, the chat s
   w.reg = { routingMode: 'best' }
   await lire(w.chat.onLlmStream({ sessionId: 's9', tools: [{ name: 'x' }] }, next))
   check('back on « Best answer », the chat answers again', appels === 3)
+}
+
+console.log('A model whose provider the workspace has not accepted is never picked (golden recette H.2 and K.27, 2026-12-09)')
+{
+  // The rows of GET /v1/models as the server writes them (ModelProvider: `acceptance` required, accepted or not_required, server ADR 0048).
+  const row = (id, acceptance, kind = 'chat', price = '0.1') => ({ id, object: 'model', kind, pricing: { input_usd_per_million: price, output_usd_per_million: price }, unit_pricing: kind === 'image' ? { unit: 'image', usd: '0.04' } : undefined, provider: { region: 'us', retains_inputs: 'yes', trains_on_inputs: 'no', zero_retention: 'no', providers: [{ id: acceptance === 'not_required' ? 'openai' : 'vercel-gateway-retained', name: null, acceptance }], acceptance } })
+  const chats = [row('gpt-6.2-sol', 'required', 'chat', '0.01'), row('gemini-4-neon', 'required', 'chat', '0.02'), row('qwen3.7-flash', 'not_required', 'chat', '0.05'), row('claude-haiku-5.5', 'accepted', 'chat', '0.2')]
+  const facts = chatFacts(chats)
+  check('the server\'s « acceptance: required » is kept as blocked, an accepted or free one is not', facts['gpt-6.2-sol'].blocked === true && facts['gemini-4-neon'].blocked === true && (facts['qwen3.7-flash'] || {}).blocked !== true && (facts['claude-haiku-5.5'] || {}).blocked !== true, facts)
+  check('a new account never starts on a model it cannot call: the cheapest usable one', cheapestChat(chats) === 'qwen3.7-flash', cheapestChat(chats))
+  const creation = [row('d1.3-ultra', 'required', 'decision'), row('jev', 'not_required', 'decision'), row('flux-vercel', 'required', 'image'), row('flux-free', 'not_required', 'image')].map(creationEntry)
+  check('a creation or decision model waiting for an acceptance says so', creation[0].blocked === true && creation[1].blocked === undefined && creation[2].blocked === true && creation[3].blocked === undefined, creation)
+  const nuageA = { models: { prices: {}, facts, creation } }
+  const cles = chats.map((c) => 'kybernos/' + c.id)
+  const cat = catalogue({ cles, connus: [], snap: null, nuage: nuageA })
+  check('Auto\'s catalogue leaves out the chat models of a provider not accepted', cat.filter((m) => !m.media).map((m) => m.cle).join() === 'kybernos/qwen3.7-flash,kybernos/claude-haiku-5.5', cat.map((m) => m.cle))
+  check('and the picture models too', cat.filter((m) => m.media).map((m) => m.cle).join() === 'kybernos/flux-free', cat.filter((m) => m.media).map((m) => m.cle))
+  check('no decision model of a provider not accepted reads the request', decideursDecision(nuageA).map((d) => d.id).join() === 'jev', decideursDecision(nuageA))
+  const pick = decider({ field: 'generic', level: 'draft', style: 'direct' }, cat.filter((m) => !m.media).map((m) => Object.assign({}, m, { scores: { generic: 80 }, vitesse: 150 })))
+  check('the pick is a model the workspace may call', pick.pick !== null && ['kybernos/qwen3.7-flash', 'kybernos/claude-haiku-5.5'].indexOf(pick.pick.m.cle) >= 0, pick.pick)
+  const accepte = chatFacts(chats.map((c) => Object.assign({}, c, { provider: Object.assign({}, c.provider, { acceptance: c.provider.acceptance === 'required' ? 'accepted' : c.provider.acceptance }) })))
+  check('once accepted, they are picked again', catalogue({ cles, connus: [], snap: null, nuage: { models: { prices: {}, facts: accepte } } }).length === 4)
 }
 
 console.log('ZDR only and Hosted in Europe only (Miled, 2026-12-08, both off by default)')
