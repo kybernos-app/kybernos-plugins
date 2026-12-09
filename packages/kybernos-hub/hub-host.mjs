@@ -201,7 +201,7 @@ export function monterSuite (webServer, deps, liens = {}) {
   let tache = { etat: 'idle' }
   const evaluation = () => (enLigne ? evaluerCache({ lireCache: deps.lireCache, cles: deps.cles(), versionSuite: deps.versionSuite() }) : null)
   const distant = (ev) => (enLigne
-    ? etatDistant({ evaluation: ev, cle: deps.cles().length > 0, urlConfiguree: deps.urlCatalogue() !== '', plateforme: deps.plateforme, racineDev: deps.racineDev(), hebergement: typeof deps.hebergement === 'function' ? deps.hebergement() : null, derniere })
+    ? etatDistant({ evaluation: ev, cle: deps.cles().length > 0, urlConfiguree: deps.urlCatalogue() !== '', plateforme: deps.plateforme, racineDev: deps.racineDev(), racinePromue: typeof deps.racinePromue === 'function' ? deps.racinePromue() : false, hebergement: typeof deps.hebergement === 'function' ? deps.hebergement() : null, derniere })
     : null)
   const suite = (req, res) => {
     if (req.method !== 'GET') return envoyer(res, 405, { ok: false, error: 'method-not-allowed' })

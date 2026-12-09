@@ -744,7 +744,7 @@
       const kabyHeadAct = section === 'conversations' ? kbConvHeadAct() : section === 'skills' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'kaby-skills-browse', title: kbt('kbui.skill.repo'), onClick: () => { try { set({ view: 'skills' }) } catch (e) { /* page unavailable */ } } }, Icon('externalLink', 14), ' ' + kbe('Browse the repository', 'Parcourir le dépôt'))
         : (section === 'connectors' ? h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'kaby-apps-connect', onClick: () => { try { set({ view: 'connectors' }) } catch (e) { /* page unavailable */ } } }, Icon('plus', 14), ' ' + kbe('Connect an app', 'Connecter une app')) : null)
       // The frame of the mockup v9, the same as any agent's sheet: header (crumb, face, name, state, Ask Kaby), then the menu beside the page.
-      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb': 'kaby-agent-sheet' },
+      return h('div', { className: 'kb8-page kb9m kb9m-frame', 'data-kb-pw-default': '1120', 'data-kb': 'kaby-agent-sheet' },
         h('header', { className: 'top', 'data-kb': 'kaby-head' },
           h('div', { className: 'crumbrow' }, h('button', { type: 'button', className: 'crumb', 'data-kb': 'kaby-back', onClick: () => set({ view: 'gallery' }) }, Icon('chevronLeft', 14), kbe('Agent Teams', 'Équipes d’agents'))),
           h('button', { type: 'button', className: 'tile kfacetile', 'data-kb': 'kaby-tile', 'aria-label': kbe('Change the face', 'Changer le visage'), onClick: () => set({ kabySection: 'identity' }) }, h('span', { className: 'kft' }, face), h('span', { className: 'edit' }, Icon('pencil', 11))),

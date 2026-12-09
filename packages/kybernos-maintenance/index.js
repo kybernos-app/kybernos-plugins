@@ -20,7 +20,7 @@
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { execFile } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -236,9 +236,39 @@ export async function mesurerMaj (force, dep = {}) {
   return composerMaj({ pack, installee: lireVersionPack(), etat, git: existsSync(join(REPO, '.git')), quand: new Date().toISOString() })
 }
 
+// ── when each part was made (Batch 5 item 11, owner 2026-12-08) ─────────────
+// No part carries a build stamp today, so each date says what it is: the engine's is when its package was installed on this machine (npm
+// gives every file of a package the same 1985 date, so the folder's own date is the one that means something), Kybernos's is the date of the
+// commit it was built from (a git copy) or of its VERSION file (an archive), and a copy promoted into the owner's app also says when.
+// Null when unknown: the page then shows a dash, never a made-up date. Pure but for the reads it is handed.
+export function datesDeBuild ({ racine, binDsh, commitDate, lire = (f) => readFileSync(f, 'utf8'), stat = statSync, vrai = realpathSync }) {
+  const iso = (d) => (d instanceof Date && !Number.isNaN(d.getTime()) && d.getFullYear() > 1990 ? d.toISOString() : null)
+  let moteur = null
+  try {
+    // …/node_modules/@deepseek-ai/dsh/<bin>: walk up to the folder that holds the package's package.json.
+    let dir = dirname(vrai(binDsh))
+    for (let i = 0; i < 6 && moteur === null; i += 1, dir = dirname(dir)) {
+      if (existsSync(join(dir, 'package.json'))) { const s = stat(dir); moteur = iso(s.birthtime) || iso(s.mtime) }
+    }
+  } catch (e) { moteur = null }
+  const parse = (s) => { const d = new Date(String(s || '').trim()); return iso(d) }
+  let kybernos = parse(commitDate)
+  let source = kybernos !== null ? 'commit' : null
+  if (kybernos === null) { try { kybernos = iso(stat(join(racine, 'VERSION')).mtime); source = kybernos !== null ? 'version-file' : null } catch (e) { kybernos = null } }
+  let promue = null
+  try { promue = parse(lire(join(racine, '.kb-ready'))) } catch (e) { promue = null }
+  return { moteur, kybernos, kybernosSource: source, promue }
+}
+const cheminDsh = async () => {
+  const r = await run(['/bin/sh', '-c', 'command -v dsh'])
+  return r.ok ? r.sortie.trim().split('\n')[0] : ''
+}
+
 async function mesurerEtat () {
   const global = (await run(['dsh', '--version'])).sortie.trim().split('\n').pop() || 'unknown'
   const plugin = (await run(['git', 'rev-parse', '--short', 'HEAD'], REPO)).sortie.trim() || 'unknown'
+  const commitDate = (await run(['git', 'log', '-1', '--format=%cI', 'HEAD'], REPO)).sortie.trim()
+  const faitLe = datesDeBuild({ racine: REPO, binDsh: await cheminDsh(), commitDate })
   // The shipped semver (null when VERSION is missing or not a semver). `plugin`
   // stays the git hash: a tester who unpacked an archive has no checkout, so
   // there it reads 'unknown' and the semver is what the page shows instead.
@@ -395,7 +425,7 @@ async function mesurerEtat () {
   }
   reperes.sort((a, b) => comparerVersions(b.v, a.v))
   return {
-    global, plugin, version, problemes, surfaces,
+    global, plugin, version, faitLe, problemes, surfaces,
     couleur: problemes.length === 0 ? 'verte' : 'orange',
     compat: compat !== null ? { min: compat.dsh?.min ?? null, max: compat.dsh?.max ?? null, horsZone: Boolean(horsZone) } : null,
     testee,

@@ -649,17 +649,24 @@ Writes and the status are same origin strictly with the signed session; the pers
 address is sent (the provider comes back to a neutral page of the server). Refusals, one word each: `network`, `session_ended`, `unsupported`,
 `billing_disabled`, `forbidden`, `not_found`, `rate_limited`, `provider`, `subscription_exists`, `currency_locked`, `topup_not_usable`,
 `plan_scope`, `already_paid`, `managed_on_web`, `refused`, `failed`, `bad_link`, `bad_request`, `not_connected`, `no_personal_space`, and for a
-change `no_subscription`, `not_billed_here`, `payment_past_due`, `no_change`, `interval_change_at_renewal`, `change_in_progress`,
+change `no_subscription`, `not_billed_here`, `payment_past_due`, `no_change`, `interval_change_at_renewal`, `subscription_stopping`, `change_in_progress`,
 `preview_expired`, `price_changed`, `payment_declined`, `payment_authentication_required`.
 
 **A team's money.** The app buys and manages for a person's own space only. Should the server answer `managed_on_web` (a team's workspace),
 these screens and « My subscription » say that a team's subscription is managed on the website, and open it.
 
-**Changing plan.** A subscriber's card asks first: what is taken today, then what each period costs and gives (going down: no refund is said,
-and staying is the red button). The change is sent with the moment and the amount that were shown, never more; an amount that moved is worked
-out again and shown before anything. After the button, a lost or unknown answer never says « nothing happened »: it sends to « My subscription ».
-Yearly to monthly cannot be scheduled: the question says so and offers to stop (« My subscription » opens on its stop question). A bank
-confirmation cannot be done on a change: another card is offered. Words: the `<change-words>` block.
+**Changing plan.** A subscriber's card asks first: what is taken today, then what each period costs and gives. The change is sent with the
+moment and the amount that were shown, never more; an amount that moved is worked out again and shown before anything. After the button, a
+lost or unknown answer never says « nothing happened »: it sends to « My subscription ». A bank confirmation cannot be done on a change:
+another card is offered. Words: the `<change-words>` block.
+
+- **Up is always possible now, whatever tab is shown** (owner, 2026-12-09; `payChangeAsk`): a yearly plan that picks a higher level on the
+  Monthly tab is offered that level **yearly**, prorated and charged now, the amount on the button, with one line « Your billing stays
+  yearly ». Monthly to a higher level yearly is charged now as asked.
+- **Down** (`rule: at_period_end`, UP-04): kept until `effective_at`, nothing charged or refunded; the button says the date, staying is the
+  red button. A plan that stops is resumed first (the question offers « My subscription »). Yearly to monthly at the same level is the same
+  rule on a server of 2026-12-09 or later; an older server answers `at_renewal`: the question says plainly that nothing changes and offers
+  only « keep ». Never « stop » as the way out. `no_refund` (a move down at once, servers before 2026-12-08) is still read.
 
 Texts: `pa*` keys (French and English). Tests: `test-billing-proxy.mjs` (host), `test-pay-screen.mjs` (screens);
 `scripts/check-pay-live.mjs` clicks through them on a sandbox against a stand-in server (`scripts/fake-billing.mjs`).
@@ -861,7 +868,7 @@ The routes the **Kaby** page (`kybernos-kyber`) uses; the shapes and the words o
 | `GET /kybernos-cloud/kyby/native` | which DSH chat is Kaby's (`sessionId`, null before the first time) and its folder (`cwd`, made here) |
 | `POST /kybernos-cloud/kyby/native/set` `{sessionId}` | remembers that chat (null forgets it) |
 | `GET /kybernos-cloud/computers` | the person's cloud computers (personal space) for the load strip of the Automations page: `{ok, connected, computers: [{id, name, isHome, state (awake, asleep, waking, winding_down, off), memoryMb, mode, paused, load}]}`. `load` is what the computer said in its last beat (level, pressure, cpuPerCore, memAvailMb, memTotalMb, running, waiting, allowed, runningTasks), null when it has none (asleep, silent, or an older platform). Read-only, shared for 8 s, a closed set of fields (`computers-view.mjs`, `test-computers-view.mjs`); not connected = an empty list, a failure = `error: "unavailable"` |
-| `GET /kybernos-cloud/computer/target`, `POST /kybernos-cloud/computer/target/set` `{computer_id, name}` (`{computer_id: null}` forgets it) | the cloud computer the person chose in the composer's menu, kept in `kybernos-cloud-computer.json` of the DSH home (0600). Chosen, the prompt section `kybernos:cloud-computer-target` and the tool `cloud_computer_task` (`computer-turn.mjs`: a mission to that computer through the server's hosted-turn route, the answer read back, bounded) are what make a chat use it; nothing chosen, nothing changes |
+| `GET /kybernos-cloud/computer/target`, `POST /kybernos-cloud/computer/target/set` `{computer_id, name}` (`{computer_id: null}` forgets it) | the cloud computer the person chose in the composer's menu, kept in `kybernos-cloud-computer.json` of the DSH home (0600). The read also says `paid` (true / false / null): handing work to a cloud computer is a beta for paid plans (2026-12-08), read from the personal space's plan; a choice is refused with `abonnement_requis` when the plan is known not to be paid, and the tool sends nothing unless it is. Chosen, the prompt section `kybernos:cloud-computer-target` and the tool `cloud_computer_task` (`computer-turn.mjs`: a mission to that computer through the server's hosted-turn route, the answer read back, bounded) are what make a chat use it; nothing chosen, nothing changes |
 | `POST /kybernos-cloud/computers/publish` `{computerId, ops: [{op: put \| delete, ref, task?}]}` | sends automations to a computer, or takes them away (the platform's outbox, `PUT …/computers/{id}/tasks`). Writes on the person's behalf: same origin strictly **and** DSH's signed browser session. Six fields of a definition are read (name, prompt, schedule, active, approvals, needs) and only `approvals: auto` goes (else `approval_path_missing`); at most ten ops; answers `{ok, ops: [{ref, state: pending}]}` or `{ok: false, error: <code from a closed list>, index?}`. The definition is never kept or logged here (`computers-publish.mjs`, `test-computers-publish.mjs`) |
 | `GET /kybernos-cloud/computers/tasks?computerId=` | how the automations sent to a computer went: `{ok, tasks: [{ref, state: pending \| applied \| error, code, schedule: {enabled, nextRunAt, lastRunAt, lastStatus} \| null}]}` |
 | `GET /kybernos-cloud/computers/runs?computerId=[&ref=]` | the runs a computer reported ended, newest first (at most 100; with `ref`, one automation's, at most 50, asked of the platform): `{ok, runs: [{key, ref, via: cron \| once \| webhook \| run_now \| null, outcome: completed \| error \| capped \| timeout \| waiting_approval, reason (a short code or null), startedAt, endedAt}]}`. Nothing else of a run is read, kept or sent on |

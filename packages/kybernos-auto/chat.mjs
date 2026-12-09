@@ -18,7 +18,7 @@
 // Every effect is injected (files, llm, clock): the tests drive it with fakes.
 import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
-import { LEVELS, FIELDS, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision } from './routing.mjs'
+import { LEVELS, FIELDS, STYLES, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision } from './routing.mjs'
 
 /** The most chats remembered in the decisions file. */
 export const DECISIONS_MAX = 300
@@ -55,6 +55,8 @@ export const lireReglagesRoutage = (brut) => {
     prive: b.routingPrivate !== false,
     askMedia: b.routingAskPaidMedia !== false,
     zdr: liste(b.routingZdr, 64),
+    zdrTout: b.routingZdrAll === true,
+    europe: b.routingEuOnly === true,
     privateList: liste(b.routingPrivateList, 200),
     pins,
     // Kaby's Model page: '' = Auto Mode picks; 'route/model' = always that model (routed the same way, with no decision call).
@@ -168,15 +170,54 @@ export const decideursDecision = (nuage) => {
 }
 
 /** One request read by a decision model, through the seam kybernos-cloud publishes (the token stays there). The answer body, or null. */
-export async function demanderDecision (demander, modele, texte, delaiMs) {
-  if (typeof demander !== 'function') return null
+/** The owner's AI Routing policy (`GET /v1/routing/policy` on Kybernos Cloud), made safe: `questions` only when every question names field,
+ *  level or style once and offers exactly the app's values (only the words may differ); `allowed` the model ids Auto may pick. Null keeps the app's own. */
+export const politiqueSure = (body) => {
+  const out = { questions: null, allowed: null }
+  if (body === null || typeof body !== 'object') return out
+  const VALEURS = { field: FIELDS, level: LEVELS, style: STYLES }
+  const q = body.questions
+  if (Array.isArray(q) && q.length >= 1 && q.length <= 3) {
+    const vus = new Set()
+    const ok = q.every((x) => {
+      if (x === null || typeof x !== 'object' || x.type !== 'choice' || VALEURS[x.name] === undefined || vus.has(x.name) || typeof x.instructions !== 'string' || !Array.isArray(x.choices)) return false
+      vus.add(x.name)
+      const v = x.choices.map((c) => (c !== null && typeof c === 'object' ? c.value : null))
+      return v.length === VALEURS[x.name].length && VALEURS[x.name].every((w) => v.indexOf(w) >= 0) && x.choices.every((c) => c.description === undefined || typeof c.description === 'string')
+    })
+    if (ok) out.questions = q.map((x) => ({ type: 'choice', name: x.name, instructions: x.instructions.slice(0, 500), choices: x.choices.map((c) => ({ value: c.value, ...(typeof c.description === 'string' ? { description: c.description.slice(0, 500) } : {}) })) }))
+  }
+  const a = body.allowed_models
+  if (Array.isArray(a) && a.length >= 1 && a.length <= 500 && a.every((x) => typeof x === 'string' && x !== '' && x.length <= 200)) out.allowed = Array.from(new Set(a))
+  return out
+}
+
+/** The catalogue Auto may pick from under the owner's list: a plain id is a Kybernos Cloud model (`kybernos/<id>`), « route/model » that exact
+ *  route. This computer's models stay (nothing leaves it). A list that names none of the connected models is not applied (logged), so a list
+ *  typed for other accounts never leaves Auto with nothing. */
+export const catalogueAutorise = (cat, allowed) => {
+  if (!Array.isArray(allowed) || allowed.length === 0) return { cat, applique: false }
+  const permis = new Set()
+  for (const a of allowed) { permis.add(a); permis.add('kybernos/' + a) }
+  const garde = cat.filter((m) => m.local === true || m.media || permis.has(m.cle))
+  const nommes = garde.filter((m) => m.local !== true && !m.media).length
+  return nommes === 0 ? { cat, applique: false } : { cat: garde, applique: true }
+}
+
+/** `echec`, when given, is filled with why there is no answer: { status, code } (the server's error code), status 0 for a timeout or no seam. */
+export async function demanderDecision (demander, modele, texte, delaiMs, questions = questionsDecision(), echec = null) {
+  const note = (status, code) => { if (echec !== null && typeof echec === 'object') { echec.status = status; echec.code = code } }
+  if (typeof demander !== 'function') { note(0, 'no-seam'); return null }
   try {
     const r = await Promise.race([
-      demander({ model: modele, input: String(texte).slice(0, 4000), questions: questionsDecision() }),
+      demander({ model: modele, input: String(texte).slice(0, 4000), questions }),
       new Promise((resolve) => setTimeout(() => resolve(null), delaiMs))
     ])
-    return r !== null && typeof r === 'object' && r.status === 200 && r.body !== null && typeof r.body === 'object' ? r.body : null
-  } catch (e) { return null }
+    if (r !== null && typeof r === 'object' && r.status === 200 && r.body !== null && typeof r.body === 'object') return r.body
+    const err = r !== null && typeof r === 'object' && r.body !== null && typeof r.body === 'object' && r.body.error !== null && typeof r.body.error === 'object' ? r.body.error : null
+    note(r !== null && typeof r === 'object' && typeof r.status === 'number' ? r.status : 0, err !== null && typeof err.code === 'string' ? err.code.slice(0, 60) : (r === null ? 'timeout' : 'error'))
+    return null
+  } catch (e) { note(0, 'error'); return null }
 }
 
 /** The local decision model, through Ollama's HTTP API (nothing leaves the machine). */
@@ -245,12 +286,27 @@ export function createChatRouting (io) {
 
   const reglages = () => lireReglagesRoutage(io.reglagesBruts())
 
+  // The owner's policy, read at most every 10 minutes; a slow or failed read keeps the last one (or the app's own) and never holds a chat up.
+  let politique = { at: -Infinity, v: { questions: null, allowed: null } }
+  let lecturePolitique = null
+  const lirePolitique = async () => {
+    if (typeof io.politique !== 'function') return politique.v
+    if (now() - politique.at < 600000) return politique.v
+    if (lecturePolitique === null) {
+      lecturePolitique = Promise.resolve().then(() => io.politique()).then((r) => {
+        politique = { at: now(), v: r !== null && typeof r === 'object' && r.status === 200 ? politiqueSure(r.body) : politique.v }
+      }, () => { politique = { at: now(), v: politique.v } }).finally(() => { lecturePolitique = null })
+    }
+    await Promise.race([lecturePolitique, new Promise((resolve) => setTimeout(resolve, 1500))])
+    return politique.v
+  }
+
   /** Read a request: private data first, on this computer; then the decision model (never sent private data); else the rules. */
   async function lire (texte, reg, cat) {
     const regles = lireDemande(texte, { prives: reg.privateList })
     const base = { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible, prive: regles.prive }
     // The trace: what each reader said, shown as JSON on the « Try it » of the AI Routing page.
-    const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, ms: null, answer: null, raw: null }
+    const trace = { rules: { field: regles.field, level: regles.level, style: regles.style, sensible: regles.sensible }, model: null, request: null, ms: null, answer: null, raw: null }
     if (regles.sensible && reg.prive) return { sig: base, via: 'prive', trace }
     if (reg.decider === 'rules') return { sig: base, via: 'rules', trace }
     const delai = io.delaiMs || DELAI_DECISION_MS
@@ -262,6 +318,7 @@ export function createChatRouting (io) {
       const installes = typeof io.modelesOllama === 'function' ? await io.modelesOllama() : null
       const local = Array.isArray(installes) && installes.length > 0 && installes.indexOf(reg.localModel) < 0 ? installes[0] : reg.localModel
       trace.model = 'local:' + local
+      trace.request = { prompt: promptDecision(texte) }
       brut = await (io.ollama || ((m, p, d) => demanderOllama('http://127.0.0.1:11434', m, p, d)))(local, promptDecision(texte), delai)
       if (brut !== null) via = 'local:' + local
     } else {
@@ -270,18 +327,32 @@ export function createChatRouting (io) {
       const dec = reg.deciderModel !== '' ? decisions.find((x) => x.cle === reg.deciderModel) : decisions[0]
       if (dec !== undefined) {
         trace.model = 'decision:' + dec.cle
-        const corps = await demanderDecision(io.demanderDecision, dec.id, texte, delai)
+        // What the decision model is sent, shown under « Details »: the request and the questions it answers, never a model name to push.
+        const questions = (await lirePolitique()).questions || questionsDecision()
+        trace.request = { model: dec.id, input: String(texte).slice(0, 4000), questions }
+        const echec = {}
+        let corps = await demanderDecision(io.demanderDecision, dec.id, texte, delai, questions, echec)
+        let lecteur = dec
+        // The decision model set was refused at once (its provider not accepted by the workspace, an unknown model…): Jev, the default one,
+        // reads the request in its place, instead of the simple rules (owner, 2026-12-09: Liquid d1.3 Ultra answered 403 provider_not_accepted).
+        const jev = decisions.find((x) => x.id === 'jev')
+        if (corps === null && [400, 403, 404, 422].indexOf(echec.status) >= 0 && jev !== undefined && jev !== dec && now() - t0 < delai) {
+          trace.repli = { from: dec.cle, status: echec.status, code: echec.code }
+          corps = await demanderDecision(io.demanderDecision, jev.id, texte, Math.max(500, delai - (now() - t0)), questions)
+          lecteur = jev
+        } else if (corps === null) trace.echec = { status: echec.status, code: echec.code }
         trace.ms = Math.max(0, now() - t0)
         const o = corps === null ? null : lectureDecision(corps)
         trace.answer = corps === null ? null : { answers: corps.answers, usage: corps.usage }
         if (o === null) return { sig: base, via: 'rules-fallback', trace }
         const s = lectureSure(o, regles)
-        return { sig: { ...base, field: s.field, level: s.level, style: s.style }, via: 'decision:' + dec.cle, trace }
+        return { sig: { ...base, field: s.field, level: s.level, style: s.style }, via: 'decision:' + lecteur.cle, trace }
       }
       const tous = typeof io.catalogueDecideurs === 'function' ? await io.catalogueDecideurs() : cat
       const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(tous)[0] || {}).cle || '')
       if (choix !== '') {
         trace.model = 'cloud:' + choix
+        trace.request = { prompt: promptDecision(texte) }
         brut = await demanderTexte(io.llm(), choix, promptDecision(texte), delai)
         if (brut !== null) via = 'cloud:' + choix
       }
@@ -298,9 +369,12 @@ export function createChatRouting (io) {
   /** The whole decision for one request: what was read, by whom, the pick and its chain. */
   async function decide (texte, opts = {}) {
     const reg = reglages()
-    const cat = await io.catalogue()
+    const pol = await lirePolitique()
+    const permis = catalogueAutorise(await io.catalogue(), pol.allowed)
+    if (pol.allowed !== null && !permis.applique) log('routing: the owner\'s list of models names none of this computer\'s, it is not applied')
+    const cat = permis.cat
     const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat)
-    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive })
+    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe })
     return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
   }
 
@@ -316,13 +390,19 @@ export function createChatRouting (io) {
 
   /** Move a first step to `pick`: select the model, send the same messages again for the next turn, and reject this step. An empty
    *  `enter` still opens a step (« Enter supplies the complete message batch appended after step/start »): on alpha.4 it ran a ghost
-   *  turn with no user message, on the old model and with every tool (recette AR-01, 2026-12-08). `reject` opens no step. */
+   *  turn with no user message, on the old model and with every tool (recette AR-01, 2026-12-08). `reject` opens no step, but it ends the
+   *  driver: a message sent while it runs is never claimed (the turn ends « blocked » and the chat waits forever, measured on dev
+   *  2026-12-08). So the messages are sent again once the agent is idle, which wakes a new turn on the picked model. */
   const basculer = (agent, payload, pick, effort) => {
     const coupe = pick.indexOf('/')
     agent.model.select({ provider: pick.slice(0, coupe), model: pick.slice(coupe + 1), ...(typeof effort === 'string' ? { reasoningEffort: effort } : {}) })
-    for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
-      if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
+    const renvoyer = () => {
+      for (const m of Array.isArray(payload.messages) ? payload.messages : []) {
+        if (m !== null && typeof m === 'object' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot')) agent.send({ ...m, id: randomUUID() }, 'next-turn', true)
+      }
     }
+    if (typeof agent.whenIdle !== 'function') { renvoyer(); return { kind: 'enter', messages: [] } }
+    agent.whenIdle().then(renvoyer, (e) => log('routing: the message could not be sent again: ' + String(e && e.message ? e.message : e)))
     return { kind: 'reject' }
   }
   /** The reasoning effort for a style, among those the model offers (never one it refuses): direct → off (or the lowest),
@@ -394,7 +474,14 @@ export function createChatRouting (io) {
       agent = payload !== null && typeof payload === 'object' ? payload.agent : null
       const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
       if (id === '' || payload.step !== 1) return next()
-      if (estMembre(agent)) { const r = await onPreStepMembre(payload, next, agent, id); if (r !== NOT_A_MEMBER) return r }
+      if (estMembre(agent)) {
+        const r = await onPreStepMembre(payload, next, agent, id)
+        if (r !== NOT_A_MEMBER) return r
+        // A plain delegation (a subagent the chat spawned) keeps the model it was given: the chat's own choice holds for its
+        // children. Routing it on the first step put five free-model subagents on a paid model and spent the 5 h budget (owner, 2026-12-09).
+        if (io.decisions()[id] === undefined) memoire(id, { routed: false, cause: 'delegation' })
+        return next()
+      }
       const reg = reglages()
       if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
       if (io.decisions()[id] !== undefined) return next()
@@ -475,11 +562,63 @@ export function createChatRouting (io) {
       if (u === null || typeof u !== 'object' || agent === null || agent === undefined) return
       const c = typeof agent.model === 'object' && agent.model !== null && typeof agent.model.current === 'function' ? agent.model.current() : null
       if (c === null || c === undefined) return
-      if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0)
+      if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0, Number(u.outputTokens) || 0)
     } catch (e) { /* never breaks the chat */ }
   }
 
-  return { decide, onPreStep, onRequestError, onStream, reglages }
+  /** The words a chat gets instead of a model's answer when nothing may answer it (recette AR-12, 2026-12-08). */
+  const MOTS_BLOQUE = {
+    'prive-aucun': {
+      fr: 'Ce message contient des données privées, et aucun modèle de cet ordinateur ni aucun fournisseur sans conservation (ZDR) ne peut le traiter : rien n’a été envoyé. Installe un modèle local (Ollama) ou déclare un fournisseur ZDR dans Routage IA.',
+      en: 'This message holds private data, and no model on this computer nor any zero-retention (ZDR) provider can take it: nothing was sent. Install a local model (Ollama) or declare a ZDR provider in AI Routing.',
+    },
+    'zdr-aucun': {
+      fr: 'Option « ZDR seulement » : aucun modèle de cet ordinateur ni aucun fournisseur sans conservation (ZDR) ne peut répondre, et rien n’a été envoyé. Déclare un fournisseur ZDR ou coupe l’option dans Routage IA.',
+      en: '“ZDR only” option: no model on this computer nor any zero-retention (ZDR) provider can answer, and nothing was sent. Declare a ZDR provider or turn the option off in AI Routing.',
+    },
+    'europe-aucun': {
+      fr: 'Option « Hébergé en Europe » : aucun modèle de cet ordinateur ni aucun fournisseur hébergé en Europe ne peut répondre, et rien n’a été envoyé. Connecte un fournisseur européen (Mistral, Scaleway…) ou coupe l’option dans Routage IA.',
+      en: '“Hosted in Europe” option: no model on this computer nor any provider hosted in Europe can answer, and nothing was sent. Connect a European provider (Mistral, Scaleway…) or turn the option off in AI Routing.',
+    },
+    'local-aucun': {
+      fr: 'Mode « Local seulement » : aucun modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé au cloud. Installe un modèle local (Ollama) ou repasse Routage IA sur « Meilleure réponse ».',
+      en: '“Local only” mode: no model on this computer can answer, and nothing was sent to the cloud. Install a local model (Ollama) or set AI Routing back to “Best answer”.',
+    },
+  }
+  const motBloque = (raison) => { const m = MOTS_BLOQUE[raison] || MOTS_BLOQUE['local-aucun']; return m.fr + '\n\n' + m.en }
+  /** Why this chat must not reach any model, or null: Local only with no local model, or private data with no local or ZDR model. */
+  const bloque = (id) => {
+    if (typeof id !== 'string' || id === '') return null
+    let rec
+    try { rec = io.decisions()[id] } catch (e) { return null }
+    if (rec === undefined || rec === null || rec.routed !== true || rec.pick !== null) return null
+    if (rec.raison === 'local-aucun' && reglages().mode === 'local') return rec.raison
+    if (rec.raison === 'prive-aucun') return rec.raison
+    if (rec.raison === 'zdr-aucun' && reglages().zdrTout === true) return rec.raison
+    if (rec.raison === 'europe-aucun' && reglages().europe === true) return rec.raison
+    return null
+  }
+  /** `llm/stream`: a chat that nothing may answer gets one plain line instead of a model call, so it never falls silently on the cloud
+   *  model it was opened with (recette AR-12: « Local only » with no local model answered from Kybernos Cloud, and said nothing).
+   *  Only the chat's own turns (they carry tools); a title or another side request goes on. */
+  function onLlmStream (options, next) {
+    try {
+      const id = options !== null && typeof options === 'object' ? options.sessionId : undefined
+      const raison = Array.isArray(options && options.tools) && options.tools.length > 0 ? bloque(id) : null
+      if (raison === null) return next()
+      const text = motBloque(raison)
+      log('routing: ' + id + ' → no model may answer (' + raison + '), nothing sent')
+      return (async function * () {
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'text-delta', index: 0, text }
+        yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+        yield { type: 'usage', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      })()
+    } catch (e) { return next() }
+  }
+
+  return { decide, onPreStep, onRequestError, onStream, onLlmStream, reglages }
 }
 
 /** Read a JSON object file, `{}` when absent or broken. */

@@ -1062,7 +1062,7 @@ export function handleCrmRequest (filePath, method, pathname, body, opts) {
 
 const TEXT = (text) => [{ type: 'text', text }]
 
-const RENDER = { schema: {}, render: (result) => TEXT(result && typeof result.text === 'string' ? result.text : 'Done.') }
+const RENDER = { schema: {}, render: (args, value) => TEXT(value && typeof value.text === 'string' ? value.text : 'Done.') }
 
 const UNDO_WORDS = Object.freeze({
   invalid_id: 'That is not a change id: take one from crm_list_changes.',

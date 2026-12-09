@@ -154,6 +154,15 @@ window.__ModuleLoader__.load({
         lcOrderTel: ['Un numéro de téléphone (appels et SMS) s’ajoute à ton abonnement : il se commande dans Mon compte, puis il apparaît ici.', 'A phone number (calls and SMS) is added to your subscription: you order it in My account, then it shows up here.'],
         lcOrderGo: ['Continuer dans Mon compte ↗', 'Continue in My account ↗'],
         lcMail: ['E-mail', 'E-mail'],
+        lcApp: ['App {NAME}', '{NAME} app'],
+        lcAppTip: ['Ton téléphone avec l’app {NAME} : il ouvre cet ordinateur, en contrôle complet.', 'Your phone with the {NAME} app: it opens this computer, with full control.'],
+        lcBrowsers: ['Autre navigateur', 'Other browser'],
+        lcBrowsersTip: ['Un ordinateur ou une tablette sur le même réseau, sans compte.', 'A computer or a tablet on the same network, with no account.'],
+        lcMcp: ['{NAME} MCP', '{NAME} MCP'],
+        lcMcpTip: ['Relie un assistant de cet ordinateur (Claude Code, Cursor…) à {NAME}.', 'Connects an assistant on this computer (Claude Code, Cursor…) to {NAME}.'],
+        lcDevicesTag: ['Ouvre cet ordinateur', 'Opens this computer'],
+        lcPanelClose: ['Fermer', 'Close'],
+        lcPanelGone: ['Ce module n’est pas chargé ici.', 'This module is not loaded here.'],
         lcPhone: ['Téléphone', 'Phone'],
         lcEmpty: ['Aucune connexion pour l’instant. Ajoute un bot Telegram ou un numéro WhatsApp : sans compte ni serveur, ils répondent tant que cet ordinateur est allumé.', 'No connection yet. Add a Telegram bot or a WhatsApp number: with no account and no server, they answer while this computer is on.'],
         lcNewTg: ['Nouveau bot Telegram', 'New Telegram bot'],
@@ -589,6 +598,18 @@ window.__ModuleLoader__.load({
         phone: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
           h('circle', { cx: 12, cy: 12, r: 12, fill: '#14A3B8' }),
           h('path', { d: 'M9.2 6.5 10.6 9c.2.4.1.8-.2 1.1l-.9.8c.6 1.3 1.6 2.4 3 3l.8-.9c.3-.3.7-.4 1.1-.2l2.5 1.4c.4.2.5.6.4 1l-.5 1.4c-.2.5-.7.8-1.2.7-4.2-.6-7.5-3.9-8.1-8.1-.1-.5.2-1 .7-1.2l1.4-.5c.4-.1.8 0 1 .4z', fill: '#FFFFFF' })),
+        // Batch 5 item 4: the devices that open this computer, and Kaby MCP, as tiles of the same grid.
+        kabyapp: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
+          h('circle', { cx: 12, cy: 12, r: 12, style: { fill: 'var(--dsw-alias-brand-primary,#f07a2a)' } }),
+          h('rect', { x: 8.2, y: 5.2, width: 7.6, height: 13.6, rx: 1.6, fill: 'none', stroke: '#FFFFFF', strokeWidth: 1.6 }),
+          h('path', { d: 'M11 16.3h2', stroke: '#FFFFFF', strokeWidth: 1.6, strokeLinecap: 'round' })),
+        browser: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
+          h('circle', { cx: 12, cy: 12, r: 12, fill: '#6B7280' }),
+          h('rect', { x: 5.5, y: 7, width: 13, height: 10, rx: 1.6, fill: 'none', stroke: '#FFFFFF', strokeWidth: 1.6 }),
+          h('path', { d: 'M5.5 10h13', stroke: '#FFFFFF', strokeWidth: 1.6 })),
+        mcp: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
+          h('circle', { cx: 12, cy: 12, r: 12, fill: '#8B5CF6' }),
+          h('path', { d: 'M9 8.5 5.8 12 9 15.5M15 8.5l3.2 3.5-3.2 3.5M13 7.5l-2 9', fill: 'none', stroke: '#FFFFFF', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' })),
         imessage: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
           h('circle', { cx: 12, cy: 12, r: 12, fill: '#34C759' }),
           h('path', { d: 'M12 6.2c-3.5 0-6.3 2.2-6.3 5 0 1.5.8 2.8 2.1 3.7-.1.7-.4 1.4-.9 2 1-.1 1.9-.5 2.6-1 .8.2 1.6.3 2.5.3 3.5 0 6.3-2.2 6.3-5s-2.8-5-6.3-5z', fill: '#FFFFFF' })),
@@ -891,6 +912,16 @@ window.__ModuleLoader__.load({
         ]
       }
 
+      /** kybernos-mobile's cards (the phone link, the other browsers), and Kaby MCP's Settings page (kybernos-door), read at render time; null when not loaded. */
+      const remoteUi = () => { try { const u = window.__KB_REMOTE_UI__; return u !== undefined && u !== null && typeof u === 'object' ? u : null } catch (e) { return null } }
+      let slotsRef = null
+      const doorPage = () => {
+        try {
+          if (slotsRef === null) return null
+          for (const en of (slotsRef.entriesOfSlot('settings.section') || [])) if (en !== null && en !== undefined && en.options !== undefined && en.options !== null && en.options.id === 'kybernos-door' && typeof en.component === 'function') return en.component
+        } catch (e) { /* no slots: no tile */ }
+        return null
+      }
       const LocalConnect = (props) => {
         const [list, setList] = React.useState(null)
         // The row shown on the right outlives the page (back from another Settings page, the same one is open).
@@ -905,6 +936,9 @@ window.__ModuleLoader__.load({
         const [query, setQuery] = React.useState('')
         const [filter, setFilter] = React.useState('all')
         const [page, setPage] = React.useState(0)
+        // The tile whose own panel is open under the grid (the {NAME} app, another browser, Kaby MCP), '' for none. It outlives the page like the selected row.
+        const [panel, setPanelState] = React.useState(typeof state.lcPanel === 'string' ? state.lcPanel : '')
+        const setPanel = (k) => { state.lcPanel = k; setPanelState(k) }
         const read = async () => { const j = await readJson(LC_ROUTE); if (j !== null && j.ok === true && Array.isArray(j.list)) setList(j.list) }
         const moving = Array.isArray(list) && list.some((c) => LC_MOVING.indexOf(c.state) >= 0)
         React.useEffect(() => {
@@ -949,19 +983,37 @@ window.__ModuleLoader__.load({
         // The picker is always on the page (it used to hide behind « + Add a connection »): the two kinds that live on this computer, the two that come with the
         // account (ordered in My account, the server's part), and the two that are not there yet.
         // The phone app is not a channel: it opens this computer, so it lives under « Your devices » above (kybernos-mobile's section).
-        const kinds = ([['telegram', 'Telegram', ''], ['whatsapp', 'WhatsApp', ''], ['mail', L('lcMail'), 'order'], ['phone', L('lcPhone'), 'order'], ['wechat', 'WeChat', 'soon'], ['imessage', 'iMessage', 'soon']])
-        const pickKind = (k, how) => { if (how === 'order') setOrdering(ordering === k ? '' : k); else void add(k) }
+        // Batch 5 item 4 (owner, 2026-12-08): the devices that open this computer (the {NAME} app, another browser) and Kaby MCP are tiles of the same grid; their
+        // detail opens under the grid on a click, like the others. Their cards are kybernos-mobile's and kybernos-door's own, read at render time: a tile whose
+        // bundle is not loaded is not drawn.
+        const remote = remoteUi()
+        const door = doorPage()
+        const panels = [].concat(remote !== null && typeof remote.Phone === 'function' ? [['kabyapp', L('lcApp', { NAME }), 'panel']] : [],
+          remote !== null && typeof remote.Browsers === 'function' ? [['browser', L('lcBrowsers'), 'panel']] : [],
+          door !== null ? [['mcp', L('lcMcp', { NAME }), 'panel']] : [])
+        const kinds = panels.concat([['telegram', 'Telegram', ''], ['whatsapp', 'WhatsApp', ''], ['mail', L('lcMail'), 'order'], ['phone', L('lcPhone'), 'order'], ['wechat', 'WeChat', 'soon'], ['imessage', 'iMessage', 'soon']])
+        const tips = { kabyapp: L('lcAppTip', { NAME }), browser: L('lcBrowsersTip'), mcp: L('lcMcpTip', { NAME }) }
+        const pickKind = (k, how) => { if (how === 'panel') { setOrdering(''); setPanel(panel === k ? '' : k) } else if (how === 'order') { setPanel(''); setOrdering(ordering === k ? '' : k) } else { setPanel(''); void add(k) } }
+        const open = kinds.some((x) => x[0] === panel && x[2] === 'panel') ? panel : ''
+        const panelBody = open === 'kabyapp' && remote !== null && typeof remote.Phone === 'function' ? h(remote.Phone)
+          : open === 'browser' && remote !== null && typeof remote.Browsers === 'function' ? h(remote.Browsers)
+            : open === 'mcp' && door !== null ? h(door) : null
+        const panelView = open === '' ? null : h('section', { className: 'kbky-lcpanel', 'data-kb': 'kybernos-kyber-lc-panel', 'data-panel': open, 'aria-label': (kinds.find((x) => x[0] === open) || ['', ''])[1] },
+          h('div', { className: 'kbky-lctop' }, BRAND[open](36),
+            h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, (kinds.find((x) => x[0] === open) || ['', ''])[1]), h('span', { className: 'kbky-lcsub' }, tips[open])),
+            h('button', { type: 'button', className: 'kbky-link', 'data-kb': 'kybernos-kyber-lc-panel-close', onClick: () => setPanel('') }, L('lcPanelClose'))),
+          panelBody !== null ? panelBody : h('p', { className: 'kbky-note' }, L('lcPanelGone')))
         const picker = h('section', { className: 'kbky-lcadd', 'aria-label': L('lcWhich'), 'data-kb': 'kybernos-kyber-lc-add' },
           h('span', { className: 'kbky-lcaddt' }, h('span', { className: 'kbky-lcplus', 'aria-hidden': 'true' }, '+'), L('lcWhich'), h('span', { className: 'kbky-lcaddsub' }, L('lcWhichSub'))),
           h('div', { className: 'kbky-lckinds' },
-            kinds.map(([k, label, how]) => h('button', { key: k, type: 'button', className: 'kbky-lckind' + (ordering === k ? ' on' : ''), disabled: how === 'soon' || (how === '' && busy), 'aria-pressed': how === 'order' ? (ordering === k ? 'true' : 'false') : undefined, 'data-kb': 'kybernos-kyber-lc-add-' + k, onClick: () => pickKind(k, how) },
-              BRAND[k](22), h('span', null, label), how === 'order' ? h('span', { className: 'kbky-note', title: L('lcOrderTag') }, L('lcOrderShort')) : (how === 'soon' ? h('span', { className: 'kbky-note' }, L('soon')) : null)))),
+            kinds.map(([k, label, how]) => h('button', { key: k, type: 'button', title: tips[k], className: 'kbky-lckind' + (ordering === k || panel === k ? ' on' : '') + (how === 'panel' ? ' dev' : ''), 'aria-expanded': how === 'panel' ? (panel === k ? 'true' : 'false') : undefined, disabled: how === 'soon' || (how === '' && busy), 'aria-pressed': how === 'order' ? (ordering === k ? 'true' : 'false') : undefined, 'data-kb': 'kybernos-kyber-lc-add-' + k, onClick: () => pickKind(k, how) },
+              BRAND[k](22), h('span', null, label), how === 'panel' ? (k === 'kabyapp' && remote !== null && typeof remote.PhoneState === 'function' ? h('span', { className: 'kbky-lcstate' }, h(remote.PhoneState)) : h('span', { className: 'kbky-note' }, k === 'mcp' ? '' : L('lcDevicesTag'))) : how === 'order' ? h('span', { className: 'kbky-note', title: L('lcOrderTag') }, L('lcOrderShort')) : (how === 'soon' ? h('span', { className: 'kbky-note' }, L('soon')) : null)))),
           ordering !== '' ? h('div', { className: 'kbky-lcorder', role: 'status', 'data-kb': 'kybernos-kyber-lc-order' },
             h('span', null, L(ordering === 'mail' ? 'lcOrderMail' : 'lcOrderTel')),
             h(Btn, { kb: 'kybernos-kyber-lc-order-go', primary: true, onClick: () => { void openAccount(ordering === 'mail' ? 'email' : 'phone') } }, L('lcOrderGo'))) : null)
         const head = h('div', { className: 'kbky-lchead' }, h('h3', { className: 'kbky-glabel' }, L('lcTileConn')))
         if (every.length === 0) {
-          return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker,
+          return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker, panelView,
             h('p', { className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-empty' }, L('lcEmpty')))
         }
         const hit = lcFilter(every, filter, query)
@@ -1014,7 +1066,7 @@ window.__ModuleLoader__.load({
                 h(Btn, { kb: 'kybernos-kyber-lc-remove-yes', danger: true, disabled: busy, onClick: () => { void remove() } }, L('lcRemove')),
                 h('button', { type: 'button', className: 'kbky-link', onClick: () => setConfirm(false) }, L('cancel'))))
             : h('div', { className: 'kbky-actions' }, h(Btn, { kb: 'kybernos-kyber-lc-remove', danger: true, disabled: busy, onClick: () => setConfirm(true) }, L('lcRemove'))))
-        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker, h(LcDash, { list: every }), h('div', { className: 'kbky-lc' }, nav, detail))
+        return h('div', { className: 'kbky-group', 'data-kb': 'kybernos-kyber-local' }, head, picker, panelView, h(LcDash, { list: every }), h('div', { className: 'kbky-lc' }, nav, detail))
       }
 
       /** The computer's state as a chip: awake, asleep, being set up, on request. */
@@ -1500,7 +1552,8 @@ window.__ModuleLoader__.load({
       const devicesSection = () => { try { const u = window.__KB_REMOTE_UI__; return u !== undefined && u !== null && typeof u.Devices === 'function' ? h(u.Devices) : null } catch (e) { return null } }
       const ConnectPage = () => h('div', { className: 'kbky-connect', 'data-kb': 'kybernos-kyber-connect' },
         pageHead({ id: 'kybernos-kyber', lead: L('kabyLead'), title: L('connectPage'), as: 'h1', className: 'kbky-page-title' }),
-        devicesSection(),
+        // Batch 5 item 4: the devices are tiles of the connections grid now; the section is drawn only by a kybernos-mobile older than its tile seam (version < 3).
+        (() => { const u = remoteUi(); return u !== null && typeof u.Phone === 'function' ? null : devicesSection() })(),
         h(ChannelsColumn))
 
       // ═══ style: DSH tokens with a fallback, never a hard-coded theme colour ══════════════════════════════════════
@@ -1595,6 +1648,9 @@ window.__ModuleLoader__.load({
         '.kbky-lckinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}',
         '.kbky-lckind{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:0;padding:8px 6px;border-radius:10px;font-size:12.5px;line-height:1.25;text-align:center;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
         '.kbky-lckind.on{border-color:var(--dsw-alias-brand-primary,#f07a2a)}',
+        '.kbky-lckind .kbky-lcstate>*{font-size:11px;padding:1px 6px}',
+        '.kbky-lcpanel{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-1,transparent)}',
+        '.kbky-lcpanel>.kbky-lctop{display:flex;align-items:center;gap:12px}.kbky-lcpanel>.kbky-lctop>.kbky-link{margin-inline-start:auto}',
         '.kbky-lckind .kbky-note{font-size:11px;font-weight:500;line-height:1.2}',
         '.kbky-lcorder{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:12px 14px;border-radius:10px;border:1px solid var(--dsw-alias-brand-primary,#f07a2a);line-height:1.45}',
         '.kbky-lckind:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}.kbky-lckind:disabled{opacity:.5;cursor:default}',
@@ -1762,6 +1818,7 @@ window.__ModuleLoader__.load({
               guide: [{ title: () => L('title'), description: () => L('tabHint'), icon: KB_TAB_ICON }],
             }), 'kybernos-kyber: sidebar tab type')
           }
+          slotsRef = ctx.slots
           // the page: the child slot the core's menu row opens
           ctx.effect(() => ctx.slots.inject(SLOT_PAGE, () => ctx.slots.register({ name: SLOT_PAGE }, () => { try { return h(Page) } catch (e) { return null } })), 'kybernos-kyber: page')
           // Kaby's state is read while a chat is on screen (the composer dock is mounted there); nothing is drawn in it.

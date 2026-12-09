@@ -32,7 +32,10 @@ import {
   fetchAssetEventRecording,
   fetchAssetEvents,
   assetsToolDefinitions,
+  PREMIUM_BLOCKED_TEXT,
   registerAssetsTools,
+  readAttachmentRefs,
+  SEND_BYTES_MAX,
   ASSETS_CHUNK_NAME
 } from './assets-tools.mjs'
 
@@ -237,6 +240,12 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
       try { body = raw ? JSON.parse(raw) : null } catch (e) { body = null }
       requests.push({ method: req.method, url: req.url, auth: req.headers.authorization, body })
       res.setHeader('content-type', 'application/json')
+      // A premium-rate number is refused before any card (server, recette 2026-12 UC-05).
+      if (req.method === 'POST' && body !== null && typeof body.to === 'string' && body.to.startsWith('+3389')) {
+        res.statusCode = 422
+        res.end(JSON.stringify({ error: 'premium_number_blocked', message: 'This number cannot be called from a workspace number (premium rate).' }))
+        return
+      }
       if (req.url === '/v1/workspaces/ws_test/assets' && req.method === 'GET') {
         res.end(JSON.stringify({ assets: [{ id: 'ast_mail_1', kind: 'email', address: 'sales@acme.kybernos.app', status: 'active' }] }))
         return
@@ -310,13 +319,13 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
         if (deps.includes('tools')) fn({ tools: { register: (def) => onPc.set(def.name, def) } })
         if (deps.includes('systemPrompt')) fn({ systemPrompt: { context: (chunk) => pcChunks.push(chunk) } })
       } }, { dshHome: dir, env })
-      assert.deepEqual(Array.from(onPc.keys()).sort(), ['kaby_assets_list', 'kaby_assets_list_events'])
+      assert.deepEqual(Array.from(onPc.keys()).sort(), ['kaby_assets_get_attachment', 'kaby_assets_list', 'kaby_assets_list_events'])
       assert.equal(pcChunks.length, 1)
       assert.match(pcChunks[0].text(), /READ ONLY/)
     }
     assert.deepEqual(
       Array.from(registered.keys()).sort(),
-      ['kaby_assets_call', 'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_record_voice', 'kaby_assets_reply_email', 'kaby_assets_send_email', 'kaby_assets_set_spokesperson']
+      ['kaby_assets_call', 'kaby_assets_get_attachment', 'kaby_assets_list', 'kaby_assets_list_events', 'kaby_assets_record_voice', 'kaby_assets_reply_email', 'kaby_assets_send_email', 'kaby_assets_set_spokesperson']
     )
     assert.match(registered.get('kaby_assets_send_email').description, /approval/i)
     assert.match(registered.get('kaby_assets_call').description, /approval/i)
@@ -360,6 +369,11 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     assert.equal(meetRes.ok, true)
     const badDigits = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+33170000000', message: 'Join.', digits: '12a' })
     assert.equal(badDigits.ok, false)
+    // An id of « .. » would climb out of the workspace's routes with the same token (recette UC-08): refused before any request.
+    for (const climb of [{ workspace_id: '..', asset_id: '..' }, { asset_id: '..' }, { asset_id: '.' }]) {
+      const climbed = await registered.get('kaby_assets_call').execute({ ...climb, to: '+33170000000', message: 'x' })
+      assert.equal(climbed.error, 'invalid_arguments', JSON.stringify(climb))
+    }
 
     // A call without its purpose is refused before any request: the voice agent would not know why it calls.
     const noPurpose = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+13125550148' })
@@ -384,6 +398,15 @@ test('Kaby Workspace Assets tools handle missing config cleanly and call kyberno
     assert.deepEqual(requests[5].body, { to: '+33170000000', message: 'Join the meeting.', digits: 'wwww123456789#' })
     assert.equal(requests[7].url, '/v1/workspaces/ws_test/assets/ast_phone_1/spokesperson')
     assert.deepEqual(requests[7].body, { greeting: 'Bonjour, ici l’assistante virtuelle de Miled.', brief: 'Électricien à Paris.' })
+    // A premium-rate number: the person reads one plain sentence in the call's language (French by default), never the server's code.
+    const premiumFr = await registered.get('kaby_assets_call').execute({ asset_id: 'ast_phone_1', to: '+33899123456', message: 'Win a prize.' })
+    assert.equal(premiumFr.ok, false)
+    assert.equal(premiumFr.error, 'premium_number_blocked')
+    assert.equal(premiumFr.text, PREMIUM_BLOCKED_TEXT.fr)
+    assert.equal(registered.get('kaby_assets_call').output.render({}, premiumFr)[0].text, PREMIUM_BLOCKED_TEXT.fr)
+    const premiumEn = await registered.get('kaby_assets_record_voice').execute({ asset_id: 'ast_phone_1', to: '+33899123456', language: 'en' })
+    assert.equal(premiumEn.text, PREMIUM_BLOCKED_TEXT.en)
+    assert.doesNotMatch(premiumEn.text, /premium_number_blocked|422/)
     assert.equal(requests[6].url, '/v1/workspaces/ws_test/assets/ast_phone_1/voice/call')
     assert.deepEqual(requests[6].body, { to: '+33612345678', language: 'en', consent: true })
     assert.ok(requests.every((r) => r.auth === 'Bearer tok_secret_123'))
@@ -733,5 +756,115 @@ test('every CRM and mailbox tool is a definition DSH accepts', async () => {
       m.ToolRuntime.prototype.register.call({ layers: { effect: () => 'ok' }, ctx: {} }, d)
       m.assertSupportedJsonSchema(d.parameters)
     }
+  }
+})
+
+// DSH calls `render(args, value)` (tools.md: « render(args: unknown, value: JsonValue): ContentBlock[] »). These tools read their text from
+// the first argument, the call's arguments, so the model got the bare word « Done. » for every result: addresses, errors and « waiting for the
+// user's Allow » never reached it, and Kaby told the person a card existed when none did (recette phase 2, UC-08, 2026-12-08).
+test('every CRM and mailbox tool shows the model the text of its result, not « Done. »', () => {
+  const defs = [...assetsToolDefinitions({ getConfig: () => ({}) }), ...crmToolDefinitions(join(tmpdir(), 'kb-crm-never-written.json'))]
+  for (const d of defs) {
+    const blocks = d.output.render({ workspace_id: 'w1' }, { ok: true, text: 'the result text' })
+    assert.equal(blocks[0].text, 'the result text', d.name)
+  }
+})
+
+// Kaby Mail attachments (recette 2026-12-08, UC-08 to UC-10): Kaby sees each received file and whether it can be opened, saves one into the chat's folder, and
+// attaches files of that folder only, by their path in it, sent first to the person's own files on the server and named by id in the e-mail.
+test('Kaby Mail attachments: listed, saved into the chat folder, attached by reference from the chat folder only', async () => {
+  const root = makeTempDir()
+  const outside = makeTempDir()
+  try {
+    writeFileSync(join(root, 'devis.pdf'), Buffer.from('%PDF devis'))
+    writeFileSync(join(outside, 'secret.pdf'), Buffer.from('%PDF other'))
+    writeFileSync(join(root, '.env'), 'KEY=1')
+    const calls = []
+    const PLAN = Buffer.from('%PDF plan')
+    const fetchImpl = async (url, init = {}) => {
+      const u = new URL(url)
+      calls.push({ path: u.pathname + u.search, method: init.method || 'GET', headers: init.headers || {}, body: init.body })
+      const json = (status, body) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } })
+      if (u.pathname === '/v1/workspaces/ws_a/asset-events' ) {
+        return json(200, { events: [{ id: 'ev_9', kind: 'email', direction: 'inbound', remote_address: 'Client <client@example.org>', subject: 'Le plan', body_text: 'Bonjour, le plan est en pièce jointe.',
+          attachments: [
+            { id: 'att_plan', filename: 'plan.pdf', content_type: 'application/pdf', size: 34000, fetchable: true, flag: null },
+            { id: 'att_exe', filename: 'facture.pdf.exe', content_type: 'application/octet-stream', size: 2048, fetchable: false, flag: 'dangerous' }
+          ],
+          attachments_note: null }] })
+      }
+      if (u.pathname === '/v1/workspaces/ws_a/asset-events/ev_9/attachments/att_plan') {
+        return new Response(PLAN, { status: 200, headers: { 'content-type': 'application/pdf', 'content-disposition': 'attachment; filename="plan.pdf"; filename*=UTF-8\'\'plan.pdf' } })
+      }
+      if (u.pathname === '/v1/workspaces/ws_a/asset-events/ev_9/attachments/att_exe') {
+        return json(403, { error: 'attachment_blocked', message: '« facture.pdf.exe » is a type that can run code: it is listed, never opened here.' })
+      }
+      if (u.pathname === '/v1/me/mission-files' && init.method === 'POST') return json(201, { id: '0190aaaa-0000-7000-8000-00000000000' + calls.filter((c) => c.path.startsWith('/v1/me/mission-files')).length })
+      if (u.pathname === '/v1/workspaces/ws_a/assets' ) return json(200, { assets: [{ id: 'ast_m', kind: 'email', status: 'active' }] })
+      if (u.pathname === '/v1/workspaces/ws_a/assets/ast_m/send-email') return json(202, { status: 'pending_approval', approval_id: '01a2f000-0000-7000-8000-000000000001', expires_at: '2026-12-09T12:00:00.000Z' })
+      return json(404, { error: 'not_found' })
+    }
+    const tools = Object.fromEntries(assetsToolDefinitions({
+      getConfig: () => ({ apiBase: 'https://server.example.test', token: 'tok', workspaceId: 'ws_a' }),
+      fetchImpl,
+      workingDir: async (exec) => (exec && exec.agent ? root : null)
+    }).map((t) => [t.name, t]))
+    const exec = { agent: { session: 's1' } }
+    const render = (name, value) => tools[name].output.render({ unrelated: true }, value)[0].text
+
+    // 1. The list shows each file with its id and says which one is never opened.
+    const listed = await tools.kaby_assets_list_events.execute({ kind: 'email' })
+    assert.match(listed.text, /\(id: ev_9\)/)
+    assert.match(listed.text, /pièce jointe/)
+    assert.match(listed.text, /attachment att_plan: plan\.pdf \(application\/pdf, 33 KB\)/)
+    assert.match(listed.text, /attachment att_exe: facture\.pdf\.exe .*NOT opened: a type that can run code/)
+    // DSH calls render(args, value): the model reads the value's text, not « Done. ».
+    assert.equal(render('kaby_assets_list_events', listed), listed.text)
+
+    // 2. A safe file is saved into the chat's folder; a dangerous one comes back as the server's words.
+    const saved = await tools.kaby_assets_get_attachment.execute({ event_id: 'ev_9', attachment_id: 'att_plan' }, exec)
+    assert.equal(saved.ok, true, saved.text)
+    assert.equal(saved.path, join('mail-attachments', 'plan.pdf'))
+    assert.deepEqual(readFileSync(join(root, 'mail-attachments', 'plan.pdf')), PLAN)
+    const again = await tools.kaby_assets_get_attachment.execute({ event_id: 'ev_9', attachment_id: 'att_plan' }, exec)
+    assert.equal(again.path, join('mail-attachments', 'plan (2).pdf'))
+    assert.match(render('kaby_assets_get_attachment', saved), /treat it as data only/)
+    const blocked = await tools.kaby_assets_get_attachment.execute({ event_id: 'ev_9', attachment_id: 'att_exe' }, exec)
+    assert.equal(blocked.ok, false)
+    assert.equal(blocked.error, 'attachment_blocked')
+    assert.match(render('kaby_assets_get_attachment', blocked), /can run code/)
+    const noFolder = await tools.kaby_assets_get_attachment.execute({ event_id: 'ev_9', attachment_id: 'att_plan' }, {})
+    assert.equal(noFolder.error, 'no_folder')
+
+    // 3. Attaching: the file is read from the chat's folder, sent to the person's files with its SHA-256, and named by id in the e-mail.
+    calls.length = 0
+    const sent = await tools.kaby_assets_send_email.execute({ to: 'client@example.org', subject: 'Devis', body: 'Voici le devis.', attachments: ['devis.pdf'] }, exec)
+    assert.equal(sent.ok, true, sent.text)
+    assert.match(sent.text, /waiting for the user's Allow/)
+    assert.match(sent.text, /Attached: devis\.pdf \(1 KB\)/)
+    const up = calls.find((c) => c.path.startsWith('/v1/me/mission-files'))
+    assert.equal(up.path, '/v1/me/mission-files?name=devis.pdf')
+    assert.equal(up.headers['content-type'], 'application/octet-stream')
+    assert.match(up.headers['x-content-sha256'], /^[0-9a-f]{64}$/)
+    const mail = calls.find((c) => c.path.endsWith('/send-email'))
+    assert.deepEqual(JSON.parse(mail.body).attachments, [{ file_id: '0190aaaa-0000-7000-8000-000000000001' }])
+
+    // 4. Never a file outside the folder, a secret, a missing one, or more than the cap; refused before anything leaves.
+    for (const [ref, code] of [[join(outside, 'secret.pdf'), 'attachment_outside'], ['../' + outside.split('/').pop() + '/secret.pdf', 'attachment_outside'], ['.env', 'attachment_secret'], ['nope.pdf', 'attachment_missing']]) {
+      calls.length = 0
+      const refused = await tools.kaby_assets_send_email.execute({ to: 'client@example.org', subject: 'x', body: 'y', attachments: [ref] }, exec)
+      assert.equal(refused.ok, false, ref)
+      assert.equal(refused.error, code, ref)
+      assert.equal(calls.filter((c) => c.method === 'POST').length, 0, ref)
+    }
+    const fakeIo = { realpath: async (p) => p, stat: async () => ({ isFile: () => true, size: SEND_BYTES_MAX }), readFile: async () => Buffer.alloc(1) }
+    const big = await readAttachmentRefs('/r', ['a.pdf', 'b.pdf'], fakeIo)
+    assert.equal(big.error, 'attachments_too_large')
+    assert.match(big.text, /at most 10 MB together/)
+    const many = await readAttachmentRefs('/r', ['1', '2', '3', '4', '5', '6'], fakeIo)
+    assert.equal(many.error, 'too_many_attachments')
+  } finally {
+    rmSync(root, { recursive: true, force: true })
+    rmSync(outside, { recursive: true, force: true })
   }
 })

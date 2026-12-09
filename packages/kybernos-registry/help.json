@@ -18,8 +18,8 @@
     }
   ],
   "where": {
-    "fr": "Réglages › Kybernos Suite › onglet Plugins (c’est la page de la Suite qui l’affiche)",
-    "en": "Settings › Kybernos Suite › Plugins tab (the Suite page shows it)",
+    "fr": "Réglages › Plugins (le même onglet que dans Kybernos Suite)",
+    "en": "Settings › Plugins (the same tab as in Kybernos Suite)",
     "page": false
   },
   "good": {

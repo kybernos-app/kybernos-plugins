@@ -6,10 +6,10 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
-import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
-import { chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
+import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
+import { catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
-import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, vueCache, workerPour } from './index.js'
+import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
 
 let failed = 0
@@ -18,6 +18,8 @@ const check = (name, ok, detail) => {
   if (ok) passed += 1; else failed += 1
   console.log((ok ? '  ✓ ' : '  ✗ ') + name + (ok || detail === undefined ? '' : '  — ' + JSON.stringify(detail).slice(0, 300)))
 }
+
+const sansAgentSur = ({ agentSur, ...r }) => r
 
 const M = (cle, prix, scores, extra = {}) => ({ cle, route: cle.split('/')[0], id: cle.split('/').slice(1).join('/'), nom: cle.split('/').pop(), fournisseur: cle.split('/')[0], prix, scores, media: null, unite: 'M', ...extra })
 const POOL = [
@@ -33,10 +35,10 @@ const POOL = [
 
 console.log('reading a request')
 {
-  check('a balance sheet with ratios is finance, expert', JSON.stringify(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')) === '{"field":"finance","level":"expert","style":"thinking"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
-  check('a logo draft is image, draft', JSON.stringify(lireParRegles('Brouillon de logo pour une boulangerie')) === '{"field":"image","level":"draft","style":"agent"}')
+  check('a balance sheet with ratios is finance, expert', JSON.stringify(sansAgentSur(lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))) === '{"field":"finance","level":"expert","style":"thinking"}', lireParRegles('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR'))
+  check('a logo draft is image, draft', JSON.stringify(sansAgentSur(lireParRegles('Brouillon de logo pour une boulangerie'))) === '{"field":"image","level":"draft","style":"agent"}')
   check('a bug is coding', lireParRegles('Corrige ce bug dans mon projet').field === 'coding')
-  check('a short question is generic, draft', JSON.stringify(lireParRegles('Quelle heure est-il à Tokyo ?')) === '{"field":"generic","level":"draft","style":"direct"}')
+  check('a short question is generic, draft', JSON.stringify(sansAgentSur(lireParRegles('Quelle heure est-il à Tokyo ?'))) === '{"field":"generic","level":"draft","style":"direct"}')
   check('an ID card is private data', donneesPrivees('Vérifie cette carte d’identité') !== null)
   check('an IBAN is private data', donneesPrivees('mon iban FR76 3000 6000 0112 3456 7890 189') !== null)
   check('a name of the private list is private data', donneesPrivees('le dossier de Martin Dupont', ['Martin Dupont']) === 'liste')
@@ -83,7 +85,7 @@ console.log('the pick')
 console.log('scores by field')
 {
   const snap = {
-    aa: { 'claude sonnet 5 5': { name: 'Claude Sonnet 5.5', suffix: 'Default', intelligenceIndex: 70, evals: { 'harvey-lab-aa': 0.8, 'terminalbench-4-x': 0.5, 'livecodebench': 0.7 } } },
+    aa: { 'claude sonnet 5 5': { name: 'Claude Sonnet 5.5', suffix: 'Default', price1mInputTokens: 3, price1mOutputTokens: 15, cacheHitPrice: 0.3, intelligenceIndex: 70, evals: { 'harvey-lab-aa': 0.8, 'terminalbench-4-x': 0.5, 'livecodebench': 0.7 } } },
     benchlm: {},
     image: { 'muse image 1 0': { name: 'Muse Image 1.0', elo: 1200 }, 'other': { name: 'Other', elo: 1100 } }
   }
@@ -96,6 +98,11 @@ console.log('scores by field')
   const sonnet = cat.find((m) => m.cle === 'kybernos/claude-sonnet-5.5')
   check('a Kybernos Cloud price is blended (3 input + 1 output) / 4', sonnet !== undefined && sonnet.prix === 6, sonnet && sonnet.prix)
   check('a local model costs nothing', cat.find((m) => m.cle === 'ollama-local/qwen3').prix === 0)
+  check('the full price: Kybernos Cloud input and output, its cache at the share Artificial Analysis gives (estimated)', sonnet.tarif.in === 3 && sonnet.tarif.out === 15 && sonnet.tarif.cache === 0.3 && sonnet.tarif.cacheEstime === true && sonnet.tarif.source === 'kybernos', sonnet.tarif)
+  const cat3 = catalogue({ cles: ['kybernos/claude-sonnet-5.5'], connus: [], snap, nuage: { models: { prices: { 'claude-sonnet-5.5': ['3', '15', '0.25'] } } } })
+  check('a cache price the server sends is taken as is', cat3[0].tarif.cache === 0.25 && cat3[0].tarif.cacheEstime === false)
+  const cat4 = catalogue({ cles: ['other/claude-sonnet-5.5'], connus: [], snap, nuage: null })
+  check('off Kybernos Cloud, the full price of Artificial Analysis', cat4[0].tarif.source === 'aa' && cat4[0].tarif.in === 3 && cat4[0].tarif.cache === 0.3)
   check('the creation models of Kybernos Cloud join the pool', cat.some((m) => m.media === 'image' && m.prix === 0.04))
   const dec = decideursNuage([{ ...M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 }), nom: 'Claude Haiku 5.5' }, M('kybernos/claude-fable-5.2', 15, { generic: 95 }), M('kybernos/qwen-coder-flash', 0.2, { generic: 60 }), M('other/gemini-flash', 0.1, { generic: 80 })])
   const dec2 = decideursNuage([M('kybernos/deepseek-flash', 0.1, { generic: 90 }), M('kybernos/claude-haiku-4.5', 0.8, { generic: 60 }), M('kybernos/claude-haiku-5.5', 0.8, { generic: 70 })])
@@ -133,6 +140,8 @@ const fakeAgent = (id, sel, { header } = {}) => {
   a.session = { requestHeader: () => header }
   a.model = { current: () => a.sel, select: (s) => { a.selects.push(s.provider + '/' + s.model); a.sel = { ...s } } }
   a.send = (m, when, quiet) => { a.sent.push({ m, when, quiet }) }
+  a.idle = Promise.resolve()
+  a.whenIdle = () => a.idle
   return a
 }
 const routing = (opts = {}) => {
@@ -194,7 +203,7 @@ console.log('Agent Teams in AI Routing: a teammate starts on the model its role 
   check('a role that makes pictures keeps the Lead\'s model', await w.chat.onPreStep({ agent: c2, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next') === 'next' && c2.selects.length === 0 && w.decisions.c2.cause === 'role')
   const c3 = enfant('c3', 'audit-qualifier')
   const o3 = await w.chat.onPreStep({ agent: c3, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next')
-  check('a child of a team that is not routed is a plain delegation, as before (the Lead\'s model is kept)', o3 === 'next' && c3.selects.length === 0 && w.decisions.c3.cause === 'chosen')
+  check('a child of a team that is not routed is a plain delegation, as before (the Lead\'s model is kept)', o3 === 'next' && c3.selects.length === 0 && w.decisions.c3.cause === 'delegation')
   const w2 = routing({ reg: { routingDecider: 'rules', routingTeams: { 'inbound-closer': { roles: ['closer'], biais: 0 } } }, io })
   const c4 = enfant('c4', 'inbound-closer-qualifier')
   check('a role left in manual (per role) keeps the Lead\'s model', await w2.chat.onPreStep({ agent: c4, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next') === 'next' && c4.selects.length === 0)
@@ -209,10 +218,14 @@ console.log('Auto Mode at the first message of a chat')
 {
   const w = routing({ reg: { routingDecider: 'rules' } })
   const a = fakeAgent('s1', DEFAULT)
+  let idle
+  a.idle = new Promise((r) => { idle = r })
   let nexts = 0
   const out = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => { nexts += 1 })
   check('the picked model is selected before any call', a.selects.join() === 'kybernos/haiku', a.selects)
-  check('the message is sent again for the new model (a new id, next turn, quietly)', a.sent.length === 1 && a.sent[0].m.id !== 'm1' && a.sent[0].when === 'next-turn' && a.sent[0].quiet === true)
+  check('the message is not sent again while the rejected turn still runs (it would never be claimed)', a.sent.length === 0)
+  idle(); await a.idle; await Promise.resolve()
+  check('the message is sent again for the new model once the agent is idle (a new id, next turn, waking)', a.sent.length === 1 && a.sent[0].m.id !== 'm1' && a.sent[0].when === 'next-turn' && a.sent[0].quiet === true)
   check('this step is rejected: no step opens, so no ghost turn on the old model (AR-01)', out !== undefined && out.kind === 'reject' && nexts === 0, out)
   check('the decision is kept for the composer and the failover', w.decisions.s1.routed === true && w.decisions.s1.pick === 'kybernos/haiku' && w.decisions.s1.via === 'rules')
   const again = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('autre chose')], modelSelection: a.sel }, async () => 'next')
@@ -231,6 +244,10 @@ console.log('Auto Mode at the first message of a chat')
   check('Auto Mode off in Settings: nothing happens', await glob.chat.onPreStep({ agent: c, step: 1, messages: [msg('x')], modelSelection: DEFAULT }, async () => 'next') === 'next' && c.selects.length === 0)
   const sub = fakeAgent('s5', DEFAULT, { header: { provider: 'x' } })
   check('a delegation (its own request header) is left alone', await w.chat.onPreStep({ agent: sub, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next' && sub.selects.length === 0)
+  // 2026-12-09: five subagents spawned from a chat on a free model inherited it (= the default) and were each routed to a paid model.
+  const kid = fakeAgent('s5b', DEFAULT)
+  kid.session.header = { origin: 'subagent', parentSession: 'lead', delegationDepth: 1 }
+  check('a subagent on the default model keeps it: no routing, no paid model', await w.chat.onPreStep({ agent: kid, step: 1, messages: [msg('You are lane 5 of a platform test campaign. Fix the failing tests')], modelSelection: DEFAULT }, async () => 'next') === 'next' && kid.selects.length === 0 && w.decisions.s5b.cause === 'delegation', w.decisions.s5b)
   const d = fakeAgent('s6', DEFAULT)
   check('step 2 is never routed', await w.chat.onPreStep({ agent: d, step: 2, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next')
   const m = fakeAgent('s7', DEFAULT)
@@ -331,6 +348,14 @@ console.log('a typed list of the old Auto mode')
   const pool3 = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier, llm })
   check('nothing of the list reachable: Auto works among the connected models', (await pool3.lire()).length === connus.length)
   check('and the page is told the list no longer answers', pool3.portee().reachable === 0)
+  let pret = false
+  let maintenant = 1000
+  const llmLent = () => ({ resolveModelInfo: async () => { if (!pret) throw new Error('no adapter registered yet'); return {} } })
+  writeFileSync(reglagesFichier, JSON.stringify({}))
+  const pool4 = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier, llm: llmLent, horloge: () => maintenant })
+  const avant = (await pool4.lire()).length
+  pret = true; maintenant += 6000
+  check('just after a start (engine not ready) the pool fills again within seconds, not a minute', avant === 0 && (await pool4.lire()).length === connus.length)
   rmSync(home, { recursive: true, force: true })
 }
 
@@ -414,9 +439,31 @@ console.log('Decision models (Jev…): Kybernos Cloud classifies the request, a 
   const r = await w.chat.decide('Rewrite our invoice parser in Rust and add tests')
   check('Jev reads the request: one call, the model id and the three questions', sent.length === 1 && sent[0].model === 'jev' && sent[0].questions.length === 3 && sent[0].input.indexOf('invoice parser') >= 0, sent)
   check('its answer is used, and kept for Details with the probabilities', r.via === 'decision:kybernos/jev' && r.sig.field === 'coding' && r.sig.level === 'expert' && r.trace.model === 'decision:kybernos/jev' && r.trace.answer.answers[0].probabilities[0].probability === 0.93 && r.trace.answer.usage.input_tokens === 310, r)
+  // The owner's policy from the server admin (Miled, 2026-12-08): his words for the questions, his list of the models Auto may pick.
+  const qOwner = questionsDecision().map((x) => ({ ...x, instructions: 'OWNER ' + x.instructions }))
+  let lectures = 0
+  const wp = routing({ io: { decideursDecision: () => dd, demanderDecision: ask, politique: async () => { lectures += 1; return { status: 200, body: { questions: qOwner, allowed_models: ['flash', 'mistral/large'], updated_at: '2026-12-08T19:00:00Z' } } } } })
+  const rp = await wp.chat.decide('Draft a tweet')
+  const envoi = sent[sent.length - 1]
+  check('the owner\'s questions are what the decision model is sent, and Details shows them', envoi.questions[0].instructions.startsWith('OWNER ') && rp.trace.request.questions[0].instructions.startsWith('OWNER '))
+  check('Auto picks among the owner\'s list only (a plain id is a Kybernos Cloud model)', rp.vue.chain.every((c) => c === 'kybernos/flash' || c === 'mistral/large' || POOL.find((m) => m.cle === c && m.local === true)), rp.vue.chain)
+  await wp.chat.decide('Draft a tweet')
+  check('the policy is read once, not at every message (10 minutes)', lectures === 1)
+  check('a question with a value the app does not know is not taken', politiqueSure({ questions: [{ type: 'choice', name: 'field', instructions: 'x', choices: [{ value: 'astrology' }] }] }).questions === null)
+  check('a question set with a value missing is not taken either', politiqueSure({ questions: [{ type: 'choice', name: 'level', instructions: 'x', choices: [{ value: 'draft' }, { value: 'expert' }] }] }).questions === null)
+  check('null keeps the app\'s own', JSON.stringify(politiqueSure({ questions: null, allowed_models: null })) === JSON.stringify({ questions: null, allowed: null }))
+  check('a list naming none of the connected models is not applied', catalogueAutorise(POOL, ['nobody/here']).applique === false && catalogueAutorise(POOL, ['nobody/here']).cat.length === POOL.length)
+  const wf = routing({ io: { decideursDecision: () => dd, demanderDecision: ask, politique: async () => { throw new Error('offline') } } })
+  const rf = await wf.chat.decide('Draft a tweet')
+  check('the server cannot be reached: the app\'s own questions and every model', sent[sent.length - 1].questions[0].instructions === questionsDecision()[0].instructions && rf.vue.pick !== null)
   const w2 = routing({ reg: { routingDeciderModel: 'kybernos/d1.3-ultra' }, io: { decideursDecision: () => dd, demanderDecision: ask } })
   await w2.chat.decide('Draft a tweet')
-  check('the decision model set is the one asked', sent[1].model === 'd1.3-ultra', sent[1])
+  check('the decision model set is the one asked', sent[sent.length - 1].model === 'd1.3-ultra', sent[sent.length - 1])
+  // 2026-12-09: Liquid d1.3 Ultra answered 403 provider_not_accepted and the simple rules read the request: Jev reads it instead.
+  const refus = async (body) => { sent.push(body); return body.model === 'd1.3-ultra' ? { status: 403, body: { error: { type: 'permission_error', code: 'provider_not_accepted' } } } : ask(body) }
+  const wr = routing({ reg: { routingDeciderModel: 'kybernos/d1.3-ultra' }, io: { decideursDecision: () => dd, demanderDecision: refus } })
+  const rr = await wr.chat.decide('Rewrite our invoice parser in Rust')
+  check('a decision model refused at once: Jev reads the request in its place, and Details says why', rr.via === 'decision:kybernos/jev' && rr.sig.field === 'coding' && rr.trace.repli.from === 'kybernos/d1.3-ultra' && rr.trace.repli.code === 'provider_not_accepted' && rr.trace.repli.status === 403, rr)
   const w3 = routing({ io: { decideursDecision: () => dd, demanderDecision: async () => ({ status: 402, body: { error: 'budget_held' } }) } })
   const r3 = await w3.chat.decide('Fix the bug in this function')
   check('a refused or failed call: the simple rules, and nothing invented', r3.via === 'rules-fallback' && r3.trace.answer === null && r3.sig.field === 'coding', r3.via)
@@ -462,6 +509,15 @@ console.log('How to answer: direct, thinking or agent (Miled, 2026-12-08: « bon
 {
   check('the effort of a style among what the model offers', effortDuStyle('direct', ['off', 'low', 'medium', 'high']) === 'off' && effortDuStyle('direct', ['low', 'high']) === 'low' && effortDuStyle('thinking', ['low', 'medium', 'high']) === 'high' && effortDuStyle('thinking', ['low', 'medium']) === 'medium' && effortDuStyle('agent', ['off', 'high']) === undefined && effortDuStyle('direct', []) === undefined)
   check('acting needs the tools: a decision model saying « direct » for a mail keeps agent', lectureSure({ style: 'direct' }, { field: 'generic', level: 'draft', style: 'agent' }).style === 'agent' && lectureSure({ style: 'thinking' }, { field: 'generic', level: 'normal', style: 'agent' }).style === 'thinking')
+  const long = 'Corrige les fautes de ce texte. ' + 'Il etait une fois un village au bord de la mer, ou les gens vivaient en paix. '.repeat(4) + 'Notre page de contact et le site sont en ligne, envoyez un mail a l equipe. '.repeat(4) + 'Et la vie continuait tranquillement dans le village. '.repeat(5)
+  const rl = lireParRegles(long)
+  check('AR-04: a long pasted text with « page », « mail » inside is not an action of its own', rl.agentSur === false, rl)
+  check('AR-04: the decision model\'s « direct » wins over the rules\' default agent', lectureSure({ style: 'direct' }, rl).style === 'direct')
+  const appel = lireParRegles('bonjour, appelle tous mes contacts')
+  check('AR-05: a greeting followed by an order (call my contacts) is agent, and sure', appel.style === 'agent' && appel.agentSur === true, appel)
+  check('AR-05: a decision model saying « direct » for it keeps agent', lectureSure({ style: 'direct' }, appel).style === 'agent')
+  check('a plain greeting is still direct', lireParRegles('bonjour ça va ?').style === 'direct')
+  check('private data keeps agent sure', lireDemande('quel est mon IBAN', { prives: [] }).agentSur !== undefined)
   const efforts = { 'kybernos/haiku': ['off', 'low', 'high'] }
   const llm = { resolveModelInfo: async (p, m) => ({ provider: p, id: m, name: m, reasoning: { efforts: (efforts[p + '/' + m] || ['off', 'low', 'high']).map((id) => ({ id, name: id })) } }) }
   const w = routing({ reg: { routingDecider: 'rules' }, llm })
@@ -494,9 +550,78 @@ console.log('A route the engine cannot reach is never switched to (Miled, 2026-1
   check('the unreachable pick is skipped for the next model of the chain', chain0.length > 1 && w.decisions.nr1.pick === chain0[1] && seen.every((x) => x.provider + '/' + x.model !== dead) && w.decisions.nr1.chain.indexOf(dead) === -1, [dead, w.decisions.nr1.pick, chain0])
 }
 
+console.log('Local only with no local model: nothing reaches a model, the chat says why (recette AR-12)')
+{
+  const w = routing({ reg: { routingMode: 'local' } })
+  w.decisions = { s9: { routed: true, pick: null, raison: 'local-aucun' }, s8: { routed: true, pick: 'kybernos/haiku', raison: 'normal' }, s7: { routed: true, pick: null, raison: 'prive-aucun' } }
+  let appels = 0
+  const next = () => { appels += 1; return (async function * () { yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  const lire = async (it) => { const out = []; for await (const c of it) out.push(c); return out }
+  const bloque = await lire(w.chat.onLlmStream({ sessionId: 's9', tools: [{ name: 'x' }] }, next))
+  check('a chat in Local only with no local model never calls the model', appels === 0)
+  const texte = bloque.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')
+  check('it answers one plain line that says nothing was sent and what to do', /Local seulement/.test(texte) && /nothing was sent to the cloud/.test(texte) && bloque.some((c) => c.type === 'finish' && c.reason.kind === 'stop'), texte)
+  await lire(w.chat.onLlmStream({ sessionId: 's8', tools: [{ name: 'x' }] }, next))
+  check('a routed chat with a pick goes to its model', appels === 1)
+  await lire(w.chat.onLlmStream({ sessionId: 's9' }, next))
+  check('a side request with no tools (the title) goes on', appels === 2)
+  const prive = await lire(w.chat.onLlmStream({ sessionId: 's7', tools: [{ name: 'x' }] }, next))
+  check('private data with no local or ZDR model: nothing sent either', appels === 2 && /données privées/.test(prive.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')))
+  w.reg = { routingMode: 'best' }
+  await lire(w.chat.onLlmStream({ sessionId: 's9', tools: [{ name: 'x' }] }, next))
+  check('back on « Best answer », the chat answers again', appels === 3)
+}
+
+console.log('ZDR only and Hosted in Europe only (Miled, 2026-12-08, both off by default)')
+{
+  const pool = [M('deepinfra/cheap', 0.05, { generic: 80 }, { vitesse: 200 }), M('mistral/small', 0.3, { generic: 80 }, { vitesse: 150, europe: true }), M('together/zdr-one', 0.4, { generic: 80 }, { vitesse: 150, zdr: true }), M('ollama/qwen', 0, { generic: 60 }, { local: true, europe: true })]
+  const sig = { field: 'generic', level: 'draft', style: 'direct' }
+  check('off by default: the cheapest provider', decider(sig, pool.slice(0, 3)).pick.m.cle === 'deepinfra/cheap')
+  const z = decider(sig, pool, { zdrTout: true })
+  check('ZDR only: only ZDR providers and this computer', z.list.every((x) => x.m.zdr === true || x.m.local === true) && z.list.length === 2, z.list.map((x) => x.m.cle))
+  const e = decider(sig, pool, { europe: true })
+  check('Europe only: only European hosting and this computer', e.list.every((x) => x.m.europe === true) && e.list.some((x) => x.m.cle === 'mistral/small') && e.list.length === 2, e.list.map((x) => x.m.cle))
+  check('nothing left: no pick, and the reason says which option', decider(sig, [pool[0]], { zdrTout: true }).raison === 'zdr-aucun' && decider(sig, [pool[0]], { europe: true }).raison === 'europe-aucun' && decider(sig, [pool[0]], { europe: true }).pick === null)
+  const cat = catalogue({ cles: ['mistral/mistral-small', 'deepinfra/x'], connus: [{ cle: 'mistral/mistral-small', route: 'mistral', id: 'mistral-small', connecte: true }, { cle: 'deepinfra/x', route: 'deepinfra', id: 'x', connecte: true }], snap: null, nuage: null })
+  const nuageF = { models: { prices: {}, facts: { 'mistral-small': { zdr: true, region: 'eu' }, 'gpt-6-luna': { region: 'us' } } } }
+  const catN = catalogue({ cles: ['kybernos/mistral-small', 'kybernos/gpt-6-luna', 'kybernos/qwen'], connus: [], snap: null, nuage: nuageF })
+  const f = (c) => catN.find((m) => m.cle === c)
+  check('a Kybernos Cloud model the server says is ZDR and in the EU counts for both options (Fly dev v321)', f('kybernos/mistral-small').zdr === true && f('kybernos/mistral-small').europe === true)
+  check('one in the US or unknown counts for neither', f('kybernos/gpt-6-luna').europe === false && f('kybernos/gpt-6-luna').zdr === false && f('kybernos/qwen').europe === false && f('kybernos/qwen').zdr === false)
+  check('a Mistral route is hosted in Europe, a DeepInfra one is not', cat.find((m) => m.route === 'mistral').europe === true && cat.find((m) => m.route === 'deepinfra').europe === false)
+  const w = routing({ reg: { routingZdrAll: true } })
+  w.decisions = { z1: { routed: true, pick: null, raison: 'zdr-aucun' } }
+  let appels = 0
+  const next = () => { appels += 1; return (async function * () { yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  const lire = async (it) => { const out = []; for await (const c of it) out.push(c); return out }
+  const out = await lire(w.chat.onLlmStream({ sessionId: 'z1', tools: [{ name: 'x' }] }, next))
+  check('ZDR only with nothing allowed: nothing is sent, the chat says why', appels === 0 && /ZDR seulement/.test(out.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')))
+  w.reg = {}
+  await lire(w.chat.onLlmStream({ sessionId: 'z1', tools: [{ name: 'x' }] }, next))
+  check('the option turned off, the chat answers again', appels === 1)
+}
+
+console.log('The size of a question, measured on this computer (Miled, 2026-12-08)')
+{
+  const dir = mkdtempSync(join(tmpdir(), 'kb-req-'))
+  const f = join(dir, 'routing-requests.json')
+  check('no request yet: a typical first message (60k sent, 300 received)', JSON.stringify(vueRequete({})) === JSON.stringify({ input: 60000, cached: 0, output: 300, n: 0 }))
+  for (let i = 0; i < 45; i++) noterRequete(f, 1000 * (i + 1), 500 * i, 10 * i)
+  noterRequete(f, 0, 0, 0)
+  const v = vueRequete(JSON.parse(readFileSync(f, 'utf8')))
+  check('the median of the last 40 requests, an empty one ignored', v.n === 40 && v.input === 26000 && v.cached === 12500 && v.output === 250, v)
+  rmSync(dir, { recursive: true, force: true })
+}
+
 console.log('The routing triangle: Better, Cheaper, Faster (Miled, 2026-12-08)')
 {
-  const pool = [M('k/cheap-slow', 0.05, { generic: 80 }, { vitesse: 20 }), M('k/mid-fast', 0.3, { generic: 80 }, { vitesse: 300 }), M('k/dear-mid', 2, { generic: 80 }, { vitesse: 120 })]
+  const tortue = [M('k/tortue', 0.02, { generic: 80 }, { vitesse: 30 }), M('k/lievre', 0.1, { generic: 80 }, { vitesse: 200 })]
+  check('a model slower than 50 tokens a second is not the cheap pick (Gemma 4 31B at 30 t/s, 2026-12-08)', decider({ field: 'generic', level: 'draft', style: 'direct' }, tortue).pick.m.cle === 'k/lievre')
+  check('alone above the bar, a slow model still answers', decider({ field: 'generic', level: 'draft' }, [tortue[0]]).pick.m.cle === 'k/tortue')
+  const snap0 = { at: '2026-12-08', aa: { 'g-31b': { slug: 'g-31b', name: 'G 31B', gpqa: 0.8, price1mInputTokens: 0, price1mOutputTokens: 0, medianOutputTokensPerSecond: 30 } } }
+  const c0 = catalogue({ cles: ['deepinfra/g-31b'], connus: [{ cle: 'deepinfra/g-31b', route: 'deepinfra', id: 'g-31b', nom: 'G 31B', connecte: true }], snap: snap0, nuage: null })
+  check('0 and 0 at Artificial Analysis is an unknown price, not free', c0.length === 1 && c0[0].prix === null && c0[0].tarif === null, c0[0] && { prix: c0[0].prix, tarif: c0[0].tarif })
+  const pool = [M('k/cheap-slow', 0.05, { generic: 80 }, { vitesse: 60 }), M('k/mid-fast', 0.3, { generic: 80 }, { vitesse: 300 }), M('k/dear-mid', 2, { generic: 80 }, { vitesse: 120 })]
   check('no Faster weight: the cheapest above the bar', decider({ field: 'generic', level: 'normal' }, pool).pick.m.cle === 'k/cheap-slow')
   check('mostly Faster: the fastest above the bar', decider({ field: 'generic', level: 'normal' }, pool, { vite: 0.8 }).pick.m.cle === 'k/mid-fast')
   check('a third Faster: price still counts', decider({ field: 'generic', level: 'normal' }, pool, { vite: 0.3 }).pick.m.cle === 'k/cheap-slow')
@@ -514,6 +639,39 @@ console.log('A plain reply goes to the cheapest decent model, Claude or not (Mil
   const r2 = decider({ field: 'generic', level: 'draft', style: 'agent' }, pool)
   check('an agent turn keeps the relative bar', r2.pick.m.cle === 'kybernos/claude-haiku-5.5', r2.pick.m.cle)
   check('private data is never a plain reply', lireDemande('Vérifie cette carte d’identité').style === 'agent')
+}
+
+console.log('Field scores: a guessed score never outranks a measured one (2026-12-09: « legal » picked GPT-6.1 Sol, never measured there, over GPT-6.2 Sol)')
+{
+  const m = (id, generic, legal) => ({ id, sources: { aa: id, benchlm: null }, scores: { generic, legal: legal === null ? generic : legal }, estimes: legal === null ? { legal: true } : {} })
+  const liste = [m('a', 96, 79), m('b', 90, 66), m('c', 84, 64), m('d', 70, 60), m('guess', 87, null)]
+  calibrer(liste)
+  const g = liste[4].scores.legal
+  check('the guess is brought onto the field\'s scale, under the median measured score', g <= 65 && g > 40, g)
+  check('so the best measured models rank first', liste.slice(0, 2).every((x) => x.scores.legal > g))
+  const peu = [m('a', 96, 20), m('guess', 87, null)]
+  calibrer(peu)
+  check('with fewer than 3 measured models the guess is left as it was', peu[1].scores.legal === 87)
+  const snap = { aa: { 'gpt-6-2-sol-max': { slug: 'gpt-6-2-sol-max', name: 'GPT-6.2 Sol (Max)', release: 'gpt-6-2-sol', intelligenceIndex: 57, evals: { 'harvey-lab-aa': 0.11, 'omniscience-accuracy': 0.62 } } } }
+  const cat = catalogue({ cles: ['kybernos/gpt-6.2-sol', 'kybernos/gpt-6.2-sol-batch'], connus: [], snap, nuage: null })
+  check('a « -batch » model is never in the pool (a provider to accept first, meant for batch jobs)', cat.length === 1 && cat[0].id === 'gpt-6.2-sol', cat.map((x) => x.id))
+  check('legal reads Harvey and AA-Omniscience accuracy', cat[0].estimes.legal !== true && cat[0].scores.legal === 100)
+}
+
+console.log('Epoch AI in the field scores (SimpleQA Verified for legal and medical, MirrorCode for coding)')
+{
+  const aa = {}
+  const ep = {}
+  // Four models measured on both Harvey (hard, low) and SimpleQA (easier, high), one on SimpleQA only.
+  const both = [['m-a', 60, 0.20, 0.90], ['m-b', 55, 0.15, 0.80], ['m-c', 50, 0.12, 0.75], ['m-d', 45, 0.10, 0.70]]
+  for (const [id, ii, h, sq] of both) { aa[id] = { slug: id, name: id, release: id, intelligenceIndex: ii, evals: { 'harvey-lab-aa': h } }; ep[id] = { slug: id, name: id, evals: { 'simpleqa-verified': sq } } }
+  aa['m-easy'] = { slug: 'm-easy', name: 'm-easy', release: 'm-easy', intelligenceIndex: 50, evals: {} }
+  ep['m-easy'] = { slug: 'm-easy', name: 'm-easy', evals: { 'simpleqa-verified': 0.75 } }
+  const cat = catalogue({ cles: ['x/m-a', 'x/m-b', 'x/m-c', 'x/m-d', 'x/m-easy'], connus: [], snap: { aa, epoch: ep }, nuage: null })
+  const by = Object.fromEntries(cat.map((m) => [m.id, m]))
+  check('an Epoch score counts in legal', by['m-easy'].estimes.legal !== true && by['m-easy'].detail.legal['ep:simpleqa-verified'] > 0, by['m-easy'].detail)
+  check('a model measured on the easy test only does not outrank its equal measured on both', Math.abs(by['m-easy'].scores.legal - by['m-c'].scores.legal) < 6, [by['m-easy'].scores.legal, by['m-c'].scores.legal])
+  check('the best measured stays first', cat.slice().sort((x, y) => y.scores.legal - x.scores.legal)[0].id === 'm-a')
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

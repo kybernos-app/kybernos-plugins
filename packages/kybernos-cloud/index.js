@@ -37,11 +37,13 @@
 // applied by the proxy on every request — this plugin filters nothing.
 import { execFileSync, spawn } from 'node:child_process'
 import { createHash, randomUUID, timingSafeEqual } from 'node:crypto'
+import * as fsPromises from 'node:fs/promises'
 import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, fsyncSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { homedir, hostname, platform } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { lireCatalogue, resoudreItem, slugSur, ymlDuKyber, verdictInstallation } from './marketplace-kyber.mjs'
 import { rank as rankByRelevance, tokens as relevanceTokens } from './relevance.mjs'
+import { teamDeny } from './team-tools.mjs'
 import { findDuplicateGroups, unclearPairs, likeness, negates, numbersOf } from './dedupe.mjs'
 import { TEAM_CHUNK_NAME, TEAM_CHUNK_ORDER, TEAM_TUNING, teamWorkspace, displayName, asTeamLesson, teamFailure, teamPlan, renderTeamChunk, applicable } from './team-lessons.mjs'
 import { teamSkillsBase, isSkillId, teamSkillsFailure, asTeamSkill, hiddenPlaceOf } from './team-skills.mjs'
@@ -56,10 +58,14 @@ import { createKybyRoutes, pairingSupport } from './kyby.mjs'
 import { computersOf } from './computers-view.mjs'
 import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
-import { createComputerTurn, targetOf, renderTargetPrompt, cloudComputerTaskTool } from './computer-turn.mjs'
+import { createMissionTransfer } from './mission-transfer.mjs'
+import { createCloudTasks } from './cloud-tasks.mjs'
+import { TEAM_ID, missingTeamOf, packTeam } from './team-pack.mjs'
+import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
+import { approvalDoorGate, fromAnotherSite } from './approval-guard.mjs'
 import { createEmailSignIn } from './signin-email.mjs'
 import { createSubscription } from './subscription.mjs'
 import { createPayments } from './pay.mjs'
@@ -1194,6 +1200,9 @@ const catalogChanged = async (state, known) => {
     || creationKey(known.creation).join('\n') !== creationKey(cat.creation).join('\n')
     || key(Array.isArray(known.vision) ? known.vision : []) !== key(visionIds(cat.models))
     || key(Array.isArray(known.reasoning) ? known.reasoning : []) !== key(reasoningKey(cat.models))
+    // A price or a provider's answer (zero retention, region) changed on the server: AI Routing chooses by them (2026-12-08, they stayed stale until a manual sync).
+    || priceKey(known.prices).join('\n') !== priceKey(cat.prices).join('\n')
+    || factsKey(known.facts).join('\n') !== factsKey(cat.facts).join('\n')
 }
 
 /** The server's own error envelope (`{ error: 'unauthorized', message, request_id }`), as opposed to JSON some intermediary wrote. */
@@ -1499,10 +1508,27 @@ export const chatPrices = (chat) => {
     if (p === null) continue
     const read = String(p.input_usd_per_million)
     const written = String(p.output_usd_per_million)
-    if (PRICE_RE.test(read) && PRICE_RE.test(written)) out[e.id] = [read, written]
+    // The price of input read from the provider's cache, when the server sends it (third value; AI Routing shows it).
+    const cached = p.cache_read_usd_per_million === undefined || p.cache_read_usd_per_million === null ? null : String(p.cache_read_usd_per_million)
+    if (PRICE_RE.test(read) && PRICE_RE.test(written)) out[e.id] = cached !== null && PRICE_RE.test(cached) ? [read, written, cached] : [read, written]
   }
   return out
 }
+/** What the server says of each chat model's provider (2026-12-08): `zero_retention` (keeps nothing) and `region` (eu, us, cn, other), each left
+ *  out when unknown. AI Routing's « ZDR only » and « Hosted in Europe only » count a Kybernos Cloud model by them. */
+const REGIONS = ['eu', 'us', 'cn', 'other']
+export const chatFacts = (chat) => {
+  const out = {}
+  for (const e of chat) {
+    if (e === null || typeof e !== 'object' || typeof e.id !== 'string') continue
+    const f = {}
+    if (typeof e.zero_retention === 'boolean') f.zdr = e.zero_retention
+    if (REGIONS.indexOf(e.region) >= 0) f.region = e.region
+    if (Object.keys(f).length > 0) out[e.id] = f
+  }
+  return out
+}
+const factsKey = (facts) => (facts !== null && typeof facts === 'object' ? Object.keys(facts).sort().map((id) => id + '|' + String(facts[id].zdr) + '|' + String(facts[id].region)) : [])
 /** Sorted `id|read|written` lines: what the comparison of two catalogues looks at. */
 const priceKey = (prices) => (prices !== null && typeof prices === 'object' ? Object.keys(prices).sort().map((id) => [id].concat(prices[id]).join('|')) : [])
 
@@ -1518,7 +1544,7 @@ const serverCatalog = (entries) => {
       if (c !== null) creation.push(c)
     }
   }
-  return { models: chat.map((e) => modelEntry(e.id, e)), embed, creation, cheapest: cheapestChat(chat), prices: chatPrices(chat) }
+  return { models: chat.map((e) => modelEntry(e.id, e)), embed, creation, cheapest: cheapestChat(chat), prices: chatPrices(chat), facts: chatFacts(chat) }
 }
 
 /** Accepted shapes: `{data: [{id, …}]}` (native LiteLLM, or Kybernos server with `kind`) or `{models: {id: …}}`
@@ -1553,7 +1579,7 @@ const fetchCatalog = async (state) => {
   }
   const parsed = parseCatalogIds(res.body)
   if (parsed === null) return { ok: false, error: 'catalogue_illisible', status: res.status }
-  return { ok: true, models: parsed.models, embed: parsed.embed, creation: parsed.creation, cheapest: parsed.cheapest === undefined ? null : parsed.cheapest, prices: parsed.prices === undefined ? {} : parsed.prices }
+  return { ok: true, models: parsed.models, embed: parsed.embed, creation: parsed.creation, cheapest: parsed.cheapest === undefined ? null : parsed.cheapest, prices: parsed.prices === undefined ? {} : parsed.prices, facts: parsed.facts === undefined ? {} : parsed.facts }
 }
 
 /** The workspace a model call is billed to is named by the CALLER (`x-kybernos-workspace`); without it the server bills the person's PERSONAL
@@ -1580,7 +1606,7 @@ const providerValue = (state, entries) => {
 }
 
 /** Already imported identically? (comparison of sorted ids + plan + base) */
-const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices, reasoning) => JSON.stringify([
+const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices, reasoning, facts) => JSON.stringify([
   baseUrl(state),
   plan,
   entries.map((e) => e.id).slice().sort(),
@@ -1590,6 +1616,7 @@ const catalogFingerprint = (state, entries, plan, embed, space, creation, vision
   Array.isArray(vision) ? vision : [],
   priceKey(prices),
   Array.isArray(reasoning) ? reasoning.slice().sort() : [],
+  factsKey(facts),
 ])
 
 /** Import (or refresh): catalogue → settings → credential → state.
@@ -1617,7 +1644,7 @@ const importCatalog = async (cause, options = {}) => {
     && known.settings === true && known.credential === true
     && known.plan === plan && known.base_url === baseUrl(state)
     && Array.isArray(known.ids) === true
-    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices, known.reasoning) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices, reasoningKey(cat.models))
+    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices, known.reasoning, known.facts) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices, reasoningKey(cat.models), cat.facts)
     && routeHolds(liveRouteIds(), known.ids)) {
     if (appliedServerId() === null) markApplied()   // an install from before servers existed: this route is the active server's
     return { ok: true, connected: true, current: true, summary: publicModels(known) }
@@ -1635,6 +1662,8 @@ const importCatalog = async (cause, options = {}) => {
     creation: cat.creation,
     cheapest: cat.cheapest,
     prices: cat.prices,
+    // What the server says of each model's provider: zero retention and region (see `chatFacts`).
+    facts: cat.facts === undefined ? {} : cat.facts,
     // The models that read pictures (`input: [text, image]` in the route): an import from before this field has none, and is rewritten once if the server lists some.
     vision: visionIds(cat.models),
     // The models that think, with their levels (see `reasoningEffortsOf`).
@@ -1724,6 +1753,7 @@ const publicModels = (models) => {
     cheapest: typeof models.cheapest === 'string' ? models.cheapest : null,
     // What each chat model costs (see `chatPrices`): the model picker reads it with the status.
     prices: models.prices !== null && typeof models.prices === 'object' && !Array.isArray(models.prices) ? { ...models.prices } : {},
+    facts: models.facts !== null && typeof models.facts === 'object' && !Array.isArray(models.facts) ? { ...models.facts } : {},
     settings: models.settings === true,
     credential: models.credential === true,
     cause: models.cause !== undefined ? models.cause : null,
@@ -5139,6 +5169,15 @@ const mountMemoryPrompt = (ctx) => {
 
 const mountComputerTaskTool = (ctx) => {
   ctx.inject(['tools'], (scope) => { scope.tools.register(cloudComputerTaskTool(computerTurn, TEXT_RESULT)) })
+  // The working folder is asked for apart: an engine without the service still gets the tool, and a mission then sends no file (it says so).
+  try { ctx.inject(['workingDirectory'], (scope) => { try { const wd = typeof scope.get === 'function' ? scope.get('workingDirectory') : scope.workingDirectory; if (wd !== undefined && wd !== null && typeof wd.ensure === 'function') computerWorkingDir = wd } catch (e) { /* no folder: no files */ } }) } catch (e) { /* no folder: no files */ }
+  // The files of a mission that answered after the tool stopped waiting: looked for every minute while some are expected (nothing is asked of the server otherwise).
+  // The tasks still running (step 3) are read at the same pace, so that their end is known (and their files fetched) even while no card is open.
+  const timer = setInterval(() => {
+    if (missionTransfer.waiting() > 0) void computerTurn.collect().catch(() => {})
+    if (cloudTasks.open() > 0) void cloudTasks.refresh().catch(() => {})
+  }, 60000)
+  if (typeof timer.unref === 'function') timer.unref()
 }
 
 const mountMemoryTools = (ctx) => {
@@ -5428,10 +5467,41 @@ const turnRootOf = (ctx, id) => {
   }
   return null
 }
+/** The name a team lead gave a sub-agent of a turn (step 4: the role id, the subagent tool's `name`), from the parent's `subagent/catalog` entry for it, else the child's own label; '' when
+ *  none can be read. Read once per sub-agent and kept: the steps and the questions of a team show which role does what. */
+const memberNames = new Map()
+const memberNameOf = (ctx, agent) => {
+  try {
+    const id = agent !== null && agent !== undefined ? agent.id : undefined
+    if (typeof id !== 'string') return ''
+    if (memberNames.has(id)) return memberNames.get(id)
+    let name = ''
+    const parentId = agent.session && agent.session.header ? agent.session.header.parentSession : undefined
+    const agentsSvc = ctx.get('agents')
+    const parent = typeof parentId === 'string' && agentsSvc !== undefined && agentsSvc !== null && typeof agentsSvc.get === 'function' ? agentsSvc.get(parentId) : undefined
+    const evs = parent && parent.session && typeof parent.session.ownEvents === 'function' ? parent.session.ownEvents() : []
+    for (let i = evs.length - 1; i >= 0 && name === ''; i -= 1) {
+      const e = evs[i]
+      if (e && e.type === 'subagent/catalog' && e.data && e.data.childId === id && typeof e.data.name === 'string') name = e.data.name.split('/').pop()
+    }
+    if (name === '' && agent.session && typeof agent.session.ownEvents === 'function') {
+      const d = agent.session.ownEvents().find((e) => e && e.type === 'subagent/descriptor')
+      if (d && d.data && typeof d.data.label === 'string') name = d.data.label
+    }
+    name = String(name).replace(/[\u0000-\u001f\u007f-\u009f]+/gu, ' ').trim().slice(0, 40)
+    if (name !== '') { memberNames.set(id, name); if (memberNames.size > 200) memberNames.delete(memberNames.keys().next().value) }
+    return name
+  } catch (e) { return '' }
+}
 /** Where each turn session's message came from (the runner says so when it starts the turn). */
 const turnChannels = new Map()
 /** Is this session a turn an outside assistant relayed (channel `assistant`, the platform's MCP door)? Its text is not the person's own typed words: it is neither mirrored on their thread nor read for their memory. */
 export const isAssistantTurn = (sid) => typeof sid === 'string' && turnChannels.get(sid) === 'assistant'
+/** Is this session a mission the person's own Kybernos on one of their computers handed to this one (channel `desktop`, the dispatch's `origin`, 2026-12-08)? The person chose « mixed »:
+ *  this computer's own commands and files run with no question, what leaves it (DOOR_ASKED_TOOLS) still asks, and they answer in Kybernos (`GET /v1/me/approvals`). */
+export const isDesktopTurn = (sid) => typeof sid === 'string' && turnChannels.get(sid) === 'desktop'
+/** The turns that run on the « mixed » rule: a request the MCP door relayed, and a mission from the person's own Kybernos. */
+const isMixedTurn = (sid) => isAssistantTurn(sid) || isDesktopTurn(sid)
 /** The actions the person refused in a session since its last journal line (the gates count them). */
 const turnRefusals = new Map()
 /** The tools whose call the person refused, per session, until the end of the turn: a refused write of memory is not done by the capture either. */
@@ -5588,11 +5658,15 @@ const VIDEO_DOWNLOAD_TIMEOUT_MS = 120_000
 // Removed when the plugin unloads (only if it is still ours).
 const DECIDE_SEAM = Symbol.for('kybernos.decide')
 const DECIDE_TIMEOUT_MS = 15_000
-const publishDecideSeam = (ask, target = globalThis) => {
+const publishDecideSeam = (ask, target = globalThis, symbol = DECIDE_SEAM) => {
   const seam = async (body) => { try { return await ask(body) } catch (e) { return { status: 0, body: { error: 'unreachable' } } } }
-  try { target[DECIDE_SEAM] = seam } catch (e) { return () => {} }
-  return () => { try { if (target[DECIDE_SEAM] === seam) delete target[DECIDE_SEAM] } catch (e) { /* already gone */ } }
+  try { target[symbol] = seam } catch (e) { return () => {} }
+  return () => { try { if (target[symbol] === seam) delete target[symbol] } catch (e) { /* already gone */ } }
 }
+// globalThis[Symbol.for('kybernos.routingPolicy')] is a function () => Promise<{ status, body }>: the owner's AI Routing policy (`GET /v1/routing/policy`:
+// the questions a decision model is put, the models Auto may pick; null for either keeps the app's own).
+const POLICY_SEAM = Symbol.for('kybernos.routingPolicy')
+const POLICY_TIMEOUT_MS = 10_000
 const mountKabyImages = (ctx) => {
   const onComputer = () => computerSelf().id !== ''
   const viaAccount = (method, path, body, timeoutMs) => {
@@ -5638,6 +5712,7 @@ const mountKabyImages = (ctx) => {
   }
   // AI Routing (kybernos-auto) reads a request with a decision model through the seam below, by the same doors as a picture: the body goes, the answer comes back, the token stays here.
   try { ctx.effect(() => publishDecideSeam((body) => call('POST', '/v1/decisions', body, DECIDE_TIMEOUT_MS)), 'kybernos-cloud: decide seam') } catch (e) { console.error('[kybernos-cloud] decide seam: ' + String((e && e.message) || e)) }
+  try { ctx.effect(() => publishDecideSeam(() => call('GET', '/v1/routing/policy', undefined, POLICY_TIMEOUT_MS), globalThis, POLICY_SEAM), 'kybernos-cloud: routing policy seam') } catch (e) { console.error('[kybernos-cloud] routing policy seam: ' + String((e && e.message) || e)) }
   // A video: the same doors and folder, a longer wait (the server waits on the provider up to nine minutes), and a clip the provider may hand back by address (fetched here, size-capped).
   const videoDeps = {
     ...deps,
@@ -5769,7 +5844,8 @@ const turnGate = (ctx) => async (exec, next) => {
   try {
     let log = turnSteps.get(root)
     if (log === undefined) { log = createStepLog(); turnSteps.set(root, log) }
-    log.note(exec && exec.agent ? exec.agent.id : undefined, root, name, exec ? exec.arguments : undefined)
+    const member = exec && exec.agent && exec.agent.id !== root ? memberNameOf(ctx, exec.agent) : ''
+    log.note(exec && exec.agent ? exec.agent.id : undefined, root, name, exec ? exec.arguments : undefined, member)
   } catch (e) { /* the work is not shown, the task goes on */ }
   // DSH's own question card has nobody in front of it on a computer: waiting for it would hold the turn until it times out. The question goes in the reply instead.
   if (name === 'ask_user_question') return { kind: 'deny', reason: 'Nobody can answer here: ask the question in your reply to the person, in one short message, and stop.' }
@@ -5786,12 +5862,13 @@ const turnGate = (ctx) => async (exec, next) => {
     if (name === 'create_image' || name === 'create_video') return next()
     // A connected app's action that the server says only reads (Composio's `readOnlyHint`, asked once per action: connections-host.mjs `readAction`) passes in a request the door relayed: the person signed
     // in there, and reading changes nothing in the app. A send, a delete, anything the server does not call a read still asks (DOOR_ASKED_TOOLS); so does every action in a strict turn, which never gets here.
-    if (name === 'connections_execute' && isAssistantTurn(root) && await doorRead(exec)) return next()
+    if (name === 'connections_execute' && isMixedTurn(root) && await doorRead(exec)) return next()
     if (mandateStore.allow(name, root, isAssistantTurn(root) ? 'assistant' : 'turn').allow === true) return next()
     // 3. A request an outside assistant relayed (the MCP door) is the person's own: they signed in at the door (OAuth consent, scope `kaby.run`) and that is the whole permission, with no
     //    second signature in Settings and no tap per action (2026-11-20, the owner: « the user only needs to authenticate »). The entrance filter's verdict still counts (a strict turn
     //    never gets here), and what leaves the computer still asks (DOOR_ASKED_TOOLS).
-    if (isAssistantTurn(root) && doorAsks(name) === false) return next()
+    //    A mission the person's own Kybernos handed over (channel `desktop`) is the same: they sent it from a chat they are in front of, and chose this rule (2026-12-08).
+    if (isMixedTurn(root) && doorAsks(name) === false) return next()
   }
   const refuse = (why, byPerson = true) => { noteRefusal(root, name, byPerson); return { kind: 'deny', reason: 'The person did not allow this action (' + why + '). Do not try it again: say so in your answer.' } }
   const jobId = turnJobs.get(root)
@@ -5807,7 +5884,9 @@ const turnGate = (ctx) => async (exec, next) => {
   const stop = Math.min(Date.now() + turnGateWaitMs(), budget === undefined ? Infinity : budget.at + budget.ms - turnGateGraceMs())
   if (stop <= Date.now()) return refuse('there was no time left to ask', false)
   const subject = turnApprovalSubject(exec)
-  const summary = (asked === 0 ? '' : `(${asked + 1}/${TURN_GATE_MAX_ASKS}) `) + subject.shown
+  // A member of a team says who asks (step 4: « writer: send a mail… »), so the person knows which role wants it.
+  const askedBy = exec && exec.agent && exec.agent.id !== root ? memberNameOf(ctx, exec.agent) : ''
+  const summary = (asked === 0 ? '' : `(${asked + 1}/${TURN_GATE_MAX_ASKS}) `) + (askedBy !== '' ? askedBy + ': ' : '') + subject.shown
   const made = await turnPlatform('POST', '/v1/computer/approvals', { job_id: jobId, kind: subject.kind, summary: summary.slice(0, 400) })
   if (made.status !== 200 || made.json === null || typeof made.json.id !== 'string') return refuse('it could not be asked')
   turnAsks.set(root, asked + 1)
@@ -6104,7 +6183,71 @@ const toolGate = (ctx) => {
 const publishPendingAsks = () => {
   try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
 }
-const mountTurnGate = (ctx) => { ctx.on('tools/pre-execute', toolGate(ctx)); mountUntrusted(ctx); publishPendingAsks() }
+// An AI Agent Team's mission (tokens, 2026-12-09): its lead and its roles are offered a lean list of tools (team-tools.mjs), since every model call carries every tool's description.
+// The lead's session is known when the runner starts the turn (`team: true`); a role is an agent whose parent session belongs to such a turn, made lean when it is created, before its first call.
+const teamMissions = new Set()
+const leanAgents = new WeakSet()
+const leanTools = (agent, member) => {
+  if (agent === null || agent === undefined || leanAgents.has(agent)) return 0
+  const tools = agent.ctx !== null && agent.ctx !== undefined ? agent.ctx.tools : undefined
+  if (tools === undefined || tools === null || typeof tools.restrict !== 'function' || typeof tools.definitions !== 'function') return 0
+  leanAgents.add(agent)
+  const deny = teamDeny(tools.definitions(agent).map((d) => (d !== null && typeof d === 'object' ? d.name : '')), { member })
+  if (deny.length === 0) return 0
+  try { tools.restrict({ deny }); return deny.length } catch (e) { /* a name the engine will not restrict here (a tool of the agent's own scope): one by one */ }
+  let n = 0
+  for (const name of deny) { try { tools.restrict({ deny: [name] }); n += 1 } catch (e) { /* that one stays */ } }
+  return n
+}
+const leanTeamLead = (ctx, sessionId) => {
+  try {
+    teamMissions.add(sessionId)
+    if (teamMissions.size > 200) teamMissions.delete(teamMissions.values().next().value)
+    const agents = ctx.get('agents')
+    if (agents !== undefined && agents !== null && typeof agents.get === 'function') leanTools(agents.get(sessionId), false)
+  } catch (e) { /* the full list then: more tokens, same work */ }
+}
+const mountTeamTools = (ctx) => {
+  ctx.on('agent/created', ({ agent }) => {
+    try {
+      if (computerSelf().id === '' || agent === null || agent === undefined || typeof agent.id !== 'string') return
+      if (teamMissions.has(agent.id)) { leanTools(agent, false); return }
+      const parent = agent.session && agent.session.header ? agent.session.header.parentSession : undefined
+      const root = typeof parent === 'string' && parent !== '' ? turnRootOf(ctx, parent) : null
+      if (root !== null && teamMissions.has(root)) leanTools(agent, true)
+    } catch (e) { /* the full list then */ }
+  })
+}
+// What each session of a turn used (step 4): its model and its tokens, read from its own events as they are written, so the runner can say at the end what each role of a team used.
+const mountTurnUsage = (ctx) => {
+  ctx.on('session/event', (session, event) => {
+    try {
+      if (computerSelf().id === '' || session === null || session === undefined || event === null || typeof event !== 'object') return
+      if (event.type !== 'assistant/message' && event.type !== 'request/context') return
+      const root = turnRootOf(ctx, session.id)
+      if (root === null) return
+      let log = turnSteps.get(root)
+      if (log === undefined) { log = createStepLog(); turnSteps.set(root, log) }
+      const d = event.data !== null && typeof event.data === 'object' ? event.data : {}
+      if (event.type === 'request/context') { log.usage(session.id, root, { model: typeof d.model === 'string' ? d.model : '' }); return }
+      const u = d.usage !== null && typeof d.usage === 'object' ? d.usage : null
+      if (u === null) return
+      const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
+      log.usage(session.id, root, { tokens: n(u.inputTokens) + n(u.outputTokens) + n(u.cacheReadTokens) + n(u.cacheWriteTokens) })
+    } catch (e) { /* only a help */ }
+  })
+}
+// Kaby's work never reaches the answer of an approval (the routes, the device token, the session secret): only the person's tap on the card does
+// (approval-guard.mjs, recette UC-08). It is asked first, on every computer and in every chat, before the turn gate.
+const mountTurnGate = (ctx) => {
+  const approvals = approvalDoorGate()
+  const gate = toolGate(ctx)
+  ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => gate(exec, next)))
+  mountUntrusted(ctx)
+  mountTurnUsage(ctx)
+  mountTeamTools(ctx)
+  publishPendingAsks()
+}
 const turnStart = async (req, body) => {
   if (turnAuthorized(req) !== true) return { ok: false, error: 'unavailable' }
   const prompt = body !== null && typeof body === 'object' && typeof body.prompt === 'string' ? body.prompt.trim() : ''
@@ -6121,6 +6264,8 @@ const turnStart = async (req, body) => {
   if (sessionId === null) return { ok: false, error: 'no_session' }
   // Known to the gate BEFORE the prompt is queued: the first tool call must already find it gated.
   rememberTurnSession(sessionId, body.jobId, Number(body.budgetMs), body.strict === true)
+  // A team's mission: the lead gets the lean list of tools before its first call, and so will its roles (mountTeamTools).
+  if (body.team === true && hostCtx !== null && hostCtx !== undefined) leanTeamLead(hostCtx, sessionId)
   // Where the message came from, as the runner knows it (a closed word, for the journal); anything else is a phone.
   turnChannels.set(sessionId, typeof body.channel === 'string' && /^[a-z]{2,20}$/u.test(body.channel) ? body.channel : 'phone')
   // Lets the session settle before the turn is assembled, as an automation's fire does.
@@ -6196,7 +6341,7 @@ const turnAnswer = async (req, body) => {
     if (turnSessions.has(sessionId) !== true) return { ok: false, error: 'unknown_session' }
     const log = turnSteps.get(sessionId)
     const got = log === undefined ? { steps: [], total: 0, dropped: 0 } : log.since(Number(body.since))
-    return { ok: true, steps: got.steps, total: got.total, dropped: got.dropped }
+    return { ok: true, steps: got.steps, total: got.total, dropped: got.dropped, roles: log === undefined ? [] : log.roles() }
   }
   const persistence = hostCtx !== null && hostCtx !== undefined ? hostCtx.get('sessionPersistence') : undefined
   if (persistence === undefined || persistence === null || typeof persistence.open !== 'function') return { ok: false, error: 'persistence_unavailable' }
@@ -6452,8 +6597,31 @@ const currentComputerTarget = () => {
   computerTargetCache = { file, value }
   return value
 }
-const computerTargetRoute = async () => ({ ok: true, target: currentComputerTarget() })
-/** `{ computer_id, name }` chooses a computer, `{ computer_id: null }` takes the choice away. The server decides later whether the person may use it: this only remembers a choice. */
+/** Whether the account's plan opens this beta (owner, 2026-12-08: paid accounts only): the plan of the PERSONAL space, the one the computers and Kaby's conversation belong to
+ *  (`computersRoute`, `GET /v1/me/kyby`). The server's existing read (`GET /v1/workspaces/{id}/plan`, readSpacePlan), kept a minute per token; the plan already read for the active
+ *  space stands in when the read fails. True / false / null (unknown: signed in but no personal space listed, or no reading at all). Never throws. */
+const COMPUTER_PLAN_KEPT_MS = 60000
+let computerPlanCache = { at: 0, token: '', value: null }
+const computerPlanPaid = async () => {
+  try {
+    const state = readState()
+    if (!isConnected(state)) return false
+    if (computerPlanCache.token === state.token && Date.now() - computerPlanCache.at < COMPUTER_PLAN_KEPT_MS) return computerPlanCache.value
+    const spaces = Array.isArray(state.workspaces) ? state.workspaces : []
+    const personal = spaces.find((w) => w !== null && typeof w === 'object' && w.personal === true && typeof w.id === 'string')
+    if (personal === undefined) return null
+    const known = state.space_plan !== null && typeof state.space_plan === 'object' && state.space_plan.workspace_id === personal.id ? state.space_plan : null
+    const read = await readSpacePlan(state, personal.id)
+    const value = isPaidPlan(read !== null ? read : known)
+    if (value !== null) computerPlanCache = { at: Date.now(), token: state.token, value }
+    return value
+  } catch (e) { return null }
+}
+/** Forgets the kept answer (the tests change the plan between two reads). */
+computerPlanPaid.forget = () => { computerPlanCache = { at: 0, token: '', value: null } }
+const computerTargetRoute = async () => ({ ok: true, target: currentComputerTarget(), paid: await computerPlanPaid() })
+/** `{ computer_id, name }` chooses a computer, `{ computer_id: null }` takes the choice away. The server decides later whether the person may use it; a plan known NOT to open the
+ *  beta is refused here already (the menu greys the row, this is the second lock). Taking the choice away is always allowed. */
 const computerTargetSet = async (req, body) => {
   const file = computerTargetFile()
   const raw = body !== null && typeof body === 'object' ? body : {}
@@ -6465,6 +6633,7 @@ const computerTargetSet = async (req, body) => {
     }
     const target = targetOf(raw)
     if (target === null) return { ok: false, error: 'ordinateur_invalide' }
+    if ((await computerPlanPaid()) === false) return { ok: false, error: 'abonnement_requis' }
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, JSON.stringify({ version: 1, ...target }), { mode: 0o600 })
     computerTargetCache = { file, value: target }
@@ -6482,15 +6651,122 @@ const computerTaskModel = () => {
     return usual !== undefined ? usual : ids.length > 0 ? ids[0] : null
   } catch (e) { return null }
 }
-const computerTurn = createComputerTurn({
-  model: computerTaskModel,
+const computerTurnToken = () => { try { const s = readState(); return isConnected(s) === true && typeof s.token === 'string' ? s.token : null } catch (e) { return null } }
+const computerTurnTarget = () => { const t = currentComputerTarget(); return t === null ? null : t.computer_id }
+// What the chosen computer asks before an action that leaves it, answered from the card above the message box (computer-turn.mjs, createComputerAsks).
+const computerAsks = createComputerAsks({ apiCall, token: computerTurnToken, target: computerTurnTarget })
+// A mission's files (step 2): sent as they are (bytes, not JSON) and read back as bytes, so this is a call of its own beside apiFetch. Same server, same token, no redirect,
+// a bounded answer. Never throws: `{ status: 0 }` when nothing came back.
+const apiBinary = async (o) => {
+  const ctrl = new AbortController()
+  const timer = setTimeout(() => ctrl.abort(), Number.isFinite(o.timeoutMs) && o.timeoutMs > 0 ? o.timeoutMs : REQUEST_TIMEOUT_MS)
+  try {
+    const headers = Object.assign({}, o.headers || {})
+    if (typeof o.token === 'string') headers.authorization = 'Bearer ' + o.token
+    if (o.bytes !== undefined && o.bytes !== null) headers['content-type'] = 'application/octet-stream'
+    const res = await fetch(resolveApi() + o.path, { method: o.method, headers, signal: ctrl.signal, redirect: 'manual', body: o.bytes === undefined || o.bytes === null ? undefined : o.bytes })
+    if (res.status >= 300 && res.status < 400) { try { await res.body.cancel() } catch (e) { /* nothing */ } return { status: 0, json: null, bytes: null } }
+    const max = Number.isFinite(o.maxBytes) && o.maxBytes > 0 ? o.maxBytes : MAX_RESPONSE_BYTES
+    const declared = Number(res.headers.get('content-length'))
+    if (Number.isFinite(declared) && declared > max) { try { await res.body.cancel() } catch (e) { /* nothing */ } return { status: 0, json: null, bytes: null } }
+    const chunks = []
+    let size = 0
+    if (res.body !== null) {
+      for await (const chunk of res.body) {
+        size += chunk.length
+        if (size > max) { try { await res.body.cancel() } catch (e) { /* nothing */ } return { status: 0, json: null, bytes: null } }
+        chunks.push(Buffer.from(chunk))
+      }
+    }
+    const bytes = Buffer.concat(chunks)
+    let json = null
+    if (String(res.headers.get('content-type') || '').includes('json')) { try { json = JSON.parse(bytes.toString('utf8')) } catch (e) { json = null } }
+    return { status: res.status, json, bytes }
+  } catch (e) {
+    return { status: 0, json: null, bytes: null }
+  } finally { clearTimeout(timer) }
+}
+// The chat's working folder, from DSH's `workingDirectory` service (mountComputerTaskTool keeps it): where a mission's files are read and where they come back.
+let computerWorkingDir = null
+const missionTransfer = createMissionTransfer({
+  binary: apiBinary,
+  io: fsPromises,
+  now: () => Date.now(),
+  workingDir: async (exec) => {
+    try {
+      if (computerWorkingDir === null || exec === null || exec === undefined || exec.agent === undefined) return null
+      const dir = await computerWorkingDir.ensure(exec.agent, exec.signal)
+      return typeof dir === 'string' && dir !== '' ? dir : null
+    } catch (e) { return null }
+  },
+})
+// The person's tasks on their cloud computer (step 3): one thread each on the server, followed by the « Tâches dans le cloud » card. Kept in a small file of the profile.
+const cloudTasksFile = () => join(dshHome(), 'kybernos', 'cloud-tasks.json')
+const cloudTasks = createCloudTasks({
   apiCall,
-  token: () => { try { const s = readState(); return isConnected(s) === true && typeof s.token === 'string' ? s.token : null } catch (e) { return null } },
-  target: () => { const t = currentComputerTarget(); return t === null ? null : t.computer_id },
+  token: computerTurnToken,
+  now: () => Date.now(),
+  load: () => readJson(cloudTasksFile()),
+  save: (list) => writeJson(cloudTasksFile(), list),
+  // A team the computer no longer holds (its disk was renewed): forgotten here, so the next mission sends it again.
+  ended: (t) => { const lost = missingTeamOf(t.answer); if (lost !== null && typeof t.computer === 'string') void cloudTeams.remember(t.computer, lost, null).catch(() => null) },
+})
+// The AI Agent Teams that go with a mission (step 4, team-pack.mjs): the one a chat turned on (`<DSH home>/kybers/.active/<chat id>`, written by kybernos-plugin), packed from its folder;
+// and, per computer, the pack each one last received, so the same team is not sent again (`kybernos/cloud-team-sent.json`, the person's own profile).
+const teamSentFile = () => join(dshHome(), 'kybernos', 'cloud-team-sent.json')
+const cloudTeams = {
+  // The chat's file is `session-<uuid>` (or `<uuid>`, older) and holds `{ kybers: [{ id }] }` (or `{ kyber }`, older). Only ONE team turned on goes by itself: with two, the model names one.
+  active: async (exec) => {
+    try {
+      const sid = exec !== null && exec !== undefined && exec.agent !== undefined && exec.agent !== null && exec.agent.session ? String(exec.agent.session.id || '') : ''
+      const uuid = (/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(sid) || [])[1]
+      if (typeof uuid !== 'string') return null
+      for (const name of ['session-' + uuid, uuid]) {
+        let raw
+        try { raw = JSON.parse(readFileSync(join(dshHome(), 'kybers', '.active', name), 'utf8')) } catch (e) { continue }
+        if (raw === null || typeof raw !== 'object') continue
+        const ids = Array.isArray(raw.kybers) ? raw.kybers.map((e) => (e !== null && typeof e === 'object' && typeof e.id === 'string' ? e.id.toLowerCase() : null)) : (typeof raw.kyber === 'string' ? [raw.kyber.toLowerCase()] : [])
+        const on = Array.from(new Set(ids.filter((id) => typeof id === 'string' && TEAM_ID.test(id) && id !== 'default' && existsSync(join(dshHome(), 'kybers', id, 'kyber.yml')))))
+        return on.length === 1 ? on[0] : null
+      }
+      return null
+    } catch (e) { return null }
+  },
+  pack: (id) => packTeam({ home: dshHome(), id, io: fsPromises }),
+  sent: async (computer, id) => { const all = readJson(teamSentFile()); const c = all !== null && typeof all === 'object' ? all[computer] : null; return c !== null && typeof c === 'object' && typeof c[id] === 'string' ? c[id] : null },
+  remember: async (computer, id, hash) => {
+    const all = readJson(teamSentFile())
+    const next = all !== null && typeof all === 'object' && !Array.isArray(all) ? all : {}
+    const c = next[computer] !== null && typeof next[computer] === 'object' ? next[computer] : {}
+    if (hash === null) delete c[id]; else c[id] = hash
+    next[computer] = c
+    writeJson(teamSentFile(), next)
+  },
+}
+const computerTurn = createComputerTurn({
+  transfer: missionTransfer,
+  teams: cloudTeams,
+  tasks: cloudTasks,
+  model: computerTaskModel,
+  paid: computerPlanPaid,
+  asksWaiting: async () => { const r = await computerAsks.list(); return r.ok === true ? r.approvals.length : 0 },
+  apiCall,
+  token: computerTurnToken,
+  target: computerTurnTarget,
   sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
   now: () => Date.now(),
   turnId: () => 'dshct_' + randomUUID().replace(/-/g, '').slice(0, 20),
 })
+/** « Run in the cloud » from a team's sheet: `{ team, mission, sessionId? }`. The answer is said in the card, not here: this returns as soon as the server took the task. Files come back
+ *  to the folder Creations shows for the chat the person was in (`cloud/<date>-<mission>/`), so they are listed there. */
+const teamTaskRoute = async (body) => {
+  const team = body !== null && typeof body === 'object' && typeof body.team === 'string' ? body.team : ''
+  const mission = body !== null && typeof body === 'object' && typeof body.mission === 'string' ? body.mission : ''
+  if (!TEAM_ID.test(team)) return { ok: false, error: 'team_unknown' }
+  const root = await sheetFilesFolder(body !== null && typeof body === 'object' ? body.sessionId : null, { creationsFolder: globalThis[Symbol.for('kybernos.creationsFolder')], fallback: () => join(folderDeps.documents(), 'Kybernos', 'Cloud') })
+  const r = await computerTurn.run({ mission, team, wait: false, root }, null)
+  return r.ok === true ? { ok: true, task_id: r.task_id, roles_on_default_model: Array.isArray(r.roles_on_default_model) ? r.roles_on_default_model : [] } : { ok: false, error: r.error, hint: r.hint }
+}
 // The name the person gave Kaby: kybernos-kaby-customisation publishes its profile under this symbol (no bundle imports another). It is validated again
 // where it is used (aliasOf), because it ends up in a prompt.
 const kabyGivenName = () => { try { const read = globalThis[Symbol.for('kybernos.kabyProfile')]; const p = typeof read === 'function' ? read() : null; return p !== null && typeof p === 'object' ? p.name : null } catch (e) { return null } }
@@ -6577,15 +6853,24 @@ const ROUTES = [
   // The cloud computer a chat hands its work to: the composer's menu reads and sets it. It writes a choice that later spends the person's budget, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/computer/target', method: 'GET', guarded: true, run: computerTargetRoute },
   { path: '/kybernos-cloud/computer/target/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: computerTargetSet },
+  // What the chosen computer asks before an action that leaves it (a mission from Kybernos, « mixed » rule): the card reads it; answering lets an action out, so same origin strictly AND the signed session.
+  { path: '/kybernos-cloud/computer/approvals', method: 'GET', guarded: true, run: () => computerAsks.list() },
+  { path: '/kybernos-cloud/computer/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => computerAsks.decide(body) },
+  // The « Tâches dans le cloud » card (step 3): the tasks, read again from the server while some run, and « Arrêter ».
+  { path: '/kybernos-cloud/tasks', method: 'GET', guarded: true, run: async () => { if (cloudTasks.open() > 0) await cloudTasks.refresh(); return cloudTasks.view() } },
+  // « Run in the cloud » on an AI Agent Team's sheet (step 4): the team and a mission, to the chosen cloud computer, without waiting; the « Cloud tasks » card follows it. It spends the person's budget: strict origin AND the signed session.
+  { path: '/kybernos-cloud/computer/team-task', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 24000, run: (req, body) => teamTaskRoute(body) },
+  { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
   { path: '/kybernos-cloud/computers/publish', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 100000, run: (req, body) => computersPublish.publish(body) },
   { path: '/kybernos-cloud/computers/tasks', method: 'GET', guarded: true, run: (req) => computersPublish.states(queryOf(req)) },
   { path: '/kybernos-cloud/computers/runs', method: 'GET', guarded: true, run: (req) => computersPublish.runs(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals', method: 'GET', guarded: true, run: (req) => computersPublish.approvals(queryOf(req)) },
-  { path: '/kybernos-cloud/outbound-approvals', method: 'GET', guarded: true, run: () => outboundAsk.list() },
+  // The list hands the card a one-time value per request that « Allow » must carry back (approval-guard.mjs, recette UC-08), so the read is guarded like the write.
+  { path: '/kybernos-cloud/outbound-approvals', method: 'GET', guarded: true, strict: true, session: true, run: () => outboundAsk.list() },
   // Allowing sends an e-mail or places a call in the person's name: same origin strictly AND DSH's signed browser session, and never from the phone link's replay.
-  { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => outboundAsk.decide(body) },
+  { path: '/kybernos-cloud/outbound-approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => (fromAnotherSite(req) ? { ok: false, error: 'not_from_card' } : outboundAsk.decide(body)) },
   { path: '/kybernos-cloud/computers/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: (req, body) => computersPublish.decide(body) },
   // The sign-in by e-mail code: it signs this computer in, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/signin/code', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => emailSignIn.sendCode(body) },
@@ -7242,7 +7527,7 @@ export function apply(ctx) {
 // Exported for the out-of-DSH test (scripts/test-cloud-host.mjs): no other
 // public surface is promised.
 export {
-  cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, creationEntry, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
+  cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, POLICY_SEAM, creationEntry, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
   dshHome, resolveApi, stateFile, server, serverApply, serverRoute, deviceLabel, publicState, ROUTES, importCatalog, CRED_REF, PROVIDER_ID, connections,
   // Keeping the picture of the account current (test: kybernos-cloud/test-profile-refresh.mjs).
   profileRefreshTick, PROFILE_REFRESH_TUNING, ROUTE_REPAIR_TUNING, sameOrigin, hostAllowed,
@@ -7255,7 +7540,7 @@ export {
   embedTexts, putEmbedding, meaningStatus, indexMemories, findByMeaning, meaningCache, EMBED_DIM, EMBED_MODEL,
   teamCache, teamPickStore, refreshTeamCache, emptyTeamCache, teamSelection, renderTeamPrompt, activeKybersOf, lessonsSwitches, TEAM_RELEVANCE,
   tidyScan, tidyRun, tidyApply, tidyUndo, tidyDismiss, tidySettings, tidyTick, tidyView, tidyFlags, TIDY_TUNING, TIDY_MAX_REMOVALS, studyModel,
-  refreshMemoryCache, memoryCache, computerTaskModel,
+  refreshMemoryCache, memoryCache, computerTaskModel, computerPlanPaid,
   emptyMemoryCache, bumpMemoryCache, localLessons, localKybers, stateKyberMap,
   listMemories, lastTurnText, isLasting, keepCaptured, nearKnown, CAPTURE_PROMPT, memoryWriteTool, memorySearchTool, MEMORY_KINDS, MEMORY_SOURCES,
   captureTurn, lastCapture, extractFacts, capturePromptFor, stripMemoryBlock, normalizeMemory,

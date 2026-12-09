@@ -144,12 +144,16 @@ window.__ModuleLoader__.load({
         runOnWinding: 'Cloud Computer · se met en veille.',
         runOnWaking: 'Cloud Computer · en préparation, pas encore prêt.',
         runOnOff: 'Cloud Computer · indisponible pour le moment.',
+        runOnPaidOnly: 'Disponible avec un abonnement',
+        runOnBeta: 'Bêta',
         planChoose: 'Choisir une formule',
         profCompte: 'Compte',
         profParrain: 'Parrainage',
         profAssets: 'Ressources',
         profApparence: 'Clair ou sombre',
         menuDisplay: 'Thème',
+        menuDisplaySimple: 'Simple',
+        menuDisplayComplete: 'Complet',
         menuThemeRefused: 'Le thème n’a pas changé. Réessaie.',
         menuLanguage: 'Langue',
         profLogout: 'Se déconnecter',
@@ -592,9 +596,15 @@ window.__ModuleLoader__.load({
         paKeepYear: 'Garder l’année',
         paKeepMonth: 'Garder le mois',
         paRenewalStopping: 'Ton abonnement s’arrête déjà le {date}. Après cette date, prends l’offre au mois.',
-        paRenewalOn: 'Le passage au mois ne peut pas être programmé. Arrête ton abonnement\u00a0: tu le gardes jusqu’au {date}, puis prends le mois.',
-        paRenewal: 'Le passage au mois ne peut pas être programmé. Arrête ton abonnement, puis prends le mois quand il est fini.',
-        paRenewalStop: 'Voir comment arrêter',
+        paRenewalOn: 'Le passage au mois se fait à ton renouvellement, et ce serveur ne sait pas encore le programmer. Rien ne change\u00a0: ton offre annuelle continue jusqu’au {date}.',
+        paRenewal: 'Le passage au mois se fait à ton renouvellement, et ce serveur ne sait pas encore le programmer. Rien ne change pour l’instant.',
+        paRowFrom: 'À partir du {date}',
+        paLaterLevel: 'Tu gardes {name} jusqu’au {date}, puis le changement s’applique. Rien n’est débité ni remboursé.',
+        paLaterMonthly: 'Tu continues à payer à l’année jusqu’au {date}, puis au mois. Rien n’est débité ni remboursé.',
+        paLaterPlain: 'Le changement s’applique à la fin de la période déjà payée. Rien n’est débité ni remboursé.',
+        paLaterStopping: 'Ton abonnement s’arrête le {date}. Pour choisir la suite, reprends-le d’abord dans Mon abonnement.',
+        paDoLater: 'Changer le {date}',
+        paKeptYear: 'Ta facturation reste annuelle.',
         paDoYear: 'Passer à l’année',
         paDoMonth: 'Passer au mois',
         paDoLevel: 'Passer en {name}',
@@ -622,7 +632,9 @@ window.__ModuleLoader__.load({
         paChanging: 'Changement…',
         paChCard: 'Changer de carte',
         paChLook: 'Voir mon abonnement',
+        paChStopping: 'Ton abonnement s’arrête à la fin de sa période. Reprends-le d’abord, puis choisis la suite.',
         paDoneChange: 'C’est fait\u00a0: tu es en {name}',
+        paDoneLater: 'C’est fait\u00a0: tu passes en {name} le {date}',
         bgAdd: 'Ajouter du budget (dès {price})',
         bgKey: 'Utiliser ma clé API (payée à part)',
         bgGiftOver: 'Ton budget offert est fini',
@@ -659,13 +671,80 @@ window.__ModuleLoader__.load({
         oaFrom: 'De',
         oaTo: 'À',
         oaSubject: 'Objet',
+        oaFiles: 'Pièces jointes',
         oaPurpose: 'But de l’appel',
+        oaPrice: 'Prix',
+        oaBlocked: 'Rien n’a été appelé : ce numéro est surtaxé, à tarif spécial ou court, et ne peut pas être appelé depuis ton numéro.',
         oaAllow: 'Autoriser',
         oaDeny: 'Refuser',
         oaSent: 'Envoyé.',
         oaDenied: 'Refusé : rien n’a été envoyé.',
         oaLate: 'Déjà répondu, ou expiré.',
         oaFailed: 'Rien n’a été envoyé ({code}).',
+        // What the chosen cloud computer asks before an action that leaves it (a mission from this chat, « mixed » rule).
+        caTitle: 'Ton ordinateur cloud demande ton accord',
+        caShell: 'Lancer une commande',
+        caWrite: 'Écrire un fichier',
+        caEdit: 'Modifier un fichier',
+        caConnector: 'Utiliser une app connectée',
+        caOther: 'Une action qui sort de l’ordinateur',
+        caWhat: 'Ce qu’il va faire :',
+        caAllow: 'Autoriser',
+        caAllowTurn: 'Autoriser pour toute la mission',
+        caDeny: 'Refuser',
+        caAllowed: 'Autorisé : l’ordinateur continue.',
+        caDenied: 'Refusé : l’ordinateur ne le fera pas.',
+        caLate: 'Déjà répondu, ou expiré.',
+        caFailed: 'Réponse non envoyée ({code}).',
+        caRegion: 'Accords demandés par ton ordinateur cloud',
+        ctRegion: 'Tâches dans le cloud',
+        ctSummary: 'Tâches dans le cloud · {n} en cours · {d} terminée(s)',
+        ctWaiting: 'En attente',
+        ctRunning: 'En cours',
+        ctDone: 'Terminée',
+        ctFailed: 'Échouée',
+        ctStopped: 'Arrêtée',
+        ctStopping: 'Arrêt en cours',
+        ctLaunch: 'Lancer dans le cloud',
+        ctLaunchTitle: 'Lancer {name} dans le cloud',
+        ctLaunchWhere: 'Sur ton ordinateur cloud « {c} ». Ses rôles travaillent en parallèle ; tu suis la tâche dans la carte « Tâches dans le cloud », au-dessus de la zone de message.',
+        ctLaunchNoComputer: 'Choisis d’abord ton ordinateur cloud dans le menu « Exécuter sur » d’une discussion.',
+        ctLaunchMission: 'La mission',
+        ctLaunchPlaceholder: 'Ce que l’équipe doit faire, et ce qu’elle doit rendre.',
+        ctLaunchSend: 'Envoyer',
+        ctLaunchCancel: 'Annuler',
+        ctLaunchSending: 'Envoi…',
+        ctLaunchSent: 'Envoyé. Suis-la dans la carte « Tâches dans le cloud ».',
+        ctLaunchDefault: 'Ces rôles prennent ton modèle par défaut (le leur n’est que sur ton Mac) : {r}.',
+        ctLaunchFailed: 'Pas envoyé : {why}',
+        ctRoleWaiting: 'pas encore commencé',
+        ctRoleWorking: 'au travail',
+        ctRoleDone: 'terminé',
+        ctRoleDefault: 'modèle par défaut (le sien n’est que sur ton Mac)',
+        ctRoleUsed: 'Utilisé : {x}',
+        ctTeamRoles: 'Rôles',
+        ctStepRun: 'Lance une commande : {x}',
+        ctStepWrite: 'Écrit {x}',
+        ctStepRead: 'Lit {x}',
+        ctStepSkill: 'Ouvre la compétence {x}',
+        ctStepAgent: 'Confie une partie à un agent : {x}',
+        ctStepImage: 'Crée une image',
+        ctStepVideo: 'Crée une vidéo',
+        ctStepSearch: 'Cherche sur le web',
+        ctStepPage: 'Lit une page web',
+        ctStepApp: 'Utilise une app connectée : {x}',
+        ctStepPublish: 'Met une page en ligne : {x}',
+        ctStepOther: 'Travaille ({x})',
+        ctSince: 'depuis {m} min',
+        ctTook: 'en {m} min',
+        ctStop: 'Arrêter',
+        ctStopFailed: 'Pas arrêtée ({code}).',
+        ctAnswer: 'Réponse :',
+        ctFiles: 'Fichiers revenus :',
+        ctNoStep: 'Pas encore d’étape.',
+        ctOpen: 'Voir le détail',
+        ctClose: 'Replier',
+        ctEndedTitle: 'Tâche cloud terminée',
         // Settings > Account: « My account » and « Referral » (what the web app says, in this bundle's voice).
         myaNav: 'Mon compte',
         myaLead: 'Ton compte Kybernos : formule, connexion, appareils et données. Ce qui engage le compte se change sur le web.',
@@ -745,6 +824,24 @@ window.__ModuleLoader__.load({
         rfpLink: 'Ton lien',
         rfpCopy: 'Copier',
         rfpCopyLink: 'Copier le lien',
+        rfpHeroOn: 'Invite tes amis, gagnez chacun {amount}',
+        rfpHeroOff: 'Invite tes amis sur Kybernos',
+        rfpYouGet: 'Toi',
+        rfpYouGetText: '{amount} de budget pour chaque ami qui utilise ton lien.',
+        rfpTheyGet: 'Ton ami',
+        rfpTheyGetText: '{amount} de budget à son inscription avec ton lien.',
+        rfpCopyInvite: 'Copier le lien d’invitation',
+        rfpShareWeb: 'Partager sur le web',
+        rfpShareMobile: 'Partager sur mobile',
+        rfpShareOn: 'Partager sur {where}',
+        rfpScan: 'Scanne ce code avec un téléphone : il ouvre ton lien d’invitation.',
+        rfpMailTitle: 'Inviter par e-mail',
+        rfpMailLabel: 'Adresse e-mail de ton ami',
+        rfpMailDo: 'Préparer l’e-mail',
+        rfpMailNote: 'Ton application de messagerie s’ouvre avec le message prêt : c’est toi qui l’envoies.',
+        rfpMailBad: 'Cette adresse ne ressemble pas à une adresse e-mail.',
+        rfpMailSubject: 'Une invitation pour Kybernos',
+        rfpHistory: 'Tes invitations',
         rfpShare: 'Partager',
         rfpShareText: 'Essaie Kybernos avec mon lien d’invitation :',
         rfpCopiedCode: 'Code copié.',
@@ -902,12 +999,16 @@ window.__ModuleLoader__.load({
         runOnWinding: 'Cloud Computer · going to sleep.',
         runOnWaking: 'Cloud Computer · being set up, not ready yet.',
         runOnOff: 'Cloud Computer · not available right now.',
+        runOnPaidOnly: 'Available with a subscription',
+        runOnBeta: 'Beta',
         planChoose: 'Choose a plan',
         profCompte: 'Account',
         profParrain: 'Referral',
         profAssets: 'Assets',
         profApparence: 'Light or dark',
         menuDisplay: 'Theme',
+        menuDisplaySimple: 'Simple',
+        menuDisplayComplete: 'Complete',
         menuThemeRefused: 'The theme did not change. Try again.',
         menuLanguage: 'Language',
         profLogout: 'Sign out',
@@ -1347,9 +1448,15 @@ window.__ModuleLoader__.load({
         paKeepYear: 'Keep yearly',
         paKeepMonth: 'Keep monthly',
         paRenewalStopping: 'Your subscription already stops on {date}. After that date, take the monthly plan.',
-        paRenewalOn: 'A switch to monthly cannot be scheduled. Stop your subscription: you keep it until {date}, then take the monthly plan.',
-        paRenewal: 'A switch to monthly cannot be scheduled. Stop your subscription, then take the monthly plan once it has ended.',
-        paRenewalStop: 'See how to stop',
+        paRenewalOn: 'Switching to monthly happens at your renewal, and this server cannot schedule it yet. Nothing changes: your yearly plan goes on until {date}.',
+        paRenewal: 'Switching to monthly happens at your renewal, and this server cannot schedule it yet. Nothing changes for now.',
+        paRowFrom: 'From {date}',
+        paLaterLevel: 'You keep {name} until {date}, then the change applies. Nothing is charged or refunded.',
+        paLaterMonthly: 'You keep paying yearly until {date}, then monthly. Nothing is charged or refunded.',
+        paLaterPlain: 'The change applies at the end of the period already paid. Nothing is charged or refunded.',
+        paLaterStopping: 'Your subscription stops on {date}. To choose what comes after, resume it first in My subscription.',
+        paDoLater: 'Switch on {date}',
+        paKeptYear: 'Your billing stays yearly.',
         paDoYear: 'Switch to yearly',
         paDoMonth: 'Switch to monthly',
         paDoLevel: 'Switch to {name}',
@@ -1377,7 +1484,9 @@ window.__ModuleLoader__.load({
         paChanging: 'Changing…',
         paChCard: 'Change card',
         paChLook: 'See my subscription',
+        paChStopping: 'Your subscription stops at the end of its period. Resume it first, then choose what comes after.',
         paDoneChange: 'Done: you are on {name}',
+        paDoneLater: 'Done: you move to {name} on {date}',
         bgAdd: 'Add budget (from {price})',
         bgKey: 'Use my own API key (billed apart)',
         bgGiftOver: 'Your free budget is used up',
@@ -1414,13 +1523,80 @@ window.__ModuleLoader__.load({
         oaFrom: 'From',
         oaTo: 'To',
         oaSubject: 'Subject',
+        oaFiles: 'Attachments',
         oaPurpose: 'Purpose of the call',
+        oaPrice: 'Price',
+        oaBlocked: 'Nothing was called: this is a premium-rate, special-tariff or short number, which cannot be called from your number.',
         oaAllow: 'Allow',
         oaDeny: 'Deny',
         oaSent: 'Sent.',
         oaDenied: 'Denied: nothing was sent.',
         oaLate: 'Already answered, or expired.',
         oaFailed: 'Nothing was sent ({code}).',
+        // What the chosen cloud computer asks before an action that leaves it (a mission from this chat, « mixed » rule).
+        caTitle: 'Your cloud computer asks for your OK',
+        caShell: 'Run a command',
+        caWrite: 'Write a file',
+        caEdit: 'Edit a file',
+        caConnector: 'Use a connected app',
+        caOther: 'An action that leaves the computer',
+        caWhat: 'What it will do:',
+        caAllow: 'Allow',
+        caAllowTurn: 'Allow for the whole mission',
+        caDeny: 'Deny',
+        caAllowed: 'Allowed: the computer carries on.',
+        caDenied: 'Denied: the computer will not do it.',
+        caLate: 'Already answered, or expired.',
+        caFailed: 'Answer not sent ({code}).',
+        caRegion: 'OKs your cloud computer asks for',
+        ctRegion: 'Cloud tasks',
+        ctSummary: 'Cloud tasks · {n} running · {d} finished',
+        ctWaiting: 'Waiting',
+        ctRunning: 'Running',
+        ctDone: 'Done',
+        ctFailed: 'Failed',
+        ctStopped: 'Stopped',
+        ctStopping: 'Stopping',
+        ctLaunch: 'Run in the cloud',
+        ctLaunchTitle: 'Run {name} in the cloud',
+        ctLaunchWhere: 'On your cloud computer “{c}”. Its roles work side by side; follow the task in the “Cloud tasks” card above the message box.',
+        ctLaunchNoComputer: 'First choose your cloud computer in the “Run on” menu of a chat.',
+        ctLaunchMission: 'The mission',
+        ctLaunchPlaceholder: 'What the team must do, and what it must hand back.',
+        ctLaunchSend: 'Send',
+        ctLaunchCancel: 'Cancel',
+        ctLaunchSending: 'Sending…',
+        ctLaunchSent: 'Sent. Follow it in the “Cloud tasks” card.',
+        ctLaunchDefault: 'These roles use your default model (theirs is only on your Mac): {r}.',
+        ctLaunchFailed: 'Not sent: {why}',
+        ctRoleWaiting: 'not started yet',
+        ctRoleWorking: 'working',
+        ctRoleDone: 'done',
+        ctRoleDefault: 'default model (its own is only on your Mac)',
+        ctRoleUsed: 'Used: {x}',
+        ctTeamRoles: 'Roles',
+        ctStepRun: 'Runs a command: {x}',
+        ctStepWrite: 'Writes {x}',
+        ctStepRead: 'Reads {x}',
+        ctStepSkill: 'Opens the skill {x}',
+        ctStepAgent: 'Hands a part to an agent: {x}',
+        ctStepImage: 'Makes a picture',
+        ctStepVideo: 'Makes a video',
+        ctStepSearch: 'Searches the web',
+        ctStepPage: 'Reads a web page',
+        ctStepApp: 'Uses a connected app: {x}',
+        ctStepPublish: 'Puts a page online: {x}',
+        ctStepOther: 'Works ({x})',
+        ctSince: 'for {m} min',
+        ctTook: 'in {m} min',
+        ctStop: 'Stop',
+        ctStopFailed: 'Not stopped ({code}).',
+        ctAnswer: 'Answer:',
+        ctFiles: 'Files back:',
+        ctNoStep: 'No step yet.',
+        ctOpen: 'Show details',
+        ctClose: 'Hide',
+        ctEndedTitle: 'Cloud task finished',
         // Settings > Account: « My account » and « Referral » (what the web app says, in this bundle's voice).
         myaNav: 'My account',
         myaLead: 'Your Kybernos account: plan, sign-in, devices and data. What commits your account is changed on the web.',
@@ -1500,6 +1676,24 @@ window.__ModuleLoader__.load({
         rfpLink: 'Your link',
         rfpCopy: 'Copy',
         rfpCopyLink: 'Copy link',
+        rfpHeroOn: 'Invite your friends, you each get {amount}',
+        rfpHeroOff: 'Invite your friends to Kybernos',
+        rfpYouGet: 'You',
+        rfpYouGetText: '{amount} of budget for each friend who uses your link.',
+        rfpTheyGet: 'Your friend',
+        rfpTheyGetText: '{amount} of budget when they sign up with your link.',
+        rfpCopyInvite: 'Copy invitation link',
+        rfpShareWeb: 'Share on web',
+        rfpShareMobile: 'Share on mobile',
+        rfpShareOn: 'Share on {where}',
+        rfpScan: 'Scan this code with a phone: it opens your invitation link.',
+        rfpMailTitle: 'Invite by e-mail',
+        rfpMailLabel: 'Your friend’s e-mail address',
+        rfpMailDo: 'Prepare the e-mail',
+        rfpMailNote: 'Your mail app opens with the message ready: you send it yourself.',
+        rfpMailBad: 'That does not look like an e-mail address.',
+        rfpMailSubject: 'An invitation to Kybernos',
+        rfpHistory: 'Your invitations',
         rfpShare: 'Share',
         rfpShareText: 'Try Kybernos with my invitation link:',
         rfpCopiedCode: 'Your code is copied.',
@@ -1628,6 +1822,7 @@ body:not([data-ds-dark-theme]) :is(.kbf-root,.kbfp-menu,.kbfp-sub,.kbf-pop,.kbf-
 .kbro-opt:disabled{opacity:.45;cursor:default}
 .kbro-name{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}
 .kbro-sub{display:block;font-size:11px;color:var(--dsw-alias-label-tertiary,#8a8a93);font-weight:400}
+.kbro-beta{display:inline-block;margin-inline-start:6px;padding:0 6px;border-radius:999px;font-size:10px;font-weight:600;line-height:16px;vertical-align:1px;color:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 70%,var(--dsw-alias-label-primary,#e9e9ee));background:color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 14%,transparent);border:.5px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#6a4fd8) 35%,transparent)}
 /* Le sélecteur d'espace : la rangée du pied montre l'espace ACTIF ; sa page
    (classes kbws-*) porte la liste des espaces puis le réglage de synchronisation.
    ATTENTION : ce bloc vit DANS un template literal — jamais de backtick ici, il
@@ -2016,6 +2211,16 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbba-link{align-self:flex-start;min-height:32px;padding:0;border:0;background:transparent;color:inherit;font:inherit;font-size:13px;text-decoration:underline;text-align:start;cursor:pointer}
 .kbba button:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}
 @media (max-width:700px){.kbba-btn,.kbba-link{min-height:44px}}
+.kbctask-row{display:flex;flex-direction:column;gap:4px;padding:8px 0;border-top:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25))}
+.kbctask-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kbctask-name{font-size:13px;font-weight:600;flex:1 1 200px;min-width:0;overflow-wrap:anywhere}
+.kbctask-state{font-size:12px;padding:2px 8px;border-radius:999px;border:1px solid var(--dsw-alias-border-l3,#55554e);white-space:nowrap}
+.kbctask-state[data-state="running"]{border-color:color-mix(in srgb,#3b82f6 60%,transparent)}
+.kbctask-state[data-state="done"]{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary, #8fd19e) 60%,transparent)}
+.kbctask-state[data-state="failed"],.kbctask-state[data-state="stopped"]{border-color:color-mix(in srgb,#d92d20 60%,transparent)}
+.kbctask-steps{margin:0;padding-inline-start:18px;font-size:12.5px;color:var(--dsw-alias-label-secondary,#b9b7ae)}
+.kbctask-stop{flex:0 0 auto;min-height:30px;padding:4px 12px;border:1px solid var(--dsw-alias-border-l3,#55554e);border-radius:9px;background:transparent;color:inherit;font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+@media (max-width:700px){.kbctask-stop{min-height:44px}}
 .kbtr-act{border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.35));background:transparent;color:inherit;border-radius:10px;padding:5px 10px;font:inherit;font-size:12.5px;cursor:pointer;white-space:nowrap}
 .kbtr-act:hover{background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.14))}
 .kbqn-act:hover{background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.14))}
@@ -2173,6 +2378,24 @@ body:not([data-ds-dark-theme]) .kbl-tag.on{color:var(--kybernos-ok-ink,#166534)}
 .kbl-btn.quiet{border-color:transparent}
 .kbl-btn:focus-visible,.kbl-link:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#4f7cff);outline-offset:2px}
 .kbl-sec{display:block}
+.rfp-hero{display:flex;flex-direction:column;align-items:center;gap:14px;padding:28px 24px 22px;border-radius:18px;text-align:center;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 35%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 16%,transparent),color-mix(in srgb,var(--dsw-alias-brand-primary,#f07a2a) 3%,transparent))}
+.rfp-hero-mark{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;background:var(--dsw-alias-brand-primary,#f07a2a);color:#fff}
+.rfp-hero-h{margin:0;font-size:26px;line-height:1.2;font-weight:700;letter-spacing:-.01em;text-wrap:balance}
+.rfp-both{display:grid;grid-template-columns:1fr 1fr;gap:10px;width:100%;max-width:520px}
+.rfp-side{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border-radius:12px;background:var(--dsw-alias-bg-layer-1,transparent);border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25));font-size:13px;color:var(--dsw-alias-label-secondary)}
+.rfp-side b{color:var(--dsw-alias-label-primary);font-size:14px}
+.rfp-cta{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.kbl-btn.rfp-big{height:42px;padding:0 26px;font-size:15px;font-weight:600}
+.rfp-mode{display:inline-flex;padding:3px;border-radius:999px;background:var(--dsw-alias-bg-layer-1,rgba(127,127,127,.1));border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.25))}
+.rfp-mode button{border:none;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;padding:5px 14px;border-radius:999px;cursor:pointer}
+.rfp-mode button[aria-selected="true"]{background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.25));color:var(--dsw-alias-label-primary);font-weight:600}
+.rfp-services{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.rfp-svc{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px 0 6px;border-radius:999px;border:.5px solid var(--dsw-alias-border-l3,rgba(127,127,127,.3));color:var(--dsw-alias-label-primary);text-decoration:none;font-size:13px}
+.rfp-svc:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12))}
+.rfp-svc-dot{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;background:#6b7280}
+.rfp-svc-dot[data-svc="whatsapp"]{background:#128C7E}.rfp-svc-dot[data-svc="x"]{background:#000}.rfp-svc-dot[data-svc="linkedin"]{background:#0A66C2}.rfp-svc-dot[data-svc="facebook"]{background:#1877F2}.rfp-svc-dot[data-svc="email"]{background:#5B6CF0}
+.rfp-mobile{display:flex;flex-direction:column;align-items:center;gap:6px}
+.rfp-qr{width:168px;height:168px;border-radius:10px}
 .kbl-subtitle{margin:22px 0 4px;font-size:16px;font-weight:600;line-height:1.3;color:var(--dsw-alias-label-primary)}
 .kbl-subtext{margin:12px 0;font-size:12px;line-height:18px;color:var(--dsw-alias-label-tertiary,#8a8a93)}
 .kbl-row{display:flex;align-items:center;gap:8px;padding:16px 0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
@@ -2843,6 +3066,8 @@ ${PADLOCK_CSS}
       const next = sub !== null && sub !== undefined ? sub.next_payment : null
       if (next !== null && next !== undefined && next.amount !== null && next.currency !== null) rows.push({ id: 'next', name: ['paRowNext', {}], value: ['paOnDate', { price: { m: next.amount, c: next.currency }, date: { d: next.date } }] })
       const name = order !== null && typeof order.name === 'string' ? order.name : (sub !== null && sub !== undefined && sub.name !== null ? sub.name : null)
+      // A change scheduled for the end of the period: what it will be, and when; nothing is in force yet.
+      if (paid.kind === 'change' && order !== null && typeof order.effective_at === 'string' && name !== null) return { title: ['paDoneLater', { name, date: { d: order.effective_at } }], rows: [], note: null }
       return { title: name !== null ? [paid.kind === 'change' ? 'paDoneChange' : 'paDoneSub', { name }] : ['paDoneSubPlain', {}], rows, note: null }
     }
     /** The payment whose page is open, kept in this browser so that coming back shows it instead of selling it a second time. A day at most. */
@@ -2862,8 +3087,18 @@ ${PADLOCK_CSS}
     // <change-words>
     // A change of level or of rhythm (pay.mjs, contract § 3): the question asked before the card is touched, and what a refusal says. Pure, same sentences as <pay-words>.
     const payCardTail = (card) => (card !== null && card !== undefined && typeof card.last4 === 'string' ? card.last4 : null)
-    /** The question of a previewed change. `card`: the saved card, or null when it is not known. */
-    const payChange = (preview, card) => {
+    /**
+     * What a level card's button asks the server to preview. A move UP is always offered now, whatever tab is shown (owner, 2026-12-09): a yearly plan that picks a higher level
+     * on the Monthly tab is offered that level yearly, charged now, and the question says the billing stays yearly (`kept`). Anything else asks for the tab's interval.
+     */
+    const payChangeAsk = (offers, sub, level, interval) => {
+      const keys = offers.individual !== null ? offers.individual.levels.map((l) => l.key) : []
+      const up = keys.indexOf(level) > keys.indexOf(sub.level_key) && keys.indexOf(sub.level_key) >= 0
+      const kept = up && sub.interval === 'year' && interval === 'month'
+      return { body: { component: level, interval: kept ? 'year' : interval }, kept }
+    }
+    /** The question of a previewed change. `card`: the saved card, or null when it is not known. `kept`: a move up asked on the Monthly tab, offered on the yearly plan. */
+    const payChange = (preview, card, kept) => {
       const { from, to, currency, rule } = preview
       const sameLevel = from.component === to.component
       const price = { m: preview.next_payment !== null && preview.next_payment.amount !== null ? preview.next_payment.amount : to.price, c: currency }
@@ -2873,15 +3108,27 @@ ${PADLOCK_CSS}
       const title = sameLevel ? [to.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name: to.name }] : ['paAskLevel', { name: to.name }]
       const stops = preview.ends_at !== null ? ['paAskStops', { date: { d: preview.ends_at } }] : null
       const keep = sameLevel ? [from.interval === 'year' ? 'paKeepYear' : 'paKeepMonth', {}] : ['paKeep', { name: from.name }]
+      // Yearly to monthly from a server that cannot schedule it yet: said plainly, and nothing to do but keep (never « stop » as the only way out).
       if (rule === 'at_renewal') {
-        const until = preview.next_payment !== null ? preview.next_payment.date : preview.ends_at
+        const until = preview.ends_at !== null ? preview.ends_at : (preview.next_payment !== null ? preview.next_payment.date : null)
         const notes = preview.ends_at !== null
           ? [['paRenewalStopping', { date: { d: preview.ends_at } }]]
           : [until !== null ? ['paRenewalOn', { date: { d: until } }] : ['paRenewal', {}]]
-        return { rule, title, rows: [], notes, minor: false, main: { id: 'keep', label: keep }, other: preview.ends_at !== null ? null : { id: 'stop', label: ['paRenewalStop', {}] } }
+        return { rule, title, rows: [], notes, minor: false, main: { id: 'keep', label: keep }, other: null }
       }
       const word = sameLevel ? [to.interval === 'year' ? 'paDoYear' : 'paDoMonth', {}] : ['paDoLevel', { name: to.name }]
       if (preview.can_apply !== true) return { rule, title, rows: [], notes: [['paChangeNotNow', {}]], minor: false, main: { id: 'keep', label: keep }, other: null }
+      // A move down, or yearly to monthly: what is paid for is kept until the end of its period, then the change applies; nothing is charged or refunded.
+      if (rule === 'at_period_end') {
+        const at = preview.effective_at !== null ? preview.effective_at : (preview.next_payment !== null ? preview.next_payment.date : null)
+        const date = { d: at }
+        const rows = [{ id: 'from', name: at !== null ? ['paRowFrom', { date }] : ['paRowThen', {}], value: [to.interval === 'year' ? 'paEachYear' : 'paEachMonthPrice', { price: { m: to.price, c: currency } }] }]
+        if (budgets !== null) rows.push(budgets)
+        // A plan that stops cannot be given what comes after: it is resumed first, on the subscription page.
+        if (preview.ends_at !== null) return { rule, title, rows, notes: [['paLaterStopping', { date: { d: preview.ends_at } }]], minor: false, main: { id: 'keep', label: keep }, other: { id: 'look', label: ['paChLook', {}] } }
+        const note = at === null ? ['paLaterPlain', {}] : (sameLevel ? ['paLaterMonthly', { date }] : ['paLaterLevel', { name: from.name, date }])
+        return { rule, title, rows, notes: [note], minor: false, main: { id: 'keep', label: keep }, other: { id: 'apply', label: at !== null ? ['paDoLater', { date }] : word } }
+      }
       if (rule === 'no_refund') {
         const rows = [{ id: 'now', name: ['paRowNow', {}], value: [to.interval === 'year' ? 'paEachYear' : 'paEachMonthPrice', { price: { m: to.price, c: currency } }] }]
         if (budgets !== null) rows.push(budgets)
@@ -2895,7 +3142,7 @@ ${PADLOCK_CSS}
       if (budgets !== null) rows.push(budgets)
       const free = !(Number(preview.charge_now) > 0)
       return {
-        rule, title, rows, notes: stops !== null ? [stops] : [], minor: !free,
+        rule, title, rows, notes: (kept === true && to.interval === 'year' ? [['paKeptYear', {}]] : []).concat(stops !== null ? [stops] : []), minor: !free,
         main: { id: 'apply', label: free ? word : [sameLevel ? (to.interval === 'year' ? 'paPayYear' : 'paPayMonth') : 'paPayLevel', { price: charge, name: to.name }] },
         other: { id: 'keep', label: keep },
       }
@@ -2906,7 +3153,7 @@ ${PADLOCK_CSS}
       change_in_progress: ['paChBusy', 'retry'], payment_declined: ['paChDeclined', 'card'], payment_authentication_required: ['paChBank', 'card'],
       session_ended: ['paErrEnded', null], not_connected: ['paErrEnded', null], rate_limited: ['paErrRate', 'retry'], forbidden: ['paErrForbidden', null],
       billing_disabled: ['paChUnsupported', 'web'], not_found: ['paChUnsupported', 'web'], refused: ['paChRefused', 'web'], managed_on_web: ['paErrTeam', 'web'],
-      interval_change_at_renewal: ['paRenewal', 'look'], preview_expired: ['paRecalc', 'retry'], price_changed: ['paRecalc', 'retry'],
+      interval_change_at_renewal: ['paRenewal', 'look'], subscription_stopping: ['paChStopping', 'look'], preview_expired: ['paRecalc', 'retry'], price_changed: ['paRecalc', 'retry'],
       // A code typed with a change of plan: « Retry » asks again without it.
       promotion_code_invalid: ['paCodeInvalid', 'retry'],
     }
@@ -4346,7 +4593,10 @@ ${PADLOCK_CSS}
             const now = seam.state()
             const mode = now.pref === 'creator' ? 'creator' : now.mode
             const themed = themeChoices()
-            const word = themed !== null ? themed.name : (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
+            const named = themed !== null ? themed.name : (displayChoices().find((c) => c[0] === mode) || ['', ''])[1]
+            // the tail also says Simple or Complete, the words a person looks for (recette VS-01); the name alone when it is that word already
+            const level = now.mode === 'complete' ? t('menuDisplayComplete') : t('menuDisplaySimple')
+            const word = named === '' ? level : (named === level ? named : named + ' · ' + level)
             return entree('display', h(DisplayIcon, { size: 18 }), t('menuDisplay'), () => { try { seam.openSheet() } catch (e) { /* the sheet is not there */ } }, { tail: word })
           } catch (e) { return null }
         }
@@ -4845,14 +5095,14 @@ ${PADLOCK_CSS}
             callLocal('/billing/checkout/cancel', 'POST', { session_id: order.session_id }).then(answer, () => answer({ ok: false, error: 'network' }))
           }
           /** A change of plan: the amount first, nothing changes until the button of the question that shows it. */
-          const preview = (body, title, again) => {
+          const preview = (body, title, again, kept) => {
             const turn = ++turnRef.current
             setNote(null)
-            setQuestion({ body, title, view: null, error: null, again: again === true, applying: false })
+            setQuestion({ body, title, kept: kept === true, view: null, error: null, again: again === true, applying: false })
             const answer = (r) => {
               if (liveRef.current !== true || turnRef.current !== turn) return
               if (r.ok !== true) sentToWeb(r)
-              setQuestion({ body, title, view: r.ok === true ? r.preview : null, error: r.ok === true ? null : payChangeError(r, false), again: again === true, applying: false })
+              setQuestion({ body, title, kept: kept === true, view: r.ok === true ? r.preview : null, error: r.ok === true ? null : payChangeError(r, false), again: again === true, applying: false })
             }
             callLocal('/billing/change/preview', 'POST', body).then(answer, () => answer({ ok: false, error: 'network' }))
           }
@@ -4860,7 +5110,8 @@ ${PADLOCK_CSS}
             if (busy !== '' || model === null) return
             const name = payName(offers.individual.levels.filter((l) => l.key === card.id)[0].names, lang())
             const same = sub.level_key === card.id
-            preview({ component: card.id, interval: model.interval }, same ? [model.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name }] : ['paAskLevel', { name }], false)
+            const asked = payChangeAsk(offers, sub, card.id, model.interval)
+            preview(asked.body, same ? [model.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name }] : ['paAskLevel', { name }], false, asked.kept)
           }
           const apply = () => {
             if (question === null || question.view === null || question.applying) return
@@ -4870,9 +5121,9 @@ ${PADLOCK_CSS}
             setQuestion(Object.assign({}, asking, { applying: true, error: null }))
             const answer = (r) => {
               if (liveRef.current !== true || turnRef.current !== turn) return
-              if (r.ok === true) { setQuestion(null); succeeded({ kind: 'change' }, { kind: 'change', name: seen.to.name, budgets: seen.to.budgets }); return }
+              if (r.ok === true) { setQuestion(null); succeeded({ kind: 'change' }, { kind: 'change', name: seen.to.name, budgets: seen.to.budgets, effective_at: seen.rule === 'at_period_end' ? seen.effective_at : null }); return }
               // Too old, or dearer than what the button said: the new amount is asked, and shown before anything else.
-              if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true); return }
+              if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true, asking.kept); return }
               sentToWeb(r)
               setQuestion(Object.assign({}, asking, { applying: false, error: payChangeError(r, true) }))
             }
@@ -5035,11 +5286,11 @@ ${PADLOCK_CSS}
           const questionBox = () => {
             if (question === null || screen !== 'offers') return null
             const q = question
-            const words = q.view !== null ? payChange(q.view, read.sub !== null && read.sub.ok === true ? read.sub.card : null) : null
+            const words = q.view !== null ? payChange(q.view, read.sub !== null && read.sub.ok === true ? read.sub.card : null, q.kept) : null
             const shut = (kb, tone, label, onClick, focus) => h('button', { key: kb, type: 'button', className: 'kbpay-btn', 'data-tone': tone, 'data-kb': 'pay-ask-' + kb, disabled: q.applying, autoFocus: focus === true, onClick: onClick }, label)
-            const choice = (c, tone) => (c === null ? null : shut(c.id, tone, c.id === 'apply' && q.applying ? t('paChanging') : kbSay(c.label), c.id === 'apply' ? apply : (c.id === 'stop' ? props.onStop : closeQuestion), c.id === 'keep'))
+            const choice = (c, tone) => (c === null ? null : shut(c.id, tone, c.id === 'apply' && q.applying ? t('paChanging') : kbSay(c.label), c.id === 'apply' ? apply : (c.id === 'look' ? props.onMine : closeQuestion), c.id === 'keep'))
             const withoutCode = () => { const b = Object.assign({}, q.body); delete b.promotion_code; return b }
-            const fix = { retry: ['paRetry', () => preview(q.error !== null && q.body.promotion_code !== undefined ? withoutCode() : q.body, q.title, false)], card: ['paChCard', openCard], web: ['paOnWeb', props.onWeb], look: ['paChLook', props.onMine], reload: ['paSeeOffers', () => { closeQuestion(); load() }] }
+            const fix = { retry: ['paRetry', () => preview(q.error !== null && q.body.promotion_code !== undefined ? withoutCode() : q.body, q.title, false, q.kept)], card: ['paChCard', openCard], web: ['paOnWeb', props.onWeb], look: ['paChLook', props.onMine], reload: ['paSeeOffers', () => { closeQuestion(); load() }] }
             let inside
             if (q.error !== null) {
               const how = q.error.act !== null ? fix[q.error.act] : null
@@ -5055,7 +5306,7 @@ ${PADLOCK_CSS}
                 // A code can be typed where something is charged now: the amount is worked out again with it before the button.
                 words.rule === 'charged_now' ? h('div', { key: 'code', className: 'kbpay-code', 'data-kb': 'pay-code' },
                   h('input', { type: 'text', autoComplete: 'off', className: 'kbpay-input', 'data-kb': 'pay-code-input', maxLength: 64, value: codeText, placeholder: t('paCodeLabel'), 'aria-label': t('paCodeLabel'), disabled: q.applying, onChange: (ev) => setCodeText(String(ev.target.value).slice(0, 64)) }),
-                  shut('code', 'plain', t('paCodeApply'), () => { const code = codeText.trim(); if (code !== '') preview(Object.assign({}, q.body, { promotion_code: code }), q.title, false) })) : null,
+                  shut('code', 'plain', t('paCodeApply'), () => { const code = codeText.trim(); if (code !== '') preview(Object.assign({}, q.body, { promotion_code: code }), q.title, false, q.kept) })) : null,
                 choice(words.main, 'main'),
                 choice(words.other, 'plain'),
               ]
@@ -6196,7 +6447,6 @@ ${PADLOCK_CSS}
               ? h(PayPage, {
                 key: payScreen + (phase === 'connected' ? ':in' : ':out'), screen: payScreen, preset: payPreset, signedIn: phase === 'connected', onClose: () => setPayScreen(null), onSignIn: signInForOffers,
                 onMine: () => { setPayScreen(null); setSubOpen(true) },
-                onStop: () => { setPayScreen(null); setSubOpen('stop') },
                 onWeb: () => openOnWeb('plan', (Array.isArray(state.workspaces) ? state.workspaces.filter(spaceIsPersonal)[0] || {} : {}).id),
               })
               : null,
@@ -6249,7 +6499,8 @@ ${PADLOCK_CSS}
         // The same choice as the « This machine ▾ » menu of the E2B plugin (kybernos-computers), for a DSH where that plugin is off: the choice is kept by this host
         // (`/kybernos-cloud/computer/target`), which tells the agent where to do the work and gives it the cloud_computer_task tool (computer-turn.mjs). Where the E2B menu is on, it
         // carries the cloud rows itself and says so with `window.__KB_ENV_SELECTOR__`: this one draws nothing then, so there are never two buttons.
-        const RUNON_ALWAYS = false
+        // Handing work to a cloud computer is a beta for paid plans (owner, 2026-12-08): the host says whether the account's plan opens it (`paid` of the target read); anything but
+        // true shows the rows greyed with « Available with a subscription ». The host refuses the choice and the tool refuses the task too: this is only what the person sees.
         const RUNON_SUB = { awake: 'runOnAwake', asleep: 'runOnAsleep', winding_down: 'runOnWinding', waking: 'runOnWaking', off: 'runOnOff' }
         const runOnCall = async (path, method, payload) => {
           try {
@@ -6264,6 +6515,7 @@ ${PADLOCK_CSS}
           const [open, setOpen] = React.useState(false)
           const [list, setList] = React.useState(null)
           const [target, setTarget] = React.useState(null)
+          const [paid, setPaid] = React.useState(null)
           const bump = React.useState(0)[1]
           const boxRef = React.useRef(null)
           React.useEffect(() => {
@@ -6273,7 +6525,10 @@ ${PADLOCK_CSS}
               const k = await runOnCall('/kybernos-cloud/computers', 'GET')
               if (alive === true) setList(k !== null && k.ok === true && k.connected === true && Array.isArray(k.computers) ? k.computers.filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string').map((c) => ({ id: c.id, name: String(c.name || ''), state: String(c.state || 'off') })) : null)
               const g = await runOnCall('/kybernos-cloud/computer/target', 'GET')
-              if (alive === true && g !== null && g.ok === true) setTarget(g.target !== null && typeof g.target === 'object' ? { id: String(g.target.computer_id), name: String(g.target.name || '') } : null)
+              if (alive === true && g !== null && g.ok === true) {
+                setTarget(g.target !== null && typeof g.target === 'object' ? { id: String(g.target.computer_id), name: String(g.target.name || '') } : null)
+                setPaid(g.paid === true ? true : (g.paid === false ? false : null))
+              }
             }
             void probe()
             const timer = setInterval(() => { void probe() }, 30000)
@@ -6281,12 +6536,13 @@ ${PADLOCK_CSS}
             window.addEventListener('kybernos-env-selector', again)
             return () => { alive = false; clearInterval(timer); window.removeEventListener('kybernos-env-selector', again) }
           }, [])
-          // A computer that is gone from the list (deleted, or another account signed in) is no longer the choice: the host forgets it, so the agent is not told to use it.
+          // A computer that is gone from the list (deleted, or another account signed in), or a plan that no longer opens the beta, is no longer the choice: the host forgets it,
+          // so the agent is not told to use it.
           React.useEffect(() => {
-            if (list === null || target === null || list.some((c) => c.id === target.id) === true) return
+            if (list === null || target === null || (paid !== false && list.some((c) => c.id === target.id) === true)) return
             setTarget(null)
             void runOnCall('/kybernos-cloud/computer/target/set', 'POST', { computer_id: null })
-          }, [list, target])
+          }, [list, target, paid])
           React.useEffect(() => {
             if (open !== true) return
             const away = (e) => { if (boxRef.current !== null && boxRef.current.contains(e.target) !== true) setOpen(false) }
@@ -6295,21 +6551,22 @@ ${PADLOCK_CSS}
             document.addEventListener('keydown', esc)
             return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc) }
           }, [open])
+          // Shown as soon as the person has a cloud computer: the menu is the only place the choice is made (2026-12-08; from 12-04 it only showed once a computer was already
+          // the target, which nothing else could set, so no one could reach it).
           if (window.__KB_ENV_SELECTOR__ === true || list === null || list.length === 0) return null
-          // The selector is off the composer (the choice lives in Settings › Devices & cloud, and with Kaby's computer): it only shows while a cloud computer is the target, so the person can go back to this one.
-          if (RUNON_ALWAYS !== true && target === null) return null
           const choose = async (id) => {
             setOpen(false)
             const row = id === '' ? undefined : list.find((c) => c.id === id)
             if (id !== '' && row === undefined) return
             const set = await runOnCall('/kybernos-cloud/computer/target/set', 'POST', id === '' ? { computer_id: null } : { computer_id: id, name: row.name })
-            if (set === null || set.ok !== true) return
+            if (set === null || set.ok !== true) { if (set !== null && set.error === 'abonnement_requis') setPaid(false); return }
             setTarget(set.target !== null && typeof set.target === 'object' ? { id: String(set.target.computer_id), name: String(set.target.name || '') } : null)
           }
-          const options = [{ id: '', name: t('runOnHere'), sub: t('runOnHereSub'), disabled: false }]
+          const options = [{ id: '', name: t('runOnHere'), sub: t('runOnHereSub'), disabled: false, beta: false, locked: false }]
           for (const c of list) {
             const key = RUNON_SUB[c.state] !== undefined ? c.state : 'off'
-            options.push({ id: c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: t(RUNON_SUB[key]), disabled: key === 'off' || key === 'waking' })
+            const locked = paid !== true
+            options.push({ id: c.id, name: c.name === '' ? 'Cloud Computer' : c.name, sub: locked ? t('runOnPaidOnly') : t(RUNON_SUB[key]), disabled: locked || key === 'off' || key === 'waking', beta: true, locked })
           }
           const chosen = target !== null ? target.id : ''
           return h('div', { ref: boxRef, className: 'kbro-root', 'data-kb': 'run-on-selector' },
@@ -6325,9 +6582,12 @@ ${PADLOCK_CSS}
               ? h('div', { className: 'kbro-menu', role: 'menu' },
                   options.map((opt) => h('button', {
                     key: opt.id === '' ? 'here' : opt.id, type: 'button', className: 'kbro-opt', role: 'menuitem', 'data-kb': 'run-on-' + (opt.id === '' ? 'here' : 'computer'),
-                    'data-on': opt.id === chosen ? 'true' : 'false', disabled: opt.disabled === true, onClick: () => { void choose(opt.id) },
+                    'data-on': opt.id === chosen ? 'true' : 'false', 'data-locked': opt.locked === true ? 'true' : undefined, disabled: opt.disabled === true,
+                    title: opt.locked === true ? t('runOnPaidOnly') : undefined, onClick: () => { void choose(opt.id) },
                   },
-                    h('span', { style: { minWidth: 0 } }, h('span', { className: 'kbro-name' }, opt.name), h('span', { className: 'kbro-sub' }, opt.sub)))))
+                    h('span', { style: { minWidth: 0 } },
+                      h('span', { className: 'kbro-name' }, opt.name, opt.beta === true ? h('span', { className: 'kbro-beta', 'data-kb': 'run-on-beta' }, t('runOnBeta')) : null),
+                      h('span', { className: 'kbro-sub' }, opt.sub)))))
               : null)
         }
         try {
@@ -6513,12 +6773,13 @@ ${PADLOCK_CSS}
                 window.addEventListener('focus', read)
                 return () => { window.clearInterval(timer); window.removeEventListener('focus', read) }
               }, [read])
-              const answer = (id, decision) => {
+              // « Allow » carries back the one-time value the host handed this card for the request (recette UC-08): only what drew the card can send.
+              const answer = (id, decision, nonce) => {
                 setBusy(id)
-                fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision }) })
+                fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(decision === 'allowed' ? { id, decision, nonce } : { id, decision }) })
                   .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
                   .then((j) => {
-                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
+                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : j && j.error === 'premium_number_blocked' ? t('oaBlocked') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
                     setSaid((prev) => Object.assign({}, prev, { [id]: text }))
                     setBusy('')
                     window.setTimeout(() => { setSaid((prev) => { const next = Object.assign({}, prev); delete next[id]; return next }); read() }, 4000)
@@ -6531,15 +6792,205 @@ ${PADLOCK_CSS}
                 row(t('oaFrom'), a.from),
                 a.kind === 'spokesperson' ? null : row(t('oaTo'), a.to),
                 a.kind === 'spokesperson' ? row(t('oaGreeting'), a.subject) : a.kind === 'call' ? row(t('oaDigits'), a.subject) : a.kind === 'voice_capture' ? null : row(t('oaSubject'), a.subject),
+                (a.kind === 'email' || a.kind === 'reply') && Array.isArray(a.attachments) && a.attachments.length > 0
+                  ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-files' }, h('strong', null, t('oaFiles')), ' ', a.attachments.map((f) => f.name + (typeof f.size === 'number' ? ' (' + (f.size < 1048576 ? Math.max(1, Math.round(f.size / 1024)) + ' KB' : (f.size / 1048576).toFixed(1) + ' MB') + ')' : '')).join(', '))
+                  : null,
                 a.kind === 'voice_capture' ? h('p', { className: 'kbba-text', 'data-kb': 'outbound-voice' }, t('oaVoiceNote')) : a.kind === 'spokesperson' ? row(t('oaBrief'), a.text) : a.kind === 'call' ? row(t('oaPurpose'), a.text) : h('p', { className: 'kbba-text', 'data-kb': 'outbound-text' }, a.text),
+                a.kind === 'call' || a.kind === 'voice_capture' ? row(t('oaPrice'), a.priceText) : null,
                 said[a.id] !== undefined
                   ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
                   : h('div', { className: 'kbba-acts' },
-                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'outbound-allow', disabled: busy !== '', onClick: () => answer(a.id, 'allowed') }, t('oaAllow')),
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'outbound-allow', disabled: busy !== '', onClick: (ev) => { if (ev && ev.nativeEvent && ev.nativeEvent.isTrusted === false) return; answer(a.id, 'allowed', a.nonce) } }, t('oaAllow')),
                     h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'outbound-deny', disabled: busy !== '', onClick: () => answer(a.id, 'denied') }, t('oaDeny'))))))
             }
             scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
               { name: 'conversation.input.dock', id: 'kybernos-cloud-outbound-ask', order: 17 }, () => { try { return h(KbOutboundAsk) } catch (e) { return null } })), 'kybernos-cloud: what Kaby asked to send, above the message box')
+          })
+        } catch (e) { /* no slots: no card */ }
+
+        // ── What the chosen cloud computer asks before an action that leaves it (`conversation.input.dock`) ──────────────────────────────────────────
+        // A mission handed over with `cloud_computer_task` runs its own commands and files with no question; an e-mail, a payment, a connected app asks the person first
+        // (the « mixed » rule, 2026-12-08). The server keeps the question (`GET /v1/me/approvals`); this card shows the chosen computer's ones, read every 10 s and when
+        // the window comes back, and carries the answer. Nothing chosen, nothing asked: the host answers an empty list without calling the server.
+        try {
+          ctx.inject(['slots'], (scope) => {
+            if (inPhoneApp === true) return
+            const KbComputerAsk = () => {
+              const [items, setItems] = React.useState([])
+              const [said, setSaid] = React.useState({})
+              const [busy, setBusy] = React.useState('')
+              const read = React.useCallback(() => fetch('/kybernos-cloud/computer/approvals', { cache: 'no-store', credentials: 'same-origin' })
+                .then((r) => r.json()).then((j) => { if (j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.approvals)) setItems(j.approvals) }).catch(() => null), [])
+              React.useEffect(() => {
+                read()
+                const timer = window.setInterval(read, 10000)
+                window.addEventListener('focus', read)
+                return () => { window.clearInterval(timer); window.removeEventListener('focus', read) }
+              }, [read])
+              const answer = (id, decision) => {
+                setBusy(id)
+                fetch('/kybernos-cloud/computer/approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision }) })
+                  .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
+                  .then((j) => {
+                    const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'denied' ? t('caDenied') : t('caAllowed')) : (j && j.error === 'late' ? t('caLate') : t('caFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
+                    setSaid((prev) => Object.assign({}, prev, { [id]: text }))
+                    setBusy('')
+                    window.setTimeout(() => { setSaid((prev) => { const next = Object.assign({}, prev); delete next[id]; return next }); read() }, 4000)
+                  })
+              }
+              if (items.length === 0) return null
+              const KIND = { shell: 'caShell', write: 'caWrite', edit: 'caEdit', connector: 'caConnector' }
+              return h('div', { role: 'region', 'aria-label': t('caRegion'), 'data-kb': 'computer-ask' }, items.map((a) => h('div', { key: a.id, className: 'kbba', 'data-kind': 'computer', 'data-tone': 'warn' },
+                h('p', { className: 'kbba-title' }, t('caTitle')),
+                h('p', { className: 'kbba-text' }, h('strong', null, t(KIND[a.kind] || 'caOther'))),
+                a.summary === '' ? null : h('p', { className: 'kbba-text', 'data-kb': 'computer-ask-text' }, h('strong', null, t('caWhat')), ' ', a.summary),
+                said[a.id] !== undefined
+                  ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
+                  : h('div', { className: 'kbba-acts' },
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'computer-ask-allow', disabled: busy !== '', onClick: () => answer(a.id, 'allowed') }, t('caAllow')),
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'computer-ask-allow-turn', disabled: busy !== '', onClick: () => answer(a.id, 'allowed_turn') }, t('caAllowTurn')),
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'computer-ask-deny', disabled: busy !== '', onClick: () => answer(a.id, 'denied') }, t('caDeny'))))))
+            }
+            scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
+              { name: 'conversation.input.dock', id: 'kybernos-cloud-computer-ask', order: 16 }, () => { try { return h(KbComputerAsk) } catch (e) { return null } })), 'kybernos-cloud: what the cloud computer asks, above the message box')
+          })
+        } catch (e) { /* no slots: no card */ }
+
+        // ── The « Tâches dans le cloud » card (`conversation.input.dock`, step 3, 2026-12-08) ──────────────────────────────────────────────────────
+        // Each mission handed to the cloud computer runs in a thread of its own, so several run at once. This card lists them while one runs or ended in the last hour:
+        // one line folded, and opened, each task's state, its last steps, its answer, the files that came back and « Arrêter ». Read every 10 s while open, every 30 s folded,
+        // and when the window comes back. A task that ends is said in the card and, when the browser already allows it (never asked from here), in a system banner.
+        try {
+          ctx.inject(['slots'], (scope) => {
+            if (inPhoneApp === true) return
+            const KbCloudTasks = () => {
+              const [items, setItems] = React.useState([])
+              const [open, setOpen] = React.useState(false)
+              const [said, setSaid] = React.useState({})
+              const [busy, setBusy] = React.useState('')
+              const seen = React.useRef(null)
+              const read = React.useCallback(() => fetch('/kybernos-cloud/tasks', { cache: 'no-store', credentials: 'same-origin' })
+                .then((r) => r.json()).then((j) => {
+                  if (j === null || typeof j !== 'object' || j.ok !== true || !Array.isArray(j.tasks)) return
+                  const before = seen.current
+                  const next = {}
+                  for (const x of j.tasks) next[x.id] = x.state
+                  if (before !== null) {
+                    for (const x of j.tasks) {
+                      const was = before[x.id]
+                      if (was !== undefined && (was === 'waiting' || was === 'running') && (x.state === 'done' || x.state === 'failed')) {
+                        try { if (typeof Notification === 'function' && Notification.permission === 'granted') new Notification(t('ctEndedTitle'), { body: x.title, tag: 'kybernos-cloud-task:' + x.id }) } catch (e) { /* no banner */ }
+                      }
+                    }
+                  }
+                  seen.current = next
+                  setItems(j.tasks)
+                }).catch(() => null), [])
+              React.useEffect(() => {
+                read()
+                const timer = window.setInterval(read, open ? 10000 : 30000)
+                window.addEventListener('focus', read)
+                return () => { window.clearInterval(timer); window.removeEventListener('focus', read) }
+              }, [read, open])
+              const stop = (id) => {
+                setBusy(id)
+                fetch('/kybernos-cloud/tasks/stop', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id }) })
+                  .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
+                  .then((j) => {
+                    setBusy('')
+                    // The server took the stop: the row says it at once, the next read brings the rest.
+                    if (j !== null && typeof j === 'object' && j.ok === true && typeof j.state === 'string') setItems((prev) => prev.map((x) => x.id === id ? Object.assign({}, x, { state: j.state }) : x))
+                    if (!(j !== null && typeof j === 'object' && j.ok === true)) setSaid((prev) => Object.assign({}, prev, { [id]: t('ctStopFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')) }))
+                    read()
+                  })
+              }
+              if (items.length === 0) return null
+              const LABEL = { waiting: 'ctWaiting', running: 'ctRunning', stopping: 'ctStopping', done: 'ctDone', failed: 'ctFailed', stopped: 'ctStopped' }
+              // A step in words: the tool is a closed code (kyby-steps.mjs), the label a name. A step with no tool (kept by an older version) is its label.
+              const STEP = { role_usage: 'ctRoleUsed', bash: 'ctStepRun', shell: 'ctStepRun', write: 'ctStepWrite', edit: 'ctStepWrite', multi_edit: 'ctStepWrite', apply_patch: 'ctStepWrite', notebook_edit: 'ctStepWrite', read: 'ctStepRead', read_image: 'ctStepRead', skill: 'ctStepSkill', subagent: 'ctStepAgent', subagent_fork: 'ctStepAgent', team_task_create: 'ctStepAgent', create_image: 'ctStepImage', create_video: 'ctStepVideo', web_search: 'ctStepSearch', web_fetch: 'ctStepPage', connections_execute: 'ctStepApp', site_publish: 'ctStepPublish' }
+              const stepText = (st) => {
+                if (st === null || typeof st !== 'object') return typeof st === 'string' ? st : ''
+                const label = typeof st.label === 'string' ? st.label : ''
+                if (typeof st.tool !== 'string' || st.tool === '') return label
+                const key = STEP[st.tool] || 'ctStepOther'
+                const x = key === 'ctStepOther' ? (label !== '' ? st.tool + ' · ' + label : st.tool) : label
+                return t(key).split('{x}').join(x).replace(/\s*:\s*$/u, '').trim()
+              }
+              const minutes = (a, b) => Math.max(0, Math.round(((b === null ? Date.now() : Date.parse(b)) - Date.parse(a)) / 60000))
+              const live = items.filter((x) => x.state === 'waiting' || x.state === 'running' || x.state === 'stopping').length
+              const summary = t('ctSummary').split('{n}').join(String(live)).split('{d}').join(String(items.length - live))
+              return h('div', { role: 'region', 'aria-label': t('ctRegion'), 'data-kb': 'cloud-tasks', className: 'kbba', 'data-kind': 'cloud-tasks', 'data-tone': 'info' },
+                h('div', { className: 'kbctask-head' },
+                  h('p', { className: 'kbba-title kbctask-name', 'data-kb': 'cloud-tasks-summary' }, summary),
+                  h('button', { type: 'button', className: 'kbba-link', 'aria-expanded': open ? 'true' : 'false', 'data-kb': 'cloud-tasks-toggle', onClick: () => setOpen(!open) }, open ? t('ctClose') : t('ctOpen'))),
+                open ? items.map((x) => h('div', { key: x.id, className: 'kbctask-row', 'data-kb': 'cloud-task', 'data-state': x.state },
+                  h('div', { className: 'kbctask-head' },
+                    h('span', { className: 'kbctask-name' }, x.title),
+                    h('span', { className: 'kbctask-state', 'data-state': x.state }, t(LABEL[x.state] || 'ctWaiting') + ' · ' + (x.endedAt === null ? t('ctSince') : t('ctTook')).split('{m}').join(String(minutes(x.startedAt, x.endedAt)))),
+                    x.state === 'waiting' || x.state === 'running'
+                      ? h('button', { type: 'button', className: 'kbctask-stop', 'data-kb': 'cloud-task-stop', disabled: busy !== '', onClick: () => stop(x.id) }, t('ctStop'))
+                      : null),
+                  x.steps.length === 0 && (x.state === 'waiting' || x.state === 'running' || x.state === 'stopping') ? h('p', { className: 'kbba-text' }, t('ctNoStep')) : null,
+                  x.team !== null && typeof x.team === 'object' && Array.isArray(x.team.roles) && x.team.roles.length > 0
+                    // A team (step 4): one line per role, its state, its last step in words, and what it used once the task is over.
+                    ? h('ul', { className: 'kbctask-steps kbctask-roles', 'data-kb': 'cloud-task-roles', 'aria-label': t('ctTeamRoles') }, x.team.roles.map((r) => {
+                        // The lead role is Kaby on the computer: its lines are Kaby's.
+                        const mine = x.steps.filter((st) => st !== null && typeof st === 'object' && st.who === (r.lead === true ? 'Kaby' : r.id))
+                        const work = mine.filter((st) => st.tool !== 'role_usage')
+                        const used = mine.filter((st) => st.tool === 'role_usage').pop()
+                        const over = x.state !== 'waiting' && x.state !== 'running' && x.state !== 'stopping'
+                        const state = over ? t('ctRoleDone') : (work.length > 0 ? t('ctRoleWorking') : t('ctRoleWaiting'))
+                        const last = work.length > 0 ? stepText(work[work.length - 1]) : ''
+                        return h('li', { key: r.id, 'data-kb': 'cloud-task-role', 'data-role': r.id },
+                          h('strong', null, r.id), ' · ' + state + (last !== '' ? ' · ' + last : '') + (used !== undefined ? ' · ' + stepText(used) : '') + (r.fellBack === true ? ' · ' + t('ctRoleDefault') : ''))
+                      }))
+                    : x.steps.length > 0 ? h('ul', { className: 'kbctask-steps' }, x.steps.slice(-4).map((st, i) => h('li', { key: i }, stepText(st)))) : null,
+                  typeof x.answer === 'string' && x.answer !== '' ? h('p', { className: 'kbba-text', 'data-kb': 'cloud-task-answer' }, h('strong', null, t('ctAnswer')), ' ', x.answer.length > 280 ? x.answer.slice(0, 279) + '…' : x.answer) : null,
+                  x.files.length > 0 ? h('p', { className: 'kbba-text', 'data-kb': 'cloud-task-files' }, h('strong', null, t('ctFiles')), ' ', x.files.map((f) => f.split('/').pop()).join(', ')) : null,
+                  said[x.id] !== undefined ? h('p', { className: 'kbba-text', role: 'status' }, said[x.id]) : null)) : null)
+            }
+            // « Run in the cloud » on an AI Agent Team's sheet (step 4): kybernos-plugin draws what this seam gives, beside « Ask Kaby ». A box with the mission; the team goes with it to the
+            // cloud computer the person chose in « Run on », and the card above follows it.
+            const KbTeamCloud = ({ team }) => {
+              const [open, setOpen] = React.useState(false)
+              const [mission, setMission] = React.useState('')
+              const [target, setTarget] = React.useState(undefined)
+              const [state, setState] = React.useState({ busy: false, said: '', ok: false })
+              const show = () => {
+                setOpen(true); setState({ busy: false, said: '', ok: false })
+                fetch('/kybernos-cloud/computer/target', { cache: 'no-store', credentials: 'same-origin' }).then((r) => r.json()).then((j) => setTarget(j !== null && typeof j === 'object' && j.target !== null && typeof j.target === 'object' ? j.target : null)).catch(() => setTarget(null))
+              }
+              const send = () => {
+                if (mission.trim() === '' || state.busy) return
+                setState({ busy: true, said: '', ok: false })
+                fetch('/kybernos-cloud/computer/team-task', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: team.id, mission: mission.trim(), ...(typeof team.sessionId === 'string' && team.sessionId !== '' ? { sessionId: team.sessionId } : {}) }) })
+                  .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
+                  .then((j) => {
+                    if (j !== null && typeof j === 'object' && j.ok === true) {
+                      const fell = Array.isArray(j.roles_on_default_model) && j.roles_on_default_model.length > 0 ? ' ' + t('ctLaunchDefault').split('{r}').join(j.roles_on_default_model.join(', ')) : ''
+                      setMission(''); setState({ busy: false, said: t('ctLaunchSent') + fell, ok: true })
+                    } else setState({ busy: false, said: t('ctLaunchFailed').split('{why}').join(String(j && (j.hint || j.error) ? (j.hint || j.error) : 'refused')), ok: false })
+                  })
+              }
+              const field = { width: '100%', boxSizing: 'border-box', minHeight: '96px', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--dsw-alias-separator-primary, #3a3a3a)', background: 'transparent', color: 'inherit', font: 'inherit', resize: 'vertical' }
+              return h(React.Fragment, null,
+                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kb': 'team-cloud-run', onClick: show }, t('ctLaunch')),
+                open ? h('div', { role: 'presentation', onClick: (e) => { if (e.target === e.currentTarget && !state.busy) setOpen(false) }, style: { position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' } },
+                  h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ctLaunchTitle').split('{name}').join(team.name), 'data-kb': 'team-cloud-box', style: { width: 'min(520px, 100%)', background: 'var(--dsw-alias-bg-primary, #1f1f1f)', color: 'var(--dsw-alias-label-primary, #eee)', borderRadius: '12px', padding: '18px', boxShadow: '0 12px 40px rgba(0,0,0,.4)', display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'start' } },
+                    h('strong', { style: { fontSize: '15px' } }, t('ctLaunchTitle').split('{name}').join(team.name)),
+                    target === undefined ? null : target === null
+                      ? h('p', { className: 'kbba-text', 'data-kb': 'team-cloud-nocomputer', style: { margin: 0 } }, t('ctLaunchNoComputer'))
+                      : h('p', { className: 'kbba-text', style: { margin: 0 } }, t('ctLaunchWhere').split('{c}').join(String(target.name || ''))),
+                    h('label', { style: { display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' } }, t('ctLaunchMission'),
+                      h('textarea', { value: mission, maxLength: 18000, placeholder: t('ctLaunchPlaceholder'), 'data-kb': 'team-cloud-mission', onChange: (e) => setMission(e.target.value), style: field })),
+                    state.said !== '' ? h('p', { role: 'status', 'data-kb': 'team-cloud-said', className: 'kbba-text', style: { margin: 0, color: state.ok ? 'var(--dsw-alias-state-success-primary, #8fd19e)' : 'var(--dsw-alias-state-error-primary, #f28b82)' } }, state.said) : null,
+                    h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } },
+                      h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', onClick: () => setOpen(false), disabled: state.busy }, t('ctLaunchCancel')),
+                      h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kb': 'team-cloud-send', onClick: send, disabled: state.busy || mission.trim() === '' || target === null || target === undefined }, state.busy ? t('ctLaunchSending') : t('ctLaunchSend'))))) : null)
+            }
+            try { globalThis[Symbol.for('kybernos.teamSheetActions')] = (hh, team) => (team !== null && typeof team === 'object' && typeof team.id === 'string' && team.id !== '' ? h(KbTeamCloud, { key: 'kb-team-cloud', team: { id: team.id, name: typeof team.name === 'string' && team.name !== '' ? team.name : team.id } }) : null) } catch (e) { /* no button on the sheet */ }
+            scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
+              { name: 'conversation.input.dock', id: 'kybernos-cloud-tasks', order: 18 }, () => { try { return h(KbCloudTasks) } catch (e) { return null } })), 'kybernos-cloud: the cloud tasks, above the message box')
           })
         } catch (e) { /* no slots: no card */ }
 
@@ -7167,6 +7618,9 @@ ${PADLOCK_CSS}
           const [closed, setClosed] = React.useState(false)
           const codeRef = React.useRef(null)
           const linkRef = React.useRef(null)
+          const [mode, setMode] = React.useState('web')
+          const [mailTo, setMailTo] = React.useState('')
+          const [mailSaid, setMailSaid] = React.useState('')
           const copy = (text, shown, done) => {
             const failed = () => {
               try { const range = document.createRange(); range.selectNodeContents(shown.current); const picked = window.getSelection(); picked.removeAllRanges(); picked.addRange(range) } catch (e) { /* nothing to select */ }
@@ -7236,18 +7690,66 @@ ${PADLOCK_CSS}
           }
           const hidden = card.redeemed - card.people.length
           const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+          // Batch 5 item 5 (owner, 2026-12-08): the page as an invitation. The amounts are the server's offer, never written here; with no offer the
+          // headline promises nothing. Share links open the service's own share page in the browser; e-mail opens the person's mail app (nothing is sent from here).
+          const amount = running ? accMoney(card.offer.amount_usd) : null
+          const link = card.share_url
+          const text = t('rfpShareText')
+          const enc = (v) => encodeURIComponent(v)
+          const services = [
+            ['whatsapp', 'WhatsApp', 'https://wa.me/?text=' + enc(text + ' ' + link)],
+            ['x', 'X', 'https://twitter.com/intent/tweet?text=' + enc(text) + '&url=' + enc(link)],
+            ['linkedin', 'LinkedIn', 'https://www.linkedin.com/sharing/share-offsite/?url=' + enc(link)],
+            ['facebook', 'Facebook', 'https://www.facebook.com/sharer/sharer.php?u=' + enc(link)],
+            ['email', 'E-mail', 'mailto:?subject=' + enc(t('rfpMailSubject')) + '&body=' + enc(text + ' ' + link)],
+          ]
+          const qrPath = (q) => {
+            if (q === null || q === undefined || !Array.isArray(q.modules)) return null
+            let d = ''
+            for (let y = 0; y < q.size; y += 1) { const row = q.modules[y]; for (let x = 0; x < q.size; x += 1) if (row.charCodeAt(x) === 49) d += 'M' + (x + 4) + ' ' + (y + 4) + 'h1v1h-1z' }
+            return h('svg', { className: 'rfp-qr', viewBox: '0 0 ' + (q.size + 8) + ' ' + (q.size + 8), role: 'img', 'aria-label': t('rfpScan'), 'data-kb': 'rfp-qr', shapeRendering: 'crispEdges' },
+              h('rect', { width: q.size + 8, height: q.size + 8, fill: '#fff' }), h('path', { d, fill: '#000' }))
+          }
+          const sendMail = (e) => {
+            e.preventDefault()
+            const to = mailTo.trim()
+            if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) { setMailSaid(t('rfpMailBad')); return }
+            setMailSaid(t('rfpMailNote'))
+            try { window.open('mailto:' + enc(to) + '?subject=' + enc(t('rfpMailSubject')) + '&body=' + enc(text + ' ' + link), '_self') } catch (er) { /* no mail app: the note says what would have happened */ }
+          }
           return page(
+            h('section', { className: 'rfp-hero', 'data-kb': 'rfp-hero' },
+              h('div', { className: 'rfp-hero-mark' }, h(GiftMenuIcon, { size: 30 })),
+              h('h2', { className: 'rfp-hero-h' }, amount !== null ? quotaFill(t('rfpHeroOn'), { amount }) : t('rfpHeroOff')),
+              amount !== null ? h('div', { className: 'rfp-both', 'data-kb': 'rfp-both' },
+                h('div', { className: 'rfp-side' }, h('b', null, t('rfpYouGet')), h('span', null, quotaFill(t('rfpYouGetText'), { amount }))),
+                h('div', { className: 'rfp-side' }, h('b', null, t('rfpTheyGet')), h('span', null, quotaFill(t('rfpTheyGetText'), { amount })))) : null,
+              h('div', { className: 'rfp-cta' },
+                h('button', { type: 'button', className: 'kbl-btn primary rfp-big', 'data-kb': 'rfp-copy-invite', onClick: () => copy(link, linkRef, t('rfpCopiedLink')) }, t('rfpCopyInvite')),
+                canShare ? accButton('rfp-share', t('rfpShare'), () => share(link)) : null),
+              h('div', { className: 'rfp-mode', role: 'tablist', 'data-kb': 'rfp-mode' },
+                h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'web' ? 'true' : 'false', 'data-kb': 'rfp-mode-web', onClick: () => setMode('web') }, t('rfpShareWeb')),
+                h('button', { type: 'button', role: 'tab', 'aria-selected': mode === 'mobile' ? 'true' : 'false', 'data-kb': 'rfp-mode-mobile', onClick: () => setMode('mobile') }, t('rfpShareMobile'))),
+              mode === 'web'
+                ? h('div', { className: 'rfp-services', 'data-kb': 'rfp-services' }, services.map(([id, name, href]) => h('a', { key: id, className: 'rfp-svc', 'data-kb': 'rfp-svc-' + id, href, target: id === 'email' ? '_self' : '_blank', rel: 'noopener noreferrer', title: quotaFill(t('rfpShareOn'), { where: name }) }, h('span', { className: 'rfp-svc-dot', 'data-svc': id }, name.slice(0, 1)), name)))
+                : h('div', { className: 'rfp-mobile', 'data-kb': 'rfp-mobile' }, qrPath(data.qr), h('p', { className: 'kbl-subtext' }, t('rfpScan')))),
+
             offerCard(),
 
             h('div', { className: 'kbl-sec' },
               accRow('rfp-code-row', t('rfpCode'), h('code', { ref: codeRef, className: 'kbl-code', 'data-kb': 'rfp-code' }, card.code),
                 accButton('rfp-copy-code', t('rfpCopy'), () => copy(card.code, codeRef, t('rfpCopiedCode')))),
-              accRow('rfp-link-row', t('rfpLink'), h('span', { ref: linkRef, 'data-kb': 'rfp-link' }, card.share_url),
-                h(React.Fragment, null,
-                  accButton('rfp-copy-link', t('rfpCopyLink'), () => copy(card.share_url, linkRef, t('rfpCopiedLink'))),
-                  canShare ? accButton('rfp-share', t('rfpShare'), () => share(card.share_url), 'primary') : null))),
+              accRow('rfp-link-row', t('rfpLink'), h('span', { ref: linkRef, 'data-kb': 'rfp-link' }, link),
+                accButton('rfp-copy-link', t('rfpCopyLink'), () => copy(link, linkRef, t('rfpCopiedLink'))))),
 
-            accSection('rfp-brought', t('rfpBrought'),
+            h('form', { className: 'kbl-sec', 'data-kb': 'rfp-mail', onSubmit: sendMail },
+              h('h3', { className: 'kbl-subtitle' }, t('rfpMailTitle')),
+              h('div', { className: 'kbl-redeem' },
+                h('input', { className: 'kbl-input', type: 'email', 'aria-label': t('rfpMailLabel'), placeholder: t('rfpMailLabel'), value: mailTo, autoComplete: 'off', 'data-kb': 'rfp-mail-field', onChange: (e) => { setMailTo(e.target.value); setMailSaid('') } }),
+                h('button', { type: 'submit', className: 'kbl-btn', 'data-kb': 'rfp-mail-go' }, t('rfpMailDo'))),
+              h('p', { className: 'kbl-said', role: 'status', 'data-kb': 'rfp-mail-said' }, mailSaid)),
+
+            accSection('rfp-brought', t('rfpHistory'),
               card.redeemed === 0 ? t('rfpNobody') : quotaCount(t, 'rfpUsed', card.redeemed, { amount: accMoney(card.earned_usd) }),
               card.people.map((q, i) => accRow('rfp-person-' + i, q.who !== null ? q.who : t('rfpGone'),
                 accDay(q.at) !== null ? quotaFill(t('rfpUsedOn'), { date: accDay(q.at) }) : null,

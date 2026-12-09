@@ -37,7 +37,7 @@ console.log('the index')
 check('there are rows, each with a page, a label and its fields', ENTRIES.length >= 60 && KB_SS_INDEX.every((r) => r.length >= 6 && r.length <= 8 && r.slice(0, 6).every((x) => typeof x === 'string') && r[0] !== '' && r[2] !== '' && (r[7] === undefined || (typeof r[7] === 'string' && r[7] !== ''))), ENTRIES.length)
 check('every row points at a page the menu has (a key of KB_NAV_KEYS)', KB_SS_INDEX.every((r) => PAGES.indexOf(r[0]) >= 0), KB_SS_INDEX.filter((r) => PAGES.indexOf(r[0]) < 0).map((r) => r[0]))
 // « remote connection » and « remote control » left the menu (2026-12-08): both are Kybernos Connect › Your devices, whose rows find them.
-const MERGED = ['remote connection', 'remote control']
+const MERGED = ['remote connection', 'remote control', 'kaby mcp'] // Kaby MCP is a tile of Kybernos Connect (batch 5 item 3)
 check('every page of the menu has at least one row: what is on it can be found, not only its title', PAGES.filter((k) => MERGED.indexOf(k) < 0).every((k) => KB_SS_INDEX.some((r) => r[0] === k)), PAGES.filter((k) => MERGED.indexOf(k) < 0 && !KB_SS_INDEX.some((r) => r[0] === k)))
 check('the merged pages have no row of their own: their rows point at Kybernos Connect', !KB_SS_INDEX.some((r) => MERGED.indexOf(r[0]) >= 0) && KB_SS_INDEX.some((r) => r[0] === 'kybernos connect' && r[2] === 'Your devices') && KB_SS_INDEX.some((r) => r[0] === 'kybernos connect' && r[2] === 'Other browsers'))
 check('every page a person could look for by a word of theirs has related words (French, Spanish) for its own title', Object.keys(KB_SS_PAGE_KW).every((k) => PAGES.indexOf(k) >= 0))

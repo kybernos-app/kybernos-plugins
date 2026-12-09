@@ -221,7 +221,12 @@
           // page) — else the observer re-arms itself on its own mutations and loops (seen 30/09: the nav flickered out of order).
           const signature = dessines.join('|')
           const tetes = liste.querySelectorAll('[data-kb="settings-group"]')
-          const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1)).length
+          // A page that is never on screen (merged into another, or hidden by the arrangement) does not make its group's header appear:
+          // « Devices & cloud » showed with nothing under it once DSH's remote connection page became a hidden cell (batch 5 item 2).
+          let caches = []
+          try { caches = kbSurfaceHiddenTitles(kbSurfaceDoc()) } catch (e) { caches = ['remote connection', 'remote control', 'kaby mcp'] }
+          const visible = (t) => caches.indexOf(t) === -1
+          const attendues = GROUPES.filter((g) => g.titre !== null && titres.some((t) => g.mots.indexOf(t) !== -1 && visible(t))).length
           if (liste.dataset.kbSig === signature && tetes.length === attendues) { suivrePli(liste, cellules); continue }
           liste.dataset.kbSig = signature
           Array.from(tetes).forEach((e) => e.remove())
@@ -244,7 +249,7 @@
             if (g === -1) { cellule.style.order = String(450 + idx); return }
             cellule.dataset.kbG = GROUPES[g].id
             if (GROUPES[g].pliable === true) { cellule.dataset.kbFoldCell = '1'; cellule.dataset.kbSub = '1' }
-            if (vus[g] !== true) {
+            if (vus[g] !== true && visible(n)) {
               vus[g] = true
               if (GROUPES[g].titre !== null) {
                 const tete = teteDeGroupe(GROUPES[g], () => basculer(liste, GROUPES[g].id))
@@ -349,8 +354,10 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
 /* The pages of a group are drawn one step in under it. */
 [class*="navList"][data-kb-settings] [data-kb-sub]{padding-inline-start:30px}
 /* Pages merged into another one keep their cell but leave the menu: DSH's « Remote connection » and « Remote control » are « Your devices » in Kybernos Connect
-   (owner, 2026-12-08). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
-[class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"]):not(#kb-merged-page){display:none!important}
+   (owner, 2026-12-08); Kaby MCP is a tile of Kybernos Connect too (batch 5 item 3). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
+[class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"],[data-kb-t="kaby mcp"]):not(#kb-merged-page){display:none!important}
+/* Batch 5 item 6: the engine's « Plugins » cell closes Settings; the Suite's page of the same name, inside Settings, takes its place when it is there. */
+[class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"]{display:none!important}
 `), 'kybers: settings menu group styles')
 
     // (The French→English DOM rewriter of the Theme, Language and Commands pages lived here. Those bundles write their own English and French now: removed.)

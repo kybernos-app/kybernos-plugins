@@ -51,7 +51,8 @@ export const CHANNELS = {
   whatsapp: 'WhatsApp, a chat on the person\'s phone: plain text, WhatsApp\'s own *bold* only when it helps, one idea per message, three short lines is already a lot',
   phone: 'a chat on the person\'s phone: plain text, short',
   assistant: 'an outside assistant relaying a request (Claude Code, a Slack bot...): plain text, structured, no chit-chat, no buttons',
-  chat: 'Kaby\'s own chat in DSH on the person\'s computer: plain text, light formatting, short'
+  chat: 'Kaby\'s own chat in DSH on the person\'s computer: plain text, light formatting, short',
+  desktop: 'the app on the person\'s own computer, which handed you this mission from one of their chats: plain text, structured (what was done, what came back, what waits for their OK), no chit-chat'
 }
 
 /** Where the turn runs. */
@@ -84,7 +85,7 @@ const clip = (s, n) => dataLine(s, n)
 
 /**
  * The block for one turn.
- * @param opts { channel: 'telegram'|'whatsapp'|'phone'|'assistant'|'chat', body: 'computer'|'cloud'|'phone', nowText: the time as a sentence, personName?, thread?: lines of the shared conversation,
+ * @param opts { channel: 'telegram'|'whatsapp'|'phone'|'assistant'|'chat'|'desktop', body: 'computer'|'cloud'|'phone', nowText: the time as a sentence, personName?, thread?: lines of the shared conversation,
  *   assistantName?: the name the person gave their assistant (see aliasOf; the product stays Kaby), mandate?: the block of the person's standing permission, written by the host }
  */
 export function identityBlock (opts = {}) {

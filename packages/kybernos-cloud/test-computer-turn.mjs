@@ -1,7 +1,7 @@
 // Handing a task to a cloud computer from a chat (computer-turn.mjs): the dispatch, the bounded wait, each refusal in words, the prompt section and the tool.
 // Nothing leaves the machine: the server, the clock and the token are fakes.
 import assert from 'node:assert/strict'
-import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerTurn, renderTargetPrompt, targetOf } from './computer-turn.mjs'
+import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerAsks, createComputerTurn, isPaidPlan, renderTargetPrompt, sheetFilesFolder, targetOf } from './computer-turn.mjs'
 
 let passed = 0
 const ok = (name) => { passed += 1; console.log('  ✓ ' + name) }
@@ -27,6 +27,8 @@ const world = (routes, opts = {}) => {
     token: () => (opts.signedOut === true ? null : 'tok-secret'),
     target: () => (opts.target === undefined ? COMPUTER : opts.target),
     ...(opts.model !== undefined ? { model: () => opts.model } : {}),
+    ...(opts.asks !== undefined ? { asksWaiting: async () => opts.asks } : {}),
+    ...(opts.paid !== undefined ? { paid: async () => (typeof opts.paid === 'function' ? opts.paid() : opts.paid) } : {}),
     sleep: async (ms) => { clock += ms },
     now: () => clock,
     turnId: () => 'dshct_test' + String((turns += 1)),
@@ -47,9 +49,9 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   })
   const out = await w.turn.run({ mission: '  Count the files.  ' })
   assert.deepEqual(out, { ok: true, answer: 'Done: 3 files.' })
-  const sent = w.calls.find((c) => c.method === 'POST')
+  const sent = w.calls.find((c) => c.method === 'POST' && c.path.includes('/dispatch'))
   assert.equal(sent.path, '/v1/kybers/' + KYBER + '/threads/dispatch')
-  assert.deepEqual(sent.body, { thread_id: THREAD, message: 'Count the files.', client_turn_id: 'dshct_test1', computer_id: COMPUTER })
+  assert.deepEqual(sent.body, { thread_id: THREAD, message: 'Count the files.', client_turn_id: 'dshct_test1', computer_id: COMPUTER, origin: 'desktop' })
   assert.equal(sent.token, 'tok-secret')
   assert.ok(w.calls.filter((c) => c.method === 'GET' && c.path.startsWith('/v1/threads/')).every((c) => c.path === '/v1/threads/' + THREAD + '/messages?after=7&limit=5'), 'the answer is read after the person\'s message')
   assert.equal(reads, 3, 'it asks again every few seconds until the answer is there')
@@ -62,11 +64,11 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   const routes = { 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED, 'GET /v1/threads/': { status: 200, body: { messages: [{ role: 'assistant', content: 'ok' }] } } }
   const withModel = world(routes, { model: 'deepseek-v4.1-flash' })
   await withModel.turn.run({ mission: 'go' })
-  assert.equal(withModel.calls.find((c) => c.method === 'POST').body.model, 'deepseek-v4.1-flash')
+  assert.equal(withModel.calls.find((c) => c.method === 'POST' && c.path.includes('/dispatch')).body.model, 'deepseek-v4.1-flash')
   for (const bad of ['', 'a b', '<x>', 5, null]) {
     const w = world(routes, { model: bad })
     await w.turn.run({ mission: 'go' })
-    assert.equal('model' in w.calls.find((c) => c.method === 'POST').body, false, 'no model sent for ' + JSON.stringify(bad))
+    assert.equal('model' in w.calls.find((c) => c.method === 'POST' && c.path.includes('/dispatch')).body, false, 'no model sent for ' + JSON.stringify(bad))
   }
   const none = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': { status: 400, body: { error: 'model_required' } } }, { model: null })
   assert.ok(/no model/.test((await none.turn.run({ mission: 'go' })).hint))
@@ -93,7 +95,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   assert.equal(out.error, 'toujours_en_cours')
   assert.equal(out.pending, true)
   assert.ok(/Kaby conversation/.test(out.hint) && /do not send the task again/.test(out.hint))
-  assert.equal(w.calls.filter((c) => c.method === 'POST').length, 1, 'one dispatch only')
+  assert.equal(w.calls.filter((c) => c.method === 'POST' && c.path.includes('/dispatch')).length, 1, 'one dispatch only')
   assert.ok(w.clock() - 1_000_000 >= MAX_WAIT_MS && w.clock() - 1_000_000 <= MAX_WAIT_MS + POLL_MS, 'it gives up at the bound')
   ok('the wait is bounded and a task still running is said so, never sent twice')
 }
@@ -164,7 +166,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   const w = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED, 'GET /v1/threads/': { status: 200, body: { messages: [{ role: 'assistant', content: 'All good' }] } } })
   const tool = cloudComputerTaskTool(w.turn, (text) => [{ type: 'text', text }])
   assert.equal(tool.name, 'cloud_computer_task')
-  assert.deepEqual(Object.keys(tool.parameters.properties), ['mission'], 'the model chooses no computer')
+  assert.deepEqual(Object.keys(tool.parameters.properties), ['mission', 'context', 'team', 'files'], 'the model chooses no computer')
   assert.equal(tool.parameters.additionalProperties, false)
   assert.deepEqual(tool.parameters.required, ['mission'])
   const value = await tool.execute({ mission: 'do it' })
@@ -184,9 +186,211 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   assert.equal(targetOf({ computer_id: COMPUTER, name: 5 }).name, '')
   assert.equal(renderTargetPrompt(null), '', 'no choice: no section, nothing changes in a chat')
   const text = renderTargetPrompt({ computer_id: COMPUTER, name: 'Home' })
-  assert.ok(text.includes('“Home”') && text.includes('cloud_computer_task') && text.includes('do not send the task again') && text.includes('a budget is used up'))
+  assert.ok(text.includes('“Home”') && text.includes('cloud_computer_task') && text.includes('do not send that task again') && text.includes('a budget is used up'))
   assert.ok(renderTargetPrompt({ computer_id: COMPUTER, name: '' }).includes('their cloud computer'))
   ok('the chosen computer is read safely from disk and told to the agent; no choice, no section')
+}
+
+{
+  // A beta for paid plans (owner, 2026-12-08): what counts as paid, and the tool sends nothing unless the plan is known to be paid.
+  assert.equal(isPaidPlan(null), null, 'no reading: unknown')
+  assert.equal(isPaidPlan({ key: 'free', status: 'free' }), false, 'the free plan, the trial included')
+  assert.equal(isPaidPlan({ key: 'none', status: 'none' }), false, 'no plan at all')
+  assert.equal(isPaidPlan({ key: '', status: 'active' }), false)
+  assert.equal(isPaidPlan({ key: 'solo', status: 'trialing' }), false, 'a paid plan still in its trial')
+  assert.equal(isPaidPlan({ key: 'solo', status: 'active' }), true)
+  assert.equal(isPaidPlan({ key: 'team', status: 'active' }), true)
+  assert.equal(isPaidPlan({ key: 'solo', status: 'past_due' }), true, 'a failed payment is the server\'s refusal (payment_past_due), not this one')
+  for (const [paid, code] of [[false, 'abonnement_requis'], [null, 'offre_inconnue'], [undefined, 'offre_inconnue'], ['yes', 'offre_inconnue']]) {
+    const w = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED }, { paid: () => paid })
+    const out = await w.turn.run({ mission: 'List the folder.' })
+    assert.equal(out.ok, false)
+    assert.equal(out.error, code, String(paid) + ' → ' + code)
+    assert.ok(typeof out.hint === 'string' && out.hint.length > 20, 'said in words')
+    assert.equal(w.calls.length, 0, 'nothing is read or sent to the server')
+  }
+  let reads = 0
+  const w = world({
+    'GET /v1/me/kyby': IDENTITY,
+    'POST /v1/kybers/': ACCEPTED,
+    'GET /v1/threads/': () => { reads += 1; return { status: 200, body: { messages: [{ role: 'assistant', content: 'ok', position: 8 }] } } },
+  }, { paid: true })
+  assert.deepEqual(await w.turn.run({ mission: 'List the folder.' }), { ok: true, answer: 'ok' }, 'a paid plan: the task goes')
+  const signedOut = world({}, { paid: false, signedOut: true })
+  assert.equal((await signedOut.turn.run({ mission: 'x' })).error, 'compte_kybernos_non_connecte', 'signed out is said first, as before')
+  ok('the beta is for paid plans: free, no plan, a trial and an unknown plan send nothing and say why; a paid plan sends')
+}
+
+{
+  // What the chosen computer asks before an action that leaves it: only its own questions, cleaned, and the answer carried to the server.
+  const OTHER = '9f0c2a52-8d2f-4a35-9c11-0a5e6f6a7b09'
+  const ASK = 'a1b2c3d4-1111-4222-8333-444455556666'
+  const calls = []
+  let answer = { status: 200, body: { approvals: [
+    { id: ASK, computer_id: COMPUTER.toUpperCase(), kind: 'connector', summary: 'Send the quote to ' + 'x'.repeat(500), created_at: 'a', expires_at: '2026-12-08T18:00:00.000Z' },
+    { id: 'b1b2c3d4-1111-4222-8333-444455556666', computer_id: OTHER, kind: 'shell', summary: 'ls', created_at: 'a', expires_at: 'b' },
+    { id: 'not-a-uuid', computer_id: COMPUTER, kind: 'shell', summary: 'x' },
+    { id: 'c1b2c3d4-1111-4222-8333-444455556666', computer_id: COMPUTER, kind: 'teleport', summary: 7 },
+  ] } }
+  let target = COMPUTER
+  let token = 'tok-secret'
+  const asks = createComputerAsks({
+    apiCall: async (path, o) => { calls.push({ path, method: o.method, body: o.body, token: o.token }); return typeof answer === 'function' ? answer(path) : answer },
+    token: () => token,
+    target: () => target,
+  })
+  const got = await asks.list()
+  assert.equal(got.ok, true)
+  assert.deepEqual(got.approvals.map((a) => a.id), [ASK, 'c1b2c3d4-1111-4222-8333-444455556666'], 'another computer\'s question and a broken one are left out')
+  assert.equal(got.approvals[0].kind, 'connector')
+  assert.equal(got.approvals[0].summary.length, 400)
+  assert.equal(got.approvals[1].kind, 'other', 'an unknown kind is said as « other »')
+  assert.equal(got.approvals[1].summary, '')
+  assert.deepEqual(calls[0], { path: '/v1/me/approvals', method: 'GET', body: undefined, token: 'tok-secret' })
+  target = null
+  assert.deepEqual(await asks.list(), { ok: true, approvals: [] }, 'no computer chosen: nothing is asked')
+  target = COMPUTER
+  token = null
+  assert.deepEqual(await asks.list(), { ok: true, approvals: [] }, 'signed out: nothing is asked')
+  token = 'tok-secret'
+  answer = { status: 500, body: null }
+  assert.deepEqual(await asks.list(), { ok: false, error: 'unreachable' })
+  answer = { status: 404, body: { error: 'not_found' } }
+  assert.deepEqual(await asks.list(), { ok: true, approvals: [] }, 'an older server with no such route: nothing waits')
+  calls.length = 0
+  answer = { status: 200, body: { ok: true } }
+  assert.deepEqual(await asks.decide({ id: ASK, decision: 'allowed_turn' }), { ok: true, state: 'allowed_turn' })
+  assert.deepEqual(calls[0], { path: '/v1/me/approvals/' + ASK + '/decision', method: 'POST', body: { decision: 'allowed_turn' }, token: 'tok-secret' })
+  for (const bad of [null, {}, { id: ASK, decision: 'maybe' }, { id: '../x', decision: 'allowed' }]) assert.deepEqual(await asks.decide(bad), { ok: false, error: 'invalid_request' })
+  assert.equal(calls.length, 1, 'a bad answer is not sent')
+  answer = { status: 409, body: { error: 'late' } }
+  assert.deepEqual(await asks.decide({ id: ASK, decision: 'denied' }), { ok: false, error: 'late' })
+  answer = { status: 404, body: { error: 'not_found' } }
+  assert.deepEqual(await asks.decide({ id: ASK, decision: 'denied' }), { ok: false, error: 'unknown' })
+  answer = async () => { throw new Error('down') }
+  assert.deepEqual(await asks.decide({ id: ASK, decision: 'denied' }), { ok: false, error: 'refused' })
+  token = null
+  assert.deepEqual(await asks.decide({ id: ASK, decision: 'denied' }), { ok: false, error: 'not_connected' })
+  ok('the chosen computer\'s questions are listed alone and answered on the server; a bad, late or unknown answer is said')
+}
+
+{
+  // Still working and waiting for the person's OK: the hint says where they answer.
+  const w = world({
+    'GET /v1/me/kyby': IDENTITY,
+    'POST /v1/kybers/': ACCEPTED,
+    'GET /v1/threads/': { status: 200, body: { messages: [] } },
+  }, { asks: 1 })
+  const out = await w.turn.run({ mission: 'Send the quote.' })
+  assert.equal(out.error, 'toujours_en_cours')
+  assert.ok(out.hint.includes('card above the message box'), out.hint)
+  const quiet = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED, 'GET /v1/threads/': { status: 200, body: { messages: [] } } }, { asks: 0 })
+  assert.ok(!(await quiet.turn.run({ mission: 'x' })).hint.includes('card above'), 'nothing waits: the hint stays as it was')
+  ok('a mission that waits for the person\'s OK says where they answer it')
+}
+
+{
+  // Step 3: each task gets a thread of its own (several at once), is added to the card's list, and a computer that runs as many as it may is said in words.
+  const OWN = '9a9b9c9d-2222-4333-8444-555566667777'
+  const WS = '01a2522d-7a4b-74bc-8189-8f676be01143'
+  const added = []
+  const files = []
+  const routes = {
+    'GET /v1/me/kyby': IDENTITY,
+    'POST /v1/threads': { status: 201, body: { id: OWN, title: 'x' } },
+    'POST /v1/kybers/': { status: 202, body: { job: { id: 'b7c0e3f2-1111-4222-8333-444455556666', workspace_id: WS }, thread_id: OWN, message: { position: 1 } } },
+    'GET /v1/threads/': { status: 200, body: { messages: [] } },
+  }
+  const w = world(routes)
+  const turn = createComputerTurn({ ...(() => { const d = {}; return d })(), apiCall: async (path, o) => { w.calls.push({ path, method: o.method, body: o.body }); for (const [k, a] of Object.entries(routes)) { const [m, pre] = k.split(' '); if (o.method === m && path.startsWith(pre)) return a } return { status: 404, body: {} } }, token: () => 'tok', target: () => COMPUTER, sleep: async () => {}, now: (() => { let t = 0; return () => (t += 5000) })(), turnId: () => 'dshct_step3', tasks: { add: (t) => added.push(t), filesBack: (id, f) => files.push([id, f]) } })
+  const out = await turn.run({ mission: 'Make the monthly report\nwith the sales of November and December, then send it back to me as a PDF please' })
+  const made = w.calls.find((c) => c.path === '/v1/threads')
+  assert.equal(made.body.kyber_id, KYBER)
+  assert.ok(made.body.title.startsWith('☁ Make the monthly report with the sales'), 'the title is the mission\'s first words on one line')
+  assert.ok(made.body.title.length <= 62)
+  assert.equal(w.calls.find((c) => c.path.includes('/dispatch')).body.thread_id, OWN, 'the task goes into its own thread, not the Kaby conversation')
+  assert.equal(added.length, 1)
+  assert.deepEqual({ id: added[0].id, workspace: added[0].workspace, thread: added[0].thread }, { id: 'b7c0e3f2-1111-4222-8333-444455556666', workspace: WS, thread: OWN })
+  assert.equal(out.error, 'toujours_en_cours')
+  assert.ok(/Cloud tasks/.test(out.hint) && /up to three/.test(out.hint), 'the person is told where to follow it, and that another may go')
+  const busy = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/threads': { status: 201, body: { id: OWN } }, 'POST /v1/kybers/': { status: 429, body: { error: 'computer_busy' } } })
+  const b = await busy.turn.run({ mission: 'one more' })
+  assert.equal(b.error, 'computer_busy')
+  assert.ok(/three/.test(b.hint) && /Cloud tasks/.test(b.hint))
+  ok('each task has a thread of its own, is added to the card, and a computer that runs three at once is said in words')
+}
+
+{
+  // Step 4: an AI Agent Team goes with the mission. Its pack is uploaded once per computer; the same pack again is named in the first line only; a team the model invents is refused;
+  // a role whose model is only on the Mac is said; a computer that lost the team makes the next mission send it again.
+  const OWN = '9a9b9c9d-2222-4333-8444-555566667777'
+  const WS = '01a2522d-7a4b-74bc-8189-8f676be01143'
+  const HASH = 'a'.repeat(64)
+  const added = []
+  const uploads = []
+  const sent = {}
+  let answer = 'The team did it.'
+  const routes = {
+    'GET /v1/me/kyby': IDENTITY,
+    'POST /v1/threads': { status: 201, body: { id: OWN } },
+    'POST /v1/kybers/': { status: 202, body: { job: { id: 'b7c0e3f2-1111-4222-8333-444455556666', workspace_id: WS }, thread_id: OWN, message: { position: 1 } } },
+    'GET /v1/threads/': () => ({ status: 200, body: { messages: [{ role: 'assistant', content: answer }] } }),
+  }
+  const calls = []
+  const pack = { ok: true, id: 'writers', name: 'Writers', hash: HASH, bytes: Buffer.from('{}'), roles: [{ id: 'boss', kind: 'lead', fellBack: false }, { id: 'researcher', fellBack: false }, { id: 'writer', fellBack: true }] }
+  const turn = createComputerTurn({
+    apiCall: async (path, o) => { calls.push({ path, method: o.method, body: o.body }); for (const [k, a] of Object.entries(routes)) { const [m, pre] = k.split(' '); if (o.method === m && path.startsWith(pre)) return typeof a === 'function' ? a() : a } return { status: 404, body: {} } },
+    token: () => 'tok', target: () => COMPUTER, sleep: async () => {}, now: (() => { let t = 0; return () => (t += 1000) })(), turnId: () => 'dshct_team',
+    tasks: { add: (t) => added.push(t), filesBack: () => {} },
+    transfer: { pick: async () => ({ root: '/chat', files: [], left: [] }), upload: async (tok, files) => { uploads.push(files[0].name); return { ids: ['f0e1d2c3-1111-4222-8333-444455556666'], left: [] } }, withdraw: async () => {}, remember: () => {}, finish: async () => ({ saved: [], failed: 0 }) },
+    teams: {
+      active: async () => 'writers',
+      pack: async (id) => (id === 'writers' ? pack : { ok: false, error: 'team_unknown' }),
+      sent: async (c, id) => (sent[c + '/' + id] || null),
+      remember: async (c, id, h) => { if (h === null) delete sent[c + '/' + id]; else sent[c + '/' + id] = h },
+    },
+  })
+  const one = await turn.run({ mission: 'Write the launch note' })
+  let d = calls.filter((c) => c.path.includes('/dispatch')).pop()
+  assert.ok(d.body.message.startsWith('[kybernos-team id=writers sha256=' + HASH + ']\nWrite the launch note'), 'the first line names the team')
+  assert.deepEqual(d.body.file_ids, ['f0e1d2c3-1111-4222-8333-444455556666'], 'the pack goes as a mission file')
+  assert.deepEqual(uploads, ['kybernos-team-writers.json'])
+  assert.equal(sent[COMPUTER + '/writers'], HASH, 'the pack this computer holds is remembered')
+  assert.equal(one.team, 'Writers')
+  assert.deepEqual(one.roles_on_default_model, ['writer'], 'a role whose model is only on the Mac is said')
+  assert.ok(/default Kybernos model: writer/.test(cloudComputerTaskTool(turn, (x) => x).output.render({}, one)))
+  assert.deepEqual(added[0].team, { id: 'writers', name: 'Writers', roles: [{ id: 'boss', fellBack: false, lead: true }, { id: 'researcher', fellBack: false }, { id: 'writer', fellBack: true }] }, 'the lead role is marked: its lines are Kaby\'s')
+  assert.equal(added[0].computer, COMPUTER)
+  assert.ok(added[0].title.startsWith('Writers · '))
+  await turn.run({ mission: 'Again' })
+  d = calls.filter((c) => c.path.includes('/dispatch')).pop()
+  assert.equal(uploads.length, 1, 'the same pack is not sent twice to the same computer')
+  assert.equal(d.body.file_ids, undefined)
+  assert.ok(d.body.message.startsWith('[kybernos-team id=writers'))
+  answer = '[kybernos-team-missing id=writers]\nThe AI Agent Team is not on this cloud computer.'
+  await turn.run({ mission: 'Once more' })
+  assert.equal(sent[COMPUTER + '/writers'], undefined, 'a computer that lost the team: it is sent again next time')
+  assert.deepEqual(await turn.run({ mission: 'x', team: 'Nope!' }), { ok: false, error: 'team_unknown', hint: 'There is no AI Agent Team by that id on this machine: name one of the person\'s own teams, or send the mission without a team.' })
+  assert.equal((await turn.run({ mission: 'x', team: 'ghost' })).error, 'team_unknown')
+  const quick = await turn.run({ mission: 'From the sheet', team: 'writers', wait: false, root: '/docs/Kybernos/Cloud' })
+  assert.deepEqual({ ok: quick.ok, pending: quick.pending, task_id: quick.task_id }, { ok: true, pending: true, task_id: 'b7c0e3f2-1111-4222-8333-444455556666' }, 'from the sheet it does not wait')
+  ok('a team goes with the mission once per computer, an invented team is refused, a Mac-only model is said, a lost team is sent again')
+}
+
+{
+  // A mission from a team's sheet brings its files to the folder Creations reads for the chat the person was in (seen live 2026-12-09: they went to Documents and were not listed).
+  const fallback = () => '/Docs/Kybernos/Cloud'
+  const asked = []
+  const creationsFolder = async (sid) => { asked.push(sid); return sid === 'session-abc' ? '/work/shop' : sid === null ? '/home/me' : null }
+  assert.equal(await sheetFilesFolder('session-abc', { creationsFolder, fallback }), '/work/shop')
+  assert.equal(await sheetFilesFolder('../x', { creationsFolder, fallback }), '/home/me', 'an id that is not one is not passed on')
+  assert.equal(asked[1], null)
+  assert.equal(await sheetFilesFolder('other', { creationsFolder, fallback }), '/Docs/Kybernos/Cloud', 'no folder known: Documents')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => 'relative/dir', fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => '/a/../etc', fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => { throw new Error('x') }, fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: undefined, fallback }), '/Docs/Kybernos/Cloud', 'kybernos-plugin absent')
+  ok('a mission from a team\'s sheet brings its files where Creations looks')
 }
 
 console.log('\ncomputer-turn: ' + passed + ' groups of checks OK')

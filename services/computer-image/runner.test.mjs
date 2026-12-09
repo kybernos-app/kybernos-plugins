@@ -1,7 +1,7 @@
 // The turn runner's own parts: what DSH is told of a turn, and one turn from its claim to its acknowledgement, against a stand-in for the platform and for DSH's routes.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -10,7 +10,8 @@ process.env.DSH_HOME = home
 process.env.KYBERNOS_API = 'https://api.example.test'
 process.env.KYBERNOS_COMPUTER_TOKEN = 'kyd_test_token'
 process.env.KYBERNOS_RUNNER_LEASE_SECONDS = '3000'
-const { buildPrompt, channelOf, claimOnce, journalLink, runOne, stepData } = await import('./runner.mjs')
+const { buildPrompt, channelOf, claimOnce, filesLine, runLoop, gatherNamed, journalLink, receiveMission, runOne, sendBack, stepData } = await import('./runner.mjs')
+const { sha256 } = await import('./mission-files.mjs')
 const { identityBlock } = await import('./kyby-identity.mjs')
 
 const closed = (sid) => {
@@ -25,6 +26,8 @@ const opened = (sid) => {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, sid + '.json'), JSON.stringify({ record: { rows: { turnBoundary: { val: { openTurnStartSeq: 5 } }, sessionStats: { val: { steps: 1 } } } } }))
 }
+
+const HI_DESKTOP = [{ role: 'user', content: 'Summarise the brief' }]
 
 const CONTEXT = {
   kyber: { name: 'Kyber', agents: [] },
@@ -106,8 +109,22 @@ test('the channel of a turn comes from what the platform says of the message, in
   // A request an outside assistant relayed through the MCP door (Claude Code, a Slack bot...) is its own closed word; the guard changes nothing about where it came from.
   assert.equal(channelOf({ source: 'mcp' }), 'assistant')
   assert.equal(channelOf({ source: 'mcp', guard: 'suspect' }), 'assistant')
+  // A mission the person's own Kybernos handed over (the dispatch's `origin: desktop`, 2026-12-08).
+  assert.equal(channelOf({ source: 'desktop' }), 'desktop')
   // The list is closed and exact: a near miss is a phone, never an assistant.
-  for (const near of ['MCP', 'mcp ', 'assistant', 'api', '', 42, null]) assert.equal(channelOf({ source: near }), 'phone', String(near))
+  for (const near of ['MCP', 'mcp ', 'assistant', 'api', 'Desktop', 'desktop ', '', 42, null]) assert.equal(channelOf({ source: near }), 'phone', String(near))
+})
+
+test('the prompt of a mission from Kybernos says where it came from, that the computer\'s own work runs at once, and that only what leaves it waits for the person', () => {
+  const p = buildPrompt({ source: 'desktop', person: { name: 'Amina' }, messages: HI })
+  assert.equal(tailOf(p), 'Their message:\n\nhi', 'the mission still ends the prompt')
+  assert.match(p, /the app on the person's own computer, which handed you this mission/, 'the channel line')
+  const instruction = paragraphs(p).at(-1)
+  assert.match(instruction, /handed to you by the person's own Kybernos/)
+  assert.match(instruction, /shell commands, files, memory, skills and sub-agents run at once, with no question/)
+  assert.match(instruction, /Only what leaves this computer .* waits for the person's OK, which they give in Kybernos/)
+  assert.doesNotMatch(p, /outside assistant|planted/, 'not a relayed request')
+  assert.doesNotMatch(instruction, /sent back to that chat as one message/, 'not the phone line')
 })
 
 // What a turn of 'hi' was told before the assistant channel existed, rebuilt from the shared identity text and the two old lines: a telegram or phone turn stays byte for byte that.
@@ -178,6 +195,7 @@ test('a turn: context, the session in DSH, its closed turn, the answer, and the 
     const out = await runOne({ id: 'job-1', next_event_seq: 4 }, { pollMs: 5, openMs: 30 })
     assert.equal(out, 'done')
     const post = s.calls.find((c) => c.path === '/kybernos-cloud/turn')
+    assert.equal(post.body.team, undefined, 'a turn with no team is no team mission')
     assert.equal(post.headers.authorization, 'Bearer kyd_test_token')
     assert.equal(post.headers.origin, 'http://127.0.0.1:3081')
     assert.match(post.body.prompt, /POST \{"a":1\}/)
@@ -560,5 +578,230 @@ test('the engine\'s stop is confirmed by DSH showing no open turn, also for a tu
     assert.equal(await stopEngine('', {}), false, 'no session, nothing to stop')
     opened('s-still')
     assert.equal(await stopEngine('s-still', { stopSettleMs: 60, pollMs: 5 }), false, 'a turn that stays open is not confirmed')
+  } finally { s.restore() }
+})
+
+// ── a mission's files (step 2, 2026-12-08) ─────────────────────────────────────────────────────────────────
+const F1 = 'aaaaaaaa-0000-4000-8000-000000000001'
+const F2 = 'aaaaaaaa-0000-4000-8000-000000000002'
+/** The platform's mission-files routes, for the bytes calls only. */
+const filesPlatform = (store) => {
+  const calls = []
+  const bytes = async (method, path, body = null, headers = {}) => {
+    calls.push({ method, path, size: body === null ? 0 : body.length, headers })
+    const m = path.match(/^\/v1\/computer\/mission-files\/(.+)$/)
+    if (method === 'GET' && m) return store.has(m[1]) ? { status: 200, json: null, bytes: store.get(m[1]) } : { status: 404, json: null, bytes: null }
+    if (method === 'DELETE' && m) { store.delete(m[1]); return { status: 204, json: null, bytes: null } }
+    if (method === 'POST' && path.startsWith('/v1/computer/mission-files?job_id=')) return headers['x-content-sha256'] === sha256(body) ? { status: 201, json: { id: 'x' }, bytes: null } : { status: 400, json: null, bytes: null }
+    return { status: 404, json: null, bytes: null }
+  }
+  return { calls, bytes }
+}
+
+test('a mission from Kybernos fetches the files the person sent, checks them, and deletes each one taken on the platform; another turn fetches nothing', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kb-missions-'))
+  const store = new Map([[F1, Buffer.from('the brief')], [F2, Buffer.from('tampered')]])
+  const p = filesPlatform(store)
+  const ctx = { source: 'desktop', messages: HI_DESKTOP, files: [{ id: F1, name: 'brief.md', size: 9, sha256: sha256(Buffer.from('the brief')) }, { id: F2, name: '../x.csv', size: 3, sha256: sha256(Buffer.from('abc')) }, { id: 'bad', name: 'y' }] }
+  const m = await receiveMission({ id: 'job-7' }, ctx, { bytes: p.bytes, missionsDir: dir })
+  assert.deepEqual(m.got, ['brief.md'])
+  assert.deepEqual(m.missing, ['x.csv', 'y'], 'a file whose sum does not match, or with no proper id, is said missing')
+  assert.equal(readFileSync(join(dir, 'job-7', 'in', 'brief.md'), 'utf8'), 'the brief')
+  assert.equal(existsSync(join(dir, 'job-7', 'out')), true)
+  assert.equal(store.has(F1), false, 'taken, so deleted on the platform')
+  assert.equal(store.has(F2), true, 'a file that did not arrive whole is left to expire')
+  assert.equal(await receiveMission({ id: 'job-8' }, { messages: HI_DESKTOP }, { bytes: p.bytes, missionsDir: dir }), null, 'a phone turn has no mission folder')
+  const line = filesLine(m)
+  assert.match(line, /in .*job-7\/in: brief\.md\./)
+  assert.match(line, /could not be fetched: x\.csv, y\./)
+  assert.match(line, /MUST be written in .*job-7\/out/)
+  const prompt = buildPrompt(ctx, m)
+  assert.ok(prompt.indexOf(line) > 0 && prompt.indexOf(line) < prompt.indexOf('Their message:'), 'the files line comes before the message')
+  assert.equal(buildPrompt(ctx), buildPrompt(ctx, null), 'no mission, no line')
+})
+
+test('what a mission wrote in out goes back to the platform, a secret stays on the computer', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'kb-missions-'))
+  const m = { inDir: join(dir, 'in'), outDir: join(dir, 'out'), got: [], missing: [] }
+  mkdirSync(join(m.outDir, 'charts'), { recursive: true })
+  writeFileSync(join(m.outDir, 'report.md'), '# Report')
+  writeFileSync(join(m.outDir, 'charts', 'q3.svg'), '<svg/>')
+  writeFileSync(join(m.outDir, '.env'), 'X=1')
+  const p = filesPlatform(new Map())
+  const r = await sendBack({ id: 'job-7' }, m, { bytes: p.bytes })
+  assert.deepEqual(r.sent.sort(), ['.env', 'q3.svg', 'report.md'].filter((n) => n !== '.env').sort())
+  assert.deepEqual(r.left, [{ path: '.env', why: 'secret' }])
+  assert.ok(p.calls.every((c) => c.path.startsWith('/v1/computer/mission-files?job_id=job-7&name=')))
+  assert.deepEqual(await sendBack({ id: 'job-7' }, null, { bytes: p.bytes }), { sent: [], left: [] })
+})
+
+test('a mission turn: files on the disk before the turn, the prompt says where, and what it made is sent before the answer is acknowledged', async () => {
+  closed('s-1')
+  const dir = mkdtempSync(join(tmpdir(), 'kb-missions-'))
+  const store = new Map([[F1, Buffer.from('the brief')]])
+  const p = filesPlatform(store)
+  const order = []
+  const bytes = async (...a) => { order.push(a[0] + ' ' + a[1].split('?')[0]); return p.bytes(...a) }
+  const s = standIn({ context: { source: 'desktop', messages: HI_DESKTOP, files: [{ id: F1, name: 'brief.md', size: 9, sha256: sha256(Buffer.from('the brief')) }] } })
+  // The turn « writes » its report: the answer route is asked once the turn closed, and the file is there by then.
+  mkdirSync(join(dir, 'job-5', 'out'), { recursive: true })
+  writeFileSync(join(dir, 'job-5', 'out', 'summary.md'), 'done')
+  try {
+    assert.equal(await runOne({ id: 'job-5', next_event_seq: 1 }, { pollMs: 5, openMs: 30, bytes, missionsDir: dir }), 'done')
+    const post = s.calls.find((c) => c.path === '/kybernos-cloud/turn')
+    assert.equal(post.body.channel, 'desktop')
+    assert.match(post.body.prompt, /they are in .*job-5\/in: brief\.md/)
+    assert.deepEqual(order, ['GET /v1/computer/mission-files/' + F1, 'DELETE /v1/computer/mission-files/' + F1, 'POST /v1/computer/mission-files'])
+    const ackAt = s.calls.findIndex((c) => c.path.endsWith('/ack'))
+    assert.ok(ackAt > 0)
+  } finally { s.restore() }
+})
+
+test('a file the answer names by its full path, made during the turn under the home folder, is copied into out; the profile, old files and other places are not', async () => {
+  const home = mkdtempSync(join(tmpdir(), 'kb-home-'))
+  const m = { inDir: join(home, 'missions', 'j', 'in'), outDir: join(home, 'missions', 'j', 'out'), got: [], missing: [] }
+  mkdirSync(m.outDir, { recursive: true }); mkdirSync(m.inDir, { recursive: true }); mkdirSync(join(home, '.dsh'), { recursive: true })
+  const since = Date.now() - 1000
+  writeFileSync(join(home, 'rapport-lent.txt'), 'fini')
+  writeFileSync(join(home, '.dsh', 'secret.json'), '{}')
+  const other = mkdtempSync(join(tmpdir(), 'kb-other-'))
+  writeFileSync(join(other, 'x.txt'), 'x')
+  const answer = 'Fichier écrit : `' + join(home, 'rapport-lent.txt') + '`, aussi ' + join(home, '.dsh', 'secret.json') + ' et ' + join(other, 'x.txt') + ' et ' + join(home, 'nope.txt')
+  assert.deepEqual(await gatherNamed(answer, m, since, { home }), ['rapport-lent.txt'])
+  assert.equal(readFileSync(join(m.outDir, 'rapport-lent.txt'), 'utf8'), 'fini')
+  assert.deepEqual(await gatherNamed(answer, m, Date.now() + 60_000, { home }), [], 'a file older than the turn is not taken')
+  assert.deepEqual(await gatherNamed(answer, null, since, { home }), [])
+})
+
+test('the claim loop runs up to three turns side by side, asks only for the free places, and one that fails stops no other (step 3)', async () => {
+  const asked = []
+  const queue = [1, 2, 3, 4, 5].map((n) => ({ id: 'job-' + n }))
+  const started = []
+  const ended = []
+  const gates = new Map()
+  let rounds = 0
+  const claim = async (limit) => {
+    asked.push(limit)
+    const jobs = queue.splice(0, limit)
+    return { status: 200, json: { jobs } }
+  }
+  const run = (job) => {
+    started.push(job.id)
+    return new Promise((resolve, reject) => gates.set(job.id, () => { ended.push(job.id); job.id === 'job-2' ? reject(new Error('boom')) : resolve() }))
+  }
+  const loop = runLoop({ claim, run, sleep: async () => { rounds += 1; await new Promise((r) => setTimeout(r, 1)) }, parallel: 3, idleMs: 1, stop: () => ended.length === 5 || rounds > 200 })
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(started, ['job-1', 'job-2', 'job-3'], 'three at once, never a fourth while they run')
+  assert.equal(asked[0], 3)
+  gates.get('job-2')()
+  await new Promise((r) => setTimeout(r, 20))
+  assert.deepEqual(started, ['job-1', 'job-2', 'job-3', 'job-4'], 'a failed turn frees its place for the next')
+  assert.equal(asked[asked.length - 1], 1, 'only the free place is asked for')
+  gates.get('job-1')()
+  await new Promise((r) => setTimeout(r, 20))
+  for (const id of ['job-3', 'job-4', 'job-5']) gates.get(id)()
+  await loop
+  assert.deepEqual(ended.sort(), ['job-1', 'job-2', 'job-3', 'job-4', 'job-5'])
+})
+
+// ── an AI Agent Team (step 4) ────────────────────────────────────────────────────────────────
+const { takeTeamLine, installTeam } = await import('./runner.mjs')
+const { packTeam, packName, teamLine, hasTeam } = await import('./team-pack.mjs')
+const fsp = await import('node:fs/promises')
+
+const TEAM_YML = 'name: Shop team\nroles:\n  - id: researcher\n    kind: subagent\n    provider: kybernos\n    model: kybernos/fast\n  - id: writer\n    kind: subagent\n    provider: claude-code\n    model: sonnet\n'
+
+/** A team packed on « the person's computer » (another home), as the Mac sends it. */
+const packedTeam = async () => {
+  const mac = mkdtempSync(join(tmpdir(), 'kb-mac-'))
+  mkdirSync(join(mac, 'kybers', 'shop'), { recursive: true })
+  writeFileSync(join(mac, 'kybers', 'shop', 'kyber.yml'), TEAM_YML)
+  const p = await packTeam({ home: mac, id: 'shop', io: fsp })
+  assert.equal(p.ok, true)
+  return p
+}
+
+test('the team line of a mission from Kybernos is taken out of the message, only for a desktop mission', () => {
+  const hash = 'a'.repeat(64)
+  const ctx = { source: 'desktop', messages: [{ role: 'user', content: 'old' }, { role: 'user', content: teamLine('shop', hash) + '\nCompare the prices' }] }
+  assert.deepEqual(takeTeamLine(ctx), { id: 'shop', hash })
+  assert.equal(ctx.messages[1].content, 'Compare the prices', 'the person never sees the line in the prompt')
+  assert.equal(ctx.messages[0].content, 'old')
+  assert.equal(takeTeamLine(ctx), null, 'once taken, no team')
+  const phone = { source: 'telegram', messages: [{ role: 'user', content: teamLine('shop', hash) + '\nhi' }] }
+  assert.equal(takeTeamLine(phone), null, 'a phone message cannot bring a team')
+  assert.match(phone.messages[0].content, /kybernos-team/)
+})
+
+test('a team pack sent with the mission is installed and taken out of the person\'s files; the lead is told the roles; the prompt carries the lines', async () => {
+  const p = await packedTeam()
+  const dshHome = mkdtempSync(join(tmpdir(), 'kb-cloud-'))
+  const dir = mkdtempSync(join(tmpdir(), 'kb-missions-'))
+  const mission = { inDir: join(dir, 'in'), outDir: join(dir, 'out'), got: ['brief.md', packName('shop')], missing: [] }
+  mkdirSync(mission.inDir, { recursive: true })
+  writeFileSync(join(mission.inDir, packName('shop')), p.bytes)
+  const on = await installTeam({ id: 'shop', hash: p.hash }, mission, { dshHome })
+  assert.equal(on.ok, true)
+  assert.deepEqual(on.roles, ['researcher', 'writer'])
+  assert.deepEqual(mission.got, ['brief.md'], 'the pack is not one of the person\'s files')
+  assert.equal(existsSync(join(mission.inDir, packName('shop'))), false)
+  assert.equal(await hasTeam({ home: dshHome, id: 'shop', hash: p.hash, io: fsp }), true)
+  const all = on.lines.join('\n')
+  assert.match(all, /researcher/)
+  assert.match(all, /writer/)
+  assert.match(all, /subagent/)
+  // The same team, unchanged, needs no pack the next time.
+  assert.equal((await installTeam({ id: 'shop', hash: p.hash }, { inDir: dir, outDir: dir, got: [], missing: [] }, { dshHome })).ok, true)
+  // Another version of it, or a computer that never had it, says it is missing.
+  assert.deepEqual(await installTeam({ id: 'shop', hash: 'b'.repeat(64) }, null, { dshHome }), { ok: false, error: 'team_missing' })
+  assert.deepEqual(await installTeam({ id: 'shop', hash: p.hash }, null, { dshHome: mkdtempSync(join(tmpdir(), 'kb-empty-')) }), { ok: false, error: 'team_missing' })
+  // A damaged pack is refused.
+  const bad = { inDir: mission.inDir, outDir: mission.outDir, got: [packName('shop')], missing: [] }
+  writeFileSync(join(bad.inDir, packName('shop')), Buffer.from('{"format":"x"}'))
+  assert.equal((await installTeam({ id: 'shop', hash: p.hash }, bad, { dshHome: mkdtempSync(join(tmpdir(), 'kb-empty-')) })).ok, false)
+  const ctx = { source: 'desktop', messages: HI_DESKTOP }
+  const prompt = buildPrompt(ctx, null, on.lines)
+  assert.ok(prompt.indexOf(on.lines[0]) > 0 && prompt.indexOf(on.lines[0]) < prompt.indexOf('Their message:'), 'the team lines come before the message')
+  assert.equal(buildPrompt(ctx, null, null), buildPrompt(ctx), 'no team, no lines')
+})
+
+test('a mission naming a team this computer does not hold is answered with the missing line, and the turn does not run', async () => {
+  const s = standIn({ context: { source: 'desktop', messages: [{ role: 'user', content: teamLine('ghost', 'c'.repeat(64)) + '\nDo it' }] } })
+  try {
+    const out = await runOne({ id: 'job-t1', next_event_seq: 1 }, { pollMs: 5, openMs: 30, missionsDir: mkdtempSync(join(tmpdir(), 'kb-missions-')), bytes: async () => ({ status: 404 }) })
+    assert.equal(out, 'team_missing')
+    assert.equal(s.calls.some((c) => c.path === '/kybernos-cloud/turn'), false, 'no turn')
+    const ack = s.calls.find((c) => c.path.endsWith('/ack'))
+    assert.equal(ack.body.status, 'done')
+    assert.match(ack.body.result.assistant_message, /^\[kybernos-team-missing id=ghost\]/)
+  } finally { s.restore() }
+})
+
+test('a team turn: the lead is told the roles, and what each role used is posted as steps before the answer', async () => {
+  const p = await packedTeam()
+  // This computer already holds the team (an earlier mission brought it).
+  const { unpackTeam } = await import('./team-pack.mjs')
+  assert.equal((await unpackTeam({ home, bytes: p.bytes, hash: p.hash, io: fsp })).ok, true)
+  closed('s-1')
+  const roles = [{ who: 'Kaby', model: 'kybernos/default', tokens: 1200 }, { who: 'researcher', model: 'kybernos/fast', tokens: 800 }, { who: 'writer', model: '', tokens: 0 }]
+  const s = standIn({
+    context: { source: 'desktop', messages: [{ role: 'user', content: teamLine('shop', p.hash) + '\nCompare the prices' }] },
+    steps: () => ({ ok: true, steps: [], total: 0, dropped: 0, roles })
+  })
+  try {
+    const out = await runOne({ id: 'job-t2', next_event_seq: 1 }, { pollMs: 5, openMs: 30, missionsDir: mkdtempSync(join(tmpdir(), 'kb-missions-')), bytes: async () => ({ status: 404 }) })
+    assert.equal(out, 'done')
+    const post = s.calls.find((c) => c.path === '/kybernos-cloud/turn')
+    assert.match(post.body.prompt, /researcher/)
+    assert.match(post.body.prompt, /Compare the prices/)
+    assert.doesNotMatch(post.body.prompt, /kybernos-team id=/)
+    assert.equal(post.body.team, true, 'the plugin is told it is a team mission (the lean list of tools)')
+    const events = s.calls.filter((c) => c.path.endsWith('/events')).flatMap((c) => c.body.events)
+    const used = events.filter((e) => e.type === 'step' && e.data.tool === 'role_usage')
+    assert.deepEqual(used.map((e) => [e.data.who, e.data.label]), [['Kaby', 'kybernos/default · 1200 tokens'], ['researcher', 'kybernos/fast · 800 tokens']], 'a role that used nothing is not said')
+    const types = events.map((e) => e.type)
+    assert.ok(types.lastIndexOf('step') < types.indexOf('answered'), 'before the answer')
+    const seqs = events.map((e) => e.seq)
+    assert.deepEqual(seqs, [...seqs].sort((a, b) => a - b), 'in order')
   } finally { s.restore() }
 })

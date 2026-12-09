@@ -183,6 +183,10 @@ window.__ModuleLoader__.load({
       const d = etat.decision
       if (d && d.notice && d.notice.to) return nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ') + nomCourt(d.notice.to)
       if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick)
+      if (d && d.routed === true && d.pick === null && d.raison === 'local-aucun') return kt('Local seulement : aucun modèle sur cet ordinateur, rien n’est envoyé', 'Local only: no model on this computer, nothing is sent')
+      if (d && d.routed === true && d.pick === null && d.raison === 'zdr-aucun') return kt('ZDR seulement : aucun modèle local ou ZDR, rien n’est envoyé', 'ZDR only: no local or ZDR model, nothing is sent')
+      if (d && d.routed === true && d.pick === null && d.raison === 'europe-aucun') return kt('Europe seulement : aucun modèle hébergé en Europe, rien n’est envoyé', 'Europe only: no model hosted in Europe, nothing is sent')
+      if (d && d.routed === true && d.pick === null && d.raison === 'prive-aucun') return kt('Données privées : aucun modèle local ou ZDR, rien n’est envoyé', 'Private data: no local or ZDR model, nothing is sent')
       if (d && d.cause === 'media') return kt('Image ou vidéo : faite par les outils de création', 'Picture or video: made by the creation tools')
       return kt('Kaby choisit le modèle à ton premier message', 'Kaby picks the model at your first message')
     }
@@ -204,23 +208,46 @@ window.__ModuleLoader__.load({
     // « Auto » on the native chip for as long as Auto Mode is on in this chat, also after Kaby picked a model (owner, 2026-12-08: the chip showed
     // the picked model as if it were a choice; what Kaby picked is said in the menu's Auto Mode line). The original text is kept
     // in a dataset and given back. A React re-render can bring back the model's name, so the tick re-applies it.
-    const appliquerChipAuto = (on) => {
+    // The seat's own label is never written to: it is hidden, and « Auto » is a label of ours beside it. Writing « Auto » into React's text
+    // node detached it, so the model picked by hand afterwards showed the PREVIOUS name (recette AR-14, 2026-12-08: « one pick behind »).
+    const appliquerChipAuto = (on, etat = etatPanneau) => {
       const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label')
-      const b = seat !== null ? seat : [...document.querySelectorAll('button')].find((x) => {
-        const t = (x.textContent || '').trim()
-        return x.dataset.kbAutoOriginal !== undefined || (/Default/.test(t) && t.length < 60)
-      })
-      if (b === null || b === undefined) return
+      if (seat === null || seat.parentElement === null) return
       // The effort badge beside the name (« Off », « High ») belongs to a model, not to « Auto »: « Auto Off » read as Auto switched off.
-      const eff = seat !== null && seat.parentElement !== null ? seat.parentElement.querySelector('.kbmsl-effort') : null
-      if (eff !== null) eff.style.display = on === true ? 'none' : ''
+      const eff = seat.parentElement.querySelector('.kbmsl-effort')
+      let lab = seat.parentElement.querySelector('[data-kb="auto-seat-label"]')
       if (on === true) {
-        if (b.dataset.kbAutoOriginal === undefined) b.dataset.kbAutoOriginal = b.textContent
-        if ((b.textContent || '').indexOf('Auto') !== 0) b.textContent = 'Auto'
-      } else if (b.dataset.kbAutoOriginal !== undefined) {
-        // React may have written the new model's name meanwhile: give the old one back only over our « Auto ».
-        if ((b.textContent || '').trim() === 'Auto') b.textContent = b.dataset.kbAutoOriginal
-        delete b.dataset.kbAutoOriginal
+        if (lab === null) {
+          lab = document.createElement('span')
+          lab.className = seat.className
+          lab.setAttribute('data-kb', 'auto-seat-label')
+          seat.after(lab)
+        }
+        // Which model answered, small and grey after « Auto » (Miled, 2026-12-08, recette AR-19): said, not shown as a choice of the person.
+        const d = etat !== null && etat !== undefined ? etat.decision : null
+        const choisi = d && d.notice && d.notice.to ? d.notice.to : (d && d.routed === true && d.pick ? d.pick : null)
+        // Its display name: the seat's own (hidden) label names the chat's current model, which is the one Kaby picked; else the id's last part.
+        const nomSiege = (seat.textContent || '').trim()
+        const nomChoisi = choisi === null ? '' : (nomSiege !== '' && nomSiege !== 'Auto' ? nomSiege : nomCourt(choisi))
+        const texte = 'Auto' + (choisi !== null ? ' · ' + nomChoisi : '')
+        if (lab.getAttribute('data-txt') !== texte) {
+          lab.setAttribute('data-txt', texte)
+          lab.textContent = 'Auto'
+          if (choisi !== null) {
+            const m = document.createElement('span')
+            m.setAttribute('data-kb', 'auto-seat-model')
+            m.style.cssText = 'opacity:.6;font-size:12px;font-weight:400;margin-left:4px'
+            m.textContent = '· ' + nomChoisi
+            lab.appendChild(m)
+            lab.title = kt('Kaby a choisi ', 'Kaby picked ') + nomChoisi
+          } else lab.removeAttribute('title')
+        }
+        seat.style.display = 'none'
+        if (eff !== null) eff.style.display = 'none'
+      } else {
+        if (lab !== null) lab.remove()
+        seat.style.display = ''
+        if (eff !== null) eff.style.display = ''
       }
     }
 
@@ -289,7 +316,7 @@ window.__ModuleLoader__.load({
       if (code === 'failover') return kt('Le repli du chat attend « activé » ou « désactivé ».', 'Chat fallback expects on or off.')
       if (code === 'classifieur') return kt('Le classifieur attend un nom de modèle de 200 caractères au plus.', 'The classifier expects a model name of 200 characters at most.')
       if (code === 'settings-illisible') return kt('Rien n’a été enregistré : settings.json est illisible ou n’est pas un objet JSON valide. Répare-le ou supprime-le (une copie du fichier abîmé est gardée à côté quand c’est possible), puis enregistre à nouveau.', 'Nothing was saved: settings.json cannot be read or is not a valid JSON object. Fix or remove it (a copy of the damaged file is kept next to it when possible), then save again.')
-      if (['decider', 'decider-model', 'local-model', 'bias', 'triangle', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
+      if (['decider', 'decider-model', 'local-model', 'bias', 'triangle', 'mode', 'pins', 'routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdr', 'routingPrivateList', 'routingZdrAll', 'routingEuOnly'].indexOf(code) >= 0) return kt('Ce réglage du routage n’accepte pas cette valeur.', 'This routing setting does not take that value.')
       if (code === 'texte') return kt('Tape une demande d’abord.', 'Type a request first.')
       if (code === 'ecriture') return kt('Réglage non enregistré : ', 'Setting not saved: ') + (typeof j.erreur === 'string' ? j.erreur : '')
       if (code === 'llm-indisponible') return kt('Le service de modèles de Kybernos n’est pas disponible : rien à vérifier pour l’instant.', 'Kybernos’s model service is not available: nothing can be checked right now.')
@@ -550,9 +577,33 @@ window.__ModuleLoader__.load({
       if (x.prix === 0) return '$0'
       return (x.prixEstime ? '~' : '') + '$' + (x.prix < 1 ? x.prix.toFixed(2) : x.prix.toFixed(1)) + ' / M'
     }
+    const usd = (v) => (v === 0 ? '$0' : (v < 0.001 ? '$' + v.toFixed(5) : (v < 0.1 ? '$' + v.toFixed(4) : (v < 10 ? '$' + v.toFixed(3) : '$' + v.toFixed(1)))))
+    /** What one question costs on a model (owner, 2026-12-08: « the price of the question, and the full price input, output, cache »): the median request of
+     *  this computer's chats (its whole context, the part read from the cache, the answer) at the model's full price. Null when the price is unknown. */
+    const coutQuestion = (x, rq) => {
+      const t = x !== null && x !== undefined ? x.tarif : null
+      if (t === null || t === undefined || rq === null || rq === undefined || x.unite !== 'M') return null
+      if (x.abonnement) return 0
+      const lus = Math.min(rq.input, rq.cached || 0)
+      return ((rq.input - lus) * t.in + lus * (t.cache !== null && t.cache !== undefined ? t.cache : t.in) + (rq.output || 0) * t.out) / 1e6
+    }
+    const coutTxt = (x, rq) => { const c = coutQuestion(x, rq); return c === null ? prixTxt(x) : ((x.tarif.source === 'aa' || x.tarif.cacheEstime ? '~' : '') + usd(c)) }
+    const tarifTxt = (x) => {
+      const t = x !== null && x !== undefined ? x.tarif : null
+      if (t === null || t === undefined) return ''
+      if (t.source === 'local' || t.source === 'free') return t.source === 'local' ? kt('Sur cet ordinateur : gratuit', 'On this computer: free') : kt('Gratuit', 'Free')
+      const m = (v) => (v === null || v === undefined ? '—' : '$' + (v < 0.1 ? v.toFixed(3) : v.toFixed(2)))
+      return kt('Entrée ', 'Input ') + m(t.in) + ' · ' + kt('Sortie ', 'Output ') + m(t.out) + ' · ' + kt('Cache ', 'Cache ') + (t.cacheEstime ? '~' : '') + m(t.cache) + ' / M' +
+        (t.source === 'kybernos' ? kt(' · facturé par Kybernos', ' · billed by Kybernos') : kt(' · prix Artificial Analysis', ' · Artificial Analysis price'))
+    }
+    const requeteTxt = (rq) => rq === null || rq === undefined ? '' : (rq.n > 0
+      ? kt('Une question = ta demande médiane sur cet ordinateur : ' + Math.round(rq.input / 1000) + ' k jetons envoyés (contexte compris), ' + Math.round((rq.cached || 0) / 1000) + ' k lus du cache, ' + rq.output + ' reçus (' + rq.n + ' demandes).', 'One question = the median request on this computer: ' + Math.round(rq.input / 1000) + 'k tokens sent (context included), ' + Math.round((rq.cached || 0) / 1000) + 'k read from the cache, ' + rq.output + ' received (' + rq.n + ' requests).')
+      : kt('Une question = un premier message typique : 60 k jetons envoyés (le contexte de Kybernos), 300 reçus. Mesuré sur tes chats dès qu’il y en a.', 'One question = a typical first message: 60k tokens sent (Kybernos’s context), 300 received. Measured on your chats once there are some.'))
     const raisonTxt = (d) => {
       const r = d.raison
       if (r === 'prive-aucun') return kt('Données privées et aucun modèle local ou ZDR : Kaby te demande avant d’envoyer quoi que ce soit.', 'Private data and no local or ZDR model: Kaby asks you before sending anything.')
+      if (r === 'zdr-aucun') return kt('Option « ZDR seulement » : aucun modèle de cet ordinateur ni fournisseur ZDR, donc rien n’est choisi ni envoyé.', '“ZDR only” option: no model on this computer and no ZDR provider, so nothing is picked or sent.')
+      if (r === 'europe-aucun') return kt('Option « Hébergé en Europe » : aucun modèle de cet ordinateur ni fournisseur européen, donc rien n’est choisi ni envoyé.', '“Hosted in Europe” option: no model on this computer and no European provider, so nothing is picked or sent.')
       if (r === 'local-aucun') return kt('Mode « local seulement » : aucun des modèles que le routage peut prendre ne tourne sur cet ordinateur, donc rien n’est choisi.', '“Local only” mode: none of the models AI Routing may pick runs on this computer, so nothing is picked.')
       if (r === 'aucun') return kt('Aucun modèle noté pour ce domaine : le modèle du chat reste.', 'No scored model for this field: the chat keeps its model.')
       if (r === 'epingle') return kt('Modèle épinglé pour ce domaine et ce niveau.', 'Pinned model for this field and level.')
@@ -561,8 +612,10 @@ window.__ModuleLoader__.load({
       if (d.vite > 0) return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby pèse le prix et la vitesse.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby weighs price and speed.')
       return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le moins cher.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the cheapest.')
     }
-    const viaTxt = (via) => {
+    const viaTxt = (via, tr) => {
       const v = String(via || '')
+      // The decision model set was refused (its provider to accept, an unknown model): Jev read the request instead.
+      if (tr && tr.repli && v.indexOf('decision:') === 0) return (tr.repli.code === 'provider_not_accepted' ? kt(nomCourt(tr.repli.from) + ' est servi par un fournisseur que ton espace doit d’abord accepter. ', nomCourt(tr.repli.from) + ' is served by a provider your workspace must accept first. ') : kt(nomCourt(tr.repli.from) + ' a refusé la demande. ', nomCourt(tr.repli.from) + ' refused the request. ')) + kt('Lu par ', 'Read by ') + nomCourt(v.slice(9)) + kt(' à sa place.', ' in its place.')
       if (v === 'prive') return kt('Lu sur cet ordinateur (données privées).', 'Read on this computer (private data).')
       if (v === 'person') return kt('Corrigé par toi.', 'Corrected by you.')
       if (v.indexOf('decision:') === 0) return kt('Lu par ', 'Read by ') + nomCourt(v.slice(9)) + kt(' (modèle de décision).', ' (decision model).')
@@ -581,24 +634,62 @@ window.__ModuleLoader__.load({
     }
 
     /** The score × price map of the request (B of the mock-up): green zone above the bar, the pick in red, fallbacks numbered. */
-    const Carte = ({ d }) => {
+    const Carte = ({ d, sources, rq }) => {
       // A dot is pointed at or clicked: its card shows under the chart (owner, 2026-12-08: « the chart is a picture, nothing to select »).
       const [vu, setVu] = React.useState(null)
-      const W = 440, H = 300, L = 40, B = 34
+      const W = 440, H = 300, L = 40, B = 34, T = 14
       const media = d.field === 'image' || d.field === 'video'
       const lo = media ? 0.002 : 0.1, hi = media ? 1 : 40
-      const X = (p) => L + (Math.log10(Math.min(hi, Math.max(p || 0, lo))) - Math.log10(lo)) / (Math.log10(hi) - Math.log10(lo)) * (W - L - 20)
       const smin = Math.max(0, Math.min(...d.list.map((x) => x.score), d.bar) - 6)
-      const Y = (v) => 14 + (100 - v) / Math.max(1, 100 - smin) * (H - B - 14)
+      // Zoom (wheel, the + and − buttons) and move (drag) (owner, 2026-12-08): the view is a window on log price × score.
+      const base = { a: Math.log10(lo), b: Math.log10(hi), c: smin, e: 100 }
+      const [v, setV] = React.useState(base)
+      const refSvg = React.useRef(null)
+      const glisse = React.useRef(null)
+      const X = (p) => L + (Math.log10(Math.max(p || 0, media ? 0.0001 : 0.001)) - v.a) / (v.b - v.a) * (W - L - 20)
+      const Y = (s) => T + (v.e - s) / Math.max(0.5, v.e - v.c) * (H - B - T)
+      const versVue = (ev) => { const r = refSvg.current.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width * W, (ev.clientY - r.top) / r.height * H] }
+      const zoomer = (f, px, py) => setV((o) => {
+        const ux = (Math.min(W - 20, Math.max(L, px)) - L) / (W - L - 20), uy = (Math.min(H - B, Math.max(T, py)) - T) / (H - B - T)
+        const mx = o.a + ux * (o.b - o.a), my = o.e - uy * (o.e - o.c)
+        const n = { a: mx - (mx - o.a) * f, b: mx + (o.b - mx) * f, c: my - (my - o.c) * f, e: my + (o.e - my) * f }
+        return n.b - n.a > base.b - base.a ? base : (n.b - n.a < 0.05 || n.e - n.c < 1 ? o : n)
+      })
+      React.useEffect(() => {
+        const s = refSvg.current
+        if (s === null) return undefined
+        const roue = (ev) => { ev.preventDefault(); const [px, py] = versVue(ev); zoomer(ev.deltaY < 0 ? 0.8 : 1.25, px, py) }
+        s.addEventListener('wheel', roue, { passive: false })
+        return () => s.removeEventListener('wheel', roue)
+      }, [])
+      const appui = (ev) => { if (ev.button !== 0) return; glisse.current = { x: ev.clientX, y: ev.clientY, v, bouge: false } }
+      const bouge = (ev) => {
+        const g = glisse.current
+        if (g === null) return
+        const r = refSvg.current.getBoundingClientRect()
+        const dx = (ev.clientX - g.x) / r.width * W, dy = (ev.clientY - g.y) / r.height * H
+        if (!g.bouge && Math.abs(dx) + Math.abs(dy) < 4) return
+        // Captured only once it moves: a plain click still reaches the dot under the pointer.
+        if (!g.bouge) { try { refSvg.current.setPointerCapture(ev.pointerId) } catch (e) { /* no capture */ } }
+        g.bouge = true
+        const kx = (g.v.b - g.v.a) / (W - L - 20), ky = (g.v.e - g.v.c) / (H - B - T)
+        setV({ a: g.v.a - dx * kx, b: g.v.b - dx * kx, c: g.v.c + dy * ky, e: g.v.e + dy * ky })
+      }
+      const lache = () => { glisse.current = null }
+      const zoome = v.a !== base.a || v.b !== base.b || v.c !== base.c || v.e !== base.e
+      const p10 = (l) => { const p = Math.pow(10, l); return p < 0.01 ? '$' + p.toFixed(3) : (p < 1 ? '$' + p.toFixed(2) : '$' + p.toFixed(p < 10 ? 1 : 0)) }
       const kids = [
-        h('rect', { key: 'z', className: 'kar-zone', x: L, y: 14, width: W - L - 20, height: Math.max(0, Y(d.bar) - 14) }),
-        h('line', { key: 'b', className: 'kar-barl', x1: L, x2: W - 20, y1: Y(d.bar), y2: Y(d.bar) }),
-        h('text', { key: 'bt', className: 'kar-ts', x: L + 6, y: Y(d.bar) + 16 }, kt('barre pour cette demande · ', 'bar for this request · ') + d.bar),
+        h('defs', { key: 'df' }, h('clipPath', { id: 'kar-clip' }, h('rect', { x: L - 11, y: T - 11, width: W - L - 20 + 22, height: H - B - T + 22 }))),
+        h('rect', { key: 'z', className: 'kar-zone', x: L, y: Math.max(T, Math.min(H - B, Y(v.e))), width: W - L - 20, height: Math.max(0, Math.min(H - B, Y(d.bar)) - Math.max(T, Y(v.e))) }),
+        Y(d.bar) >= T && Y(d.bar) <= H - B ? h('line', { key: 'b', className: 'kar-barl', x1: L, x2: W - 20, y1: Y(d.bar), y2: Y(d.bar) }) : null,
+        Y(d.bar) >= T && Y(d.bar) <= H - B - 20 ? h('text', { key: 'bt', className: 'kar-ts', x: L + 6, y: Y(d.bar) + 16 }, kt('barre pour cette demande · ', 'bar for this request · ') + d.bar) : null,
         h('line', { key: 'ax', className: 'kar-ax', x1: L, x2: W - 20, y1: H - B, y2: H - B }),
-        h('text', { key: 'x0', className: 'kar-ts', x: L, y: H - 10 }, media ? '$0.002' : '$0'),
-        h('text', { key: 'x1', className: 'kar-ts', x: W - 20, y: H - 10, textAnchor: 'end' }, (media ? '$1' : '$40 / M') + kt(' · prix →', ' · price →')),
-        h('text', { key: 'y', className: 'kar-ts', x: 8, y: 20 }, '↑ ' + champTxt(d.field))
+        h('text', { key: 'x0', className: 'kar-ts', x: L, y: H - 10 }, p10(v.a)),
+        h('text', { key: 'x1', className: 'kar-ts', x: W - 20, y: H - 10, textAnchor: 'end' }, p10(v.b) + (media ? '' : ' / M') + kt(' · prix →', ' · price →')),
+        h('text', { key: 'y', className: 'kar-ts', x: 8, y: 20 }, '↑ ' + champTxt(d.field) + (zoome ? ' ' + Math.round(v.e) : '')),
+        zoome ? h('text', { key: 'y0', className: 'kar-ts', x: 8, y: H - B - 4 }, String(Math.round(v.c))) : null
       ]
+      const points = []
       // Drawn from the back to the front (owner, 2026-12-08: the pick was hidden under the crowd): the other models small and faint, then
       // the fallbacks numbered, then the pick on top. Only the pick is named, inside the frame, on a backing so no dot crosses its words.
       const rang = (x) => (x.cle === d.pick ? 2 : (d.chain.indexOf(x.cle) > 0 ? 1 : 0))
@@ -609,12 +700,12 @@ window.__ModuleLoader__.load({
         const ci = d.chain.indexOf(x.cle)
         const cx = X(x.prix), cy = Y(x.score)
         const sel = vu === x.cle
-        kids.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') + (sel ? ' sel' : ''), tabIndex: 0, role: 'button', 'aria-label': x.nom + ' · ' + Math.round(x.score) + ' · ' + prixTxt(x), onMouseEnter: () => setVu(x.cle), onFocus: () => setVu(x.cle), onClick: () => setVu(x.cle) },
+        points.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') + (sel ? ' sel' : ''), tabIndex: 0, role: 'button', 'aria-label': x.nom + ' · ' + Math.round(x.score) + ' · ' + prixTxt(x), onMouseEnter: () => setVu(x.cle), onFocus: () => setVu(x.cle), onClick: () => setVu(x.cle) },
           h('title', null, x.nom + ' · ' + x.score + ' · ' + prixTxt(x)),
           // A wider invisible target: the small dots are hard to point at.
           h('circle', { className: 'kar-hit', cx, cy, r: 9 }),
           h('circle', { cx, cy, r: me ? 10 : (ci > 0 ? 8 : (sel ? 6 : 3.5)) })))
-        if (ci > 0) kids.push(h('text', { key: 'n' + i, className: 'kar-dn', x: cx, y: cy + 3.5, textAnchor: 'middle' }, String(ci + 1)))
+        if (ci > 0) points.push(h('text', { key: 'n' + i, className: 'kar-dn', x: cx, y: cy + 3.5, textAnchor: 'middle' }, String(ci + 1)))
         if (me) {
           const mot = '1 · ' + x.nom
           const larg = Math.min(W - L - 24, 12 + mot.length * 6.4)
@@ -623,18 +714,30 @@ window.__ModuleLoader__.load({
           etiquette = h('g', { key: 'lab', className: 'kar-lab' }, h('rect', { x: ex, y: ey, width: larg, height: 20, rx: 6 }), h('text', { className: 'kar-ts', x: ex + larg / 2, y: ey + 14, textAnchor: 'middle' }, mot))
         }
       })
-      if (etiquette !== null) kids.push(etiquette)
+      kids.push(h('g', { key: 'pts', clipPath: 'url(#kar-clip)' }, points, etiquette))
       const cle = vu !== null ? vu : d.pick
       const x = d.list.find((m) => m.cle === cle) || null
       const ci = x === null ? -1 : d.chain.indexOf(x.cle)
+      const src = sources !== null && typeof sources === 'object' ? sources : {}
+      const lien = (k, nom) => src[k] && typeof src[k].url === 'string' && /^https:\/\//.test(src[k].url) ? h('a', { href: src[k].url, target: '_blank', rel: 'noopener noreferrer' }, nom) : nom
+      const quand = src.aa && typeof src.aa.at === 'number' ? new Date(src.aa.at).toLocaleDateString() : null
       return h('div', { className: 'kar-mapw' },
-        h('svg', { className: 'kar-map', viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': kt('Scores et prix des modèles', 'Model scores and prices'), onMouseLeave: () => setVu(null) }, kids),
+        h('div', { className: 'kar-zoom' },
+          h('button', { type: 'button', 'data-kb': 'routing-zoom-in', 'aria-label': kt('Zoomer', 'Zoom in'), onClick: () => zoomer(0.67, L + (W - L - 20) / 2, T + (H - B - T) / 2) }, '+'),
+          h('button', { type: 'button', 'data-kb': 'routing-zoom-out', 'aria-label': kt('Dézoomer', 'Zoom out'), onClick: () => zoomer(1.5, L + (W - L - 20) / 2, T + (H - B - T) / 2) }, '−'),
+          zoome ? h('button', { type: 'button', 'data-kb': 'routing-zoom-reset', onClick: () => setV(base) }, kt('Tout voir', 'Show all')) : null),
+        h('svg', { ref: refSvg, className: 'kar-map' + (zoome ? ' zoomed' : ''), viewBox: '0 0 ' + W + ' ' + H, role: 'group', 'aria-label': kt('Scores et prix des modèles · molette pour zoomer, glisser pour déplacer', 'Model scores and prices · wheel to zoom, drag to move'), onMouseLeave: () => setVu(null), onPointerDown: appui, onPointerMove: bouge, onPointerUp: lache, onPointerCancel: lache, onDoubleClick: () => setV(base) }, kids),
         x === null ? null : h('div', { className: 'kar-mapd', 'data-kb': 'routing-map-detail', 'aria-live': 'polite' },
           pastille(x, 22),
-          h('span', { className: 'kar-mapd-n' }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : ''))),
+          h('span', { className: 'kar-mapd-n' }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : '') + (Number.isFinite(x.vitesse) ? ' · ' + x.vitesse + kt(' jetons/s', ' tokens/s') : ''))),
           h('span', null, kt('Score ', 'Score ') + Math.round(x.score)),
-          h('span', null, prixTxt(x)),
-          h('span', { className: 'kar-mapd-s' }, x.cle === d.pick ? kt('Choisi', 'Picked') : (ci > 0 ? kt('Essai n° ', 'Try no. ') + (ci + 1) : (x.auDessus ? kt('Au-dessus de la barre', 'Above the bar') : kt('Sous la barre', 'Below the bar'))))))
+          h('span', { title: tarifTxt(x) }, coutTxt(x, rq) + kt(' la question', ' a question')),
+          h('span', { className: 'kar-mapd-s' }, x.cle === d.pick ? kt('Choisi', 'Picked') : (ci > 0 ? kt('Essai n° ', 'Try no. ') + (ci + 1) : (x.auDessus ? kt('Au-dessus de la barre', 'Above the bar') : kt('Sous la barre', 'Below the bar')))),
+          x.tarif ? h('span', { className: 'kar-mapd-t' }, tarifTxt(x)) : null),
+        h('p', { className: 'kar-src', 'data-kb': 'routing-sources' },
+          kt('Sources · scores : ', 'Sources · scores: '), lien('aa', 'Artificial Analysis'), ', ', lien('benchlm', 'BenchLM'), ', ', h('a', { href: 'https://epoch.ai/benchmarks', target: '_blank', rel: 'noopener noreferrer' }, 'Epoch AI'), ' (CC BY 4.0)', (quand !== null ? kt(' (mis à jour le ', ' (updated ') + quand + ')' : ''),
+          kt(' · prix : Kybernos Cloud (facturé), sinon Artificial Analysis (~) · vitesse : Artificial Analysis. ', ' · prices: Kybernos Cloud (billed), else Artificial Analysis (~) · speed: Artificial Analysis. '),
+          kt('Molette : zoom · glisser : déplacer · double-clic : tout voir.', 'Wheel: zoom · drag: move · double-click: show all.')))
     }
 
     /** The routing triangle (owner, 2026-12-08): one cursor between Better, Cheaper and Faster. Its weights are whole percents adding up
@@ -692,6 +795,7 @@ window.__ModuleLoader__.load({
     const triTxt = (t) => {
       const [b, c, f] = t
       if (Math.max(b, c, f) - Math.min(b, c, f) <= 20) return kt('Équilibré entre qualité, prix et vitesse.', 'Balanced between quality, price and speed.')
+      if (Math.abs(b - c) <= 20 && f < Math.min(b, c)) return kt('Entre qualité et prix, sans regarder la vitesse.', 'Between quality and price, speed left aside.')
       if (f >= b && f >= c) return kt('Surtout rapide : parmi les modèles assez bons, le plus rapide.', 'Mostly fast: among the good enough models, the fastest.')
       if (b >= c) return kt('Surtout la qualité : seuls les meilleurs scores passent.', 'Mostly quality: only the top scores qualify.')
       return kt('Surtout le prix : assez bon pour la demande, puis le moins cher.', 'Mostly price: good enough for the request, then the cheapest.')
@@ -822,13 +926,15 @@ window.__ModuleLoader__.load({
             puce('level', kt('Niveau', 'Level'), niveauTxt(s.level)),
             puce('style', kt('Réponse', 'Answer'), s.style === 'direct' ? kt('Directe', 'Direct') : (s.style === 'thinking' ? kt('Réflexion', 'Thinking') : kt('Agent', 'Agent'))),
             puce('sensible', kt('Données privées', 'Private data'), s.sensible ? kt('Oui', 'Yes') : kt('Non', 'No'))),
-          h('p', { className: 'kar-note' }, viaTxt(lu), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.')),
+          h('p', { className: 'kar-note' }, viaTxt(lu, trace), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.')),
           // The decision model's answer behind « Details »; the chart takes the room (Miled, 2026-12-08).
           details ? h('div', { className: 'kar-json', 'data-kb': 'routing-json' },
             h('div', { className: 'kar-json-h' }, kt('Réponse du modèle de décision', 'Decision model answer')),
             h('pre', null, JSON.stringify({
               read_by: lu || null,
               decision_model: trace !== null ? trace.model : null,
+              // What it was sent (owner, 2026-12-08: « where is the prompt? »): it classifies the request; it never names a model.
+              sent: trace !== null ? trace.request : null,
               time_ms: trace !== null ? trace.ms : null,
               answer: trace !== null ? trace.answer : null,
               ...(trace !== null && trace.raw ? { raw: trace.raw } : {}),
@@ -836,10 +942,15 @@ window.__ModuleLoader__.load({
               used: { field: s.field, level: s.level, private_data: s.sensible === true }
             }, null, 2))) : null,
           h('div', { className: 'kar-h kar-h2' }, h('span', null, '2'), kt('Scores ', '') + champTxt(d.field) + kt(' × prix', ' scores × price')),
-          d.list.length > 0 ? h(Carte, { d }) : h('p', { className: 'kar-note' }, raisonTxt(d))),
+          d.list.length > 0 ? h(Carte, { d, sources: info.scores ? info.scores.sources : null, rq: info.requete || null }) : h('p', { className: 'kar-note' }, raisonTxt(d))),
         d.list.length === 0 ? null : h('details', { className: 'kar-col kar-cb kar-rkd' },
           d.list.length > 0 ? h('summary', { className: 'kar-rkh' }, kt('Classement · ' + d.list.length + ' modèles · numéros = ordre d’essai', 'Ranking · ' + d.list.length + ' models · numbers = order of try') + (d.sansScore > 0 ? kt(' · ' + d.sansScore + ' sans score', ' · ' + d.sansScore + ' without a score') : '')) : null,
-          h('div', { className: 'kar-rks', 'data-kb': 'routing-ranking' }, d.list.slice(0, 14).map((x) => {
+          h('p', { className: 'kar-note' }, requeteTxt(info.requete)),
+          h('div', { className: 'kar-rks', 'data-kb': 'routing-ranking' }, (() => {
+            // The order of try first (the pick is no. 1), then the other models by score (owner, 2026-12-08: « the first ones are not shown »).
+            const essais = d.chain.map((c) => d.list.find((x) => x.cle === c)).filter(Boolean)
+            return essais.concat(d.list.filter((x) => essais.indexOf(x) < 0)).slice(0, Math.max(14, essais.length))
+          })().map((x) => {
             const ci = d.chain.indexOf(x.cle)
             return h('div', { key: x.cle, className: 'kar-rk' + (x.cle === d.pick ? ' me' : '') + (x.auDessus ? '' : ' below') },
               ci >= 0 ? h('span', { className: 'kar-nb' + (ci === 0 ? ' one' : '') }, String(ci + 1)) : h('span', null),
@@ -847,13 +958,14 @@ window.__ModuleLoader__.load({
               h('span', { className: 'kar-rk-n', title: x.cle }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : ''))),
               h('span', { className: 'kar-rk-bar' }, h('i', { style: { width: Math.max(0, Math.min(100, x.score)) + '%' } }), h('em', { style: { left: Math.max(0, Math.min(100, d.bar)) + '%' } })),
               h('span', { className: 'kar-rk-s' }, String(Math.round(x.score))),
-              h('span', { className: 'kar-rk-p' }, prixTxt(x)))
+              h('span', { className: 'kar-rk-p', title: tarifTxt(x) }, coutTxt(x, info.requete), h('small', null, prixTxt(x))))
           }))),
         h('div', { className: 'kar-col kar-cc' },
           h('div', { className: 'kar-h' }, h('span', null, '3'), kt('Kaby choisit', 'Kaby picks')),
           choisi !== null && choisi !== undefined
             ? h('div', { className: 'kar-pick', 'data-kb': 'routing-pick' }, pastille(choisi, 40), h('b', null, choisi.nom), h('small', null, choisi.fournisseur),
-              h('div', { className: 'kar-pick-c' }, prixTxt(choisi)),
+              h('div', { className: 'kar-pick-c', 'data-kb': 'routing-pick-cost' }, kt('Cette question : ', 'This question: ') + coutTxt(choisi, info.requete)),
+              choisi.tarif ? h('small', { className: 'kar-pick-t' }, tarifTxt(choisi)) : null,
               w !== null && w.ready ? h('div', { className: 'kar-pick-c', 'data-kb': 'routing-worker' }, 'Worker : ' + w.label + kt(' · 0 $ en plus · ton abonnement', ' · $0 extra · your plan')) : null)
             : h('div', { className: 'kar-pick no' }, '—'),
           h('p', { className: 'kar-note' }, raisonTxt(d), (d.field === 'image' || d.field === 'video') ? kt(' Le chat garde son modèle : l’image ou la vidéo est faite par les outils de création de Kaby.', ' The chat keeps its model: the picture or video is made by Kaby’s creation tools.') : ''),
@@ -861,7 +973,7 @@ window.__ModuleLoader__.load({
           w !== null && !w.ready ? h('p', { className: 'kar-note' }, w.label + kt(' est près de sa limite : une longue tâche de code ira au modèle ci-dessus.', ' is near its limit: a long coding task goes to the model above.')) : null,
           d.chain.length > 1 ? h('div', { className: 'kar-fb', 'data-kb': 'routing-fallbacks' },
             h('div', { className: 'kar-fb-h' }, kt('S’il ne répond pas', 'If it does not answer')),
-            d.chain.slice(1, 6).map((c, i) => { const x = parCle[c] || { cle: c, nom: nomCourt(c), fournisseur: '', score: 0 }; return h('div', { key: c, className: 'kar-fbr' + (x.auDessus === false ? ' low' : '') }, h('span', { className: 'kar-nb' }, String(i + 2)), pastille(x, 20), h('span', null, x.nom, h('small', null, Math.round(x.score) + ' · ' + prixTxt(x) + (x.auDessus === false ? kt(' · sous la barre', ' · below the bar') : '')))) }),
+            d.chain.slice(1, 6).map((c, i) => { const x = parCle[c] || { cle: c, nom: nomCourt(c), fournisseur: '', score: 0 }; return h('div', { key: c, className: 'kar-fbr' + (x.auDessus === false ? ' low' : '') }, h('span', { className: 'kar-nb' }, String(i + 2)), pastille(x, 20), h('span', { title: tarifTxt(x) }, x.nom, h('small', null, Math.round(x.score) + ' · ' + coutTxt(x, info.requete) + kt(' la question', ' a question') + (x.auDessus === false ? kt(' · sous la barre', ' · below the bar') : '')))) }),
             h('div', { className: 'kar-fbr end' }, h('span', { className: 'kar-nb' }, '…'), h('span', null, kt('puis Kaby te demande', 'then Kaby asks you')))) : null))
 
       const sc = info.scores || {}
@@ -911,10 +1023,14 @@ window.__ModuleLoader__.load({
               h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
             ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
               interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'))),
+            ligne(kt('ZDR seulement', 'ZDR only'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR, et les modèles Kybernos Cloud que le serveur dit ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR, and the Kybernos Cloud models the server says are ZDR). Fewer models to choose from.'),
+              interrupteur(reg.zdrTout === true, 'routingZdrAll', kt('ZDR seulement', 'ZDR only'))),
+            ligne(kt('Hébergé en Europe seulement', 'Hosted in Europe only'), kt('Auto ne prend que cet ordinateur et les fournisseurs hébergés en Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). Un modèle Kybernos Cloud compte quand le serveur le dit hébergé en Europe.', 'Auto only takes this computer and the providers hosted in Europe (Mistral, Scaleway, OVHcloud, IONOS, Infomaniak…). A Kybernos Cloud model counts when the server says it is hosted in Europe.'),
+              interrupteur(reg.europe === true, 'routingEuOnly', kt('Hébergé en Europe seulement', 'Hosted in Europe only'))),
             ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
               interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
             h('div', { className: 'kar-src', 'data-kb': 'routing-source' },
-              kt('Scores : Artificial Analysis + BenchLM, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
+              kt('Scores : Artificial Analysis + BenchLM + Epoch AI, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM + Epoch AI, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
               h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-refresh', onClick: rafraichir }, kt('Rafraîchir maintenant', 'Refresh now')),
               rafraichi !== '' ? ' · ' + rafraichi : null)),
           h('div', { className: 'kar-right', 'data-kb': 'routing-tryit' },
@@ -1014,7 +1130,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'c4h' }, h('span', { className: 'grow' }, h('strong', null, kt('Modèles recommandés', 'Recommended models')),
             h('span', { className: 'sub' }, reco === null ? kt('Le routage lit le travail de Kaby…', 'The routing reads Kaby’s work…') : kt('Pour le travail de Kaby, lu par le routage : ', 'For Kaby’s work, read by the routing: ') + lectureTxt(reco)))),
           reco !== null && (reco.best || reco.value) ? h('div', { className: 'kam-recos' }, carte(reco.best, kt('Meilleure réponse', 'Best answer'), false), carte(reco.value, kt('Meilleur rapport', 'Best value'), true)) : null,
-          h('p', { className: 'kam-src' }, kt('Scores : Artificial Analysis + BenchLM, mis à jour chaque jour.', 'Scores: Artificial Analysis + BenchLM, refreshed every day.'))),
+          h('p', { className: 'kam-src' }, kt('Scores : Artificial Analysis + BenchLM + Epoch AI, mis à jour chaque jour.', 'Scores: Artificial Analysis + BenchLM + Epoch AI, refreshed every day.'))),
         reglagesOuverts ? h('section', { className: 'c4', 'data-kb': 'agent-model-settings-card' },
           h('div', { className: 'c4h' }, h('span', { className: 'grow' }, h('strong', null, kt('Réglages des modèles', 'Model settings')), h('span', { className: 'sub' }, kt('Les mêmes que Réglages › Routage IA.', 'The same as Settings › AI Routing.')))),
           h('div', { className: 'kb8-sp-form' },
@@ -1207,13 +1323,19 @@ window.__ModuleLoader__.load({
       '.kar-mapd{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08));font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
       '.kar-mapd-n{display:flex;flex-direction:column;font-weight:600;color:var(--dsw-alias-label-primary);flex:1;min-width:120px}.kar-mapd-n small{font-weight:400;color:var(--dsw-alias-label-tertiary)}',
       '.kar-mapd-s{font-weight:600;color:var(--dsw-alias-label-primary)}',
+      '.kar-mapd-t{flex-basis:100%;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}',
+      '.kar-mapw{position:relative}.kar-map{touch-action:none;cursor:grab}.kar-map.zoomed{cursor:move}',
+      '.kar-zoom{position:absolute;top:0;right:0;display:flex;gap:4px;z-index:1}.kar-zoom button{min-width:26px;height:24px;padding:0 8px;border-radius:7px;border:1px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-size:12.5px;cursor:pointer}',
+      '.kar-src{margin:6px 0 0;font-size:11px;line-height:1.45;color:var(--dsw-alias-label-tertiary)}.kar-src a{color:inherit;text-decoration:underline}',
+      '.kar-pick-t{display:block;margin-top:6px;font-size:11px;line-height:1.4;color:inherit;opacity:.75}',
+      '.kar-rk-p{display:flex;flex-direction:column;align-items:flex-end;line-height:1.15}.kar-rk-p small{font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
       '.kar-lab rect{fill:var(--dsw-alias-bg-layer-1);stroke:var(--dsw-alias-state-error-primary);stroke-width:1}',
       '.kar-lab text{font-weight:600;fill:var(--dsw-alias-label-primary)}',
       '.kar-rkd>summary{cursor:pointer;list-style:revert}',
       '.kar-dn{font-size:10px;font-weight:700;fill:var(--dsw-alias-label-primary-foreground);pointer-events:none}',
       '.kar-rkh{font-size:12px;color:var(--dsw-alias-label-tertiary);margin:6px 0}',
       '.kar-rks{display:flex;flex-direction:column;gap:5px}',
-      '.kar-rk{display:grid;grid-template-columns:18px 22px minmax(70px,1.6fr) minmax(24px,1fr) 22px 56px;gap:6px;align-items:center;font-size:12.5px;padding:3px 4px;border-radius:8px}',
+      '.kar-rk{display:grid;grid-template-columns:18px 22px minmax(70px,1.6fr) minmax(24px,1fr) 22px 74px;gap:6px;align-items:center;font-size:12.5px;padding:3px 4px;border-radius:8px}',
       '.kar-rk-n{line-height:1.15;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
       '.kar-rk-n small{display:block;font-size:10.5px;color:var(--dsw-alias-label-tertiary)}',
       '.kar-rk-bar{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent)}',
@@ -1319,7 +1441,7 @@ window.__ModuleLoader__.load({
               if (j && j.sessionId) sid = String(j.sessionId)
             } catch (e2) { /* localStorage absent */ }
             lireRoutageSession(sid)
-              .then((st) => { if (st && st.ok === true) appliquerChipAuto(autoIci(st)) })
+              .then((st) => { if (st && st.ok === true) appliquerChipAuto(autoIci(st), st) })
               .catch(() => { /* hors ligne : réessai au prochain tick */ })
           }
           effet(() => {

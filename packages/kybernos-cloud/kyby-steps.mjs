@@ -120,6 +120,7 @@ export function createStepLog () {
   const steps = []
   let dropped = 0
   const agents = new Map()
+  const used = new Map()
   let made = 0
   return {
     /**
@@ -127,16 +128,18 @@ export function createStepLog () {
      * make their first call (never a name taken from a description: which description a session was made for is not known here).
      * Gives back the first line it kept, or null.
      */
-    note (agentId, rootId, name, args) {
+    note (agentId, rootId, name, args, memberName) {
       const lines = describeLines(name, args)
       if (QUIET.has(lines[0].tool)) return null
       let agent = 0
       let who = 'Kaby'
       if (typeof agentId === 'string' && agentId !== rootId) {
         let known = agents.get(agentId)
+        // A member of an AI Agent Team the lead named after its role (step 4, the subagent tool's `name`): the role is shown instead of « Agent n ».
+        const named = clean(memberName, 40)
         if (known === undefined) {
           const n = (made += 1)
-          known = { n, who: `Agent ${n}` }
+          known = { n, who: named !== '' ? named : `Agent ${n}` }
           agents.set(agentId, known)
           if (agents.size > 40) agents.delete(agents.keys().next().value)
         }
@@ -151,6 +154,25 @@ export function createStepLog () {
         if (first === null) first = step
       }
       return first
+    },
+    /** What a session of the task used (step 4): its model and its tokens, summed from its `assistant/message` usage; the lead's own is « Kaby ». */
+    usage (agentId, rootId, fact) {
+      if (fact === null || typeof fact !== 'object') return
+      const key = typeof agentId === 'string' && agentId !== rootId ? agentId : '#root'
+      let u = used.get(key)
+      if (u === undefined) { u = { model: '', tokens: 0 }; used.set(key, u); if (used.size > 60) used.delete(used.keys().next().value) }
+      const model = clean(fact.model, 60)
+      if (model !== '') u.model = model
+      if (Number.isFinite(fact.tokens) && fact.tokens > 0) u.tokens += Math.round(fact.tokens)
+    },
+    /** Each named member's model and tokens, then the lead's: `[{ who, model, tokens }]`. */
+    roles () {
+      const out = []
+      for (const [key, u] of used) {
+        const who = key === '#root' ? 'Kaby' : (agents.get(key) || { who: '' }).who
+        if (who !== '' && (u.model !== '' || u.tokens > 0)) out.push({ who, model: u.model, tokens: u.tokens })
+      }
+      return out
     },
     /** The lines from number `from` on, and how many there are. */
     since (from) {

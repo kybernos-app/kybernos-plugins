@@ -2,9 +2,9 @@
 //
 // The scores come from the snapshot the Models page keeps (`<DSH home>/kybernos-models/scores.json`, refreshed once a day by
 // kybernos-models): Artificial Analysis' ranking (its intelligence index and, per model, the evaluations of a field: Harvey
-// for legal, HealthBench for medical, Analyst Agent and τ³ Banking for finance, Terminal-Bench, SciCode and LiveCodeBench for
+// for legal, HealthBench for medical (both with AA-Omniscience accuracy), Analyst Agent and τ³ Banking for finance, Terminal-Bench, SciCode and LiveCodeBench for
 // coding, IFBench for writing), BenchLM's category indices (coding, instruction following, multilingual) and AA's text-to-image
-// arena (Elo) for pictures. Bundles cannot import each other, so this file reads the snapshot itself.
+// arena (Elo) for pictures, and Epoch AI's own runs (SimpleQA Verified for legal and medical knowledge, MirrorCode for coding; CC BY 4.0). Bundles cannot import each other, so this file reads the snapshot itself.
 //
 // One scale for every field: each evaluation is divided by the best value any model has on it (×100), and a field is the mean
 // of the evaluations a model has. A model with no evaluation in a field gets its general score there, marked `estime` (the page
@@ -20,12 +20,13 @@ export const kbNorm = (v) => String(v === null || v === undefined ? '' : v)
 
 /** Where each field's score comes from: AA evaluation keys (`@x` = a top-level number of the entry), BenchLM categories (`@x` idem). */
 export const SOURCES = {
-  generic: { aa: ['@intelligenceIndex'], bl: ['@displayScore'] },
-  coding: { aa: ['terminalbench-4-1', 'terminalbench-4-0', 'scicode', 'livecodebench', 'frontiercode-2-0'], bl: ['coding'] },
-  finance: { aa: ['aa-analyst-agent', 'tau3-banking'], bl: [] },
-  legal: { aa: ['harvey-lab-aa'], bl: [] },
-  medical: { aa: ['healthbench', 'healthbench-professional'], bl: [] },
-  writing: { aa: ['ifbench'], bl: ['instructionFollowing', 'multilingual'] }
+  generic: { aa: ['@intelligenceIndex'], bl: ['@displayScore'], ep: [] },
+  coding: { aa: ['terminalbench-4-1', 'terminalbench-4-0', 'scicode', 'livecodebench', 'frontiercode-2-0'], bl: ['coding'], ep: ['mirrorcode'] },
+  finance: { aa: ['aa-analyst-agent', 'tau3-banking'], bl: [], ep: [] },
+  // Legal and medical answers rest on knowledge: AA-Omniscience's accuracy counts beside the field's own test (Harvey, HealthBench).
+  legal: { aa: ['harvey-lab-aa', 'omniscience-accuracy'], bl: [], ep: ['simpleqa-verified'] },
+  medical: { aa: ['healthbench', 'healthbench-professional', 'omniscience-accuracy'], bl: [], ep: ['simpleqa-verified'] },
+  writing: { aa: ['ifbench'], bl: ['instructionFollowing', 'multilingual'], ep: [] }
 }
 export const TEXT_FIELDS = Object.keys(SOURCES)
 
@@ -39,12 +40,14 @@ const blVal = (e, k) => {
 
 /** The best value of every source key over the whole snapshot (the ×100 scale). */
 export const maxima = (snap) => {
-  const out = { aa: {}, bl: {} }
+  const out = { aa: {}, bl: {}, ep: {} }
+  const ep = snap !== null && snap !== undefined && snap.epoch !== null && typeof snap.epoch === 'object' ? Object.values(snap.epoch) : []
   const aa = snap !== null && snap !== undefined && snap.aa !== null && typeof snap.aa === 'object' ? Object.values(snap.aa) : []
   const bl = snap !== null && snap !== undefined && snap.benchlm !== null && typeof snap.benchlm === 'object' ? Object.values(snap.benchlm) : []
   for (const f of TEXT_FIELDS) {
     for (const k of SOURCES[f].aa) for (const e of aa) { const v = e === null ? null : aaVal(e, k); if (v !== null && v > (out.aa[k] || 0)) out.aa[k] = v }
     for (const k of SOURCES[f].bl) for (const e of bl) { const v = e === null ? null : blVal(e, k); if (v !== null && v > (out.bl[k] || 0)) out.bl[k] = v }
+    for (const k of SOURCES[f].ep) for (const e of ep) { const v = e === null || e.evals === null || typeof e.evals !== 'object' ? null : num(e.evals[k]); if (v !== null && v > (out.ep[k] || 0)) out.ep[k] = v }
   }
   return out
 }
@@ -87,21 +90,72 @@ export const scoresTexte = (snap, mx, id, nom) => {
   const ids = cibles(id, nom)
   const a = matchAa(snap && snap.aa, ids)
   const b = matchBl(snap && snap.benchlm, ids)
+  const ep = snap && snap.epoch !== null && typeof snap.epoch === 'object' ? (ids.map((i) => snap.epoch[i]).find((x) => x !== undefined && x !== null) || null) : null
   if (a === null && b === null) return null
   const scores = {}
   const estimes = {}
+  // Each evaluation on the ×100 scale, kept per field so that `calibrer` can fill the ones a model was not measured on.
+  const detail = {}
   for (const f of TEXT_FIELDS) {
-    const vals = []
-    if (a !== null) for (const k of SOURCES[f].aa) { const v = aaVal(a, k); if (v !== null && mx.aa[k] > 0) vals.push(v / mx.aa[k] * 100) }
-    if (b !== null) for (const k of SOURCES[f].bl) { const v = blVal(b, k); if (v !== null && mx.bl[k] > 0) vals.push(v / mx.bl[k] * 100) }
-    if (vals.length > 0) scores[f] = Math.round(vals.reduce((s, v) => s + v, 0) / vals.length * 10) / 10
+    const d = {}
+    if (a !== null) for (const k of SOURCES[f].aa) { const v = aaVal(a, k); if (v !== null && mx.aa[k] > 0) d['aa:' + k] = v / mx.aa[k] * 100 }
+    if (b !== null) for (const k of SOURCES[f].bl) { const v = blVal(b, k); if (v !== null && mx.bl[k] > 0) d['bl:' + k] = v / mx.bl[k] * 100 }
+    if (ep !== null && ep.evals) for (const k of SOURCES[f].ep) { const v = num(ep.evals[k]); if (v !== null && mx.ep && mx.ep[k] > 0) d['ep:' + k] = v / mx.ep[k] * 100 }
+    const vals = Object.values(d)
+    if (vals.length > 0) { scores[f] = Math.round(vals.reduce((s, v) => s + v, 0) / vals.length * 10) / 10; detail[f] = d }
   }
   if (scores.generic === undefined) return null
   for (const f of TEXT_FIELDS) if (scores[f] === undefined) { scores[f] = scores.generic; estimes[f] = true }
-  const prixAa = a === null ? null : (num(a.price1mInputTokens) !== null && num(a.price1mOutputTokens) !== null ? (3 * a.price1mInputTokens + a.price1mOutputTokens) / 4 : null)
+  // 0 and 0 at Artificial Analysis is a model it found no paid host for, not a free model: the price is unknown (it sorts last), never
+  // « free » (Miled, 2026-12-08: « Cheaper » picked Gemma 4 31B on DeepInfra, 30 tokens a second, for its 0/0 there).
+  const aaPrixConnu = a !== null && num(a.price1mInputTokens) !== null && num(a.price1mOutputTokens) !== null && (a.price1mInputTokens > 0 || a.price1mOutputTokens > 0)
+  const prixAa = aaPrixConnu ? (3 * a.price1mInputTokens + a.price1mOutputTokens) / 4 : null
   // How fast it writes (Artificial Analysis: median tokens per second), for the « Faster » corner of the routing triangle; null when not measured.
   const vitesse = a === null ? null : num(a.medianOutputTokensPerSecond)
-  return { scores, estimes, prixAa, vitesse: vitesse !== null && vitesse > 0 ? Math.round(vitesse) : null, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug }
+  // The full price at Artificial Analysis, per million tokens: input, output, input read from the provider's cache.
+  const tarifAa = !aaPrixConnu ? null : { in: a.price1mInputTokens, out: a.price1mOutputTokens, cache: num(a.cacheHitPrice) }
+  return { scores, estimes, detail, prixAa, tarifAa, vitesse: vitesse !== null && vitesse > 0 ? Math.round(vitesse) : null, aa: a === null ? null : a.slug, benchlm: b === null ? null : b.slug, epoch: ep === null ? null : ep.slug }
+}
+
+/**
+ * A field score that was not measured is the general score brought onto the field's own scale. The general score (intelligence index,
+ * BenchLM's overall) sits high and close together, a field's evaluation (Harvey for legal…) much lower and spread: taken as it is, any model
+ * with no field evaluation outranked every model that has one (owner, 2026-12-09: « legal » picked GPT-6.1 Sol, never measured there, over
+ * GPT-6.2 Sol, measured). The scale is the median ratio field ÷ general of the models measured in both, among those listed; an estimate
+ * never rises above the median measured score of its field: a model proven good there ranks before one only guessed to be. Fewer than 3 measured models: the estimate is left as it was. In place.
+ */
+export const calibrer = (liste) => {
+  const vus = new Set()
+  const uniques = liste.filter((m) => { const k = m.sources === null || m.sources === undefined ? null : (m.sources.aa || '') + '|' + (m.sources.benchlm || ''); if (k === null || vus.has(k)) return false; vus.add(k); return true })
+  for (const f of TEXT_FIELDS) {
+    if (f === 'generic') continue
+    // A field read from several evaluations: a model measured on only some of them gets the others at its general score × the usual ratio of
+    // that evaluation (a hard test such as Harvey sits far lower than SimpleQA): otherwise a model with only the easy test outranks one with both.
+    const cles = new Set()
+    for (const m of uniques) if (m.detail && m.detail[f]) for (const k of Object.keys(m.detail[f])) cles.add(k)
+    if (cles.size > 1) {
+      const ratio = {}
+      for (const k of cles) {
+        const r = uniques.filter((m) => m.detail && m.detail[f] && typeof m.detail[f][k] === 'number' && typeof m.scores.generic === 'number' && m.scores.generic > 0).map((m) => m.detail[f][k] / m.scores.generic).sort((x, y) => x - y)
+        if (r.length >= 3) ratio[k] = r.length % 2 === 1 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2
+      }
+      for (const m of liste) {
+        const d = m.detail && m.detail[f]
+        if (!d || typeof m.scores.generic !== 'number' || (m.estimes && m.estimes[f])) continue
+        const vals = []
+        for (const k of cles) { if (typeof d[k] === 'number') vals.push(d[k]); else if (ratio[k] !== undefined) vals.push(Math.min(100, m.scores.generic * ratio[k])) }
+        if (vals.length > 0) m.scores[f] = Math.round(vals.reduce((x, y) => x + y, 0) / vals.length * 10) / 10
+      }
+    }
+    const mesures = uniques.filter((m) => m.scores && typeof m.scores[f] === 'number' && !(m.estimes && m.estimes[f]) && typeof m.scores.generic === 'number' && m.scores.generic > 0)
+    if (mesures.length < 3) continue
+    const r = mesures.map((m) => m.scores[f] / m.scores.generic).sort((a, b) => a - b)
+    const mediane = r.length % 2 === 1 ? r[(r.length - 1) / 2] : (r[r.length / 2 - 1] + r[r.length / 2]) / 2
+    const vals = mesures.map((m) => m.scores[f]).sort((a, b) => a - b)
+    const plafond = vals.length % 2 === 1 ? vals[(vals.length - 1) / 2] : (vals[vals.length / 2 - 1] + vals[vals.length / 2]) / 2
+    for (const m of liste) if (m.estimes && m.estimes[f] === true && typeof m.scores.generic === 'number') m.scores[f] = Math.round(Math.min(plafond, m.scores.generic * mediane) * 10) / 10
+  }
+  return liste
 }
 
 /** The arena score of a picture model: Elo mapped onto 0..100 over [best − 400, best]. */
@@ -146,16 +200,24 @@ export const ABONNEMENTS = ['claude-code', 'ollama-cloud', 'codex', 'openai-code
  * @param {string[]} o.zdr the provider routes the person declared « zero data retention »
  * @param {string} [o.routeNuage] the Kybernos Cloud route (`kybernos`)
  */
+/** The provider routes whose models are hosted in Europe (their own data centres, in the EU or Switzerland). A Kybernos Cloud model counts
+ *  when the server says its provider's region is « eu ». */
+export const ROUTES_EUROPE = ['mistral', 'scaleway', 'ovhcloud', 'ionos', 'infomaniak', 'regolo', 'berget']
 export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'kybernos', gratuite = 'opencode-free' }) => {
   const mx = maxima(snap)
   const parCle = new Map((Array.isArray(connus) ? connus : []).map((x) => [x.cle, x]))
   const prixNuage = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && nuage.models.prices !== null && typeof nuage.models.prices === 'object' ? nuage.models.prices : {}
+  // What Kybernos Cloud says of each model's provider (zero retention, region), when it says it (kybernos-cloud `chatFacts`).
+  const faitsNuage = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && nuage.models.facts !== null && typeof nuage.models.facts === 'object' ? nuage.models.facts : {}
   const out = []
   for (const cle of Array.isArray(cles) ? cles : []) {
     const coupe = cle.indexOf('/')
     if (coupe <= 0) continue
     const route = cle.slice(0, coupe)
     const id = cle.slice(coupe + 1)
+    // A « -batch » model is made for asynchronous batch jobs, behind a provider that keeps the data and that a workspace must accept first
+    // (403 provider_not_accepted, seen live 2026-12-09 on claude-sonnet-5.5-batch): never a chat's pick, though it is half the price.
+    if (/-batch$/i.test(id)) continue
     const k = parCle.get(cle) || {}
     const local = k.locale === true
     const s = scoresTexte(snap, mx, id, k.nom)
@@ -166,11 +228,25 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     if (local || route === gratuite || LIBRE.test(id) || abonnement) prix = 0
     else if (Array.isArray(pn) && PRIX_RE.test(String(pn[0])) && PRIX_RE.test(String(pn[1]))) prix = Math.round((3 * Number(pn[0]) + Number(pn[1])) / 4 * 1000) / 1000
     else if (s !== null && s.prixAa !== null) { prix = Math.round(s.prixAa * 1000) / 1000; prixEstime = true }
+    // The full price (input, output, cache read), per million tokens: Kybernos Cloud's billed price when it has one (its cache price, not sent yet, is
+    // taken at the share Artificial Analysis gives), else Artificial Analysis's; free and local models cost nothing. `source` says where it comes from.
+    const aa = s === null ? null : s.tarifAa
+    let tarif = null
+    if (prix === 0) tarif = { in: 0, out: 0, cache: 0, source: local ? 'local' : 'free' }
+    else if (Array.isArray(pn) && PRIX_RE.test(String(pn[0])) && PRIX_RE.test(String(pn[1]))) {
+      const i = Number(pn[0])
+      const c = pn[2] !== undefined && PRIX_RE.test(String(pn[2])) ? Number(pn[2]) : (aa !== null && aa.cache !== null && aa.in > 0 ? Math.round(i * aa.cache / aa.in * 10000) / 10000 : null)
+      tarif = { in: i, out: Number(pn[1]), cache: c, cacheEstime: pn[2] === undefined && c !== null, source: 'kybernos' }
+    } else if (aa !== null) tarif = { in: aa.in, out: aa.out, cache: aa.cache, source: 'aa' }
     out.push({
-      cle, route, id, nom: id, fournisseur: route, local, abonnement, zdr: zdr.indexOf(route) >= 0, media: null, unite: 'M',
-      prix, prixEstime, vitesse: s === null ? null : s.vitesse, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
+      cle, route, id, nom: id, fournisseur: route, local, abonnement,
+      zdr: zdr.indexOf(route) >= 0 || (route === routeNuage && faitsNuage[id] !== undefined && faitsNuage[id].zdr === true),
+      europe: local || ROUTES_EUROPE.indexOf(route) >= 0 || (route === routeNuage && faitsNuage[id] !== undefined && faitsNuage[id].region === 'eu'),
+      media: null, unite: 'M',
+      prix, prixEstime, tarif, vitesse: s === null ? null : s.vitesse, scores: s === null ? {} : s.scores, estimes: s === null ? {} : s.estimes, detail: s === null ? {} : s.detail, sources: s === null ? null : { aa: s.aa, benchlm: s.benchlm }
     })
   }
+  calibrer(out)
   // The picture and video models of Kybernos Cloud, while its route is allowed: priced per image and per second of video.
   const creation = nuage !== null && nuage !== undefined && nuage.models !== null && typeof nuage.models === 'object' && Array.isArray(nuage.models.creation) ? nuage.models.creation : []
   const nuageAutorise = (Array.isArray(cles) ? cles : []).some((c) => c.indexOf(routeNuage + '/') === 0)
