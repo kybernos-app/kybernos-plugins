@@ -442,6 +442,43 @@
               "en": "Sidebar › Automations",
               "page": true
             }
+          },
+          "general": {
+            "title": {
+              "fr": "Général",
+              "en": "General"
+            },
+            "what": {
+              "fr": "Les réglages de tous les jours : les petits interrupteurs de Kybernos, la langue, la taille du texte, et la façon dont les conversations s’affichent et réagissent.",
+              "en": "The everyday settings: the small Kybernos switches, the language, the text size, and how chats show and behave."
+            },
+            "steps": [
+              {
+                "fr": "« Réglages Kybernos » : choisis si chaque conversation reçoit un titre et une icône à sa fin.",
+                "en": "“Kybernos Settings”: choose whether each chat gets a title and an icon when it ends."
+              },
+              {
+                "fr": "Langue et taille du texte changent tout de suite ; la taille ne touche que le contenu des conversations.",
+                "en": "Language and font size change right away; the size only affects the content of chats."
+              },
+              {
+                "fr": "« Expérience de chat » règle la permission par défaut des nouvelles tâches et le détail du travail affiché.",
+                "en": "“Chat experience” sets the default permission of new tasks and how much of the work is shown."
+              },
+              {
+                "fr": "« Interaction et raccourcis » dit ce que fait Entrée pendant que l’agent travaille.",
+                "en": "“Interaction and shortcuts” says what Enter does while the agent is working."
+              }
+            ],
+            "where": {
+              "fr": "Réglages › Général",
+              "en": "Settings › General",
+              "page": true
+            },
+            "good": {
+              "fr": "Tout est enregistré sur ce poste, sans bouton à presser.",
+              "en": "Everything is saved on this machine, with no button to press."
+            }
           }
         }
       }

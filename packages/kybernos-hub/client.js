@@ -142,16 +142,24 @@ window.__ModuleLoader__.load({
      * more, and when the 340 px card, 28 px from the column, fits in the visible box with 16 px to spare. Right to left mirrors it.
      */
     const CARTE_AMARREE = { largeur: 340, ecart: 28, fenetre: 1400 }
-    const carteAmarree = (col, box, rtl, fenetre) => col !== null && col !== undefined && fenetre >= CARTE_AMARREE.fenetre &&
+    const carteAmarree = (col, box, rtl, fenetre) => col !== null && col !== undefined && col.right > col.left && fenetre >= CARTE_AMARREE.fenetre &&
       (rtl ? col.left - CARTE_AMARREE.ecart - CARTE_AMARREE.largeur >= box.left + 16 : col.right + CARTE_AMARREE.ecart + CARTE_AMARREE.largeur <= box.right - 16)
-    /** The rectangle of the column of the Settings page a button sits in (the direct child of the section DSH draws the page in), or null. */
+    /**
+     * The rectangle of the column of the Settings page a button sits in, or null: the outermost box drawn under the section DSH draws the page in. Not simply its direct child:
+     * from DSH 0.2.3-alpha.4 each slot entry is wrapped in a `display:contents` anchor that draws no box (a rect of zeros), which docked every card at the window's edge, under
+     * the Settings menu (golden recette M.1, 2026-12-09). A wrapper without a box is skipped; a chain with no box at all gives null (the card then hangs from its button).
+     */
     const colonneDeLaPage = (el) => {
       try {
         const section = el.closest('[data-slot="settings.section"]')
         if (section === null) return null
-        let col = el
-        while (col.parentElement !== null && col.parentElement !== section) col = col.parentElement
-        return col.parentElement === section ? col.getBoundingClientRect() : null
+        let col = null
+        let p = el
+        for (; p !== null && p !== undefined && p !== section; p = p.parentElement) {
+          const b = p.getBoundingClientRect()
+          if (b.right > b.left) col = b
+        }
+        return p === section ? col : null
       } catch (e) { return null }
     }
     /** The part of the window an element can show in: the window, narrowed by each ancestor that clips its overflow. */
@@ -174,7 +182,8 @@ window.__ModuleLoader__.load({
     // language), measured in the engine's client bundles on 2026-10-21: models, plugins (Built-in plugins), plus Agent presets,
     // which also has an animated introduction. A page whose markup changes simply gets no pill: never a broken button.
     // Appearance is NOT here (and is no page any more: the light / dark mode is on the Theme page, which draws its own pill).
-    const NATIVE_PAGES = ['agent-presets', 'models', 'plugins']
+    // General joined on 2026-12-09 (golden recette M.1): without a « ? » of its own, the first one on the page was the Sessions card of the « Kybernos Settings » block.
+    const NATIVE_PAGES = ['agent-presets', 'models', 'plugins', 'general']
     /** The React key of a DOM node (the id of the Settings section a cell stands for), or null. */
     const nativeKeyOf = (el) => {
       try {
@@ -261,9 +270,9 @@ window.__ModuleLoader__.load({
     }
     /** What the animation of a native page says: the card of its button (a page of the core bundle) and its own animation. */
     const nativeContent = (key) => {
-      // The two DSH pages that carry a help card only (their animated introduction is not written): the card itself is a page of
+      // The DSH pages that carry a help card only (their animated introduction is not written): the card itself is a page of
       // `kybernos-plugin/help.json`, published with the catalogue like the others (see construireAide).
-      const CARD = { models: 'models', plugins: 'plugins' }
+      const CARD = { models: 'models', plugins: 'plugins', general: 'general' }
       if (CARD[key] !== undefined) return { help: { id: 'kybernos-plugin', page: CARD[key] } }
       if (key !== 'agent-presets') return null
       return {
