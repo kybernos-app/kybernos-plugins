@@ -78,6 +78,7 @@ const routes = {}
 const sessionsMade = []
 const prompts = []
 const parents = {}
+const stateLooks = []
 const services = {
   fs: {},
   webServer: { register: (r) => { routes[r.path] = r.handler; return () => {} } },
@@ -87,6 +88,10 @@ const services = {
     async create() { const id = 'sess-' + String(sessionsMade.length + 1); sessionsMade.push(id); return { ok: true, value: { sessionId: id } } },
     async prompt(req) { prompts.push({ sessionId: req.sessionId, text: req.content[0].text }); return { ok: true } },
     async selectModel() { return { ok: true } },
+    // What the core plugin's run guard reads (the time box of a team's run): a chat that is idle; every look is noted.
+    async state(req) { stateLooks.push({ sessionId: req.sessionId, at: Date.now() }); return { ok: true, value: { running: false, queue: [], pendingInput: [] } } },
+    async wait() { return { ok: true, value: { reason: 'idle' } } },
+    async cancel() { return { ok: true } },
   },
 }
 const hooks = []
@@ -281,6 +286,37 @@ eq('a step that leaves the computer asks', JSON.stringify([pub.kind, platform.as
 eq('...naming the role that wants it', /^writer: /.test(platform.asked[platform.asked.length - 1].summary), true)
 const steps = await call('/kybernos-cloud/turn/answer', 'POST', JSON.stringify({ sessionId: S5, steps: true, since: 0 }), { origin: 'http://127.0.0.1:3081', authorization: 'Bearer computer-token' })
 eq('the run\'s steps are kept, with the role', steps !== null && steps.ok === true && steps.steps.some((x) => x.tool === 'site_publish' && x.who === 'writer'), true)
+// The box of a run that waited: its rest is watched again when the answer lets it go on (live 2026-12-09: 17 min of waiting, then the run worked on unboxed).
+const qTeam = platform.asked[platform.asked.length - 1]
+// The first turn's watch has given up by now (its grace is five seconds with no turn going): a look after this is the new watch's.
+await until(() => !stateLooks.some((l) => l.sessionId === S5 && Date.now() - l.at < 1000), 9000)
+const looksBefore = Date.now()
+platform.decided.push({ id: qTeam.id, state: 'denied', task_ref: 'task-team', run_key: S5, kind: qTeam.kind })
+eq('the team run goes on after the answer, in the same session', await until(() => prompts.some((p) => p.sessionId === S5 && /refused/i.test(p.text))), true)
+eq('...and its time box is watched again for the rest of it', await until(() => stateLooks.some((l) => l.sessionId === S5 && l.at >= looksBefore)), true)
+// « Without asking »: the run's steps still name each role, so that its answer says what each role used (live 2026-12-09: only Kaby was listed).
+eq('a team\'s automation set to « without asking » is accepted', (await apply({ op: 'put', ref: 'task-team-auto', task: def({ name: 'Team auto', approvals: 'auto', team: { id: 'shop', hash: teamHash } }) })).ok, true)
+const autoTask = onDisk().find((t) => t.published && t.published.ref === 'task-team-auto')
+await tasksApi({ action: 'run-now', id: autoTask.id })
+await sleep(80)
+const S6 = sessionsMade[sessionsMade.length - 1]
+parents['researcher-6'] = S6
+const researcher = { id: 'researcher-6', session: { header: { parentSession: S6 }, ownEvents: () => [{ type: 'subagent/descriptor', data: { label: 'researcher' } }] } }
+const askedAuto = platform.asked.length
+eq('...its role\'s step that leaves the computer asks nothing', JSON.stringify([await gate({ name: 'site_publish', arguments: { name: 'p' }, agent: researcher }), platform.asked.length - askedAuto]), JSON.stringify([PASS, 0]))
+const autoSteps = await call('/kybernos-cloud/turn/answer', 'POST', JSON.stringify({ sessionId: S6, steps: true, since: 0 }), { origin: 'http://127.0.0.1:3081', authorization: 'Bearer computer-token' })
+eq('...and is noted with its role', autoSteps !== null && autoSteps.ok === true && autoSteps.steps.some((x) => x.tool === 'site_publish' && x.who === 'researcher'), true)
+// A busy computer (a 1 GB cloud computer reads « busy », live 2026-12-09): an ordinary run may have one sub-agent going, a team's run has its roles side by side.
+process.env.KYBERNOS_AUTOMATION_LOAD_FORCE = 'busy'
+await call('/kybernos/automation-load', 'GET', undefined, { origin: 'http://127.0.0.1:3081' })
+const sub = (who, agentId) => gate(tool('subagent', { description: who, prompt: 'work' }, agentId))
+eq('busy: a team\'s run starts its two roles side by side', JSON.stringify([await sub('researcher', S6), await sub('writer', S6)]), JSON.stringify([PASS, PASS]))
+const lone = await sub('helper', S1)
+eq('...while an ordinary run is held to one sub-agent going', lone !== PASS && lone.kind === 'deny' && /Sub-agent not started/.test(String(lone.reason)), true)
+process.env.KYBERNOS_AUTOMATION_LOAD_FORCE = 'high'
+await call('/kybernos/automation-load', 'GET', undefined, { origin: 'http://127.0.0.1:3081' })
+eq('very busy: a team\'s run too is held back', (await sub('third', S6)).kind, 'deny')
+delete process.env.KYBERNOS_AUTOMATION_LOAD_FORCE
 rmSync(join(dshHome, 'kybers', 'shop', '.kybernos-pack'))
 await tasksApi({ action: 'run-now', id: teamTask.id })
 await sleep(80)

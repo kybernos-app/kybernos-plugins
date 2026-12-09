@@ -6087,26 +6087,35 @@ const teamRunPasses = async (exec, name) => {
     return doorAsks(name) === false
   } catch (e) { return false }
 }
+/** Notes one call of a team's run (its line of work, with the role that made it): what names each role in the run's answer, asking first or not. */
+const noteTeamStep = (exec, root, name) => {
+  const member = hostCtx !== null && hostCtx !== undefined && exec && exec.agent && exec.agent.id !== root ? memberNameOf(hostCtx, exec.agent) : ''
+  try {
+    let log = turnSteps.get(root)
+    if (log === undefined) { log = createStepLog(); turnSteps.set(root, log) }
+    log.note(exec && exec.agent ? exec.agent.id : undefined, root, name, exec ? exec.arguments : undefined, member)
+  } catch (e) { /* the work is not shown, the run goes on */ }
+  return member
+}
 const automationGate = () => async (exec, next) => {
   if (computerSelf().id === '') return next()
-  const runs = automationRuns()
-  if (runs === null) return next()
-  let run = null
-  try { run = runs.of(exec && exec.agent ? exec.agent : undefined) } catch (e) { run = null }
-  if (run === null || run === undefined) return next()
   const name = String((exec && exec.name) || '')
+  const runs = automationRuns()
+  let run = null
+  try { run = runs === null ? null : runs.of(exec && exec.agent ? exec.agent : undefined) } catch (e) { run = null }
+  if (run === null || run === undefined) {
+    // A team's run that does not ask (« without asking »): its steps are still noted, so that its answer says what each role used.
+    if (teamRuns.size > 0 && hostCtx !== null && hostCtx !== undefined && exec && exec.agent && typeof exec.agent.id === 'string') {
+      const root = teamRunRootOf(hostCtx, exec.agent.id)
+      if (root !== null) noteTeamStep(exec, root, name)
+    }
+    return next()
+  }
   // DSH's own question card has nobody in front of it on a computer.
   if (name === 'ask_user_question') return { kind: 'deny', reason: askDeny('nobody') }
   // A team's run: each call is a line of its work, with the role that made it; and only what leaves the computer asks (the rule of a team's mission).
   const team = teamRuns.has(run.root)
-  const member = team && hostCtx !== null && hostCtx !== undefined && exec && exec.agent && exec.agent.id !== run.root ? memberNameOf(hostCtx, exec.agent) : ''
-  if (team) {
-    try {
-      let log = turnSteps.get(run.root)
-      if (log === undefined) { log = createStepLog(); turnSteps.set(run.root, log) }
-      log.note(exec && exec.agent ? exec.agent.id : undefined, run.root, name, exec ? exec.arguments : undefined, member)
-    } catch (e) { /* the work is not shown, the run goes on */ }
-  }
+  const member = team ? noteTeamStep(exec, run.root, name) : ''
   if (TURN_GATE_SAFE_TOOLS.has(name) || connections.bridgedKind(name) === 'read') return next()
   if (team && await teamRunPasses(exec, name)) return next()
   const subject = turnApprovalSubject(exec)
@@ -6182,12 +6191,13 @@ const approvalPollTick = async () => {
   approvalPollTimer = setTimeout(() => { approvalPollTick().catch(() => null) }, again)
   if (typeof approvalPollTimer.unref === 'function') approvalPollTimer.unref()
 }
-/** One more prompt in the session of a run that waited for its answer; false when the session is not there any more. */
+/** One more prompt in the session of a run that waited for its answer; false when the session is not there any more. Its request id starts like a run's own (`kb-task-`): it is the run going on,
+ *  not a message of the person's (the core plugin's time box and « when I write » rule tell them apart by that prefix). */
 const continueRun = async (sessionId, text) => {
   const sc = hostCtx !== null && hostCtx !== undefined ? hostCtx.get('sessionController') : undefined
   if (sc === undefined || sc === null || typeof sc.prompt !== 'function') return false
   try {
-    const ack = await sc.prompt({ requestId: 'kb-answer-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), sessionId, mode: 'queue', content: [{ type: 'text', text: text.slice(0, 4000) }] }, new AbortController().signal)
+    const ack = await sc.prompt({ requestId: 'kb-task-answer-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), sessionId, mode: 'queue', content: [{ type: 'text', text: text.slice(0, 4000) }] }, new AbortController().signal)
     return !(ack !== null && typeof ack === 'object' && ack.ok === false)
   } catch (e) { return false }
 }

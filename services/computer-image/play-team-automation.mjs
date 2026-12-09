@@ -41,6 +41,7 @@ if (pack.ok !== true) { console.log('the team could not be packed:', pack.error)
 const COMPUTER = randomUUID()
 const JOB = randomUUID()
 const OP = randomUUID()
+const OP2 = randomUUID()
 const PACK_FILE = randomUUID()
 const files = new Map([[PACK_FILE, pack.bytes]])
 // Fires at the second whole minute from now (UTC): the scheduler looks every 30 s.
@@ -54,8 +55,11 @@ const DEF = {
   team: { id: 'shop-desk', hash: pack.hash },
   maxMinutes: 15,
 }
-const P = { ready: [], handed: 0, job: { events: [], acks: [] }, opAcks: [], asks: [], acksOfAsks: [], chats: [], uploads: [], runs: [], fileGets: 0 }
-const self = () => ({ computer_id: COMPUTER, name: 'Home', mode: 'sleep', desired: 'running', state: 'running', paused_reason: null, idle_suspend_seconds: 300, pending_tasks: P.job.acks.length > 0 && P.opAcks.length === 0 ? 1 : 0, decided_approvals: P.asks.filter((a) => a.state !== 'pending').length, server_time: new Date().toISOString() })
+// The same team « without asking », two minutes later: nothing is asked, and its answer still says what each role used.
+const DEF2 = { ...DEF, name: 'Linen auto', prompt: 'AUTO run. Find three suppliers of linen and write a short report for the person.', schedule: { mode: 'once', tz: 'UTC', at: new Date(fireAt.getTime() + 120_000).toISOString().slice(0, 16) }, approvals: 'auto' }
+const OPS = [{ op_id: OP, op: 'put', task_ref: 'linen-watch', body: DEF }, { op_id: OP2, op: 'put', task_ref: 'linen-auto', body: DEF2 }]
+const P = { ready: [], handed: 0, job: { events: [], acks: [] }, opAcks: [], opAcked: new Set(), asks: [], acksOfAsks: [], chats: [], uploads: [], runs: [], fileGets: 0 }
+const self = () => ({ computer_id: COMPUTER, name: 'Home', mode: 'sleep', desired: 'running', state: 'running', paused_reason: null, idle_suspend_seconds: 300, pending_tasks: P.job.acks.length > 0 ? OPS.filter((o) => !P.opAcked.has(o.op_id)).length : 0, decided_approvals: P.asks.filter((a) => a.state !== 'pending').length, server_time: new Date().toISOString() })
 
 // ── the stand-in model ──
 const USAGE = { prompt_tokens: 120, completion_tokens: 30, total_tokens: 150 }
@@ -85,7 +89,7 @@ const model = (body, res) => {
   const toolTurns = msgs.filter((m) => m.role === 'tool').length
   const lead = /You lead the AI Agent Team/u.test(all)
   const role = lead ? null : roleOf(all)
-  const rec = { at: Date.now(), who: lead ? 'lead' : role ?? 'other', toolTurns, tools: tools.length }
+  const rec = { at: Date.now(), end: 0, who: lead ? 'lead' : role ?? 'other', run: /AUTO/u.test(all) ? 'auto' : 'ask', toolTurns, tools: tools.length }
   P.chats.push(rec)
   log('model call', rec.who, 'tool results so far=' + toolTurns, 'tools=' + tools.length)
   if (tools.length === 0) return say(res, 'Stub')
@@ -94,22 +98,29 @@ const model = (body, res) => {
     rec.out = out
     rec.toldTeam = /kybers\/shop-desk\/kyber\.yml/u.test(all) && /researcher/u.test(all) && /writer/u.test(all) && /nobody is reading as it runs/u.test(all)
     if (!called(msgs, 'subagent')) {
+      const tag = rec.run === 'auto' ? ' AUTO' : ''
       return calls(res, [
-        { name: 'subagent', args: { description: 'researcher', prompt: 'ROLE=researcher: run `echo three suppliers` with the bash tool, then say what you found.' } },
-        { name: 'subagent', args: { description: 'writer', prompt: 'ROLE=writer: put the note online, then say done.' } }])
+        { name: 'subagent', args: { description: 'researcher', prompt: 'ROLE=researcher' + tag + ': run `echo three suppliers` with the bash tool, then say what you found.' } },
+        { name: 'subagent', args: { description: 'writer', prompt: 'ROLE=writer' + tag + ': put the note online, then say done.' } }])
     }
     if (!called(msgs, 'bash')) return calls(res, [{ name: 'bash', args: { command: 'sleep 20', description: 'Wait for the team' } }])
     if (!called(msgs, 'write') && out !== undefined) return calls(res, [{ name: 'write', args: { file_path: out + '/report.md', content: '# Linen suppliers\n\n1. Alpha\n2. Beta\n3. Gamma\n' } }])
     return say(res, 'Three suppliers found; the report is report.md. Putting the note online was refused.')
   }
   if (role !== null) {
-    if (toolTurns === 0 && role === 'researcher') return calls(res, [{ name: 'bash', args: { command: 'echo three suppliers', description: 'researcher works' } }])
-    if (toolTurns === 0 && role === 'writer') {
-      const outward = OUTWARD.find((o) => tools.includes(o.name))
-      rec.outward = outward ? outward.name : ''
-      if (outward) return calls(res, [outward])
-    }
-    return say(res, role + ' done.')
+    // Each role's first call is held three seconds, so that two roles working at the same time overlap here.
+    const hold = toolTurns === 0 ? 3000 : 0
+    return setTimeout(() => {
+      rec.end = Date.now()
+      if (toolTurns === 0 && role === 'researcher') return calls(res, [{ name: 'bash', args: { command: 'echo three suppliers', description: 'researcher works' } }])
+      if (toolTurns === 0 && role === 'writer' && rec.run === 'ask') {
+        const outward = OUTWARD.find((o) => tools.includes(o.name))
+        rec.outward = outward ? outward.name : ''
+        if (outward) return calls(res, [outward])
+      }
+      if (toolTurns === 0 && role === 'writer') return calls(res, [{ name: 'bash', args: { command: 'echo note drafted', description: 'writer works' } }])
+      return say(res, role + ' done.')
+    }, hold)
   }
   return say(res, 'Done.')
 }
@@ -131,8 +142,9 @@ const server = createServer((req, res) => {
     if (p === '/v1/computer/schedule') return json(200, self())
     if (p === '/v1/computer/runs') { for (const r of body.runs || []) { P.runs.push({ at: Date.now(), ...r }); log('RUN reported', JSON.stringify(r)) } return json(200, { accepted: (body.runs || []).length, duplicates: 0, skipped: 0 }) }
     // The automation is offered once the install job was answered, until the computer acknowledges it.
-    if (p === '/v1/computer/tasks/pending') return json(200, { ops: P.job.acks.length > 0 && P.opAcks.length === 0 ? [{ op_id: OP, op: 'put', task_ref: 'linen-watch', body: DEF }] : [] })
-    if (req.method === 'POST' && p === '/v1/computer/tasks/' + OP + '/ack') { P.opAcks.push(body); log('op ACK', JSON.stringify(body)); return json(200, { op_id: OP, state: body.status === 'applied' ? 'applied' : 'error' }) }
+    if (p === '/v1/computer/tasks/pending') return json(200, { ops: P.job.acks.length > 0 ? OPS.filter((o) => !P.opAcked.has(o.op_id)) : [] })
+    const oa = /^\/v1\/computer\/tasks\/([^/]+)\/ack$/u.exec(p)
+    if (req.method === 'POST' && oa !== null && OPS.some((o) => o.op_id === oa[1])) { P.opAcked.add(oa[1]); P.opAcks.push({ op: oa[1], ...body }); log('op ACK', oa[1] === OP ? 'linen-watch' : 'linen-auto', JSON.stringify(body)); return json(200, { op_id: oa[1], state: body.status === 'applied' ? 'applied' : 'error' }) }
     // A question of the gate: the person refuses it two seconds later.
     if (req.method === 'POST' && p === '/v1/computer/approvals') {
       const id = randomUUID()
@@ -184,7 +196,9 @@ sh('docker', 'volume', 'rm', '-f', NAME + '-data')
 const run = sh('docker', 'run', '-d', '--platform', 'linux/amd64', '--name', NAME, '-v', NAME + '-data:/data',
   '-e', 'KYBERNOS_API=http://host.docker.internal:' + port, '-e', 'KYBERNOS_COMPUTER_ID=' + COMPUTER, '-e', 'KYBERNOS_COMPUTER_TOKEN=computer-token', '-e', 'KYBERNOS_COMPUTER_MODEL=stub-1',
   '-e', 'KYBERNOS_PUBLIC_HOST=localhost', '-e', 'KYBERNOS_GATE_TICKET_URL=http://127.0.0.1:9/v1/computer/tickets/redeem', '-e', 'KYBERNOS_GATE_TICKET_TOKEN=unused',
-  '-e', 'KYBERNOS_REPORT_EVERY_MS=4000', '-e', 'KYBERNOS_RUNNER_IDLE_MS=1000', '-e', 'KYBERNOS_APPROVAL_POLL_MS=1000', image)
+  '-e', 'KYBERNOS_REPORT_EVERY_MS=4000', '-e', 'KYBERNOS_RUNNER_IDLE_MS=1000', '-e', 'KYBERNOS_APPROVAL_POLL_MS=1000',
+  // A small cloud computer reads « busy »: the roles of a team must still work side by side (live 2026-12-09).
+  '-e', 'KYBERNOS_AUTOMATION_LOAD_FORCE=busy', image)
 log('container', run.status === 0 ? run.stdout.trim().slice(0, 12) : 'NOT STARTED: ' + run.stderr.slice(0, 300))
 if (run.status !== 0) process.exit(2)
 
@@ -211,13 +225,15 @@ check('the install job installs the team and says so', ack1 !== undefined && ack
 check('...with no model turn', P.chats.length === 0)
 check('...the pack was fetched once', P.fileGets === 1)
 
-await until('the automation is acknowledged', () => P.opAcks.length > 0, 120_000)
-check('the automation that names the team is applied (the computer holds it)', P.opAcks[0] !== undefined && P.opAcks[0].status === 'applied')
+await until('the automations are acknowledged', () => P.opAcks.length >= 2, 120_000)
+check('the two automations that name the team are applied (the computer holds it)', P.opAcks.length === 2 && P.opAcks.every((a) => a.status === 'applied'))
 
 await until('the run is reported', () => P.runs.some((x) => x.task_id === 'linen-watch'), 420_000)
 const lead = P.chats.find((c) => c.who === 'lead')
 check('the lead was told the team, its roles, and the folder where files for the person go', lead !== undefined && lead.toldTeam === true && typeof lead.out === 'string')
-check('both roles ran', P.chats.some((c) => c.who === 'researcher') && P.chats.some((c) => c.who === 'writer'))
+check('both roles ran', P.chats.some((c) => c.who === 'researcher' && c.run === 'ask') && P.chats.some((c) => c.who === 'writer' && c.run === 'ask'))
+const overlap = (run) => { const r = P.chats.find((c) => c.who === 'researcher' && c.run === run && c.toolTurns === 0); const w = P.chats.find((c) => c.who === 'writer' && c.run === run && c.toolTurns === 0); return r !== undefined && w !== undefined && r.end > 0 && w.end > 0 && Math.max(r.at, w.at) < Math.min(r.end, w.end) }
+check('...at the same time, on a computer that reads « busy »', overlap('ask'))
 const w = P.chats.find((c) => c.who === 'writer' && c.outward !== undefined)
 log('outward action the writer was offered:', w === undefined ? '(none)' : w.outward || '(neither site_publish nor connections_execute)')
 check('the writer\'s step that leaves the computer asked the person, and the question names the role', P.asks.some((a) => /^writer: /u.test(String(a.summary)) && a.task_ref === 'linen-watch'))
@@ -231,4 +247,13 @@ check('its answer went to the platform under the run\'s key, with what each role
 check('...and the file it wrote for the person', mine.some((u) => u.name === 'report.md' && /Alpha/u.test(u.text)))
 check('...each with its right digest, and before the run was reported', mine.length >= 2 && mine.every((u) => u.ok === true && u.at <= r.at))
 console.log('answer.md:\n' + (answer === undefined ? '(none)' : answer.text))
+// ── the run « without asking » ──
+await until('the run without asking is reported', () => P.runs.some((x) => x.task_id === 'linen-auto'), 300_000)
+const r2 = P.runs.find((x) => x.task_id === 'linen-auto')
+check('the run without asking is reported completed', r2 !== undefined && r2.outcome === 'completed')
+check('...it asked nothing', !P.asks.some((a) => a.task_ref === 'linen-auto'))
+check('...its two roles worked at the same time', overlap('auto'))
+const answer2 = P.uploads.find((u) => r2 !== undefined && u.run_key === r2.run_id && u.name === 'answer.md')
+check('...and its answer says what each role used', answer2 !== undefined && /Who did the work:/u.test(answer2.text) && /- researcher \(/u.test(answer2.text) && /- writer \(/u.test(answer2.text))
+console.log('answer.md (without asking):\n' + (answer2 === undefined ? '(none)' : answer2.text))
 finish(results.every((x) => x[1]) ? 0 : 1)
