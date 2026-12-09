@@ -61,6 +61,11 @@ What was built (plugins branch `claude/cloud-team-automations`, server branch of
   moved to `team-automations.css` (client.js was over the 4 MB cap).
 - **Played on the real image**: `services/computer-image/play-team-automation.mjs <image>`.
 
+Live on Fly dev (2026-12-09, a temporary P1 computer, two runs): passed, and showed three defects, fixed the same day: the time box now counts the
+time a run works (paused while it waits for an answer, the rest watched again when it goes on, one minute at least); a run « without asking » names
+each role in its answer (its steps are noted too); a team's run has its roles side by side on a computer that reads « busy » (every 1 GB cloud
+computer), only « very busy » holds it to one sub-agent.
+
 Not done: the run history of the page does not draw the role lines itself (they are at the end of `answer.md` in Creations); a computer whose disk was
 renewed loses the team, and its runs fail until the automation is published again.
 
