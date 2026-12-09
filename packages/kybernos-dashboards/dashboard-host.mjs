@@ -112,12 +112,22 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     return out
   }
   async function readIndex () {
+    let raw = null
     try {
-      const j = JSON.parse(await fs.readFile(indexFile, 'utf8'))
+      raw = await fs.readFile(indexFile, 'utf8')
+    } catch { return { version: 1, default: null, flags: {} } }
+    try {
+      const j = JSON.parse(raw)
+      if (!isObj(j)) throw new Error('invalid-shape')
       const flags = {}
       if (isObj(j.flags)) for (const id of Object.keys(j.flags)) if (ID_RE.test(id) && isObj(j.flags[id])) flags[id] = flagsOf(j.flags[id])
       return { version: 1, default: typeof j.default === 'string' && ID_RE.test(j.default) ? j.default : null, flags }
-    } catch { return { version: 1, default: null, flags: {} } }
+    } catch {
+      // Preserve a damaged index as a .corrupt backup before returning a safe empty state (lane-data-06).
+      const backup = `${indexFile}.corrupt-${Date.now()}`
+      try { await fs.writeFile(backup, raw, 'utf8') } catch { /* best effort */ }
+      return { version: 1, default: null, flags: {} }
+    }
   }
   async function writeIndex (idx) { await writeAtomic(indexFile, JSON.stringify(idx, null, 2)) }
 

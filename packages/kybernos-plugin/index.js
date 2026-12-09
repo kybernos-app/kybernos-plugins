@@ -4156,13 +4156,20 @@ function boot(ctx) {
         const gateState = await kbGateRead()
         let gateRecord = null
         if (gateState.ok === true) gateRecord = gateState.records.find((r) => r !== null && typeof r === 'object' && r.automationId === id) || null
+        const expectedUpdatedAt = str(body.expectedUpdatedAt)
         let updated = null
         let refusal = null
         let frequentUpdate = null
+        let conflict = null
         await kbTasksMutate(async (tasks) => {
           for (let i = 0; i < tasks.length; i += 1) {
             const t = tasks[i]
             if (t !== null && typeof t === 'object' && t.id === id) {
+              // Optimistic concurrency check (l6-robust-06): refuse overwriting a task modified in another tab/window.
+              if (expectedUpdatedAt !== null && typeof t.updatedAt === 'string' && t.updatedAt !== expectedUpdatedAt) {
+                conflict = t
+                break
+              }
               frequentUpdate = kbFrequentRefusal(clean.task, body.task, t)
               if (frequentUpdate !== null) break
               const merged = Object.assign({}, t, clean.task, { id, createdAt: t.createdAt, updatedAt: new Date().toISOString(), history: Array.isArray(t.history) === true ? t.history : [] })
@@ -4182,6 +4189,7 @@ function boot(ctx) {
             }
           }
         })
+        if (conflict !== null) return { ok: false, error: 'conflict', message: 'This automation was changed in another window. Reload before saving.', task: conflict }
         if (frequentUpdate !== null) return frequentUpdate
         if (refusal !== null) return { ok: false, error: refusal }
         // An edit voids the certification: the record goes back to `draft`, its checks and its proof cleared, its

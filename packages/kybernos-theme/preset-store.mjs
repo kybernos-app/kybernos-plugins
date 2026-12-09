@@ -366,6 +366,14 @@ export function handlePresetStore(store, req) {
       return { status: out.ok === true ? 200 : 400, body: out }
     }
     if (!plain(req.body.library)) return { status: 400, body: fail('invalid body') }
+    // Whole-document write must not overwrite a newer library saved by another window (lane-misc-02), once the shape is a library.
+    if (Array.isArray(req.body.library.presets)) {
+      const current = store.read()
+      const incomingAt = Number(req.body.library.updatedAt)
+      if (current.ok === true && current.library && Number.isFinite(current.library.updatedAt) && current.library.updatedAt > 0 && (!Number.isFinite(incomingAt) || incomingAt <= current.library.updatedAt)) {
+        return { status: 409, body: { ok: false, error: 'conflict', library: current.library } }
+      }
+    }
     const out = store.write(req.body.library)
     return { status: out.ok === true ? 200 : 400, body: out }
   }

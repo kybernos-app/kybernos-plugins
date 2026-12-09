@@ -143,6 +143,20 @@ try {
   assert.equal(await store.deleteClone('nope'), null)
   ok('a clone can be forgotten; forgetting an unknown one is harmless')
   assert.equal(existsSync(join(home, 'kybernos/kybernos-call/clones.json')), true)
+
+  // lane-realtime-02 & lane-realtime-03: concurrent settings and face writes must never lose an update
+  const [wa, wb] = await Promise.all([store.writeSettings({ silenceMinutes: 3 }), store.writeSettings({ maxMinutes: 30 })])
+  assert.equal(wa.ok && wb.ok, true)
+  const both = await store.readSettings()
+  assert.equal(both.silenceMinutes, 3, 'concurrent writeSettings A kept (lane-realtime-02)')
+  assert.equal(both.maxMinutes, 30, 'concurrent writeSettings B kept (lane-realtime-02)')
+  await Promise.all([
+    store.setFace('role:team:alpha', { avatarId: '0000000a-0000-4000-8000-000000000001', name: 'Alpha' }),
+    store.setFace('role:team:beta', { avatarId: '0000000b-0000-4000-8000-000000000002', name: 'Beta' }),
+  ])
+  const faces = await store.readFaces()
+  assert.equal(Object.keys(faces).length, 2, 'concurrent setFace keeps both entries (lane-realtime-03)')
+  ok('concurrent settings and face writes serialize without lost updates (lane-realtime-02, lane-realtime-03)')
 } finally {
   rmSync(home, { recursive: true, force: true })
 }

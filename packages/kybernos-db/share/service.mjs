@@ -101,7 +101,10 @@ export function makeSharing ({ api, dashboardsDir, sharesDir, snapshots = null, 
     const page = exportFile(w.sealed ? JSON.parse(w.text) : r.doc)
     mkdirSync(sharesDir, { recursive: true, mode: 0o700 })
     const path = join(sharesDir, d.id + '-' + day(now()) + '.html')
-    writeFileSync(path, page, { mode: 0o600 })
+    // Atomic write via tmp + rename so a crash never leaves a half-written HTML page (lane-data-07).
+    const tmp = path + '.' + process.pid + '.' + Date.now() + '.tmp'
+    writeFileSync(tmp, page, { mode: 0o600 })
+    renameSync(tmp, path)
     return { ok: true, dashboard: d.id, path, bytes: Buffer.byteLength(page), protected: w.sealed, ...(w.password !== null ? { password: w.password } : {}), ...report(r) }
   }
 
