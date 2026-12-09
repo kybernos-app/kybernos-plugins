@@ -10,7 +10,7 @@
 //
 // Dashboards are global (not tied to a project), so they live in the plugin's own store. Which one opens first, and what is
 // hidden or archived, is in `index.json` next to them. The agent never writes a path: it names a dashboard by its id.
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { join } from 'node:path'
 import { KIND, LIMITS, VERSION, describeCatalogue, inspectDashboard, shapeOf, slug, sourcesOf, validateDashboard } from './model.mjs'
 import { PRESETS } from './presets.mjs'
@@ -97,7 +97,8 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
   async function exists (p) { try { await fs.stat(p); return true } catch { return false } }
   async function writeAtomic (path, text) {
     await fs.mkdir(join(path, '..'), { recursive: true })
-    const tmp = `${path}.${process.pid}.${now()}.tmp`
+    // A random name, not the clock: two writes in the same millisecond shared one temporary file and the second rename threw ENOENT (bug hunt 2026-12-09, data-04).
+    const tmp = `${path}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`
     try { await fs.writeFile(tmp, text, 'utf8'); await fs.rename(tmp, path) } catch (e) { try { await fs.rm(tmp, { force: true }) } catch { /* nothing to clean */ } throw e }
   }
 
@@ -182,8 +183,21 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     } catch (e) { log(`history not kept: ${e && e.message}`) }
   }
 
+  // Writes of one dashboard run one after the other (bug hunt 2026-12-09, data-04): save is a read-modify-write, and two overlapping saves (the page and the agent's
+  // tool) both read revision N, both answered N+1 and one edit was lost. Chained, the second one reads the first one's revision (and its expectRev conflict path applies).
+  const chains = new Map()
+  function save (args) {
+    const key = args !== null && typeof args === 'object' && typeof args.id === 'string' ? args.id : ''
+    const prior = chains.get(key) || Promise.resolve()
+    const run = prior.then(() => saveNow(args))
+    const tail = run.catch(() => null)
+    chains.set(key, tail)
+    tail.then(() => { if (chains.get(key) === tail) chains.delete(key) })
+    return run
+  }
+
   /** Write a dashboard under an id. `by` is 'agent' | 'user' | 'preset'. A refused write changes nothing. */
-  async function save ({ id, raw, by, what, expectRev }) {
+  async function saveNow ({ id, raw, by, what, expectRev }) {
     if (typeof id !== 'string' || !ID_RE.test(id)) return { ok: false, message: 'Invalid dashboard id.' }
     const v = validateDashboard(raw)
     if (!v.ok) return { ok: false, message: 'The dashboard must be an object.', errors: v.errors }
