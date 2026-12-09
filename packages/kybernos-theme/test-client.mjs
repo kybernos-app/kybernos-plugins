@@ -1093,6 +1093,16 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
       if (had) Object.defineProperty(globalThis, 'navigator', had); else delete globalThis.navigator
     }
   })())
+  // Owner, 2026-12-09: « je ne peux toujours pas déplacer l'app » by the chat's top bar, while the bars hide on hover.
+  check('desktop app (Mac), bars on hover: the chat\'s top bar drags the window, its buttons and the pin tab stay clickable; the web is untouched', (() => {
+    const x = css({ autoHideBars: true })
+    const top = 'html[data-kb-electron="darwin"] [class*="_centerCol"] header[class*="_header"]:has(>[class*="_headerLeading"])'
+    const i = x.indexOf(top + '{-webkit-app-region:drag;app-region:drag}')
+    return i > x.indexOf('app-region:no-drag;-webkit-app-region:no-drag}') && x.lastIndexOf('@media (hover:hover) and (pointer:fine) and (min-width:601px){', i) > 0
+      && x.includes(top + ' :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}')
+      && x.includes('html[data-kb-electron="darwin"] [class*="_centerCol"]:has(header[class*="_header"]>[class*="_headerLeading"])::before{-webkit-app-region:no-drag;app-region:no-drag}')
+      && !css({ autoHideBars: false }).includes('app-region') && x.split('{').length === x.split('}').length
+  })())
   check('bars on hover: the peek state brings the top bar down like a hover, inside the same media query', (() => {
     const x = css({ autoHideBars: true })
     return /html\[data-kbth-peek\] \[class\*="_centerCol"\] header\[class\*="_header"\]:has\(>\[class\*="_headerLeading"\]\)\{transform:none;transition-delay:0s;/.test(x) && x.indexOf('html[data-kbth-peek]') < x.lastIndexOf('}') && x.split('{').length === x.split('}').length && x.startsWith('@media (hover:hover) and (pointer:fine) and (min-width:601px){')
