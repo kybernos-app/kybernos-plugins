@@ -11105,6 +11105,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const setInfo = infoPair[1]
       const tickPair = React.useState(0)
       const setTick = tickPair[1]
+      // Recette SH-06: what the server saw in the file before making its public link. `alerte` stops the link (a key, a token) until the person
+      // says « Share anyway »; `vus` is what the public page shows once it is made (an e-mail address, or what was acknowledged).
+      const alertePair = React.useState(null)
+      const alerte = alertePair[0]
+      const setAlerte = alertePair[1]
+      const vusPair = React.useState([])
+      const vus = vusPair[0]
+      const setVus = vusPair[1]
       const cardRef = React.useRef(null)
 
       const etat = cloud !== null && cloud.state !== null && typeof cloud.state === 'object' ? cloud.state : {}
@@ -11220,7 +11228,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       // Publication RÉELLE d'un livrable : lecture locale → push (idempotent par
       // sha256) → audience 'link'. Rend le lien, ou null (le motif est affiché).
-      const publier = async () => {
+      const publier = async (sachant) => {
         if (typeof item.path !== 'string') { dire('err', T('kbsd.err.nopath')); return null }
         // 1) The cloud, when it has the route AND the account: the link is then served by the web app. The server's /v1/shares is
         //    paused (ADR 0007 § 7), so an answer `not_on_this_server` is not a failure: the host below serves the file instead.
@@ -11230,9 +11238,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             const pousse = await kbSpPost('/kybernos-cloud/artifacts/push', { title: item.titre, filename: item.titre, kind: kindDe(item.titre), content_b64: b64Utf8(lu.text) }).then(kbSpJson)
             const cle = (pousse !== null && pousse.ok === true && pousse.artifact !== null && pousse.artifact !== undefined) ? pousse.artifact.id : null
             if (cle !== null) {
-              const pose = await kbSpPost('/kybernos-cloud/shares/set', { resource_type: 'artifact', resource_id: cle, audience: 'link' }).then(kbSpJson)
+              const pose = await kbSpPost('/kybernos-cloud/shares/set', Object.assign({ resource_type: 'artifact', resource_id: cle, audience: 'link' }, sachant === true ? { acknowledge_secrets: true } : {})).then(kbSpJson)
+              // A key or a token in the file: the server made no link, and neither does this computer (its own link would publish the same file
+              // silently). The warning says what was found; « Share anyway » asks again with acknowledge_secrets.
+              if (pose !== null && pose.ok !== true && pose.error === 'share_has_secrets') {
+                setAlerte({ kinds: Array.isArray(pose.kinds) ? pose.kinds : [] })
+                return null
+              }
               const slug = (pose !== null && pose.ok === true && pose.share !== null && pose.share !== undefined) ? pose.share.slug : null
               if (slug !== null && slug !== undefined) {
+                setAlerte(null)
+                setVus(Array.isArray(pose.warnings) ? pose.warnings : [])
                 setSrv({ state: 'ok', share: { slug: slug, audience: 'link' }, artId: cle, error: null })
                 return kbServer.web.replace(/\/+$/, '') + '/s/' + slug
               }
@@ -11253,6 +11269,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const r = await kbSpPost('/kybernos-cloud/shares/revoke', { resource_type: 'artifact', resource_id: srv.artId }).then(kbSpJson)
         if (r === null || r.ok !== true) { dire('err', T('kbsd.err.revoke', { m: (r !== null && r.error) ? r.error : '?' })); return false }
         setSrv({ state: 'ok', share: null, artId: srv.artId, error: null })
+        setVus([])
         return true
       }
 
@@ -11271,15 +11288,16 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const lienPublic = publicReel === true ? kbServer.web.replace(/\/+$/, '') + '/s/' + srv.share.slug : null
       const lienAffiche = lienPublic !== null ? lienPublic : lienLocal
 
-      const poserNiveau = async (cible) => {
+      const poserNiveau = async (cible, sachant) => {
         const ECHEC = { ok: false, lien: null }
         if (busy === true || cible === niveau) return ECHEC
         setBusy(true)
         setNote(null)
+        if (cible !== 'public') setAlerte(null)
         try {
           if (cible === 'public') {
             if (peutPublic !== true) return ECHEC
-            const lien = await publier()
+            const lien = await publier(sachant)
             if (lien === null) return ECHEC
             dire('ok', lien.indexOf('/kybernos/s/') > 0 ? T('kbsd.ok.local') : T('kbsd.ok.public'))
             return { ok: true, lien: lien }
@@ -11302,6 +11320,23 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         try { await navigator.clipboard.writeText(cible); dire('ok', T('kbsd.copied') + ' — ' + cible) } catch (e) { dire('ok', cible) }
       }
       const webUrl = connecte === true && typeof etat.web_url === 'string' ? etat.web_url : null
+      // « Share anyway »: the same public link, asked again with the person's knowing yes, then copied like the footer button does.
+      const partagerSachant = async () => {
+        if (busy === true) return
+        setAlerte(null)
+        const res = await poserNiveau('public', true)
+        if (res.ok === true && res.lien !== null) await copierTexte(res.lien)
+      }
+      // The kinds the server names, in words; one it names that has no word here reads as « a key or a token ».
+      const MOTS_SECRETS = ['email_address', 'openai_key', 'anthropic_key', 'github_pat', 'private_key_block']
+      const motsDe = (kinds) => {
+        const mots = []
+        for (const k of kinds) {
+          const mot = T('kbsd.secret.kind.' + (MOTS_SECRETS.indexOf(k) >= 0 ? k : 'other'))
+          if (mots.indexOf(mot) < 0) mots.push(mot)
+        }
+        return mots.join(', ')
+      }
       const actionPied = async () => {
         if (busy === true) return
         if (niveau === 'me') {
@@ -11372,7 +11407,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           (chargement === true ? h('div', { className: 'kbsp-hint', 'data-kb': 'share-loading' }, T('kbsd.loading')) : null),
           (livrable === true && connecte === true && srv.state === 'err' ? h('div', { className: 'kbsp-msg kbsp-msg-err', 'data-kb': 'share-readerr' }, T('kbsd.err.readstate', { m: srv.error })) : null),
           (niveau === 'team' ? h('div', { className: 'kbsp-hint' }, T('kbsd.local.note')) : null),
+          (alerte !== null ? h('div', { className: 'kbsp-box', role: 'alert', 'data-kb': 'share-secrets' },
+            h('div', { className: 'kbsp-boxh' }, T('kbsd.secrets.title')),
+            h('div', { className: 'kbsp-boxtxt' }, T('kbsd.secrets.body', { list: motsDe(alerte.kinds) })),
+            h('button', { type: 'button', className: 'kb6-btn kbsp-wide', 'data-kb': 'share-secrets-cancel', disabled: busy === true, onClick: () => setAlerte(null) }, T('kbsd.secrets.cancel')),
+            h('button', { type: 'button', className: 'kb6-btn kbsp-wide', 'data-kb': 'share-secrets-anyway', disabled: busy === true, onClick: partagerSachant }, T('kbsd.secrets.anyway'))) : null),
           (lienAffiche !== null ? h('div', { className: 'kbsp-link', 'data-kb': 'share-link', title: lienAffiche }, lienAffiche) : null),
+          (publicReel === true && vus.length > 0 ? h('div', { className: 'kbsp-hint', 'data-kb': 'share-warned' }, T('kbsd.secrets.warned', { list: motsDe(vus) })) : null),
           blocNote)
         const meilleurDispo = peutPublic === true || peutEquipe === true
         const libelle = niveau === 'me' ? T('kbsd.sharenow') : kbt('kbui.copylink')

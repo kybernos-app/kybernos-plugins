@@ -2548,13 +2548,22 @@ const shareSet = async (req, body) => {
   if (payload.resource_type === undefined || payload.resource_id === undefined) {
     return { ok: false, error: 'resource_type et resource_id requis' }
   }
+  // « Share anyway » after the server's secret warning (recette SH-06): only the boolean true, sent by the sheet's own button, acknowledges it.
+  if (body.acknowledge_secrets === true) payload.acknowledge_secrets = true
   const res = await apiCall('/v1/shares', { method: 'POST', token: state.token, body: payload })
   if (routeAbsent(res)) return { ok: false, status: 404, error: 'not_on_this_server' }
+  // The kinds the server saw (`openai_key`, `github_pat`, `email_address`…), never the values: short names only, for the sheet to word them.
+  const kindsOf = (list) => (Array.isArray(list) ? list.filter((k) => typeof k === 'string' && /^[a-z0-9_]{1,40}$/.test(k)).slice(0, 20) : [])
   if (res.status !== 200 && res.status !== 201) {
-    return { ok: false, status: res.status, error: shareError(res, 'ecriture refusee') }
+    const refused = { ok: false, status: res.status, error: shareError(res, 'ecriture refusee') }
+    if (refused.error === 'share_has_secrets') refused.kinds = kindsOf(res.body && res.body.kinds)
+    return refused
   }
   const out = res.body !== null && typeof res.body === 'object' ? res.body : {}
-  return { ok: true, share: out.share === undefined ? null : out.share, status: res.status }
+  const made = { ok: true, share: out.share === undefined ? null : out.share, status: res.status }
+  const warnings = kindsOf(out.warnings)
+  if (warnings.length > 0) made.warnings = warnings
+  return made
 }
 
 const shareRevoke = async (req, body) => {
