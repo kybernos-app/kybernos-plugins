@@ -7,7 +7,7 @@
 // « allow once » passes that very action once; « the rest of the run » passes the rest; a refusal is not asked again; the limit of questions holds; a platform that fails is a refusal;
 // the reporter does not report a waiting run as ended. Nothing outside the temporary folder is read or written.
 // Usage: node scripts/test-computer-approvals.mjs   (exit 0 = everything passes)
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, statSync } from 'node:fs'
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -256,6 +256,36 @@ await sleep(80)
 const last = onDisk().find((t) => t.id === stored.id).history.slice(-1)[0]
 eq('with no gate to ask, the run is not started, and the failure is recorded', JSON.stringify([last.status, typeof last.error === 'string' && /gate/.test(last.error)]), JSON.stringify(['error', true]))
 globalThis[Symbol.for('kybernos.computerGate')] = seam
+
+// ── 11. an AI Agent Team's automation (2026-12-09) ─────────────────────────────────────────────────────────────────────────────
+const teamHash = 'e'.repeat(64)
+mkdirSync(join(dshHome, 'kybers', 'shop'), { recursive: true })
+writeFileSync(join(dshHome, 'kybers', 'shop', 'kyber.yml'), 'name: Shop team\nroles:\n  - id: researcher\n    kind: subagent\n    provider: kybernos\n    model: kybernos/fast\n  - id: writer\n    kind: subagent\n')
+eq('a team this computer does not hold is refused by the door', (await apply({ op: 'put', ref: 'task-team', task: def({ name: 'Team watch', team: { id: 'shop', hash: teamHash } }) })).code, 'team_missing')
+writeFileSync(join(dshHome, 'kybers', 'shop', '.kybernos-pack'), teamHash + '\n')
+eq('once its pack is here, the team\'s automation is accepted', (await apply({ op: 'put', ref: 'task-team', task: def({ name: 'Team watch', team: { id: 'shop', hash: teamHash } }) })).ok, true)
+const teamTask = onDisk().find((t) => t.published && t.published.ref === 'task-team')
+await tasksApi({ action: 'run-now', id: teamTask.id })
+await sleep(80)
+const S5 = sessionsMade[sessionsMade.length - 1]
+const teamPrompt = (prompts.find((p) => p.sessionId === S5) || {}).text || ''
+eq('the lead is told the team and its roles, before the automation\'s words', /You lead the AI Agent Team « Shop team »/.test(teamPrompt) && /researcher/.test(teamPrompt) && teamPrompt.indexOf('Watch the prices') > teamPrompt.indexOf('Shop team'), true)
+eq('...and where to write the files for the person', teamPrompt.indexOf(join(dshHome, 'automation-runs', S5, 'out')) > 0, true)
+eq('...that folder is made', statSync(join(dshHome, 'automation-runs', S5, 'out')).isDirectory(), true)
+eq('a step that stays on the computer passes in a team\'s run (the mission\'s rule)', await gate(tool('write', { file_path: '/tmp/report.md' }, S5)), PASS)
+parents['writer-1'] = S5
+const writer = { id: 'writer-1', session: { header: { parentSession: S5 }, ownEvents: () => [{ type: 'subagent/descriptor', data: { label: 'writer' } }] } }
+const askedBefore = platform.asked.length
+const pub = await gate({ name: 'site_publish', arguments: { name: 'prices' }, agent: writer })
+eq('a step that leaves the computer asks', JSON.stringify([pub.kind, platform.asked.length - askedBefore]), JSON.stringify(['deny', 1]))
+eq('...naming the role that wants it', /^writer: /.test(platform.asked[platform.asked.length - 1].summary), true)
+const steps = await call('/kybernos-cloud/turn/answer', 'POST', JSON.stringify({ sessionId: S5, steps: true, since: 0 }), { origin: 'http://127.0.0.1:3081', authorization: 'Bearer computer-token' })
+eq('the run\'s steps are kept, with the role', steps !== null && steps.ok === true && steps.steps.some((x) => x.tool === 'site_publish' && x.who === 'writer'), true)
+rmSync(join(dshHome, 'kybers', 'shop', '.kybernos-pack'))
+await tasksApi({ action: 'run-now', id: teamTask.id })
+await sleep(80)
+const lastTeam = onDisk().find((t) => t.id === teamTask.id).history.slice(-1)[0]
+eq('a team that is gone: the run does not start, and says why', JSON.stringify([lastTeam.status, /team_missing/.test(String(lastTeam.error))]), JSON.stringify(['error', true]))
 
 server.close()
 console.log(fails === 0 ? '\nALL PASS' : '\n' + fails + ' FAILURES')

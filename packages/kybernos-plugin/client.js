@@ -5229,6 +5229,9 @@ const kbwDefaultPick = (computers, needAsk) => {
 const kbwDefinition = (t, wasOn) => {
   const d = { name: t.name, prompt: t.prompt, schedule: t.schedule, active: wasOn === true, approvals: t.approvals }
   if (Array.isArray(t.needs) && t.needs.length > 0) d.needs = t.needs
+  // An AI Agent Team's automation (2026-12-09): the host puts the team on the computer and sends its digest; a run is boxed (15 minutes unless the automation says).
+  if (typeof t.agentTeam === 'string' && t.agentTeam !== '') d.team = t.agentTeam
+  if (Number.isInteger(t.maxMinutes) && t.maxMinutes > 0) d.maxMinutes = t.maxMinutes
   return d
 }
 /** The computers an automation is linked to, as one sorted, comma-separated string (a stable key for an effect); '' when none. */
@@ -5294,6 +5297,13 @@ const KbWhereTab = (props) => {
   const errPair = React.useState(null)
   const statePair = React.useState(null)
   const linkedId = linked === null ? '' : linked.computerId
+  // The person's AI Agent Teams on this Mac, for the « Team » row (read once).
+  const teamsPair = React.useState(null)
+  React.useEffect(() => {
+    let alive = true
+    fetch('/kybernos-cloud/teams', { cache: 'no-store', credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (alive === true) teamsPair[1](j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.teams) ? j.teams : []) }).catch(() => { if (alive === true) teamsPair[1]([]) })
+    return () => { alive = false }
+  }, [])
   React.useEffect(() => {
     if (linkedId === '') { statePair[1](null); return undefined }
     let alive = true
@@ -5363,6 +5373,17 @@ const KbWhereTab = (props) => {
   const seg = h('div', { className: 'kbwr-seg', role: 'group', 'aria-label': kbt('kbwr.where') },
     h('button', { type: 'button', 'data-kb': 'where-here', 'aria-pressed': choice === 'here' ? 'true' : 'false', disabled: linked !== null, onClick: () => choicePair[1]('here') }, Icon('monitor', 14), kbt('kbld.here')),
     h('button', { type: 'button', 'data-kb': 'where-cloud', 'aria-pressed': choice === 'cloud' ? 'true' : 'false', onClick: () => choicePair[1]('cloud') }, Icon('cloud', 14), kbt('kbwr.cloud')))
+  const teams = Array.isArray(teamsPair[0]) ? teamsPair[0] : []
+  const teamRow = choice === 'cloud' && (teams.length > 0 || (typeof t.agentTeam === 'string' && t.agentTeam !== '')) && typeof props.setTeam === 'function'
+    ? h('div', { className: 'kbwr-card kbwr-team', 'data-kb': 'where-team' },
+      h('label', { className: 'kbwr-pick', htmlFor: 'kbwr-team-' + t.id }, kbt('kbwr.team')),
+      h('select', { id: 'kbwr-team-' + t.id, className: 'field sm', 'data-kb': 'where-team-select', value: typeof t.agentTeam === 'string' ? t.agentTeam : '', disabled: busy !== null,
+        onChange: async (e) => { busyPair[1]('team'); errPair[1](null); const ok = await props.setTeam(e.target.value === '' ? null : e.target.value); if (ok !== true) fail('refused'); finish() } },
+        h('option', { value: '' }, kbt('kbwr.team.none')),
+        teams.map((x) => h('option', { key: x.id, value: x.id }, x.name)),
+        typeof t.agentTeam === 'string' && t.agentTeam !== '' && !teams.some((x) => x.id === t.agentTeam) ? h('option', { value: t.agentTeam }, t.agentTeam) : null),
+      h('div', { className: 'kbwr-d' }, kbt('kbwr.team.d')))
+    : null
   const err = errPair[0] === null ? null : h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-error' }, dot('err'), h('div', null, h('b', null, kbt('kbwr.err.title')), h('div', { className: 'kbwr-d' }, errPair[0] === 'oldcopy' ? kbt('kbwr.err.oldcopy') : kbwErrText(errPair[0]))))
   let body = null
   if (choice === 'here') body = h('p', { className: 'kbwr-note', 'data-kb': 'where-local' }, kbt('kbwr.local.note'))
@@ -5417,7 +5438,7 @@ const KbWhereTab = (props) => {
         moving === true ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-cancel', onClick: () => movingPair[1](false) }, kbt('kbwr.cancel')) : null,
         h('span', { className: 'kbwr-d' }, moving === true && linked !== null ? kbt('kbwr.move.note').replace('{name}', linked.name) : kbt('kbwr.publish.note'))))
   }
-  return h('div', { className: 'kbwr', 'data-kb': 'where-tab' }, props.bare === true ? null : h('div', { className: 'kbwr-h' }, kbt('kbwr.where')), seg, body, err)
+  return h('div', { className: 'kbwr', 'data-kb': 'where-tab' }, props.bare === true ? null : h('div', { className: 'kbwr-h' }, kbt('kbwr.where')), seg, teamRow, body, err)
 }
 const kbwDot = (cls) => h('i', { className: 'kbwr-dot ' + cls })
 const kbwDecide = (computerId, id, decision) => fetch('/kybernos-cloud/computers/approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ computerId, id, decision }) })
@@ -25996,6 +26017,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             onCreateHook: () => { setTab('flow'); genHook() }, onShowHook: () => { setTab('flow'); setNodeSel('hook') },
             whereBody: h(KbWhereTab, { key: t.id, bare: true, task: t, computers: computersPair[0].list, connected: computersPair[0].connected === true, tasks: tasks,
               link: async (cloud) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'cloud-link', id: t.id, cloud }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
+              setTeam: async (team) => { let r = null; try { r = await host.call('kybers/tasks', { action: 'team-set', id: t.id, team }) } catch (e) { r = null } return r !== null && r !== undefined && r.ok === true },
               onChanged: refresh }) })
           : tab === 'sessions'
           ? (() => {
@@ -42492,114 +42514,16 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
 @media (max-width:560px){.kbac-row{align-items:flex-start;flex-wrap:wrap}}
 `), 'kybers: account section styles')
 
-    // ── Team automations: styles (prefix kbta-). The page's own tokens and classes (kba-*, kbwr-*, kb-task-chip, --dsw-alias-*); nothing here names a colour. ──
-    ctx.effect(() => styles.insert(`
-.kbta{display:flex;flex-direction:column;gap:14px;min-width:0}
-.kbta-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 16px;flex-wrap:wrap}
-.kbta-headtxt{min-width:0;max-width:640px}
-.kbta-team{font-size:14px;font-weight:700;color:var(--dsw-alias-label-primary)}
-.kbta-sub{font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-secondary);margin-top:2px}
-.kbta-hint{font-size:12px;color:var(--dsw-alias-label-secondary);margin-top:2px}
-.kbta-table .kba-tabver{color:var(--dsw-alias-label-secondary)}
-.kbta-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.kbta-search{box-sizing:border-box;width:320px;max-width:100%;height:34px;border-radius:12px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);padding:0 12px;font:inherit;font-size:12.5px}
-.kbta-search:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
-.kbta-n{opacity:.7;font-variant-numeric:tabular-nums}
-.kba-sub button .kbta-ini{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border-radius:6px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1);font-size:10px;font-weight:700;flex:none}
-.kbta-lockico{display:inline-flex;color:var(--dsw-alias-label-tertiary)}
-/* not delivered yet: the card reads as inactive, the chip says what it is (person, 2026-10-30) */
-.kbta-lock[data-lock="soon"]{opacity:.72}
-.kbta-lock[data-lock="soon"] .kb8-soon{align-self:flex-start;margin-left:0}
-.kbta-chip{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:11px;border:1px solid var(--dsw-alias-border-l2);font-size:11px;font-weight:500;color:var(--dsw-alias-label-secondary);white-space:nowrap;max-width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;flex:none}
-.kbta-chip.ok{border-color:var(--dsw-alias-state-success-primary);color:color-mix(in srgb,var(--dsw-alias-state-success-primary) 60%,var(--dsw-alias-label-primary))}
-.kbta-chip.warn{border-color:var(--dsw-alias-state-warn-primary);color:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 60%,var(--dsw-alias-label-primary))}
-.kbta-chip.err{border-color:var(--dsw-alias-state-error-primary);color:color-mix(in srgb,var(--dsw-alias-state-error-primary) 60%,var(--dsw-alias-label-primary))}
-.kba-sub button .kbta-chip{height:18px;padding:0 6px}
-.kba-last.kbta-wraprow{flex-wrap:wrap;row-gap:4px}
-.kba-last .kbta-chip{flex:0 1 auto}
-.kbta-c>.kbta-chip{align-self:flex-start}
-.kbta-chips{display:flex;gap:4px;flex-wrap:wrap;align-items:center;min-width:0}
-.kba-rowline.kbta-row{grid-template-columns:minmax(0,1fr);padding-top:12px;padding-bottom:12px}
-.kbta-cols{display:grid;column-gap:14px;align-items:center;min-width:0}
-.kbta-cols-approved{grid-template-columns:minmax(0,2.8fr) minmax(0,1.5fr) minmax(0,1.7fr) minmax(0,1.5fr) 160px}
-.kbta-cols-mine{grid-template-columns:minmax(0,2.4fr) minmax(0,1.6fr) minmax(0,3fr) 170px}
-.kbta-cols-review{grid-template-columns:minmax(0,2.6fr) minmax(0,1.6fr) minmax(0,1.8fr) minmax(0,1.2fr) 110px}
-.kbta[data-role="admin"] .kbta-cols-approved{grid-template-columns:minmax(0,2.8fr) minmax(0,1.5fr) minmax(0,1.7fr) minmax(0,1.5fr) 250px}
-.kbta-c{display:flex;flex-direction:column;min-width:0;gap:2px;font-size:12.5px}
-.kbta-c-act{flex-direction:row;justify-content:flex-end;align-items:center;gap:6px}
-.kbta-wrap{white-space:normal;overflow:visible;text-overflow:clip}
-@container (max-width:759px){
-  .kbta-table .kba-rowline-head{display:none}
-  .kbta-cols,.kbta[data-role="admin"] .kbta-cols-approved{grid-template-columns:minmax(0,1fr) auto;row-gap:6px}
-  .kbta-cols>.kbta-c:not(.kbta-c-name):not(.kbta-c-act){grid-column:1 / -1}
-  .kbta-cols>.kbta-c-name{grid-column:1;grid-row:1}
-  .kbta-cols>.kbta-c-act{grid-column:2;grid-row:1}
-}
-.kbta-lock,.kbta-empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:56px 24px;color:var(--dsw-alias-label-secondary)}
-.kbta-lock-t,.kbta-empty-t{font-size:16px;font-weight:700;color:var(--dsw-alias-label-primary)}
-.kbta-lock-b,.kbta-empty-b{font-size:12.5px;max-width:440px;line-height:1.5}
-.kbta-lock-acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap;justify-content:center}
-.kbta-scrim{position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.38);display:flex;justify-content:flex-end}
-.kbta-sheet{display:flex;flex-direction:column;box-sizing:border-box;width:620px;max-width:100%;height:100%;background:var(--dsw-alias-bg-layer-1);border-inline-start:1px solid var(--dsw-alias-border-l1);box-shadow:-18px 0 40px rgba(0,0,0,.3);color:var(--dsw-alias-label-primary);font-size:13px;outline:none}
-.kbta-shead{display:flex;align-items:flex-start;gap:12px;padding:20px 22px 14px;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.kbta-sheadtxt{min-width:0;flex:1}
-.kbta-stitle{font-size:17px;font-weight:700;letter-spacing:-.01em;overflow-wrap:anywhere}
-.kbta-ssub{font-size:12px;color:var(--dsw-alias-label-secondary);margin-top:2px;overflow-wrap:anywhere}
-.kbta-x{width:30px;height:30px;padding:0;justify-content:center;flex:none}
-.kbta-sbody{flex:1;min-height:0;overflow-y:auto;padding:4px 22px 20px;display:flex;flex-direction:column}
-.kbta-sbody>*{flex:none}
-.kbta-sbody>.kbwr-card,.kbta-sbody>.kbta-card,.kbta-sbody>.kbwr-opts{margin-top:10px}
-.kbta-sfoot{display:flex;align-items:center;justify-content:flex-end;gap:8px;padding:14px 22px;border-top:1px solid var(--dsw-alias-border-l1)}
-.kbta-fnote{margin-inline-end:auto;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbta-lab{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary);margin:18px 0 8px}
-.kbta-card{box-sizing:border-box;border-radius:14px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);padding:12px 14px;font-size:13px;overflow-wrap:anywhere}
-.kbta-dim{color:var(--dsw-alias-label-secondary)}
-.kbta-small{font-size:11px}
-.kbta-kv{display:grid;grid-template-columns:110px minmax(0,1fr);gap:10px;padding:7px 0;border-top:1px solid var(--dsw-alias-border-l1)}
-.kbta-kv:first-child{border-top:0}
-.kbta-k{color:var(--dsw-alias-label-secondary);font-size:12px}
-.kbta-v{min-width:0}
-.kbta-mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
-.kbta-promptbox{white-space:pre-wrap;font-size:12px;line-height:1.5;max-height:220px;overflow:auto;overflow-wrap:anywhere}
-.kbta-diff{padding:8px 0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12px;line-height:1.6}
-.kbta-dl{padding:1px 14px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--dsw-alias-label-secondary)}
-.kbta-dl.add{background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 16%,transparent);color:var(--dsw-alias-label-primary)}
-.kbta-dl.del{background:color-mix(in srgb,var(--dsw-alias-state-error-primary) 16%,transparent);color:var(--dsw-alias-label-primary)}
-.kbta-dl.gap{color:var(--dsw-alias-label-tertiary);text-align:center}
-.kbta-dimline,.kbta-chg{font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbta-chglist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
-.kbta-never{display:flex;flex-direction:column;gap:6px;font-size:12px;color:var(--dsw-alias-label-secondary)}
-.kbta-neverrow{display:flex;align-items:center;gap:8px}
-.kbta-neverrow>svg{flex:none}
-.kbta-field{display:flex;flex-direction:column;gap:6px;margin-top:18px}
-.kbta-lab2{font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
-.kbta-input{box-sizing:border-box;width:100%;border-radius:12px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;padding:10px 12px;resize:vertical}
-.kbta-input:focus{outline:none;border-color:var(--dsw-alias-brand-primary)}
-.kbta-select{margin-top:8px;resize:none}
-.kbta-fieldfoot{display:flex;justify-content:space-between;gap:8px}
-.kbta-count{font-size:11px;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-secondary);flex:none}
-.kbta-count.over{color:var(--dsw-alias-state-error-primary);font-weight:600}
-.kbta-picks{max-height:260px;overflow:auto}
-.kbta-found{align-items:flex-start}
-.kbta-foundhead{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
-.kbta-excerpt{margin-top:8px;margin-bottom:6px;font-size:12px;color:var(--dsw-alias-label-secondary);word-break:break-all}
-.kbta-grow{flex:1;min-width:0}
-.kbta-freq{align-items:center}
-.kbta-whyline{margin-top:8px}
-.kbta-done{display:flex;flex-direction:column;align-items:center;text-align:center;gap:10px;padding:64px 12px;color:var(--dsw-alias-state-success-primary)}
-.kbta-done-t{font-size:16px;font-weight:700;color:var(--dsw-alias-label-primary)}
-.kbta-done-b{font-size:12.5px;color:var(--dsw-alias-label-secondary);max-width:380px;line-height:1.5}
-.kbta-switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:18px;padding:12px 14px;border-radius:12px;background:var(--dsw-alias-bg-layer-2)}
-.kbta-swt{display:block;font-size:13px;font-weight:600}
-.kba-toggle.kbta-toggle{padding:0;flex:none}
-.kba-toggle.kbta-toggle:disabled{opacity:.45;cursor:not-allowed}
-.kbta-tabs{margin:12px 0 0}
-.kba-btn.kbta-sm{height:28px;padding:0 10px;font-size:12px;border-radius:9px}
-.kba-btn.kbta-quiet{border-color:transparent;background:transparent;color:var(--dsw-alias-label-secondary)}
-.kba-btn.kbta-quiet:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-border-l2)}
-.kba-btn:focus-visible,.kbta-search:focus-visible,.kbta-sheet button:focus-visible,.kbwr-opt:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
-@media (max-width:700px){.kbta-sheet{width:100%}.kbta-sbody,.kbta-shead,.kbta-sfoot{padding-inline:16px}}
-`), 'kybers: team automations styles')
+    // ── Team automations: styles (prefix kbta-), in team-automations.css served by the host (client.js stays under the repository's 4 MB cap); fetched once at start. ──
+    ctx.effect(() => {
+      let off = null
+      let gone = false
+      fetch('/kybernos-technique/team-automations.css', { credentials: 'same-origin' })
+        .then((r) => (r.ok === true ? r.text() : ''))
+        .then((css) => { if (gone === false && css !== '') off = styles.insert(css) })
+        .catch(() => { /* host route missing until DSH restarts: the page stays unstyled, nothing breaks */ })
+      return () => { gone = true; if (off !== null) off() }
+    }, 'kybers: team automations styles')
 
     // ── Settings menu: sections, order, icons and the Advanced fold ──
     // The shell's nav is a flex column: no node is MOVED (the shell's reconciler stays in charge of the DOM). Each cell gets a style.order

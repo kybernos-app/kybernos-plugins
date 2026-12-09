@@ -792,6 +792,9 @@ const kbwDefaultPick = (computers, needAsk) => {
 const kbwDefinition = (t, wasOn) => {
   const d = { name: t.name, prompt: t.prompt, schedule: t.schedule, active: wasOn === true, approvals: t.approvals }
   if (Array.isArray(t.needs) && t.needs.length > 0) d.needs = t.needs
+  // An AI Agent Team's automation (2026-12-09): the host puts the team on the computer and sends its digest; a run is boxed (15 minutes unless the automation says).
+  if (typeof t.agentTeam === 'string' && t.agentTeam !== '') d.team = t.agentTeam
+  if (Number.isInteger(t.maxMinutes) && t.maxMinutes > 0) d.maxMinutes = t.maxMinutes
   return d
 }
 /** The computers an automation is linked to, as one sorted, comma-separated string (a stable key for an effect); '' when none. */
@@ -857,6 +860,13 @@ const KbWhereTab = (props) => {
   const errPair = React.useState(null)
   const statePair = React.useState(null)
   const linkedId = linked === null ? '' : linked.computerId
+  // The person's AI Agent Teams on this Mac, for the « Team » row (read once).
+  const teamsPair = React.useState(null)
+  React.useEffect(() => {
+    let alive = true
+    fetch('/kybernos-cloud/teams', { cache: 'no-store', credentials: 'same-origin' }).then((r) => (r.ok ? r.json() : null)).then((j) => { if (alive === true) teamsPair[1](j !== null && typeof j === 'object' && j.ok === true && Array.isArray(j.teams) ? j.teams : []) }).catch(() => { if (alive === true) teamsPair[1]([]) })
+    return () => { alive = false }
+  }, [])
   React.useEffect(() => {
     if (linkedId === '') { statePair[1](null); return undefined }
     let alive = true
@@ -926,6 +936,17 @@ const KbWhereTab = (props) => {
   const seg = h('div', { className: 'kbwr-seg', role: 'group', 'aria-label': kbt('kbwr.where') },
     h('button', { type: 'button', 'data-kb': 'where-here', 'aria-pressed': choice === 'here' ? 'true' : 'false', disabled: linked !== null, onClick: () => choicePair[1]('here') }, Icon('monitor', 14), kbt('kbld.here')),
     h('button', { type: 'button', 'data-kb': 'where-cloud', 'aria-pressed': choice === 'cloud' ? 'true' : 'false', onClick: () => choicePair[1]('cloud') }, Icon('cloud', 14), kbt('kbwr.cloud')))
+  const teams = Array.isArray(teamsPair[0]) ? teamsPair[0] : []
+  const teamRow = choice === 'cloud' && (teams.length > 0 || (typeof t.agentTeam === 'string' && t.agentTeam !== '')) && typeof props.setTeam === 'function'
+    ? h('div', { className: 'kbwr-card kbwr-team', 'data-kb': 'where-team' },
+      h('label', { className: 'kbwr-pick', htmlFor: 'kbwr-team-' + t.id }, kbt('kbwr.team')),
+      h('select', { id: 'kbwr-team-' + t.id, className: 'field sm', 'data-kb': 'where-team-select', value: typeof t.agentTeam === 'string' ? t.agentTeam : '', disabled: busy !== null,
+        onChange: async (e) => { busyPair[1]('team'); errPair[1](null); const ok = await props.setTeam(e.target.value === '' ? null : e.target.value); if (ok !== true) fail('refused'); finish() } },
+        h('option', { value: '' }, kbt('kbwr.team.none')),
+        teams.map((x) => h('option', { key: x.id, value: x.id }, x.name)),
+        typeof t.agentTeam === 'string' && t.agentTeam !== '' && !teams.some((x) => x.id === t.agentTeam) ? h('option', { value: t.agentTeam }, t.agentTeam) : null),
+      h('div', { className: 'kbwr-d' }, kbt('kbwr.team.d')))
+    : null
   const err = errPair[0] === null ? null : h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'where-error' }, dot('err'), h('div', null, h('b', null, kbt('kbwr.err.title')), h('div', { className: 'kbwr-d' }, errPair[0] === 'oldcopy' ? kbt('kbwr.err.oldcopy') : kbwErrText(errPair[0]))))
   let body = null
   if (choice === 'here') body = h('p', { className: 'kbwr-note', 'data-kb': 'where-local' }, kbt('kbwr.local.note'))
@@ -980,7 +1001,7 @@ const KbWhereTab = (props) => {
         moving === true ? h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'where-cancel', onClick: () => movingPair[1](false) }, kbt('kbwr.cancel')) : null,
         h('span', { className: 'kbwr-d' }, moving === true && linked !== null ? kbt('kbwr.move.note').replace('{name}', linked.name) : kbt('kbwr.publish.note'))))
   }
-  return h('div', { className: 'kbwr', 'data-kb': 'where-tab' }, props.bare === true ? null : h('div', { className: 'kbwr-h' }, kbt('kbwr.where')), seg, body, err)
+  return h('div', { className: 'kbwr', 'data-kb': 'where-tab' }, props.bare === true ? null : h('div', { className: 'kbwr-h' }, kbt('kbwr.where')), seg, teamRow, body, err)
 }
 const kbwDot = (cls) => h('i', { className: 'kbwr-dot ' + cls })
 const kbwDecide = (computerId, id, decision) => fetch('/kybernos-cloud/computers/approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ computerId, id, decision }) })

@@ -55,7 +55,7 @@ export function createMissionTransfer (deps) {
 
   /** Brings back what the computer made for one job: `{ saved: [paths relative to the chat's folder], failed }`. Files are deleted on the server once written here. */
   const bringBack = async (token, job) => {
-    const res = await deps.binary({ method: 'GET', path: '/v1/me/mission-files?job_id=' + encodeURIComponent(job.jobId), token, timeoutMs: 15000 })
+    const res = await deps.binary({ method: 'GET', path: typeof job.listPath === 'string' ? job.listPath : '/v1/me/mission-files?job_id=' + encodeURIComponent(job.jobId), token, timeoutMs: 15000 })
     const list = res.status === 200 && res.json !== null && typeof res.json === 'object' && Array.isArray(res.json.files) ? res.json.files : null
     if (list === null) return { saved: [], failed: 0, listed: false }
     const saved = []
@@ -105,5 +105,15 @@ export function createMissionTransfer (deps) {
     return { saved: got.saved, failed: got.failed }
   }
 
-  return { pick, upload, withdraw, remember, finish, collect, waiting: () => pending.length }
+  /**
+   * What a run of an AI Agent Team's automation sent back (2026-12-09): its answer (`answer.md`) and its files, into `<root>/cloud/<day>-<automation>/`. `{ saved, failed, listed }`;
+   * `listed: false` when the server could not be asked (the run is looked at again later).
+   */
+  const bringRun = async (token, { computer, runKey, root, name, endedAt }) => {
+    if (typeof computer !== 'string' || !UUID.test(computer) || typeof runKey !== 'string' || !/^[A-Za-z0-9_.:-]{1,64}$/.test(runKey) || typeof root !== 'string' || root === '') return { saved: [], failed: 0, listed: false }
+    const at = Number.isFinite(Date.parse(endedAt)) ? Date.parse(endedAt) : deps.now()
+    return bringBack(token, { root, folder: join('cloud', backFolderName(name, at)), listPath: '/v1/me/mission-files?computer_id=' + encodeURIComponent(computer) + '&run_key=' + encodeURIComponent(runKey) })
+  }
+
+  return { pick, upload, withdraw, remember, finish, collect, bringRun, waiting: () => pending.length }
 }
