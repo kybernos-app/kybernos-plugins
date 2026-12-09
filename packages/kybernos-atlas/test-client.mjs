@@ -32,7 +32,7 @@ const iso = (daysAgo) => new Date(NOW - daysAgo * 86400000).toISOString()
 
 console.log('\n── loader and registration ──')
 check('id = @local/kybernos-atlas', definition.id === '@local/kybernos-atlas')
-check('declares slots and uiWorkspace', Array.isArray(model.inject) && model.inject.includes('slots') && model.inject.includes('uiWorkspace'))
+check('declares slots only (uiWorkspace is optional: lane-plugins-02)', Array.isArray(model.inject) && model.inject.includes('slots') && !model.inject.includes('uiWorkspace'))
 {
   let threw = false
   try { model.apply({ get: () => undefined }) } catch (e) { threw = true }

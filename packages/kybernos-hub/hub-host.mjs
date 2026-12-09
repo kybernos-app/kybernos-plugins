@@ -229,8 +229,9 @@ export function monterSuite (webServer, deps, liens = {}) {
     occupe = true
     try {
       if (action === 'installer') {
-        const r = await installer({ catalogue: deps.catalogue, brut: lire(), id, ecrire: deps.ecrireActivation, executer: deps.executer })
-        return envoyer(res, r.ok ? 200 : (r.error === 'unknown-module' ? 404 : r.error === 'in-development' ? 403 : 500), r)
+        const eff = enLigne ? catalogueEffectif({ embarque: deps.catalogue, evaluation: evaluation() }) : undefined
+        const r = await installer({ catalogue: deps.catalogue, effectif: eff, brut: lire(), lire, id, ecrire: deps.ecrireActivation, executer: deps.executer })
+        return envoyer(res, r.ok ? 200 : (r.error === 'unknown-module' ? 404 : r.error === 'suite-update-required' ? 409 : r.error === 'in-development' ? 403 : 500), r)
       }
       if (action === 'activer' || action === 'desactiver') {
         const b = basculer({ catalogue: deps.catalogue, brut: lire(), id, actif: action === 'activer' })
@@ -247,9 +248,12 @@ export function monterSuite (webServer, deps, liens = {}) {
     if (corps.confirm !== true) return envoyer(res, 400, { ok: false, error: 'confirmation-required' })
     // Restarting DSH while an installer writes the profile would cut it in the middle (the robot survives, but the boot check it runs would meet a DSH that is going down).
     if (estOccupe()) return envoyer(res, 409, { ok: false, error: 'busy', detail: 'An installation is running: wait until it ends, then restart Kybernos.' })
+    occupe = true
     let r
-    try { r = await deps.relancer({ port: req?.socket?.localPort }) } catch (e) { return envoyer(res, 500, { ok: false, error: 'relaunch-failed', detail: String(e?.message ?? e) }) }
-    return envoyer(res, r?.ok === true ? 200 : 500, r?.ok === true ? { ok: true } : { ok: false, error: r?.error ?? 'relaunch-failed' })
+    try {
+      try { r = await deps.relancer({ port: req?.socket?.localPort }) } catch (e) { return envoyer(res, 500, { ok: false, error: 'relaunch-failed', detail: String(e?.message ?? e) }) }
+      return envoyer(res, r?.ok === true ? 200 : 500, r?.ok === true ? { ok: true } : { ok: false, error: r?.error ?? 'relaunch-failed' })
+    } finally { occupe = false }
   }
   const rafraichirRoute = async (req, res) => {
     const corps = await corpsJson(req, res)

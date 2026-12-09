@@ -2086,7 +2086,7 @@ window.__ModuleLoader__.load({
               h('main', { className: 'kbsu-panel' }, h('div', { className: 'kbsu-tabs', role: 'tablist' }, onglet('description', kt('Description', 'Description')), onglet('compat', kt('Compatibilité', 'Compatibility'))), corps),
               h('aside', { className: 'kbsu-panel kbsu-side' }, h('b', null, kt('Détails', 'Details')),
                 h('dl', { className: 'kbsu-dl' },
-                  h('dt', null, 'Version'), h('dd', null, installee !== null && installee !== m.version ? installee + ' → ' + m.version : (installee || m.version)),
+                  h('dt', null, 'Version'), h('dd', null, installee !== null && m.version !== undefined && comparerVersions(installee, m.version) < 0 ? installee + ' → ' + m.version : (installee || m.version)),
                   h('dt', null, kt('Famille', 'Family')), h('dd', null, kt(p.fam.fr, p.fam.en)),
                   h('dt', null, kt('Poids', 'Size')), h('dd', null, tailleTexte(m.poids_ko)),
                   h('dt', null, 'Id'), h('dd', null, h('code', null, m.id)),

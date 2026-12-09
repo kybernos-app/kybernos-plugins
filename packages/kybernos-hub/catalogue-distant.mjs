@@ -24,7 +24,10 @@ const PLATEFORMES = ['mac', 'linux', 'windows']
 /** Pure. "1.0.0-beta.2" vs "1.0.0-beta.10" → -1 | 0 | 1. Numbers compare as numbers, a release beats its own pre-release. */
 export const comparerVersions = (a, b) => {
   const decouper = (v) => {
-    const [noyau, pre = ''] = String(v ?? '').split('-', 2)
+    const s = String(v ?? '')
+    const cut = s.indexOf('-')
+    const noyau = cut < 0 ? s : s.slice(0, cut)
+    const pre = cut < 0 ? '' : s.slice(cut + 1)
     return { n: noyau.split('.').map((x) => parseInt(x, 10) || 0), pre: pre === '' ? [] : pre.split('.') }
   }
   const x = decouper(a)

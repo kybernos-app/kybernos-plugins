@@ -279,6 +279,19 @@ const appeler = async (chemin, methode, corps, entetes) => { const { req, res } 
   const c = faux('POST', { id: 'dsh-media-player', action: 'activer' }); await r2['/kybernos-hub/module'](c.req, c.res)
   ok('the lock is released afterwards', c.res.code === 200)
 }
+{
+  // lane-hub-04: two overlapping POST /relaunch calls: second gets 409 busy and relaunch runs once
+  let release
+  const gate = new Promise((r) => { release = r })
+  const r3 = {}
+  let runs = 0
+  monterSuite({ register: (r) => { r3[r.path] = r.handler } }, { ...deps, relancer: async () => { runs++; await gate; return { ok: true } } })
+  const a = faux('POST', { confirm: true }); const pa = r3['/kybernos-hub/relaunch'](a.req, a.res)
+  await new Promise((r) => setTimeout(r, 10))
+  const b = faux('POST', { confirm: true }); await r3['/kybernos-hub/relaunch'](b.req, b.res)
+  ok('overlapping POST /relaunch answers 409 busy (lane-hub-04)', b.res.code === 409 && runs === 1)
+  release(); await pa
+}
 
 console.log('\nSUITE HOST — ' + total + ' assertions, ' + echecs + ' failure(s)')
 process.exit(echecs === 0 ? 0 : 1)

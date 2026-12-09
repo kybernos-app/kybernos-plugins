@@ -1774,7 +1774,7 @@ body[data-ds-dark-theme] .kbat-page{--kbat-p0:#3987e5;--kbat-p1:#d95926;--kbat-p
     // The entry contract: declare the services the context must expose. Without
     // `slots` the entry would stay "loading" (see kybernos-maintenance).
     const model = {
-      inject: ['slots', 'uiWorkspace'],
+      inject: ['slots'],
       apply (ctx) {
         try {
           const slots = ctx.get ? ctx.get('slots') : ctx.slots

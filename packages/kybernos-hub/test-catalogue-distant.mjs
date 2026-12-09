@@ -96,6 +96,7 @@ r = await cli(['build', '--key', k2, '--out', join(tmp, 'out2'), '--archive', 'm
 ok('build refuses to call a release good when the embedded key would not accept it', r.code === 1 && /does not accept/.test(r.out), r)
 r = await cli(['frobnicate'])
 ok('an unknown command is a clear error', r.code === 1 && /commands:/.test(r.err))
+ok('hyphenated prerelease versions keep segments after the second hyphen (lane-hub-02)', comparerVersions('0.1.2-rc-1', '0.1.2-rc-2') === -1 && comparerVersions('0.1.2-rc-2', '0.1.2-rc-1') === 1)
 
 console.log('\n' + (total - echecs) + '/' + total + ' passed')
 process.exit(echecs === 0 ? 0 : 1)

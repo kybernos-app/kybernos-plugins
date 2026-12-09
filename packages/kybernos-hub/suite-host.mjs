@@ -88,11 +88,13 @@ export function lireActivation ({ catalogue, brut }) {
  * `local: true`. Only when the release is NOT strictly newer than this copy: a newer release is what an update would bring, and a
  * module it dropped must not come back from the old copy.
  */
-export function avecLesModulesDeCetteCopie ({ catalogue, effectif }) {
+export function avecLesModulesDeCetteCopie ({ catalogue, effectif, etatHub }) {
   if (effectif === null || typeof effectif !== 'object' || effectif.source !== 'signe') return effectif
-  if (effectif.suite !== null && typeof effectif.suite === 'object' && effectif.suite.plusRecent === true) return effectif
+  const plusRecent = effectif.suite !== null && typeof effectif.suite === 'object' && effectif.suite.plusRecent === true
+  const installes = new Set((Array.isArray(etatHub?.modules) ? etatHub.modules : []).filter((x) => x !== null && typeof x === 'object' && x.present === true).map((x) => x.nom))
   const connus = new Set(effectif.modules.map((m) => m.id))
-  const en_plus = catalogue.modules.filter((m) => !connus.has(m.id)).map((m) => ({ ...m, local: true }))
+  // Always surface local modules that are actually installed on disk (lane-plugins-01), even when the signed release is newer.
+  const en_plus = catalogue.modules.filter((m) => !connus.has(m.id) && (!plusRecent || installes.has(m.nom))).map((m) => ({ ...m, local: true }))
   return en_plus.length === 0 ? effectif : { ...effectif, modules: effectif.modules.concat(en_plus) }
 }
 
@@ -102,7 +104,7 @@ export function avecLesModulesDeCetteCopie ({ catalogue, effectif }) {
 export function charge ({ catalogue, brut, etatHub, effectif, distant }) {
   const act = lireActivation({ catalogue, brut })
   const actifs = new Set(act.actifs)
-  const vu = avecLesModulesDeCetteCopie({ catalogue, effectif: effectif ?? { ...catalogue, source: 'embarque' } })
+  const vu = avecLesModulesDeCetteCopie({ catalogue, effectif: effectif ?? { ...catalogue, source: 'embarque' }, etatHub })
   // The help of a module ships with the suite and describes the code that RUNS: the signed online catalogue carries the versions and the
   // promises, and its help only fills a module this copy does not hold (A6-26: the release described an older Ollama page than the checkout).
   const aides = new Map(catalogue.modules.filter((m) => m.aide !== undefined).map((m) => [m.id, m.aide]))
@@ -280,9 +282,15 @@ export function basculer ({ catalogue, brut, id, actif }) {
  * it was: `brut`, the file as it was read, or `null` for « there was no file » (`ecrire(null)` removes it; with no file everything is on). Before this, a module whose
  * install failed stayed « wanted » and the file appeared with the full list (L3-95). `activationRestauree` says whether the previous state is back.
  */
-export async function installer ({ catalogue, brut, id, ecrire, executer }) {
+export async function installer ({ catalogue, effectif, brut, lire, id, ecrire, executer }) {
   const m = idConnu(catalogue, id)
-  if (m === null) return { ok: false, error: 'unknown-module' }
+  if (m === null) {
+    // Module announced by the signed release but not in this shipped copy (lane-hub-03): say suite update required instead of 404 unknown-module.
+    if (effectif !== undefined && effectif !== null && idConnu(effectif, id) !== null) {
+      return { ok: false, error: 'suite-update-required', detail: 'Update the Kybernos Suite before installing this module.' }
+    }
+    return { ok: false, error: 'unknown-module' }
+  }
   let ecritIci = false
   if (!m.socle) {
     const b = basculer({ catalogue, brut, id, actif: true })
@@ -292,7 +300,18 @@ export async function installer ({ catalogue, brut, id, ecrire, executer }) {
   }
   const defaire = () => {
     if (ecritIci !== true) return {}
-    try { ecrire(brut ?? null); return { activationRestauree: true } } catch (e) { return { activationRestauree: false } }
+    try {
+      // Re-read activation before rollback so switches made by another window while the robot ran are preserved (lane-hub-01).
+      if (typeof lire === 'function') {
+        const actuel = lire()
+        if (actuel !== null && typeof actuel === 'object' && JSON.stringify(actuel) !== JSON.stringify(brut)) {
+          const b2 = basculer({ catalogue, brut: actuel, id, actif: false })
+          if (b2.ok) { ecrire(b2.ecrit); return { activationRestauree: true } }
+        }
+      }
+      ecrire(brut ?? null)
+      return { activationRestauree: true }
+    } catch (e) { return { activationRestauree: false } }
   }
   let r
   try { r = await executer(['install']) } catch (e) { return { ok: false, error: 'robot-failed', detail: String(e?.message ?? e), ...defaire() } }
