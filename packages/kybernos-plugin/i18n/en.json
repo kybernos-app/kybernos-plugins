@@ -909,6 +909,7 @@
   "kbui.chat.metrics.speed": "Speed",
   "kbui.chat.metrics.cost": "Cost",
   "kbui.chat.metrics.empty": "Send a message to see token usage and speed.",
+  "kbui.journal.models.usage": "Models usage",
   "kbui.actions": "Actions",
   "kbui.add.document": "Add a document",
   "kbui.add.skill": "Add a skill",

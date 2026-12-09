@@ -18,21 +18,22 @@
         { id: 'account', titre: null, mots: ['my account', 'mon compte', 'referral', 'parrainage'] },
         // Reaching Kaby from elsewhere: two pages side by side, no header of their own.
         { id: 'connect', titre: null, mots: ['remote control', 'kybernos connect', 'kybernos app'] },
-        // Workers (the coding assistants Kaby delegates to) sit with the models, not with the agents (2026-12-06).
-        { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
+        // Frequently visited core pages promoted to root (owner, 2026-12-09): AI Providers & Models, AI Routing, Usage, Audio & Video Calls.
+        { id: 'models', titre: null, mots: [
           'fournisseur ia et modeles', 'ai providers and models',
           'ai routing',
-          'usage', 'workers'
+          'usage'
         ] },
-        // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
-        { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'automations', 'commandes', 'commands', 'agent presets'] },
+        { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video'] },
+        // « Kaby » is drawn here only where AI Agent Teams is absent; Workers moved under Agents (owner, 2026-12-09).
+        { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'workers', 'automations', 'commandes', 'commands', 'agent presets'] },
         { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'vault', 'coffre', 'web search'] },
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'learned skills', 'atlas'] },
-        { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'audio & video calls', 'appels audio et vidéo'] },
+        { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
-        // Servers sit under System (2026-12-07): Devices & cloud keeps only DSH's remote connection and the widget, and its header is not drawn when neither is there.
-        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'widget'] },
-        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
+        // Widget moved under System (owner, 2026-12-09); Devices & cloud auto-hides when only hidden remote connection remains.
+        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection'] },
+        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['widget', 'journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
       ]
       // The open group is remembered under one key of its own (the shared fold store keeps booleans, an accordion needs a name).
       const OUVERT_CLE = 'kybernos.settings.open-group'
@@ -1838,7 +1839,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             if (m.kind === 'crew') return m.crewId === crewId
             const at = wvsNum(m.at)
             return at !== null && wvsNum(win.startedAt) !== null && at >= win.startedAt && (wvsNum(win.endedAt) === null || at <= win.endedAt)
-          })
+          }).slice().reverse()
           const rows = []
           let day = ''
           const add = (r) => {
@@ -2144,6 +2145,46 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             El('div', { className: 'wvs-card' },
               El('div', { className: 'wvs-ch' }, kbe('Moments by type')),
               El('ul', { className: 'wvs-bars' }, bars.map((b, i) => El('li', { key: i }, El('span', null, b[0]), El('div', { className: 'wvs-bt' }, El('div', { className: 'wvs-bf', style: { width: (b[1] / bmax) * 100 + '%', background: b[2] } })), El('b', null, b[1]))))),
+            (() => {
+              // Models usage breakdown (cost & % of usage across models in this chat).
+              const byModel = {}
+              const addM = (name, cost, calls, tokens) => {
+                const k = String(name || '').trim()
+                if (k === '') return
+                if (!byModel[k]) byModel[k] = { name: k, cost: 0, calls: 0, tokens: 0 }
+                if (typeof cost === 'number' && Number.isFinite(cost)) byModel[k].cost += cost
+                if (typeof calls === 'number' && Number.isFinite(calls)) byModel[k].calls += calls
+                if (typeof tokens === 'number' && Number.isFinite(tokens)) byModel[k].tokens += tokens
+              }
+              if (Array.isArray(st.models) && st.models.length > 0) {
+                for (const m of st.models) {
+                  if (!m) continue
+                  const nm = wvsModelName(m) || m.model || m.id || ''
+                  const tok = (typeof m.tokens === 'number' ? m.tokens : ((m.inputTokens || 0) + (m.outputTokens || 0)))
+                  addM(nm, typeof m.costEur === 'number' ? m.costEur : (typeof m.cost === 'number' ? m.cost : 0), typeof m.calls === 'number' ? m.calls : 1, tok)
+                }
+              }
+              if (Object.keys(byModel).length === 0 && Array.isArray(st.moments)) {
+                for (const m of st.moments) {
+                  if (m && m.model) addM(m.model, typeof m.costEur === 'number' ? m.costEur : 0, 1, typeof m.tokens === 'number' ? m.tokens : 0)
+                }
+              }
+              const listM = Object.values(byModel).sort((a, b) => (b.cost - a.cost) || (b.tokens - a.tokens) || (b.calls - a.calls))
+              if (listM.length === 0) return null
+              const totalCost = listM.reduce((s2, x) => s2 + x.cost, 0)
+              const totalWeight = totalCost > 0 ? totalCost : listM.reduce((s2, x) => s2 + (x.tokens > 0 ? x.tokens : Math.max(1, x.calls)), 0)
+              return El('div', { className: 'wvs-card', 'data-kb': 'wvs-models-usage' },
+                El('div', { className: 'wvs-ch' }, kbt('kbui.journal.models.usage'), El('b', null, totalCost > 0 ? wvEur(totalCost, 2) : String(listM.length))),
+                El('ul', { className: 'wvs-bars' }, listM.map((m, i) => {
+                  const weight = totalCost > 0 ? m.cost : (m.tokens > 0 ? m.tokens : Math.max(1, m.calls))
+                  const pct = totalWeight > 0 ? Math.round((weight / totalWeight) * 100) : 0
+                  const rightTxt = (m.cost > 0 ? wvEur(m.cost, 2) + ' · ' : '') + pct + '%'
+                  return El('li', { key: m.name },
+                    El('span', { title: m.name }, m.name),
+                    El('div', { className: 'wvs-bt' }, El('div', { className: 'wvs-bf', style: { width: Math.max(pct, 2) + '%', background: WVS_INK[i % WVS_INK.length] } })),
+                    El('b', null, rightTxt))
+                })))
+            })(),
             crews.length > 0 ? El('div', { className: 'wvs-card wide' },
               El('div', { className: 'wvs-ch' }, kbe('Crews on the clock')),
               El('div', { className: 'wvs-gantt' }, crews.map((c, i) => {

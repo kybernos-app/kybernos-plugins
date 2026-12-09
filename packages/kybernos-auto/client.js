@@ -172,7 +172,40 @@ window.__ModuleLoader__.load({
       // The row must not take the focus on a mouse press: the focus stays in the menu.
       ligne.addEventListener('mousedown', (e) => e.preventDefault())
       ligne.append(txt, coche)
-      panneau.append(ligne)
+      // Inline links on the Auto block: « How it works » (toggles a short explanation) and « Settings » (opens Settings › AI Routing).
+      const links = document.createElement('div')
+      links.className = 'kaa-pop-links'
+      links.style.cssText = 'display:flex;align-items:center;gap:10px;padding:2px 10px 6px;font-size:11px;opacity:.8'
+      const helpBtn = document.createElement('button')
+      helpBtn.type = 'button'
+      helpBtn.setAttribute('data-kb', 'auto-how-it-works')
+      helpBtn.textContent = kt('Comment ça marche', 'How it works')
+      helpBtn.style.cssText = 'border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px'
+      const setBtn = document.createElement('button')
+      setBtn.type = 'button'
+      setBtn.setAttribute('data-kb', 'auto-open-settings')
+      setBtn.textContent = kt('Réglages', 'Settings')
+      setBtn.style.cssText = 'border:0;background:transparent;color:var(--dsw-alias-state-business-primary);font:inherit;padding:0;cursor:pointer;text-decoration:underline;text-underline-offset:2px'
+      const helpBox = document.createElement('div')
+      helpBox.setAttribute('data-kb', 'auto-how-box')
+      helpBox.hidden = true
+      helpBox.style.cssText = 'margin:0 10px 6px;padding:7px 9px;border-radius:8px;background:var(--dsw-alias-bg-module-platform,rgba(128,128,128,.12));font-size:11px;line-height:1.45;color:var(--dsw-alias-label-secondary)'
+      helpBox.textContent = kt('En mode Auto, Kaby choisit à chaque message le meilleur modèle selon la tâche, le coût et tes règles de confidentialité (local, Europe, ZDR).', 'In Auto mode, Kaby picks the best model for each message based on the task, cost, and your privacy rules (local, Europe, ZDR).')
+      helpBtn.addEventListener('mousedown', (e) => e.preventDefault())
+      helpBtn.addEventListener('click', (e) => { e.stopPropagation(); helpBox.hidden = !helpBox.hidden })
+      setBtn.addEventListener('mousedown', (e) => e.preventDefault())
+      setBtn.addEventListener('click', (e) => {
+        e.stopPropagation()
+        try {
+          if (typeof window.__KB_OPEN_SETTINGS__ === 'function') window.__KB_OPEN_SETTINGS__(['kybernos-auto', 'ai routing'])
+          else {
+            const btn = document.querySelector('[data-kb="settings-open"], [aria-label*="Settings"]')
+            if (btn) btn.click()
+          }
+        } catch (err) { /* no settings opener */ }
+      })
+      links.append(helpBtn, setBtn)
+      panneau.append(ligne, links, helpBox)
       refs = { sous, sw: ligne, coche }
     }
 
