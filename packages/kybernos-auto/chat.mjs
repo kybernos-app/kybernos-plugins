@@ -519,7 +519,7 @@ export function createChatRouting (io) {
   const IMMEDIATE = ['AUTH', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER']
   const TRANSIENT = ['RATE_LIMIT', 'QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
 
-  /** `agent/request-error`: a routed chat whose model failed moves to the next model of its chain, from the next message (at once when the account's budget refused it). */
+  /** `agent/request-error`: a routed chat whose model failed moves to the next model of its chain, from the next message. */
   async function onRequestError (payload, next) {
     const agent = payload !== null && typeof payload === 'object' ? payload.agent : null
     const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
@@ -555,11 +555,7 @@ export function createChatRouting (io) {
       const coupe = to.indexOf('/')
       agent.model.select({ provider: to.slice(0, coupe), model: to.slice(coupe + 1) })
       memoire(id, { tried, pick: to, notice: { from: failed, to, code, at: now() } })
-      log('routing: ' + id + ' ' + failed + ' → ' + to + ' (' + code + ')' + (compte ? ', retried now' : ''))
-      // A refusal of the account's budget is decided by the server before any provider is asked: nothing was spent, so the step is played again
-      // at once on the cheaper model (DSH: `{ kind: 'retry' }` runs the request again with the model now selected) instead of failing the turn.
-      // The chain is finite: every model tried is excluded, and on the same route only a cheaper one is taken.
-      if (compte) return { kind: 'retry' }
+      log('routing: ' + id + ' ' + failed + ' → ' + to + ' (' + code + ')')
     } catch (e) { log('routing: request-error hook failed: ' + String(e && e.message ? e.message : e)) }
     return downstream
   }

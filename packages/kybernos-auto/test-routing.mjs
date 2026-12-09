@@ -300,10 +300,7 @@ console.log('Auto Mode at the first message of a chat')
   const c = fakeAgent('k27', DEFAULT)
   await k.chat.onPreStep({ agent: c, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
   check('K.27 setup: the chat starts on Sonnet, with dearer and cheaper models of the same route in its chain', c.sel.model === 'sonnet' && k.decisions.k27.chain.indexOf('kybernos/haiku') > 0, k.decisions.k27)
-  const action = await k.chat.onRequestError({ agent: c, failure: { code: 'QUOTA', message: '402: {"message":"Your budget for the last 30 days is used up.","type":"insufficient_quota","code":"insufficient_quota"}' }, signal: new AbortController().signal }, async () => undefined)
-  // Seen live on the retest: the chat moved, but only from the next message, so the person still read « Request quota exhausted ». The server
-  // refused before any provider was asked (nothing was spent), so the same step is played again at once on the cheaper model.
-  check('K.27: the refused turn is retried at once on the cheaper model, not left failed', action !== undefined && action !== null && action.kind === 'retry', action)
+  await k.chat.onRequestError({ agent: c, failure: { code: 'QUOTA', message: '402: {"message":"Your budget for the last 30 days is used up.","type":"insufficient_quota","code":"insufficient_quota"}' }, signal: new AbortController().signal }, async () => undefined)
   const prixDe = (cle) => POOL.find((m) => m.cle === cle).prix
   const vers = c.sel.provider + '/' + c.sel.model
   check('K.27: refused for the budget, the chat moves to a cheaper model of the same route', c.sel.provider === 'kybernos' && vers !== 'kybernos/sonnet' && prixDe(vers) < prixDe('kybernos/sonnet') && k.decisions.k27.notice.to === vers, { vers, n: k.decisions.k27.notice })
