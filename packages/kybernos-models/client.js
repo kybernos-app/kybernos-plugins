@@ -288,7 +288,7 @@ window.__ModuleLoader__.load({
         'kb.decl.missing': { kybernos: '{n} modèle(s) déclaré(s) ne sont pas installés sur le serveur local — {liste}', en: '{n} declared model(s) are not installed on the local server — {list}' },
         'kb.decl.recheck': { kybernos: 'Vérifier à nouveau', en: 'Check again' },
         'kb.acc.title': { kybernos: '{n} modèles de Kybernos Cloud attendent l’accord de ton espace', en: '{n} Kybernos Cloud models wait for your workspace’s agreement' },
-        'kb.acc.s': { kybernos: 'Ils passent par {who}. Tant que ton espace n’a pas accepté ce fournisseur, ni toi ni Kaby ne pouvez les utiliser (images Flux, Recraft, Seedream…). Ils restent payés sur ton budget.', en: 'They go through {who}. Until your workspace accepts this provider, neither you nor Kaby can use them (Flux, Recraft, Seedream pictures…). They are paid from your budget.' },
+        'kb.acc.s': { kybernos: 'Ils passent par {who}. Tant que ton espace n’a pas accepté ce fournisseur, ils ne sont utilisables ni par toi ni par Kaby (images Flux, Recraft, Seedream…). Ils restent payés sur ton budget.', en: 'They go through {who}. Until your workspace accepts this provider, neither you nor Kaby can use them (Flux, Recraft, Seedream pictures…). They are paid from your budget.' },
         'kb.acc.details': { kybernos: 'Ce que tu acceptes', en: 'What you accept' },
         'kb.acc.ack': { kybernos: 'J’accepte, pour cet espace de travail', en: 'I agree, for this workspace' },
         'kb.acc.go': { kybernos: 'Accepter', en: 'Accept' },
