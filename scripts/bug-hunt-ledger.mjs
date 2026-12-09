@@ -20,8 +20,8 @@ import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFil
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-const SEVERITIES = ['P0', 'P1', 'P2']
-const VERDICTS = ['bug', 'suspect']
+const SEVERITIES = ['P0', 'P1', 'P2', 'P3']
+const VERDICTS = ['bug', 'suspect', 'gap']
 const REQUIRED = ['id', 'where', 'severity', 'verdict', 'title']
 
 /** The problems of one finding ([] = well formed). */
@@ -29,8 +29,8 @@ export function problemsOf (f) {
   if (f === null || typeof f !== 'object' || Array.isArray(f)) return ['not an object']
   const out = []
   for (const k of REQUIRED) if (typeof f[k] !== 'string' || f[k].trim() === '') out.push('no ' + k)
-  if (typeof f.severity === 'string' && !SEVERITIES.includes(f.severity)) out.push('severity must be P0, P1 or P2')
-  if (typeof f.verdict === 'string' && !VERDICTS.includes(f.verdict)) out.push('verdict must be bug or suspect')
+  if (typeof f.severity === 'string' && !SEVERITIES.includes(f.severity)) out.push('severity must be P0, P1, P2 or P3')
+  if (typeof f.verdict === 'string' && !VERDICTS.includes(f.verdict)) out.push('verdict must be bug, suspect or gap')
   const proven = typeof f.repro === 'string' && f.repro.trim() !== ''
   if (f.verdict === 'bug' && (f.severity === 'P0' || f.severity === 'P1') && !proven) out.push('a P0/P1 bug needs a repro (else it is a suspect)')
   return out

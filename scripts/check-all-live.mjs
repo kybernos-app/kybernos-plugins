@@ -79,6 +79,14 @@ function extraArgs(file) {
   return []
 }
 
+let activeChildPid = null
+for (const sig of ['SIGINT', 'SIGTERM']) {
+  process.on(sig, () => {
+    if (activeChildPid !== null) { try { process.kill(-activeChildPid, 'SIGTERM') } catch { /* gone */ } }
+    process.exit(sig === 'SIGINT' ? 130 : 143)
+  })
+}
+
 function runOne(file) {
   return new Promise((resolve) => {
     const started = Date.now()
@@ -89,8 +97,9 @@ function runOne(file) {
       // Own process group: a check that leaves a Chrome behind is killed whole, not just its node parent.
       detached: true,
     })
+    activeChildPid = child.pid
     let buf = ''
-    const keep = (d) => { buf = (buf + d.toString()).slice(-4000) }
+    const keep = (d) => { buf = (buf + d.toString()).slice(-64000) }
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
     let timedOut = false
