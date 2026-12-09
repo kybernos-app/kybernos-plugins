@@ -1526,7 +1526,14 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     const plain = await draw({ node: node({ code: 'QUOTA', message: 'Request quota exhausted.' }), t: T }, room)
     assert.ok(/Request quota exhausted/.test(seen[seen.length - 1].node.data.message), 'a QUOTA that is not the server\'s budget refusal keeps the engine\'s words')
     plain.root.unmount()
-    ok('failure row: a call too dear for what is left of the budget is said as such, not « used up » (K.27)')
+    // l6-nonreg-02: 402 budget_not_configured carries type:"insufficient_quota" too — must NOT say "try a cheaper model"
+    const noRule = '402: {"message":"No budget is configured for this workspace, so nothing can be spent.","type":"insufficient_quota","param":null,"code":"budget_not_configured"}'
+    const teamNoRule = { ok: true, no_plan: false, payment_blocked: false, usage: [], workspace: { id: 't2', name: 'Plan Crew', role: 'member', personal: false } }
+    const dNoRule = await draw({ node: node({ code: 'QUOTA', message: noRule }), t: T }, teamNoRule)
+    const saidNoRule = seen[seen.length - 1].node.data
+    assert.ok(!/cheaper model/.test(saidNoRule.message) && /No budget is configured/.test(saidNoRule.message), 'budget_not_configured must not suggest a cheaper model: ' + saidNoRule.message)
+    dNoRule.root.unmount()
+    ok('failure row: a call too dear for what is left of the budget is said as such, not « used up » (K.27, l6-nonreg-02)')
   }
   // 4b. L2-05 — a person removed from a team (or who left it) sends a message before DSH has read the account: the server answers 404 `workspace_not_found` and the engine wrote its raw body.
   // The row says what happened in a sentence, asks the host to read the account at once (it then falls back to a space the person is in) and tells the footer; an old row of a chat's history is
