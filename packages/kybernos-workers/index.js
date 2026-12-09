@@ -27,6 +27,8 @@ import { readRunsFile, runsPath, writeRunsFile } from './runtime-router.mjs'
 export const name = 'kybernos-workers'
 
 const dire = (message) => console.log('[kybernos-workers] ' + message)
+/** Said to Kaby on each turn of a chat: an outside worker runs in the background and reports once, at the end. */
+export const OUTSIDE_WORKER_WAIT = 'Outside workers (subagent_claude_code, subagent_codex and the other subagent_* tools) run in the background. They never appear in list_agents, and their files may appear only near the end. Their result arrives as a notice that says the background subagent finished. Until that notice arrives, tell the person the work is still running; never say a worker delivered nothing or stopped, and do not redo its work yourself.'
 
 const SECRET = /(KEY|TOKEN|SECRET|PASSWORD|PASSWD|CREDENTIAL|COOKIE|AUTH)/i
 
@@ -349,6 +351,20 @@ export function apply (ctx) {
         }
       })
       dire('active-worker systemPrompt context mounted')
+      // 2026-12-09 (chat c172f5b8): asked « is it done? », Kaby ran list_agents, saw no worker, and told the person the
+      // Claude Code worker had delivered nothing, while it was still writing. An outside worker is never in list_agents.
+      sp.context({
+        name: 'kybernos-workers:outside-worker-wait',
+        order: 161,
+        interpolate: false,
+        required: false,
+        text: (context) => {
+          try {
+            if (isChildSession(context?.agent) || isDoorSession(context?.agent)) return ''
+            return OUTSIDE_WORKER_WAIT
+          } catch { return '' }
+        }
+      })
     }
     try {
       if (ctx.get('systemPrompt') !== undefined) attachSystemPrompt(ctx.get('systemPrompt'))
