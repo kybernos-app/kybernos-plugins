@@ -494,7 +494,7 @@ export async function runOne (job, options = {}) {
     await emit('started')
     // `budgetMs`: how long the turn may last, so that the computer never waits for the person's answer to a question past the end of the turn.
     // `strict` only for a request the platform's entrance filter found suspect: the plugin then never honours « Allow for this task » in that turn (every consequential call asks again).
-    const startBody = { prompt, jobId: job.id, channel: channelOf(ctx.json), budgetMs: timeout, ...(ctx.json.guard === 'suspect' ? { strict: true } : {}) }
+    const startBody = { prompt, jobId: job.id, channel: channelOf(ctx.json), budgetMs: timeout, ...(ctx.json.guard === 'suspect' ? { strict: true } : {}), ...(teamOn !== null ? { team: true } : {}) }
     const startUntil = Date.now() + (options.startRetryMs ?? START_RETRY_MS)
     let started = await dsh('/kybernos-cloud/turn', startBody)
     while (!(started.status === 200 && started.json !== null && started.json.ok === true && typeof started.json.sessionId === 'string') && startMayWait(started) && !lost && !cancelled && Date.now() < startUntil) {
