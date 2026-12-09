@@ -49,13 +49,13 @@ export function plafondDepuisEnv (env = process.env) {
   return Number.isFinite(n) && n > 0 ? n : 0
 }
 
-/** Un message utilisateur gelé, de forme identique à `createUserMessage`. */
+/** A frozen continuation message; uses its own source kind so guards reserve 'user' for the person. */
 export function creerMessageReprise () {
   return Object.freeze({
     id: randomUUID(),
     role: 'user',
     content: Object.freeze([Object.freeze({ type: 'text', text: TEXTE_REPRISE })]),
-    source: Object.freeze({ kind: 'user' }),
+    source: Object.freeze({ kind: 'kybernos-auto-continue' }),
   })
 }
 

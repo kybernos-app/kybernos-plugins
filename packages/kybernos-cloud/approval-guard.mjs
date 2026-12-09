@@ -15,8 +15,8 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 const APPROVAL_DOORS = Object.freeze([
   // the server's answer routes (every kind: outbound, a computer's questions), whatever host is written before them
   /\/v1\/me\/approvals/i,
-  // this host's routes that carry the answer (and the reads that hand out the card's one-time value)
-  /kybernos-cloud\/+(?:outbound-approvals|computers?\/+approvals)/i,
+  // this host's routes that carry the answer (and the reads that hand out the card's one-time value); never source paths like packages/kybernos-cloud/outbound-approvals.mjs
+  /(?<!packages)\/kybernos-cloud\/+(?:outbound-approvals|computers?\/+approvals)(?!\.(?:m?js|ts)\b)/i,
   // the account's state file, where the device token lives (kybernos-cloud.json, kybernos-cloud-<server>.json)
   /kybernos-cloud(?:-[\w.-]+)?\.json/i,
   // DSH's machine secret that signs the browser-session cookie
