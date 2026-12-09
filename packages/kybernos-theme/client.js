@@ -1880,7 +1880,12 @@ window.__ModuleLoader__.load({
             // The collapsed rail is narrower than the traffic lights: its first row starts under them.
             'html[data-kb-electron="darwin"] [data-slot="sidebar"] [class*="_collapsed"] [class*="_logoRow"],html[data-kb-electron="darwin"] [class*="_sidebarCol"]:has([class*="_collapsed"]) [class*="_logoRow"]{margin-top:30px}',
             'html[data-kb-electron="darwin"] header[class*="_header"]{-webkit-app-region:drag}',
-            'html[data-kb-electron="darwin"] header[class*="_header"] :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag}'
+            'html[data-kb-electron="darwin"] header[class*="_header"] :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag}',
+            // Batch 6 item 4 (owner, 2026-12-09: « sur electron, qd je suis sur settings, c'est difficile de revenir en arrière, le titre est trop collé à la bordure »):
+            // the full-window Settings drew « Back to workspace » at y 22-48, under the traffic lights (x 14-66, y 14-26), so a press on its arrow hit the window's own
+            // buttons, and the page titles sat 20 px from the top. Settings starts 30 px lower in the desktop app, and that band is the window's handle.
+            'html[data-kb-electron="darwin"] [role="dialog"]:has(> [class*="_navTitle"]){padding-top:30px;box-sizing:border-box}',
+            'html[data-kb-electron="darwin"] [role="dialog"]:has(> [class*="_navTitle"])::before{content:"";position:absolute;top:0;left:0;right:0;height:30px;-webkit-app-region:drag;app-region:drag;z-index:1}'
           )
         }
         if (S.autoHideBars) {
