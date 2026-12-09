@@ -15,7 +15,7 @@
 // stays standalone for the agent; the host serves the page and the composer's chip.
 // ═══════════════════════════════════════════════════════════════════════════
 
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, realpathSync, renameSync, chmodSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, realpathSync, renameSync, chmodSync, rmSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { DELAI_DEFAUT, normaliserListe, sonderUn } from './sonde.mjs'
@@ -236,7 +236,21 @@ export function lireSessions (fichier) {
 export function ecrireSession (fichier, sessionId, on) {
   const id = String(sessionId || '').trim()
   if (id === '' || id.length > 200) return { ok: false, erreur: 'sessionId expected' }
-  const sessions = lireSessions(fichier)
+  // Never overwrite a damaged auto-sessions.json from an empty map (lane-misc-03): save a .corrupt copy and refuse.
+  let sessions = {}
+  if (existsSync(fichier)) {
+    let raw = ''
+    try {
+      raw = readFileSync(fichier, 'utf8')
+      const parsed = JSON.parse(raw)
+      if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('invalid-shape')
+      sessions = parsed
+    } catch (e) {
+      const backup = fichier + '.corrupt-' + String(Date.now())
+      try { writeFileSync(backup, raw, 'utf8') } catch { /* best effort */ }
+      return { ok: false, erreur: 'sessions file corrupt', backup }
+    }
+  }
   // true: the old per-session switch of delegations; false: Auto Mode is off for this chat (the person picked a model);
   // null: back to the default (Auto Mode on, delegations by the global switch).
   if (on === true) sessions[id] = true
@@ -244,7 +258,7 @@ export function ecrireSession (fichier, sessionId, on) {
   else delete sessions[id]
   try {
     mkdirSync(dirname(fichier), { recursive: true })
-    writeFileSync(fichier, JSON.stringify(sessions, null, 2) + '\n')
+    writeFileAtomically(fichier, JSON.stringify(sessions, null, 2) + '\n')
     return { ok: true, on: on === true, sessions }
   } catch (e) {
     return { ok: false, erreur: String(e && e.message ? e.message : e) }

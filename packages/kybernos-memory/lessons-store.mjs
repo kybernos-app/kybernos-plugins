@@ -19,7 +19,7 @@
 // ═════════════════════════════════════════════════════════════════════════════
 
 import { createHash } from 'node:crypto'
-import { appendFileSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { rank } from './relevance.mjs'
@@ -68,23 +68,69 @@ const lessonsFile = (kyber) => join(memoryDir(kyber), 'lessons.jsonl')
 
 const isDir = (path) => { try { return statSync(path).isDirectory() } catch (e) { return false } }
 
-const readJsonl = (path) => {
-  let raw = ''
-  try { raw = readFileSync(path, 'utf8') } catch (e) { return [] }
-  const rows = []
-  for (const line of raw.split('\n')) {
-    if (line.trim() === '') continue
-    // One damaged line must not hide the other lessons (the CLI behaves the same).
-    try { const row = JSON.parse(line); if (row !== null && typeof row === 'object') rows.push(row) } catch (e) { /* skipped */ }
+const LOCK_SLEEP = new Int32Array(new SharedArrayBuffer(4))
+
+/** Exclusive lock file around read-modify-write so concurrent processes (DSH + memory.cjs) never lose lessons (l6-robust-02). */
+const withLock = (kyber, fn) => {
+  const dir = memoryDir(kyber)
+  mkdirSync(dir, { recursive: true })
+  const lockPath = join(dir, 'lessons.jsonl.lock')
+  let fd = null
+  const deadline = Date.now() + 5000
+  while (fd === null) {
+    try {
+      fd = openSync(lockPath, 'wx', 0o600)
+    } catch (e) {
+      if (e && e.code === 'EEXIST') {
+        try {
+          const st = statSync(lockPath)
+          if (Date.now() - st.mtimeMs > 15000) { try { rmSync(lockPath, { force: true }) } catch { /* raced */ } continue }
+        } catch { /* disappeared */ continue }
+        if (Date.now() >= deadline) break
+        Atomics.wait(LOCK_SLEEP, 0, 0, 10)
+        continue
+      }
+      break
+    }
   }
-  return rows
+  try {
+    return fn()
+  } finally {
+    if (fd !== null) {
+      try { closeSync(fd) } catch { /* ignore */ }
+      try { rmSync(lockPath, { force: true }) } catch { /* ignore */ }
+    }
+  }
 }
 
-/** Atomic rewrite: a crash leaves the old file or the new one, never half of one. */
-const writeJsonlAtomic = (path, rows) => {
-  const tmp = path + '.tmp-' + String(process.pid)
+/** Reads lessons.jsonl: strips a leading UTF-8 BOM, parses valid rows, and preserves unparsable or foreign lines verbatim (l6-robust-01). */
+const readJsonlParts = (path) => {
+  let raw = ''
+  try { raw = readFileSync(path, 'utf8') } catch (e) { return { rows: [], keptRaw: [] } }
+  if (raw.charCodeAt(0) === 0xFEFF) raw = raw.slice(1)
+  const rows = []
+  const keptRaw = []
+  for (const line of raw.split(/\r?\n/)) {
+    if (line.trim() === '') continue
+    try {
+      const row = JSON.parse(line)
+      if (row !== null && typeof row === 'object' && typeof row.text === 'string' && row.text.trim() !== '') rows.push(row)
+      else keptRaw.push(line)
+    } catch (e) {
+      keptRaw.push(line)
+    }
+  }
+  return { rows, keptRaw }
+}
+
+const readJsonl = (path) => readJsonlParts(path).rows
+
+/** Atomic rewrite: a crash leaves the old file or the new one, never half of one. Preserves any unparsable/foreign raw lines verbatim. */
+const writeJsonlAtomic = (path, rows, keptRaw = []) => {
+  const tmp = path + '.tmp-' + String(process.pid) + '-' + String(Date.now()) + '-' + Math.random().toString(16).slice(2, 8)
+  const lines = rows.map((row) => JSON.stringify(row)).concat(keptRaw)
   try {
-    writeFileSync(tmp, rows.map((row) => JSON.stringify(row)).join('\n') + (rows.length > 0 ? '\n' : ''))
+    writeFileSync(tmp, lines.join('\n') + (lines.length > 0 ? '\n' : ''))
     renameSync(tmp, path)
   } catch (e) {
     try { rmSync(tmp, { force: true }) } catch (e2) { /* nothing to clean */ }
@@ -269,77 +315,88 @@ export const addLesson = (kyber, input) => {
   if (!kyberExiste(kyber)) return { ok: false, error: 'kyber_inconnu', kybers: listKybers() }
   const text = input !== null && typeof input === 'object' && typeof input.text === 'string' ? input.text.trim() : ''
   if (text === '') return { ok: false, error: 'texte_vide' }
-  const lessons = readLessons(kyber)
-  const key = normalize(text)
-  const same = lessons.find((l) => normalize(l.text) === key)
-  if (same !== undefined) return { ok: true, duplicate: true, lesson: present(kyber, same, Date.now()), total: lessons.length, evicted: [] }
-  const fresh = { ts: new Date().toISOString(), text: capText(text), tags: cleanTags(input.tags), uses: 0, lastUsed: null }
-  if (typeof input.from === 'string' && input.from.trim() !== '') fresh.from = input.from.trim().slice(0, 80)
-  setHead(fresh, 'title', input.title, LESSON_TITLE_MAX)
-  setHead(fresh, 'summary', input.summary, LESSON_SUMMARY_MAX)
-  let kept = lessons.concat([fresh])
-  let evicted = []
-  if (kept.length > LESSONS_MAX_COUNT) {
-    // By usefulness, never by luck: fewest uses first, then oldest. The lesson just
-    // written is excluded — learning something and dropping it in the same write is
-    // not eviction, it is amnesia (the CLI hit exactly that bug on 2026-09-22).
-    const candidates = kept.map((l, i) => ({ l, i })).filter((x) => x.l !== fresh)
-      .sort((a, b) => (a.l.uses || 0) - (b.l.uses || 0) || (Date.parse(a.l.ts) || 0) - (Date.parse(b.l.ts) || 0))
-    const doomed = new Set(candidates.slice(0, kept.length - LESSONS_MAX_COUNT).map((x) => x.l))
-    evicted = kept.filter((l) => doomed.has(l))
-    kept = kept.filter((l) => !doomed.has(l))
-  }
-  mkdirSync(memoryDir(kyber), { recursive: true })
-  archive(kyber, evicted, 'cap:' + String(LESSONS_MAX_COUNT))
-  writeJsonlAtomic(lessonsFile(kyber), kept)
-  return { ok: true, duplicate: false, lesson: present(kyber, fresh, Date.now()), total: kept.length, evicted: evicted.map((l) => l.text.slice(0, 60)) }
+  return withLock(kyber, () => {
+    const { rows: rawRows, keptRaw } = readJsonlParts(lessonsFile(kyber))
+    const lessons = rawRows.map((r) => ({ ...r, text: String(r.text), tags: Array.isArray(r.tags) ? r.tags.map(String) : [], uses: Number.isFinite(r.uses) ? r.uses : 0, lastUsed: typeof r.lastUsed === 'string' ? r.lastUsed : null }))
+    const key = normalize(text)
+    const same = lessons.find((l) => normalize(l.text) === key)
+    if (same !== undefined) return { ok: true, duplicate: true, lesson: present(kyber, same, Date.now()), total: lessons.length, evicted: [] }
+    const fresh = { ts: new Date().toISOString(), text: capText(text), tags: cleanTags(input.tags), uses: 0, lastUsed: null }
+    if (typeof input.from === 'string' && input.from.trim() !== '') fresh.from = input.from.trim().slice(0, 80)
+    setHead(fresh, 'title', input.title, LESSON_TITLE_MAX)
+    setHead(fresh, 'summary', input.summary, LESSON_SUMMARY_MAX)
+    let kept = lessons.concat([fresh])
+    let evicted = []
+    if (kept.length > LESSONS_MAX_COUNT) {
+      const candidates = kept.map((l, i) => ({ l, i })).filter((x) => x.l !== fresh)
+        .sort((a, b) => (a.l.uses || 0) - (b.l.uses || 0) || (Date.parse(a.l.ts) || 0) - (Date.parse(b.l.ts) || 0))
+      const doomed = new Set(candidates.slice(0, kept.length - LESSONS_MAX_COUNT).map((x) => x.l))
+      evicted = kept.filter((l) => doomed.has(l))
+      kept = kept.filter((l) => !doomed.has(l))
+    }
+    mkdirSync(memoryDir(kyber), { recursive: true })
+    archive(kyber, evicted, 'cap:' + String(LESSONS_MAX_COUNT))
+    writeJsonlAtomic(lessonsFile(kyber), kept, keptRaw)
+    return { ok: true, duplicate: false, lesson: present(kyber, fresh, Date.now()), total: kept.length, evicted: evicted.map((l) => l.text.slice(0, 60)) }
+  })
 }
 
-const locate = (id) => {
-  const parsed = parseLessonId(id)
-  if (parsed === null) return null
-  const lessons = readLessons(parsed.kyber)
-  const index = lessons.findIndex((l) => lessonId(parsed.kyber, l) === id)
-  return index < 0 ? null : { kyber: parsed.kyber, lessons, index }
+const locateLocked = (kyber, id) => {
+  const { rows: rawRows, keptRaw } = readJsonlParts(lessonsFile(kyber))
+  const lessons = rawRows.map((r) => ({ ...r, text: String(r.text), tags: Array.isArray(r.tags) ? r.tags.map(String) : [], uses: Number.isFinite(r.uses) ? r.uses : 0, lastUsed: typeof r.lastUsed === 'string' ? r.lastUsed : null }))
+  const index = lessons.findIndex((l) => lessonId(kyber, l) === id)
+  return index < 0 ? null : { kyber, lessons, keptRaw, index }
 }
 
 /** Edits the text and/or the tags. The id changes with the text — the new one is returned. */
 export const updateLesson = (id, patch) => {
-  const found = locate(id)
-  if (found === null) return { ok: false, error: 'lecon_introuvable' }
-  const changes = patch !== null && typeof patch === 'object' ? patch : {}
-  const lesson = found.lessons[found.index]
-  if (changes.text !== undefined) {
-    const text = typeof changes.text === 'string' ? changes.text.trim() : ''
-    if (text === '') return { ok: false, error: 'texte_vide' }
-    lesson.text = capText(text)
-  }
-  if (changes.tags !== undefined) lesson.tags = cleanTags(changes.tags)
-  if (changes.title !== undefined) setHead(lesson, 'title', changes.title === null ? '' : changes.title, LESSON_TITLE_MAX)
-  if (changes.summary !== undefined) setHead(lesson, 'summary', changes.summary === null ? '' : changes.summary, LESSON_SUMMARY_MAX)
-  writeJsonlAtomic(lessonsFile(found.kyber), found.lessons)
-  return { ok: true, lesson: present(found.kyber, lesson, Date.now()) }
+  const parsed = parseLessonId(id)
+  if (parsed === null) return { ok: false, error: 'lecon_introuvable' }
+  return withLock(parsed.kyber, () => {
+    const found = locateLocked(parsed.kyber, id)
+    if (found === null) return { ok: false, error: 'lecon_introuvable' }
+    const changes = patch !== null && typeof patch === 'object' ? patch : {}
+    const lesson = found.lessons[found.index]
+    if (changes.text !== undefined) {
+      const text = typeof changes.text === 'string' ? changes.text.trim() : ''
+      if (text === '') return { ok: false, error: 'texte_vide' }
+      lesson.text = capText(text)
+    }
+    if (changes.tags !== undefined) lesson.tags = cleanTags(changes.tags)
+    if (changes.title !== undefined) setHead(lesson, 'title', changes.title === null ? '' : changes.title, LESSON_TITLE_MAX)
+    if (changes.summary !== undefined) setHead(lesson, 'summary', changes.summary === null ? '' : changes.summary, LESSON_SUMMARY_MAX)
+    writeJsonlAtomic(lessonsFile(found.kyber), found.lessons, found.keptRaw)
+    return { ok: true, lesson: present(found.kyber, lesson, Date.now()) }
+  })
 }
 
 /** Removes a lesson — into the archive, like the cap does: deleting is still recoverable by hand. */
 export const deleteLesson = (id, reason = 'deleted') => {
-  const found = locate(id)
-  if (found === null) return { ok: false, error: 'lecon_introuvable' }
-  const [removed] = found.lessons.splice(found.index, 1)
-  archive(found.kyber, [removed], reason)
-  writeJsonlAtomic(lessonsFile(found.kyber), found.lessons)
-  return { ok: true, total: found.lessons.length }
+  const parsed = parseLessonId(id)
+  if (parsed === null) return { ok: false, error: 'lecon_introuvable' }
+  return withLock(parsed.kyber, () => {
+    const found = locateLocked(parsed.kyber, id)
+    if (found === null) return { ok: false, error: 'lecon_introuvable' }
+    const [removed] = found.lessons.splice(found.index, 1)
+    archive(found.kyber, [removed], reason)
+    writeJsonlAtomic(lessonsFile(found.kyber), found.lessons, found.keptRaw)
+    return { ok: true, total: found.lessons.length }
+  })
 }
 
 /** `uses` + 1: the signal the cap uses to keep a lesson. */
 export const markUsed = (id) => {
-  const found = locate(id)
-  if (found === null) return { ok: false, error: 'lecon_introuvable' }
-  const lesson = found.lessons[found.index]
-  lesson.uses = (lesson.uses || 0) + 1
-  lesson.lastUsed = new Date().toISOString()
-  writeJsonlAtomic(lessonsFile(found.kyber), found.lessons)
-  return { ok: true, uses: lesson.uses }
+  const parsed = parseLessonId(id)
+  if (parsed === null) return { ok: false, error: 'lecon_introuvable' }
+  return withLock(parsed.kyber, () => {
+    const found = locateLocked(parsed.kyber, id)
+    if (found === null) return { ok: false, error: 'lecon_introuvable' }
+    const lesson = found.lessons[found.index]
+    lesson.uses = (lesson.uses || 0) + 1
+    lesson.lastUsed = new Date().toISOString()
+    writeJsonlAtomic(lessonsFile(found.kyber), found.lessons, found.keptRaw)
+    return { ok: true, uses: lesson.uses }
+  })
 }
 
 /**
@@ -405,20 +462,24 @@ export const restoreLessons = (kyber, rows) => {
  * the values come from the user's own lessons. The id changes with the text; the new one is returned.
  */
 export const retouchLesson = (id, fields) => {
-  const found = locate(id)
-  if (found === null) return { ok: false, error: 'lecon_introuvable' }
-  const lesson = found.lessons[found.index]
-  const f = fields !== null && typeof fields === 'object' ? fields : {}
-  if (typeof f.text === 'string' && f.text.trim() !== '') lesson.text = f.text
-  if (Array.isArray(f.tags)) lesson.tags = f.tags.filter((t) => typeof t === 'string').slice(0, LESSON_TAGS_MAX)
-  if (Number.isFinite(f.uses)) lesson.uses = Math.max(0, f.uses)
-  if (f.lastUsed === null || typeof f.lastUsed === 'string') lesson.lastUsed = f.lastUsed
-  // the head fields: a string sets, null removes (the Undo of a tidy-up that wrote a title puts back "no title")
-  for (const key of ['title', 'summary']) {
-    if (!(key in f)) continue
-    if (typeof f[key] === 'string' && f[key].trim() !== '') lesson[key] = f[key]
-    else if (f[key] === null) delete lesson[key]
-  }
-  writeJsonlAtomic(lessonsFile(found.kyber), found.lessons)
-  return { ok: true, id: lessonId(found.kyber, lesson), lesson: present(found.kyber, lesson, Date.now()) }
+  const parsed = parseLessonId(id)
+  if (parsed === null) return { ok: false, error: 'lecon_introuvable' }
+  return withLock(parsed.kyber, () => {
+    const found = locateLocked(parsed.kyber, id)
+    if (found === null) return { ok: false, error: 'lecon_introuvable' }
+    const lesson = found.lessons[found.index]
+    const f = fields !== null && typeof fields === 'object' ? fields : {}
+    if (typeof f.text === 'string' && f.text.trim() !== '') lesson.text = f.text
+    if (Array.isArray(f.tags)) lesson.tags = f.tags.filter((t) => typeof t === 'string').slice(0, LESSON_TAGS_MAX)
+    if (Number.isFinite(f.uses)) lesson.uses = Math.max(0, f.uses)
+    if (f.lastUsed === null || typeof f.lastUsed === 'string') lesson.lastUsed = f.lastUsed
+    // the head fields: a string sets, null removes (the Undo of a tidy-up that wrote a title puts back "no title")
+    for (const key of ['title', 'summary']) {
+      if (!(key in f)) continue
+      if (typeof f[key] === 'string' && f[key].trim() !== '') lesson[key] = f[key]
+      else if (f[key] === null) delete lesson[key]
+    }
+    writeJsonlAtomic(lessonsFile(found.kyber), found.lessons, found.keptRaw)
+    return { ok: true, id: lessonId(found.kyber, lesson), lesson: present(found.kyber, lesson, Date.now()) }
+  })
 }

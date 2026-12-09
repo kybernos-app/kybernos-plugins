@@ -209,12 +209,29 @@ export function createKnowledgeStore ({ dir, now = Date.now }) {
   const indexDir = join(rootDir, 'index')
   const wikiRoot = join(rootDir, 'wiki')
 
-  const readCollections = () => {
+  /** Three-state read of collections.json (lane-misc-01): absent, valid, or corrupt (never rebuild and wipe existing collections on a damaged file). */
+  const readCollectionsState = () => {
+    if (!existsSync(collectionsFile)) return { state: 'absent', list: [] }
+    let raw
+    try { raw = readFileSync(collectionsFile, 'utf8') } catch (e) { return { state: 'corrupt', raw: '', error: String(e && e.message ? e.message : e) } }
     try {
-      const parsed = JSON.parse(readFileSync(collectionsFile, 'utf8'))
-      if (isObj(parsed) && Array.isArray(parsed.collections)) return parsed.collections
-    } catch { /* absent or corrupt */ }
-    return []
+      const parsed = JSON.parse(raw)
+      if (isObj(parsed) && Array.isArray(parsed.collections)) return { state: 'ok', list: parsed.collections }
+      return { state: 'corrupt', raw, error: 'invalid-shape' }
+    } catch (e) {
+      return { state: 'corrupt', raw, error: String(e && e.message ? e.message : e) }
+    }
+  }
+
+  const backupCorruptCollections = (raw) => {
+    const backup = collectionsFile + '.corrupt-' + String(now())
+    try { writeFileSync(backup, raw, 'utf8') } catch { /* best effort */ }
+    return backup
+  }
+
+  const readCollections = () => {
+    const st = readCollectionsState()
+    return st.state === 'ok' ? st.list : []
   }
 
   const saveCollections = (list) => {
@@ -350,7 +367,12 @@ export function createKnowledgeStore ({ dir, now = Date.now }) {
       realPath = realpathSync(absPath)
     } catch { return { ok: false, error: 'folder-unreadable' } }
 
-    const list = readCollections()
+    const state = readCollectionsState()
+    if (state.state === 'corrupt') {
+      const backup = backupCorruptCollections(state.raw)
+      return { ok: false, error: 'collections-corrupt', file: collectionsFile, backup }
+    }
+    const list = state.list
     const existing = list.find((c) => c.rootPath === realPath)
     if (existing) {
       return indexNow ? indexCollection(existing.id) : { ok: true, collection: { ...existing, wikiPath: join(wikiRoot, existing.id, 'index.md') }, alreadyExists: true }
@@ -381,7 +403,12 @@ export function createKnowledgeStore ({ dir, now = Date.now }) {
   }
 
   function updateCollection (id, patch = {}) {
-    const list = readCollections()
+    const state = readCollectionsState()
+    if (state.state === 'corrupt') {
+      const backup = backupCorruptCollections(state.raw)
+      return { ok: false, error: 'collections-corrupt', file: collectionsFile, backup }
+    }
+    const list = state.list
     const col = list.find((c) => c.id === id)
     if (!col) return { ok: false, error: 'collection-not-found' }
     const next = {
@@ -397,7 +424,12 @@ export function createKnowledgeStore ({ dir, now = Date.now }) {
   }
 
   function removeCollection (id) {
-    const list = readCollections()
+    const state = readCollectionsState()
+    if (state.state === 'corrupt') {
+      const backup = backupCorruptCollections(state.raw)
+      return { ok: false, error: 'collections-corrupt', file: collectionsFile, backup }
+    }
+    const list = state.list
     if (!list.some((c) => c.id === id)) return { ok: false, error: 'collection-not-found' }
     saveCollections(list.filter((c) => c.id !== id))
     try { rmSync(join(indexDir, id + '.json'), { force: true }) } catch { /* ignore */ }

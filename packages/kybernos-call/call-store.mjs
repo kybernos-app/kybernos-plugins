@@ -257,7 +257,22 @@ export function createStore (deps = {}) {
     // A saved default setup decides what a call without a setup of its own uses: laid over the fields the call reads.
     return setupsSaved(saved) && chosen !== null ? applySetup(next, chosen) : next
   }
-  const writeSettings = async (patch) => {
+  /** Serialize read-modify-write mutations per store file so concurrent writers never lose an update (lane-realtime-02, lane-realtime-03). */
+  const makeQueue = () => {
+    let tail = Promise.resolve()
+    return (fn) => {
+      const run = tail.then(fn, fn)
+      tail = run.then(() => {}, () => {})
+      return run
+    }
+  }
+  const settingsQ = makeQueue()
+  const keysQ = makeQueue()
+  const clonesQ = makeQueue()
+  const facesQ = makeQueue()
+  const usageQ = makeQueue()
+
+  const writeSettings = (patch) => settingsQ(async () => {
     const { kept, refused } = checkSettings(patch)
     if (Object.keys(refused).length > 0) return { ok: false, error: 'invalid settings', refused: refused }
     const saved = await readJson(SETTINGS_REL, {})
@@ -276,7 +291,7 @@ export function createStore (deps = {}) {
     await writeAtomic(SETTINGS_REL, JSON.stringify(next, null, 2) + '\n', 0o600)
     // Read back: a default setup that was just deleted falls back, and the default setup is laid over what the call reads.
     return { ok: true, settings: await readSettings() }
-  }
+  })
 
   // ── secrets ──────────────────────────────────────────────────────────────
   const readEnvLines = async () => {
@@ -306,7 +321,7 @@ export function createStore (deps = {}) {
    * Sets, replaces or (with '' or null) removes secrets. Every other line of the file (the worker's own KYBER_*
    * options, comments) is left exactly as it was. All-or-nothing: one bad value and nothing is written.
    */
-  const writeKeys = async (patch) => {
+  const writeKeys = (patch) => keysQ(async () => {
     const p = (patch !== null && typeof patch === 'object' && !Array.isArray(patch)) ? patch : {}
     const refused = {}
     const changes = {}
@@ -331,7 +346,7 @@ export function createStore (deps = {}) {
     for (const [name, value] of Object.entries(changes)) if (value !== null && !seen.has(name)) out.push(name + '=' + value)
     await writeAtomic(ENV_REL, out.join('\n') + '\n', 0o600)
     return { ok: true, status: await keysStatus() }
-  }
+  })
 
   // ── clones ───────────────────────────────────────────────────────────────
   const readClones = async () => {
@@ -345,19 +360,19 @@ export function createStore (deps = {}) {
     return out
   }
   const writeClones = async (clones) => writeAtomic(CLONES_REL, JSON.stringify(clones, null, 2) + '\n', 0o600)
-  const setClone = async (localId, entry) => {
+  const setClone = (localId, entry) => clonesQ(async () => {
     const clones = await readClones()
     clones[localId] = { provider: 'elevenlabs', remoteId: entry.remoteId, name: entry.name ?? '', createdAt: now() }
     await writeClones(clones)
     return clones[localId]
-  }
-  const deleteClone = async (localId) => {
+  })
+  const deleteClone = (localId) => clonesQ(async () => {
     const clones = await readClones()
     const had = clones[localId]
     delete clones[localId]
     await writeClones(clones)
     return had ?? null
-  }
+  })
 
   // ── photo faces (Anam), one per agent ─────────────────────────────────────
   const readFaces = async () => {
@@ -370,19 +385,19 @@ export function createStore (deps = {}) {
     }
     return out
   }
-  const setFace = async (agent, entry) => {
+  const setFace = (agent, entry) => facesQ(async () => {
     const faces = await readFaces()
     faces[agent] = { provider: 'anam', avatarId: entry.avatarId, name: entry.name ?? '', createdAt: now() }
     await writeAtomic(FACES_REL, JSON.stringify(faces, null, 2) + '\n', 0o600)
     return faces[agent]
-  }
-  const deleteFace = async (agent) => {
+  })
+  const deleteFace = (agent) => facesQ(async () => {
     const faces = await readFaces()
     const had = faces[agent]
     delete faces[agent]
     await writeAtomic(FACES_REL, JSON.stringify(faces, null, 2) + '\n', 0o600)
     return had ?? null
-  }
+  })
 
   // ── usage ────────────────────────────────────────────────────────────────
   const today = deps.today ?? (() => new Date())
@@ -401,7 +416,7 @@ export function createStore (deps = {}) {
     return { days }
   }
   /** One call started, with `setup` (an id, or null when none is known). Never throws: a count is not worth failing a call for. */
-  const recordCall = async (setup) => {
+  const recordCall = (setup) => usageQ(async () => {
     try {
       const u = await readUsage()
       const day = localDay(today())
@@ -412,7 +427,7 @@ export function createStore (deps = {}) {
       await writeAtomic(USAGE_REL, JSON.stringify(u) + '\n', 0o600)
       return true
     } catch (e) { return false }
-  }
+  })
 
   return { checkSettings, readSettings, writeSettings, readKeys, keysStatus, writeKeys, readClones, setClone, deleteClone, readFaces, setFace, deleteFace, readUsage, recordCall, envPath: () => pathOf(ENV_REL), exists: async () => existsSync(await pathOf(ENV_REL)) }
 }

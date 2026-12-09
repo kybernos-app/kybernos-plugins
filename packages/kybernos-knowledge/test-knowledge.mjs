@@ -258,6 +258,19 @@ try {
   const embedded = plugin.__test.Page({ embedded: true })
   check('embedded in Documents the view is titled « Indexed folders » (Dossiers indexés), not a Settings page title',
     JSON.stringify(embedded).includes('Dossiers indexés') || JSON.stringify(embedded).includes('Indexed folders'))
+
+  // lane-misc-01: a damaged collections.json must NOT be overwritten from an empty array on the next addCollection
+  const corruptDir = join(root, 'corrupt-store')
+  const corruptStore = createKnowledgeStore({ dir: corruptDir })
+  const f1 = join(root, 'f1'); const f2 = join(root, 'f2')
+  mkdirSync(f1, { recursive: true }); mkdirSync(f2, { recursive: true })
+  writeFileSync(join(f1, 'a.md'), '# A\nhello\n')
+  writeFileSync(join(f2, 'b.md'), '# B\nworld\n')
+  assert.equal(corruptStore.addCollection({ name: 'Notes', rootPath: f1 }).ok, true)
+  writeFileSync(join(corruptDir, 'collections.json'), '{"version":1,"collections":[TRUNCATED')
+  const blocked = corruptStore.addCollection({ name: 'Scan', rootPath: f2 })
+  check('corrupt collections.json refuses addCollection and keeps a .corrupt backup (lane-misc-01)',
+    blocked.ok === false && blocked.error === 'collections-corrupt' && typeof blocked.backup === 'string' && existsSync(blocked.backup))
 } finally {
   try { rmSync(root, { recursive: true, force: true }) } catch { /* ignore */ }
 }

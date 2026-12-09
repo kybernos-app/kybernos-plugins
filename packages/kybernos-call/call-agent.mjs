@@ -96,9 +96,18 @@ export function createAgentSessions (deps = {}) {
   const cloud = deps.cloud ?? (() => { try { return globalThis[CLOUD_SEAM] ?? null } catch (e) { return null } })
   const store = deps.store ?? null
   const persona = deps.persona ?? null // call-persona.mjs: who the agent is on this call (the host builds it; the server never sees it)
-  let inFlight = null
-  // The sessions this host asked for and has not yet told the server are over: a call that was never closed (the browser died) is ended before the next one is asked for.
-  const opened = new Set()
+  const inFlight = new Map()
+  // The sessions this host asked for and has not yet told the server are over, keyed by callId -> request key so a different call (e.g. test vs live) never kills an active call (lane-realtime-04).
+  const opened = new Map()
+  const requestKey = (a) => JSON.stringify([
+    a.purpose === 'test' ? 'test' : 'call',
+    str(a.agent) ?? '',
+    str(a.roleId) ?? '',
+    str(a.kyberId) ?? '',
+    str(a.name) ?? '',
+    str(a.sessionId) ?? '',
+    str(a.language) ?? 'auto',
+  ])
 
   /** Is the person signed in to a Kybernos server (so a session can be asked for)? An answer, never an error; no network. */
   const signedIn = () => {
@@ -139,17 +148,21 @@ export function createAgentSessions (deps = {}) {
       return { r }
     }
     let got = await once()
-    // « A call is already open »: if the open one is a session this host never closed (the page died), end it and ask once more. A call opened on another device is not ours to end.
+    const key = requestKey(asked)
+    // « A call is already open »: only auto-end sessions opened for the SAME request key (a dead tab retrying the same call), never another call (e.g. a test call killing a live call: lane-realtime-04).
     if (got.r !== undefined && got.r.status === 409 && opened.size > 0) {
-      for (const id of Array.from(opened)) await end(id)
-      got = await once()
+      const same = Array.from(opened.entries()).filter(([, k]) => k === key).map(([id]) => id)
+      if (same.length > 0) {
+        for (const id of same) await end(id)
+        got = await once()
+      }
     }
     if (got.failed !== undefined) return got.failed
     const r = got.r
     if (r.status !== 200 && r.status !== 201) return refusal(r)
     const session = cleanSession(r.body)
     if (session === null) return { ok: false, code: 'bad-session', error: 'the Kybernos server gave a session this computer will not use' }
-    if (session.callId !== undefined && UUID_RE.test(session.callId)) opened.add(session.callId)
+    if (session.callId !== undefined && UUID_RE.test(session.callId)) opened.set(session.callId, key)
     // The stream endpoint takes the prompt from the page: never from the server's answer (cleanSession drops any such field).
     if (who !== null && typeof who === 'object' && session.protocol !== 'v1') {
       if (typeof who.systemPrompt === 'string' && who.systemPrompt !== '') session.systemPrompt = who.systemPrompt
@@ -186,14 +199,16 @@ export function createAgentSessions (deps = {}) {
    * server-too-old, too-many, not-configured, server-error, bad-session).
    */
   const mint = (asked) => {
-    if (inFlight !== null) return inFlight
     const a = (asked !== null && typeof asked === 'object') ? asked : {}
+    // Dedupe only identical requests (lane-realtime-01): two different asks (e.g. purpose=test vs purpose=call, or different agents/sessions) must never share one server session.
+    const key = requestKey(a)
+    if (inFlight.has(key)) return inFlight.get(key)
     const run = ask(a).catch((e) => ({ ok: false, code: 'server-error', error: errText(e).slice(0, 120) }))
-    inFlight = run
-    const free = () => { if (inFlight === run) inFlight = null }
+    inFlight.set(key, run)
+    const free = () => { if (inFlight.get(key) === run) inFlight.delete(key) }
     run.then(free, free)
     return run
   }
 
-  return { signedIn, mint, end, openCalls: () => Array.from(opened) }
+  return { signedIn, mint, end, openCalls: () => Array.from(opened.keys()) }
 }

@@ -90,7 +90,7 @@
         setBusy(true)
         try {
           const r = await host.call('kybers/tasks', t0.id !== null && t0.id !== undefined
-            ? { action: 'update', id: t0.id, task }
+            ? { action: 'update', id: t0.id, task, ...(typeof t0.updatedAt === 'string' ? { expectedUpdatedAt: t0.updatedAt } : {}) }
             : { action: 'create', task })
           if (r !== null && r !== undefined && r.ok === true) {
             // A new webhook-only automation has no schedule: its URL is the next thing it needs, so it is

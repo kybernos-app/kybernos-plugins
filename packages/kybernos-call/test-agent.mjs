@@ -210,6 +210,17 @@ console.log('kybernos-call agent: telling the server a call is over')
       assert.deepEqual(s2.openCalls(), [m.callId], 'a failed end keeps the call in the list: the next session asks again')
     } finally { await failing.close() }
     ok('when the server cannot be told (no cloud plugin, signed out, too old, unreachable, an error) the answer says why and never throws; the call stays to be ended later')
+
+    // lane-realtime-01: two different asks (e.g. purpose=call vs purpose=test) started concurrently must never share one server session
+    const slow = await startFakeSessionServer({ agentUrl: agent.url, agentToken: agent.token })
+    try {
+      const sDiff = createAgentSessions({ cloud: () => seamFor(slow.api) })
+      const [live, testCall] = await Promise.all([sDiff.mint({ purpose: 'call' }), sDiff.mint({ purpose: 'test' })])
+      assert.equal(live.ok, true)
+      assert.equal(testCall.ok, true)
+      assert.notEqual(live.callId, testCall.callId, 'call and test must get distinct server sessions (lane-realtime-01)')
+    } finally { await slow.close() }
+    ok('two different calls started together never share one server session (lane-realtime-01)')
   } finally { await agent.close(); await server.close() }
 }
 
