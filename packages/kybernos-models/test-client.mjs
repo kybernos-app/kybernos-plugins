@@ -1237,5 +1237,24 @@ ok('no rule of the bundle sizes or weighs the title (.kbm-h1): the Settings fram
 console.log('\n── contrast: the warning tag keeps its amber border and reads in a darker amber (UJ-49) ──')
 ok('the « Config error » tag text is the amber mixed into the primary label colour, never the bare warn colour (2.15:1 on white)', /\.kbpv-tag-warn\{color:color-mix\(in srgb,var\(--dsw-alias-state-warn-label[^}]*label-primary[^}]*\);border-color:var\(--dsw-alias-state-warn-primary\)\}/.test(src))
 
+console.log('\n── paid providers waiting for the workspace (server ADR 0048, owner decision 2026-12-09) ──')
+{
+  const at = src.indexOf('const kbmPendingOf = ')
+  const body = src.slice(at, src.indexOf('\n      const KbmPendingProviders', at))
+  // eslint-disable-next-line no-new-func
+  const kbmPendingOf = new Function('return ' + body.replace(/^const kbmPendingOf = /, '').trim())()
+  const d = 'a'.repeat(64)
+  const got = kbmPendingOf({ ok: true, providers: [
+    { provider_id: 'vercel-gateway-retained', status: 'required', digest: d, models: ['flux-3.1-image'], free_only: false },
+    { provider_id: 'freebie', status: 'required', digest: d, models: ['free-model'], free_only: true },
+    { provider_id: 'done', status: 'accepted', digest: d, models: ['x'] },
+    { provider_id: 'nodigest', status: 'required', digest: null, models: ['y'] }
+  ] })
+  ok('only a paid provider still waiting, with a digest to send back, is shown (free ones are the Free models tab\'s)', got.length === 1 && got[0].provider_id === 'vercel-gateway-retained', got)
+  ok('an answer that does not read shows nothing', kbmPendingOf(null).length === 0 && kbmPendingOf({ ok: false }).length === 0)
+}
+ok('the banner sends each provider\'s digest to /kybernos-cloud/llm/accept, after one tick', /'\/kybernos-cloud\/llm\/accept'[\s\S]{0,200}provider_id: p\.provider_id, digest: p\.digest/.test(src) && /'data-kbm': 'acc-go', disabled: ackPair\[0\] !== true/.test(src))
+ok('the banner sits at the top of the models page while signed in', /KBM\.live === true \? h\(KbmPendingProviders/.test(src))
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed')
 process.exit(fail === 0 ? 0 : 1)

@@ -88,7 +88,7 @@ export const creationModels = (body, kind, unit) => {
 export const pictureModels = (body) => creationModels(body, 'image', 'image')
 
 /** What to tell Kaby about a provider the workspace has not accepted: who can lift it and where. Kaby itself never can. */
-export const ACCEPTANCE_HELP = 'An owner or admin of the workspace accepts that provider once, in the workspace console of the Kybernos Cloud website; you cannot do it for them.'
+export const ACCEPTANCE_HELP = 'The person accepts that provider once for the workspace, in Settings › AI Providers and Models (the banner at the top, « Accept »); you cannot do it for them.'
 
 /**
  * The list of models as Kaby reads it: the usable ones with their price, then the ids of those waiting for an acceptance. `line` writes one usable model; `max` bounds each part.

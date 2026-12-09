@@ -87,10 +87,10 @@ ok('the refusal sentences never speak of pictures', !/picture/.test(sayRefusal({
   const r = await w.tool.execute({ prompt: 'waves' }, {})
   ok('the default video model skips one whose provider waits for an acceptance', r.ok === true && w.calls.generate[0].model === 'veo-lite', w.calls.generate)
   const named = await w.tool.execute({ prompt: 'waves', model: 'heygen-video-1' }, {})
-  ok('a named video model waiting for an acceptance is refused before any call, with where to accept and what works now', named.ok === false && w.calls.generate.length === 1 && /workspace console/.test(named.text) && /Usable now: veo-lite \(Video Lite\), 0\.40 USD a second/.test(named.text), named.text)
+  ok('a named video model waiting for an acceptance is refused before any call, with where to accept and what works now', named.ok === false && w.calls.generate.length === 1 && /AI Providers and Models/.test(named.text) && /Usable now: veo-lite \(Video Lite\), 0\.40 USD a second/.test(named.text), named.text)
   const w2 = world({ catalogue: gated, answer: { status: 403, body: { error: { code: 'provider_not_accepted', message: 'vercel-gateway-retained has to be accepted' } } } })
   const r2 = await w2.tool.execute({ prompt: 'waves', model: 'veo-lite' }, {})
-  ok('a 403 provider_not_accepted on a video names the provider and where to accept it', r2.ok === false && /vercel-gateway-retained/.test(r2.text) && /workspace console/.test(r2.text) && !/from here/.test(r2.text), r2.text)
+  ok('a 403 provider_not_accepted on a video names the provider and where to accept it', r2.ok === false && /vercel-gateway-retained/.test(r2.text) && /AI Providers and Models/.test(r2.text) && !/from here/.test(r2.text), r2.text)
 }
 ok('the gate shows the video, not the arguments', videoShown({ prompt: 'waves', seconds: 4 }) === 'Make a 4-second video: waves')
 
