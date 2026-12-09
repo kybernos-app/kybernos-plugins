@@ -52,6 +52,33 @@ window.__ModuleLoader__.load({
         'kdm.hote': { fr: 'L’assistant de cette page ne répond pas. Si l’appli vient d’être mise à jour, redémarre-la, puis appuie sur Réessayer.', en: 'This page’s helper is not answering. If the app was just updated, restart it, then press Retry.' },
         'kdm.reessayer': { fr: 'Réessayer', en: 'Retry' },
         'kdm.page.titre': { fr: 'Kaby MCP', en: 'Kaby MCP' },
+        // the journal of the tasks (batch 6)
+        'kdm.j.titre': { fr: 'Ce que Kaby a fait pour tes assistants', en: 'What Kaby did for your assistants' },
+        'kdm.j.texte': { fr: 'Les dernières tâches reçues par Kaby MCP : le modèle utilisé et pourquoi, les étapes, les jetons. Chaque tâche est aussi une conversation de « Kaby MCP » dans ta liste.', en: 'The last tasks Kaby MCP received: the model used and why, the steps, the tokens. Each task is also a conversation of “Kaby MCP” in your list.' },
+        'kdm.j.vide': { fr: 'Aucune tâche pour l’instant.', en: 'No task yet.' },
+        'kdm.j.sans.titre': { fr: '(tâche sans texte)', en: '(task with no text)' },
+        'kdm.j.st.done': { fr: 'Terminée', en: 'Done' },
+        'kdm.j.st.running': { fr: 'En cours', en: 'Running' },
+        'kdm.j.st.waiting': { fr: 'Attend ton accord', en: 'Waiting for you' },
+        'kdm.j.st.stopped': { fr: 'Arrêtée par l’assistant', en: 'Stopped by the assistant' },
+        'kdm.j.st.failed': { fr: 'Échec', en: 'Failed' },
+        'kdm.j.st.unknown': { fr: 'Conversation introuvable', en: 'Conversation not found' },
+        'kdm.j.modele': { fr: 'Modèle', en: 'Model' },
+        'kdm.j.pourquoi': { fr: 'Pourquoi ce modèle', en: 'Why this model' },
+        'kdm.j.auto': { fr: 'Mode Auto l’a choisi : tâche {field}, niveau {level}, style {style}.', en: 'Auto Mode picked it: {field} task, {level} level, {style} style.' },
+        'kdm.j.pasauto': { fr: 'Mode Auto n’a pas choisi ({cause}) : c’est le modèle de Kaby.', en: 'Auto Mode did not choose ({cause}): it is Kaby’s own model.' },
+        'kdm.j.sansauto': { fr: 'Le modèle de Kaby (Mode Auto n’a rien noté pour cette tâche).', en: 'Kaby’s own model (Auto Mode noted nothing for this task).' },
+        'kdm.j.etapes': { fr: 'Étapes', en: 'Steps' },
+        'kdm.j.etapes.v': { fr: '{n} réponse(s) du modèle · {t} appel(s) d’outils', en: '{n} model answer(s) · {t} tool call(s)' },
+        'kdm.j.outils': { fr: 'Outils appelés', en: 'Tools called' },
+        'kdm.j.jetons': { fr: 'Jetons', en: 'Tokens' },
+        'kdm.j.jetons.v': { fr: '{in} en entrée · {out} en sortie', en: '{in} in · {out} out' },
+        'kdm.j.cout': { fr: 'Coût', en: 'Cost' },
+        'kdm.j.forfait': { fr: 'compris dans ton forfait Kybernos', en: 'included in your Kybernos plan' },
+        'kdm.j.inconnu': { fr: 'prix du modèle inconnu', en: 'model price unknown' },
+        'kdm.j.echec': { fr: 'Raison de l’échec', en: 'Why it failed' },
+        'kdm.j.duree': { fr: 'Durée', en: 'Duration' },
+        'kdm.j.id': { fr: 'Tâche · conversation', en: 'Task · conversation' },
       }
       // « fr » for the French of the product (the locale id « kybernos », or any fr*), « en » for every other language: what Kybernos resolved.
       const kbLocaleRead = () => {
@@ -121,6 +148,20 @@ window.__ModuleLoader__.load({
         ".kdm-erreur { margin: 0; font-size: 13px; line-height: 1.5; color: var(--dsw-alias-state-error-primary); }\n" +
         ".kdm-bandeau { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 12px; border: 0.5px solid var(--dsw-alias-border-l3); border-radius: 10px; font-size: 13px; line-height: 1.5; }\n" +
         ".kdm-bandeau > span { flex: 1; min-width: 220px; }\n" +
+        ".kdm-dot[data-state='err'] { color: var(--dsw-alias-state-error-primary); }\n" +
+        ".kdm-dot[data-state='run'] { color: var(--dsw-alias-state-warn-primary, var(--dsw-alias-state-info-primary)); }\n" +
+        ".kdm-j-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }\n" +
+        ".kdm-j-item { border-top: 0.5px solid var(--dsw-alias-border-l2); }\n" +
+        ".kdm-j-item:first-child { border-top: 0; }\n" +
+        ".kdm-j-head { all: unset; box-sizing: border-box; width: 100%; display: grid; grid-template-columns: 10px minmax(0, 1fr); column-gap: 10px; row-gap: 2px; align-items: center; padding: 9px 2px; cursor: pointer; }\n" +
+        ".kdm-j-head:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px; border-radius: 6px; }\n" +
+        ".kdm-j-title { font-size: 13px; line-height: 1.4; color: var(--dsw-alias-label-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n" +
+        ".kdm-j-meta { grid-column: 2; font-size: 12px; line-height: 1.4; color: var(--dsw-alias-label-secondary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }\n" +
+        ".kdm-j-body { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 12px 22px; }\n" +
+        ".kdm-j-kv { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 10px; font-size: 12.5px; line-height: 1.45; color: var(--dsw-alias-label-secondary); }\n" +
+        ".kdm-j-kv > b { font-weight: 500; color: var(--dsw-alias-label-primary); }\n" +
+        ".kdm-j-kv > span { min-width: 0; overflow-wrap: anywhere; }\n" +
+        "@media (max-width: 600px) { .kdm-j-kv { grid-template-columns: 1fr; gap: 0; } }\n" +
         "@media (pointer: coarse) { .kdm-root .kdm-btn-sm { height: 40px; } }\n"
 
       // ── host calls ───────────────────────────────────────────────────────
@@ -169,6 +210,88 @@ window.__ModuleLoader__.load({
 
       const helpAbsent = () => { try { return !(typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help) } catch (e) { return true } }
       const pageHead = (props) => { try { if (window.__KB_HELP__ && window.__KB_HELP__.Title) return h(window.__KB_HELP__.Title, props) } catch (e) { /* the bare title below */ } return h(props.as || 'h2', { className: 'kbhp-title' + (props.className ? ' ' + props.className : '') }, props.title, props.after) }
+
+      // ── the journal of the tasks (batch 6) ───────────────────────────────
+      const fmtTok = (n) => (n >= 1e6 ? (Math.round(n / 1e4) / 100) + ' M' : n >= 1e3 ? Math.round(n / 1e3) + ' k' : String(Math.round(n)))
+      const fmtDur = (ms) => { const s = Math.max(0, Math.round(ms / 1000)); return s < 60 ? s + ' s' : s < 3600 ? Math.round(s / 60) + ' min' : Math.round(s / 360) / 10 + ' h' }
+      const modelName = (key) => String(key).split('/').slice(1).join('/') || String(key)
+      const priceCache = new Map()
+      /** USD per million tokens of a model, from the models catalogue (the Usage page's source), or null. A Kybernos model is counted by the plan: never priced here. */
+      const priceOf = (key) => {
+        if (priceCache.has(key)) return priceCache.get(key)
+        const i = String(key).indexOf('/')
+        const p = jsonGet('/kybernos-models/modelsdev?route=' + encodeURIComponent(String(key).slice(0, i)) + '&id=' + encodeURIComponent(String(key).slice(i + 1))).then((j) => {
+          const mm = j !== null && typeof j === 'object' && j.match !== null && typeof j.match === 'object' ? j.match : null
+          if (mm === null || (typeof mm.costIn !== 'number' && typeof mm.costOut !== 'number')) return null
+          return { in: Number(mm.costIn) || 0, out: Number(mm.costOut) || 0, cr: typeof mm.cacheRead === 'number' ? mm.cacheRead : null }
+        })
+        priceCache.set(key, p)
+        return p
+      }
+      const CostLine = (props) => {
+        const ms = props.models
+        const [usd, setUsd] = React.useState(null)
+        const paid = ms.filter((x) => !/^kybernos\//.test(x.key))
+        React.useEffect(() => {
+          let live = true
+          if (paid.length === 0) return undefined
+          Promise.all(paid.map((x) => priceOf(x.key).then((p) => (p === null ? null : (x.in * p.in + x.out * p.out + x.cacheRead * (p.cr === null ? p.in : p.cr)) / 1e6)))).then((all) => {
+            if (live) setUsd(all.some((c) => c === null) ? 'unknown' : all.reduce((a, b) => a + b, 0))
+          })
+          return () => { live = false }
+        }, [props.id])
+        if (paid.length === 0) return m('kdm.j.forfait')
+        if (usd === null) return '…'
+        if (usd === 'unknown') return m('kdm.j.inconnu')
+        return '$' + (usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)) + (paid.length < ms.length ? ' · ' + m('kdm.j.forfait') : '')
+      }
+      const routeText = (r) => {
+        if (r === null || r === undefined) return m('kdm.j.sansauto')
+        if (r.routed === true) return m('kdm.j.auto', { field: r.field || '?', level: r.level || '?', style: r.style || '?' })
+        return m('kdm.j.pasauto', { cause: r.cause || '?' })
+      }
+      const STATUS_WORD = { done: () => m('kdm.j.st.done'), running: () => m('kdm.j.st.running'), waiting: () => m('kdm.j.st.waiting'), stopped: () => m('kdm.j.st.stopped'), failed: () => m('kdm.j.st.failed'), unknown: () => m('kdm.j.st.unknown') }
+      const TaskRow = (props) => {
+        const t = props.t
+        const [open, setOpen] = React.useState(false)
+        const tokIn = t.models.reduce((n, x) => n + x.in + x.cacheRead, 0)
+        const tokOut = t.models.reduce((n, x) => n + x.out, 0)
+        const st = ['done', 'running', 'waiting', 'stopped', 'failed', 'unknown'].includes(t.status) ? t.status : 'unknown'
+        const models = t.models.map((x) => modelName(x.key)).join(', ')
+        const row = (label, v) => h('div', { className: 'kdm-j-kv', key: label }, h('b', null, label), h('span', null, v))
+        return h('li', { className: 'kdm-j-item' + (open ? ' open' : ''), 'data-kdm': 'tache', 'data-status': st },
+          h('button', { type: 'button', className: 'kdm-j-head', 'aria-expanded': open ? 'true' : 'false', onClick: () => setOpen(!open) },
+            h('span', { className: 'kdm-dot', 'data-state': st === 'done' ? 'done' : st === 'failed' ? 'err' : st === 'running' || st === 'waiting' ? 'run' : 'idle' }),
+            h('span', { className: 'kdm-j-title' }, t.title !== '' ? t.title : m('kdm.j.sans.titre')),
+            h('span', { className: 'kdm-j-meta' }, [STATUS_WORD[st](), sinceText(t.at, props.now), models].filter((x) => x !== '').join(' · '))),
+          open ? h('div', { className: 'kdm-j-body', 'data-kdm': 'tache-detail' },
+            row(m('kdm.j.modele'), models !== '' ? models : '—'),
+            row(m('kdm.j.pourquoi'), routeText(t.route)),
+            row(m('kdm.j.etapes'), m('kdm.j.etapes.v', { n: t.steps, t: t.toolCount })),
+            t.tools.length > 0 ? row(m('kdm.j.outils'), t.tools.join(', ') + (t.toolCount > t.tools.length ? '…' : '')) : null,
+            row(m('kdm.j.jetons'), m('kdm.j.jetons.v', { in: fmtTok(tokIn), out: fmtTok(tokOut) })),
+            row(m('kdm.j.cout'), h(CostLine, { id: t.id, models: t.models })),
+            row(m('kdm.j.duree'), fmtDur(Math.max(0, t.lastAt - t.at))),
+            t.failure !== '' ? row(m('kdm.j.echec'), t.failure) : null,
+            row(m('kdm.j.id'), t.id.slice(0, 8) + ' · ' + String(t.session).replace(/^session-/, '').slice(0, 8))) : null)
+      }
+      const TaskJournal = () => {
+        const [items, setItems] = React.useState(null)
+        const [now, setNow] = React.useState(() => Date.now())
+        React.useEffect(() => {
+          let live = true
+          const read = async () => { const r = await jsonGet('/kybernos-door/setup/tasks'); if (live && r && r.ok === true && Array.isArray(r.items)) setItems(r.items); if (live) setNow(Date.now()) }
+          void read()
+          const id = setInterval(() => { if (document.visibilityState === 'visible') void read() }, 15000)
+          return () => { live = false; clearInterval(id) }
+        }, [])
+        if (items === null) return null
+        return h('section', { className: 'kdm-carte', 'data-kdm': 'journal' },
+          h('h3', null, m('kdm.j.titre')),
+          h('p', null, m('kdm.j.texte')),
+          items.length === 0 ? h('p', { 'data-kdm': 'journal-vide' }, m('kdm.j.vide'))
+            : h('ul', { className: 'kdm-j-list' }, items.map((t) => h(TaskRow, { key: t.id, t, now }))))
+      }
 
       // ── the page ─────────────────────────────────────────────────────────
       const Panel = () => {
@@ -242,6 +365,8 @@ window.__ModuleLoader__.load({
             h('p', null, m('kdm.jeton.note'))),
 
           h('p', { className: 'kdm-note' }, m('kdm.main')),
+
+          state === null ? null : h(TaskJournal),
 
           h('details', { className: 'kdm-pli', 'data-kdm': 'pli' },
             h('summary', null, m('kdm.pli')),
