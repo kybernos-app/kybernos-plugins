@@ -1513,6 +1513,21 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
       d.root.unmount()
     }
   }
+  // 4c. Golden recette K.27 (2026-12-09): a Free account with most of its welcome credit left asks for a dear model with a long conversation. The server refuses the call
+  //     because its worst case does not fit what is left (402 insufficient_quota, worded « used up »), and no window is used up. The row says the truth: too dear for what is left.
+  {
+    const raw = '402: {"message":"Your budget for the last 30 days is used up.","type":"insufficient_quota","param":null,"code":"insufficient_quota"}'
+    const room = { ok: true, no_plan: false, payment_blocked: false, usage: [{ kind: 'member', window_seconds: 2592000, scope: 'plan', used_percent: 3, exhausted: false, resets_at: null }], workspace: { id: 'w', name: 'Personal', role: 'owner', personal: true } }
+    const d = await draw({ node: node({ code: 'QUOTA', message: raw }), t: T }, room)
+    const said = seen[seen.length - 1].node.data
+    assert.ok(/costs more than what is left/.test(said.message) && !/used up/.test(said.message), 'too dear for what is left, not « used up »: ' + said.message)
+    assert.equal(said.code, undefined, 'no engine code next to our sentence')
+    d.root.unmount()
+    const plain = await draw({ node: node({ code: 'QUOTA', message: 'Request quota exhausted.' }), t: T }, room)
+    assert.ok(/Request quota exhausted/.test(seen[seen.length - 1].node.data.message), 'a QUOTA that is not the server\'s budget refusal keeps the engine\'s words')
+    plain.root.unmount()
+    ok('failure row: a call too dear for what is left of the budget is said as such, not « used up » (K.27)')
+  }
   // 4b. L2-05 — a person removed from a team (or who left it) sends a message before DSH has read the account: the server answers 404 `workspace_not_found` and the engine wrote its raw body.
   // The row says what happened in a sentence, asks the host to read the account at once (it then falls back to a space the person is in) and tells the footer; an old row of a chat's history is
   // worded and never acted on.

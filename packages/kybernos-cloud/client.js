@@ -229,6 +229,7 @@ window.__ModuleLoader__.load({
         rowRouteStale: 'Tes messages seraient facturés à {name}. Réessaie.',
         rowProviderNotAccepted: 'Le fournisseur de ce modèle doit d’abord être accepté pour ton compte ou ton équipe. Ce n’est pas une clé invalide, et rien n’a été facturé. Un propriétaire ou un administrateur l’accepte une fois dans Fournisseurs et modèles IA, ou choisis un autre modèle.',
         rowProviderNotAcceptedOpen: 'Ouvrir les fournisseurs',
+        rowTooDearForBudget: 'Avec ce modèle, cette demande coûte plus que ce qui reste de ton budget : rien n’a été dépensé. Renvoie-la avec un modèle moins cher (en mode Auto, il est choisi tout seul) ou dans une conversation plus courte.',
         rowTeamLeft: 'Tu n\'es plus dans cette équipe, donc le message n\'est pas parti. Cette fenêtre reste liée à cette équipe : ouvre Personal pour continuer.',
         rowTeamLeftOpen: 'Ouvrir Personal',
         teamLeftName: 'Équipe quittée',
@@ -1085,6 +1086,7 @@ window.__ModuleLoader__.load({
         rowRouteStale: 'Your messages would be billed to {name}. Try again.',
         rowProviderNotAccepted: 'This model’s provider must first be accepted for your account or team. It is not an invalid key, and nothing was charged. An owner or an admin accepts it once in AI Providers and Models, or pick another model.',
         rowProviderNotAcceptedOpen: 'Open the providers',
+        rowTooDearForBudget: 'With this model, this request costs more than what is left of your budget: nothing was spent. Send it again with a cheaper model (in Auto mode one is picked for you) or in a shorter conversation.',
         rowTeamLeft: 'You are no longer in this team, so the message was not sent. This window stays with that team: open Personal to carry on.',
         rowTeamLeftOpen: 'Open Personal',
         teamLeftName: 'Team you left',
@@ -7115,6 +7117,11 @@ ${PADLOCK_CSS}
                   try { window.dispatchEvent(new CustomEvent('kybernos-cloud:plan', { detail: { workspace_id: facts.workspace.id } })) } catch (e) { /* CustomEvent absent */ }
                 } }
               }
+            }
+            // Golden recette K.27: the server refused the call because its worst case does not fit what is left (402 insufficient_quota), yet the account's budget shows no window
+            // used up (the verdict above said nothing): the call was too dear for what is left, which « quota exhausted » or « used up » would hide.
+            if (say === null && quotaRefused === true && typeof data.message === 'string' && /insufficient_quota/.test(data.message) && facts !== null && facts !== undefined && facts.ok === true && facts.no_plan !== true && facts.payment_blocked !== true) {
+              say = { text: t('rowTooDearForBudget'), label: null, run: null }
             }
             if (say === null) return h(Shipped, props)
             // The shipped row, with the sentence in place of the engine's words (no code: it would show the engine's code next to ours).
