@@ -34,7 +34,7 @@ export const SESSION_WRITE_PATHS = new Set([
   // L3-04 / L3-05: the fifteen that were at the Origin alone.
   '/kybernos-cloud/instructions/save', '/kybernos-cloud/telegram/pairing', '/kybernos-cloud/telegram/pairing/cancel', '/kybernos-cloud/telegram/unlink',
   '/kybernos-cloud/whatsapp/pairing', '/kybernos-cloud/whatsapp/pairing/cancel', '/kybernos-cloud/whatsapp/unlink', '/kybernos-cloud/kyby/computer',
-  '/kybernos-cloud/computer/open', '/kybernos-cloud/computer/resume', '/kybernos-cloud/computer/suspend', '/kybernos-cloud/computer/target/set', '/kybernos-cloud/computer/approvals/decide', '/kybernos-cloud/tasks/stop', '/kybernos-cloud/computer/update/start', '/kybernos-cloud/console/link',
+  '/kybernos-cloud/computer/open', '/kybernos-cloud/computer/resume', '/kybernos-cloud/computer/suspend', '/kybernos-cloud/computer/target/set', '/kybernos-cloud/computer/approvals/decide', '/kybernos-cloud/tasks/stop', '/kybernos-cloud/computer/team-task', '/kybernos-cloud/computer/update/start', '/kybernos-cloud/console/link',
   '/kybernos-cloud/billing/checkout', '/kybernos-cloud/billing/checkout/reopen', '/kybernos-cloud/billing/checkout/cancel', '/kybernos-cloud/billing/portal', '/kybernos-cloud/billing/change/preview', '/kybernos-cloud/billing/change', '/kybernos-cloud/invitation/preview',
   // « My subscription »: stopping and resuming are the person's click.
   '/kybernos-cloud/subscription/stop', '/kybernos-cloud/subscription/resume',

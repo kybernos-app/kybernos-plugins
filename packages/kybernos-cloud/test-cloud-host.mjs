@@ -793,6 +793,8 @@ try {
     '/kybernos-cloud/skill-catalogue', '/kybernos-cloud/skill-catalogue/fetch',
     // The « Cloud tasks » card (cloud-tasks.mjs, step 3; test-cloud-tasks.mjs holds its rules).
     '/kybernos-cloud/tasks', '/kybernos-cloud/tasks/stop',
+    // An AI Agent Team sent to the cloud computer from its sheet (step 4).
+    '/kybernos-cloud/computer/team-task',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)
@@ -2747,7 +2749,7 @@ try {
     try {
       const COMPUTER_ID = '3f0c2a52-8d2f-4a35-9c11-0a5e6f6a7b01'
       assert.ok(registeredTools.has('cloud_computer_task'), 'the cloud computer tool is registered')
-      assert.deepEqual(Object.keys(registeredTools.get('cloud_computer_task').parameters.properties), ['mission', 'context', 'files'], 'the model names no computer')
+      assert.deepEqual(Object.keys(registeredTools.get('cloud_computer_task').parameters.properties), ['mission', 'context', 'team', 'files'], 'the model names no computer (a team is named by its id, step 4)')
       const section = promptContexts.get('kybernos:cloud-computer-target')
       assert.ok(section !== undefined && Number.isFinite(section.order) && typeof section.text === 'function', 'the prompt section is mounted with a finite order')
       assert.equal(section.text(), '', 'no choice: nothing is added to the prompt')

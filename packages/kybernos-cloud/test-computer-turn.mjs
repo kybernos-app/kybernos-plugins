@@ -1,7 +1,7 @@
 // Handing a task to a cloud computer from a chat (computer-turn.mjs): the dispatch, the bounded wait, each refusal in words, the prompt section and the tool.
 // Nothing leaves the machine: the server, the clock and the token are fakes.
 import assert from 'node:assert/strict'
-import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerAsks, createComputerTurn, isPaidPlan, renderTargetPrompt, targetOf } from './computer-turn.mjs'
+import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerAsks, createComputerTurn, isPaidPlan, renderTargetPrompt, sheetFilesFolder, targetOf } from './computer-turn.mjs'
 
 let passed = 0
 const ok = (name) => { passed += 1; console.log('  ✓ ' + name) }
@@ -166,7 +166,7 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   const w = world({ 'GET /v1/me/kyby': IDENTITY, 'POST /v1/kybers/': ACCEPTED, 'GET /v1/threads/': { status: 200, body: { messages: [{ role: 'assistant', content: 'All good' }] } } })
   const tool = cloudComputerTaskTool(w.turn, (text) => [{ type: 'text', text }])
   assert.equal(tool.name, 'cloud_computer_task')
-  assert.deepEqual(Object.keys(tool.parameters.properties), ['mission', 'context', 'files'], 'the model chooses no computer')
+  assert.deepEqual(Object.keys(tool.parameters.properties), ['mission', 'context', 'team', 'files'], 'the model chooses no computer')
   assert.equal(tool.parameters.additionalProperties, false)
   assert.deepEqual(tool.parameters.required, ['mission'])
   const value = await tool.execute({ mission: 'do it' })
@@ -318,6 +318,79 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   assert.equal(b.error, 'computer_busy')
   assert.ok(/three/.test(b.hint) && /Cloud tasks/.test(b.hint))
   ok('each task has a thread of its own, is added to the card, and a computer that runs three at once is said in words')
+}
+
+{
+  // Step 4: an AI Agent Team goes with the mission. Its pack is uploaded once per computer; the same pack again is named in the first line only; a team the model invents is refused;
+  // a role whose model is only on the Mac is said; a computer that lost the team makes the next mission send it again.
+  const OWN = '9a9b9c9d-2222-4333-8444-555566667777'
+  const WS = '01a2522d-7a4b-74bc-8189-8f676be01143'
+  const HASH = 'a'.repeat(64)
+  const added = []
+  const uploads = []
+  const sent = {}
+  let answer = 'The team did it.'
+  const routes = {
+    'GET /v1/me/kyby': IDENTITY,
+    'POST /v1/threads': { status: 201, body: { id: OWN } },
+    'POST /v1/kybers/': { status: 202, body: { job: { id: 'b7c0e3f2-1111-4222-8333-444455556666', workspace_id: WS }, thread_id: OWN, message: { position: 1 } } },
+    'GET /v1/threads/': () => ({ status: 200, body: { messages: [{ role: 'assistant', content: answer }] } }),
+  }
+  const calls = []
+  const pack = { ok: true, id: 'writers', name: 'Writers', hash: HASH, bytes: Buffer.from('{}'), roles: [{ id: 'boss', kind: 'lead', fellBack: false }, { id: 'researcher', fellBack: false }, { id: 'writer', fellBack: true }] }
+  const turn = createComputerTurn({
+    apiCall: async (path, o) => { calls.push({ path, method: o.method, body: o.body }); for (const [k, a] of Object.entries(routes)) { const [m, pre] = k.split(' '); if (o.method === m && path.startsWith(pre)) return typeof a === 'function' ? a() : a } return { status: 404, body: {} } },
+    token: () => 'tok', target: () => COMPUTER, sleep: async () => {}, now: (() => { let t = 0; return () => (t += 1000) })(), turnId: () => 'dshct_team',
+    tasks: { add: (t) => added.push(t), filesBack: () => {} },
+    transfer: { pick: async () => ({ root: '/chat', files: [], left: [] }), upload: async (tok, files) => { uploads.push(files[0].name); return { ids: ['f0e1d2c3-1111-4222-8333-444455556666'], left: [] } }, withdraw: async () => {}, remember: () => {}, finish: async () => ({ saved: [], failed: 0 }) },
+    teams: {
+      active: async () => 'writers',
+      pack: async (id) => (id === 'writers' ? pack : { ok: false, error: 'team_unknown' }),
+      sent: async (c, id) => (sent[c + '/' + id] || null),
+      remember: async (c, id, h) => { if (h === null) delete sent[c + '/' + id]; else sent[c + '/' + id] = h },
+    },
+  })
+  const one = await turn.run({ mission: 'Write the launch note' })
+  let d = calls.filter((c) => c.path.includes('/dispatch')).pop()
+  assert.ok(d.body.message.startsWith('[kybernos-team id=writers sha256=' + HASH + ']\nWrite the launch note'), 'the first line names the team')
+  assert.deepEqual(d.body.file_ids, ['f0e1d2c3-1111-4222-8333-444455556666'], 'the pack goes as a mission file')
+  assert.deepEqual(uploads, ['kybernos-team-writers.json'])
+  assert.equal(sent[COMPUTER + '/writers'], HASH, 'the pack this computer holds is remembered')
+  assert.equal(one.team, 'Writers')
+  assert.deepEqual(one.roles_on_default_model, ['writer'], 'a role whose model is only on the Mac is said')
+  assert.ok(/default Kybernos model: writer/.test(cloudComputerTaskTool(turn, (x) => x).output.render({}, one)))
+  assert.deepEqual(added[0].team, { id: 'writers', name: 'Writers', roles: [{ id: 'boss', fellBack: false, lead: true }, { id: 'researcher', fellBack: false }, { id: 'writer', fellBack: true }] }, 'the lead role is marked: its lines are Kaby\'s')
+  assert.equal(added[0].computer, COMPUTER)
+  assert.ok(added[0].title.startsWith('Writers · '))
+  await turn.run({ mission: 'Again' })
+  d = calls.filter((c) => c.path.includes('/dispatch')).pop()
+  assert.equal(uploads.length, 1, 'the same pack is not sent twice to the same computer')
+  assert.equal(d.body.file_ids, undefined)
+  assert.ok(d.body.message.startsWith('[kybernos-team id=writers'))
+  answer = '[kybernos-team-missing id=writers]\nThe AI Agent Team is not on this cloud computer.'
+  await turn.run({ mission: 'Once more' })
+  assert.equal(sent[COMPUTER + '/writers'], undefined, 'a computer that lost the team: it is sent again next time')
+  assert.deepEqual(await turn.run({ mission: 'x', team: 'Nope!' }), { ok: false, error: 'team_unknown', hint: 'There is no AI Agent Team by that id on this machine: name one of the person\'s own teams, or send the mission without a team.' })
+  assert.equal((await turn.run({ mission: 'x', team: 'ghost' })).error, 'team_unknown')
+  const quick = await turn.run({ mission: 'From the sheet', team: 'writers', wait: false, root: '/docs/Kybernos/Cloud' })
+  assert.deepEqual({ ok: quick.ok, pending: quick.pending, task_id: quick.task_id }, { ok: true, pending: true, task_id: 'b7c0e3f2-1111-4222-8333-444455556666' }, 'from the sheet it does not wait')
+  ok('a team goes with the mission once per computer, an invented team is refused, a Mac-only model is said, a lost team is sent again')
+}
+
+{
+  // A mission from a team's sheet brings its files to the folder Creations reads for the chat the person was in (seen live 2026-12-09: they went to Documents and were not listed).
+  const fallback = () => '/Docs/Kybernos/Cloud'
+  const asked = []
+  const creationsFolder = async (sid) => { asked.push(sid); return sid === 'session-abc' ? '/work/shop' : sid === null ? '/home/me' : null }
+  assert.equal(await sheetFilesFolder('session-abc', { creationsFolder, fallback }), '/work/shop')
+  assert.equal(await sheetFilesFolder('../x', { creationsFolder, fallback }), '/home/me', 'an id that is not one is not passed on')
+  assert.equal(asked[1], null)
+  assert.equal(await sheetFilesFolder('other', { creationsFolder, fallback }), '/Docs/Kybernos/Cloud', 'no folder known: Documents')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => 'relative/dir', fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => '/a/../etc', fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => { throw new Error('x') }, fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: undefined, fallback }), '/Docs/Kybernos/Cloud', 'kybernos-plugin absent')
+  ok('a mission from a team\'s sheet brings its files where Creations looks')
 }
 
 console.log('\ncomputer-turn: ' + passed + ' groups of checks OK')
