@@ -820,44 +820,61 @@
         const apps = useKbPinnedApps()
         const [modalOpen, setModalOpen] = React.useState(false)
         const [editing, setEditing] = React.useState(null)
+        const [confirmUnpinId, setConfirmUnpinId] = React.useState(null)
+        const extIcon = h('svg', { width: 13, height: 13, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+          h('path', { d: 'M15 3h6v6' }), h('path', { d: 'M10 14 21 3' }), h('path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }))
+        const addAppLabel = kbt('kbui.pinned.add')
         return h('div', { className: 'kb-pin-list', 'data-kb': 'pinned-apps' },
           apps.map((app) => {
             const active = props.shown === 'pinned-app' && props.pinnedAppId === app.id
+            const confirming = confirmUnpinId === app.id
             const safeUrl = kbPinnedSafeUrl(app.url)
             if (!safeUrl) return null
             return h('div', {
               key: app.id,
-              className: 'kb-pin-row' + (active ? ' active' : ''),
+              className: 'kb-pin-row' + (active ? ' active' : '') + (confirming ? ' confirming' : ''),
               role: 'button',
               tabIndex: 0,
               'data-kb': 'pinned-app-row',
               title: app.title + ' — ' + safeUrl,
-              onClick: () => props.openPage({ view: 'pinned-app', pinnedAppId: app.id }),
-              onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
+              onClick: () => { if (!confirming) props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) },
+              onKeyDown: (e) => { if (!confirming && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
             },
             h('span', { 'aria-hidden': 'true', className: 'kb-pin-ico', style: kbPinnedColorOf(app) !== '' ? { color: kbPinnedColorOf(app) } : undefined }, kbPinnedIconOf(app)),
             h('span', { className: 'kb-pin-title' }, app.title),
-            h('span', { className: 'kb-pin-acts' },
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Edit', 'aria-label': 'Edit', 'data-kb': 'pinned-app-edit',
-                onClick: (e) => { e.stopPropagation(); setEditing(app) }
-              }, Icon('pencil', 12)),
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Open in new tab', 'aria-label': 'Open in new tab',
-                onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
-              }, '↗'),
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Unpin', 'aria-label': 'Unpin',
-                onClick: (e) => { e.stopPropagation(); void kbPinnedRemove(app.id) }
-              }, '×')))
+            confirming
+              ? h('span', { className: 'kb-pin-confirm', onClick: (e) => e.stopPropagation() },
+                h('button', {
+                  type: 'button', className: 'kb-pin-confirm-yes', 'data-kb': 'pinned-app-unpin-confirm',
+                  title: kbt('kbui.pinned.unpin'), 'aria-label': kbt('kbui.pinned.unpin'),
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(null); void kbPinnedRemove(app.id) }
+                }, kbt('kbui.pinned.unpin')),
+                h('button', {
+                  type: 'button', className: 'kb-pin-confirm-no',
+                  title: kbt('kbui.cancel'), 'aria-label': kbt('kbui.cancel'),
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(null) }
+                }, kbt('kbui.cancel')))
+              : h('span', { className: 'kb-pin-acts' },
+                h('button', {
+                  type: 'button', className: 'kb-pin-act', title: kbt('kbui.pinned.edit'), 'aria-label': kbt('kbui.pinned.edit'), 'data-kb': 'pinned-app-edit',
+                  onClick: (e) => { e.stopPropagation(); setEditing(app) }
+                }, Icon('pencil', 13)),
+                h('button', {
+                  type: 'button', className: 'kb-pin-act', title: kbt('kbui.pinned.open'), 'aria-label': kbt('kbui.pinned.open'),
+                  onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
+                }, extIcon),
+                h('button', {
+                  type: 'button', className: 'kb-pin-act danger', title: kbt('kbui.pinned.unpin'), 'aria-label': kbt('kbui.pinned.unpin'), 'data-kb': 'pinned-app-unpin',
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(app.id) }
+                }, Icon('x', 13))))
           }),
           h('button', {
             type: 'button', className: 'kb-pin-add', 'data-kb': 'pinned-app-add',
-            title: 'Add app',
+            title: addAppLabel,
             onClick: () => setModalOpen(true)
           },
           h('span', { 'aria-hidden': 'true' }, Icon('plus', 14)),
-          h('span', null, 'Add app')),
+          h('span', null, addAppLabel)),
           modalOpen === true
             ? h(KbPinAppModal, {
               artifacts: props.artifacts,

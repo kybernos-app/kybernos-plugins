@@ -7542,12 +7542,12 @@ const CSS = `
 .kb4-ncsolo:hover{filter:brightness(.965)}
 .kb4-ncsolo:active{filter:brightness(.93)}
 .kb4-ncsolo:focus-visible{outline:2px solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:2px}
-/* Batch 5 item 8 (owner, 2026-12-08): on a wide screen « New chat » is a row like the others under it (the big filled pill is gone); a phone keeps its own sizes (the Theme's drawer). */
+/* Prominent « New chat » button on wide screens too: brand-tinted surface, crisp border, and filled plus badge (light & dark). */
 @media (min-width:701px){
-.kb4-menu .kb4-ncsolo{background:transparent;color:var(--dsw-alias-label-primary);min-height:34px;height:34px;padding:0 .55em;margin:.1em 0 .35em;border-radius:8px;gap:.6em}
-.kb4-menu .kb4-ncsolo:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));filter:none}
-.kb4-menu .kb4-ncsolo .kb4-plus{width:1.45em;height:1.45em;border-radius:.45em;background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.2));color:var(--dsw-alias-label-primary);font-size:1em}
-.kb4-menu .kb4-ncsolo .kb4-nct{font-weight:600;font-size:1em}
+.kb4-menu .kb4-ncsolo{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 13%,var(--dsw-alias-bg-layer-2,transparent));border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 32%,var(--dsw-alias-border-l2,transparent));color:var(--dsw-alias-label-primary);min-height:36px;height:36px;padding:0 .65em;margin:.15em 0 .45em;border-radius:10px;gap:.6em;transition:background .15s ease,border-color .15s ease}
+.kb4-menu .kb4-ncsolo:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 20%,var(--dsw-alias-bg-layer-2,transparent));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 52%,var(--dsw-alias-border-l2,transparent));filter:none}
+.kb4-menu .kb4-ncsolo .kb4-plus{width:1.5em;height:1.5em;border-radius:.45em;background:var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-foreground,#fff);font-size:1em;font-weight:700}
+.kb4-menu .kb4-ncsolo .kb4-nct{font-weight:650;font-size:1em}
 }
 .kb4-chev{margin-left:auto;opacity:.7;font-size:1em}
 /* Bouton partage : la zone principale demarre, le chevron choisit l'equipe.
@@ -10430,9 +10430,8 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
         id: TYPE_ID,
         kind: KIND,
         title: () => kbt('ui.team.title2'),
-        // L'hote du guide appelle entry.title() : une chaine fait crasher
-        // l'entree de slot ('entry.title is not a function').
-        guide: [{ title: () => kbt('ui.team.guide'), description: () => kbt('ui.team.meta'), icon: KB_TAB_ICON }],
+        // Hidden from the right-hand Start pane shortcuts (user request: not relevant there).
+        guide: [],
       }), 'kybers: right sidebar tab type');
     }
     ctx.effect(() => slots.register({ name: 'sidebar.right.pane.tab', key: TYPE_ID }, TabBody), 'kybers: right sidebar tab body');
@@ -13248,8 +13247,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const activeIds = (s.data !== null && s.data !== undefined && Array.isArray(s.data.active))
         ? s.data.active.map((a) => ((a !== null && a !== undefined && typeof a.id === 'string') ? a.id : null))
         : []
-      // Barre unifiee Teams : recherche, categorie (facet type), tri+direction persistes.
-      const tbTeams = useToolbarState('teams', { sort: 'name', viewMode: 'cards' })
+      // Unified Teams toolbar: search, category (facet type), sort+direction persisted.
+      const tbTeams = useToolbarState('teams', { sort: 'recent', viewMode: 'cards' })
       const q = tbTeams[0].query
       const setQ = (v) => tbTeams[1]({ query: v })
       const cat = (Array.isArray(tbTeams[0].types) && tbTeams[0].types.length > 0) ? tbTeams[0].types[0] : 'All'
@@ -13268,7 +13267,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // A → Z et un tri par compteur part du plus grand.
       const teamsDir = (tbTeams[0].dirTouched === true)
         ? (tbTeams[0].dir === 'asc' ? 'asc' : 'desc')
-        : (sort === 'agents' ? 'desc' : 'asc')
+        : ((sort === 'agents' || sort === 'recent') ? 'desc' : 'asc')
       const tbTeamsView = Object.assign({}, tbTeams[0], { dir: teamsDir })
       const onTeamsUpdate = (patch) => {
         const next = (patch !== null && patch !== undefined && typeof patch === 'object' && patch.dir !== undefined)
@@ -13412,36 +13411,26 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const nameOf = (it) => String((it.k.ui && it.k.ui.name) ? it.k.ui.name : it.k.id)
         const countOf = (it) => { const lv2 = liveForKyber(it.k); const n2 = Array.isArray(it.k.roles) ? it.k.roles.length : 0; return lv2.members.length > 0 ? lv2.members.length : n2 }
         const catOf2 = (it) => String((it.k.ui && it.k.ui.category) ? it.k.ui.category : '\uffff')
-        // Comparateur canonique CROISSANT, puis sens applique : c'est la seule
-        // facon de garder l'ordre visible d'aujourd'hui (nom A → Z, plus grand
-        // nombre d'agents d'abord) tout en rendant les boutons Ascendant et
-        // Descendant reellement actifs.
+        const createdOf = (it) => {
+          const ts = (it.k && typeof it.k.createdAt === 'number' && it.k.createdAt > 0)
+            ? it.k.createdAt
+            : ((it.k && typeof it.k.updatedAt === 'number' && it.k.updatedAt > 0) ? it.k.updatedAt : 0)
+          return ts
+        }
         let cmp = 0
-        if (sort === 'agents') cmp = countOf(x) - countOf(y)
+        if (sort === 'recent') cmp = createdOf(x) - createdOf(y)
+        else if (sort === 'agents') cmp = countOf(x) - countOf(y)
         else if (sort === 'category') cmp = catOf2(x).localeCompare(catOf2(y), undefined, { sensitivity: 'base' })
         if (cmp === 0) cmp = nameOf(x).localeCompare(nameOf(y), undefined, { sensitivity: 'base' })
         return cmp * (teamsDir === 'asc' ? 1 : -1)
       }
-      // Les kybers arrivent groupes par racine (installe puis depot). Trier la
-      // liste A PLAT melangeait les groupes : l'en-tete « REPOSITORY »
-      // atterrissait au milieu de la grille, dans un trou, juste sous une carte
-      // (signale sur capture). Le tri s'applique donc DANS chaque racine, et
-      // l'ordre des racines reste celui du host.
-      const rootOrder = []
-      for (const it of shown) if (rootOrder.indexOf(it.rootPath) < 0) rootOrder.push(it.rootPath)
-      const ordered = []
-      for (const oneRoot of rootOrder) {
-        const group = shown.filter((it) => it.rootPath === oneRoot)
-        // Favoris d’abord dans le groupe : tri stable, l’ordre du comparateur
-        // existant est conservé entre non-favoris.
-        group.sort((x, y) => {
-          const fx = kyFavOf(x) === true ? 1 : 0
-          const fy = kyFavOf(y) === true ? 1 : 0
-          if (fx !== fy) return fy - fx
-          return compareKyber(x, y)
-        })
-        for (const it of group) ordered.push(it)
-      }
+      // Sort teams in one unified list (favourites first, then active sort comparator) so cards flow cleanly in one grid without unlabelled gaps between roots.
+      const ordered = shown.slice().sort((x, y) => {
+        const fx = kyFavOf(x) === true ? 1 : 0
+        const fy = kyFavOf(y) === true ? 1 : 0
+        if (fx !== fy) return fy - fx
+        return compareKyber(x, y)
+      })
       const open = (it) => { set({ view: 'teamedit', detailPath: it.k.file, detailRoot: it.rootId }); try { if (layoutSvc !== undefined && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { } }
       // Pagination : la grille rendait les 20+ kybers d'un coup. Meme reglage que
       // les projets (9 par page), et la pagination se masque s'il n'y a qu'une page.
@@ -13799,7 +13788,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           (hubTab === 'marketplace'
             ? h(KbToolbar, { state: tbMarketView, onUpdate: onMarketUpdate, showFav: false, searchPlaceholder: kbt('kbui.search.template'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], total: marketCards.length, shown: marketVisible.length, trailing: hubCreateBtn })
             : (hubTab === 'teams'
-              ? h(KbToolbar, { state: tbTeamsView, onUpdate: onTeamsUpdate, searchPlaceholder: kbt('kbui.search.kyber'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], facets: { type: { options: CHIPS.filter((c) => c !== 'All').map((c) => ({ id: c, label: c, count: teams.filter(({ k }) => { const ui = (k.ui !== null && k.ui !== undefined) ? k.ui : {}; return c === kbt('kbui.hosted') ? ui.hosted === true : (typeof ui.category === 'string' ? ui.category : '') === c }).length })) } }, total: teams.length, shown: shown.length, trailing: hubCreateBtn })
+              ? h(KbToolbar, { state: tbTeamsView, onUpdate: onTeamsUpdate, searchPlaceholder: kbt('kbui.search.kyber'), sortOptions: [{ id: 'recent', label: kbt('kbui.sort.recent') }, { id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], facets: { type: { label: kbt('kbui.category'), options: CHIPS.filter((c) => c !== 'All').map((c) => ({ id: c, label: c, count: teams.filter(({ k }) => { const ui = (k.ui !== null && k.ui !== undefined) ? k.ui : {}; return c === kbt('kbui.hosted') ? ui.hosted === true : (typeof ui.category === 'string' ? ui.category : '') === c }).length })) } }, total: teams.length, shown: shown.length, trailing: hubCreateBtn })
               : null)),
           (hubTab !== 'teams' && hubTab !== 'marketplace' ? h('div', { className: 'kb6-headacts' }, hubCreateBtn) : null)),
         h('div', { className: 'kb6-utabs' }, hubTabs.map((t) => h('button', { type: 'button', key: t.id, className: 'kb6-utab' + (hubTab === t.id ? ' on' : ''), onClick: t.onClick }, t.label))),
@@ -13876,27 +13865,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               // Vue liste : rangée par Kyber (rowOf), sinon la grille groupée.
               (tbTeamsView.viewMode === 'list'
                 ? h('div', { className: 'kb8-rows', 'data-kb': 'kyber-rows' }, pageShown.map(rowOf))
-                : h('div', { className: 'kb8-groups' }, (() => {
-                const out = []
-                let kids = null
-                let curRoot = null
-                let ci = 0
-                for (const entry of pageShown) {
-                  if (entry.rootPath !== curRoot) {
-                    if (kids !== null) out.push(h('div', { className: 'kb8-grid kb8-cmp', key: 'grid-' + curRoot, ref: out.length === 0 ? vp.gridRef : undefined }, kids))
-                    curRoot = entry.rootPath
-                    kids = []
-                    // L'en-tete de racine (« Installes · dossier DSH » suivi du chemin
-                    // absolu) est retire : revue video du 23/09/2026 — « je ne sais pas
-                    // a quoi il sert, il faut le cacher ». Les deux racines restent
-                    // separees par l'ecart de .kb8-groups, sans texte technique.
-                  }
-                  kids.push(cardOf(entry, ci))
-                ci += 1
-                }
-                if (kids !== null) out.push(h('div', { className: 'kb8-grid kb8-cmp', key: 'grid-' + curRoot, ref: out.length === 0 ? vp.gridRef : undefined }, kids))
-                return out
-              })())),
+                : h('div', { className: 'kb8-grid kb8-cmp', ref: vp.gridRef }, pageShown.map((entry, ci) => cardOf(entry, ci)))),
               h(KbPager, { page: vp.page, setPage: vp.setPage, pages: vp.pages }))),
         (preview !== null ? h('div', { style: { position: 'fixed', inset: 0, background: 'var(--dsw-alias-bg-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 80, padding: '24px' }, onClick: () => setPreview(null) },
           h('div', { className: 'kb-scroll', style: { width: '620px', maxWidth: '94vw', maxHeight: '86vh', overflowY: 'auto', background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '20px', padding: '22px', display: 'flex', flexDirection: 'column', gap: '14px' }, onClick: (e) => e.stopPropagation() },
@@ -17564,44 +17533,61 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const apps = useKbPinnedApps()
         const [modalOpen, setModalOpen] = React.useState(false)
         const [editing, setEditing] = React.useState(null)
+        const [confirmUnpinId, setConfirmUnpinId] = React.useState(null)
+        const extIcon = h('svg', { width: 13, height: 13, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+          h('path', { d: 'M15 3h6v6' }), h('path', { d: 'M10 14 21 3' }), h('path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }))
+        const addAppLabel = kbt('kbui.pinned.add')
         return h('div', { className: 'kb-pin-list', 'data-kb': 'pinned-apps' },
           apps.map((app) => {
             const active = props.shown === 'pinned-app' && props.pinnedAppId === app.id
+            const confirming = confirmUnpinId === app.id
             const safeUrl = kbPinnedSafeUrl(app.url)
             if (!safeUrl) return null
             return h('div', {
               key: app.id,
-              className: 'kb-pin-row' + (active ? ' active' : ''),
+              className: 'kb-pin-row' + (active ? ' active' : '') + (confirming ? ' confirming' : ''),
               role: 'button',
               tabIndex: 0,
               'data-kb': 'pinned-app-row',
               title: app.title + ' — ' + safeUrl,
-              onClick: () => props.openPage({ view: 'pinned-app', pinnedAppId: app.id }),
-              onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
+              onClick: () => { if (!confirming) props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) },
+              onKeyDown: (e) => { if (!confirming && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
             },
             h('span', { 'aria-hidden': 'true', className: 'kb-pin-ico', style: kbPinnedColorOf(app) !== '' ? { color: kbPinnedColorOf(app) } : undefined }, kbPinnedIconOf(app)),
             h('span', { className: 'kb-pin-title' }, app.title),
-            h('span', { className: 'kb-pin-acts' },
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Edit', 'aria-label': 'Edit', 'data-kb': 'pinned-app-edit',
-                onClick: (e) => { e.stopPropagation(); setEditing(app) }
-              }, Icon('pencil', 12)),
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Open in new tab', 'aria-label': 'Open in new tab',
-                onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
-              }, '↗'),
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Unpin', 'aria-label': 'Unpin',
-                onClick: (e) => { e.stopPropagation(); void kbPinnedRemove(app.id) }
-              }, '×')))
+            confirming
+              ? h('span', { className: 'kb-pin-confirm', onClick: (e) => e.stopPropagation() },
+                h('button', {
+                  type: 'button', className: 'kb-pin-confirm-yes', 'data-kb': 'pinned-app-unpin-confirm',
+                  title: kbt('kbui.pinned.unpin'), 'aria-label': kbt('kbui.pinned.unpin'),
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(null); void kbPinnedRemove(app.id) }
+                }, kbt('kbui.pinned.unpin')),
+                h('button', {
+                  type: 'button', className: 'kb-pin-confirm-no',
+                  title: kbt('kbui.cancel'), 'aria-label': kbt('kbui.cancel'),
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(null) }
+                }, kbt('kbui.cancel')))
+              : h('span', { className: 'kb-pin-acts' },
+                h('button', {
+                  type: 'button', className: 'kb-pin-act', title: kbt('kbui.pinned.edit'), 'aria-label': kbt('kbui.pinned.edit'), 'data-kb': 'pinned-app-edit',
+                  onClick: (e) => { e.stopPropagation(); setEditing(app) }
+                }, Icon('pencil', 13)),
+                h('button', {
+                  type: 'button', className: 'kb-pin-act', title: kbt('kbui.pinned.open'), 'aria-label': kbt('kbui.pinned.open'),
+                  onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
+                }, extIcon),
+                h('button', {
+                  type: 'button', className: 'kb-pin-act danger', title: kbt('kbui.pinned.unpin'), 'aria-label': kbt('kbui.pinned.unpin'), 'data-kb': 'pinned-app-unpin',
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(app.id) }
+                }, Icon('x', 13))))
           }),
           h('button', {
             type: 'button', className: 'kb-pin-add', 'data-kb': 'pinned-app-add',
-            title: 'Add app',
+            title: addAppLabel,
             onClick: () => setModalOpen(true)
           },
           h('span', { 'aria-hidden': 'true' }, Icon('plus', 14)),
-          h('span', null, 'Add app')),
+          h('span', null, addAppLabel)),
           modalOpen === true
             ? h(KbPinAppModal, {
               artifacts: props.artifacts,
@@ -36174,6 +36160,69 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
       { name: 'conversation.session.header.actions', id: 'kybernos-chat-tools', order: 55 }, KbChatTools)),
     'kybers: chat tools menu in the conversation header')
+    // Compact chat metrics popover next to the Environment button in the top-right chat header, replacing the cluttered composer footer pills.
+    const KbChatMetrics = (props) => {
+      const sid = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
+      const [open, setOpen] = React.useState(false)
+      const [, setTick] = React.useState(0)
+      const rootRef = React.useRef(null)
+      React.useEffect(() => {
+        const fn = (changedSid) => { if (changedSid === sid) setTick((n) => n + 1) }
+        kbUsageStore.subs.push(fn)
+        return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) }
+      }, [sid])
+      React.useEffect(() => {
+        if (open !== true) return undefined
+        const outside = (e) => {
+          const r = rootRef.current
+          if (r && typeof r.contains === 'function' && e && r.contains(e.target)) return
+          setOpen(false)
+        }
+        const esc = (e) => { if (e && e.key === 'Escape') setOpen(false) }
+        document.addEventListener('pointerdown', outside, true)
+        document.addEventListener('keydown', esc)
+        return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc) }
+      }, [open])
+      if (sid === '') return null
+      const usage = kbUsageStore.bySid[sid] || null
+      const stats = kbUsageStore.statsBySid[sid] || null
+      const modelSel = kbUsageStore.modelBySid[sid] || null
+      const inTok = usage && typeof usage.inputTokens === 'number' ? usage.inputTokens : 0
+      const outTok = usage && typeof usage.outputTokens === 'number' ? usage.outputTokens : 0
+      const cacheRead = usage && typeof usage.cacheReadTokens === 'number' ? usage.cacheReadTokens : 0
+      const totalTok = inTok + outTok
+      const cachePct = (inTok + cacheRead) > 0 ? Math.round((cacheRead / (inTok + cacheRead)) * 100) : null
+      const speed = stats && typeof stats.tokensPerSecond === 'number' && stats.tokensPerSecond > 0 ? Math.round(stats.tokensPerSecond) + ' tok/s' : null
+      const modelName = modelSel && typeof modelSel.modelId === 'string' && modelSel.modelId !== '' ? modelSel.modelId : (modelSel && typeof modelSel.model === 'string' ? modelSel.model : '')
+      const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
+      const gaugeSvg = h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'm12 14 4-4' }), h('path', { d: 'M3.34 19a10 10 0 1 1 17.32 0' }))
+      return h('div', { className: 'kbct-root', ref: rootRef, 'data-kb': 'chat-metrics' },
+        h('button', {
+          type: 'button',
+          className: 'kbci-btn' + (open === true ? ' on' : ''),
+          'data-act': 'chat-metrics',
+          title: kbt('kbui.chat.metrics'),
+          'aria-label': kbt('kbui.chat.metrics'),
+          'aria-haspopup': 'dialog',
+          'aria-expanded': open === true,
+          onClick: () => setOpen(open !== true),
+        }, gaugeSvg),
+        open === true
+          ? h('div', { className: 'kbcm-pop', role: 'dialog', 'aria-label': kbt('kbui.chat.metrics') },
+            h('div', { className: 'kbcm-head' }, kbt('kbui.chat.metrics')),
+            totalTok === 0 && !modelName && !speed
+              ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
+              : h('dl', { className: 'kbcm-grid' },
+                modelName ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.model')), h('dd', null, modelName)) : null,
+                totalTok > 0 ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.tokens')), h('dd', null, fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out')) : null,
+                cachePct !== null && cacheRead > 0 ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.cache')), h('dd', null, cachePct + '%')) : null,
+                speed ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.speed')), h('dd', null, speed)) : null))
+          : null)
+    }
+    ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
+      { name: 'conversation.session.header.actions', id: 'kybernos-chat-metrics', order: 48 }, KbChatMetrics)),
+    'kybers: chat metrics popover in the conversation header')
     try {
       ctx.inject(['slots', 'contextMenus'], (scope) => {
         const menus = scope.contextMenus
@@ -36226,6 +36275,16 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbct-hint{margin-inline-start:auto;padding-inline-start:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
 .kbci-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:10px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground,#0f1115);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13.5px;font-weight:500;overflow-wrap:anywhere}
 .kbci-toast[data-tone="err"]{background:var(--dsw-alias-state-error-primary,#c0392b);color:#fff}
+.kbcm-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:270px;max-width:calc(100vw - 24px);padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-layer-2));box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.35));color:var(--dsw-alias-label-primary)}
+.kbcm-head{font-size:12.5px;font-weight:600;margin-bottom:8px;color:var(--dsw-alias-label-primary)}
+.kbcm-empty{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.45}
+.kbcm-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:12px}
+.kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0}
+.kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:500;margin:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards (connector-ask, limit-strip, space-cue, vault-pay). */
+[data-slot="conversation.composer.dock"] [data-kb="status-pill"],
+[data-slot="conversation.composer.dock"] .kbch-wrap,
+[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]){display:none!important}
 `), 'kybers: styles of the chat tools menu')
     // ── Chat header: one toggle folds the extras, pin and rename live next to the title ──
     // Folded (the default): the title, pin, rename and the toggle. Unfolded: the header as DSH draws

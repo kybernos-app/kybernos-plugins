@@ -6,10 +6,15 @@
 .kb-pin-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;font-size:13px;line-height:1}
 .kb-pin-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kb-pin-acts{display:flex;align-items:center;flex:none;gap:2px;opacity:0;transition:opacity .15s ease}
-.kb-pin-row:hover .kb-pin-acts,.kb-pin-row:focus-within .kb-pin-acts{opacity:1}
+.kb-pin-row:hover .kb-pin-acts,.kb-pin-row:focus-within .kb-pin-acts,.kb-pin-row.confirming .kb-pin-acts{opacity:1}
 @media (hover:none){.kb-pin-acts{opacity:1}}
-.kb-pin-act{border:0;background:transparent;color:inherit;opacity:.7;padding:2px 5px;border-radius:5px;cursor:pointer;font-size:12px;line-height:1}
+.kb-pin-act{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;padding:0;border:0;background:transparent;color:inherit;opacity:.72;border-radius:6px;cursor:pointer;font-size:12px;line-height:1;flex:none}
+.kb-pin-act svg{width:13px;height:13px;display:block;flex:none}
 .kb-pin-act:hover{opacity:1;background:rgba(128,128,128,.18)}
+.kb-pin-act.danger:hover{color:var(--dsw-alias-state-error-primary,#ef4444);background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#ef4444) 14%,transparent)}
+.kb-pin-confirm{display:inline-flex;align-items:center;gap:4px;font-size:11px;flex:none}
+.kb-pin-confirm-yes{border:0;border-radius:5px;padding:2px 6px;font:inherit;font-size:11px;font-weight:600;cursor:pointer;background:var(--dsw-alias-state-error-primary,#ef4444);color:#fff}
+.kb-pin-confirm-no{border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.3));border-radius:5px;padding:1px 6px;font:inherit;font-size:11px;cursor:pointer;background:transparent;color:inherit}
 .kb-pin-add{box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 10px;border:0;border-radius:8px;background:transparent;color:inherit;opacity:.72;font:inherit;font-size:12.5px;text-align:left;cursor:pointer}
 .kb-pin-add > span:first-child{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px}
 .kb-pin-add:hover{opacity:1;background:var(--kb-hover,rgba(128,128,128,.12))}

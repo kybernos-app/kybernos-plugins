@@ -242,6 +242,69 @@
     ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
       { name: 'conversation.session.header.actions', id: 'kybernos-chat-tools', order: 55 }, KbChatTools)),
     'kybers: chat tools menu in the conversation header')
+    // Compact chat metrics popover next to the Environment button in the top-right chat header, replacing the cluttered composer footer pills.
+    const KbChatMetrics = (props) => {
+      const sid = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
+      const [open, setOpen] = React.useState(false)
+      const [, setTick] = React.useState(0)
+      const rootRef = React.useRef(null)
+      React.useEffect(() => {
+        const fn = (changedSid) => { if (changedSid === sid) setTick((n) => n + 1) }
+        kbUsageStore.subs.push(fn)
+        return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) }
+      }, [sid])
+      React.useEffect(() => {
+        if (open !== true) return undefined
+        const outside = (e) => {
+          const r = rootRef.current
+          if (r && typeof r.contains === 'function' && e && r.contains(e.target)) return
+          setOpen(false)
+        }
+        const esc = (e) => { if (e && e.key === 'Escape') setOpen(false) }
+        document.addEventListener('pointerdown', outside, true)
+        document.addEventListener('keydown', esc)
+        return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc) }
+      }, [open])
+      if (sid === '') return null
+      const usage = kbUsageStore.bySid[sid] || null
+      const stats = kbUsageStore.statsBySid[sid] || null
+      const modelSel = kbUsageStore.modelBySid[sid] || null
+      const inTok = usage && typeof usage.inputTokens === 'number' ? usage.inputTokens : 0
+      const outTok = usage && typeof usage.outputTokens === 'number' ? usage.outputTokens : 0
+      const cacheRead = usage && typeof usage.cacheReadTokens === 'number' ? usage.cacheReadTokens : 0
+      const totalTok = inTok + outTok
+      const cachePct = (inTok + cacheRead) > 0 ? Math.round((cacheRead / (inTok + cacheRead)) * 100) : null
+      const speed = stats && typeof stats.tokensPerSecond === 'number' && stats.tokensPerSecond > 0 ? Math.round(stats.tokensPerSecond) + ' tok/s' : null
+      const modelName = modelSel && typeof modelSel.modelId === 'string' && modelSel.modelId !== '' ? modelSel.modelId : (modelSel && typeof modelSel.model === 'string' ? modelSel.model : '')
+      const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
+      const gaugeSvg = h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'm12 14 4-4' }), h('path', { d: 'M3.34 19a10 10 0 1 1 17.32 0' }))
+      return h('div', { className: 'kbct-root', ref: rootRef, 'data-kb': 'chat-metrics' },
+        h('button', {
+          type: 'button',
+          className: 'kbci-btn' + (open === true ? ' on' : ''),
+          'data-act': 'chat-metrics',
+          title: kbt('kbui.chat.metrics'),
+          'aria-label': kbt('kbui.chat.metrics'),
+          'aria-haspopup': 'dialog',
+          'aria-expanded': open === true,
+          onClick: () => setOpen(open !== true),
+        }, gaugeSvg),
+        open === true
+          ? h('div', { className: 'kbcm-pop', role: 'dialog', 'aria-label': kbt('kbui.chat.metrics') },
+            h('div', { className: 'kbcm-head' }, kbt('kbui.chat.metrics')),
+            totalTok === 0 && !modelName && !speed
+              ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
+              : h('dl', { className: 'kbcm-grid' },
+                modelName ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.model')), h('dd', null, modelName)) : null,
+                totalTok > 0 ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.tokens')), h('dd', null, fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out')) : null,
+                cachePct !== null && cacheRead > 0 ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.cache')), h('dd', null, cachePct + '%')) : null,
+                speed ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.speed')), h('dd', null, speed)) : null))
+          : null)
+    }
+    ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
+      { name: 'conversation.session.header.actions', id: 'kybernos-chat-metrics', order: 48 }, KbChatMetrics)),
+    'kybers: chat metrics popover in the conversation header')
     try {
       ctx.inject(['slots', 'contextMenus'], (scope) => {
         const menus = scope.contextMenus
@@ -294,6 +357,16 @@
 .kbct-hint{margin-inline-start:auto;padding-inline-start:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
 .kbci-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:10px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground,#0f1115);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13.5px;font-weight:500;overflow-wrap:anywhere}
 .kbci-toast[data-tone="err"]{background:var(--dsw-alias-state-error-primary,#c0392b);color:#fff}
+.kbcm-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:270px;max-width:calc(100vw - 24px);padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-layer-2));box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.35));color:var(--dsw-alias-label-primary)}
+.kbcm-head{font-size:12.5px;font-weight:600;margin-bottom:8px;color:var(--dsw-alias-label-primary)}
+.kbcm-empty{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.45}
+.kbcm-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:12px}
+.kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0}
+.kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:500;margin:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards (connector-ask, limit-strip, space-cue, vault-pay). */
+[data-slot="conversation.composer.dock"] [data-kb="status-pill"],
+[data-slot="conversation.composer.dock"] .kbch-wrap,
+[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]){display:none!important}
 `), 'kybers: styles of the chat tools menu')
     // ── Chat header: one toggle folds the extras, pin and rename live next to the title ──
     // Folded (the default): the title, pin, rename and the toggle. Unfolded: the header as DSH draws

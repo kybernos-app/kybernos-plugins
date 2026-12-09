@@ -7478,6 +7478,13 @@ function boot(ctx) {
         const doc = parseKyber(text)
         const kyber = buildKyber(doc, name, shown, catalog, effProbe, root.probeInherited === true)
         try {
+          const st = await fs.stat(target)
+          const mtime = (st && typeof st.mtimeMs === 'number' && Number.isFinite(st.mtimeMs)) ? st.mtimeMs : 0
+          const birth = (st && typeof st.birthtimeMs === 'number' && Number.isFinite(st.birthtimeMs) && st.birthtimeMs > 0) ? st.birthtimeMs : mtime
+          kyber.createdAt = birth
+          kyber.updatedAt = mtime
+        } catch (e) { kyber.createdAt = 0; kyber.updatedAt = 0 }
+        try {
           const extras = await readKyberExtras(childDir)
           kyber.docs = extras.docs
           kyber.skills = extras.skills

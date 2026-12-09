@@ -939,8 +939,8 @@
       const activeIds = (s.data !== null && s.data !== undefined && Array.isArray(s.data.active))
         ? s.data.active.map((a) => ((a !== null && a !== undefined && typeof a.id === 'string') ? a.id : null))
         : []
-      // Barre unifiee Teams : recherche, categorie (facet type), tri+direction persistes.
-      const tbTeams = useToolbarState('teams', { sort: 'name', viewMode: 'cards' })
+      // Unified Teams toolbar: search, category (facet type), sort+direction persisted.
+      const tbTeams = useToolbarState('teams', { sort: 'recent', viewMode: 'cards' })
       const q = tbTeams[0].query
       const setQ = (v) => tbTeams[1]({ query: v })
       const cat = (Array.isArray(tbTeams[0].types) && tbTeams[0].types.length > 0) ? tbTeams[0].types[0] : 'All'
@@ -959,7 +959,7 @@
       // A → Z et un tri par compteur part du plus grand.
       const teamsDir = (tbTeams[0].dirTouched === true)
         ? (tbTeams[0].dir === 'asc' ? 'asc' : 'desc')
-        : (sort === 'agents' ? 'desc' : 'asc')
+        : ((sort === 'agents' || sort === 'recent') ? 'desc' : 'asc')
       const tbTeamsView = Object.assign({}, tbTeams[0], { dir: teamsDir })
       const onTeamsUpdate = (patch) => {
         const next = (patch !== null && patch !== undefined && typeof patch === 'object' && patch.dir !== undefined)
@@ -1103,36 +1103,26 @@
         const nameOf = (it) => String((it.k.ui && it.k.ui.name) ? it.k.ui.name : it.k.id)
         const countOf = (it) => { const lv2 = liveForKyber(it.k); const n2 = Array.isArray(it.k.roles) ? it.k.roles.length : 0; return lv2.members.length > 0 ? lv2.members.length : n2 }
         const catOf2 = (it) => String((it.k.ui && it.k.ui.category) ? it.k.ui.category : '\uffff')
-        // Comparateur canonique CROISSANT, puis sens applique : c'est la seule
-        // facon de garder l'ordre visible d'aujourd'hui (nom A → Z, plus grand
-        // nombre d'agents d'abord) tout en rendant les boutons Ascendant et
-        // Descendant reellement actifs.
+        const createdOf = (it) => {
+          const ts = (it.k && typeof it.k.createdAt === 'number' && it.k.createdAt > 0)
+            ? it.k.createdAt
+            : ((it.k && typeof it.k.updatedAt === 'number' && it.k.updatedAt > 0) ? it.k.updatedAt : 0)
+          return ts
+        }
         let cmp = 0
-        if (sort === 'agents') cmp = countOf(x) - countOf(y)
+        if (sort === 'recent') cmp = createdOf(x) - createdOf(y)
+        else if (sort === 'agents') cmp = countOf(x) - countOf(y)
         else if (sort === 'category') cmp = catOf2(x).localeCompare(catOf2(y), undefined, { sensitivity: 'base' })
         if (cmp === 0) cmp = nameOf(x).localeCompare(nameOf(y), undefined, { sensitivity: 'base' })
         return cmp * (teamsDir === 'asc' ? 1 : -1)
       }
-      // Les kybers arrivent groupes par racine (installe puis depot). Trier la
-      // liste A PLAT melangeait les groupes : l'en-tete « REPOSITORY »
-      // atterrissait au milieu de la grille, dans un trou, juste sous une carte
-      // (signale sur capture). Le tri s'applique donc DANS chaque racine, et
-      // l'ordre des racines reste celui du host.
-      const rootOrder = []
-      for (const it of shown) if (rootOrder.indexOf(it.rootPath) < 0) rootOrder.push(it.rootPath)
-      const ordered = []
-      for (const oneRoot of rootOrder) {
-        const group = shown.filter((it) => it.rootPath === oneRoot)
-        // Favoris d’abord dans le groupe : tri stable, l’ordre du comparateur
-        // existant est conservé entre non-favoris.
-        group.sort((x, y) => {
-          const fx = kyFavOf(x) === true ? 1 : 0
-          const fy = kyFavOf(y) === true ? 1 : 0
-          if (fx !== fy) return fy - fx
-          return compareKyber(x, y)
-        })
-        for (const it of group) ordered.push(it)
-      }
+      // Sort teams in one unified list (favourites first, then active sort comparator) so cards flow cleanly in one grid without unlabelled gaps between roots.
+      const ordered = shown.slice().sort((x, y) => {
+        const fx = kyFavOf(x) === true ? 1 : 0
+        const fy = kyFavOf(y) === true ? 1 : 0
+        if (fx !== fy) return fy - fx
+        return compareKyber(x, y)
+      })
       const open = (it) => { set({ view: 'teamedit', detailPath: it.k.file, detailRoot: it.rootId }); try { if (layoutSvc !== undefined && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { } }
       // Pagination : la grille rendait les 20+ kybers d'un coup. Meme reglage que
       // les projets (9 par page), et la pagination se masque s'il n'y a qu'une page.
@@ -1490,7 +1480,7 @@
           (hubTab === 'marketplace'
             ? h(KbToolbar, { state: tbMarketView, onUpdate: onMarketUpdate, showFav: false, searchPlaceholder: kbt('kbui.search.template'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], total: marketCards.length, shown: marketVisible.length, trailing: hubCreateBtn })
             : (hubTab === 'teams'
-              ? h(KbToolbar, { state: tbTeamsView, onUpdate: onTeamsUpdate, searchPlaceholder: kbt('kbui.search.kyber'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], facets: { type: { options: CHIPS.filter((c) => c !== 'All').map((c) => ({ id: c, label: c, count: teams.filter(({ k }) => { const ui = (k.ui !== null && k.ui !== undefined) ? k.ui : {}; return c === kbt('kbui.hosted') ? ui.hosted === true : (typeof ui.category === 'string' ? ui.category : '') === c }).length })) } }, total: teams.length, shown: shown.length, trailing: hubCreateBtn })
+              ? h(KbToolbar, { state: tbTeamsView, onUpdate: onTeamsUpdate, searchPlaceholder: kbt('kbui.search.kyber'), sortOptions: [{ id: 'recent', label: kbt('kbui.sort.recent') }, { id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], facets: { type: { label: kbt('kbui.category'), options: CHIPS.filter((c) => c !== 'All').map((c) => ({ id: c, label: c, count: teams.filter(({ k }) => { const ui = (k.ui !== null && k.ui !== undefined) ? k.ui : {}; return c === kbt('kbui.hosted') ? ui.hosted === true : (typeof ui.category === 'string' ? ui.category : '') === c }).length })) } }, total: teams.length, shown: shown.length, trailing: hubCreateBtn })
               : null)),
           (hubTab !== 'teams' && hubTab !== 'marketplace' ? h('div', { className: 'kb6-headacts' }, hubCreateBtn) : null)),
         h('div', { className: 'kb6-utabs' }, hubTabs.map((t) => h('button', { type: 'button', key: t.id, className: 'kb6-utab' + (hubTab === t.id ? ' on' : ''), onClick: t.onClick }, t.label))),
@@ -1567,27 +1557,7 @@
               // Vue liste : rangée par Kyber (rowOf), sinon la grille groupée.
               (tbTeamsView.viewMode === 'list'
                 ? h('div', { className: 'kb8-rows', 'data-kb': 'kyber-rows' }, pageShown.map(rowOf))
-                : h('div', { className: 'kb8-groups' }, (() => {
-                const out = []
-                let kids = null
-                let curRoot = null
-                let ci = 0
-                for (const entry of pageShown) {
-                  if (entry.rootPath !== curRoot) {
-                    if (kids !== null) out.push(h('div', { className: 'kb8-grid kb8-cmp', key: 'grid-' + curRoot, ref: out.length === 0 ? vp.gridRef : undefined }, kids))
-                    curRoot = entry.rootPath
-                    kids = []
-                    // L'en-tete de racine (« Installes · dossier DSH » suivi du chemin
-                    // absolu) est retire : revue video du 23/09/2026 — « je ne sais pas
-                    // a quoi il sert, il faut le cacher ». Les deux racines restent
-                    // separees par l'ecart de .kb8-groups, sans texte technique.
-                  }
-                  kids.push(cardOf(entry, ci))
-                ci += 1
-                }
-                if (kids !== null) out.push(h('div', { className: 'kb8-grid kb8-cmp', key: 'grid-' + curRoot, ref: out.length === 0 ? vp.gridRef : undefined }, kids))
-                return out
-              })())),
+                : h('div', { className: 'kb8-grid kb8-cmp', ref: vp.gridRef }, pageShown.map((entry, ci) => cardOf(entry, ci)))),
               h(KbPager, { page: vp.page, setPage: vp.setPage, pages: vp.pages }))),
         (preview !== null ? h('div', { style: { position: 'fixed', inset: 0, background: 'var(--dsw-alias-bg-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 80, padding: '24px' }, onClick: () => setPreview(null) },
           h('div', { className: 'kb-scroll', style: { width: '620px', maxWidth: '94vw', maxHeight: '86vh', overflowY: 'auto', background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '20px', padding: '22px', display: 'flex', flexDirection: 'column', gap: '14px' }, onClick: (e) => e.stopPropagation() },
