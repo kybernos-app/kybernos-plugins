@@ -506,7 +506,7 @@ window.__ModuleLoader__.load({
       'kb.cp.kc.err.app_not_found': { fr: 'Cette app n’est pas proposée par le serveur.', en: 'The server does not offer this app.' },
       'kb.cp.kc.err.not_found': { fr: 'Cette connexion n’existe plus.', en: 'This connection no longer exists.' },
       'kb.cp.kc.err.too_many_requests': { fr: 'Trop de demandes d’un coup. Patiente un instant.', en: 'Too many requests at once. Wait a moment.' },
-      'kb.cp.kc.err.bad_request': { fr: 'Demande refusée : vérifie l’app et la clé.', en: 'Request refused: check the app and the key.' },
+      'kb.cp.kc.err.bad_request': { fr: 'Impossible de connecter cette app pour le moment (sa configuration OAuth n’est peut-être pas encore disponible sur ce serveur).', en: 'This app could not be connected right now (its OAuth setup may not be available on this server yet).' },
       'kb.cp.kc.err.forbidden': { fr: 'Ce compte ne peut pas utiliser les connexions.', en: 'This account cannot use connections.' },
       'kb.cp.kc.err.too_large': { fr: 'Cette demande est trop volumineuse pour le serveur.', en: 'That request is too large for the server.' },
       'kb.cp.kc.err.not_on_this_server': { fr: 'Ce serveur ne propose pas les connexions.', en: 'This server does not offer connections.' },
@@ -643,20 +643,39 @@ window.__ModuleLoader__.load({
      * ("googlecalendar", "google-calendar"); or a word from SEARCH_ALIASES (a prefix of at least 3
      * letters) whose categories the app has. Under 2 characters everything matches. Pure.
      */
-    const kbCpMatch = (a, query) => {
-      const qn = String(query === null || query === undefined ? '' : query).trim().toLowerCase()
-      if (qn.length < 2) return true
-      const has = (s) => String(s === null || s === undefined ? '' : s).toLowerCase().indexOf(qn) >= 0
-      if (has(a.n) || has(a.d) || (a.c || []).some((c) => has(c))) return true
-      const sq = kbCpSquash(qn)
-      if (sq.length >= 2 && (kbCpSquash(a.s).indexOf(sq) >= 0 || kbCpSquash(a.n).indexOf(sq) >= 0)) return true
-      if (qn.length >= 3) {
-        for (const word of Object.keys(SEARCH_ALIASES)) {
-          if (word.indexOf(qn) === 0 && (a.c || []).some((c) => SEARCH_ALIASES[word].some((k) => String(c).toLowerCase().indexOf(k) >= 0))) return true
-        }
+    const kbCpWordHit = (text, qn) => {
+      const s = String(text === null || text === undefined ? '' : text).toLowerCase()
+      let idx = s.indexOf(qn)
+      while (idx >= 0) {
+        if (idx === 0 || /[^a-z0-9]/.test(s[idx - 1])) return true
+        idx = s.indexOf(qn, idx + 1)
       }
       return false
     }
+    /** Relevance rank for app search: lower is better, 99 = no match. Avoids mid-word description hits like "sage" matching "usage" or "Messages". Pure. */
+    const kbCpSearchRank = (a, query) => {
+      const qn = String(query === null || query === undefined ? '' : query).trim().toLowerCase()
+      if (qn.length < 2) return 0
+      const name = String(a && a.n !== undefined && a.n !== null ? a.n : '').toLowerCase()
+      const slug = String(a && a.s !== undefined && a.s !== null ? a.s : '').toLowerCase()
+      const sq = kbCpSquash(qn)
+      const sqName = kbCpSquash(name)
+      const sqSlug = kbCpSquash(slug)
+      if (name === qn || slug === qn || (sq.length >= 2 && (sqName === sq || sqSlug === sq))) return 0
+      if (name.indexOf(qn) === 0 || slug.indexOf(qn) === 0 || (sq.length >= 2 && (sqName.indexOf(sq) === 0 || sqSlug.indexOf(sq) === 0))) return 1
+      if (kbCpWordHit(name, qn) || kbCpWordHit(slug, qn)) return 2
+      if (name.indexOf(qn) >= 0 || slug.indexOf(qn) >= 0 || (sq.length >= 2 && (sqName.indexOf(sq) >= 0 || sqSlug.indexOf(sq) >= 0))) return 3
+      const cats = Array.isArray(a && a.c) ? a.c : []
+      if (cats.some((c) => kbCpWordHit(c, qn))) return 4
+      if (kbCpWordHit(a && a.d, qn)) return 5
+      if (qn.length >= 3) {
+        for (const word of Object.keys(SEARCH_ALIASES)) {
+          if (word.indexOf(qn) === 0 && cats.some((c) => SEARCH_ALIASES[word].some((k) => String(c).toLowerCase().indexOf(k) >= 0))) return 6
+        }
+      }
+      return 99
+    }
+    const kbCpMatch = (a, query) => kbCpSearchRank(a, query) < 99
 
     /**
      * The arguments list as the one text field of the form shows it: an argument with a space, a
@@ -917,8 +936,8 @@ window.__ModuleLoader__.load({
       const cloud = kc !== null && kc !== undefined && kc.offered === true && Number.isFinite(kc.count) && kc.count > 0
       return own === true || cloud === true
     }
-    /** The sub-tab the page opens on (list item 26): Discover first, but « Yours » when it already holds something. Pure. */
-    const kbCpFirstTab = (hasYours) => (hasYours === true ? 'yours' : 'discover')
+    /** The sub-tab the page opens on: always Discover by default so users can browse and search apps directly. Pure. */
+    const kbCpFirstTab = () => 'discover'
     /**
      * What GET /kybernos-cloud/connections says, as the page uses it. null when the cloud half does not answer in that shape
      * (an older host, or no cloud plugin): the mode is hidden. `connected` false means « sign in first ».
@@ -2858,7 +2877,10 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       // Nominal A -> Z direction until dirTouched is set (template rule);
       // without a bar (fallback outside the plugin), the catalog order is kept.
       const cpDir = tbState !== null ? ((tbState.dirTouched === true) ? (tbState.dir === 'asc' ? 'asc' : 'desc') : 'asc') : null
-      if (cpDir !== null) {
+      if (qn.length >= 2) {
+        const m = cpDir === 'desc' ? -1 : 1
+        list = list.slice().sort((a, b) => (kbCpSearchRank(a, qn) - kbCpSearchRank(b, qn)) || (String(a.n).localeCompare(String(b.n), 'fr') * m))
+      } else if (cpDir !== null) {
         const m = cpDir === 'asc' ? 1 : -1
         list = list.slice().sort((a, b) => String(a.n).localeCompare(String(b.n), 'fr') * m)
       }
@@ -2905,7 +2927,6 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
       const shown = mainList.slice((cur - 1) * PAGE, cur * PAGE)
       const totalConn = Object.values(conns).reduce((n, v) => n + ((v && v.accounts) ? v.accounts.length : 0), 0)
       const yoursHas = kbCpYoursHas(conns, kc)
-      React.useEffect(() => { if (tabPicked.current !== true && yoursReady === true && yoursHas === true) setVtabRaw((t) => (t === 'discover' ? 'yours' : t)) }, [yoursReady, yoursHas])
 
       const openApp = (a) => setOpen(a)
       const closeApp = () => setOpen(null)

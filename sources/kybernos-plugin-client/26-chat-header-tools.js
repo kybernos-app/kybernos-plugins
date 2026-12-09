@@ -242,6 +242,60 @@
     ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
       { name: 'conversation.session.header.actions', id: 'kybernos-chat-tools', order: 55 }, KbChatTools)),
     'kybers: chat tools menu in the conversation header')
+    // Compact chat metrics popover next to the Environment button in the top-right chat header, replacing the cluttered composer footer pills.
+    const KbChatMetrics = (props) => {
+      const sid = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
+      const [open, setOpen] = React.useState(false)
+      const [, setTick] = React.useState(0)
+      const rootRef = React.useRef(null)
+      React.useEffect(() => {
+        const fn = (changedSid) => { if (changedSid === sid) setTick((n) => n + 1) }
+        kbUsageStore.subs.push(fn)
+        return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) }
+      }, [sid])
+      React.useEffect(() => {
+        if (open !== true) return undefined
+        const outside = (e) => {
+          const r = rootRef.current
+          if (r && typeof r.contains === 'function' && e && r.contains(e.target)) return
+          setOpen(false)
+        }
+        const esc = (e) => { if (e && e.key === 'Escape') setOpen(false) }
+        document.addEventListener('pointerdown', outside, true)
+        document.addEventListener('keydown', esc)
+        return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc) }
+      }, [open])
+      if (sid === '') return null
+      const usage = kbUsageStore.bySid[sid] || null
+      const stats = kbUsageStore.statsBySid[sid] || null
+      const modelSel = kbUsageStore.modelBySid[sid] || null
+      const inTok = usage && typeof usage.inputTokens === 'number' ? usage.inputTokens : 0
+      const outTok = usage && typeof usage.outputTokens === 'number' ? usage.outputTokens : 0
+      const cacheRead = usage && typeof usage.cacheReadTokens === 'number' ? usage.cacheReadTokens : 0
+      const totalTok = inTok + outTok
+      const cachePct = (inTok + cacheRead) > 0 ? Math.round((cacheRead / (inTok + cacheRead)) * 100) : null
+      const speed = stats && typeof stats.tokensPerSecond === 'number' && stats.tokensPerSecond > 0 ? Math.round(stats.tokensPerSecond) + ' tok/s' : null
+      const modelName = modelSel && typeof modelSel.modelId === 'string' && modelSel.modelId !== '' ? modelSel.modelId : (modelSel && typeof modelSel.model === 'string' ? modelSel.model : '')
+      const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
+      const gaugeSvg = h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'm12 14 4-4' }), h('path', { d: 'M3.34 19a10 10 0 1 1 17.32 0' }))
+      return h('div', { className: 'kbct-root', ref: rootRef, 'data-kb': 'chat-metrics' },
+        h('button', { type: 'button', className: 'kbci-btn' + (open === true ? ' on' : ''), 'data-act': 'chat-metrics', title: kbt('kbui.chat.metrics'), 'aria-label': kbt('kbui.chat.metrics'), 'aria-haspopup': 'dialog', 'aria-expanded': open === true, onClick: () => setOpen(open !== true) }, gaugeSvg),
+        open === true
+          ? h('div', { className: 'kbcm-pop', role: 'dialog', 'aria-label': kbt('kbui.chat.metrics') },
+            h('div', { className: 'kbcm-head' }, kbt('kbui.chat.metrics')),
+            totalTok === 0 && !modelName && !speed
+              ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
+              : h('dl', { className: 'kbcm-grid' },
+                modelName ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.model')), h('dd', null, modelName)) : null,
+                totalTok > 0 ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.tokens')), h('dd', null, fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out')) : null,
+                cachePct !== null && cacheRead > 0 ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.cache')), h('dd', null, cachePct + '%')) : null,
+                speed ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.speed')), h('dd', null, speed)) : null))
+          : null)
+    }
+    ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
+      { name: 'conversation.session.header.actions', id: 'kybernos-chat-metrics', order: 48 }, KbChatMetrics)),
+    'kybers: chat metrics popover in the conversation header')
     try {
       ctx.inject(['slots', 'contextMenus'], (scope) => {
         const menus = scope.contextMenus
@@ -294,6 +348,17 @@
 .kbct-hint{margin-inline-start:auto;padding-inline-start:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
 .kbci-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:10px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground,#0f1115);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13.5px;font-weight:500;overflow-wrap:anywhere}
 .kbci-toast[data-tone="err"]{background:var(--dsw-alias-state-error-primary,#c0392b);color:#fff}
+.kbcm-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:270px;max-width:calc(100vw - 24px);padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-layer-2));box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.35));color:var(--dsw-alias-label-primary)}
+.kbcm-head{font-size:12.5px;font-weight:600;margin-bottom:8px;color:var(--dsw-alias-label-primary)}
+.kbcm-empty{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.45}
+.kbcm-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:12px}
+.kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0}
+.kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:500;margin:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards (connector-ask, limit-strip, space-cue, vault-pay). */
+[data-slot="conversation.composer.dock"] [data-kb="status-pill"],
+[data-slot="conversation.composer.dock"] [data-kb="changes-chip"],
+[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]),
+[data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]){display:none!important}
 `), 'kybers: styles of the chat tools menu')
     // ── Chat header: one toggle folds the extras, pin and rename live next to the title ──
     // Folded (the default): the title, pin, rename and the toggle. Unfolded: the header as DSH draws
@@ -712,12 +777,7 @@
       { name: 'conversation.session.header.actions', id: 'kybernos-teams', order: 40 }, KbTeamsGate)),
     'kybers: teams chip + popover')
     ctx.effect(() => styles.insert(`
-/* ── Chip « Équipes » + popover S1 (maquette Crew v2, plan WP1) ─────────────
-   Gabarit capture 02 : pastille d'en-tete avec compteur d'équipes + point
-   pulsant pendant une validation ; panneau 420 px ancré à droite, cartes de
-   crew avec monogramme, lignes d'appel (#n + titre + état), rangée kybers,
-   connecteurs vus dans le journal, bandeau de gate, bouton d'ouverture.
-   Couleurs : contrat de fidélité §2, en repli des jetons du thème. */
+/* Teams chip + popover */
 .kbtg-root{position:relative;display:flex;align-items:center}
 /* « Teams 0 » says nothing: the chip appears when the chat has a team or a call to validate (the phone sheet already parks it then, see kybernos-mobile). */
 .kbtg-root[data-empty="1"]{display:none}
@@ -765,54 +825,24 @@
 .kbtg-open:hover{border-color:var(--dsw-alias-border-l2)}
 .kbtg-open svg{color:var(--dsw-alias-brand-primary,#C9A45C)}
 `), 'kybers: teams chip styles')
-    // The "Kybernos Plugins" Settings page was replaced by the "Kybernos Suite" section
-    // (kybernos-hub). Per-module settings still come through the slot
-    // 'plugins.bundle.config', which the Suite reads.
-    ctx.effect(() => styles.insert(`
-`), 'kybers: styles section plugins')
-    // ── Réglages : UN seul en-tête de page (01/10, demande « même look and feel ») ──
-    // Titre, sous-titre et rythme vertical étaient réglés plugin par plugin (titres 16/18/26 px,
-    // sous-titres 13/14 px de deux gris, 5 à 18 px entre titre et sous-titre). On fixe ici l'échelle
-    // pour tous : les pages natives (Models, Agent presets, Built-in plugins) et les pages Kybernos.
+    // Unified Settings page header and column geometry (720px max width).
     ctx.effect(() => styles.insert(`
 [class$="_options"] :is(h2[class*="_title"],h2[class*="_heading"],.kbhp-title){font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:0}
 [class$="_options"] :is(p[class*="_intro"],.kbsl-sub,.kbth-sub,.kb8-sub,.kbt2-sub,.kbm-pagehead .kbm-sub){font-size:13px;font-weight:400;line-height:1.5;color:var(--dsw-alias-label-secondary);margin:6px 0 0;max-width:none}
-/* ── Gabarit unique des pages Réglages (02/10) ──────────────────────────────
-   · Largeur : toute section = colonne de 720 px MAX, alignée à gauche (avant : 606 / 680 / 794 / 960).
-   · En-tête : titre 18/600, sous-titre 13 à 6 px du titre, premier bloc à 20 px du sous-titre.
-     Les sections natives sont des colonnes flex à gap 12 : la marge de l'intro compense (-6 / +8).
-   · Rayons : 10 px pour les contrôles (boutons, champs, sélecteurs), 14 px pour cartes et panneaux. */
 [class$="_options"] [data-slot="settings.section"]>:where(:not([data-slot-item])),
 [class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}
 [class$="_options"] [class*="_section"]>p[class*="_intro"]{margin:-6px 0 8px}
 [class$="_options"] .kb9-empty{border-radius:14px}
 [class$="_options"] :is(.kbm-btn,.kbm-pill){border-radius:10px}
 [class$="_options"] .kbm-pagehead{margin:0 0 20px}
-/* Rayons (02/10, passe 2) : contrôles 10, cartes et panneaux 14 — plus de 6/7/8/9/11/12/13/16 hétérogènes sur les classes kb*. */
 html [class$="_options"] :is(.kbth-seg,.kbth-btn,.kbln-btn,.kbth-hex,.kbth-select,.kbln-select,.kbth-fsbtn,.kbfp-sw,.kbm-setfield-input,.kbm-setform-save,.kbm-in-wrap,.kbsl-tab,.kbsl-search,.kbsl-tile,.kbsl-ibtn,.kbsl-btn,.kbsl-chip,.kbo-btn,.kb8-primary,.kbt2-seg-btn,.kbt2-part,.kbt2-cmd-copy,.kb6-search-inline,.kbf-avatar,.kbmp-card-logo,.kbmh-hero-logo,.kbmp-logo-chip,.kbth-seg button,.kbth-ramp,.kbth-tok,.kbth-adv-preview,.kml-mod-chip,.kml-rangee-init,.kbth-adv-tab){border-radius:10px}
 html [class$="_options"] :is(.kbp-card,.kbsl-lrow,.kb8-tile,.kbth-adv-editor,.kml-rangee){border-radius:14px}
-/* En-têtes Thème / Commandes : le gap flex s'ajoutait à la marge du sous-titre (12 / 11 px au lieu de 6). Titre -> sous-titre 6, sous-titre -> premier bloc 20. */
 html [class$="_options"] :is(.kbsl-head,.kbth-head){gap:0}
 html [class$="_options"] :is(.kbth-head)>*+*{margin-top:8px}
 html [class$="_options"] :is(.kbth-head>.kbth-sub){margin-top:6px}
 html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
 `), 'kybers: settings header styles')
-
-
-
-    // ══════════════════════════════════════════════════════════════════════════
-    // ONGLET « OUTILS » — les capacités expérimentales (Browser Use, Computer
-    // Use, Auto review) et les outils externes (Codex, Claude Code, WorkBuddy,
-    // Hermes) avec leur ÉTAT RÉEL dans un profil, lu sur le disque par l'hôte.
-    //
-    // Deux refus assumés : pas de bouton « Installer » sur un paquet absent du
-    // profil (écrire la rangée de patch sans le paquet casserait le démarrage),
-    // et pas de bouton du tout sur un outil dont on ne connaît pas le paquet.
-    // Dans ces deux cas la carte dit l'état et la commande à lancer.
-    //
-    // L'écriture n'est pas un pari : aperçu à blanc d'abord, sauvegarde datée
-    // avant, retour arrière par restauration exacte (routes /kybernos/tools/*).
-    // ══════════════════════════════════════════════════════════════════════════
+    // Tools tab: experimental capabilities and external tools status (routes /kybernos/tools/*).
     // Ton d un badge : 'on' / 'ok' vert, 'off' gris, tout le reste orange (à faire).
     const kbToolsCouleur = (t) => ((t === 'on' || t === 'ok') ? 'var(--dsw-alias-state-success-primary)' : (t === 'off' ? 'var(--dsw-alias-label-secondary)' : 'var(--dsw-alias-state-warn-primary)'))
     // Badge d état UNIQUE de la page (02/10) : pastille + libellé dans la couleur

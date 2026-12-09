@@ -725,15 +725,17 @@
       const kybernos = list.filter((g) => g.id === KB_SEL_KYBERNOS)
       return kybernos.concat(list.filter((g) => g.id !== KB_SEL_KYBERNOS))
     }
-    /** La recherche : nom ou id du modèle, nom ou id du groupe ; requête vide = tout. Pure. */
+    /** Search matches model name, model id, or provider/group name & id; empty query returns all. Pure. */
     const kbSelFilter = (groups, query) => {
       const q = String(query === null || query === undefined ? '' : query).trim().toLowerCase()
       const ordered = kbSelOrder(groups)
       if (q === '') return ordered
+      const groupHit = (g) => String(g.name || '').toLowerCase().indexOf(q) >= 0 || String(g.id || '').toLowerCase().indexOf(q) >= 0
       const hit = (m) => String(m !== null && typeof m === 'object' ? m.name || '' : '').toLowerCase().indexOf(q) >= 0 ||
-        String(m !== null && typeof m === 'object' ? m.id || '' : '').toLowerCase().indexOf(q) >= 0
-      return ordered.map((g) => Object.assign({}, g, { models: g.models.filter(hit) }))
-        .filter((g) => g.models.length > 0 || String(g.name || g.id).toLowerCase().indexOf(q) >= 0)
+        String(m !== null && typeof m === 'object' ? m.id || '' : '').toLowerCase().indexOf(q) >= 0 ||
+        String(m !== null && typeof m === 'object' ? m.provider || '' : '').toLowerCase().indexOf(q) >= 0
+      return ordered.map((g) => (groupHit(g) ? g : Object.assign({}, g, { models: g.models.filter(hit) })))
+        .filter((g) => g.models.length > 0)
     }
     /** What the top of the list says about Kybernos Cloud: `none` (the group is there), `signin` (no account on this
      *  machine) or `plan` (an account whose plan gives no Kybernos model). `label` is the plan's name as the server writes
@@ -1552,7 +1554,8 @@
               onFocus: (ev) => showRailTip(say(['Favoris', 'Favorites']), say(['Modèles et workers épinglés', 'Pinned models & workers']), ev),
               onClick: () => selectRail('fav')
             },
-            h('span', { style: { fontSize: '15px', lineHeight: 1 } }, '★'),
+            h('span', { style: { fontSize: '15px', lineHeight: 1, flex: 'none' } }, '★'),
+            h('span', { className: 'kbmsl-rlabel' }, say(['Favoris', 'Favorites'])),
             rail === 'fav' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--dsw-alias-label-primary)' } }) : null),
             h('span', { className: 'kbmsl-rdiv' }),
             h('button', {
@@ -1563,6 +1566,7 @@
               onClick: () => selectRail('kybernos')
             },
             wkSvg('kybernos'),
+            h('span', { className: 'kbmsl-rlabel' }, 'Kybernos'),
             rail === 'kybernos' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--kb-brand-kybernos,#e67a2e)' } }) : null),
             workerInstances.length > 0 ? h('span', { className: 'kbmsl-rdiv' }) : null,
             workerInstances.map((wi) => {
@@ -1576,6 +1580,7 @@
                 onClick: () => selectRail('wk:' + wi.id)
               },
               wkSvg(wi.driverId),
+              h('span', { className: 'kbmsl-rlabel' }, wi.label),
               rail === 'wk:' + wi.id
                 ? h('span', { className: 'kbmsl-rbar', style: { background: wi.accent || '#3b82f6' } })
                 : h('span', { className: 'kbmsl-rdot', style: { background: wi.accent || '#3b82f6' } }))
@@ -1587,12 +1592,12 @@
               onMouseEnter: (ev) => showRailTip(say(['Ajouter / gérer les workers', 'Add / manage workers']), say(['Ouvre Réglages › Workers', 'Opens Settings › Workers']), ev),
               onFocus: (ev) => showRailTip(say(['Ajouter / gérer les workers', 'Add / manage workers']), say(['Ouvre Réglages › Workers', 'Opens Settings › Workers']), ev),
               onClick: () => { setOpen(false); try { kbOpenSettingsPage(['kybernos-workers', 'workers']) } catch (e) { /* aucun panneau */ } }
-            }, '+')),
+            }, h('span', { style: { fontSize: '15px', lineHeight: 1, flex: 'none' } }, '+'), h('span', { className: 'kbmsl-rlabel' }, say(['Workers', 'Workers'])))),
           // Middle pane: Search, Cloud band, Models list with inline ★/☆ favorite & ⌘N
           h('div', { className: 'kbmsl-mid' },
             h('div', { className: 'kbmsl-search' },
               h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4' })),
-              h('input', { ref: searchRef, type: 'search', className: 'kbmsl-q', 'data-kb': 'model-seat-search', value: query, placeholder: say(['Rechercher un modèle…', 'Search models…']), 'aria-label': say(['Rechercher un modèle', 'Search models']), onChange: (ev) => setQuery(ev.target.value) })),
+              h('input', { ref: searchRef, type: 'search', className: 'kbmsl-q', 'data-kb': 'model-seat-search', value: query, placeholder: say(['Rechercher modèle ou fournisseur…', 'Search models or providers…']), 'aria-label': say(['Rechercher modèle ou fournisseur', 'Search models or providers']), onChange: (ev) => setQuery(ev.target.value) })),
             rail === 'kybernos' && band.kind !== 'none' ? h('div', { className: 'kbmsl-band', 'data-kb': 'model-seat-band', 'data-kind': band.kind, 'data-door': nativeSignin ? 'shell' : undefined, role: 'note' },
               h('div', { className: 'kbmsl-band-t' }, band.kind === 'signin' ? (nativeSignin ? say(['Connecte-toi pour plus de modèles', 'Sign in for more models']) : say(['Les modèles Kybernos Cloud, avec ton abonnement', 'Kybernos Cloud models, with your membership'])) : say(['Aucun modèle Kybernos sur cette offre', 'No Kybernos model on this plan'])),
               nativeSignin ? null : h('div', { className: 'kbmsl-band-s' }, band.kind === 'signin'
@@ -1608,7 +1613,7 @@
                 h('div', { className: 'kbmsl-g' },
                   h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, wkSvg(activeWorkerRail.driverId), activeWorkerRail.label),
                   h('span', { className: 'kbmsl-badge' }, say(['Worker externe', 'External worker']))),
-                activeWorkerModels.filter((m) => query.trim() === '' || String(m.label || m.id).toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(m.id || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0).map((wm) => {
+                activeWorkerModels.filter((m) => query.trim() === '' || String(m.label || m.id).toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(m.id || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(activeWorkerRail.label || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(activeWorkerRail.driverId || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0).map((wm) => {
                   const fav = isFav('worker', activeWorkerRail.id, wm.id)
                   const isSel = workerSel !== null && workerSel.workerId === activeWorkerRail.id && workerSel.modelId === wm.id
                   rowNum += 1
@@ -1696,25 +1701,27 @@
                 h('span', { className: 'kbmsl-rsub', title: wkReasoningPreview.model.label || wkReasoningPreview.model.id }, wkReasoningPreview.model.label || wkReasoningPreview.model.id)),
               wkReasoningPreview.model.efforts.map((ef) => {
                 const isCurTarget = workerSel !== null && workerSel.workerId === wkReasoningPreview.worker.id && workerSel.modelId === wkReasoningPreview.model.id
-                const on = isCurTarget ? workerSel.effort === ef : wkReasoningPreview.model.defaultEffort === ef
+                const isDef = wkReasoningPreview.model.defaultEffort === ef
+                const on = isCurTarget ? workerSel.effort === ef : isDef
                 const efLabel = KB_EFFORT_LABELS[ef] || ef
                 return h('button', {
                   key: ef, type: 'button', className: 'kbmsl-eff' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false',
                   'data-kb': 'model-seat-wk-effort', 'data-effort': ef,
                   onClick: () => selectWorkerModel(wkReasoningPreview.worker, wkReasoningPreview.model, ef)
-                }, h('span', null, efLabel), on ? h('span', null, '✓') : null)
+                }, h('span', { className: 'kbmsl-eff-l' }, h('span', null, efLabel), isDef ? h('span', { className: 'kbmsl-def' }, say(['Défaut', 'Default'])) : null), on ? h('span', null, '✓') : null)
               }))
               : (activeWorkerRail === null && seatEfforts.length > 0 ? h('div', { className: 'kbmsl-efforts' },
                 h('div', { className: 'kbmsl-rhead' },
                   h('span', { className: 'kbmsl-el' }, say(['Raisonnement', 'Reasoning'])),
                   h('span', { className: 'kbmsl-rsub', title: currentName }, currentName)),
-                seatEfforts.map((level) => {
+                seatEfforts.map((level, idx) => {
+                  const isDef = level.default === true || (currentModel !== null && currentModel.reasoning && currentModel.reasoning.defaultEffort === level.id) || (idx === 0 && !seatEfforts.some((l) => l.default === true || (currentModel !== null && currentModel.reasoning && currentModel.reasoning.defaultEffort === l.id)))
                   const on = workerSel === null && ((effortName !== '' && effortName === (typeof level.name === 'string' ? level.name : level.id)) || (effortName === '' && current !== null && current.reasoningEffort === level.id))
                   return h('button', {
                     key: level.id, type: 'button', className: 'kbmsl-eff' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false',
                     'data-kb': 'model-seat-effort', 'data-effort': level.id, disabled: busy,
                     onClick: () => { if (current !== null) pick(current.provider, current.model, level.id) },
-                  }, h('span', null, typeof level.name === 'string' && level.name !== '' ? level.name : level.id), on ? h('span', null, '✓') : null)
+                  }, h('span', { className: 'kbmsl-eff-l' }, h('span', null, typeof level.name === 'string' && level.name !== '' ? level.name : level.id), isDef ? h('span', { className: 'kbmsl-def' }, say(['Défaut', 'Default'])) : null), on ? h('span', null, '✓') : null)
                 })) : null),
             skillPreview !== null && skillPreview.model !== null && skillPreview.model !== undefined ? (() => {
               const sk = extractSkills(skillPreview)

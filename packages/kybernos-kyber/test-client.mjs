@@ -32,7 +32,7 @@ const T = plugin.__test
   plugin.apply(ctx)
   const pane = regs.find((r) => r.meta.name === 'sidebar.right.pane.tab')
   ok('the tab body is registered under the tab type id', pane !== undefined && pane.meta.key === T.TYPE_ID)
-  ok('one tab type, with a guide entry', types.length === 1 && types[0].id === T.TYPE_ID && types[0].kind === T.KIND && types[0].guide.length === 1)
+  ok('one tab type, hidden from Start pane guide shortcuts', types.length === 1 && types[0].id === T.TYPE_ID && types[0].kind === T.KIND && types[0].guide.length === 0)
   ok('the tab title is Kaby', types[0].title() === 'Kaby')
   ok('the pane never throws before anything was read', (() => { try { return pane.comp() !== undefined } catch (e) { return false } })())
   ok('apply tolerates a missing registry', (() => {

@@ -7542,12 +7542,12 @@ const CSS = `
 .kb4-ncsolo:hover{filter:brightness(.965)}
 .kb4-ncsolo:active{filter:brightness(.93)}
 .kb4-ncsolo:focus-visible{outline:2px solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:2px}
-/* Batch 5 item 8 (owner, 2026-12-08): on a wide screen « New chat » is a row like the others under it (the big filled pill is gone); a phone keeps its own sizes (the Theme's drawer). */
+/* Prominent « New chat » button on wide screens too: brand-tinted surface, crisp border, and filled plus badge (light & dark). */
 @media (min-width:701px){
-.kb4-menu .kb4-ncsolo{background:transparent;color:var(--dsw-alias-label-primary);min-height:34px;height:34px;padding:0 .55em;margin:.1em 0 .35em;border-radius:8px;gap:.6em}
-.kb4-menu .kb4-ncsolo:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));filter:none}
-.kb4-menu .kb4-ncsolo .kb4-plus{width:1.45em;height:1.45em;border-radius:.45em;background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.2));color:var(--dsw-alias-label-primary);font-size:1em}
-.kb4-menu .kb4-ncsolo .kb4-nct{font-weight:600;font-size:1em}
+.kb4-menu .kb4-ncsolo{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 13%,var(--dsw-alias-bg-layer-2,transparent));border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 32%,var(--dsw-alias-border-l2,transparent));color:var(--dsw-alias-label-primary);min-height:36px;height:36px;padding:0 .65em;margin:.15em 0 .45em;border-radius:10px;gap:.6em;transition:background .15s ease,border-color .15s ease}
+.kb4-menu .kb4-ncsolo:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 20%,var(--dsw-alias-bg-layer-2,transparent));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 52%,var(--dsw-alias-border-l2,transparent));filter:none}
+.kb4-menu .kb4-ncsolo .kb4-plus{width:1.5em;height:1.5em;border-radius:.45em;background:var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-foreground,#fff);font-size:1em;font-weight:700}
+.kb4-menu .kb4-ncsolo .kb4-nct{font-weight:650;font-size:1em}
 }
 .kb4-chev{margin-left:auto;opacity:.7;font-size:1em}
 /* Bouton partage : la zone principale demarre, le chevron choisit l'equipe.
@@ -10430,9 +10430,8 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
         id: TYPE_ID,
         kind: KIND,
         title: () => kbt('ui.team.title2'),
-        // L'hote du guide appelle entry.title() : une chaine fait crasher
-        // l'entree de slot ('entry.title is not a function').
-        guide: [{ title: () => kbt('ui.team.guide'), description: () => kbt('ui.team.meta'), icon: KB_TAB_ICON }],
+        // Hidden from the right-hand Start pane shortcuts (user request: not relevant there).
+        guide: [],
       }), 'kybers: right sidebar tab type');
     }
     ctx.effect(() => slots.register({ name: 'sidebar.right.pane.tab', key: TYPE_ID }, TabBody), 'kybers: right sidebar tab body');
@@ -13248,8 +13247,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const activeIds = (s.data !== null && s.data !== undefined && Array.isArray(s.data.active))
         ? s.data.active.map((a) => ((a !== null && a !== undefined && typeof a.id === 'string') ? a.id : null))
         : []
-      // Barre unifiee Teams : recherche, categorie (facet type), tri+direction persistes.
-      const tbTeams = useToolbarState('teams', { sort: 'name', viewMode: 'cards' })
+      // Unified Teams toolbar: search, category (facet type), sort+direction persisted.
+      const tbTeams = useToolbarState('teams', { sort: 'recent', viewMode: 'cards' })
       const q = tbTeams[0].query
       const setQ = (v) => tbTeams[1]({ query: v })
       const cat = (Array.isArray(tbTeams[0].types) && tbTeams[0].types.length > 0) ? tbTeams[0].types[0] : 'All'
@@ -13268,7 +13267,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // A → Z et un tri par compteur part du plus grand.
       const teamsDir = (tbTeams[0].dirTouched === true)
         ? (tbTeams[0].dir === 'asc' ? 'asc' : 'desc')
-        : (sort === 'agents' ? 'desc' : 'asc')
+        : ((sort === 'agents' || sort === 'recent') ? 'desc' : 'asc')
       const tbTeamsView = Object.assign({}, tbTeams[0], { dir: teamsDir })
       const onTeamsUpdate = (patch) => {
         const next = (patch !== null && patch !== undefined && typeof patch === 'object' && patch.dir !== undefined)
@@ -13412,36 +13411,26 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const nameOf = (it) => String((it.k.ui && it.k.ui.name) ? it.k.ui.name : it.k.id)
         const countOf = (it) => { const lv2 = liveForKyber(it.k); const n2 = Array.isArray(it.k.roles) ? it.k.roles.length : 0; return lv2.members.length > 0 ? lv2.members.length : n2 }
         const catOf2 = (it) => String((it.k.ui && it.k.ui.category) ? it.k.ui.category : '\uffff')
-        // Comparateur canonique CROISSANT, puis sens applique : c'est la seule
-        // facon de garder l'ordre visible d'aujourd'hui (nom A → Z, plus grand
-        // nombre d'agents d'abord) tout en rendant les boutons Ascendant et
-        // Descendant reellement actifs.
+        const createdOf = (it) => {
+          const ts = (it.k && typeof it.k.createdAt === 'number' && it.k.createdAt > 0)
+            ? it.k.createdAt
+            : ((it.k && typeof it.k.updatedAt === 'number' && it.k.updatedAt > 0) ? it.k.updatedAt : 0)
+          return ts
+        }
         let cmp = 0
-        if (sort === 'agents') cmp = countOf(x) - countOf(y)
+        if (sort === 'recent') cmp = createdOf(x) - createdOf(y)
+        else if (sort === 'agents') cmp = countOf(x) - countOf(y)
         else if (sort === 'category') cmp = catOf2(x).localeCompare(catOf2(y), undefined, { sensitivity: 'base' })
         if (cmp === 0) cmp = nameOf(x).localeCompare(nameOf(y), undefined, { sensitivity: 'base' })
         return cmp * (teamsDir === 'asc' ? 1 : -1)
       }
-      // Les kybers arrivent groupes par racine (installe puis depot). Trier la
-      // liste A PLAT melangeait les groupes : l'en-tete « REPOSITORY »
-      // atterrissait au milieu de la grille, dans un trou, juste sous une carte
-      // (signale sur capture). Le tri s'applique donc DANS chaque racine, et
-      // l'ordre des racines reste celui du host.
-      const rootOrder = []
-      for (const it of shown) if (rootOrder.indexOf(it.rootPath) < 0) rootOrder.push(it.rootPath)
-      const ordered = []
-      for (const oneRoot of rootOrder) {
-        const group = shown.filter((it) => it.rootPath === oneRoot)
-        // Favoris d’abord dans le groupe : tri stable, l’ordre du comparateur
-        // existant est conservé entre non-favoris.
-        group.sort((x, y) => {
-          const fx = kyFavOf(x) === true ? 1 : 0
-          const fy = kyFavOf(y) === true ? 1 : 0
-          if (fx !== fy) return fy - fx
-          return compareKyber(x, y)
-        })
-        for (const it of group) ordered.push(it)
-      }
+      // Sort teams in one unified list (favourites first, then active sort comparator) so cards flow cleanly in one grid without unlabelled gaps between roots.
+      const ordered = shown.slice().sort((x, y) => {
+        const fx = kyFavOf(x) === true ? 1 : 0
+        const fy = kyFavOf(y) === true ? 1 : 0
+        if (fx !== fy) return fy - fx
+        return compareKyber(x, y)
+      })
       const open = (it) => { set({ view: 'teamedit', detailPath: it.k.file, detailRoot: it.rootId }); try { if (layoutSvc !== undefined && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { } }
       // Pagination : la grille rendait les 20+ kybers d'un coup. Meme reglage que
       // les projets (9 par page), et la pagination se masque s'il n'y a qu'une page.
@@ -13799,7 +13788,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           (hubTab === 'marketplace'
             ? h(KbToolbar, { state: tbMarketView, onUpdate: onMarketUpdate, showFav: false, searchPlaceholder: kbt('kbui.search.template'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], total: marketCards.length, shown: marketVisible.length, trailing: hubCreateBtn })
             : (hubTab === 'teams'
-              ? h(KbToolbar, { state: tbTeamsView, onUpdate: onTeamsUpdate, searchPlaceholder: kbt('kbui.search.kyber'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], facets: { type: { options: CHIPS.filter((c) => c !== 'All').map((c) => ({ id: c, label: c, count: teams.filter(({ k }) => { const ui = (k.ui !== null && k.ui !== undefined) ? k.ui : {}; return c === kbt('kbui.hosted') ? ui.hosted === true : (typeof ui.category === 'string' ? ui.category : '') === c }).length })) } }, total: teams.length, shown: shown.length, trailing: hubCreateBtn })
+              ? h(KbToolbar, { state: tbTeamsView, onUpdate: onTeamsUpdate, searchPlaceholder: kbt('kbui.search.kyber'), sortOptions: [{ id: 'recent', label: kbt('kbui.sort.recent') }, { id: 'name', label: kbt('kbui.sort.az') }, { id: 'agents', label: kbt('kbui.sort.mostagents') }, { id: 'category', label: kbt('kbui.category') }], facets: { type: { label: kbt('kbui.category'), options: CHIPS.filter((c) => c !== 'All').map((c) => ({ id: c, label: c, count: teams.filter(({ k }) => { const ui = (k.ui !== null && k.ui !== undefined) ? k.ui : {}; return c === kbt('kbui.hosted') ? ui.hosted === true : (typeof ui.category === 'string' ? ui.category : '') === c }).length })) } }, total: teams.length, shown: shown.length, trailing: hubCreateBtn })
               : null)),
           (hubTab !== 'teams' && hubTab !== 'marketplace' ? h('div', { className: 'kb6-headacts' }, hubCreateBtn) : null)),
         h('div', { className: 'kb6-utabs' }, hubTabs.map((t) => h('button', { type: 'button', key: t.id, className: 'kb6-utab' + (hubTab === t.id ? ' on' : ''), onClick: t.onClick }, t.label))),
@@ -13876,27 +13865,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               // Vue liste : rangée par Kyber (rowOf), sinon la grille groupée.
               (tbTeamsView.viewMode === 'list'
                 ? h('div', { className: 'kb8-rows', 'data-kb': 'kyber-rows' }, pageShown.map(rowOf))
-                : h('div', { className: 'kb8-groups' }, (() => {
-                const out = []
-                let kids = null
-                let curRoot = null
-                let ci = 0
-                for (const entry of pageShown) {
-                  if (entry.rootPath !== curRoot) {
-                    if (kids !== null) out.push(h('div', { className: 'kb8-grid kb8-cmp', key: 'grid-' + curRoot, ref: out.length === 0 ? vp.gridRef : undefined }, kids))
-                    curRoot = entry.rootPath
-                    kids = []
-                    // L'en-tete de racine (« Installes · dossier DSH » suivi du chemin
-                    // absolu) est retire : revue video du 23/09/2026 — « je ne sais pas
-                    // a quoi il sert, il faut le cacher ». Les deux racines restent
-                    // separees par l'ecart de .kb8-groups, sans texte technique.
-                  }
-                  kids.push(cardOf(entry, ci))
-                ci += 1
-                }
-                if (kids !== null) out.push(h('div', { className: 'kb8-grid kb8-cmp', key: 'grid-' + curRoot, ref: out.length === 0 ? vp.gridRef : undefined }, kids))
-                return out
-              })())),
+                : h('div', { className: 'kb8-grid kb8-cmp', ref: vp.gridRef }, pageShown.map((entry, ci) => cardOf(entry, ci)))),
               h(KbPager, { page: vp.page, setPage: vp.setPage, pages: vp.pages }))),
         (preview !== null ? h('div', { style: { position: 'fixed', inset: 0, background: 'var(--dsw-alias-bg-overlay)', display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 80, padding: '24px' }, onClick: () => setPreview(null) },
           h('div', { className: 'kb-scroll', style: { width: '620px', maxWidth: '94vw', maxHeight: '86vh', overflowY: 'auto', background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '20px', padding: '22px', display: 'flex', flexDirection: 'column', gap: '14px' }, onClick: (e) => e.stopPropagation() },
@@ -17564,44 +17533,61 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const apps = useKbPinnedApps()
         const [modalOpen, setModalOpen] = React.useState(false)
         const [editing, setEditing] = React.useState(null)
+        const [confirmUnpinId, setConfirmUnpinId] = React.useState(null)
+        const extIcon = h('svg', { width: 13, height: 13, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+          h('path', { d: 'M15 3h6v6' }), h('path', { d: 'M10 14 21 3' }), h('path', { d: 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6' }))
+        const addAppLabel = kbt('kbui.pinned.add')
         return h('div', { className: 'kb-pin-list', 'data-kb': 'pinned-apps' },
           apps.map((app) => {
             const active = props.shown === 'pinned-app' && props.pinnedAppId === app.id
+            const confirming = confirmUnpinId === app.id
             const safeUrl = kbPinnedSafeUrl(app.url)
             if (!safeUrl) return null
             return h('div', {
               key: app.id,
-              className: 'kb-pin-row' + (active ? ' active' : ''),
+              className: 'kb-pin-row' + (active ? ' active' : '') + (confirming ? ' confirming' : ''),
               role: 'button',
               tabIndex: 0,
               'data-kb': 'pinned-app-row',
               title: app.title + ' — ' + safeUrl,
-              onClick: () => props.openPage({ view: 'pinned-app', pinnedAppId: app.id }),
-              onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
+              onClick: () => { if (!confirming) props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) },
+              onKeyDown: (e) => { if (!confirming && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); props.openPage({ view: 'pinned-app', pinnedAppId: app.id }) } }
             },
             h('span', { 'aria-hidden': 'true', className: 'kb-pin-ico', style: kbPinnedColorOf(app) !== '' ? { color: kbPinnedColorOf(app) } : undefined }, kbPinnedIconOf(app)),
             h('span', { className: 'kb-pin-title' }, app.title),
-            h('span', { className: 'kb-pin-acts' },
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Edit', 'aria-label': 'Edit', 'data-kb': 'pinned-app-edit',
-                onClick: (e) => { e.stopPropagation(); setEditing(app) }
-              }, Icon('pencil', 12)),
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Open in new tab', 'aria-label': 'Open in new tab',
-                onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
-              }, '↗'),
-              h('button', {
-                type: 'button', className: 'kb-pin-act', title: 'Unpin', 'aria-label': 'Unpin',
-                onClick: (e) => { e.stopPropagation(); void kbPinnedRemove(app.id) }
-              }, '×')))
+            confirming
+              ? h('span', { className: 'kb-pin-confirm', onClick: (e) => e.stopPropagation() },
+                h('button', {
+                  type: 'button', className: 'kb-pin-confirm-yes', 'data-kb': 'pinned-app-unpin-confirm',
+                  title: kbt('kbui.pinned.unpin'), 'aria-label': kbt('kbui.pinned.unpin'),
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(null); void kbPinnedRemove(app.id) }
+                }, kbt('kbui.pinned.unpin')),
+                h('button', {
+                  type: 'button', className: 'kb-pin-confirm-no',
+                  title: kbt('kbui.cancel'), 'aria-label': kbt('kbui.cancel'),
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(null) }
+                }, kbt('kbui.cancel')))
+              : h('span', { className: 'kb-pin-acts' },
+                h('button', {
+                  type: 'button', className: 'kb-pin-act', title: kbt('kbui.pinned.edit'), 'aria-label': kbt('kbui.pinned.edit'), 'data-kb': 'pinned-app-edit',
+                  onClick: (e) => { e.stopPropagation(); setEditing(app) }
+                }, Icon('pencil', 13)),
+                h('button', {
+                  type: 'button', className: 'kb-pin-act', title: kbt('kbui.pinned.open'), 'aria-label': kbt('kbui.pinned.open'),
+                  onClick: (e) => { e.stopPropagation(); try { window.open(safeUrl, '_blank', 'noopener,noreferrer') } catch (e2) { /* blocked */ } }
+                }, extIcon),
+                h('button', {
+                  type: 'button', className: 'kb-pin-act danger', title: kbt('kbui.pinned.unpin'), 'aria-label': kbt('kbui.pinned.unpin'), 'data-kb': 'pinned-app-unpin',
+                  onClick: (e) => { e.stopPropagation(); setConfirmUnpinId(app.id) }
+                }, Icon('x', 13))))
           }),
           h('button', {
             type: 'button', className: 'kb-pin-add', 'data-kb': 'pinned-app-add',
-            title: 'Add app',
+            title: addAppLabel,
             onClick: () => setModalOpen(true)
           },
           h('span', { 'aria-hidden': 'true' }, Icon('plus', 14)),
-          h('span', null, 'Add app')),
+          h('span', null, addAppLabel)),
           modalOpen === true
             ? h(KbPinAppModal, {
               artifacts: props.artifacts,
@@ -36174,6 +36160,60 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
       { name: 'conversation.session.header.actions', id: 'kybernos-chat-tools', order: 55 }, KbChatTools)),
     'kybers: chat tools menu in the conversation header')
+    // Compact chat metrics popover next to the Environment button in the top-right chat header, replacing the cluttered composer footer pills.
+    const KbChatMetrics = (props) => {
+      const sid = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
+      const [open, setOpen] = React.useState(false)
+      const [, setTick] = React.useState(0)
+      const rootRef = React.useRef(null)
+      React.useEffect(() => {
+        const fn = (changedSid) => { if (changedSid === sid) setTick((n) => n + 1) }
+        kbUsageStore.subs.push(fn)
+        return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) }
+      }, [sid])
+      React.useEffect(() => {
+        if (open !== true) return undefined
+        const outside = (e) => {
+          const r = rootRef.current
+          if (r && typeof r.contains === 'function' && e && r.contains(e.target)) return
+          setOpen(false)
+        }
+        const esc = (e) => { if (e && e.key === 'Escape') setOpen(false) }
+        document.addEventListener('pointerdown', outside, true)
+        document.addEventListener('keydown', esc)
+        return () => { document.removeEventListener('pointerdown', outside, true); document.removeEventListener('keydown', esc) }
+      }, [open])
+      if (sid === '') return null
+      const usage = kbUsageStore.bySid[sid] || null
+      const stats = kbUsageStore.statsBySid[sid] || null
+      const modelSel = kbUsageStore.modelBySid[sid] || null
+      const inTok = usage && typeof usage.inputTokens === 'number' ? usage.inputTokens : 0
+      const outTok = usage && typeof usage.outputTokens === 'number' ? usage.outputTokens : 0
+      const cacheRead = usage && typeof usage.cacheReadTokens === 'number' ? usage.cacheReadTokens : 0
+      const totalTok = inTok + outTok
+      const cachePct = (inTok + cacheRead) > 0 ? Math.round((cacheRead / (inTok + cacheRead)) * 100) : null
+      const speed = stats && typeof stats.tokensPerSecond === 'number' && stats.tokensPerSecond > 0 ? Math.round(stats.tokensPerSecond) + ' tok/s' : null
+      const modelName = modelSel && typeof modelSel.modelId === 'string' && modelSel.modelId !== '' ? modelSel.modelId : (modelSel && typeof modelSel.model === 'string' ? modelSel.model : '')
+      const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
+      const gaugeSvg = h('svg', { width: 16, height: 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' },
+        h('path', { d: 'm12 14 4-4' }), h('path', { d: 'M3.34 19a10 10 0 1 1 17.32 0' }))
+      return h('div', { className: 'kbct-root', ref: rootRef, 'data-kb': 'chat-metrics' },
+        h('button', { type: 'button', className: 'kbci-btn' + (open === true ? ' on' : ''), 'data-act': 'chat-metrics', title: kbt('kbui.chat.metrics'), 'aria-label': kbt('kbui.chat.metrics'), 'aria-haspopup': 'dialog', 'aria-expanded': open === true, onClick: () => setOpen(open !== true) }, gaugeSvg),
+        open === true
+          ? h('div', { className: 'kbcm-pop', role: 'dialog', 'aria-label': kbt('kbui.chat.metrics') },
+            h('div', { className: 'kbcm-head' }, kbt('kbui.chat.metrics')),
+            totalTok === 0 && !modelName && !speed
+              ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
+              : h('dl', { className: 'kbcm-grid' },
+                modelName ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.model')), h('dd', null, modelName)) : null,
+                totalTok > 0 ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.tokens')), h('dd', null, fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out')) : null,
+                cachePct !== null && cacheRead > 0 ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.cache')), h('dd', null, cachePct + '%')) : null,
+                speed ? h(React.Fragment, null, h('dt', null, kbt('kbui.chat.metrics.speed')), h('dd', null, speed)) : null))
+          : null)
+    }
+    ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
+      { name: 'conversation.session.header.actions', id: 'kybernos-chat-metrics', order: 48 }, KbChatMetrics)),
+    'kybers: chat metrics popover in the conversation header')
     try {
       ctx.inject(['slots', 'contextMenus'], (scope) => {
         const menus = scope.contextMenus
@@ -36226,6 +36266,17 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbct-hint{margin-inline-start:auto;padding-inline-start:14px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--dsw-alias-label-tertiary)}
 .kbci-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:10px;max-width:min(560px,calc(100vw - 32px));padding:10px 16px;border-radius:10px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-label-primary-foreground,#0f1115);box-shadow:0 8px 24px rgba(0,0,0,.4);font-size:13.5px;font-weight:500;overflow-wrap:anywhere}
 .kbci-toast[data-tone="err"]{background:var(--dsw-alias-state-error-primary,#c0392b);color:#fff}
+.kbcm-pop{position:absolute;top:calc(100% + 8px);right:0;z-index:60;width:270px;max-width:calc(100vw - 24px);padding:12px 14px;border:1px solid var(--dsw-alias-border-l2);border-radius:14px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-layer-2));box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.35));color:var(--dsw-alias-label-primary)}
+.kbcm-head{font-size:12.5px;font-weight:600;margin-bottom:8px;color:var(--dsw-alias-label-primary)}
+.kbcm-empty{font-size:12px;color:var(--dsw-alias-label-secondary);line-height:1.45}
+.kbcm-grid{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:12px}
+.kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0}
+.kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:500;margin:0;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards (connector-ask, limit-strip, space-cue, vault-pay). */
+[data-slot="conversation.composer.dock"] [data-kb="status-pill"],
+[data-slot="conversation.composer.dock"] [data-kb="changes-chip"],
+[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]),
+[data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]){display:none!important}
 `), 'kybers: styles of the chat tools menu')
     // ── Chat header: one toggle folds the extras, pin and rename live next to the title ──
     // Folded (the default): the title, pin, rename and the toggle. Unfolded: the header as DSH draws
@@ -36644,12 +36695,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       { name: 'conversation.session.header.actions', id: 'kybernos-teams', order: 40 }, KbTeamsGate)),
     'kybers: teams chip + popover')
     ctx.effect(() => styles.insert(`
-/* ── Chip « Équipes » + popover S1 (maquette Crew v2, plan WP1) ─────────────
-   Gabarit capture 02 : pastille d'en-tete avec compteur d'équipes + point
-   pulsant pendant une validation ; panneau 420 px ancré à droite, cartes de
-   crew avec monogramme, lignes d'appel (#n + titre + état), rangée kybers,
-   connecteurs vus dans le journal, bandeau de gate, bouton d'ouverture.
-   Couleurs : contrat de fidélité §2, en repli des jetons du thème. */
+/* Teams chip + popover */
 .kbtg-root{position:relative;display:flex;align-items:center}
 /* « Teams 0 » says nothing: the chip appears when the chat has a team or a call to validate (the phone sheet already parks it then, see kybernos-mobile). */
 .kbtg-root[data-empty="1"]{display:none}
@@ -36697,54 +36743,24 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbtg-open:hover{border-color:var(--dsw-alias-border-l2)}
 .kbtg-open svg{color:var(--dsw-alias-brand-primary,#C9A45C)}
 `), 'kybers: teams chip styles')
-    // The "Kybernos Plugins" Settings page was replaced by the "Kybernos Suite" section
-    // (kybernos-hub). Per-module settings still come through the slot
-    // 'plugins.bundle.config', which the Suite reads.
-    ctx.effect(() => styles.insert(`
-`), 'kybers: styles section plugins')
-    // ── Réglages : UN seul en-tête de page (01/10, demande « même look and feel ») ──
-    // Titre, sous-titre et rythme vertical étaient réglés plugin par plugin (titres 16/18/26 px,
-    // sous-titres 13/14 px de deux gris, 5 à 18 px entre titre et sous-titre). On fixe ici l'échelle
-    // pour tous : les pages natives (Models, Agent presets, Built-in plugins) et les pages Kybernos.
+    // Unified Settings page header and column geometry (720px max width).
     ctx.effect(() => styles.insert(`
 [class$="_options"] :is(h2[class*="_title"],h2[class*="_heading"],.kbhp-title){font-size:18px;font-weight:600;line-height:1.3;letter-spacing:-.01em;margin:0}
 [class$="_options"] :is(p[class*="_intro"],.kbsl-sub,.kbth-sub,.kb8-sub,.kbt2-sub,.kbm-pagehead .kbm-sub){font-size:13px;font-weight:400;line-height:1.5;color:var(--dsw-alias-label-secondary);margin:6px 0 0;max-width:none}
-/* ── Gabarit unique des pages Réglages (02/10) ──────────────────────────────
-   · Largeur : toute section = colonne de 720 px MAX, alignée à gauche (avant : 606 / 680 / 794 / 960).
-   · En-tête : titre 18/600, sous-titre 13 à 6 px du titre, premier bloc à 20 px du sous-titre.
-     Les sections natives sont des colonnes flex à gap 12 : la marge de l'intro compense (-6 / +8).
-   · Rayons : 10 px pour les contrôles (boutons, champs, sélecteurs), 14 px pour cartes et panneaux. */
 [class$="_options"] [data-slot="settings.section"]>:where(:not([data-slot-item])),
 [class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}
 [class$="_options"] [class*="_section"]>p[class*="_intro"]{margin:-6px 0 8px}
 [class$="_options"] .kb9-empty{border-radius:14px}
 [class$="_options"] :is(.kbm-btn,.kbm-pill){border-radius:10px}
 [class$="_options"] .kbm-pagehead{margin:0 0 20px}
-/* Rayons (02/10, passe 2) : contrôles 10, cartes et panneaux 14 — plus de 6/7/8/9/11/12/13/16 hétérogènes sur les classes kb*. */
 html [class$="_options"] :is(.kbth-seg,.kbth-btn,.kbln-btn,.kbth-hex,.kbth-select,.kbln-select,.kbth-fsbtn,.kbfp-sw,.kbm-setfield-input,.kbm-setform-save,.kbm-in-wrap,.kbsl-tab,.kbsl-search,.kbsl-tile,.kbsl-ibtn,.kbsl-btn,.kbsl-chip,.kbo-btn,.kb8-primary,.kbt2-seg-btn,.kbt2-part,.kbt2-cmd-copy,.kb6-search-inline,.kbf-avatar,.kbmp-card-logo,.kbmh-hero-logo,.kbmp-logo-chip,.kbth-seg button,.kbth-ramp,.kbth-tok,.kbth-adv-preview,.kml-mod-chip,.kml-rangee-init,.kbth-adv-tab){border-radius:10px}
 html [class$="_options"] :is(.kbp-card,.kbsl-lrow,.kb8-tile,.kbth-adv-editor,.kml-rangee){border-radius:14px}
-/* En-têtes Thème / Commandes : le gap flex s'ajoutait à la marge du sous-titre (12 / 11 px au lieu de 6). Titre -> sous-titre 6, sous-titre -> premier bloc 20. */
 html [class$="_options"] :is(.kbsl-head,.kbth-head){gap:0}
 html [class$="_options"] :is(.kbth-head)>*+*{margin-top:8px}
 html [class$="_options"] :is(.kbth-head>.kbth-sub){margin-top:6px}
 html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
 `), 'kybers: settings header styles')
-
-
-
-    // ══════════════════════════════════════════════════════════════════════════
-    // ONGLET « OUTILS » — les capacités expérimentales (Browser Use, Computer
-    // Use, Auto review) et les outils externes (Codex, Claude Code, WorkBuddy,
-    // Hermes) avec leur ÉTAT RÉEL dans un profil, lu sur le disque par l'hôte.
-    //
-    // Deux refus assumés : pas de bouton « Installer » sur un paquet absent du
-    // profil (écrire la rangée de patch sans le paquet casserait le démarrage),
-    // et pas de bouton du tout sur un outil dont on ne connaît pas le paquet.
-    // Dans ces deux cas la carte dit l'état et la commande à lancer.
-    //
-    // L'écriture n'est pas un pari : aperçu à blanc d'abord, sauvegarde datée
-    // avant, retour arrière par restauration exacte (routes /kybernos/tools/*).
-    // ══════════════════════════════════════════════════════════════════════════
+    // Tools tab: experimental capabilities and external tools status (routes /kybernos/tools/*).
     // Ton d un badge : 'on' / 'ok' vert, 'off' gris, tout le reste orange (à faire).
     const kbToolsCouleur = (t) => ((t === 'on' || t === 'ok') ? 'var(--dsw-alias-state-success-primary)' : (t === 'off' ? 'var(--dsw-alias-label-secondary)' : 'var(--dsw-alias-state-warn-primary)'))
     // Badge d état UNIQUE de la page (02/10) : pastille + libellé dans la couleur
@@ -42504,21 +42520,22 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         { id: 'account', titre: null, mots: ['my account', 'mon compte', 'referral', 'parrainage'] },
         // Reaching Kaby from elsewhere: two pages side by side, no header of their own.
         { id: 'connect', titre: null, mots: ['remote control', 'kybernos connect', 'kybernos app'] },
-        // Workers (the coding assistants Kaby delegates to) sit with the models, not with the agents (2026-12-06).
-        { id: 'models', titre: kbt('settings.group.models'), pliable: true, icone: 'models & routing', mots: [
+        // Frequently visited core pages promoted to root (owner, 2026-12-09): AI Providers & Models, AI Routing, Usage, Audio & Video Calls.
+        { id: 'models', titre: null, mots: [
           'fournisseur ia et modeles', 'ai providers and models',
           'ai routing',
-          'usage', 'workers'
+          'usage'
         ] },
-        // « Kaby » is drawn here only where AI Agent Teams is absent (its settings are Kaby's sheet there: kybernos-kaby-customisation withdraws the page).
-        { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'automations', 'commandes', 'commands', 'agent presets'] },
+        { id: 'calls', titre: null, mots: ['audio & video calls', 'appels audio et vidéo', 'appels audio et video'] },
+        // « Kaby » is drawn here only where AI Agent Teams is absent; Workers moved under Agents (owner, 2026-12-09).
+        { id: 'agents', titre: kbt('settings.group.agents'), pliable: true, icone: 'agent presets', mots: ['kaby', 'workers', 'automations', 'commandes', 'commands', 'agent presets'] },
         { id: 'tools', titre: kbt('settings.group.tools'), pliable: true, icone: 'tools', mots: ['skills', 'outils', 'tools', 'connectors', 'kaby mcp', 'vault', 'coffre', 'web search'] },
         { id: 'memory', titre: kbt('settings.group.memory'), pliable: true, icone: 'memory & lessons', mots: ['memory & lessons', 'learned skills', 'atlas'] },
-        { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice', 'audio & video calls', 'appels audio et vidéo'] },
+        { id: 'voice', titre: kbt('settings.group.voice'), pliable: true, icone: 'voice', mots: ['voix', 'voice'] },
         { id: 'look', titre: kbt('settings.group.look'), pliable: true, icone: 'appearance', mots: ['theme', 'templates', 'langue', 'language'] },
-        // Servers sit under System (2026-12-07): Devices & cloud keeps only DSH's remote connection and the widget, and its header is not drawn when neither is there.
-        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection', 'widget'] },
-        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
+        // Widget moved under System (owner, 2026-12-09); Devices & cloud auto-hides when only hidden remote connection remains.
+        { id: 'devices', titre: kbt('settings.group.devices'), pliable: true, icone: 'servers', mots: ['remote connection'] },
+        { id: 'system', titre: kbt('settings.group.system'), pliable: true, icone: 'kybernos suite', mots: ['widget', 'journal', 'activity log', 'journal d’activite', 'journal d\'activite', 'kybernos suite', 'plugins', 'listing', 'built-in plugins', 'models', 'plugins kybernos', 'kybernos plugins', 'serveurs', 'servers', 'about', 'a propos'] }
       ]
       // The open group is remembered under one key of its own (the shared fold store keeps booleans, an accordion needs a name).
       const OUVERT_CLE = 'kybernos.settings.open-group'
@@ -44324,7 +44341,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             if (m.kind === 'crew') return m.crewId === crewId
             const at = wvsNum(m.at)
             return at !== null && wvsNum(win.startedAt) !== null && at >= win.startedAt && (wvsNum(win.endedAt) === null || at <= win.endedAt)
-          })
+          }).slice().reverse()
           const rows = []
           let day = ''
           const add = (r) => {
@@ -44630,6 +44647,46 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             El('div', { className: 'wvs-card' },
               El('div', { className: 'wvs-ch' }, kbe('Moments by type')),
               El('ul', { className: 'wvs-bars' }, bars.map((b, i) => El('li', { key: i }, El('span', null, b[0]), El('div', { className: 'wvs-bt' }, El('div', { className: 'wvs-bf', style: { width: (b[1] / bmax) * 100 + '%', background: b[2] } })), El('b', null, b[1]))))),
+            (() => {
+              // Models usage breakdown (cost & % of usage across models in this chat).
+              const byModel = {}
+              const addM = (name, cost, calls, tokens) => {
+                const k = String(name || '').trim()
+                if (k === '') return
+                if (!byModel[k]) byModel[k] = { name: k, cost: 0, calls: 0, tokens: 0 }
+                if (typeof cost === 'number' && Number.isFinite(cost)) byModel[k].cost += cost
+                if (typeof calls === 'number' && Number.isFinite(calls)) byModel[k].calls += calls
+                if (typeof tokens === 'number' && Number.isFinite(tokens)) byModel[k].tokens += tokens
+              }
+              if (Array.isArray(st.models) && st.models.length > 0) {
+                for (const m of st.models) {
+                  if (!m) continue
+                  const nm = wvsModelName(m) || m.model || m.id || ''
+                  const tok = (typeof m.tokens === 'number' ? m.tokens : ((m.inputTokens || 0) + (m.outputTokens || 0)))
+                  addM(nm, typeof m.costEur === 'number' ? m.costEur : (typeof m.cost === 'number' ? m.cost : 0), typeof m.calls === 'number' ? m.calls : 1, tok)
+                }
+              }
+              if (Object.keys(byModel).length === 0 && Array.isArray(st.moments)) {
+                for (const m of st.moments) {
+                  if (m && m.model) addM(m.model, typeof m.costEur === 'number' ? m.costEur : 0, 1, typeof m.tokens === 'number' ? m.tokens : 0)
+                }
+              }
+              const listM = Object.values(byModel).sort((a, b) => (b.cost - a.cost) || (b.tokens - a.tokens) || (b.calls - a.calls))
+              if (listM.length === 0) return null
+              const totalCost = listM.reduce((s2, x) => s2 + x.cost, 0)
+              const totalWeight = totalCost > 0 ? totalCost : listM.reduce((s2, x) => s2 + (x.tokens > 0 ? x.tokens : Math.max(1, x.calls)), 0)
+              return El('div', { className: 'wvs-card', 'data-kb': 'wvs-models-usage' },
+                El('div', { className: 'wvs-ch' }, kbt('kbui.journal.models.usage'), El('b', null, totalCost > 0 ? wvEur(totalCost, 2) : String(listM.length))),
+                El('ul', { className: 'wvs-bars' }, listM.map((m, i) => {
+                  const weight = totalCost > 0 ? m.cost : (m.tokens > 0 ? m.tokens : Math.max(1, m.calls))
+                  const pct = totalWeight > 0 ? Math.round((weight / totalWeight) * 100) : 0
+                  const rightTxt = (m.cost > 0 ? wvEur(m.cost, 2) + ' · ' : '') + pct + '%'
+                  return El('li', { key: m.name },
+                    El('span', { title: m.name }, m.name),
+                    El('div', { className: 'wvs-bt' }, El('div', { className: 'wvs-bf', style: { width: Math.max(pct, 2) + '%', background: WVS_INK[i % WVS_INK.length] } })),
+                    El('b', null, rightTxt))
+                })))
+            })(),
             crews.length > 0 ? El('div', { className: 'wvs-card wide' },
               El('div', { className: 'wvs-ch' }, kbe('Crews on the clock')),
               El('div', { className: 'wvs-gantt' }, crews.map((c, i) => {
@@ -48337,15 +48394,17 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const kybernos = list.filter((g) => g.id === KB_SEL_KYBERNOS)
       return kybernos.concat(list.filter((g) => g.id !== KB_SEL_KYBERNOS))
     }
-    /** La recherche : nom ou id du modèle, nom ou id du groupe ; requête vide = tout. Pure. */
+    /** Search matches model name, model id, or provider/group name & id; empty query returns all. Pure. */
     const kbSelFilter = (groups, query) => {
       const q = String(query === null || query === undefined ? '' : query).trim().toLowerCase()
       const ordered = kbSelOrder(groups)
       if (q === '') return ordered
+      const groupHit = (g) => String(g.name || '').toLowerCase().indexOf(q) >= 0 || String(g.id || '').toLowerCase().indexOf(q) >= 0
       const hit = (m) => String(m !== null && typeof m === 'object' ? m.name || '' : '').toLowerCase().indexOf(q) >= 0 ||
-        String(m !== null && typeof m === 'object' ? m.id || '' : '').toLowerCase().indexOf(q) >= 0
-      return ordered.map((g) => Object.assign({}, g, { models: g.models.filter(hit) }))
-        .filter((g) => g.models.length > 0 || String(g.name || g.id).toLowerCase().indexOf(q) >= 0)
+        String(m !== null && typeof m === 'object' ? m.id || '' : '').toLowerCase().indexOf(q) >= 0 ||
+        String(m !== null && typeof m === 'object' ? m.provider || '' : '').toLowerCase().indexOf(q) >= 0
+      return ordered.map((g) => (groupHit(g) ? g : Object.assign({}, g, { models: g.models.filter(hit) })))
+        .filter((g) => g.models.length > 0)
     }
     /** What the top of the list says about Kybernos Cloud: `none` (the group is there), `signin` (no account on this
      *  machine) or `plan` (an account whose plan gives no Kybernos model). `label` is the plan's name as the server writes
@@ -49164,7 +49223,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
               onFocus: (ev) => showRailTip(say(['Favoris', 'Favorites']), say(['Modèles et workers épinglés', 'Pinned models & workers']), ev),
               onClick: () => selectRail('fav')
             },
-            h('span', { style: { fontSize: '15px', lineHeight: 1 } }, '★'),
+            h('span', { style: { fontSize: '15px', lineHeight: 1, flex: 'none' } }, '★'),
+            h('span', { className: 'kbmsl-rlabel' }, say(['Favoris', 'Favorites'])),
             rail === 'fav' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--dsw-alias-label-primary)' } }) : null),
             h('span', { className: 'kbmsl-rdiv' }),
             h('button', {
@@ -49175,6 +49235,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
               onClick: () => selectRail('kybernos')
             },
             wkSvg('kybernos'),
+            h('span', { className: 'kbmsl-rlabel' }, 'Kybernos'),
             rail === 'kybernos' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--kb-brand-kybernos,#e67a2e)' } }) : null),
             workerInstances.length > 0 ? h('span', { className: 'kbmsl-rdiv' }) : null,
             workerInstances.map((wi) => {
@@ -49188,6 +49249,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                 onClick: () => selectRail('wk:' + wi.id)
               },
               wkSvg(wi.driverId),
+              h('span', { className: 'kbmsl-rlabel' }, wi.label),
               rail === 'wk:' + wi.id
                 ? h('span', { className: 'kbmsl-rbar', style: { background: wi.accent || '#3b82f6' } })
                 : h('span', { className: 'kbmsl-rdot', style: { background: wi.accent || '#3b82f6' } }))
@@ -49199,12 +49261,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
               onMouseEnter: (ev) => showRailTip(say(['Ajouter / gérer les workers', 'Add / manage workers']), say(['Ouvre Réglages › Workers', 'Opens Settings › Workers']), ev),
               onFocus: (ev) => showRailTip(say(['Ajouter / gérer les workers', 'Add / manage workers']), say(['Ouvre Réglages › Workers', 'Opens Settings › Workers']), ev),
               onClick: () => { setOpen(false); try { kbOpenSettingsPage(['kybernos-workers', 'workers']) } catch (e) { /* aucun panneau */ } }
-            }, '+')),
+            }, h('span', { style: { fontSize: '15px', lineHeight: 1, flex: 'none' } }, '+'), h('span', { className: 'kbmsl-rlabel' }, say(['Workers', 'Workers'])))),
           // Middle pane: Search, Cloud band, Models list with inline ★/☆ favorite & ⌘N
           h('div', { className: 'kbmsl-mid' },
             h('div', { className: 'kbmsl-search' },
               h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4' })),
-              h('input', { ref: searchRef, type: 'search', className: 'kbmsl-q', 'data-kb': 'model-seat-search', value: query, placeholder: say(['Rechercher un modèle…', 'Search models…']), 'aria-label': say(['Rechercher un modèle', 'Search models']), onChange: (ev) => setQuery(ev.target.value) })),
+              h('input', { ref: searchRef, type: 'search', className: 'kbmsl-q', 'data-kb': 'model-seat-search', value: query, placeholder: say(['Rechercher modèle ou fournisseur…', 'Search models or providers…']), 'aria-label': say(['Rechercher modèle ou fournisseur', 'Search models or providers']), onChange: (ev) => setQuery(ev.target.value) })),
             rail === 'kybernos' && band.kind !== 'none' ? h('div', { className: 'kbmsl-band', 'data-kb': 'model-seat-band', 'data-kind': band.kind, 'data-door': nativeSignin ? 'shell' : undefined, role: 'note' },
               h('div', { className: 'kbmsl-band-t' }, band.kind === 'signin' ? (nativeSignin ? say(['Connecte-toi pour plus de modèles', 'Sign in for more models']) : say(['Les modèles Kybernos Cloud, avec ton abonnement', 'Kybernos Cloud models, with your membership'])) : say(['Aucun modèle Kybernos sur cette offre', 'No Kybernos model on this plan'])),
               nativeSignin ? null : h('div', { className: 'kbmsl-band-s' }, band.kind === 'signin'
@@ -49220,7 +49282,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                 h('div', { className: 'kbmsl-g' },
                   h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, wkSvg(activeWorkerRail.driverId), activeWorkerRail.label),
                   h('span', { className: 'kbmsl-badge' }, say(['Worker externe', 'External worker']))),
-                activeWorkerModels.filter((m) => query.trim() === '' || String(m.label || m.id).toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(m.id || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0).map((wm) => {
+                activeWorkerModels.filter((m) => query.trim() === '' || String(m.label || m.id).toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(m.id || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(activeWorkerRail.label || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(activeWorkerRail.driverId || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0).map((wm) => {
                   const fav = isFav('worker', activeWorkerRail.id, wm.id)
                   const isSel = workerSel !== null && workerSel.workerId === activeWorkerRail.id && workerSel.modelId === wm.id
                   rowNum += 1
@@ -49308,25 +49370,27 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                 h('span', { className: 'kbmsl-rsub', title: wkReasoningPreview.model.label || wkReasoningPreview.model.id }, wkReasoningPreview.model.label || wkReasoningPreview.model.id)),
               wkReasoningPreview.model.efforts.map((ef) => {
                 const isCurTarget = workerSel !== null && workerSel.workerId === wkReasoningPreview.worker.id && workerSel.modelId === wkReasoningPreview.model.id
-                const on = isCurTarget ? workerSel.effort === ef : wkReasoningPreview.model.defaultEffort === ef
+                const isDef = wkReasoningPreview.model.defaultEffort === ef
+                const on = isCurTarget ? workerSel.effort === ef : isDef
                 const efLabel = KB_EFFORT_LABELS[ef] || ef
                 return h('button', {
                   key: ef, type: 'button', className: 'kbmsl-eff' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false',
                   'data-kb': 'model-seat-wk-effort', 'data-effort': ef,
                   onClick: () => selectWorkerModel(wkReasoningPreview.worker, wkReasoningPreview.model, ef)
-                }, h('span', null, efLabel), on ? h('span', null, '✓') : null)
+                }, h('span', { className: 'kbmsl-eff-l' }, h('span', null, efLabel), isDef ? h('span', { className: 'kbmsl-def' }, say(['Défaut', 'Default'])) : null), on ? h('span', null, '✓') : null)
               }))
               : (activeWorkerRail === null && seatEfforts.length > 0 ? h('div', { className: 'kbmsl-efforts' },
                 h('div', { className: 'kbmsl-rhead' },
                   h('span', { className: 'kbmsl-el' }, say(['Raisonnement', 'Reasoning'])),
                   h('span', { className: 'kbmsl-rsub', title: currentName }, currentName)),
-                seatEfforts.map((level) => {
+                seatEfforts.map((level, idx) => {
+                  const isDef = level.default === true || (currentModel !== null && currentModel.reasoning && currentModel.reasoning.defaultEffort === level.id) || (idx === 0 && !seatEfforts.some((l) => l.default === true || (currentModel !== null && currentModel.reasoning && currentModel.reasoning.defaultEffort === l.id)))
                   const on = workerSel === null && ((effortName !== '' && effortName === (typeof level.name === 'string' ? level.name : level.id)) || (effortName === '' && current !== null && current.reasoningEffort === level.id))
                   return h('button', {
                     key: level.id, type: 'button', className: 'kbmsl-eff' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false',
                     'data-kb': 'model-seat-effort', 'data-effort': level.id, disabled: busy,
                     onClick: () => { if (current !== null) pick(current.provider, current.model, level.id) },
-                  }, h('span', null, typeof level.name === 'string' && level.name !== '' ? level.name : level.id), on ? h('span', null, '✓') : null)
+                  }, h('span', { className: 'kbmsl-eff-l' }, h('span', null, typeof level.name === 'string' && level.name !== '' ? level.name : level.id), isDef ? h('span', { className: 'kbmsl-def' }, say(['Défaut', 'Default'])) : null), on ? h('span', null, '✓') : null)
                 })) : null),
             skillPreview !== null && skillPreview.model !== null && skillPreview.model !== undefined ? (() => {
               const sk = extractSkills(skillPreview)

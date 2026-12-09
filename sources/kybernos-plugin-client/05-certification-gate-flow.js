@@ -1665,12 +1665,12 @@ const CSS = `
 .kb4-ncsolo:hover{filter:brightness(.965)}
 .kb4-ncsolo:active{filter:brightness(.93)}
 .kb4-ncsolo:focus-visible{outline:2px solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:2px}
-/* Batch 5 item 8 (owner, 2026-12-08): on a wide screen « New chat » is a row like the others under it (the big filled pill is gone); a phone keeps its own sizes (the Theme's drawer). */
+/* Prominent « New chat » button on wide screens too: brand-tinted surface, crisp border, and filled plus badge (light & dark). */
 @media (min-width:701px){
-.kb4-menu .kb4-ncsolo{background:transparent;color:var(--dsw-alias-label-primary);min-height:34px;height:34px;padding:0 .55em;margin:.1em 0 .35em;border-radius:8px;gap:.6em}
-.kb4-menu .kb4-ncsolo:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.12));filter:none}
-.kb4-menu .kb4-ncsolo .kb4-plus{width:1.45em;height:1.45em;border-radius:.45em;background:var(--dsw-alias-bg-layer-3,rgba(127,127,127,.2));color:var(--dsw-alias-label-primary);font-size:1em}
-.kb4-menu .kb4-ncsolo .kb4-nct{font-weight:600;font-size:1em}
+.kb4-menu .kb4-ncsolo{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 13%,var(--dsw-alias-bg-layer-2,transparent));border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 32%,var(--dsw-alias-border-l2,transparent));color:var(--dsw-alias-label-primary);min-height:36px;height:36px;padding:0 .65em;margin:.15em 0 .45em;border-radius:10px;gap:.6em;transition:background .15s ease,border-color .15s ease}
+.kb4-menu .kb4-ncsolo:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 20%,var(--dsw-alias-bg-layer-2,transparent));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 52%,var(--dsw-alias-border-l2,transparent));filter:none}
+.kb4-menu .kb4-ncsolo .kb4-plus{width:1.5em;height:1.5em;border-radius:.45em;background:var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-foreground,#fff);font-size:1em;font-weight:700}
+.kb4-menu .kb4-ncsolo .kb4-nct{font-weight:650;font-size:1em}
 }
 .kb4-chev{margin-left:auto;opacity:.7;font-size:1em}
 /* Bouton partage : la zone principale demarre, le chevron choisit l'equipe.

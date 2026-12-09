@@ -538,9 +538,8 @@
         id: TYPE_ID,
         kind: KIND,
         title: () => kbt('ui.team.title2'),
-        // L'hote du guide appelle entry.title() : une chaine fait crasher
-        // l'entree de slot ('entry.title is not a function').
-        guide: [{ title: () => kbt('ui.team.guide'), description: () => kbt('ui.team.meta'), icon: KB_TAB_ICON }],
+        // Hidden from the right-hand Start pane shortcuts (user request: not relevant there).
+        guide: [],
       }), 'kybers: right sidebar tab type');
     }
     ctx.effect(() => slots.register({ name: 'sidebar.right.pane.tab', key: TYPE_ID }, TabBody), 'kybers: right sidebar tab body');

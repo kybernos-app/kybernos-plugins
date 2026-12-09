@@ -72,9 +72,9 @@ assert.equal(m.wvsFeed(story, 'needs', 'all').filter((r) => r.kind !== 'day').le
 assert.equal(m.wvsFeed(story, 'errors', 'all').filter((r) => r.kind !== 'day').length, 2)
 assert.equal(m.wvsFeed(story, 'connectors', 'all').filter((r) => r.kind !== 'day').length, 4)
 const inR1 = m.wvsFeed(story, 'all', 'r1').filter((r) => r.kind !== 'day')
-assert.deepEqual(inR1.map((r) => r.kind), ['crew', 'connector', 'connector', 'connector', 'work', 'skill', 'skill'])
+assert.deepEqual(inR1.map((r) => r.kind), ['skill', 'skill', 'work', 'connector', 'connector', 'connector', 'crew'])
 const inR2 = m.wvsFeed(story, 'all', 'r2').filter((r) => r.kind !== 'day')
-assert.ok(inR2.length >= 4 && inR2[0].kind === 'crew' && inR2[0].crewId === 'r2')
+assert.ok(inR2.length >= 4 && inR2[inR2.length - 1].kind === 'crew' && inR2[inR2.length - 1].crewId === 'r2')
 ok('a filter and a crew window narrow the story; a crew shows its own row and what happened while it ran')
 
 assert.equal(m.wvsCrewAt(story.crews, T + 3 * min), 0)
@@ -86,9 +86,9 @@ ok('the crew « during » a moment is the one whose window holds it; a running c
 // ── automation ticks fold, days divide ───────────────────────────────────────────────────
 const ticks = { chat: story.chat, trigger: { kind: 'automation' }, crews: [], deliverables: [], moments: [mk('message', 0, { text: 'tick', automation: true }), mk('message', 1, { text: 'tick', automation: true }), mk('message', 2, { text: 'tick', automation: true }), mk('reply', 3, { text: 'ok' }), mk('message', 4, { text: 'tick', automation: true }), mk('message', 5, { text: 'tick', automation: true })] }
 const tr = m.wvsFeed(ticks, 'all', 'all').filter((r) => r.kind !== 'day')
-assert.deepEqual(tr.map((r) => r.kind), ['ticks', 'reply', 'message', 'message'])
-assert.equal(tr[0].n, 3)
-ok('three automation ticks in a row fold into one row; two stay as they are')
+assert.deepEqual(tr.map((r) => r.kind), ['message', 'message', 'reply', 'ticks'])
+assert.equal(tr[3].n, 3)
+ok('three automation ticks in a row fold into one row (newest first); two stay as they are')
 const days = { chat: story.chat, trigger: { kind: 'chat' }, crews: [], deliverables: [], moments: [mk('message', 0, { text: 'a' }), mk('message', 60 * 24 + 5, { text: 'b' })] }
 assert.deepEqual(m.wvsFeed(days, 'all', 'all').map((r) => r.kind), ['day', 'message', 'day', 'message'])
 ok('a divider opens each day')

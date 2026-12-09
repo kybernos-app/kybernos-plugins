@@ -1200,6 +1200,7 @@ const catalogChanged = async (state, known) => {
     || creationKey(known.creation).join('\n') !== creationKey(cat.creation).join('\n')
     || key(Array.isArray(known.vision) ? known.vision : []) !== key(visionIds(cat.models))
     || key(Array.isArray(known.reasoning) ? known.reasoning : []) !== key(reasoningKey(cat.models))
+    || key(Array.isArray(known.dims) ? known.dims : []) !== key(dimsKey(cat.models))
     // A price or a provider's answer (zero retention, region) changed on the server: AI Routing chooses by them (2026-12-08, they stayed stale until a manual sync).
     || priceKey(known.prices).join('\n') !== priceKey(cat.prices).join('\n')
     || factsKey(known.facts).join('\n') !== factsKey(cat.facts).join('\n')
@@ -1429,8 +1430,8 @@ const modelEntry = (id, info) => {
     const context = intOf(info.context_length, info.max_input_tokens, info.max_model_len)
     const output = intOf(info.max_output_tokens, info.max_tokens)
     if (context !== null) entry.contextWindow = context
-    // An output as large as the whole window (gemini-4-neon listed 1,000,000 of 1,000,000, golden recette K.27) leaves the engine no room for the messages: it refuses the
-    // model (MODEL_SWITCH_COMPACTION_FAILED). Such a maximum is not written, so the route's default output applies; the server's catalogue is what should be corrected.
+    // An output as large as (or consuming nearly all of) the context window (e.g. muse-ember-1.1 1,048,576 / 1,048,576) leaves compaction no message budget:
+    // omit maxTokens so the route's safe default applies (and dimsKey forces a one-time rewrite of older imports).
     if (output !== null && !(context !== null && output >= context)) entry.maxTokens = output
     // The server lists what a model can do (`capabilities`: chat, vision, tools…). The engine takes a model for text-only unless its entry says `input` and refuses any image sent
     // to it (session/attachment-invalid), so a model the server declares as seeing pictures says so here; every other model is left as it was (L1-58).
@@ -1453,6 +1454,8 @@ export const reasoningEffortsOf = (id) => {
 }
 /** Sorted `id|levels` lines of the entries that think: an import from before the levels were declared is rewritten once. */
 const reasoningKey = (entries) => entries.filter((e) => e.reasoningEfforts !== undefined && e.reasoningEfforts !== false).map((e) => e.id + '|' + Object.keys(e.reasoningEfforts).join(',')).sort()
+/** Sorted `id|contextWindow|maxTokens` lines so an import from before maxTokens clamping (e.g. muse-ember-1.1 1M/1M) is rewritten once. */
+const dimsKey = (entries) => entries.map((e) => e.id + '|' + (e.contextWindow ?? '') + '|' + (e.maxTokens ?? '')).sort()
 /** The sorted ids of the entries that read pictures: part of what tells a new catalogue from the one already imported (a model that learns to see must rewrite the route). */
 const visionIds = (entries) => entries.filter((e) => Array.isArray(e.input) && e.input.includes('image')).map((e) => e.id).sort()
 
@@ -1614,7 +1617,7 @@ const providerValue = (state, entries) => {
 }
 
 /** Already imported identically? (comparison of sorted ids + plan + base) */
-const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices, reasoning, facts) => JSON.stringify([
+const catalogFingerprint = (state, entries, plan, embed, space, creation, vision, prices, reasoning, facts, dims) => JSON.stringify([
   baseUrl(state),
   plan,
   entries.map((e) => e.id).slice().sort(),
@@ -1625,6 +1628,7 @@ const catalogFingerprint = (state, entries, plan, embed, space, creation, vision
   priceKey(prices),
   Array.isArray(reasoning) ? reasoning.slice().sort() : [],
   factsKey(facts),
+  Array.isArray(dims) ? dims.slice().sort() : [],
 ])
 
 /** Import (or refresh): catalogue → settings → credential → state.
@@ -1652,7 +1656,7 @@ const importCatalog = async (cause, options = {}) => {
     && known.settings === true && known.credential === true
     && known.plan === plan && known.base_url === baseUrl(state)
     && Array.isArray(known.ids) === true
-    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices, known.reasoning, known.facts) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices, reasoningKey(cat.models), cat.facts)
+    && catalogFingerprint(state, known.ids.map((id) => ({ id })), plan, known.embed, known.workspace, known.creation, known.vision, known.prices, known.reasoning, known.facts, known.dims) === catalogFingerprint(state, cat.models, plan, cat.embed, espaceActif(state), cat.creation, visionIds(cat.models), cat.prices, reasoningKey(cat.models), cat.facts, dimsKey(cat.models))
     && routeHolds(liveRouteIds(), known.ids)) {
     if (appliedServerId() === null) markApplied()   // an install from before servers existed: this route is the active server's
     return { ok: true, connected: true, current: true, summary: publicModels(known) }
@@ -1676,6 +1680,8 @@ const importCatalog = async (cause, options = {}) => {
     vision: visionIds(cat.models),
     // The models that think, with their levels (see `reasoningEffortsOf`).
     reasoning: reasoningKey(cat.models),
+    // Context/output dimensions so older imports with maxTokens >= contextWindow are rewritten once.
+    dims: dimsKey(cat.models),
     // The space this route names on every call (and whose catalogue it lists): a later refresh compares it with the active one.
     workspace: espaceActif(state),
     provider: PROVIDER_ID,

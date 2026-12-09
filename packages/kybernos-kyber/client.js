@@ -1819,7 +1819,8 @@ window.__ModuleLoader__.load({
               id: TYPE_ID,
               kind: KIND,
               title: () => L('title'),
-              guide: [{ title: () => L('title'), description: () => L('tabHint'), icon: KB_TAB_ICON }],
+              // Hidden from the right-hand Start pane shortcuts (user request: not relevant there).
+              guide: [],
             }), 'kybernos-kyber: sidebar tab type')
           }
           slotsRef = ctx.slots

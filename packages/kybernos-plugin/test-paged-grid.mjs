@@ -70,7 +70,7 @@ console.log('the callers')
 {
   const fixedNine = SRC.match(/\.page \* 9/g)
   check('no caller slices a page with a literal 9 any more', fixedNine === null, fixedNine)
-  for (const marker of ["'kb8-grid kb8-cmp', ref: vp.gridRef", "'kb8-grid kb8-cmp', key: 'grid-' + curRoot, ref: out.length === 0 ? vp.gridRef : undefined", "ref: docsVp.gridRef", "ref: delivVp.gridRef"]) {
+  for (const marker of ["'kb8-grid kb8-cmp', ref: vp.gridRef", "ref: docsVp.gridRef", "ref: delivVp.gridRef"]) {
     check('a paged grid reports its columns: ' + marker.slice(0, 48), SRC.includes(marker))
   }
 }

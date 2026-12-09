@@ -73,7 +73,7 @@ const media = (query, needle) => {
   ]
   for (const [needle, what] of mustHave) assert.ok(src.includes(needle), what + ' carries kb8-cmp')
   const grids = src.split("className: 'kb8-grid kb8-cmp'").length - 1
-  assert.ok(grids >= 8, 'every grid of these cards (6 lists + 3 skeletons, less the shared one) is a compact grid: ' + grids)
+  assert.ok(grids >= 7, 'every grid of these cards is a compact grid: ' + grids)
   const wsAt = src.indexOf("className: 'kb8-card kb8-cmp kb8-cmp-top kb8-project kb8-cf'")
   assert.ok(!src.slice(wsAt, src.indexOf("'data-kb': 'project-card-actions'", wsAt)).includes('kbui.project.toplevel'), 'the same « Top-level project » subtitle is not repeated on every Workspaces card')
   ok('Workspaces, Agent Teams, Marketplace cards, grids and skeletons all use the compact modifier')

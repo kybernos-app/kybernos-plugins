@@ -640,10 +640,11 @@ ok('webUrl: a non-string is refused', webUrl(undefined) === null && webUrl(null)
   // List item 26: Discover first, Yours opens by default only when it holds something.
   const { yoursHas, firstTab } = plugin.composio
   ok('yoursHas: an own account, or a Kybernos connection, is something; an empty list or an app without an account is not', yoursHas({ gmail: { accounts: [{ id: 'a' }] } }, null) === true && yoursHas({}, { offered: true, count: 2, connections: [] }) === true && yoursHas({}, null) === false && yoursHas({ gmail: { accounts: [] } }, { offered: false, count: 5 }) === false && yoursHas(null, undefined) === false)
-  ok('firstTab: Discover when Yours is empty, Yours when it holds something', firstTab(false) === 'discover' && firstTab(true) === 'yours' && firstTab(undefined) === 'discover')
+  ok('firstTab: always opens on Discover by default', firstTab(false) === 'discover' && firstTab(true) === 'discover' && firstTab(undefined) === 'discover')
   const order = [...src.matchAll(/'data-kb': 'subtab-(\w+)'/g)].map((m) => m[1])
   ok('the tabs are Discover, Yours, then the MCP servers', order.join() === 'discover,yours,mcp', order.join())
-  ok('the page opens on the tab firstTab names for the kept list, and moves to Yours once, unless a tab was picked', /React\.useState\(kbCpFirstTab\(kept !== null && kbCpYoursHas\(kept\.conns, kept\.kc\)\)\)/.test(src) && /if \(tabPicked\.current !== true && yoursReady === true && yoursHas === true\) setVtabRaw/.test(src) && /const setVtab = \(t\) => \{ tabPicked\.current = true; setVtabRaw\(t\) \}/.test(src))
+  ok('the page stays on Discover by default without auto-switching to Yours', /React\.useState\(kbCpFirstTab\(/.test(src) && !/setVtabRaw\(\(t\) => \(t === 'discover' \? 'yours' : t\)\)/.test(src))
+  ok('search avoids mid-word description false positives ("sage" does not match "usage" or "Messages")', plugin.composio.match({ s: 'sage_intacct', n: 'Sage Intacct', c: ['Accounting'], d: 'Accounting' }, 'sage') === true && plugin.composio.match({ s: 'open_exchange_rates', n: 'Open Exchange Rates', c: ['Analytics'], d: 'currency conversion, usage data' }, 'sage') === false && plugin.composio.match({ s: 'openai', n: 'OpenAI', c: ['AI'], d: 'manage Assistants, Threads/Messages' }, 'sage') === false)
 }
 
 // ── AGENTS.md rule 2: apply() cannot stop DSH from starting ─────────────────

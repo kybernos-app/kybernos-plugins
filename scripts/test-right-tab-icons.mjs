@@ -38,7 +38,8 @@ for (const [plugin, file, built] of TABS) {
   const src = block(text)
   check(plugin + ' carries its icon', src !== null)
   if (src === null) continue
-  check(plugin + ': the guide entry hands it to the engine', /guide: \[\{[^\n]*icon: KB_TAB_ICON/.test(text) || /guide: \[\{\n\s+icon: KB_TAB_ICON/.test(text))
+  const hiddenFromStart = plugin === 'kybernos-kyber' || plugin === 'kybernos-plugin'
+  check(plugin + ': the guide entry hands it to the engine (or is hidden from Start)', hiddenFromStart ? /guide: \[\]/.test(text) : (/guide: \[\{[^\n]*icon: KB_TAB_ICON/.test(text) || /guide: \[\{\n\s+icon: KB_TAB_ICON/.test(text)))
   // the build indents the factory body: compare without the indentation
   const flat = (t) => t.split('\n').map((l) => l.trim()).join('\n')
   if (built !== undefined) check(plugin + ': the built client holds the same icon (rebuild with scripts/build.mjs)', flat(readFileSync(join(ROOT, plugin, built), 'utf8')).includes(flat(src)))
