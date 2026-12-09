@@ -1463,6 +1463,25 @@ try {
   ok('vanilla catalogue: chat models imported under the server names, embeddings model kept apart and used; older catalogue unchanged')
 
   {
+  // 6d-ter. Golden recette K.27 (2026-12-09): the server listed gemini-4-neon with a maximum output equal to its context window (1,000,000 both, as Vercel gives it). The engine
+  //         then reserves the whole window for the answer and refuses the model (MODEL_SWITCH_COMPACTION_FAILED, « leaving no message budget »). Such a maximum is not written:
+  //         the route's own default output applies; the context window is kept. A maximum below the window is written as before.
+  const before = catalog
+  catalog = { object: 'list', data: [
+    { id: 'gemini-4-neon', object: 'model', owned_by: 'kybernos', kind: 'chat', display_name: 'Gemini 4 Neon', context_length: 1000000, max_output_tokens: 1000000 },
+    { id: 'wide-out', object: 'model', owned_by: 'kybernos', kind: 'chat', display_name: 'Wide Out', context_length: 200000, max_output_tokens: 128000 },
+  ] }
+  assert.equal((await hit('/kybernos-cloud/models/sync', 'POST')).body.ok, true)
+  const written = settingsCalls.at(-1).value.models
+  assert.equal(written[0].contextWindow, 1000000)
+  assert.equal(written[0].maxTokens, undefined, 'an output as large as the whole window is not written: the engine would leave no room for the messages')
+  assert.equal(written[1].maxTokens, 128000, 'an output below the window is the server\'s, as before')
+  catalog = before
+  await hit('/kybernos-cloud/models/sync', 'POST')
+  ok('a model whose maximum output fills its whole context window keeps the route default output (golden K.27)')
+  }
+
+  {
   // 6d-bis. A model the server declares as seeing pictures (`capabilities` holds `vision`) is written `input: ['text', 'image']`, because the engine takes every model for text-only
   //         unless its entry says otherwise and refuses an image sent to it (session/attachment-invalid, recette L1-58). A model without that capability is left as it was.
   const noVision = catalog

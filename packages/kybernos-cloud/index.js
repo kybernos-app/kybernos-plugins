@@ -1429,7 +1429,9 @@ const modelEntry = (id, info) => {
     const context = intOf(info.context_length, info.max_input_tokens, info.max_model_len)
     const output = intOf(info.max_output_tokens, info.max_tokens)
     if (context !== null) entry.contextWindow = context
-    if (output !== null) entry.maxTokens = output
+    // An output as large as the whole window (gemini-4-neon listed 1,000,000 of 1,000,000, golden recette K.27) leaves the engine no room for the messages: it refuses the
+    // model (MODEL_SWITCH_COMPACTION_FAILED). Such a maximum is not written, so the route's default output applies; the server's catalogue is what should be corrected.
+    if (output !== null && !(context !== null && output >= context)) entry.maxTokens = output
     // The server lists what a model can do (`capabilities`: chat, vision, tools…). The engine takes a model for text-only unless its entry says `input` and refuses any image sent
     // to it (session/attachment-invalid), so a model the server declares as seeing pictures says so here; every other model is left as it was (L1-58).
     if (Array.isArray(info.capabilities) && info.capabilities.includes('vision')) entry.input = ['text', 'image']
