@@ -87,7 +87,7 @@ export const PROFILE_TOOLS = {
     'schedule_create', 'schedule_list', 'schedule_update', 'schedule_delete',
     // an automation that sorts the received mail or files a contact
     ...BUSINESS_TOOLS,
-    'automation_home', 'automation_suggest',
+    'automation_home', 'automation_suggest', 'automation_save',
     'web_search', 'web_fetch', 'read_image',
     'memory_search', 'lesson_search', 'lesson_read', 'lesson_write', 'memory_tidy',
     'terminal_open', 'terminal_read', 'terminal_send', 'terminal_signal', 'terminal_close',

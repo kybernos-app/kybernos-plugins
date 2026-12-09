@@ -83,7 +83,8 @@ const quiet = []
 const realErr = console.error; const realLog = console.log
 console.error = (...a) => quiet.push(a.join(' ')); console.log = (...a) => quiet.push(a.join(' '))
 const contexts = [] // the blocks the plugin adds to the system prompt (`systemPrompt.context`)
-mod.apply({ get: (n) => services[n], inject: (deps, fn) => { if (Array.isArray(deps) && deps[0] === 'systemPrompt') { try { fn({ systemPrompt: { context: (c) => { contexts.push(c) } } }) } catch (e) { /* not this one */ } } }, effect: (fn) => { try { return fn() } catch (e) { return undefined } }, on: (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); return () => {} }, scope: {} })
+const agentTools = {} // the agent tools the plugin registers (`tools.register`), by name
+mod.apply({ get: (n) => services[n], inject: (deps, fn) => { if (Array.isArray(deps) && deps[0] === 'systemPrompt') { try { fn({ systemPrompt: { context: (c) => { contexts.push(c) } } }) } catch (e) { /* not this one */ } } if (Array.isArray(deps) && deps[0] === 'tools') { try { fn({ tools: { register: (t) => { agentTools[t.name] = t } } }) } catch (e) { /* not this one */ } } }, effect: (fn) => { try { return fn() } catch (e) { return undefined } }, on: (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); return () => {} }, scope: {} })
 await new Promise((r) => realSetTimeout(r, 50))
 console.error = realErr; console.log = realLog
 
@@ -841,6 +842,22 @@ writeFileSync(file, good)
   eq('the skill and the route writing at the same time: every one of the eight succeeds', skillOk + routeOk, 8)
   eq('...and all eight are in the file', onDisk().length - before, 8)
   eq('...and no lock or temporary file is left', readdirSync(join(dshHome, 'kybernos')).filter((n) => /\.lock$|\.tmp-/.test(n)).length, 0)
+}
+
+/* ── automation_save: the skill's save goes through the host, not the chat's shell (golden recette 2026-12-09, H.12) ── */
+{
+  // A Kaby chat runs in DSH's « workspace-write » sandbox: the skill's node script could not write <DSH home>/kybernos from there. The tool is the host's own create.
+  const save = agentTools.automation_save
+  eq('the plugin registers automation_save as an agent tool', save !== undefined && typeof save.execute === 'function', true)
+  const before = onDisk().length
+  const made = await save.execute({ name: 'Saved from a chat', prompt: '1. Read\n2. Sum up', mode: 'cron', cron: '0 7 * * 1', timezone: 'Europe/Paris', active: false }, {})
+  const stored = onDisk().find((x) => x.name === 'Saved from a chat')
+  eq('it saves through the route: one more automation in tasks.json, switched off as asked', made.ok === true && onDisk().length === before + 1 && stored !== undefined && stored.id === made.task.id && stored.active === false && stored.schedule.cron === '0 7 * * 1', true)
+  const again = await save.execute({ name: 'saved FROM a chat', prompt: '1. x', mode: 'cron', cron: '0 7 * * 1' }, {})
+  eq('the same name again makes no second automation, and names the first', again.ok === false && again.error === 'already exists' && again.id === made.task.id && onDisk().length === before + 1, true)
+  const changed = await save.execute({ id: made.task.id, name: 'Saved from a chat', prompt: '1. Other steps', mode: 'cron', cron: '0 7 * * 1' }, {})
+  eq('a change with its id edits it in place and keeps it switched off', changed.ok === true && onDisk().find((x) => x.id === made.task.id).prompt === '1. Other steps' && onDisk().find((x) => x.id === made.task.id).active === false && onDisk().length === before + 1, true)
+  await api({ action: 'delete', id: made.task.id })
 }
 
 // The phone link (recette 2026-10-25, L3-11): a request replayed from a paired phone carries `x-kybernos-tunnel`. The Automations page reads its list with a POST, so a phone may LIST

@@ -1,5 +1,6 @@
-// Agent tools for automations: Kaby proposes an automation (it waits for Add), binds an automation to the chat it was made in, and sets a reminder (an automation that runs once in
-// this chat). The rules are in automation-suggest.mjs, automation-remind.mjs and in the tasks route (`suggest`, `bind-home`, `remind`); these tools only hand the call to the route's
+// Agent tools for automations: Kaby proposes an automation (it waits for Add), binds an automation to the chat it was made in, sets a reminder (an automation that runs once in
+// this chat) and saves the automation the person approved in a chat. The rules are in automation-suggest.mjs, automation-remind.mjs and in the tasks route (`suggest`, `bind-home`,
+// `remind`, `create`, `update`); these tools only hand the call to the route's
 // own code, with the chat's id taken from the engine, never from the model.
 
 export const CHUNK_NAME = 'kybernos:automations'
@@ -7,7 +8,7 @@ export const CHUNK_ORDER = 139
 export const PROMPT = [
   'Automations (Kybernos): use automation_suggest to PROPOSE an automation you noticed the person needs. It is stored switched off and waits for the person\'s Add: say it is suggested, never that it is running.',
   'Give the proof you measured (how many times, over what period, where you saw it) and the apps it needs (Composio toolkit slugs such as gmail or googlecalendar).',
-  'When the person asks you in a chat to create an automation, after you saved it call automation_home with its id so that its runs happen in this chat.',
+  'When the person asks you in a chat to create or change an automation, save the draft they approved with automation_save (never by writing tasks.json yourself), then, for a new one, call automation_home with its id so that its runs happen in this chat.',
   'When the person asks to be reminded of something at a time (“remind me…”, “in 10 minutes”, “tomorrow at 9”), call automation_remind with what you will tell them (message) and either at (a date-time) or in_minutes. It is stored as a one-time automation that posts in this chat and shows with their automations. schedule_create is refused: never use it for a reminder.',
   'After automation_remind answers, say it in one short sentence with the time. Do not repeat the details, and never say the reminder already ran.',
   'Use memory_suggest for a fact about the person you SAW several times (give the count and where), and instructions_suggest for ONE short section of custom instructions. Both wait for the person\'s Add; neither is saved before.',
@@ -104,6 +105,99 @@ const say = (value, what) => (value !== null && typeof value === 'object' && val
     : 'Bound: the runs of “' + String(value.task.name) + '” will happen in this chat.')
   : 'Not done: ' + (value !== null && typeof value === 'object' ? (WHY[value.error] || String(value.error)) : 'no answer') + '.')
 
+/** Two names are the same automation's when they differ only by case, spaces or the kind of apostrophe. */
+const sameName = (a, b) => {
+  const n = (v) => (typeof v === 'string' ? v : '').normalize('NFKC').replace(/[’‘`]/g, '\'').replace(/\s+/g, ' ').trim().toLowerCase()
+  return n(a) !== '' && n(a) === n(b)
+}
+
+/** What automation_save answers, in words that can be said as they are. */
+const saveText = (value) => {
+  if (value === null || typeof value !== 'object') return 'Not saved: no answer.'
+  if (value.ok === true) {
+    const t = value.task !== null && typeof value.task === 'object' ? value.task : {}
+    return (value.edited === true ? 'Changed: “' : 'Saved: “') + String(t.name) + '” (id ' + String(t.id) + '), ' + (t.active === false ? 'switched off' : 'switched on') +
+      '. The Automations page shows it with its next run.' + (value.webhook === true ? ' Its webhook address is on the automation\'s page.' : '') + (value.webhookError !== undefined ? ' Its webhook could not be made: ' + String(value.webhookError) + '.' : '')
+  }
+  if (value.error === 'already exists') return 'Not saved: the person already has an automation named “' + String(value.name) + '” (id ' + String(value.id) + '). Tell them, and ask whether to change that one (call again with its id) or to give the new one another name.'
+  if (value.error === 'frequent schedule') return 'Not saved: that schedule runs more often than every 5 minutes, and every run starts a real model session. Ask the person to confirm that cost, then call again with confirmed_frequent: true.'
+  return 'Not saved: ' + (WHY[value.error] || String(value.error)) + '.'
+}
+
+/**
+ * automation_save: what the automation-creator skill saves after the person approved the draft, through the tasks route's own `create` and `update`
+ * (validation, certification gate, lock, atomic write). It replaces the script the skill made the model run with node: that script writes
+ * <DSH home>/kybernos/tasks.json from the chat's own shell, and a Kaby chat runs in DSH's « workspace-write » sandbox, which refuses any write
+ * outside its folder. Its mkdir of the lock then failed with EPERM, the script said « tasks.json cannot be locked » and nothing was ever saved
+ * (golden recette 2026-12-09, H.12). The host does the write here, so the sandbox of the chat is not in the way.
+ */
+const saveToolOf = (deps) => ({
+  name: 'automation_save',
+  description: 'Saves an automation the person approved in this chat (automation-creator skill): a new one, or a change of an existing one when you give its id. Call it ONLY after their clear yes to the draft.',
+  parameters: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      id: { type: 'string', description: 'Only to CHANGE an existing automation: its id, exactly as you were given it. Leave it out to create a new one.' },
+      name: { type: 'string', description: 'A short name (120 characters at most).' },
+      prompt: { type: 'string', description: 'What it does each time, as numbered steps (8000 characters at most). Never a password, a key or a token.' },
+      mode: { type: 'string', enum: ['cron', 'once', 'webhook'], description: 'cron: a schedule; once: one date; webhook: only when its URL is called.' },
+      cron: { type: 'string', description: 'For mode cron: five fields, for example "0 8 * * 1" (Mondays at 08:00).' },
+      at: { type: 'string', description: 'For mode once: the date and time in the zone of timezone, for example "2026-12-15T09:00".' },
+      timezone: { type: 'string', description: 'An IANA time zone such as Europe/Paris. Optional: the machine\'s own is used.' },
+      approvals: { type: 'string', enum: ['ask', 'auto'], description: 'ask (the default): the run asks before anything leaves the machine or changes something. auto: only if the person chose "always allow".' },
+      webhook: { type: 'boolean', description: 'true adds a webhook URL to a cron or once automation. A webhook automation always has one.' },
+      active: { type: 'boolean', description: 'Optional: false saves it switched off. For a change, left out keeps what it has.' },
+      confirmed_frequent: { type: 'boolean', description: 'true ONLY after the person said yes to a schedule that runs more often than every 5 minutes.' }
+    },
+    required: ['name', 'prompt', 'mode']
+  },
+  output: { schema: { type: 'object' }, render: (args, value) => TEXT(saveText(value)) },
+  async execute (args) {
+    // A task file the host cannot read or parse is refused by the store, never rewritten: say it in words, do not throw.
+    try { return await saveAutomation(deps, args) } catch (e) { return { ok: false, error: String((e && e.message) || e) } }
+  }
+})
+
+const saveAutomation = async (deps, args) => {
+  const a = args !== null && typeof args === 'object' ? args : {}
+  const mode = str(a, 'mode')
+  if (mode !== 'cron' && mode !== 'once' && mode !== 'webhook') return { ok: false, error: 'mode must be cron, once or webhook' }
+  const schedule = { mode }
+  if (mode === 'cron') schedule.cron = str(a, 'cron')
+  if (mode === 'once') schedule.at = str(a, 'at')
+  if (str(a, 'timezone') !== '') schedule.tz = str(a, 'timezone')
+  const task = { name: str(a, 'name'), prompt: str(a, 'prompt'), schedule, approvals: a.approvals === 'auto' ? 'auto' : 'ask' }
+  if (a.confirmed_frequent === true) task.confirmFrequent = true
+  const id = str(a, 'id')
+  const listed = await deps.tasks({ action: 'list' })
+  const all = listed !== null && typeof listed === 'object' && Array.isArray(listed.tasks) ? listed.tasks : []
+  let saved = null
+  if (id !== '') {
+    const old = all.find((t) => t !== null && typeof t === 'object' && t.id === id)
+    if (old === undefined) return { ok: false, error: 'task not found' }
+    // The route's sanitizer reads a missing `active` as true: a change that does not name it keeps what the automation has.
+    task.active = typeof a.active === 'boolean' ? a.active : old.active !== false
+    saved = await deps.tasks({ action: 'update', id, task })
+  } else {
+    // The same name is the same automation (a template imported twice, a core automation made again): say so instead of making a second one.
+    const twin = all.find((t) => t !== null && typeof t === 'object' && sameName(t.name, task.name))
+    if (twin !== undefined) return { ok: false, error: 'already exists', id: String(twin.id), name: String(twin.name) }
+    if (typeof a.active === 'boolean') task.active = a.active
+    saved = await deps.tasks({ action: 'create', task })
+  }
+  if (saved === null || typeof saved !== 'object' || saved.ok !== true) return saved
+  const out = { ok: true, task: { id: saved.task.id, name: saved.task.name, active: saved.task.active }, edited: id !== '' }
+  const hasHook = saved.task.trigger !== null && typeof saved.task.trigger === 'object'
+  if ((mode === 'webhook' || a.webhook === true) && !hasHook) {
+    // The secret stays out of the chat: the page shows the address, and can regenerate or revoke it.
+    const hook = await deps.tasks({ action: 'hook-generate', id: saved.task.id })
+    if (hook !== null && typeof hook === 'object' && hook.ok === true) out.webhook = true
+    else out.webhookError = hook !== null && typeof hook === 'object' ? String(hook.error) : 'no answer'
+  } else if (hasHook) out.webhook = true
+  return out
+}
+
 /** The tools as literals the registry accepts. `deps`: `{ tasks(body), ledger?, initiative? }`, the tasks route's own handler, the suggestions ledger and the initiative queue (without them, only the two automation tools). */
 export const toolDefinitions = (deps) => {
   const suggestTool = {
@@ -175,7 +269,7 @@ export const toolDefinitions = (deps) => {
       return deps.tasks({ action: 'remind', sessionId: sid, args: { message: str(a, 'message'), name: str(a, 'name'), at: str(a, 'at'), in_minutes: a.in_minutes, timezone: str(a, 'timezone') } })
     }
   }
-  const tools = [suggestTool, homeTool, remindTool]
+  const tools = [suggestTool, homeTool, remindTool, saveToolOf(deps)]
   if (deps.ledger !== undefined && deps.ledger !== null && typeof deps.ledger.add === 'function') {
     tools.push({
       name: 'memory_suggest',

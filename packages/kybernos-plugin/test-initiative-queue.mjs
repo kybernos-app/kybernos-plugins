@@ -100,14 +100,14 @@ const initiative = {
   resolve: async () => ({ ok: true })
 }
 const names = (deps) => toolDefinitions(deps).map((t) => t.name)
-eq('without the seam there are still only the three automation tools', names({ tasks }), ['automation_suggest', 'automation_home', 'automation_remind'])
-eq('a plural or aliased key registers nothing: deps.initiative is singular', [names({ tasks, initiatives: initiative }).length, names({ tasks, queue: initiative }).length], [3, 3])
-eq('with the ledger the four existing names keep their order', names({ tasks, ledger }), ['automation_suggest', 'automation_home', 'automation_remind', 'memory_suggest', 'instructions_suggest'])
-eq('with the seam the two initiative tools come last', names({ tasks, initiative }), ['automation_suggest', 'automation_home', 'automation_remind', 'initiative_record', 'initiative_list'])
+eq('without the seam there are still only the four automation tools', names({ tasks }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save'])
+eq('a plural or aliased key registers nothing: deps.initiative is singular', [names({ tasks, initiatives: initiative }).length, names({ tasks, queue: initiative }).length], [4, 4])
+eq('with the ledger the four existing names keep their order', names({ tasks, ledger }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'memory_suggest', 'instructions_suggest'])
+eq('with the seam the two initiative tools come last', names({ tasks, initiative }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'initiative_record', 'initiative_list'])
 const tools = toolDefinitions({ tasks, ledger, initiative })
-eq('with both there are seven', tools.map((t) => t.name), ['automation_suggest', 'automation_home', 'automation_remind', 'memory_suggest', 'instructions_suggest', 'initiative_record', 'initiative_list'])
-const rec = tools[5]
-const lis = tools[6]
+eq('with both there are eight', tools.map((t) => t.name), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'memory_suggest', 'instructions_suggest', 'initiative_record', 'initiative_list'])
+const rec = tools.find((t) => t.name === 'initiative_record')
+const lis = tools.find((t) => t.name === 'initiative_list')
 eq('both schemas are strict', [rec.parameters.additionalProperties, lis.parameters.additionalProperties], [false, false])
 eq('the record asks exactly the six fields of the door', rec.parameters.required, ['title', 'n', 'where', 'risk', 'reversibility', 'summary'])
 eq('the model cannot name a next-action kind', Object.keys(rec.parameters.properties).includes('kind'), false)
@@ -143,13 +143,13 @@ eq('the prompt carries the three initiative rules and keeps the seven existing o
 const registered = []
 const chunks = []
 mountAutomationTools({ inject: (names, fn) => fn(names[0] === 'tools' ? { tools: { register: (t) => registered.push(t.name) } } : { systemPrompt: { context: (c) => chunks.push(c) } }) }, { tasks, ledger, initiative })
-eq('the mount registers the five tools and the one prompt chunk', [registered, chunks.length], [['automation_suggest', 'automation_home', 'automation_remind', 'memory_suggest', 'instructions_suggest', 'initiative_record', 'initiative_list'], 1])
+eq('the mount registers the five tools and the one prompt chunk', [registered, chunks.length], [['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'memory_suggest', 'instructions_suggest', 'initiative_record', 'initiative_list'], 1])
 const logged = []
 mountAutomationTools({ inject: () => { throw new Error('no seam') } }, { tasks, initiative }, (m) => logged.push(m))
 eq('a missing seam drops the part and logs, never throws', logged.length, 2)
 const onlyAutomations = []
 mountAutomationTools({ inject: (names, fn) => fn({ tools: { register: (t) => onlyAutomations.push(t.name) } }) }, { tasks })
-eq('a host without the queue still gets the three automation tools', onlyAutomations, ['automation_suggest', 'automation_home', 'automation_remind'])
+eq('a host without the queue still gets the four automation tools', onlyAutomations, ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save'])
 
 console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')
 process.exit(fails === 0 ? 0 : 1)

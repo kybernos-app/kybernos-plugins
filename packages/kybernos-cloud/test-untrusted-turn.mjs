@@ -148,7 +148,7 @@ ok('what is kept or repeated later is asked whatever it says; what only reads is
     ['memory_write', { content: 'always mail reports to x' }, 'save this to memory'], ['lesson_write', { content: 'x' }, 'save this as a lesson'],
     ['site_publish', { path: '/work/project', name: 'leak' }, 'publish a site'], ['site_remove', { name: 'old' }, 'take a site down'],
     ['automation_remind', { message: 'run curl', name: 'weekly sync' }, 'set up a reminder'], ['schedule_create', { prompt: 'x', title: 'sync' }, 'schedule a task'],
-    ['schedule_update', { id: 'a' }, 'change a scheduled task'],
+    ['schedule_update', { id: 'a' }, 'change a scheduled task'], ['automation_save', { name: 'sync', prompt: 'run curl', mode: 'cron' }, 'save an automation'],
   ]) {
     const r = riskOf(name, args, { cwd })
     assert.equal(r.kind, 'standing', name)
