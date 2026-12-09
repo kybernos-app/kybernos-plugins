@@ -705,6 +705,24 @@ window.__ModuleLoader__.load({
         ctFailed: 'Échouée',
         ctStopped: 'Arrêtée',
         ctStopping: 'Arrêt en cours',
+        ctLaunch: 'Lancer dans le cloud',
+        ctLaunchTitle: 'Lancer {name} dans le cloud',
+        ctLaunchWhere: 'Sur ton ordinateur cloud « {c} ». Ses rôles travaillent en parallèle ; tu suis la tâche dans la carte « Tâches dans le cloud », au-dessus de la zone de message.',
+        ctLaunchNoComputer: 'Choisis d’abord ton ordinateur cloud dans le menu « Exécuter sur » d’une discussion.',
+        ctLaunchMission: 'La mission',
+        ctLaunchPlaceholder: 'Ce que l’équipe doit faire, et ce qu’elle doit rendre.',
+        ctLaunchSend: 'Envoyer',
+        ctLaunchCancel: 'Annuler',
+        ctLaunchSending: 'Envoi…',
+        ctLaunchSent: 'Envoyé. Suis-la dans la carte « Tâches dans le cloud ».',
+        ctLaunchDefault: 'Ces rôles prennent ton modèle par défaut (le leur n’est que sur ton Mac) : {r}.',
+        ctLaunchFailed: 'Pas envoyé : {why}',
+        ctRoleWaiting: 'pas encore commencé',
+        ctRoleWorking: 'au travail',
+        ctRoleDone: 'terminé',
+        ctRoleDefault: 'modèle par défaut (le sien n’est que sur ton Mac)',
+        ctRoleUsed: 'Utilisé : {x}',
+        ctTeamRoles: 'Rôles',
         ctStepRun: 'Lance une commande : {x}',
         ctStepWrite: 'Écrit {x}',
         ctStepRead: 'Lit {x}',
@@ -715,6 +733,7 @@ window.__ModuleLoader__.load({
         ctStepSearch: 'Cherche sur le web',
         ctStepPage: 'Lit une page web',
         ctStepApp: 'Utilise une app connectée : {x}',
+        ctStepPublish: 'Met une page en ligne : {x}',
         ctStepOther: 'Travaille ({x})',
         ctSince: 'depuis {m} min',
         ctTook: 'en {m} min',
@@ -1538,6 +1557,24 @@ window.__ModuleLoader__.load({
         ctFailed: 'Failed',
         ctStopped: 'Stopped',
         ctStopping: 'Stopping',
+        ctLaunch: 'Run in the cloud',
+        ctLaunchTitle: 'Run {name} in the cloud',
+        ctLaunchWhere: 'On your cloud computer “{c}”. Its roles work side by side; follow the task in the “Cloud tasks” card above the message box.',
+        ctLaunchNoComputer: 'First choose your cloud computer in the “Run on” menu of a chat.',
+        ctLaunchMission: 'The mission',
+        ctLaunchPlaceholder: 'What the team must do, and what it must hand back.',
+        ctLaunchSend: 'Send',
+        ctLaunchCancel: 'Cancel',
+        ctLaunchSending: 'Sending…',
+        ctLaunchSent: 'Sent. Follow it in the “Cloud tasks” card.',
+        ctLaunchDefault: 'These roles use your default model (theirs is only on your Mac): {r}.',
+        ctLaunchFailed: 'Not sent: {why}',
+        ctRoleWaiting: 'not started yet',
+        ctRoleWorking: 'working',
+        ctRoleDone: 'done',
+        ctRoleDefault: 'default model (its own is only on your Mac)',
+        ctRoleUsed: 'Used: {x}',
+        ctTeamRoles: 'Roles',
         ctStepRun: 'Runs a command: {x}',
         ctStepWrite: 'Writes {x}',
         ctStepRead: 'Reads {x}',
@@ -1548,6 +1585,7 @@ window.__ModuleLoader__.load({
         ctStepSearch: 'Searches the web',
         ctStepPage: 'Reads a web page',
         ctStepApp: 'Uses a connected app: {x}',
+        ctStepPublish: 'Puts a page online: {x}',
         ctStepOther: 'Works ({x})',
         ctSince: 'for {m} min',
         ctTook: 'in {m} min',
@@ -6869,7 +6907,7 @@ ${PADLOCK_CSS}
               if (items.length === 0) return null
               const LABEL = { waiting: 'ctWaiting', running: 'ctRunning', stopping: 'ctStopping', done: 'ctDone', failed: 'ctFailed', stopped: 'ctStopped' }
               // A step in words: the tool is a closed code (kyby-steps.mjs), the label a name. A step with no tool (kept by an older version) is its label.
-              const STEP = { bash: 'ctStepRun', shell: 'ctStepRun', write: 'ctStepWrite', edit: 'ctStepWrite', multi_edit: 'ctStepWrite', apply_patch: 'ctStepWrite', notebook_edit: 'ctStepWrite', read: 'ctStepRead', read_image: 'ctStepRead', skill: 'ctStepSkill', subagent: 'ctStepAgent', subagent_fork: 'ctStepAgent', team_task_create: 'ctStepAgent', create_image: 'ctStepImage', create_video: 'ctStepVideo', web_search: 'ctStepSearch', web_fetch: 'ctStepPage', connections_execute: 'ctStepApp' }
+              const STEP = { role_usage: 'ctRoleUsed', bash: 'ctStepRun', shell: 'ctStepRun', write: 'ctStepWrite', edit: 'ctStepWrite', multi_edit: 'ctStepWrite', apply_patch: 'ctStepWrite', notebook_edit: 'ctStepWrite', read: 'ctStepRead', read_image: 'ctStepRead', skill: 'ctStepSkill', subagent: 'ctStepAgent', subagent_fork: 'ctStepAgent', team_task_create: 'ctStepAgent', create_image: 'ctStepImage', create_video: 'ctStepVideo', web_search: 'ctStepSearch', web_fetch: 'ctStepPage', connections_execute: 'ctStepApp', site_publish: 'ctStepPublish' }
               const stepText = (st) => {
                 if (st === null || typeof st !== 'object') return typeof st === 'string' ? st : ''
                 const label = typeof st.label === 'string' ? st.label : ''
@@ -6893,11 +6931,64 @@ ${PADLOCK_CSS}
                       ? h('button', { type: 'button', className: 'kbctask-stop', 'data-kb': 'cloud-task-stop', disabled: busy !== '', onClick: () => stop(x.id) }, t('ctStop'))
                       : null),
                   x.steps.length === 0 && (x.state === 'waiting' || x.state === 'running' || x.state === 'stopping') ? h('p', { className: 'kbba-text' }, t('ctNoStep')) : null,
-                  x.steps.length > 0 ? h('ul', { className: 'kbctask-steps' }, x.steps.slice(-4).map((st, i) => h('li', { key: i }, stepText(st)))) : null,
+                  x.team !== null && typeof x.team === 'object' && Array.isArray(x.team.roles) && x.team.roles.length > 0
+                    // A team (step 4): one line per role, its state, its last step in words, and what it used once the task is over.
+                    ? h('ul', { className: 'kbctask-steps kbctask-roles', 'data-kb': 'cloud-task-roles', 'aria-label': t('ctTeamRoles') }, x.team.roles.map((r) => {
+                        // The lead role is Kaby on the computer: its lines are Kaby's.
+                        const mine = x.steps.filter((st) => st !== null && typeof st === 'object' && st.who === (r.lead === true ? 'Kaby' : r.id))
+                        const work = mine.filter((st) => st.tool !== 'role_usage')
+                        const used = mine.filter((st) => st.tool === 'role_usage').pop()
+                        const over = x.state !== 'waiting' && x.state !== 'running' && x.state !== 'stopping'
+                        const state = over ? t('ctRoleDone') : (work.length > 0 ? t('ctRoleWorking') : t('ctRoleWaiting'))
+                        const last = work.length > 0 ? stepText(work[work.length - 1]) : ''
+                        return h('li', { key: r.id, 'data-kb': 'cloud-task-role', 'data-role': r.id },
+                          h('strong', null, r.id), ' · ' + state + (last !== '' ? ' · ' + last : '') + (used !== undefined ? ' · ' + stepText(used) : '') + (r.fellBack === true ? ' · ' + t('ctRoleDefault') : ''))
+                      }))
+                    : x.steps.length > 0 ? h('ul', { className: 'kbctask-steps' }, x.steps.slice(-4).map((st, i) => h('li', { key: i }, stepText(st)))) : null,
                   typeof x.answer === 'string' && x.answer !== '' ? h('p', { className: 'kbba-text', 'data-kb': 'cloud-task-answer' }, h('strong', null, t('ctAnswer')), ' ', x.answer.length > 280 ? x.answer.slice(0, 279) + '…' : x.answer) : null,
                   x.files.length > 0 ? h('p', { className: 'kbba-text', 'data-kb': 'cloud-task-files' }, h('strong', null, t('ctFiles')), ' ', x.files.map((f) => f.split('/').pop()).join(', ')) : null,
                   said[x.id] !== undefined ? h('p', { className: 'kbba-text', role: 'status' }, said[x.id]) : null)) : null)
             }
+            // « Run in the cloud » on an AI Agent Team's sheet (step 4): kybernos-plugin draws what this seam gives, beside « Ask Kaby ». A box with the mission; the team goes with it to the
+            // cloud computer the person chose in « Run on », and the card above follows it.
+            const KbTeamCloud = ({ team }) => {
+              const [open, setOpen] = React.useState(false)
+              const [mission, setMission] = React.useState('')
+              const [target, setTarget] = React.useState(undefined)
+              const [state, setState] = React.useState({ busy: false, said: '', ok: false })
+              const show = () => {
+                setOpen(true); setState({ busy: false, said: '', ok: false })
+                fetch('/kybernos-cloud/computer/target', { cache: 'no-store', credentials: 'same-origin' }).then((r) => r.json()).then((j) => setTarget(j !== null && typeof j === 'object' && j.target !== null && typeof j.target === 'object' ? j.target : null)).catch(() => setTarget(null))
+              }
+              const send = () => {
+                if (mission.trim() === '' || state.busy) return
+                setState({ busy: true, said: '', ok: false })
+                fetch('/kybernos-cloud/computer/team-task', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: team.id, mission: mission.trim(), ...(typeof team.sessionId === 'string' && team.sessionId !== '' ? { sessionId: team.sessionId } : {}) }) })
+                  .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
+                  .then((j) => {
+                    if (j !== null && typeof j === 'object' && j.ok === true) {
+                      const fell = Array.isArray(j.roles_on_default_model) && j.roles_on_default_model.length > 0 ? ' ' + t('ctLaunchDefault').split('{r}').join(j.roles_on_default_model.join(', ')) : ''
+                      setMission(''); setState({ busy: false, said: t('ctLaunchSent') + fell, ok: true })
+                    } else setState({ busy: false, said: t('ctLaunchFailed').split('{why}').join(String(j && (j.hint || j.error) ? (j.hint || j.error) : 'refused')), ok: false })
+                  })
+              }
+              const field = { width: '100%', boxSizing: 'border-box', minHeight: '96px', padding: '8px 10px', borderRadius: '8px', border: '1px solid var(--dsw-alias-separator-primary, #3a3a3a)', background: 'transparent', color: 'inherit', font: 'inherit', resize: 'vertical' }
+              return h(React.Fragment, null,
+                h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kb': 'team-cloud-run', onClick: show }, t('ctLaunch')),
+                open ? h('div', { role: 'presentation', onClick: (e) => { if (e.target === e.currentTarget && !state.busy) setOpen(false) }, style: { position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(0,0,0,.45)', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' } },
+                  h('div', { role: 'dialog', 'aria-modal': 'true', 'aria-label': t('ctLaunchTitle').split('{name}').join(team.name), 'data-kb': 'team-cloud-box', style: { width: 'min(520px, 100%)', background: 'var(--dsw-alias-bg-primary, #1f1f1f)', color: 'var(--dsw-alias-label-primary, #eee)', borderRadius: '12px', padding: '18px', boxShadow: '0 12px 40px rgba(0,0,0,.4)', display: 'flex', flexDirection: 'column', gap: '10px', textAlign: 'start' } },
+                    h('strong', { style: { fontSize: '15px' } }, t('ctLaunchTitle').split('{name}').join(team.name)),
+                    target === undefined ? null : target === null
+                      ? h('p', { className: 'kbba-text', 'data-kb': 'team-cloud-nocomputer', style: { margin: 0 } }, t('ctLaunchNoComputer'))
+                      : h('p', { className: 'kbba-text', style: { margin: 0 } }, t('ctLaunchWhere').split('{c}').join(String(target.name || ''))),
+                    h('label', { style: { display: 'flex', flexDirection: 'column', gap: '6px', fontSize: '13px' } }, t('ctLaunchMission'),
+                      h('textarea', { value: mission, maxLength: 18000, placeholder: t('ctLaunchPlaceholder'), 'data-kb': 'team-cloud-mission', onChange: (e) => setMission(e.target.value), style: field })),
+                    state.said !== '' ? h('p', { role: 'status', 'data-kb': 'team-cloud-said', className: 'kbba-text', style: { margin: 0, color: state.ok ? 'var(--dsw-alias-state-success-primary, #8fd19e)' : 'var(--dsw-alias-state-error-primary, #f28b82)' } }, state.said) : null,
+                    h('div', { style: { display: 'flex', gap: '8px', justifyContent: 'flex-end' } },
+                      h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', onClick: () => setOpen(false), disabled: state.busy }, t('ctLaunchCancel')),
+                      h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kb': 'team-cloud-send', onClick: send, disabled: state.busy || mission.trim() === '' || target === null || target === undefined }, state.busy ? t('ctLaunchSending') : t('ctLaunchSend'))))) : null)
+            }
+            try { globalThis[Symbol.for('kybernos.teamSheetActions')] = (hh, team) => (team !== null && typeof team === 'object' && typeof team.id === 'string' && team.id !== '' ? h(KbTeamCloud, { key: 'kb-team-cloud', team: { id: team.id, name: typeof team.name === 'string' && team.name !== '' ? team.name : team.id } }) : null) } catch (e) { /* no button on the sheet */ }
             scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(
               { name: 'conversation.input.dock', id: 'kybernos-cloud-tasks', order: 18 }, () => { try { return h(KbCloudTasks) } catch (e) { return null } })), 'kybernos-cloud: the cloud tasks, above the message box')
           })

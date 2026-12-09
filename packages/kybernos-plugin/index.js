@@ -8098,6 +8098,15 @@ function boot(ctx) {
       if (root !== dir && root.indexOf(dir + '/') !== 0) return root
       return autoWsCreationsFolder(root, dir, await kbRecentChatFolders(12))
     }
+    // The folder Creations reads for a chat (its own folder, else DSH's start folder; an automation's run folder gives the last normal chat's): kybernos-cloud brings the files
+    // of a mission started from a team's sheet into it, so they show in Creations (2026-12-09). Published under a symbol: no bundle imports another.
+    try {
+      globalThis[Symbol.for('kybernos.creationsFolder')] = async (sessionId) => {
+        const ws = sandbox !== undefined && typeof sandbox.workspaceRoot === 'string' ? sandbox.workspaceRoot : null
+        const own = await kbSessionCwd(sessionId)
+        return kbCreationsScanRoot(own !== null ? own : ws)
+      }
+    } catch (e) { /* the files then go to <Documents>/Kybernos/Cloud */ }
     const rootsFor = async (sessionId) => {
       const list = []
       const cwd = await kbSessionCwd(sessionId)

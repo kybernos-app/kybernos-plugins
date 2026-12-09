@@ -59,7 +59,8 @@ import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
 import { createMissionTransfer } from './mission-transfer.mjs'
 import { createCloudTasks } from './cloud-tasks.mjs'
-import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan } from './computer-turn.mjs'
+import { TEAM_ID, missingTeamOf, packTeam } from './team-pack.mjs'
+import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
@@ -5456,6 +5457,32 @@ const turnRootOf = (ctx, id) => {
   }
   return null
 }
+/** The name a team lead gave a sub-agent of a turn (step 4: the role id, the subagent tool's `name`), from the parent's `subagent/catalog` entry for it, else the child's own label; '' when
+ *  none can be read. Read once per sub-agent and kept: the steps and the questions of a team show which role does what. */
+const memberNames = new Map()
+const memberNameOf = (ctx, agent) => {
+  try {
+    const id = agent !== null && agent !== undefined ? agent.id : undefined
+    if (typeof id !== 'string') return ''
+    if (memberNames.has(id)) return memberNames.get(id)
+    let name = ''
+    const parentId = agent.session && agent.session.header ? agent.session.header.parentSession : undefined
+    const agentsSvc = ctx.get('agents')
+    const parent = typeof parentId === 'string' && agentsSvc !== undefined && agentsSvc !== null && typeof agentsSvc.get === 'function' ? agentsSvc.get(parentId) : undefined
+    const evs = parent && parent.session && typeof parent.session.ownEvents === 'function' ? parent.session.ownEvents() : []
+    for (let i = evs.length - 1; i >= 0 && name === ''; i -= 1) {
+      const e = evs[i]
+      if (e && e.type === 'subagent/catalog' && e.data && e.data.childId === id && typeof e.data.name === 'string') name = e.data.name.split('/').pop()
+    }
+    if (name === '' && agent.session && typeof agent.session.ownEvents === 'function') {
+      const d = agent.session.ownEvents().find((e) => e && e.type === 'subagent/descriptor')
+      if (d && d.data && typeof d.data.label === 'string') name = d.data.label
+    }
+    name = String(name).replace(/[\u0000-\u001f\u007f-\u009f]+/gu, ' ').trim().slice(0, 40)
+    if (name !== '') { memberNames.set(id, name); if (memberNames.size > 200) memberNames.delete(memberNames.keys().next().value) }
+    return name
+  } catch (e) { return '' }
+}
 /** Where each turn session's message came from (the runner says so when it starts the turn). */
 const turnChannels = new Map()
 /** Is this session a turn an outside assistant relayed (channel `assistant`, the platform's MCP door)? Its text is not the person's own typed words: it is neither mirrored on their thread nor read for their memory. */
@@ -5807,7 +5834,8 @@ const turnGate = (ctx) => async (exec, next) => {
   try {
     let log = turnSteps.get(root)
     if (log === undefined) { log = createStepLog(); turnSteps.set(root, log) }
-    log.note(exec && exec.agent ? exec.agent.id : undefined, root, name, exec ? exec.arguments : undefined)
+    const member = exec && exec.agent && exec.agent.id !== root ? memberNameOf(ctx, exec.agent) : ''
+    log.note(exec && exec.agent ? exec.agent.id : undefined, root, name, exec ? exec.arguments : undefined, member)
   } catch (e) { /* the work is not shown, the task goes on */ }
   // DSH's own question card has nobody in front of it on a computer: waiting for it would hold the turn until it times out. The question goes in the reply instead.
   if (name === 'ask_user_question') return { kind: 'deny', reason: 'Nobody can answer here: ask the question in your reply to the person, in one short message, and stop.' }
@@ -5846,7 +5874,9 @@ const turnGate = (ctx) => async (exec, next) => {
   const stop = Math.min(Date.now() + turnGateWaitMs(), budget === undefined ? Infinity : budget.at + budget.ms - turnGateGraceMs())
   if (stop <= Date.now()) return refuse('there was no time left to ask', false)
   const subject = turnApprovalSubject(exec)
-  const summary = (asked === 0 ? '' : `(${asked + 1}/${TURN_GATE_MAX_ASKS}) `) + subject.shown
+  // A member of a team says who asks (step 4: « writer: send a mail… »), so the person knows which role wants it.
+  const askedBy = exec && exec.agent && exec.agent.id !== root ? memberNameOf(ctx, exec.agent) : ''
+  const summary = (asked === 0 ? '' : `(${asked + 1}/${TURN_GATE_MAX_ASKS}) `) + (askedBy !== '' ? askedBy + ': ' : '') + subject.shown
   const made = await turnPlatform('POST', '/v1/computer/approvals', { job_id: jobId, kind: subject.kind, summary: summary.slice(0, 400) })
   if (made.status !== 200 || made.json === null || typeof made.json.id !== 'string') return refuse('it could not be asked')
   turnAsks.set(root, asked + 1)
@@ -6143,6 +6173,25 @@ const toolGate = (ctx) => {
 const publishPendingAsks = () => {
   try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
 }
+// What each session of a turn used (step 4): its model and its tokens, read from its own events as they are written, so the runner can say at the end what each role of a team used.
+const mountTurnUsage = (ctx) => {
+  ctx.on('session/event', (session, event) => {
+    try {
+      if (computerSelf().id === '' || session === null || session === undefined || event === null || typeof event !== 'object') return
+      if (event.type !== 'assistant/message' && event.type !== 'request/context') return
+      const root = turnRootOf(ctx, session.id)
+      if (root === null) return
+      let log = turnSteps.get(root)
+      if (log === undefined) { log = createStepLog(); turnSteps.set(root, log) }
+      const d = event.data !== null && typeof event.data === 'object' ? event.data : {}
+      if (event.type === 'request/context') { log.usage(session.id, root, { model: typeof d.model === 'string' ? d.model : '' }); return }
+      const u = d.usage !== null && typeof d.usage === 'object' ? d.usage : null
+      if (u === null) return
+      const n = (v) => (Number.isFinite(v) && v > 0 ? v : 0)
+      log.usage(session.id, root, { tokens: n(u.inputTokens) + n(u.outputTokens) + n(u.cacheReadTokens) + n(u.cacheWriteTokens) })
+    } catch (e) { /* only a help */ }
+  })
+}
 // Kaby's work never reaches the answer of an approval (the routes, the device token, the session secret): only the person's tap on the card does
 // (approval-guard.mjs, recette UC-08). It is asked first, on every computer and in every chat, before the turn gate.
 const mountTurnGate = (ctx) => {
@@ -6150,6 +6199,7 @@ const mountTurnGate = (ctx) => {
   const gate = toolGate(ctx)
   ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => gate(exec, next)))
   mountUntrusted(ctx)
+  mountTurnUsage(ctx)
   publishPendingAsks()
 }
 const turnStart = async (req, body) => {
@@ -6243,7 +6293,7 @@ const turnAnswer = async (req, body) => {
     if (turnSessions.has(sessionId) !== true) return { ok: false, error: 'unknown_session' }
     const log = turnSteps.get(sessionId)
     const got = log === undefined ? { steps: [], total: 0, dropped: 0 } : log.since(Number(body.since))
-    return { ok: true, steps: got.steps, total: got.total, dropped: got.dropped }
+    return { ok: true, steps: got.steps, total: got.total, dropped: got.dropped, roles: log === undefined ? [] : log.roles() }
   }
   const persistence = hostCtx !== null && hostCtx !== undefined ? hostCtx.get('sessionPersistence') : undefined
   if (persistence === undefined || persistence === null || typeof persistence.open !== 'function') return { ok: false, error: 'persistence_unavailable' }
@@ -6610,9 +6660,44 @@ const cloudTasks = createCloudTasks({
   now: () => Date.now(),
   load: () => readJson(cloudTasksFile()),
   save: (list) => writeJson(cloudTasksFile(), list),
+  // A team the computer no longer holds (its disk was renewed): forgotten here, so the next mission sends it again.
+  ended: (t) => { const lost = missingTeamOf(t.answer); if (lost !== null && typeof t.computer === 'string') void cloudTeams.remember(t.computer, lost, null).catch(() => null) },
 })
+// The AI Agent Teams that go with a mission (step 4, team-pack.mjs): the one a chat turned on (`<DSH home>/kybers/.active/<chat id>`, written by kybernos-plugin), packed from its folder;
+// and, per computer, the pack each one last received, so the same team is not sent again (`kybernos/cloud-team-sent.json`, the person's own profile).
+const teamSentFile = () => join(dshHome(), 'kybernos', 'cloud-team-sent.json')
+const cloudTeams = {
+  // The chat's file is `session-<uuid>` (or `<uuid>`, older) and holds `{ kybers: [{ id }] }` (or `{ kyber }`, older). Only ONE team turned on goes by itself: with two, the model names one.
+  active: async (exec) => {
+    try {
+      const sid = exec !== null && exec !== undefined && exec.agent !== undefined && exec.agent !== null && exec.agent.session ? String(exec.agent.session.id || '') : ''
+      const uuid = (/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(sid) || [])[1]
+      if (typeof uuid !== 'string') return null
+      for (const name of ['session-' + uuid, uuid]) {
+        let raw
+        try { raw = JSON.parse(readFileSync(join(dshHome(), 'kybers', '.active', name), 'utf8')) } catch (e) { continue }
+        if (raw === null || typeof raw !== 'object') continue
+        const ids = Array.isArray(raw.kybers) ? raw.kybers.map((e) => (e !== null && typeof e === 'object' && typeof e.id === 'string' ? e.id.toLowerCase() : null)) : (typeof raw.kyber === 'string' ? [raw.kyber.toLowerCase()] : [])
+        const on = Array.from(new Set(ids.filter((id) => typeof id === 'string' && TEAM_ID.test(id) && id !== 'default' && existsSync(join(dshHome(), 'kybers', id, 'kyber.yml')))))
+        return on.length === 1 ? on[0] : null
+      }
+      return null
+    } catch (e) { return null }
+  },
+  pack: (id) => packTeam({ home: dshHome(), id, io: fsPromises }),
+  sent: async (computer, id) => { const all = readJson(teamSentFile()); const c = all !== null && typeof all === 'object' ? all[computer] : null; return c !== null && typeof c === 'object' && typeof c[id] === 'string' ? c[id] : null },
+  remember: async (computer, id, hash) => {
+    const all = readJson(teamSentFile())
+    const next = all !== null && typeof all === 'object' && !Array.isArray(all) ? all : {}
+    const c = next[computer] !== null && typeof next[computer] === 'object' ? next[computer] : {}
+    if (hash === null) delete c[id]; else c[id] = hash
+    next[computer] = c
+    writeJson(teamSentFile(), next)
+  },
+}
 const computerTurn = createComputerTurn({
   transfer: missionTransfer,
+  teams: cloudTeams,
   tasks: cloudTasks,
   model: computerTaskModel,
   paid: computerPlanPaid,
@@ -6624,6 +6709,16 @@ const computerTurn = createComputerTurn({
   now: () => Date.now(),
   turnId: () => 'dshct_' + randomUUID().replace(/-/g, '').slice(0, 20),
 })
+/** « Run in the cloud » from a team's sheet: `{ team, mission, sessionId? }`. The answer is said in the card, not here: this returns as soon as the server took the task. Files come back
+ *  to the folder Creations shows for the chat the person was in (`cloud/<date>-<mission>/`), so they are listed there. */
+const teamTaskRoute = async (body) => {
+  const team = body !== null && typeof body === 'object' && typeof body.team === 'string' ? body.team : ''
+  const mission = body !== null && typeof body === 'object' && typeof body.mission === 'string' ? body.mission : ''
+  if (!TEAM_ID.test(team)) return { ok: false, error: 'team_unknown' }
+  const root = await sheetFilesFolder(body !== null && typeof body === 'object' ? body.sessionId : null, { creationsFolder: globalThis[Symbol.for('kybernos.creationsFolder')], fallback: () => join(folderDeps.documents(), 'Kybernos', 'Cloud') })
+  const r = await computerTurn.run({ mission, team, wait: false, root }, null)
+  return r.ok === true ? { ok: true, task_id: r.task_id, roles_on_default_model: Array.isArray(r.roles_on_default_model) ? r.roles_on_default_model : [] } : { ok: false, error: r.error, hint: r.hint }
+}
 // The name the person gave Kaby: kybernos-kaby-customisation publishes its profile under this symbol (no bundle imports another). It is validated again
 // where it is used (aliasOf), because it ends up in a prompt.
 const kabyGivenName = () => { try { const read = globalThis[Symbol.for('kybernos.kabyProfile')]; const p = typeof read === 'function' ? read() : null; return p !== null && typeof p === 'object' ? p.name : null } catch (e) { return null } }
@@ -6715,6 +6810,8 @@ const ROUTES = [
   { path: '/kybernos-cloud/computer/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => computerAsks.decide(body) },
   // The « Tâches dans le cloud » card (step 3): the tasks, read again from the server while some run, and « Arrêter ».
   { path: '/kybernos-cloud/tasks', method: 'GET', guarded: true, run: async () => { if (cloudTasks.open() > 0) await cloudTasks.refresh(); return cloudTasks.view() } },
+  // « Run in the cloud » on an AI Agent Team's sheet (step 4): the team and a mission, to the chosen cloud computer, without waiting; the « Cloud tasks » card follows it. It spends the person's budget: strict origin AND the signed session.
+  { path: '/kybernos-cloud/computer/team-task', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 24000, run: (req, body) => teamTaskRoute(body) },
   { path: '/kybernos-cloud/tasks/stop', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 256, run: (req, body) => cloudTasks.stop(body) },
   { path: '/kybernos-cloud/computers', method: 'GET', guarded: true, run: computersRoute },
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.

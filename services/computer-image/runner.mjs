@@ -16,6 +16,7 @@ import { sessionState } from './reporter.mjs'
 import { identityBlock } from './kyby-identity.mjs'
 import * as fsp from 'node:fs/promises'
 import { FILES_MAX, FILE_MAX_BYTES, MISSION_MAX_BYTES, listFiles, pickFiles, safeName, sha256 } from './mission-files.mjs'
+import { cloudRoles, hasTeam, leadLines, missingLine, packName, readTeam, splitTeamLine, unpackTeam } from './team-pack.mjs'
 
 const API = String(process.env.KYBERNOS_API || '').replace(/\/+$/u, '')
 const TOKEN = String(process.env.KYBERNOS_COMPUTER_TOKEN || '')
@@ -80,7 +81,7 @@ export function filesLine (mission) {
   return parts.join(' ')
 }
 
-export function buildPrompt (context, mission = null) {
+export function buildPrompt (context, mission = null, teamLines = null) {
   const messages = Array.isArray(context && context.messages) ? context.messages.filter((m) => m && typeof m.content === 'string') : []
   let at = -1
   messages.forEach((m, i) => { if (m.role === 'user') at = i })
@@ -102,6 +103,7 @@ export function buildPrompt (context, mission = null) {
     ANSWER_LINE[channel] !== undefined ? ANSWER_LINE[channel] : ANSWER_LINE.phone,
     ...(context.guard === 'suspect' ? [SUSPECT_LINE] : []),
     ...(filesLine(mission) !== null ? [filesLine(mission)] : []),
+    ...(Array.isArray(teamLines) ? teamLines : []),
     `Their message:\n\n${clip(messages[at].content)}`
   ].join('\n\n')
 }
@@ -214,6 +216,45 @@ export async function receiveMission (job, context, options = {}) {
     await call('DELETE', '/v1/computer/mission-files/' + encodeURIComponent(f.id))
   }
   return { inDir, outDir, got, missing }
+}
+
+// ── an AI Agent Team (step 4) ────────────────────────────────────────────────────────────────
+/**
+ * The team a mission from Kybernos names in its first line (`[kybernos-team id=… sha256=…]`, team-pack.mjs): the line is taken out of the person's message, and the team is returned, or null.
+ */
+export function takeTeamLine (context) {
+  if (channelOf(context) !== 'desktop' || !Array.isArray(context && context.messages)) return null
+  let at = -1
+  context.messages.forEach((m, i) => { if (m && m.role === 'user' && typeof m.content === 'string') at = i })
+  if (at < 0) return null
+  const split = splitTeamLine(context.messages[at].content)
+  if (split.team === null) return null
+  context.messages[at] = { ...context.messages[at], content: split.text }
+  return split.team
+}
+
+/**
+ * Puts the team on this computer before the turn: its pack came as a file of the mission (it is unpacked into the profile and taken out of the person's files), or the same pack is already here.
+ * `{ ok: true, lines }` (what the lead is told), or `{ ok: false, error }`: `team_missing` when this computer does not hold it (its disk was renewed), so the person's side sends it again.
+ */
+export async function installTeam (team, mission, options = {}) {
+  const home = options.dshHome ?? HOME
+  const io = options.io ?? fsp
+  if (home === '') return { ok: false, error: 'team_missing' }
+  const name = packName(team.id)
+  if (mission !== null && mission !== undefined && mission.got.includes(name)) {
+    let bytes = null
+    try { bytes = await io.readFile(join(mission.inDir, name)) } catch (e) { bytes = null }
+    try { await io.rm(join(mission.inDir, name), { force: true }) } catch (e) { /* it is not shown as the person's file either way */ }
+    mission.got = mission.got.filter((n) => n !== name)
+    const r = await unpackTeam({ home, bytes, hash: team.hash, io })
+    if (r.ok !== true) return { ok: false, error: r.error }
+    log(`team ${team.id}: ${r.files} file(s) installed`)
+  }
+  if (!(await hasTeam({ home, id: team.id, hash: team.hash, io }))) return { ok: false, error: 'team_missing' }
+  let def
+  try { def = readTeam((await io.readFile(join(home, 'kybers', team.id, 'kyber.yml'))).toString('utf8')) } catch (e) { return { ok: false, error: 'team_missing' } }
+  return { ok: true, roles: def.roles.map((r) => r.id), lines: leadLines({ home, id: team.id, name: def.name || team.id, roles: cloudRoles(def.roles) }) }
 }
 
 const ABS_PATH = /(\/[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+ -]+)*\.[A-Za-z0-9]{1,8})/g
@@ -430,10 +471,22 @@ export async function runOne (job, options = {}) {
       return 'context_unavailable'
     }
     // A mission from Kybernos brings its files: they are on the disk before the turn starts. A file that cannot be fetched is said in the prompt, the turn still runs.
+    const team = takeTeamLine(ctx.json)
     let mission = null
     try { mission = await receiveMission(job, ctx.json, options) } catch (e) { mission = null }
+    // A team that is not here (or whose pack was damaged) is said in the answer, in a line the person's side reads to send it again with the next mission: the turn does not run without it.
+    let teamOn = null
+    if (team !== null) {
+      teamOn = await installTeam(team, mission, options).catch(() => ({ ok: false, error: 'team_missing' }))
+      if (teamOn.ok !== true) {
+        const text = missingLine(team.id) + '\nThe AI Agent Team « ' + team.id + ' » is not on this cloud computer (' + teamOn.error + '): send the mission again, and it will go with it.'
+        await emit('started')
+        const done = await ack(job.id, { status: 'done', result: { assistant_message: text } })
+        return done ? 'team_missing' : 'ack_refused'
+      }
+    }
     const turnStartedAt = Date.now() - 1000
-    const prompt = buildPrompt(ctx.json, mission)
+    const prompt = buildPrompt(ctx.json, mission, teamOn !== null ? teamOn.lines : null)
     if (prompt === null) {
       await ack(job.id, { status: 'failed', error: 'no_message' })
       return 'no_message'
@@ -498,6 +551,19 @@ export async function runOne (job, options = {}) {
     if (mission !== null) {
       try { await gatherNamed(answer.text, mission, turnStartedAt, options) } catch (e) { /* only a help */ }
       try { await sendBack(job, mission, options) } catch (e) { /* the answer is not lost for a file */ }
+    }
+    // What each role of a team used (step 4): one line per member, its model and its tokens, read from the plugin, after the work and before the answer.
+    if (teamOn !== null && !stepsOff) {
+      try {
+        const r = await dsh('/kybernos-cloud/turn/answer', { sessionId, steps: true, since: stepsFrom })
+        const roles = r.json !== null && r.json.ok === true && Array.isArray(r.json.roles) ? r.json.roles : []
+        const events = roles.slice(0, 24).map((x) => stepData({ tool: 'role_usage', agent: 0, who: x && x.who, label: [x && typeof x.model === 'string' ? x.model : '', x && Number.isFinite(x.tokens) && x.tokens > 0 ? String(x.tokens) + ' tokens' : ''].filter((p) => p !== '').join(' · ') }))
+          .filter((d) => d !== null && typeof d.label === 'string' && d.label !== '').map((data, i) => ({ seq: seq + i, type: 'step', data }))
+        if (events.length > 0) {
+          const posted = await platform('POST', `/v1/runner/jobs/${job.id}/events`, { events })
+          if (posted.status < 300 && posted.status !== 0) seq += events.length
+        }
+      } catch (e) { /* the answer is not held up by this */ }
     }
     await emit('answered')
     // The Journal of the turn as a page behind a link that expires (the plugin makes it, the computer's gate serves it): the platform hands it to the person's assistant with the answer.
