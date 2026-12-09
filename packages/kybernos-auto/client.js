@@ -197,7 +197,7 @@ window.__ModuleLoader__.load({
       setBtn.addEventListener('click', (e) => {
         e.stopPropagation()
         try {
-          if (typeof window.__KB_OPEN_SETTINGS__ === 'function') window.__KB_OPEN_SETTINGS__(['kybernos-auto', 'ai routing'])
+          if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-auto', 'ai routing'])
           else {
             const btn = document.querySelector('[data-kb="settings-open"], [aria-label*="Settings"]')
             if (btn) btn.click()

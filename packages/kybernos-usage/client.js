@@ -1239,7 +1239,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         openPlans(plan)
       }
       const openUsageSettings = () => {
-        try { if (typeof window.__KB_OPEN_SETTINGS__ === 'function') { window.__KB_OPEN_SETTINGS__(['kybernos-usage', 'usage']); return } } catch (e) { /* fallback */ }
+        try { if (typeof window.__KB_SETTINGS_PAGE__ === 'function') { window.__KB_SETTINGS_PAGE__(['kybernos-usage', 'usage']); return } } catch (e) { /* fallback */ }
         try { const f = window.__kbOpenDshSettings; if (typeof f === 'function') f() } catch (e) { /* closed */ }
       }
       const openOwnKey = () => {
