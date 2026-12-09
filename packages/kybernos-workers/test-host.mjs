@@ -620,6 +620,12 @@ console.log('── real I/O ──')
     ok('a task from an outside assistant does not get it', order('door-1') === '' && /MANDATORY/.test(order('chat-1')))
     globalThis[SEAM] = { isDoor: () => { throw new Error('boom') } }
     ok('a seam that throws changes nothing', /MANDATORY/.test(order('chat-1')))
+    // 2026-12-09: Kaby told the person a Claude Code worker delivered nothing while it was still writing.
+    const wait = contexts.find((c) => c.name === 'kybernos-workers:outside-worker-wait')
+    const waitText = (id) => wait.text({ agent: { session: { id } }, session: { id } })
+    globalThis[SEAM] = { isDoor: (id) => id === 'door-1' }
+    ok('a chat is told an outside worker is not in list_agents and reports at the end',
+      wait !== undefined && /list_agents/.test(waitText('chat-1')) && /still running/.test(waitText('chat-1')) && waitText('door-1') === '')
     delete globalThis[SEAM]
 
     // DSH-06 (worker-order-stays): active-worker.json must not hijack other sessions or turns after switching back to a normal model.
