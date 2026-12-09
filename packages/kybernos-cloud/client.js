@@ -227,6 +227,8 @@ window.__ModuleLoader__.load({
         rowTeamGone: 'Tu n\'es plus dans l\'équipe à laquelle ce chat était facturé, donc le message n\'est pas parti. Kybernos met tes équipes à jour : renvoie-le dans un instant.',
         rowTeamGoneNow: 'Tu n\'es plus dans l\'équipe à laquelle ce chat était facturé, donc le message n\'est pas parti. Kybernos est maintenant dans {name} : renvoie-le.',
         rowRouteStale: 'Tes messages seraient facturés à {name}. Réessaie.',
+        rowProviderNotAccepted: 'Le fournisseur de ce modèle doit d’abord être accepté pour ton compte ou ton équipe. Ce n’est pas une clé invalide, et rien n’a été facturé. Un propriétaire ou un administrateur l’accepte une fois dans Fournisseurs et modèles IA, ou choisis un autre modèle.',
+        rowProviderNotAcceptedOpen: 'Ouvrir les fournisseurs',
         rowTeamLeft: 'Tu n\'es plus dans cette équipe, donc le message n\'est pas parti. Cette fenêtre reste liée à cette équipe : ouvre Personal pour continuer.',
         rowTeamLeftOpen: 'Ouvrir Personal',
         teamLeftName: 'Équipe quittée',
@@ -1081,6 +1083,8 @@ window.__ModuleLoader__.load({
         rowTeamGone: 'You are no longer in the team this chat was billed to, so the message was not sent. Kybernos is updating your teams: send it again in a moment.',
         rowTeamGoneNow: 'You are no longer in the team this chat was billed to, so the message was not sent. Kybernos is now in {name}: send it again.',
         rowRouteStale: 'Your messages would be billed to {name}. Try again.',
+        rowProviderNotAccepted: 'This model’s provider must first be accepted for your account or team. It is not an invalid key, and nothing was charged. An owner or an admin accepts it once in AI Providers and Models, or pick another model.',
+        rowProviderNotAcceptedOpen: 'Open the providers',
         rowTeamLeft: 'You are no longer in this team, so the message was not sent. This window stays with that team: open Personal to carry on.',
         rowTeamLeftOpen: 'Open Personal',
         teamLeftName: 'Team you left',
@@ -7006,6 +7010,10 @@ ${PADLOCK_CSS}
         // The host refused a turn whose model route still names the previous team (a switch made while the server did not answer, recette L3-76): its sentence is « Your messages would be
         // billed to <team>. Try again. », word for word, so the row can say it in the person's language.
         const KB_ROUTE_STALE = /^Your messages would be billed to (.+)\. Try again\.$/
+        // A model whose provider the workspace has not accepted yet (server ADR 0048): the server answers 403 `provider_not_accepted`, DSH classes every 403 as AUTH and its row then
+        // says « API key is invalid » in its own fixed words, which sent people looking for a key (golden recette H.2 and K.27, 2026-12-09). The row says what it is, and opens the page
+        // whose banner accepts it (Settings › AI Providers and Models).
+        const KB_PROVIDER_NOT_ACCEPTED = /provider_not_accepted|has to be accepted by this workspace/
         // Phone runtime (kybernos-no-process): its own signatures are safe to recognise anywhere. A bare EPERM is not: on a computer it can be an OS, filesystem or sandbox refusal.
         const KB_PHONE_NO_PROCESS = /\bkybernos-no-process\b|this device cannot create processes|no processes on this device|cannot run on this phone|cannot start external programs/i
         const phoneRuntime = () => {
@@ -7048,6 +7056,7 @@ ${PADLOCK_CSS}
             const staleRoute = typeof data.message === 'string' ? KB_ROUTE_STALE.exec(data.message) : null
             const phoneNoProcess = (typeof data.message === 'string' && KB_PHONE_NO_PROCESS.test(data.message)) || (data.code === 'EPERM' && phoneRuntime())
             const quotaRefused = data.code === 'QUOTA'
+            const notAccepted = typeof data.message === 'string' && KB_PROVIDER_NOT_ACCEPTED.test(data.message)
             const factsPair = React.useState(null)
             const facts = factsPair[0]
             const setFacts = factsPair[1]
@@ -7089,6 +7098,8 @@ ${PADLOCK_CSS}
             } else if (phoneNoProcess === true) {
               const openWhere = whereScreenDoor()
               say = { text: t('rowPhoneNoProcess'), label: openWhere !== null ? t('rowPhoneConnectComputer') : null, run: openWhere }
+            } else if (notAccepted === true) {
+              say = { text: t('rowProviderNotAccepted'), label: t('rowProviderNotAcceptedOpen'), run: () => { ouvrirReglagesCompte('AI Providers and Models', 'kybernos-models') } }
             } else if (noAdapter === true) {
               say = { text: t('rowNoAdapter'), label: t('footSignInAgain'), run: () => { try { window.dispatchEvent(new Event('kybernos-cloud:open')) } catch (e) { /* Event absent */ } } }
             } else if (quotaRefused === true && facts !== null && facts !== undefined && facts.ok === true && facts.no_plan === true) {

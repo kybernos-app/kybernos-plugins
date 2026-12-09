@@ -1327,6 +1327,8 @@
     "cloud.roleMember": "Miembro",
     "cloud.roleOwner": "Propietario",
     "cloud.rowNoAdapter": "Este modelo viene de tu cuenta de Kybernos y esta aplicación ya no está conectada a ella. Vuelve a iniciar sesión para usarlo.",
+    "cloud.rowProviderNotAccepted": "El proveedor de este modelo debe aceptarse primero para tu cuenta o tu equipo. No es una clave no válida, y no se ha cobrado nada. Un propietario o un administrador lo acepta una vez en Proveedores y modelos de IA, o elige otro modelo.",
+    "cloud.rowProviderNotAcceptedOpen": "Abrir los proveedores",
     "cloud.rowRetryDown": "El servidor de Kybernos «{name}» ({host}) no responde: la aplicación sigue intentándolo",
     "cloud.secNote": "Este dispositivo mantiene la sesión; cerrar sesión revoca el token en el servidor.",
     "cloud.secTitle": "Seguridad",

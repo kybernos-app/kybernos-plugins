@@ -1447,6 +1447,32 @@ ok('selecteur d equipe : route du choix, evenement d ouverture, message d equipe
     assert.ok(b.html.includes('shipped-row') && !b.html.includes('turn-error-action'), 'nothing of ours around it')
     b.root.unmount()
   }
+  // 2b. Golden recette H.2 / K.27 (2026-12-09): a 403 provider_not_accepted, which DSH classes AUTH and words « API key is invalid », says what it is and opens the page that accepts it.
+  {
+    const raw = '403: {"message":"The provider that serves `gpt-6.2-sol` (vercel-gateway-retained) has to be accepted by this workspace first: an owner or an admin reads what is to be accepted at GET /v1/workspaces/01/llm/provider-acceptances","code":"provider_not_accepted"}'
+    const pna = await draw({ node: node({ code: 'AUTH', message: raw }), t: T }, { ok: false })
+    const shown = seen[seen.length - 1].node.data
+    assert.equal(shown.code, undefined, 'no AUTH code: the shipped row would print its fixed « API key is invalid » for it')
+    assert.ok(/must first be accepted for your account or team/.test(shown.message) && /not an invalid key/.test(shown.message) && /AI Providers and Models/.test(shown.message), shown.message)
+    assert.ok(pna.html.includes('data-kb="turn-error-action"') && pna.html.includes('>Open the providers<'), 'the way to accept is beside it')
+    const savedSeam = globalThis.window.__kbOpenDshSettings
+    const savedQuery = doc.querySelector
+    let opened = 0
+    globalThis.window.__kbOpenDshSettings = () => { opened += 1; return true }
+    doc.querySelector = () => null
+    const find = (n) => { if (n.nodeType === 1 && n.attributes !== undefined && n.attributes['data-kb'] === 'turn-error-action') return n; for (const c of (n.childNodes || [])) { const r = find(c); if (r !== null) return r } return null }
+    const btn = find(pna.el)
+    const k = Object.keys(btn).find((x) => x.indexOf('__reactProps$') === 0)
+    await act(async () => { btn[k].onClick({ preventDefault () {}, stopPropagation () {}, target: btn }); await new Promise((r) => setTimeout(r, 0)) })
+    assert.equal(opened, 1, 'the button opens DSH\'s Settings (then the AI Providers and Models page, whose banner accepts)')
+    globalThis.window.__kbOpenDshSettings = savedSeam
+    if (savedQuery === undefined) delete doc.querySelector; else doc.querySelector = savedQuery
+    pna.root.unmount()
+    const key = await draw({ node: node({ code: 'AUTH', message: '401: invalid x-api-key' }), t: T }, { ok: false })
+    assert.ok(key.html.includes('shipped-row') && !key.html.includes('turn-error-action') && seen[seen.length - 1].node.data.code === 'AUTH', 'a key really refused keeps the shipped row')
+    key.root.unmount()
+    ok('failure row: a provider the workspace has not accepted is said as such (not « API key is invalid »), with the way to accept it')
+  }
   // 3. QUOTA on a team with no plan: the sentence and « Choose a plan » (which asks the footer for the plan page, with the team's id).
   {
     const c = await draw({ node: node({ code: 'QUOTA', message: 'Request quota exhausted.' }), t: T }, { ok: true, no_plan: true, payment_blocked: false, usage: [], workspace: { id: 'ws-9', name: 'Alpha crew', role: 'owner', personal: false } })
