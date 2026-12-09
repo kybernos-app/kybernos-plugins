@@ -9,8 +9,9 @@
 //  - R1  a skill with no executable in its folder is a notice of nothing: 85 of the 91 installed on 2026-11-01. The prop is
 //        that the script is the product and the skill is its manual, and that "a skill does not break at test time" is true
 //        because nothing tests it. A new one is a document, not a skill: keep it out of the folder.
-//        A notice accepted from the Skills page lands in the same folder and trips R1 on purpose: the doctrine asks for a
-//        reviewed diff before the catalogue grows, so the way through is `--update` read by a person, never a silent green run.
+//        A notice accepted from the Skills page lands in the same folder. Since 2026-12-09 (owner's decision) R1 and R2 only
+//        WARN about the installed folder: it is the person's own, any skill they or a session install there used to stop every
+//        promotion of the app. The repository's own skills (R3, R4) stay hard checks. KB_SKILLS_STRICT=1 makes R1/R2 fail again.
 //  - R2  a skill that names a tool only this harness provides (read_image, subagent, kybernos_dashboard, creer_slides,
 //        modeliser, creer_motion) is a plugin client written in prose: it cannot run on another harness, and no test of the
 //        498 in this repo sees it. The prop that skills are portable is measured here, and it is false for 13 of 91.
@@ -31,6 +32,7 @@ const SKILLS = process.env.KB_SKILLS_ROOT || join(homedir(), '.dsh', 'skills')
 const REPO_SKILLS = process.env.KB_REPO_SKILLS_ROOT || join(HERE, '..', 'skills')
 const BASELINE = join(HERE, 'skills-ratchet-baseline.json')
 const UPDATE = process.argv.includes('--update')
+const STRICT = process.env.KB_SKILLS_STRICT === '1'
 
 // Tools this harness registers and no other one does. A skill that calls one of them is not a procedure: it is a client.
 // The list is deliberately short and named: it is the coupling that was measured on 2026-11-01, not every DSH-adjacent word.
@@ -72,8 +74,14 @@ const failed = []
 const ok = (label, fn) => {
   try { fn(); count += 1; console.log('ok  ', label) } catch (e) { failed.push(label); console.log('FAIL', label, '-', String(e.message).split('\n')[0].slice(0, 200)) }
 }
+// R1/R2 look at the person's installed folder: a finding is said, not failed, unless KB_SKILLS_STRICT=1.
+const warns = []
+const advise = (label, fn) => {
+  if (STRICT) return ok(label, fn)
+  try { fn(); count += 1; console.log('ok  ', label) } catch (e) { warns.push(label); console.log('WARN', label, '-', String(e.message).split('\n')[0].slice(0, 200)) }
+}
 const finish = (scanned) => {
-  console.log('\n' + count + ' tests passed' + (failed.length > 0 ? ', ' + failed.length + ' failed' : '') + ' — ' + scanned)
+  console.log('\n' + count + ' tests passed' + (failed.length > 0 ? ', ' + failed.length + ' failed' : '') + (warns.length > 0 ? ', ' + warns.length + ' warning(s) on the installed folder' : '') + ' — ' + scanned)
   process.exit(failed.length > 0 ? 1 : 0)
 }
 
@@ -119,12 +127,12 @@ if (!existsSync(BASELINE)) {
 }
 const base = JSON.parse(readFileSync(BASELINE, 'utf8'))
 
-ok('R1: no skill is added without an executable (a notice of nothing is a document, not a skill)', () => {
+advise('R1: no skill is added without an executable (a notice of nothing is a document, not a skill)', () => {
   const fresh = prose.filter((n) => !(base.prose || []).includes(n))
   assert.deepEqual(fresh, [], 'added: ' + fresh.join(', ') + ' — give it a script, or do not put it in the skills folder')
 })
 
-ok('R2: no skill starts naming a tool only this harness provides (it would stop being portable, and nothing here tests it)', () => {
+advise('R2: no skill starts naming a tool only this harness provides (it would stop being portable, and nothing here tests it)', () => {
   const fresh = coupled.filter((n) => !(base.coupled || []).includes(n))
   assert.deepEqual(fresh, [], 'added: ' + fresh.join(', ') + ' — write the procedure so it names the job, not the tool')
 })

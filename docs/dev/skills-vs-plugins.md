@@ -53,7 +53,10 @@ grow by accident. It counts two things in the skills folder, by name rather than
 - **R1** a skill with no executable in its folder — base **85**;
 - **R2** a skill naming a harness-only tool — base **14**.
 
-A name that appears fails the run. A name that leaves is free and is reported, so the ceiling gets lowered:
+A name that appears is reported as a `WARN` line; since 2026-12-09 it no longer fails the run, because the installed folder is
+the person's own and every skill added from the Skills page or by a session stopped the promotion of their app
+(`KB_SKILLS_STRICT=1` makes it fail again). The repository's own skills (R3, R4) stay hard checks. A name that leaves is
+free and is reported, so the ceiling gets lowered:
 
 ```
 node scripts/test-skills-ratchet.mjs            # the checks
@@ -84,8 +87,8 @@ that it loads at the moment of the choice and not when someone thinks of it:
 | `packages/kybernos-skills/learned.mjs` (`RULES`) | every learned skill ends with « A notice, not a program: name the job and its steps, never a tool only one harness provides. » |
 | `scripts/test-skills-ratchet.mjs` | the two numbers that may only shrink, in the suite that must be green before a merge. |
 
-A notice accepted from the Skills page lands in the skills folder and trips R1 **on purpose**:
-the catalogue grows through a reviewed `--update`, not through a click nobody reads afterwards.
+A notice accepted from the Skills page lands in the skills folder and is reported by R1 as a warning; a reviewed
+`--update` puts it in the baseline and silences it. Before 2026-12-09 it failed the run, which blocked every promotion.
 
 ## How this was argued
 
