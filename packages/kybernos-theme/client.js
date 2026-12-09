@@ -1892,11 +1892,10 @@ window.__ModuleLoader__.load({
           css.push(AUTOHIDE_CSS)
           // Owner, 2026-12-09: « je ne peux toujours pas déplacer l'app », grabbing the chat's top bar. While the bars hide on hover that bar was no-drag (its
           // hover could not reach it in a drag area, 2026-11-18); the peek (`peekBind`, the top 28 px of the page) now brings it down without a hover, so it is
-          // the window's handle again, like the sidebar's top row: only its buttons and the pin tab stay clickable. Same media as the hiding, desktop Mac only.
+          // the window's handle again, like the sidebar's top row: only its buttons stay clickable. Same media as the hiding, desktop Mac only.
           css.push('@media (hover:hover) and (pointer:fine) and (min-width:601px){' +
             'html[data-kb-electron="darwin"] ' + AUTOHIDE_TOP + '{-webkit-app-region:drag;app-region:drag}' +
-            'html[data-kb-electron="darwin"] ' + AUTOHIDE_TOP + ' :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}' +
-            'html[data-kb-electron="darwin"] ' + AUTOHIDE_COL + '::before{-webkit-app-region:no-drag;app-region:no-drag}}')
+            'html[data-kb-electron="darwin"] ' + AUTOHIDE_TOP + ' :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}}')
         }
         return css.join('\n')
       }
@@ -1928,9 +1927,6 @@ window.__ModuleLoader__.load({
       // The chat column that holds the top bar. ONE `:has()`: CSS does not allow a `:has()` inside a `:has()` (the old `position:relative` rule of this
       // column was written that way and never applied), so the bar's own `:has(>_headerLeading)` is spelled as a child combinator here.
       const AUTOHIDE_COL = '[class*="_centerCol"]:has(header[class*="_header"]>[class*="_headerLeading"])'
-      const TAB_W = 44
-      const TAB_H = 18
-      const TAB_CHEVRON = 'url("data:image/svg+xml;utf8,%3Csvg xmlns=\'http://www.w3.org/2000/svg\' viewBox=\'0 0 12 12\'%3E%3Cpath d=\'M2 4.5l4 4 4-4\' fill=\'none\' stroke=\'black\' stroke-width=\'1.6\' stroke-linecap=\'round\' stroke-linejoin=\'round\'/%3E%3C/svg%3E")'
       const AUTOHIDE_CSS = '@media (hover:hover) and (pointer:fine) and (min-width:601px){' +
         AUTOHIDE_FRAME + '>[class*="_centerCol"]{grid-column:1 / 3;grid-row:1}' +
         AUTOHIDE_FRAME + '>[class*="_rightbarCol"]{grid-column:3;grid-row:1}' +
@@ -1945,13 +1941,9 @@ window.__ModuleLoader__.load({
         AUTOHIDE_TOP + ':hover,' + AUTOHIDE_TOP + ':focus-within,' + AUTOHIDE_TOP + ':has([aria-haspopup][aria-expanded="true"]){transform:none;transition-delay:0s;box-shadow:0 8px 24px rgba(0,0,0,.28)}' +
         // `data-kbth-peek` is set by `peekBind` below while the pointer is in the top PEEK_ZONE px of the bar's column: same look as a hover.
         'html[data-kbth-peek] ' + AUTOHIDE_TOP + '{transform:none;transition-delay:0s;box-shadow:0 8px 24px rgba(0,0,0,.28)}' +
-        // Pinned (button below, or Ctrl/⌘+Shift+H): the bar is back in the flow of the page, as DSH draws it, and stays.
+        // Pinned (Ctrl/⌘+Shift+H): the bar is back in the flow of the page, as DSH draws it, and stays.
         'html[data-kbth-pin-top] ' + AUTOHIDE_TOP + '{position:relative;transform:none;box-shadow:none;transition:none}' +
-        // The tab: a small handle hanging from the top edge of the chat column, always on screen, that pins / unpins the bar. Two pseudo-elements of the
-        // column, so nothing is added to DSH's DOM; `pinBind` finds a click on it by its place. Down chevron = show the bar, up chevron = let it hide.
-        AUTOHIDE_COL + '::before{content:"";position:absolute;z-index:31;top:0;inset-inline-start:50%;margin-inline-start:-' + (TAB_W / 2) + 'px;width:' + TAB_W + 'px;height:' + TAB_H + 'px;box-sizing:border-box;border-radius:0 0 10px 10px;background:var(--dsw-alias-bg-layer-1);box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2);opacity:.8;cursor:pointer}' +
-        AUTOHIDE_COL + '::after{content:"";position:absolute;z-index:32;top:3px;inset-inline-start:50%;margin-inline-start:-6px;width:12px;height:12px;pointer-events:none;background:var(--dsw-alias-label-secondary,currentColor);-webkit-mask:' + TAB_CHEVRON + ' center/contain no-repeat;mask:' + TAB_CHEVRON + ' center/contain no-repeat}' +
-        'html[data-kbth-pin-top] ' + AUTOHIDE_COL + '::after{transform:scaleY(-1)}' +
+        // No tab on screen any more (owner, 2026-12-09: « la flèche sert à quoi ? »): Ctrl/⌘+Shift+H alone pins / unpins the bar.
         '}'
       /** The reach of the hidden top bar (owner, 2026-11-19: « toujours dur » in the desktop app). The 6 px sliver is too thin to stop on: in the
        *  desktop app the page starts right under the window's own title bar, so a hand that goes up overshoots it, and the pointer that leaves
@@ -2002,8 +1994,8 @@ window.__ModuleLoader__.load({
           try { root.removeEventListener('mouseleave', onLeave) } catch (e) { /* gone */ }
         }
       }
-      /** Hide / unhide by hand (owner, 2026-11-19: « ya pas de système, hide, unhide ? »). Two ways to the same switch: the tab drawn under the
-       *  column's top edge (see AUTOHIDE_CSS) and Ctrl/⌘+Shift+H. Pinned = the top bar stays in place as DSH draws it; unpinned = it hides to the
+      /** Hide / unhide by hand (owner, 2026-11-19: « ya pas de système, hide, unhide ? »). The switch is Ctrl/⌘+Shift+H (the tab under the top
+       *  edge was removed on 2026-12-09: nobody knew what it was for). Pinned = the top bar stays in place as DSH draws it; unpinned = it hides to the
        *  sliver and comes back on hover. Kept in this browser's localStorage (a per-viewer convenience; a private window forgets it). */
       const PIN_KEY = 'kybernos.top-bar-pinned'
       const PIN_ATTR = 'data-kbth-pin-top'
@@ -2015,17 +2007,6 @@ window.__ModuleLoader__.load({
         let pinned = read()
         const apply = () => { try { if (pinned) root.setAttribute(PIN_ATTR, '1'); else root.removeAttribute(PIN_ATTR) } catch (e) { /* no document element */ } }
         const toggle = () => { pinned = !pinned; write(pinned); apply() }
-        const onClick = (ev) => {
-          try {
-            if (ev.button !== undefined && ev.button !== 0) return
-            const col = ev.target
-            // a click on the tab (a pseudo-element) lands on the column itself: it is the tab only inside the tab's box, at the top and centre of the column
-            if (col === null || col === undefined || typeof col.matches !== 'function' || !col.matches(AUTOHIDE_COL)) return
-            const r = col.getBoundingClientRect()
-            if (ev.clientY < r.top || ev.clientY > r.top + TAB_H || Math.abs(ev.clientX - (r.left + r.width / 2)) > TAB_W / 2) return
-            ev.preventDefault(); ev.stopPropagation(); toggle()
-          } catch (e) { /* a page without these APIs: the shortcut still works */ }
-        }
         const onKey = (ev) => {
           try {
             if (ev.shiftKey !== true || ev.altKey === true || (ev.metaKey !== true && ev.ctrlKey !== true)) return
@@ -2035,10 +2016,8 @@ window.__ModuleLoader__.load({
           } catch (e) { /* idem */ }
         }
         apply()
-        doc.addEventListener('click', onClick, true)
         doc.addEventListener('keydown', onKey, true)
         return () => {
-          try { doc.removeEventListener('click', onClick, true) } catch (e) { /* gone */ }
           try { doc.removeEventListener('keydown', onKey, true) } catch (e) { /* gone */ }
           try { root.removeAttribute(PIN_ATTR) } catch (e) { /* gone */ }
         }
@@ -5462,7 +5441,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           seg({ label: say('Ton de la barre latérale', 'Sidebar tone'), kb: 'theme-st-side', pv: pvSeg('sideTone'), items: ENUMS.sideTone.map((t) => ({ id: t, label: sideNames[t], on: S.sideTone === t, tap: () => commit({ sideTone: t }) })) }),
           wpOn ? sl(say('Transparence', 'See-through'), 0, 100, S.sidebarOpacity, S.sidebarOpacity + ' %', (v) => commit({ sidebarOpacity: v }), S.sidebarLinked ? undefined : say('Activé dans « Plus d’options ».', 'Switched on under “More options”.'))
             : cap(say('Choisis un arrière-plan pour qu’il se voie à travers la barre latérale.', 'Pick a wallpaper to let it show through the sidebar.')),
-          ldToggle(say('Barres au survol', 'Bars on hover'), S.autoHideBars, () => commit({ autoHideBars: !S.autoHideBars }), say('Le rail replié et la barre du haut du chat se cachent, et reviennent quand tu approches le bord de la fenêtre. La languette sous le bord du haut, ou Ctrl/⌘+Maj+H, épingle la barre ou la laisse se cacher.', 'The collapsed rail and the chat’s top bar hide, and come back when you reach for the edge of the window. The tab under the top edge, or Ctrl/⌘+Shift+H, pins the bar or lets it hide.')),
+          ldToggle(say('Barres au survol', 'Bars on hover'), S.autoHideBars, () => commit({ autoHideBars: !S.autoHideBars }), say('Le rail replié et la barre du haut du chat se cachent, et reviennent quand tu approches le bord de la fenêtre. Ctrl/⌘+Maj+H épingle la barre ou la laisse se cacher.', 'The collapsed rail and the chat’s top bar hide, and come back when you reach for the edge of the window. Ctrl/⌘+Shift+H pins the bar or lets it hide.')),
           moreBox('sidebar', [
             ldToggle(say('Laisser voir le fond', 'Let the wallpaper show'), S.sidebarLinked, () => commit({ sidebarLinked: !S.sidebarLinked }), say('Désactivé, la barre latérale reste pleine.', 'When off, the sidebar stays solid.')),
             sl(say('Flou derrière', 'Blur behind'), 0, 40, S.glassBlur, S.glassBlur + ' px', (v) => commit({ glassBlur: v }), wpOn ? undefined : themeNeeds),
@@ -7850,7 +7829,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         __test: {
           PW_KEY, PW_MIN, pwResolve, pwCss, pwMount,
           makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY, figtreeCss,
-          skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, TAB_W, TAB_H, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
+          skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
           LD_PRESETS, LD_PACKS, LD_DEF, LD_SIZES, LD_KEY, ld, ldClean, ldRead, ldSet, ldHash, ldChoose, ldChooseWord, ldWordList, ldById, ldPackById, ldNode, ldDestroy, ldCleanSvg, ldImport,
           knum, ldKo, ldDurText, ldDecorate, ldStart, ldStop, ldApplyText, ldPull, ldAddRecord, ldDelRecord, ldPutWords, ldCacheRead, AnimationPane, LdView,
           appliquerBoot, appliquerTout, appliquerJetons, appliquerFond, appliquerPolice, Page, bootSnapshot, posterBoot, retirerFeuilleBoot, jetonsDe, warmCss, BOOT_ID,

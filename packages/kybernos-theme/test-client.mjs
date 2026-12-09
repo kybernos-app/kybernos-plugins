@@ -1094,13 +1094,12 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
     }
   })())
   // Owner, 2026-12-09: « je ne peux toujours pas déplacer l'app » by the chat's top bar, while the bars hide on hover.
-  check('desktop app (Mac), bars on hover: the chat\'s top bar drags the window, its buttons and the pin tab stay clickable; the web is untouched', (() => {
+  check('desktop app (Mac), bars on hover: the chat\'s top bar drags the window, its buttons stay clickable; the web is untouched', (() => {
     const x = css({ autoHideBars: true })
     const top = 'html[data-kb-electron="darwin"] [class*="_centerCol"] header[class*="_header"]:has(>[class*="_headerLeading"])'
     const i = x.indexOf(top + '{-webkit-app-region:drag;app-region:drag}')
     return i > x.indexOf('app-region:no-drag;-webkit-app-region:no-drag}') && x.lastIndexOf('@media (hover:hover) and (pointer:fine) and (min-width:601px){', i) > 0
       && x.includes(top + ' :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}')
-      && x.includes('html[data-kb-electron="darwin"] [class*="_centerCol"]:has(header[class*="_header"]>[class*="_headerLeading"])::before{-webkit-app-region:no-drag;app-region:no-drag}')
       && !css({ autoHideBars: false }).includes('app-region') && x.split('{').length === x.split('}').length
   })())
   check('bars on hover: the peek state brings the top bar down like a hover, inside the same media query', (() => {
@@ -1152,15 +1151,13 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
     const nested = rules.some((sel) => /:has\([^)]*:has\(/.test(sel))
     return !nested && /\[class\*="_centerCol"\]:has\(header\[class\*="_header"\]>\[class\*="_headerLeading"\]\)\{position:relative\}/.test(x)
   })())
-  check('bars on hover: the tab (two pseudo-elements of the chat column, above the bar) and the pinned state are drawn inside the same media query', (() => {
+  check('bars on hover: no tab on screen (owner, 2026-12-09); the pinned state is drawn inside the same media query', (() => {
     const x = css({ autoHideBars: true })
-    const col = '\\[class\\*="_centerCol"\\]:has\\(header\\[class\\*="_header"\\]>\\[class\\*="_headerLeading"\\]\\)'
-    return new RegExp(col + '::before\\{content:"";position:absolute;z-index:31;top:0;[^}]*width:' + T.TAB_W + 'px;height:' + T.TAB_H + 'px;[^}]*cursor:pointer\\}').test(x)
-      && new RegExp(col + '::after\\{content:"";position:absolute;z-index:32;[^}]*pointer-events:none;[^}]*mask:url\\("data:image/svg\\+xml').test(x)
+    return !x.includes('::before{content:""') && !/z-index:3[12];/.test(x) && T.TAB_W === undefined
       && /html\[data-kbth-pin-top\] \[class\*="_centerCol"\] header\[class\*="_header"\]:has\(>\[class\*="_headerLeading"\]\)\{position:relative;transform:none;box-shadow:none;transition:none\}/.test(x)
-      && /html\[data-kbth-pin-top\] [^{]*::after\{transform:scaleY\(-1\)\}/.test(x) && x.split('{').length === x.split('}').length && x.indexOf('::before') < x.lastIndexOf('}')
+      && x.split('{').length === x.split('}').length
   })())
-  check('bars on hover: the tab and Ctrl/⌘+Shift+H pin and unpin the top bar, the state is kept, a click elsewhere or another key does nothing, and it cleans up', (() => {
+  check('bars on hover: Ctrl/⌘+Shift+H pins and unpins the top bar, the state is kept, a click does nothing, another key does nothing, and it cleans up', (() => {
     const attrs = new Map()
     const store = new Map()
     const handlers = {}
@@ -1168,20 +1165,12 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
     const win = { localStorage: { getItem: (k) => (store.has(k) ? store.get(k) : null), setItem: (k, v) => store.set(k, String(v)), removeItem: (k) => store.delete(k) } }
     let hasBar = true
     const doc = { documentElement: root, defaultView: win, querySelector: () => (hasBar ? {} : null), addEventListener: (t, f) => { handlers[t] = f }, removeEventListener: (t, f) => { if (handlers[t] === f) delete handlers[t] } }
-    const col = { matches: () => true, getBoundingClientRect: () => ({ left: 280, top: 0, width: 1120 }) }
-    const other = { matches: () => false, getBoundingClientRect: () => ({ left: 0, top: 0, width: 10 }) }
-    const click = (target, x, y, button = 0) => { let stopped = false; handlers.click({ target, clientX: x, clientY: y, button, preventDefault () {}, stopPropagation () { stopped = true } }); return stopped }
     const key = (o) => { let stopped = false; handlers.keydown({ shiftKey: true, metaKey: true, ctrlKey: false, altKey: false, code: 'KeyH', key: 'H', preventDefault () {}, stopPropagation () { stopped = true }, ...o }); return stopped }
     const pinned = () => attrs.get(T.PIN_ATTR) === '1'
     const ok = []
     const off = T.pinBind(doc)
     ok.push(!pinned())
-    ok.push(click(col, 840, 9) === true && pinned() && store.get(T.PIN_KEY) === '1')   // the middle of the tab: pinned, and remembered
-    ok.push(click(col, 840, 9) === true && !pinned() && !store.has(T.PIN_KEY))        // again: unpinned
-    ok.push(click(col, 840, 30) === false && !pinned())                                // below the tab
-    ok.push(click(col, 840 + T.TAB_W, 9) === false && !pinned())                       // beside the tab
-    ok.push(click(other, 840, 9) === false && !pinned())                               // not the column
-    ok.push(click(col, 840, 9, 2) === false && !pinned())                              // not the left button
+    ok.push(handlers.click === undefined)                                              // no click handler: there is no tab
     ok.push(key({}) === true && pinned())                                              // ⌘+Shift+H
     ok.push(key({ metaKey: false, ctrlKey: true }) === true && !pinned())              // Ctrl+Shift+H
     ok.push(key({ shiftKey: false }) === false && key({ altKey: true }) === false && key({ metaKey: false }) === false && key({ code: 'KeyB', key: 'b' }) === false && !pinned())
@@ -1196,7 +1185,7 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
     if (!ok.every((v) => v === true)) console.log('    steps:', JSON.stringify(ok))
     return ok.every((v) => v === true)
   })())
-  check('bars on hover: the switch of the look studio tells about the tab and the shortcut', /Ctrl\/⌘\+Maj\+H/.test(SOURCE) && /Ctrl\/⌘\+Shift\+H/.test(SOURCE))
+  check('bars on hover: the switch of the look studio tells about the shortcut, and no longer about a tab', /Ctrl\/⌘\+Maj\+H/.test(SOURCE) && /Ctrl\/⌘\+Shift\+H/.test(SOURCE) && !/languette sous le bord/.test(SOURCE))
   check('bars on hover: it is a toggle of the look studio\'s sidebar panel', /ldToggle\(say\('Barres au survol', 'Bars on hover'\), S\.autoHideBars, \(\) => commit\(\{ autoHideBars: !S\.autoHideBars \}\)/.test(SOURCE))
   check('everything on at once is still well formed', (() => { const x = css({ wp: 'aurore', glassEffect: 'liquid', bubbleUser: '#123456', textUser: '#fff', replyBg: 'card', replyColor: '#aa5500', textReply: '#000', shadow: 'soft', glow: true, wgSessions: false, wgChanges: false, wgUsage: false, sideTone: 'tinted' }); return (x.match(/\{/g) || []).length === (x.match(/\}/g) || []).length && !x.includes('undefined') && !x.includes('null') })())
 }

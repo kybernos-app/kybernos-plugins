@@ -158,7 +158,7 @@ const GATED = {
   const r = await w.tool.execute({ prompt: 'x' }, {})
   ok('with no model asked, the first model whose provider is not waiting is used, not the server\'s first', r.ok === true && w.calls.generate[0].model === 'flux-klein', w.calls.generate)
   const asked = await w.tool.execute({ prompt: 'x', model: 'flux-3.1-image' }, {})
-  ok('a model waiting for an acceptance is refused before any call, saying who accepts it and where, and which models work now', asked.ok === false && w.calls.generate.length === 1 && /not accepted its provider/.test(asked.text) && /workspace console/.test(asked.text) && /Usable now: flux-klein \(Flux Klein\), 0\.0108 USD a picture; seedream-5\.5/.test(asked.text), asked.text)
+  ok('a model waiting for an acceptance is refused before any call, saying who accepts it and where, and which models work now', asked.ok === false && w.calls.generate.length === 1 && /not accepted its provider/.test(asked.text) && /AI Providers and Models/.test(asked.text) && /Usable now: flux-klein \(Flux Klein\), 0\.0108 USD a picture; seedream-5\.5/.test(asked.text), asked.text)
   const accepted = await w.tool.execute({ prompt: 'x', model: 'seedream-5.5' }, {})
   ok('an accepted provider\'s model goes out', accepted.ok === true && w.calls.generate[1].model === 'seedream-5.5')
 }
@@ -166,12 +166,12 @@ const GATED = {
   const all = { status: 200, body: { data: [GATED.body.data[0]] } }
   const w = world({ catalogue: all })
   const r = await w.tool.execute({ prompt: 'x' }, {})
-  ok('when every picture model waits for an acceptance, the answer says so and where to accept, with no call', r.ok === false && /waits for the workspace to accept/.test(r.text) && /workspace console/.test(r.text) && w.calls.generate.length === 0, r.text)
+  ok('when every picture model waits for an acceptance, the answer says so and where to accept, with no call', r.ok === false && /waits for the workspace to accept/.test(r.text) && /AI Providers and Models/.test(r.text) && w.calls.generate.length === 0, r.text)
 }
 {
   const w = world({ catalogue: GATED, answer: { status: 403, body: { error: { type: 'permission_error', code: 'provider_not_accepted', message: 'The provider that serves flux-klein (vercel-gateway-retained) has to be accepted' } } } })
   const r = await w.tool.execute({ prompt: 'x', model: 'flux-klein' }, {})
-  ok('a 403 provider_not_accepted names the provider, says who accepts it and where, and lists the other usable models; never « cannot make pictures from here »', r.ok === false && /vercel-gateway-retained/.test(r.text) && /workspace console/.test(r.text) && /Usable now: seedream-5\.5/.test(r.text) && !/from here/.test(r.text) && w.disk.size === 0, r.text)
+  ok('a 403 provider_not_accepted names the provider, says who accepts it and where, and lists the other usable models; never « cannot make pictures from here »', r.ok === false && /vercel-gateway-retained/.test(r.text) && /AI Providers and Models/.test(r.text) && /Usable now: seedream-5\.5/.test(r.text) && !/from here/.test(r.text) && w.disk.size === 0, r.text)
 }
 {
   const many = { status: 200, body: { data: Array.from({ length: 60 }, (_, i) => ({ id: 'm' + i, kind: 'image', unit_pricing: { unit: 'image', usd: '0.01' } })) } }
