@@ -142,16 +142,24 @@ window.__ModuleLoader__.load({
      * more, and when the 340 px card, 28 px from the column, fits in the visible box with 16 px to spare. Right to left mirrors it.
      */
     const CARTE_AMARREE = { largeur: 340, ecart: 28, fenetre: 1400 }
-    const carteAmarree = (col, box, rtl, fenetre) => col !== null && col !== undefined && fenetre >= CARTE_AMARREE.fenetre &&
+    const carteAmarree = (col, box, rtl, fenetre) => col !== null && col !== undefined && col.right > col.left && fenetre >= CARTE_AMARREE.fenetre &&
       (rtl ? col.left - CARTE_AMARREE.ecart - CARTE_AMARREE.largeur >= box.left + 16 : col.right + CARTE_AMARREE.ecart + CARTE_AMARREE.largeur <= box.right - 16)
-    /** The rectangle of the column of the Settings page a button sits in (the direct child of the section DSH draws the page in), or null. */
+    /**
+     * The rectangle of the column of the Settings page a button sits in, or null: the outermost box drawn under the section DSH draws the page in. Not simply its direct child:
+     * from DSH 0.2.3-alpha.4 each slot entry is wrapped in a `display:contents` anchor that draws no box (a rect of zeros), which docked every card at the window's edge, under
+     * the Settings menu (golden recette M.1, 2026-12-09). A wrapper without a box is skipped; a chain with no box at all gives null (the card then hangs from its button).
+     */
     const colonneDeLaPage = (el) => {
       try {
         const section = el.closest('[data-slot="settings.section"]')
         if (section === null) return null
-        let col = el
-        while (col.parentElement !== null && col.parentElement !== section) col = col.parentElement
-        return col.parentElement === section ? col.getBoundingClientRect() : null
+        let col = null
+        let p = el
+        for (; p !== null && p !== undefined && p !== section; p = p.parentElement) {
+          const b = p.getBoundingClientRect()
+          if (b.right > b.left) col = b
+        }
+        return p === section ? col : null
       } catch (e) { return null }
     }
     /** The part of the window an element can show in: the window, narrowed by each ancestor that clips its overflow. */

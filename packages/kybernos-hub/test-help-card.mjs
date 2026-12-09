@@ -108,6 +108,16 @@ console.log('docked in the margin beside the page (V1-23: carteAmarree)')
   pageRoot.parentElement = sec
   check('the column of a page is the child of the section that holds the button, wherever the button is in it', T.colonneDeLaPage(pill).right === 992 && T.colonneDeLaPage(pill).left === 272)
   check('a button outside any Settings section has no column', T.colonneDeLaPage({ closest: () => null, parentElement: null }) === null)
+  // Golden recette M.1 (2026-12-09): from DSH 0.2.3-alpha.4 every slot entry is wrapped in a `display:contents` anchor (`[data-slot-item]`), so the direct child of the section draws
+  // no box (a rect of zeros). Measured as the column, it docked every card at x = 28, under the Settings menu, on all 27 pages. The column is the outermost box drawn under the section.
+  const sec4 = {}
+  const anchor = el({ left: 0, right: 0, width: 0, top: 0, bottom: 0 }, sec4, sec4)
+  const root4 = el({ left: 272, right: 992, width: 720 }, anchor, sec4)
+  const row4 = el({ left: 272, right: 992, width: 720 }, root4, sec4)
+  const btn4 = el({ left: 431, right: 475, width: 44 }, row4, sec4)
+  const col4 = T.colonneDeLaPage(btn4)
+  check('alpha.4: a display:contents wrapper between the section and the page is skipped, the column is the page’s own box', col4 !== null && col4.left === 272 && col4.right === 992, col4)
+  check('a column that draws no box is never a place to dock (the card would land at the window’s edge, under the menu)', T.carteAmarree({ left: 0, right: 0 }, box, false, 1440) === false)
   const { React } = fakeReact([true, { id: 'kybernos-x', titre: 'Thing', aide: { what: { fr: 'a', en: 'a' }, steps: [{ fr: 'u', en: 'u' }, { fr: 'd', en: 'd' }], where: { fr: 'i', en: 'i', page: true } } }, 'dock'])
   const docked = T.construireAide(React).Help({ id: 'kybernos-x' })
   const panel = find(docked, attr('data-kb', 'help-panel'))
