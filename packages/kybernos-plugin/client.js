@@ -33415,66 +33415,18 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // components are gone: what they showed (executed model, tokens, durations, outcomes, deviations, stopReason) lives in the
     // header, the journal and the inspector of the Journal tab. KB2_CSS keeps the four classes the Agent Team panel still draws.
     ctx.effect(() => styles.insert(KB2_CSS), 'kybers: styles crew v2');
-    // Team Insight (fiche AI Team) : styles propres au préfixe `kbi-`, posés à
-    // part du reste (une révision cassée ici ne peut pas emporter les styles
-    // d'un autre écran). Variables DSH uniquement, aucune couleur en dur — sauf
-    // les deux barres du simulateur, qui doivent rester orange/vert comme la
-    // maquette sous les deux thèmes.
-    const KBI_CSS = `
-.kbi-root{display:flex;flex-direction:column;gap:18px;padding:2px 0 18px}
-.kbi-sub{margin:0;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
-.kbi-actions{display:flex;align-items:center;gap:8px;margin-left:auto}
-.kbi-body{display:flex;flex-direction:column;gap:22px}
-.kbi-sec{display:flex;flex-direction:column;gap:10px}
-.kbi-sec-t{margin:0;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
-.kbi-grid4{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
-.kbi-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-.kbi-card{min-width:0}
-.kbi-lab{font-size:10.5px;color:var(--dsw-alias-label-secondary)}
-.kbi-chart{width:100%;height:56px;display:block}
-.kbi-chart-base{stroke:var(--dsw-alias-border-l1);stroke-width:1;stroke-dasharray:3 3}
-.kbi-empty-in{font-size:12px;color:var(--dsw-alias-label-secondary);padding:10px 0}
-.kbi-empty{display:flex;align-items:center;justify-content:center;padding:60px 20px;color:var(--dsw-alias-label-secondary);border:1px dashed var(--dsw-alias-border-l1);border-radius:16px}
-.kbi-presets-band{display:flex;flex-direction:column;gap:8px}
-.kbi-presets-h{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
-/* Cartes de vues façon Livrables — variante COMPACTE (demande « moins grand ») :
-   grille 224 px / tuile 28 px ; rayons conservés aux valeurs réelles du produit
-   (.kb6-card 16 px, .kb-type-ico 11 px). */
-.kbi-vue-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(224px,1fr));gap:10px;align-items:stretch}
-.kbi-card-vue{--kbi-c:var(--dsw-alias-brand-primary);border:1px solid var(--dsw-alias-border-l1);border-radius:16px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;display:flex;flex-direction:column;gap:4px;padding:8px 10px;min-width:0;transition:border-color .15s,box-shadow .15s}
-.kbi-card-vue:hover{border-color:var(--dsw-alias-border-l2)}
-.kbi-card-vue[data-sel="1"]{border-color:var(--kbi-c);box-shadow:0 0 0 1px var(--kbi-c)}
-.kbi-card-vue-archivee{opacity:.62}
-.kbi-card-hd{display:flex;align-items:center;gap:8px;min-width:0;width:100%;border:none;background:transparent;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
-.kbi-type-ico{width:28px;height:28px;border-radius:11px;display:flex;align-items:center;justify-content:center;flex:none;background:color-mix(in srgb,var(--kbi-c) 15%,transparent);color:var(--kbi-c)}
-.kbi-type-ico svg{width:15px;height:15px}
-.kbi-type-lab{font-size:12.5px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap}
-.kbi-type-cnt{font-size:11px;color:var(--dsw-alias-label-secondary);margin-left:auto;white-space:nowrap}
-.kbi-vue-d{font-size:11px;color:var(--dsw-alias-label-secondary);line-height:1.35}
-.kbi-card-ft{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-height:22px}
-.kbi-vue-etats{display:flex;gap:6px;flex-wrap:wrap;white-space:nowrap}
-.kbi-vue-acts{display:flex;gap:2px;opacity:0;transition:opacity .15s}
-.kbi-card-vue:hover .kbi-vue-acts,.kbi-card-vue:focus-within .kbi-vue-acts,.kbi-card-vue[data-ouvert="1"] .kbi-vue-acts{opacity:1}
-.kbi-vue-act{font:inherit;font-size:11px;padding:2px 6px;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);cursor:pointer;white-space:nowrap}
-.kbi-vue-act:hover{background:var(--dsw-alias-bg-layer-2)}
-.kbi-cachees{display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
-.kbi-lecture{display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-left:3px solid var(--kbi-c,var(--dsw-alias-brand-primary));border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
-/* Filtrage par blocs de la vue : la sélection repeint le dashboard. */
-.kbi-body[data-blocs]:not([data-blocs~="cles"]) [data-kb-bloc="cles"]{display:none}
-.kbi-body[data-blocs]:not([data-blocs~="usage"]) [data-kb-bloc="usage"]{display:none}
-.kbi-body[data-blocs]:not([data-blocs~="engagement"]) [data-kb-bloc="engagement"]{display:none}
-.kbi-body[data-blocs]:not([data-blocs~="llm"]) [data-kb-bloc="llm"]{display:none}
-.kbi-body[data-blocs]:not([data-blocs~="roi"]) [data-kb-bloc="roi"]{display:none}
-.kbi-body[data-blocs]:not([data-blocs~="budget"]) [data-kb-bloc="budget"]{display:none}
-.kbi-body[data-blocs]:not([data-blocs~="top"]) [data-kb-bloc="top"]{display:none}
-.kbi-body[data-blocs]:not([data-blocs~="sources"]) [data-kb-bloc="sources"]{display:none}
-.kbi-ex-note{font-size:11px;color:var(--dsw-alias-label-secondary);margin-top:6px}
-.kbi-ex-row{display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid var(--dsw-alias-border-l1)}
-.kbi-ex-row:last-child{border-bottom:none}
-.kbi-ex-lib{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbi-ex-val{color:var(--dsw-alias-label-secondary);font-size:11px;flex:none}
-`
-    ctx.effect(() => styles.insert(KBI_CSS), 'kybers: styles team insight')
+    // Team Insight (AI Team sheet): the `kbi-` styles live in team-insight.css, served by the host and linked once,
+    // so they do not weigh on client.js and its 4 MB cap (a broken revision there cannot take another screen's styles).
+    ctx.effect(() => {
+      try {
+        if (typeof document === 'undefined' || document.getElementById('kb-team-insight-css')) return
+        const link = document.createElement('link')
+        link.id = 'kb-team-insight-css'
+        link.rel = 'stylesheet'
+        link.href = '/kybernos-technique/team-insight.css'
+        document.head.appendChild(link)
+      } catch (e) { /* headless or no document */ }
+    }, 'kybers: styles team insight')
     // S2 : carte d'appel d'équipe — nœud de conversation (définition + renderer
     // + styles). La définition replie team/task ; le renderer est keyé par le
     // kind du nœud. Le toolview clé (essai, rejeté) est documenté dans le bloc
@@ -36096,17 +36048,14 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => {
       const off = [
         kbChatToolsApi.add({ id: 'share', order: 20, icon: 'link', label: () => kbt('kbct.share'), working: () => kbt('kbct.working'), run: kbShareChatRun }),
-        kbChatToolsApi.add({
-          id: 'chat-id', order: 30, icon: 'idBadge', label: () => kbt('kbct.id'), hint: (o) => String(o.sessionId).replace(/^session-/, '').slice(0, 8),
-          run: (o) => { kbChatCopy(o.sessionId); return { ok: true, note: kbt('kbci.toast') } },
-        }),
+        // No « Copy chat ID » of ours (batch 6, owner 2026-12-09: « éviter les doublons »): the engine's own menu already has « Copy Session ID ».
       ]
       // No Fullscreen API (an embedded webview): no entry, as there was no button.
       if (typeof document !== 'undefined' && document.documentElement !== null && typeof document.documentElement.requestFullscreen === 'function') {
         off.push(kbChatToolsApi.add({ id: 'fullscreen', order: 40, icon: () => (kbFullscreenOn() === true ? 'minimize2' : 'maximize2'), label: () => (kbFullscreenOn() === true ? kbt('kbfs.off') : kbt('kbfs.on')), run: kbFullscreenToggle }))
       }
       return () => { for (const f of off) f() }
-    }, 'kybers: chat tools of the header (public link, chat id, full screen)')
+    }, 'kybers: chat tools of the header (public link, full screen)')
     // ── The same entries in DSH's own « More actions » menu of the conversation (owner, 2026-11-19: « le (+) et more action font doublons ») ──────────────
     // DSH's menu is open to contributions (`ctx.contextMenus.register({ target: 'sessionHeader', … })`, the seam its own export and « Open in » entries use). When the engine
     // has it, the chat tools are rows of that menu and the « + » button is not drawn; an engine without it keeps the « + » as it was.

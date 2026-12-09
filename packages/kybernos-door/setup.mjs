@@ -3,6 +3,7 @@
 //   GET  /kybernos-door/setup?lang=fr|en   the state of the door for the page: the address, where the token file is, when an assistant last called, the message to paste and the manual snippets
 //   POST /kybernos-door/setup/token        the token itself, for the page's « Copy the token » button (the page puts it on the clipboard and never draws it)
 //   POST /kybernos-door/setup/rotate       a new token: the old one stops working at once
+//   GET  /kybernos-door/setup/tasks        the last tasks given through the door: model, why that model, tools called, tokens, how it ended (journal.mjs)
 //
 // These are the page's routes, not the assistants': they are not declared anonymous (engine 0.2.3 asks for a session on them), and older engines serve plugin routes before their sign-in, so each one needs this listener's own loopback Host, the right Origin AND DSH's signed browser session (session-guard.mjs, the same
 // rule as every write in this repository), and a request that came through the phone link is refused. An assistant never reaches them: it has the bearer token for the MCP route, not the cookie.
@@ -12,6 +13,7 @@ import { writeGuard } from './session-guard.mjs'
 export const SETUP_ROUTE = '/kybernos-door/setup'
 export const TOKEN_ROUTE = '/kybernos-door/setup/token'
 export const ROTATE_ROUTE = '/kybernos-door/setup/rotate'
+export const JOURNAL_ROUTE = '/kybernos-door/setup/tasks'
 
 const send = (res, status, body) => {
   try {
@@ -57,9 +59,9 @@ export const snippetsFor = (url, tokenFile) => [
 
 /**
  * @param deps `{ token, activity, tokenFile: () => string, guard? }`; `guard` is `writeGuard` unless a test passes another.
- * @returns `{ state, token, rotate }`: three handlers for DSH's web server.
+ * @returns `{ state, tasks, token, rotate }`: four handlers for DSH's web server.
  */
-export function createSetup ({ token, activity, tokenFile, guard = writeGuard }) {
+export function createSetup ({ token, activity, tokenFile, journal = async () => [], guard = writeGuard }) {
   const refuse = (req, res, method) => {
     // The Host first, like every route served before DSH's own sign-in: a page that rebinds its own name to 127.0.0.1 has the wrong Host, whatever Origin and cookie it carries.
     if (hostOk(req) !== true) { send(res, 403, { ok: false, error: 'host refused' }); return true }
@@ -76,6 +78,12 @@ export function createSetup ({ token, activity, tokenFile, guard = writeGuard })
       const url = addressOf(req)
       const file = tokenFile()
       send(res, 200, { ok: true, url, tokenFile: file, hasToken: token.current() !== '', lastCallAt: activity.lastAt(), message: messageFor(lang, url, file), snippets: snippetsFor(url, file) })
+    },
+    async tasks (req, res) {
+      if (refuse(req, res, 'GET')) return
+      let items = []
+      try { items = await journal() } catch (e) { send(res, 500, { ok: false, error: 'unreadable' }); return }
+      send(res, 200, { ok: true, items })
     },
     async token (req, res) {
       if (refuse(req, res, 'POST')) return

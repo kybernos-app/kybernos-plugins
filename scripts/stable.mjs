@@ -4,6 +4,7 @@
 //   node scripts/stable.mjs status
 //   node scripts/stable.mjs promote [ref]     put a validated version (default: dev) under the app you use
 //   node scripts/stable.mjs rollback          go back to what ran before the last promote
+//   node scripts/stable.mjs pulse             build (if needed) and start the menu-bar widget of the app you use (also done by promote and rollback)
 //
 // `promote` and `rollback` only describe what they would do until `--apply` is added.
 // Options: --apply, --no-gate (skip the tests of the new version), --force (although a chat is running), --port <n> (default 3080).
@@ -155,6 +156,43 @@ const healthy = async ({ offset, before }) => {
   return { ok: false, why: 'the app did not answer on port ' + port }
 }
 
+/**
+ * The menu-bar half of the Widget module (kybernos-pulse/helper, a small Mac app) after a promotion or a rollback (batch 6, owner 2026-12-09: « le widget s'arrête à
+ * chaque promotion et ne redémarre pas »). It used to be built by hand inside a version folder: nothing started it again after a restart, and the folder went away
+ * with the old version. It is built into `<root>/pulse/` (outside the versions), again only when its sources changed, and started when it is not running. Only on a
+ * Mac, only when the profile loads kybernos-pulse, and never a reason to fail: what happened is said in one line.
+ */
+const PULSE_BIN = 'Contents/MacOS/KybernosPulse'
+const pulseHelper = () => {
+  if (process.platform !== 'darwin') return 'skipped (not a Mac)'
+  const bundles = readJson(join(profileDir, 'package.json'), {})?.dsh?.profile?.bundles
+  if (!Array.isArray(bundles) || !bundles.includes('@local/kybernos-pulse')) return 'skipped (the Widget module is off)'
+  const helper = join(current, 'packages', 'kybernos-pulse', 'helper')
+  if (!existsSync(join(helper, 'build.sh'))) return 'skipped (this version has no menu-bar app)'
+  const dir = join(root, 'pulse')
+  const app = join(dir, 'Kybernos Pulse.app')
+  const stamp = join(dir, 'sources.sha')
+  const sum = run('git', ['-C', current, 'rev-parse', 'HEAD:packages/kybernos-pulse/helper'])
+  const want = sum.status === 0 ? sum.stdout.trim() : ''
+  let built = false
+  if (!existsSync(join(app, PULSE_BIN)) || want === '' || readJson(stamp, null) !== want) {
+    const b = run('bash', [join(helper, 'build.sh')], { cwd: helper })
+    const out = String(b.stdout || '').trim().split('\n').pop()
+    if (b.status !== 0 || !existsSync(join(out, PULSE_BIN))) return 'not started: the build failed (' + String(b.stderr || '').trim().split('\n').pop() + ')'
+    mkdirSync(dir, { recursive: true })
+    rmSync(app, { recursive: true, force: true })
+    cpSync(out, app, { recursive: true })
+    writeFileSync(stamp, JSON.stringify(want) + '\n')
+    built = true
+  }
+  const running = run('pgrep', ['-f', PULSE_BIN]).status === 0
+  // A new build replaces a running copy: the old one is asked to quit first (it holds nothing).
+  if (running && !built) return 'running'
+  if (running) { run('pkill', ['-f', PULSE_BIN]); spawnSync('sleep', ['1']) }
+  const o = run('open', ['-g', app, '--args', '--port', String(port)])
+  return o.status === 0 ? (built ? 'rebuilt and started' : 'started') : 'not started: open failed'
+}
+
 const restart = async () => {
   const program = join(root, 'restart')
   if (!isRunnable(program)) return { done: false }
@@ -246,6 +284,7 @@ const promote = async () => {
   for (const old of expired(byAge, 3, [sha, previous])) rmSync(join(versions, old), { recursive: true, force: true })
   for (const old of expired(readdirSync(join(root, 'backups')).sort(), 2, [stamp])) rmSync(join(root, 'backups', old), { recursive: true, force: true })
   say(started.done ? '✓ ' + sha + ' is running and answers.' : '✓ ' + sha + ' is in place. Restart Kybernos to load it.')
+  say('menu-bar widget : ' + pulseHelper())
 }
 
 const rollback = async () => {
@@ -262,9 +301,12 @@ const rollback = async () => {
   writeState({ current: s.previous, previous: null, backup: null, history: [...s.history, { at: new Date().toISOString(), action: 'rollback', from: s.current, to: s.previous }].slice(-30) })
   if (started.done && !started.ok) stop('Went back, but ' + started.why + '.')
   say(started.done ? '✓ went back, and the app answers.' : '✓ went back. Restart Kybernos to load it.')
+  say('menu-bar widget : ' + pulseHelper())
 }
 
-const commands = { status, promote, rollback }
-if (!Object.hasOwn(commands, words[0] ?? '')) stop('Usage: node scripts/stable.mjs status | promote [ref] [--apply] | rollback [--apply]', 64)
+// `pulse`: only the menu-bar widget step, without promoting anything (to bring it back by hand).
+const pulse = () => { say('menu-bar widget : ' + pulseHelper()) }
+const commands = { status, promote, rollback, pulse }
+if (!Object.hasOwn(commands, words[0] ?? '')) stop('Usage: node scripts/stable.mjs status | promote [ref] [--apply] | rollback [--apply] | pulse', 64)
 if (!existsSync(join(profileDir, 'package.json'))) stop('No DSH profile at ' + profileDir)
 await commands[words[0]]()

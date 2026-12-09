@@ -566,7 +566,7 @@ console.log('the Settings page (client source, no browser here)')
   const table = new Set([...client.matchAll(/^\s+'(kdm\.[a-z.]+)': \{ fr: '/gm)].map((x) => x[1]))
   ok('every sentence the page asks for exists in French and English', keys.length > 20 && keys.every((k) => table.has(k)), keys.filter((k) => !table.has(k)).join())
   ok('every entry of the table has both languages', [...client.matchAll(/^\s+'kdm\.[a-z.]+': \{ fr: '[^\n]*', en: '[^\n]*' \},$/gm)].length === table.size)
-  ok('it calls the three routes of the host and no other', [...new Set([...client.matchAll(/'(\/kybernos-door\/[a-z/?=]+)/g)].map((x) => x[1]))].sort().join() === '/kybernos-door/setup/rotate,/kybernos-door/setup/token,/kybernos-door/setup?lang=')
+  ok('it calls the four routes of the host and no other', [...new Set([...client.matchAll(/'(\/kybernos-door\/[a-z/?=]+)/g)].map((x) => x[1]))].sort().join() === '/kybernos-door/setup/rotate,/kybernos-door/setup/tasks,/kybernos-door/setup/token,/kybernos-door/setup?lang=')
   ok('it never draws the token: the token is only put on the clipboard', !/state\.token|\{ token\b|\.token\s*\)/.test(client.replace(/typeof r\.token === 'string'[^\n]*/g, '').replace(/r\.token/g, 'R')) && /copierTexte\('jeton', r\.token/.test(client))
   ok('it declares no class of the shared kbm- family (a prefix only grows by a decision)', !/['"\s.]kbm-[a-z]/.test(client.replace(/\/\*[^*]*\*\//g, '')))
   const words = [client, readFileSync(new URL('./plugin.json', import.meta.url), 'utf8'), readFileSync(new URL('./help.json', import.meta.url), 'utf8')].join('\n')
@@ -593,7 +593,7 @@ console.log('the plugin')
   let threw = false
   try { door.apply(ctx) } catch (e) { threw = true }
   console.log = realLog
-  ok('apply mounts the MCP route and the three routes of the Settings page, all exact, all under the claimed prefix, all through ctx.effect', !threw && registered.length === 4 && registered.every((r) => r.kind === 'exact' && r.path.startsWith('/kybernos-door/')) && registered.map((r) => r.path).join() === '/kybernos-door/mcp,/kybernos-door/setup,/kybernos-door/setup/token,/kybernos-door/setup/rotate' && effects.length === 4)
+  ok('apply mounts the MCP route and the four routes of the Settings page, all exact, all under the claimed prefix, all through ctx.effect', !threw && registered.length === 5 && registered.every((r) => r.kind === 'exact' && r.path.startsWith('/kybernos-door/')) && registered.map((r) => r.path).join() === '/kybernos-door/mcp,/kybernos-door/setup,/kybernos-door/setup/token,/kybernos-door/setup/tasks,/kybernos-door/setup/rotate' && effects.length === 5)
   ok('apply made the token in the (temporary) profile and nowhere else', existsSync(join(process.env.DSH_HOME, 'kybernos', 'door', 'token')))
   // Engine 0.2.3 asks for a browser session on every route that does not say otherwise, and an assistant has none.
   const auth = Object.fromEntries(registered.map((r) => [r.path, r.auth]))
@@ -606,7 +606,7 @@ console.log('the plugin')
   ok('without the web server yet, apply waits for it instead of failing', waiting[0] === 'webServer' && typeof injected === 'function')
   let late = 0
   injected({ webServer: { register: () => { late += 1; return () => {} } } })
-  ok('and mounts the routes when it arrives', late === 4)
+  ok('and mounts the routes when it arrives', late === 5)
 
   console.log = () => {}
   let bad = false
@@ -710,5 +710,26 @@ console.log('the setup script')
 }
 
 rmSync(TMP, { recursive: true, force: true })
+// Batch 6: the journal of the tasks — the model, why, the tools by name, the tokens, how it ended; never the answer's words.
+{
+  const { summaryOf, routeOf } = await import('./journal.mjs')
+  const rec = { id: '11111111-1111-4111-8111-111111111111', session: 'session-a', at: 1000 }
+  const events = [
+    { type: 'user/message', time: 1000, data: { content: [{ type: 'text', text: '<system-reminder>x</system-reminder>\nCount the files here\nmore' }] } },
+    { type: 'turn/start', time: 1001, data: { turn: 1 } },
+    { type: 'assistant/message', time: 2000, data: { message: { content: [{ type: 'tool-call', name: 'bash', arguments: '{"command":"secret"}' }], source: { provider: 'kybernos', model: 'gpt-6.1-terra' } }, usage: { inputTokens: 500, outputTokens: 20 } } },
+    { type: 'assistant/message', time: 3000, data: { message: { content: [{ type: 'text', text: 'There are 4 files.' }], source: { provider: 'kybernos', model: 'gpt-6.1-terra' } }, usage: { inputTokens: 600, outputTokens: 30 } } },
+    { type: 'turn/end', time: 3500, data: { turn: 1, reason: { kind: 'completed' } } },
+  ]
+  const s = summaryOf(rec, events, { routed: true, sig: { field: 'coding', level: 'draft', style: 'agent' }, via: 'decision:kybernos/jev', pick: 'kybernos/gpt-6.1-terra' })
+  ok('a finished task says done, its first line, its model, steps and tokens', s.status === 'done' && s.title === 'Count the files here' && s.steps === 2 && s.toolCount === 1 && s.tools.join() === 'bash' && s.models[0].key === 'kybernos/gpt-6.1-terra' && s.models[0].in === 1100 && s.models[0].out === 50 && s.lastAt === 3500)
+  ok('and why Auto Mode picked the model', s.route.routed === true && s.route.field === 'coding' && s.route.level === 'draft' && s.route.style === 'agent')
+  ok('never the words of the answer nor the arguments of a tool', !JSON.stringify(s).includes('4 files') && !JSON.stringify(s).includes('secret'))
+  ok('a task Auto did not route says why', routeOf({ routed: false, cause: 'delegation' }).cause === 'delegation' && routeOf(undefined) === null)
+  ok('a running task and a stopped one', summaryOf(rec, events.slice(0, 3), undefined).status === 'running' && summaryOf({ ...rec, stopped: true }, events, undefined).status === 'stopped')
+  ok('a session with no event is unknown, never a throw', summaryOf(rec, null, null).status === 'unknown')
+}
+
+
 console.log(failed === 0 ? '\nALL OK' : '\n' + failed + ' FAILED')
 process.exit(failed === 0 ? 0 : 1)

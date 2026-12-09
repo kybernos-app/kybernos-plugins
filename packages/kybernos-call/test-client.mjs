@@ -492,17 +492,20 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
   assert.equal(videoButton.props.disabled, false)
   ok('the chat header carries a voice button and a video button, each with a name for screen readers (the video one is the phone sheet\'s: hidden on a wide screen)')
 
-  // The call is ONE button with an arrow: the arrow opens voice / video / settings; closed, no menu is drawn.
-  const arrow = find(header, 'call-menu')
-  assert.ok(arrow !== null && arrow.props['aria-haspopup'] === 'menu' && arrow.props['aria-expanded'] === false && arrow.props['data-kb-sheet'] === 'skip', 'the arrow announces a menu, closed, and keeps itself out of the phone sheet')
-  assert.equal(find(header, 'call-menu-voice'), null, 'closed: no menu in the tree')
-  assert.ok(JSON.stringify(header).includes('kbcl-split'), 'the phone and the arrow are one split button')
-  e.React.forceState = true
-  const openHeader = t.CallHeader({ sessionId: 'session-aaaaaaaa' })
-  e.React.forceState = undefined
-  assert.deepEqual(['call-menu-voice', 'call-menu-video', 'call-menu-setup'].map((a) => find(openHeader, a) !== null), [true, true, true], 'open: voice, video and call settings')
-  assert.equal(find(openHeader, 'call-menu-video').props.disabled, false, 'video is on while a face exists')
-  ok('the arrow of the call button opens a menu: voice call, video call, call settings')
+  // Batch 6: the call is ONE phone button, no arrow and no menu of its own; video and call settings are rows of the chat menu (the chat tools registry).
+  assert.equal(find(header, 'call-menu'), null, 'no arrow beside the phone')
+  assert.ok(!JSON.stringify(header).includes('kbcl-split'), 'no split button')
+  {
+    const added = []
+    const reg = { add (tool) { added.push(tool); return () => { added.splice(added.indexOf(tool), 1) } } }
+    const off = t.addCallTools(reg)
+    assert.deepEqual(added.map((x) => x.id), ['call-video', 'call-setup'], 'video call and call settings go to the chat menu')
+    assert.equal(added[1].label(), 'Call settings…')
+    off()
+    assert.equal(added.length, 0, 'and leave it with the bundle')
+    assert.doesNotThrow(() => t.addCallTools(null)(), 'no registry: nothing, no throw')
+  }
+  ok('the call is one phone button; video call and call settings are rows of the chat menu')
 
   e.responses.push({ ok: true, secrets: 'posee' }, { ok: true, url: 'wss://x', token: 'T', room: 'r', agent: { dispatched: true }, meta: { mode: 'voice' } })
   await voiceButton.props.onClick()
@@ -610,11 +613,13 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
   await gear.props.onClick()
   assert.deepEqual(plain(t.getGoto()), { tab: 'setups' })
   ok('the call settings (phone sheet button) go to the same page')
-  e.React.forceState = true
-  await find(t.CallHeader({}), 'call-menu-setup').props.onClick()
-  e.React.forceState = undefined
-  assert.deepEqual(plain(t.getGoto()), { tab: 'setups' })
-  ok('and so does the menu entry « Call settings… »')
+  {
+    const added = []
+    t.addCallTools({ add (tool) { added.push(tool); return () => {} } })
+    added.find((x) => x.id === 'call-setup').run({ sessionId: 'session-aaaaaaaa' })
+    assert.deepEqual(plain(t.getGoto()), { tab: 'setups' })
+  }
+  ok('and so does the chat menu row Call settings')
 
   // A face needs a provider: without one the video button is off and says why.
   const f = makeEnv()
@@ -631,12 +636,6 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
   assert.equal(find(noFaceHeader, 'call-video').props.disabled, true)
   assert.match(find(noFaceHeader, 'call-video').props.title, /LiveAvatar/)
   assert.equal(find(noFaceHeader, 'call-voice').props.disabled === true, false)
-  f.React.forceState = true
-  const noFaceOpen = ft2.CallHeader({ sessionId: 'session-aaaaaaaa' })
-  assert.equal(find(noFaceOpen, 'call-menu-video').props.disabled, true)
-  assert.match(find(noFaceOpen, 'call-menu-video').props.title, /LiveAvatar/)
-  assert.ok(JSON.stringify(find(noFaceOpen, 'call-menu-video')).includes('key missing'), 'the menu entry says why, in words')
-  assert.equal(find(noFaceOpen, 'call-menu-voice').props.disabled === true, false)
   ok('with no face provider the video entries are disabled and say to add a LiveAvatar key; the voice call stays')
 }
 

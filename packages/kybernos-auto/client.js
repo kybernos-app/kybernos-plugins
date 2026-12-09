@@ -970,6 +970,10 @@ window.__ModuleLoader__.load({
             : h('div', { className: 'kar-pick no' }, '—'),
           h('p', { className: 'kar-note' }, raisonTxt(d), (d.field === 'image' || d.field === 'video') ? kt(' Le chat garde son modèle : l’image ou la vidéo est faite par les outils de création de Kaby.', ' The chat keeps its model: the picture or video is made by Kaby’s creation tools.') : ''),
           d.raison === 'local-aucun' ? h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-mode-best', onClick: () => ecrire({ routingMode: 'best' }) }, kt('Revenir à « Meilleure réponse »', 'Back to “Best answer”')) : null,
+          // A better model the « ZDR only » or « Europe only » option left out: named, with the way to let it back in (Miled, 2026-12-09).
+          d.ecarte ? h('p', { className: 'kar-note', 'data-kb': 'routing-left-out' },
+            (d.ecarte.cause === 'zdr' ? kt('« ZDR only » : ', '“ZDR only”: ') : kt('« Europe only » : ', '“Europe only”: ')) + nomCourt(d.ecarte.cle) + kt(' (' + Math.round(d.ecarte.score) + ') ferait mieux, mais il est écarté', ' (' + Math.round(d.ecarte.score) + ') would do better, but it is left out') + (d.ecarte.cause === 'zdr' ? kt(' : son fournisseur garde les données. ', ': its provider keeps the data. ') : kt(' : il n’est pas hébergé en Europe. ', ': it is not hosted in Europe. ')),
+            h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-left-out-off', onClick: () => ecrire(d.ecarte.cause === 'zdr' ? { routingZdrAll: false } : { routingEuOnly: false }) }, d.ecarte.cause === 'zdr' ? kt('Désactiver « ZDR only »', 'Turn off “ZDR only”') : kt('Désactiver « Europe only »', 'Turn off “Europe only”'))) : null,
           w !== null && !w.ready ? h('p', { className: 'kar-note' }, w.label + kt(' est près de sa limite : une longue tâche de code ira au modèle ci-dessus.', ' is near its limit: a long coding task goes to the model above.')) : null,
           d.chain.length > 1 ? h('div', { className: 'kar-fb', 'data-kb': 'routing-fallbacks' },
             h('div', { className: 'kar-fb-h' }, kt('S’il ne répond pas', 'If it does not answer')),

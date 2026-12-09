@@ -160,7 +160,7 @@ window.__ModuleLoader__.load({
         lcBrowsersTip: ['Un ordinateur ou une tablette sur le même réseau, sans compte.', 'A computer or a tablet on the same network, with no account.'],
         lcMcp: ['{NAME} MCP', '{NAME} MCP'],
         lcMcpTip: ['Relie un assistant de cet ordinateur (Claude Code, Cursor…) à {NAME}.', 'Connects an assistant on this computer (Claude Code, Cursor…) to {NAME}.'],
-        lcDevicesTag: ['Ouvre cet ordinateur', 'Opens this computer'],
+        lcDevicesTag: ['Contrôle à distance', 'Remote control'],
         lcPanelClose: ['Fermer', 'Close'],
         lcPanelGone: ['Ce module n’est pas chargé ici.', 'This module is not loaded here.'],
         lcPhone: ['Téléphone', 'Phone'],
@@ -600,7 +600,8 @@ window.__ModuleLoader__.load({
           h('path', { d: 'M9.2 6.5 10.6 9c.2.4.1.8-.2 1.1l-.9.8c.6 1.3 1.6 2.4 3 3l.8-.9c.3-.3.7-.4 1.1-.2l2.5 1.4c.4.2.5.6.4 1l-.5 1.4c-.2.5-.7.8-1.2.7-4.2-.6-7.5-3.9-8.1-8.1-.1-.5.2-1 .7-1.2l1.4-.5c.4-.1.8 0 1 .4z', fill: '#FFFFFF' })),
         // Batch 5 item 4: the devices that open this computer, and Kaby MCP, as tiles of the same grid.
         kabyapp: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
-          h('circle', { cx: 12, cy: 12, r: 12, style: { fill: 'var(--dsw-alias-brand-primary,#f07a2a)' } }),
+          // The Kybernos mark colour, not the theme's accent: a theme with a near-white accent drew a white phone on a white disc (batch 6).
+          h('circle', { cx: 12, cy: 12, r: 12, style: { fill: 'var(--dsw-alias-brand-kybernos,#f07a2a)' } }),
           h('rect', { x: 8.2, y: 5.2, width: 7.6, height: 13.6, rx: 1.6, fill: 'none', stroke: '#FFFFFF', strokeWidth: 1.6 }),
           h('path', { d: 'M11 16.3h2', stroke: '#FFFFFF', strokeWidth: 1.6, strokeLinecap: 'round' })),
         browser: (n) => h('svg', { width: n, height: n, viewBox: '0 0 24 24', 'aria-hidden': 'true', style: { flex: 'none' } },
@@ -1007,7 +1008,8 @@ window.__ModuleLoader__.load({
           h('span', { className: 'kbky-lcaddt' }, h('span', { className: 'kbky-lcplus', 'aria-hidden': 'true' }, '+'), L('lcWhich'), h('span', { className: 'kbky-lcaddsub' }, L('lcWhichSub'))),
           h('div', { className: 'kbky-lckinds' },
             kinds.map(([k, label, how]) => h('button', { key: k, type: 'button', title: tips[k], className: 'kbky-lckind' + (ordering === k || panel === k ? ' on' : '') + (how === 'panel' ? ' dev' : ''), 'aria-expanded': how === 'panel' ? (panel === k ? 'true' : 'false') : undefined, disabled: how === 'soon' || (how === '' && busy), 'aria-pressed': how === 'order' ? (ordering === k ? 'true' : 'false') : undefined, 'data-kb': 'kybernos-kyber-lc-add-' + k, onClick: () => pickKind(k, how) },
-              BRAND[k](22), h('span', null, label), how === 'panel' ? (k === 'kabyapp' && remote !== null && typeof remote.PhoneState === 'function' ? h('span', { className: 'kbky-lcstate' }, h(remote.PhoneState)) : h('span', { className: 'kbky-note' }, k === 'mcp' ? '' : L('lcDevicesTag'))) : how === 'order' ? h('span', { className: 'kbky-note', title: L('lcOrderTag') }, L('lcOrderShort')) : (how === 'soon' ? h('span', { className: 'kbky-note' }, L('soon')) : null)))),
+              BRAND[k](22), h('span', null, label), how === 'panel' ? (k === 'mcp' ? h('span', { className: 'kbky-note' }, '') : [h('span', { key: 'tag', className: 'kbky-note', 'data-kb': 'kybernos-kyber-lc-remote-tag' }, L('lcDevicesTag')),
+                k === 'kabyapp' && remote !== null && typeof remote.PhoneState === 'function' ? h('span', { key: 'st', className: 'kbky-lcstate' }, h(remote.PhoneState)) : null]) : how === 'order' ? h('span', { className: 'kbky-note', title: L('lcOrderTag') }, L('lcOrderShort')) : (how === 'soon' ? h('span', { className: 'kbky-note' }, L('soon')) : null)))),
           ordering !== '' ? h('div', { className: 'kbky-lcorder', role: 'status', 'data-kb': 'kybernos-kyber-lc-order' },
             h('span', null, L(ordering === 'mail' ? 'lcOrderMail' : 'lcOrderTel')),
             h(Btn, { kb: 'kybernos-kyber-lc-order-go', primary: true, onClick: () => { void openAccount(ordering === 'mail' ? 'email' : 'phone') } }, L('lcOrderGo'))) : null)
@@ -1648,7 +1650,9 @@ window.__ModuleLoader__.load({
         '.kbky-lckinds{display:grid;grid-template-columns:repeat(auto-fit,minmax(84px,1fr));gap:8px}',
         '.kbky-lckind{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:3px;min-height:0;padding:8px 6px;border-radius:10px;font-size:12.5px;line-height:1.25;text-align:center;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer}',
         '.kbky-lckind.on{border-color:var(--dsw-alias-brand-primary,#f07a2a)}',
-        '.kbky-lckind .kbky-lcstate>*{font-size:11px;padding:1px 6px}',
+        // The phone's state word stays inside its tile: it wraps on a narrow tile instead of running over the next one (batch 6, seen at 1400 px).
+        '.kbky-lckind .kbky-lcstate{display:flex;justify-content:center;max-width:100%;min-width:0}',
+        '.kbky-lckind .kbky-lcstate>*{font-size:11px;padding:1px 6px;max-width:100%;min-width:0;white-space:normal;line-height:1.25;text-align:center;box-sizing:border-box}',
         '.kbky-lcpanel{display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:12px;border:.5px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));background:var(--dsw-alias-bg-layer-1,transparent)}',
         '.kbky-lcpanel>.kbky-lctop{display:flex;align-items:center;gap:12px}.kbky-lcpanel>.kbky-lctop>.kbky-link{margin-inline-start:auto}',
         '.kbky-lckind .kbky-note{font-size:11px;font-weight:500;line-height:1.2}',

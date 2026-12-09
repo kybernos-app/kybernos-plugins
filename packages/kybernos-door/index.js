@@ -4,7 +4,7 @@
 //
 // No engine patch: the route is a plugin route, the sessions are the engine's `sessionController` and `sessionPersistence` services, read when a request comes in. The plugin is off until the person
 // switches it on; once on it makes a token in the profile (token.mjs) and nothing is reachable without it (door-http.mjs). Nothing here can stop DSH from starting: every step is behind a try/catch.
-import { mkdirSync, realpathSync } from 'node:fs'
+import { mkdirSync, readFileSync, realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createMcp } from './mcp.mjs'
@@ -14,7 +14,8 @@ import { createTasks } from './tasks.mjs'
 import { createTools } from './tools.mjs'
 import { createActivity } from './activity.mjs'
 import { descendantsOf, stopTurn } from './stop.mjs'
-import { createSetup, SETUP_ROUTE, TOKEN_ROUTE, ROTATE_ROUTE } from './setup.mjs'
+import { createSetup, SETUP_ROUTE, TOKEN_ROUTE, ROTATE_ROUTE, JOURNAL_ROUTE } from './setup.mjs'
+import { JOURNAL_MAX, summaryOf } from './journal.mjs'
 
 export const name = 'kybernos-door'
 export const ROUTE = '/kybernos-door/mcp'
@@ -191,8 +192,21 @@ export function buildDoor (get, { home = dshHome } = {}) {
   const token = createToken({ file: () => join(doorDir(home()), 'token') })
   const tasks = createTasks({ file: () => join(doorDir(home()), 'tasks.json') })
   const activity = createActivity({ file: () => join(doorDir(home()), 'activity.json') })
-  const setup = createSetup({ token, activity, tokenFile: () => join(doorDir(home()), 'token') })
-  const tools = createTools({ facade: sessionsFacade(get, { folder: () => taskDir(home()) }), events: eventsReader(get), tasks })
+  const events = eventsReader(get)
+  // The page's journal: the last tasks, each read from its session and from Auto Mode's record of why it picked that model (kybernos-auto, routing-decisions.json).
+  const journal = async () => {
+    let decisions = {}
+    try { decisions = JSON.parse(readFileSync(join(home(), 'kybernos', 'routing-decisions.json'), 'utf8')) } catch (e) { decisions = {} }
+    const out = []
+    for (const rec of tasks.recent(JOURNAL_MAX)) {
+      let list = []
+      try { list = await events(rec.session) } catch (e) { list = [] }
+      out.push(summaryOf(rec, list, decisions !== null && typeof decisions === 'object' ? decisions[rec.session] : undefined))
+    }
+    return out
+  }
+  const setup = createSetup({ token, activity, journal, tokenFile: () => join(doorDir(home()), 'token') })
+  const tools = createTools({ facade: sessionsFacade(get, { folder: () => taskDir(home()) }), events, tasks })
   const mcp = createMcp({ info: { name: 'kaby-mcp', version: '0.1.0' }, instructions: INSTRUCTIONS, tools })
   return { token, tasks, activity, setup, mcp, handler: createHandler({ mcp, token: () => token.current(), onCall: () => activity.touch() }) }
 }
@@ -209,6 +223,7 @@ export function apply (ctx) {
         // The Settings page's own routes (signed browser session needed, session-guard.mjs): the state, the token for the copy button, a new token.
         ctx.effect(() => webServer.register({ kind: 'exact', path: SETUP_ROUTE, handler: door.setup.state }), 'kybernos-door: setup state')
         ctx.effect(() => webServer.register({ kind: 'exact', path: TOKEN_ROUTE, handler: door.setup.token }), 'kybernos-door: setup token')
+        ctx.effect(() => webServer.register({ kind: 'exact', path: JOURNAL_ROUTE, handler: door.setup.tasks }), 'kybernos-door: task journal')
         ctx.effect(() => webServer.register({ kind: 'exact', path: ROTATE_ROUTE, handler: door.setup.rotate }), 'kybernos-door: setup rotate')
         log('route mounted')
       } catch (e) { log('route not mounted: ' + String(e?.message ?? e)) }

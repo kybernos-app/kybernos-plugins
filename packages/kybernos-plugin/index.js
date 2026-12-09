@@ -7155,8 +7155,13 @@ function boot(ctx) {
     }
     // Un fichier de CONFIG PROJET n'est jamais un livrable, même en .json/.yml.
     const SOURCE_NAMES = /^(package|package-lock|pnpm-workspace|tsconfig|jsconfig|vite\.config|vitest\.config|next\.config|webpack\.config|babel\.config|jest\.config|\.?eslintrc|\.?prettierrc|cordis|manifest)\./i
+    // The bookkeeping of a database migration tool (drizzle's meta/_journal.json and NNNN_snapshot.json) is not a deliverable either: Creations showed it as « Data » cards
+    // of raw id/prevId (recette 2026-12-09).
+    const MIGRATION_META = /(^|[/\\])(drizzle|migrations?)[/\\]meta([/\\]|$)/i
+    const MIGRATION_NAMES = /^(_journal|\d{4}_snapshot)\.json$/i
     const isLivrableName = (name, path) => {
       if (SOURCE_NAMES.test(String(name || ''))) return false
+      if (MIGRATION_NAMES.test(String(name || '')) || (path !== undefined && path !== null && MIGRATION_META.test(String(path)))) return false
       if (kbIsOfficeLock(name)) return false
       const ext = kbArtifactExtOf(name)
       if (ext === '' || !ARTIFACT_EXTS.has(ext)) return false
@@ -12105,6 +12110,8 @@ function boot(ctx) {
         '/kybernos-technique/model-seat.css': ['model-seat.css', 'text/css; charset=utf-8'],
         // The automations page's styles (kbta-, kbwr-, the run sheets), out of client.js for the same 4 MB cap.
         '/kybernos-technique/team-automations.css': ['team-automations.css', 'text/css; charset=utf-8'],
+        // The Team Insight styles (AI Team sheet), out of client.js for the same 4 MB cap.
+        '/kybernos-technique/team-insight.css': ['team-insight.css', 'text/css; charset=utf-8'],
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {

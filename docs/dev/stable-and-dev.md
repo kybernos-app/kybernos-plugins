@@ -40,6 +40,12 @@ Without `--apply` nothing is written. With it, the command:
 7. restarts DSH, then checks that it answers a signed-in request, that its plugins answer, and that no more entries
    fail to start than before. Any of these failing puts the previous version back.
 
+## The menu-bar widget
+
+On a Mac whose profile loads `kybernos-pulse`, `promote --apply` and `rollback --apply` end by building the menu-bar app (`packages/kybernos-pulse/helper`)
+into `~/.kybernos-stable/pulse/` (again only when its sources changed) and starting it when it is not running. `node scripts/stable.mjs pulse` does only
+that step. Before, the app was built by hand inside a version folder and nothing started it again after a promotion.
+
 ## Going back
 
 ```bash

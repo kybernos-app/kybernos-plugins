@@ -96,9 +96,9 @@ render(big)
 assert.ok(Date.now() - t0 < 1500, 'a 40 KB file renders in well under two seconds (' + (Date.now() - t0) + ' ms)')
 ok('a cut-off start, unclosed fences, and 40 KB of marks render without throwing and quickly')
 
-// Where it is used: the three places that showed the file as a monospace block, each with the switch back to the raw file
+// Where it is used: the three places that showed the file as a monospace block, and the open learned skill, each with the switch back to the raw file
 const uses = [...src.matchAll(/h\(SkillText, \{ text: ([^,]+), truncated: ([^,]+), kb: '([a-z-]+)' \}\)/g)].map((m) => m[3]).sort()
-assert.deepEqual(uses, ['preview-text', 'preview-text', 'skill-text'])
+assert.deepEqual(uses, ['learned-item-text', 'preview-text', 'preview-text', 'skill-text'])
 const comp = src.slice(src.indexOf('const SkillText = '), src.indexOf('const STR = {'))
 assert.ok(comp.includes("'data-kb': 'md-switch'") && comp.includes("t('md.raw')") && comp.includes("t('md.rendered')") && comp.includes("h('pre', { className: 'kb-local-body', 'data-kb': props.kb }, text)"))
 assert.ok(/catch \(e\) \{ body = h\('pre'/.test(comp), 'a renderer that fails falls back to the raw text')

@@ -35,3 +35,6 @@ verifications/*.png
 
 # Kybernos vault: the macOS Keychain helper is built on the Mac, never committed
 packages/kybernos-vault/keychain-macos/build/
+
+# Recette runs (acceptance passes): reports, captures, and the dev passwords and cookies of their test accounts. Never committed.
+recette-*/

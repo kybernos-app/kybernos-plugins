@@ -501,6 +501,12 @@ window.__ModuleLoader__.load({
         'ls.learned.empty': { fr: 'Aucune compétence apprise pour l’instant. Quand tu acceptes une suggestion de Kaby (ou qu’il en applique une selon tes réglages), elle apparaît ici.', en: 'No learned skills yet. When you accept a suggestion from Kaby (or it applies one under your settings), it appears here.' },
         'ls.learned.uses': { fr: '{n}× utilisée', en: 'used {n}×' },
         'ls.learned.open': { fr: 'Voir dans Skills', en: 'Open in Skills' },
+        'ls.learned.more': { fr: 'Voir le détail', en: 'Show details' },
+        'ls.learned.less': { fr: 'Masquer le détail', en: 'Hide details' },
+        'ls.learned.loading': { fr: 'Lecture du skill…', en: 'Reading the skill…' },
+        'ls.learned.gone': { fr: 'Ce skill n’est plus dans ton dossier de skills : il a peut-être été supprimé ou renommé.', en: 'This skill is no longer in your skills folder: it may have been deleted or renamed.' },
+        'ls.learned.desc': { fr: 'Ce qu’il fait', en: 'What it does' },
+        'ls.learned.body': { fr: 'Son contenu (SKILL.md)', en: 'Its content (SKILL.md)' },
         'ln.c.name': { fr: 'Nom valide', en: 'Valid name' },
         'ln.c.use_when': { fr: 'Une description « À utiliser quand… »', en: 'A “Use when…” description' },
         'ln.c.rules': { fr: 'Brouillons seulement, rien d’inventé, la vérification est à toi', en: 'Drafts only, nothing invented, verification is yours' },
@@ -1877,6 +1883,14 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-pill.ok{color:var(--kybernos-ok-i
 .kbss-page .kbl-tcnt.hot{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
 .kbss-page .kbl-lrow{display:flex;flex-direction:column;gap:6px;padding:11px 12px;border-top:1px solid var(--dsw-alias-border-l1)}
 .kbss-page .kbl-lrow:first-child{border-top:0}
+.kbss-page .kbl-lname{all:unset;display:inline-flex;align-items:center;gap:6px;cursor:pointer;min-width:0;max-width:100%;border-radius:6px}
+.kbss-page .kbl-lname:hover .kbl-mono{text-decoration:underline}
+.kbss-page .kbl-lname:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
+.kbss-page .kbl-lchev{flex:none;opacity:.7;transition:transform .15s ease}
+.kbss-page .kbl-lchev.open{transform:rotate(90deg)}
+.kbss-page .kbl-ldetail{display:flex;flex-direction:column;gap:10px;margin-top:4px;padding:10px 12px;border-radius:10px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.08))}
+.kbss-page .kbl-ldesc,.kbss-page .kbl-lbody{display:flex;flex-direction:column;gap:4px;min-width:0}
+.kbss-page .kbl-ldetail .kb-local-body{max-height:420px;overflow:auto}
 .kbss-page .kbl-ltop{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .kbss-page .kbl-ltop b{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
 .kbss-page .kbl-jwrap .kbs-panel{position:static;max-height:none;overflow:visible;border:0;border-radius:0;background:transparent;padding:0;display:flex;flex-direction:column;gap:12px}
@@ -4217,9 +4231,26 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         const [saved, setSaved] = React.useState(false)
         const [sure, setSure] = React.useState(false)
         const [stopped, setStopped] = React.useState(null)
+        // Batch 6 item 6 (owner, 2026-12-09): a learned skill opens on a click, with what it does and its SKILL.md, read from the catalogue like the Skills page does.
+        const [openSkill, setOpenSkill] = React.useState({ name: '', state: 'idle', data: null })
         const alive = React.useRef(true)
         const timer = React.useRef(null)
         React.useEffect(() => () => { alive.current = false; if (timer.current !== null) clearTimeout(timer.current) }, [])
+        const toggleSkill = (name) => {
+          if (openSkill.name === name) { setOpenSkill({ name: '', state: 'idle', data: null }); return }
+          setOpenSkill({ name, state: 'loading', data: null })
+          const gone = () => { if (alive.current === true) setOpenSkill((o) => (o.name === name ? { name, state: 'gone', data: null } : o)) }
+          getJson('/kybernos-skills/skills').then((cat) => {
+            const list = cat !== null && typeof cat === 'object' && Array.isArray(cat.skills) ? cat.skills.filter((x) => x.name === name) : []
+            const entry = list.find((x) => x.active === true) || list[0]
+            if (entry === undefined) { gone(); return null }
+            return postJson('/kybernos-skills/skill/read', { root: entry.root, name }).then((j) => {
+              if (alive.current !== true) return
+              if (j !== null && typeof j === 'object' && j.ok === true && typeof j.text === 'string') setOpenSkill((o) => (o.name === name ? { name, state: 'ready', data: { text: j.text, truncated: j.truncated === true, description: typeof entry.description === 'string' ? entry.description : '' } } : o))
+              else gone()
+            })
+          }).catch(gone)
+        }
         const load = React.useCallback(() => getJson('/kybernos-skills/learned').then((j) => {
           if (alive.current !== true) return
           if (j !== null && typeof j === 'object' && j.ok === true && j.settings !== undefined && j.settings !== null) { setData({ phase: 'ready', ...j }); setTh(j.settings.threshold); kbLearnedSet(kbLearnedKeys(j)) }
@@ -4290,14 +4321,23 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
               if (typeof l.acceptedAt === 'string' && l.acceptedAt !== '') meta.push(today(l.acceptedAt))
               if (typeof l.uses === 'number' && l.uses > 0) meta.push(t('ls.learned.uses', { n: l.uses }))
               if (typeof l.unusedDays === 'number' && l.unusedDays > 0) meta.push(t('ln.stale', { d: l.unusedDays }))
-              return h('div', { key: l.name, className: 'kbl-lrow', 'data-kb': 'learned-item' },
+              const isOpen = openSkill.name === l.name
+              const o = isOpen ? openSkill : null
+              return h('div', { key: l.name, className: 'kbl-lrow' + (isOpen ? ' open' : ''), 'data-kb': 'learned-item', 'data-name': l.name },
                 h('div', { className: 'kbl-ltop' },
-                  h('b', { className: 'kbl-mono' }, l.name),
+                  h('button', { type: 'button', className: 'kbl-lname', 'aria-expanded': isOpen ? 'true' : 'false', title: t(isOpen ? 'ls.learned.less' : 'ls.learned.more'), 'data-kb': 'learned-item-open', onClick: () => toggleSkill(l.name) },
+                    h('svg', { className: 'kbl-lchev' + (isOpen ? ' open' : ''), width: 12, height: 12, viewBox: '0 0 12 12', 'aria-hidden': 'true' }, h('path', { d: 'M4.5 2.5 8 6l-3.5 3.5', fill: 'none', stroke: 'currentColor', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' })), h('b', { className: 'kbl-mono' }, l.name)),
                   l.ver > 1 ? h('span', { className: 'kbl-pill' }, t('ln.chip.ver', { v: l.ver })) : null,
                   l.auto === true ? h('span', { className: 'kbl-pill sug' }, t(l.reviewed === false ? 'ln.chip.auto.new' : 'ln.chip.auto')) : null,
                   l.shared === true ? h('span', { className: 'kbl-pill ok' }, t('ln2.chip.shared')) : null,
                   l.shareReady === true ? h('span', { className: 'kbl-pill sug' }, t('ln2.chip.ready')) : null),
-                meta.length > 0 ? h('span', { className: 'kbss-sub' }, meta.join(' · ')) : null)
+                meta.length > 0 ? h('span', { className: 'kbss-sub' }, meta.join(' · ')) : null,
+                o === null ? null : h('div', { className: 'kbl-ldetail', 'data-kb': 'learned-item-detail' },
+                  o.state === 'loading' ? h('p', { className: 'kbss-sub' }, t('ls.learned.loading'))
+                    : o.state === 'gone' ? h('p', { className: 'kbss-sub', role: 'status' }, t('ls.learned.gone'))
+                      : o.data === null ? null : [
+                        o.data.description !== '' ? h('div', { key: 'd', className: 'kbl-ldesc' }, h('b', null, t('ls.learned.desc')), h('span', null, o.data.description)) : null,
+                        h('div', { key: 'b', className: 'kbl-lbody' }, h('b', null, t('ls.learned.body')), h(SkillText, { text: o.data.text, truncated: o.data.truncated, kb: 'learned-item-text' }))]))
             })),
           h('div', { className: 'kbl-fr' },
             h('button', { type: 'button', className: 'kbl-btn', 'data-kb': 'learned-open-skills', onClick: () => kbOpenSkills('kybernos.skills.learned', '1') }, t('ls.learned.open'))))
