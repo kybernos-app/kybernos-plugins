@@ -1466,6 +1466,10 @@ const isServerCatalog = (entries) => entries.length > 0 && entries.every((e) => 
 const CREATION_KINDS = ['image', 'video', 'speech', 'decision']
 const CREATION_UNITS = ['image', 'second', 'thousand_characters', 'million_input_tokens']
 const MAX_CREATION = 200
+/** Whether the server says a provider this model's calls can reach still needs this workspace's acceptance (`provider.acceptance: required`, server ADR 0048):
+ *  the model is listed, but every call is refused `403 provider_not_accepted` until an owner or admin accepts it. Auto must not pick it (golden recette H.2, 2026-12-09). */
+const waitsForAcceptance = (e) => e !== null && typeof e === 'object' && e.provider !== null && typeof e.provider === 'object' && e.provider.acceptance === 'required'
+
 const creationEntry = (e) => {
   if (CREATION_KINDS.indexOf(e.kind) < 0) return null
   const id = typeof e.id === 'string' ? e.id.trim() : ''
@@ -1477,10 +1481,10 @@ const creationEntry = (e) => {
     : (e.unit_pricing !== null && typeof e.unit_pricing === 'object' && Array.isArray(e.unit_pricing) === false ? e.unit_pricing : null)
   const priced = up !== null && CREATION_UNITS.indexOf(up.unit) >= 0 && typeof up.usd === 'string' && /^\d{1,6}(?:\.\d{1,9})?$/.test(up.usd)
   const shown = typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim().slice(0, 80) : id
-  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null }
+  return { id, name: shown, kind: e.kind, unit: priced ? up.unit : null, usd: priced ? up.usd : null, ...(waitsForAcceptance(e) ? { blocked: true } : {}) }
 }
 /** Sorted `id|kind|unit|usd` lines: what the comparison of two catalogues looks at. */
-const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd].join('|')).sort()
+const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id, c.kind, c.unit, c.usd, c.blocked === true].join('|')).sort()
 
 /** The cheapest general chat model of the server's catalogue, by its prices (input plus output, per million tokens), or null when no price reads.
  *  The first run starts a new person on it. A model of the workspace's own keys (`source: 'workspace'`) shows no price of the platform and is left
@@ -1488,7 +1492,7 @@ const creationKey = (list) => (Array.isArray(list) ? list : []).map((c) => [c.id
 export const cheapestChat = (chat) => {
   let best = null
   for (const e of chat) {
-    if (e.source === 'workspace' || (Array.isArray(e.capabilities) && e.capabilities.length > 0 && !e.capabilities.includes('tools'))) continue
+    if (e.source === 'workspace' || waitsForAcceptance(e) || (Array.isArray(e.capabilities) && e.capabilities.length > 0 && !e.capabilities.includes('tools'))) continue
     const p = e.pricing !== null && typeof e.pricing === 'object' ? e.pricing : null
     const cost = p === null ? NaN : Number.parseFloat(p.input_usd_per_million) + Number.parseFloat(p.output_usd_per_million)
     if (!Number.isFinite(cost) || cost <= 0) continue
@@ -1515,7 +1519,7 @@ export const chatPrices = (chat) => {
   return out
 }
 /** What the server says of each chat model's provider (2026-12-08): `zero_retention` (keeps nothing) and `region` (eu, us, cn, other), each left
- *  out when unknown. AI Routing's « ZDR only » and « Hosted in Europe only » count a Kybernos Cloud model by them. */
+ *  out when unknown, and `blocked` while a provider waits for this workspace's acceptance. AI Routing's « ZDR only » and « Hosted in Europe only » count a Kybernos Cloud model by them. */
 const REGIONS = ['eu', 'us', 'cn', 'other']
 export const chatFacts = (chat) => {
   const out = {}
@@ -1524,11 +1528,13 @@ export const chatFacts = (chat) => {
     const f = {}
     if (typeof e.zero_retention === 'boolean') f.zdr = e.zero_retention
     if (REGIONS.indexOf(e.region) >= 0) f.region = e.region
+    // A provider still to be accepted: Auto leaves the model out until the acceptance (the catalogue is read again right after it, see `acceptRoute`).
+    if (waitsForAcceptance(e)) f.blocked = true
     if (Object.keys(f).length > 0) out[e.id] = f
   }
   return out
 }
-const factsKey = (facts) => (facts !== null && typeof facts === 'object' ? Object.keys(facts).sort().map((id) => id + '|' + String(facts[id].zdr) + '|' + String(facts[id].region)) : [])
+const factsKey = (facts) => (facts !== null && typeof facts === 'object' ? Object.keys(facts).sort().map((id) => id + '|' + String(facts[id].zdr) + '|' + String(facts[id].region) + '|' + String(facts[id].blocked === true)) : [])
 /** Sorted `id|read|written` lines: what the comparison of two catalogues looks at. */
 const priceKey = (prices) => (prices !== null && typeof prices === 'object' ? Object.keys(prices).sort().map((id) => [id].concat(prices[id]).join('|')) : [])
 
@@ -1928,7 +1934,11 @@ const acceptRoute = async (req, body) => {
   const digest = body !== null && typeof body === 'object' && typeof body.digest === 'string' && DIGEST_RE.test(body.digest) ? body.digest : null
   if (ws === null || id === null || digest === null) return { ok: false, error: 'bad_request' }
   const res = await apiCall('/v1/workspaces/' + encodeURIComponent(ws) + '/llm/provider-acceptances/' + encodeURIComponent(id), { token: state.token, method: 'PUT', body: { digest } })
-  if (res.status === 200) return { ok: true }
+  if (res.status === 200) {
+    // The catalogue says which models wait for an acceptance (`blocked`): read it again now, so Auto may pick them without waiting for the next refresh.
+    try { await importCatalog('accept') } catch (err) { /* the next refresh will */ }
+    return { ok: true }
+  }
   const e = res.body !== null && typeof res.body === 'object' ? res.body.error : null
   const code = typeof e === 'string' ? e : (e !== null && typeof e === 'object' && typeof e.code === 'string' ? e.code : (res.status === 0 ? 'reseau' : 'refuse'))
   return { ok: false, error: code.slice(0, 60), status: res.status }
