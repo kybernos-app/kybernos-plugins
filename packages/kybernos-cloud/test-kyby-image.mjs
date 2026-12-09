@@ -46,7 +46,7 @@ const world = (options = {}) => {
 ok('a PNG, a JPEG and a WEBP are told apart by their first bytes, and nothing else passes', imageKind(PNG)?.ext === 'png' && imageKind(JPG)?.ext === 'jpg' && imageKind(WEBP)?.ext === 'webp' && imageKind(Buffer.from('<html>nope</html>')) === null && imageKind(Buffer.alloc(0)) === null)
 ok('the price of n pictures is exact decimal arithmetic', costOf('0.03', 3) === '0.09' && costOf('0.002', 1) === '0.002' && costOf('0.14', 2) === '0.28' && costOf('1', 4) === '4.00' && costOf('0.000000001', 3) === '0.000000003', [costOf('0.03', 3), costOf('0.002', 1), costOf('0.14', 2), costOf('1', 4)])
 ok('a price that does not read is no price, never a guess', costOf('free', 1) === null && costOf(undefined, 1) === null && costOf('-1', 1) === null && costOf('1e3', 1) === null)
-ok('only picture models are kept of a catalogue, in the server\'s order, with their price', JSON.stringify(pictureModels(CATALOGUE.body)) === JSON.stringify([{ id: 'flux-2-dev', name: 'Flux 2 Dev', usd: '0.03' }, { id: 'flux-schnell', name: 'Flux Schnell', usd: '0.002' }]), pictureModels(CATALOGUE.body))
+ok('only picture models are kept of a catalogue, in the server\'s order, with their price', JSON.stringify(pictureModels(CATALOGUE.body)) === JSON.stringify([{ id: 'flux-2-dev', name: 'Flux 2 Dev', usd: '0.03', blocked: false }, { id: 'flux-schnell', name: 'Flux Schnell', usd: '0.002', blocked: false }]), pictureModels(CATALOGUE.body))
 ok('a catalogue that is not a list gives no model', pictureModels(null).length === 0 && pictureModels({ data: 'x' }).length === 0 && pictureModels({ data: [null, 7, { kind: 'image' }] }).length === 0)
 ok('the size is checked as the server checks it', sizeProblem('1024x1024') === null && sizeProblem('1536x1024') === null && sizeProblem('1024x1536') === null && /WIDTHxHEIGHT/.test(sizeProblem('big')) && /multiple of 64/.test(sizeProblem('1000x1000')) && /larger than one price/.test(sizeProblem('2048x2048')) && /multiple of 64/.test(sizeProblem('128x128')))
 ok('a file label keeps letters and digits only', slugOf('Crème brûlée, 2 pots!') === 'creme-brulee-2-pots' && slugOf('../../etc/passwd') === 'etc-passwd' && slugOf('') === '' && slugOf('x'.repeat(100)).length <= 40)
@@ -142,6 +142,45 @@ for (const [what, answer, say, not] of [
   const r = await w.tool.execute({ prompt: 'a loaf' }, {})
   ok('a call that throws is a refusal in words, never an exception', r.ok === false && /did not answer/.test(r.text) && w.disk.size === 0, r)
 }
+// ── a provider the workspace has not accepted (server ADR 0048), seen live 2026-12-09: flux-3.1-image refused 403 provider_not_accepted, Kaby said it had no picture model ──
+const GATED = {
+  status: 200,
+  body: {
+    data: [
+      { id: 'flux-3.1-image', kind: 'image', display_name: 'FLUX 3.1 Image', unit_pricing: { unit: 'image', usd: '0.018' }, provider: { acceptance: 'required' } },
+      { id: 'flux-klein', kind: 'image', display_name: 'Flux Klein', unit_pricing: { unit: 'image', usd: '0.0108' }, provider: { acceptance: 'not_required' } },
+      { id: 'seedream-5.5', kind: 'image', unit_pricing: { unit: 'image', usd: '0.04' }, provider: { acceptance: 'accepted' } }
+    ]
+  }
+}
+{
+  const w = world({ catalogue: GATED })
+  const r = await w.tool.execute({ prompt: 'x' }, {})
+  ok('with no model asked, the first model whose provider is not waiting is used, not the server\'s first', r.ok === true && w.calls.generate[0].model === 'flux-klein', w.calls.generate)
+  const asked = await w.tool.execute({ prompt: 'x', model: 'flux-3.1-image' }, {})
+  ok('a model waiting for an acceptance is refused before any call, saying who accepts it and where, and which models work now', asked.ok === false && w.calls.generate.length === 1 && /not accepted its provider/.test(asked.text) && /workspace console/.test(asked.text) && /Usable now: flux-klein \(Flux Klein\), 0\.0108 USD a picture; seedream-5\.5/.test(asked.text), asked.text)
+  const accepted = await w.tool.execute({ prompt: 'x', model: 'seedream-5.5' }, {})
+  ok('an accepted provider\'s model goes out', accepted.ok === true && w.calls.generate[1].model === 'seedream-5.5')
+}
+{
+  const all = { status: 200, body: { data: [GATED.body.data[0]] } }
+  const w = world({ catalogue: all })
+  const r = await w.tool.execute({ prompt: 'x' }, {})
+  ok('when every picture model waits for an acceptance, the answer says so and where to accept, with no call', r.ok === false && /waits for the workspace to accept/.test(r.text) && /workspace console/.test(r.text) && w.calls.generate.length === 0, r.text)
+}
+{
+  const w = world({ catalogue: GATED, answer: { status: 403, body: { error: { type: 'permission_error', code: 'provider_not_accepted', message: 'The provider that serves flux-klein (vercel-gateway-retained) has to be accepted' } } } })
+  const r = await w.tool.execute({ prompt: 'x', model: 'flux-klein' }, {})
+  ok('a 403 provider_not_accepted names the provider, says who accepts it and where, and lists the other usable models; never « cannot make pictures from here »', r.ok === false && /vercel-gateway-retained/.test(r.text) && /workspace console/.test(r.text) && /Usable now: seedream-5\.5/.test(r.text) && !/from here/.test(r.text) && w.disk.size === 0, r.text)
+}
+{
+  const many = { status: 200, body: { data: Array.from({ length: 60 }, (_, i) => ({ id: 'm' + i, kind: 'image', unit_pricing: { unit: 'image', usd: '0.01' } })) } }
+  ok('more than twenty picture models are all kept (Vercel brings dozens)', pictureModels(many.body).length === 60)
+  const w = world({ catalogue: many })
+  const r = await w.tool.execute({ prompt: 'x', model: 'm45' }, {})
+  ok('and the 46th can be asked for by name', r.ok === true && w.calls.generate[0].model === 'm45', r.text)
+}
+
 ok('sayRefusal never throws on an empty answer', typeof sayRefusal(undefined) === 'string' && typeof sayRefusal(null) === 'string' && typeof sayRefusal({}) === 'string')
 
 // ── an answer that holds no picture ───────────────────────────────────────────

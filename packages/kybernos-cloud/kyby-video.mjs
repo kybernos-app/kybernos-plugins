@@ -4,7 +4,7 @@
 // Pure: the network, the folder and the disk are given by `deps`, so the tool is tested without DSH and without a server.
 import { basename, isAbsolute, join, relative, resolve } from 'node:path'
 import { dataLine } from './kyby-identity.mjs'
-import { costOf, sayRefusal as sayImageRefusal, slugOf } from './kyby-image.mjs'
+import { chooseModel, costOf, creationModels, modelsSentence, sayRefusal as sayImageRefusal, slugOf } from './kyby-image.mjs'
 
 export const TOOL = 'create_video'
 export const MAX_PROMPT = 4000
@@ -44,18 +44,8 @@ export const videoKind = (b) => {
   return null
 }
 
-/** The video models of a `GET /v1/models` answer, the server's own order first: `[{ id, name, usd }]` (usd a second). */
-export const videoModels = (body) => {
-  const rows = body !== null && typeof body === 'object' && Array.isArray(body.data) ? body.data : []
-  const found = []
-  for (const e of rows) {
-    if (e === null || typeof e !== 'object' || e.kind !== 'video' || typeof e.id !== 'string' || e.id === '' || e.id.length > 120) continue
-    const up = e.unit_pricing !== null && typeof e.unit_pricing === 'object' ? e.unit_pricing : null
-    found.push({ id: e.id, name: typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim() : e.id, usd: up !== null && up.unit === 'second' && typeof up.usd === 'string' ? up.usd : null })
-    if (found.length >= 20) break
-  }
-  return found
-}
+/** The video models of a `GET /v1/models` answer, the server's own order first: `[{ id, name, usd, blocked }]` (usd a second). */
+export const videoModels = (body) => creationModels(body, 'video', 'second')
 
 const priceLine = (m) => dataLine(m.id, 60) + (m.name !== m.id ? ' (' + dataLine(m.name, 40) + ')' : '') + (m.usd !== null ? ', ' + m.usd + ' USD a second' : '')
 
@@ -97,19 +87,17 @@ export function videoTool (deps) {
       try { catalogue = await deps.models() } catch (e) { catalogue = null }
       const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? videoModels(catalogue.body) : null
       const asked = typeof a.model === 'string' ? a.model.trim() : ''
-      let model = asked
-      if (asked === '') {
-        if (available === null) return fail('The video models could not be read right now. Say so in one line.')
-        if (available.length === 0) return fail('This account has no video model yet, so a video cannot be made. Say so in one line and stop: do not look for another way.')
-        model = available[0].id
-      } else if (available !== null && !available.some((m) => m.id === asked)) {
-        return fail('"' + dataLine(asked, 60) + '" is not a video model of this account. The ones that are: ' + (available.length === 0 ? 'none yet' : available.map(priceLine).join('; ')) + '.')
-      }
+      const chosen = chooseModel(available, asked, 'video', priceLine)
+      if (chosen.error !== undefined) return fail(chosen.error)
+      const model = chosen.model
 
       const body = { model, prompt, duration: seconds, ...(ratio !== '' ? { aspect_ratio: ratio } : {}) }
       let res
       try { res = await deps.generate(body, exec) } catch (e) { res = { status: 0, body: null } }
-      if (res === null || res === undefined || res.status !== 200) return fail(sayRefusal(res))
+      if (res === null || res === undefined || res.status !== 200) {
+        const said = sayRefusal(res)
+        return fail(available !== null && /provider of this model/u.test(said) ? said + ' ' + modelsSentence(available.filter((m) => m.id !== model), priceLine) : said)
+      }
       const billed = res.body !== null && typeof res.body === 'object' && Number.isInteger(res.body.seconds) ? res.body.seconds : seconds
       const item = res.body !== null && typeof res.body === 'object' && Array.isArray(res.body.data) ? res.body.data[0] : undefined
       let bytes = null
