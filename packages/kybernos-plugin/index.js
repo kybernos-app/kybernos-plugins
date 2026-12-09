@@ -7084,8 +7084,13 @@ function boot(ctx) {
     }
     // Un fichier de CONFIG PROJET n'est jamais un livrable, même en .json/.yml.
     const SOURCE_NAMES = /^(package|package-lock|pnpm-workspace|tsconfig|jsconfig|vite\.config|vitest\.config|next\.config|webpack\.config|babel\.config|jest\.config|\.?eslintrc|\.?prettierrc|cordis|manifest)\./i
+    // The bookkeeping of a database migration tool (drizzle's meta/_journal.json and NNNN_snapshot.json) is not a deliverable either: Creations showed it as « Data » cards
+    // of raw id/prevId (recette 2026-12-09).
+    const MIGRATION_META = /(^|[/\\])(drizzle|migrations?)[/\\]meta([/\\]|$)/i
+    const MIGRATION_NAMES = /^(_journal|\d{4}_snapshot)\.json$/i
     const isLivrableName = (name, path) => {
       if (SOURCE_NAMES.test(String(name || ''))) return false
+      if (MIGRATION_NAMES.test(String(name || '')) || (path !== undefined && path !== null && MIGRATION_META.test(String(path)))) return false
       if (kbIsOfficeLock(name)) return false
       const ext = kbArtifactExtOf(name)
       if (ext === '' || !ARTIFACT_EXTS.has(ext)) return false
