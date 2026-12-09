@@ -27,7 +27,8 @@ let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
 
 const HERE = dirname(fileURLToPath(import.meta.url))
-const src = readFileSync(join(HERE, 'client.js'), 'utf8')
+// The automations page's styles live in team-automations.css (served by the host, out of client.js and its 4 MB cap): both are read.
+const src = readFileSync(join(HERE, 'client.js'), 'utf8') + '\n' + readFileSync(join(HERE, 'team-automations.css'), 'utf8')
 const has = (needle, label) => assert.ok(src.indexOf(needle) >= 0, label + ' — missing: ' + needle.slice(0, 70))
 
 // 1. the words exist in both languages of the dictionary

@@ -10,7 +10,7 @@
 
 import { leftLine } from './mission-files.mjs'
 import { taskTitle } from './cloud-tasks.mjs'
-import { TEAM_ID, missingTeamOf, packName, teamLine } from './team-pack.mjs'
+import { TEAM_ID, installedTeamOf, installLine, missingTeamOf, packName, teamLine } from './team-pack.mjs'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const KYBER_ID = /^[A-Za-z0-9_-]{4,64}$/
@@ -227,6 +227,62 @@ export function createComputerTurn(deps) {
       } catch (e) {
         if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
         return { ok: false, error: 'erreur_interne', hint: 'The task could not be sent.' }
+      }
+    },
+    /**
+     * Puts an AI Agent Team on a cloud computer for its automations (2026-12-09): `{ computer, team }` (the team's id). Its pack goes as a job of its own that runs no model turn
+     * (runner.mjs `installJobOf`), unless that computer already has the same pack. `{ ok: true, team: { id, hash } }`, or `{ ok: false, error }`: `team_installing` when the computer
+     * has not answered yet (it may be waking up: try again in a moment).
+     */
+    async installTeam(input) {
+      let sentIds = []
+      let token = null
+      try {
+        token = deps.token()
+        if (token === null) return { ok: false, error: 'not_connected' }
+        const computer = input !== null && input !== undefined && typeof input.computer === 'string' ? input.computer : ''
+        const id = input !== null && input !== undefined && typeof input.team === 'string' ? input.team.trim().toLowerCase() : ''
+        const teams = deps.teams
+        const tf = deps.transfer
+        if (!UUID.test(computer) || !TEAM_ID.test(id) || teams === undefined || teams === null || tf === undefined || tf === null) return { ok: false, error: 'invalid_request' }
+        const team = await teams.pack(id)
+        if (team.ok !== true) return { ok: false, error: team.error === 'team_unknown' ? 'team_unknown' : 'team_unpackable' }
+        if (typeof teams.sent === 'function' && (await teams.sent(computer, team.id)) === team.hash) return { ok: true, team: { id: team.id, hash: team.hash } }
+        const kaby = await thread(token)
+        if (kaby === null) return { ok: false, error: 'assistant_indisponible' }
+        const th = (await taskThread(token, kaby, team.name + ' · on this computer for its automations')) || kaby
+        const up = await tf.upload(token, [{ path: packName(team.id), name: packName(team.id), bytes: team.bytes, size: team.bytes.length, sha256: team.hash }])
+        if (up.ids.length !== 1) return { ok: false, error: 'team_unpackable' }
+        sentIds = up.ids
+        const picked = typeof deps.model === 'function' ? deps.model() : null
+        const model = typeof picked === 'string' && /^[A-Za-z0-9._:/-]{1,100}$/.test(picked) ? picked : null
+        const sent = await deps.apiCall('/v1/kybers/' + encodeURIComponent(th.kyber) + '/threads/dispatch', {
+          method: 'POST', token, timeoutMs: 30000,
+          body: { thread_id: th.thread, message: installLine(team.id, team.hash), client_turn_id: deps.turnId(), computer_id: computer, origin: 'desktop', file_ids: sentIds, ...(model !== null ? { model } : {}) },
+        })
+        if (sent === null || sent === undefined || (sent.status !== 202 && sent.status !== 200)) {
+          await tf.withdraw(token, sentIds)
+          return { ok: false, error: refusal(sent).error }
+        }
+        sentIds = []
+        const position = sent.body !== null && typeof sent.body === 'object' && sent.body.message !== null && typeof sent.body.message === 'object' && Number.isInteger(sent.body.message.position) ? sent.body.message.position : null
+        if (position === null) return { ok: false, error: 'team_installing' }
+        const deadline = deps.now() + MAX_WAIT_MS
+        for (;;) {
+          await deps.sleep(POLL_MS)
+          const answer = await answerAfter(token, th, position)
+          if (answer !== null) {
+            if (installedTeamOf(answer) === team.id) {
+              if (typeof teams.remember === 'function') await teams.remember(computer, team.id, team.hash)
+              return { ok: true, team: { id: team.id, hash: team.hash } }
+            }
+            return { ok: false, error: 'team_unpackable' }
+          }
+          if (deps.now() >= deadline) return { ok: false, error: 'team_installing' }
+        }
+      } catch (e) {
+        if (sentIds.length > 0 && token !== null) { try { await deps.transfer.withdraw(token, sentIds) } catch (e2) { /* they expire anyway */ } }
+        return { ok: false, error: 'team_unpackable' }
       }
     },
     /** The files of missions that answered after the tool stopped waiting: brought into their chat's folder (index.js calls it now and then). */

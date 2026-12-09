@@ -777,6 +777,22 @@ test('a mission naming a team this computer does not hold is answered with the m
   } finally { s.restore() }
 })
 
+test('a job that only brings a team installs it with no model turn, and says so', async () => {
+  const { installLine } = await import('./team-pack.mjs')
+  const p = await packedTeam()
+  const { unpackTeam } = await import('./team-pack.mjs')
+  assert.equal((await unpackTeam({ home, bytes: p.bytes, hash: p.hash, io: fsp })).ok, true)
+  for (const [line, want, answer] of [[installLine('shop', p.hash), 'team_installed', /^\[kybernos-team-installed id=shop\]/], [installLine('ghost', 'd'.repeat(64)), 'team_missing', /^\[kybernos-team-missing id=ghost\]/]]) {
+    const s = standIn({ context: { source: 'desktop', messages: [{ role: 'user', content: line }] } })
+    try {
+      const out = await runOne({ id: 'job-i-' + want, next_event_seq: 1 }, { pollMs: 5, openMs: 30, missionsDir: mkdtempSync(join(tmpdir(), 'kb-missions-')), bytes: async () => ({ status: 404 }) })
+      assert.equal(out, want)
+      assert.equal(s.calls.some((c) => c.path === '/kybernos-cloud/turn'), false, 'no model turn')
+      assert.match(s.calls.find((c) => c.path.endsWith('/ack')).body.result.assistant_message, answer)
+    } finally { s.restore() }
+  }
+})
+
 test('a team turn: the lead is told the roles, and what each role used is posted as steps before the answer', async () => {
   const p = await packedTeam()
   // This computer already holds the team (an earlier mission brought it).

@@ -187,4 +187,28 @@ const fakeServer = () => {
   void readdirSync
 }
 
+{
+  // A run of a team's automation (2026-12-09): its answer and files come into Creations' cloud/<day>-<automation>/, and are deleted on the server.
+  const root = mkdtempSync(join(tmpdir(), 'kb-runs-'))
+  const listed = []
+  const store = new Map([['cccccccc-0000-4000-8000-000000000001', { name: 'answer.md', bytes: Buffer.from('Done\n') }], ['cccccccc-0000-4000-8000-000000000002', { name: 'rapport.md', bytes: Buffer.from('# R') }]])
+  const binary = async (o) => {
+    if (o.method === 'GET' && o.path.startsWith('/v1/me/mission-files?')) { listed.push(o.path); return { status: 200, json: { files: [...store].map(([id, f]) => ({ id, name: f.name, size: f.bytes.length, sha256: sha256(f.bytes) })) }, bytes: null } }
+    const f = o.path.match(/^\/v1\/me\/mission-files\/(.+)$/)
+    if (o.method === 'GET' && f) return { status: 200, json: null, bytes: store.get(f[1]).bytes }
+    if (o.method === 'DELETE' && f) { store.delete(f[1]); return { status: 204, json: null, bytes: null } }
+    return { status: 404, json: null, bytes: null }
+  }
+  const tr = createMissionTransfer({ binary, io, workingDir: async () => null, now: () => 0 })
+  const C = '3f0c2a52-8d2f-4a35-9c11-0a5e6f6a7b01'
+  const got = await tr.bringRun('tok', { computer: C, runKey: 'session-1a', root, name: 'Veille des prix', endedAt: '2026-12-09T08:00:00Z' })
+  assert.deepEqual(got.saved, [join('cloud', '2026-12-09-veille-des-prix', 'answer.md'), join('cloud', '2026-12-09-veille-des-prix', 'rapport.md')])
+  assert.equal(listed[0], '/v1/me/mission-files?computer_id=' + C + '&run_key=session-1a')
+  assert.equal(readFileSync(join(root, 'cloud', '2026-12-09-veille-des-prix', 'answer.md'), 'utf8'), 'Done\n')
+  assert.equal(store.size, 0, 'taken, so deleted on the server')
+  assert.equal((await tr.bringRun('tok', { computer: 'nope', runKey: 'session-1a', root, name: 'x' })).listed, false)
+  assert.equal((await tr.bringRun('tok', { computer: C, runKey: 'bad key/', root, name: 'x' })).listed, false)
+  ok('a team automation run\'s answer and files come into Creations, under cloud/<day>-<automation>')
+}
+
 console.log('\nmission files: ' + passed + ' groups of checks OK')

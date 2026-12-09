@@ -162,6 +162,16 @@ export function splitTeamLine (text) {
   return m === null ? { team: null, text: s } : { team: { id: m[1], hash: m[2] }, text: s.slice(m[0].length) }
 }
 
+/**
+ * A job that only puts a team on the computer (an AI Agent Team's automation, 2026-12-09): its message is this one line and its one file is the pack. No model turn runs; the answer is
+ * `installedLine` or `missingLine`.
+ */
+export const installLine = (id, hash) => '[kybernos-team-install id=' + id + ' sha256=' + hash + ']'
+const INSTALL = /^\s*\[kybernos-team-install id=([a-z0-9][a-z0-9_-]{0,63}) sha256=([0-9a-f]{64})\]\s*$/u
+export const installOf = (text) => { const m = INSTALL.exec(String(text || '')); return m === null ? null : { id: m[1], hash: m[2] } }
+export const installedLine = (id) => '[kybernos-team-installed id=' + id + ']'
+export const installedTeamOf = (answer) => { const m = /\[kybernos-team-installed id=([a-z0-9][a-z0-9_-]{0,63})\]/u.exec(String(answer || '')); return m === null ? null : m[1] }
+
 /** The answer of a turn whose team is not on the computer: the person's side forgets it sent it, and sends it again with the next mission. */
 export const missingLine = (id) => '[kybernos-team-missing id=' + id + ']'
 export const missingTeamOf = (answer) => { const m = /\[kybernos-team-missing id=([a-z0-9][a-z0-9_-]{0,63})\]/u.exec(String(answer || '')); return m === null ? null : m[1] }

@@ -33,7 +33,7 @@ const world = (options = {}) => {
 }
 
 ok('the kinds read from the first bytes', videoKind(MP4)?.ext === 'mp4' && videoKind(WEBM)?.ext === 'webm' && videoKind(Buffer.from('<html>not a video')) === null)
-ok('only video models are listed, with their price a second', JSON.stringify(videoModels(CATALOGUE.body)) === JSON.stringify([{ id: 'veo-lite', name: 'Video Lite', usd: '0.40' }, { id: 'veo-std', name: 'Video Standard', usd: '1.60' }]))
+ok('only video models are listed, with their price a second', JSON.stringify(videoModels(CATALOGUE.body)) === JSON.stringify([{ id: 'veo-lite', name: 'Video Lite', usd: '0.40', blocked: false }, { id: 'veo-std', name: 'Video Standard', usd: '1.60', blocked: false }]))
 ok('the definition is one DSH accepts: plain JSON schema, an output with a schema and a render', (() => { const t = world().tool; return t.parameters.required[0] === 'prompt' && Object.values(t.parameters.properties).every((p) => !('required' in p) && typeof p.type === 'string') && typeof t.output.schema === 'object' && typeof t.output.render === 'function' })())
 
 {
@@ -76,6 +76,21 @@ ok('the refusal sentences never speak of pictures', !/picture/.test(sayRefusal({
   const w = world({ answer: { status: 502, body: { error: { code: 'upstream_unavailable', message: 'The model is temporarily unavailable.' } } } })
   const r = await w.tool.execute({ prompt: 'x' })
   ok('a refusal leaves no file', r.ok === false && w.disk.size === 0, r)
+}
+// a provider the workspace has not accepted (server ADR 0048, live 2026-12-09 on the picture side): the default skips it, a named one is refused before any call, a 403 says where to accept
+{
+  const gated = { status: 200, body: { data: [
+    { id: 'heygen-video-1', kind: 'video', unit_pricing: { unit: 'second', usd: '0.024' }, provider: { acceptance: 'required' } },
+    { id: 'veo-lite', kind: 'video', display_name: 'Video Lite', unit_pricing: { unit: 'second', usd: '0.40' }, provider: { acceptance: 'not_required' } }
+  ] } }
+  const w = world({ catalogue: gated })
+  const r = await w.tool.execute({ prompt: 'waves' }, {})
+  ok('the default video model skips one whose provider waits for an acceptance', r.ok === true && w.calls.generate[0].model === 'veo-lite', w.calls.generate)
+  const named = await w.tool.execute({ prompt: 'waves', model: 'heygen-video-1' }, {})
+  ok('a named video model waiting for an acceptance is refused before any call, with where to accept and what works now', named.ok === false && w.calls.generate.length === 1 && /workspace console/.test(named.text) && /Usable now: veo-lite \(Video Lite\), 0\.40 USD a second/.test(named.text), named.text)
+  const w2 = world({ catalogue: gated, answer: { status: 403, body: { error: { code: 'provider_not_accepted', message: 'vercel-gateway-retained has to be accepted' } } } })
+  const r2 = await w2.tool.execute({ prompt: 'waves', model: 'veo-lite' }, {})
+  ok('a 403 provider_not_accepted on a video names the provider and where to accept it', r2.ok === false && /vercel-gateway-retained/.test(r2.text) && /workspace console/.test(r2.text) && !/from here/.test(r2.text), r2.text)
 }
 ok('the gate shows the video, not the arguments', videoShown({ prompt: 'waves', seconds: 4 }) === 'Make a 4-second video: waves')
 

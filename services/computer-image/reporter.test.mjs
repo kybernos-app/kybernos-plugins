@@ -169,3 +169,25 @@ test('a published task is reported, in the schedule, in its runs and in the beat
   assert.deepEqual(beatOf(1, 100, v, { availMb: 500, totalMb: 1000 }, now, ids).running_tasks.map((r) => r.task_ref), ['task-laptop-9', 'st-local-1'])
   assert.deepEqual(runningTasksOf(v, now).map((r) => r.task_ref), ['st-moon-2', 'st-local-1'], 'without a map the plugin\'s ids are kept')
 })
+
+test('a team automation run sends its answer (with what each role used) and its out files, under the run key', async () => {
+  const { answerFile, sendRunResults, runOutDir } = await import('./reporter.mjs')
+  const file = answerFile('Three suppliers compared.', [{ who: 'Kaby', model: 'kybernos/default', tokens: 1200 }, { who: 'writer', model: '', tokens: 0 }, { who: '' }])
+  assert.match(file, /^Three suppliers compared\.\n\n---\n\nWho did the work:\n- Kaby \(kybernos\/default\): 1,200 tokens\n- writer: 0 tokens\n$/)
+  assert.equal(answerFile('', []), '(The run ended with no words.)\n')
+  const sid = 'session-team-1'
+  const out = runOutDir(sid)
+  mkdirSync(out, { recursive: true })
+  writeFileSync(join(out, 'rapport.md'), '# Report\n')
+  writeFileSync(join(out, '.env'), 'SECRET=1\n')
+  const sent = []
+  const answers = { '/kybernos-cloud/turn/answer': (b) => (b.steps === true ? { status: 200, json: { ok: true, steps: [], roles: [{ who: 'Kaby', model: 'm', tokens: 5 }] } } : { status: 200, json: { ok: true, text: 'Done' } }) }
+  const r = await sendRunResults(sid, { dsh: (path, body) => answers[path](body), upload: async (path, bytes) => { sent.push([path, bytes.toString('utf8')]); return { status: 201 } } })
+  assert.equal(r.ok, true)
+  assert.deepEqual(r.sent, ['answer.md', 'rapport.md'])
+  assert.ok(sent.every(([p]) => p.startsWith('/v1/computer/mission-files?run_key=session-team-1&name=')))
+  assert.match(sent[0][1], /^Done\n\n---/)
+  assert.ok(!sent.some(([p]) => p.includes('.env')), 'a secret never leaves')
+  // DSH not answering: nothing is sent, and the run waits.
+  assert.deepEqual(await sendRunResults(sid, { dsh: async () => ({ status: 0, json: null }), upload: async () => { throw new Error('no') } }), { ok: false })
+})

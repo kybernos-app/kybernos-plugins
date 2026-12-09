@@ -217,6 +217,29 @@ ok('approvals call: the list and the decision go to the platform\'s routes with 
 
 ok('calls: the platform\'s shape and only the personal space, refusals as short codes, nothing called when it cannot go or nobody is connected')
 
+// 5b. an AI Agent Team's automation (2026-12-09): the team's pack goes first, the definition carries its digest and a time box
+{
+  const HASH = 'c'.repeat(64)
+  assert.deepEqual(definitionOf(def({ team: { id: 'shop', hash: HASH } })).def.team, { id: 'shop', hash: HASH })
+  assert.equal(definitionOf(def({ team: { id: 'shop', hash: HASH } })).def.maxMinutes, 15, 'a team run is boxed at 15 minutes by default')
+  assert.equal(definitionOf(def({ team: { id: 'shop', hash: HASH }, maxMinutes: 40 })).def.maxMinutes, 40)
+  assert.equal(definitionOf(def()).def.maxMinutes, undefined, 'no box is invented for an automation without a team')
+  for (const bad of [{ id: 'Shop', hash: HASH }, { id: 'shop', hash: 'x' }, 'shop']) assert.equal(definitionOf(def({ team: bad })).error, 'invalid_definition', JSON.stringify(bad))
+  assert.equal(definitionOf(def({ maxMinutes: 0 })).error, 'invalid_definition')
+  const installs = []
+  const put = []
+  const mk = (answer) => createPublish({ readState: () => connected, isConnected: () => true, installTeam: async (i) => { installs.push(i); return answer }, apiCall: async (path, o) => { if (path === '/v1/workspaces') return wsAnswer.then; if (o.method === 'PUT') { put.push(o.body); return { status: 202, body: { ops: [{ task_ref: 'team-a' }] } } } return { status: 404, body: null } } })
+  const okApi = mk({ ok: true, team: { id: 'shop', hash: HASH } })
+  assert.deepEqual(await okApi.publish({ computerId: COMPUTER, ops: [{ op: 'put', ref: 'team-a', task: def({ team: 'shop' }) }] }), { ok: true, ops: [{ ref: 'team-a', state: 'pending' }] })
+  assert.deepEqual(installs, [{ computer: COMPUTER, team: 'shop' }], 'the pack goes to that computer first')
+  assert.deepEqual([put[0].ops[0].body.team, put[0].ops[0].body.maxMinutes], [{ id: 'shop', hash: HASH }, 15])
+  put.length = 0
+  assert.deepEqual(await mk({ ok: false, error: 'team_installing' }).publish({ computerId: COMPUTER, ops: [{ op: 'put', ref: 'team-a', task: def({ team: 'shop' }) }] }), { ok: false, error: 'team_installing' })
+  assert.deepEqual(put, [], 'nothing is published before the team is there')
+  assert.equal((await mk({ ok: false, error: 'weird' }).publish({ computerId: COMPUTER, ops: [{ op: 'put', ref: 'team-a', task: def({ team: 'shop' }) }] })).error, 'team_unpackable')
+}
+ok('team automations: the pack goes first, the definition carries its digest and a 15-minute box, nothing is published before the team is there')
+
 // 6. the routes: a write is strict and signed-in, a read is a guarded GET
 {
   const idx = readFileSync(join(here, 'index.js'), 'utf8')
@@ -226,7 +249,7 @@ ok('calls: the platform\'s shape and only the personal space, refusals as short 
   assert.ok(/\{ path: '\/kybernos-cloud\/computers\/runs', method: 'GET', guarded: true, run: \(req\) => computersPublish\.runs\(queryOf\(req\)\) \}/.test(idx), 'reading the runs is a guarded GET')
   assert.ok(/\{ path: '\/kybernos-cloud\/computers\/approvals', method: 'GET', guarded: true, run: \(req\) => computersPublish\.approvals\(queryOf\(req\)\) \}/.test(idx), 'reading what was asked is a guarded GET')
   assert.ok(/\{ path: '\/kybernos-cloud\/computers\/approvals\/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 2000, run: \(req, body\) => computersPublish\.decide\(body\) \}/.test(idx), 'an answer is a write: strict origin and the signed session')
-  assert.ok(/const computersPublish = createPublish\(\{ readState, isConnected, apiCall \}\)/.test(idx))
+  assert.ok(/const computersPublish = createPublish\(\{ readState, isConnected, apiCall, installTeam: \(input\) => computerTurn\.installTeam\(input\) \}\)/.test(idx))
   ok('routes: publish and the answer are strict and need the signed session, the states, the runs and the questions are a guarded GET')
 }
 

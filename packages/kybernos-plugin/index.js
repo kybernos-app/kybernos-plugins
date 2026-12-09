@@ -22,7 +22,7 @@ import { workspaceHealthRows, requestedWorkspaceId } from './workspace-health.mj
 import { SHELF_PUBLIC_BASE, createShelf, shelfVideoAnswer } from './templates-shelf.mjs'
 import { selectAfterConnect } from './default-model.mjs'
 import { normalize as autoSettingsNormalize, publicView as autoSettingsView, apply as autoSettingsApply, isPaused as autoSettingsPaused } from './automation-settings.mjs'
-import { createRunGuard as autoRunGuardCreate, RUN_REQUEST_PREFIX } from './automation-run-guard.mjs'
+import { createRunGuard as autoRunGuardCreate, RUN_REQUEST_PREFIX, boxLeftMs as autoRunBoxLeft } from './automation-run-guard.mjs'
 import { levelOf as autoLoadLevel, allowedAt as autoLoadAllowed, admit as autoLoadAdmit, createInflight as autoLoadInflight, maxParallelFrom as autoLoadMaxParallel, parseMeminfo as autoLoadMeminfo, memoryUnreadable as autoLoadMemoryUnreadable,guardOff as autoLoadGuardOff, forcedLevel as autoLoadForced, isSubagentTool as autoLoadIsSubagent, createSubagentGate as autoLoadSubagentGate, noteAt as autoLoadNote, refusalReason as autoLoadRefusal, freshLevel as autoLoadFresh, pressureOf as autoLoadPressure, pressureParts as autoLoadPressureParts, createHistory as autoLoadHistory, createActivity as autoLoadActivity, publicView as autoLoadView } from './automation-load.mjs'
 import { applyOp as autoApplyPublished } from './automation-published.mjs'
 import { validateDefinition as teamValidate, versionOf as teamVersionOf, packOf as teamPackOf, teamInfoOf, copyRowOf as teamCopyRow, missingAppsOf as teamMissingApps, markOf as teamMarkOf, planUpdate as teamPlanUpdate, replaceTask as teamReplaceTask, mineOf as teamMineOf, WORKSPACE_ID_RE as TEAM_WORKSPACE_ID_RE } from './automation-team.mjs'
@@ -513,6 +513,14 @@ const kbSanitizeTaskInput = (raw) => {
   if (r.onPersonWrites !== undefined) out.onPersonWrites = r.onPersonWrites === 'stop' ? 'stop' : 'finish'
   // The apps the automation asks for (Composio toolkit slugs): the Connectors row and page put the ones that are not connected first. Left out, an edit keeps what it has.
   if (Array.isArray(r.needs) === true) out.needs = Array.from(new Set(r.needs.filter((x) => typeof x === 'string' && /^[a-z0-9_-]{2,40}$/.test(x) === true))).slice(0, 6)
+  // The AI Agent Team that runs it on a cloud computer (2026-12-09): one of the person's teams, by its id. `null` or '' takes it away; left out, an edit keeps it. It is read only when
+  // the automation is published to a cloud computer: the team goes there with it (kybernos-cloud, computers-publish.mjs).
+  // (`agentTeam`, not `team`: `team` is the mark of a copy of a workspace's Team automation.)
+  if (r.agentTeam !== undefined) {
+    if (r.agentTeam === null || r.agentTeam === '') out.agentTeam = null
+    else if (typeof r.agentTeam === 'string' && /^[a-z0-9][a-z0-9_-]{0,63}$/.test(r.agentTeam) === true && r.agentTeam !== 'default') out.agentTeam = r.agentTeam
+    else return { ok: false, error: 'invalid team' }
+  }
   // The workspace the runs land in (the id of one): sent only when the person chooses, `null` or '' goes back to « none » (the dedicated
   // workspace). Left out, an edit keeps what the automation already has. The rule is the same as automation-workspace.mjs (this block takes no import).
   if (r.workspaceHint !== undefined) {
@@ -3503,7 +3511,28 @@ function boot(ctx) {
     // in the task list while it waits (`wait`: the reporter does not report a waiting run as ended, and the schedule row says `waiting_approval`). The gate says it is there through
     // `Symbol.for('kybernos.computerGate')`; absent, such a run is not started and such an automation is not accepted.
     const kbComputerGateOn = () => { try { const f = globalThis[Symbol.for('kybernos.computerGate')]; return typeof f === 'function' && f() === true } catch (e) { return false } }
+    // An AI Agent Team's automation (2026-12-09): the cloud plugin holds the teams this computer has and starts a run with one (`Symbol.for('kybernos.teamRuns')`:
+    // `held({ id, hash })`, `begin({ sessionId, team })` -> `{ ok, lines }` or `{ ok: false, error }`). Absent, such an automation is not accepted and not started.
+    const kbTeamRuns = () => { try { const s = globalThis[Symbol.for('kybernos.teamRuns')]; return s !== null && typeof s === 'object' && typeof s.held === 'function' && typeof s.begin === 'function' ? s : null } catch (e) { return null } }
+    const kbTeamHeld = (team) => { const s = kbTeamRuns(); try { return s !== null && s.held(team) === true } catch (e) { return false } }
     const kbComputerRuns = new Map()
+    // The time box of a run that waits for its person's answer (2026-12-09, live: a team run waited 17 min and then worked on, unboxed). The box counts the time the run WORKS:
+    // the wait for an answer is the person's, not the run's. When it goes on, the rest of its box is watched again (one minute at least, to finish what was answered).
+    const kbRunBoxes = new Map()
+    const kbRunBoxPause = (sessionId) => { const b = kbRunBoxes.get(sessionId); if (b !== undefined && b.since !== null) { b.workedMs += Date.now() - b.since; b.since = null } }
+    const kbRunBoxResume = (sessionId) => {
+      const b = kbRunBoxes.get(sessionId)
+      if (b === undefined) return
+      if (b.since !== null) kbRunBoxPause(sessionId)
+      b.since = Date.now()
+      const leftMs = autoRunBoxLeft(b.boxMs, b.workedMs)
+      if (leftMs <= 0 && b.stopOnPerson !== true) return
+      kbRunGuard.begin({ sessionId, taskId: b.taskId, requestId: '', maxMinutes: leftMs / 60000, stopOnPerson: b.stopOnPerson })
+        .then((why) => kbNoteRunStop(b.taskId, sessionId, why, '')).catch(() => null)
+    }
+    // An AI Agent Team's run: its roles work side by side (2026-12-09, live: a 1 GB computer reads « busy » and the load rule let a run have one sub-agent at a time). Only « very busy »
+    // still holds a team's run to one sub-agent going.
+    const kbTeamRunRoots = new Set()
     const kbRememberComputerRun = (id, taskId, ref) => { kbComputerRuns.set(id, { taskId, ref }); if (kbComputerRuns.size > 500) kbComputerRuns.delete(kbComputerRuns.keys().next().value) }
     try {
       globalThis[Symbol.for('kybernos.automationRuns')] = Object.freeze({
@@ -3536,6 +3565,8 @@ function boot(ctx) {
               }
             }
           })
+          if (on === true) kbRunBoxPause(sessionId)
+          else kbRunBoxResume(sessionId)
           // Going on after an answer is a run going again: the load tracker counts it from now (its first turn ended and left it), so that the next beat says the computer is busy and
           // it is not put to sleep in the middle of the continuation (measured on Fly dev, 2026-10-24: asleep 12 s after the answer, the run frozen in it).
           if (on !== true) { kbLoadInflight.start(sessionId); const hit = kbComputerRuns.get(sessionId); kbRememberRunSession(sessionId, hit !== undefined ? hit.taskId : null) }
@@ -3610,7 +3641,8 @@ function boot(ctx) {
             if (walk.depth > 0) kbRunActivity.hit(walk.root)
             if (walk.depth > 0 && autoLoadIsSubagent(exec.name) === true) {
               const level = autoLoadFresh(kbLoadLast, Date.now())
-              const verdict = kbSubagentGate.decide(level)
+              const team = kbTeamRunRoots.has(walk.root)
+              const verdict = team === true ? { allow: level !== 'high' || kbSubagentGate.active() < 1 } : kbSubagentGate.decide(level)
               if (level !== null && verdict.allow !== true) { kbSubagentRefused += 1; return { kind: 'deny', reason: autoLoadRefusal(level) } }
               kbSubagentGate.grant()
             }
@@ -3629,7 +3661,7 @@ function boot(ctx) {
             order: 160,
             interpolate: false,
             required: true,
-            text: (context) => { try { return kbRunDepth(context.agent) > 0 ? autoLoadNote(autoLoadFresh(kbLoadLast, Date.now())) : '' } catch (e) { return '' } },
+            text: (context) => { try { const w = kbRunWalk(context.agent); if (w.depth === 0) return ''; const lv = autoLoadFresh(kbLoadLast, Date.now()); return kbTeamRunRoots.has(w.root) && lv !== 'high' ? '' : autoLoadNote(lv) } catch (e) { return '' } },
           })
         } catch (e) { console.log('[kybers] automation load note not injected: ' + String((e && e.message) || e)) }
       })
@@ -3830,6 +3862,19 @@ function boot(ctx) {
         if (reused === false || task.homeOwn === true) presetsSvc.set(liveSession, askPreset)
         kbRememberAskSession(sessionId)
       }
+      // An automation published with an AI Agent Team: its lead is told the roles, and the run is one of the team's (lean tools, the roles named in its steps and questions).
+      // The team must be here: a run never starts without it.
+      const kbTeam = task.published !== null && task.published !== undefined && typeof task.published === 'object' && task.agentTeam !== null && typeof task.agentTeam === 'object' ? task.agentTeam : null
+      let kbTeamLines = []
+      if (kbTeam !== null) {
+        const runs = kbTeamRuns()
+        if (runs === null) throw new Error('this computer cannot run an AI Agent Team (the cloud plugin is not there): the run was not started')
+        const on = await runs.begin({ sessionId, team: { id: String(kbTeam.id), hash: String(kbTeam.hash) } })
+        if (on === null || typeof on !== 'object' || on.ok !== true) throw new Error('the AI Agent Team « ' + String(kbTeam.id) + ' » is not on this computer (' + String((on && on.error) || 'team_missing') + '): the run was not started')
+        kbTeamLines = Array.isArray(on.lines) ? on.lines.filter((l) => typeof l === 'string') : []
+        kbTeamRunRoots.add(sessionId)
+        if (kbTeamRunRoots.size > 200) kbTeamRunRoots.delete(kbTeamRunRoots.values().next().value)
+      }
       // Laisse la sélection durable se propager avant l'assemblage du tour.
       await new Promise((resolve) => setTimeout(resolve, 750))
       const controller = new AbortController()
@@ -3837,14 +3882,20 @@ function boot(ctx) {
         requestId,
         sessionId,
         mode: 'queue',
-        content: [{ type: 'text', text: (homeMode === true ? autoRunFrame(task.name, new Date().toISOString()) + '\n\n' : '') + String(task.prompt || '') }],
+        content: [{ type: 'text', text: (homeMode === true ? autoRunFrame(task.name, new Date().toISOString()) + '\n\n' : '') + (kbTeamLines.length > 0 ? kbTeamLines.join('\n\n') + '\n\n' : '') + String(task.prompt || '') }],
       }, controller.signal)
       if (ack !== null && typeof ack === 'object' && ack.ok === false) throw new Error(ack.error !== null && ack.error !== undefined && ack.error.message !== undefined ? String(ack.error.message) : 'prompt refused')
       // The person's rules over this run, only when the automation has one (a run with neither option is not watched, as before). A trial has its own supervision.
-      const boxMin = Number.isInteger(task.maxMinutes) === true && task.maxMinutes > 0 ? task.maxMinutes : 0
+      // A team's run is boxed even when its automation says nothing: 15 minutes (the owner's choice, 2026-12-09).
+      const boxMin = Number.isInteger(task.maxMinutes) === true && task.maxMinutes > 0 ? task.maxMinutes : (kbTeam !== null ? 15 : 0)
       if (trialRun !== true && (boxMin > 0 || task.onPersonWrites === 'stop')) {
         kbRunGuard.begin({ sessionId, taskId: String(task.id), requestId, maxMinutes: boxMin, stopOnPerson: task.onPersonWrites === 'stop' })
           .then((why) => kbNoteRunStop(String(task.id), sessionId, why, requestId)).catch(() => null)
+        // Kept for a run that may wait for an answer (an automation published here that asks first): its box goes on when the run does.
+        if (task.published !== null && task.published !== undefined && typeof task.published === 'object') {
+          kbRunBoxes.set(sessionId, { taskId: String(task.id), boxMs: boxMin * 60000, workedMs: 0, since: Date.now(), stopOnPerson: task.onPersonWrites === 'stop' })
+          if (kbRunBoxes.size > 200) kbRunBoxes.delete(kbRunBoxes.keys().next().value)
+        }
       }
       return { sessionId }
     }
@@ -4142,6 +4193,26 @@ function boot(ctx) {
       // The person published this automation to a cloud computer, or brought it back: the copy on this computer is paused while the automation lives there (two
       // owners of one trigger would run it twice), and comes back as it was. `cloud: null` brings it back. The page does the publishing (the cloud plugin's routes);
       // this only keeps the link, so that the list and the tab know where the automation runs.
+      // The AI Agent Team that runs an automation on its cloud computer (2026-12-09): `{ id, team }`, a team id or null. It changes nothing else of the automation; the page
+      // publishes it again so the computer gets it.
+      if (action === 'team-set') {
+        const id = str(body.id)
+        if (id === null) return { ok: false, error: 'id required' }
+        const team = body.team === null || body.team === '' ? null : body.team
+        if (team !== null && (typeof team !== 'string' || /^[a-z0-9][a-z0-9_-]{0,63}$/.test(team) !== true || team === 'default')) return { ok: false, error: 'invalid team' }
+        let found = null
+        await kbTasksMutate(async (tasks) => {
+          for (const t of tasks) {
+            if (t === null || typeof t !== 'object' || t.id !== id) continue
+            if (team === null) delete t.agentTeam
+            else t.agentTeam = team
+            t.updatedAt = new Date().toISOString()
+            found = t
+            break
+          }
+        })
+        return found === null ? { ok: false, error: 'not found' } : { ok: true, task: found }
+      }
       if (action === 'cloud-link') {
         const id = str(body.id)
         if (id === null) return { ok: false, error: 'id required' }
@@ -12037,6 +12108,8 @@ function boot(ctx) {
         '/kybernos-technique/agent-team-sheet.css': ['agent-team-sheet.css', 'text/css; charset=utf-8'],
         // The composer's model seat stylesheet, out of client.js for the same 4 MB cap.
         '/kybernos-technique/model-seat.css': ['model-seat.css', 'text/css; charset=utf-8'],
+        // The automations page's styles (kbta-, kbwr-, the run sheets), out of client.js for the same 4 MB cap.
+        '/kybernos-technique/team-automations.css': ['team-automations.css', 'text/css; charset=utf-8'],
         // The Team Insight styles (AI Team sheet), out of client.js for the same 4 MB cap.
         '/kybernos-technique/team-insight.css': ['team-insight.css', 'text/css; charset=utf-8'],
       }
@@ -13616,7 +13689,7 @@ function boot(ctx) {
         let result = { ok: false, code: 'invalid_op' }
         try {
           await kbTasksMutate(async (tasks) => {
-            result = autoApplyPublished(tasks, body.op, body.ref, body.task, { sanitize: kbSanitizeTaskInput, frequent: kbFrequentRefusal, nextRun: kbComputeNextRun, neverRuns: kbNeverRuns, newId: kbTaskId, nowMs: () => Date.now(), askAllowed: kbComputerGateOn })
+            result = autoApplyPublished(tasks, body.op, body.ref, body.task, { sanitize: kbSanitizeTaskInput, frequent: kbFrequentRefusal, nextRun: kbComputeNextRun, neverRuns: kbNeverRuns, newId: kbTaskId, nowMs: () => Date.now(), askAllowed: kbComputerGateOn, teamHeld: kbTeamHeld })
           })
         } catch (e) {
           const code = e !== null && typeof e === 'object' ? e.code : undefined

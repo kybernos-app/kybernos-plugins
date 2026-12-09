@@ -63,17 +63,62 @@ export const costOf = (usd, n) => {
   return intPart + '.' + decimals
 }
 
-/** The picture models of a `GET /v1/models` answer, the server's own order first: `[{ id, name, usd }]`. */
-export const pictureModels = (body) => {
+/** How many creation models one catalogue read keeps (the server lists them all; Vercel alone brings a few dozen picture models). */
+export const MAX_MODELS = 100
+
+/**
+ * The creation models of one kind in a `GET /v1/models` answer, the server's own order first: `[{ id, name, usd, blocked }]`. `usd` is the price of one `unit` (image, second).
+ * `blocked` is true when the server says a provider of the model still needs this workspace's acceptance (`provider.acceptance: required`, server ADR 0048): the model is listed,
+ * but a call is refused `403 provider_not_accepted` until an owner or admin accepts it.
+ */
+export const creationModels = (body, kind, unit) => {
   const rows = body !== null && typeof body === 'object' && Array.isArray(body.data) ? body.data : []
   const found = []
   for (const e of rows) {
-    if (e === null || typeof e !== 'object' || e.kind !== 'image' || typeof e.id !== 'string' || e.id === '' || e.id.length > 120) continue
+    if (e === null || typeof e !== 'object' || e.kind !== kind || typeof e.id !== 'string' || e.id === '' || e.id.length > 120) continue
     const up = e.unit_pricing !== null && typeof e.unit_pricing === 'object' ? e.unit_pricing : null
-    found.push({ id: e.id, name: typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim() : e.id, usd: up !== null && up.unit === 'image' && typeof up.usd === 'string' ? up.usd : null })
-    if (found.length >= 20) break
+    const pv = e.provider !== null && typeof e.provider === 'object' ? e.provider : null
+    found.push({ id: e.id, name: typeof e.display_name === 'string' && e.display_name.trim() !== '' ? e.display_name.trim() : e.id, usd: up !== null && up.unit === unit && typeof up.usd === 'string' ? up.usd : null, blocked: pv !== null && pv.acceptance === 'required' })
+    if (found.length >= MAX_MODELS) break
   }
   return found
+}
+
+/** The picture models of a `GET /v1/models` answer. */
+export const pictureModels = (body) => creationModels(body, 'image', 'image')
+
+/** What to tell Kaby about a provider the workspace has not accepted: who can lift it and where. Kaby itself never can. */
+export const ACCEPTANCE_HELP = 'An owner or admin of the workspace accepts that provider once, in the workspace console of the Kybernos Cloud website; you cannot do it for them.'
+
+/**
+ * The list of models as Kaby reads it: the usable ones with their price, then the ids of those waiting for an acceptance. `line` writes one usable model; `max` bounds each part.
+ */
+export const modelsSentence = (models, line, max = 30) => {
+  const usable = models.filter((m) => !m.blocked)
+  const waiting = models.filter((m) => m.blocked)
+  const parts = []
+  parts.push('Usable now: ' + (usable.length === 0 ? 'none' : usable.slice(0, max).map(line).join('; ') + (usable.length > max ? '; and ' + (usable.length - max) + ' more' : '')) + '.')
+  if (waiting.length > 0) parts.push('Waiting for the workspace to accept their provider: ' + waiting.slice(0, max).map((m) => dataLine(m.id, 60)).join(', ') + (waiting.length > max ? ' and ' + (waiting.length - max) + ' more' : '') + '. ' + ACCEPTANCE_HELP)
+  return parts.join(' ')
+}
+
+/**
+ * The model a call uses, and why not when there is none: `{ model }` or `{ error }`. `kindWord` is "picture" or "video". The one asked for if the catalogue has it and nothing blocks it;
+ * with none asked for, the first usable model of the server's order (the account's default, unless its provider waits for an acceptance).
+ */
+export const chooseModel = (available, asked, kindWord, line) => {
+  if (asked === '') {
+    if (available === null) return { error: 'The ' + kindWord + ' models could not be read right now. Say so in one line.' }
+    if (available.length === 0) return { error: 'This account has no ' + kindWord + ' model yet, so a ' + kindWord + ' cannot be made. Say so in one line and stop: do not look for another way.' }
+    const first = available.find((m) => !m.blocked)
+    if (first === undefined) return { error: 'Every ' + kindWord + ' model of this account waits for the workspace to accept its provider. ' + ACCEPTANCE_HELP + ' Say so in one line and stop.' }
+    return { model: first.id }
+  }
+  if (available === null) return { model: asked }
+  const found = available.find((m) => m.id === asked)
+  if (found === undefined) return { error: '"' + dataLine(asked, 60) + '" is not a ' + kindWord + ' model of this account. ' + (available.length === 0 ? 'There is none yet.' : modelsSentence(available, line)) }
+  if (found.blocked) return { error: '"' + dataLine(asked, 60) + '" cannot be used yet: the workspace has not accepted its provider. ' + modelsSentence(available, line) + ' Offer a usable model, or wait for the acceptance.' }
+  return { model: asked }
 }
 
 const priceLine = (m) => dataLine(m.id, 60) + (m.name !== m.id ? ' (' + dataLine(m.name, 40) + ')' : '') + (m.usd !== null ? ', ' + m.usd + ' USD a picture' : '')
@@ -99,6 +144,7 @@ export const sayRefusal = (res) => {
   if (code === 'model_not_found' || status === 404) return 'That picture model does not exist on this account.'
   if (code === 'model_kind') return 'That model is not a picture model.'
   if (status === 400) return 'The server refused the request' + (message !== '' ? ': ' + message : '') + '. Nothing was charged.'
+  if (code === 'provider_not_accepted') return 'The workspace has not accepted the provider of this model yet' + (message !== '' ? ' (' + message + ')' : '') + '. Nothing was charged. ' + ACCEPTANCE_HELP
   if (status === 401 || status === 403 || code === 'computer_route_not_allowed') return 'This account cannot make pictures from here (' + (code !== '' ? code : 'refused') + '). Say so in one line.'
   if (status === 429) return 'The picture service is busy right now: nothing was charged. Try once more in a minute.'
   if (status === 0) return 'The server did not answer, so no picture was made and nothing was charged. Say so in one line.'
@@ -139,18 +185,16 @@ export function imageTool (deps) {
       try { catalogue = await deps.models() } catch (e) { catalogue = null }
       const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? pictureModels(catalogue.body) : null
       const asked = typeof a.model === 'string' ? a.model.trim() : ''
-      let model = asked
-      if (asked === '') {
-        if (available === null) return fail('The picture models could not be read right now. Say so in one line.')
-        if (available.length === 0) return fail('This account has no picture model yet, so a picture cannot be made. Say so in one line and stop: do not look for another way.')
-        model = available[0].id
-      } else if (available !== null && !available.some((m) => m.id === asked)) {
-        return fail('"' + dataLine(asked, 60) + '" is not a picture model of this account. The ones that are: ' + (available.length === 0 ? 'none yet' : available.map(priceLine).join('; ')) + '.')
-      }
+      const chosen = chooseModel(available, asked, 'picture', priceLine)
+      if (chosen.error !== undefined) return fail(chosen.error)
+      const model = chosen.model
 
       let res
       try { res = await deps.generate({ model, prompt, n, size }, exec) } catch (e) { res = { status: 0, body: null } }
-      if (res === null || res === undefined || res.status !== 200) return fail(sayRefusal(res))
+      if (res === null || res === undefined || res.status !== 200) {
+        const said = sayRefusal(res)
+        return fail(available !== null && /provider of this model/u.test(said) ? said + ' ' + modelsSentence(available.filter((m) => m.id !== model), priceLine) : said)
+      }
       const data = res.body !== null && typeof res.body === 'object' && Array.isArray(res.body.data) ? res.body.data : []
       const pictures = []
       for (const item of data.slice(0, n)) {

@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { hasEntry } from './lib-i18n-test.mjs'
-import { createRunGuard, RUN_REQUEST_PREFIX } from './automation-run-guard.mjs'
+import { createRunGuard, RUN_REQUEST_PREFIX, boxLeftMs, RESUME_MIN_MS } from './automation-run-guard.mjs'
 
 let pass = 0
 const ok = (label) => { pass += 1; console.log('  ✓ ' + label) }
@@ -248,6 +248,17 @@ const REQ_B = RUN_REQUEST_PREFIX + 't2-def'
     assert.ok(hasEntry(k), 'both languages for ' + k)
   }
   ok('wiring: sanitizer, fire path, stop route, page strings in both languages')
+}
+
+{
+  // The box of a run that waited for its person's answer counts the time it worked, not the time it waited (live 2026-12-09: 17 min of waiting, then unboxed).
+  assert.equal(boxLeftMs(15 * 60000, 4 * 60000), 11 * 60000)
+  assert.equal(boxLeftMs(15 * 60000, 20 * 60000), RESUME_MIN_MS, 'a run past its box still gets a minute to do or drop what was answered')
+  assert.equal(boxLeftMs(0, 1000), 0, 'no box, nothing watched')
+  assert.equal(boxLeftMs(15 * 60000, NaN), 15 * 60000)
+  const idx = readFileSync(join(here, 'index.js'), 'utf8')
+  assert.ok(/if \(on === true\) kbRunBoxPause\(sessionId\)\n\s*else kbRunBoxResume\(sessionId\)/.test(idx), 'the runs seam pauses the box while the run waits and watches the rest when it goes on')
+  ok('a run that waits for an answer: its box counts the work, and goes on with the rest')
 }
 
 console.log('\n' + pass + ' checks passed')
