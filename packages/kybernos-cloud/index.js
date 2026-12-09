@@ -60,7 +60,7 @@ import { createDoorSessions } from './door-sessions.mjs'
 import { createMissionTransfer } from './mission-transfer.mjs'
 import { createCloudTasks } from './cloud-tasks.mjs'
 import { TEAM_ID, missingTeamOf, packTeam } from './team-pack.mjs'
-import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan } from './computer-turn.mjs'
+import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
 import { createOutboundApprovals } from './outbound-approvals.mjs'
@@ -6699,12 +6699,14 @@ const computerTurn = createComputerTurn({
   now: () => Date.now(),
   turnId: () => 'dshct_' + randomUUID().replace(/-/g, '').slice(0, 20),
 })
-/** « Run in the cloud » from a team's sheet: `{ team, mission }`. The answer is said in the card, not here: this returns as soon as the server took the task. Files come back to <Documents>/Kybernos/Cloud. */
+/** « Run in the cloud » from a team's sheet: `{ team, mission, sessionId? }`. The answer is said in the card, not here: this returns as soon as the server took the task. Files come back
+ *  to the folder Creations shows for the chat the person was in (`cloud/<date>-<mission>/`), so they are listed there. */
 const teamTaskRoute = async (body) => {
   const team = body !== null && typeof body === 'object' && typeof body.team === 'string' ? body.team : ''
   const mission = body !== null && typeof body === 'object' && typeof body.mission === 'string' ? body.mission : ''
   if (!TEAM_ID.test(team)) return { ok: false, error: 'team_unknown' }
-  const r = await computerTurn.run({ mission, team, wait: false, root: join(folderDeps.documents(), 'Kybernos', 'Cloud') }, null)
+  const root = await sheetFilesFolder(body !== null && typeof body === 'object' ? body.sessionId : null, { creationsFolder: globalThis[Symbol.for('kybernos.creationsFolder')], fallback: () => join(folderDeps.documents(), 'Kybernos', 'Cloud') })
+  const r = await computerTurn.run({ mission, team, wait: false, root }, null)
   return r.ok === true ? { ok: true, task_id: r.task_id, roles_on_default_model: Array.isArray(r.roles_on_default_model) ? r.roles_on_default_model : [] } : { ok: false, error: r.error, hint: r.hint }
 }
 // The name the person gave Kaby: kybernos-kaby-customisation publishes its profile under this symbol (no bundle imports another). It is validated again

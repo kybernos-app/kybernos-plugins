@@ -6922,7 +6922,7 @@ ${PADLOCK_CSS}
               const send = () => {
                 if (mission.trim() === '' || state.busy) return
                 setState({ busy: true, said: '', ok: false })
-                fetch('/kybernos-cloud/computer/team-task', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: team.id, mission: mission.trim() }) })
+                fetch('/kybernos-cloud/computer/team-task', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ team: team.id, mission: mission.trim(), ...(typeof team.sessionId === 'string' && team.sessionId !== '' ? { sessionId: team.sessionId } : {}) }) })
                   .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
                   .then((j) => {
                     if (j !== null && typeof j === 'object' && j.ok === true) {

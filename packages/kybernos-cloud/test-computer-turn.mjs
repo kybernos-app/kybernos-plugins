@@ -1,7 +1,7 @@
 // Handing a task to a cloud computer from a chat (computer-turn.mjs): the dispatch, the bounded wait, each refusal in words, the prompt section and the tool.
 // Nothing leaves the machine: the server, the clock and the token are fakes.
 import assert from 'node:assert/strict'
-import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerAsks, createComputerTurn, isPaidPlan, renderTargetPrompt, targetOf } from './computer-turn.mjs'
+import { ANSWER_MAX, MAX_WAIT_MS, MISSION_MAX, POLL_MS, cloudComputerTaskTool, createComputerAsks, createComputerTurn, isPaidPlan, renderTargetPrompt, sheetFilesFolder, targetOf } from './computer-turn.mjs'
 
 let passed = 0
 const ok = (name) => { passed += 1; console.log('  ✓ ' + name) }
@@ -375,6 +375,22 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   const quick = await turn.run({ mission: 'From the sheet', team: 'writers', wait: false, root: '/docs/Kybernos/Cloud' })
   assert.deepEqual({ ok: quick.ok, pending: quick.pending, task_id: quick.task_id }, { ok: true, pending: true, task_id: 'b7c0e3f2-1111-4222-8333-444455556666' }, 'from the sheet it does not wait')
   ok('a team goes with the mission once per computer, an invented team is refused, a Mac-only model is said, a lost team is sent again')
+}
+
+{
+  // A mission from a team's sheet brings its files to the folder Creations reads for the chat the person was in (seen live 2026-12-09: they went to Documents and were not listed).
+  const fallback = () => '/Docs/Kybernos/Cloud'
+  const asked = []
+  const creationsFolder = async (sid) => { asked.push(sid); return sid === 'session-abc' ? '/work/shop' : sid === null ? '/home/me' : null }
+  assert.equal(await sheetFilesFolder('session-abc', { creationsFolder, fallback }), '/work/shop')
+  assert.equal(await sheetFilesFolder('../x', { creationsFolder, fallback }), '/home/me', 'an id that is not one is not passed on')
+  assert.equal(asked[1], null)
+  assert.equal(await sheetFilesFolder('other', { creationsFolder, fallback }), '/Docs/Kybernos/Cloud', 'no folder known: Documents')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => 'relative/dir', fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => '/a/../etc', fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: async () => { throw new Error('x') }, fallback }), '/Docs/Kybernos/Cloud')
+  assert.equal(await sheetFilesFolder('s', { creationsFolder: undefined, fallback }), '/Docs/Kybernos/Cloud', 'kybernos-plugin absent')
+  ok('a mission from a team\'s sheet brings its files where Creations looks')
 }
 
 console.log('\ncomputer-turn: ' + passed + ' groups of checks OK')

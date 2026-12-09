@@ -357,3 +357,17 @@ export const cloudComputerTaskTool = (turn, textResult) => ({
     return await turn.run({ mission: a.mission, context: a.context, files: a.files, team: a.team }, exec)
   },
 })
+
+/**
+ * The folder a mission started from a team's sheet brings its files back to (2026-12-09): the one Creations reads for the chat the person was in (`creationsFolder`, published by
+ * kybernos-plugin), so they are listed there; else `fallback()` (<Documents>/Kybernos/Cloud). Only an absolute path with no `..` is taken. Never throws.
+ */
+export async function sheetFilesFolder (sessionId, { creationsFolder, fallback }) {
+  try {
+    const sid = typeof sessionId === 'string' && /^[A-Za-z0-9_-]{1,80}$/u.test(sessionId) ? sessionId : null
+    const dir = typeof creationsFolder === 'function' ? await creationsFolder(sid) : null
+    if (typeof dir === 'string' && dir.startsWith('/') && !dir.split('/').includes('..')) return dir
+  } catch (e) { /* the fallback below */ }
+  return fallback()
+}
+
