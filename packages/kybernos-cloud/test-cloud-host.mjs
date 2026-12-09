@@ -5169,7 +5169,8 @@ try {
           assert.deepEqual(await callIn(WEB, 'bash', exfil), { kind: 'allow' }, 'the person speaking in the chat itself still clears it')
         } finally { fakeSessions = undefined }
         read(KABY)
-        assert.deepEqual(await run('bash', exfil), { kind: 'allow' }, 'Kaby\'s own chat keeps its own gate (the engine\'s tools follow its policy there)')
+        assert.equal((await run('bash', exfil)).kind, 'ask', 'Kaby\'s own chat is guarded by the untrusted mark too (lane-injection-06)')
+        said(KABY, 'ok')
         fakeApproval = undefined
         read('session-reader-noapproval')
         assert.deepEqual(await callIn('session-reader-noapproval', 'bash', exfil), { kind: 'allow' }, 'a host with no approval service keeps what it did')

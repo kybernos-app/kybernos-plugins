@@ -5438,6 +5438,7 @@ const rememberTurnSession = (id, jobId, budgetMs, strict = false) => {
     turnBudgets.delete(old)
     turnAsks.delete(old)
     turnSteps.delete(old)
+    turnChannels.delete(old)
   }
 }
 
@@ -6010,7 +6011,7 @@ const untrustedAsk = async (ctx, exec, name) => {
   const chat = chatRootOf(ctx, exec.agent.id)
   if (chat === '' || untrustedChats.tainted(chat) === null || inAutomationRun(exec.agent)) return null
   const risk = riskOf(name, exec.arguments, { cwd: cwdOf(exec.agent), current: currentDirOf(ctx, exec.agent), known: (host) => untrustedChats.knows(chat, host) })
-  if (risk === null || nativeRootOf(ctx, exec.agent.id) !== null) return null
+  if (risk === null) return null
   return askPerson(ctx, exec, risk.text)
 }
 /** The hooks that tell a chat what it has read and what the person said (tools/result, session/event); every failure here lets the call go on. */

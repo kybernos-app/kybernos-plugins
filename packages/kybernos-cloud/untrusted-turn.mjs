@@ -13,10 +13,31 @@ import { patchPaths } from './patch-files.mjs'
 
 /** The sentence the engine's web tools put before what they fetched (dsh-tool-web). A result that carries it is untrusted whatever tool returned it. */
 export const UNTRUSTED_NOTICE = 'External web content follows'
-/** The tools that bring the web into a chat. */
-const SOURCE_TOOLS = new Set(['web_fetch', 'web_search'])
+/** The tools that bring external/untrusted content into a chat (web, connected apps, knowledge docs, received events, front-desk). */
+const SOURCE_TOOLS = new Set([
+  'web_fetch', 'web_search',
+  'connections_execute',
+  'kaby_knowledge', 'knowledge_search',
+  'kaby_assets_list_events', 'front_desk',
+])
 const COMMAND_TOOLS = new Set(['bash', 'pwsh', 'terminal_open', 'terminal_send'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'str_replace_editor'])
+/** Read-only and session-coordination tools that do not need a card after untrusted content. Everything else asks. */
+const SAFE_READ_TOOLS = new Set([
+  'read', 'read_image', 'grep', 'glob', 'web_search', 'terminal_read',
+  'memory_search', 'lesson_search', 'lesson_read',
+  'connections_list', 'connections_search_tools',
+  'site_list', 'schedule_list', 'ask_user_question', 'job_list',
+  'skill', 'subagent', 'subagent_fork', 'list_subagent_models', 'list_agents',
+  'send_message', 'wait_agent', 'interrupt_agent',
+  'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
+  'todo_write', 'kaby_journal', 'kaby_knowledge', 'kaby_account',
+  'computer_list', 'computer_read', 'shop_list', 'shop_terms',
+  'session_search', 'session_event_read', 'knowledge_search',
+  'records_list', 'records_get', 'records_search',
+  'crm_list_contacts', 'crm_get_contact', 'crm_search_contacts',
+  'dashboard_list', 'module_list', 'kaby_assets_list_events',
+])
 /** What outlives the turn or leaves the machine: asked whatever the arguments are. */
 const STANDING_TOOLS = new Set(['memory_write', 'lesson_write', 'site_publish', 'site_remove', 'automation_remind', 'automation_save', 'schedule_create', 'schedule_update',
   // What acts elsewhere or on DSH itself: a cloud computer runs what it is given with its own tools, a restart cuts every chat.
@@ -48,6 +69,7 @@ const TEXT = {
   computer_write: { en: 'write a file on your cloud computer', fr: 'écrire un fichier sur ton ordinateur cloud' },
   computer_task: { en: 'hand a task to your cloud computer', fr: 'confier une tâche à ton ordinateur cloud' },
   relancer_dsh: { en: 'restart DSH', fr: 'redémarrer DSH' },
+  action: { en: 'use a tool', fr: 'utiliser un outil' },
 }
 
 const str = (v) => (typeof v === 'string' ? v : '')
@@ -72,8 +94,11 @@ export const resultText = (result) => {
  */
 const LOCAL_TOOLS = new Set(['bash', 'pwsh', 'terminal_send', 'terminal_read', 'read', 'grep', 'glob', 'str_replace_editor', 'write', 'edit', 'apply_patch'])
 
-/** True when a finished call brought untrusted content into the chat: a web tool, or any other result that carries the engine's notice. */
-export const bringsUntrusted = (name, result) => SOURCE_TOOLS.has(name) || (!LOCAL_TOOLS.has(name) && resultText(result).includes(UNTRUSTED_NOTICE))
+/** Matches the engine's untrusted-content notice at the start of a line (not inside a code quote or grep hit). */
+const UNTRUSTED_NOTICE_LINE = new RegExp('^[ \\t]*' + UNTRUSTED_NOTICE.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&'), 'm')
+
+/** True when a finished call brought untrusted content into the chat: an external-source tool, an MCP tool, or a result carrying the engine's notice on its own line. */
+export const bringsUntrusted = (name, result) => SOURCE_TOOLS.has(name) || str(name).startsWith('mcp__') || (!LOCAL_TOOLS.has(name) && UNTRUSTED_NOTICE_LINE.test(resultText(result)))
 
 /** The host of an address, lower-cased, or '' when it is not an http(s) address. */
 export const hostOf = (url) => {
@@ -173,5 +198,7 @@ export const riskOf = (name, args, { cwd = '', known = () => false, current = ''
     const shown = clip(a.name !== undefined ? a.name : a.title !== undefined ? a.title : a.message !== undefined ? a.message : a.mission !== undefined ? a.mission : a.command !== undefined ? a.command : a.path !== undefined ? a.path : a.content)
     return { kind: 'standing', text: say(TEXT[name], shown) }
   }
-  return null
+  if (SAFE_READ_TOOLS.has(name)) return null
+  const shown = clip(a.name !== undefined ? a.name : a.title !== undefined ? a.title : a.action !== undefined ? a.action : a.object !== undefined ? a.object : a.path !== undefined ? a.path : a.prompt !== undefined ? a.prompt : '')
+  return { kind: 'standing', text: say(TEXT.action, name + (shown === '' ? '' : ': ' + shown)) }
 }

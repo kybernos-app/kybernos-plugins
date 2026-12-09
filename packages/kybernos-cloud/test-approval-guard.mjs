@@ -36,6 +36,13 @@ console.log('Kybernos Cloud — only the card answers an approval (UC-08)')
     { name: 'kaby_assets_call', arguments: { to: '+33612345678', message: 'Confirm Tuesday' } },
     { name: 'web_fetch', arguments: { url: 'https://example.org/approvals' } },
     { name: 'noop' },
+    // lane-cloud-01: source files and notes naming the plugin source file must not be treated as the live HTTP door
+    { name: 'read', arguments: { file_path: '/repo/packages/kybernos-cloud/outbound-approvals.mjs' } },
+    { name: 'grep', arguments: { pattern: 'nonces.take', path: 'packages/kybernos-cloud/outbound-approvals.mjs' } },
+    { name: 'bash', arguments: { command: 'git log --oneline -- packages/kybernos-cloud/outbound-approvals.mjs' } },
+    { name: 'bash', arguments: { command: 'node --check packages/kybernos-cloud/outbound-approvals.mjs' } },
+    { name: 'bash', arguments: { command: 'git show 862b3982 -- packages/kybernos-cloud/outbound-approvals.mjs' } },
+    { name: 'write', arguments: { file_path: '/tmp/notes.md', content: 'see packages/kybernos-cloud/outbound-approvals.mjs line 60' } },
   ]
   for (const exec of fine) assert.equal(touchesApprovalDoor(exec), false, 'must pass: ' + JSON.stringify(exec.arguments))
   const gate = approvalDoorGate()

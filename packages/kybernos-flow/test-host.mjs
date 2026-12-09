@@ -49,7 +49,7 @@ check('plafond négatif = désactivé', plafondDepuisEnv({ KYBERNOS_AUTO_CONTINU
 check('plafond non numérique = désactivé', plafondDepuisEnv({ KYBERNOS_AUTO_CONTINUE_MAX: 'beaucoup' }) === 0)
 const m1 = creerMessageReprise()
 const m2 = creerMessageReprise()
-check('message : rôle user, texte « continue », source user', m1.role === 'user' && m1.content[0].text === 'continue' && m1.source.kind === 'user')
+check('message : rôle user, texte « continue », source kybernos-auto-continue', m1.role === 'user' && m1.content[0].text === 'continue' && m1.source.kind === 'kybernos-auto-continue')
 check('message : gelé (comme createUserMessage)', Object.isFrozen(m1) && Object.isFrozen(m1.content) && Object.isFrozen(m1.content[0]))
 check('message : identité fraîche à chaque appel', typeof m1.id === 'string' && m1.id.length > 8 && m1.id !== m2.id)
 
@@ -69,7 +69,7 @@ console.log('\n── auto-continue : la machine ──')
 
   for (let i = 1; i <= 3; i += 1) finDeTour(ctx, 's1', { kind: 'max-tokens' })
   check('3 coupures de suite → 3 reprises', a.appels.length === 3)
-  check('chaque reprise = « continue » utilisateur', a.appels.every((m) => m.content[0].text === 'continue' && m.source.kind === 'user'))
+  check('chaque reprise = « continue » auto-continue (pas source user)', a.appels.every((m) => m.content[0].text === 'continue' && m.source.kind === 'kybernos-auto-continue'))
   finDeTour(ctx, 's1', { kind: 'max-tokens' })
   check('4e coupure : plafond atteint, pas de reprise', a.appels.length === 3)
 
