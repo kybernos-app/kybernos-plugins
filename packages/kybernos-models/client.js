@@ -287,6 +287,13 @@ window.__ModuleLoader__.load({
         // then every turn fails on the provider's own 404. Said here, before the turn, and never confused with « server off ».
         'kb.decl.missing': { kybernos: '{n} modèle(s) déclaré(s) ne sont pas installés sur le serveur local — {liste}', en: '{n} declared model(s) are not installed on the local server — {list}' },
         'kb.decl.recheck': { kybernos: 'Vérifier à nouveau', en: 'Check again' },
+        'kb.acc.title': { kybernos: '{n} modèles de Kybernos Cloud attendent l’accord de ton espace', en: '{n} Kybernos Cloud models wait for your workspace’s agreement' },
+        'kb.acc.s': { kybernos: 'Ils passent par {who}. Tant que ton espace n’a pas accepté ce fournisseur, ni toi ni Kaby ne pouvez les utiliser (images Flux, Recraft, Seedream…). Ils restent payés sur ton budget.', en: 'They go through {who}. Until your workspace accepts this provider, neither you nor Kaby can use them (Flux, Recraft, Seedream pictures…). They are paid from your budget.' },
+        'kb.acc.details': { kybernos: 'Ce que tu acceptes', en: 'What you accept' },
+        'kb.acc.ack': { kybernos: 'J’accepte, pour cet espace de travail', en: 'I agree, for this workspace' },
+        'kb.acc.go': { kybernos: 'Accepter', en: 'Accept' },
+        'kb.acc.done': { kybernos: 'Accepté : ces modèles sont utilisables, par toi et par Kaby.', en: 'Accepted: these models can be used, by you and by Kaby.' },
+        'kb.acc.fail': { kybernos: 'Ton accord n’a pas pu être enregistré', en: 'Your agreement could not be recorded' },
         'kb.decl.off': { kybernos: 'Serveur local injoignable ({route}) : ses modèles ne peuvent pas être vérifiés', en: 'Local server unreachable ({route}): its models cannot be checked' },
         'kb.fetch.busy': { kybernos: 'Interrogation du fournisseur…', en: 'Asking the provider…' },
         'kb.fetch.needsurl': { kybernos: 'Renseigne d’abord l’URL de base, puis récupère.', en: 'Enter the base URL first, then fetch.' },
@@ -612,6 +619,52 @@ window.__ModuleLoader__.load({
           for (const k of Object.keys(vars)) text = text.split('{' + k + '}').join(String(vars[k]))
         }
         return text
+      }
+
+      // Paid Kybernos Cloud providers the workspace has not accepted yet (server ADR 0048, owner decision 2026-12-09: any provider is accepted from the app). Their models are listed but
+      // every call is refused `provider_not_accepted`, the picture models of Vercel included: the banner says so, shows the server's statement and sends its digest back on « Accept ».
+      // The free ones are left to the « Free models » tab, which asks the same agreement when a model is picked. Nothing is drawn when nothing waits or the list does not read.
+      const kbmPendingOf = (body) => (body !== null && typeof body === 'object' && body.ok === true && Array.isArray(body.providers) ? body.providers : [])
+        .filter((p) => p !== null && typeof p === 'object' && p.status !== 'accepted' && p.free_only !== true && typeof p.provider_id === 'string' && typeof p.digest === 'string' && /^[0-9a-f]{64}$/.test(p.digest))
+      const KbmPendingProviders = () => {
+        const listPair = React.useState([])
+        const ackPair = React.useState(false)
+        const phasePair = React.useState('idle')
+        const errPair = React.useState('')
+        React.useEffect(() => {
+          let dead = false
+          ;(async () => {
+            let body = null
+            try { body = await (await window.fetch('/kybernos-cloud/llm/acceptances', { cache: 'no-store', credentials: 'same-origin', headers: { accept: 'application/json' } })).json() } catch (e) { body = null }
+            if (!dead) listPair[1](kbmPendingOf(body))
+          })()
+          return () => { dead = true }
+        }, [])
+        const list = listPair[0]
+        if (phasePair[0] === 'done') return h('div', { className: 'kbm-note', 'data-kbm': 'acc-done', role: 'status' }, m('kb.acc.done'))
+        if (list.length === 0) return null
+        const count = list.reduce((n, p) => n + (Array.isArray(p.models) ? p.models.length : 0), 0)
+        const who = list.map((p) => p.provider_id).join(', ')
+        const statements = list.map((p) => (typeof p.statement === 'string' ? p.statement.trim() : '')).filter((t, i, all) => t !== '' && all.indexOf(t) === i)
+        const accept = async () => {
+          phasePair[1]('busy')
+          errPair[1]('')
+          for (const p of list) {
+            let a = null
+            try { a = await (await window.fetch('/kybernos-cloud/llm/accept', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ provider_id: p.provider_id, digest: p.digest }) })).json() } catch (e) { a = null }
+            if (a === null || a.ok !== true) { phasePair[1]('idle'); errPair[1](m('kb.acc.fail') + ' (' + String((a && a.error) || 'error') + ')'); return }
+          }
+          phasePair[1]('done')
+        }
+        return h('div', { className: 'kbm-warn', 'data-kbm': 'acc-pending', role: 'group', 'aria-label': m('kb.acc.title', { n: String(count) }) },
+          h('div', { style: { fontWeight: 600 } }, m('kb.acc.title', { n: String(count) })),
+          h('div', null, m('kb.acc.s', { who })),
+          statements.length > 0 ? h('details', { 'data-kbm': 'acc-details' }, h('summary', null, m('kb.acc.details')), statements.map((t, i) => h('p', { key: 'st' + i, style: { whiteSpace: 'pre-wrap', fontSize: '12px' } }, t))) : null,
+          h('label', { style: { display: 'flex', gap: '8px', alignItems: 'center' } },
+            h('input', { type: 'checkbox', checked: ackPair[0], 'data-kbm': 'acc-ack', onChange: (ev) => ackPair[1](ev.target.checked) }),
+            h('span', null, m('kb.acc.ack'))),
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm', 'data-kbm': 'acc-go', disabled: ackPair[0] !== true || phasePair[0] === 'busy', onClick: accept }, m('kb.acc.go')),
+          errPair[0] !== '' ? h('div', { role: 'alert', 'data-kbm': 'acc-err' }, errPair[0]) : null)
       }
 
       // ── icons: exact paths of the mock-up (Lucide) ─────────────────────
@@ -3342,6 +3395,7 @@ window.__ModuleLoader__.load({
             : kbMUnreachableDeclared().length > 0
               ? h('div', { className: 'kbm-note', 'data-kbm': 'declared-off' }, m('kb.decl.off', { route: kbMUnreachableDeclared().map((r) => r.route).join(', ') }))
               : null,
+          KBM.live === true ? h(KbmPendingProviders, { key: 'acc-pending' }) : null,
           // Two tabs, one visible content at a time:
           //  · « Providers » shows DSH's NATIVE UX (the rows with
           //    Edit/Delete under our panel) — the data-kbm-tab attribute

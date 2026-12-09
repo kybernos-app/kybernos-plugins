@@ -1913,12 +1913,13 @@ const acceptancesRoute = async () => {
       statement: typeof p.statement === 'string' ? p.statement.slice(0, 4000) : '',
       digest: typeof p.digest === 'string' && DIGEST_RE.test(p.digest) ? p.digest : null,
       models: Array.isArray(p.models) ? p.models.filter((m) => typeof m === 'string').slice(0, 1000) : [],
+      free_only: p.free_only === true,
     }))
   return { ok: true, connected: true, providers }
 }
 
-/** The person agreed to a provider's statement in the app: the digest they were shown goes to the server, which records who and when. The server allows it from the app only for
- *  a provider whose models are all free (owner decision 2026-12-07); any other answer is passed on as a code, never retried. */
+/** The person agreed to a provider's statement in the app: the digest they were shown goes to the server, which records who and when. Any provider, free or paid, since the server's
+ *  owner decision of 2026-12-09 (before, only an all-free one); any other answer is passed on as a code, never retried. */
 const acceptRoute = async (req, body) => {
   const state = readState()
   if (isConnected(state) !== true) return { ok: false, error: 'not_connected' }
