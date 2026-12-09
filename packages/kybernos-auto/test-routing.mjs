@@ -658,5 +658,21 @@ console.log('Field scores: a guessed score never outranks a measured one (2026-1
   check('legal reads Harvey and AA-Omniscience accuracy', cat[0].estimes.legal !== true && cat[0].scores.legal === 100)
 }
 
+console.log('Epoch AI in the field scores (SimpleQA Verified for legal and medical, MirrorCode for coding)')
+{
+  const aa = {}
+  const ep = {}
+  // Four models measured on both Harvey (hard, low) and SimpleQA (easier, high), one on SimpleQA only.
+  const both = [['m-a', 60, 0.20, 0.90], ['m-b', 55, 0.15, 0.80], ['m-c', 50, 0.12, 0.75], ['m-d', 45, 0.10, 0.70]]
+  for (const [id, ii, h, sq] of both) { aa[id] = { slug: id, name: id, release: id, intelligenceIndex: ii, evals: { 'harvey-lab-aa': h } }; ep[id] = { slug: id, name: id, evals: { 'simpleqa-verified': sq } } }
+  aa['m-easy'] = { slug: 'm-easy', name: 'm-easy', release: 'm-easy', intelligenceIndex: 50, evals: {} }
+  ep['m-easy'] = { slug: 'm-easy', name: 'm-easy', evals: { 'simpleqa-verified': 0.75 } }
+  const cat = catalogue({ cles: ['x/m-a', 'x/m-b', 'x/m-c', 'x/m-d', 'x/m-easy'], connus: [], snap: { aa, epoch: ep }, nuage: null })
+  const by = Object.fromEntries(cat.map((m) => [m.id, m]))
+  check('an Epoch score counts in legal', by['m-easy'].estimes.legal !== true && by['m-easy'].detail.legal['ep:simpleqa-verified'] > 0, by['m-easy'].detail)
+  check('a model measured on the easy test only does not outrank its equal measured on both', Math.abs(by['m-easy'].scores.legal - by['m-c'].scores.legal) < 6, [by['m-easy'].scores.legal, by['m-c'].scores.legal])
+  check('the best measured stays first', cat.slice().sort((x, y) => y.scores.legal - x.scores.legal)[0].id === 'm-a')
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

@@ -166,7 +166,7 @@ window.__ModuleLoader__.load({
         'kb.models.scores.refreshing': { kybernos: 'Relevé en cours…', en: 'Refreshing…' },
         // The Score column, the filter and the sort need a snapshot: a fresh install has none until the person asks for it (V-37).
         'kb.models.scores.load': { kybernos: 'Charger les notes des modèles', en: 'Load model scores' },
-        'kb.models.scores.loadHint': { kybernos: 'Lit deux pages publiques (Artificial Analysis et BenchLM), au plus une fois par jour. Rien n’est lu avant ton clic.', en: 'Reads two public pages (Artificial Analysis and BenchLM), at most once a day. Nothing is read before you click.' },
+        'kb.models.scores.loadHint': { kybernos: 'Lit des données publiques (Artificial Analysis, BenchLM et Epoch AI), au plus une fois par jour. Rien n’est lu avant ton clic.', en: 'Reads public data (Artificial Analysis, BenchLM and Epoch AI), at most once a day. Nothing is read before you click.' },
         'kb.models.scores.stale': { kybernos: 'relevé du {d}', en: 'read on {d}' },
         'kb.models.cat.agentic': { kybernos: 'Agentique', en: 'Agentic' },
         'kb.models.cat.coding': { kybernos: 'Code', en: 'Coding' },

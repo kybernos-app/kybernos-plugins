@@ -735,7 +735,7 @@ window.__ModuleLoader__.load({
           h('span', { className: 'kar-mapd-s' }, x.cle === d.pick ? kt('Choisi', 'Picked') : (ci > 0 ? kt('Essai n° ', 'Try no. ') + (ci + 1) : (x.auDessus ? kt('Au-dessus de la barre', 'Above the bar') : kt('Sous la barre', 'Below the bar')))),
           x.tarif ? h('span', { className: 'kar-mapd-t' }, tarifTxt(x)) : null),
         h('p', { className: 'kar-src', 'data-kb': 'routing-sources' },
-          kt('Sources · scores : ', 'Sources · scores: '), lien('aa', 'Artificial Analysis'), ', ', lien('benchlm', 'BenchLM'), (quand !== null ? kt(' (mis à jour le ', ' (updated ') + quand + ')' : ''),
+          kt('Sources · scores : ', 'Sources · scores: '), lien('aa', 'Artificial Analysis'), ', ', lien('benchlm', 'BenchLM'), ', ', h('a', { href: 'https://epoch.ai/benchmarks', target: '_blank', rel: 'noopener noreferrer' }, 'Epoch AI'), ' (CC BY 4.0)', (quand !== null ? kt(' (mis à jour le ', ' (updated ') + quand + ')' : ''),
           kt(' · prix : Kybernos Cloud (facturé), sinon Artificial Analysis (~) · vitesse : Artificial Analysis. ', ' · prices: Kybernos Cloud (billed), else Artificial Analysis (~) · speed: Artificial Analysis. '),
           kt('Molette : zoom · glisser : déplacer · double-clic : tout voir.', 'Wheel: zoom · drag: move · double-click: show all.')))
     }
@@ -1030,7 +1030,7 @@ window.__ModuleLoader__.load({
             ligne(kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'), kt('Montre le prix d’abord et attend ton oui.', 'Shows the price first and waits for your yes.'),
               interrupteur(reg.askMedia === true, 'routingAskPaidMedia', kt('Demander avant une image ou une vidéo payante', 'Ask before a paid image or video'))),
             h('div', { className: 'kar-src', 'data-kb': 'routing-source' },
-              kt('Scores : Artificial Analysis + BenchLM, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
+              kt('Scores : Artificial Analysis + BenchLM + Epoch AI, par domaine · rafraîchis chaque jour tout seuls · dernière lecture ', 'Scores: Artificial Analysis + BenchLM + Epoch AI, by field · refreshed every day by itself · last: ') + ilYa(sc.at) + ' · ',
               h('button', { type: 'button', className: 'kar-linkb', 'data-kb': 'routing-refresh', onClick: rafraichir }, kt('Rafraîchir maintenant', 'Refresh now')),
               rafraichi !== '' ? ' · ' + rafraichi : null)),
           h('div', { className: 'kar-right', 'data-kb': 'routing-tryit' },
@@ -1130,7 +1130,7 @@ window.__ModuleLoader__.load({
           h('div', { className: 'c4h' }, h('span', { className: 'grow' }, h('strong', null, kt('Modèles recommandés', 'Recommended models')),
             h('span', { className: 'sub' }, reco === null ? kt('Le routage lit le travail de Kaby…', 'The routing reads Kaby’s work…') : kt('Pour le travail de Kaby, lu par le routage : ', 'For Kaby’s work, read by the routing: ') + lectureTxt(reco)))),
           reco !== null && (reco.best || reco.value) ? h('div', { className: 'kam-recos' }, carte(reco.best, kt('Meilleure réponse', 'Best answer'), false), carte(reco.value, kt('Meilleur rapport', 'Best value'), true)) : null,
-          h('p', { className: 'kam-src' }, kt('Scores : Artificial Analysis + BenchLM, mis à jour chaque jour.', 'Scores: Artificial Analysis + BenchLM, refreshed every day.'))),
+          h('p', { className: 'kam-src' }, kt('Scores : Artificial Analysis + BenchLM + Epoch AI, mis à jour chaque jour.', 'Scores: Artificial Analysis + BenchLM + Epoch AI, refreshed every day.'))),
         reglagesOuverts ? h('section', { className: 'c4', 'data-kb': 'agent-model-settings-card' },
           h('div', { className: 'c4h' }, h('span', { className: 'grow' }, h('strong', null, kt('Réglages des modèles', 'Model settings')), h('span', { className: 'sub' }, kt('Les mêmes que Réglages › Routage IA.', 'The same as Settings › AI Routing.')))),
           h('div', { className: 'kb8-sp-form' },

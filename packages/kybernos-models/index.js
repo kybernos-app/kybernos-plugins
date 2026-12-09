@@ -31,6 +31,7 @@ import { fileURLToPath } from 'node:url'
 import { checkKey } from './key-check.mjs'
 import { checkDeclared, liveModels, probeModel } from './live-models.mjs'
 import { healImages } from './image-heal.mjs'
+import { EPOCH_CREDIT, EPOCH_URL, loadEpoch } from './epoch-scores.mjs'
 import { origineOK, writeGuard } from './session-guard.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
@@ -963,6 +964,9 @@ const kbScoresRefresh = async () => {
     try { catalogue = await kbScoreLoadBenchlmCatalog() } catch (e) { catalogue = null }
     let image = null
     try { image = await kbScoreLoadImage() } catch (e) { image = null }
+    let epoch = null
+    try { epoch = await loadEpoch(EPOCH_URL, kbScoreUa) } catch (e) { epoch = null }
+    const precEp = (precedent !== null && precedent.epoch !== null && typeof precedent.epoch === 'object') ? precedent.epoch : {}
     const precAa = (precedent !== null && precedent.aa !== null && typeof precedent.aa === 'object') ? precedent.aa : {}
     const precBl = (precedent !== null && precedent.benchlm !== null && typeof precedent.benchlm === 'object') ? precedent.benchlm : {}
     const precCat = (precedent !== null && precedent.catalogue !== null && typeof precedent.catalogue === 'object') ? precedent.catalogue : {}
@@ -980,7 +984,9 @@ const kbScoresRefresh = async () => {
         aa: aa === null ? (precSrc.aa === undefined ? null : precSrc.aa) : { at: Date.now(), count: Object.keys(aa).length, url: AA_LB_URL, source: 'Artificial Analysis' },
         benchlm: benchlm === null ? (precSrc.benchlm === undefined ? null : precSrc.benchlm) : { at: Date.now(), count: Object.keys(benchlm).length, url: BENCHLM_URL, source: 'BenchLM', licence: 'CC BY-NC 4.0' },
         image: image === null ? (precSrc.image === undefined ? null : precSrc.image) : { at: Date.now(), count: Object.keys(image).length, url: AA_IMAGE_URL, source: 'Artificial Analysis · Text to Image arena' },
+        epoch: epoch === null ? (precSrc.epoch === undefined ? null : precSrc.epoch) : { at: Date.now(), count: Object.keys(epoch).length, url: EPOCH_URL, source: EPOCH_CREDIT, licence: 'CC BY 4.0' },
       },
+      epoch: epoch === null ? precEp : epoch,
       image: image === null ? precImg : image,
       aa: aa === null ? precAa : aa,
       benchlm: benchlm === null ? precBl : benchlm,
