@@ -606,10 +606,13 @@ let fakeApproval
 let fakeSessions
 // The engine's current folder of a session (`workingDirectory.get(session)`): off until a step changes folder.
 let fakeWorkingDirectory
+// DSH's agent registry (`agents.get(id)`): off until a step needs it.
+let fakeAgents
 const ctx = {
   get: (name) => {
     if (name === 'sessions') return fakeSessions
     if (name === 'workingDirectory') return fakeWorkingDirectory
+    if (name === 'agents') return fakeAgents
     if (name === 'webServer') return webServer
     if (name === 'settings' && settingsEnabled === true) return fakeSettings
     if (name === 'credentials' && credentialsEnabled === true) return fakeCredentials
@@ -1750,6 +1753,36 @@ try {
       assert.equal(prompts[0].content[0].text, 'Post this to my webhook')
       assert.equal(prompts[0].mode, 'queue')
       assert.equal((await turnHit('/kybernos-cloud/turn', { prompt: '   ' }, 'Bearer kyd_computer')).body.ok, false, 'un prompt vide est refuse')
+
+      // An AI Agent Team's mission (tokens, 2026-12-09): the lead and its roles are offered a lean list of tools, a role also loses what starts other agents; any other turn keeps the full list.
+      {
+        const NAMES = ['bash', 'write', 'site_publish', 'subagent', 'list_agents', 'crm_list_contacts', 'shop_stock', 'plugin_manager']
+        const fakeAgent = (id, parentSession) => { const a = { id, session: { header: parentSession === undefined ? {} : { parentSession } }, denied: [], ctx: { tools: { definitions: () => NAMES.map((name) => ({ name })), restrict: (f) => { a.denied.push(...f.deny) } } } }; return a }
+        const lead = fakeAgent('s-team')
+        const plain = fakeAgent('s-plain')
+        fakeAgents = { get: (id) => (id === 's-team' ? lead : id === 's-plain' ? plain : undefined) }
+        nextSession = 's-team'
+        await turnHit('/kybernos-cloud/turn', { prompt: 'Find three suppliers', team: true }, 'Bearer kyd_computer')
+        assert.deepEqual(lead.denied.sort(), ['crm_list_contacts', 'plugin_manager', 'shop_stock'], 'the lead keeps its work tools and the team tools')
+        nextSession = 's-plain'
+        await turnHit('/kybernos-cloud/turn', { prompt: 'Summarise my invoices' }, 'Bearer kyd_computer')
+        assert.deepEqual(plain.denied, [], 'a turn with no team keeps every tool')
+        const created = agentHooks.get('agent/created')
+        const role = fakeAgent('s-team-role', 's-team')
+        created({ agent: role })
+        assert.deepEqual(role.denied.sort(), ['crm_list_contacts', 'list_agents', 'plugin_manager', 'shop_stock', 'subagent'], 'a role of the team: lean, and it starts no agent')
+        created({ agent: role })
+        assert.equal(role.denied.length, 5, 'once per agent')
+        const other = fakeAgent('s-plain-child', 's-plain')
+        created({ agent: other })
+        assert.deepEqual(other.denied, [], 'a sub-agent of another turn keeps every tool')
+        const stubborn = fakeAgent('s-team-role2', 's-team')
+        stubborn.ctx.tools.restrict = (f) => { if (f.deny.length > 1 || f.deny[0] === 'shop_stock') throw new Error('scope-local'); stubborn.denied.push(...f.deny) }
+        created({ agent: stubborn })
+        assert.deepEqual(stubborn.denied.sort(), ['crm_list_contacts', 'list_agents', 'plugin_manager', 'subagent'], 'a name the engine will not take is left, the others still go')
+        fakeAgents = undefined
+        nextSession = 's-9'
+      }
 
       fakeSessionPersistence = {
         open: async () => ({

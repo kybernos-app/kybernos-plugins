@@ -94,6 +94,8 @@ const model = (body, res) => {
   const role = lead ? null : roleOf(all)
   const rec = { at: Date.now(), end: 0, who: lead ? 'lead' : role ?? (/SAY-AGAIN/u.test(all) ? 'again' : 'other'), toolTurns, tools: tools.length }
   P.chats.push(rec)
+  // What one call carries, in characters (SIZES=<file> writes them all at the end): the system words, the tool definitions, the conversation so far.
+  rec.size = { system: msgs.filter((m) => m.role === 'system').map(text).join('').length, tools: JSON.stringify(body.tools || []).length, history: msgs.filter((m) => m.role !== 'system').map((m) => text(m) + JSON.stringify(m.tool_calls || '')).join('').length, toolNames: tools }
   const done = () => { rec.end = Date.now() }
   log('model call', rec.who, 'tool results so far=' + toolTurns, 'tools=' + tools.length)
   if (tools.length === 0) { done(); return say(res, 'Stub') }
@@ -245,4 +247,5 @@ console.log('questions put:', P.asks.map((a) => a.summary).join(' | ') || '(none
 if (results.some((x) => !x[1])) { console.log('--- container log (tail)'); const l = sh('docker', 'logs', '--tail', '80', NAME); console.log((l.stdout + l.stderr).slice(-5000)) }
 if (!process.env.KEEP) { sh('docker', 'rm', '-f', NAME); sh('docker', 'volume', 'rm', '-f', NAME + '-data') }
 server.close()
+if (process.env.SIZES) writeFileSync(process.env.SIZES, JSON.stringify(P.chats.map((c) => ({ who: c.who, toolTurns: c.toolTurns, ...c.size })), null, 1))
 process.exit(results.every((x) => x[1]) ? 0 : 1)

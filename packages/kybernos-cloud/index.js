@@ -43,6 +43,7 @@ import { homedir, hostname, platform } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { lireCatalogue, resoudreItem, slugSur, ymlDuKyber, verdictInstallation } from './marketplace-kyber.mjs'
 import { rank as rankByRelevance, tokens as relevanceTokens } from './relevance.mjs'
+import { teamDeny } from './team-tools.mjs'
 import { findDuplicateGroups, unclearPairs, likeness, negates, numbersOf } from './dedupe.mjs'
 import { TEAM_CHUNK_NAME, TEAM_CHUNK_ORDER, TEAM_TUNING, teamWorkspace, displayName, asTeamLesson, teamFailure, teamPlan, renderTeamChunk, applicable } from './team-lessons.mjs'
 import { teamSkillsBase, isSkillId, teamSkillsFailure, asTeamSkill, hiddenPlaceOf } from './team-skills.mjs'
@@ -6173,6 +6174,41 @@ const toolGate = (ctx) => {
 const publishPendingAsks = () => {
   try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
 }
+// An AI Agent Team's mission (tokens, 2026-12-09): its lead and its roles are offered a lean list of tools (team-tools.mjs), since every model call carries every tool's description.
+// The lead's session is known when the runner starts the turn (`team: true`); a role is an agent whose parent session belongs to such a turn, made lean when it is created, before its first call.
+const teamMissions = new Set()
+const leanAgents = new WeakSet()
+const leanTools = (agent, member) => {
+  if (agent === null || agent === undefined || leanAgents.has(agent)) return 0
+  const tools = agent.ctx !== null && agent.ctx !== undefined ? agent.ctx.tools : undefined
+  if (tools === undefined || tools === null || typeof tools.restrict !== 'function' || typeof tools.definitions !== 'function') return 0
+  leanAgents.add(agent)
+  const deny = teamDeny(tools.definitions(agent).map((d) => (d !== null && typeof d === 'object' ? d.name : '')), { member })
+  if (deny.length === 0) return 0
+  try { tools.restrict({ deny }); return deny.length } catch (e) { /* a name the engine will not restrict here (a tool of the agent's own scope): one by one */ }
+  let n = 0
+  for (const name of deny) { try { tools.restrict({ deny: [name] }); n += 1 } catch (e) { /* that one stays */ } }
+  return n
+}
+const leanTeamLead = (ctx, sessionId) => {
+  try {
+    teamMissions.add(sessionId)
+    if (teamMissions.size > 200) teamMissions.delete(teamMissions.values().next().value)
+    const agents = ctx.get('agents')
+    if (agents !== undefined && agents !== null && typeof agents.get === 'function') leanTools(agents.get(sessionId), false)
+  } catch (e) { /* the full list then: more tokens, same work */ }
+}
+const mountTeamTools = (ctx) => {
+  ctx.on('agent/created', ({ agent }) => {
+    try {
+      if (computerSelf().id === '' || agent === null || agent === undefined || typeof agent.id !== 'string') return
+      if (teamMissions.has(agent.id)) { leanTools(agent, false); return }
+      const parent = agent.session && agent.session.header ? agent.session.header.parentSession : undefined
+      const root = typeof parent === 'string' && parent !== '' ? turnRootOf(ctx, parent) : null
+      if (root !== null && teamMissions.has(root)) leanTools(agent, true)
+    } catch (e) { /* the full list then */ }
+  })
+}
 // What each session of a turn used (step 4): its model and its tokens, read from its own events as they are written, so the runner can say at the end what each role of a team used.
 const mountTurnUsage = (ctx) => {
   ctx.on('session/event', (session, event) => {
@@ -6200,6 +6236,7 @@ const mountTurnGate = (ctx) => {
   ctx.on('tools/pre-execute', (exec, next) => approvals(exec, () => gate(exec, next)))
   mountUntrusted(ctx)
   mountTurnUsage(ctx)
+  mountTeamTools(ctx)
   publishPendingAsks()
 }
 const turnStart = async (req, body) => {
@@ -6218,6 +6255,8 @@ const turnStart = async (req, body) => {
   if (sessionId === null) return { ok: false, error: 'no_session' }
   // Known to the gate BEFORE the prompt is queued: the first tool call must already find it gated.
   rememberTurnSession(sessionId, body.jobId, Number(body.budgetMs), body.strict === true)
+  // A team's mission: the lead gets the lean list of tools before its first call, and so will its roles (mountTeamTools).
+  if (body.team === true && hostCtx !== null && hostCtx !== undefined) leanTeamLead(hostCtx, sessionId)
   // Where the message came from, as the runner knows it (a closed word, for the journal); anything else is a phone.
   turnChannels.set(sessionId, typeof body.channel === 'string' && /^[a-z]{2,20}$/u.test(body.channel) ? body.channel : 'phone')
   // Lets the session settle before the turn is assembled, as an automation's fire does.
