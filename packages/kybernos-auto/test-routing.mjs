@@ -292,6 +292,21 @@ console.log('Auto Mode at the first message of a chat')
   await w.chat.onRequestError({ agent: b, failure: { code: 'RATE_LIMIT', message: '429: {"message":"The rest of your budget for the last 7 days is held","code":"budget_held"}' }, signal: new AbortController().signal }, async () => undefined)
   const versAutre = chaine.slice(1).find((c) => c.indexOf('kybernos/') !== 0)
   check('the account budget held: no move to a dearer model of the same route, only to another route (or none)', b.sel.provider !== 'kybernos' ? b.sel.provider + '/' + b.sel.model === versAutre : (versAutre === undefined && b.selects.length === 1), { chaine, sel: b.sel, n: w.decisions.f9.notice })
+  // Golden recette 2026-12-09, K.27: a Free account (no card: a hard ceiling) asks for Sonnet with Kaby's long prompt; the server refuses it
+  // because its worst case does not fit in what is left (402 insufficient_quota, « budget for the last 30 days is used up »), while a cheaper
+  // model of the same route fits. The chat must move to a CHEAPER model of that route, never stay without a fallback and never go dearer.
+  // Only the Kybernos route answers on this account (no key of its own, no local model), as on the recette's Free account.
+  const k = routing({ reg: { routingDecider: 'rules', routingPrimary: 'kybernos/sonnet' }, io: { sains: (chain) => chain.filter((x) => x.indexOf('kybernos/') === 0) } })
+  const c = fakeAgent('k27', DEFAULT)
+  await k.chat.onPreStep({ agent: c, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  check('K.27 setup: the chat starts on Sonnet, with dearer and cheaper models of the same route in its chain', c.sel.model === 'sonnet' && k.decisions.k27.chain.indexOf('kybernos/haiku') > 0, k.decisions.k27)
+  await k.chat.onRequestError({ agent: c, failure: { code: 'QUOTA', message: '402: {"message":"Your budget for the last 30 days is used up.","type":"insufficient_quota","code":"insufficient_quota"}' }, signal: new AbortController().signal }, async () => undefined)
+  const prixDe = (cle) => POOL.find((m) => m.cle === cle).prix
+  const vers = c.sel.provider + '/' + c.sel.model
+  check('K.27: refused for the budget, the chat moves to a cheaper model of the same route', c.sel.provider === 'kybernos' && vers !== 'kybernos/sonnet' && prixDe(vers) < prixDe('kybernos/sonnet') && k.decisions.k27.notice.to === vers, { vers, n: k.decisions.k27.notice })
+  await k.chat.onRequestError({ agent: c, failure: { code: 'QUOTA', message: '402: {"message":"Your budget for the last 30 days is used up.","code":"insufficient_quota"}' }, signal: new AbortController().signal }, async () => undefined)
+  const vers2 = c.sel.provider + '/' + c.sel.model
+  check('K.27: refused again, it goes cheaper still (never back to a dearer one)', vers2 === vers || prixDe(vers2) < prixDe(vers), { vers, vers2 })
 }
 console.log('Kaby’s Model page: primary, fallback, recommended models')
 {

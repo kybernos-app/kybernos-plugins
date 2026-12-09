@@ -537,12 +537,19 @@ export function createChatRouting (io) {
       const failed = courant ? courant.provider + '/' + courant.model : rec.pick
       io.note(failed, { etat: 'bascule', code, message: payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message.slice(0, 300) : '' })
       const tried = Array.isArray(rec.tried) ? rec.tried.concat([failed]) : [failed]
-      // The account's own budget held (Kybernos Cloud: « budget_held »): every model of that route answers the same, so the next
-      // one on it would only cost more (seen live 2026-12-08: sonnet → opus). Only another route may take over.
+      // The account's own budget refused the call (Kybernos Cloud: « budget_held », or « insufficient_quota » when the call's worst case
+      // does not fit in what is left): a DEARER model of that route would be refused the same way (seen live 2026-12-08: sonnet → opus), but a
+      // CHEAPER one may fit (golden recette 2026-12-09, K.27: a Free account refused Sonnet with Kaby's long prompt while Haiku answered). So
+      // another route may take over, and on the same route only a model that costs less than the one that failed.
       const msg = payload.failure && typeof payload.failure.message === 'string' ? payload.failure.message : ''
       const route = failed.slice(0, failed.indexOf('/'))
-      const compte = /budget_held|budget for the last/i.test(msg)
-      const suite = io.sains((rec.chain || []).filter((c) => tried.indexOf(c) < 0 && !(compte && c.slice(0, c.indexOf('/')) === route)))
+      const compte = /budget_held|budget for the last|insufficient_quota/i.test(msg)
+      let prix = null
+      if (compte) {
+        try { prix = new Map((await io.catalogue()).filter((m) => m && typeof m.prix === 'number').map((m) => [m.cle, m.prix])) } catch (e) { prix = null }
+      }
+      const moinsCher = (c) => prix !== null && prix.has(c) && prix.has(failed) && prix.get(c) < prix.get(failed)
+      const suite = io.sains((rec.chain || []).filter((c) => tried.indexOf(c) < 0 && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
       const to = suite[0]
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
       const coupe = to.indexOf('/')
