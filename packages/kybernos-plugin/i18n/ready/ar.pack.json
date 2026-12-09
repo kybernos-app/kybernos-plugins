@@ -4993,7 +4993,10 @@
     "cloud.paDoLater": "التغيير في {date}",
     "cloud.paKeptYear": "تبقى فوترتك سنوية.",
     "cloud.paChStopping": "ينتهي اشتراكك في نهاية فترته. استأنفه أولًا، ثم اختر ما يليه.",
-    "cloud.paDoneLater": "تم: تنتقل إلى {name} في {date}"
+    "cloud.paDoneLater": "تم: تنتقل إلى {name} في {date}",
+    "Changer de plan": "تغيير الخطة",
+    "Ajouter du budget": "إضافة ميزانية",
+    "Tout voir →": "عرض الكل →"
   },
   "dsh": {
     "agent-team::blocked": "معطّل بسبب التبعيات",

@@ -275,13 +275,13 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   const page1 = text(tree)
   ok('the title is « Usage limits », with the plan beside it and one line that says what the plan limits', /Usage limits/.test(page1) && walk(tree).some((n) => n.props && n.props.className === 'kbus-badge' && text(n) === 'Plus') && /Your plan limits Kybernos models\./.test(page1) && /Updated just now/.test(page1))
   const cards = all.find((n) => n.props && n.props['data-kb'] === 'kybernos-usage-plan')
-  ok('one card per window, named by its length, with its share used', cards !== undefined && /5-hour window\s+100% used/.test(text(cards)) && /30-day window\s+12% used/.test(text(cards)), cards === undefined ? 'no cards' : text(cards))
+  ok('one card per window, named by its length, with its share left', cards !== undefined && /5-hour window\s+0% left/.test(text(cards)) && /30-day window\s+88% left/.test(text(cards)), cards === undefined ? 'no cards' : text(cards))
   ok('the used-up window says when it opens again (today: the hour alone); the other says no time', (text(cards).match(/Opens again/g) || []).length === 1 && /Opens again at 2:39\sPM/.test(text(cards)), text(cards))
   ok('…and its bar is red, the other one is not', walk(cards).filter((n) => n.props && /\bkbus-meter\b/.test(n.props.className || '')).map((n) => n.props.className.trim()).join('|') === 'kbus-meter err|kbus-meter')
-  ok('« Need more? » leads to the plans', /Need more\?/.test(text(cards)) && walk(cards).some((n) => n.type === 'button' && n.props['data-act'] === 'see-plans' && text(n) === 'See plans'))
+  ok('Upgrade plan & Add budget buttons are offered', walk(cards).some((n) => n.type === 'button' && n.props['data-act'] === 'see-plans' && text(n) === 'Upgrade plan') && walk(cards).some((n) => n.type === 'button' && n.props['data-act'] === 'buy-credits' && text(n) === 'Add budget'))
   const member = text(draw({ ...plan, personal: false, role: 'member' }))
   ok('a member of a team is told who to ask and offered no plan', /Ask an admin of your team/.test(member) && !/See plans/.test(member))
-  ok('the rest of the page stays, under « Details »', all.some((n) => n.type === 'details' && n.props['data-kb'] === 'kybernos-usage-details' && n.props.open === true && /Details/.test(text(n)) && walk(n).some((m) => m.props && m.props['data-kb'] === 'kybernos-usage-budget')))
+  ok('the rest of the page stays, under « Details » (collapsed by default)', all.some((n) => n.type === 'details' && n.props['data-kb'] === 'kybernos-usage-details' && n.props.open === false && /Details/.test(text(n)) && walk(n).some((m) => m.props && m.props['data-kb'] === 'kybernos-usage-budget')))
   // UX-08: the details card holds the balance rows and the rolling note. With the balance hidden (zero) and every window empty (nothing rolls), it would hold nothing at all: it is not drawn.
   {
     const emptyWin = win(2592000, 100, { exhausted: true, empty: true })
