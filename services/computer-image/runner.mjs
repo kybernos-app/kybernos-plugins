@@ -16,7 +16,7 @@ import { sessionState } from './reporter.mjs'
 import { identityBlock } from './kyby-identity.mjs'
 import * as fsp from 'node:fs/promises'
 import { FILES_MAX, FILE_MAX_BYTES, MISSION_MAX_BYTES, listFiles, pickFiles, safeName, sha256 } from './mission-files.mjs'
-import { cloudRoles, hasTeam, leadLines, missingLine, packName, readTeam, splitTeamLine, unpackTeam } from './team-pack.mjs'
+import { cloudRoles, hasTeam, installedLine, installOf, leadLines, missingLine, packName, readTeam, splitTeamLine, unpackTeam } from './team-pack.mjs'
 
 const API = String(process.env.KYBERNOS_API || '').replace(/\/+$/u, '')
 const TOKEN = String(process.env.KYBERNOS_COMPUTER_TOKEN || '')
@@ -231,6 +231,14 @@ export function takeTeamLine (context) {
   if (split.team === null) return null
   context.messages[at] = { ...context.messages[at], content: split.text }
   return split.team
+}
+
+/** The team a job only installs (`[kybernos-team-install …]` as its last message from the person), or null. */
+export function installJobOf (context) {
+  if (channelOf(context) !== 'desktop' || !Array.isArray(context && context.messages)) return null
+  let last = null
+  context.messages.forEach((m) => { if (m && m.role === 'user' && typeof m.content === 'string') last = m.content })
+  return last === null ? null : installOf(last)
 }
 
 /**
@@ -474,6 +482,15 @@ export async function runOne (job, options = {}) {
     const team = takeTeamLine(ctx.json)
     let mission = null
     try { mission = await receiveMission(job, ctx.json, options) } catch (e) { mission = null }
+    // A job that only brings a team for the automations of this computer: the pack is installed, no model turn runs.
+    const installOnly = installJobOf(ctx.json)
+    if (installOnly !== null) {
+      const on = await installTeam(installOnly, mission, options).catch(() => ({ ok: false, error: 'team_missing' }))
+      await emit('started')
+      const text = on.ok === true ? installedLine(installOnly.id) + '\nThe AI Agent Team « ' + installOnly.id + ' » is on this cloud computer.' : missingLine(installOnly.id) + '\nThe AI Agent Team « ' + installOnly.id + ' » could not be installed (' + on.error + ').'
+      const done = await ack(job.id, { status: 'done', result: { assistant_message: text } })
+      return done ? (on.ok === true ? 'team_installed' : 'team_missing') : 'ack_refused'
+    }
     // A team that is not here (or whose pack was damaged) is said in the answer, in a line the person's side reads to send it again with the next mission: the turn does not run without it.
     let teamOn = null
     if (team !== null) {

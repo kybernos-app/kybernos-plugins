@@ -60,7 +60,7 @@ import { createComputerUpdate } from './computer-update.mjs'
 import { createDoorSessions } from './door-sessions.mjs'
 import { createMissionTransfer } from './mission-transfer.mjs'
 import { createCloudTasks } from './cloud-tasks.mjs'
-import { TEAM_ID, missingTeamOf, packTeam } from './team-pack.mjs'
+import { TEAM_ID, cloudRoles, leadLines, missingTeamOf, packTeam, readTeam } from './team-pack.mjs'
 import { createComputerTurn, createComputerAsks, targetOf, renderTargetPrompt, cloudComputerTaskTool, isPaidPlan, sheetFilesFolder } from './computer-turn.mjs'
 import { stopTurn } from './turn-stop.mjs'
 import { createPublish } from './computers-publish.mjs'
@@ -5455,11 +5455,11 @@ const turnGateWaitMs = () => { const v = Number(process.env.KYBERNOS_TURN_GATE_W
 const turnGateGraceMs = () => { const v = Number(process.env.KYBERNOS_TURN_GATE_GRACE_MS); return Number.isFinite(v) && v >= 0 ? v : 90_000 }
 /** The most questions one turn puts to the person. From the next one it is told to answer with what it has and to say what it would need (« Allow for this task » is one tap). */
 const TURN_GATE_MAX_ASKS = 3
-const turnRootOf = (ctx, id) => {
+const turnRootOf = (ctx, id, roots = turnSessions) => {
   // A sub-agent's call is its root session's.
   let current = id
   for (let depth = 0; depth < 6 && typeof current === 'string'; depth += 1) {
-    if (turnSessions.has(current)) return current
+    if (roots.has(current)) return current
     const sessions = ctx.get('sessions')
     const live = sessions !== undefined && sessions !== null && typeof sessions.get === 'function' ? sessions.get(current) : undefined
     const parent = live && live.header ? live.header.parentSession : undefined
@@ -6076,18 +6076,50 @@ const withApprovals = (fn) => {
   approvalsLock = run.catch(() => null)
   return run
 }
+/** What a team's run does without asking: what a mission the person handed over does (turnGate, the « mixed » rule): a shell command that only shows, a tool of the person's own data,
+ *  a picture, a connected app's read, and anything that does not leave the computer. */
+const teamRunPasses = async (exec, name) => {
+  try {
+    if (name === 'bash' && shellIsReadOnly(exec && exec.arguments ? exec.arguments.command : '')) return true
+    if (connections.bridgedKind(name) === 'own') return true
+    if (name === 'create_image' || name === 'create_video') return true
+    if (name === 'connections_execute') return await doorRead(exec)
+    return doorAsks(name) === false
+  } catch (e) { return false }
+}
+/** Notes one call of a team's run (its line of work, with the role that made it): what names each role in the run's answer, asking first or not. */
+const noteTeamStep = (exec, root, name) => {
+  const member = hostCtx !== null && hostCtx !== undefined && exec && exec.agent && exec.agent.id !== root ? memberNameOf(hostCtx, exec.agent) : ''
+  try {
+    let log = turnSteps.get(root)
+    if (log === undefined) { log = createStepLog(); turnSteps.set(root, log) }
+    log.note(exec && exec.agent ? exec.agent.id : undefined, root, name, exec ? exec.arguments : undefined, member)
+  } catch (e) { /* the work is not shown, the run goes on */ }
+  return member
+}
 const automationGate = () => async (exec, next) => {
   if (computerSelf().id === '') return next()
-  const runs = automationRuns()
-  if (runs === null) return next()
-  let run = null
-  try { run = runs.of(exec && exec.agent ? exec.agent : undefined) } catch (e) { run = null }
-  if (run === null || run === undefined) return next()
   const name = String((exec && exec.name) || '')
+  const runs = automationRuns()
+  let run = null
+  try { run = runs === null ? null : runs.of(exec && exec.agent ? exec.agent : undefined) } catch (e) { run = null }
+  if (run === null || run === undefined) {
+    // A team's run that does not ask (« without asking »): its steps are still noted, so that its answer says what each role used.
+    if (teamRuns.size > 0 && hostCtx !== null && hostCtx !== undefined && exec && exec.agent && typeof exec.agent.id === 'string') {
+      const root = teamRunRootOf(hostCtx, exec.agent.id)
+      if (root !== null) noteTeamStep(exec, root, name)
+    }
+    return next()
+  }
   // DSH's own question card has nobody in front of it on a computer.
   if (name === 'ask_user_question') return { kind: 'deny', reason: askDeny('nobody') }
+  // A team's run: each call is a line of its work, with the role that made it; and only what leaves the computer asks (the rule of a team's mission).
+  const team = teamRuns.has(run.root)
+  const member = team ? noteTeamStep(exec, run.root, name) : ''
   if (TURN_GATE_SAFE_TOOLS.has(name) || connections.bridgedKind(name) === 'read') return next()
+  if (team && await teamRunPasses(exec, name)) return next()
   const subject = turnApprovalSubject(exec)
+  if (member !== '') subject.shown = member + ': ' + subject.shown
   const key = actionKey(subject.kind, subject.summary)
   // The verdict, and the question to the platform when it is one, under the same lock: two calls of the same step must not put two questions.
   let waited = false
@@ -6159,12 +6191,13 @@ const approvalPollTick = async () => {
   approvalPollTimer = setTimeout(() => { approvalPollTick().catch(() => null) }, again)
   if (typeof approvalPollTimer.unref === 'function') approvalPollTimer.unref()
 }
-/** One more prompt in the session of a run that waited for its answer; false when the session is not there any more. */
+/** One more prompt in the session of a run that waited for its answer; false when the session is not there any more. Its request id starts like a run's own (`kb-task-`): it is the run going on,
+ *  not a message of the person's (the core plugin's time box and « when I write » rule tell them apart by that prefix). */
 const continueRun = async (sessionId, text) => {
   const sc = hostCtx !== null && hostCtx !== undefined ? hostCtx.get('sessionController') : undefined
   if (sc === undefined || sc === null || typeof sc.prompt !== 'function') return false
   try {
-    const ack = await sc.prompt({ requestId: 'kb-answer-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), sessionId, mode: 'queue', content: [{ type: 'text', text: text.slice(0, 4000) }] }, new AbortController().signal)
+    const ack = await sc.prompt({ requestId: 'kb-task-answer-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 8), sessionId, mode: 'queue', content: [{ type: 'text', text: text.slice(0, 4000) }] }, new AbortController().signal)
     return !(ack !== null && typeof ack === 'object' && ack.ok === false)
   } catch (e) { return false }
 }
@@ -6182,6 +6215,40 @@ const toolGate = (ctx) => {
 /** Says to another bundle whether a chat waits on one of those questions (`kybernos-door`: the engine does not list them among a session's pending cards). Read only: nothing is answered here. */
 const publishPendingAsks = () => {
   try { globalThis[Symbol.for('kybernos.connectorAsks')] = Object.freeze({ version: 1, waits: (sessionId) => connectorAsks.waits(sessionId) }) } catch (e) { /* the reader then sees the engine's own cards only */ }
+}
+// An AI Agent Team's automation (2026-12-09, docs/dev/cloud-team-automations.md): the core plugin starts a run of a published automation that names a team through
+// `Symbol.for('kybernos.teamRuns')`. The team must be on this computer (its pack came in a job of its own, runner.mjs `installJobOf`). The run's lead session is then a team run: the lead
+// is told the roles, every session of it gets the lean list of tools, its steps and what each role used are noted as a mission's are, its questions name the role, and only what leaves
+// the computer asks (the mission's rule, which the person chose for a team: `doorAsks`). What it writes in its `out` folder, and its answer, go back to the person (the reporter).
+const teamRuns = new Set()
+const teamRunOutDir = (sessionId) => join(dshHome(), 'automation-runs', sessionId, 'out')
+const teamHeld = (team) => {
+  try {
+    if (team === null || typeof team !== 'object' || !TEAM_ID.test(String(team.id)) || !/^[0-9a-f]{64}$/u.test(String(team.hash))) return false
+    return readFileSync(join(dshHome(), 'kybers', String(team.id), '.kybernos-pack'), 'utf8').trim() === String(team.hash)
+  } catch (e) { return false }
+}
+const teamRunBegin = async ({ sessionId, team }) => {
+  if (computerSelf().id === '') return { ok: false, error: 'not_a_computer' }
+  if (typeof sessionId !== 'string' || /^[A-Za-z0-9_-]{1,80}$/u.test(sessionId) === false) return { ok: false, error: 'invalid_session' }
+  if (teamHeld(team) !== true) return { ok: false, error: 'team_missing' }
+  let def
+  try { def = readTeam(readFileSync(join(dshHome(), 'kybers', String(team.id), 'kyber.yml'), 'utf8')) } catch (e) { return { ok: false, error: 'team_missing' } }
+  const out = teamRunOutDir(sessionId)
+  try { mkdirSync(out, { recursive: true }) } catch (e) { return { ok: false, error: 'no_out_folder' } }
+  teamRuns.add(sessionId)
+  if (teamRuns.size > 200) { const old = teamRuns.values().next().value; teamRuns.delete(old); turnSteps.delete(old) }
+  turnSteps.set(sessionId, createStepLog())
+  if (hostCtx !== null && hostCtx !== undefined) leanTeamLead(hostCtx, sessionId)
+  else teamMissions.add(sessionId)
+  const lines = leadLines({ home: dshHome(), id: String(team.id), name: def.name || String(team.id), roles: cloudRoles(def.roles) })
+  lines.push('This is a run of an automation: nobody is reading as it runs. Any file you make for the person (a report, a table, a picture) MUST be written in ' + out + ': what is in that folder, and your answer, are sent back to their Kybernos after the run (at most 20 files, 25 MB each, never a secret). Name the files in your answer.')
+  return { ok: true, lines }
+}
+/** The root of a team run an agent belongs to (itself or a session below it), or null. */
+const teamRunRootOf = (ctx, id) => (teamRuns.size === 0 ? null : turnRootOf(ctx, id, teamRuns))
+const publishTeamRuns = () => {
+  try { globalThis[Symbol.for('kybernos.teamRuns')] = Object.freeze({ version: 1, held: teamHeld, begin: teamRunBegin }) } catch (e) { /* the core plugin then refuses a team's automation */ }
 }
 // An AI Agent Team's mission (tokens, 2026-12-09): its lead and its roles are offered a lean list of tools (team-tools.mjs), since every model call carries every tool's description.
 // The lead's session is known when the runner starts the turn (`team: true`); a role is an agent whose parent session belongs to such a turn, made lean when it is created, before its first call.
@@ -6213,7 +6280,7 @@ const mountTeamTools = (ctx) => {
       if (computerSelf().id === '' || agent === null || agent === undefined || typeof agent.id !== 'string') return
       if (teamMissions.has(agent.id)) { leanTools(agent, false); return }
       const parent = agent.session && agent.session.header ? agent.session.header.parentSession : undefined
-      const root = typeof parent === 'string' && parent !== '' ? turnRootOf(ctx, parent) : null
+      const root = typeof parent === 'string' && parent !== '' ? (turnRootOf(ctx, parent) ?? teamRunRootOf(ctx, parent)) : null
       if (root !== null && teamMissions.has(root)) leanTools(agent, true)
     } catch (e) { /* the full list then */ }
   })
@@ -6224,7 +6291,7 @@ const mountTurnUsage = (ctx) => {
     try {
       if (computerSelf().id === '' || session === null || session === undefined || event === null || typeof event !== 'object') return
       if (event.type !== 'assistant/message' && event.type !== 'request/context') return
-      const root = turnRootOf(ctx, session.id)
+      const root = turnRootOf(ctx, session.id) ?? teamRunRootOf(ctx, session.id)
       if (root === null) return
       let log = turnSteps.get(root)
       if (log === undefined) { log = createStepLog(); turnSteps.set(root, log) }
@@ -6246,6 +6313,7 @@ const mountTurnGate = (ctx) => {
   mountUntrusted(ctx)
   mountTurnUsage(ctx)
   mountTeamTools(ctx)
+  publishTeamRuns()
   publishPendingAsks()
 }
 const turnStart = async (req, body) => {
@@ -6338,7 +6406,7 @@ const turnAnswer = async (req, body) => {
   if (/^[A-Za-z0-9_-]{1,80}$/.test(sessionId) === false) return { ok: false, error: 'a session id is expected' }
   // `steps`: the lines of work noted so far from number `since` on, read from memory (the runner asks every few seconds while the turn runs; the session's own events are not read).
   if (body.steps === true) {
-    if (turnSessions.has(sessionId) !== true) return { ok: false, error: 'unknown_session' }
+    if (turnSessions.has(sessionId) !== true && teamRuns.has(sessionId) !== true) return { ok: false, error: 'unknown_session' }
     const log = turnSteps.get(sessionId)
     const got = log === undefined ? { steps: [], total: 0, dropped: 0 } : log.since(Number(body.since))
     return { ok: true, steps: got.steps, total: got.total, dropped: got.dropped, roles: log === undefined ? [] : log.roles() }
@@ -6575,7 +6643,7 @@ const computersRoute = async () => {
 
 // Publishing an automation to one of those computers, and reading how it went (computers-publish.mjs): the page sends the definition, the platform keeps it
 // encrypted until the computer fetches it, nothing of it is kept or logged here.
-const computersPublish = createPublish({ readState, isConnected, apiCall })
+const computersPublish = createPublish({ readState, isConnected, apiCall, installTeam: (input) => computerTurn.installTeam(input) })
 // What Kaby asked to send or call and the server keeps for the person's « Allow » (ADR 0071 § 5.4): the card above the message box reads and answers it.
 const outboundAsk = createOutboundApprovals({ readState, isConnected, apiCall })
 
@@ -6743,6 +6811,62 @@ const cloudTeams = {
     writeJson(teamSentFile(), next)
   },
 }
+// The results of the team automations this Mac published (2026-12-09): when a run of one ended on its computer, its answer and its files are brought into Creations
+// (`<Creations>/cloud/<day>-<automation>/`) and deleted on the server. Looked at every two minutes while the account is connected, for the computers that received a team; a run is
+// taken once (`kybernos/cloud-run-files.json`), and only within the seven days the server keeps its files.
+const runFilesSeenFile = () => join(dshHome(), 'kybernos', 'cloud-run-files.json')
+const RUN_FILES_DAYS_MS = 7 * 86_400_000
+let runFilesBusy = false
+const collectRunFiles = async () => {
+  if (runFilesBusy === true || computerSelf().id !== '') return { taken: 0 }
+  runFilesBusy = true
+  let taken = 0
+  try {
+    const token = computerTurnToken()
+    const sent = readJson(teamSentFile())
+    if (token === null || sent === null || typeof sent !== 'object') return { taken: 0 }
+    const local = readJson(join(dshHome(), 'kybernos', 'tasks.json'))
+    const teamTasks = new Map((Array.isArray(local) ? local : []).filter((t) => t !== null && typeof t === 'object' && typeof t.id === 'string' && typeof t.agentTeam === 'string' && t.agentTeam !== '').map((t) => [t.id, String(t.name || t.agentTeam)]))
+    if (teamTasks.size === 0) return { taken: 0 }
+    const seenRaw = readJson(runFilesSeenFile())
+    const seen = seenRaw !== null && typeof seenRaw === 'object' && !Array.isArray(seenRaw) ? seenRaw : {}
+    const root = await sheetFilesFolder(null, { creationsFolder: globalThis[Symbol.for('kybernos.creationsFolder')], fallback: () => join(folderDeps.documents(), 'Kybernos', 'Cloud') })
+    for (const computer of Object.keys(sent).slice(0, 10)) {
+      const got = await computersPublish.runs(new URLSearchParams({ computerId: computer }))
+      if (got.ok !== true) continue
+      for (const r of got.runs) {
+        if (r.outcome !== 'completed' || !teamTasks.has(r.ref) || seen[r.key] !== undefined || Date.now() - Date.parse(r.endedAt) > RUN_FILES_DAYS_MS) continue
+        const back = await missionTransfer.bringRun(token, { computer, runKey: r.key, root, name: teamTasks.get(r.ref), endedAt: r.endedAt })
+        if (back.listed !== true) continue
+        seen[r.key] = new Date().toISOString()
+        taken += back.saved.length
+      }
+    }
+    // What is older than the server keeps is forgotten.
+    for (const [k, at] of Object.entries(seen)) if (Date.now() - Date.parse(at) > 2 * RUN_FILES_DAYS_MS) delete seen[k]
+    writeJson(runFilesSeenFile(), seen)
+  } catch (e) { /* the next look tries again */ } finally { runFilesBusy = false }
+  return { taken }
+}
+const mountRunFiles = () => {
+  const tick = () => { collectRunFiles().catch(() => null).finally(() => { const t = setTimeout(tick, 120_000); if (typeof t.unref === 'function') t.unref() }) }
+  const first = setTimeout(tick, 30_000)
+  if (typeof first.unref === 'function') first.unref()
+}
+/** The person's AI Agent Teams on this machine, for the « Team » row of an automation that runs in the cloud: `{ ok, teams: [{ id, name }] }`, sorted by name, at most 100. */
+const localTeams = async () => {
+  const teams = []
+  try {
+    for (const id of readdirSync(join(dshHome(), 'kybers'))) {
+      if (!TEAM_ID.test(id) || id === 'default') continue
+      let name = id
+      try { name = readTeam(readFileSync(join(dshHome(), 'kybers', id, 'kyber.yml'), 'utf8')).name || id } catch (e) { continue }
+      teams.push({ id, name: String(name).replace(/[\u0000-\u001f\u007f-\u009f]+/gu, ' ').trim().slice(0, 80) || id })
+      if (teams.length >= 100) break
+    }
+  } catch (e) { /* no teams folder */ }
+  return { ok: true, teams: teams.sort((a, b) => a.name.localeCompare(b.name)) }
+}
 const computerTurn = createComputerTurn({
   transfer: missionTransfer,
   teams: cloudTeams,
@@ -6865,6 +6989,7 @@ const ROUTES = [
   // Sends (or takes away) automations on a computer: it writes on the person's behalf, so same origin strictly AND DSH's signed browser session.
   { path: '/kybernos-cloud/computers/publish', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 100000, run: (req, body) => computersPublish.publish(body) },
   { path: '/kybernos-cloud/computers/tasks', method: 'GET', guarded: true, run: (req) => computersPublish.states(queryOf(req)) },
+  { path: '/kybernos-cloud/teams', method: 'GET', guarded: true, run: () => localTeams() },
   { path: '/kybernos-cloud/computers/runs', method: 'GET', guarded: true, run: (req) => computersPublish.runs(queryOf(req)) },
   { path: '/kybernos-cloud/computers/approvals', method: 'GET', guarded: true, run: (req) => computersPublish.approvals(queryOf(req)) },
   // The list hands the card a one-time value per request that « Allow » must carry back (approval-guard.mjs, recette UC-08), so the read is guarded like the write.
@@ -7503,6 +7628,7 @@ export function apply(ctx) {
   // capture. Each mount is independent and tolerates the absence of its service.
   try { mountTurnGate(ctx) } catch (e) { console.error('[kybernos-cloud] turn gate: ' + String((e && e.message) || e)) }
   try { mountAutomationApprovals() } catch (e) { console.error('[kybernos-cloud] automation approvals: ' + String((e && e.message) || e)) }
+  try { mountRunFiles() } catch (e) { console.error('[kybernos-cloud] team run files: ' + String((e && e.message) || e)) }
   try { mountMemoryPrompt(ctx) } catch (e) { console.error('[kybernos-cloud] memory prompt: ' + String((e && e.message) || e)) }
   try { mountChatSpace(ctx) } catch (e) { console.error('[kybernos-cloud] the turns are not held to the model route: ' + String((e && e.message) || e)) }
   try { mountKybyNative(ctx) } catch (e) { console.error('[kybernos-cloud] native Kaby: ' + String((e && e.message) || e)) }

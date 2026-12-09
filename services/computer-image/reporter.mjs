@@ -1,7 +1,8 @@
 // A cloud computer's reporter (ADR 0052 §§ 10 and 13). A separate process next to DSH, with no dependency and no access to anything of the
 // platform but its own restricted token: it says that the computer is up, that it is busy and how loaded it is, what automations it has, and which runs ended.
 // It reads what DSH and the Kybernos plugin already keep on the volume and writes nothing there but its own small list of what it has
-// reported and the token it gives the plugin's apply door (see « what the person's laptop published here »); it changes nothing about how a run is made. What it sends is ids, labels, times, outcome codes and a few load figures, never a prompt or a result.
+// reported and the token it gives the plugin's apply door (see « what the person's laptop published here »); it changes nothing about how a run is made. What it sends is ids, labels, times, outcome codes and a few load figures, never a prompt or a result,
+// with one exception the person chose (2026-12-09): a run of an AI Agent Team's automation sends its answer and the files it wrote in its `out` folder back to its person, as a mission does.
 //
 //   KYBERNOS_API             the platform's address       KYBERNOS_COMPUTER_TOKEN   its restricted token
 //   DSH_HOME                 the profile on the volume    DSH_PORT                  DSH's loopback port (3081)
@@ -13,6 +14,8 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSy
 import { join } from 'node:path'
 import os from 'node:os'
 import { randomBytes } from 'node:crypto'
+import * as fsp from 'node:fs/promises'
+import { MISSION_MAX_BYTES, listFiles, pickFiles, sha256 } from './mission-files.mjs'
 
 const API = String(process.env.KYBERNOS_API || '').replace(/\/+$/u, '')
 const TOKEN = String(process.env.KYBERNOS_COMPUTER_TOKEN || '')
@@ -179,6 +182,72 @@ export function endedRuns (tasks, reported) {
     }
   }
   return runs.slice(0, 100)
+}
+
+// ── the results of a team's automation (2026-12-09) ─────────────────────────────────────────────
+/** Asks the cloud plugin on the loopback, with this computer's token (the routes the runner uses). */
+async function dshLocal (path, body, options = {}) {
+  if (typeof options.dsh === 'function') return options.dsh(path, body)
+  const local = `http://127.0.0.1:${DSH_PORT}`
+  try {
+    const r = await fetch(local + path, { method: 'POST', headers: { 'content-type': 'application/json', origin: local, authorization: 'Bearer ' + TOKEN }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+    const text = await r.text()
+    let json = null
+    try { json = JSON.parse(text) } catch (e) { /* not json */ }
+    return { status: r.status, json }
+  } catch (e) { return { status: 0, json: null } }
+}
+async function platformBytes (path, bytes, digest) {
+  try {
+    const r = await fetch(API + path, { method: 'POST', headers: { authorization: 'Bearer ' + TOKEN, 'content-type': 'application/octet-stream', 'x-content-sha256': digest }, body: bytes, signal: AbortSignal.timeout(120_000) })
+    await r.text()
+    return { status: r.status }
+  } catch (e) { return { status: 0 } }
+}
+
+const n0 = (v) => (Number.isFinite(Number(v)) && Number(v) > 0 ? Math.round(Number(v)) : 0)
+/** The answer of a team's run as a file: its words, then who did the work (each role, its model and its tokens). */
+export function answerFile (text, roles) {
+  const words = String(text || '').trim() || '(The run ended with no words.)'
+  const list = (Array.isArray(roles) ? roles : []).filter((r) => r !== null && typeof r === 'object' && typeof r.who === 'string' && r.who !== '')
+  if (list.length === 0) return words + '\n'
+  const lines = list.map((r) => '- ' + r.who + (typeof r.model === 'string' && r.model !== '' ? ' (' + r.model + ')' : '') + ': ' + n0(r.tokens).toLocaleString('en-US') + ' tokens')
+  return words + '\n\n---\n\nWho did the work:\n' + lines.join('\n') + '\n'
+}
+
+/** Where a team's run writes the files for its person (the cloud plugin tells the lead so). */
+export const runOutDir = (sessionId, home = HOME) => join(home, 'automation-runs', sessionId, 'out')
+
+/**
+ * Sends a team run's answer (`answer.md`) and the files of its `out` folder to the platform, for its person, under the run's key. `{ ok: false }` when DSH did not answer (the run is
+ * reported later, with its files); else `{ ok: true, sent, left }`. The same limits and secret filter as a mission's files.
+ */
+export async function sendRunResults (sessionId, options = {}) {
+  const upload = options.upload ?? platformBytes
+  const answer = await dshLocal('/kybernos-cloud/turn/answer', { sessionId }, options)
+  if (answer.status === 0) return { ok: false }
+  const text = answer.json !== null && answer.json.ok === true && typeof answer.json.text === 'string' ? answer.json.text : ''
+  const steps = await dshLocal('/kybernos-cloud/turn/answer', { sessionId, steps: true, since: 1e9 }, options)
+  const roles = steps.json !== null && steps.json.ok === true && Array.isArray(steps.json.roles) ? steps.json.roles : []
+  const key = encodeURIComponent(sessionId)
+  const sent = []
+  const left = []
+  const first = Buffer.from(answerFile(text, roles), 'utf8')
+  const a = await upload('/v1/computer/mission-files?run_key=' + key + '&name=answer.md', first, sha256(first))
+  if (a.status === 201) sent.push('answer.md'); else left.push({ path: 'answer.md', why: 'refused' })
+  const dir = options.outDir ?? runOutDir(sessionId)
+  const io = options.io ?? fsp
+  let picked = { files: [], left: [] }
+  try { picked = await pickFiles({ root: dir, paths: await listFiles(dir, io), io }) } catch (e) { /* no folder: the answer alone */ }
+  left.push(...picked.left)
+  let total = first.length
+  for (const f of picked.files.slice(0, 19)) {
+    if (f.name === 'answer.md' || total + f.size > MISSION_MAX_BYTES) { left.push({ path: f.path, why: 'mission_too_large' }); continue }
+    const r = await upload('/v1/computer/mission-files?run_key=' + key + '&name=' + encodeURIComponent(f.name), f.bytes, f.sha256)
+    if (r.status === 201) { sent.push(f.name); total += f.size } else left.push({ path: f.path, why: 'refused' })
+  }
+  if (left.length > 0) log(`${left.length} file(s) of a team run stayed on this computer`)
+  return { ok: true, sent, left }
 }
 
 /** Sessions with a turn still open that changed lately: what keeps a computer from being put to sleep for idleness. */
@@ -367,7 +436,18 @@ async function main () {
       if (r.status === 200) { lastSchedule = text; lastScheduleAt = Date.now() }
     }
     // The runs that ended since.
-    const runs = endedRuns(tasks, reported)
+    let runs = endedRuns(tasks, reported)
+    // A team's run sends its answer and its files first, once: the person's Kybernos looks for them when it sees the run ended. DSH not answering keeps the run for the next round.
+    const teamTasks = new Set(tasks.filter((t) => t !== null && typeof t === 'object' && t.agentTeam !== null && typeof t.agentTeam === 'object').map((t) => externalIdOf(t)))
+    const held = new Set()
+    for (const x of runs) {
+      if (x.outcome !== 'completed' || !teamTasks.has(x.task_id) || reported.has('files:' + x.run_id)) continue
+      const r = await sendRunResults(x.run_id)
+      if (r.ok !== true) { held.add(x.run_id); continue }
+      reported.add('files:' + x.run_id)
+      saveReported(reported)
+    }
+    runs = runs.filter((x) => !held.has(x.run_id))
     if (runs.length > 0) {
       const r = await call('POST', '/v1/computer/runs', { runs })
       if (r.status === 200) {

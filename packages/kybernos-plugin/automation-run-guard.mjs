@@ -13,6 +13,10 @@
 export const RUN_REQUEST_PREFIX = 'kb-task-'
 
 const POLL_MS = 1500
+/** The least a run that goes on after its person's answer is given, whatever is left of its box: the time to do or drop what was answered. */
+export const RESUME_MIN_MS = 60 * 1000
+/** What is left of a run's time box when it goes on after an answer: the box counts the time the run worked, not the time it waited for its person (0: no box). */
+export const boxLeftMs = (boxMs, workedMs) => (Number.isFinite(boxMs) && boxMs > 0 ? Math.max(RESUME_MIN_MS, boxMs - (Number.isFinite(workedMs) && workedMs > 0 ? workedMs : 0)) : 0)
 const START_GRACE_MS = 5000
 const SETTLE_MS = 8000
 /** The most a watch waits for the run's message to leave the queue (a turn of the person's may be ahead of it). */

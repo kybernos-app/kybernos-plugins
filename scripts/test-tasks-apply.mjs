@@ -135,6 +135,23 @@ eq('the same removal again is still applied (nothing is there)', (await apply({ 
 eq('a task made on this computer is never removed by a ref', (await apply({ op: 'delete', ref: 'st-own' })).json.removed, 0)
 eq('...it is still there', onDisk().some((t) => t.id === 'st-own'), true)
 
+/* ── an AI Agent Team's automation (2026-12-09) ─────────────────────────── */
+const team = { id: 'shop-desk', hash: 'a'.repeat(64) }
+eq('a team with no team door on this computer is missing', (await apply({ op: 'put', ref: 'task-t', task: def({ team }) })).json.code, 'team_missing')
+const held = new Set()
+globalThis[Symbol.for('kybernos.teamRuns')] = { held: (t) => held.has(t.id + ':' + t.hash), begin: async () => ({ ok: true, lines: [] }) }
+eq('a team this computer does not hold is missing', (await apply({ op: 'put', ref: 'task-t', task: def({ team }) })).json.code, 'team_missing')
+eq('a malformed team is an invalid task', (await apply({ op: 'put', ref: 'task-t', task: def({ team: { id: 'Shop Desk', hash: 'x' } }) })).json.code, 'invalid_task')
+held.add(team.id + ':' + team.hash)
+eq('a team that is here is applied', (await apply({ op: 'put', ref: 'task-t', task: def({ team, maxMinutes: 15 }) })).json.state, 'applied')
+const teamTask = onDisk().find((t) => t.published && t.published.ref === 'task-t')
+eq('...the task keeps the team', JSON.stringify(teamTask.agentTeam), JSON.stringify(team))
+eq('...and its time box', teamTask.maxMinutes, 15)
+eq('the same automation without a team forgets it', (await apply({ op: 'put', ref: 'task-t', task: def() })).json.state, 'applied')
+eq('...gone', 'agentTeam' in onDisk().find((t) => t.published && t.published.ref === 'task-t'), false)
+eq('removed again', (await apply({ op: 'delete', ref: 'task-t' })).json.removed, 1)
+delete globalThis[Symbol.for('kybernos.teamRuns')]
+
 /* ── what the reporter then says of it ───────────────────────────────────── */
 process.env.KYBERNOS_API = 'https://api.example.test'; process.env.KYBERNOS_COMPUTER_TOKEN = 'kyd_test'
 const rep = await import(root + 'services/computer-image/reporter.mjs')

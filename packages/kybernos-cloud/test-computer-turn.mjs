@@ -375,6 +375,24 @@ const ACCEPTED = { status: 202, body: { job: { id: 'j1' }, thread_id: THREAD, me
   const quick = await turn.run({ mission: 'From the sheet', team: 'writers', wait: false, root: '/docs/Kybernos/Cloud' })
   assert.deepEqual({ ok: quick.ok, pending: quick.pending, task_id: quick.task_id }, { ok: true, pending: true, task_id: 'b7c0e3f2-1111-4222-8333-444455556666' }, 'from the sheet it does not wait')
   ok('a team goes with the mission once per computer, an invented team is refused, a Mac-only model is said, a lost team is sent again')
+  // An automation of the team (2026-12-09): the pack is put on the computer by a job that runs no model turn, once per computer and pack.
+  delete sent[COMPUTER + '/writers']
+  uploads.length = 0
+  answer = '[kybernos-team-installed id=writers]\nThe AI Agent Team « writers » is on this cloud computer.'
+  assert.deepEqual(await turn.installTeam({ computer: COMPUTER, team: 'writers' }), { ok: true, team: { id: 'writers', hash: HASH } })
+  d = calls.filter((c) => c.path.includes('/dispatch')).pop()
+  assert.equal(d.body.message, '[kybernos-team-install id=writers sha256=' + HASH + ']', 'the job is the install line alone')
+  assert.deepEqual([uploads, d.body.file_ids, d.body.origin], [['kybernos-team-writers.json'], ['f0e1d2c3-1111-4222-8333-444455556666'], 'desktop'])
+  assert.equal(sent[COMPUTER + '/writers'], HASH)
+  const before = calls.length
+  assert.deepEqual(await turn.installTeam({ computer: COMPUTER, team: 'writers' }), { ok: true, team: { id: 'writers', hash: HASH } })
+  assert.equal(calls.length, before, 'a computer that has it is not asked again')
+  delete sent[COMPUTER + '/writers']
+  answer = '[kybernos-team-missing id=writers]\ncould not be installed'
+  assert.equal((await turn.installTeam({ computer: COMPUTER, team: 'writers' })).error, 'team_unpackable')
+  assert.equal((await turn.installTeam({ computer: COMPUTER, team: 'ghost' })).error, 'team_unknown')
+  assert.equal((await turn.installTeam({ computer: 'nope', team: 'writers' })).error, 'invalid_request')
+  ok('a team is put on a computer for its automations with a job of its own, once per pack')
 }
 
 {

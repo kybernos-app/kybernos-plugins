@@ -798,6 +798,8 @@ try {
     '/kybernos-cloud/tasks', '/kybernos-cloud/tasks/stop',
     // An AI Agent Team sent to the cloud computer from its sheet (step 4).
     '/kybernos-cloud/computer/team-task',
+    // The person's AI Agent Teams, for the « Team » row of an automation that runs in the cloud (2026-12-09).
+    '/kybernos-cloud/teams',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)

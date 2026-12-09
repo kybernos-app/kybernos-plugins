@@ -7,6 +7,7 @@
 
 export const REF = /^[A-Za-z0-9_.:-]{1,64}$/u
 const SLUG = /^[a-z0-9_-]{2,40}$/u
+const TEAM_ID_RE = /^[a-z0-9][a-z0-9_-]{0,63}$/u
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu
 
 /** Most definitions one call may carry: the page publishes one, or moves one (a put and a delete). */
@@ -17,6 +18,7 @@ export const CODES = Object.freeze([
   'not_connected', 'invalid_request', 'invalid_tasks', 'invalid_definition', 'no_computer', 'not_allowed',
   'approval_path_missing', 'computer_deleting', 'owner_left', 'run_hours_exhausted', 'budget', 'failed_runs', 'owner_locked',
   'too_many_pending', 'rate_limited', 'tasks_unavailable', 'unreachable', 'refused', 'late', 'unknown',
+  'team_unknown', 'team_unpackable', 'team_installing', 'team_missing',
 ])
 
 const clip = (value, max) => {
@@ -49,6 +51,16 @@ export const definitionOf = (raw) => {
   }
   const def = { name, prompt, schedule, active: raw.active !== false, approvals: raw.approvals }
   if (Array.isArray(raw.needs)) def.needs = Array.from(new Set(raw.needs.filter((x) => typeof x === 'string' && SLUG.test(x)))).slice(0, 6)
+  // An AI Agent Team's automation (2026-12-09): the team and the digest of the pack the computer holds (the host puts the pack there first), and a time box of 15 minutes unless the page says.
+  if (raw.team !== undefined && raw.team !== null) {
+    const t = raw.team
+    if (typeof t !== 'object' || !TEAM_ID_RE.test(String(t.id)) || !/^[0-9a-f]{64}$/u.test(String(t.hash))) return { ok: false, error: 'invalid_definition' }
+    def.team = { id: String(t.id), hash: String(t.hash) }
+  }
+  if (raw.maxMinutes !== undefined && raw.maxMinutes !== null) {
+    if (!Number.isInteger(raw.maxMinutes) || raw.maxMinutes < 1 || raw.maxMinutes > 240) return { ok: false, error: 'invalid_definition' }
+    def.maxMinutes = raw.maxMinutes
+  } else if (def.team !== undefined) def.maxMinutes = 15
   return { ok: true, def }
 }
 
@@ -182,7 +194,7 @@ export const approvalsOf = (body) => {
 }
 
 /** The calls of the page, against the platform with the account's token (nothing is called when nobody is connected). */
-export function createPublish ({ readState, isConnected, apiCall }) {
+export function createPublish ({ readState, isConnected, apiCall, installTeam }) {
   const personalWorkspace = async (token) => {
     const ws = await apiCall('/v1/workspaces', { method: 'GET', token, timeoutMs: 15000 })
     const list = ws.status === 200 && ws.body !== null && typeof ws.body === 'object' && Array.isArray(ws.body.workspaces) ? ws.body.workspaces : []
@@ -196,6 +208,16 @@ export function createPublish ({ readState, isConnected, apiCall }) {
     const state = readState()
     if (!isConnected(state)) return { ok: false, error: 'not_connected' }
     if (body === null || typeof body !== 'object' || typeof body.computerId !== 'string' || UUID.test(body.computerId) !== true) return { ok: false, error: 'invalid_request' }
+    // A team's automation: the page names the team by its id; its pack is put on the computer first, and the definition carries the digest the computer checks.
+    if (Array.isArray(body.ops)) {
+      for (const o of body.ops) {
+        if (o === null || typeof o !== 'object' || o.op !== 'put' || o.task === null || typeof o.task !== 'object' || typeof o.task.team !== 'string') continue
+        if (typeof installTeam !== 'function') return { ok: false, error: 'team_unpackable' }
+        const on = await installTeam({ computer: body.computerId, team: o.task.team })
+        if (on === null || typeof on !== 'object' || on.ok !== true) return { ok: false, error: on !== null && typeof on === 'object' && CODES.indexOf(on.error) >= 0 ? on.error : 'team_unpackable' }
+        o.task = { ...o.task, team: on.team }
+      }
+    }
     const parsed = opsOf(body.ops)
     if (parsed.ok !== true) return parsed.index === undefined ? { ok: false, error: parsed.error } : { ok: false, error: parsed.error, index: parsed.index }
     const ws = await personalWorkspace(state.token)

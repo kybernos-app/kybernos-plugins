@@ -1077,9 +1077,9 @@ console.log('the page is wired to the tab')
 }
 console.log('the CSS')
 {
-  const cssFrom = BLOCK.length > 0 ? SRC.indexOf('kybers: team automations styles') : -1
-  const start = SRC.lastIndexOf('styles.insert(`', cssFrom)
-  const css = SRC.slice(start + 'styles.insert(`'.length, cssFrom).replace(/`\), '$/, '')
+  // The block's styles are a file of their own, served by the host (client.js stays under the repository's 4 MB cap) and fetched once at start.
+  const css = readFileSync(new URL('./team-automations.css', import.meta.url), 'utf8')
+  check('the page fetches its styles from the host once at start', /fetch\('\/kybernos-technique\/team-automations\.css'/.test(SRC) && SRC.indexOf("'kybers: team automations styles'") > 0)
   const classes = new Set([...BLOCK.matchAll(/['"` ](kbta-[a-z0-9-]+)/g)].map((m) => m[1]).filter((c) => !c.endsWith('-')))
   const rules = new Set([...css.matchAll(/\.(kbta-[a-z0-9-]+)/g)].map((m) => m[1]))
   const hooks = new Set(['kbta-desc', 'kbta-desc-hint', 'kbta-note', 'kbta-reason', 'kbta-block', 'kbta-core'])
