@@ -176,11 +176,12 @@ export const decider = (sig, modeles, opts = {}) => {
   const level = LEVELS.indexOf(sig.level) >= 0 ? sig.level : 'normal'
   const f = FIELDS.indexOf(sig.field) >= 0 ? sig.field : 'generic'
   const privee = sig.sensible === true && opts.prive !== false
-  const pool = (Array.isArray(modeles) ? modeles : [])
+  const avantOptions = (Array.isArray(modeles) ? modeles : [])
     .filter((m) => m !== null && typeof m === 'object' && typeof m.cle === 'string')
     .filter((m) => (media(f) ? m.media === f : !m.media))
     .filter((m) => !privee || m.local === true || m.zdr === true)
     .filter((m) => (mode === 'local' ? m.local === true : true))
+  const pool = avantOptions
     // The two options of the page (Miled, 2026-12-08, both off by default): only providers that keep no data, only hosting in Europe.
     // This computer's own models count for both: nothing leaves it.
     .filter((m) => opts.zdrTout !== true || m.local === true || m.zdr === true)
@@ -189,7 +190,13 @@ export const decider = (sig, modeles, opts = {}) => {
     .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : null }))
     .filter((x) => x.sc !== null)
     .sort((a, b) => b.sc - a.sc || prixTri(a.m) - prixTri(b.m) || (a.m.cle < b.m.cle ? -1 : 1))
-  if (list.length === 0) return { list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : 'aucun'))), n: 0, sansScore: pool.length }
+  // The best model the two options left out, when it scores above every one kept: the page says so (Miled, 2026-12-09: « ZDR only » hid
+  // every GPT-6.2 and the card gave no reason).
+  const score = (m) => (m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : null)
+  const horsOptions = avantOptions.filter((m) => pool.indexOf(m) < 0 && score(m) !== null).sort((a, b) => score(b) - score(a))[0]
+  const ecarte = horsOptions === undefined || (list.length > 0 && score(horsOptions) <= list[0].sc) ? null
+    : { cle: horsOptions.cle, nom: horsOptions.nom || horsOptions.cle, score: Math.round(score(horsOptions) * 10) / 10, cause: opts.zdrTout === true && horsOptions.local !== true && horsOptions.zdr !== true ? 'zdr' : 'europe' }
+  if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : 'aucun'))), n: 0, sansScore: pool.length }
   const top = list[0].sc
   // A plain reply (a greeting, small talk, a quick fact) needs no strong model: any decent one clears the bar, and the cheapest wins
   // (Miled, 2026-12-08: « bonjour » must not go to Haiku when many models cost far less).
@@ -223,7 +230,7 @@ export const decider = (sig, modeles, opts = {}) => {
   const below = list.filter((x) => ok.indexOf(x) < 0 && x !== pick)
   const chain = [pick].concat(rest, below).slice(0, CHAIN_MAX)
   const raison = pin !== undefined ? 'epingle' : (privee ? 'prive' : level)
-  return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length }
+  return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, ecarte }
 }
 
 /** The decision as the page and the files carry it (no model object, only what is shown). */
@@ -231,7 +238,7 @@ export const vueDecision = (sig, r) => {
   const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, europe: x.m.europe === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, tarif: x.m.tarif || null, vitesse: Number.isFinite(x.m.vitesse) ? x.m.vitesse : null, sources: x.m.sources || null, auDessus: r.ok.indexOf(x) >= 0 })
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
-    bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0,
+    bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0, ecarte: r.ecarte || null,
     pick: r.pick ? r.pick.m.cle : null,
     chain: r.chain.map((x) => x.m.cle),
     list: r.list.map(ligne)

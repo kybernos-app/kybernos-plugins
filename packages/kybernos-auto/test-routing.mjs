@@ -674,5 +674,18 @@ console.log('Epoch AI in the field scores (SimpleQA Verified for legal and medic
   check('the best measured stays first', cat.slice().sort((x, y) => y.scores.legal - x.scores.legal)[0].id === 'm-a')
 }
 
+console.log('A better model the ZDR or Europe option left out is named (2026-12-09: « ZDR only » hid every GPT-6.2)')
+{
+  const mk = (cle, legal, zdr, europe) => ({ cle, nom: cle, prix: 1, unite: 'M', zdr, europe, scores: { generic: legal, legal }, estimes: {} })
+  const ms = [mk('x/best', 80, false, false), mk('x/zdr-ok', 60, true, false), mk('x/eu', 70, true, true)]
+  const sig = { field: 'legal', level: 'expert', style: 'thinking', sensible: false }
+  const r = decider(sig, ms, { zdrTout: true })
+  check('ZDR only: the pick is among ZDR models, the better one left out is named with its cause', r.pick.m.cle === 'x/eu' && r.ecarte.cle === 'x/best' && r.ecarte.cause === 'zdr' && vueDecision(sig, r).ecarte.score === 80, r.ecarte)
+  check('no option on: nothing left out', decider(sig, ms, {}).ecarte === null)
+  const e = decider(sig, ms, { europe: true })
+  check('Europe only: the better one outside Europe is named', e.ecarte.cle === 'x/best' && e.ecarte.cause === 'europe')
+  check('a left-out model no better than the pick is not named', decider(sig, [mk('x/low', 50, false, false), mk('x/z', 60, true, false)], { zdrTout: true }).ecarte === null)
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)
