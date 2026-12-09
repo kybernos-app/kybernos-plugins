@@ -36074,17 +36074,14 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => {
       const off = [
         kbChatToolsApi.add({ id: 'share', order: 20, icon: 'link', label: () => kbt('kbct.share'), working: () => kbt('kbct.working'), run: kbShareChatRun }),
-        kbChatToolsApi.add({
-          id: 'chat-id', order: 30, icon: 'idBadge', label: () => kbt('kbct.id'), hint: (o) => String(o.sessionId).replace(/^session-/, '').slice(0, 8),
-          run: (o) => { kbChatCopy(o.sessionId); return { ok: true, note: kbt('kbci.toast') } },
-        }),
+        // No « Copy chat ID » of ours (batch 6, owner 2026-12-09: « éviter les doublons »): the engine's own menu already has « Copy Session ID ».
       ]
       // No Fullscreen API (an embedded webview): no entry, as there was no button.
       if (typeof document !== 'undefined' && document.documentElement !== null && typeof document.documentElement.requestFullscreen === 'function') {
         off.push(kbChatToolsApi.add({ id: 'fullscreen', order: 40, icon: () => (kbFullscreenOn() === true ? 'minimize2' : 'maximize2'), label: () => (kbFullscreenOn() === true ? kbt('kbfs.off') : kbt('kbfs.on')), run: kbFullscreenToggle }))
       }
       return () => { for (const f of off) f() }
-    }, 'kybers: chat tools of the header (public link, chat id, full screen)')
+    }, 'kybers: chat tools of the header (public link, full screen)')
     // ── The same entries in DSH's own « More actions » menu of the conversation (owner, 2026-11-19: « le (+) et more action font doublons ») ──────────────
     // DSH's menu is open to contributions (`ctx.contextMenus.register({ target: 'sessionHeader', … })`, the seam its own export and « Open in » entries use). When the engine
     // has it, the chat tools are rows of that menu and the « + » button is not drawn; an engine without it keeps the « + » as it was.

@@ -1300,18 +1300,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-hbtn:focus-visible{outline:2px solid ${T.brand};outline-offset:1px}
 .kbcl-hbtn:disabled{opacity:.4;cursor:default}
 .kbcl-hbtn.kbcl-hlive{background:#DC2626;color:#FFFFFF;padding:0 10px}
-/* The call is ONE button with a small arrow: the click is the voice call, the arrow opens voice / video / settings (2026-10-22, chat header variant B). */
-.kbcl-split{display:inline-flex;align-items:center}
-.kbcl-split .kbcl-hbtn:first-child{border-radius:9px 0 0 9px}
-.kbcl-split .kbcl-hbtn+.kbcl-hbtn{min-width:20px;width:20px;padding:0;border-radius:0 9px 9px 0}
-.kbcl-menu{position:absolute;top:calc(100% + 8px);right:0;z-index:60;min-width:250px;padding:6px;border:1px solid ${T.line};border-radius:14px;background:var(--dsw-alias-bg-layer-1,${T.layer});box-shadow:var(--dsw-elevation-prominent,0 12px 32px rgba(0,0,0,.35))}
-.kbcl-mitem{appearance:none;display:flex;align-items:center;gap:10px;width:100%;height:34px;box-sizing:border-box;padding:0 10px;border:0;border-radius:10px;background:transparent;color:${T.text};font:inherit;font-size:13.5px;text-align:start;white-space:nowrap;cursor:pointer}
-.kbcl-mitem:hover:not(:disabled),.kbcl-mitem:focus-visible{background:${T.hover};outline:none}
-.kbcl-mitem:disabled{opacity:.45;cursor:default}
-.kbcl-mitem svg{flex:none;color:${T.mute}}
-.kbcl-mitem i{font-style:normal}
-.kbcl-mitem .kbcl-mhint{margin-inline-start:auto;padding-inline-start:14px;font-size:11.5px;color:${T.faint}}
-.kbcl-msep{height:1px;margin:5px 4px;background:${T.line}}
+/* The call is ONE phone button (batch 6): video call and call settings are rows of the chat menu; the two below are the phone sheet's only. */
 .kbcl-flat{display:none}
 @keyframes kbcl-spin{to{transform:rotate(360deg)}}
 .kbcl-prov a{color:${T.brand}}
@@ -1484,57 +1473,45 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         } catch (e) { headerStatus.asked = false /* try again at the next mount */ }
         subscribers.forEach((fn) => { try { fn() } catch (e) { /* a dead subscriber */ } })
       }
+      /** A call of the chat `sessionId`: Kaby's own name and voice in Kaby's chat, else the plain assistant. */
+      const startCall = (sessionId, mode) => { const kaby = kabyCallOf(sessionId); return open({ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null ? 'kaby' : undefined, name: kaby !== null ? kaby.name : kt('Assistant', 'Assistant'), mode: mode, voice: kaby !== null ? kaby.voice : null, portrait: kaby !== null ? kaby.portrait : undefined }) }
+      const videoTipOf = (noFace) => noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Fournisseur IA et modèles › Tes clés)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › AI Providers and Models › Your keys)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
+      const SETUP_TIP = () => kt('Réglages des appels : micro, voix, visage, clés', 'Call settings: microphone, voice, face, keys')
+      const openSetup = () => { openCallSettings({ tab: 'setups' }) }
+      // Batch 6 (owner, 2026-12-09: « la flèche à côté de call ne sert à rien.. harmoniser »): the header keeps ONE phone button, like its neighbours; the arrow and its
+      // own little menu are gone. Video call and Call settings are rows of the chat's « More actions » menu (the chat tools registry of kybernos-plugin), on a wide screen
+      // only: on a phone the two parked buttons below are the « … » sheet's.
       const CallHeader = (props) => {
         const current = useCall()
-        const menuPair = React.useState(false)
-        const menuOpen = menuPair[0]
-        const setMenuOpen = menuPair[1]
-        const root = React.useRef(null)
         React.useEffect(() => { loadHeaderStatus() }, [])
-        // The menu closes on a click elsewhere (capture phase: before that click reaches another header button) and on Escape; both listeners live only while it is open.
-        React.useEffect(() => {
-          if (menuOpen !== true) return undefined
-          const away = (e) => { const r = root.current; if (r !== null && r !== undefined && typeof r.contains === 'function' && e !== null && e !== undefined && r.contains(e.target) === true) return; setMenuOpen(false) }
-          const key = (e) => { if (e !== null && e !== undefined && e.key === 'Escape') setMenuOpen(false) }
-          document.addEventListener('pointerdown', away, true)
-          document.addEventListener('keydown', key)
-          return () => { document.removeEventListener('pointerdown', away, true); document.removeEventListener('keydown', key) }
-        }, [menuOpen])
         // A call that never started or already ended (the panel says « error » or « call ended », with its own « Close ») is nothing to hang up: only a call being set up or live is (A5-22).
         const active = current !== null && current.phase !== 'error' && current.phase !== 'ended'
         const sessionId = (props !== null && props !== undefined && typeof props.sessionId === 'string') ? props.sessionId : null
-        const start = (mode) => { const kaby = kabyCallOf(sessionId); return open({ sessionId: sessionId, kyberId: null, roleId: null, agent: kaby !== null ? 'kaby' : undefined, name: kaby !== null ? kaby.name : kt('Assistant', 'Assistant'), mode: mode, voice: kaby !== null ? kaby.voice : null, portrait: kaby !== null ? kaby.portrait : undefined }) }
+        const start = (mode) => startCall(sessionId, mode)
         if (active) {
           return h('div', { className: 'kbcl-hdr', 'data-kb': 'kybernos-call-header' },
             h('button', { type: 'button', className: 'kbcl-hbtn kbcl-hlive', 'data-act': 'hangup-header', title: kt('Raccrocher l’appel en cours', 'Hang up the call in progress'), 'aria-label': kt('Raccrocher', 'Hang up'), onClick: () => hangUp() }, [PHONE(15), h('span', { key: 't' }, kt('Raccrocher', 'Hang up'))]))
         }
         const noFace = headerStatus.provider === 'none'
-        const videoTip = noFace ? kt('Appel vidéo : choisis un setup avec un visage, ou ajoute une clé LiveAvatar (Réglages › Fournisseur IA et modèles › Tes clés)', 'Video call: pick a setup with a face, or add a LiveAvatar key (Settings › AI Providers and Models › Your keys)') : kt('Appel vidéo : l’assistant a un visage', 'Video call: the assistant has a face')
-        const setupTip = kt('Réglages des appels : micro, voix, visage, clés', 'Call settings: microphone, voice, face, keys')
-        const openSetup = () => { openCallSettings({ tab: 'setups' }) }
-        const choose = (fn) => () => { setMenuOpen(false); fn() }
-        const item = (act, icon, label, fn, o) => h('button', { key: act, type: 'button', role: 'menuitem', className: 'kbcl-mitem', 'data-act': act, disabled: o !== undefined && o.disabled === true, title: o !== undefined && o.title !== undefined ? o.title : undefined, onClick: choose(fn) },
-          [icon, h('i', { key: 'l' }, label), o !== undefined && o.hint !== undefined ? h('i', { key: 'h', className: 'kbcl-mhint' }, o.hint) : null])
-        return h('div', { className: 'kbcl-hdr', 'data-kb': 'kybernos-call-header', ref: root }, [
-          h('span', { key: 'sp', className: 'kbcl-split' }, [
-            h('button', { key: 'v', type: 'button', className: 'kbcl-hbtn', 'data-act': 'call-voice', title: kt('Appel vocal : parler à l’assistant de cette session', 'Voice call: talk to this session’s assistant'), 'aria-label': kt('Appel vocal', 'Voice call'), onClick: () => start('voice') }, PHONE(17)),
-            // `data-kb-sheet="skip"`: on a phone this arrow is parked and the « … » sheet lists the two buttons below instead.
-            h('button', { key: 'm', type: 'button', className: 'kbcl-hbtn', 'data-act': 'call-menu', 'data-kb-sheet': 'skip', 'aria-haspopup': 'menu', 'aria-expanded': menuOpen === true, title: kt('Autres choix : appel vidéo, réglages des appels', 'More: video call, call settings'), 'aria-label': kt('Options d’appel', 'Call options'), onClick: () => setMenuOpen(menuOpen !== true) }, Ico('chevron', 14))
-          ]),
-          menuOpen === true
-            ? h('div', { key: 'menu', className: 'kbcl-menu', role: 'menu', 'aria-label': kt('Appel', 'Call') }, [
-              item('call-menu-voice', PHONE(16), kt('Appel vocal', 'Voice call'), () => start('voice')),
-              item('call-menu-video', CAMERA(16), kt('Appel vidéo', 'Video call'), () => start('video'), { disabled: noFace, title: videoTip, hint: noFace ? kt('clé manquante', 'key missing') : undefined }),
-              h('div', { key: 'sep', className: 'kbcl-msep', role: 'separator' }),
-              item('call-menu-setup', Ico('sliders', 16), kt('Réglages des appels…', 'Call settings…'), openSetup, { title: setupTip })
-            ])
-            : null,
+        return h('div', { className: 'kbcl-hdr', 'data-kb': 'kybernos-call-header' }, [
+          h('button', { key: 'v', type: 'button', className: 'kbcl-hbtn', 'data-act': 'call-voice', title: kt('Appel vocal : parler à l’assistant de cette session', 'Voice call: talk to this session’s assistant'), 'aria-label': kt('Appel vocal', 'Voice call'), onClick: () => start('voice') }, PHONE(17)),
           // The phone's « … » sheet lists the parked header buttons by label and clicks them: these two stay as buttons of their own there (mobile.css parks them), never shown on a wide screen.
           h('span', { key: 'flat', className: 'kbcl-flat' }, [
-            h('button', { key: 'c', type: 'button', className: 'kbcl-hbtn', 'data-act': 'call-video', disabled: noFace, tabIndex: -1, title: videoTip, 'aria-label': kt('Appel vidéo', 'Video call'), onClick: () => start('video') }, CAMERA(17)),
-            h('button', { key: 's', type: 'button', className: 'kbcl-hbtn', 'data-act': 'call-setup', tabIndex: -1, title: setupTip, 'aria-label': kt('Réglages des appels', 'Call settings'), onClick: openSetup }, Ico('sliders', 17))
+            h('button', { key: 'c', type: 'button', className: 'kbcl-hbtn', 'data-act': 'call-video', disabled: noFace, tabIndex: -1, title: videoTipOf(noFace), 'aria-label': kt('Appel vidéo', 'Video call'), onClick: () => start('video') }, CAMERA(17)),
+            h('button', { key: 's', type: 'button', className: 'kbcl-hbtn', 'data-act': 'call-setup', tabIndex: -1, title: SETUP_TIP(), 'aria-label': kt('Réglages des appels', 'Call settings'), onClick: openSetup }, Ico('sliders', 17))
           ])
         ])
+      }
+      /** The two rows of the chat's « More actions » menu (window.__KB_CHAT_TOOLS__, kybernos-plugin), wide screens only. Returns the function that takes them away. */
+      const wide = () => { try { return !(typeof window.matchMedia === 'function' && window.matchMedia('(max-width: 600px)').matches) } catch (e) { return true } }
+      const addCallTools = (reg) => {
+        if (reg === undefined || reg === null || typeof reg.add !== 'function') return () => {}
+        const off = [
+          reg.add({ id: 'call-video', order: 12, icon: 'video', available: wide, label: () => (headerStatus.provider === 'none' ? kt('Appel vidéo (clé manquante)', 'Video call (key missing)') : kt('Appel vidéo', 'Video call')),
+            run: (o) => { if (headerStatus.provider === 'none') { openSetup(); return { ok: false, note: videoTipOf(true) } } void startCall(o !== null && o !== undefined && typeof o.sessionId === 'string' ? o.sessionId : null, 'video'); return null } }),
+          reg.add({ id: 'call-setup', order: 13, icon: 'sliders', available: wide, label: () => kt('Réglages des appels…', 'Call settings…'), run: () => { openSetup(); return null } })
+        ]
+        return () => { for (const f of off) { try { f() } catch (e) { /* gone */ } } }
       }
 
       // ── Settings › Audio & Video Calls ──
@@ -2478,7 +2455,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       return {
         name: 'kybernos-call',
         inject: ['slots'],
-        __test: { ProviderForm, PhotoFacePanel, CallKeysPanel, isKeyField, kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Setups: Setups, SetupDetail: SetupDetail, BlockPicker: BlockPicker, CallOptions: CallOptions, FoundModels: FoundModels },
+        __test: { addCallTools, ProviderForm, PhotoFacePanel, CallKeysPanel, isKeyField, kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Setups: Setups, SetupDetail: SetupDetail, BlockPicker: BlockPicker, CallOptions: CallOptions, FoundModels: FoundModels },
         apply (ctx) {
           try {
             const slots = ctx.slots
@@ -2495,6 +2472,13 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
               { name: 'conversation.session.header.actions', id: 'kybernos-call-header', order: 50 },
               (props) => { try { return h(CallHeader, { sessionId: props !== null && props !== undefined ? props.sessionId : undefined }) } catch (e) { return null } })), 'kybernos-call: call buttons in the chat header')
+            ctx.effect(() => {
+              // kybernos-plugin makes the registry when it loads; this bundle may load first, so it waits for it a little.
+              let off = null
+              let tries = 0
+              const t = setInterval(() => { tries += 1; const reg = window.__KB_CHAT_TOOLS__; if (reg !== undefined && reg !== null) { clearInterval(t); void loadHeaderStatus(); off = addCallTools(reg) } else if (tries > 40) clearInterval(t) }, 250)
+              return () => { clearInterval(t); if (off !== null) off() }
+            }, 'kybernos-call: video call and call settings in the chat menu')
             ctx.effect(() => slots.inject('settings.section', () => slots.register(
               { name: 'settings.section', id: 'kybernos-call', order: 31, label: kt('Appels audio et vidéo', 'Audio & Video Calls') },
               () => h(SettingsPage))), 'kybernos-call: settings page')

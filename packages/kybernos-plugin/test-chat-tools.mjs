@@ -116,7 +116,7 @@ const between = (a, b) => {
 // 3. the wiring: the three buttons of the plugin are entries now, the menu sits after the call, the old components are gone.
 {
   assert.ok(!/const (KbShareChat|KbChatId|KbFullscreen) = /.test(plugin), 'the three buttons are gone')
-  for (const id of ["id: 'share'", "id: 'chat-id'", "id: 'fullscreen'"]) assert.ok(plugin.includes(id), 'the plugin adds the entry ' + id)
+  for (const id of ["id: 'share'", "id: 'fullscreen'"]) assert.ok(plugin.includes(id), 'the plugin adds the entry ' + id)
   assert.ok(/id: 'kybernos-chat-tools', order: 55 \}, KbChatTools/.test(plugin), 'the menu is injected in the header actions, after the call (order 50)')
   assert.ok(!/id: 'kybernos-(share-chat|chat-id|fullscreen)'/.test(plugin), 'the three old slot registrations are gone')
   assert.ok(/\[class\*="kbct-root"\]\{order:100\}/.test(plugin) && !/kbsh-root|kbci-root/.test(plugin), 'the menu is last of the row, and the order CSS no longer names the removed roots')
@@ -125,7 +125,7 @@ const between = (a, b) => {
   const root = between("return h('div', { className: 'kbct-root'", "ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(\n      { name: 'conversation.session.header.actions', id: 'kybernos-chat-tools'")
   assert.ok(!/'data-kb':/.test(root.split("className: 'kbct-menu'")[0]) && !/h\('span'/.test(root), 'the menu root has no data-kb and no span: mobile.css parks it on a phone like the roots it replaces')
   assert.ok(/\.kbtg-root\[data-empty="1"\]\{display:none\}/.test(plugin), '« Teams 0 » is hidden until the chat has a team or a call to validate')
-  for (const k of ['kbct.title', 'kbct.share', 'kbct.id', 'kbct.working', 'kbct.failed']) assert.ok(hasEntry(k), "the string '" + k + "' has both languages")
+  for (const k of ['kbct.title', 'kbct.share', 'kbct.working', 'kbct.failed']) assert.ok(hasEntry(k), "the string '" + k + "' has both languages")
   ok('the plugin\'s three header buttons are entries of the menu, after the call, parked on a phone like before; « Teams 0 » is hidden while empty')
 }
 
