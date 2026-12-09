@@ -48,6 +48,7 @@ import { lookup as onboardingLookup, lookupInput as onboardingLookupInput, makeP
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
 import { mountAutomationTools } from './automation-tools.mjs'
+import { mountTeamCreateTool } from './team-create-tool.mjs'
 import { BUILTIN_APPS, handlePinnedAppsRequest, registerPinnedAppsTools } from './pinned-apps.mjs'
 import { handleCrmRequest, registerCrmTools, syncAssetEventsToCrm } from './crm-store.mjs'
 import { fetchAssetEventRecording, registerAssetsTools } from './assets-tools.mjs'
@@ -9714,47 +9715,9 @@ function boot(ctx) {
       } catch (e) { return { ok: false, error: errText(e) } }
     };
 
-    // Agent tool `kybernos_create_team` (skill `ai-team-creator`): the chat makes an Agent Team through the very function the « New team » screen uses (createKyber: the id
-    // rule, the person's default model for a role that names none, validation, the UI sidecar), written into the person's own folder (`home: true`). The route
-    // /kybernos/create stays the page's alone (strict origin + DSH's signed session), so an agent never reaches it by curl. Optional: no `harness`, no tool, and the
-    // skill says so.
-    try {
-      const kbTeamHarness = (typeof harness !== 'undefined' && harness !== null && typeof harness === 'object') ? harness : null
-      if (kbTeamHarness !== null && typeof kbTeamHarness.defineTool === 'function' && typeof kbTeamHarness.registerTool === 'function') {
-        kbTeamHarness.registerTool(kbTeamHarness.defineTool({
-          name: 'kybernos_create_team',
-          description: 'Creates an AI Agent Team (a kyber) in the person\'s own folder, as the « New team » screen does. Call it ONLY after the person said yes to the proposal (name, mission, roles). A role without provider and model runs on the person\'s default model: do not invent one.',
-          parameters: {
-            name: { type: 'string', required: true, description: 'The team\'s name, 60 characters at most.' },
-            mission: { type: 'string', required: true, description: 'What the team must produce, and when it is done.' },
-            roles: { type: 'array', required: true, items: { type: 'object' }, description: 'One object per role: { id, role (lead | doer | checker | …), prompt, provider?, model? }. A one-role team is a valid team.' },
-            category: { type: 'string', description: 'A category shown on the card (optional).' },
-            tags: { type: 'array', items: { type: 'string' }, description: 'Up to ten tags (optional).' },
-          },
-          output: {
-            schema: {
-              type: 'object',
-              additionalProperties: false,
-              properties: { ok: { type: 'boolean', required: true }, id: { type: 'string' }, path: { type: 'string' }, error: { type: 'string' } },
-            },
-            render: (_a, value) => [{ type: 'text', text: value !== null && typeof value === 'object' && value.ok === true ? 'AI Agent Team created: ' + String(value.id) : 'AI Agent Team not created: ' + String(value !== null && typeof value === 'object' ? value.error : 'unknown error') }],
-          },
-          execute: async (toolArgs) => {
-            const a = toolArgs !== null && typeof toolArgs === 'object' ? toolArgs : {}
-            const made = await createKyber({
-              name: a.name,
-              mission: a.mission,
-              roles: a.roles,
-              home: true,
-              ui: { name: a.name, category: a.category, tags: a.tags },
-            })
-            return made.ok === true ? { ok: true, id: made.id, path: made.path } : { ok: false, error: String(made.error) }
-          },
-        }))
-      }
-    } catch (kbTeamToolError) {
-      try { console.error('[kybers] create_team tool unavailable', kbTeamToolError) } catch (e2) { /* console unavailable */ }
-    }
+    // Agent tool `kybernos_create_team` (skill `ai-team-creator`): the chat makes an Agent Team through createKyber, the « New team » screen's own function, into the
+    // person's own folder (team-create-tool.mjs). Through the `tools` seam: the `harness` global it was registered on before is not given to a plugin (golden H.13).
+    mountTeamCreateTool(ctx, createKyber, (m) => { try { console.error('[kybers] ' + m) } catch (e) { /* console unavailable */ } })
 
     const readIconCatalog = () => (iconsCatalog !== null && typeof iconsCatalog === 'object' ? iconsCatalog : {})
     const extForMime = (mime) => {

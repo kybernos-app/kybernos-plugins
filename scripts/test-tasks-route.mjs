@@ -844,6 +844,10 @@ writeFileSync(file, good)
   eq('...and no lock or temporary file is left', readdirSync(join(dshHome, 'kybernos')).filter((n) => /\.lock$|\.tmp-/.test(n)).length, 0)
 }
 
+// The guided « Create an AI Agent Team » chat calls kybernos_create_team: the real boot must register it on the tools seam (golden recette 2026-12-09, H.13: it was
+// registered on a `harness` global the engine does not give, and the chat said « unknown tool »). Its behaviour: packages/kybernos-plugin/test-ai-team-creator.mjs.
+eq('the plugin registers kybernos_create_team as an agent tool', agentTools.kybernos_create_team !== undefined && typeof agentTools.kybernos_create_team.execute === 'function', true)
+
 /* ── automation_save: the skill's save goes through the host, not the chat's shell (golden recette 2026-12-09, H.12) ── */
 {
   // A Kaby chat runs in DSH's « workspace-write » sandbox: the skill's node script could not write <DSH home>/kybernos from there. The tool is the host's own create.
