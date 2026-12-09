@@ -11,6 +11,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { listerBases, lireSchema, lireLignes, executerSelect, monterRoutes, ouvrirLecture, ATTENTE_MS } from '../index.js'
+import { sessionSource } from '../session-guard.mjs'
+import { SESSION_SECRET, sessionCookie } from '../lib-session-test.mjs'
+// The routes need DSH's signed session (test-write-guard.mjs): this file signs its requests like the page's browser does.
+sessionSource.secret = () => SESSION_SECRET
 
 const kybersHome = mkdtempSync(join(tmpdir(), 'dbv-host-'))
 const dbPoc = join(kybersHome, 'mini-crm', 'donnees.sqlite')
@@ -77,7 +81,7 @@ try {
     const url = path + (params ? '?' + new URLSearchParams(params) : '')
     // The origin guard compares the Origin host with the port the socket is really bound to: a request with no socket
     // never matches, so the fake request carries one (a real request always does).
-    await routes[path]({ method: 'GET', url, headers: { origin: 'http://127.0.0.1:3080' }, socket: { localPort: 3080 } }, res)
+    await routes[path]({ method: 'GET', url, headers: { origin: 'http://127.0.0.1:3080', host: '127.0.0.1:3080', cookie: sessionCookie('127.0.0.1:3080') }, socket: { localPort: 3080 } }, res)
     return { code, json: JSON.parse(corps) }
   }
 
@@ -109,8 +113,9 @@ try {
     assert.equal(r.code, 403, 'origin ' + origin + ' refused')
     assert.ok(!r.corps.includes('mini-crm'), 'nothing is read for ' + origin)
   }
-  assert.equal((await codeFor({})).code, 200, 'no Origin header passes')
-  assert.equal((await codeFor({ origin: 'http://localhost:3080' })).code, 200, 'localhost on the listener port passes')
+  assert.equal((await codeFor({})).code, 401, 'no Origin and no session: refused (bug hunt 2026-12-09, data-03)')
+  assert.equal((await codeFor({ cookie: sessionCookie('127.0.0.1:3080') })).code, 200, 'no Origin header, signed session: passes')
+  assert.equal((await codeFor({ origin: 'http://localhost:3080', cookie: sessionCookie('localhost:3080') })).code, 200, 'localhost on the listener port, signed: passes')
   console.log('[test] routes OK — bases/schema/rows/query; write, booby-trapped path and remote origin refused')
 
   // proof that the routes wrote NOTHING: the database still counts its rows
@@ -163,7 +168,7 @@ try {
     const call = async (path, params) => {
       let code = 0
       let body = null
-      await routes2[path]({ method: 'GET', url: path + (params ? '?' + new URLSearchParams(params) : ''), headers: {}, socket: { localPort: 3080 } }, { writeHead: (c) => { code = c }, end: (t) => { body = t } })
+      await routes2[path]({ method: 'GET', url: path + (params ? '?' + new URLSearchParams(params) : ''), headers: { cookie: sessionCookie('127.0.0.1:3080') }, socket: { localPort: 3080 } }, { writeHead: (c) => { code = c }, end: (t) => { body = t } })
       return { code, json: JSON.parse(body) }
     }
     assert.ok((await call('/dsh-db-viewer/bases')).json.bases.some((b) => b.id === 'kybernos-business'))

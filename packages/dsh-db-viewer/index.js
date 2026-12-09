@@ -19,6 +19,7 @@ import { existsSync, readdirSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
+import { writeGuard } from './session-guard.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -338,6 +339,9 @@ export function monterRoutes (webServerSvc, opts = {}) {
   const lecture = (path, traiter) => webServerSvc.register({ kind: 'exact', path, handler: async (req, res) => {
     if (req.method !== 'GET') { res.writeHead(405); res.end('GET only'); return }
     if (!origineOK(req)) { res.writeHead(403); res.end('origin refused'); return }
+    // DSH's signed session, as kybernos-db asks for the same data (bug hunt 2026-12-09, data-03): DSH before 0.2.3 serves plugin routes before its own sign-in.
+    const refus = writeGuard(req)
+    if (refus !== null) { envoyer(res, refus.status, { erreur: refus.error }); return }
     try {
       const u = new URL(req.url, 'http://127.0.0.1')
       envoyer(res, 200, await traiter(u.searchParams))

@@ -75,7 +75,9 @@ function shownColumns (w) {
     case 'table': return w.columns.map((c) => c.field)
     case 'list': return [w.label, w.sub, w.when, w.state].filter((f) => typeof f === 'string' && f !== '')
     case 'chart': return [w.x, w.series].filter((f) => typeof f === 'string' && f !== '')
-    case 'card': return w.metric.agg === 'top' && typeof w.metric.field === 'string' ? [w.metric.field] : []
+    // A card prints a VALUE of a column (not a number) only through `top`: in its main line (metric) and in its sub-line (sub.metric,
+    // bug hunt 2026-12-09, data-01: the sub-line printed a personal column on a shared page while the answer said nothing was withheld).
+    case 'card': return [w.metric, w.sub && w.sub.metric].filter((m) => m && m.agg === 'top' && typeof m.field === 'string' && m.field !== '').map((m) => m.field)
     default: return []
   }
 }

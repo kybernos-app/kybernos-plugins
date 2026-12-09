@@ -4,7 +4,8 @@
 // the Host fence and `sameOriginStrict` alone. DSH before 0.2.3 serves plugin routes BEFORE its own login and an Origin header is forgeable by any local program, so one `POST …/pair` then
 // `POST …/pair/approve` linked a stranger's phone: remote control of the machine. They now carry the pair the repo's rule asks for (docs/dev/route-origin-rule.md): strict same
 // origin AND the signed browser-session cookie (`writeGuard`, session-guard.mjs: the terminal's code, copied here like kybernos-call does). The page that drives them (Settings ›
-// Remote control) is same origin, so the browser sends the cookie itself. `status` is a read and stays Origin-only.
+// Remote control) is same origin, so the browser sends the cookie itself. `status` needs it too since the bug hunt of 2026-12-09 (mobile-01): while a pairing waits,
+// it carries the QR's text (the one-time code and this computer's key).
 //
 //   node packages/kybernos-mobile/test-write-guard.mjs
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
@@ -58,7 +59,11 @@ for (const name of WRITES) {
 check('a refused call wrote nothing under the home', before() === untouched)
 
 const read = await send('status', 'GET', { origin: ORIGIN })
-check('status is a read: the right Origin alone is enough', read.status !== 401 && read.status !== 403, read.status)
+check('status carries the pending pairing code: the right Origin alone is refused (401)', read.status === 401, read.status)
+const readForged = await send('status', 'GET', { origin: ORIGIN, cookie: forged })
+check('and a forged cookie too (401)', readForged.status === 401, readForged.status)
+const readSigned = await send('status', 'GET', { origin: ORIGIN, cookie: cookie() })
+check('the signed page reads it', readSigned.status !== 401 && readSigned.status !== 403, readSigned.status)
 const readForeign = await send('status', 'GET', { origin: 'http://evil.example' })
 check('and a foreign Origin is still refused on the read', readForeign.status === 403, readForeign.status)
 

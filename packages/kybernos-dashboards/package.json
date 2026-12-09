@@ -20,6 +20,7 @@
     "preset-point.mjs",
     "template-presets.mjs",
     "dashboard-host.mjs",
+    "session-guard.mjs",
     "seed-skills.mjs",
     "skills/dashboard-builder/SKILL.md",
     "skills/dashboard-sources/SKILL.md",

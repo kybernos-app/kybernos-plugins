@@ -14,6 +14,7 @@
   },
   "files": [
     "index.js",
+    "session-guard.mjs",
     "client",
     "cordis.patch.yml"
   ],

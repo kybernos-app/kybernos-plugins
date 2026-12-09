@@ -11,6 +11,7 @@ import { shapeOf, sourcesOf, validateDashboard } from './model.mjs'
 import { seedSkills } from './seed-skills.mjs'
 import { PRESET_POINT } from './preset-point.mjs'
 import { templatePresets } from './template-presets.mjs'
+import { writeGuard } from './session-guard.mjs'
 
 export const name = 'kybernos-dashboards'
 
@@ -154,6 +155,9 @@ export function mountRoutes (webServer, host) {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
       if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
       if (originOk(req, false) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      // DSH's signed session, reads included (bug hunt 2026-12-09, data-02): DSH before 0.2.3 serves plugin routes before its own sign-in and an Origin is forgeable.
+      const denied = writeGuard(req)
+      if (denied !== null) return send(res, denied.status, { ok: false, error: denied.error })
       return await run(req, res)
     } catch (e) { dire(`${suffix}: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
   } })
@@ -162,6 +166,8 @@ export function mountRoutes (webServer, host) {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
       if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method-not-allowed' })
       if (originOk(req, true) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      const denied = writeGuard(req)
+      if (denied !== null) return send(res, denied.status, { ok: false, error: denied.error })
       if (isJson(req) === false) return send(res, 415, { ok: false, error: 'json-required' })
       let body
       try { body = await readJson(req, limit) } catch (e) { return send(res, e && e.code === 'TOO_LARGE' ? 413 : 400, { ok: false, error: e && e.code === 'TOO_LARGE' ? 'too-large' : 'bad-body' }) }

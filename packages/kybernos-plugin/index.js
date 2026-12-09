@@ -3477,6 +3477,10 @@ function boot(ctx) {
     // The sessions the scheduler created for a run (a webhook and "Run now" go through the same door), kept to tell an automation run, and
     // its sub-agents, from a chat a person opened. Bounded like `kbAskSessions`. `kbRunKids` are the sub-agent sessions seen running.
     const kbRunSessions = new Set()
+    // A run session is a run for ONE turn: once the engine has seen it running and then reports it idle (or disposes it), it is forgotten
+    // (bug hunt 2026-12-09, automations-01). A `sessionMode: 'home'` run reuses the person's own chat: kept for ever, that chat stayed « an
+    // automation run » and the cloud gate skipped its anti-injection and connector questions there. Same rule as `kbLoadInflight`.
+    const kbRunSeen = new Set()
     // What the page shows of a run: which automation, since when (`kbRunInfo`), how busy it was (`kbRunActivity`, one count per tool call of the run
     // or of its sub-agents), and, for each sub-agent seen running, which run it belongs to (`kbRunKids`: child id -> run id).
     const kbRunInfo = new Map()
@@ -3484,6 +3488,7 @@ function boot(ctx) {
     const kbLoadHistory = autoLoadHistory()
     const kbRememberRunSession = (id, taskId) => {
       kbRunSessions.add(id)
+      kbRunSeen.delete(id)
       if (typeof taskId === 'string') { kbRunInfo.delete(id); kbRunInfo.set(id, { taskId, startedAt: Date.now() }) }
       if (kbRunSessions.size > 500) kbRunSessions.delete(kbRunSessions.values().next().value)
       if (kbRunInfo.size > 500) kbRunInfo.delete(kbRunInfo.keys().next().value)
@@ -3624,13 +3629,17 @@ function boot(ctx) {
           try {
             const id = kbAgentId(agent)
             kbLoadInflight.status(id, status === 'running')
+            if (kbRunSessions.has(id) === true) {
+              if (status === 'running') kbRunSeen.add(id)
+              else if (kbRunSeen.delete(id) === true) kbRunSessions.delete(id)
+            }
             // A sub-agent of a run: seen running, then idle = it ended, and its place in the sub-agent count is free again.
             if (status === 'running') { if (kbRunKids.has(id) !== true) { const w = kbRunWalk(agent); if (w.depth === 2) kbRunKids.set(id, w.root) } }
             else if (kbRunKids.delete(id) === true) kbSubagentGate.release()
           } catch (e) { /* never break a turn */ }
         })
         ctx.on('agent/disposed', ({ agent }) => {
-          try { const id = kbAgentId(agent); kbLoadInflight.end(id); if (kbRunKids.delete(id) === true) kbSubagentGate.release() } catch (e) { /* gone */ }
+          try { const id = kbAgentId(agent); kbLoadInflight.end(id); kbRunSessions.delete(id); kbRunSeen.delete(id); if (kbRunKids.delete(id) === true) kbSubagentGate.release() } catch (e) { /* gone */ }
         })
         // Lighter runs: while the machine is busy (very busy), an automation run may have one (no) sub-agent going. The call is refused with a
         // reason the model reads, not queued and not asked about: nobody is at the screen of an unattended run. A chat a person opened is never

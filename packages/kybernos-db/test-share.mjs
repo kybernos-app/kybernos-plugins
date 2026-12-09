@@ -110,6 +110,20 @@ await ok('what is not shared is said, with the reason: other sources, widgets th
   for (const name of ['Ada', 'Turing', 'Hopper', '@example.com', 'FR76']) assert.equal(text.includes(name), false, name + ' is in the snapshot')
 })
 
+await ok('a card whose sub-line names the top value of a personal field is withheld too (bug hunt 2026-12-09, data-01), and comes back when the person says so', () => {
+  const revenue = DASHBOARD.widgets.find((w) => w.id === 'revenue')
+  const best = { ...revenue, id: 'best', sub: { template: 'best customer: {v}', metric: { agg: 'top', field: 'customer' } } }
+  const top = { ...revenue, id: 'top', metric: { agg: 'top', field: 'customer' }, sub: undefined }
+  const dashboard = { ...DASHBOARD, widgets: [...DASHBOARD.widgets, best, top] }
+  const r = buildSnapshot({ dashboard, api: world.api, now: Date.UTC(2026, 10, 2) })
+  assert.equal(r.ok, true, JSON.stringify(r))
+  assert.deepEqual(r.withheld.filter((w) => w.id === 'best' || w.id === 'top').map((w) => [w.id, w.fields]), [['best', ['customer']], ['top', ['customer']]])
+  assert.equal(r.doc.widgets.some((w) => w.id === 'best' || w.id === 'top'), false)
+  for (const name of ['Ada', 'Turing', 'Hopper']) assert.equal(JSON.stringify(r.doc).includes(name), false, name + ' is in the snapshot')
+  const yes = buildSnapshot({ dashboard, api: world.api, now: Date.UTC(2026, 10, 2), includePersonal: true })
+  assert.match(yes.doc.widgets.find((w) => w.id === 'best').data.sub, /^best customer: \S/)
+})
+
 await ok('the person may say that personal fields can show: the chart by customer is then there, and only then', () => {
   const r = buildSnapshot({ dashboard: DASHBOARD, api: world.api, now: Date.UTC(2026, 10, 2), includePersonal: true })
   assert.deepEqual(r.withheld, [])
