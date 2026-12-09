@@ -193,12 +193,18 @@
       set({ loading: true, error: null })
       activeSid = sid
       inflightSid = sid
-      inflight = host.call('kybers/load', { sessionId: sid === null ? null : sid }).then(async (res) => {
+      // Only the answer of the LAST load asked for is drawn (bug hunt 2026-12-09, client-01): a load overtaken by a chat switch would otherwise land last
+      // and draw the chat the person just left. The slot `inflight` names the last load; an answer whose load no longer holds it is dropped.
+      let own = null
+      const stale = () => inflight !== own
+      own = inflight = host.call('kybers/load', { sessionId: sid === null ? null : sid }).then(async (res) => {
+        if (stale()) return
         if (res !== null && res !== undefined && res.ok === true) {
           // Debug: log workspaceRoot et artifact count
           try { console.log('[kybernos] artifactTrace:', JSON.stringify(res.artifactTrace || {})) } catch (e) {}
           // Les livrables poussés vers l'app rejoignent ceux du disque.
           const storeArts = await kbStoreArtifacts()
+          if (stale()) return
           if (storeArts.length > 0) {
             res.artifacts = (Array.isArray(res.artifacts) ? res.artifacts : []).concat(storeArts)
           }
@@ -213,11 +219,13 @@
           set({ loading: false, data: state.data, loadedSid: state.loadedSid, error: message })
         }
       }, (err) => {
+        if (stale()) return
         set({ loading: false, data: state.data, error: String((err && err.message) || err) })
       })
-      const settle = () => { inflight = null; inflightSid = null }
-      inflight.then(settle, settle)
-      return inflight
+      // Frees the slot only if it is still this load's: an older load settling must not free the slot of the newer one still running.
+      const settle = () => { if (inflight === own) { inflight = null; inflightSid = null } }
+      own.then(settle, settle)
+      return own
     }
     // (01/10) Le pont host appelle ceci après kybers/create / kybers/save :
     // le badge sidebar et la page relisent le MÊME collect, recompté.
