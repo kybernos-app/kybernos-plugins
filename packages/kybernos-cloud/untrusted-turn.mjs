@@ -18,7 +18,7 @@ const SOURCE_TOOLS = new Set(['web_fetch', 'web_search'])
 const COMMAND_TOOLS = new Set(['bash', 'pwsh', 'terminal_open', 'terminal_send'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'str_replace_editor'])
 /** What outlives the turn or leaves the machine: asked whatever the arguments are. */
-const STANDING_TOOLS = new Set(['memory_write', 'lesson_write', 'site_publish', 'site_remove', 'automation_remind', 'schedule_create', 'schedule_update',
+const STANDING_TOOLS = new Set(['memory_write', 'lesson_write', 'site_publish', 'site_remove', 'automation_remind', 'automation_save', 'schedule_create', 'schedule_update',
   // What acts elsewhere or on DSH itself: a cloud computer runs what it is given with its own tools, a restart cuts every chat.
   'cloud_computer_task', 'computer_exec', 'computer_write', 'computer_task', 'relancer_dsh'])
 const MAX_CHATS = 200
@@ -40,6 +40,7 @@ const TEXT = {
   site_publish: { en: 'publish a site', fr: 'publier un site' },
   site_remove: { en: 'take a site down', fr: 'retirer un site' },
   automation_remind: { en: 'set up a reminder', fr: 'programmer un rappel' },
+  automation_save: { en: 'save an automation', fr: 'enregistrer une automatisation' },
   schedule_create: { en: 'schedule a task', fr: 'programmer une tâche' },
   schedule_update: { en: 'change a scheduled task', fr: 'modifier une tâche programmée' },
   cloud_computer_task: { en: 'hand a task to your cloud computer', fr: 'confier une tâche à ton ordinateur cloud' },

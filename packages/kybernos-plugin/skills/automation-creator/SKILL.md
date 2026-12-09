@@ -22,8 +22,8 @@ automation: do not interview from scratch and never create a second one.
    message already says it.
 2. Apply the change to that definition only. Everything else stays as it is.
 3. Show the result as in section 2 and wait for a clear yes.
-4. Save it with the script in section 3, with the COMPLETE definition (the unchanged
-   fields too) and the id you were given as `"id"`. The script then replaces that
+4. Save it as section 3 says, with the COMPLETE definition (the unchanged
+   fields too) and the id you were given as `id`. That replaces that
    automation's name, steps, schedule, approvals and notifications in place. Its history
    and its webhook stay, and the scheduler computes the next run within about half a
    minute. If no automation has that id, nothing is written: tell the user, and do not
@@ -55,10 +55,25 @@ something to someone, or spends money, say so in the draft and keep the approval
 
 ## 3. Save
 
-Do not edit the task file yourself and do not write it any other way: use the script
-below. It checks the values, refuses to touch a task file it cannot read, takes the lock
-the scheduler also takes (so two writers never overwrite each other), and writes
-atomically (so the page and the scheduler never see half a file).
+Call the tool `automation_save` once, with the approved draft: `name`, `prompt` (the
+numbered steps), `mode` (`cron`, `once` or `webhook`) with `cron` or `at`, `timezone` if the
+user gave one, `approvals` (`ask` or `auto`), `webhook: true` to add a webhook URL to a
+schedule or a date, and `id` only for a change. The fields mean what the list below says
+(`confirmed_frequent` is `confirmedFrequent`). Kybernos itself checks and writes it, so this
+chat's sandbox is never in the way. Its answer is what you tell the user:
+
+- "Saved" or "Changed": it is done; go to section 4.
+- "already has an automation named …": the user has it already (often a core automation
+  that a template makes again). Say so, and ask whether to change that one (call again
+  with its `id`) or to give the new one another name. Never save a second copy unasked.
+- any other "Not saved": fix what it says, or tell the user; never write the task file
+  another way.
+
+Only when `automation_save` is not among your tools, use the script below. Do not edit
+the task file yourself and do not write it any other way. It checks the values, refuses
+to touch a task file it cannot read, takes the lock the scheduler also takes (so two
+writers never overwrite each other), and writes atomically (so the page and the scheduler
+never see half a file).
 
 First write the specification to a temporary JSON file, for example
 `/tmp/automation-spec.json`, with your file-writing tool, so no quoting can break it:
@@ -236,6 +251,8 @@ fs.mkdirSync(path.dirname(file), { recursive: true })
 const until = Date.now() + 3000
 for (;;) {
   try { fs.mkdirSync(file + '.lock'); lockDir = file + '.lock'; break } catch (e) {
+    // EPERM / EACCES: this shell may not write there (a chat in a sandbox), which is not a lock another process holds.
+    if (e && (e.code === 'EPERM' || e.code === 'EACCES' || e.code === 'EROFS')) fail(3, 'this chat may not write the task file (its sandbox refuses it): nothing was written. Tell the user to save it from the Automations page, or to give this chat full access.')
     if (!e || e.code !== 'EEXIST') fail(3, 'tasks.json cannot be locked: nothing was written')
     try { if (Date.now() - fs.statSync(file + '.lock').mtimeMs > 20000) { fs.rmSync(file + '.lock', { recursive: true, force: true }); continue } } catch (e2) { /* it just went away */ }
     if (Date.now() > until) fail(5, 'tasks.json is being written by another process: nothing was written, try again')
@@ -286,13 +303,14 @@ valid JSON" or "is not a list": then stop and tell the user their task file need
 ## 4. Afterwards
 
 **Its runs happen in this chat.** After you saved a NEW automation, call the `automation_home` tool
-with its `id` (the id of its entry in `tasks.json`) so that every run is posted into this chat
+with its `id` (the id `automation_save` answered, or the one the script printed) so that every run is posted into this chat
 instead of opening a new session each time. Say so in one sentence. If the tool is not available,
 skip this step and say nothing about it.
 
 Tell the user, in their language: the name, when it starts in plain words, and that the
 Automations page shows it with its next run within about half a minute (for a change: what
-changed, and that its history was kept). If there is a
+changed, and that its history was kept). With `automation_save`, a webhook's address is
+on the automation's page: say so, and that it contains a secret. If the script printed a
 webhook URL, show it once and say that it contains a secret (anyone with the URL can
 start the automation): it can be regenerated or revoked from the automation's page.
 Do not run the automation yourself unless the user asks. Offer "Run now?" once, and do not

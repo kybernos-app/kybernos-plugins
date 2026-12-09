@@ -34,11 +34,11 @@ eq('a refusal of the route is said in words the agent can act on', remind.output
 eq('the prompt names the tool, the refusal of schedule_create, and the one short sentence', PROMPT.includes('automation_remind') && PROMPT.includes('schedule_create is refused') && PROMPT.includes('one short sentence'), true)
 
 // the two suggestion tools need the ledger
-eq('without a ledger there are only the three automation tools', toolDefinitions(deps).length, 3)
+eq('without a ledger there are only the four automation tools', toolDefinitions(deps).length, 4)
 const ledgerCalls = []
 const withLedger = toolDefinitions(Object.assign({}, deps, { ledger: { add: async (kind, raw) => { ledgerCalls.push([kind, raw]); return raw.text.includes('@') ? { ok: false, error: 'personal data' } : { ok: true, item: { id: 's1', text: raw.text } } } } }))
-eq('with it there are five', withLedger.map((t) => t.name), ['automation_suggest', 'automation_home', 'automation_remind', 'memory_suggest', 'instructions_suggest'])
-const [, , , memory, instr] = withLedger
+eq('with it there are six', withLedger.map((t) => t.name), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'memory_suggest', 'instructions_suggest'])
+const [, , , , memory, instr] = withLedger
 const m = await memory.execute({ text: 'Clients are private individuals', n: 14, span: '60 days', where: 'Gmail' }, {})
 eq('memory_suggest hands the text and its proof to the ledger as a memory', JSON.stringify(ledgerCalls[0]), JSON.stringify(['memory', { text: 'Clients are private individuals', n: 14, span: '60 days', where: 'Gmail' }]))
 eq('...and says what was suggested and that it waits in Memory for the person\'s answer, in words that can be said as they are', memory.output.render({}, m)[0].text, 'Suggested for Memory: “Clients are private individuals”. It waits for your answer there.')
@@ -54,7 +54,7 @@ eq('the prompt names both tools and the no-personal-data rule', PROMPT.includes(
 const registered = []
 const chunks = []
 mountAutomationTools({ inject: (names, fn) => fn(names[0] === 'tools' ? { tools: { register: (t) => registered.push(t.name) } } : { systemPrompt: { context: (c) => chunks.push(c) } }) }, deps)
-eq('the tools are registered', registered, ['automation_suggest', 'automation_home', 'automation_remind'])
+eq('the tools are registered', registered, ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save'])
 eq('the prompt chunk is added once, literal, with the rules', [chunks.length, chunks[0].name, chunks[0].interpolate, chunks[0].text()], [1, CHUNK_NAME, false, PROMPT])
 const logged = []
 mountAutomationTools({ inject: () => { throw new Error('no seam') } }, deps, (m) => logged.push(m))
@@ -62,6 +62,40 @@ eq('a missing seam drops the part and logs, never throws', logged.length, 2)
 mountAutomationTools({ inject: (names, fn) => fn({}) }, deps)
 eq('a scope without a registry is ignored', true, true)
 eq('the prompt says a suggestion is off and never to send alone', PROMPT.includes('switched off') && PROMPT.includes('never sends, deletes, pays or publishes'), true)
+
+
+// automation_save (golden recette 2026-12-09, H.12): the automation-creator skill saved through a node script run in the chat's own shell, which a Kaby chat's
+// « workspace-write » sandbox refuses outside its folder (« tasks.json cannot be locked », nothing saved). The tool hands the approved draft to the tasks route.
+{
+  const store = [{ id: 'core-1', name: 'Tidy memory & lessons', active: true }, { id: 'old-1', name: 'Weekly report', active: false, trigger: null }]
+  const seen = []
+  const routeDeps = { tasks: async (body) => {
+    seen.push(body)
+    if (body.action === 'list') return { ok: true, tasks: store.slice() }
+    if (body.action === 'create') { const t = Object.assign({ id: 'st-new' }, body.task, { active: body.task.active !== false }); store.push(t); return { ok: true, task: t } }
+    if (body.action === 'update') { const t = store.find((x) => x.id === body.id); Object.assign(t, body.task); return { ok: true, task: t } }
+    if (body.action === 'hook-generate') { store.find((x) => x.id === body.id).trigger = { hookId: 'h', secret: 's' }; return { ok: true, hookId: 'h', secret: 's' } }
+    return { ok: false, error: 'unknown' }
+  } }
+  const save = toolDefinitions(routeDeps).find((t) => t.name === 'automation_save')
+  eq('automation_save exists, with a strict schema', [save !== undefined, save && save.parameters.additionalProperties], [true, false])
+  const made = await save.execute({ name: 'Morning digest', prompt: '1. Read\n2. Sum up', mode: 'cron', cron: '0 8 * * 1', timezone: 'Europe/Paris' }, {})
+  eq('a new automation goes to the route\'s create, with its schedule and approvals on ask', JSON.stringify(seen.filter((b) => b.action === 'create')[0]), JSON.stringify({ action: 'create', task: { name: 'Morning digest', prompt: '1. Read\n2. Sum up', schedule: { mode: 'cron', cron: '0 8 * * 1', tz: 'Europe/Paris' }, approvals: 'ask' } }))
+  eq('...and says it was saved, with its id, never a secret', [made.ok, save.output.render({}, made)[0].text], [true, 'Saved: “Morning digest” (id st-new), switched on. The Automations page shows it with its next run.'])
+  const twin = await save.execute({ name: ' tidy MEMORY  & lessons ', prompt: '1. memory_tidy', mode: 'cron', cron: '30 3 * * *' }, {})
+  eq('the same name as an automation the person has (a core one imported again) is not made a second time', [twin.ok, twin.id, seen.filter((b) => b.action === 'create').length], [false, 'core-1', 1])
+  eq('...and the answer names it and asks which to do', save.output.render({}, twin)[0].text.includes('already has an automation named “Tidy memory & lessons” (id core-1)'), true)
+  const edit = await save.execute({ id: 'old-1', name: 'Weekly report', prompt: '1. New steps', mode: 'cron', cron: '0 9 * * 1' }, {})
+  eq('a change goes to update with that id, and keeps the automation switched off when active is not given', [edit.ok, edit.edited, JSON.stringify(seen.filter((b) => b.action === 'update')[0].task.active)], [true, true, 'false'])
+  eq('a change of an id that does not exist writes nothing', [(await save.execute({ id: 'nope', name: 'x', prompt: 'y', mode: 'cron', cron: '0 9 * * 1' }, {})).error, seen.filter((b) => b.action === 'update').length], ['task not found', 1])
+  const hooked = await save.execute({ name: 'On a form', prompt: '1. Answer', mode: 'webhook' }, {})
+  eq('a webhook automation gets its hook from the route, and its secret stays out of the chat', [hooked.ok, hooked.webhook, JSON.stringify(hooked).includes('"s"')], [true, true, false])
+  eq('a frequent schedule passes the person\'s yes on to the route', (await save.execute({ name: 'Often', prompt: '1. x', mode: 'cron', cron: '* * * * *', confirmed_frequent: true }, {}), seen.filter((b) => b.action === 'create').pop().task.confirmFrequent), true)
+  eq('a mode that is not one of the three is refused before the route', (await save.execute({ name: 'x', prompt: 'y', mode: 'daily' }, {})).ok, false)
+  const broken = toolDefinitions({ tasks: async () => { throw new Error('tasks.json is not a valid list: the file was left untouched') } }).find((t) => t.name === 'automation_save')
+  eq('a task file the host refuses is said in words, never thrown', await broken.execute({ name: 'x', prompt: 'y', mode: 'cron', cron: '0 9 * * 1' }, {}), { ok: false, error: 'tasks.json is not a valid list: the file was left untouched' })
+  eq('the prompt sends a save to automation_save, never to the task file', PROMPT.includes('automation_save') && PROMPT.includes('never by writing tasks.json yourself'), true)
+}
 
 console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')
 process.exit(fails === 0 ? 0 : 1)
