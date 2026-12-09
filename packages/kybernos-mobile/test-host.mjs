@@ -224,7 +224,12 @@ console.log('the remote routes\' fences')
   check('a request that came through the phone link is refused, whatever its Origin', go('devices/revoke', 'POST', { ...good, 'x-kybernos-tunnel': '1' }).status === 403)
   check('the wrong method is 405', go('status', 'POST', good).status === 405 && go('pair', 'GET', good).status === 405)
   check('an unknown route is 404', go('nope', 'GET', good).status === 404)
-  const ok = go('status', 'GET', { host: '127.0.0.1:3080', referer: 'http://127.0.0.1:3080/#/settings' })
+  // Every remote route needs DSH's signed session, the status read included (bug hunt 2026-12-09, mobile-01): the page's browser sends the cookie.
+  const { sessionSource } = await import('./session-guard.mjs')
+  const { SESSION_SECRET, sessionCookie } = await import('./lib-session-test.mjs')
+  sessionSource.secret = () => SESSION_SECRET
+  check('the status read without the signed session is 401', go('status', 'GET', { host: '127.0.0.1:3080', referer: 'http://127.0.0.1:3080/#/settings' }).status === 401)
+  const ok = go('status', 'GET', { host: '127.0.0.1:3080', referer: 'http://127.0.0.1:3080/#/settings', cookie: sessionCookie('127.0.0.1:3080') })
   await new Promise((r) => setTimeout(r, 200))
   check('the page itself gets through to the remote half', ok.status === 503 || ok.status === 200, ok.status)
 }

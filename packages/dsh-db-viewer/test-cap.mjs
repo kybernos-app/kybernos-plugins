@@ -11,6 +11,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { executerSelect, monterRoutes } from './index.js'
+import { sessionSource } from './session-guard.mjs'
+import { SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
+// The routes need DSH's signed session (test-write-guard.mjs): this file signs its requests like the page's browser does.
+sessionSource.secret = () => SESSION_SECRET
 
 const home = mkdtempSync(join(tmpdir(), 'dbv-cap-'))
 let n = 0
@@ -77,7 +81,7 @@ try {
     let code = 0
     const res = { writeHead: (c) => { code = c }, end: (s) => { corps = s } }
     // The origin guard compares with the socket's own port: a request without a socket is refused.
-    await routes[route]({ method: 'GET', url: route + '?' + new URLSearchParams(params), headers: { origin: 'http://127.0.0.1:3080' }, socket: { localPort: 3080 } }, res)
+    await routes[route]({ method: 'GET', url: route + '?' + new URLSearchParams(params), headers: { origin: 'http://127.0.0.1:3080', cookie: sessionCookie('127.0.0.1:3080') }, socket: { localPort: 3080 } }, res)
     return { code, bytes: corps.length, json: JSON.parse(corps) }
   }
   const appel = (params) => appelRoute('/dsh-db-viewer/query', params)

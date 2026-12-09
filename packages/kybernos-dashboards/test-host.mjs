@@ -14,6 +14,10 @@ const PRESETS_N = PRESETS.length
 const SANDBOX_HOME = mkdtempSync(join(tmpdir(), 'kb-dash-home-'))
 process.env.DSH_HOME = SANDBOX_HOME
 const Index = await import('./index.js')
+// Every route needs DSH's signed session (test-write-guard.mjs): `call` below sends the cookie the page's browser sends.
+const { sessionSource } = await import('./session-guard.mjs')
+const { SESSION_SECRET, sessionCookie } = await import('./lib-session-test.mjs')
+sessionSource.secret = () => SESSION_SECRET
 
 let fail = 0
 let passed = 0
@@ -199,7 +203,7 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
     const req = Readable.from(text === '' ? [] : [Buffer.from(text)])
     req.method = method
     req.url = '/kybernos-dashboards/' + path + query
-    req.headers = Object.assign({ host: hostHeader }, body !== undefined ? { 'content-type': 'application/json' } : {}, headers)
+    req.headers = Object.assign({ host: hostHeader, cookie: sessionCookie('127.0.0.1:' + port) }, body !== undefined ? { 'content-type': 'application/json' } : {}, headers)
     req.socket = { localPort: port }
     const out = { status: 0, body: null }
     const res = { headersSent: false, writeHead: (s) => { out.status = s }, end: (t) => { try { out.body = JSON.parse(t) } catch { out.body = t } } }
@@ -309,7 +313,7 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
     const req = Readable.from(text === '' ? [] : [Buffer.from(text)])
     req.method = method
     req.url = '/kybernos-dashboards/' + path
-    req.headers = Object.assign({ host: '127.0.0.1:3080' }, body !== undefined ? { 'content-type': 'application/json', origin: 'http://127.0.0.1:3080' } : {})
+    req.headers = Object.assign({ host: '127.0.0.1:3080', cookie: sessionCookie('127.0.0.1:3080') }, body !== undefined ? { 'content-type': 'application/json', origin: 'http://127.0.0.1:3080' } : {})
     req.socket = { localPort: 3080 }
     const out = { status: 0, body: null }
     await r.handler(req, { headersSent: false, writeHead: (st) => { out.status = st }, end: (t) => { try { out.body = JSON.parse(t) } catch { out.body = t } } })
