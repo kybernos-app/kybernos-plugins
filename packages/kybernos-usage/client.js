@@ -88,7 +88,7 @@ window.__ModuleLoader__.load({
         opensTomorrow: ['Rouvre demain à {at}', 'Opens again tomorrow at {at}'],
         opensOn: ['Rouvre {day} à {at}', 'Opens again {day} at {at}'],
         seePlans: ['Changer de plan', 'Upgrade plan'],
-        buyCredits: ['Acheter des crédits', 'Buy usage credits'],
+        buyCredits: ['Ajouter du budget', 'Add budget'],
         seeAll: ['Tout voir →', 'See all →'],
         leftPct: ['{pct} restant', '{pct} left'],
         ownCard: ['Tes clés', 'Your own keys'],

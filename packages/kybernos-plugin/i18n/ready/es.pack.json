@@ -5070,7 +5070,10 @@
     "cloud.paDoLater": "Cambiar el {date}",
     "cloud.paKeptYear": "Tu facturación sigue siendo anual.",
     "cloud.paChStopping": "Tu suscripción termina al final de su periodo. Reanúdala primero y después elige lo que sigue.",
-    "cloud.paDoneLater": "Hecho: pasas a {name} el {date}"
+    "cloud.paDoneLater": "Hecho: pasas a {name} el {date}",
+    "Changer de plan": "Cambiar de plan",
+    "Ajouter du budget": "Añadir presupuesto",
+    "Tout voir →": "Ver todo →"
   },
   "dsh": {
     "agent-team::blocked": "Bloqueada por dependencias",
