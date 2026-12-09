@@ -1883,7 +1883,16 @@ window.__ModuleLoader__.load({
             'html[data-kb-electron="darwin"] header[class*="_header"] :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag}'
           )
         }
-        if (S.autoHideBars) css.push(AUTOHIDE_CSS)
+        if (S.autoHideBars) {
+          css.push(AUTOHIDE_CSS)
+          // Owner, 2026-12-09: « je ne peux toujours pas déplacer l'app », grabbing the chat's top bar. While the bars hide on hover that bar was no-drag (its
+          // hover could not reach it in a drag area, 2026-11-18); the peek (`peekBind`, the top 28 px of the page) now brings it down without a hover, so it is
+          // the window's handle again, like the sidebar's top row: only its buttons and the pin tab stay clickable. Same media as the hiding, desktop Mac only.
+          css.push('@media (hover:hover) and (pointer:fine) and (min-width:601px){' +
+            'html[data-kb-electron="darwin"] ' + AUTOHIDE_TOP + '{-webkit-app-region:drag;app-region:drag}' +
+            'html[data-kb-electron="darwin"] ' + AUTOHIDE_TOP + ' :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}' +
+            'html[data-kb-electron="darwin"] ' + AUTOHIDE_COL + '::before{-webkit-app-region:no-drag;app-region:no-drag}}')
+        }
         return css.join('\n')
       }
       /** Codex-inspired minimalist refinements for the "Pure (Codex)" preset:
@@ -1925,8 +1934,8 @@ window.__ModuleLoader__.load({
         AUTOHIDE_RAIL + ':hover,' + AUTOHIDE_RAIL + ':focus-within,' + AUTOHIDE_RAIL + ':has([aria-haspopup][aria-expanded="true"]){transform:none;transition-delay:0s;box-shadow:0 0 28px rgba(0,0,0,.35)}' +
         AUTOHIDE_COL + '{position:relative}' +
         // `app-region:no-drag`: in the desktop app the top bar is the window's drag handle, and the 6 px sliver that stays on screen would then be
-        // drag area, which never gets the pointer: the bar could not be brought back by hovering it (seen in the Electron app, 2026-11-18). While
-        // the bars hide on hover, the window is dragged by the sidebar's own top row.
+        // drag area, which never gets the pointer: the bar could not be brought back by hovering it (seen in the Electron app, 2026-11-18). The bar,
+        // once down, is a drag area again in the desktop app (see `effetsCss`, 2026-12-09).
         AUTOHIDE_TOP + '{position:absolute;inset-inline:0;top:0;z-index:30;transform:translateY(calc(-100% + 6px));transition:transform .18s ease .2s,box-shadow .18s ease .2s;background:var(--dsw-alias-bg-layer-1);app-region:no-drag;-webkit-app-region:no-drag}' +
         AUTOHIDE_TOP + ':hover,' + AUTOHIDE_TOP + ':focus-within,' + AUTOHIDE_TOP + ':has([aria-haspopup][aria-expanded="true"]){transform:none;transition-delay:0s;box-shadow:0 8px 24px rgba(0,0,0,.28)}' +
         // `data-kbth-peek` is set by `peekBind` below while the pointer is in the top PEEK_ZONE px of the bar's column: same look as a hover.
