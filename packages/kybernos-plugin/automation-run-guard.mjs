@@ -175,7 +175,9 @@ export function createRunGuard (deps) {
   /**
    * The person's Stop on the run of `taskId` in session `sid` (watched or not). A run of it still waiting in the queue behind another one loses its message only: the turn
    * going is not its. Otherwise the turn is cancelled, what waits behind it kept (cancelKeeping). Answers once the cancel is sent, with the stopped run's request id ('' unknown).
-   * @returns { ok: true, requestId } or { ok: false, error: 'sessions_unavailable' | 'error' }
+   * Stop never cancels the turn of ANOTHER automation's run (bug hunt 2026-12-09, automations-02): when the turn going is watched as another task's, the run of `taskId` can
+   * only be a queued message (removed when the engine lets us) or nothing at all (« not running »).
+   * @returns { ok: true, requestId } or { ok: false, error: 'sessions_unavailable' | 'not running' | 'queued' | 'error' }
    */
   const stop = async (sid, taskId) => {
     try {
@@ -183,21 +185,33 @@ export function createRunGuard (deps) {
       if (sc === null) return { ok: false, error: 'sessions_unavailable' }
       const list = watchesOf(sid)
       const going = list.filter((e) => e.started === true).pop()
-      const mine = taskId === undefined ? undefined : list.find((e) => e.taskId === taskId && e.started !== true)
-      if (mine !== undefined && (going === undefined || going.taskId !== taskId) && typeof sc.updateQueue === 'function') {
-        mine.stopped = true
-        let items = []
-        try { const st = await readState(sc, sid); if (st !== null) items = st.queue } catch (e) { items = [] }
-        for (const q of items) {
-          if (q === null || typeof q !== 'object' || typeof q.id !== 'string' || !isRunItem(q) || !String(q.rpcId).startsWith(mine.requestId)) continue
+      const cancelGoing = async () => {
+        if (going !== undefined) going.stopped = true
+        await cancelKeeping(sc, sid, going !== undefined ? going.requestId : '')
+        if (going !== undefined && going.quit !== undefined) going.quit.abort()
+        return { ok: true, requestId: going !== undefined ? going.requestId : '' }
+      }
+      // No task named, or the turn going is this task's own run: cancel it.
+      if (taskId === undefined || (going !== undefined && going.taskId === taskId)) return await cancelGoing()
+      const mine = list.find((e) => e.taskId === taskId && e.started !== true)
+      // The run's own messages waiting in the queue: its watch's request id, else any request id of this task (a run that is not watched has no watch to name it).
+      const prefix = mine !== undefined && mine.requestId !== '' ? mine.requestId : RUN_REQUEST_PREFIX + taskId + '-'
+      let items = []
+      try { const st = await readState(sc, sid); if (st !== null) items = st.queue } catch (e) { items = [] }
+      const queued = items.filter((q) => q !== null && typeof q === 'object' && typeof q.id === 'string' && isRunItem(q) && String(q.rpcId).startsWith(prefix))
+      if (mine !== undefined || queued.length > 0) {
+        // Without updateQueue the engine cannot take one message out of the queue: say so rather than cancel the turn going, which is another run's or the person's.
+        if (typeof sc.updateQueue !== 'function') return { ok: false, error: 'queued' }
+        if (mine !== undefined) mine.stopped = true
+        for (const q of queued) {
           try { await sc.updateQueue({ sessionId: sid, itemId: q.id, action: { kind: 'remove' } }, new AbortController().signal) } catch (e) { /* it started meanwhile */ }
         }
-        return { ok: true, requestId: mine.requestId }
+        return { ok: true, requestId: mine !== undefined ? mine.requestId : String(queued[0].rpcId) }
       }
-      if (going !== undefined) going.stopped = true
-      await cancelKeeping(sc, sid, going !== undefined ? going.requestId : '')
-      if (going !== undefined && going.quit !== undefined) going.quit.abort()
-      return { ok: true, requestId: going !== undefined ? going.requestId : '' }
+      // Nothing of this task waits, and the turn going is watched as another task's run: it is not this one.
+      if (going !== undefined) return { ok: false, error: 'not running' }
+      // No watch says whose turn this is (a run with neither option is not watched): the turn going is taken to be this task's run, as before.
+      return await cancelGoing()
     } catch (e) { return { ok: false, error: 'error' } }
   }
 
