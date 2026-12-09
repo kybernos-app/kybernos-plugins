@@ -125,7 +125,15 @@ export function makeSharing ({ api, dashboardsDir, sharesDir, snapshots = null, 
       id: answer.id, url: answer.url, dashboard: d.id, title: String(r.doc.title), protected: w.sealed, ...(w.password !== null ? { password: w.password } : {}), includePersonal: known !== undefined ? known.includePersonal === true : includePersonal === true,
       made: known !== undefined ? known.made : day(now()), updated: day(now()), expires: typeof answer.expires === 'string' ? answer.expires : null, bytes: Number.isInteger(answer.bytes) ? answer.bytes : Buffer.byteLength(w.text),
     }
-    writeIndex([...shares.filter((s) => s.id !== record.id), record])
+    // The index is read AGAIN after the server answered (bug hunt 2026-12-09, data-05): writing back the list read before the await dropped a link another
+    // publish recorded meanwhile, and that public page could then never be revoked. readIndex and writeIndex are synchronous, so nothing slips in between.
+    try {
+      writeIndex([...readIndex().filter((s) => s.id !== record.id), record])
+    } catch (e) {
+      // A NEW link this computer cannot record would be out of the person's reach: take it down rather than leave it public.
+      if (known === undefined) { try { await port.remove(record.id) } catch (x) { /* the server will expire it */ } }
+      return fail('index_failed', 'the link could not be recorded on this computer' + (known === undefined ? ', so it was taken down again' : '') + ': ' + (e instanceof Error ? e.message : String(e)))
+    }
     return { ok: true, renewed: known !== undefined, ...brief(record), ...(w.fresh ? { password: w.password } : {}), ...report(r) }
   }
 
@@ -146,5 +154,9 @@ export function makeSharing ({ api, dashboardsDir, sharesDir, snapshots = null, 
     return { ok: true, revoked: brief(known) }
   }
 
-  return { dashboards, check, file, publish, list, revoke }
+  // publish and revoke of one sharing run one after the other: each reads the index, waits for the server, then writes it.
+  let chain = Promise.resolve()
+  const inTurn = (fn) => (args) => { const run = chain.then(() => fn(args)); chain = run.catch(() => null); return run }
+
+  return { dashboards, check, file, publish: inTurn(publish), list, revoke: inTurn(revoke) }
 }
