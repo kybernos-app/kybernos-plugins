@@ -5,6 +5,7 @@
 import { lstatSync, readFileSync, readdirSync } from 'node:fs'
 import { basename, dirname, extname, isAbsolute, join, sep } from 'node:path'
 import { dataLine } from './kyby-identity.mjs'
+import { pageOf } from './site-page.mjs'
 
 /** The domain the server publishes under (`SITES_DOMAIN`); it is only used to say the address in a question, the server's answer carries the real one. */
 export const SITES_DOMAIN = 'kaby.app'
@@ -73,7 +74,14 @@ export function bundleOf (path, fs = { lstatSync, readFileSync, readdirSync }) {
   }
   if (stat.isFile()) {
     if (!['.html', '.htm'].includes(extname(path).toLowerCase())) return refuse('invalid_path', 'A single file must be an HTML page.')
-    picked.push({ rel: 'index.html', full: path, size: stat.size })
+    // l6-robust-09: bundle the HTML file together with its referenced local assets (CSS, JS, images), matching the Creations Publish button.
+    const page = pageOf(path, fs)
+    if (page.ok !== true) return page
+    return {
+      ok: true,
+      files: page.files.map((f) => ({ path: f.path, content_base64: Buffer.from(f.data).toString('base64') })),
+      bytes: page.bytes,
+    }
   } else if (stat.isDirectory()) walk(path, '')
   else return refuse('invalid_path', 'That path is neither a file nor a folder.')
   if (picked.length === 0) return refuse('invalid_files', 'There is nothing to publish there.')

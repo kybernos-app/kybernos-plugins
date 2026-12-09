@@ -180,6 +180,7 @@
     l'espace : 0×0, invisible, hors pointer-events — seule la carte cadeau,
     rendue visible par la règle qui suit, reste atteignable. */
 .kbu-row{width:0;height:0;overflow:visible;visibility:hidden;pointer-events:none}
+.kbu-row > :not(.kbu-rel-pop){display:none}
 .kbu-row .kbu-rel-pop{visibility:visible;pointer-events:auto}
 /* ── Le pied du menu : rangee d'icones, puis la ligne d'identite ──────────────
    Le shell rend deux boites (footerActions puis settingsArea) empilees. On les

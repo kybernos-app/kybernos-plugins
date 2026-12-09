@@ -7185,7 +7185,8 @@ const kbNcRefusalKey = (answer) => {
   return KB_NC_REFUSALS.indexOf(String(a.error)) >= 0 ? String(a.error) : 'refused'
 }
 /** DSH's own « Automation tasks » menu row: by the key React gives it (the same in every language), else by its label. */
-const kbNcIsNativeSchedules = (key, label) => key === 'schedules' || (key === null && String(label === undefined || label === null ? '' : label).trim().toLowerCase() === 'automation tasks')
+const KB_NC_NATIVE_SCHEDULES_LABELS = new Set(['automation tasks', 'tâches d’automatisation', "tâches d'automatisation", 'tareas de automatización', 'مهام الأتمتة'])
+const kbNcIsNativeSchedules = (key, label) => key === 'schedules' || (key === null && KB_NC_NATIVE_SCHEDULES_LABELS.has(String(label === undefined || label === null ? '' : label).trim().toLowerCase()))
 /** Is that row hidden? Yes, unless the person asked for it back in Settings > Automations. */
 const kbNcHideNative = (prefs) => !(prefs !== null && typeof prefs === 'object' && prefs.showNativeTasks === true)
 // The shelf under the types: the examples of the type that is lit. The catalogue is DATA, a public file of the Kybernos server that the plugin host keeps on disk
@@ -42015,6 +42016,7 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
     l'espace : 0×0, invisible, hors pointer-events — seule la carte cadeau,
     rendue visible par la règle qui suit, reste atteignable. */
 .kbu-row{width:0;height:0;overflow:visible;visibility:hidden;pointer-events:none}
+.kbu-row > :not(.kbu-rel-pop){display:none}
 .kbu-row .kbu-rel-pop{visibility:visible;pointer-events:auto}
 /* ── Le pied du menu : rangee d'icones, puis la ligne d'identite ──────────────
    Le shell rend deux boites (footerActions puis settingsArea) empilees. On les
@@ -42841,7 +42843,7 @@ html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold
    (owner, 2026-12-08); Kaby MCP is a tile of Kybernos Connect too (batch 5 item 3). The id is there for its weight only (the phone layout's five-attribute rule shows every cell). */
 [class*="navList"] :is([data-kb-t="remote connection"],[data-kb-t="remote control"],[data-kb-t="kaby mcp"]):not(#kb-merged-page){display:none!important}
 /* Batch 5 item 6: the engine's « Plugins » cell closes Settings; the Suite's page of the same name, inside Settings, takes its place when it is there. */
-[class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"]{display:none!important}
+html [data-shortcut-modal="settings"] [data-kb-settings] [class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"],[class*="navList"]:has([data-kb-t="plugins"]) [data-kb-t="built-in plugins"]{display:none!important}
 `), 'kybers: settings menu group styles')
 
     // (The French→English DOM rewriter of the Theme, Language and Commands pages lived here. Those bundles write their own English and French now: removed.)
