@@ -488,6 +488,11 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
 {
   ok('usage popover uses border-box sizing and CSS variable left offset', /\.kbus-pop\{[^}]*box-sizing:border-box/.test(T.CSS) && /\.kbus-pop\{[^}]*left:var\(--kbus-pop-left,0px\)/.test(T.CSS))
   ok('usage card rows wrap cleanly instead of overflowing horizontally', /\.kbus-r\{[^}]*flex-wrap:wrap/.test(T.CSS) && /\.kbus-r\{[^}]*min-width:0/.test(T.CSS))
+  // 2026-12-09: on a free Kybernos model the chip read 100 % in red and the strip said the window was used up, while the model kept answering.
+  const fr = T.freeIdsOf({ ok: true, state: { models: { prices: { 'muse-ember-1.1': ['0.00', '0.00'], 'claude-sonnet-5.5': ['3.00', '15.00'], odd: ['0', 'x'] } } } })
+  ok('the free Kybernos models are the ones priced 0/0 in the imported catalogue', fr.join() === 'muse-ember-1.1', fr.join())
+  ok('a free model is known on the plan, a paid one is not, no plan is never free', T.isFreeOnPlan({ free: fr }, 'muse-ember-1.1') && !T.isFreeOnPlan({ free: fr }, 'claude-sonnet-5.5') && !T.isFreeOnPlan(null, 'muse-ember-1.1'))
+  ok('a model id is said as a name', T.nameOfId('muse-ember-1.1') === 'Muse Ember 1.1')
   ok('clampPopOffset helper is exported', typeof T.clampPopOffset === 'function')
   if (typeof T.clampPopOffset === 'function') {
     const rightSide = T.clampPopOffset({ left: 1080, right: 1140 }, 340, 1280, 16, false)
@@ -496,6 +501,8 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
     ok('1280px roomy chip keeps offset 0 (aligned to chip left)', leftSide === 0, String(leftSide))
     const rtlLeft = T.clampPopOffset({ left: 100, right: 160 }, 340, 1280, 16, true)
     ok('1280px RTL chip near left edge clamps inside viewport left margin', rtlLeft === -84 && 100 + rtlLeft === 16, String(rtlLeft))
+    const boxed = T.clampPopOffset({ left: 500, right: 560 }, 340, 1280, 16, false, { left: 0, right: 600 })
+    ok('a clipping column on the right (side panel open) keeps the whole card inside it', boxed === 600 - 16 - 340 - 500, boxed)
     const mobile = T.clampPopOffset({ left: 300, right: 360 }, 340, 760, 16, false)
     ok('mobile viewport (<= 760px) yields null so fixed mobile sheet CSS applies', mobile === null, String(mobile))
   }

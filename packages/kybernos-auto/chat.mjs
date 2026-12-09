@@ -204,15 +204,20 @@ export const catalogueAutorise = (cat, allowed) => {
   return nommes === 0 ? { cat, applique: false } : { cat: garde, applique: true }
 }
 
-export async function demanderDecision (demander, modele, texte, delaiMs, questions = questionsDecision()) {
-  if (typeof demander !== 'function') return null
+/** `echec`, when given, is filled with why there is no answer: { status, code } (the server's error code), status 0 for a timeout or no seam. */
+export async function demanderDecision (demander, modele, texte, delaiMs, questions = questionsDecision(), echec = null) {
+  const note = (status, code) => { if (echec !== null && typeof echec === 'object') { echec.status = status; echec.code = code } }
+  if (typeof demander !== 'function') { note(0, 'no-seam'); return null }
   try {
     const r = await Promise.race([
       demander({ model: modele, input: String(texte).slice(0, 4000), questions }),
       new Promise((resolve) => setTimeout(() => resolve(null), delaiMs))
     ])
-    return r !== null && typeof r === 'object' && r.status === 200 && r.body !== null && typeof r.body === 'object' ? r.body : null
-  } catch (e) { return null }
+    if (r !== null && typeof r === 'object' && r.status === 200 && r.body !== null && typeof r.body === 'object') return r.body
+    const err = r !== null && typeof r === 'object' && r.body !== null && typeof r.body === 'object' && r.body.error !== null && typeof r.body.error === 'object' ? r.body.error : null
+    note(r !== null && typeof r === 'object' && typeof r.status === 'number' ? r.status : 0, err !== null && typeof err.code === 'string' ? err.code.slice(0, 60) : (r === null ? 'timeout' : 'error'))
+    return null
+  } catch (e) { note(0, 'error'); return null }
 }
 
 /** The local decision model, through Ollama's HTTP API (nothing leaves the machine). */
@@ -325,13 +330,23 @@ export function createChatRouting (io) {
         // What the decision model is sent, shown under « Details »: the request and the questions it answers, never a model name to push.
         const questions = (await lirePolitique()).questions || questionsDecision()
         trace.request = { model: dec.id, input: String(texte).slice(0, 4000), questions }
-        const corps = await demanderDecision(io.demanderDecision, dec.id, texte, delai, questions)
+        const echec = {}
+        let corps = await demanderDecision(io.demanderDecision, dec.id, texte, delai, questions, echec)
+        let lecteur = dec
+        // The decision model set was refused at once (its provider not accepted by the workspace, an unknown model…): Jev, the default one,
+        // reads the request in its place, instead of the simple rules (owner, 2026-12-09: Liquid d1.3 Ultra answered 403 provider_not_accepted).
+        const jev = decisions.find((x) => x.id === 'jev')
+        if (corps === null && [400, 403, 404, 422].indexOf(echec.status) >= 0 && jev !== undefined && jev !== dec && now() - t0 < delai) {
+          trace.repli = { from: dec.cle, status: echec.status, code: echec.code }
+          corps = await demanderDecision(io.demanderDecision, jev.id, texte, Math.max(500, delai - (now() - t0)), questions)
+          lecteur = jev
+        } else if (corps === null) trace.echec = { status: echec.status, code: echec.code }
         trace.ms = Math.max(0, now() - t0)
         const o = corps === null ? null : lectureDecision(corps)
         trace.answer = corps === null ? null : { answers: corps.answers, usage: corps.usage }
         if (o === null) return { sig: base, via: 'rules-fallback', trace }
         const s = lectureSure(o, regles)
-        return { sig: { ...base, field: s.field, level: s.level, style: s.style }, via: 'decision:' + dec.cle, trace }
+        return { sig: { ...base, field: s.field, level: s.level, style: s.style }, via: 'decision:' + lecteur.cle, trace }
       }
       const tous = typeof io.catalogueDecideurs === 'function' ? await io.catalogueDecideurs() : cat
       const choix = reg.deciderModel !== '' ? reg.deciderModel : ((decideursNuage(tous)[0] || {}).cle || '')
@@ -459,7 +474,14 @@ export function createChatRouting (io) {
       agent = payload !== null && typeof payload === 'object' ? payload.agent : null
       const id = agent !== null && agent !== undefined && typeof agent.id === 'string' ? agent.id : ''
       if (id === '' || payload.step !== 1) return next()
-      if (estMembre(agent)) { const r = await onPreStepMembre(payload, next, agent, id); if (r !== NOT_A_MEMBER) return r }
+      if (estMembre(agent)) {
+        const r = await onPreStepMembre(payload, next, agent, id)
+        if (r !== NOT_A_MEMBER) return r
+        // A plain delegation (a subagent the chat spawned) keeps the model it was given: the chat's own choice holds for its
+        // children. Routing it on the first step put five free-model subagents on a paid model and spent the 5 h budget (owner, 2026-12-09).
+        if (io.decisions()[id] === undefined) memoire(id, { routed: false, cause: 'delegation' })
+        return next()
+      }
       const reg = reglages()
       if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
       if (io.decisions()[id] !== undefined) return next()

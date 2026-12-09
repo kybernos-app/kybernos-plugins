@@ -24,7 +24,7 @@ const LANGUAGE = /^[a-z]{2,3}(-[A-Z]{2})?$/
 /** The 409 words of a purchase that the screens have their own sentence for. */
 const CONFLICTS = ['subscription_exists', 'currency_locked', 'topup_not_usable', 'plan_scope']
 /** The 409 words of a change that the screens have their own sentence for. */
-const CHANGE_CONFLICTS = ['no_subscription', 'not_billed_here', 'payment_past_due', 'no_change', 'interval_change_at_renewal', 'change_in_progress', 'preview_expired', 'price_changed', 'payment_declined', 'payment_authentication_required']
+const CHANGE_CONFLICTS = ['no_subscription', 'not_billed_here', 'payment_past_due', 'no_change', 'interval_change_at_renewal', 'subscription_stopping', 'change_in_progress', 'preview_expired', 'price_changed', 'payment_declined', 'payment_authentication_required']
 /** Creating a payment page talks to the payment provider several times. */
 const SLOW_MS = 30000
 
@@ -135,12 +135,14 @@ const sideOf = (v) => {
   return { component: v.component, name: v.name.trim().slice(0, 40), interval, price: v.price }
 }
 
-/** `POST …/billing/change/preview`, reduced to what the question shows. A change that can be made carries the moment it was worked out for. */
+/** `POST …/billing/change/preview`, reduced to what the question shows. A change that can be made carries the moment it was worked out for.
+ *  `at_period_end`: a move down, or yearly to monthly, that the server schedules for `effective_at`. `no_refund` (a move down at once) and `at_renewal` (yearly to monthly
+ *  refused) are what servers older than 2026-12-08 and 2026-12-09 answer: still read, so that the question never fails on them. */
 export const changeView = (body) => {
   if (!isObject(body)) return null
   const from = sideOf(body.from)
   const to = sideOf(body.to)
-  const rule = oneOf(body.rule, ['charged_now', 'no_refund', 'at_renewal'])
+  const rule = oneOf(body.rule, ['charged_now', 'at_period_end', 'no_refund', 'at_renewal'])
   const currency = currencyOf(body.currency)
   const chargeNow = amount(body.charge_now)
   if (from === null || to === null || rule === null || currency === null || chargeNow === null) return null
@@ -148,7 +150,7 @@ export const changeView = (body) => {
   const budgets = b !== null && amount(b.models) !== null && amount(b.cloud) !== null && amount(b.connectors) !== null ? { models: b.models, cloud: b.cloud, connectors: b.connectors } : null
   const next = isObject(body.next_payment) && when(body.next_payment.date) !== null ? { date: body.next_payment.date, amount: amount(body.next_payment.amount) } : null
   const proration = whole(body.proration_date, 1, 1e11)
-  return { from, to: { ...to, budgets }, rule, currency, can_apply: body.can_apply === true && proration !== null, charge_now: chargeNow, next_payment: next, ends_at: when(body.ends_at), proration_date: proration }
+  return { from, to: { ...to, budgets }, rule, currency, can_apply: body.can_apply === true && proration !== null, charge_now: chargeNow, next_payment: next, ends_at: when(body.ends_at), effective_at: rule === 'at_period_end' ? when(body.effective_at) : null, proration_date: proration }
 }
 
 /** `{ component?, interval? }`, at least one of them; null when it is neither. */

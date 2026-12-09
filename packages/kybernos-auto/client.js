@@ -612,8 +612,10 @@ window.__ModuleLoader__.load({
       if (d.vite > 0) return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby pèse le prix et la vitesse.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby weighs price and speed.')
       return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le moins cher.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the cheapest.')
     }
-    const viaTxt = (via) => {
+    const viaTxt = (via, tr) => {
       const v = String(via || '')
+      // The decision model set was refused (its provider to accept, an unknown model): Jev read the request instead.
+      if (tr && tr.repli && v.indexOf('decision:') === 0) return (tr.repli.code === 'provider_not_accepted' ? kt(nomCourt(tr.repli.from) + ' est servi par un fournisseur que ton espace doit d’abord accepter. ', nomCourt(tr.repli.from) + ' is served by a provider your workspace must accept first. ') : kt(nomCourt(tr.repli.from) + ' a refusé la demande. ', nomCourt(tr.repli.from) + ' refused the request. ')) + kt('Lu par ', 'Read by ') + nomCourt(v.slice(9)) + kt(' à sa place.', ' in its place.')
       if (v === 'prive') return kt('Lu sur cet ordinateur (données privées).', 'Read on this computer (private data).')
       if (v === 'person') return kt('Corrigé par toi.', 'Corrected by you.')
       if (v.indexOf('decision:') === 0) return kt('Lu par ', 'Read by ') + nomCourt(v.slice(9)) + kt(' (modèle de décision).', ' (decision model).')
@@ -924,7 +926,7 @@ window.__ModuleLoader__.load({
             puce('level', kt('Niveau', 'Level'), niveauTxt(s.level)),
             puce('style', kt('Réponse', 'Answer'), s.style === 'direct' ? kt('Directe', 'Direct') : (s.style === 'thinking' ? kt('Réflexion', 'Thinking') : kt('Agent', 'Agent'))),
             puce('sensible', kt('Données privées', 'Private data'), s.sensible ? kt('Oui', 'Yes') : kt('Non', 'No'))),
-          h('p', { className: 'kar-note' }, viaTxt(lu), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.')),
+          h('p', { className: 'kar-note' }, viaTxt(lu, trace), ' ', kt('Clique une étiquette pour la corriger.', 'Click a label to correct it.')),
           // The decision model's answer behind « Details »; the chart takes the room (Miled, 2026-12-08).
           details ? h('div', { className: 'kar-json', 'data-kb': 'routing-json' },
             h('div', { className: 'kar-json-h' }, kt('Réponse du modèle de décision', 'Decision model answer')),

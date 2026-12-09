@@ -596,9 +596,15 @@ window.__ModuleLoader__.load({
         paKeepYear: 'Garder l’année',
         paKeepMonth: 'Garder le mois',
         paRenewalStopping: 'Ton abonnement s’arrête déjà le {date}. Après cette date, prends l’offre au mois.',
-        paRenewalOn: 'Le passage au mois ne peut pas être programmé. Arrête ton abonnement\u00a0: tu le gardes jusqu’au {date}, puis prends le mois.',
-        paRenewal: 'Le passage au mois ne peut pas être programmé. Arrête ton abonnement, puis prends le mois quand il est fini.',
-        paRenewalStop: 'Voir comment arrêter',
+        paRenewalOn: 'Le passage au mois se fait à ton renouvellement, et ce serveur ne sait pas encore le programmer. Rien ne change\u00a0: ton offre annuelle continue jusqu’au {date}.',
+        paRenewal: 'Le passage au mois se fait à ton renouvellement, et ce serveur ne sait pas encore le programmer. Rien ne change pour l’instant.',
+        paRowFrom: 'À partir du {date}',
+        paLaterLevel: 'Tu gardes {name} jusqu’au {date}, puis le changement s’applique. Rien n’est débité ni remboursé.',
+        paLaterMonthly: 'Tu continues à payer à l’année jusqu’au {date}, puis au mois. Rien n’est débité ni remboursé.',
+        paLaterPlain: 'Le changement s’applique à la fin de la période déjà payée. Rien n’est débité ni remboursé.',
+        paLaterStopping: 'Ton abonnement s’arrête le {date}. Pour choisir la suite, reprends-le d’abord dans Mon abonnement.',
+        paDoLater: 'Changer le {date}',
+        paKeptYear: 'Ta facturation reste annuelle.',
         paDoYear: 'Passer à l’année',
         paDoMonth: 'Passer au mois',
         paDoLevel: 'Passer en {name}',
@@ -626,7 +632,9 @@ window.__ModuleLoader__.load({
         paChanging: 'Changement…',
         paChCard: 'Changer de carte',
         paChLook: 'Voir mon abonnement',
+        paChStopping: 'Ton abonnement s’arrête à la fin de sa période. Reprends-le d’abord, puis choisis la suite.',
         paDoneChange: 'C’est fait\u00a0: tu es en {name}',
+        paDoneLater: 'C’est fait\u00a0: tu passes en {name} le {date}',
         bgAdd: 'Ajouter du budget (dès {price})',
         bgKey: 'Utiliser ma clé API (payée à part)',
         bgGiftOver: 'Ton budget offert est fini',
@@ -1440,9 +1448,15 @@ window.__ModuleLoader__.load({
         paKeepYear: 'Keep yearly',
         paKeepMonth: 'Keep monthly',
         paRenewalStopping: 'Your subscription already stops on {date}. After that date, take the monthly plan.',
-        paRenewalOn: 'A switch to monthly cannot be scheduled. Stop your subscription: you keep it until {date}, then take the monthly plan.',
-        paRenewal: 'A switch to monthly cannot be scheduled. Stop your subscription, then take the monthly plan once it has ended.',
-        paRenewalStop: 'See how to stop',
+        paRenewalOn: 'Switching to monthly happens at your renewal, and this server cannot schedule it yet. Nothing changes: your yearly plan goes on until {date}.',
+        paRenewal: 'Switching to monthly happens at your renewal, and this server cannot schedule it yet. Nothing changes for now.',
+        paRowFrom: 'From {date}',
+        paLaterLevel: 'You keep {name} until {date}, then the change applies. Nothing is charged or refunded.',
+        paLaterMonthly: 'You keep paying yearly until {date}, then monthly. Nothing is charged or refunded.',
+        paLaterPlain: 'The change applies at the end of the period already paid. Nothing is charged or refunded.',
+        paLaterStopping: 'Your subscription stops on {date}. To choose what comes after, resume it first in My subscription.',
+        paDoLater: 'Switch on {date}',
+        paKeptYear: 'Your billing stays yearly.',
         paDoYear: 'Switch to yearly',
         paDoMonth: 'Switch to monthly',
         paDoLevel: 'Switch to {name}',
@@ -1470,7 +1484,9 @@ window.__ModuleLoader__.load({
         paChanging: 'Changing…',
         paChCard: 'Change card',
         paChLook: 'See my subscription',
+        paChStopping: 'Your subscription stops at the end of its period. Resume it first, then choose what comes after.',
         paDoneChange: 'Done: you are on {name}',
+        paDoneLater: 'Done: you move to {name} on {date}',
         bgAdd: 'Add budget (from {price})',
         bgKey: 'Use my own API key (billed apart)',
         bgGiftOver: 'Your free budget is used up',
@@ -3050,6 +3066,8 @@ ${PADLOCK_CSS}
       const next = sub !== null && sub !== undefined ? sub.next_payment : null
       if (next !== null && next !== undefined && next.amount !== null && next.currency !== null) rows.push({ id: 'next', name: ['paRowNext', {}], value: ['paOnDate', { price: { m: next.amount, c: next.currency }, date: { d: next.date } }] })
       const name = order !== null && typeof order.name === 'string' ? order.name : (sub !== null && sub !== undefined && sub.name !== null ? sub.name : null)
+      // A change scheduled for the end of the period: what it will be, and when; nothing is in force yet.
+      if (paid.kind === 'change' && order !== null && typeof order.effective_at === 'string' && name !== null) return { title: ['paDoneLater', { name, date: { d: order.effective_at } }], rows: [], note: null }
       return { title: name !== null ? [paid.kind === 'change' ? 'paDoneChange' : 'paDoneSub', { name }] : ['paDoneSubPlain', {}], rows, note: null }
     }
     /** The payment whose page is open, kept in this browser so that coming back shows it instead of selling it a second time. A day at most. */
@@ -3069,8 +3087,18 @@ ${PADLOCK_CSS}
     // <change-words>
     // A change of level or of rhythm (pay.mjs, contract § 3): the question asked before the card is touched, and what a refusal says. Pure, same sentences as <pay-words>.
     const payCardTail = (card) => (card !== null && card !== undefined && typeof card.last4 === 'string' ? card.last4 : null)
-    /** The question of a previewed change. `card`: the saved card, or null when it is not known. */
-    const payChange = (preview, card) => {
+    /**
+     * What a level card's button asks the server to preview. A move UP is always offered now, whatever tab is shown (owner, 2026-12-09): a yearly plan that picks a higher level
+     * on the Monthly tab is offered that level yearly, charged now, and the question says the billing stays yearly (`kept`). Anything else asks for the tab's interval.
+     */
+    const payChangeAsk = (offers, sub, level, interval) => {
+      const keys = offers.individual !== null ? offers.individual.levels.map((l) => l.key) : []
+      const up = keys.indexOf(level) > keys.indexOf(sub.level_key) && keys.indexOf(sub.level_key) >= 0
+      const kept = up && sub.interval === 'year' && interval === 'month'
+      return { body: { component: level, interval: kept ? 'year' : interval }, kept }
+    }
+    /** The question of a previewed change. `card`: the saved card, or null when it is not known. `kept`: a move up asked on the Monthly tab, offered on the yearly plan. */
+    const payChange = (preview, card, kept) => {
       const { from, to, currency, rule } = preview
       const sameLevel = from.component === to.component
       const price = { m: preview.next_payment !== null && preview.next_payment.amount !== null ? preview.next_payment.amount : to.price, c: currency }
@@ -3080,15 +3108,27 @@ ${PADLOCK_CSS}
       const title = sameLevel ? [to.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name: to.name }] : ['paAskLevel', { name: to.name }]
       const stops = preview.ends_at !== null ? ['paAskStops', { date: { d: preview.ends_at } }] : null
       const keep = sameLevel ? [from.interval === 'year' ? 'paKeepYear' : 'paKeepMonth', {}] : ['paKeep', { name: from.name }]
+      // Yearly to monthly from a server that cannot schedule it yet: said plainly, and nothing to do but keep (never « stop » as the only way out).
       if (rule === 'at_renewal') {
-        const until = preview.next_payment !== null ? preview.next_payment.date : preview.ends_at
+        const until = preview.ends_at !== null ? preview.ends_at : (preview.next_payment !== null ? preview.next_payment.date : null)
         const notes = preview.ends_at !== null
           ? [['paRenewalStopping', { date: { d: preview.ends_at } }]]
           : [until !== null ? ['paRenewalOn', { date: { d: until } }] : ['paRenewal', {}]]
-        return { rule, title, rows: [], notes, minor: false, main: { id: 'keep', label: keep }, other: preview.ends_at !== null ? null : { id: 'stop', label: ['paRenewalStop', {}] } }
+        return { rule, title, rows: [], notes, minor: false, main: { id: 'keep', label: keep }, other: null }
       }
       const word = sameLevel ? [to.interval === 'year' ? 'paDoYear' : 'paDoMonth', {}] : ['paDoLevel', { name: to.name }]
       if (preview.can_apply !== true) return { rule, title, rows: [], notes: [['paChangeNotNow', {}]], minor: false, main: { id: 'keep', label: keep }, other: null }
+      // A move down, or yearly to monthly: what is paid for is kept until the end of its period, then the change applies; nothing is charged or refunded.
+      if (rule === 'at_period_end') {
+        const at = preview.effective_at !== null ? preview.effective_at : (preview.next_payment !== null ? preview.next_payment.date : null)
+        const date = { d: at }
+        const rows = [{ id: 'from', name: at !== null ? ['paRowFrom', { date }] : ['paRowThen', {}], value: [to.interval === 'year' ? 'paEachYear' : 'paEachMonthPrice', { price: { m: to.price, c: currency } }] }]
+        if (budgets !== null) rows.push(budgets)
+        // A plan that stops cannot be given what comes after: it is resumed first, on the subscription page.
+        if (preview.ends_at !== null) return { rule, title, rows, notes: [['paLaterStopping', { date: { d: preview.ends_at } }]], minor: false, main: { id: 'keep', label: keep }, other: { id: 'look', label: ['paChLook', {}] } }
+        const note = at === null ? ['paLaterPlain', {}] : (sameLevel ? ['paLaterMonthly', { date }] : ['paLaterLevel', { name: from.name, date }])
+        return { rule, title, rows, notes: [note], minor: false, main: { id: 'keep', label: keep }, other: { id: 'apply', label: at !== null ? ['paDoLater', { date }] : word } }
+      }
       if (rule === 'no_refund') {
         const rows = [{ id: 'now', name: ['paRowNow', {}], value: [to.interval === 'year' ? 'paEachYear' : 'paEachMonthPrice', { price: { m: to.price, c: currency } }] }]
         if (budgets !== null) rows.push(budgets)
@@ -3102,7 +3142,7 @@ ${PADLOCK_CSS}
       if (budgets !== null) rows.push(budgets)
       const free = !(Number(preview.charge_now) > 0)
       return {
-        rule, title, rows, notes: stops !== null ? [stops] : [], minor: !free,
+        rule, title, rows, notes: (kept === true && to.interval === 'year' ? [['paKeptYear', {}]] : []).concat(stops !== null ? [stops] : []), minor: !free,
         main: { id: 'apply', label: free ? word : [sameLevel ? (to.interval === 'year' ? 'paPayYear' : 'paPayMonth') : 'paPayLevel', { price: charge, name: to.name }] },
         other: { id: 'keep', label: keep },
       }
@@ -3113,7 +3153,7 @@ ${PADLOCK_CSS}
       change_in_progress: ['paChBusy', 'retry'], payment_declined: ['paChDeclined', 'card'], payment_authentication_required: ['paChBank', 'card'],
       session_ended: ['paErrEnded', null], not_connected: ['paErrEnded', null], rate_limited: ['paErrRate', 'retry'], forbidden: ['paErrForbidden', null],
       billing_disabled: ['paChUnsupported', 'web'], not_found: ['paChUnsupported', 'web'], refused: ['paChRefused', 'web'], managed_on_web: ['paErrTeam', 'web'],
-      interval_change_at_renewal: ['paRenewal', 'look'], preview_expired: ['paRecalc', 'retry'], price_changed: ['paRecalc', 'retry'],
+      interval_change_at_renewal: ['paRenewal', 'look'], subscription_stopping: ['paChStopping', 'look'], preview_expired: ['paRecalc', 'retry'], price_changed: ['paRecalc', 'retry'],
       // A code typed with a change of plan: « Retry » asks again without it.
       promotion_code_invalid: ['paCodeInvalid', 'retry'],
     }
@@ -5055,14 +5095,14 @@ ${PADLOCK_CSS}
             callLocal('/billing/checkout/cancel', 'POST', { session_id: order.session_id }).then(answer, () => answer({ ok: false, error: 'network' }))
           }
           /** A change of plan: the amount first, nothing changes until the button of the question that shows it. */
-          const preview = (body, title, again) => {
+          const preview = (body, title, again, kept) => {
             const turn = ++turnRef.current
             setNote(null)
-            setQuestion({ body, title, view: null, error: null, again: again === true, applying: false })
+            setQuestion({ body, title, kept: kept === true, view: null, error: null, again: again === true, applying: false })
             const answer = (r) => {
               if (liveRef.current !== true || turnRef.current !== turn) return
               if (r.ok !== true) sentToWeb(r)
-              setQuestion({ body, title, view: r.ok === true ? r.preview : null, error: r.ok === true ? null : payChangeError(r, false), again: again === true, applying: false })
+              setQuestion({ body, title, kept: kept === true, view: r.ok === true ? r.preview : null, error: r.ok === true ? null : payChangeError(r, false), again: again === true, applying: false })
             }
             callLocal('/billing/change/preview', 'POST', body).then(answer, () => answer({ ok: false, error: 'network' }))
           }
@@ -5070,7 +5110,8 @@ ${PADLOCK_CSS}
             if (busy !== '' || model === null) return
             const name = payName(offers.individual.levels.filter((l) => l.key === card.id)[0].names, lang())
             const same = sub.level_key === card.id
-            preview({ component: card.id, interval: model.interval }, same ? [model.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name }] : ['paAskLevel', { name }], false)
+            const asked = payChangeAsk(offers, sub, card.id, model.interval)
+            preview(asked.body, same ? [model.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name }] : ['paAskLevel', { name }], false, asked.kept)
           }
           const apply = () => {
             if (question === null || question.view === null || question.applying) return
@@ -5080,9 +5121,9 @@ ${PADLOCK_CSS}
             setQuestion(Object.assign({}, asking, { applying: true, error: null }))
             const answer = (r) => {
               if (liveRef.current !== true || turnRef.current !== turn) return
-              if (r.ok === true) { setQuestion(null); succeeded({ kind: 'change' }, { kind: 'change', name: seen.to.name, budgets: seen.to.budgets }); return }
+              if (r.ok === true) { setQuestion(null); succeeded({ kind: 'change' }, { kind: 'change', name: seen.to.name, budgets: seen.to.budgets, effective_at: seen.rule === 'at_period_end' ? seen.effective_at : null }); return }
               // Too old, or dearer than what the button said: the new amount is asked, and shown before anything else.
-              if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true); return }
+              if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true, asking.kept); return }
               sentToWeb(r)
               setQuestion(Object.assign({}, asking, { applying: false, error: payChangeError(r, true) }))
             }
@@ -5245,11 +5286,11 @@ ${PADLOCK_CSS}
           const questionBox = () => {
             if (question === null || screen !== 'offers') return null
             const q = question
-            const words = q.view !== null ? payChange(q.view, read.sub !== null && read.sub.ok === true ? read.sub.card : null) : null
+            const words = q.view !== null ? payChange(q.view, read.sub !== null && read.sub.ok === true ? read.sub.card : null, q.kept) : null
             const shut = (kb, tone, label, onClick, focus) => h('button', { key: kb, type: 'button', className: 'kbpay-btn', 'data-tone': tone, 'data-kb': 'pay-ask-' + kb, disabled: q.applying, autoFocus: focus === true, onClick: onClick }, label)
-            const choice = (c, tone) => (c === null ? null : shut(c.id, tone, c.id === 'apply' && q.applying ? t('paChanging') : kbSay(c.label), c.id === 'apply' ? apply : (c.id === 'stop' ? props.onStop : closeQuestion), c.id === 'keep'))
+            const choice = (c, tone) => (c === null ? null : shut(c.id, tone, c.id === 'apply' && q.applying ? t('paChanging') : kbSay(c.label), c.id === 'apply' ? apply : (c.id === 'look' ? props.onMine : closeQuestion), c.id === 'keep'))
             const withoutCode = () => { const b = Object.assign({}, q.body); delete b.promotion_code; return b }
-            const fix = { retry: ['paRetry', () => preview(q.error !== null && q.body.promotion_code !== undefined ? withoutCode() : q.body, q.title, false)], card: ['paChCard', openCard], web: ['paOnWeb', props.onWeb], look: ['paChLook', props.onMine], reload: ['paSeeOffers', () => { closeQuestion(); load() }] }
+            const fix = { retry: ['paRetry', () => preview(q.error !== null && q.body.promotion_code !== undefined ? withoutCode() : q.body, q.title, false, q.kept)], card: ['paChCard', openCard], web: ['paOnWeb', props.onWeb], look: ['paChLook', props.onMine], reload: ['paSeeOffers', () => { closeQuestion(); load() }] }
             let inside
             if (q.error !== null) {
               const how = q.error.act !== null ? fix[q.error.act] : null
@@ -5265,7 +5306,7 @@ ${PADLOCK_CSS}
                 // A code can be typed where something is charged now: the amount is worked out again with it before the button.
                 words.rule === 'charged_now' ? h('div', { key: 'code', className: 'kbpay-code', 'data-kb': 'pay-code' },
                   h('input', { type: 'text', autoComplete: 'off', className: 'kbpay-input', 'data-kb': 'pay-code-input', maxLength: 64, value: codeText, placeholder: t('paCodeLabel'), 'aria-label': t('paCodeLabel'), disabled: q.applying, onChange: (ev) => setCodeText(String(ev.target.value).slice(0, 64)) }),
-                  shut('code', 'plain', t('paCodeApply'), () => { const code = codeText.trim(); if (code !== '') preview(Object.assign({}, q.body, { promotion_code: code }), q.title, false) })) : null,
+                  shut('code', 'plain', t('paCodeApply'), () => { const code = codeText.trim(); if (code !== '') preview(Object.assign({}, q.body, { promotion_code: code }), q.title, false, q.kept) })) : null,
                 choice(words.main, 'main'),
                 choice(words.other, 'plain'),
               ]
@@ -6406,7 +6447,6 @@ ${PADLOCK_CSS}
               ? h(PayPage, {
                 key: payScreen + (phase === 'connected' ? ':in' : ':out'), screen: payScreen, preset: payPreset, signedIn: phase === 'connected', onClose: () => setPayScreen(null), onSignIn: signInForOffers,
                 onMine: () => { setPayScreen(null); setSubOpen(true) },
-                onStop: () => { setPayScreen(null); setSubOpen('stop') },
                 onWeb: () => openOnWeb('plan', (Array.isArray(state.workspaces) ? state.workspaces.filter(spaceIsPersonal)[0] || {} : {}).id),
               })
               : null,
@@ -6733,9 +6773,10 @@ ${PADLOCK_CSS}
                 window.addEventListener('focus', read)
                 return () => { window.clearInterval(timer); window.removeEventListener('focus', read) }
               }, [read])
-              const answer = (id, decision) => {
+              // « Allow » carries back the one-time value the host handed this card for the request (recette UC-08): only what drew the card can send.
+              const answer = (id, decision, nonce) => {
                 setBusy(id)
-                fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id, decision }) })
+                fetch('/kybernos-cloud/outbound-approvals/decide', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify(decision === 'allowed' ? { id, decision, nonce } : { id, decision }) })
                   .then((r) => r.json()).catch(() => ({ ok: false, error: 'unreachable' }))
                   .then((j) => {
                     const text = j !== null && typeof j === 'object' && j.ok === true ? (decision === 'allowed' ? t('oaSent') : t('oaDenied')) : (j && j.error === 'late' ? t('oaLate') : j && j.error === 'premium_number_blocked' ? t('oaBlocked') : t('oaFailed').split('{code}').join(String(j && j.error ? j.error : 'refused')))
@@ -6759,7 +6800,7 @@ ${PADLOCK_CSS}
                 said[a.id] !== undefined
                   ? h('p', { className: 'kbba-text', role: 'status' }, said[a.id])
                   : h('div', { className: 'kbba-acts' },
-                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'outbound-allow', disabled: busy !== '', onClick: () => answer(a.id, 'allowed') }, t('oaAllow')),
+                    h('button', { type: 'button', className: 'kbba-btn', 'data-tone': 'main', 'data-kb': 'outbound-allow', disabled: busy !== '', onClick: (ev) => { if (ev && ev.nativeEvent && ev.nativeEvent.isTrusted === false) return; answer(a.id, 'allowed', a.nonce) } }, t('oaAllow')),
                     h('button', { type: 'button', className: 'kbba-btn', 'data-kb': 'outbound-deny', disabled: busy !== '', onClick: () => answer(a.id, 'denied') }, t('oaDeny'))))))
             }
             scope.effect(() => scope.slots.inject('conversation.input.dock', () => scope.slots.register(

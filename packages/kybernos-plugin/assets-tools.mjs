@@ -215,6 +215,10 @@ async function callAssetsApi (config, path, { method = 'GET', body, fetchImpl, t
     return { ok: false, error: 'fetch_unavailable', text: 'HTTP client is unavailable in this runtime.' }
   }
 
+  // An id the model wrote is one path segment: « . » or « .. » would climb out of the workspace's routes (to /v1/me/approvals… with the same token: recette UC-08).
+  if (String(path).split('?')[0].split('/').some((seg) => seg === '.' || seg === '..' || /^%2e(%2e)?$|^\.%2e$|^%2e\.$/i.test(seg))) {
+    return { ok: false, error: 'invalid_arguments', text: 'An id is not a valid path segment.' }
+  }
   const url = config.apiBase + path
   const headers = {
     authorization: 'Bearer ' + config.token,

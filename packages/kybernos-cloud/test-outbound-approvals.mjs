@@ -43,9 +43,13 @@ test('lists with the person\'s token; a server without the route has nothing wai
   assert.deepEqual(await old.api.list(), { ok: true, approvals: [] })
 })
 
+const WAITING = { approvals: [{ id: ID, kind: 'email', from: 'quotes@kaby.app', to: 'client@example.org', subject: 'Quote', text: 'Hi' }] }
+
 test('an answer is carried once, checked first, and the server\'s refusal comes back as its code', async () => {
-  const { api, calls } = host((path) => (path.endsWith('/decision') ? { status: 200, body: { state: 'allowed' } } : { status: 500, body: null }))
-  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed' }), { ok: true, state: 'allowed' })
+  const { api, calls } = host((path) => (path.endsWith('/decision') ? { status: 200, body: { state: 'allowed' } } : { status: 200, body: WAITING }))
+  const nonce = (await api.list()).approvals[0].nonce
+  calls.length = 0
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed', nonce }), { ok: true, state: 'allowed' })
   assert.equal(calls[0].path, '/v1/me/approvals/outbound/' + ID + '/decision')
   assert.deepEqual(calls[0].options.body, { decision: 'allowed' })
   assert.deepEqual(await api.decide({ id: ID, decision: 'allowed_turn' }), { ok: false, error: 'invalid_request' })
@@ -55,4 +59,36 @@ test('an answer is carried once, checked first, and the server\'s refusal comes 
   assert.deepEqual(await late.api.decide({ id: ID, decision: 'denied' }), { ok: false, error: 'late', status: 409 })
   const gone = host(() => ({ status: 404, body: { error: 'not_found' } }))
   assert.deepEqual(await gone.api.decide({ id: ID, decision: 'denied' }), { ok: false, error: 'unknown' })
+})
+
+// Recette UC-08: Kaby uses the same device token as the person, so « Allow » must come from the card that was drawn. The list hands each request a
+// one-time value; an Allow without it, with another request's, or a second time, never reaches the server. « Deny » sends nothing and needs none.
+test('« Allow » needs the card\'s one-time value, once; « Deny » does not', async () => {
+  const OTHER = '01a2f000-0000-7000-8000-000000000002'
+  const two = { approvals: [WAITING.approvals[0], { ...WAITING.approvals[0], id: OTHER }] }
+  const { api, calls } = host((path) => (path.endsWith('/decision') ? { status: 200, body: { state: 'allowed' } } : { status: 200, body: two }))
+  const listed = (await api.list()).approvals
+  assert.equal(typeof listed[0].nonce, 'string')
+  assert.ok(listed[0].nonce.length >= 32)
+  assert.notEqual(listed[0].nonce, listed[1].nonce)
+  // the card reads again every 10 s: the same value, so a tap after a refresh still counts
+  assert.equal((await api.list()).approvals[0].nonce, listed[0].nonce)
+  calls.length = 0
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed' }), { ok: false, error: 'not_from_card' })
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed', nonce: 'x'.repeat(listed[0].nonce.length) }), { ok: false, error: 'not_from_card' })
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed', nonce: listed[1].nonce }), { ok: false, error: 'not_from_card' })
+  assert.equal(calls.length, 0, 'nothing reached the server')
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed', nonce: listed[0].nonce }), { ok: true, state: 'allowed' })
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed', nonce: listed[0].nonce }), { ok: false, error: 'not_from_card' }, 'used once')
+  assert.equal(calls.length, 1)
+  assert.deepEqual(await api.decide({ id: OTHER, decision: 'denied' }), { ok: true, state: 'denied' })
+})
+
+test('an Allow that never reached the server keeps the card\'s value for the next tap', async () => {
+  let down = true
+  const { api } = host((path) => (path.endsWith('/decision') ? (down ? { status: 0, body: null } : { status: 200, body: {} }) : { status: 200, body: WAITING }))
+  const nonce = (await api.list()).approvals[0].nonce
+  assert.equal((await api.decide({ id: ID, decision: 'allowed', nonce })).ok, false)
+  down = false
+  assert.deepEqual(await api.decide({ id: ID, decision: 'allowed', nonce }), { ok: true, state: 'allowed' })
 })

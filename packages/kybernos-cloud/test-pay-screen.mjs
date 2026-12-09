@@ -23,7 +23,7 @@ const test = (name, run) => { run(); passed += 1; console.log('  ✓ ' + name) }
 
 const words = between('// <pay-words>', '// </pay-words>')
 const changeWords = between('// <change-words>', '// </change-words>')
-const pay = new Function(words + changeWords + '\nreturn { PAY_ERRORS, PAY_STORE, payErrorKey, payCurrency, payWho, payOffers, payTopup, payOrderFor, payOrderWords, payDone, payRead, payWrite, payAsksUntil, payChange, payChangeError, PAY_CHANGE_ERRORS }')()
+const pay = new Function(words + changeWords + '\nreturn { PAY_ERRORS, PAY_STORE, payErrorKey, payCurrency, payWho, payOffers, payTopup, payOrderFor, payOrderWords, payDone, payRead, payWrite, payAsksUntil, payChange, payChangeAsk, payChangeError, PAY_CHANGE_ERRORS }')()
 
 const offers = offersView(offersDocument())
 const sub = (more = {}) => ({ state: 'active', managed_by: 'web', name: 'Plus', plan_key: 'solo', level_key: 'solo', interval: 'month', currency: 'EUR', next_payment: null, actions: { change: true }, ...more })
@@ -198,13 +198,46 @@ test('going down: at once, nothing given back, and keeping is the red button', (
   assert.deepEqual([q.main.id, q.other.id, q.minor], ['keep', 'apply', false])
 })
 
-test('yearly to monthly cannot be scheduled: the way out is to stop, unless it already stops', () => {
+test('a move up is always offered now: a yearly plan picking a higher level on the Monthly tab is offered it yearly (owner, 2026-12-09)', () => {
+  const yearly = sub({ interval: 'year' })
+  assert.deepEqual(pay.payChangeAsk(offers, yearly, 'studio', 'month'), { body: { component: 'studio', interval: 'year' }, kept: true }, 'the reported bug: Plus yearly, Monthly tab, « Switch to Pro »')
+  assert.deepEqual(pay.payChangeAsk(offers, yearly, 'studio', 'year'), { body: { component: 'studio', interval: 'year' }, kept: false })
+  assert.deepEqual(pay.payChangeAsk(offers, yearly, 'solo', 'month'), { body: { component: 'solo', interval: 'month' }, kept: false }, 'the same level the other way: asked as is, the server schedules it')
+  assert.deepEqual(pay.payChangeAsk(offers, sub({ level_key: 'studio', interval: 'year' }), 'solo', 'month'), { body: { component: 'solo', interval: 'month' }, kept: false }, 'a move down is never turned into something else')
+  assert.deepEqual(pay.payChangeAsk(offers, sub(), 'studio', 'year'), { body: { component: 'studio', interval: 'year' }, kept: false }, 'monthly to a higher level yearly: asked as is, charged now')
+  assert.deepEqual(pay.payChangeAsk(offers, sub(), 'studio', 'month'), { body: { component: 'studio', interval: 'month' }, kept: false })
+  // The question then says, in one line, that the billing stays yearly; never when the person picked yearly themselves.
+  const up = previewed({ charge_now: '240.00', next_payment: { date: '2027-12-08T10:00:00.000Z', amount: '468.00' } }, { interval: 'year', price: '19.00' }, { interval: 'year', price: '39.00' })
+  const q = pay.payChange(up, null, true)
+  assert.deepEqual([q.rule, q.title, q.notes, q.main.id], ['charged_now', ['paAskLevel', { name: 'Pro' }], [['paKeptYear', {}]], 'apply'])
+  assert.deepEqual(q.main.label, ['paPayLevel', { price: eur('240.00'), name: 'Pro' }], 'the amount is on the button before anything is charged')
+  assert.deepEqual(q.rows[1].value, ['paEveryYear', { price: eur('468.00') }])
+  assert.deepEqual(pay.payChange(up, null, false).notes, [])
+})
+
+test('a move down, or yearly to monthly, waits for the end of the period paid: when, and nothing charged; keeping is the red button', () => {
+  const at = '2027-01-08T10:00:00.000Z'
+  const down = pay.payChange(previewed({ rule: 'at_period_end', charge_now: '0.00', effective_at: at }, { component: 'studio', name: 'Pro', price: '49.00' }, { component: 'solo', name: 'Plus', price: '24.00' }), null)
+  assert.deepEqual(down.rows[0], { id: 'from', name: ['paRowFrom', { date: { d: at } }], value: ['paEachMonthPrice', { price: eur('24.00') }] })
+  assert.deepEqual(down.notes, [['paLaterLevel', { name: 'Pro', date: { d: at } }]])
+  assert.deepEqual([down.main.id, down.other, down.minor], ['keep', { id: 'apply', label: ['paDoLater', { date: { d: at } }] }, false])
+  const monthly = pay.payChange(previewed({ rule: 'at_period_end', charge_now: '0.00', effective_at: at }, { interval: 'year' }, { component: 'solo', name: 'Plus', price: '24.00' }), null)
+  assert.deepEqual([monthly.title, monthly.notes, monthly.main.label], [['paAskMonth', { name: 'Plus' }], [['paLaterMonthly', { date: { d: at } }]], ['paKeepYear', {}]])
+  // A plan that stops: what comes after is chosen once it is resumed; the way there is offered, never « stop ».
+  const stopping = pay.payChange(previewed({ rule: 'at_period_end', charge_now: '0.00', effective_at: at, ends_at: at, next_payment: null }, { component: 'studio', name: 'Pro' }, { component: 'solo', name: 'Plus' }), null)
+  assert.deepEqual([stopping.notes[0][0], stopping.main.id, stopping.other.id], ['paLaterStopping', 'keep', 'look'])
+  assert.equal(previewed({ rule: 'at_period_end', effective_at: at }).effective_at, at)
+  assert.equal(previewed({ rule: 'charged_now', effective_at: at }).effective_at, null, 'a date only where the change waits for it')
+})
+
+test('yearly to monthly on a server that cannot schedule it: said plainly, only « keep », never « stop » as the way out', () => {
   const asked = { rule: 'at_renewal', can_apply: false, charge_now: '0.00', next_payment: { date: '2027-03-02T10:00:00.000Z', amount: '24.00' } }
   const on = pay.payChange(previewed(asked, { interval: 'year' }, { component: 'solo', name: 'Plus' }), null)
   assert.deepEqual(on.notes, [['paRenewalOn', { date: { d: '2027-03-02T10:00:00.000Z' } }]])
-  assert.deepEqual([on.main.id, on.other.id, on.rows.length], ['keep', 'stop', 0])
+  assert.deepEqual([on.main.id, on.other, on.rows.length], ['keep', null, 0])
   const stopping = pay.payChange(previewed({ ...asked, ends_at: '2027-03-02T10:00:00.000Z' }, { interval: 'year' }, { component: 'solo', name: 'Plus' }), null)
   assert.deepEqual([stopping.notes[0][0], stopping.other], ['paRenewalStopping', null])
+  assert.ok(!/paRenewalStop'|onStop/.test(source), 'nothing in the pay screen sends the person to stop their plan')
 })
 
 test('a change the server will not make offers no button to make it', () => {
@@ -220,6 +253,7 @@ test('a refused change says what happened and offers one thing; after the button
   assert.deepEqual(say('payment_authentication_required', true), ['paChBank', 'card'])
   assert.deepEqual(say('payment_past_due', false), ['paChPastDue', 'card'])
   assert.deepEqual(say('interval_change_at_renewal', true), ['paRenewal', 'look'])
+  assert.deepEqual(say('subscription_stopping', true), ['paChStopping', 'look'])
   assert.deepEqual(say('managed_on_web', false), ['paErrTeam', 'web'])
   for (const error of ['network', 'provider', 'failed', 'toString']) assert.deepEqual(say(error, true), ['paChUnknown', 'look'], error)
   assert.deepEqual(say('network', false), ['paChPreviewFailed', 'retry'], 'a preview changes nothing')
@@ -233,6 +267,8 @@ test('done after a change: the new level, its budgets and the next payment', () 
   assert.deepEqual(words.title, ['paDoneChange', { name: 'Pro' }])
   assert.deepEqual(words.rows.map((r) => r.id), ['budget', 'models', 'cloud', 'apps', 'next'])
   assert.deepEqual(pay.payDone({ kind: 'change', name: 'Plus', budgets: null }, { kind: 'change' }, null).rows, [])
+  const later = pay.payDone({ kind: 'change', name: 'Plus', budgets: { models: '13.00', cloud: '3.00', connectors: '3.00' }, effective_at: '2027-01-08T10:00:00.000Z' }, { kind: 'change' }, sub())
+  assert.deepEqual([later.title, later.rows], [['paDoneLater', { name: 'Plus', date: { d: '2027-01-08T10:00:00.000Z' } }], []], 'a change for later is not « you are on »')
 })
 
 test('every word the host can answer has a sentence, a word of the language is not one', () => {
@@ -289,7 +325,8 @@ test('the page previews first, applies with the previewed moment and amount, and
   assert.ok(component.includes("callLocal('/billing/change/preview', 'POST', body)"))
   assert.ok(component.includes('Object.assign({}, asking.body, { proration_date: seen.proration_date, max_charge: seen.charge_now, confirm: true })'))
   assert.equal(component.split("callLocal('/billing/change', 'POST'").length - 1, 1, 'one place charges the card')
-  assert.ok(component.includes("if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true); return }"))
+  assert.ok(component.includes("if (r.error === 'preview_expired' || r.error === 'price_changed') { preview(asking.body, asking.title, true, asking.kept); return }"))
+  assert.ok(component.includes('const asked = payChangeAsk(offers, sub, card.id, model.interval)'), 'a card asks what payChangeAsk says, never the tab alone')
   assert.ok(component.includes('if (question !== null && question.applying) return'), 'the question stays while the card is being charged')
   assert.ok(component.includes("c.id === 'keep'))"), 'the focus goes to keeping')
 })

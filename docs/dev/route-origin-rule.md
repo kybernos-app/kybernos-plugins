@@ -113,6 +113,11 @@ routes is therefore refused (403 `refused_on_phone`): pinning a chat, changing t
 as a POST are the two of the table above. The engine's own `/api` calls (the chat itself) are not concerned.
 Turning that refusal into a list of writes the phone may make (decision DL-11 of the 2026-10-25 recette) is not done: it needs the phone page's calls measured on a real phone first.
 
+**Approval answers (recette 2026-12, UC-08).** Kaby holds the same device token as the person, so the « Allow » of an e-mail or a call Kaby asked for must come from the card only
+(`packages/kybernos-cloud/approval-guard.mjs`). `GET /kybernos-cloud/outbound-approvals` is strict and needs the session (it hands the card a one-time value per request);
+`POST …/outbound-approvals/decide` also refuses a `Sec-Fetch-Site` other than `same-origin`, and an Allow without that value (`not_from_card`). A `tools/pre-execute` gate refuses any tool
+call whose arguments name `/v1/me/approvals`, the approval routes, `kybernos-cloud*.json` (the token) or `.credentials.yaml` (the session secret). Test: `test-approval-guard.mjs`.
+
 ## What stays open, and why
 
 - **A documented caller that is not a browser.** `/kybernos-auto/router` and `/report`: `cli/auto-router.mjs`, which the agent runs, sends no Origin and has no

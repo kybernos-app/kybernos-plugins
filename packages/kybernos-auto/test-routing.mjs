@@ -6,7 +6,7 @@ import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
-import { catalogue, maxima, scoresTexte, scoreImage } from './scores.mjs'
+import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
 import { catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
@@ -203,7 +203,7 @@ console.log('Agent Teams in AI Routing: a teammate starts on the model its role 
   check('a role that makes pictures keeps the Lead\'s model', await w.chat.onPreStep({ agent: c2, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next') === 'next' && c2.selects.length === 0 && w.decisions.c2.cause === 'role')
   const c3 = enfant('c3', 'audit-qualifier')
   const o3 = await w.chat.onPreStep({ agent: c3, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next')
-  check('a child of a team that is not routed is a plain delegation, as before (the Lead\'s model is kept)', o3 === 'next' && c3.selects.length === 0 && w.decisions.c3.cause === 'chosen')
+  check('a child of a team that is not routed is a plain delegation, as before (the Lead\'s model is kept)', o3 === 'next' && c3.selects.length === 0 && w.decisions.c3.cause === 'delegation')
   const w2 = routing({ reg: { routingDecider: 'rules', routingTeams: { 'inbound-closer': { roles: ['closer'], biais: 0 } } }, io })
   const c4 = enfant('c4', 'inbound-closer-qualifier')
   check('a role left in manual (per role) keeps the Lead\'s model', await w2.chat.onPreStep({ agent: c4, step: 1, messages: [msg('x')], modelSelection: LEAD }, async () => 'next') === 'next' && c4.selects.length === 0)
@@ -244,6 +244,10 @@ console.log('Auto Mode at the first message of a chat')
   check('Auto Mode off in Settings: nothing happens', await glob.chat.onPreStep({ agent: c, step: 1, messages: [msg('x')], modelSelection: DEFAULT }, async () => 'next') === 'next' && c.selects.length === 0)
   const sub = fakeAgent('s5', DEFAULT, { header: { provider: 'x' } })
   check('a delegation (its own request header) is left alone', await w.chat.onPreStep({ agent: sub, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next' && sub.selects.length === 0)
+  // 2026-12-09: five subagents spawned from a chat on a free model inherited it (= the default) and were each routed to a paid model.
+  const kid = fakeAgent('s5b', DEFAULT)
+  kid.session.header = { origin: 'subagent', parentSession: 'lead', delegationDepth: 1 }
+  check('a subagent on the default model keeps it: no routing, no paid model', await w.chat.onPreStep({ agent: kid, step: 1, messages: [msg('You are lane 5 of a platform test campaign. Fix the failing tests')], modelSelection: DEFAULT }, async () => 'next') === 'next' && kid.selects.length === 0 && w.decisions.s5b.cause === 'delegation', w.decisions.s5b)
   const d = fakeAgent('s6', DEFAULT)
   check('step 2 is never routed', await w.chat.onPreStep({ agent: d, step: 2, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next')
   const m = fakeAgent('s7', DEFAULT)
@@ -455,6 +459,11 @@ console.log('Decision models (Jev…): Kybernos Cloud classifies the request, a 
   const w2 = routing({ reg: { routingDeciderModel: 'kybernos/d1.3-ultra' }, io: { decideursDecision: () => dd, demanderDecision: ask } })
   await w2.chat.decide('Draft a tweet')
   check('the decision model set is the one asked', sent[sent.length - 1].model === 'd1.3-ultra', sent[sent.length - 1])
+  // 2026-12-09: Liquid d1.3 Ultra answered 403 provider_not_accepted and the simple rules read the request: Jev reads it instead.
+  const refus = async (body) => { sent.push(body); return body.model === 'd1.3-ultra' ? { status: 403, body: { error: { type: 'permission_error', code: 'provider_not_accepted' } } } : ask(body) }
+  const wr = routing({ reg: { routingDeciderModel: 'kybernos/d1.3-ultra' }, io: { decideursDecision: () => dd, demanderDecision: refus } })
+  const rr = await wr.chat.decide('Rewrite our invoice parser in Rust')
+  check('a decision model refused at once: Jev reads the request in its place, and Details says why', rr.via === 'decision:kybernos/jev' && rr.sig.field === 'coding' && rr.trace.repli.from === 'kybernos/d1.3-ultra' && rr.trace.repli.code === 'provider_not_accepted' && rr.trace.repli.status === 403, rr)
   const w3 = routing({ io: { decideursDecision: () => dd, demanderDecision: async () => ({ status: 402, body: { error: 'budget_held' } }) } })
   const r3 = await w3.chat.decide('Fix the bug in this function')
   check('a refused or failed call: the simple rules, and nothing invented', r3.via === 'rules-fallback' && r3.trace.answer === null && r3.sig.field === 'coding', r3.via)
@@ -630,6 +639,23 @@ console.log('A plain reply goes to the cheapest decent model, Claude or not (Mil
   const r2 = decider({ field: 'generic', level: 'draft', style: 'agent' }, pool)
   check('an agent turn keeps the relative bar', r2.pick.m.cle === 'kybernos/claude-haiku-5.5', r2.pick.m.cle)
   check('private data is never a plain reply', lireDemande('Vérifie cette carte d’identité').style === 'agent')
+}
+
+console.log('Field scores: a guessed score never outranks a measured one (2026-12-09: « legal » picked GPT-6.1 Sol, never measured there, over GPT-6.2 Sol)')
+{
+  const m = (id, generic, legal) => ({ id, sources: { aa: id, benchlm: null }, scores: { generic, legal: legal === null ? generic : legal }, estimes: legal === null ? { legal: true } : {} })
+  const liste = [m('a', 96, 79), m('b', 90, 66), m('c', 84, 64), m('d', 70, 60), m('guess', 87, null)]
+  calibrer(liste)
+  const g = liste[4].scores.legal
+  check('the guess is brought onto the field\'s scale, under the median measured score', g <= 65 && g > 40, g)
+  check('so the best measured models rank first', liste.slice(0, 2).every((x) => x.scores.legal > g))
+  const peu = [m('a', 96, 20), m('guess', 87, null)]
+  calibrer(peu)
+  check('with fewer than 3 measured models the guess is left as it was', peu[1].scores.legal === 87)
+  const snap = { aa: { 'gpt-6-2-sol-max': { slug: 'gpt-6-2-sol-max', name: 'GPT-6.2 Sol (Max)', release: 'gpt-6-2-sol', intelligenceIndex: 57, evals: { 'harvey-lab-aa': 0.11, 'omniscience-accuracy': 0.62 } } } }
+  const cat = catalogue({ cles: ['kybernos/gpt-6.2-sol', 'kybernos/gpt-6.2-sol-batch'], connus: [], snap, nuage: null })
+  check('a « -batch » model is never in the pool (a provider to accept first, meant for batch jobs)', cat.length === 1 && cat[0].id === 'gpt-6.2-sol', cat.map((x) => x.id))
+  check('legal reads Harvey and AA-Omniscience accuracy', cat[0].estimes.legal !== true && cat[0].scores.legal === 100)
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
