@@ -147,7 +147,14 @@ export const sayRefusal = (res) => {
   if (code === 'provider_not_accepted') return 'The workspace has not accepted the provider of this model yet' + (message !== '' ? ' (' + message + ')' : '') + '. Nothing was charged. ' + ACCEPTANCE_HELP
   if (status === 401 || status === 403 || code === 'computer_route_not_allowed') return 'This account cannot make pictures from here (' + (code !== '' ? code : 'refused') + '). Say so in one line.'
   if (status === 429) return 'The picture service is busy right now: nothing was charged. Try once more in a minute.'
-  if (status === 0) return 'The server did not answer, so no picture was made and nothing was charged. Say so in one line.'
+  if (status === 0) {
+    // l6-robust-07: an unreadable 2xx or a client timeout may have already been billed by the server — never claim "nothing was charged" unless the request never got a reply.
+    const transportErr = res !== null && res !== undefined && typeof res.error === 'string' ? res.error : ''
+    if (transportErr === 'invalid_response' || /timeout|abort/i.test(transportErr)) {
+      return 'The server answer could not be confirmed (' + transportErr + '). Check Usage before asking again — do not assume nothing was charged.'
+    }
+    return 'The server did not answer, so no picture was made and nothing was charged. Say so in one line.'
+  }
   return 'The picture could not be made (' + (code !== '' ? code : 'http ' + status) + '). Nothing was charged. Say so in one line; do not look for another way.'
 }
 

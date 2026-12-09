@@ -1308,7 +1308,8 @@ const kbNcRefusalKey = (answer) => {
   return KB_NC_REFUSALS.indexOf(String(a.error)) >= 0 ? String(a.error) : 'refused'
 }
 /** DSH's own « Automation tasks » menu row: by the key React gives it (the same in every language), else by its label. */
-const kbNcIsNativeSchedules = (key, label) => key === 'schedules' || (key === null && String(label === undefined || label === null ? '' : label).trim().toLowerCase() === 'automation tasks')
+const KB_NC_NATIVE_SCHEDULES_LABELS = new Set(['automation tasks', 'tâches d’automatisation', "tâches d'automatisation", 'tareas de automatización', 'مهام الأتمتة'])
+const kbNcIsNativeSchedules = (key, label) => key === 'schedules' || (key === null && KB_NC_NATIVE_SCHEDULES_LABELS.has(String(label === undefined || label === null ? '' : label).trim().toLowerCase()))
 /** Is that row hidden? Yes, unless the person asked for it back in Settings > Automations. */
 const kbNcHideNative = (prefs) => !(prefs !== null && typeof prefs === 'object' && prefs.showNativeTasks === true)
 // The shelf under the types: the examples of the type that is lit. The catalogue is DATA, a public file of the Kybernos server that the plugin host keeps on disk

@@ -2250,15 +2250,15 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             h('label', { key: 'snd', className: 'kbcl-check' }, [h('input', { key: 'i', type: 'checkbox', 'data-field': 'sounds', checked: sound, onChange: (e) => { try { window.localStorage.setItem(SOUND_KEY, e.target.checked ? '1' : '0') } catch (x) { /* storage blocked */ } setSound(e.target.checked) } }), h('span', { key: 't' }, kt('Petits sons pendant l’appel (sur ce navigateur)', 'Small sounds during a call (on this browser)'))]),
             h('div', { key: 'lim', className: 'kbcl-row' }, [
               h('span', { key: 'a', className: 'kbcl-lab' }, kt('Raccrocher tout seul après', 'Hang up by itself after')),
-              h('input', { key: 'n1', type: 'number', min: 1, max: 60, 'data-field': 'silenceMinutes', className: 'kbcl-in kbcl-num', defaultValue: s.silenceMinutes, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.silenceMinutes) c.save({ silenceMinutes: v }) } }),
+              h('input', { key: 'n1', type: 'number', min: 1, max: 60, 'data-field': 'silenceMinutes', 'aria-label': kt('Minutes sans parole avant de raccrocher', 'Minutes of silence before hanging up'), className: 'kbcl-in kbcl-num', defaultValue: s.silenceMinutes, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.silenceMinutes) c.save({ silenceMinutes: v }) } }),
               h('span', { key: 'b', className: 'kbcl-sub' }, kt('min sans parole, ou', 'min of silence, or')),
-              h('input', { key: 'n2', type: 'number', min: 5, max: 240, 'data-field': 'maxMinutes', className: 'kbcl-in kbcl-num', defaultValue: s.maxMinutes, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.maxMinutes) c.save({ maxMinutes: v }) } }),
+              h('input', { key: 'n2', type: 'number', min: 5, max: 240, 'data-field': 'maxMinutes', 'aria-label': kt('Durée maximale d’un appel en minutes', 'Maximum call duration in minutes'), className: 'kbcl-in kbcl-num', defaultValue: s.maxMinutes, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.maxMinutes) c.save({ maxMinutes: v }) } }),
               h('span', { key: 'c', className: 'kbcl-sub' }, kt('min au maximum', 'min at the most'))
             ]),
             // The Kybernos face: how long the call waits for it (a cold card takes minutes) before it goes on as voice only; the face still joins if it comes later.
             h('div', { key: 'fw', className: 'kbcl-row' }, [
               h('span', { key: 'a', className: 'kbcl-lab' }, kt('Attendre le visage Kybernos', 'Wait for the Kybernos face')),
-              h('input', { key: 'n3', type: 'number', min: 5, max: 240, 'data-field': 'faceWaitSeconds', className: 'kbcl-in kbcl-num', defaultValue: s.faceWaitSeconds, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.faceWaitSeconds) c.save({ faceWaitSeconds: v }) } }),
+              h('input', { key: 'n3', type: 'number', min: 5, max: 240, 'data-field': 'faceWaitSeconds', 'aria-label': kt('Secondes d’attente du visage Kybernos', 'Seconds to wait for the Kybernos face'), className: 'kbcl-in kbcl-num', defaultValue: s.faceWaitSeconds, disabled: c.busy, onBlur: (e) => { const v = Number.parseInt(e.target.value, 10); if (Number.isInteger(v) && v !== s.faceWaitSeconds) c.save({ faceWaitSeconds: v }) } }),
               h('span', { key: 'b', className: 'kbcl-sub' }, kt('s avant de continuer en voix seule', 's before going on as voice only'))
             ])
         ])

@@ -5901,7 +5901,13 @@ ${PADLOCK_CSS}
             let status = null
             try { status = await callLocal('/status', 'GET') } catch (e) { status = null }
             if (liveRef.current !== true) return
-            if (status !== null && status.connected === true) {
+            if (status === null) {
+              // Transient network/host failure (l6-robust-03): keep the last known signed-in card instead of flipping to « Sign in / Sign up ».
+              if (wasConnectedRef.current === true) return
+              setPhase('disconnected')
+              return
+            }
+            if (status.connected === true) {
               wasConnectedRef.current = true
               setEnded(false)
               setUnreadable(false)
@@ -5910,9 +5916,9 @@ ${PADLOCK_CSS}
               setPhase('connected')
               return
             }
-            if (status !== null && status.status === 'pending') { setPairNote(null); setUnreadable(false); setPhase('pairing'); return }
-            const gone = status !== null && status.status === 'revoked'
-            const damaged = status !== null && status.status === 'unreadable'
+            if (status.status === 'pending') { setPairNote(null); setUnreadable(false); setPhase('pairing'); return }
+            const gone = status.status === 'revoked'
+            const damaged = status.status === 'unreadable'
             setEnded(gone)
             setUnreadable(damaged)
             // The row flipped from the account to « Sign in again » while the person was looking elsewhere: tell them why, once.
@@ -5926,6 +5932,11 @@ ${PADLOCK_CSS}
           // re-read the local state, so a pairing that has just finished shows up
           // in the row without reloading the page.
           React.useEffect(() => { void load() }, [load, open])
+          React.useEffect(() => {
+            const onOnline = () => { void load() }
+            try { window.addEventListener('online', onOnline) } catch (e) { /* no window */ }
+            return () => { try { window.removeEventListener('online', onOnline) } catch (e) { /* no window */ } }
+          }, [load])
 
           // Choosing a team opens that team's own DSH (docs/dev/team-profiles-cadrage.md): started when it is not running, in a window of its own. The model route of a DSH is never moved
           // from one space to another, so there is nothing to wait for and no chat to open here.
