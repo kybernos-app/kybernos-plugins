@@ -263,7 +263,7 @@ console.log('the screen: every state of the phone link has its chip and its way 
     ['a phone asks for the check', { ...GOOD, pairing: { state: 'verify', expires_at: Date.now() + 60000, qr: null, url: null, sas: '4821', phone_label: 'iPhone', verify_until: Date.now() + 60000 } }, 'verify', /Waiting for your OK/, ['mobile-verify', 'mobile-sas', 'mobile-approve', 'mobile-deny'], ['mobile-pair', 'mobile-pairing']],
     ['a code that ran out', { ...GOOD, pairing: { ...waiting(), expires_at: Date.now() - 1000 } }, 'expired', /Code expired/, ['mobile-pairing', 'mobile-new-code', 'mobile-stop'], ['mobile-copy', 'mobile-qr']],
     ['a phone connected now', { ...GOOD, devices: [dev({ online: true, state: 'serving' })] }, 'connected', /Phone connected/, ['mobile-pair', 'mobile-devices', 'mobile-revoke'], ['mobile-pairing']],
-    ['linked phones that are off', { ...GOOD, devices: [dev({})] }, 'offline', /No phone connected/, ['mobile-pair', 'mobile-devices'], ['mobile-pairing']],
+    ['linked phones that are off', { ...GOOD, devices: [dev({})] }, 'offline', /Phone linked · offline/, ['mobile-pair', 'mobile-devices'], ['mobile-pairing']],
   ]
   for (const [label, status, face, words, present, absent] of cases) {
     const view = await mountDialog(status)

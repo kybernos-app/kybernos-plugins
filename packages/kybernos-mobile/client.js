@@ -1697,7 +1697,7 @@ window.__ModuleLoader__.load({
           verify: () => ['warn', kt('En attente de ton accord', 'Waiting for your OK')],
           expired: () => ['err', kt('Code expiré', 'Code expired')],
           connected: (s) => ['ok', s.devices.filter((d) => d.online === true).length > 1 ? kt('Téléphones connectés', 'Phones connected') : kt('Téléphone connecté', 'Phone connected')],
-          offline: () => ['', kt('Aucun téléphone connecté', 'No phone connected')],
+          offline: (s) => ['', s.devices.length > 1 ? kt(s.devices.length + ' téléphones reliés · hors ligne', s.devices.length + ' phones linked · offline') : kt('Téléphone relié · hors ligne', 'Phone linked · offline')],
           none: () => ['', kt('Prêt à relier un téléphone', 'Ready to pair')],
         }
 
@@ -2158,9 +2158,11 @@ window.__ModuleLoader__.load({
           if (!s.there) return null
           const reachable = s.availability === 'available'
           const left = s.invite !== null ? s.invite.until - Date.now() : 0
+          const codeBtn = reachable && s.invite === null
           return h('section', { className: 'kbpc-card', 'data-kb': 'devices-browsers' },
-            h('div', { className: 'kbpc-swrow' },
-              h('div', { className: 'kbpc-swtext' },
+            props.bare === true && !codeBtn ? null : h('div', { className: 'kbpc-swrow' },
+              // In Kybernos Connect's panel (`bare`) the panel's own head already carries this title and line: they are not said twice (batch 6).
+              props.bare === true ? null : h('div', { className: 'kbpc-swtext' },
                 h('b', null, kt('Autres navigateurs', 'Other browsers')),
                 h('span', { className: 'kbmr-sub' }, kt('Un ordinateur ou une tablette sur le même réseau, sans compte.', 'A computer or a tablet on the same network, with no account.'))),
               reachable && s.invite === null ? h('button', { type: 'button', className: 'kbmr-btn', 'data-kb': 'devices-browser-code-new', disabled: s.phase === 'creating', onClick: () => { void b.invite() } }, kt('Afficher un code', 'Show a code')) : null),
@@ -2225,14 +2227,17 @@ window.__ModuleLoader__.load({
         }
         const BrowsersPanel = () => {
           const b = useBrowsers()
-          return h('div', { className: 'kbdv', 'data-kb': 'devices-browsers-panel' }, b.st.there ? h(BrowsersCard, { b }) : h('div', { className: 'kbmr-sub' }, kt('Cette version du moteur ne propose pas encore d’autres navigateurs.', 'This engine does not offer other browsers yet.')))
+          return h('div', { className: 'kbdv', 'data-kb': 'devices-browsers-panel' }, b.st.there ? h(BrowsersCard, { b, bare: true }) : h('div', { className: 'kbmr-sub' }, kt('Cette version du moteur ne propose pas encore d’autres navigateurs.', 'This engine does not offer other browsers yet.')))
         }
         const PhoneState = () => {
           const r = useRemote()
           const s = r.s
           if (s === null || s.enabled === false) return h('span', { className: 'kbky-note', 'data-kb': 'devices-phone-tile-state' }, s === null ? '…' : kt('Désactivé', 'Off'))
           const ready = s.available !== false && s.configured !== false && s.connected !== false && s.entitled !== false
-          const word = ready ? FACE_CHIP[faceOf(s, Date.now())](s) : null
+          // A tile is about 90 px wide: one short word, not the sentence of the card (batch 6: « No phone connected » ran over the next tile).
+          const face = ready ? faceOf(s, Date.now()) : ''
+          const TILE_WORD = { waiting: ['warn', kt('En attente', 'Waiting')], verify: ['warn', kt('À valider', 'To allow')], expired: ['err', kt('Code expiré', 'Code expired')], connected: ['ok', kt('Connecté', 'Connected')], offline: ['', kt('Hors ligne', 'Offline')] }
+          const word = ready && TILE_WORD[face] !== undefined ? TILE_WORD[face] : null
           const n = Array.isArray(s.devices) ? s.devices.length : 0
           return word !== null ? h(Chip, { kind: word[0], face: faceOf(s, Date.now()), kb: 'devices-phone-tile-state' }, word[1]) : h('span', { className: 'kbky-note', 'data-kb': 'devices-phone-tile-state' }, n > 0 ? String(n) : kt('À relier', 'To link'))
         }
