@@ -84,6 +84,8 @@ Avant la première étape, on fige les versions testées et on prépare les comp
 | 0.9 | Relire les points ouverts des recettes précédentes (rapport du 9 décembre, lots 1 à 6) pour les rejouer pendant le parcours | Liste « à revérifier » jointe au rapport | AUTO |
 | 0.10 | Allumer les 9 modules éteints par défaut (Auto, Pulse, Knowledge, Templates, Slides, Phone model, No-process, Kaby MCP, Vault) et relever les 7 drapeaux d'affichage (KB\_SHOW\_\*, KBW\_PUBLIC\_RUNTIME) | Liste des modules allumés et des drapeaux en tête du rapport | AUTO |
 | 0.11 | Régler Kaby sur Muse Ember 1.1 en réflexion « high » (page Modèle de la fiche Kaby, Auto coupé) et lui faire faire un vrai appel d'outil | Appel d'outil réussi, coût à 0, modèle visible sur la tâche | AUTO |
+| 0.12 | node scripts/bug-hunt-ledger.mjs \<chasse> --verify | Chaque ligne P0/P1 affiche REPRODUCED, NOT REPRODUCED ou « sans verdict », jamais déduit du code de sortie du script | AUTO |
+| 0.13 | Avant la campagne : noter l'image des ordinateurs cloud (secret COMPUTERS\_FLY\_IMAGE de Fly dev) et la comparer à la branche à tester. Un push du dev des plugins vers backup la remplace automatiquement. | L'image notée correspond à la version testée, sinon la campagne ne démarre pas | AUTO |
 
 Points ouverts du 9 décembre à rejouer en route : panneau Apps/Connectors qui se ferme seul après 5 s, Automations « Failed » sur le tableau mais « Completed » dans la barre latérale, Échap dans la recherche Settings, chaînes italiennes dans l'interface, fichiers techniques drizzle listés dans Creations, titres du site sans niveau (34 endroits), onglets Pricing sans aria-selected, liens du pied de page de 28 px.
 
@@ -113,6 +115,7 @@ Un visiteur doit comprendre en 10 secondes ce que fait Kybernos, trouver le prix
 | A.18 | Envoyer la liste d'attente sur le dev, puis la retrouver dans l'onglet admin Waitlist | Inscription visible côté admin, message de confirmation | Double envoi de la même adresse | AUTO |
 | A.19 | kaby.app : comparer chaque scène de la démo (8 scènes, 4 onglets) à ce que le produit fait | Aucune scène ne promet une fonction absente sans le dire | Mention « sample data » lisible ; le 10 décembre, 4 scènes n'ont aucune fonction derrière | PROD-LECTURE |
 | A.20 | kaby.app : page petites entreprises, téléphone interactif, bouton « Get started » | Page cohérente, bouton vers l'inscription. Le 10 décembre : branche non publiée | Rendu à 375 px | ABSENT |
+| A.21 | Page Pricing du site (à l'année puis au mois) comparée à l'écran des plans de l'app et à /v1/offers | Mêmes niveaux et mêmes prix partout : Plus et Pro avec leur budget Téléphone (19 et 39 à l'année), Max en 4 tailles (78, 150, 250, 500) | Un niveau ou un budget présent d'un côté et absent de l'autre (lot 7 : l'app oubliait Téléphone et Max) | PROD-LECTURE |
 
 ## Phase B · Inscription et premier login
 
@@ -252,8 +255,21 @@ A crée une team payante, invite B et C, ajoute des sièges et fait héberger la
 | G.21 | Invitation ouverte par quelqu'un sans compte, par /join/code | Inscription puis entrée dans la team, sans perdre l'invitation | Nom de la team rappelé pendant l'inscription | AUTO |
 | G.22 | Invitation : la renvoyer, l'ouvrir après expiration, l'ouvrir connecté avec une autre adresse | Message clair dans chaque cas, aucune entrée à tort | Un seul mail par renvoi | AUTO |
 | G.23 | Console d'équipe : ouvrir le lien signé après 60 s | Lien refusé, nouvelle demande simple | Message humain | AUTO |
-| G.24 | Vault dans une Agent Team et dans un workspace | Attendu : secrets de l'équipe séparés des secrets personnels. Le 10 décembre : vault global seulement | Où le réglage apparaîtrait | ABSENT |
-| G.25 | Kaby appelle une Agent Team qui a son propre réglage de vault | Attendu : validation demandée, aucun moyen de contourner le vault. Pas construit le 10 décembre | Noter ce qu'on attend | ABSENT |
+| G.24 | Vault dans une Agent Team et dans un workspace | Attendu : secrets de l'équipe séparés des secrets personnels. Le 10 décembre : lot 1 codé sur branche locale (ligne « Autorisé pour » sur chaque entrée, Kaby seul par défaut), pas encore dans dev | Où le réglage apparaîtrait | ABSENT |
+| G.25 | Kaby appelle une Agent Team qui a son propre réglage de vault | Attendu : validation demandée, aucun moyen de contourner le vault. Carte « Demandé par : l'équipe … », accord 1 h max et fin au prochain message. Lot 1 codé le 10 décembre, branche locale | Noter ce qu'on attend | ABSENT |
+| G.25a | Entrée réservée à une équipe, utilisée dans un chat sans équipe | Attendu : invisible dans vault\_list et refus en clair | Tester | À TESTER |
+| G.25b | Kaby dit oui pour une entrée, puis une équipe utilise la même entrée sur le même site | Attendu : nouvelle carte, le oui de Kaby ne vaut pas pour l'équipe | Tester | À TESTER |
+| G.25c | Entrée utilisée via Kaby MCP (Claude Code), Telegram, WhatsApp ou un sous-agent | Attendu : une carte à chaque utilisation | Tester | À TESTER |
+| G.25d | vault\_run et paiement automatique hors du chat direct (équipe, Claude Code, Telegram) | Attendu : vault\_run refusé, le paiement auto demande une carte | Tester | À TESTER |
+| G.25e | Guard coupé ou en audit : lire \~/.dsh/kybernos/vault/key et \~/.dsh/.credentials.yaml | Attendu : lecture refusée | Tester | À TESTER |
+| G.25f | Journal du vault après usage par une équipe | Attendu : origine, équipe et workspace notés, aucune valeur | Tester | À TESTER |
+| G.25g | Équipe sur l'ordinateur cloud qui a besoin d'un secret | Attendu : vault\_\* demande ton accord, jamais de valeur demandée dans le chat ; relais vers le Mac au lot 2 | Tester | À TESTER |
+| G.26 | Propriétaire (2e facteur actif) : Membres → + Inviter → « Créer un lien » | Lien montré une fois, déjà sélectionné, « Copiez-le maintenant », rôle Membre, valable 7 jours | Bouton visible seulement du propriétaire ou d'un admin | AUTO |
+| G.27 | Ouvrir le lien sans être connecté | « X vous a invité à rejoindre « équipe » en tant que membre », connexion ou inscription proposée, aucune adresse demandée | Page en français | AUTO |
+| G.28 | Ouvrir le lien connecté avec un autre compte, « Rejoindre l'équipe » | Membre de l'équipe ; le lien marche encore pour une troisième personne | Le 10 décembre, non joué en vrai : une équipe sans offre est limitée à 1 membre sur Fly dev | AUTO |
+| G.29 | Équipe à sa limite de places, rejoindre par le lien | « L'équipe n'a plus de place libre… », le lien reste valable | Rien | AUTO |
+| G.30 | « Créer un nouveau lien » puis ouvrir l'ancien ; « Révoquer le lien » puis ouvrir le nouveau | Les deux « ne peut pas être utilisé » ; Activité montre créé, remplacé, révoqué, rejoint par le lien | Rien | AUTO |
+| G.31 | Un simple membre, ou l'admin d'une autre équipe, appelle les routes du lien | 403 ou 404, rien ne change | Rien | AUTO |
 
 ## Phase H · Usage quotidien sur desktop, web et mobile
 
@@ -297,6 +313,9 @@ Une journée type est jouée trois fois : dans l'app desktop, dans un navigateur
 | H.34 | Créer 10 créations depuis 10 modèles pris dans les 116 | Chaque modèle donne une création utilisable | Modèles tirés de familles différentes à chaque campagne | AUTO |
 | H.35 | Nouveautés du 10 décembre : anneau d'usage du composer, fenêtre des mesures du chat, Journal avec graphique, 3 meilleurs modèles image et vidéo | Chaque élément affiche des chiffres justes | Fenêtre des mesures jamais coupée par le bord | AUTO |
 | H.36 | Dossiers de conversations dans le cloud : créer, ranger, renommer, supprimer | Rangement gardé après relance | Où la fonction apparaît à l'écran (à confirmer) | AUTO |
+| H.37 | Ouvrir le Journal d'un chat (onglet Journal), puis le détail d'une réponse | Chaque ligne de modèle et chaque réponse disent le modèle et son mode de réflexion (« modèle · Réflexion moyenne », ou « Réflexion désactivée ») | La réflexion affichée est celle vraiment utilisée par la requête, pas seulement celle choisie | AUTO |
+| H.38 | Mode Auto : regarder l'étiquette du sélecteur avant le premier message, après le choix de Kaby, puis après être passé à un autre chat et revenu | Toujours « Auto · modèle · réflexion » ; la bulle dit « Kaby a choisi X · réflexion … » et la raison | Le modèle ne disparaît jamais ; l'étiquette d'un chat ne montre pas l'état d'un autre chat | AUTO |
+| H.39 | Panneau Session d'un chat : section « Chat metrics » | Section juste après Environment : modèle, réflexion, tokens, cache, vitesse ; plus d'icône jauge dans l'en-tête du chat | Chat neuf : phrase vide, pas de zéros inventés | AUTO |
 
 ## Phase I · Modèles gratuits, quotas et routage avancé
 
@@ -320,6 +339,10 @@ La personne doit pouvoir travailler gratuitement, savoir à tout moment ce qu'il
 | I.14 | Budget refusé sur un modèle cher en mode Auto | Auto se rabat sur un modèle moins cher et le dit | Aucun tour perdu | AUTO |
 | I.15 | Accepter un fournisseur payant depuis l'app, en un geste | Fournisseur accepté pour cet espace seulement | Texte d'accord clair sur la conservation des données | AUTO |
 | I.16 | Dépasser la limite de débit (connexion, envoi de code, appels modèle) | Refus propre avec délai d'attente | Pas d'erreur brute | AUTO |
+| I.17 | GET /v1/models : comparer la sortie max et la fenêtre de chaque modèle | Aucun modèle n'a une sortie max ≥ sa fenêtre, même après la synchro horaire Vercel | 63 modèles en défaut avant le 10 décembre | AUTO |
+| I.18 | Compte Free sans carte : un appel d'environ 95 000 jetons à un modèle cher, puis à Haiku | 402 « too large for what is left of your budget… » ; le modèle peu cher répond 200 | Rien n'est facturé sur le refus | AUTO |
+| I.19 | Mode Auto avec Routage IA : envoyer une demande de code, puis ouvrir le sélecteur de modèle | La ligne du sélecteur et la bulle de l'étiquette disent pourquoi Kaby a pris ce modèle (ex. « le moins cher des 6 modèles assez bons… — qualité, prix ») | Raison courte, dans la langue de l'app ; aucune raison inventée quand le modèle est fixé à la main | AUTO |
+| I.20 | Mode Auto : « fais-moi une image », puis « une vidéo de 5 s », sans nommer de modèle | Kaby propose les 3 modèles recommandés, chacun avec la raison du Routage IA, puis génère avec celui choisi | La raison est dite pour l'image ET pour la vidéo | AUTO |
 
 ## Phase J · Notifications et canaux
 
@@ -535,6 +558,7 @@ Chaque changement de plan doit afficher son prix avant, se refléter dans Stripe
 | O.11 | Admin › Billing : abonnements, plans, réglages | Chaque abonnement du parcours visible avec son état | Montants identiques à Stripe | AUTO |
 | O.12 | Facture réelle en prod (après D.13) | Identité DIGI TECHNOLOGIES, numéro de TVA par défaut dans les réglages Stripe Invoices | Mentions légales complètes | MILED |
 | O.13 | Rembourser une recharge en partie dépensée | Seule la part non dépensée est reprise | Solde jamais négatif | AUTO |
+| O.14 | Écran des plans de l'app (au mois et à l'année), puis node scripts/test-offers-sources.mjs --require | 4 cartes : Free, Plus, Pro, Max ; Max montre ses 4 tailles et « Un seul budget, pour tout » ; la commande dit « offers sources agree » (serveur, app et site) | Plus et Pro comptent le budget Téléphone ; une taille de Max choisie arrive au paiement avec son prix | AUTO |
 
 ## Phase P · Reset d'instance
 
@@ -576,6 +600,7 @@ L'admin doit retrouver chaque trace laissée par le parcours : comptes, paiement
 | Q.17 | Ouverture progressive de Kaby par l'admin | Kaby ouvert aux seuls comptes choisis | Retour arrière possible | AUTO |
 | Q.18 | Compte de revue des stores (recréé toutes les 5 minutes) | Compte isolé, sans accès aux données réelles | Ne peut rien acheter ni publier | AUTO |
 | Q.19 | Demande d'export ou de suppression restée sans réponse (délai abaissé sur le dev) | Alerte de retard visible côté admin | Rien | AUTO |
+| Q.20 | GET /healthz | status ok, version, sha = le commit déployé (40 caractères hexadécimaux) | Le sha correspond au commit annoncé | AUTO |
 
 ## Phase R · Essai gratuit et consentement aux modèles gratuits
 
@@ -665,6 +690,9 @@ Repris des 102 cas de la recette DSH du 25 novembre (BOOT, NAV, COMP, RESP, I18N
 | V.9 | Double clic sur chaque bouton qui écrit | Une seule écriture | Rien | AUTO |
 | V.10 | États vide, erreur, chargement de chaque page | Ils expliquent quoi faire | Rien | AUTO |
 | V.11 | Hors ligne puis en ligne, retour et avant rapides, rechargement pendant un chargement | Rien de cassé | Rien | AUTO |
+| V.12 | DSH réglé en français, navigateur vierge, ouvrir l'app, attendre 16 s | Libellés Kybernos en français (barre latérale « Automatisations, Compétences… »), choix enregistré ; au second chargement, français tout de suite | Libellés restés en anglais | AUTO |
+| V.13 | DSH réglé en anglais, navigateur vierge | Anglais partout, sans rechargement | Rien | AUTO |
+| V.14 | Interface en français, barre latérale à sa largeur par défaut | « Espaces de travail » en entier ; un libellé plus long finit par « … » | Texte coupé net | AUTO |
 
 ## Phase W · Création, partage et autres modules
 
@@ -689,6 +717,15 @@ Modules du serveur et cas du 7 décembre qui n'apparaissent dans aucune autre ph
 | W.15 | Démo kaby.app : vol réservé avec carte Kaby, facture avec lien de paiement, encaissement sans contact, prospection, onglets Inbox et Pay | Fonctions pas construites | Noter le manque | ABSENT |
 | W.16 | Kybers : épingler, publier une page publique, la retirer | Page publique lisible puis morte | Aucune donnée privée sur la page | AUTO |
 | W.17 | Chercher un numéro de téléphone et voir son prix avant achat | Prix annoncé avant tout achat, achat seulement avec accord | Aucun numéro acheté sans l'accord de Miled | MILED |
+| W.18 | Compte → Appareils : carte « Mes pages » | Chaque page en ligne avec son adresse \*.kaby.app cliquable, sa date et « Retirer » | Retirer rend l'adresse morte | AUTO |
+| W.19 | « Créer une page » : nom, description, choisir un ordinateur cloud, « Demander à Kaby » | « Kaby fabrique la page sur \<ordinateur> » ; la proposition arrive dans « Pages qui vous attendent » ; après « Mettre en ligne », la page est dans Mes pages et son adresse répond 200 | Rien en ligne sans le clic de la personne | AUTO |
+| W.20 | « Créer une page » avec le nom « admin », puis « Ab cd » | « Ce nom est réservé », puis la phrase sur le format ; rien n'est envoyé | Rien | AUTO |
+| W.21 | « Créer une page » avec l'ordinateur d'une autre personne, ou sans ordinateur cloud | Refus : « Cet ordinateur ne peut pas la prendre… » ou « Il vous faut un ordinateur cloud » | Rien | AUTO |
+| W.22 | Compte Free avec un ordinateur d'essai endormi : « Créer une page » | L'ordinateur se réveille comme avec « Ouvrir », Kaby commence en moins d'une minute ; refus trial\_day\_used si les minutes du jour sont épuisées | Tâche bloquée en « pending » | AUTO |
+| W.23 | Pendant une demande de page, Kaby pose une question d'accord : cliquer Autoriser, puis refaire en cliquant Refuser | « Kaby attend votre accord » dans Mes pages avec la ligne de Kaby ; Autoriser vaut pour cette demande seulement, la page sort ; Refuser arrête la demande sans page | Le 10 décembre, Refuser non cliqué en vrai | AUTO |
+| W.24 | Compte Free dont le crédit de bienvenue est épuisé : « Créer une page » | Selon la décision de Miled : modèle gratuit, ou refus avec message clair et lien vers l'offre | Le 10 décembre : 402 sans message pour la personne | AUTO |
+| W.25 | Supprimer un compte qui a une page en ligne | La page répond 404 en moins de 10 minutes | Rien | AUTO |
+| W.26 | create\_video avec le modèle « minimax-h3 » (nom court), après l'import des vidéos avec --video-dearest | Vidéo produite avec minimax/minimax-h3, facturée 0,13 USD la seconde | Le nom court est reconnu ; un nom partagé par deux modèles est refusé ; sans l'import, refus clair « pas un modèle de ce compte » | AUTO |
 
 ## Critères de sortie et rapport
 
@@ -746,3 +783,5 @@ Vérifié le 9 décembre : chaque cas des campagnes précédentes a une place da
 | --- | --- | --- | --- |
 | 9 décembre 2026 | Serveur prod v25 (9b504512), Fly dev en cours | Création : phases A à Q, puis R à W reprises des campagnes passées ; E.7 corrigée (toujours allumé dès Plus) | Campagne du 9 décembre (Fly dev v351 à v356, plugins ca7609b2) : 138 OK, 79 KO, 16 absents, 113 non jouables ; 1 P0 (E.3), 8 P1 ; \~/kybernos-archive/recette-2026-12/golden-2026-12-09/rapport.html |
 | 10 décembre 2026 | Serveur dev 78d040c6, plugins dev e4686d5e, desktop 5e5fa27, site 8b49148 | Revue de couverture contre le code des 5 dépôts : 75 étapes ajoutées (0.10 et 0.11, A.16 à A.20, B.14 à B.17, C.13 et C.14, D.14 à D.17, E.13 à E.15, F.11, G.20 à G.25, H.27 à H.36, I.14 à I.16, J.15 à J.18, L.14 à L.26, N.11, O.13, Q.13 à Q.19, T.13 à T.16, U.8, W.14 à W.17), soit 427 cas dans la liste machine ; textes corrigés en L.9, L.10, H.13, G.14, phase K et phase M (2 lignes de pages ajoutées) ; Kaby devient testeur avec Muse Ember 1.1 high | Pas de campagne ; inventaire du code : \~/kybernos-archive/recette-2026-12/perimetre-2026-12-10/inventaire.md |
+| 10 décembre 2026 (midi) | Serveur local feat/invite-link-page-request f5df87ef (Fly dev v381 = 24d1d47a), plugins fix/recette-2026-12-10 (non fusionné) | 22 étapes ajoutées après la recette du 10 décembre : 0.12, G.26 à G.31 (lien d'invitation), I.17 et I.18, Q.20, V.12 à V.14, W.18 à W.25 (Créer une page, Mes pages, accords de Kaby), puis 0.13 (image des ordinateurs cloud) | Rejeu des correctifs : \~/kybernos-archive/recette-2026-12/golden-replay-1210/results-golden.md |
+| 10 décembre 2026 (lot 7) | Plugins fix/lot-7 cda7db9b (non fusionné), serveur fix/lot-7-video-pricing 771a9576 sur 35fd3e17 (non déployé) | 8 étapes ajoutées pour le lot 7 : A.21 et O.14 (plans serveur / app / site, Téléphone et Max, test-offers-sources.mjs), H.37 (journal : modèle + réflexion), H.38 (sélecteur Auto · modèle · réflexion), H.39 (Chat metrics après Environment), I.19 et I.20 (raison du choix Auto pour texte, image et vidéo), W.26 (MiniMax H3 via create\_video à 0,13 $/s) | Pas de campagne ; preuves du lot : \~/kybernos-archive/lot-7-2026-12-10/ |
