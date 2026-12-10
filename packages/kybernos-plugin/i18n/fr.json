@@ -179,7 +179,7 @@
   "tasks.hook.revokeBtn": "Révoquer",
   "tasks.hook.generated": "Webhook créé — copie l’URL.",
   "tasks.hook.revoked": "Webhook révoqué.",
-  "tasks.hook.copied": "URL copiée.",
+  "tasks.hook.copied": "URL copiée (elle ne contient aucun secret).",
   "tasks.hook.tested": "Webhook testé — session en cours.",
   "tasks.hook.err": "Erreur webhook.",
   "tasks.trigger.webhook": "Webhook externe",
@@ -2373,5 +2373,8 @@
   "kbpin.rename.failed": "Impossible de renommer cette conversation : {reason}",
   "kbpin.rename.failed.plain": "Impossible de renommer cette conversation.",
   "kbpin.rename.noservice": "le service des conversations n’est pas encore prêt",
-  "kbpin.rename.refused": "le moteur a refusé le nouveau nom"
+  "kbpin.rename.refused": "le moteur a refusé le nouveau nom",
+  "tasks.hook.secret": "Secret : le service l’envoie dans l’en-tête x-hook-secret, jamais dans l’URL",
+  "tasks.hook.copySecret": "Copier le secret",
+  "tasks.hook.secretCopied": "Secret copié."
 }

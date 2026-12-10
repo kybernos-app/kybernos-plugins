@@ -538,6 +538,13 @@ writeFileSync(file, good)
   const hist = onDisk().find((x) => x.id === A.id).history
   eq('the run is in the history, marked as a webhook run', hist[hist.length - 1].status + ':' + hist[hist.length - 1].via, 'fired:webhook')
   eq('the secret travels in a header too', (await post({ hook: A.hook, secret: 'ignored-by-header' }, '{}', 'application/json', '', {}) ).status === 401 && (await call('POST', '{}', { origin: '', 'x-hook-secret': A.secret }, HOOK + '?hook=' + A.hook)).status === 202, true)
+  // the secret belongs in the header; the address still works, but says it is deprecated
+  const byHeader = await call('POST', '{}', { origin: '', 'content-type': 'application/json', 'x-hook-secret': A.secret }, HOOK + '?hook=' + A.hook)
+  eq('by header: 202 with no deprecation warning', byHeader.status + ':' + byHeader.json.warning + ':' + (byHeader.headers || {}).deprecation, '202:undefined:undefined')
+  const byQuery = await post(A, '{}')
+  eq('by ?secret=: still 202, with a deprecation warning in the body and the headers', byQuery.status + ':' + byQuery.json.warning + ':' + byQuery.headers.deprecation + ':' + /^299 /.test(byQuery.headers.warning), '202:secret_in_query_deprecated:true:true')
+  eq('the header wins over a wrong ?secret=', (await call('POST', '{}', { origin: '', 'content-type': 'application/json', 'x-hook-secret': A.secret }, HOOK + '?hook=' + A.hook + '&secret=wrong')).status, 202)
+  eq('a wrong header is not rescued by a right ?secret=', (await call('POST', '{}', { origin: '', 'content-type': 'application/json', 'x-hook-secret': 'wrong' }, HOOK + '?hook=' + A.hook + '&secret=' + A.secret)).status, 401)
   // GitHub-style form body, invalid JSON, empty body
   await post(A, 'payload=' + encodeURIComponent('{"zen":"Keep it logically awesome"}'), 'application/x-www-form-urlencoded')
   eq('form body: the JSON payload reaches the agent', sessions.prompts[sessions.prompts.length - 1].content[0].text.includes('Format: JSON (form field "payload")\n{"zen":"Keep it logically awesome"}'), true)

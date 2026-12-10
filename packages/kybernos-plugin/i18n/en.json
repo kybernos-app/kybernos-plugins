@@ -179,7 +179,7 @@
   "tasks.hook.revokeBtn": "Revoke",
   "tasks.hook.generated": "Webhook created — copy the URL.",
   "tasks.hook.revoked": "Webhook revoked.",
-  "tasks.hook.copied": "URL copied.",
+  "tasks.hook.copied": "URL copied (it holds no secret).",
   "tasks.hook.tested": "Webhook tested — session in progress.",
   "tasks.hook.err": "Webhook error.",
   "tasks.trigger.webhook": "External webhook",
@@ -2373,5 +2373,8 @@
   "kbpin.rename.failed": "Could not rename this chat: {reason}",
   "kbpin.rename.failed.plain": "Could not rename this chat.",
   "kbpin.rename.noservice": "the chat service is not ready yet",
-  "kbpin.rename.refused": "the engine refused the new name"
+  "kbpin.rename.refused": "the engine refused the new name",
+  "tasks.hook.secret": "Secret: the service sends it in the x-hook-secret header, never in the URL",
+  "tasks.hook.copySecret": "Copy secret",
+  "tasks.hook.secretCopied": "Secret copied."
 }
