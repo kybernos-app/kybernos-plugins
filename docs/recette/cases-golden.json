@@ -1,9 +1,9 @@
 {
  "source": "https://claude.ai/artifact/6sSS8ssec6tc8Uv3ReZTtg",
  "title": "Recette complète Kybernos / Kaby (golden source)",
- "generated": "2026-12-10",
+ "generated": "2026-12-11",
  "rule": "Generated from the golden-source doc; never edit by hand. Step ids never change. Regenerate after each doc update.",
- "count": 457,
+ "count": 466,
  "cases": [
   {
    "id": "0.1",
@@ -2475,6 +2475,81 @@
    "runner": "agent"
   },
   {
+   "id": "H.43",
+   "step": "Ouvrir un chat existant replié à 1400 px, regarder sous le composer",
+   "expect": "Anneau d'usage et jauge de contexte visibles ; les autres puces restent repliées",
+   "look": "Jauges cachées par le pli (pilote du 10 décembre)",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.44",
+   "step": "Créations > Tous avec un .docx, un .xlsx et un .pptx",
+   "expect": "Badges Documents, Spreadsheets et Slides, jamais « Other »",
+   "look": "Badge sur la carte de la grille",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.45",
+   "step": "Ouvrir le .docx sans les éditeurs installés",
+   "expect": "« Aperçu du texte, en lecture seule » avec titres, paragraphes et lignes de tableau, et une note pour demander à Kaby d'installer les éditeurs",
+   "look": "Aucune commande de développeur affichée",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.46",
+   "step": "Lire la ligne sous le nom du fichier, puis la survoler",
+   "expect": "« Documents · \\<dossier> » ; le chemin complet seulement au survol",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.47",
+   "step": "Ouvrir un .xlsx sans les éditeurs installés",
+   "expect": "La carte « non installés » dit « Demande à Kaby de les installer. »",
+   "look": "Aucune commande node affichée",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
    "id": "I.1",
    "step": "Fournisseurs et modèles : filtre « Gratuits »",
    "expect": "Liste des modèles gratuits du cloud, synchronisée avec Vercel",
@@ -2726,6 +2801,58 @@
    "step": "Mode Auto : « fais-moi une image », puis « une vidéo de 5 s », sans nommer de modèle",
    "expect": "Kaby propose les 3 modèles recommandés, chacun avec la raison du Routage IA, puis génère avec celui choisi",
    "look": "La raison est dite pour l'image ET pour la vidéo",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.21",
+   "step": "Thème Travail, Étude, Chill ou Nuit, rouvrir un chat",
+   "expect": "Anneau d'usage caché (choix du thème), jauge de contexte visible",
+   "look": "Le 10 décembre, non vu en vrai",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.22",
+   "step": "Réglages > Usage > Détails, 7 jours, compte ayant utilisé des modèles Kybernos",
+   "expect": "Bloc « Modèles Kybernos » : barres de tokens par jour avec le pic, une ligne par modèle avec ses tokens et « sur le plan » ; « Tes clés et modèles locaux » reste en dessous",
+   "look": "Chiffres égaux au journal de la machine",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.23",
+   "step": "Même page : passer à Aujourd'hui puis à 30 jours",
+   "expect": "La liste suit la période ; pas de graphique sur Aujourd'hui ; période vide : « Aucun appel d'un modèle Kybernos sur cette période. »",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.24",
+   "step": "Même page en espagnol puis en arabe",
+   "expect": "Les 5 nouveaux textes sont traduits",
+   "look": "Sens de lecture en arabe",
    "who": "AUTO",
    "phase": "I",
    "phase_title": "Modèles gratuits, quotas et routage avancé",
