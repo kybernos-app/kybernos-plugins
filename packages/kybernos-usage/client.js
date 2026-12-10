@@ -103,6 +103,11 @@ window.__ModuleLoader__.load({
         planConnect: ['Connecte un compte Kybernos pour voir ton plan', 'Sign in to a Kybernos account to see your plan'],
         planConnectLine: ['Les limites, les budgets et l’usage des modèles du plan viennent du serveur. Tes propres clés restent suivies ici, avec ou sans compte.', 'The limits, budgets and use of the plan’s models come from the server. Your own keys are still tracked here, with or without an account.'],
         planUnavailable: ['Le serveur ne répond pas. Les chiffres du plan reviendront avec lui.', 'The server is not answering. The plan’s figures will come back with it.'],
+        planSec: ['Modèles Kybernos', 'Kybernos models'],
+        planSecSub: ['tokens par modèle et par jour, mesurés sur cette machine', 'tokens by model and by day, measured on this machine'],
+        planPerDay: ['Tokens par jour', 'Tokens per day'],
+        planEmpty: ['Aucun appel d’un modèle Kybernos sur cette période.', 'No call to a Kybernos model in this period.'],
+        planNote: ['Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.', 'The windows’ percentages come from the server; these tokens are the ones this machine saw go by.'],
         ownSec: ['Tes clés et modèles locaux', 'Your keys and local models'],
         ownSecSub: ['calculé sur cette machine', 'worked out on this machine'],
         pToday: ['Aujourd’hui', 'Today'],
@@ -254,6 +259,27 @@ window.__ModuleLoader__.load({
           }
           out.daily.push({ day: d.day, cost: c })
           if (c > out.peak) out.peak = c
+        }
+        return out
+      }
+      /**
+       * The plan's models of a summary, in tokens (pilot U.8, I.4: the page showed the plan only in percent, never by model or by day).
+       * The plan is never priced here: what a call costs on the plan is the server's business.
+       */
+      const planUse = (summary) => {
+        const out = { tokens: 0, rows: [], daily: [], peak: 0 }
+        if (!isObj(summary) || !isObj(summary.models)) return out
+        for (const key of Object.keys(summary.models)) {
+          if (kindOf(key, null) !== 'plan') continue
+          const n = tsum(summary.models[key])
+          if (n > 0) { out.rows.push({ key, tokens: n, ...splitKey(key) }); out.tokens += n }
+        }
+        out.rows.sort((a, b) => b.tokens - a.tokens)
+        for (const d of summary.daily || []) {
+          let n = 0
+          for (const key of Object.keys(d.models || {})) if (kindOf(key, null) === 'plan') n += tsum(d.models[key])
+          out.daily.push({ day: d.day, tokens: n })
+          if (n > out.peak) out.peak = n
         }
         return out
       }
@@ -1058,7 +1084,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           const cut = summary.daily.slice(summary.daily.length - days)
           const models = {}
           for (const d of cut) for (const k of Object.keys(d.models)) models[k] = addTo(models[k] === undefined ? zero() : models[k], d.models[k])
-          return { summary: Object.assign({}, summary, { daily: cut, models }), agg: aggregate({ daily: cut, models }, prices) }
+          return { summary: Object.assign({}, summary, { daily: cut, models }), agg: aggregate({ daily: cut, models }, prices), plan: planUse({ daily: cut, models }) }
         }, [summary, prices, days])
 
         const refreshWorkers = async () => {
@@ -1123,6 +1149,26 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           return h('p', { className: 'kbus-upd' }, n < 1 ? L('updatedNow') : L('updatedAgo', { n }))
         }
 
+        const planBlock = () => {
+          if (!isObj(summary) || view === null) return null
+          const u = view.plan
+          if (u.tokens === 0) return h('p', { className: 'kbus-line', 'data-kb': 'kybernos-usage-plan-empty' }, L('planEmpty'))
+          const today = summary.period.to
+          const top = Math.max(1, ...u.rows.map((r) => r.tokens))
+          return h('div', { 'data-kb': 'kybernos-usage-plan' },
+            days > 1 ? h('div', { className: 'kbus-sec' },
+              h('h3', null, L('planPerDay'), h('small', null, u.peak > 0 ? L('peak', { v: fmtTok(u.peak) }) : '')),
+              h('div', { className: 'kbus-chart' },
+                h('div', { className: 'kbus-bars', role: 'img', 'aria-label': L('planPerDay') },
+                  u.daily.map((d) => h('span', { key: d.day, className: 'b' + (d.day === today ? ' today' : ''), title: d.day + ' · ' + fmtTok(d.tokens) + ' tokens', style: { height: Math.max(2, u.peak > 0 ? d.tokens / u.peak * 100 : 2) + '%' } }))),
+                h('div', { className: 'kbus-axis' }, h('span', null, u.daily.length > 0 ? u.daily[0].day.slice(5) : ''), h('span', null, L('pToday'))))) : null,
+            h('div', { className: 'kbus-list', 'data-kb': 'kybernos-usage-plan-list' },
+              u.rows.map((r) => h('div', { className: 'kbus-row', key: r.key },
+                h('div', { className: 'nm' }, r.model, h('small', null, fmtTok(r.tokens) + ' tokens')),
+                h('div', { className: 'sh' }, h('i', { style: { width: (r.tokens / top * 100) + '%' } })),
+                h('div', { className: 'am' }, h('span', { className: 'kbus-chip' }, L('viaPlanChip')))))),
+            h('p', { className: 'kbus-line' }, L('planNote')))
+        }
         const own = () => {
           if (summary === undefined) return h('div', { className: 'kbus-card' }, h('p', { className: 'kbus-line', style: { margin: 0 } }, L('loading')))
           if (summary === null) return h('div', { className: 'kbus-banner', role: 'alert' }, h('span', null, L('readFail')), h('button', { type: 'button', className: 'kbus-btn2', 'data-act': 'retry', onClick: () => load() }, L('retry')))
@@ -1214,10 +1260,14 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
             h('summary', null, L('details')),
             balanceCardShown(plan) ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside, blocked: plan.blocked }), h(RollingNote, { windows: plan.windows }))) : null,
             h(WorkersBlock, { quotas: workerQuotas, onRefresh: refreshWorkers, refreshing: workersRefreshing }),
+            // One period for both blocks: the plan's models by model and by day, then the person's own keys and local models.
+            h('div', { className: 'kbus-sec' },
+              h('h3', null, L('planSec'), h('small', null, L('planSecSub'))),
+              h('div', { style: { margin: '0 0 4px' } }, h('span', { className: 'kbus-seg', role: 'group', 'aria-label': L('planSec') },
+                [['today', L('pToday')], ['7', L('p7')], ['30', L('p30')]].map((x) => h('button', { key: x[0], type: 'button', 'data-act': 'period-' + x[0], 'aria-pressed': period === x[0] ? 'true' : 'false', onClick: () => setPeriod(x[0]) }, x[1])))),
+              planBlock()),
             h('div', { className: 'kbus-sec' },
               h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),
-              h('div', { style: { margin: '0 0 4px' } }, h('span', { className: 'kbus-seg', role: 'group', 'aria-label': L('ownSec') },
-                [['today', L('pToday')], ['7', L('p7')], ['30', L('p30')]].map((x) => h('button', { key: x[0], type: 'button', 'data-act': 'period-' + x[0], 'aria-pressed': period === x[0] ? 'true' : 'false', onClick: () => setPeriod(x[0]) }, x[1])))),
               own()),
             h('div', { className: 'kbus-sec' }, budgetBlock),
             h('p', { className: 'kbus-line' }, L('why'))))
@@ -1319,7 +1369,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       return {
         name: 'kybernos-usage',
         inject: ['slots'],
-        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, freeIdsOf, isFreeOnPlan, nameOfId, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, balanceShown, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
+        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, planUse, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, freeIdsOf, isFreeOnPlan, nameOfId, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, balanceShown, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
         apply (ctx) {
           // After the sessions pills (order 5) and the changes chip (order 4). The id must NOT be `kybernos-usage`:
           // the core's usage probe already registers that id in this slot.

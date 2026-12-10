@@ -170,6 +170,9 @@ try {
     const dopen = json(await post(ROUTE + '/open', { path: docPath }))
     assert.equal(dopen.editor, 'doc'); assert.equal(dopen.installed, false); assert.equal(dopen.block, false)
     assert.deepEqual(dopen.losses.map((l) => l.code).sort(), ['comment', 'tracked-changes'])
+    // pilot U.8, H.8: without the document editor the .docx still comes with its text, read-only; an installed editor gets none
+    assert.ok(dopen.preview && Array.isArray(dopen.preview.paragraphs) && dopen.preview.paragraphs.some((p) => p.text === 'Hello from the test'), JSON.stringify(dopen.preview))
+    assert.equal(opened.preview, undefined)
     const blocked = json(await post(ROUTE + '/open', { path: (writeFileSync(join(work, 'chart.xlsx'), xlsx({ chart: true })), join(work, 'chart.xlsx')) }))
     assert.equal(blocked.block, true)
     ok('open carries the guard\'s verdict: a notice for what is kept, block for what would be lost, installed:false when the editor is not built')
