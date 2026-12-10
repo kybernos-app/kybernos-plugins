@@ -2605,6 +2605,9 @@ html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
               const snapshot = (locSvc !== null && typeof locSvc.getLocale === 'function') ? locSvc.getLocale() : null
               const loc = (snapshot !== null && snapshot.active !== null && snapshot.active !== undefined) ? String(snapshot.active).split(/[-_]/)[0].toLowerCase() : ''
               if (loc === 'en') kbBootLang = 'en'
+              // A French shell (DSH's own « fr », or Kybernos's « kybernos ») gets the French tables. Without this the boot fell back to
+              // <html lang>, still « en » at this moment, and a French interface showed every Kybernos label in English (recette 2026-12-10, fr-partial).
+              else if (loc === 'fr' || loc === 'kybernos') kbBootLang = 'kybernos'
             }
           } catch (e1) { /* service absent: historical behaviour */ }
           try { applyLanguage(kbBootLang !== null ? kbBootLang : readActiveLang()) } catch (e) { /* silent */ }

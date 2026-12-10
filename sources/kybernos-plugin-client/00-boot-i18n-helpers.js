@@ -350,7 +350,15 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   let phoneOnFr = false
   const wanted = (active, cur) => {
     if (active === cur) return null
-    if (active === 'fr') return cur === null || isFrench(cur) ? null : 'kybernos'
+    if (active === 'fr') {
+      if (cur !== null) return isFrench(cur) ? null : 'kybernos'
+      // No choice yet, labels came up in DSH's provisional boot English: follow its French once (recette 12-10 fr-partial).
+      try {
+        const resolve = typeof window !== 'undefined' ? window.__KB_LANG_RESOLVE__ : null
+        if (typeof resolve === 'function' && !isFrench(String(resolve()))) return 'kybernos'
+      } catch (err) { }
+      return null
+    }
     if (active !== 'en') return active
     if (cur === null) return null
     if (ours.has(cur) || (!isFrench(cur) && dshNative(cur))) return 'en'
