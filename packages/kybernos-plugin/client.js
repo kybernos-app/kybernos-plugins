@@ -12134,17 +12134,17 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       ['agent', ['identity', 'instructions', 'members', 'workflows']],
       ['voicecalls', ['vface', 'calls']],
       ['channels', ['connect', 'widget']],
-      ['capabilities', ['model', 'skills', 'connectors']],
+      ['capabilities', ['model', 'skills', 'connectors', 'vault']],
       ['work', ['where', 'permissions', 'wake']],
       ['monitoring', ['insight', 'quality']],
       ['settings', ['settings', 'danger']],
     ]
     const KB_V9_IDS = KB_V9_MENU.reduce((a, g) => a.concat(g[1]), [])
-    const KB_V9_ICONS = { overview: 'layoutDashboard', conversations: 'messageCircle', identity: 'user', instructions: 'file', members: 'users', workflows: 'zap', vface: 'mic', calls: 'phone', connect: 'send', widget: 'globe', model: 'cpu', skills: 'sparkles', connectors: 'key', where: 'monitor', permissions: 'shield', wake: 'alarmClock', insight: 'chartLine', quality: 'target', settings: 'wrench', danger: 'triangleAlert' }
+    const KB_V9_ICONS = { overview: 'layoutDashboard', conversations: 'messageCircle', identity: 'user', instructions: 'file', members: 'users', workflows: 'zap', vface: 'mic', calls: 'phone', connect: 'send', widget: 'globe', model: 'cpu', skills: 'sparkles', connectors: 'key', vault: 'lock', where: 'monitor', permissions: 'shield', wake: 'alarmClock', insight: 'chartLine', quality: 'target', settings: 'wrench', danger: 'triangleAlert' }
     const kbV9Word = (id) => ({
       agent: kbe('Agent', 'Agent'), voicecalls: kbe('Voice & calls', 'Voix et appels'), channels: kbe('Channels', 'Canaux'), capabilities: kbe('Capabilities', 'Capacités'), work: kbe('Work', 'Travail'), monitoring: kbe('Monitoring', 'Suivi'), settings: kbe('Settings', 'Réglages'),
       overview: kbe('Overview', 'Vue d’ensemble'), conversations: kbe('Conversations', 'Conversations'), identity: kbe('Identity', 'Identité'), instructions: kbe('Instructions', 'Instructions'), members: kbe('Members', 'Membres'), workflows: kbe('Workflows', 'Workflows'),
-      vface: kbe('Voice & face', 'Voix et visage'), calls: kbe('Calls', 'Appels'), connect: 'Kybernos Connect', widget: kbe('Widget', 'Widget'), model: kbe('Model', 'Modèle'), skills: kbt('kbui.skills'), connectors: kbe('Connectors', 'Connecteurs'),
+      vface: kbe('Voice & face', 'Voix et visage'), calls: kbe('Calls', 'Appels'), connect: 'Kybernos Connect', widget: kbe('Widget', 'Widget'), model: kbe('Model', 'Modèle'), skills: kbt('kbui.skills'), connectors: kbe('Connectors', 'Connecteurs'), vault: kbe('Vault', 'Coffre'),
       where: kbe('Where it works', 'Où il travaille'), permissions: kbe('Permissions', 'Autorisations'), wake: kbe('Wake-ups', 'Réveils'), insight: kbt('kbui.insight'), quality: kbe('Quality', 'Qualité'), danger: kbe('Danger zone', 'Zone de danger')
     })[id] || id
     // An older address (the v7 sheets, Settings › Kaby, another plugin) lands on the page that now holds what it named.
@@ -12161,6 +12161,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           Icon(KB_V9_ICONS[id], 16), h('span', { className: 't' }, kbV9Word(id)),
           (p.dots !== undefined && p.dots !== null && typeof p.dots[id] === 'string' ? h('span', { className: p.dots[id] === 'bad' ? 'badd' : 'warnd', 'aria-hidden': 'true' }) : null),
           (p.counts !== undefined && p.counts !== null && typeof p.counts[id] === 'number' ? h('span', { className: 'n' }, String(p.counts[id])) : null)))), []))
+    // The « Vault » page of an agent, a team or a workspace: drawn by the vault bundle (kybernos-vault, its seam `kybernos.vaultScope`), the same « Allowed for » list as
+    // Settings › Vault seen from one side. `scope` is 'chats' (Kaby: the owner's own chats), 'team' or 'workspace'. Without that bundle, one line says so.
+    const kbVaultScope = (scope, id, name) => {
+      try { const f = globalThis[Symbol.for('kybernos.vaultScope')]; if (typeof f === 'function') { const el = f(h, { scope: scope, id: String(id), name: String(name || id), openVault: () => kbOpenSettingsPage(['kybernos-vault']) }); if (el) return el } } catch (e) { /* the line below */ }
+      return h('section', { className: 'c4', 'data-kb': 'vault-scope-off' }, h('p', { style: { margin: 0 } }, kbe('The Vault is not switched on in this app.', 'Le Coffre n’est pas activé dans cette app.')))
+    }
     // A page head: its name, one sentence, and at most a few actions on the right (the mockup's .ph).
     const kbV9Head = (title, sub, act) => h('div', { className: 'ph', 'data-kb': 'agent-page-head' }, h('div', { className: 'grow' }, h('h2', null, title), (sub ? h('p', null, sub) : null)), (act !== undefined && act !== null ? h('div', { className: 'row', style: { gap: '8px', flex: 'none' } }, act) : null))
     const kbV9Btn = (label, onClick, kind, icon, hook, opts) => h('button', Object.assign({ type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-' + (kind || 'outline'), 'data-kb': hook, onClick: onClick }, opts || {}), (icon ? Icon(icon, 14) : null), label)
@@ -13050,6 +13056,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         wake: [kbe('Wake-ups', 'Réveils'), kbe('Kaby wakes by itself through an ordinary automation. Nothing here is signed or kept.', 'Kaby se réveille de lui-même grâce à une automatisation ordinaire. Rien n’est signé ni gardé ici.')],
         skills: [kbt('kbui.skills'), kbe('Know-how Kaby can use: the skills turned on in the app.', 'Le savoir-faire que Kaby peut utiliser : les skills activées dans l’app.')],
         connectors: [kbe('Connectors', 'Connecteurs'), kbe('The apps Kaby can use on your behalf.', 'Les apps que Kaby peut utiliser pour toi.')],
+        vault: [kbe('Vault', 'Coffre'), kbe('The vault items Kaby may use in your own chats.', 'Les éléments du coffre que Kaby peut utiliser dans tes propres conversations.')],
         insight: [kbt('kbui.insight'), kbe('What Kaby actually did.', 'Ce que Kaby a vraiment fait.')],
         quality: [kbe('Quality', 'Qualité'), kbe('How well Kaby answers.', 'La qualité des réponses de Kaby.')],
         settings: [kbe('Settings', 'Réglages'), kbe('How the agent is filed and how people start talking to it.', 'Comment l’agent est rangé et comment on commence à lui parler.')],
@@ -13210,6 +13217,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // What Kaby already does on its own, said in the same cards (nothing to set here: the app holds it).
       if (section === 'skills') return h(KbKabySkills, { key: 'skills', sessionId: sid })
       if (section === 'connectors') return h(KbKabyApps, { key: 'connectors' })
+      if (section === 'vault') return kbVaultScope('chats', 'kaby', 'Kaby')
       if (section === 'insight') return h(KbKabyInsight, { key: 'insight', sessionId: sid })
       if (section === 'quality') return h('div', { className: 'kb8-sp', key: section, 'data-kb': 'kaby-' + section },
         kbKabyCard(kbe('Not measured for Kaby yet', 'Pas encore mesuré pour Kaby'), kbe('These figures come from a team’s runs.', 'Ces chiffres viennent des exécutions d’une équipe.')))
@@ -16142,7 +16150,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (kyber === null) return h('div', { className: 'kb9-empty' }, kbt('kbui.kyber.notfound'))
       if (draft === null) return null
       // Mockup v9: the sheet's twenty pages (KB_V9_MENU) and the tab of this sheet that draws each one.
-      const v9Tab = { overview: 'Overview', conversations: 'Conversations', identity: 'Identity', instructions: 'Instructions', members: 'Roles', workflows: 'Workflow', vface: 'VoiceFace', calls: 'Calls', connect: 'Messaging', widget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', model: 'Model', skills: kbt('kbui.skills'), connectors: kbt('kbui.connecteurs'), where: 'Where', permissions: 'Permissions', wake: 'Wake', insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), settings: 'Settings', danger: 'Danger Zone' }
+      const v9Tab = { overview: 'Overview', conversations: 'Conversations', identity: 'Identity', instructions: 'Instructions', members: 'Roles', workflows: 'Workflow', vface: 'VoiceFace', calls: 'Calls', connect: 'Messaging', widget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', model: 'Model', skills: kbt('kbui.skills'), connectors: kbt('kbui.connecteurs'), vault: 'Vault', where: 'Where', permissions: 'Permissions', wake: 'Wake', insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), settings: 'Settings', danger: 'Danger Zone' }
       const v9Cur = tab === 'ModelSettings' ? 'model' : (Object.keys(v9Tab).find((k) => v9Tab[k] === tab) || 'overview')
       const v9Members = (kyber.ui !== null && kyber.ui !== undefined && kyber.ui.members !== null && typeof kyber.ui.members === 'object') ? kyber.ui.members : {}
       const v9Roles = (Array.isArray(kyber.roles) === true ? kyber.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string').map((r) => ({ id: String(r.id), name: String(r.name || r.id), prompt: typeof r.prompt === 'string' ? r.prompt : '', url: (v9Members[String(r.id)] !== undefined && v9Members[String(r.id)] !== null) ? kbMemberAvatarUrl(rootId, kyber.id, String(r.id), '0') : '' }))
@@ -16573,6 +16581,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         // ── Connecteurs : ce que l'EQUIPE reclame, puis ce que le compte a
         // reellement connecte. Meme source que l'onglet du projet.
+        if (tab === 'Vault') return kbVaultScope('team', kyber.id, draft.name || kyber.id)
         if (tab === kbt('kbui.connecteurs')) {
           const connTeamNote = (() => {
             if (connTeamReal === null) return kbe('Reading the Composio connections…')
@@ -16710,6 +16719,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (t === 'Workflow') return [kbe('Workflows', 'Workflows'), kbe('Each workflow is one way the team works, with its trigger.', 'Chaque workflow est une façon de travailler de l’équipe, avec son déclencheur.')]
       if (t === kbt('kbui.skills')) return [kbt('kbui.skills'), kbe('Know-how the team can use. The selection is written to its team file.', 'Le savoir-faire que l’équipe peut utiliser. Le choix est écrit dans son fichier d’équipe.')]
       if (t === kbt('kbui.connecteurs')) return [kbe('Connectors', 'Connecteurs'), kbe('The apps the team can use on your behalf.', 'Les apps que l’équipe peut utiliser pour toi.')]
+      if (t === 'Vault') return [kbe('Vault', 'Coffre'), kbe('The vault items this team may use. Every use still asks for your approval.', 'Les éléments du coffre que cette équipe peut utiliser. Chaque utilisation te demande toujours ton accord.')]
       if (t === 'WidgetSoon') return [kbt('kbw.tab'), null]
       if (t === kbt('kbw.tab')) return [kbt('kbw.tab'), kbe('Your team on a website, in a bubble.', 'Ton équipe sur un site, dans une bulle.')]
       if (t === kbt('kbui.insight')) return [kbt('kbui.insight'), kbe('What the team actually did. Every number comes from its ledger.', 'Ce que l’équipe a vraiment fait. Chaque chiffre vient de son registre.')]
@@ -18738,7 +18748,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // Meme liste que celle des hooks : les livrables du projet, filtre de
       // recherche compris.
       const mine = delivMine
-      const TABS = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight')].filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
+      const TABS = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), kbe('Vault', 'Coffre'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight')].filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
       const rowStyle = { display: 'flex', alignItems: 'center', gap: '13px', padding: '14px 16px', borderBottom: '1px solid var(--dsw-alias-border-l1)' }
       const pillStyle = { fontFamily: 'ui-monospace,monospace', fontSize: '10px', letterSpacing: '.06em', borderRadius: '999px', padding: '4px 10px', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' }
       const editing = saveState === 'pending' || saveState === 'saving'
@@ -18778,6 +18788,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         // The body of the Devices tab comes from the multi-device satellite (the tab is only listed when it is there).
         if (tab === kbt('kbui.devices')) return kbMdExtras('devices', ws)
+        if (tab === kbe('Vault', 'Coffre')) return kbVaultScope('workspace', ws.workspaceId, ws.title)
         if (tab === 'Threads') {
           // Plus de maquette : soit de vrais threads, soit un etat vide explicite.
           if (threadsRows.length === 0) {
@@ -19247,7 +19258,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveDetails() }, kbt('kbui.save.now')))
             : null)),
         h('div', { className: 'kb8-tabs' }, TABS.map((t) => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), 'data-kb': 'project-tab-' + t.toLowerCase(), onClick: () => { setTab(t); try { set({ projectTab: t }) } catch (e) { /* store unavailable */ } } }, t === 'Deliverables' ? kbt('menu.deliverables') : t))),
-        ((tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
+        ((tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
         pane)
     }
     // La langue est resolue a l'APPEL, jamais a la definition : `kbCtx` n'est

@@ -14,7 +14,7 @@ import { writeGuard } from './session-guard.mjs'
 import { originOfUrl } from './vault-checker.mjs'
 import { normalizeOrigin } from './vault-origin.mjs'
 import { paymentCard } from './vault-pay-text.mjs'
-import { AccessError, normalizeAccess } from './vault-access.mjs'
+import { AccessError, normalizeAccess, switchGrant } from './vault-access.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -348,7 +348,19 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     return { entry: summary(updated), warnings: warnings(updated, { origins, note }) }
   })
 
-  routes['/kybernos-vault/remove'] = route(['POST'], { body: true }, async ({ body }) => {
+  // One switch of the « Coffre » page of a team (`team:<id>`) or a workspace (`workspace:<id>`): the same « Allowed for » list as Settings › Vault, changed by one grant.
+  // A card is for the owner's own chat (vault-tools.mjs), so it is not opened to a team here.
+  routes['/kybernos-vault/grant'] = route(['POST'], { body: true }, async ({ body }) => {
+    const id = checkId(body.id)
+    const row = await kindOf(id)
+    if (body.on === true && row.kind === 'card' && typeof body.grant === 'string' && body.grant.startsWith('team:')) throw refuse('bad_access', 'A card is used in your own chat only, not by a team.')
+    let access
+    try { access = switchGrant(row.access, body.grant, body.on === true) } catch (e) { throw refuse(e instanceof AccessError ? e.code : 'bad_access', e.message) }
+    const updated = await call('update', { id, access })
+    return { entry: summary(updated) }
+  })
+
+  routes['/kybernos-vault/remove'] =route(['POST'], { body: true }, async ({ body }) => {
     await call('remove', { id: checkId(body.id) })
     return {}
   })

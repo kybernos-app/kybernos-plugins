@@ -13,7 +13,7 @@ import { createHandsClient } from './hands-client.mjs'
 import { fileKeyStore } from './key-store.mjs'
 import { createVaultTools, TOOLS } from './vault-tools.mjs'
 import { check } from './vault-checker.mjs'
-import { accessOf, allows, askedBy, callerKey, callerOf, isOwnChat, normalizeAccess, reuseMs, TASK_MS, TEAM_MS } from './vault-access.mjs'
+import { accessOf, allows, askedBy, callerKey, callerOf, isOwnChat, normalizeAccess, reuseMs, switchGrant, TASK_MS, TEAM_MS } from './vault-access.mjs'
 import { activeTeams, createCallerResolver, onCloudComputer, teamNameOf, viaOfRpc, workspaceOf } from './host-tools.mjs'
 import { createVaultRoutes, readScopes } from './vault-routes.mjs'
 
@@ -228,6 +228,21 @@ console.log('who is calling: the host reads the engine\'s own data')
   const added = await request('/kybernos-vault/add', { kind: 'secret', name: 'Route secret', secret: { value: 'route-secret-5555' }, access: ['team:sales'] })
   const bad = await request('/kybernos-vault/add', { kind: 'secret', name: 'Bad', secret: { value: 'v' }, access: ['nobody'] })
   const edited = await request('/kybernos-vault/update', { id: added.entry.id, access: ['chats'] })
+  const on = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'team:sales', on: true })
+  const ws = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'workspace:w1', on: true })
+  const offTeam = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'team:sales', on: false })
+  const offWs = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'workspace:w1', on: false })
+  const chatsSwitch = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'chats', on: false })
+  const teamAgain = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'team:sales', on: true })
+  const chatsOff = await request('/kybernos-vault/grant', { id: added.entry.id, grant: 'chats', on: false })
+  const card = await request('/kybernos-vault/add', { kind: 'card', name: 'Route card', secret: { number: '4242424242424242', expiry: '12/30', holder: 'A B' } })
+  const cardTeam = card.ok ? await request('/kybernos-vault/grant', { id: card.entry.id, grant: 'team:sales', on: true }) : { ok: false, code: 'bad_access' }
+  ok('a « Coffre » page switch: a team on, a workspace on, the last team off gives it back to « chats », Kaby’s « chats » cannot be the last one taken away but can be when a team remains, a card is not opened to a team',
+    JSON.stringify(on.entry.access) === '["chats","team:sales"]' && JSON.stringify(ws.entry.access) === '["chats","team:sales","workspace:w1"]' &&
+    JSON.stringify(offTeam.entry.access) === '["chats","workspace:w1"]' && JSON.stringify(offWs.entry.access) === '["chats"]' && chatsSwitch.ok === false && (chatsSwitch.error === 'no_grant' || chatsSwitch.code === 'no_grant') && JSON.stringify(chatsOff.entry?.access) === '["team:sales"]' && teamAgain.ok && cardTeam.ok === false,
+    { on, ws, offTeam, offWs, chatsSwitch, chatsOff, cardTeam })
+  ok('switchGrant: the last team off of a team-only entry gives it to the owner\'s chats, a workspace never stands alone',
+    JSON.stringify(switchGrant(['team:sales'], 'team:sales', false)) === '["chats"]' && JSON.stringify(switchGrant(['team:sales', 'workspace:w1'], 'team:sales', false)) === '["chats","workspace:w1"]' && JSON.stringify(switchGrant(undefined, 'workspace:w2', true)) === '["chats","workspace:w2"]')
   ok('the routes: /scopes, « allowed for » on add and on edit, and a bad list is a form error', sc.ok && sc.teams.length === 1 && added.ok && JSON.stringify(added.entry.access) === '["team:sales"]' && bad.ok === false && bad.field === 'access' && JSON.stringify(edited.entry.access) === '["chats"]', { sc, added, bad, edited })
 }
 

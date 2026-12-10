@@ -734,6 +734,7 @@
         wake: [kbe('Wake-ups', 'Réveils'), kbe('Kaby wakes by itself through an ordinary automation. Nothing here is signed or kept.', 'Kaby se réveille de lui-même grâce à une automatisation ordinaire. Rien n’est signé ni gardé ici.')],
         skills: [kbt('kbui.skills'), kbe('Know-how Kaby can use: the skills turned on in the app.', 'Le savoir-faire que Kaby peut utiliser : les skills activées dans l’app.')],
         connectors: [kbe('Connectors', 'Connecteurs'), kbe('The apps Kaby can use on your behalf.', 'Les apps que Kaby peut utiliser pour toi.')],
+        vault: [kbe('Vault', 'Coffre'), kbe('The vault items Kaby may use in your own chats.', 'Les éléments du coffre que Kaby peut utiliser dans tes propres conversations.')],
         insight: [kbt('kbui.insight'), kbe('What Kaby actually did.', 'Ce que Kaby a vraiment fait.')],
         quality: [kbe('Quality', 'Qualité'), kbe('How well Kaby answers.', 'La qualité des réponses de Kaby.')],
         settings: [kbe('Settings', 'Réglages'), kbe('How the agent is filed and how people start talking to it.', 'Comment l’agent est rangé et comment on commence à lui parler.')],
@@ -894,6 +895,7 @@
       // What Kaby already does on its own, said in the same cards (nothing to set here: the app holds it).
       if (section === 'skills') return h(KbKabySkills, { key: 'skills', sessionId: sid })
       if (section === 'connectors') return h(KbKabyApps, { key: 'connectors' })
+      if (section === 'vault') return kbVaultScope('chats', 'kaby', 'Kaby')
       if (section === 'insight') return h(KbKabyInsight, { key: 'insight', sessionId: sid })
       if (section === 'quality') return h('div', { className: 'kb8-sp', key: section, 'data-kb': 'kaby-' + section },
         kbKabyCard(kbe('Not measured for Kaby yet', 'Pas encore mesuré pour Kaby'), kbe('These figures come from a team’s runs.', 'Ces chiffres viennent des exécutions d’une équipe.')))
