@@ -21,8 +21,14 @@ export const offersDocument = (change = {}) => ({
     {
       key: 'solo', kind: 'individual', model: 'level', sort: 1, plan_version: 3, copy: { en: { name: 'Individual' } }, currencies: ['EUR', 'USD'],
       components: [
-        level('solo', 'Plus', { models: '13.00', cloud: '3.00', connectors: '3.00' }, 1, '19.00', '24.00'),
-        level('studio', 'Pro', { models: '28.00', cloud: '6.00', connectors: '5.00' }, 2.15, '39.00', '49.00'),
+        // The server catalogue since 2026-12-03 (ADR 0076): four pots for Plus and Pro, one pool for each size of Max. Checked against the
+        // server's catalogue/solo.json by scripts/test-offers-sources.mjs (against the live GET /v1/offers, and the website grid when that repository is beside this one).
+        level('solo', 'Plus', { models: '13.00', cloud: '3.00', connectors: '2.00', telephony: '1.00' }, 1, '19.00', '24.00'),
+        level('studio', 'Pro', { models: '28.00', cloud: '6.00', connectors: '3.00', telephony: '2.00' }, 2.15, '39.00', '49.00'),
+        level('max', 'Max', { all: '78.00' }, 4, '78.00', '98.00'),
+        level('max-150', 'Max 150', { all: '150.00' }, 7.69, '150.00', '188.00'),
+        level('max-250', 'Max 250', { all: '250.00' }, 12.85, '250.00', '313.00'),
+        level('max-500', 'Max 500', { all: '500.00' }, 25.62, '500.00', '625.00'),
       ],
     },
     {

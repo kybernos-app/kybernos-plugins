@@ -70,6 +70,7 @@
     "ui.slot:conversation.input.model",
     "ui.slot:conversation.input.right",
     "ui.slot:conversation.session.header.actions",
+    "ui.slot:conversation.session.panel.section",
     "ui.slot:conversation.view",
     "ui.slot:main",
     "ui.slot:settings.header",

@@ -244,3 +244,40 @@ export const vueDecision = (sig, r) => {
     list: r.list.map(ligne)
   }
 }
+
+/**
+ * Why AI Routing put `cle` where it is, in a few facts the pages and the tools turn into one sentence (owner, 2026-12-10: « the router
+ * must say briefly why it used that model, above all for pictures and videos »). Read from the decision as it is kept (`vueDecision`),
+ * so a decision on disk explains itself without the scores at hand. Null when the decision does not list that model.
+ * `code`: pinned (pinned on the page), private (private data: local or no-retention only), top-cheapest (best score and lowest price of
+ * those above the bar), cheapest (the lowest price above the bar), top (the best score), balance (above the bar, chosen for price and speed),
+ * below (under the quality bar: a fallback). `score` and `best` are the field's scores out of 100; `prix` and `unite` the price as listed.
+ */
+export const pourquoiChoix = (vue, cle) => {
+  if (vue === null || typeof vue !== 'object' || !Array.isArray(vue.list)) return null
+  const x = vue.list.find((l) => l !== null && typeof l === 'object' && l.cle === cle)
+  if (x === undefined) return null
+  const ok = vue.list.filter((l) => l.auDessus === true)
+  const best = vue.list.reduce((m, l) => (Number.isFinite(l.score) && l.score > m ? l.score : m), -Infinity)
+  const prixOk = ok.map((l) => l.prix).filter((p) => typeof p === 'number' && Number.isFinite(p))
+  const moinsCher = prixOk.length > 0 && typeof x.prix === 'number' && x.prix <= Math.min(...prixOk)
+  const top = Number.isFinite(x.score) && x.score >= best
+  const code = vue.pick === cle && vue.raison === 'epingle' ? 'pinned'
+    : (vue.pick === cle && vue.raison === 'prive' ? 'private'
+      : (x.auDessus !== true ? 'below' : (top && moinsCher ? 'top-cheapest' : (moinsCher ? 'cheapest' : (top ? 'top' : 'balance')))))
+  return { code, field: vue.field || null, level: vue.level || null, score: Number.isFinite(x.score) ? x.score : null, best: Number.isFinite(best) ? best : null, prix: typeof x.prix === 'number' ? x.prix : null, unite: x.unite || 'M', n: ok.length }
+}
+
+/** The same facts as one short English sentence, for a tool's answer (the agent says it in the person's language). */
+export const phrasePourquoi = (w) => {
+  if (w === null || typeof w !== 'object') return ''
+  const prix = typeof w.prix === 'number' ? (w.prix === 0 ? 'free' : '$' + (w.prix >= 0.1 ? Number(w.prix.toFixed(2)) : Number(w.prix.toPrecision(2))) + (w.unite === 'M' ? ' per million tokens' : (w.unite ? ' per ' + w.unite : ''))) : 'price unknown'
+  const sc = w.score !== null ? 'quality ' + Math.round(w.score) + '/100' : 'quality not scored'
+  const quoi = w.code === 'pinned' ? 'pinned in AI Routing'
+    : (w.code === 'private' ? 'private data: only a local or no-retention model may see it'
+      : (w.code === 'top-cheapest' ? 'best quality and lowest price'
+        : (w.code === 'cheapest' ? 'lowest price among the ' + w.n + ' models good enough for this request' + (w.best !== null ? ' (best quality is ' + Math.round(w.best) + '/100)' : '')
+          : (w.code === 'top' ? 'best quality for this request'
+            : (w.code === 'below' ? 'a fallback, below the quality bar' : 'good enough for this request, chosen for price and speed')))))
+  return quoi + ' — ' + sc + ', ' + prix
+}

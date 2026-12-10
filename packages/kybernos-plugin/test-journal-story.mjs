@@ -285,4 +285,23 @@ ok('a patch is an edit that names its files')
   ok('create_image and create_video tool results record their model and cost in Journal models')
 }
 
+// Lot 7: the thinking mode sits beside the model, from the selection and from the effort a request really used.
+{
+  const eff = deriveStory([
+    ev('turn/start', 0, { turn: 1 }),
+    ev('model/selection', 1, { provider: 'zai', model: 'glm-5.3', reasoningEffort: 'medium' }),
+    user(2, 'hello'),
+    ev('request/header', 3, { header: { config: { reasoningEffort: 'high' } } }),
+    reply(4, 'hi', { input: 10, output: 5 }, 'zai', 'glm-5.3'),
+    ev('turn/end', 5, { turn: 1, reason: { kind: 'completed' } }),
+  ], { sessionId: 'session-e', costOf: () => null, runs: [] })
+  const m = eff.moments.find((x) => x.kind === 'model')
+  const r = eff.moments.find((x) => x.kind === 'reply')
+  assert.equal(m.effort, 'medium')
+  assert.equal(r.effort, 'high')
+  const none = deriveStory([ev('model/selection', 1, { provider: 'zai', model: 'glm-5.3' })], { sessionId: 'n', costOf: () => null, runs: [] })
+  assert.equal(none.moments[0].effort, null)
+  ok('a model moment and a reply carry their thinking mode (the effort the request used wins over the selection)')
+}
+
 console.log('\n' + pass + ' groups passed')

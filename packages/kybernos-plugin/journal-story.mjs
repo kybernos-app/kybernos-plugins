@@ -194,6 +194,9 @@ export function deriveStory(events, opts) {
   let lastWork = null
   let lastReply = null
   let selectionSeen = false
+  // The thinking mode (reasoning effort) the agent's requests are sent with: the chosen one (`model/selection`), else what the
+  // last main request carried (`request/header`, the effort actually used). Each answer and model change carries it beside the model.
+  let effort = null
 
   const push = (m) => { n += 1; m.id = 'm' + n; moments.push(m); return m }
   const closeWork = () => { lastWork = null }
@@ -220,7 +223,7 @@ export function deriveStory(events, opts) {
       if (openTurn !== null) { openTurn.end = at; openTurn = null }
       if (lastReply !== null) {
         closeWork()
-        push({ kind: 'reply', at: lastReply.at, seq: lastReply.seq, text: lastReply.text, provider: lastReply.provider, model: lastReply.model })
+        push({ kind: 'reply', at: lastReply.at, seq: lastReply.seq, text: lastReply.text, provider: lastReply.provider, model: lastReply.model, effort: lastReply.effort })
         lastReply = null
       }
       continue
@@ -267,7 +270,7 @@ export function deriveStory(events, opts) {
         series.push({ at: at, tokens: tokIn + tokOut, costEur: costEur })
       }
       const text = textOfContent(Array.isArray(msg.content) === true ? msg.content.filter((c) => isObj(c) === true && c.type === 'text') : null)
-      if (text !== null && text.trim().length > 0) lastReply = { at: at, seq: seq, text: clip(text, MAX_TEXT), provider: provider, model: model }
+      if (text !== null && text.trim().length > 0) lastReply = { at: at, seq: seq, text: clip(text, MAX_TEXT), provider: provider, model: model, effort: effort }
       continue
     }
 
@@ -280,12 +283,19 @@ export function deriveStory(events, opts) {
       continue
     }
     if (type === 'llm/retry') { llmRetries += 1; continue }
+    if (type === 'request/header') {
+      const cfg = isObj(data.header) === true && isObj(data.header.config) === true ? data.header.config : null
+      const e = cfg !== null ? str(cfg.reasoningEffort) : null
+      if (e !== null) effort = e
+      continue
+    }
 
     if (type === 'model/selection') {
       const provider = str(data.provider)
       const mdl = str(data.model)
       if (mdl === null) continue
-      push({ kind: 'model', at: at, seq: seq, provider: provider, model: mdl, initial: selectionSeen === false })
+      effort = str(data.reasoningEffort)
+      push({ kind: 'model', at: at, seq: seq, provider: provider, model: mdl, effort: effort, initial: selectionSeen === false })
       selectionSeen = true
       continue
     }
@@ -445,7 +455,7 @@ export function deriveStory(events, opts) {
   }
 
   // The reply of a turn still running is a moment too (it is the chat's visible output so far).
-  if (lastReply !== null) push({ kind: 'reply', at: lastReply.at, seq: lastReply.seq, text: lastReply.text, provider: lastReply.provider, model: lastReply.model })
+  if (lastReply !== null) push({ kind: 'reply', at: lastReply.at, seq: lastReply.seq, text: lastReply.text, provider: lastReply.provider, model: lastReply.model, effort: lastReply.effort })
   const stray = Object.keys(presentCalls)
   for (let i = 0; i < stray.length; i += 1) {
     const pc = presentCalls[stray[i]]

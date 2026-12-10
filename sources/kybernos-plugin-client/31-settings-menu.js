@@ -1936,7 +1936,14 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         }
         const wvsOutcome = (o) => ({ waiting: [kbe('Needs you'), 'wait'], answered: [kbe('Answered'), 'ok'], allowed: [kbe('Allowed'), 'ok'], denied: [kbe('Declined'), 'err'], error: [kbe('Failed'), 'err'] }[o] || [kbe('Answered'), 'ok'])
         const wvsClip = (s, n) => (typeof s === 'string' && s.length > n ? s.slice(0, n).trimEnd() + '…' : (s || ''))
-        const wvsModelName = (m) => (m && m.model ? String(m.model) : '')
+        // The thinking mode beside the model (owner, 2026-12-10): « Thinking High », « Thinking off ».
+        const wvsEffort = (e) => {
+          if (typeof e !== 'string' || e === '') return ''
+          if (e === 'off' || e === 'none') return kbe('Thinking off', 'Réflexion désactivée')
+          const lv = { minimal: ['Minimal', 'Minimale'], low: ['Low', 'Faible'], medium: ['Medium', 'Moyenne'], high: ['High', 'Élevée'], xhigh: ['Extra high', 'Très élevée'], max: ['Max', 'Max'], ultra: ['Ultra', 'Ultra'] }[e]
+          return kbe('Thinking', 'Réflexion') + ' ' + (lv ? kbe(lv[0], lv[1]) : e)
+        }
+        const wvsModelName = (m) => (m && m.model ? String(m.model) + (wvsEffort(m.effort) !== '' ? ' · ' + wvsEffort(m.effort) : '') : '')
         const wvsCrewName = (c) => (c && c.name ? c.name : kbe('Crew'))
         /** What a row says: who, what, and a quiet second line. The facts are the log's; only the wording is ours. */
         const wvsWords = (m, story) => {
@@ -1959,7 +1966,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           if (m.kind === 'memory') return { actor: kbe('Memory'), text: m.op === 'write' ? kbe('saved a note') : kbe('looked something up'), sub: wvsClip(m.subject, 140) }
           if (m.kind === 'handover') return { actor: m.source === 'permission' ? kbe('Permission asked') : kbe('Question asked'), text: m.text || m.tool || '', sub: '' }
           if (m.kind === 'output') return { actor: kbe('Delivered'), text: m.files.map((f) => f.name).join(', '), sub: '' }
-          if (m.kind === 'model') return { actor: kbe('Model'), text: (m.initial === true ? kbe('starts on') : kbe('switched to')) + ' ' + m.model, sub: m.provider || '' }
+          if (m.kind === 'model') return { actor: kbe('Model'), text: (m.initial === true ? kbe('starts on') : kbe('switched to')) + ' ' + wvsModelName(m), sub: m.provider || '' }
           if (m.kind === 'goal') return { actor: kbe('Objective'), text: m.text || '', sub: m.op || '' }
           if (m.kind === 'work') return { actor: kbe('Actions'), text: String(m.total), sub: '' }
           if (m.kind === 'automation') return { actor: kbe('Scheduling'), text: m.subject || m.tool || '', sub: '' }
@@ -1996,6 +2003,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             if (m.worker.reason) facts.push([kbe('Routing'), m.worker.reason])
             if (m.worker.cacheHitPct !== null && m.worker.cacheHitPct !== undefined) facts.push([kbe('Cache hit'), m.worker.cacheHitPct + '%'])
           }
+          if ((m.kind === 'reply' || m.kind === 'model') && m.model) facts.push([kbe('Model'), String(m.model)])
+          if ((m.kind === 'reply' || m.kind === 'model') && wvsEffort(m.effort) !== '') facts.push([kbe('Thinking', 'Réflexion'), wvsEffort(m.effort)])
           if (m.kind === 'work') facts.push([kbe('Failed calls'), String(m.failed)])
           const out = [
             El('div', { key: 'h', className: 'wvs-dh' }, wvsTile(m, props.logos),
@@ -2501,7 +2510,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             running ? El('span', { className: 'wvs-chip run' }, WV2Led('wait', true), kbe('Running')) : null,
             El('button', { type: 'button', className: 'wvs-chip btn', onClick: copy, title: kbe('Copy the chat ID') }, Icon(ui.copied ? 'check' : 'copy', 12), ' ', ui.copied ? kbe('Copied') : kbe('Chat') + ' · ' + shortId),
             El('span', { className: 'wvs-chip', title: st.trigger.rpcId || '' }, Icon(st.trigger.kind === 'automation' ? 'clock' : 'messageSquare', 12), ' ', st.trigger.kind === 'automation' ? kbe('Started by an automation') : kbe('Started by you') + (wvsNum(st.chat.startedAt) !== null ? ' · ' + wvsTime(st.chat.startedAt) : '')),
-            model !== null ? El('span', { className: 'wvs-chip', title: model.provider || '' }, Icon('cpu', 12), ' ', wvsModelName(model) + (st.models.length > 1 ? ' +' + (st.models.length - 1) : '')) : null,
+            model !== null ? El('span', { className: 'wvs-chip', title: model.provider || '' }, Icon('cpu', 12), ' ', wvsModelName(Object.assign({}, model, { effort: ((Array.isArray(st.moments) ? st.moments : []).filter((x) => x && typeof x.effort === 'string' && x.effort !== '').pop() || {}).effort })) + (st.models.length > 1 ? ' +' + (st.models.length - 1) : '')) : null,
             st.droppedMoments > 0 ? El('span', { className: 'wvs-chip warn' }, kbe('Older moments left out') + ' · ' + st.droppedMoments) : null)
           const head = El('header', { className: 'wvs-top' },
             embedded ? null : El('div', { className: 'wvs-title' },

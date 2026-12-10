@@ -1176,7 +1176,17 @@
       const current = snap !== null && snap.current !== null && typeof snap.current === 'object' ? snap.current : null
       const currentModel = current === null ? null : groups.reduce((found, g) => found !== null ? found : (Array.isArray(g.models) ? g.models : []).reduce((hit, m) => hit !== null ? hit : (m.id === current.model ? m : null), null), null)
       const llmCurrentName = currentModel !== null && typeof currentModel.name === 'string' && currentModel.name !== '' ? currentModel.name : (current !== null && typeof current.model === 'string' ? current.model : '')
-      const effortName = snap !== null && typeof snap.retainedEffort === 'string' ? snap.retainedEffort : ''
+      // The effort caption: the engine fills `retainedEffort` only while the saved model is missing from the catalogue, so for a model that IS
+      // there the caption is the name of the saved level, else of the model's default level (owner, 2026-12-10: « the thinking mode disappears »).
+      const effortName = (() => {
+        if (snap !== null && typeof snap.retainedEffort === 'string' && snap.retainedEffort !== '') return snap.retainedEffort
+        const levels = currentModel === null ? [] : kbSelEfforts(currentModel)
+        if (levels.length === 0) return ''
+        const r = currentModel.reasoning
+        const want = current !== null && typeof current.reasoningEffort === 'string' && current.reasoningEffort !== '' ? current.reasoningEffort : (r && typeof r.defaultEffort === 'string' ? r.defaultEffort : '')
+        const lv = levels.find((l) => l.id === want) || null
+        return lv === null ? '' : (typeof lv.name === 'string' && lv.name !== '' ? lv.name : lv.id)
+      })()
       const currentName = workerSel !== null ? workerSel.modelLabel : llmCurrentName
       const displayEffortName = workerSel !== null ? (KB_EFFORT_LABELS[workerSel.effort] || workerSel.effort || '') : effortName
       const aria = currentName !== '' ? 'Select model, current ' + currentName + (displayEffortName !== '' ? ', reasoning effort ' + displayEffortName : '') : 'Select model'
