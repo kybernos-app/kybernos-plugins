@@ -735,9 +735,10 @@ window.__ModuleLoader__.load({
           const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
           const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
 
-          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
+          const newForm = (kind) => { setMenu(false); setSel(null); setAccessEdit(false); setAccessQ(''); setForm({ kind, id: null, values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
           const openEdit = async (e) => {
             const base = { access: Array.isArray(e.access) && e.access.length > 0 ? e.access.slice() : ['chats'], name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
+            setAccessEdit(false); setAccessQ('')
             setForm({ kind: e.kind, id: e.id, values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
             // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
             const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
@@ -1521,7 +1522,7 @@ window.__ModuleLoader__.load({
           const isOn = (e) => grantsOfEntry(e).indexOf(grant) >= 0
           const lockedReason = (e) => {
             if (scope === 'team' && e.kind === 'card') return kt('Une carte ne sert que dans ta propre conversation.', 'A card is used in your own chat only.')
-            if (scope === 'chats' && isOn(e) && !grantsOfEntry(e).some((g) => g.indexOf('team:') === 0)) return kt('Seules tes conversations l’utilisent : ouvre-le d’abord à une équipe.', 'Only your chats use it: open it to a team first.')
+            if (scope === 'chats' && isOn(e) && !grantsOfEntry(e).some((g) => g.indexOf('team:') === 0)) return kt('Seules tes conversations l’utilisent : pour l’enlever ici, ouvre-le d’abord à une équipe.', 'Only your chats use it: to turn it off here, open it to a team first.')
             return ''
           }
           const flip = async (e) => {
@@ -1598,8 +1599,9 @@ window.__ModuleLoader__.load({
           // What the person's cloud computers ask of this vault (vault lot 2): its own try/catch, like the payment panel.
           try {
             const RelayAsk = buildRelayCard(React)
-            ctx.effect(() => slots.inject('conversation.composer.dock', () => slots.register(
-              { name: 'conversation.composer.dock', id: 'kybernos-vault-relay', order: 3 },
+            // The input dock, not the composer's: it is drawn on the new-chat screen too, so a request is seen wherever the person is in the app, not only inside a chat.
+            ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
+              { name: 'conversation.input.dock', id: 'kybernos-vault-relay', order: 3 },
               () => { try { return React.createElement(RelayAsk) } catch (e) { return null } })), 'kybernos-vault: cloud computer requests')
           } catch (e) { /* the card is optional: the request then expires, a refusal */ }
           // The « Vault » page of an agent, a team or a workspace (the core plugin draws its menu and head, see buildScopePanel).
