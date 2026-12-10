@@ -732,6 +732,27 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
   const { chat, pool, fichiers } = routage
   const horloge = opts.horloge || (() => Date.now())
   const lireOrigine = (req, res) => { if (!origineOK(req)) { res.writeHead(403); res.end('origin refused'); return false } return true }
+  // Seam for creation tools (create_image / create_video): returns the top 3 model ids ranked by AI Routing for a given media kind and prompt.
+  try {
+    globalThis[Symbol.for('kybernos.recommendMedia')] = async (kind, prompt) => {
+      try {
+        const field = kind === 'video' ? 'video' : 'image'
+        const d = await chat.decide(String(prompt || '').slice(0, 1000), { sig: { field, level: 'normal', style: 'agent', sensible: false } })
+        const vue = d && d.vue ? d.vue : null
+        if (vue === null) return null
+        const ids = []
+        const add = (m) => {
+          const raw = typeof m === 'string' ? m : (m && typeof m.id === 'string' ? m.id : (m && typeof m.model === 'string' ? m.model : ''))
+          const clean = raw.replace(/^kybernos\//u, '')
+          if (clean !== '' && !ids.includes(clean)) ids.push(clean)
+        }
+        add(vue.pick)
+        if (Array.isArray(vue.fallbacks)) for (const f of vue.fallbacks) add(f)
+        if (Array.isArray(vue.candidates)) for (const c of vue.candidates) add(c)
+        return ids.slice(0, 3)
+      } catch (e) { return null }
+    }
+  } catch (e) { /* optional seam */ }
 
   webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing', handler: async (req, res) => {
     if (!lireOrigine(req, res)) return

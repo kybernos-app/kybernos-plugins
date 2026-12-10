@@ -102,17 +102,43 @@ export const modelsSentence = (models, line, max = 30) => {
   return parts.join(' ')
 }
 
+export const topMediaChoices = (available, rankedIds, limit = 3) => {
+  if (!Array.isArray(available)) return []
+  const usable = available.filter((m) => !m.blocked)
+  const out = []
+  const seen = new Set()
+  if (Array.isArray(rankedIds)) {
+    for (const rid of rankedIds) {
+      const m = usable.find((x) => x.id === rid)
+      if (m && !seen.has(m.id)) { seen.add(m.id); out.push(m); if (out.length >= limit) return out }
+    }
+  }
+  for (const m of usable) {
+    if (!seen.has(m.id)) { seen.add(m.id); out.push(m); if (out.length >= limit) break }
+  }
+  return out
+}
+
+export const askModelPrompt = (choices, kindWord, line) =>
+  'No ' + kindWord + ' model was specified by the user. Nothing was generated and nothing was charged. ' +
+  'Ask the user which model they want to use from these top ' + choices.length + ' AI Routing recommendations (put #1 as recommended), then call this tool again with the chosen "model" id:\n' +
+  choices.map((m, i) => (i + 1) + '. ' + line(m)).join('\n')
+
 /**
  * The model a call uses, and why not when there is none: `{ model }` or `{ error }`. `kindWord` is "picture" or "video". The one asked for if the catalogue has it and nothing blocks it;
- * with none asked for, the first usable model of the server's order (the account's default, unless its provider waits for an acceptance).
+ * with none asked for, if multiple usable models exist and `rankedIds` is provided (AI Routing), asks the user to pick among the top 3; otherwise uses the single/first usable model.
  */
-export const chooseModel = (available, asked, kindWord, line) => {
+export const chooseModel = (available, asked, kindWord, line, rankedIds) => {
   if (asked === '') {
     if (available === null) return { error: 'The ' + kindWord + ' models could not be read right now. Say so in one line.' }
     if (available.length === 0) return { error: 'This account has no ' + kindWord + ' model yet, so a ' + kindWord + ' cannot be made. Say so in one line and stop: do not look for another way.' }
-    const first = available.find((m) => !m.blocked)
-    if (first === undefined) return { error: 'Every ' + kindWord + ' model of this account waits for the workspace to accept its provider. ' + ACCEPTANCE_HELP + ' Say so in one line and stop.' }
-    return { model: first.id }
+    const usable = available.filter((m) => !m.blocked)
+    if (usable.length === 0) return { error: 'Every ' + kindWord + ' model of this account waits for the workspace to accept its provider. ' + ACCEPTANCE_HELP + ' Say so in one line and stop.' }
+    if (Array.isArray(rankedIds) && usable.length > 1) {
+      const top = topMediaChoices(available, rankedIds, 3)
+      if (top.length > 1) return { error: askModelPrompt(top, kindWord, line) }
+    }
+    return { model: usable[0].id }
   }
   if (available === null) return { model: asked }
   const found = available.find((m) => m.id === asked)
@@ -187,12 +213,17 @@ export function imageTool (deps) {
       const rel = relative(cwd, dir)
       if (isAbsolute(folderGiven) || rel.startsWith('..') || isAbsolute(rel)) return fail('The pictures go inside the working folder: give a relative folder, or none.')
 
-      // The model: the one asked for, else the account's default (the server's first picture model).
+      // The model: if not specified by the user, ask AI Routing for the top 3 picture models so the agent asks the user which one to use.
       let catalogue = null
       try { catalogue = await deps.models() } catch (e) { catalogue = null }
       const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? pictureModels(catalogue.body) : null
       const asked = typeof a.model === 'string' ? a.model.trim() : ''
-      const chosen = chooseModel(available, asked, 'picture', priceLine)
+      let rankedIds = null
+      if (asked === '') {
+        const recFn = typeof deps.recommend === 'function' ? deps.recommend : (typeof globalThis !== 'undefined' && typeof globalThis[Symbol.for('kybernos.recommendMedia')] === 'function' ? globalThis[Symbol.for('kybernos.recommendMedia')] : null)
+        if (recFn !== null) { try { rankedIds = await recFn('image', prompt) } catch (e) { rankedIds = null } }
+      }
+      const chosen = chooseModel(available, asked, 'picture', priceLine, rankedIds)
       if (chosen.error !== undefined) return fail(chosen.error)
       const model = chosen.model
 

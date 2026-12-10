@@ -87,7 +87,12 @@ export function videoTool (deps) {
       try { catalogue = await deps.models() } catch (e) { catalogue = null }
       const available = catalogue !== null && catalogue !== undefined && catalogue.status === 200 ? videoModels(catalogue.body) : null
       const asked = typeof a.model === 'string' ? a.model.trim() : ''
-      const chosen = chooseModel(available, asked, 'video', priceLine)
+      let rankedIds = null
+      if (asked === '') {
+        const recFn = typeof deps.recommend === 'function' ? deps.recommend : (typeof globalThis !== 'undefined' && typeof globalThis[Symbol.for('kybernos.recommendMedia')] === 'function' ? globalThis[Symbol.for('kybernos.recommendMedia')] : null)
+        if (recFn !== null) { try { rankedIds = await recFn('video', prompt) } catch (e) { rankedIds = null } }
+      }
+      const chosen = chooseModel(available, asked, 'video', priceLine, rankedIds)
       if (chosen.error !== undefined) return fail(chosen.error)
       const model = chosen.model
 
