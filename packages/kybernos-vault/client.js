@@ -1117,7 +1117,7 @@ window.__ModuleLoader__.load({
                   group('chats', kt('Conversations', 'Chats'), ['chats']),
                   group('teams', kt('Équipes', 'Teams'), all.filter(isTeam)),
                   group('spaces', kt('Seulement dans ces espaces (facultatif)', 'Only in these workspaces (optional)'), all.filter(isSpace))) : null,
-                err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Une équipe ne voit cet élément que si tu la coches ici, ou si tu l’actives dans la page « Coffre » de l’équipe. Hors de ta propre conversation, chaque utilisation te demande ton accord (pour une équipe dans ta conversation : une heure au plus).', 'A team sees this item only if you tick it here, or turn it on in the team’s « Vault » page. Outside your own chat, every use asks for your approval (for a team in your chat: one hour at most).'))))
+                err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Une équipe ne voit cet élément que si tu la coches ici, ou si tu l’actives dans la page « Coffre » de l’équipe. Hors de ta propre conversation, chaque utilisation te demande ton accord (pour une équipe dans ta conversation : une heure au plus).', 'A team sees this item only if you tick it here, or turn it on in the team’s “Vault” page. Outside your own chat, every use asks for your approval (for a team in your chat: one hour at most).'))))
           }
 
           const Form = () => {

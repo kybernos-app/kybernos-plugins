@@ -5162,6 +5162,7 @@ export const COMPUTER_SECRETS_TEXT = [
   'This is a cloud computer. The person\'s passwords, API keys and cards stay in the vault of their own Kybernos and are not here.',
   'Never ask the person to type or paste a password, an API key, a token, a card number or a security code in the chat or in a file, and never accept one they send:',
   'say what you need and ask them to add it to Settings › Vault in their Kybernos, or to do that step themselves. Then stop that step.',
+  'When the vault tools are here (vault_list, vault_http), they use a secret of the person\'s own computer without showing it: that computer asks them, makes the call and sends back the answer with the value hidden.',
   '[/SECRETS ON THIS COMPUTER]'
 ].join('\n')
 
@@ -5894,6 +5895,9 @@ const turnGate = (ctx) => async (exec, next) => {
   // DSH's own question card has nobody in front of it on a computer: waiting for it would hold the turn until it times out. The question goes in the reply instead.
   if (name === 'ask_user_question') return { kind: 'deny', reason: 'Nobody can answer here: ask the question in your reply to the person, in one short message, and stop.' }
   if (TURN_GATE_SAFE_TOOLS.has(name) || connections.bridgedKind(name) === 'read' || turnAllowAll.has(root)) return next()
+  // The vault relay (vault lot 2): on a computer, vault_list reads names and vault_http is asked on the person's OWN computer, on the vault's card, before anything is used
+  // (kybernos-vault/relay-host.mjs). Asking here too would be a second question for the same use; every other vault tool is refused on a computer by the vault itself.
+  if (name === 'vault_list' || name === 'vault_http') return next()
   // Three things pass with no question in a turn that is NOT strict (an entrance filter found nothing suspect in the words); a strict turn asks for every call, as before:
   //  1. a shell command that only shows names and numbers (`ls -la`, `df -h`): turn-gate-rules.mjs, a closed list;
   //  2. what the person's signed mandate covers, inside its daily limits (kyby-mandate.mjs: memory and cloud-computer tools), the same permission Kaby's own chat on a native computer
