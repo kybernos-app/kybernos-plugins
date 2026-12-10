@@ -105,7 +105,7 @@ export function mountRoutes (webServer, host, { log = () => {} }) {
   json('/open', 4000, async (b, req, res) => {
     const r = await host.open(b.path)
     if (!r.ok) return refusal(res, r)
-    return send(res, 200, { ok: true, token: r.token, name: r.name, format: r.format, editor: r.editor, size: r.size, hash: r.hash, losses: r.losses, block: r.block, installed: r.installed, undo: r.undo, url: `${ROUTE}/v/${r.token}/${r.editor}/index.html` })
+    return send(res, 200, { ok: true, token: r.token, name: r.name, format: r.format, editor: r.editor, size: r.size, hash: r.hash, losses: r.losses, block: r.block, installed: r.installed, ...(r.preview !== undefined ? { preview: r.preview } : {}), undo: r.undo, url: `${ROUTE}/v/${r.token}/${r.editor}/index.html` })
   })
   json('/undo', 4000, async (b, req, res) => {
     const r = await host.undo(str(b.token), { force: b.force === true })

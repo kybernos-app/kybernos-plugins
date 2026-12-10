@@ -164,3 +164,53 @@ export const inspect = (format, bytes) => {
     return { ok: false, reason: e && typeof e.code === 'string' ? e.code : 'not-a-zip' }
   }
 }
+
+/**
+ * The text of a .docx, paragraph by paragraph, for a read-only look when the document editor is not installed (pilot U.8, 2026-12-10, H.8: a .docx in Creations
+ * showed nothing but « not installed »). Headings keep their level (Heading1…6, Title); tables give one paragraph per cell row, cells joined by « · ». Only text:
+ * no style, no picture, nothing executed. At most `max` paragraphs and `chars` characters; `cut` says when the end was left out. Never throws: `null` when the
+ * container cannot be read.
+ */
+const XML_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'" }
+const unxml = (s) => s.replace(/&(#x[0-9a-f]+|#[0-9]+|[a-z]+);/gi, (m, e) => {
+  if (e[0] === '#') { const n = e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); return Number.isFinite(n) && n > 0 && n < 0x110000 ? String.fromCodePoint(n) : '' }
+  return XML_ENTITIES[e.toLowerCase()] ?? m
+})
+const runText = (xml) => {
+  let out = ''
+  for (const m of xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>|<w:(tab|br|cr)\b[^>]*\/>/g)) out += m[2] === undefined ? unxml(m[1]) : (m[2] === 'tab' ? '\t' : '\n')
+  return out
+}
+export const docxParagraphs = (bytes, { max = 400, chars = 60000 } = {}) => {
+  try {
+    const parts = listParts(bytes)
+    if (!parts.has('word/document.xml')) return null
+    const body = readText(bytes, parts, 'word/document.xml')
+    if (typeof body !== 'string') return null
+    const out = []
+    let used = 0
+    let cut = false
+    const push = (p) => {
+      if (out.length >= max || used + p.text.length > chars) { cut = true; return false }
+      out.push(p); used += p.text.length; return true
+    }
+    // a table row is one paragraph (its cells joined); a paragraph outside a table is itself
+    const blocks = body.match(/<w:tr\b[\s\S]*?<\/w:tr>|<w:p\b[^>]*\/>|<w:p\b[\s\S]*?<\/w:p>/g) || []
+    for (const b of blocks) {
+      if (b.startsWith('<w:tr')) {
+        const cells = (b.match(/<w:tc\b[\s\S]*?<\/w:tc>/g) || []).map((c) => (c.match(/<w:p\b[\s\S]*?<\/w:p>/g) || []).map(runText).join(' ').trim())
+        if (cells.some((c) => c !== '') && !push({ text: cells.join(' · '), row: true })) break
+        continue
+      }
+      const text = runText(b).replace(/\s+$/, '')
+      const style = /<w:pStyle\s+w:val="([^"]+)"/.exec(b)
+      const m = style === null ? null : /^(?:Heading|Titre)\s*([1-6])$|^(Title|Titre)$/i.exec(style[1])
+      const level = m === null ? 0 : (m[1] !== undefined ? Number(m[1]) : 1)
+      if (!push({ text, level })) break
+    }
+    // empty paragraphs at the ends say nothing; inside, one is kept as a gap
+    while (out.length > 0 && out[0].text === '') out.shift()
+    while (out.length > 0 && out[out.length - 1].text === '') out.pop()
+    return { paragraphs: out.filter((p, i) => p.text !== '' || (i > 0 && out[i - 1].text !== '')), cut }
+  } catch (e) { return null }
+}

@@ -113,6 +113,11 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   ok('aggregate: daily cost and peak', a.daily.length === 2 && Math.abs(a.daily[0].cost - 0.6) < 1e-9 && Math.abs(a.peak - (2.4 + 0.54)) < 1e-9)
   ok('aggregate: rows say what each one is', a.rows.find((r) => r.key === 'kybernos/pro').kind === 'plan' && a.rows.find((r) => r.key === 'acme/mystery').kind === 'unknown' && a.rows.find((r) => r.key === 'ollama/qwen').kind === 'free')
   ok('aggregate survives junk', T.aggregate(null, {}).cost === 0 && T.aggregate({}, {}).rows.length === 0)
+  // pilot U.8, I.4: the plan's models by model and by day, in tokens (the page showed only percentages)
+  const pu = T.planUse(summary)
+  ok('plan use: only the plan, by model', pu.tokens === 11e6 && pu.rows.length === 1 && pu.rows[0].model === 'pro' && pu.rows[0].tokens === 11e6, JSON.stringify(pu.rows))
+  ok('plan use: by day, with its peak', pu.daily.length === 2 && pu.daily[0].tokens === 0 && pu.daily[1].tokens === 5e6 && pu.peak === 5e6, JSON.stringify(pu.daily))
+  ok('plan use survives junk', T.planUse(null).tokens === 0 && T.planUse({}).rows.length === 0)
   const sc = T.sessionCost({ 'deepseek/pro': { u: 1e6, o: 0, cr: 0, cw: 0 }, 'acme/mystery': { u: 1000, o: 0, cr: 0, cw: 0 } }, { 'deepseek/pro': price })
   ok('session cost counts unknown apart', Math.abs(sc.cost - 0.6) < 1e-9 && sc.unknown === 1000)
 }

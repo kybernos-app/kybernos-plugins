@@ -19358,6 +19358,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       for (const t of KB_ART_TYPES) { if (t.exts.indexOf(ext) >= 0) return t }
       if (KB_FAM_EXTS.av.indexOf(ext) >= 0) return KB_ART_TYPE_MEDIA
+      // A Word, Excel or PowerPoint file read « Other » (pilot U.8, 2026-12-10, H.8): its badge now names its family, as audio and video do above.
+      for (const fam of ['documents', 'spreadsheets', 'slides']) {
+        if (KB_FAM_EXTS[fam].indexOf(ext) < 0) continue
+        const f = KB_ART_FAMILIES.filter((x) => x.id === fam)[0]
+        return { id: fam, get label() { return kbt('deliv.fam.' + fam) }, exts: [], ico: fam === 'slides' ? 'grid' : 'fileText', tint: f.tint, color: f.color }
+      }
       return KB_ART_TYPES[KB_ART_TYPES.length - 1]
     }
     // File name → the icon id (miniapp, kind inside a .json, extension, DSH type); KB_TI_DRAW says what is drawn for it.
@@ -21812,7 +21818,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             h('span', { className: 'kb6-vico kb8-sl-stage', 'data-kb': 'artpop-ico' }, kbTiArt(kbTiOfName(name))),
             h('div', { className: 'kb6-poptitle' },
               h('div', { className: 'kb6-popname' }, name),
-              h('div', { className: 'kb6-popsub' }, kind.label + ' · ' + path)),
+              // the folder, not the whole address of the file on this computer (pilot U.8, H.8); the full path stays on hover
+              h('div', { className: 'kb6-popsub', title: path }, kind.label + ' · ' + (String(path || '').split('/').slice(-2, -1)[0] || path))),
             h('div', { className: 'kb6-popactions' },
               fileEditor !== null ? h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-edit', title: kbe('Edit this file'), 'aria-label': kbe('Edit'), onClick: () => { try { fileEditor.open(path, name) } catch (e) { /* the editor cannot open: nothing happens */ } } }, Icon('pencil', 14)) : null,
               h('button', { type: 'button', className: 'kb6-popx' + (popFull === true ? ' on' : ''), 'data-kb': 'art-popup-full', 'aria-pressed': popFull === true ? 'true' : 'false', title: kbe('Full page'), onClick: togglePopFull }, Icon('maximize2', 14)),
@@ -36537,12 +36544,12 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
   /* The header is a grid of two rows (the title, the tabs) at least 76 px high: with the tabs gone the title row used to stretch over both and the title slid down. It stays
      where it was (top row, its own height): folding no longer moves the title, nor the chat under it. */
   html[data-kb-chat-fold="1"] [data-slot="conversation.session.header"] > [class*="titleRow"]{align-self:start}
-  /* Under the composer, a folded chat keeps only what waits for the person: the question of a connected app in a chat set to never ask (kybernos-cloud, connector-ask: a call is
-     waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip). The rest, « files to save » included, comes back with « Show chat tools ». */
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
-  /* DSH's context ring (« 35 % ») sits beside the slot, with hashed class names only: it is the dock's own button that opens a card and draws a ring. */
-  html[data-kb-chat-fold="1"] [data-composer-dock] > span:has(> button[aria-haspopup="dialog"] circle){display:none!important}
+  /* Under the composer, a folded chat keeps what waits for the person: the question of a connected app in a chat set to never ask (kybernos-cloud, connector-ask: a call is
+     waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip); and the two gauges, the plan's usage ring (kybernos-usage, usage-chip)
+     and DSH's context ring (« 35 % »), which a folded chat used to hide too (pilot U.8, 2026-12-10: H.35 and I.5 found neither). The rest, « files to save » included, comes back with
+     « Show chat tools ». A theme that switched the usage ring off (kybernos-theme, wgUsage) still hides it. */
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="usage-chip"]):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="usage-chip"]):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
 }
 /* The actions are rows of « … »: no button beside the title. The root keeps the row's height, so the rename window opens under the title. */
 @media (min-width:701px){

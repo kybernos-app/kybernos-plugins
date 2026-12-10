@@ -386,7 +386,14 @@ await okAsync('embedded Markdown with a loss: shown as text, « Edit » asks, an
 await okAsync('editors not installed, a refusal from the host, and an address that is not ours each end in a card, never a blank frame', async () => {
   answers = { 'POST /kybernos-office/open': openAnswer({ installed: false }) }
   T.openFile('/home/x/a.xlsx', 'a.xlsx'); await tick(); await tick()
-  must(visible('office-not-installed') && find(body, 'office-frame').length === 0 && /build-editors/.test(one('office-not-installed').textContent), 'not installed')
+  must(visible('office-not-installed') && find(body, 'office-frame').length === 0 && /Kaby/.test(one('office-not-installed').textContent) && !/build-editors|node /.test(one('office-not-installed').textContent), 'not installed, with no developer command')
+  closeAll()
+  // pilot U.8, H.8: a .docx without the document editor shows its text, read-only, headings as headings
+  answers = { 'POST /kybernos-office/open': openAnswer({ format: 'docx', editor: 'doc', installed: false, preview: { paragraphs: [{ text: 'Le titre', level: 1 }, { text: 'Un paragraphe', level: 0 }, { text: 'A1 · B1', row: true }], cut: true } }) }
+  T.openFile('/home/x/d.docx', 'd.docx'); await tick(); await tick()
+  const pv = one('office-text-preview')
+  must(pv !== undefined && find(body, 'office-frame').length === 0 && find(body, 'office-not-installed').length === 0, 'the text preview, no frame, no « not installed » card')
+  must(/Le titre/.test(pv.textContent) && /Un paragraphe/.test(pv.textContent) && /A1 · B1/.test(pv.textContent) && /rest of the document/.test(pv.textContent), 'its paragraphs and the cut note: ' + pv.textContent)
   closeAll()
   answers = { 'POST /kybernos-office/open': { ok: false, error: 'not-found' } }
   T.openFile('/home/x/a.xlsx', 'a.xlsx'); await tick(); await tick()
