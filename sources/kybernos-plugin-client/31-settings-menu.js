@@ -393,7 +393,7 @@ html [data-shortcut-modal="settings"] [data-kb-settings] [class*="navList"]:has(
     slots.inject('tool.view.cordis', () => slots.register(
       { name: 'tool.view.cordis', key: 'self' },
       RunCard));
-    // ════ workflows-v2 · journal d'exécution — onglet du chat ═══════════════
+    // ════ workflows-v2 · journal d'exécution — onglet du chat
     // Maquette « Journal de session Kybernos » implémentée de zéro (React), en
     // vue conversation.view « workflows-v2 ». Tokens DSH uniquement :
     //   chrome        → alias dsw (bg-layer-*, label-*, border-l*, interactive-*)
@@ -687,7 +687,7 @@ html [data-shortcut-modal="settings"] [data-kb-settings] [class*="navList"]:has(
 html.wv2-actif [data-composer-seat]{display:none !important}
 `
 
-        /* ── format helpers (restored: the journal still calls them) ───────────────────── */
+        /* ── format helpers (restored: the journal still calls them) */
         const wvEur = (v, d) => kbFmtMoney(v || 0, 'EUR', !v ? 0 : (d === undefined ? 4 : d))
         const wvDur = (ms) => {
           if (ms <= 0) return '0 s'
@@ -719,7 +719,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           return [r.sp0, r.sp0 + t / 1000]
         }
 
-        /* ── couche source : d où viennent les données ──────────────────────── */
+        /* ── couche source : d où viennent les données */
         // Deux sources, au choix dans le sélecteur du haut : le jeu de
         // démonstration de la maquette, ou les VRAIES données des runs de
         // workflow (GET /kybernos/runs, journal réel). Jamais d invention :
@@ -819,7 +819,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           return (S && S.data) || wv2Vide()
         }
 
-        /* ── modèle de vue : état → tout ce que les sections affichent ─────── */
+        /* ── modèle de vue : état → tout ce que les sections affichent */
         function wv2Modele(S) {
           const src = wv2Source(S)
           const RUNS = src.runs
@@ -1184,7 +1184,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           }
         }
 
-        /* ── composants React ──────────────────────────────────────────────── */
+        /* ── composants React */
         const El = h
         const wvEdgeInk = (c) => ({ 'e-ok': 'var(--wv-mut)', 'e-active': 'var(--wv-warn)', 'e-err': 'var(--wv-err)', 'e-queued': 'var(--wv-idle)' }[c] || 'var(--wv-mut)')
         const actVar = (a) => (a ? 'var(--wv-act-' + a + ')' : 'var(--wv-mut)')
@@ -1735,7 +1735,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           return El('div', { className: 'wv2-root' }, head, expBox, periode, chrono, graphe, lower, analyse)
         }
 
-        /* ═══ Story and Flow: the first views of the Journal (GET /kybernos/journal) ════════════════════════════════════
+        /* ═══ Story and Flow: the first views of the Journal (GET /kybernos/journal)
            One vertical story of the chat: what the person asked, which crews ran, which connectors were called, what was asked of a person and what they
            answered, what was delivered, which models ran and what they cost. The old sections (Timeline, Graph, Cascade, Step detail, Analysis) stay one
            click away under « Advanced ». Nothing here is invented: a field the chat's log does not carry (the approver's name and computer today) is left

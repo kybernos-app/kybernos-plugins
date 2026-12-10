@@ -1,4 +1,4 @@
-    // ── Runtime MiniApp générique ───────────────────────────────────────
+    // ── Runtime MiniApp générique
     const KbMiniApp = ({ text, name, path, renderer, kind, meta }) => {
       const startTime = React.useRef(Date.now())
       const [round, setRound] = React.useState(1)

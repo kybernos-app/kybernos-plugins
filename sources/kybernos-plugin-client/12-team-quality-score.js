@@ -1,4 +1,4 @@
-    // ── Onglet « Quality Score » de la fiche AI Team ────────────────────────
+    // ── Onglet « Quality Score » de la fiche AI Team
     // Chaque chiffre vient de l'hôte (`kybers/quality`) : faits de sessions
     // ordinaires (tours, outils, latences), runs de workflow, ledger du kyber
     // et pouces captés par CE plugin dans la barre d'actions. Aucune donnée de
@@ -31,7 +31,7 @@
       kbPoucesNatifsObserver = new MutationObserver(() => kbCacherPoucesNatifs())
       kbPoucesNatifsObserver.observe(document.body, { childList: true, subtree: true })
     }
-    // ── Badge de goal « Inactive Goal » → « Goal atteint » ─────────────────
+    // ── Badge de goal « Inactive Goal » → « Goal atteint »
     // Demande du 28/09/2026 : le bundle natif dsh-client-ui-goal (0.2.0) ne
     // connaît pas d'état « atteint » — un goal terminé reste affiché
     // « Inactive Goal », ce qui se lit comme une panne. Le plugin réécrit le
@@ -56,7 +56,7 @@
       kbGoalBadgeObserver = new MutationObserver(() => kbRenommerGoalBadge())
       kbGoalBadgeObserver.observe(document.body, { childList: true, subtree: true })
     }
-    // ── Actions de message révélées au survol du message ────────────────────
+    // ── Actions de message révélées au survol du message
     // Demande du 27/09/2026 : copie, lecture, notation « How was this
     // result? », partage et usage ne s'affichent qu'en survol de la RÉPONSE de
     // l'agent (et plus d'espace avant le composer). Le shell ne sait révéler
@@ -125,7 +125,7 @@
       }, { passive: true })
     }
     // <kb-msg-actions-tap>
-    // ── The actions under an answer, on a TAP (the phone's locked Simple preset) ────────────────────────────
+    // ── The actions under an answer, on a TAP (the phone's locked Simple preset)
     // Decision of the owner (2026-11-23): on the phone the row under the agent's answers (copy, read aloud, stars, branch, usage, report) is hidden by default and a tap on the
     // answer shows it; a second tap, or a tap elsewhere, hides it again. The mock-up is the reference ("gesture only": no hint line, no « ⋯ » dot). The mark is the one the
     // desktop hover uses (`data-kb-reveal` on the answer's `turn-tail` flow row), so the rating card's `data-kb-keep` keeps working. How the row is found (not by a hashed class:
@@ -359,7 +359,7 @@
       }
     }
     // </kb-msg-actions-tap>
-    // ── Carte « How was this result? » (5 étoiles) — remplace les pouces ────
+    // ── Carte « How was this result? » (5 étoiles) — remplace les pouces
     // Port validé par la maquette docs/handoff/notation-agent/maquette-v2 :
     // 5 étoiles ; Issue type demandé aux notes 1–3 SEULEMENT (règle lue sur
     // la source) ; Commentaire + consentement ; Passer / Envoyer ; la carte
@@ -924,7 +924,7 @@
           return () => { try { document.title = prev } catch (e) { /* titre */ } }
         } catch (e) { return undefined }
       }, [draft !== null ? draft.name : ''])
-      // ── Onglet « Connecteurs » de la fiche AI Team ─────────────────────────
+      // ── Onglet « Connecteurs » de la fiche AI Team
       // Meme mecanique que l'onglet du projet : ce que l'EQUIPE reclame dans son
       // kyber.yml (champ tools: de ses roles), puis ce qui est REELLEMENT
       // connecte sur le compte — la cle ne quitte jamais le host. Les hooks sont
@@ -962,7 +962,7 @@
       }
       const connTeamReal = kbConnMerge(connTeamSlugs, tab === kbt('kbui.connecteurs'))
       const connTeamRows = kbConnRowsOf(connTeamReal, connTeamDeclared, () => true).connRows
-      // ── Visages d'équipe (onglet Team) ─────────────────────────────────────
+      // ── Visages d'équipe (onglet Team)
       // Un SEUL appel image remplit la scène d'équipe ET un portrait par rôle.
       // Le casting (une phrase par rôle) est modifiable avant de générer ; les
       // états vivent ici parce que l'onglet, lui, est conditionnel.
@@ -1374,7 +1374,7 @@
             }
             return kbLookDeRole(id, rang)
           }
-          // ── La maquette « Team members & modèles », portée au pixel ───────────
+          // ── La maquette « Team members & modèles », portée au pixel
           // Le balisage, les styles et les classes sont repris tels quels de la
           // maquette (arbre converti depuis son HTML) : ce qui est câblé aux
           // routes réelles, c'est ce que la maquette simulait — visages
@@ -1445,7 +1445,7 @@
             sessionId: (typeof s.sessionId === 'string') ? s.sessionId : '',
           })
         }
-        // ── Connecteurs : ce que l'EQUIPE reclame, puis ce que le compte a ────
+        // ── Connecteurs : ce que l'EQUIPE reclame, puis ce que le compte a
         // reellement connecte. Meme source que l'onglet du projet.
         if (tab === kbt('kbui.connecteurs')) {
           const connTeamNote = (() => {

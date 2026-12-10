@@ -1,4 +1,4 @@
-    // ── Brand: the K, the "Kybernos" wordmark, the tab icon and title ──────────────────────
+    // ── Brand: the K, the "Kybernos" wordmark, the tab icon and title
     // The mark is a red K whose stem carries three white dots: the typing dots of a chat. It is the logo AND
     // the favicon, the same one as the public site and the app (apps/app brand-mark.tsx, decided 2026-10-06).
     // In the wordmark the K is the first letter: "<K>ybernos". The geometry lives in ONE function (kbBrandArt)
@@ -593,7 +593,7 @@
         carte)
     }
 
-    // ── The feedback form (V-10) ─────────────────────────────────────────────────────────────────────
+    // ── The feedback form (V-10)
     // « Send feedback » of the footer menu opens a small form: a type, a message, and an optional technical context (off by
     // default). It POSTs to /kybernos/feedback, which appends one line to <DSH home>/kybernos/feedback.jsonl and sends NOTHING
     // anywhere (the « Send » button posts to /kybernos/feedback/send, below): the person reads « Saved on this computer — it is sent only when you export it ». « Export feedback » copies the

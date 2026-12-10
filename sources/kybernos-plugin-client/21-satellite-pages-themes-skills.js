@@ -35,7 +35,7 @@
     }
     const KbKyberView = () => h('div', { className: 'kbg-root', 'data-kb-page': 'kyber' }, h(KyberMount, null))
 
-    // ── Themes: the ONE page of the sector themes (A6-theme-installer, docs/tests/A6-theme-installer-strategy.md) ─────────────
+    // ── Themes: the ONE page of the sector themes (A6-theme-installer, docs/tests/A6-theme-installer-strategy.md)
     // M4: one page, one name, one job — the marketplace's listing is a VIEW over it, never a second page. The catalogue and the
     // plan come from the host (`/kybernos/themes`, theme-installer.mjs); the applier below only calls the routes that exist.
     // KB-TH-CORE-BEGIN
@@ -815,7 +815,7 @@
     /** « A, B and C » in the page's language. */
     const kbThJoin = (items) => (items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + kbThEn(' and ', ' et ') + items[items.length - 1])
 
-    // ── the gallery (the validated « Business Plugins » mockup): cards with a drawn cover, a theme page, the plan as a dialog ──────────
+    // ── the gallery (the validated « Business Plugins » mockup): cards with a drawn cover, a theme page, the plan as a dialog
     // <kb-themes-gallery>
     // Pure helpers of the page: what the gallery lists, what a plugin is called, what a cover looks like. No fetch, no state.
     const kbThHash = (s) => { let x = 2166136261; const t = String(s); for (let i = 0; i < t.length; i++) { x ^= t.charCodeAt(i); x = Math.imul(x, 16777619) } return x >>> 0 }
@@ -1009,7 +1009,7 @@
         if (gone.removed !== true) setError(kbThEn('Kybernos did not remove the package. Your look and field were put back; the theme stays listed.', 'Kybernos n’a pas retiré le paquet. Ton style et ton domaine ont été remis ; le thème reste listé.'))
         await load()
       }
-      // ── what the page shows: the gallery, a theme page, and the plan or the report as a dialog over it ──────────────────
+      // ── what the page shows: the gallery, a theme page, and the plan or the report as a dialog over it
       const entries = kbThEntries(data)
       const refused = kbThPlain(data) && Array.isArray(data.refused) ? data.refused : []
       const sources = kbThPlain(data) && Array.isArray(data.sources) ? data.sources : []
@@ -1330,7 +1330,7 @@
       return h('div', { className: 'kbg-root kbgal-root', 'data-kb-page': 'themes' }, [...page, dialog])
     }
 
-    // ── Skills and Connectors: one page each ─────────────────────────────────
+    // ── Skills and Connectors: one page each
     // They shared the "Resources" page and its tab selector; they are
     // now two sidebar entries. Fixed page title (28/09 template:
     // `.kb6-head` carries the common top margin, like Creations).
@@ -1351,7 +1351,7 @@
     const KbConnectorsView = () => h('div', { className: 'kbg-root' },
       h(ComposioPage, { toolbar: { KbToolbar: KbToolbar, useToolbarState: useToolbarState } }))
     const KbDocumentsView = () => h('div', { className: 'kbg-root' }, kbPageHead(kbDomainTitle('documents', kbt('kbui.documents'))), h(DocumentsPage, null))
-    // ── équipes embarquées : les kybers réellement installés ────────────────
+    // ── équipes embarquées : les kybers réellement installés
     // Rien de maquette ici : la liste vient de `data.roots[].kybers`, donc de
     // ~/.dsh/kybers. Un kyber sans `ui.name` s'affiche sous son id.
     const kbTeams = (data) => {

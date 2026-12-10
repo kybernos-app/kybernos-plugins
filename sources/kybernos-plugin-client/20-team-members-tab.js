@@ -1,5 +1,4 @@
-    // ── Onglet Team — maquette « Team members & modèles » (port au pixel) ────
-    // ════════════════════════════════════════════════════════════════════════
+    // ── Onglet Team — maquette « Team members & modèles » (port au pixel)
     // Géométries et couleurs reprises telles quelles de la maquette (hex bruts).
     // Tout est câblé aux routes réelles SAUF les appels audio/vidéo (exclus par
     // demande) : visages (kybers/team-portraits, kybers/member-portrait),
@@ -690,7 +689,7 @@
 .kbm-pk-use:disabled{opacity:.45;cursor:default}
 @media (max-width:760px){.kbm-pk-back{padding:0}.kbm-pk{height:100%;border-radius:0}.kbm-pk-body{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto}.kbm-pk-side{grid-column:1/-1;border-left:0;border-top:1px solid var(--kbm-border);max-height:34vh}.kbm-pk-kbd{display:none}.kbm-pk-pop{grid-template-columns:1fr}.kbm-pk-top{flex-wrap:wrap}.kbm-mp-slot .kbm-mp-main{flex-wrap:wrap}.kbm-pk-fxr{flex-direction:column;gap:2px}}
 `
-    // ── Model field: one searchable line instead of a list ───────────────────
+    // ── Model field: one searchable line instead of a list
     // A model is one line (health dot, id, provider, short price). Typing filters, ↑ ↓ ⏎ picks, Esc closes. Price and
     // capabilities appear in a card beside the highlighted row (tooltip mode) or in the side panel (`onInspect`).
     // Routes are grouped by how they are paid for. The kind is read from the provider's NAME (a convention of this
@@ -873,7 +872,7 @@
           h('span', { className: 'kbm-cb-chev', 'aria-hidden': 'true' }, kbmSvg(KBM_I.chevronD, 'currentColor', 14))),
         popover)
     }
-    // ── The full model picker of a role ──────────────────────────────────────
+    // ── The full model picker of a role
     // The field lists and searches; this dialog browses: a rail of providers (favourites, every model, each provider),
     // filters by what goes in and what the model can do, "only what this role needs", and the details of the model
     // looked at, with "use as primary" / "use as fallback". Picking goes through the role's own handlers (`f`), so a rule
@@ -1271,7 +1270,7 @@
         h(KbAgentFace, { agent: r.callAgent, name: r.name, portrait: r.face.avatarUrl, test: r.callVideoTest }),
         h(KbAgentVoiceCalls, { agent: r.callAgent, name: r.name, test: r.callTest }))
     }
-    // ── A role's instructions: write, read, check, keep versions ─────────────
+    // ── A role's instructions: write, read, check, keep versions
     // The text is the role's `prompt` in the team's kyber.yml (saved by patchRole, as the old box did once edited elsewhere). The versions are
     // this browser's own (localStorage, 20 a role): a restore writes the old text back as a new save. Nothing here calls a model.
     // Read at the moment of use, so the sections are in the language of the page.
@@ -1491,7 +1490,7 @@
           h('span', { className: 'kbm-rsec-s' }, r.secSummary[key])),
         (open ? h('div', { className: 'kbm-rsec-b' }, body) : null))
     }
-    // ── Model management behind a gear ───────────────────────────────────────
+    // ── Model management behind a gear
     // The section that sat in the middle of the page is a popover opened by a gear in the members toolbar. A dot on the gear says a role has lost its model.
     const KbmGear = (props) => {
       const pair = React.useState(false)
@@ -1619,7 +1618,7 @@
             h('button', { type: 'button', className: 'kbm-pill', 'data-kb': 'role-moved-undo', onClick: b.undo }, Icon('rotateCcw', 13), 'Undo'),
             h('button', { type: 'button', className: 'kbm-lnk', 'data-kb': 'role-moved-dismiss', onClick: b.dismiss }, 'Dismiss'))))
     }
-    // ── Team members: the app's own toolbar, cards and rows ───────────────────
+    // ── Team members: the app's own toolbar, cards and rows
     // The same pieces as the Agent Teams page (KbToolbar, the card face, the row, KbPager). A whole card opens its role; the details show on hover.
     const kbmMembersHead = (m) => {
       const missing = Array.isArray(m.noModel) ? m.noModel : []
@@ -1737,7 +1736,7 @@
             (r.failed === true || (r.replaced !== null && r.replaced !== undefined) ? mark : null))),
         Icon('chevronRight', 14))
     }
-    // ── L'onglet Team lui-même (la maquette, câblée) ──────────────────────────
+    // ── L'onglet Team lui-même (la maquette, câblée)
     // Montable seul (harnais de test) : chaque donnée réseau est optionnelle.
     // Props : rootId, kyber, detailPath, catalog, load, variant, setVariant,
     // membresUi, rev, onRev, lookDe.
@@ -1755,7 +1754,7 @@
       const membresMap = kbMembersOf(p.membresUi)
       const prefKey = 'kbm.team.' + rootId + '.' + kyberId
 
-      // ── états ────────────────────────────────────────────────────────────
+      // ── états
       const prefsPair = React.useState(() => kbmPrefsGet(prefKey))
       const prefs = prefsPair[0]
       const setPrefsRaw = prefsPair[1]
@@ -1821,7 +1820,7 @@
         if (onRevFn !== null) { try { onRevFn() } catch (e) { /* compteur de la fiche */ } }
       }
 
-      // ── effets : une seule charge par montée ──────────────────────────────
+      // ── effets : une seule charge par montée
       React.useEffect(() => {
         let vivant = true
         // The prices and capabilities (models.dev) decide which models match a role: draw again once they are there.
@@ -1896,7 +1895,7 @@
         recRef.current = null
       }, [])
 
-      // ── rôles : réels (kyber.yml) + locaux (localStorage) ─────────────────
+      // ── rôles : réels (kyber.yml) + locaux (localStorage)
       const roleList = (() => {
         const out = []
         if (Array.isArray(kyber.roles) === true) {
@@ -1951,7 +1950,7 @@
         }
       }
 
-      // ── mutations ────────────────────────────────────────────────────────
+      // ── mutations
       // Le host ne persiste que provider / model / fallback / prompt, et
       // seulement pour les rôles déjà écrits dans kyber.yml ; le reste (type,
       // tier, requires, auto, voix, look…) reste dans localStorage.
@@ -1993,7 +1992,7 @@
         const size = (prefs !== null && prefs !== undefined && prefs.view === 'list') ? 8 : 6
         setUi(Object.assign({}, ui, { expanded: id, panelSel: null, tb: null, page: Math.floor(roleList.length / size) }))
       }
-      // ── visages : génération réelle (team-portraits / member-portrait) ─────
+      // ── visages : génération réelle (team-portraits / member-portrait)
       const lookOf = (id, idx, rs) => {
         const v = (cast[id] !== undefined && cast[id] !== null && String(cast[id]) !== '') ? String(cast[id]) : rs.look
         return (v !== null && v !== undefined) ? v : ''
@@ -2067,7 +2066,7 @@
           setFaces({ busy: faces.busy, lastMs: faces.lastMs, one: '', msg: String((e !== null && e !== undefined && e.message !== undefined) ? e.message : e) })
         }
       }
-      // ── probe : la seule vraie mesure est le rechargement du host ──────────
+      // ── probe : la seule vraie mesure est le rechargement du host
       const runCheck = (id) => {
         if (ui.checking !== null) return
         setUi(Object.assign({}, ui, { checking: String(id) }))
@@ -2078,7 +2077,7 @@
           .catch(() => { /* le dernier état connu reste affiché */ })
         setTimeout(() => { setUi((old) => Object.assign({}, old, { checking: null })) }, 900)
       }
-      // ── aperçu voix : tts/speak réel, joué comme l'action « Read aloud » ───
+      // ── aperçu voix : tts/speak réel, joué comme l'action « Read aloud »
       // `voiceId`: a voice to hear before it is picked (the voice grid of the Voice & face page); the role's own voice otherwise.
       const previewVoice = async (id, voiceId) => {
         if (ui.previewing !== null) return
@@ -2277,7 +2276,7 @@
           })
           .catch((e) => setVm((old) => (old === null ? null : Object.assign({}, old, { busy: false, err: String((e !== null && e !== undefined && e.message !== undefined) ? e.message : e) }))))
       }
-      // ── données dérivées : catalogue réel → lignes de la maquette ──────────
+      // ── données dérivées : catalogue réel → lignes de la maquette
       const prefsMode = (prefs !== null && prefs !== undefined && prefs.mode === 'auto') ? 'auto' : ((prefs !== null && prefs !== undefined && prefs.mode === 'per-role') ? 'per-role' : 'manual')
       const prefsPriority = (prefs !== null && prefs !== undefined && (prefs.priority === 'cost' || prefs.priority === 'quality')) ? prefs.priority : 'balanced'
       // AI Routing at run time (kybernos-auto): the team's mode, its roles on Automatic and its priority are told to the routing,
@@ -2353,7 +2352,7 @@
       for (const m of flat) { if (Array.isArray(cat[m.type]) === true) cat[m.type].push(m) }
       for (const ir of imgRowsAll) { if (cat.Image.every((f) => f.id !== ir.id)) cat.Image.push(ir) }
 
-      // ── visages : les valeurs exactes de la maquette ───────────────────────
+      // ── visages : les valeurs exactes de la maquette
       const readyCount = roleList.filter((r, i) => Object.keys(membresMap).indexOf(String(r.id)) >= 0).length
       const lastMsTxt = (faces.lastMs !== null && faces.lastMs !== undefined) ? ((faces.lastMs / 1000).toFixed(1) + ' s last run') : ''
       const group = {
@@ -2379,7 +2378,7 @@
       const faceNote = (imgModelRow !== null)
         ? { id: imgModelRow.id, note: imgModelRow.info }
         : { id: (imageModelId !== '' ? imageModelId : '—'), note: (imgs.err !== '' ? imgs.err : 'no image model on this host') }
-      // ── un passage par rôle : toutes les valeurs de la maquette ────────────
+      // ── un passage par rôle : toutes les valeurs de la maquette
       // The journal of replacements (kbReplace*), kept with the team's other preferences. A change is "in force" while its role still runs on the replacement.
       const replLog = (prefs !== null && prefs !== undefined && Array.isArray(prefs.replaceLog)) ? prefs.replaceLog : []
       const replHold = (prefs !== null && prefs !== undefined && prefs.replaceHold !== null && typeof prefs.replaceHold === 'object') ? prefs.replaceHold : {}
@@ -2639,7 +2638,7 @@
           })()
         })
       })
-// ── adaptation : la maquette rendait ses valeurs, on les sert ─────────
+// ── adaptation : la maquette rendait ses valeurs, on les sert
       // Le balisage converti (repris au pixel depuis la maquette) résout ses
       // liaisons sur les MÊMES noms que `renderVals` : `roles`, `group`,
       // `imageModels`, `faceModes`, `modes`, `priorities`, `modeSummary`,
@@ -2783,7 +2782,7 @@
         pick: (id, m) => setUpd({ pick: Object.assign({}, updState.pick, { [id]: m }) }),
         apply: applyUpd
       }
-      // ── a role that cannot run: banner, switch, journal ───────────────────
+      // ── a role that cannot run: banner, switch, journal
       // Phase 1 runs in the page: the banner and the automatic change happen when this tab is open and has the role statuses and the prices.
       // The switch is a preference of the team (localStorage, like the mode and the priority).
       const replNow = Date.now()
@@ -2867,7 +2866,7 @@
         pressed: String(prefsFaceMode === k),
         pick: () => setPrefs({ faceMode: k })
       }))
-      // ── modal de voix custom : l'état réel rendu comme la maquette ────────
+      // ── modal de voix custom : l'état réel rendu comme la maquette
       const vmRoleName = (() => {
         if (vm === null) return ''
         const idx = roleList.findIndex((r) => String(r.id) === String(vm.role))

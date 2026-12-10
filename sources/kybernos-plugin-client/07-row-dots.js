@@ -1,4 +1,4 @@
-// ── The status dots of the rows (the same dots as DSH's own session row) ──────────────────────
+// ── The status dots of the rows (the same dots as DSH's own session row)
 // A native row says what the chat is doing: a spinner while it runs, an amber dot while it waits for an approval, an answer or a plan review, a green one once it
 // has finished. The rows of this section are drawn by hand and used to say nothing, so a running chat looked idle there. The facts are DSH's own: `uiSession.sessionStatus`
 // (a Map of session id → `{ running, pendingInteraction: { kind }, completionUnread }`), the sessions store for the running flag the Map may lack, and the sub-agents' catalogue.
@@ -464,7 +464,7 @@ return {
     const sessionsSvc = ctx.get('sessions')
     const layoutSvc = ctx.get('layout')
     const uiWorkspaceSvc = ctx.get('uiWorkspace')
-    // ── Démarrage d'une session neuve par le shell (rc.2) ────────────────────
+    // ── Démarrage d'une session neuve par le shell (rc.2)
     // `startSession()` SANS argument peut ne rien faire : aucune session
     // ouverte dont dériver le workspace courant, et si le store des workspaces
     // n'est pas prêt le repli « recent » est indéfini — le shell passe alors

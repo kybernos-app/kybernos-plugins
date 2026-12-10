@@ -1,4 +1,4 @@
-    // ── Chat tools: the occasional actions of a chat, behind ONE button of the header (2026-10-22, mockup variant B) ──────────────────────────
+    // ── Chat tools: the occasional actions of a chat, behind ONE button of the header (2026-10-22, mockup variant B)
     // The header carried a button each for sending to another session, sharing the link, copying the chat id and the full screen: four icons that are rarely used and that
     // crowded the title line. They are entries of one menu now (the « + » at the right end of the actions). Any bundle adds its own entry:
     //   window.__KB_CHAT_TOOLS__.add({ id, order, icon, label, hint, working, available, run }) → remove
@@ -133,7 +133,7 @@
       }
       return () => { for (const f of off) f() }
     }, 'kybers: chat tools of the header (public link, full screen)')
-    // ── The same entries in DSH's own « More actions » menu of the conversation (owner, 2026-11-19: « le (+) et more action font doublons ») ──────────────
+    // ── The same entries in DSH's own « More actions » menu of the conversation (owner, 2026-11-19: « le (+) et more action font doublons »)
     // DSH's menu is open to contributions (`ctx.contextMenus.register({ target: 'sessionHeader', … })`, the seam its own export and « Open in » entries use). When the engine
     // has it, the chat tools are rows of that menu and the « + » button is not drawn; an engine without it keeps the « + » as it was.
     // <chat-tools-native:begin> the rows (pure: test-chat-tools.mjs plays this block on its own)
@@ -346,7 +346,7 @@
       })
     } catch (e) { /* an engine without the menu service: the « + » button keeps its place */ }
     ctx.effect(() => styles.insert(`
-/* ── Outils du chat : le bouton « + » de l'en-tête et son menu (maquette du 22/10, variante B) ─────────────
+/* ── Outils du chat : le bouton « + » de l'en-tête et son menu (maquette du 22/10, variante B)
    Le bouton garde le gabarit 30 px de l'ancienne pastille « ID » ; le menu est ancré à DROITE (le bouton est le dernier de la rangée : un menu ancré à gauche débordait de la fenêtre).
    La confirmation (toast) est la même qu'avant, en bas de la fenêtre. */
 .kbct-root{position:relative;display:flex;align-items:center}
@@ -611,7 +611,7 @@
       })
     } catch (e) { /* an engine without the menu service: the buttons stay beside the title */ }
     ctx.effect(() => styles.insert(`
-/* ── Chat header toggle (mockup variant A) ───────────────────────────────────
+/* ── Chat header toggle (mockup variant A)
    The three buttons sit first in the actions row, right after the title. Hiding
    keys on [data-slot] hooks, never on hashed class names, and only on wide
    screens: the phone layout parks the actions itself (kybernos-mobile). */
@@ -655,7 +655,7 @@
 [role="menu"] [role="menuitem"]:has([data-kb="fold-last"])::after{content:"";position:absolute;inset-inline:8px;bottom:-3.5px;border-top:.5px solid var(--dsw-alias-border-l2)}
 @media (max-width:700px){.kbfold-root{display:none}}
 `), 'kybers: styles chat header toggle')
-    // ── Chip « Équipes » : popover S1 de la maquette Crew v2 (plan WP1) ──────
+    // ── Chip « Équipes » : popover S1 de la maquette Crew v2 (plan WP1)
     // Source : GET /kybernos/calls (dérivation pure du journal, côté host).
     // WP5 : fraîcheur par le push natif (projection kybernos.calls, wire
     // client) avec repli polling 3 s — la note D5 est close. Une session sans
@@ -984,7 +984,7 @@ html [class$="_options"] :is(.kbth-head>.kbth-sub)+*{margin-top:20px}
         const pk = Array.isArray(e.packages) ? e.packages : []
         return pk.length === 0 ? '' : 'dsh plugin --profile ' + String(profile) + ' add ' + pk.join(' ')
       }
-      // ── Rendu (maquette du 28/09, tokens DSW) ───────────────────────────
+      // ── Rendu (maquette du 28/09, tokens DSW)
       // One glyph per tool, all from the same table (Icon: 24 grid, stroke in currentColor, so the tile's token colours it). A tool this table does
       // not know wears the neutral package, never a letter.
       const kbt2IconOf = (e) => ({ 'browser-use': 'globe', 'computer-use': 'monitor', 'auto-review': 'fileCheck', workbuddy: 'puzzle' }[e.id] || 'package')
@@ -2066,7 +2066,6 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
 
 
 
-    // ══════════════════════════════════════════════════════════════════════════
     // SYNTHESE VOCALE — l'action « Read aloud » sur chaque reponse, et la page
     // de reglages « Voice ».
     //
@@ -2078,7 +2077,6 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
     //   - un moteur cloud est annonce comme tel AVANT qu'on l'active (la fiche
     //     dit que le texte de la reponse sort de la machine) ;
     //   - un echec est dit en clair, jamais avale.
-    // ══════════════════════════════════════════════════════════════════════════
     const KBTTS_ROUTE = '/kybernos/tts'
     // Cle : identifiant de message. Videt a chaque changement de reglage, sinon
     // on rejouerait l'audio de l'ancienne voix.

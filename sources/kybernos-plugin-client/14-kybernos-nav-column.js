@@ -1,4 +1,4 @@
-    // ── colonne 1 : navigation Kybernos ───────────────────────────────────
+    // ── colonne 1 : navigation Kybernos
     const navCounts = (data) => {
       const c = { kybers: 0, conns: 0, docs: 0, skills: 0 }
       const seen = {}
@@ -14,7 +14,7 @@
       }
       return c
     }
-    // ── pages principales : Projets, Livrables & Ressources ────────────────
+    // ── pages principales : Projets, Livrables & Ressources
     const ProjectsHub = (p0) => {
       const s = useStore()
       const uw = (p0 !== null && p0 !== undefined) ? p0.useWorkspaces : null
@@ -564,7 +564,7 @@
       }
       const chatAction = (label) => ({ act: 'new-chat', label: label, run: startChatHere })
       const hit = (t) => q === '' || String(t).toLowerCase().indexOf(q.toLowerCase()) >= 0
-      // ── Donnees du projet absentes de la charge utile ──────────────────────
+      // ── Donnees du projet absentes de la charge utile
       // Trois choses ne sont connues que du host : quels kybers ont tourne dans
       // les threads du projet (`.active/<sessionId>`), ou en sont leurs objectifs
       // et quels documents l'utilisateur y a envoyes. Une route dediee y repond —
@@ -593,7 +593,7 @@
         }
       }
       const kbNameOf = (k) => (typeof k.ui === 'object' && k.ui !== null && typeof k.ui.name === 'string' && k.ui.name.length > 0) ? k.ui.name : String(k.id)
-      // ── Skills : catalogue COCHABLE de la fiche projet ──────────────────────
+      // ── Skills : catalogue COCHABLE de la fiche projet
       // La maquette demande des cases à cocher : on liste donc toutes les
       // compétences connues de l'environnement (chaque kyber installé, dossier
       // `skills/` + bloc kyber.yml), pas seulement celles des kybers déjà
@@ -1374,7 +1374,7 @@
             h('div', { className: 'kb8-rows', 'data-kb': 'project-conns-list' }, connNodes),
             pagerOf(connsVp))
         }
-        // ── Budget : uniquement des chiffres reels, aucun graphe invente ──────
+        // ── Budget : uniquement des chiffres reels, aucun graphe invente
         if (budgetRows.length === 0 && spentNow === null) {
           return emptyX({ kb: 'project-budget-empty', title: kbe('No budget set', 'Aucun budget défini'), text: kbe('A budget is set by an AI Agent Team. Once one of this project’s teams has one, its spending is followed here.', 'Un budget est défini par une équipe d’agents IA. Dès qu’une équipe de ce projet en a un, ses dépenses sont suivies ici.'),
             action: { act: 'open-agent-teams', label: kbe('Open AI Agent Teams', 'Ouvrir les équipes d’agents IA'), run: () => { try { set({ nav: 'kybers', view: 'gallery', detailPath: null, detailRoot: null }) } catch (e) { /* page unavailable */ } } } })

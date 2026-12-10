@@ -1,4 +1,4 @@
-    // ── Page Tâches planifiées ────────────────────────────────────────────────
+    // ── Page Tâches planifiées
     // Créer / modifier / déclencher. Le host tourne le tick (30 s) et ouvre la
     // session via sessionController ; sans ce service il marque pendingFire et
     // c'est CETTE page qui consomme le drapeau : startSession + draft prérempli.
@@ -203,7 +203,7 @@
             h('button', { type: 'button', className: 'kb8-primary', 'data-kb': 'task-save', style: { padding: '9px 18px', borderRadius: '10px', fontSize: '13px' }, disabled: busy === true, onClick: submit },
               Icon('calendar-clock', 14), t0.id !== null && t0.id !== undefined ? kbt('tasks.save') : kbt('tasks.schedule')))))
     }
-    // ── Automations : compte réel partagé (barre latérale + page) ───────────
+    // ── Automations : compte réel partagé (barre latérale + page)
     let KB_TASKS_COUNT = null
     // What the sidebar rows show about the work around them: a ring that turns while something works, a dot that pulses while something waits for the person.
     // Pages and background watchers publish, the rows draw. `window.__KB_MENU_STATE__` lets the other bundles publish too (Connectors, Dashboards).
@@ -356,7 +356,7 @@
             h('button', { type: 'button', className: 'kb-task-btn', autoFocus: true, onClick: p.onClose }, kbt('tasks.cancel')),
             h('button', { type: 'button', className: 'kb-task-btn danger', disabled: busy === true, onClick: go }, p.confirmLabel))))
     }
-    // ── The Columns and Calendar views of the Automations page ────────────────────────────────────────
+    // ── The Columns and Calendar views of the Automations page
     // What decides which run is in which column, and what a day holds, is the KB-AUTOBOARD block at the top of
     // this file (tested). This part fetches what that block needs, and draws it: the host's plan of the next
     // runs, the engine's own status of the sessions, and the actions of a run. It invents no state: a session
@@ -384,7 +384,7 @@
         return json !== null && typeof json === 'object' && json.ok === true && json.outcomes !== null && typeof json.outcomes === 'object' ? json.outcomes : {}
       } catch (e) { return {} }
     }
-    // ── The canvas of a workflow and of a run: cards you can drag, wires routed between them, nine styles ─────────────────────────
+    // ── The canvas of a workflow and of a run: cards you can drag, wires routed between them, nine styles
     // The layout, the wires and what a drag keeps are the pure KB-AUTOFLOW block at the top of this file (tested). This draws them. The
     // style is one choice for the whole page (the two canvases, the workflow and a run, share it); the arrangement is kept per
     // automation, in this browser: a card keeps an offset from its default place, so it survives a change of style.
@@ -421,7 +421,7 @@
       h('rect', { className: 'nd', x: 4, y: 4.5, width: 13, height: 9, rx: 2.5 }),
       h('rect', { className: 'nd', x: 30, y: 15.5, width: 13, height: 9, rx: 2.5 }),
       h('path', { className: 'wr', d: s.wire === 'bez' ? 'M17 9 C26 9 21 20 30 20' : 'M17 9 H23 V20 H30', fill: 'none', strokeDasharray: s.dash }))
-    // ── The editor of a team's workflow ──────────────────────────────────────
+    // ── The editor of a team's workflow
     // The Workflow section reads the team file; this draws the same graph from a DRAFT the person changes: the shape, the steps (who
     // works in each, how, what it receives, whether it refutes), steps added, renamed, moved or removed. The plain-language reading and the
     // engine's own check (kbWfTraducteur.valider) follow every change; "Save" sends the draft to `kybers/save`, which patches only
@@ -713,7 +713,7 @@
         (hintPair[0] === true && arranged === false ? h('div', { className: 'kbfc-hint' }, kbt('flow.hint.drag')) : null))
     }
 
-    // ── The runs of one automation: Sessions (executions, graph, logs) and Journal (the story of one run) ──────────────────
+    // ── The runs of one automation: Sessions (executions, graph, logs) and Journal (the story of one run)
     // Read-only. The history comes from tasks.json; what each run did comes from the engine's journals through
     // GET /kybernos/tasks/runs (the pure part is the KB-AUTORUNS block at the top of this file). Own fetch, not host.call: a host that
     // predates the route answers 404, and host.call reads a 404 as « this host has no routes at all » and switches every other route
@@ -765,7 +765,7 @@
       if (state === 'stopped') return dur === '—' ? kbt('tasks.runs.stopped') : kbt('tasks.runs.stoppedin').replace('{d}', dur)
       return run.status === 'queued' ? kbt('tasks.status.queued') : kbt('tasks.runs.unread')
     }
-    // ── The sheet of an automation (its Overview tab) ──────────────────────────────────────────────────────────────────────
+    // ── The sheet of an automation (its Overview tab)
     // What it is and how it runs, on one page: the prompt, when it starts, where its runs land, who does it, what it used, what it may do, what it cost.
     // Everything is read from the automation, its newest runs and their journals; nothing is guessed. Where a thing can already be edited (the schedule's
     // panel, « Edit in chat »), the card sends the person there: an edit of the definition voids its certification, so it is never a side effect of a click.
@@ -1059,7 +1059,7 @@
             lessonCard)),
         h('div', { className: 'kba-hint' }, kbt('tasks.runs.hint')))
     }
-    // ── Discover: ready-made starting points (the pure part is the KB-AUTOTPL block at the top of this file) ────────────────────────────
+    // ── Discover: ready-made starting points (the pure part is the KB-AUTOTPL block at the top of this file)
     // Compact cards in the grid; the cover is drawn only on the page of one template. Nothing here runs an automation: « Import » opens a
     // NEW chat where the automation-creator skill asks the questions of the template (kbTplChatText), the way « Create » does.
     const kbTplPick = (p) => kbe(p[0], p[1])
@@ -1185,7 +1185,7 @@
               h('span', { className: 'kbtd-tgs' }, h('span', { className: 'kbtd-tg' }, T(t.tags[0])), (t.tags.length > 1 ? h('span', { className: 'kbtd-tg' }, '+' + (t.tags.length - 1)) : null)),
               h('span', { className: 'kbtd-apps' }, t.apps.map((a) => kbTplApp(a, logos)))))))))
     }
-    // ── Cards: one card per automation, with what its runs say (the pure part is in the KB-AUTORUNS block) ────────────────────────────────
+    // ── Cards: one card per automation, with what its runs say (the pure part is in the KB-AUTORUNS block)
     // Last run, success, runs, duration and tools are read from the history and from the journal of the NEWEST run of each automation (one
     // journal per card). There is no token or budget figure: the journals hold no token count and nothing here spends money.
     const KbAutoCards = (props) => {
@@ -1650,7 +1650,7 @@
             col('done', 'tasks.board.cols.done', 'tasks.board.empty.done', C.done, more)),
           h('p', { className: 'kbbd-foot' }, (C.paused > 0 ? kbt(C.paused === 1 ? 'tasks.board.paused.one' : 'tasks.board.paused.many').replace('{n}', String(C.paused)) + ' ' : '') + kbt('tasks.board.foot')))
       }
-      // ── Calendar: a week of day columns, or a month of status dots ─────────────────────────────
+      // ── Calendar: a week of day columns, or a month of status dots
       const days = kbBoardDays(runs.concat(kbBoardPlanned(tasks, plan)), visible, zone)
       let selected = null
       if (cal.sel !== null) { for (const gs of days.values()) { for (const g of gs) { if (g.key === cal.sel) selected = g } } }
@@ -1751,4 +1751,3 @@
         (C.paused > 0 ? h('p', { className: 'kbbd-foot' }, kbt(C.paused === 1 ? 'tasks.board.paused.one' : 'tasks.board.paused.many').replace('{n}', String(C.paused))) : null))
     }
     // <kbta-block>
-    // ═══════════════════════════════════════════════════════════════════════════════════════════════

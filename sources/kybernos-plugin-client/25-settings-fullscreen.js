@@ -1,4 +1,4 @@
-    // ── Réglages : plein écran PERMANENT + retour au workspace ──────────────
+    // ── Réglages : plein écran PERMANENT + retour au workspace
     // Le popup natif fait 800 × 765 px au centre de la fenêtre. Ici il occupe
     // toute la fenêtre, TOUJOURS : la bascule « Open full screen » et sa
     // mémoire localStorage ont disparu — il n'y a plus rien à choisir.

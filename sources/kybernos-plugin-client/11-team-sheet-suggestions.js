@@ -1,4 +1,4 @@
-    // ── Suggestions de conversation (fiche AI Team ▸ onglet Settings) ────────
+    // ── Suggestions de conversation (fiche AI Team ▸ onglet Settings)
     // Repris de Platon : chaque suggestion est une CARTE — icône, titre,
     // description — dont le `prompt` part dans le chat quand on clique. Le
     // formulaire a la même forme que Platon (Icon Type : Icon | Image, Title,
@@ -328,7 +328,7 @@
             : h('button', { type: 'button', className: 'kb8-starter-add', onClick: startAdd }, Icon('plus', 15), kbt('kbui.starters.add')))),
         modal)
     }
-    // ── Suggestions dans le CHAT (dock du composer) ──────────────────────────
+    // ── Suggestions dans le CHAT (dock du composer)
     // Maquette « Pi » reprise par l'utilisateur : sur un chat NEUF lié à une
     // équipe, ses suggestions s'affichent en CARTES au-dessus de la zone de
     // saisie — icône teintée de la couleur de l'équipe, titre, description — et
@@ -450,7 +450,7 @@
         // cellule de suggestion et se lisait comme une cinquième carte.
         (pageMax > 1 ? h('button', { type: 'button', className: 'kb8-cs-plus', onClick: () => setPage(courante + 1 >= pageMax ? 0 : courante + 1) }, Icon('refresh', 14), kbt('kbui.starters.more')) : null))
     }
-    // ── onglet « Team Insight » de la fiche AI Team ─────────────────────────
+    // ── onglet « Team Insight » de la fiche AI Team
     // Reprend la maquette « Agent Insights » (métriques clés, graphes d'usage,
     // engagement, performance LLM, productivité & ROI, top skills/connecteurs)
     // MAIS chaque chiffre vient de l'hôte (`kybers/insight`) : ledger du kyber,
@@ -541,7 +541,7 @@
       }
     }
 
-    // ── Insight dynamique : bibliothèque de vues (skill `insight-presets`) ────
+    // ── Insight dynamique : bibliothèque de vues (skill `insight-presets`)
     // Table icône/couleur de la maquette validée (docs/handoff/insight-dynamique/
     // maquette-v4) ; elle vivra dans le skill insight-presets. Zéro hex :
     // teintes de jetons d'état, neutre dérivé (idle trop pâle pour une icône).
@@ -980,7 +980,7 @@
       }
       const patch = (part) => persist(Object.assign({}, f, part))
 
-      // ── Insight dynamique : état des vues (persisté via insight-save) ───────
+      // ── Insight dynamique : état des vues (persisté via insight-save)
       const vEtatPair = React.useState(null)
       const vEtat = vEtatPair[0]
       const setVEtat = vEtatPair[1]
@@ -1049,7 +1049,7 @@
       const usersTotal = usersSeries.reduce((a, x) => a + (typeof x.n === 'number' ? x.n : 0), 0)
       const msgTotal = msgSeries.reduce((a, x) => a + (typeof x.n === 'number' ? x.n : 0), 0)
       const llmReady = llm !== null && (llm.calls > 0 || llm.tokensTotal > 0)
-      // ── Insight dynamique : cartes de vues, actions, lectures ───────────────
+      // ── Insight dynamique : cartes de vues, actions, lectures
       // Principe validé (maquette-v4) : une carte par vue (icône + couleur), la
       // sélection repeint le dashboard, le survol est un aperçu silencieux, les
       // actions restent jouables (le survol d'un contrat ne l'est pas).

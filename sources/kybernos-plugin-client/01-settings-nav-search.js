@@ -447,7 +447,7 @@ const kbSsSearch = (query, entries, titles) => {
 }
 // </kb-settings-search>
 
-// ── DSH's Settings, opened from outside the sidebar (<kb-open-settings>) ─────────────────────────────────────
+// ── DSH's Settings, opened from outside the sidebar (<kb-open-settings>)
 // The sidebar's settings seat renders DSH's ACCOUNT launcher (slot `settings.launcher`) whenever the account plugin is mounted, and
 // the trigger of that launcher opens an account popover (Settings / Feedback / Sign in), not the Settings dialog. Everything that
 // clicked « the trigger of the settings area » to reach Settings therefore opened that popover instead (seen on DSH 0.2.1-alpha.4).
@@ -575,7 +575,7 @@ const kbOpenSettingsPage = (names) => {
 // The other bundles that point at a Settings page (kybernos-kyber's « Open Remote control » / « Kybernos Connect ») use this seam; without it their line stays plain text.
 if (typeof window !== 'undefined') window.__KB_SETTINGS_PAGE__ = kbOpenSettingsPage
 
-// ── Phrase table (French source → English) ─────────────────────────────────
+// ── Phrase table (French source → English)
 // The inner views (Projects, the kyber editor, the quiz/cards/summary/sheet players, the Composio panel, dictation) say their sentences through
 // `kbe` instead of one `KB_T` key per sentence. This table is the French twin of those sentences: the KEY is the French
 // phrase (it is also the key under which a translated language stores its version and the source text the Language plugin translates from), the
@@ -673,7 +673,7 @@ const KB_FR_EN = {
   'Total affiché': 'Total shown',
   'pèse': 'weighs',
   'du contexte outils': 'of the tools context',
-  // ── Onglet « Outils » (22/09/2026) ────────────────────────────────────────
+  // ── Onglet « Outils » (22/09/2026)
   // Les phrases de l'onglet vivent en français dans la source : la table
   // ci-dessous porte leur anglais. Les fiches d'outil arrivent de l'hôte
   // (pourquoi / ce que ça demande) : leurs clés doivent correspondre AU

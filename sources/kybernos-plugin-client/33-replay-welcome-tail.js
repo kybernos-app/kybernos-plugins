@@ -307,7 +307,7 @@
     ctx.effect(() => styles.insert(KB_OB_CSS), 'kybernos: onboarding styles')
 
     // <kb-engine-signin-step>
-    // ── The engine's own first-screen step, replaced ──────────────────────────────────────────────────────
+    // ── The engine's own first-screen step, replaced
     // On a new chat with no model key DSH opens « Get started — Sign in to your DeepSeek account or add an API Key »
     // (slot `settings.onboarding`, step `deepseek-official`). A person of Kybernos has no DeepSeek account, the wizard above
     // has just asked the same question in this product's words (a Kybernos account, a key, a model on this computer), and « later »
@@ -326,7 +326,7 @@
     } catch (kbEngineStepError) { /* an engine without this slot keeps its own dialog: nothing to replace */ }
     // </kb-engine-signin-step>
 
-    // ── « This chat can't answer yet »: the moment the person needs a model ───────────────────────────────
+    // ── « This chat can't answer yet »: the moment the person needs a model
     // The engine's own sentence for a model whose key is missing (`MISSING_CREDENTIAL`) is a developer's: it stays
     // where it is, in the failed turn. Right above the box, this card says it in a person's words and offers the
     // shortest way out: the missing key itself, in one field (the reference is in the engine's sentence), or the
@@ -539,7 +539,7 @@
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-need-model', order: 20 }, KbNeedModel)), 'kybers: “a model is missing” card')
 
-    // ── After the first answer: « Tell Kaby about you », then once the plans ───────────────────────────────
+    // ── After the first answer: « Tell Kaby about you », then once the plans
     // Optional, one card at a time, above the box of the chat the first run opened, and only once that chat has answered. Nothing is sent without a
     // press; the plans card shows no price and no form, and never in the phone app (the stores have their own rules).
     const KbObAfter = (props) => {
@@ -639,7 +639,7 @@
     }
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-first-answer', order: 19 }, KbObAfter)), 'kybernos: the cards after the first answer')
-    // ── « The model isn't answering right now »: a failed turn whose model was down or busy ───────────────
+    // ── « The model isn't answering right now »: a failed turn whose model was down or busy
     // The engine's red « This turn failed » row prints the server's answer as it came (`502: {"message": …}`): that row is the engine's and stays in the failed turn (no engine
     // patch). This card, above the box and in the same dock, says it in a person's words (the model is down, or busy) and puts the message back on request. It goes when
     // the person sends again, and can be closed.
@@ -696,7 +696,7 @@
       '@media (max-width:700px){.kbnm-btn{height:44px}}',
     ].join(String.fromCharCode(10))), 'kybers: styles of the “a model is missing” card')
 
-    // ── Le siège du modèle : Kybernos d'abord (28/10/2026) ───────────────────────────────
+    // ── Le siège du modèle : Kybernos d'abord (28/10/2026)
     // Mesuré dans le moteur (`@deepseek-ai/dsh-client-ui-model-selection`, `orderModelProviders`) : le sélecteur
     // natif ÉPINGLE les groupes DeepSeek en tête (`deepseek-account` 0, `deepseek-official` 1, tous les autres 2),
     // et rien côté déploiement ne peut passer devant — ni l'ordre du catalogue, ni un `headers` de profil. Pour

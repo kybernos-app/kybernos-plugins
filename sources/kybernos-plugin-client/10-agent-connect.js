@@ -1,4 +1,4 @@
-    // ── Kybernos Connect, as one agent sees it: three figures, then the connections it answers (one agent per connection) ─────────────
+    // ── Kybernos Connect, as one agent sees it: three figures, then the connections it answers (one agent per connection)
     const KbV9ConnectPage = (p) => {
       const pair = React.useState(null)
       React.useEffect(() => {
@@ -18,7 +18,7 @@
           h('dt', null, kbe('Never', 'Jamais')), h('dd', null, kbe('A messaging app never controls this computer: {n} asks for your OK first.', 'Une app de messagerie ne pilote jamais cet ordinateur : {n} te demande d’abord ton accord.').replace('{n}', p.name)))))
     }
 
-    // ── Overview: the agent in one card, then a tile per page, then its latest conversations ─────────────────────────────────────────
+    // ── Overview: the agent in one card, then a tile per page, then its latest conversations
     // Props: `agent` (its id in the CRM and Kybernos Connect), `callAgent` (its id at the Calls plugin), `name`, `kind` ('kaby' | 'one' | 'team'),
     // `kindWord`, `faces` [{ name, url }], `values` { tile id: text }, `onGo(id)`, `onCall()`, `second` [label, run] or null, `banner`, `quality`.
     const KB_V9_TILES = [['members', 'users'], ['workflows', 'zap'], ['vface', 'mic'], ['calls', 'phone'], ['connect', 'send'], ['widget', 'globe'], ['model', 'cpu'], ['where', 'monitor'], ['permissions', 'shield'], ['wake', 'alarmClock'], ['quality', 'target'], ['conversations', 'messageCircle']]
@@ -92,7 +92,7 @@
               }))))))
     }
 
-    // ── Members and Workflows of an agent that is one member (Kaby, or an agent of one role) ────────────────────────────────────────────
+    // ── Members and Workflows of an agent that is one member (Kaby, or an agent of one role)
     // Props: `name`, `pic`, `job`, `model`, `kaby`, `onAdd`, `onTeam`, `onModel`, `workers` (Kaby: the external workers it may hand work to).
     const KbV9OneMembers = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-members-one' },
       kbV9Head(kbV9Word('members'), p.kaby === true ? kbe('Kaby is one member. It can hand coding work to external workers.', 'Kaby est un seul membre. Il peut passer du travail de code à des workers externes.') : kbe('One member today. Add a member and it becomes a team.', 'Un membre aujourd’hui. Ajoute un membre et il devient une équipe.'),
@@ -117,7 +117,7 @@
       (p.kaby === true ? kbV9Card(kbe('Hand-over to teams', 'Passage aux équipes'), kbe('When a request matches a team, Kaby passes it on and stays in the loop.', 'Quand une demande correspond à une équipe, Kaby la lui passe et reste dans la boucle.'),
         h('div', { className: 'list' }, (Array.isArray(p.teams) && p.teams.length > 0 ? p.teams.map((t) => h('div', { key: t.id, className: 'it', 'data-kb': 'agent-workflows-team-row' }, h('span', { className: 'ic' }, Icon('users', 15)), h('span', { className: 'grow' }, h('strong', null, t.name), h('span', { className: 'sub kb9v-block' }, t.sub || '')), h('span', { className: 'chip ok' }, kbe('on', 'actif')))) : h('p', { className: 'fine' }, kbe('No team yet.', 'Aucune équipe pour l’instant.')))), null, 'hand', 'agent-workflows-handover') : null))
 
-    // ── Who speaks in a team's calls: one member's voice and face; the choice is kept by the Calls plugin under the team ────────────────
+    // ── Who speaks in a team's calls: one member's voice and face; the choice is kept by the Calls plugin under the team
     const kbV9TeamCallsKey = (kyberId) => 'team:' + String(kyberId)
     const KbV9WhoSpeaks = (p) => {
       const c = kbUseAgentCalls(kbV9TeamCallsKey(p.kyberId))
@@ -137,7 +137,7 @@
       const sp = typeof own.speaker === 'string' && p.roles.some((r) => r.id === own.speaker) ? own.speaker : (p.roles[0] !== undefined ? p.roles[0].id : '')
       return p.render(sp)
     }
-    // ── Pages a team takes from Kaby's own settings, or that have no setting behind them yet ──────────────────────────────────────────
+    // ── Pages a team takes from Kaby's own settings, or that have no setting behind them yet
     const KbV9TeamWhere = (p) => h('div', { className: 'kb8-sp', 'data-kb': 'agent-where-team' },
       kbV9Head(kbV9Word('where'), kbe('Where the team runs its turns.', 'Où l’équipe fait tourner ses tours.')),
       (p.Panel !== null ? h('div', { className: 'kb8-kaby-parts' }, h(p.Panel, { section: 'where' })) : kbKabyNote(kbe('This setting comes with the “Kaby, yours” plugin, which is not running here.', 'Ce réglage vient avec le plugin « Kaby, à toi », qui ne tourne pas ici.'))))
@@ -183,7 +183,7 @@
       [h('button', { type: 'button', key: 's', className: 'kbm-btn kbm-btn-sm kbm-btn-outline kb9v-ib', 'aria-label': kbe('Model settings', 'Réglages des modèles'), title: kbe('Model settings', 'Réglages des modèles'), 'data-kb': 'agent-model-settings', onClick: onSettings }, Icon('sliders', 15)),
         (typeof onProbe === 'function' ? kbV9Btn(kbe('Probe all', 'Tout sonder'), onProbe, 'outline', 'activity', 'agent-model-probe', { key: 'p' }) : null)])
 
-    // ── Kaby's pages of the v9 sheet ─────────────────────────────────────────────────────────────────────────────────────────────────────
+    // ── Kaby's pages of the v9 sheet
     // Kaby's voice as its settings plugin keeps it: the name the Voice & face page shows, and its engine (for the Calls page's fit card).
     const kbV9KabyVoice = () => {
       try {
@@ -303,7 +303,7 @@
         h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kb': 'custom-instructions-edit', onClick: open }, kbe('Edit on Kaby’s page', 'Modifier sur la page de Kaby')))
     }
 
-    // ── Lot C: what the mockup shows that is not built yet, drawn as it will look and said to be coming ─────────────────
+    // ── Lot C: what the mockup shows that is not built yet, drawn as it will look and said to be coming
     // Every control here is disabled and nothing is saved or sent: the pages give the person the view of what they will
     // set (the owner asked for that visibility), and say plainly that it is not working yet. No line to paste is shown for
     // the widget: its host does not serve the script yet (KBW_PUBLIC_RUNTIME), so a snippet would be a promise it cannot keep.
@@ -403,7 +403,7 @@
               h('span', { className: 'kb8-sp-wl', style: { background: KBW_COLORS[0] } }, Icon('messageCircle', 18))))))
     }
 
-    // ── The calls of ONE agent: language, way of calling, test call and face (2026-12-06) ─────────────────────────────────────
+    // ── The calls of ONE agent: language, way of calling, test call and face (2026-12-06)
     // Settings › Audio & Video Calls used to hold all of it for the whole app. It is split: the providers, their keys, the health, the limits and the price stay
     // there; what is one agent's own (its language, the way its calls are made, its face, its « Call me to test ») is on that agent's pages: Kaby's
     // Voice and Face, a team role's « Calls and face », the spokesperson's Voice and Face. The values are saved per agent by the Calls plugin
