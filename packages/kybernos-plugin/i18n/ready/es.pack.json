@@ -5080,7 +5080,12 @@
     "cloud.paDoneLater": "Hecho: pasas a {name} el {date}",
     "Changer de plan": "Cambiar de plan",
     "Ajouter du budget": "Añadir presupuesto",
-    "Tout voir →": "Ver todo →"
+    "Tout voir →": "Ver todo →",
+    "Modèles Kybernos": "Modelos Kybernos",
+    "tokens par modèle et par jour, mesurés sur cette machine": "tokens por modelo y por día, medidos en esta máquina",
+    "Tokens par jour": "Tokens por día",
+    "Aucun appel d’un modèle Kybernos sur cette période.": "Ninguna llamada a un modelo Kybernos en este periodo.",
+    "Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "El porcentaje de las ventanas viene del servidor; estos tokens son los que esta máquina vio pasar."
   },
   "dsh": {
     "agent-team::blocked": "Bloqueada por dependencias",
@@ -12287,6 +12292,11 @@
     "kb:cloud.paDoLater": "17fa3a04",
     "kb:cloud.paKeptYear": "ac6c1817",
     "kb:cloud.paChStopping": "57d51763",
-    "kb:cloud.paDoneLater": "545d2e6c"
+    "kb:cloud.paDoneLater": "545d2e6c",
+    "kb:Modèles Kybernos": "708c0a8f",
+    "kb:tokens par modèle et par jour, mesurés sur cette machine": "0594172f",
+    "kb:Tokens par jour": "b68f12fc",
+    "kb:Aucun appel d’un modèle Kybernos sur cette période.": "53582f50",
+    "kb:Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "2b3673c5"
   }
 }
