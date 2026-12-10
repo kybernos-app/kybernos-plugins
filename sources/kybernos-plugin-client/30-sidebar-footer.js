@@ -182,7 +182,7 @@
 .kbu-row{width:0;height:0;overflow:visible;visibility:hidden;pointer-events:none}
 .kbu-row > :not(.kbu-rel-pop){display:none}
 .kbu-row .kbu-rel-pop{visibility:visible;pointer-events:auto}
-/* ── Le pied du menu : rangee d'icones, puis la ligne d'identite ──────────────
+/* ── Le pied du menu : rangee d'icones, puis la ligne d'identite
    Le shell rend deux boites (footerActions puis settingsArea) empilees. On les
    fait cohabiter dans UNE grille a TROIS colonnes : la rangee d'icones prend
    toute la largeur (ligne 1), puis la ligne 2 porte l'identite (colonne 1),
@@ -234,7 +234,7 @@
 [class*="settingsArea"]{width:0 !important;height:0;overflow:hidden;visibility:hidden;pointer-events:none;margin:0;padding:0}
 /* The same by contract name, for a shell whose hashed classes moved: DSH's account launcher is not drawn, the footer's menu replaces it. */
 [data-slot="settings.launcher"]{display:none !important}
-/* ── La pastille d'etat de connexion du shell (Connected / Reconnecting…) ──────
+/* ── La pastille d'etat de connexion du shell (Connected / Reconnecting…)
    Mesure du 23/09/2026, pied deploye (280 px) : la pastille native fait 28 px de
    haut sur 99 a 127 px de large. Elle vit dans la colonne 2 de la grille
    ci-dessus, donc elle prend ses pixels a la colonne 1 : la rangee d'identite
@@ -322,7 +322,7 @@ html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
 .kbu-notif-vide{display:flex;align-items:center;gap:8px;font-size:12px;line-height:17px;color:var(--dsw-alias-label-tertiary)}
 .kbu-notif-vide > span:last-child{flex:1 1 auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
 .kbu-notif-ico{display:inline-flex;flex:none;color:var(--dsw-alias-label-caption,var(--dsw-alias-label-tertiary))}
-/* ── La carte d'invitation, ouverte par le cadeau (24/09/2026) ─────────────────
+/* ── La carte d'invitation, ouverte par le cadeau (24/09/2026)
    Position FIXE : le pied de sidebar vit dans une colonne qui defile, un popover
    absolu serait rogne. Les coordonnees sont posees au clic (au-dessus du cadeau,
    bornees au viewport). L'ambre du cadeau porte l'accent — un lavis en tete, la
@@ -402,7 +402,7 @@ html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
     // (The native « Plugins » row is hidden by kbHideNativeExtraRows below, by its React key. A rule here keyed on the English
     // `aria-label` of the sidebar's nav and of the row never matched: the rows are `div.panelEntry > button`, not `nav > button`.)
 
-    // ── Settings page of the core plugin: Automations (the light / dark mode is on the Theme page) ──────────────────────────────────────────
+    // ── Settings page of the core plugin: Automations (the light / dark mode is on the Theme page)
     // Same template as the native pages (title 18/600, sub-title 13, 720 px column, 1 px rows); DSH tokens only.
     // The account's pages are kybernos-cloud's (Settings › My account and Referral) and the server's app (Security, Account data, Support &
     // legal, opened in the browser).

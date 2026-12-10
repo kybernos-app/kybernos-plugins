@@ -1,4 +1,4 @@
-    // ── Team automations ───────────────────────────────────────────────────────────────────────────
+    // ── Team automations ──
     // The « Team » segment of the Automations page (docs/dev/team-automations-contract.md): a Team keeps a private catalogue of automations, a
     // member proposes one of theirs, an owner or admin approves it, and every member installs it as a PAUSED copy that belongs to them.
     // Three halves that never import each other (this page moves the data between them, and the server never sees a local id):
@@ -263,7 +263,7 @@
     const kbtaCode = (answer) => (answer !== null && typeof answer === 'object' && typeof answer.error === 'string' && answer.error !== '' ? answer.error : 'other')
     // </kbta-core>
 
-    // ── The screens of the Team tab ───────────────────────────────────────────────────────────────
+    // ── The screens of the Team tab
     /** A sentence of the table with its `{name}` holes filled (split and join: a value holding « $& » stays as written). */
     const kbtaT = (key, vars) => {
       let s = kbt(key)
@@ -416,7 +416,7 @@
       return out
     }
 
-    // ── Propose: choose one of yours, see what the team will see, the dry run, a note, send ───────────
+    // ── Propose: choose one of yours, see what the team will see, the dry run, a note, send
     const KbTaPropose = (props) => {
       const admin = props.admin === true
       const tasks = kbTasksList(props.tasks)
@@ -827,7 +827,7 @@
       ])
     }
 
-    // ── The tab itself: the approved table, the person's own proposals, the admins' queue ──────────────
+    // ── The tab itself: the approved table, the person's own proposals, the admins' queue
     const KbTeamReady = (props) => {
       const sum = props.sum
       const admin = kbtaIsAdmin(sum.role)
@@ -1274,7 +1274,7 @@
         kbActInflight[flight] = false
         refresh()
       }
-      // ── The certification gate and the initiative queue, as the page drives them ────────────────────────────────────────────
+      // ── The certification gate and the initiative queue, as the page drives them
       // The gate record rides on the answer this page already polls (`list`, 15 s, `task.gate`), so no seam is subscribed and no
       // second request is written for it: the panel draws `kbGateOf(task)` and a record written elsewhere shows up at the next poll.
       // The six actions of the route are called from a click only — nothing here fires on mount but the queue's own read, once.
@@ -1647,7 +1647,7 @@
       const wfUses = kbRunUses(t !== null ? t.history : null, wfSums, 5)
       const appLogos = kbUseAppLogos()
       if (t !== null) {
-        // ── écran détail : sessions réelles + workflow Text·Flow·Code ──────
+        // ── écran détail : sessions réelles + workflow Text·Flow·Code
         const textVal = draft[t.id] !== undefined ? draft[t.id] : (typeof t.prompt === 'string' ? t.prompt : '')
         const dirty = draft[t.id] !== undefined && draft[t.id] !== t.prompt
         const gr = kbTaskNodes(t)
@@ -1660,9 +1660,9 @@
         const trig = (t.trigger !== null && t.trigger !== undefined && typeof t.trigger === 'object') ? t.trigger : null
         const hooked = trig !== null && trig.type === 'webhook'
         const hookUrl = (hooked === true && typeof trig.hookId === 'string')
-          ? String(window.location.origin) + kbApiBase() + '/hooks?hook=' + trig.hookId + '&secret=' + (typeof trig.secret === 'string' ? trig.secret : '')
+          ? String(window.location.origin) + kbApiBase() + '/hooks?hook=' + trig.hookId
           : ''
-        const hookShownUrl = hookShown === true ? hookUrl : hookUrl.replace(/(secret=).*$/, (m, pre) => pre + '••••••••••••')
+        const hookSecret = (hooked === true && typeof trig.secret === 'string') ? trig.secret : ''
         const genHook = () => {
           if (kbHookBusy === true) return
           kbHookBusy = true
@@ -1673,13 +1673,16 @@
         }
         const testHook = () => {
           if (hookUrl === '') return
-          fetch(hookUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ test: true, at: new Date().toISOString() }) })
+          fetch(hookUrl, { method: 'POST', headers: { 'content-type': 'application/json', 'x-hook-secret': hookSecret }, body: JSON.stringify({ test: true, at: new Date().toISOString() }) })
             .then((r) => r.json())
             .then((j) => { toast(j !== null && j.ok === true ? kbt('tasks.hook.tested') : (j !== null && typeof j.error === 'string' ? kbTaskError(j.error, kbt) : kbt('tasks.hook.err'))) })
             .catch(() => toast(kbt('tasks.hook.err')))
         }
         const copyUrl = () => {
           try { navigator.clipboard.writeText(hookUrl).then(() => toast(kbt('tasks.hook.copied')), () => {}) } catch (e) { /* clipboard unavailable */ }
+        }
+        const copySecret = () => {
+          try { navigator.clipboard.writeText(hookSecret).then(() => toast(kbt('tasks.hook.secretCopied')), () => {}) } catch (e) { /* clipboard unavailable */ }
         }
         const revokeHook = () => {
           if (kbHookBusy === true) return
@@ -1692,10 +1695,13 @@
         const hookBlock = h('div', { className: 'kba-nc-sec', 'data-kb': 'hook-panel' },
           h('span', { className: 'v' }, kbt('tasks.hook.intro')),
           h('span', { className: 'k' }, kbt('tasks.hook.url')),
-          h('code', { className: 'kba-nc-code kba-hookurl', 'data-kb': 'hook-url' }, hookShownUrl),
+          h('code', { className: 'kba-nc-code kba-hookurl', 'data-kb': 'hook-url' }, hookUrl),
+          h('span', { className: 'k' }, kbt('tasks.hook.secret')),
+          h('code', { className: 'kba-nc-code kba-hookurl', 'data-kb': 'hook-secret' }, hookShown === true ? hookSecret : '••••••••••••'),
           h('span', { className: 'kba-hookrow' },
-            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-reveal', onClick: () => setHookShown(hookShown !== true) }, kbt(hookShown === true ? 'tasks.hook.hide' : 'tasks.hook.reveal')),
             h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-copy', onClick: copyUrl }, kbt('tasks.hook.copy')),
+            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-reveal', onClick: () => setHookShown(hookShown !== true) }, kbt(hookShown === true ? 'tasks.hook.hide' : 'tasks.hook.reveal')),
+            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-copy-secret', onClick: copySecret }, kbt('tasks.hook.copySecret')),
             h('button', { type: 'button', className: 'kba-btn pri', 'data-kb': 'hook-test', onClick: testHook }, kbt('tasks.hook.test'))),
           h('span', { className: 'kba-hookrow' },
             h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-regen', onClick: () => setConfirm({ title: kbt('tasks.hook.regen.title'), body: kbt('tasks.hook.regen.body'), confirmLabel: kbt('tasks.hook.regen'), onConfirm: async () => { genHook() } }) }, kbt('tasks.hook.regen')),
@@ -1847,7 +1853,7 @@
           (modal !== null ? h(KbTaskModal, { task: modal, onClose: () => setModal(null), onSaved: (m) => { setModal(null); toast(m); refresh() } }) : null))
       }
 
-      // ── accueil « première automation » (port maquette d'onboarding) ─────
+      // ── accueil « première automation » (port maquette d'onboarding)
       // Trois portes (planification, déclencheur, avancé) qui mènent toutes à
       // l'entretien automation-creator dans un chat : l'accueil remplace la
       // liste quand elle est VIDE, et le bouton Aide ( ? ) de l'en-tête le
@@ -1877,7 +1883,7 @@
           h('button', { type: 'button', className: 'kba-new-btn', 'data-kb': 'new-automation-onboard', onClick: debuterAutomation }, kbe('Get started')),
           h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbe('The automation-creator interview asks the questions, drafts the workflow text, then saves the real task.'))))
 
-      // ── écran liste : tâches réelles uniquement ──────────────────────────
+      // ── écran liste : tâches réelles uniquement
       // Action primaire du gabarit : `trailing` de la barre quand elle est là,
       // `.kb6-headacts` sinon (liste vide → pas de barre) — même position.
       const boardEl = boardView === 'list' ? null : h(KbBoardBoundary, { key: boardView, onList: () => tbAuto[1]({ viewMode: 'list' }) },
@@ -2077,4 +2083,3 @@
     // `editable` (onglet Team) : le bloc Crew devient un éditeur — prompt, fournisseur
     // et modèle par rôle, alimenté par le catalogue réel du host (`data.catalog`),
     // sauvegardé via `kybers/save` (écriture chirurgicale + .bak).
-    // ════════════════════════════════════════════════════════════════════════

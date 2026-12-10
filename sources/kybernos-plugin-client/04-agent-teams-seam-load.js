@@ -1,4 +1,4 @@
-// ── The AI Agent Teams seam (`kybernos.agentTeams`) ─────────────────────────
+// ── The AI Agent Teams seam (`kybernos.agentTeams`)
 // What another plugin (Kybernos Connect, which routes a messaging connection to an agent) may know of the person's teams: their ids,
 // names, look and, for one team, its mission and its roles' routes. Filled from the teams the page last loaded (`kybers/load`); nothing
 // is fetched for a caller. `kaby` is reserved for the default agent and is never a team: `resolve('kaby')` is null.
@@ -500,7 +500,7 @@ const KbLoadGauge = (props) => {
     h('span', { className: 'kbac-gauge-ticks', 'aria-hidden': 'true' }, ticks),
     h('b', { className: 'kbac-gauge-n' }, String(pressure) + '%'))
 }
-// ── The computer's load over time: the strip right of the tabs, its detail, and the weight of a run in the list ─────────────────────────────
+// ── The computer's load over time: the strip right of the tabs, its detail, and the weight of a run in the list
 // Fed by GET /kybernos/automation-load (automation-load.mjs): the level and the room, the last five minutes, the memory split, the runs going and who
 // waits. Nothing is invented here: a figure the host did not give is not drawn.
 const KB_LD_POINTS = 30

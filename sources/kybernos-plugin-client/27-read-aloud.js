@@ -1,4 +1,4 @@
-    // ── L'ARRET de la lecture, tenu ICI et pas seulement dans le bouton ───────
+    // ── L'ARRET de la lecture, tenu ICI et pas seulement dans le bouton
     // Le bouton d'un message ne sert que tant qu'on le voit : la lecture
     // automatique (« Read replies aloud ») part sur le message qui vient
     // d'arriver et descend dans le fil — plus rien ne permettait de l'arreter.
@@ -68,7 +68,7 @@
       const voix = Array.isArray(moteur.voices) === true ? moteur.voices : []
       return voix.filter((v) => v === null || typeof v.lang !== 'string' || v.lang === '' ? true : v.lang === lg)
     }
-    // ── lecture automatique : ce qu'on lit, et ce qu'on ne relit JAMAIS ──────
+    // ── lecture automatique : ce qu'on lit, et ce qu'on ne relit JAMAIS
     // Un message deja present a l'ouverture (ou a l'arrivee dans un thread) est
     // de l'historique : on le marque comme vu sans le lire. Seul un message
     // apparu APRES coup, dans le thread deja affiche, est lu — et un seul, le
@@ -112,7 +112,7 @@
       return cfg
     }
 
-    // ── action de message : « Read aloud » ────────────────────────────────────
+    // ── action de message : « Read aloud »
     const KbttsBoutonLire = (props) => {
       const p = (props !== null && props !== undefined) ? props : {}
       const [etat, setEtat] = React.useState('repos')
@@ -210,7 +210,7 @@
         (note === null ? null : h('span', { className: 'kbt-act-err', title: note }, note)))
     }
 
-    // ── L'ARRET de « Read aloud », visible d'ou qu'on soit ────────────────────
+    // ── L'ARRET de « Read aloud », visible d'ou qu'on soit
     // Une pastille dans le dock du composer, affichee TANT QU'une lecture dure.
     // Le bouton du message fait la meme chose, mais il descend avec le fil :
     // en lecture automatique, on ne l'a plus sous les yeux.

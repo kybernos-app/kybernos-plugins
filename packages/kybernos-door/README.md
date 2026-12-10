@@ -24,9 +24,19 @@ token without showing it, and a button that changes it). The same from a termina
 with the token in it (keep it to yourself); `--port N` if your Kybernos is not on 3080; `--check` asks the running door for its tools (it sends the header `x-kaby-check`, so the page does not count it as an assistant connecting);
 `--rotate` makes a new token. The old token stops working at once (it is read again at every request).
 
-The page's own routes (`setup.mjs`) are `GET /kybernos-door/setup`, `POST /kybernos-door/setup/token` and `POST /kybernos-door/setup/rotate`.
-They are for the page, not for assistants: each needs the right Origin and DSH's signed browser session (`session-guard.mjs`, the copy every
+The page's own routes (`setup.mjs`) are `GET /kybernos-door/setup`, `GET /kybernos-door/setup/tasks`, `POST /kybernos-door/setup/token` and
+`POST /kybernos-door/setup/rotate`. They are for the page, not for assistants: each needs the right Origin and DSH's signed browser session (`session-guard.mjs`, the copy every
 bundle that guards a write carries).
+
+### The task journal (2026-12-09, commit c2c1229d)
+
+`GET /kybernos-door/setup/tasks` answers `{ ok: true, items }`: the last 12 tasks given through the door (`JOURNAL_MAX`), drawn on the Kaby MCP page
+and its Connect panel. Each item is made by `journal.mjs` (pure) from the door's own record, the task's session events, and Auto Mode's record
+of that session (`<DSH home>/kybernos/routing-decisions.json`). It says: the first line of the request, the status (`done`, `running`, `waiting`,
+`failed`, `stopped`, `unknown`), how the turn ended, a failure code, the models used with their steps and tokens (input, output, cache read),
+the tools called by name (40 at most) and their count, and why Auto Mode picked the model (field, level, style) or why it did not. It never
+carries the words of the answer nor a tool's arguments. The page prices the tokens from the models catalogue; a Kybernos model is shown as
+counted by the plan, never priced. Same guard as the other page routes. Tested in `test-door.mjs`.
 
 ## The tools
 
@@ -100,7 +110,7 @@ never fatal (a file that cannot be written means the task is not started, never 
 
 - Starting one of your **automations** and reading a run (`run_automation`, `get_run`, `list_runs` of the server door): they need the
   assistant-callable seam of `docs/dev/mcp-kaby-contract.md`, which does not exist in this repository yet.
-- A Journal link for a task.
+- A link from a task to the Kybernos Journal page. (The door's own task journal on the Kaby MCP page is built: see « The task journal » above.)
 - A one-press button per assistant (Claude Code, Codex): each has its own command and changes it, so the pasted message is the way for now.
 - A client other than one that sends `Authorization` headers; OAuth is the server door's, not this one's.
 

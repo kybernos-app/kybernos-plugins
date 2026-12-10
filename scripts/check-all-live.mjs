@@ -18,6 +18,10 @@
 // RULES
 //   · KB_HOST is mandatory and must NOT be the user's DSH (127.0.0.1:3080).
 //   · Each check gets a timeout (at least LIVE_MIN_SECONDS for the few that need longer alone); a killed check is reported `timeout`, never silently skipped.
+//   · LIVE_MIN_SECONDS (scripts/lib-live-bundles.mjs) lists the slow checks and their floor in seconds: the limit of such a check is
+//     max(--timeout, its floor). A long silence from one of them is not a hang: check-dead-clicks-live.mjs runs up to 450 s, the display
+//     sweep 1800 s, the theme check 2100 s. A check that needs more than --timeout alone gets a floor there (the plan test refuses one under 150 s
+//     or one naming a missing file); never raise --timeout for the whole battery to save one check.
 //   · A file named STOP in the output folder (or $RECETTE_STOP_FILE) stops the run between checks.
 //   · Exit 0 when every check passed, 1 when one failed/timed out, 2 on a guard refusal.
 import { spawn } from 'node:child_process'

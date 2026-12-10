@@ -118,6 +118,12 @@ export async function openLivePage(opts = {}) {
   if (authority !== '127.0.0.1:3080' && opts.keepKeyDialog !== true) {
     await page.send('Page.addScriptToEvaluateOnNewDocument', { source: KEY_DIALOG_SCRIPT })
   }
+  // A browser language (opts.lang or KB_LANG, e.g. 'fr-FR'): DSH follows navigator.languages while no language was chosen in Settings,
+  // so this is how a French first load is seen without writing the instance's settings.
+  const lang = opts.lang || process.env.KB_LANG || ''
+  if (/^[A-Za-z]{2,8}(?:-[A-Za-z0-9]{1,8})*$/.test(lang)) {
+    await page.send('Page.addScriptToEvaluateOnNewDocument', { source: 'try{Object.defineProperty(Navigator.prototype,"language",{get:()=>' + JSON.stringify(lang) + '});Object.defineProperty(Navigator.prototype,"languages",{get:()=>[' + JSON.stringify(lang) + ']})}catch(e){}' })
+  }
   if (await poserCookie(page, authority) !== true) { page.close(); await close(); throw new Error('the browser refused the session cookie') }
   await page.send('Page.navigate', { url: 'http://' + authority + '/' })
   // The GUI is up once the DSH shell has rendered something.

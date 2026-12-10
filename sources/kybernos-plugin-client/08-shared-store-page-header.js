@@ -1,4 +1,4 @@
-    // ── store partagé ─────────────────────────────────────────────────────
+    // ── store partagé ──
     const subs = new Set()
     let state = { loading: false, data: null, loadedSid: null, error: null, expanded: {}, query: '', issuesOnly: false, drawer: true, nav: 'kybers', kybernosMode: true, view: 'gallery', projectId: null, skillWiz: false, crewSid: null, crewKyberId: null, newChatOpen: false, newChatBusy: false, teamId: null, skillsSel: null, skillsErr: null, skillsBusy: false, connPick: null, connPickErr: null, connPickBusy: false, teamSkillsSel: null, teamSkillsErr: null, teamSkillsBusy: false }
     const set = (patch) => {
@@ -128,7 +128,7 @@
       const onBlack = (L + 0.05) / 0.05
       return onBlack >= onWhite ? '#0f1115' : '#ffffff'
     }
-    // ── Livrables du magasin (phase A) ────────────────────────────────────
+    // ── Livrables du magasin (phase A)
     // La page Livrables ne montrait que les fichiers trouvés **sur le disque**
     // (scan host des dossiers `artifacts/` et `reports/`) : les livrables que le
     // chat a poussés vers l'app (magasin `kybernos.artifacts`) n'y apparaissaient
@@ -241,7 +241,7 @@
       try { if (layoutSvc !== undefined && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { }
       if (state.data === null && state.loading === false) load()
     }
-    // ── sections de la maquette ────────────────────────────────────────────
+    // ── sections de la maquette
     const BudgetSection = (data) => {
       const budget = data.budget;
       const usage = data.usage;
@@ -353,7 +353,7 @@
         h('div', { className: 'kb2-sect' }, kbt('kbui.artefacts.produced')),
         kids);
     }
-    // ── listing des kybers (reprise compacte du panneau v1) ────────────────
+    // ── listing des kybers (reprise compacte du panneau v1)
     const RoleRow = (role) => {
       const needs = role.needs || {};
       const bits = [];
@@ -466,7 +466,7 @@
       return h('div', null, body);
     }
 
-    // ── corps de l'onglet sidebar droite ────────────────────────────────────
+    // ── corps de l'onglet sidebar droite
     const TabBody = (props) => {
       const s = useStore();
       const sid = props !== null && props !== undefined && typeof props.sessionId === 'string' && props.sessionId.length > 0 ? props.sessionId : null;
@@ -527,7 +527,7 @@
         h('div', { className: 'kb2-body' }, kids));
     };
 
-    // ── enregistrements ─────────────────────────────────────────────────────
+    // ── enregistrements
     // The icon of this tab in the « Start » picker of the right sidebar: the engine draws a grey cube for a type that gives none, and nine tabs of the suite looked the same (V-25).
     // A line icon in the ink of the picker, one per plugin; the engine calls it as a component with { size, className }.
     // KB-TABICON-BEGIN
@@ -544,7 +544,7 @@
     }
     ctx.effect(() => slots.register({ name: 'sidebar.right.pane.tab', key: TYPE_ID }, TabBody), 'kybers: right sidebar tab body');
 
-    // ── galerie des kybers (rangée de menu + panneau principal) ────────────
+    // ── galerie des kybers (rangée de menu + panneau principal)
     const sessionForKyber = (rootId, kyber) => {
       if (state.data === null || state.data === undefined) return null;
       const wanted = {};
@@ -609,7 +609,7 @@
       return { page: p2, setPage: setPage, pages: pages, mode: mode, setMode: setMode, per: per, gridRef: gridRef, slice: (rows) => rows.slice(p2 * per, p2 * per + per) }
     }
     // </kb-paged-view>
-    // ── Skeleton screens: ONE helper for every list ──────────────────────────
+    // ── Skeleton screens: ONE helper for every list
     // While a list is being read for the first time (no earlier data to show), the page draws bones in the SAME
     // boxes as its real rows (same classes, so the same heights and columns: nothing moves when the data lands),
     // with a soft shimmer. Real rows then fade in (about 200 ms, the first screenful only, so a 500-row list does not
@@ -642,7 +642,7 @@
     /** Class suffix that makes the i-th real row fade in: only the first screenful (12) animates. */
     const kbIn = (i) => (typeof i === 'number' && i >= 0 && i < KB_APPEAR_MAX ? ' kb-in' : '')
     try { if (typeof window !== 'undefined') window.__KB_SKEL__ = { bone: kbBone, line: kbBoneLine, wrap: kbSkelWrap, appear: kbIn, max: KB_APPEAR_MAX } } catch (e) { /* outside a browser */ }
-    // ── « A short automatic state + a Customize fold »: ONE helper for every settings page (audit N-08) ────────────
+    // ── « A short automatic state + a Customize fold »: ONE helper for every settings page (audit N-08)
     // Simple and automatic by default, customisable on demand. A page opens on what already runs by itself (one sentence and one status)
     // and keeps its knobs under ONE fold that is shut until the person opens it, and that remembers the choice. A page of another bundle reads the rest
     // from window.__KB_CUSTOMIZE__ (like __KB_SKEL__ above) and falls back to its own markup when the core plugin is not there.
@@ -701,7 +701,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     const KbViewCtl = (props) => h('div', { className: 'kb6-viewctl', role: 'group', 'aria-label': kbt('ui.view.cards') + ' / ' + kbt('ui.view.list') },
       h('button', { type: 'button', className: 'kb6-viewbtn' + (props.mode === 'cards' ? ' on' : ''), title: kbt('ui.view.cards'), 'aria-label': kbt('ui.view.cards'), 'aria-pressed': props.mode === 'cards' ? 'true' : 'false', 'data-kb': 'view-cards', onClick: () => props.setMode('cards') }, Icon('grid', 14), h('span', { className: 'kb6-viewlab' }, kbt('ui.view.cards'))),
       h('button', { type: 'button', className: 'kb6-viewbtn' + (props.mode === 'list' ? ' on' : ''), title: kbt('ui.view.list'), 'aria-label': kbt('ui.view.list'), 'aria-pressed': props.mode === 'list' ? 'true' : 'false', 'data-kb': 'view-list', onClick: () => props.setMode('list') }, Icon('list', 14), h('span', { className: 'kb6-viewlab' }, kbt('ui.view.list'))))
-    // ── Barre unifiée Search-Filter-Order ───────────────────────────────────
+    // ── Barre unifiée Search-Filter-Order
     // Hook de persistance localStorage pour les préférences de barre d'outils.
     // Clé : kybernos.toolbar.[pageId] → JSON { search, sort, viewMode, filters, favoritesOnly }
     // ── Barre unifiée Search · Sort(dir) · Facettes · Vue — maquette « Bureau » ──
@@ -906,7 +906,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           (props.trailing !== null && props.trailing !== undefined ? h('div', { className: 'kb6-tb-trailing' }, props.trailing) : null),
           (typeof props.onAdd === 'function' ? h('button', { type: 'button', className: 'kb8-primary kb6-tb-add', onClick: props.onAdd }, Icon('plus', 14), props.addLabel || ('+ ' + kbt('kbui.new'))) : null)))
     }
-    // ── Page header template: the help and the primary action ─────────────────
+    // ── Page header template: the help and the primary action
     // One implementation for every page: the « ? How it works » pill sits in
     // `.kb6-titlerow`, next to the title, and is the same pill the Suite draws on the
     // other pages (window.__KB_HELP__.Help, class kbhp-btn): one form, one label.

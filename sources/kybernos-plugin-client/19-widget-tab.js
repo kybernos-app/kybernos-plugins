@@ -181,7 +181,7 @@
 .kbw-pop-empty{font-size:12px;color:var(--dsw-alias-label-secondary)}
 .kbw-pop-hint{font-size:11px;color:var(--dsw-alias-label-secondary);border-top:1px solid var(--dsw-alias-border-l1);padding-top:8px}
 `
-    // ── L'onglet lui-même : liste + éditeur (montable seul par le harnais) ────
+    // ── L'onglet lui-même : liste + éditeur (montable seul par le harnais)
     const KbWidgetTab = (props) => {
       const p = (props !== null && props !== undefined) ? props : {}
       const kyber = (p.kyber !== null && p.kyber !== undefined) ? p.kyber : null
@@ -387,7 +387,7 @@
           h('button', { type: 'button', className: 'kbw-btn primary', 'data-kb': 'widget-new', onClick: nouveau }, kbt('kbw.new'))),
         sectionConvs))
     }
-    // ── La puce composeur : paramétrer DEPUIS le chat, mêmes réglages ─────────
+    // ── La puce composeur : paramétrer DEPUIS le chat, mêmes réglages
     // Montée dans `conversation.input.dock` (les props portent `inputActions`
     // + `input` — cf. KbChatStarters). Clic SANS /widget : popover de la liste
     // (bascule activation). Clic AVEC un brouillon `/widget …` : la ligne est

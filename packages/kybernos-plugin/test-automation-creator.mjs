@@ -115,7 +115,8 @@ console.log('one date and webhook')
   const t = w.tasks()[0]
   check('webhook only: no cron, no date', r.status === 0 && t.schedule.mode === 'webhook' && t.schedule.cron === undefined && t.schedule.at === undefined)
   check('it carries a trigger the host recognises (hk_ + 12 hex, 32 hex secret)', t.trigger.type === 'webhook' && /^hk_[0-9a-f]{12}$/.test(t.trigger.hookId) && /^[0-9a-f]{32}$/.test(t.trigger.secret))
-  check('it prints the URL in the format the route expects', o.hookUrl === 'http://127.0.0.1:3091/kybernos/hooks?hook=' + t.trigger.hookId + '&secret=' + t.trigger.secret)
+  check('it prints the URL in the format the route expects, without the secret', o.hookUrl === 'http://127.0.0.1:3091/kybernos/hooks?hook=' + t.trigger.hookId && o.hookUrl.indexOf(t.trigger.secret) < 0)
+  check('it prints the secret apart, for the x-hook-secret header', o.hookSecret === t.trigger.secret)
   const w2 = world(Object.assign({}, base, { webhook: true }))
   w2.run()
   const t2 = w2.tasks()[0]

@@ -1,4 +1,4 @@
-  // ── Onglet « Workflow » (graphe + sens 2, 25/09/2026) ─────────────────────
+  // ── Onglet « Workflow » (graphe + sens 2, 25/09/2026)
   ' une fois': ' once',
   ' par élément': ' per item',
   ' »': '"',
@@ -227,7 +227,7 @@
   'Téléchargement lancé': 'Download started',
   'Sources et réserves': 'Sources and caveats',
   'Déclencheur': 'Trigger',
-  // ── Accueil onboarding de la page Automations (30/09) ──────────────────────
+  // ── Accueil onboarding de la page Automations (30/09)
   'Crée ta première automatisation': 'Create your first automation',
   'Planifie du travail récurrent, déclenche sur un événement précis, ou décris en mots quand tes équipes doivent agir.': 'Schedule recurring work, trigger on a specific event, or describe in words when your teams should act.',
   'Planification': 'Scheduling',

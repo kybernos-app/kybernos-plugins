@@ -42,7 +42,8 @@ export const LIVE_NEEDS = {
 
 /**
  * The checks that take longer than the runner's default limit even alone, in seconds (measured in the W5-02 triage; the default 150 s read them as hangs).
- * `check-all-live.mjs` gives each at least this long. The display sweep is 3 schemes x 2 sizes at about 4 to 5 minutes each.
+ * `check-all-live.mjs` gives each at least this long: its limit is max(--timeout, this floor), so a 7-minute silence from the dead-clicks check
+ * is its normal run, not a hang (recette 2026-12-10 « battery-hang »). test-soft-takeoff-plan refuses a floor under 150 s or one naming a missing file. The display sweep is 3 schemes x 2 sizes at about 4 to 5 minutes each.
  */
 export const LIVE_MIN_SECONDS = {
   'check-dead-clicks-live.mjs': 450,

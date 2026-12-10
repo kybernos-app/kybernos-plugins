@@ -1,4 +1,4 @@
-// ── The certification gate, as the page reads it ─────────────────────────────
+// ── The certification gate, as the page reads it
 // The host decides the gate: the static checks (automation-gate.mjs), the supervised trial and its proof (automation-trial.mjs), and
 // the routes that store them (index.js). This block only READS what the `list` answer carries in `task.gate` and turns it into what
 // the page draws, so it holds no cron parser, no timezone check and no prompt scan: `status` and `staticChecks.verdict` are copied
@@ -492,7 +492,7 @@ const kbAutoSheetCostOf = (ids, costs) => {
   }
   return { eur, tokens, unpriced, read, runs: Array.isArray(ids) === true ? ids.length : 0, pending }
 }
-// ── The proof of a supervised trial, as the gate panel reads it ──────────────
+// ── The proof of a supervised trial, as the gate panel reads it
 // The proof is B2's ProofReport, stored by B3 and sent whole on `trial-report`. This block only bounds it for the screen: it claims
 // nothing the host did not say, and `sideEffectFree` stays `null` (never `true`) until a proof exists — "nothing left the machine"
 // is a measurement, not a default. The three caps are the ones the panel draws with; what they clip is counted, not lost.
@@ -1738,9 +1738,9 @@ html:not([data-kb-domain="dev"]) [class*="panelRow"]:has([data-forge-glyph]){dis
    s'annonce comme un lien. Rien d'autre n'est posé ici : mesuré dans la page, l'hôte masque déjà les actions du pied
    (« headerActions » et le bouton de recherche à « opacity: 0 ») et ne les révèle qu'au survol — nos règles étaient en double. */
 [class*="_sectionLabel"]{cursor:pointer}
-/* Une icône de dossier juste avant « Workspaces » (demande du 28/10), toujours visible : dessinée en « ::before », donc sans
-   toucher au DOM de l'hôte, et masquée en « currentColor » pour prendre la couleur du libellé dans les deux thèmes. C'est le
-   dossier ouvert du jeu d'icônes du thème (même tracé, même épaisseur). */
+/* Label clipped at 45 % (« Espaces de trav », recette 12-10): take the free room, end in « … ». */
+[class*="_sectionHeader"] > [class*="_sectionLabel"]{max-width:none;flex:1 1 auto;min-width:0;text-overflow:ellipsis}
+/* A folder icon before « Workspaces » (asked 10-28): a « ::before » mask in currentColor, the theme's open folder, host DOM untouched. */
 [class*="_sectionLabel"]::before{content:'';display:inline-block;flex:none;width:15px;height:15px;margin-right:7px;vertical-align:-2px;
   background-color:currentColor;
   mask-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23fff' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z'/%3E%3C/svg%3E");

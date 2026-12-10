@@ -12,7 +12,7 @@
 // A turn that the platform cancels, that runs out of time or whose lease is lost is STOPPED in DSH (`POST /kybernos-cloud/turn/stop`: the session and its sub-agents are cancelled), and the runner takes
 // no other job until the engine has confirmed it (docs/dev/task-contract.md § 8). The platform's cancel is read from the heartbeat, which beats every five seconds.
 import { join } from 'node:path'
-import { sessionState } from './reporter.mjs'
+import { ensureApplyToken, sessionState } from './reporter.mjs'
 import { identityBlock } from './kyby-identity.mjs'
 import * as fsp from 'node:fs/promises'
 import { FILES_MAX, FILE_MAX_BYTES, MISSION_MAX_BYTES, listFiles, pickFiles, safeName, sha256 } from './mission-files.mjs'
@@ -137,9 +137,11 @@ async function platform (method, path, body, timeoutMs = 15_000, extraHeaders = 
  * One poll of the idle loop. A poll that fails (a status of 0: nothing came back in time) is followed by one on a connection of its own, since the one it used may be a socket that died
  * with the suspend; the polls that work reuse their connection as before.
  */
+/** The kinds this computer takes: the person's turns, a new Journal link, and the runs of its automations the platform asks for (an assistant's `run_automation`, a webhook). */
+export const CLAIMED_KINDS = ['agent_turn', 'journal_link', 'automation_run', 'webhook_run']
 export async function claimOnce (state, options = {}) {
   const limit = Math.max(1, Math.min(8, Number(options.limit) || 1))
-  const r = await platform('POST', '/v1/runner/claim', { kinds: ['agent_turn', 'journal_link'], limit, lease_seconds: LEASE_SECONDS }, options.timeoutMs ?? CLAIM_TIMEOUT_MS, state.fresh ? { connection: 'close' } : {})
+  const r = await platform('POST', '/v1/runner/claim', { kinds: CLAIMED_KINDS, limit, lease_seconds: LEASE_SECONDS }, options.timeoutMs ?? CLAIM_TIMEOUT_MS, state.fresh ? { connection: 'close' } : {})
   state.fresh = r.status === 0
   return r
 }
@@ -409,9 +411,101 @@ export async function stopEngine (sessionId, options = {}) {
   }
 }
 
+/**
+ * One run of an automation of this computer that the platform asked for (2026-12-10): `automation_run` (an outside assistant's `run_automation`, ADR 0062 § 10.1) or `webhook_run`
+ * (the platform's webhook edge, ADR 0052 § 14). The platform says which automation by the id the reporter gave it, and the input (untrusted data) if any; the plugin fires it under its
+ * own rules (`POST /kybernos/tasks/fire`, the apply token's door: active, approved, the gate), the run is waited for while the lease is kept, and the job is acknowledged with how it
+ * ended and the first words of its answer. A refusal of the plugin is a run that ended in `error` with its code: the person's assistant is told why.
+ */
+const AUTOMATION_CODE = /^[a-z0-9_]{1,64}$/u
+async function fireLocal (body, token) {
+  const local = `http://127.0.0.1:${DSH_PORT}`
+  try {
+    const r = await fetch(local + '/kybernos/tasks/fire', { method: 'POST', headers: { origin: local, 'content-type': 'application/json', 'x-kybernos-apply-token': token }, body: JSON.stringify(body), signal: AbortSignal.timeout(30_000) })
+    const text = await r.text()
+    let json = null
+    try { json = JSON.parse(text) } catch (e) { /* not json */ }
+    return { status: r.status, json }
+  } catch (e) { return { status: 0, json: null } }
+}
+export async function runAutomation (job, options = {}) {
+  const poll = options.pollMs ?? 1000
+  const timeout = options.timeoutMs ?? TURN_TIMEOUT_MS
+  let lost = false
+  let cancelled = false
+  const beat = setInterval(async () => {
+    const r = await platform('POST', `/v1/runner/jobs/${job.id}/heartbeat`)
+    if (r.status === 409 || r.status === 404) lost = true
+    else if (r.status === 200 && r.json && r.json.cancel === true) cancelled = true
+  }, options.beatMs ?? BEAT_MS)
+  let sessionId = null
+  const refused = async (code) => {
+    const reason = AUTOMATION_CODE.test(code) ? code : 'run_failed'
+    const done = await ack(job.id, { status: 'done', result: { outcome: 'error', reason } })
+    return done ? reason : 'ack_refused'
+  }
+  try {
+    const ctx = await platform('POST', `/v1/runner/jobs/${job.id}/context`)
+    const c = ctx.status === 200 && ctx.json !== null && typeof ctx.json === 'object' ? ctx.json : null
+    if (c === null || typeof c.task_id !== 'string' || /^[A-Za-z0-9_.:-]{1,64}$/u.test(c.task_id) === false) {
+      await ack(job.id, { status: 'failed', error: 'context_unavailable' })
+      return 'context_unavailable'
+    }
+    const token = (options.applyToken ?? ensureApplyToken)()
+    if (typeof token !== 'string' || token === '') return await refused('apply_token_missing')
+    const body = {
+      ref: c.task_id,
+      via: job.kind === 'webhook_run' ? 'webhook' : 'mcp',
+      ...(typeof c.input_text === 'string' && c.input_text !== '' ? { input: c.input_text } : {}),
+      ...(typeof c.content_type === 'string' ? { contentType: c.content_type } : {}),
+      ...(typeof c.label === 'string' ? { label: c.label } : {})
+    }
+    // DSH answers on its port a little before its plugins: a route that is not there yet is asked again for a while, as a turn's start is.
+    const until = Date.now() + (options.startRetryMs ?? START_RETRY_MS)
+    let fired = await fireLocal(body, token)
+    while ((fired.status === 0 || fired.status === 404 || fired.status >= 500) && !lost && !cancelled && Date.now() < until) {
+      await sleep(options.startEveryMs ?? START_EVERY_MS)
+      fired = await fireLocal(body, token)
+    }
+    if (cancelled) { await ack(job.id, { status: 'canceled' }); return 'canceled' }
+    if (lost) return 'lease_lost'
+    if (fired.status === 401 || fired.status === 403) return await refused('apply_refused')
+    if (!(fired.status === 200 && fired.json !== null && fired.json.ok === true && typeof fired.json.sessionId === 'string')) {
+      return await refused(fired.status === 200 && fired.json !== null && typeof fired.json.code === 'string' ? fired.json.code : 'start_failed')
+    }
+    sessionId = fired.json.sessionId
+    await platform('POST', `/v1/runner/jobs/${job.id}/events`, { events: [{ seq: Number(job.next_event_seq || 0), type: 'started', data: {} }] })
+    const deadline = Date.now() + timeout
+    for (;;) {
+      if (lost) { await stopEngine(sessionId, options); return 'lease_lost' }
+      if (cancelled) { await stopEngine(sessionId, options); await ack(job.id, { status: 'canceled' }); return 'canceled' }
+      const st = sessionState(sessionId)
+      if (st !== null && st.closed) break
+      if (Date.now() > deadline) {
+        await stopEngine(sessionId, options)
+        const done = await ack(job.id, { status: 'done', result: { outcome: 'timeout' } })
+        return done ? 'timeout' : 'ack_refused'
+      }
+      await sleep(poll)
+    }
+    const r = await dsh('/kybernos-cloud/turn/answer', { sessionId })
+    const text = r.json !== null && r.json.ok === true && typeof r.json.text === 'string' ? r.json.text.trim() : ''
+    const line = text.split('\n').map((x) => x.trim()).find((x) => x !== '') ?? ''
+    const done = await ack(job.id, { status: 'done', result: { outcome: 'completed', ...(line === '' ? {} : { result_line: line.slice(0, 2000) }) } })
+    return done ? 'completed' : 'ack_refused'
+  } catch (e) {
+    if (sessionId !== null) { try { await stopEngine(sessionId, options) } catch (e2) { /* nothing more to do */ } }
+    await ack(job.id, { status: 'failed', error: 'run_failed' })
+    return 'run_failed'
+  } finally {
+    clearInterval(beat)
+  }
+}
+
 /** Runs one claimed job to its acknowledgement. Returns what it ended as, for the log and the tests. */
 export async function runOne (job, options = {}) {
   if (job.kind === 'journal_link') return renewJournal(job, options)
+  if (job.kind === 'automation_run' || job.kind === 'webhook_run') return runAutomation(job, options)
   const poll = options.pollMs ?? 1000
   const timeout = options.timeoutMs ?? TURN_TIMEOUT_MS
   let seq = Number(job.next_event_seq || 0)

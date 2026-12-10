@@ -1,4 +1,4 @@
-    // ── The first run: one conversation with Kaby ─────────────────────────────────────────────────────────
+    // ── The first run: one conversation with Kaby
     // Sign in, a field of work, a goal, a starter kit and a first task, in one thread that ends in the chat. The texts are SHIPPED here for
     // English, French, Spanish and Arabic, and are NOT read from the translation runtime: that one needs a model, and this is what gets the
     // person one. English is the default; the language of the first run is its own (picked in its header) and never changes the app's.
@@ -666,7 +666,7 @@
       return cron
     }
 
-    /* ── Colour: one accent per field, readable text in both themes ───────────────────────────────────────── */
+    /* ── Colour: one accent per field, readable text in both themes */
     /** `a` mixed with `b` by `t` (0 to 1), as `#rrggbb`. */
     const kbObMix = (a, b, t) => {
       const parse = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
@@ -694,7 +694,7 @@
       .map((p) => '.kb-ob [data-pack="' + p.id + '"],.kb-ob[data-field="' + p.id + '"]{--ob-accent:' + p.accent + ';--ob-solid:' + kbObInk(p.accent, '#ffffff') + ';--ob-on:#ffffff;--ob-ink-l:' + kbObInk(p.accent, KB_OB_SURFACE.light) + ';--ob-ink-d:' + kbObInk(p.accent, KB_OB_SURFACE.dark) + '}')
       .join('\n')
 
-    /* ── The conversation ──────────────────────────────────────────────────────────────────────────────────── */
+    /* ── The conversation */
     /** Whether the chat can answer: a way to a model is there, and an account brings at least one. */
     const kbObCanAnswer = (s) => {
       if (s.model === 'key' || s.model === 'local') return true

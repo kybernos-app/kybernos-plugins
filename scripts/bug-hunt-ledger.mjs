@@ -14,7 +14,9 @@
 // five lines; the merged one keeps the worse severity, 'bug' over 'suspect', and the ids of both.
 // --verify: for every P0/P1 finding whose repro names a .mjs file inside the hunt folder (relative to it; a path outside is refused, never run), runs
 // `node <file>` from the file's folder, no shell, one at a time, each killed after the timeout, and adds a "Verify" section: the exit code (or timeout) and
-// the last non-empty output line. It only records: whether a red repro means "still broken" is the reader's call, and it never changes the exit code.
+// the last non-empty output line. The exit code alone means nothing (some repros exit 1 when the bug shows, others when it is gone), so a repro says it
+// in words: its last line starts with REPRODUCED (the bug is still there) or NOT REPRODUCED (the behaviour is right now). The Verify section shows that
+// word as the verdict, and "no verdict" for a repro that prints neither (fix the repro). It never changes the exit code of the ledger.
 import { spawn } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, realpathSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path'
@@ -154,6 +156,14 @@ export function runScript (file, timeoutMs) {
   })
 }
 
+/** The verdict a repro gives on its last line: 'REPRODUCED', 'NOT REPRODUCED' or null (it says neither). */
+export function verdictOfRepro (last) {
+  const t = String(last ?? '').trim().toUpperCase()
+  if (t.startsWith('NOT REPRODUCED')) return 'NOT REPRODUCED'
+  if (t.startsWith('REPRODUCED')) return 'REPRODUCED'
+  return null
+}
+
 /** Runs the repro script of every P0/P1 finding, one at a time (a script named twice runs once): [{ id, severity, script, code?, last?, refused?, missing? }]. */
 export async function verifyHunt (folder, findings, timeoutMs = 60000) {
   const rows = []
@@ -186,13 +196,13 @@ export function ledger (hunt, verify) {
     for (const r of hunt.refused) lines.push('- ' + r.file + ' ' + r.id + ': ' + r.problems.join('; '))
   }
   if (Array.isArray(verify)) {
-    lines.push('', '## Verify (the P0/P1 repro scripts, run ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC; recorded, not judged)', '')
+    lines.push('', '## Verify (the P0/P1 repro scripts, run ' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ' UTC; verdict = the last line of each repro: REPRODUCED or NOT REPRODUCED)', '')
     if (verify.length === 0) lines.push('- no P0/P1 finding names a .mjs repro')
     for (const v of verify) {
       const head = '- ' + v.id + ' (' + v.severity + ') `' + v.script + '`: '
       if (v.refused !== undefined) lines.push(head + 'not run, ' + v.refused)
       else if (v.missing) lines.push(head + 'not run, no such file in the hunt folder')
-      else lines.push(head + (v.code === 'timeout' ? 'timeout' : 'exit ' + v.code) + (v.last ? ' | ' + v.last : ''))
+      else lines.push(head + '**' + (verdictOfRepro(v.last) ?? 'no verdict') + '** (' + (v.code === 'timeout' ? 'timeout' : 'exit ' + v.code) + ')' + (v.last ? ' | ' + v.last : ''))
     }
   }
   return lines.join('\n') + '\n'

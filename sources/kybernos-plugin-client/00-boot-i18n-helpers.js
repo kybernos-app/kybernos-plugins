@@ -20,7 +20,7 @@ let kbOpenFeedbackChat = null
 // capture de fonction que kbOpenFeedbackChat ci-dessus.
 let kbStoreReload = null
 
-// ── mini-i18n : langue active (kybernos = fr) sinon en ───────────────────────
+// ── mini-i18n : langue active (kybernos = fr) sinon en
 // `kbt` est declaree ICI, en tete de factory : un appel fait a la *definition*
 // (menu, onglets lateraux, guides de navigation, enregistrement de vues) reste
 // donc sur. Declaree plus bas, elle tombait dans la zone morte temporelle et
@@ -70,7 +70,7 @@ let kbLocaleRead = () => 'en'
       return table
     }
     const KB_T = kbDictLoad()
-// ── Pont de langue (chantier RTL/arabe, 2026-09-25) ─────────────────────────
+// ── Pont de langue (chantier RTL/arabe, 2026-09-25)
 // La page Réglages ▸ Thème ▸ Langue traduit à la demande (moteur LLM du plugin
 // thème, caché dans localStorage `kybernos.i18n.<lang>`) et expose
 // `window.__KB_I18N_ACTIVE__`. La locale hôte, elle, ne connaît que fr/en :
@@ -232,7 +232,7 @@ const kbNotifyStart = (e) => {
 // </kb-notify>
 
 // <kb-lang-runtime>
-// ── Language runtime: always on, in the core ─────────────────────────────────
+// ── Language runtime: always on, in the core
 // The Language plugin (@local/kybernos-language) is OPTIONAL: it translates and
 // manages languages, and a user may switch it off. What a translated language
 // needs to KEEP WORKING must not vanish with it, so it lives here: registering
@@ -350,7 +350,15 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   let phoneOnFr = false
   const wanted = (active, cur) => {
     if (active === cur) return null
-    if (active === 'fr') return cur === null || isFrench(cur) ? null : 'kybernos'
+    if (active === 'fr') {
+      if (cur !== null) return isFrench(cur) ? null : 'kybernos'
+      // No choice yet, labels came up in DSH's provisional boot English: follow its French once (recette 12-10 fr-partial).
+      try {
+        const resolve = typeof window !== 'undefined' ? window.__KB_LANG_RESOLVE__ : null
+        if (typeof resolve === 'function' && !isFrench(String(resolve()))) return 'kybernos'
+      } catch (err) { }
+      return null
+    }
     if (active !== 'en') return active
     if (cur === null) return null
     if (ours.has(cur) || (!isFrench(cur) && dshNative(cur))) return 'en'
@@ -426,7 +434,7 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
     later(phoneFrench, 800)
   }
 
-  // ── Disk copy ──────────────────────────────────────────────────────────────
+  // ── Disk copy
   // Translating costs minutes of model time, so the result must not depend on one
   // browser's localStorage (cleared with the site data, absent from any other
   // browser). The host keeps each language as a file; this browser keeps a copy
@@ -695,7 +703,7 @@ const kbI18nDict = (lang) => {
   return dict
 }
 
-// ── Shared favourites (Projects, Kybers, Automations, Creations) ──────────────
+// ── Shared favourites (Projects, Kybers, Automations, Creations)
 // One localStorage key for the four panels: each scope holds its ids marked true
 // (Creations: the file path). Defensive read (missing key, corrupt JSON or no
 // storage = a fresh empty object), silent write (private mode), and a

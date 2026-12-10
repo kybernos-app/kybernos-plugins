@@ -224,11 +224,14 @@ const task = {
   approvals: spec.approvals === 'auto' ? 'auto' : 'ask',
 }
 let hookUrl = null
+let hookSecret = null
 if (mode === 'webhook' || spec.webhook === true) {
   const hookId = 'hk_' + crypto.randomBytes(6).toString('hex')
   const secret = crypto.randomBytes(16).toString('hex')
   task.trigger = { type: 'webhook', hookId, secret }
-  hookUrl = 'http://127.0.0.1:' + (process.env.DSH_WEB_PORT || '3080') + '/kybernos/hooks?hook=' + hookId + '&secret=' + secret
+  // The address holds no secret: the sender puts it in the x-hook-secret header.
+  hookUrl = 'http://127.0.0.1:' + (process.env.DSH_WEB_PORT || '3080') + '/kybernos/hooks?hook=' + hookId
+  hookSecret = secret
 }
 
 // ---- the task file: a list, or nothing at all. Anything else is left exactly as it is.
@@ -279,7 +282,7 @@ for (let attempt = 0; attempt < 5; attempt += 1) {
     if (typeof spec.active === 'boolean') saved.active = spec.active
     // A one-time automation switches itself off when it has run: a new date is meant to run, so it is on again.
     else if (mode === 'once' && old.active === false && Array.isArray(old.history) && old.history.length > 0) saved.active = true
-    if (old.trigger === undefined || old.trigger === null) { if (task.trigger !== undefined) saved.trigger = task.trigger } else { hookUrl = null }
+    if (old.trigger === undefined || old.trigger === null) { if (task.trigger !== undefined) saved.trigger = task.trigger } else { hookUrl = null; hookSecret = null }
     next = current.tasks.slice()
     next[at] = saved
   }
@@ -289,7 +292,7 @@ for (let attempt = 0; attempt < 5; attempt += 1) {
   try { now = fs.readFileSync(file, 'utf8') } catch (e) { now = null }
   if (now !== current.raw) { fs.rmSync(tmp, { force: true }); continue }
   fs.renameSync(tmp, file)
-  done(0, { ok: true, id: saved.id, name, schedule, approvals: task.approvals, hookUrl, edited: editId !== null })
+  done(0, { ok: true, id: saved.id, name, schedule, approvals: task.approvals, hookUrl, hookSecret, edited: editId !== null })
 }
 fail(5, 'tasks.json kept changing: nothing was written, try again')
 JS
@@ -309,10 +312,11 @@ skip this step and say nothing about it.
 
 Tell the user, in their language: the name, when it starts in plain words, and that the
 Automations page shows it with its next run within about half a minute (for a change: what
-changed, and that its history was kept). With `automation_save`, a webhook's address is
-on the automation's page: say so, and that it contains a secret. If the script printed a
-webhook URL, show it once and say that it contains a secret (anyone with the URL can
-start the automation): it can be regenerated or revoked from the automation's page.
+changed, and that its history was kept). With `automation_save`, a webhook's address and
+its secret are on the automation's page: say so. If the script printed `hookUrl` and
+`hookSecret`, show them once: the service that calls it posts to the URL and sends the
+secret in the `x-hook-secret` header (anyone with the secret can start the automation;
+never put it in the URL). Both can be regenerated or revoked from the automation's page.
 Do not run the automation yourself unless the user asks. Offer "Run now?" once, and do not
 restart the interview.
 

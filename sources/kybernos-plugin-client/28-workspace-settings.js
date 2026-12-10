@@ -39,7 +39,7 @@
       { name: 'conversation.chat.assistant-actions', id: 'kybernos-cite', order: 21, label: 'Cite', inject: (sessionId) => ({ sessionId: sessionId }) },
       (function () { try { return KbMsgCite } catch (e) { return () => null } })())), 'kybers: cite action')
 
-    // ── MiniApp 4 modes : inline / sidebar / popup / fullpage ────────────
+    // ── MiniApp 4 modes : inline / sidebar / popup / fullpage
     // État global partagé entre les modes (réponses, score, round, mode actif).
     // Stocké dans un ref mutable pour éviter les re-renders inutiles.
     const kbMiniAppState = { current: null, mode: 'inline', picks: {}, checked: false, round: 1, subs: [] }
@@ -76,7 +76,7 @@
       tryLoad(0)
     }
 
-    // ── Carte inline dans le chat ────────────────────────────────────────
+    // ── Carte inline dans le chat
     const KbMiniAppCard = ({ fileName, text, parsed, chemin }) => {
       const [, forceUpdate] = React.useState(0)
       React.useEffect(() => { kbMiniAppState.subs.push(() => forceUpdate((n) => n + 1)); return () => { kbMiniAppState.subs = kbMiniAppState.subs.filter((fn) => fn !== forceUpdate) } }, [])
@@ -140,7 +140,7 @@
             ' ' + (isOpen ? kbe('Already open') : kbe('Open in ') + modeLabel.toLowerCase()))))
     }
 
-    // ── Composant racine : gère les 4 modes ──────────────────────────────
+    // ── Composant racine : gère les 4 modes
     const KbMiniAppRoot = () => {
       const [, forceUpdate] = React.useState(0)
       React.useEffect(() => {
@@ -296,7 +296,7 @@
       return h('span', { style: { display: 'none' } })
     }
 
-    // ── CSS complet pour les 4 modes ─────────────────────────────────────
+    // ── CSS complet pour les 4 modes
     const KB_MINIAPP_ALL_CSS = [
       // Carte inline
       '.kbmac-root{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);overflow:hidden;max-width:520px;margin:4px 0}',
@@ -522,7 +522,7 @@ body:not([data-ds-dark-theme]) .kbt-micro-warn{color:color-mix(in srgb,var(--dsw
     ctx.effect(() => styles.insert(
       '[class*="sidebarCol"] button[class*="newSession"]{display:none !important;}'), 'kybers: hides the native new session')
     ctx.effect(() => styles.insert(`
-/* ── Defilement : un seul habillage pour toutes les surfaces du plugin ──────
+/* ── Defilement : un seul habillage pour toutes les surfaces du plugin
    Barre fine, invisible au repos, revelee au survol ou au focus clavier.
    (Les barres par defaut restaient visibles en permanence et tombaient parfois
    au milieu d'une page, a l'aplomb d'un max-width — constate sur capture.) */
@@ -705,7 +705,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
    garde sa largeur. Ils passent l'un sous l'autre quand la fenetre est etroite. */
 .kb8-toolbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .kb8-toolbar .kb8-search{flex:1 1 260px;min-width:0}
-/* ── KbToolbar : barre unifiee search-filter-order ─────────────────────── */
+/* ── KbToolbar : barre unifiee search-filter-order */
 .kb6-toolbar{display:flex;flex-direction:column;gap:6px;margin:0 0 14px}
 /* Une seule hauteur pour tous les contrôles de la rangée : le jeton est posé
    ici, chaque contrôle le lit. Le sélecteur grille/liste garde 8 px de moins
@@ -731,7 +731,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb6-tb-add{height:38px!important;padding:0 16px!important;font-size:13px!important;border-radius:11px!important}
 /* L'indicateur « Saved » de la barre a été retiré (demande 28/09 : il traînait à côté de « Create with AI ») — la règle .kb6-tb-saved aussi. */
 .kb6-tb-count{font-size:12px;color:var(--dsw-alias-label-secondary);padding:0 2px}
-/* ── Barre v2 : boutons popover, menus, chips, segments ───────────────────── */
+/* ── Barre v2 : boutons popover, menus, chips, segments */
 .kb6-tb-mwrap{position:relative;flex:0 0 auto}
 /* ── Barre v4 « épurée » (maquette v2, 29/09 soir) : boutons GHOST ronds
    sans bordure (hover = fond discret), étoile favoris dans la rangée, groupe
@@ -925,7 +925,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb6-tb-count-inline{margin-left:auto;font-family:ui-monospace,monospace;font-size:11px;color:var(--dsw-alias-label-secondary);flex:0 0 auto}
 .kb6-tb-clear{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border:none;background:transparent;border-radius:999px;color:var(--dsw-alias-label-secondary);cursor:pointer;flex:0 0 auto;padding:0}
 .kb6-tb-clear:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}
-/* ── Tâches planifiées ────────────────────────────────────────────────────── */
+/* ── Tâches planifiées */
 .kb-task-btn{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;cursor:pointer}
 .kb-task-btn:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-brand-primary)}
 .kb-task-btn.danger:hover{border-color:var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary)}
@@ -1047,7 +1047,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kba-toggle.on .kba-toggle-knob{left:21px;background:var(--dsw-alias-label-primary-foreground)}
 .kba-empty{padding:34px 16px;font-size:14px;color:var(--dsw-alias-label-secondary);line-height:1.6}
 .kba-empty b{color:var(--dsw-alias-label-primary)}
-/* ── Automations board: the Columns and Calendar views (prefix kbbd-) ─────────────────────────────────
+/* ── Automations board: the Columns and Calendar views (prefix kbbd-)
    Port of the approved « Tableau des automatisations » mock-up (12/10): same structure, tokens only. The
    board lays itself out by the width of its own panel (container query) AND by the viewport (media query), so
    a narrow panel on a wide screen and a phone both stack, and nothing scrolls sideways at 375 px. */
@@ -1254,7 +1254,7 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
   @container (max-width:900px){.kbbd-cols{grid-template-columns:repeat(2,minmax(0,1fr))}.kbbd-week{grid-template-columns:repeat(2,minmax(0,1fr))}.kbbd-day{min-height:0}}
   @container (max-width:560px){.kbbd-cols,.kbbd-week{grid-template-columns:minmax(0,1fr)}.kbbd-month{gap:3px}.kbbd-mc{min-height:54px;padding:4px}}
 }
-/* ── Accueil onboarding « première automation » (maquette 30/09) ────────────
+/* ── Accueil onboarding « première automation » (maquette 30/09)
    Port du mock validé (maquette-automation/) en matière DSH : titre centré,
    trois cartes-portes, CTA « Commencer » + note. Grille fluide et matière
    --dsw-alias-* pour rester correcte en sombre comme en clair. */
@@ -1963,7 +1963,7 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-iconpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:8px}
 .kb8-iconbtn{display:flex;align-items:center;justify-content:center;width:40px;height:40px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kb8-iconbtn.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
-/* ── Suggestions de conversation (fiche AI Team ▸ Settings) ──────────────── */
+/* ── Suggestions de conversation (fiche AI Team ▸ Settings) */
 .kb8-starters{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:10px}
 .kb8-starter{display:flex;align-items:flex-start;gap:11px;padding:12px;border-radius:14px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2);position:relative}
 .kb8-starter-ico{flex:0 0 auto;width:38px;height:38px;border-radius:11px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);display:flex;align-items:center;justify-content:center;overflow:hidden;color:var(--dsw-alias-label-secondary)}
@@ -2095,7 +2095,7 @@ button.kb8-docdl{background:transparent;font-family:inherit;cursor:pointer}
 .kb6-lthumb.kb8-sl-stage svg{width:40px;height:27px}
 .kb6-lthumb>img{width:100%;height:100%;object-fit:cover;display:block}
 .kb6-snip{font-family:ui-monospace,Menlo,monospace;font-size:10.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px;white-space:pre-line}
-/* ── Artefacts rejouables : quiz, flashcards, popup ─────────────────────── */
+/* ── Artefacts rejouables : quiz, flashcards, popup */
 .kb6-vhead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .kb6-embed{height:calc(100vh - 230px);min-height:420px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;background:var(--dsw-alias-bg-layer-1)}
 .kb6-imgwrap{display:flex;align-items:center;justify-content:center;padding:12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1)}
@@ -2139,10 +2139,10 @@ video.kb6-avfull{max-height:70vh;border-radius:8px}
 /* kbf-card-hint, not kbf-hint: kybernos-cloud has a .kbf-hint of its own (the account hints), and this rule's 10px mono at 60% opacity
    leaked onto it (2.5:1 in Settings > Account and Data & privacy). */
 .kbf-card-hint{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10px;letter-spacing:.05em;color:var(--dsw-alias-label-secondary);opacity:.6}
-/* ── MiniApp runtime : slides, media, barre progression ─────────────── */
+/* ── MiniApp runtime : slides, media, barre progression */
 .kbma-root{display:flex;flex-direction:column;gap:0}
 /* [KB-BRICKS-MINIAPP-CSS] */
-/* ── MiniApp « briques » (artifact-bricks) ───────────────────────────── */
+/* ── MiniApp « briques » (artifact-bricks) */
 .kbbm-root{display:flex;flex-direction:column;gap:0;container-type:inline-size}
 .kbbm-head{display:flex;align-items:center;gap:8px;padding:10px 2px 8px}
 .kbbm-title{font-size:13.5px;font-weight:600;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -2206,7 +2206,7 @@ video.kb6-avfull{max-height:70vh;border-radius:8px}
 .kbp-track{height:4px;border-radius:2px;background:var(--dsw-alias-border-l1);overflow:hidden}
 .kbp-fill{height:100%;border-radius:2px;background:var(--dsw-alias-brand-primary);transition:width .4s ease}
 .kbp-detail{font-size:10.5px;color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
-/* ── Résumé et fiche : lecture, plus un mode révision (rappel actif) ─────── */
+/* ── Résumé et fiche : lecture, plus un mode révision (rappel actif) */
 .kb6-pop-host{display:contents}
 .kb6-popwrap{position:fixed;inset:0;z-index:80;display:flex;justify-content:flex-end}
 /* Voile translucide FORCÉ (28/09) : le jeton --dsw-alias-bg-overlay résout
