@@ -27,7 +27,8 @@ Not yet hunted: `kybernos-plugin/client.js`, the data packages (`kybernos-db`, `
 
 Every hunter:
 - is **read-only on the repo**: no edit, no branch, no worktree (bundles are served hot from disk: a write to a `client.js` is live in the person's GUI);
-- writes its repro scripts in the scratch `repro/<lane>/`, uses `mkdtemp` for any file, never touches `~/.dsh` or `~/.kybernos`, never writes through `:3080`;
+- writes its repro scripts in the scratch `repro/<lane>/`, each ending on a line that starts with `REPRODUCED` (the bug is there) or
+  `NOT REPRODUCED` (the right behaviour, including a refusal that is the fix), never a bare exit code; uses `mkdtemp` for any file, never touches `~/.dsh` or `~/.kybernos`, never writes through `:3080`;
 - **starts from churn** (`git log --since=21.days -p -- <packages>`), then the host side, then the client;
 - **proves** a P0 or P1 with a runnable script (or a precise scenario with file:line); without proof the verdict is `suspect`;
 - **writes each finding as it goes**: after EACH finding it rewrites `constats/<lane>.json` (a tmp file, then rename) or appends one line to
@@ -61,8 +62,9 @@ P2 real but rare or contained.
 Then the lead runs **`node scripts/bug-hunt-ledger.mjs <scratch folder> --out <scratch>/ledger.md`**: it refuses a malformed finding or a P0/P1 bug
 without a repro (exit 1, listed), merges the findings two lanes made on the same lines, and writes the list worst first (`scripts/test-bug-hunt-ledger.mjs`
 proves it). Add **`--verify`** (before triage, and again after the fixes): it runs every P0/P1 repro that names a `.mjs` inside the scratch folder
-(`node <file>` from its folder, one at a time, 60 s each, a path outside refused) and adds a "Verify" section with each exit code (or timeout) and last
-output line. It records, it does not judge: read the lines yourself before believing a finding or calling it fixed. Then report to the person: counts,
+(`node <file>` from its folder, one at a time, 60 s each, a path outside refused) and adds a "Verify" section with each verdict (that
+REPRODUCED / NOT REPRODUCED line, or « no verdict »), exit code (or timeout) and last output line. Read the lines yourself before believing a finding
+or calling it fixed, and fix a repro that gives no verdict. Then report to the person: counts,
 the worst ones in plain words, what was not covered, and the proposed batches.
 
 ## 5. Fixing, one batch at a time

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync 
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { lastLine, ledger, locateScript, merge, parseLane, placeOf, problemsOf, readHunt, scriptOf, sorted, verifyHunt } from './bug-hunt-ledger.mjs'
+import { lastLine, ledger, locateScript, merge, parseLane, placeOf, problemsOf, readHunt, scriptOf, sorted, verdictOfRepro, verifyHunt } from './bug-hunt-ledger.mjs'
 
 let passed = 0
 const ok = (name, fn) => { fn(); passed += 1; console.log('  ok ' + name) }
@@ -126,8 +126,8 @@ try {
   mkdirSync(join(root, 'repro', 'lane'), { recursive: true })
   const marker = join(outside, 'ran')
   // Each script writes nothing outside; cwd.mjs proves it runs from its own folder.
-  writeFileSync(join(root, 'repro', 'lane', 'green.mjs'), "console.log('first')\nconsole.log('fixed: ' + process.cwd().endsWith('lane'))\n")
-  writeFileSync(join(root, 'repro', 'lane', 'red.mjs'), "console.log('BUG: two calls lost one write ' + 'x'.repeat(300))\nprocess.exit(1)\n")
+  writeFileSync(join(root, 'repro', 'lane', 'green.mjs'), "console.log('first')\nconsole.log('NOT REPRODUCED, from its folder: ' + process.cwd().endsWith('lane'))\n")
+  writeFileSync(join(root, 'repro', 'lane', 'red.mjs'), "console.log('REPRODUCED: two calls lost one write ' + 'x'.repeat(300))\nprocess.exit(1)\n")
   writeFileSync(join(root, 'repro', 'lane', 'hang.mjs'), "console.log('waiting')\nsetInterval(() => {}, 1000)\n")
   writeFileSync(join(outside, 'evil.mjs'), "import { writeFileSync } from 'node:fs'\nwriteFileSync(" + JSON.stringify(marker) + ", 'x')\n")
   writeFileSync(join(root, 'constats', 'lane.jsonl'), [
@@ -144,7 +144,7 @@ try {
   const byId = Object.fromEntries(rows.map((r) => [r.id, r]))
   assert.deepEqual(Object.keys(byId).sort(), ['v-green', 'v-hang', 'v-missing', 'v-out', 'v-red'], 'only the P0/P1 findings that name a .mjs')
   assert.equal(byId['v-green'].code, 0)
-  assert.equal(byId['v-green'].last, 'fixed: true', 'run from its own folder, last line kept')
+  assert.equal(byId['v-green'].last, 'NOT REPRODUCED, from its folder: true', 'run from its own folder, last line kept')
   assert.equal(byId['v-red'].code, 1)
   assert.equal(byId['v-red'].last.length, 160)
   assert.equal(byId['v-hang'].code, 'timeout')
@@ -155,9 +155,12 @@ try {
   const run = spawnSync(process.execPath, [join(here, 'bug-hunt-ledger.mjs'), root, '--verify', '--verify-timeout', '1500', '--out', join(root, 'ledger.md')], { encoding: 'utf8', timeout: 60000 })
   assert.equal(run.status, 0, 'a red or hanging repro does not change the exit code: it is about well-formed findings')
   assert.match(run.stdout, /## Verify/)
-  assert.match(run.stdout, /v-green \(P0\) `repro\/lane\/green\.mjs`: exit 0 \| fixed: true/)
-  assert.match(run.stdout, /v-red \(P1\) `repro\/lane\/red\.mjs`: exit 1 \| BUG: two calls lost one write/)
-  assert.match(run.stdout, /v-hang \(P1\) `repro\/lane\/hang\.mjs`: timeout \| waiting/)
+  assert.match(run.stdout, /v-green \(P0\) `repro\/lane\/green\.mjs`: \*\*NOT REPRODUCED\*\* \(exit 0\) \| NOT REPRODUCED, from its folder: true/)
+  assert.match(run.stdout, /v-red \(P1\) `repro\/lane\/red\.mjs`: \*\*REPRODUCED\*\* \(exit 1\) \| REPRODUCED: two calls lost one write/)
+  assert.match(run.stdout, /v-hang \(P1\) `repro\/lane\/hang\.mjs`: \*\*no verdict\*\* \(timeout\) \| waiting/)
+  assert.equal(verdictOfRepro('not reproduced: ok'), 'NOT REPRODUCED')
+  assert.equal(verdictOfRepro('REPRODUCED x'), 'REPRODUCED')
+  assert.equal(verdictOfRepro('BUG: x'), null, 'the exit code or a free word is never read as a verdict')
   assert.match(run.stdout, /v-out \(P1\) .*not run, outside the hunt folder/)
   assert.match(run.stdout, /v-missing \(P1\) .*not run, no such file/)
   assert.doesNotMatch(run.stdout.split('## Verify')[1], /v-p2|v-scenario/, 'a P2 and a scenario without a script are not run')
