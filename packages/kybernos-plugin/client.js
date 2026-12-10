@@ -36537,12 +36537,12 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
   /* The header is a grid of two rows (the title, the tabs) at least 76 px high: with the tabs gone the title row used to stretch over both and the title slid down. It stays
      where it was (top row, its own height): folding no longer moves the title, nor the chat under it. */
   html[data-kb-chat-fold="1"] [data-slot="conversation.session.header"] > [class*="titleRow"]{align-self:start}
-  /* Under the composer, a folded chat keeps only what waits for the person: the question of a connected app in a chat set to never ask (kybernos-cloud, connector-ask: a call is
-     waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip). The rest, « files to save » included, comes back with « Show chat tools ». */
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
-  /* DSH's context ring (« 35 % ») sits beside the slot, with hashed class names only: it is the dock's own button that opens a card and draws a ring. */
-  html[data-kb-chat-fold="1"] [data-composer-dock] > span:has(> button[aria-haspopup="dialog"] circle){display:none!important}
+  /* Under the composer, a folded chat keeps what waits for the person: the question of a connected app in a chat set to never ask (kybernos-cloud, connector-ask: a call is
+     waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip); and the two gauges, the plan's usage ring (kybernos-usage, usage-chip)
+     and DSH's context ring (« 35 % »), which a folded chat used to hide too (pilot U.8, 2026-12-10: H.35 and I.5 found neither). The rest, « files to save » included, comes back with
+     « Show chat tools ». A theme that switched the usage ring off (kybernos-theme, wgUsage) still hides it. */
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="usage-chip"]):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="usage-chip"]):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
 }
 /* The actions are rows of « … »: no button beside the title. The root keeps the row's height, so the rename window opens under the title. */
 @media (min-width:701px){
