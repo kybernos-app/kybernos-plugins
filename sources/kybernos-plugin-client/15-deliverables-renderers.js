@@ -158,7 +158,7 @@
     // longues listes au lieu de peindre d'un bloc 24+ cartes.
     const KB_ART_REVEAL = 6
     const KB_ART_STEP = 12
-    // ── cartes riches (demande 26/09) ──────────────────────────────────────
+    // ── cartes riches (demande 26/09)
     // La maquette montre des cartes qui montrent LE CONTENU : code réellement
     // coloré, grille de tableur, page PDF, lecteur média. Tout est rendu avec
     // les éléments du thème (tokens --dsw-alias-*) — aucune librairie : un
@@ -254,7 +254,7 @@
         h('span', { className: 'kb6-arc-ico kb8-sl-stage' }, kbTiArt('folder')),
         h('span', { className: 'kb6-line2' }, 'Archive' + (kbFmtSize(size) !== '' ? ' · ' + kbFmtSize(size) : ''))),
     ]
-    // ── Data creations: shown as DATA, never as the code of the file ────────────────────────────────────
+    // ── Data creations: shown as DATA, never as the code of the file
     // A .json / .yaml / .csv an agent produced is a table or a record of fields. The preview the host sends is cut
     // at 1 200 characters, so a JSON preview is usually incomplete: the loose reader keeps every element and member
     // that is whole and drops the one that was cut, instead of failing and falling back to the raw text.
@@ -463,7 +463,7 @@
           onError: (e) => { try { e.target.style.display = 'none' } catch (e2) { /* image absente */ } },
         })
       }
-      // ── cartes riches par famille (maquette 26/09) ─────────────────────────
+      // ── cartes riches par famille (maquette 26/09)
       // Tableur, média, PDF et archive ont LEUR carte dédiée, posée par
       // extension — AVANT le test binaire : un .pdf, un .mp4 ou un .xlsx sont
       // binaires (texte vide) et leur visuel est justement fait pour ça
@@ -516,7 +516,7 @@
         ]
         return [h('div', { className: 'kb6-prevtitle', key: 'tt' }, name || 'doc'), previewLine(1, 84), previewLine(2, 66), previewLine(3, 48)]
       }
-      // ── MiniApp : un aperçu HONNÊTE, pas le JSON du fichier ──────────────
+      // ── MiniApp : un aperçu HONNÊTE, pas le JSON du fichier
       // Une carte `.miniapp.json` tombait dans la branche générique et montrait
       // `{"kind":"bricks","renderer":"bricks",…}` en clair : l'utilisateur voyait
       // du code là où il attendait un livrable.
@@ -665,7 +665,7 @@
         // The header row of a tile has no room left for a word: the mark floats over the corner of the preview.
         (siteOn !== null ? h('span', { className: 'kb6-online kb6-online-float', 'data-kb': 'art-online', title: siteOn.url }, h('span', { className: 'kb6-online-dot', 'aria-hidden': 'true' }), kbe('Online')) : null))
     }
-    // ── Artefacts rejouables ────────────────────────────────────────────────
+    // ── Artefacts rejouables
     // Contrat partage du systeme Kybernos : un artefact a un `kind`, un `title`
     // et une liste d'`items` ; chaque item porte un `payload`. Les agents
     // ecrivent ces fichiers a la main, donc on accepte aussi les formes
@@ -814,7 +814,7 @@
       return load
     }
 
-    // ── Data view: a table, a list or the named fields — the source is behind one button ─────────────
+    // ── Data view: a table, a list or the named fields — the source is behind one button
     // The node of a nested JSON value: a leaf is `name  value`; an object or a list folds under its name and says what it holds.
     const KbDataNode = ({ k, v, depth }) => {
       const nested = v !== null && typeof v === 'object'
@@ -910,7 +910,7 @@
       if (kind === 'data') return h(KbDataView, { text: load.text, name: name, truncated: load.truncated === true })
       // pdf (28/09) : le navigateur sait l'afficher — iframe du fichier brut.
       if (/\.pdf$/i.test(String(name))) return h('iframe', { className: 'kb6-frame', src: kbArtRawUrl(path) + bust, title: name })
-      // ── MiniApp universel (.miniapp.json) ─────────────────────────────
+      // ── MiniApp universel (.miniapp.json)
       // Lit le JSON pour extraire kind + renderer, puis dispatche vers KbMiniApp.
       // Le texte interne est reconstruit au format attendu par les renderers
       // existants (qui lisent items[] via kbArtItems).
@@ -929,12 +929,12 @@
           return h('pre', { className: 'kb6-pre' }, load.text + '\n\n— ' + kbe('invalid Mini-app JSON: ') + String(e.message || e))
         }
       }
-      // ── Legacy types (.quiz, .cards, .deck, etc.) ─────────────────────
+      // ── Legacy types (.quiz, .cards, .deck, etc.)
       const miniappRenderer = KB_MINIAPP_RENDERERS[kind] || 'generic'
       return h(KbMiniApp, { text: load.text, name: name, path: path, renderer: miniappRenderer, kind: kind })
     }
 
-    // ── Registre de progression ─────────────────────────────────────────
+    // ── Registre de progression
     // Keeps the scores per artifact in <DSH_HOME>/kybernos/progress.json
     // via fetch direct (host.call passe par routeMap qui peut être en cache).
     const kbProgressStore = { data: null, loaded: false, subs: [] }
@@ -974,7 +974,7 @@
     // Charger au montage
     try { kbProgressLoad() } catch (e) {}
 
-    // ── Renderer Slides ─────────────────────────────────────────────────
+    // ── Renderer Slides
     const KbSlidesPlay = ({ text, name }) => {
       const items = React.useMemo(() => {
         try {
@@ -1001,7 +1001,7 @@
           h('button', { type: 'button', className: 'kbq-btn kbq-btn-primary', disabled: cur >= items.length - 1, onClick: () => setCur(cur + 1) }, kbe('Next →'))))
     }
 
-    // ── Renderer Media (vidéo/audio storyboard) ─────────────────────────
+    // ── Renderer Media (vidéo/audio storyboard)
     const KbMediaPlay = ({ text, name }) => {
       const items = React.useMemo(() => {
         try {
@@ -1029,12 +1029,12 @@
           h('button', { type: 'button', className: 'kbq-btn kbq-btn-primary', disabled: cur >= items.length - 1, onClick: () => setCur(cur + 1) }, kbe('Next →'))))
     }
 
-    // ── Renderer Generic (fallback JSON) ────────────────────────────────
+    // ── Renderer Generic (fallback JSON)
     const KbGenericPlay = ({ text, name }) => {
       return h('pre', { className: 'kb6-pre' }, text + kbe('\n\n— Generic render: add artifact_miniapp.renderer in the skill for a dedicated render.'))
     }
 
-    // ── Renderer « score » : maîtrise par thème (studencik-mastery) ─────
+    // ── Renderer « score » : maîtrise par thème (studencik-mastery)
     // Émis par kybers/studencik/score.cjs miniapp — { kind:'score',
     // renderer:'score', data:[thème…] } dans un fichier *.miniapp.json.
     // Ici AUCUN calcul : les chiffres viennent du registre, le script seul
@@ -1081,7 +1081,7 @@
         }))
     }
 
-    // ── Renderer « places » : module externe à chaud (kb-places.js) ─────
+    // ── Renderer « places » : module externe à chaud (kb-places.js)
     // Le vrai code vit dans kybernos-plugin/kb-places.js, servi par la route
     // /kybernos/kb-places.js et évalué ici via fetch + new Function — même
     // patron que le chargeur de Leaflet. Itérer = éditer le fichier et recharger la page.
@@ -1133,11 +1133,9 @@
       return h(st.mod.component, props)
     }
 
-    // ── Map des renderers ───────────────────────────────────────────────
-// ═══════════════════════════════════════════════════════════════════
+    // ── Map des renderers
 // [KB-BRICKS-MINIAPP] renderer MiniApp « briques » (artifact-bricks).
 // Installé / retiré par scripts/poser-renderer-briques.mjs — ne pas éditer ici, éditer scripts/renderer-briques.inc.js.
-// ═══════════════════════════════════════════════════════════════════
     // MiniApp « briques » — artifact-bricks.
     //
     // La géométrie est une DONNÉE : `data[]` porte une liste ordonnée de lots,
@@ -1147,9 +1145,8 @@
     // Le moteur vit dans une IIFE : ce fichier fait 17 000 lignes et des noms
     // aussi banals que `cone`, `tree`, `plan` ou `renderScene` s'y
     // percuteraient. Rien de KB_BRICKS ne fuit hors du compartiment.
-    // ═══════════════════════════════════════════════════════════════════
     const KB_BRICKS = (function () {
-    /* ══════════════════════ MOTEUR (extrait du POC vérifié) ══════════════════════ */
+    /* ══════════════════════ MOTEUR (extrait du POC vérifié) */
 
 const RAD = Math.PI / 180;
 const $ = s => document.querySelector(s);
@@ -1682,7 +1679,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
   }
 }
 
-    /* ══════════════════════ exécuteur d'ops ══════════════════════
+    /* ══════════════════════ exécuteur d'ops
      * La géométrie que l'agent envoie (`ops`) devient un modèle. Chaque lot est
      * posé dans l'ordre du tableau : c'est ce qui rend la pose « en direct »
      * honnête — le panneau ne rejoue pas un script, il exécute les lots reçus. */
@@ -2163,14 +2160,14 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 
     const KB_MINIAPP_RENDERERS = { bricks: 'bricks', model: 'bricks', lego: 'bricks', quiz: 'quiz', cards: 'cards', places: 'places', slides: 'slides', video: 'media', audio: 'media', deck: 'slides', resume: 'generic', fiche: 'cards', score: 'score' }
     const KB_MINIAPP_COMPONENTS = { bricks: KbBricksPlay, quiz: KbQuizPlay, cards: KbCardsPlay, places: KbPlacesLazy, slides: KbSlidesPlay, media: KbMediaPlay, generic: KbGenericPlay, score: KbScorePlay }
-    // ── vignette vivante d'une MiniApp (demande 26/09 : « le visuel ») ─────
+    // ── vignette vivante d'une MiniApp (demande 26/09 : « le visuel »)
     // La carte ne montrait qu'un résumé JSON : on rend maintenant le VRAI
     // composant du renderer (bricks, slides, quiz…) dans une boîte réduite —
     // scale 0.25, pointeur coupé, aria-hidden : même code que la vue plein
     // écran, même rendu. Le texte complet vient de `kybers/art-read` (l'aperçu
     // 1 200 car. de `art-previews` est tronqué et casse `JSON.parse`) ; tant
     // que la lecture n'est pas faite, on garde le résumé historique.
-    // ── Rendu vivant des livrables html / markdown ────────────────────────
+    // ── Rendu vivant des livrables html / markdown
     // « Plus représentatif » (26/09) : la carte montre le DOCUMENT RENDU —
     // une iframe sandbox="" (aucun script, aucune navigation, aucune origine)
     // du vrai contenu, réduite à l'échelle de la carte. Le code coloré reste
@@ -2307,7 +2304,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         h('div', { className: 'kb6-minivis-in', style: { transform: 'scale(' + String(Math.max(scale, 0.05)) + ')' } }, h(Comp, { text: texte, name: p0.name, path: p0.path, compact: true })))
     }
 
-    // ── MiniApp « technique » : la visite 3D d'une machine ─────────────────
+    // ── MiniApp « technique » : la visite 3D d'une machine
     // three.js (670 Ko) et le renderer vivent dans `kybernos-plugin/technique/`,
     // servis par deux routes STATIQUES de l'hôte (`/kybernos-technique/…`) :
     // les inliner ici ferait écrire ce fichier chaud pour rien.

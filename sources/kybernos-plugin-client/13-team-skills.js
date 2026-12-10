@@ -1,4 +1,4 @@
-    // ── onglet Skills de la fiche AI Team ─────────────────────────────────
+    // ── onglet Skills de la fiche AI Team
     // Même sélecteur que la fiche projet (maquette « Skills ») : recherche,
     // « + Browse the repository », catalogue cochable. Cocher = ajouter la
     // skill au bloc `skills:` du kyber.yml de l'équipe (host `kybers/save`,
@@ -113,7 +113,7 @@
         if (head !== null && head !== undefined) head.appendChild(st)
       } catch (e) { /* feuille deja presente */ }
     }
-    // ── masquage du compositeur de chat sur les vues Crew ────────────────────
+    // ── masquage du compositeur de chat sur les vues Crew
     // Le compositeur appartient à la coque de conversation (il reste visible sur
     // Trajectory aussi). On le masque uniquement tant qu'une vue Crew est montée.
     //
@@ -152,14 +152,14 @@
       '.kb2-head{height:64px;flex-shrink:0;box-sizing:border-box;padding:0 20px;display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--dsw-alias-border-l1,#2E2C2A)}' +
       '.kb2-title{font-size:15px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}' +
       '.kb2-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8E8A82;font-size:13px;padding:24px;text-align:center}'
-    // ── Onglet « Kybernos Crew v2 » (suite) : composant ───────────────────────
+    // ── Onglet « Kybernos Crew v2 » (suite) : composant
     // La maquette (docs/plan-cablage-crew-v2.md) : 3 colonnes — exécutions
     // (240 px) / canevas (flex) / journal + inspecteur (340 px).
     // Les données viennent de la route host `kybers/calls` (deriveCalls) :
     // nœuds {id,type,x,y,label,sub,st,io,g}, fils {from,to,kind}, événements
     // {t,who,msg,mark}. Replay : 650 ms/pas (contrat maquette).
     const KB2_POLL_MS = 3000
-    // ── push natif de fraîcheur (WP5) ────────────────────────────────────────
+    // ── push natif de fraîcheur (WP5)
     // La projection host `kybernos.calls` (wire client, registre natif
     // sessionProjections) publie {rev} à chaque événement que deriveCalls plie.
     // La sonde du composer dock (KbUsageProbe, seul contexte qui reçoit
@@ -197,7 +197,7 @@
       return morceaux.map((m, i) => (/^\[Dev #[0-9]+\]$/i.test(m) ? h('span', { key: String(i), className: 'kb-dev' }, m) : m)).filter((m) => m !== '')
     }
 
-    // ── S2 : nœud de chat « team-call » (cartes d'équipe dans le flux) ──────
+    // ── S2 : nœud de chat « team-call » (cartes d'équipe dans le flux)
     // Pattern natif `workflow-run` : une ConversationNodeDefinition replie les
     // événements durables team/* en un nœud de chat par tâche du board (D1 :
     // 1 appel = 1 cycle de tâche). La création porte revision 1 (mesuré au
@@ -404,7 +404,7 @@
       })()
       return h(KbBoundary, null, inner)
     }
-    // ── Sidebar Pinned Apps (client store, + modal, embedded canvas) ──────
+    // ── Sidebar Pinned Apps (client store, + modal, embedded canvas)
     const kbPinnedAppsState = { apps: [], loaded: false, listeners: new Set() }
     const kbPinnedNotify = () => { for (const fn of kbPinnedAppsState.listeners) { try { fn(kbPinnedAppsState.apps) } catch (e) { /* listener error */ } } }
     const kbPinnedSafeUrl = (raw) => {

@@ -1,4 +1,4 @@
-    // ── Publish: a page of the Creations goes online at <name>.kaby.app ─────────────────────────────────────────────────────────────────────
+    // ── Publish: a page of the Creations goes online at <name>.kaby.app
     // The Publish button (header of the preview, « … » menu of a tile) is the person's yes: nothing asks again here, Kaby's own tool does in its chat. The routes are the Cloud
     // plugin's `/kybernos-cloud/sites*` (site-page.mjs): they carry the account, read the page from its folder and answer a CODE, which this file words. The button and the « Online »
     // mark are drawn only where those routes answer (not in a team's own DSH, not on a server without the feature, not without the Cloud plugin).
@@ -303,7 +303,7 @@
     }
     // Kaby's sheet: the default agent, set like any AI Agent Team, in the same frame (a second menu beside the page). Its settings are the
     // parts of kybernos-kaby-customisation, drawn one at a time through `__KB_KABY__.panel()`; Settings › Kaby now points here (2026-12-05).
-    // ── Messaging: the Kybernos Connect connections an agent answers on ──────
+    // ── Messaging: the Kybernos Connect connections an agent answers on
     // One connection has one agent at a time; an agent may have several. A connection no team holds is Kaby's (the default agent). This
     // page only reads and writes through Connect's own seam (`kybernos.connect`: list, setAgent): the numbers, the bots and their sign-in
     // are Connect's. `agent` is the team's id, or 'kaby'. Ticking a connection another agent holds moves it here; unticking gives it back
@@ -571,7 +571,7 @@
     }
     const kbKabyBanner = (strong, text) => h('div', { className: 'kb8-kaby-banner', role: 'note', 'data-kb': 'kaby-banner' }, Icon('info', 16), h('span', null, h('strong', null, strong), ' ', text))
 
-    // ── The agent sheet, mockup v9 (2026-12-06) ─────────────────────────────────────────────────────────────────────────────────────
+    // ── The agent sheet, mockup v9 (2026-12-06)
     // The owner: « the same menu for Kaby, a one-member agent and a team; the content adapts, an item never disappears » (mockup v9,
     // mockups/agent-team-v9.html). The ids below are the sheet's own; Kaby's sheet and a team's sheet each map an id to their page.
     const KB_V9_MENU = [
@@ -627,7 +627,7 @@
         (p.sub ? h('p', { className: 'sub kb9v-dlg-sub' }, p.sub) : null),
         p.children))
 
-    // ── Calls, as one agent sees them: a setup per channel (the setups of Settings › Audio & Video Calls, kybernos-call) ──────────────────────────
+    // ── Calls, as one agent sees them: a setup per channel (the setups of Settings › Audio & Video Calls, kybernos-call)
     // `own` is what the Calls plugin keeps for this agent; a channel without its own setup takes the agent's setup, then the app's.
     const KB_V9_CHANNELS = [['web', 'globe'], ['live', 'monitor'], ['widget', 'messageCircle'], ['phone', 'phone'], ['whatsapp', 'messageSquare'], ['telegram', 'send']]
     const kbV9ChanWord = (c) => ({ web: kbe('Website', 'Site web'), live: kbe('Live call', 'Appel en direct'), widget: kbe('Widget', 'Widget'), phone: kbe('Phone', 'Téléphone'), whatsapp: kbe('WhatsApp calls', 'Appels WhatsApp'), telegram: kbe('Telegram calls', 'Appels Telegram') })[c] || c

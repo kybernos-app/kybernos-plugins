@@ -1,4 +1,4 @@
-    // ── Voix : dictée dans le composer ──────────────────────────────────────
+    // ── Voix : dictée dans le composer
     // Le micro vit dans le DOCK DU COMPOSER — la surface de saisie native, à
     // côté du sélecteur de modèle — et non dans l'onglet Crew, qui garde le
     // roster et les statuts. La clé du fournisseur ne quitte jamais le host :
@@ -153,7 +153,7 @@
         }).catch(() => { /* refus : les libellés resteront génériques */ })
       } catch (e) { /* contexte sans capture */ }
     }
-    // ── Qui tient le micro du composer : le natif, ou nous ─────────────────
+    // ── Qui tient le micro du composer : le natif, ou nous
     // Le réglage vit dans ~/.dsh/kybernos/settings.json (route
     // `/kybernos-sessions/settings`) — le fichier que les agents lisent aussi —
     // et la page Kybernos Settings le pousse ici À CHAUD par un événement de
@@ -224,7 +224,7 @@
     }
     const KbVoiceSeatRight = (props) => kbvSiege('right', props)
     const KbVoiceSeatActivity = (props) => kbvSiege('activity', props)
-    // ── Prendre le siège du natif : le mécanisme, mesuré le 23/09/2026 ─────
+    // ── Prendre le siège du natif : le mécanisme, mesuré le 23/09/2026
     // `conversation.input.activity` est un slot `single` et le plugin natif y est
     // déjà inscrit à la priorité 0 (défaut). Une SECONDE inscription à la même
     // priorité ne cohabite pas : le registre LÈVE (« single slot … already has a
@@ -266,7 +266,7 @@
     }, 'kybers: microphone source (listens to the Kybernos setting)')
     kbvSrcLoad()
 
-    // ── Le choix des DEUX sources, écrit UNE fois ─────────────────────────────
+    // ── Le choix des DEUX sources, écrit UNE fois
     // Il est rendu à deux endroits : dans le menu de notre barre, et dans la
     // pastille qui reste quand le mode `native` a retiré la barre. Deux copies du
     // même menu divergeraient à la première retouche ; une seule liste, donc.
@@ -286,7 +286,7 @@
         }, h('span', { className: 'kbv-lab' }, kbe('Kybernos native')), (kbvSrc.value === 'native' ? Icon('check', 15) : null)))
     }
 
-    // ── La pastille de SOURCE (mode natif seulement) ─────────────────────────
+    // ── La pastille de SOURCE (mode natif seulement)
     // Choisir « Natif DSH » retire notre barre — et son caret avec elle. Sans
     // cette pastille, il ne restait AUCUN chemin de retour dans le composer
     // (mesuré le 23/09/2026, A5 : on ne pouvait revenir que par Paramètres, où
@@ -559,7 +559,7 @@
     ctx.effect(() => slots.inject('conversation.input.right', () => slots.register(
       { name: 'conversation.input.right', id: 'kybernos-voice', order: 10 }, KbVoiceSeatRight)), 'kybers: dictation mic in the composer');
 
-    // ── Sélecteur d'artifact dans le composer ─────────────────────────
+    // ── Sélecteur d'artifact dans le composer
     // Bouton "+" → menu popup → clic type → panneau formulaire INSTANTANÉ
     // Le formulaire est rendu côté client depuis les params embarqués,
     // sans attendre l'agent. "Générer" construit le prompt et l'envoie.
@@ -606,7 +606,7 @@
 
     // The catalog above is written in English (decision D1); its French twin is in KB_FR_EN and `kbe` picks the one for the language.
 
-    // ── Panneau formulaire (composant interne) ────────────────────────
+    // ── Panneau formulaire (composant interne)
     const KbArtifactForm = ({ catalog, onClose }) => {
       const t = catalog
       const valsInit = {}; (t.params || []).forEach((p) => { valsInit[p.id] = p.def })
@@ -689,7 +689,7 @@
           kbt('art.generate') + kbe(t.label).toLowerCase()))
     }
 
-    // ── Sélecteur principal ───────────────────────────────────────────
+    // ── Sélecteur principal
     const KbArtifactSelector = () => {
       const [menuOpen, setMenuOpen] = React.useState(false)
       const [activeType, setActiveType] = React.useState(null) // null = menu, object = formulaire
@@ -759,7 +759,7 @@
     ctx.effect(() => slots.inject('conversation.input.right', () => slots.register(
       { name: 'conversation.input.right', id: 'kybernos-artifact-selector', order: 5 }, KbArtifactSelector)), 'kybers: artifact picker in the composer');
 
-    // ── tarifs models.dev, récupérés côté client ─────────────────────────────
+    // ── tarifs models.dev, récupérés côté client
     // Le host passe par le service `web.fetch`, bridé à 100 000 caractères par
     // `dsh-web-fetch-http` (maxBodyChars: 1e5). Le JSON de models.dev en fait
     // ~4 696 749 : il n'arrive jamais entier et `JSON.parse` échoue, d'où
@@ -879,7 +879,7 @@
       return null
     }
 
-    // ── decoration of the native side menu ───────────────────────────────────
+    // ── decoration of the native side menu
     // DSH's workspace model carries neither an icon nor a colour (registry
     // `~/.dsh/storages/workspace.json`: path, title, sessionIds, dates) and the
     // menu row draws a hard-coded SVG folder. The plugin writes its settings
@@ -1046,7 +1046,7 @@
       attempt()
       return () => { stopped = true; try { if (cancel !== null && typeof cancel === 'function') cancel() } catch (e) { } }
     }, 'kybernos: initial load');
-    // ── rechargement au changement de session (menu global, hors onglet) ───
+    // ── rechargement au changement de session (menu global, hors onglet)
     ctx.effect(() => {
       try {
         const sSvc = ctx.get('sessions')

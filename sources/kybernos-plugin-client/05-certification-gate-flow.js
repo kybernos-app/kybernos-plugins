@@ -1,4 +1,4 @@
-// ── The certification gate, as the page reads it ─────────────────────────────
+// ── The certification gate, as the page reads it
 // The host decides the gate: the static checks (automation-gate.mjs), the supervised trial and its proof (automation-trial.mjs), and
 // the routes that store them (index.js). This block only READS what the `list` answer carries in `task.gate` and turns it into what
 // the page draws, so it holds no cron parser, no timezone check and no prompt scan: `status` and `staticChecks.verdict` are copied
@@ -492,7 +492,7 @@ const kbAutoSheetCostOf = (ids, costs) => {
   }
   return { eur, tokens, unpriced, read, runs: Array.isArray(ids) === true ? ids.length : 0, pending }
 }
-// ── The proof of a supervised trial, as the gate panel reads it ──────────────
+// ── The proof of a supervised trial, as the gate panel reads it
 // The proof is B2's ProofReport, stored by B3 and sent whole on `trial-report`. This block only bounds it for the screen: it claims
 // nothing the host did not say, and `sideEffectFree` stays `null` (never `true`) until a proof exists — "nothing left the machine"
 // is a measurement, not a default. The three caps are the ones the panel draws with; what they clip is counted, not lost.

@@ -1,4 +1,4 @@
-// ── icônes Lucide (SVG inline, aucune dépendance) ───────────────────────────
+// ── icônes Lucide (SVG inline, aucune dépendance)
 const LUCIDE = {
   // `mic` et `square` viennent de Lucide en `rect` ; la table ne rend que des
   // `path`, donc la capsule et le carré sont écrits en chemin équivalent.
@@ -169,7 +169,7 @@ const Icon = (name, size) => {
     d.map((p, i) => (p.charCodeAt(0) === 126 ? h('path', { d: p.slice(1), key: i, fill: 'currentColor', fillOpacity: 0.14, stroke: 'none' }) : h('path', { d: p, key: i }))))
 }
 
-// ── Catégories de sessions, pour l'onglet Threads d'un workspace ─────────
+// ── Catégories de sessions, pour l'onglet Threads d'un workspace
 // Le registre vit chez kybernos-sessions (GET /kybernos-sessions/categories,
 // sessionId → { cat: slug }). On le lit une fois par page et on le cache : la
 // vignette de chaque rangée reprend la sémantique du sidebar (icône de
@@ -581,7 +581,7 @@ const kbLoadIconNodes = (names) => {
       .catch(() => { failed() })
   } catch (e) { failed() }
 }
-// ── Donnees propres a un projet : cache module, une requete par liste ───────
+// ── Donnees propres a un projet : cache module, une requete par liste
 // Meme contrat que les icones : la lecture est synchrone (cache) et un abonne
 // est prevenu quand la reponse arrive, ce qui redessine la page sans recharger
 // la charge utile. Le lancement est fait au premier rendu, sous verrou
@@ -1018,7 +1018,7 @@ try {
   if (typeof JSON !== 'undefined' && JSON !== null && typeof JSON.parse === 'function') parseJson = JSON.parse
 } catch (e) { parseJson = null }
 
-// ── minimal YAML readers (only the fields this view needs) ──────────────────
+// ── minimal YAML readers (only the fields this view needs)
 // KB-KYBER-YAML-BEGIN (the readers below are tested from this marker to KB-KYBER-YAML-END: kybernos-cloud/test-marketplace-kyber.mjs)
 // The escapes YAML knows inside a double-quoted scalar. One it does not know is left as written.
 const YAML_ESCAPES = { 0: '\0', a: '\x07', b: '\b', t: '\t', '\t': '\t', n: '\n', v: '\v', f: '\f', r: '\r', e: '\x1b', ' ': ' ', '"': '"', '/': '/', '\\': '\\', N: '\x85', _: '\xa0', L: '\u{2028}', P: '\u{2029}' }
@@ -1319,7 +1319,7 @@ const buildKyber = (doc, dirName, filePath, catalog, probe) => {
   }
 }
 
-// ── data layer persistant : remplace les RPC du half dynamique ──────────────
+// ── data layer persistant : remplace les RPC du half dynamique
 const joinPath = (a, b) => (String(a).replace(/\/+$/, '') + '/' + String(b).replace(/^\/+/, ''))
 const errText = (e) => {
   const t = (e !== null && e !== undefined && typeof e.message === 'string') ? e.message : String(e)
@@ -1419,7 +1419,7 @@ const kbDiscoverNames = async (wf, rootPath, sid, activeOut) => {
   return Object.keys(names).sort()
 }
 
-// ── Workflow : le traducteur kyber.yml → phrases françaises + graphe ──────
+// ── Workflow : le traducteur kyber.yml → phrases françaises + graphe
 // The workflow translator lives here only (its standalone copy technique/workflow-traducteur.mjs was never loaded by anything and is gone).
 const kbWfTraducteur = (() => {
 /**
@@ -1445,7 +1445,7 @@ const kbWfTraducteur = (() => {
 const FORMES = ['pool', 'pipeline', 'adversarial', 'mapreduce', 'loop']
 const MODES = ['once', 'forEach', 'untilConverged']
 
-/* ── Lecture du sous-ensemble YAML ─────────────────────────────────────────
+/* ── Lecture du sous-ensemble YAML
    Tolérant : items en style bloc (`- id: x` + lignes indentées) ET en style
    débit (`- { id: x, roles: [a, b] }`). Commentaires et lignes vides ignorés.
    Rend { topology, stages: [{id, roles, inputs, mode, maxRounds, adversarial}] }. */
@@ -1539,7 +1539,7 @@ function lireDebit(objet) {
   return res
 }
 
-/* ── Validation : les règles du schéma, rendues en erreurs lisibles ──────── */
+/* ── Validation : les règles du schéma, rendues en erreurs lisibles */
 // A sentence of the translator: the English text and its French twin (« tu »), with {name} slots filled from `vars`. Read when the sentence is
 // built, so a language switch shows at once.
 const say = (en, fr, vars) => {
@@ -1589,7 +1589,7 @@ function valider(topo) {
   return { erreurs, avertissements }
 }
 
-/* ── Direction 1: the sentence table — computed, never guessed ───────────── */
+/* ── Direction 1: the sentence table — computed, never guessed */
 const phraseForme = (forme) => {
   switch (forme) {
     case 'pool': return say('Everyone works on the same need at once, in no imposed order — what comes back is kept.', 'Tous travaillent en même temps sur le même besoin, sans ordre imposé — on garde ce qui revient.')
@@ -1628,7 +1628,7 @@ function traduireEtape(topo, id) {
   return traduire({ topology: topo.topology, stages: [st], roles: topo.roles })
 }
 
-/* ── Cartes et liens du canvas : une carte par étape, un lien par entrée (le canvas commun les place) ──────── */
+/* ── Cartes et liens du canvas : une carte par étape, un lien par entrée (le canvas commun les place) */
 function versGraphe(topo) {
   const stages = topo.stages || []
   const noeuds = stages.map((st) => ({ id: st.id, label: st.id, roles: st.roles || [], mode: st.mode, adversarial: st.adversarial === true, maxRounds: st.maxRounds }))

@@ -775,7 +775,7 @@
         window.addEventListener('kybernos:menu:projects', ouvrir)
         return () => window.removeEventListener('kybernos:menu:projects', ouvrir)
       })
-      // ── Barre de progression des objectifs (sidebar) ────────────────
+      // ── Barre de progression des objectifs (sidebar)
       const KbProgressBar = () => {
         const [prog, setProg] = React.useState(null)
         React.useEffect(() => kbProgressSubscribe(setProg), [])
@@ -921,12 +921,12 @@
         // une seule entrée, un seul endroit. Le compteur d'espaces reste dans l'état (`wsCount`) pour les autres vues.
         // « Mon espace » retiré du menu (demande du 26/09/2026) : la page et sa
         // section Réglages restent en place, seule l'entrée de la barre disparaît.
-        // ── Barre de progression des objectifs ──────────────────────────
+        // ── Barre de progression des objectifs
         h(KbProgressBar, null))
     }
-    // ── menu maquette : au-dessus des workspaces, conversations natives ────
+    // ── menu maquette : au-dessus des workspaces, conversations natives
     ctx.effect(() => slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: 'kybers-menu', order: 5, label: kbt('kbui.kybernos') }, SalesMenu)), 'kybers: menu kybernos panellist');
-    // ── the native « More » row of the sidebar ───────────────────────────────────────────────────────
+    // ── the native « More » row of the sidebar
     // Its menu holds two rows drawn by the native bundle @deepseek-ai/dsh-client-ui-entry-customization
     // (« Browse other plugins », « Create your plugin », 0.2.2-alpha.2, lib/client.js:78 and :149), and both lead to
     // the Plugins page this product does not show (person, 2026-10-30). No engine patch: we mark the sidebar's
@@ -1033,7 +1033,7 @@
       } catch (e) { /* no DOM (a test, the host) */ }
       return marked
     }
-    // ── the import entry in the header of the Workspaces list (person, 2026-11-18: « option B » of the placement mockup) ──────────────
+    // ── the import entry in the header of the Workspaces list (person, 2026-11-18: « option B » of the placement mockup)
     // The native import button is hidden above; its dialog stays DSH's own. The way in is one icon in the header's icon group, right
     // before « Add workspace », that clicks the hidden native button (a click works on a button that is not displayed). The icon only
     // exists while that native button does: when the chat-import bundle is off, or renamed, no dead icon is left behind.
@@ -1155,7 +1155,7 @@
       '[data-slot="sidebar.workspaces"] [class*="_headerActions"]:has([data-kb="import-chats"]){width:auto!important;max-width:none!important;flex:none!important}' +
       // the bubble of DSH's own tooltip, with its own tokens (rules read on the real DSH): the colours follow the theme
       '.kb-tip{position:fixed;z-index:1100;display:inline-flex;width:max-content;max-width:min(50vw,calc(100vw - 24px));box-sizing:border-box;padding:3px 7px;border-radius:var(--dsw-radius-sm,8px);background:var(--dsw-alias-tooltip-bg,#43454a);color:var(--dsw-alias-tooltip-label,#fff);font-size:13px;line-height:20px;white-space:pre-line;pointer-events:none;transform:translate(-50%);animation:kb-tip-in .15s var(--ds-ease-in-out,ease)}@keyframes kb-tip-in{0%{opacity:0}}'
-    // ── the « Feedback » row of the conversation's « More actions » menu (person, 2026-11-18) ───────────────────────────────────────
+    // ── the « Feedback » row of the conversation's « More actions » menu (person, 2026-11-18)
     // DSH's session-log bundle fills that menu (Copy as Markdown, Download the log, Open in, Feedback) and its Feedback row opens DSH's own
     // dialog. The Kybernos form (KbFeedbackForm) is the one this product answers to; it opens on the window event `kybernos:menu:feedback`,
     // the same one the footer menu sends. The row is found by the React key of its entry (`session-log-download.feedback/…`), never by its
@@ -1278,7 +1278,7 @@
     // Idem pour la rangée de suggestions qui vit dans le chat (dock du composer).
     KybersMain.__testChatStarters = KbChatStarters
     ctx.effect(() => slots.register({ name: 'main', key: 'kybers', children: { 'main.kybernos-skills': { kind: 'single', scope: 'root' }, 'main.kybernos-dashboards': { kind: 'single', scope: 'root' }, 'main.kybernos-kyber': { kind: 'single', scope: 'root' }, 'main.kybernos-business': { kind: 'keyed', scope: 'root' } } }, KybersMain), 'kybers: gallery main panel');
-    // ── Conversation tabs absorbed by Crew v2 (26/09) and then by the Journal tab (29/09) ──────────
+    // ── Conversation tabs absorbed by Crew v2 (26/09) and then by the Journal tab (29/09)
     // The « Kybernos Crew », « Crew Model Execution », « Runs » and crew2 (« Workflows ») views are no longer registered and their
     // components are gone: what they showed (executed model, tokens, durations, outcomes, deviations, stopReason) lives in the
     // header, the journal and the inspector of the Journal tab. KB2_CSS keeps the four classes the Agent Team panel still draws.
@@ -1313,7 +1313,7 @@
       { name: 'conversation.chat.node', key: 'team-call' }, KbTeamCallCard)), 'kybers: carte chat team-call');
     ctx.effect(() => styles.insert(KBTC_CSS), 'kybers: styles carte team-call');
 
-    // ── sonde d'usage : récupère les tokens côté client ──────────────────────
+    // ── sonde d'usage : récupère les tokens côté client
     // `conversation.view` n'expose que `sessionId`, `hooks`, `bindDraftMirror` et
     // `openView` — pas `useProjection`. En revanche le slot voisin
     // `conversation.composer.dock` hérite du contexte de hooks de la conversation
@@ -1387,7 +1387,7 @@
     ctx.effect(() => slots.inject('conversation.composer.dock', () => slots.register(
       { name: 'conversation.composer.dock', id: 'kybernos-usage', order: 90 }, KbUsageProbe)), 'kybers: token usage probe');
 
-    // ── Suggestions de conversation dans le CHAT ────────────────────────────
+    // ── Suggestions de conversation dans le CHAT
     // Dans le DOCK D'ENTRÉE (`conversation.input.dock`, juste AU-DESSUS de la
     // zone de saisie — `conversation.composer.dock` vit SOUS la barre) : sur un
     // chat neuf lié à une équipe, ses suggestions apparaissent en cartes — la

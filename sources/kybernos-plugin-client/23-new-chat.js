@@ -1,4 +1,4 @@
-    // ── New chat: the slider of what can be made, and the Cloud Computer line ────────────────────────────────────
+    // ── New chat: the slider of what can be made, and the Cloud Computer line
     // Their own dock entry, BEFORE the team's starters (order 25 < 30): the starters are not touched. Shown on a blank chat
     // only, like them, and gone with the first exchange. A template prefills the composer; it never sends. On the hero the
     // block is drawn UNDER the composer: the dock and the composer bar are `display:contents` wrappers of one flex column, so
@@ -783,7 +783,7 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
       return () => { stopped = true; if (obs !== null) obs.disconnect(); if (timer !== null) clearTimeout(timer) }
     }, 'kybers: new chat accent source')
 
-    // ── The headline of the new-chat page: a different line each time, and « Beta », small ────────────────────────
+    // ── The headline of the new-chat page: a different line each time, and « Beta », small
     // DSH draws « Into the Unknown » and a « Preview » badge itself (HeroShell: two locale keys; only the mark has a slot).
     // They are changed in place, on the nodes React made: a new chat page picks a line (never the previous one), the badge
     // says « Beta ». Only the text nodes' values change, so a re-render that keeps the key leaves ours alone, and one that
@@ -835,7 +835,7 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
 [class*="previewBadge"][data-kb-beta]{font-family:inherit;font-size:10.5px;font-weight:600;line-height:1;letter-spacing:.07em;text-transform:uppercase;padding:3px 8px;background:transparent;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary)}
 `), 'kybers: styles badge Beta')
 
-    // ── DSH's own « Automation tasks » menu entry overlaps the Automations page: hidden, unless asked back ──────
+    // ── DSH's own « Automation tasks » menu entry overlaps the Automations page: hidden, unless asked back
     // The row is found by the React key DSH gives it (« schedules », the same in every language). The choice lives in
     // Settings > Automations (GET /kybernos/automation-settings); the page tells this effect by a window event.
     ctx.effect(() => {
@@ -868,7 +868,7 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
       return () => { stopped = true; if (obs !== null) obs.disconnect(); if (timer !== null) clearTimeout(timer); window.removeEventListener('kybernos:automation-settings', onPrefs) }
     }, 'kybers: hides the native Automation tasks list')
 
-    // ── Widget : puce composeur + onglet de la fiche + entrée /widget ────────
+    // ── Widget : puce composeur + onglet de la fiche + entrée /widget
     // La puce vit dans le DOCK D'ENTRÉE (au-dessus de la saisie, sous les
     // suggestions) : sans brouillon /widget elle liste les widgets du kyber
     // actif, avec un brouillon /widget … elle APPLIQUE les réglages. Le magasin

@@ -1,4 +1,4 @@
-// ── Barre « Ongoing Goal » : objectif sur deux lignes, hauteur libre ──────────
+// ── Barre « Ongoing Goal » : objectif sur deux lignes, hauteur libre
 // Migre en CSS plugin (26/09/2026) les deux règles « barre » de la retouche
 // moteur `goal-affichage` (dsh-client-ui-goal) : le patch écrivait dans le
 // bundle `display:-webkit-box;-webkit-line-clamp:2` sur `.X_objective` et
@@ -230,7 +230,7 @@ const kbGoalCard = () => {
   obs.observe(document.body, { childList: true, subtree: true, characterData: true })
 }
 
-// ── Épingles de la sidebar : migration plugin du patch moteur (04/10) ─────────
+// ── Épingles de la sidebar : migration plugin du patch moteur (04/10)
 // L'ancien `patch-dsh-workspace-pins.mjs` réécrivait le bundle
 // `dsh-client-ui-workspace` (section Pinned dans l'arbre React, entrées de menu,
 // rangées). Ici, zéro retouche moteur :
@@ -632,7 +632,7 @@ const kbPinsMenuOpen = (anchor, row, id, titre) => {
   if (first !== null) first.focus()
 }
 
-// ── Drag and drop ─────────────────────────────────────────────────────────────
+// ── Drag and drop
 // Two sources: a row of OUR section (reorder) and a conversation from
 // DSH's native tree (pin it at the targeted spot). During `dragover` the
 // browser does not let us read `dataTransfer`: so we track the source at
