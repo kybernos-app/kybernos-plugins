@@ -173,6 +173,9 @@ window.__ModuleLoader__.load({
 .kyo-card{margin:64px 16px;max-width:520px;padding:20px;border:1px solid var(--dsw-alias-border-l2,#ddd);border-radius:12px;background:var(--dsw-alias-bg-layer-2,#f8f8f8)}
 .kyo-card p{margin:0 0 8px}
 .kyo-card .kyo-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.kyo-read{width:100%;max-width:760px;margin:0 auto;padding:28px 32px 48px;box-sizing:border-box;font-size:14px;line-height:1.6;color:var(--dsw-alias-label-primary,#222);white-space:pre-wrap;overflow-wrap:anywhere}
+.kyo-read p{margin:0 0 10px}.kyo-read h2,.kyo-read h3,.kyo-read h4,.kyo-read h5,.kyo-read h6{margin:18px 0 8px;line-height:1.3}
+.kyo-read .kyo-row-p{padding:4px 8px;border-left:2px solid var(--dsw-alias-border-l2,#ddd);margin:0 0 4px}
 .kyo-sub{color:var(--dsw-alias-label-secondary,#666);font-size:12px}
 .kyo-wrap.kyo-embed{position:relative;inset:auto;z-index:auto;width:100%;height:100%;min-height:420px}
 .kyo-pane{display:flex;flex-direction:column;height:100%;min-height:0}
@@ -499,10 +502,22 @@ window.__ModuleLoader__.load({
           const n = notices(r.losses, r.editor)
           if (!embedded) note(editNotes(n))
           if (r.installed !== true || state.url === null) {
+            // A .docx still shows its text, read-only, when the document editor is missing (pilot U.8, 2026-12-10, H.8: nothing but « not installed » and a
+            // developer command used to show). Only the text: no style, no picture; editing waits for the editors.
+            const paras = r.preview !== null && typeof r.preview === 'object' && Array.isArray(r.preview.paragraphs) ? r.preview.paragraphs : null
+            if (paras !== null) {
+              status(kt('Aperçu du texte, en lecture seule', 'Text preview, read-only'))
+              note(kt('Seul le texte est montré. Pour la mise en page et la modification, demande à Kaby d’installer les éditeurs.', 'Only the text is shown. For the layout and editing, ask Kaby to install the editors.'))
+              layer.replaceChildren(el('article', { class: 'kyo-read', 'data-kb': 'office-text-preview' },
+                ...paras.map((p) => el(p.level > 0 ? 'h' + Math.min(6, p.level + 1) : 'p', { class: p.row ? 'kyo-row-p' : '', text: String(p.text || '') || '\u00a0' })),
+                r.preview.cut === true ? el('p', { class: 'kyo-sub', text: kt('La suite du document n’est pas montrée.', 'The rest of the document is not shown.') }) : null))
+              layer.hidden = false
+              return
+            }
             status(errorText({ error: 'not-installed' }), true)
             card('office-not-installed', [
               { text: errorText({ error: 'not-installed' }) },
-              { text: kt('Demande à Kaby de les installer, ou construis-les avec « node packages/kybernos-office/build-editors.mjs ».', 'Ask Kaby to install them, or build them with “node packages/kybernos-office/build-editors.mjs”.'), sub: true },
+              { text: kt('Demande à Kaby de les installer.', 'Ask Kaby to install them.'), sub: true },
             ], closer())
             return
           }

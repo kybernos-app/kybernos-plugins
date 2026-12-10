@@ -19358,6 +19358,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       for (const t of KB_ART_TYPES) { if (t.exts.indexOf(ext) >= 0) return t }
       if (KB_FAM_EXTS.av.indexOf(ext) >= 0) return KB_ART_TYPE_MEDIA
+      // A Word, Excel or PowerPoint file read « Other » (pilot U.8, 2026-12-10, H.8): its badge now names its family, as audio and video do above.
+      for (const fam of ['documents', 'spreadsheets', 'slides']) {
+        if (KB_FAM_EXTS[fam].indexOf(ext) < 0) continue
+        const f = KB_ART_FAMILIES.filter((x) => x.id === fam)[0]
+        return { id: fam, get label() { return kbt('deliv.fam.' + fam) }, exts: [], ico: fam === 'slides' ? 'grid' : 'fileText', tint: f.tint, color: f.color }
+      }
       return KB_ART_TYPES[KB_ART_TYPES.length - 1]
     }
     // File name → the icon id (miniapp, kind inside a .json, extension, DSH type); KB_TI_DRAW says what is drawn for it.
@@ -21812,7 +21818,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             h('span', { className: 'kb6-vico kb8-sl-stage', 'data-kb': 'artpop-ico' }, kbTiArt(kbTiOfName(name))),
             h('div', { className: 'kb6-poptitle' },
               h('div', { className: 'kb6-popname' }, name),
-              h('div', { className: 'kb6-popsub' }, kind.label + ' · ' + path)),
+              // the folder, not the whole address of the file on this computer (pilot U.8, H.8); the full path stays on hover
+              h('div', { className: 'kb6-popsub', title: path }, kind.label + ' · ' + (String(path || '').split('/').slice(-2, -1)[0] || path))),
             h('div', { className: 'kb6-popactions' },
               fileEditor !== null ? h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-edit', title: kbe('Edit this file'), 'aria-label': kbe('Edit'), onClick: () => { try { fileEditor.open(path, name) } catch (e) { /* the editor cannot open: nothing happens */ } } }, Icon('pencil', 14)) : null,
               h('button', { type: 'button', className: 'kb6-popx' + (popFull === true ? ' on' : ''), 'data-kb': 'art-popup-full', 'aria-pressed': popFull === true ? 'true' : 'false', title: kbe('Full page'), onClick: togglePopFull }, Icon('maximize2', 14)),

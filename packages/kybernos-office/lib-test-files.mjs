@@ -43,7 +43,7 @@ const rels = (list) => `${XML}<Relationships xmlns="${PKG}">${list.map(([id, typ
 export const docx = (opts = {}) => {
   const o = opts
   const text = o.text === undefined ? 'Hello from the test' : o.text
-  const body = `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`
+  const body = o.body !== undefined ? o.body : `<w:p><w:r><w:t>${text}</w:t></w:r></w:p>`
     + (o.tracked ? '<w:p><w:ins w:id="1" w:author="a"><w:r><w:t>added</w:t></w:r></w:ins><w:del w:id="2" w:author="a"><w:r><w:delText>gone</w:delText></w:r></w:del></w:p>' : '')
     + (o.field ? '<w:p><w:fldSimple w:instr="PAGE"><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p>' : '')
     + (o.control ? '<w:sdt><w:sdtContent><w:p><w:r><w:t>x</w:t></w:r></w:p></w:sdtContent></w:sdt>' : '')

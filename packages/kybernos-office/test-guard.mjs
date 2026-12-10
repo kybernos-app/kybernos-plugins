@@ -3,7 +3,7 @@
 //
 //   node packages/kybernos-office/test-guard.mjs
 import { listParts, readPart, readText } from './zip-lite.mjs'
-import { FORMATS, TEXT_MAX, formatOf, inspect } from './office-guard.mjs'
+import { FORMATS, TEXT_MAX, docxParagraphs, formatOf, inspect } from './office-guard.mjs'
 import { docx, xlsx, zip, md, pdf } from './lib-test-files.mjs'
 
 let failed = 0
@@ -115,6 +115,21 @@ const levels = (r) => Object.fromEntries(r.losses.map((l) => [l.code, l.level]))
   check('an empty file is refused', inspect('xlsx', Buffer.alloc(0)).ok === false)
   check('a format that has no light editor is refused', inspect('pptx', docx()).reason === 'unsupported-format')
   check('a refusal never throws', (() => { try { inspect('docx', zip({ 'word/document.xml': 'x' }).subarray(0, 40)); return true } catch (e) { return false } })())
+}
+
+// ── the read-only text of a .docx when the document editor is not installed (pilot U.8, H.8) ──
+{
+  const body = '<w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Le &amp; titre</w:t></w:r></w:p>'
+    + '<w:p/><w:p><w:r><w:t xml:space="preserve">Un </w:t></w:r><w:r><w:t>paragraphe</w:t><w:tab/><w:t>fin</w:t></w:r></w:p><w:p/><w:p/>'
+    + '<w:tbl><w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc><w:tc><w:p><w:r><w:t>B1</w:t></w:r></w:p></w:tc></w:tr></w:tbl>'
+    + '<w:p><w:r><w:t>&lt;script&gt;x&lt;/script&gt; &#233;t&#xE9;</w:t></w:r></w:p><w:p/>'
+  const r = docxParagraphs(docx({ body }))
+  check('docx text: headings keep their level, runs and tabs join, one gap kept, table row as one paragraph', r !== null && JSON.stringify(r.paragraphs) === JSON.stringify([
+    { text: 'Le & titre', level: 1 }, { text: '', level: 0 }, { text: 'Un paragraphe\tfin', level: 0 }, { text: '', level: 0 }, { text: 'A1 · B1', row: true }, { text: '<script>x</script> été', level: 0 },
+  ]) && r.cut === false, JSON.stringify(r))
+  const long = docxParagraphs(docx({ body: '<w:p><w:r><w:t>abc</w:t></w:r></w:p>'.repeat(10) }), { max: 3 })
+  check('docx text: cut at the limit, and says so', long.paragraphs.length === 3 && long.cut === true)
+  check('docx text: a file that is not a docx gives null, never throws', docxParagraphs(xlsx()) === null && docxParagraphs(Buffer.from('nope')) === null && docxParagraphs(Buffer.alloc(0)) === null)
 }
 
 process.exit(failed === 0 ? 0 : 1)

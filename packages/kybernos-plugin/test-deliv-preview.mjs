@@ -35,4 +35,10 @@ check('the card no longer writes the extension a second time', !/kb8-docxt/.test
 console.log('the style')
 for (const sel of ['.kb8-delthumb{', '.kb8-delthumb-row{', '.kb8-docthumb.kb8-delthumb-card{']) check(sel + ' is styled', SRC.includes(sel))
 check('the row thumbnail is a scaled copy of the card preview, never interactive', /\.kb8-delthumb-row>\.kb6-prev\{[^}]*transform:scale\(\.4\)[^}]*pointer-events:none/.test(SRC))
+console.log('office files (pilot U.8, 2026-12-10, H.8)')
+{
+  const fn = SRC.slice(SRC.indexOf('const kbArtType = (name) => {'), SRC.indexOf('const kbTiOfName = '))
+  check('a Word, Excel or PowerPoint file wears its family\'s name, not « Other »', /for \(const fam of \['documents', 'spreadsheets', 'slides'\]\)/.test(fn) && /kbt\('deliv\.fam\.' \+ fam\)/.test(fn) && fn.indexOf("'documents', 'spreadsheets', 'slides'") < fn.lastIndexOf('return KB_ART_TYPES[KB_ART_TYPES.length - 1]'))
+  check('the viewer\'s header says the folder, the full path only on hover', /h\('div', \{ className: 'kb6-popsub', title: path \}, kind\.label \+ ' · ' \+ \(String\(path \|\| ''\)\.split\('\/'\)\.slice\(-2, -1\)\[0\] \|\| path\)\)/.test(SRC) && !SRC.includes("kind.label + ' · ' + path)"))
+}
 process.exit(fail === 0 ? 0 : 1)

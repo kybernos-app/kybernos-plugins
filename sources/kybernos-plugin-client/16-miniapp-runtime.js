@@ -149,7 +149,8 @@
             h('span', { className: 'kb6-vico kb8-sl-stage', 'data-kb': 'artpop-ico' }, kbTiArt(kbTiOfName(name))),
             h('div', { className: 'kb6-poptitle' },
               h('div', { className: 'kb6-popname' }, name),
-              h('div', { className: 'kb6-popsub' }, kind.label + ' · ' + path)),
+              // the folder, not the whole address of the file on this computer (pilot U.8, H.8); the full path stays on hover
+              h('div', { className: 'kb6-popsub', title: path }, kind.label + ' · ' + (String(path || '').split('/').slice(-2, -1)[0] || path))),
             h('div', { className: 'kb6-popactions' },
               fileEditor !== null ? h('button', { type: 'button', className: 'kb6-popx', 'data-kb': 'art-popup-edit', title: kbe('Edit this file'), 'aria-label': kbe('Edit'), onClick: () => { try { fileEditor.open(path, name) } catch (e) { /* the editor cannot open: nothing happens */ } } }, Icon('pencil', 14)) : null,
               h('button', { type: 'button', className: 'kb6-popx' + (popFull === true ? ' on' : ''), 'data-kb': 'art-popup-full', 'aria-pressed': popFull === true ? 'true' : 'false', title: kbe('Full page'), onClick: togglePopFull }, Icon('maximize2', 14)),

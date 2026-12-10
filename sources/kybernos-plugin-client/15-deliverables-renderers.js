@@ -93,6 +93,12 @@
       }
       for (const t of KB_ART_TYPES) { if (t.exts.indexOf(ext) >= 0) return t }
       if (KB_FAM_EXTS.av.indexOf(ext) >= 0) return KB_ART_TYPE_MEDIA
+      // A Word, Excel or PowerPoint file read « Other » (pilot U.8, 2026-12-10, H.8): its badge now names its family, as audio and video do above.
+      for (const fam of ['documents', 'spreadsheets', 'slides']) {
+        if (KB_FAM_EXTS[fam].indexOf(ext) < 0) continue
+        const f = KB_ART_FAMILIES.filter((x) => x.id === fam)[0]
+        return { id: fam, get label() { return kbt('deliv.fam.' + fam) }, exts: [], ico: fam === 'slides' ? 'grid' : 'fileText', tint: f.tint, color: f.color }
+      }
       return KB_ART_TYPES[KB_ART_TYPES.length - 1]
     }
     // File name → the icon id (miniapp, kind inside a .json, extension, DSH type); KB_TI_DRAW says what is drawn for it.

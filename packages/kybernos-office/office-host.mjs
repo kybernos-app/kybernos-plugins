@@ -7,7 +7,7 @@
 // Everything is injected (the file system, the home folders, the clock), so the tests run it on a temporary folder.
 import { createHash, randomBytes } from 'node:crypto'
 import { basename, dirname, extname, isAbsolute, join, resolve, sep } from 'node:path'
-import { FORMATS, formatOf, inspect } from './office-guard.mjs'
+import { FORMATS, docxParagraphs, formatOf, inspect } from './office-guard.mjs'
 
 export const MAX_FILE = 64 * 1024 * 1024
 const MAX_TOKENS = 64
@@ -111,7 +111,10 @@ export function createHost ({ fs, home, userHome = null, log = () => {}, now = D
     const token = mint({ path: real, name: basename(real), format, hash, savedHash: null, openedAt: now() })
     await bump(format, 'opens')
     const s = await status()
-    return { ok: true, token, name: basename(real), format, editor: FORMATS[format].editor, size: bytes.length, hash, losses: seen.losses, block: seen.block, installed: s.installed[FORMATS[format].editor] === true, undo: await hasUndo(real) }
+    const installed = s.installed[FORMATS[format].editor] === true
+    // without the document editor a .docx still shows its text, read-only (pilot U.8, H.8)
+    const preview = !installed && format === 'docx' ? docxParagraphs(bytes) : null
+    return { ok: true, token, name: basename(real), format, editor: FORMATS[format].editor, size: bytes.length, hash, losses: seen.losses, block: seen.block, installed, ...(preview !== null ? { preview } : {}), undo: await hasUndo(real) }
   }
 
   /** The bytes of the file as they are now (the editor is opened on these); the hash is the base a later save must still find on disk. */
