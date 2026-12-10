@@ -25923,9 +25923,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const trig = (t.trigger !== null && t.trigger !== undefined && typeof t.trigger === 'object') ? t.trigger : null
         const hooked = trig !== null && trig.type === 'webhook'
         const hookUrl = (hooked === true && typeof trig.hookId === 'string')
-          ? String(window.location.origin) + kbApiBase() + '/hooks?hook=' + trig.hookId + '&secret=' + (typeof trig.secret === 'string' ? trig.secret : '')
+          ? String(window.location.origin) + kbApiBase() + '/hooks?hook=' + trig.hookId
           : ''
-        const hookShownUrl = hookShown === true ? hookUrl : hookUrl.replace(/(secret=).*$/, (m, pre) => pre + '••••••••••••')
+        const hookSecret = (hooked === true && typeof trig.secret === 'string') ? trig.secret : ''
         const genHook = () => {
           if (kbHookBusy === true) return
           kbHookBusy = true
@@ -25936,13 +25936,16 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         }
         const testHook = () => {
           if (hookUrl === '') return
-          fetch(hookUrl, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ test: true, at: new Date().toISOString() }) })
+          fetch(hookUrl, { method: 'POST', headers: { 'content-type': 'application/json', 'x-hook-secret': hookSecret }, body: JSON.stringify({ test: true, at: new Date().toISOString() }) })
             .then((r) => r.json())
             .then((j) => { toast(j !== null && j.ok === true ? kbt('tasks.hook.tested') : (j !== null && typeof j.error === 'string' ? kbTaskError(j.error, kbt) : kbt('tasks.hook.err'))) })
             .catch(() => toast(kbt('tasks.hook.err')))
         }
         const copyUrl = () => {
           try { navigator.clipboard.writeText(hookUrl).then(() => toast(kbt('tasks.hook.copied')), () => {}) } catch (e) { /* clipboard unavailable */ }
+        }
+        const copySecret = () => {
+          try { navigator.clipboard.writeText(hookSecret).then(() => toast(kbt('tasks.hook.secretCopied')), () => {}) } catch (e) { /* clipboard unavailable */ }
         }
         const revokeHook = () => {
           if (kbHookBusy === true) return
@@ -25955,10 +25958,13 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const hookBlock = h('div', { className: 'kba-nc-sec', 'data-kb': 'hook-panel' },
           h('span', { className: 'v' }, kbt('tasks.hook.intro')),
           h('span', { className: 'k' }, kbt('tasks.hook.url')),
-          h('code', { className: 'kba-nc-code kba-hookurl', 'data-kb': 'hook-url' }, hookShownUrl),
+          h('code', { className: 'kba-nc-code kba-hookurl', 'data-kb': 'hook-url' }, hookUrl),
+          h('span', { className: 'k' }, kbt('tasks.hook.secret')),
+          h('code', { className: 'kba-nc-code kba-hookurl', 'data-kb': 'hook-secret' }, hookShown === true ? hookSecret : '••••••••••••'),
           h('span', { className: 'kba-hookrow' },
-            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-reveal', onClick: () => setHookShown(hookShown !== true) }, kbt(hookShown === true ? 'tasks.hook.hide' : 'tasks.hook.reveal')),
             h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-copy', onClick: copyUrl }, kbt('tasks.hook.copy')),
+            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-reveal', onClick: () => setHookShown(hookShown !== true) }, kbt(hookShown === true ? 'tasks.hook.hide' : 'tasks.hook.reveal')),
+            h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-copy-secret', onClick: copySecret }, kbt('tasks.hook.copySecret')),
             h('button', { type: 'button', className: 'kba-btn pri', 'data-kb': 'hook-test', onClick: testHook }, kbt('tasks.hook.test'))),
           h('span', { className: 'kba-hookrow' },
             h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'hook-regen', onClick: () => setConfirm({ title: kbt('tasks.hook.regen.title'), body: kbt('tasks.hook.regen.body'), confirmLabel: kbt('tasks.hook.regen'), onConfirm: async () => { genHook() } }) }, kbt('tasks.hook.regen')),

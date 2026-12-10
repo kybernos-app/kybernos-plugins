@@ -152,6 +152,33 @@ eq('...gone', 'agentTeam' in onDisk().find((t) => t.published && t.published.ref
 eq('removed again', (await apply({ op: 'delete', ref: 'task-t' })).json.removed, 1)
 delete globalThis[Symbol.for('kybernos.teamRuns')]
 
+/* ── POST /kybernos/tasks/fire: a run the platform asked for (2026-12-10) ──── */
+{
+  const fire = (obj, headers) => call('/kybernos/tasks/fire', 'POST', JSON.stringify(obj), Object.assign({ 'x-kybernos-apply-token': token }, headers || {}))
+  eq('the fire route is registered', typeof routes['/kybernos/tasks/fire'], 'function')
+  eq('fire: GET is refused', (await call('/kybernos/tasks/fire', 'GET')).status, 405)
+  eq('fire: no token header, 401', (await call('/kybernos/tasks/fire', 'POST', JSON.stringify({ ref: 'task-c', via: 'mcp' }))).status, 401)
+  eq('fire: a wrong token, 401', (await fire({ ref: 'task-c', via: 'mcp' }, { 'x-kybernos-apply-token': 'f'.repeat(64) })).status, 401)
+  eq('fire: another origin, 403', (await fire({ ref: 'task-c', via: 'mcp' }, { origin: 'https://evil.example' })).status, 403)
+  eq('fire: no ref or via, 400', (await fire({ ref: 'task-c' })).status, 400)
+  eq('fire: an unknown automation answers its code', (await fire({ ref: 'nope', via: 'mcp' })).json.code, 'automation_unknown')
+  const before = onDisk().find((t) => t.published && t.published.ref === 'task-c')
+  const n0 = Array.isArray(before.history) ? before.history.length : 0
+  const r = await fire({ ref: 'task-c', via: 'webhook', input: '{"action":"opened"}', contentType: 'application/json', label: 'github' })
+  eq('fire: a published automation is found by the laptop\'s id and started', r.status + ':' + r.json.ok + ':' + r.json.sessionId, '200:true:sess-1')
+  const after = onDisk().find((t) => t.published && t.published.ref === 'task-c')
+  const last = after.history[after.history.length - 1]
+  eq('fire: the run is in the history, marked as the platform\'s job', [after.history.length - n0, last.via, last.job, last.sessionId].join(':'), '1:webhook:true:sess-1')
+  // the reporter does not count it again
+  process.env.KYBERNOS_API = 'https://api.example.test'; process.env.KYBERNOS_COMPUTER_TOKEN = 'kyd_test'
+  const rep0 = await import(root + 'services/computer-image/reporter.mjs')
+  eq('fire: the reporter leaves that run to the job', rep0.endedRuns(onDisk(), new Set()).some((x) => x.run_id === 'sess-1' && x.task_id === 'task-c' && last.job === true), false)
+  // a paused automation is not fired
+  const all = onDisk(); all.find((t) => t.published && t.published.ref === 'task-c').active = false; writeFileSync(file, JSON.stringify(all, null, 2))
+  eq('fire: a paused automation answers its code', (await fire({ ref: 'task-c', via: 'mcp' })).json.code, 'automation_paused')
+  const back = onDisk(); back.find((t) => t.published && t.published.ref === 'task-c').active = true; writeFileSync(file, JSON.stringify(back, null, 2))
+}
+
 /* ── what the reporter then says of it ───────────────────────────────────── */
 process.env.KYBERNOS_API = 'https://api.example.test'; process.env.KYBERNOS_COMPUTER_TOKEN = 'kyd_test'
 const rep = await import(root + 'services/computer-image/reporter.mjs')

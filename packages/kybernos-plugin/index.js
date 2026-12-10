@@ -13686,6 +13686,68 @@ function boot(ctx) {
         }
         sendJson(res, 200, result)
       } }), 'kybernos: route tasks apply')
+      // ── A run the platform asked this computer for: POST /kybernos/tasks/fire (2026-12-10) ───────────────────────────────────────────
+      // The computer's runner calls it when it claims an `automation_run` (an outside assistant's `run_automation`) or a `webhook_run` (the platform's webhook edge,
+      // ADR 0052 § 14): the same token and the same rules as /kybernos/tasks/apply, so a laptop (no token file) refuses everything. `{ ref, via, input, contentType, label }`:
+      // `ref` is the id the reporter gave the platform (the published ref, else the task's id). The input is data from outside, framed like a local webhook's event.
+      // A refusal is an answer with a code (the runner acknowledges the job with it); the run itself is recorded in the history with `job: true`, so that the reporter
+      // does not report it a second time (the job's acknowledgement is the platform's record of it).
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/tasks/fire', auth: localProgram, handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        const want = await kbApplyToken()
+        const given = typeof req.headers['x-kybernos-apply-token'] === 'string' ? req.headers['x-kybernos-apply-token'] : ''
+        const a = Buffer.from(given)
+        const b = Buffer.from(want === null ? '' : want)
+        if (want === null || a.length !== b.length || timingSafeEqual(a, b) !== true) return sendJson(res, 401, { ok: false, error: 'not allowed' })
+        let body = null
+        try { body = await readJsonBody(req, 300000) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        if (body === null || typeof body !== 'object' || Array.isArray(body) === true) return sendJson(res, 400, { ok: false, error: 'a JSON object is expected' })
+        const ref = typeof body.ref === 'string' && /^[A-Za-z0-9_.:-]{1,64}$/u.test(body.ref) === true ? body.ref : ''
+        const via = body.via === 'webhook' ? 'webhook' : body.via === 'mcp' ? 'mcp' : ''
+        if (ref === '' || via === '') return sendJson(res, 400, { ok: false, error: 'ref and via are expected' })
+        try {
+          const refOf = (t) => (t.published !== null && typeof t.published === 'object' && typeof t.published.ref === 'string' && t.published.ref !== '' ? t.published.ref : String(t.id))
+          const task = (await kbTasksRead()).find((t) => t !== null && typeof t === 'object' && refOf(t) === ref)
+          if (task === undefined) return sendJson(res, 200, { ok: false, code: 'automation_unknown' })
+          if (task.active !== true || task.suggested === true) return sendJson(res, 200, { ok: false, code: 'automation_paused' })
+          if ((await kbGateRunRefusalTask(task)) !== null) return sendJson(res, 200, { ok: false, code: 'approval_required' })
+          const input = typeof body.input === 'string' && body.input !== '' ? body.input.slice(0, 262144) : null
+          let prompt = String(task.prompt || '')
+          if (input !== null) {
+            const nonce = (await import('node:crypto')).randomBytes(6).toString('hex')
+            const label = via === 'webhook' ? kbHookSource(typeof body.label === 'string' ? body.label : null) : 'assistant'
+            const contentType = typeof body.contentType === 'string' ? body.contentType.slice(0, 120) : 'text/plain'
+            prompt = kbHookPrompt(task.prompt, label, kbHookPayload(Buffer.from(input, 'utf8'), contentType), nonce)
+          }
+          const record = (entry) => kbTasksMutate(async (fresh) => {
+            const t = fresh.find((x) => x !== null && typeof x === 'object' && x.id === task.id)
+            if (t === undefined) return
+            t.history = (Array.isArray(t.history) === true ? t.history : []).concat([Object.assign({ at: new Date().toISOString(), via, job: true }, entry)]).slice(-20)
+            t.lastRun = t.history[t.history.length - 1].at
+            t.updatedAt = t.lastRun
+          })
+          let fired = null
+          try {
+            fired = await kbFireTask(Object.assign({}, task, { prompt }))
+          } catch (e) {
+            try { console.error('[kybers] tasks fire ' + String(task.id) + ': ' + errText(e)) } catch (e2) { /* console unavailable */ }
+            await record({ sessionId: null, status: 'error', error: errText(e).slice(0, 200) }).catch(() => null)
+            return sendJson(res, 200, { ok: false, code: 'start_failed' })
+          }
+          if (fired === null || typeof fired !== 'object' || fired.refused !== undefined) return sendJson(res, 200, { ok: false, code: 'approval_required' })
+          const sessionId = typeof fired.sessionId === 'string' ? fired.sessionId : null
+          await record({ sessionId, status: fired.queued === true ? 'queued' : 'fired' }).catch(() => null)
+          // No session service (the page is not open): nothing runs now, so the runner says so rather than waiting for a session that is not there.
+          if (sessionId === null || fired.queued === true) return sendJson(res, 200, { ok: false, code: 'no_session' })
+          sendJson(res, 200, { ok: true, sessionId })
+        } catch (e) {
+          const code = e !== null && typeof e === 'object' ? e.code : undefined
+          if (code === 'tasks-corrupt' || code === 'tasks-unreadable') return sendJson(res, 200, { ok: false, code: 'store_unreadable' })
+          try { console.error('[kybers] tasks fire route:', errText(e)) } catch (e2) { /* console unavailable */ }
+          return sendJson(res, 500, { ok: false, error: 'internal error' })
+        }
+      } }), 'kybernos: route tasks fire')
       // ── Team automations, the local half: POST /kybernos/automation/team-pack | team-copies | team-install | team-update ──────────────────────────────────
       // What the Automations page's « Team » segment calls (docs/dev/team-automations-contract.md, piece 2). The bodies carry prompts and an install writes tasks.json, so each
       // route needs the pair the rule asks of a write (docs/dev/route-origin-rule.md): a strict same-origin request AND DSH's signed browser session. The page sends both.
@@ -14320,6 +14382,8 @@ function boot(ctx) {
       // Order of the checks: hook (404), secret (401), paused (409), body size (413), rate (429),
       // then the run (202). A request that does not hold the secret learns nothing else.
       const kbHookLimiter = kbMakeRateLimiter()
+      // The hooks whose secret came in the address once: told in the log once each, not at every call.
+      const kbHookQueryWarned = new Set()
       const kbHookReadBody = async (req, maxBytes) => {
         let size = 0
         const chunks = []
@@ -14339,7 +14403,11 @@ function boot(ctx) {
           const u = new URL(req.url, 'http://localhost')
           const hookId = u.searchParams.get('hook') !== null ? u.searchParams.get('hook') : ''
           const source = kbHookSource(u.searchParams.get('source'))
-          const given = String(u.searchParams.get('secret') !== null ? u.searchParams.get('secret') : (req.headers['x-hook-secret'] || ''))
+          // The header first (2026-12-10): an address with its secret in it ends up in the sender's logs, a proxy's and a browser's history. `?secret=` is still read so that the
+          // addresses already given out keep working, and the answer says it is deprecated.
+          const fromHeader = typeof req.headers['x-hook-secret'] === 'string' && req.headers['x-hook-secret'] !== ''
+          const given = String(fromHeader === true ? req.headers['x-hook-secret'] : (u.searchParams.get('secret') !== null ? u.searchParams.get('secret') : ''))
+          const viaQuery = fromHeader !== true && u.searchParams.get('secret') !== null
           if (/^[a-zA-Z0-9_-]{4,64}$/.test(hookId) !== true) return sendJsonPublic(res, 404, { ok: false, error: 'unknown hook' })
           const task = (await kbTasksRead()).find((t) => t !== null && typeof t === 'object' && t.trigger !== null && typeof t.trigger === 'object' && t.trigger.type === 'webhook' && t.trigger.hookId === hookId)
           if (task === undefined) return sendJsonPublic(res, 404, { ok: false, error: 'unknown hook' })
@@ -14378,6 +14446,10 @@ function boot(ctx) {
           }
           const sessionId = typeof fired.sessionId === 'string' ? fired.sessionId : null
           await record({ sessionId, status: fired.queued === true ? 'queued' : 'fired' }).catch(() => null)
+          if (viaQuery === true) {
+            if (kbHookQueryWarned.has(hookId) !== true) { kbHookQueryWarned.add(hookId); try { console.warn('[kybers] webhook ' + hookId + ': the secret came in the address (?secret=), which is deprecated: send it in the x-hook-secret header') } catch (e) { /* console unavailable */ } }
+            return sendJsonPublic(res, 202, { ok: true, accepted: true, sessionId, queued: fired.queued === true, warning: 'secret_in_query_deprecated' }, { deprecation: 'true', warning: '299 - "the secret in ?secret= is deprecated: send it in the x-hook-secret header"' })
+          }
           sendJsonPublic(res, 202, { ok: true, accepted: true, sessionId, queued: fired.queued === true })
         } catch (e) {
           try { console.error('[kybers] webhook route:', errText(e)) } catch (e2) { /* console unavailable */ }
