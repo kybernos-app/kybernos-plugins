@@ -920,7 +920,7 @@
       // Meme liste que celle des hooks : les livrables du projet, filtre de
       // recherche compris.
       const mine = delivMine
-      const TABS = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight')].filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
+      const TABS = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), kbe('Vault', 'Coffre'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight')].filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
       const rowStyle = { display: 'flex', alignItems: 'center', gap: '13px', padding: '14px 16px', borderBottom: '1px solid var(--dsw-alias-border-l1)' }
       const pillStyle = { fontFamily: 'ui-monospace,monospace', fontSize: '10px', letterSpacing: '.06em', borderRadius: '999px', padding: '4px 10px', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' }
       const editing = saveState === 'pending' || saveState === 'saving'
@@ -960,6 +960,7 @@
         }
         // The body of the Devices tab comes from the multi-device satellite (the tab is only listed when it is there).
         if (tab === kbt('kbui.devices')) return kbMdExtras('devices', ws)
+        if (tab === kbe('Vault', 'Coffre')) return kbVaultScope('workspace', ws.workspaceId, ws.title)
         if (tab === 'Threads') {
           // Plus de maquette : soit de vrais threads, soit un etat vide explicite.
           if (threadsRows.length === 0) {
@@ -1429,7 +1430,7 @@
               h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveDetails() }, kbt('kbui.save.now')))
             : null)),
         h('div', { className: 'kb8-tabs' }, TABS.map((t) => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), 'data-kb': 'project-tab-' + t.toLowerCase(), onClick: () => { setTab(t); try { set({ projectTab: t }) } catch (e) { /* store unavailable */ } } }, t === 'Deliverables' ? kbt('menu.deliverables') : t))),
-        ((tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
+        ((tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
         pane)
     }
     // La langue est resolue a l'APPEL, jamais a la definition : `kbCtx` n'est

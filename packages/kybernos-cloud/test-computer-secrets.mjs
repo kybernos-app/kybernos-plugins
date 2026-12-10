@@ -16,4 +16,8 @@ ok('… and that list is part of DOOR_ASKED_TOOLS', /const DOOR_ASKED_TOOLS = ne
 const text = /export const COMPUTER_SECRETS_TEXT = \[([\s\S]*?)\]\.join/.exec(src)
 ok('a run on a computer is told never to ask for or accept a secret in the chat, and where the secret belongs', text !== null && /Never ask the person to type or paste a password, an API key/.test(text[1]) && /Settings › Vault/.test(text[1]))
 ok('the instruction is a system-prompt section shown on a computer only', /name: 'kybernos:computer-secrets'[^\n]*computerSelf\(\)\.id !== '' \? COMPUTER_SECRETS_TEXT : ''/.test(src))
+// Vault lot 2: on a computer, vault_http is asked on the person's own computer (the relay), so the turn gate does not ask a second time; nothing else of the vault passes.
+const gate = /const turnGate = \(ctx\) => async \(exec, next\) => \{([\s\S]*?)\n\}\n/.exec(src)
+ok('the turn gate lets vault_list and vault_http through (the person\'s own computer asks), and no other vault tool', gate !== null && /if \(name === 'vault_list' \|\| name === 'vault_http'\) return next\(\)/.test(gate[1]) && !/vault_(run|signin|pay)/.test(gate[1]))
+ok('a run on a computer is told the vault tools ask the person\'s own computer', text !== null && /own computer without showing it: that computer asks them/.test(text[1]))
 process.exit(failed === 0 ? 0 : 1)

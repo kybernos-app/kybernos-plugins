@@ -34,12 +34,12 @@ export function registerVaultRoutes (webServer, seam, routes = createVaultRoutes
   return removers
 }
 
-export function mountRoutes (ctx, seam) {
+export function mountRoutes (ctx, seam, relay = null) {
   const removers = []
   const mount = (webServer) => {
     try {
       if (webServer === undefined || webServer === null || typeof webServer.register !== 'function') return
-      removers.push(...registerVaultRoutes(webServer, seam))
+      removers.push(...registerVaultRoutes(webServer, seam, createVaultRoutes({ seam, relay })))
     } catch (e) { console.log('[kybernos-vault] routes not mounted: ' + String(e && e.message ? e.message : e)) }
   }
   try {

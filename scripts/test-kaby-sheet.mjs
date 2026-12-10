@@ -4,7 +4,7 @@
 //   node scripts/test-kaby-sheet.mjs
 //
 // No browser. The two clients are read as they ship:
-// 1. The menu is the one of the mockup (eight groups, twenty pages, shared by every sheet), every page has a head and an icon that exists.
+// 1. The menu is the one of the mockup (eight groups, twenty-one pages, shared by every sheet), every page has a head and an icon that exists.
 // 2. The old addresses (voice, face, messaging, apps, reset…) land on a page that exists; every part the lent panel draws is a page.
 // 3. The Overview is the one overview component (twelve tiles in the mockup's order, the blue « moved here » banner).
 // 4. Nothing the old Settings › Kaby page did is lost: the lent panel draws each part (character, name, persona, portrait,
@@ -33,7 +33,7 @@ const ids = SECTIONS.reduce((a, g) => a.concat(g[1]), [])
 
 console.log('the menu (mockup v9: one list for Kaby, an agent and a team)')
 check('eight groups, in the mockup\'s order', SECTIONS.map((g) => g[0]).join() === ',agent,voicecalls,channels,capabilities,work,monitoring,settings', SECTIONS.map((g) => g[0]))
-check('twenty pages, in the mockup\'s order', ids.join() === 'overview,conversations,identity,instructions,members,workflows,vface,calls,connect,widget,model,skills,connectors,where,permissions,wake,insight,quality,settings,danger', ids)
+check('twenty-one pages, in the mockup\'s order (« Vault » after Connectors, vault lot 2)', ids.join() === 'overview,conversations,identity,instructions,members,workflows,vface,calls,connect,widget,model,skills,connectors,vault,where,permissions,wake,insight,quality,settings,danger', ids)
 check('no page twice', new Set(ids).size === ids.length)
 const icons = cut(src, 'const LUCIDE = {', 'const Icon = (name, size)')
 check('every page has an icon, and the icon exists in the icon table', ids.every((id) => ICONS[id] !== undefined && new RegExp('\\b' + ICONS[id] + '\\s*:').test(icons)), ids.filter((id) => ICONS[id] === undefined || !new RegExp('\\b' + ICONS[id] + '\\s*:').test(icons)))

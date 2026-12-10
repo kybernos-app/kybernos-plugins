@@ -499,6 +499,39 @@ window.__ModuleLoader__.load({
   .kbvpay button { font: inherit; height: 32px; padding: 0 14px; border-radius: 16px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: inherit; cursor: pointer }
   .kbvpay button.pri { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
   .kbvpay button:disabled { opacity: .5; cursor: default }
+  .kbvlt-acc-sum { display: flex; align-items: center; gap: 10px; justify-content: space-between; font-size: 13px; color: var(--dsw-alias-label-primary); padding: 2px 0 4px }
+  .kbvlt-chip.grant.on { display: inline-flex; align-items: center; gap: 4px; cursor: default; background: var(--dsw-alias-bg-layer-2); color: var(--dsw-alias-label-primary); border-color: var(--dsw-alias-border-l2) }
+  .kbvlt-x { border: 0; background: transparent; color: var(--dsw-alias-label-tertiary); font: inherit; font-size: 10px; padding: 0 0 0 2px; cursor: pointer; line-height: 1 }
+  .kbvlt-x:hover { color: var(--dsw-alias-state-error-primary) }
+  .kbvlt-accbox { display: flex; flex-direction: column; gap: 6px; margin-top: 4px; padding: 8px; border-radius: 12px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-2); max-height: 320px; overflow-y: auto }
+  .kbvlt-accq { font: inherit; font-size: 13px; height: 30px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--dsw-alias-border-l2); background: var(--dsw-alias-bg-layer-1); color: var(--dsw-alias-label-primary); outline: 0 }
+  .kbvlt-grp summary { cursor: pointer; font-size: 12px; color: var(--dsw-alias-label-secondary); padding: 4px 2px; display: flex; gap: 8px; align-items: center }
+  .kbvlt-gn { margin-inline-start: auto; color: var(--dsw-alias-label-tertiary); font-size: 11.5px }
+  .kbvlt-opts { display: flex; flex-direction: column }
+  .kbvlt-opt { display: flex; align-items: center; gap: 9px; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); padding: 5px 6px; border-radius: 8px; cursor: pointer; text-align: start }
+  .kbvlt-opt:hover { background: var(--dsw-alias-interactive-bg-hover) }
+  .kbvlt-box { width: 16px; height: 16px; flex: none; border-radius: 5px; border: 1px solid var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); display: inline-flex; align-items: center; justify-content: center; font-size: 11px }
+  .kbvlt-opt[aria-pressed='true'] .kbvlt-box { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
+  .kbvsc { display: flex; flex-direction: column; gap: 10px; max-width: 760px }
+  .kbvsc-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap }
+  .kbvsc-search { flex: 1; min-width: 200px; display: flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--dsw-alias-border-l2); color: var(--dsw-alias-label-secondary) }
+  .kbvsc-search input { flex: 1; min-width: 0; border: 0; background: transparent; font: inherit; font-size: 13px; color: var(--dsw-alias-label-primary); outline: 0 }
+  .kbvsc-search .kbvlt-svg, .kbvsc .kbvlt-btn .kbvlt-svg { display: inline-flex }
+  .kbvsc-count { font-size: 12px; color: var(--dsw-alias-label-tertiary); white-space: nowrap }
+  .kbvsc-list { border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; background: var(--dsw-alias-bg-layer-1); overflow: hidden }
+  .kbvsc-row { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 14px; border-top: 1px solid var(--dsw-alias-border-l1) }
+  .kbvsc-row:first-child { border-top: 0 }
+  .kbvsc-row.off { opacity: .6 }
+  .kbvsc-sw { position: relative; width: 36px; height: 20px; flex: none; border-radius: 999px; border: 0; padding: 0; cursor: pointer; background: var(--dsw-alias-border-l3, var(--dsw-alias-border-l2)); transition: background .15s }
+  .kbvsc-sw span { position: absolute; top: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--dsw-alias-bg-layer-1); box-shadow: 0 0 0 1px var(--dsw-alias-border-l2); transition: transform .15s }
+  .kbvsc-sw[aria-checked='true'] { background: var(--dsw-alias-state-success-primary) }
+  .kbvsc-sw[aria-checked='true'] span { transform: translateX(16px) }
+  .kbvsc-sw:disabled { cursor: default; opacity: .5 }
+  .kbvsc-sw:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 2px }
+  .kbvsc-uses { border: 1px solid var(--dsw-alias-border-l2); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 6px }
+  .kbvsc-uses h3 { margin: 0 0 2px; font-size: 13.5px; font-weight: 600 }
+  .kbvsc-use { display: flex; gap: 10px; justify-content: space-between; font-size: 12.5px }
+  .kbvsc-use small { color: var(--dsw-alias-label-tertiary); white-space: nowrap }
   .kbvpay input:focus-visible, .kbvpay button:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px }
 
       `
@@ -565,6 +598,8 @@ window.__ModuleLoader__.load({
           const [brUrl, setBrUrl] = useState('')
           const [brName, setBrName] = useState('')
           const [brForget, setBrForget] = useState(false)
+          const [accessEdit, setAccessEdit] = useState(false) // « Allowed for »: the whole list is open
+          const [accessQ, setAccessQ] = useState('')
           const [scopes, setScopes] = useState(null) // { teams: [{ id, name }], workspaces: [{ id, name }] } for « Allowed for », asked when a form opens
           const [lockErr, setLockErr] = useState('')
           const [kitAsk, setKitAsk] = useState(false) // « I have my recovery kit » is open
@@ -700,9 +735,10 @@ window.__ModuleLoader__.load({
           const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
           const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
 
-          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
+          const newForm = (kind) => { setMenu(false); setSel(null); setAccessEdit(false); setAccessQ(''); setForm({ kind, id: null, values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
           const openEdit = async (e) => {
             const base = { access: Array.isArray(e.access) && e.access.length > 0 ? e.access.slice() : ['chats'], name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
+            setAccessEdit(false); setAccessQ('')
             setForm({ kind: e.kind, id: e.id, values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
             // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
             const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
@@ -1042,20 +1078,47 @@ window.__ModuleLoader__.load({
             if (g.indexOf('workspace:') === 0) { const id = g.slice(10); const w = sc.workspaces.filter((x) => x.id === id)[0]; return kt('Espace « ', 'Workspace “') + (w ? w.name : id.slice(0, 12)) + kt(' »', '”') }
             return g
           }
+          // Compact (Miled 2026-12-10: a long list of teams and workspaces filled the form): one summary line, the chosen grants as chips with ✕, and « Edit » opens the
+          // whole list in a box with a search and three groups (chats, teams, workspaces), the chosen ones first. A long list never pushes the form down.
           const AccessCard = () => {
             const cur = grantsOf(form.values.access)
             const sc = scopes || { teams: [], workspaces: [] }
             const all = ['chats'].concat(sc.teams.map((t) => 'team:' + t.id)).concat(sc.workspaces.map((w) => 'workspace:' + w.id))
             for (const g of cur) if (all.indexOf(g) < 0) all.push(g)
-            const chip = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-chip grant', 'data-act': 'grant', 'data-v': g, 'aria-pressed': cur.indexOf(g) >= 0, onClick: () => toggleGrant(g) }, (cur.indexOf(g) >= 0 ? '✓ ' : '') + grantLabel(g))
+            const isTeam = (g) => g.indexOf('team:') === 0
+            const isSpace = (g) => g.indexOf('workspace:') === 0
+            const nT = cur.filter(isTeam).length
+            const nS = cur.filter(isSpace).length
+            const summary = [cur.indexOf('chats') >= 0 ? kt('Mes conversations', 'My chats') : null,
+              nT === 0 ? null : (nT === 1 ? kt('1 équipe', '1 team') : kt(nT + ' équipes', nT + ' teams')),
+              nS === 0 ? kt('partout', 'everywhere') : (nS === 1 ? kt('1 espace', '1 workspace') : kt(nS + ' espaces', nS + ' workspaces'))].filter((x) => x !== null).join(' · ')
             const err = form.err.access
+            const ql = accessQ.trim().toLowerCase()
+            const opt = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'checkbox', 'data-act': 'grant', 'data-v': g, 'aria-pressed': cur.indexOf(g) >= 0, 'aria-checked': cur.indexOf(g) >= 0, onClick: () => toggleGrant(g) },
+              h('span', { className: 'kbvlt-box', 'aria-hidden': 'true' }, cur.indexOf(g) >= 0 ? '✓' : ''), grantLabel(g))
+            const group = (id, title, list) => {
+              const shown = list.filter((g) => ql === '' || grantLabel(g).toLowerCase().indexOf(ql) >= 0)
+              const on = shown.filter((g) => cur.indexOf(g) >= 0)
+              const rest = shown.filter((g) => cur.indexOf(g) < 0)
+              if (list.length === 0) return null
+              return h('details', { key: id, className: 'kbvlt-grp', open: ql !== '' || id !== 'spaces' || on.length > 0, 'data-kb': 'vault-access-group' },
+                h('summary', null, title, h('span', { className: 'kbvlt-gn' }, list.filter((g) => cur.indexOf(g) >= 0).length + ' / ' + list.length)),
+                shown.length === 0 ? h('p', { className: 'kbvlt-hint' }, kt('Rien ne correspond.', 'Nothing matches.')) : h('div', { className: 'kbvlt-opts' }, on.concat(rest).map(opt)))
+            }
             return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
               h('div', { className: 'kbvlt-ff' + (err ? ' bad' : '') },
                 h('label', null, kt('Autorisé pour', 'Allowed for')),
-                h('div', { className: 'kbvlt-chips', role: 'group' }, all.filter((g) => g.indexOf('workspace:') !== 0).map(chip)),
-                sc.workspaces.length > 0 || cur.some((g) => g.indexOf('workspace:') === 0) ? h('label', { style: { marginTop: 6 } }, kt('Seulement dans ces espaces (facultatif)', 'Only in these workspaces (optional)')) : null,
-                h('div', { className: 'kbvlt-chips', role: 'group' }, all.filter((g) => g.indexOf('workspace:') === 0).map(chip)),
-                err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Une équipe ne voit cet élément que si tu la coches ici. Hors de ta propre conversation, chaque utilisation te demande ton accord (pour une équipe dans ta conversation : une heure au plus).', 'A team sees this item only if you tick it here. Outside your own chat, every use asks for your approval (for a team in your chat: one hour at most).'))))
+                h('div', { className: 'kbvlt-acc-sum' },
+                  h('span', { 'data-kb': 'vault-access-summary' }, summary),
+                  h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'grant-edit', 'aria-expanded': accessEdit ? 'true' : 'false', onClick: () => { setAccessEdit(!accessEdit); setAccessQ('') } }, accessEdit ? kt('Fermer', 'Close') : kt('Modifier', 'Edit'))),
+                accessEdit ? null : h('div', { className: 'kbvlt-chips', role: 'list' }, cur.map((g) => h('span', { key: g, role: 'listitem', className: 'kbvlt-chip grant on', 'data-kb': 'vault-access-chosen' }, grantLabel(g),
+                  h('button', { type: 'button', className: 'kbvlt-x', 'data-act': 'grant-remove', 'data-v': g, 'aria-label': kt('Retirer ', 'Remove ') + grantLabel(g), onClick: () => toggleGrant(g) }, '✕')))),
+                accessEdit ? h('div', { className: 'kbvlt-accbox', 'data-kb': 'vault-access-box' },
+                  all.length > 6 ? h('input', { className: 'kbvlt-accq', value: accessQ, autoFocus: true, placeholder: kt('Chercher une équipe ou un espace…', 'Search a team or a workspace…'), 'aria-label': kt('Chercher une équipe ou un espace', 'Search a team or a workspace'), onChange: (ev) => setAccessQ(ev.target.value) }) : null,
+                  group('chats', kt('Conversations', 'Chats'), ['chats']),
+                  group('teams', kt('Équipes', 'Teams'), all.filter(isTeam)),
+                  group('spaces', kt('Seulement dans ces espaces (facultatif)', 'Only in these workspaces (optional)'), all.filter(isSpace))) : null,
+                err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Une équipe ne voit cet élément que si tu la coches ici, ou si tu l’actives dans la page « Coffre » de l’équipe. Hors de ta propre conversation, chaque utilisation te demande ton accord (pour une équipe dans ta conversation : une heure au plus).', 'A team sees this item only if you tick it here, or turn it on in the team’s “Vault” page. Outside your own chat, every use asks for your approval (for a team in your chat: one hour at most).'))))
           }
 
           const Form = () => {
@@ -1294,6 +1357,58 @@ window.__ModuleLoader__.load({
         network: ['Kybernos ne répond pas. Rien n’a été payé.', 'Kybernos is not answering. Nothing was paid.']
       }
       const payError = (r) => { const m = PAY_ERR[r && r.error]; return m === undefined ? kt('La demande n’a pas pu être traitée. Rien n’a été payé.', 'The request could not be handled. Nothing was paid.') : kt(m[0], m[1]) }
+      // The vault relay (vault lot 2): what the person's cloud computers ask of this vault, on the vault's own card above the message box. The words are the card the vault
+      // always shows (relay-host.mjs builds them with cardFor), with who asks; « Allow » carries back the one-time value the list handed this card. Read every 5 s while it shows.
+      const buildRelayCard = (React) => {
+        const h = React.createElement
+        const tx = (v) => (v !== null && typeof v === 'object' ? (lang() === 'fr' ? v.fr : v.en) : String(v == null ? '' : v))
+        return function VaultRelayAsk () {
+          const [items, setItems] = React.useState([])
+          const [busy, setBusy] = React.useState('')
+          const [said, setSaid] = React.useState({})
+          const read = React.useCallback(() => {
+            if (typeof document !== 'undefined' && document.hidden === true) return
+            fetch('/kybernos-vault/' + 'relay', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.ok === true && Array.isArray(j.requests)) setItems(j.requests) }).catch(() => null)
+          }, [])
+          React.useEffect(() => {
+            read()
+            const timer = setInterval(read, 5000)
+            const w = typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null
+            if (w !== null) w.addEventListener('focus', read)
+            return () => { clearInterval(timer); if (w !== null) w.removeEventListener('focus', read) }
+          }, [read])
+          const answer = (a, decision) => {
+            setBusy(a.id)
+            fetch('/kybernos-vault/' + 'relay/decide', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(decision === 'allowed' ? { id: a.id, decision, nonce: a.nonce } : { id: a.id, decision }) })
+              .then((r) => r.json()).catch(() => ({ ok: false, error: 'network' }))
+              .then((j) => {
+                const text = j && j.ok === true
+                  ? (decision === 'allowed' ? kt('Fait : la réponse est partie vers l’ordinateur cloud, la valeur masquée.', 'Done: the answer went to the cloud computer, the value hidden.') : kt('Refusé. L’ordinateur cloud le saura.', 'Refused. The cloud computer will know.'))
+                  : (j && j.error === 'late' ? kt('Trop tard : la demande a expiré.', 'Too late: the request expired.') : kt('L’appel n’a pas pu être fait.', 'The call could not be made.'))
+                setSaid((prev) => Object.assign({}, prev, { [a.id]: text }))
+                setBusy('')
+                setTimeout(() => { setSaid((prev) => { const next = Object.assign({}, prev); delete next[a.id]; return next }); read() }, 4000)
+              })
+          }
+          if (items.length === 0 && Object.keys(said).length === 0) return null
+          return h('div', { role: 'region', 'aria-label': kt('Demandes de tes ordinateurs cloud', 'Requests of your cloud computers'), 'data-kb': 'vault-relay-ask', style: { width: '100%' } },
+            items.map((a) => h('div', { key: a.id, className: 'kbvpay', 'data-kb': 'vault-relay-card', 'data-id': a.id },
+              h('h3', null, kt('Coffre · demande d’un ordinateur cloud', 'Vault · a cloud computer asks')),
+              h('p', { style: { whiteSpace: 'pre-wrap', color: 'var(--dsw-alias-label-primary)' }, 'data-kb': 'vault-relay-text' }, tx(a.card)),
+              h('dl', null,
+                h('dt', null, kt('Ordinateur', 'Computer')), h('dd', null, a.computer || kt('ordinateur cloud', 'cloud computer')),
+                a.team ? h('dt', null, kt('Équipe', 'Team')) : null, a.team ? h('dd', null, a.team) : null,
+                a.purpose ? h('dt', null, kt('Pourquoi', 'Why')) : null, a.purpose ? h('dd', null, a.purpose) : null,
+                h('dt', null, kt('Qui fait l’appel', 'Who makes the call')), h('dd', { 'data-kb': 'vault-relay-who' }, kt('ton ordinateur : la valeur ne quitte jamais cette machine, l’ordinateur cloud ne reçoit que la réponse, valeur masquée', 'this computer: the value never leaves it, the cloud computer only gets the answer, the value hidden'))),
+              said[a.id] !== undefined
+                ? h('p', { role: 'status', 'data-kb': 'vault-relay-said' }, said[a.id])
+                : h('div', { className: 'acts' },
+                  h('button', { type: 'button', 'data-kb': 'vault-relay-deny', disabled: busy !== '', onClick: () => answer(a, 'denied') }, kt('Refuser', 'Deny')),
+                  h('button', { type: 'button', className: 'pri', 'data-kb': 'vault-relay-allow', disabled: busy !== '', onClick: (ev) => { if (ev && ev.nativeEvent && ev.nativeEvent.isTrusted === false) return; answer(a, 'allowed') } }, kt('Autoriser cette fois', 'Allow this time'))))),
+            Object.keys(said).filter((id) => !items.some((a) => a.id === id)).map((id) => h('p', { key: id, className: 'kbvpay', role: 'status' }, said[id])))
+        }
+      }
+
       const buildPayPanel = (React) => {
         const h = React.createElement
         const tx = (v) => (v !== null && typeof v === 'object' ? (lang() === 'fr' ? v.fr : v.en) : String(v == null ? '' : v))
@@ -1360,6 +1475,109 @@ window.__ModuleLoader__.load({
         }
       }
 
+      // ── the « Vault » page of an agent, a team or a workspace ───────────────────────────────────────────────────────────────────────
+      // The same « Allowed for » list as the form of Settings › Vault, seen from one side (decided 2026-12-10, vault lot 2): every item, one switch each. The core plugin draws
+      // the sheet's menu and head and asks this seam for the body (`kybernos.vaultScope`); a switch is one call to /kybernos-vault/grant. `scope`: 'chats' (Kaby, the owner's own
+      // chats), 'team' (`team:<id>`) or 'workspace' (`workspace:<id>`: it only narrows, an item with no workspace serves everywhere).
+      const scopeGrant = (scope, id) => (scope === 'chats' ? 'chats' : scope + ':' + (scope === 'team' ? String(id).toLowerCase() : String(id)))
+      const grantsOfEntry = (e) => (e && Array.isArray(e.access) && e.access.length > 0 ? e.access : ['chats'])
+      const scopeFilters = () => [['all', kt('Tous', 'All')], ['on', kt('Activés', 'On')], ['login', kt('Identifiants', 'Logins')], ['apikey', kt('Clés', 'Keys')], ['secret', kt('Secrets', 'Secrets')], ['card', kt('Cartes', 'Cards')]]
+      const buildScopePanel = (React) => {
+        const h = React.createElement
+        const call = async (path, body) => {
+          try {
+            const r = await fetch('/kybernos-vault/' + path, body === undefined
+              ? { credentials: 'same-origin', cache: 'no-store' }
+              : { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+            let j = null
+            try { j = await r.json() } catch (e) { j = null }
+            return j !== null && typeof j === 'object' ? j : { ok: false, error: 'bad_answer' }
+          } catch (e) { return { ok: false, error: 'network' } }
+        }
+        const ico = (name) => h('span', { className: 'kbvlt-svg', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: ICON_PATHS[name] } })
+        return function VaultScope (p) {
+          const scope = p.scope === 'team' || p.scope === 'workspace' ? p.scope : 'chats'
+          const grant = scopeGrant(scope, p.id)
+          const [entries, setEntries] = React.useState(null)
+          const [fail, setFail] = React.useState('')
+          const [uses, setUses] = React.useState([])
+          const [q, setQ] = React.useState('')
+          const [filter, setFilter] = React.useState('all')
+          const [busy, setBusy] = React.useState('')
+          const [msg, setMsg] = React.useState('')
+          React.useEffect(() => {
+            let alive = true
+            ;(async () => {
+              const r = await call('list')
+              if (!alive) return
+              if (r.ok === true && Array.isArray(r.entries)) setEntries(r.entries)
+              else { setEntries([]); setFail(r.error === 'locked' || r.error === 'vault_locked' ? 'locked' : 'off') }
+              if (scope === 'team') {
+                const a = await call('activity?limit=200')
+                if (alive && Array.isArray(a.activity)) setUses(a.activity.filter((x) => typeof x.by === 'string' && (' ' + x.by + ' ').indexOf(' team:' + String(p.id).toLowerCase()) >= 0).slice(0, 5))
+              }
+            })()
+            return () => { alive = false }
+          }, [grant])
+          const isOn = (e) => grantsOfEntry(e).indexOf(grant) >= 0
+          const lockedReason = (e) => {
+            if (scope === 'team' && e.kind === 'card') return kt('Une carte ne sert que dans ta propre conversation.', 'A card is used in your own chat only.')
+            if (scope === 'chats' && isOn(e) && !grantsOfEntry(e).some((g) => g.indexOf('team:') === 0)) return kt('Seules tes conversations l’utilisent : pour l’enlever ici, ouvre-le d’abord à une équipe.', 'Only your chats use it: to turn it off here, open it to a team first.')
+            return ''
+          }
+          const flip = async (e) => {
+            if (busy !== '' || lockedReason(e) !== '') return
+            setBusy(e.id); setMsg('')
+            const r = await call('grant', { id: e.id, grant, on: !isOn(e) })
+            setBusy('')
+            if (r.ok === true && r.entry) setEntries((list) => (list || []).map((x) => (x.id === e.id ? Object.assign({}, x, r.entry) : x)))
+            else setMsg(typeof r.message === 'string' && r.message !== '' ? r.message : kt('Le changement n’a pas pu être enregistré.', 'The change could not be saved.'))
+          }
+          const sub = (e) => {
+            const base = subtitleOf(e)
+            if (scope !== 'workspace') return base
+            const n = grantsOfEntry(e).filter((g) => g.indexOf('workspace:') === 0).length
+            return base + ' · ' + (n === 0 ? kt('sert dans tous les espaces', 'used in every workspace') : (n === 1 ? kt('limité à 1 espace', 'limited to 1 workspace') : kt('limité à ' + n + ' espaces', 'limited to ' + n + ' workspaces')))
+          }
+          const hint = scope === 'team'
+            ? kt('Activer un élément ici revient à cocher l’équipe « ' + p.name + ' » dans Réglages › Coffre. L’équipe ne voit jamais la valeur, et chaque utilisation te demande ton accord (une heure au plus dans ta conversation).', 'Turning an item on here is ticking the team “' + p.name + '” in Settings › Vault. The team never sees the value, and every use asks for your approval (at most one hour in your chat).')
+            : scope === 'workspace'
+              ? kt('Activé ici, un élément ne sert plus que dans les espaces où il est activé. Sans aucun espace, il sert partout.', 'Turned on here, an item is only used in the workspaces where it is on. With no workspace, it is used everywhere.')
+              : kt('Kaby utilise les éléments activés dans tes propres conversations, avec ton accord une fois par tâche. Il ne voit jamais leur valeur.', 'Kaby uses the items turned on in your own chats, with your approval once per task. It never sees their value.')
+          if (entries === null) return h('div', { className: 'kbvsc', 'data-kb': 'vault-scope' }, h('p', { className: 'kbvlt-hint' }, kt('Chargement…', 'Loading…')))
+          const all = entries
+          const nOn = all.filter(isOn).length
+          const ql = q.trim().toLowerCase()
+          const rows = all.filter((e) => (filter === 'all' || (filter === 'on' ? isOn(e) : e.kind === filter)) && (ql === '' || (String(e.name) + ' ' + sub(e)).toLowerCase().indexOf(ql) >= 0))
+          const open = () => { try { if (typeof p.openVault === 'function') p.openVault() } catch (e) { /* nothing to open */ } }
+          return h('div', { className: 'kbvsc', 'data-kb': 'vault-scope', 'data-scope': scope },
+            fail !== '' ? h('div', { className: 'kbvlt-banner warn', 'data-kb': 'vault-scope-fail' }, fail === 'locked' ? kt('Le coffre est verrouillé : ouvre-le dans Réglages › Coffre.', 'The vault is locked: open it in Settings › Vault.') : kt('Le coffre ne répond pas pour l’instant.', 'The vault is not answering right now.')) : null,
+            h('div', { className: 'kbvsc-bar' },
+              h('label', { className: 'kbvsc-search' }, ico('search'), h('input', { value: q, 'data-kb': 'vault-scope-search', placeholder: kt('Chercher dans le coffre…', 'Search the vault…'), 'aria-label': kt('Chercher dans le coffre', 'Search the vault'), onChange: (ev) => setQ(ev.target.value) })),
+              h('span', { className: 'kbvsc-count', 'data-kb': 'vault-scope-count' }, kt(nOn + ' sur ' + all.length + ' activé' + (nOn > 1 ? 's' : ''), nOn + ' of ' + all.length + ' on')),
+              h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-kb': 'vault-scope-add', onClick: open }, ico('plus'), ' ' + kt('Ajouter au coffre', 'Add to the vault'))),
+            h('div', { className: 'kbvlt-chips', role: 'group', 'aria-label': kt('Filtrer', 'Filter') }, scopeFilters().map((f) => h('button', { type: 'button', key: f[0], className: 'kbvlt-chip', 'aria-pressed': filter === f[0], 'data-kb': 'vault-scope-filter', onClick: () => setFilter(f[0]) }, f[1]))),
+            h('div', { className: 'kbvsc-list', 'data-kb': 'vault-scope-list' },
+              all.length === 0 && fail === ''
+                ? h('div', { className: 'kbvlt-empty' }, h('p', null, h('b', null, kt('Le coffre est vide.', 'The vault is empty.'))), h('p', null, kt('Ajoute un identifiant, une clé d’API ou un secret dans Réglages › Coffre, puis active-le ici.', 'Add a login, an API key or a secret in Settings › Vault, then turn it on here.')))
+                : rows.length === 0 ? h('p', { className: 'kbvlt-hint', style: { padding: '14px 16px' } }, kt('Rien ne correspond.', 'Nothing matches.'))
+                  : rows.map((e) => {
+                    const on = isOn(e)
+                    const why = lockedReason(e)
+                    return h('div', { className: 'kbvsc-row' + (why !== '' && !on ? ' off' : ''), key: e.id, 'data-kb': 'vault-scope-row', 'data-id': e.id },
+                      h('span', { className: 'kbvlt-ico t' + tintOf(e.name) }, e.kind === 'login' || e.kind === 'apikey' ? String(e.name || '?').trim().charAt(0).toUpperCase() : ico(KIND_ICON[e.kind] || 'key')),
+                      h('span', { className: 'kbvlt-it-main' }, h('span', { className: 'kbvlt-it-t' }, e.name), h('span', { className: 'kbvlt-it-s' }, why !== '' ? why : sub(e))),
+                      h('button', { type: 'button', role: 'switch', className: 'kbvsc-sw', 'aria-checked': on ? 'true' : 'false', 'aria-label': e.name, title: why || undefined, disabled: why !== '' || busy === e.id, 'data-kb': 'vault-scope-switch', onClick: () => flip(e) }, h('span', null)))
+                  })),
+            msg !== '' ? h('p', { className: 'kbvlt-err', role: 'alert', 'data-kb': 'vault-scope-error' }, msg) : null,
+            h('p', { className: 'kbvlt-hint' }, hint),
+            scope === 'team' ? h('div', { className: 'kbvsc-uses', 'data-kb': 'vault-scope-uses' },
+              h('h3', null, kt('Dernières utilisations par cette équipe', 'Last uses by this team')),
+              uses.length === 0 ? h('p', { className: 'kbvlt-hint' }, kt('Aucune pour l’instant.', 'None yet.'))
+                : uses.map((r) => { const d = describeActivity(r, (id) => { const x = all.filter((y) => y.id === id)[0]; return x ? x.name : '' }); return h('div', { className: 'kbvsc-use', key: r.id }, h('span', null, d.text), h('small', null, when(r.at))) })) : null)
+        }
+      }
+
       const mount = (ctx, scope) => {
         try {
           const slots = scope.slots
@@ -1378,6 +1596,20 @@ window.__ModuleLoader__.load({
               { name: 'conversation.composer.dock', id: 'kybernos-vault-pay', order: 2 },
               (props) => { try { return React.createElement(PayPanel, props) } catch (e) { return null } })), 'kybernos-vault: payment panel')
           } catch (e) { /* the panel is optional: a payment then waits in the tool until it times out */ }
+          // What the person's cloud computers ask of this vault (vault lot 2): its own try/catch, like the payment panel.
+          try {
+            const RelayAsk = buildRelayCard(React)
+            // The input dock, not the composer's: it is drawn on the new-chat screen too, so a request is seen wherever the person is in the app, not only inside a chat.
+            ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
+              { name: 'conversation.input.dock', id: 'kybernos-vault-relay', order: 3 },
+              () => { try { return React.createElement(RelayAsk) } catch (e) { return null } })), 'kybernos-vault: cloud computer requests')
+          } catch (e) { /* the card is optional: the request then expires, a refusal */ }
+          // The « Vault » page of an agent, a team or a workspace (the core plugin draws its menu and head, see buildScopePanel).
+          try {
+            const VaultScope = buildScopePanel(React)
+            const key = Symbol.for('kybernos.vaultScope')
+            ctx.effect(() => { globalThis[key] = (hh, props) => hh(VaultScope, props); return () => { try { delete globalThis[key] } catch (e) { /* gone */ } } }, 'kybernos-vault: scope page')
+          } catch (e) { /* the page then says the vault is not switched on */ }
         } catch (e) { /* the section is optional */ }
       }
 
@@ -1385,7 +1617,7 @@ window.__ModuleLoader__.load({
         try { ctx.inject(['slots'], (scope) => { mount(ctx, scope || {}) }) } catch (e) { /* optional */ }
       }
 
-      return { name: NAME, inject: [], apply: start, __test: { buildPayPanel, payHow, payWhy, kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, groupNumber, reformatNumber, reformatExpiry, maskedNumber, cleanCode, parseLimit, limitText, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
+      return { name: NAME, inject: [], apply: start, __test: { buildPayPanel, buildScopePanel, buildRelayCard, payHow, payWhy, kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, groupNumber, reformatNumber, reformatExpiry, maskedNumber, cleanCode, parseLimit, limitText, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
     } catch (e) {
       console.warn('[kybernos-vault] disabled:', e)
       return { apply () {} }

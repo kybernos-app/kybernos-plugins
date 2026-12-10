@@ -14,7 +14,7 @@ import { writeGuard } from './session-guard.mjs'
 import { originOfUrl } from './vault-checker.mjs'
 import { normalizeOrigin } from './vault-origin.mjs'
 import { paymentCard } from './vault-pay-text.mjs'
-import { AccessError, normalizeAccess } from './vault-access.mjs'
+import { AccessError, normalizeAccess, switchGrant } from './vault-access.mjs'
 import { readdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -40,7 +40,7 @@ const MAX_NOTE = 10000
 const MAX_VALUE = 4096
 
 const HTTP = {
-  bad_access: 400, too_many_grants: 400, no_grant: 400,
+  bad_access: 400, too_many_grants: 400, no_grant: 400, late: 410, refused: 403, relay_failed: 502,
   bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
   bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, bad_kit: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, bad_currency: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, wrong_kit: 409, no_vault: 404, damaged: 409, cannot_be_opened: 409,
@@ -205,7 +205,7 @@ const SEAM_GONE = () => { const e = new Error('The vault is not running.'); e.co
  * `seam`: the object index.js publishes (`keySource()`, `hands()`). Returns `{ path: { methods, handle(req, res) } }`; nothing here starts Hands.
  * `guard` is `writeGuard` unless a test passes another; `now` is for the status only.
  */
-export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh') } = {}) {
+export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh'), relay = null } = {}) {
   const hands = async () => {
     if (seam === undefined || seam === null || typeof seam.hands !== 'function') throw SEAM_GONE()
     try { return await seam.hands() } catch (e) { const err = new Error('The vault could not be started.'); err.code = e?.code === 'hands_gone' ? 'hands_gone' : 'hands_unavailable'; throw err }
@@ -348,7 +348,31 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     return { entry: summary(updated), warnings: warnings(updated, { origins, note }) }
   })
 
-  routes['/kybernos-vault/remove'] = route(['POST'], { body: true }, async ({ body }) => {
+  // One switch of the « Coffre » page of a team (`team:<id>`) or a workspace (`workspace:<id>`): the same « Allowed for » list as Settings › Vault, changed by one grant.
+  // A card is for the owner's own chat (vault-tools.mjs), so it is not opened to a team here.
+  routes['/kybernos-vault/grant'] = route(['POST'], { body: true }, async ({ body }) => {
+    const id = checkId(body.id)
+    const row = await kindOf(id)
+    if (body.on === true && row.kind === 'card' && typeof body.grant === 'string' && body.grant.startsWith('team:')) throw refuse('bad_access', 'A card is used in your own chat only, not by a team.')
+    let access
+    try { access = switchGrant(row.access, body.grant, body.on === true) } catch (e) { throw refuse(e instanceof AccessError ? e.code : 'bad_access', e.message) }
+    const updated = await call('update', { id, access })
+    return { entry: summary(updated) }
+  })
+
+  // The vault relay (vault lot 2): what the person's cloud computers ask of this vault, for the card above the message box (relay-host.mjs). The list hands the card a
+  // one-time value per request that « Allow » must carry back, so the read is behind the same session as the write; a phone can read, never answer (writeGuard).
+  routes['/kybernos-vault/relay'] = route(['GET'], {}, async () => ({ requests: relay === null ? [] : relay.list() }))
+  routes['/kybernos-vault/relay/decide'] = route(['POST'], { body: true }, async ({ body }) => {
+    if (relay === null) throw refuse('not_found', 'Nothing waits.')
+    if (!isText(body.id) || !/^[0-9a-f-]{36}$/.test(body.id)) throw refuse('bad_request', 'Name the request.')
+    if (body.decision !== 'allowed' && body.decision !== 'denied') throw refuse('bad_request', 'Allow or deny.')
+    const r = await relay.decide({ id: body.id, decision: body.decision, nonce: isText(body.nonce) ? body.nonce : undefined })
+    if (r.ok !== true) throw refuse(r.error === 'late' ? 'late' : r.error === 'refused' ? 'refused' : 'relay_failed', r.error === 'late' ? 'This request is not waiting any more.' : r.error === 'refused' ? 'Answer from the card.' : 'The call could not be made.')
+    return { state: r.state }
+  })
+
+  routes['/kybernos-vault/remove'] =route(['POST'], { body: true }, async ({ body }) => {
     await call('remove', { id: checkId(body.id) })
     return {}
   })

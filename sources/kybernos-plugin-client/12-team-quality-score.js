@@ -1016,7 +1016,7 @@
       if (kyber === null) return h('div', { className: 'kb9-empty' }, kbt('kbui.kyber.notfound'))
       if (draft === null) return null
       // Mockup v9: the sheet's twenty pages (KB_V9_MENU) and the tab of this sheet that draws each one.
-      const v9Tab = { overview: 'Overview', conversations: 'Conversations', identity: 'Identity', instructions: 'Instructions', members: 'Roles', workflows: 'Workflow', vface: 'VoiceFace', calls: 'Calls', connect: 'Messaging', widget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', model: 'Model', skills: kbt('kbui.skills'), connectors: kbt('kbui.connecteurs'), where: 'Where', permissions: 'Permissions', wake: 'Wake', insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), settings: 'Settings', danger: 'Danger Zone' }
+      const v9Tab = { overview: 'Overview', conversations: 'Conversations', identity: 'Identity', instructions: 'Instructions', members: 'Roles', workflows: 'Workflow', vface: 'VoiceFace', calls: 'Calls', connect: 'Messaging', widget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', model: 'Model', skills: kbt('kbui.skills'), connectors: kbt('kbui.connecteurs'), vault: 'Vault', where: 'Where', permissions: 'Permissions', wake: 'Wake', insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), settings: 'Settings', danger: 'Danger Zone' }
       const v9Cur = tab === 'ModelSettings' ? 'model' : (Object.keys(v9Tab).find((k) => v9Tab[k] === tab) || 'overview')
       const v9Members = (kyber.ui !== null && kyber.ui !== undefined && kyber.ui.members !== null && typeof kyber.ui.members === 'object') ? kyber.ui.members : {}
       const v9Roles = (Array.isArray(kyber.roles) === true ? kyber.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string').map((r) => ({ id: String(r.id), name: String(r.name || r.id), prompt: typeof r.prompt === 'string' ? r.prompt : '', url: (v9Members[String(r.id)] !== undefined && v9Members[String(r.id)] !== null) ? kbMemberAvatarUrl(rootId, kyber.id, String(r.id), '0') : '' }))
@@ -1447,6 +1447,7 @@
         }
         // ── Connecteurs : ce que l'EQUIPE reclame, puis ce que le compte a
         // reellement connecte. Meme source que l'onglet du projet.
+        if (tab === 'Vault') return kbVaultScope('team', kyber.id, draft.name || kyber.id)
         if (tab === kbt('kbui.connecteurs')) {
           const connTeamNote = (() => {
             if (connTeamReal === null) return kbe('Reading the Composio connections…')
@@ -1584,6 +1585,7 @@
       if (t === 'Workflow') return [kbe('Workflows', 'Workflows'), kbe('Each workflow is one way the team works, with its trigger.', 'Chaque workflow est une façon de travailler de l’équipe, avec son déclencheur.')]
       if (t === kbt('kbui.skills')) return [kbt('kbui.skills'), kbe('Know-how the team can use. The selection is written to its team file.', 'Le savoir-faire que l’équipe peut utiliser. Le choix est écrit dans son fichier d’équipe.')]
       if (t === kbt('kbui.connecteurs')) return [kbe('Connectors', 'Connecteurs'), kbe('The apps the team can use on your behalf.', 'Les apps que l’équipe peut utiliser pour toi.')]
+      if (t === 'Vault') return [kbe('Vault', 'Coffre'), kbe('The vault items this team may use. Every use still asks for your approval.', 'Les éléments du coffre que cette équipe peut utiliser. Chaque utilisation te demande toujours ton accord.')]
       if (t === 'WidgetSoon') return [kbt('kbw.tab'), null]
       if (t === kbt('kbw.tab')) return [kbt('kbw.tab'), kbe('Your team on a website, in a bubble.', 'Ton équipe sur un site, dans une bulle.')]
       if (t === kbt('kbui.insight')) return [kbt('kbui.insight'), kbe('What the team actually did. Every number comes from its ledger.', 'Ce que l’équipe a vraiment fait. Chaque chiffre vient de son registre.')]

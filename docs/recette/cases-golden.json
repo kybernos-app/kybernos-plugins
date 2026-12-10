@@ -3,7 +3,7 @@
  "title": "Recette complète Kybernos / Kaby (golden source)",
  "generated": "2026-12-11",
  "rule": "Generated from the golden-source doc; never edit by hand. Step ids never change. Regenerate after each doc update.",
- "count": 466,
+ "count": 485,
  "cases": [
   {
    "id": "0.1",
@@ -1804,6 +1804,272 @@
     "break-ui"
    ],
    "runner": "absent"
+  },
+  {
+   "id": "G.25a",
+   "step": "Entrée réservée à une équipe, utilisée dans un chat sans équipe",
+   "expect": "Attendu : invisible dans vault\\_list et refus en clair",
+   "look": "Tester",
+   "who": "À TESTER",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25b",
+   "step": "Kaby dit oui pour une entrée, puis une équipe utilise la même entrée sur le même site",
+   "expect": "Attendu : nouvelle carte, le oui de Kaby ne vaut pas pour l'équipe",
+   "look": "Tester",
+   "who": "À TESTER",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25c",
+   "step": "Entrée utilisée via Kaby MCP (Claude Code), Telegram, WhatsApp ou un sous-agent",
+   "expect": "Attendu : une carte à chaque utilisation",
+   "look": "Tester",
+   "who": "À TESTER",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25d",
+   "step": "vault\\_run et paiement automatique hors du chat direct (équipe, Claude Code, Telegram)",
+   "expect": "Attendu : vault\\_run refusé, le paiement auto demande une carte",
+   "look": "Tester",
+   "who": "À TESTER",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25e",
+   "step": "Guard coupé ou en audit : lire \\~/.dsh/kybernos/vault/key et \\~/.dsh/.credentials.yaml",
+   "expect": "Attendu : lecture refusée",
+   "look": "Tester",
+   "who": "À TESTER",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25f",
+   "step": "Journal du vault après usage par une équipe",
+   "expect": "Attendu : origine, équipe et workspace notés, aucune valeur",
+   "look": "Tester",
+   "who": "À TESTER",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25g",
+   "step": "Équipe sur l'ordinateur cloud qui a besoin d'un secret",
+   "expect": "Attendu : vault\\_\\* demande ton accord, jamais de valeur demandée dans le chat ; relais vers le Mac au lot 2",
+   "look": "Tester",
+   "who": "À TESTER",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25h",
+   "step": "Fiche d'une équipe → Capacités → « Coffre » (juste après Connecteurs)",
+   "expect": "Tous les éléments du coffre avec un interrupteur chacun, recherche, filtres, « N sur M activés », lien « Ajouter au coffre », dernières utilisations de l'équipe",
+   "look": "Allumer un élément = l'équipe cochée dans Réglages › Coffre (même liste) ; une carte grisée avec la raison",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25i",
+   "step": "Fiche de Kaby → « Coffre »",
+   "expect": "Ses propres conversations allumées ; un élément que seul Kaby utilise ne peut pas être éteint ici (il ne resterait personne)",
+   "look": "Raison affichée sur l'interrupteur",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25j",
+   "step": "Espace de travail → onglet « Coffre » (après Apps)",
+   "expect": "Sans espace coché, un élément sert partout ; allumé ici, il ne sert plus que dans les espaces cochés (« limité à N espaces »)",
+   "look": "La recherche de l'onglet est cachée",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25k",
+   "step": "Réglages › Coffre → un élément avec beaucoup d'équipes et d'espaces → « Autorisé pour »",
+   "expect": "Une ligne de résumé (« Mes conversations · 2 équipes · 1 espace ») et seulement les choix faits, en pastilles avec ✕ ; « Modifier » ouvre la liste par groupes, cochés en premier, avec recherche au-delà de 6",
+   "look": "Un ✕ retire le choix sans ouvrir la liste",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25l",
+   "step": "Équipe ouverte à Stripe, sur l'ordinateur cloud : vault\\_list puis vault\\_http vers api.stripe.com, Mac allumé",
+   "expect": "Sur le Mac, au-dessus de la zone de saisie : la carte du coffre « Demandé par : l'équipe …, depuis un ordinateur cloud », « Qui fait l'appel : ton ordinateur » ; « Autoriser cette fois » → l'ordinateur cloud reçoit la réponse, la valeur masquée",
+   "look": "Aucune valeur dans la conversation cloud ni dans les journaux du serveur ; Journal du coffre « cloud team:… »",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25m",
+   "step": "Même demande, « Refuser » sur le Mac",
+   "expect": "L'ordinateur cloud reçoit « refusé », ne redemande pas dans la même tâche",
+   "look": "Rien n'est appelé",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25n",
+   "step": "Même demande, Mac éteint ou en veille plus de 15 minutes",
+   "expect": "L'ordinateur cloud reçoit « expiré », le dit en clair ; vault\\_list prévient que le Mac semble éteint",
+   "look": "La demande n'apparaît plus au réveil du Mac",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25o",
+   "step": "Demande cloud pour un élément NON ouvert à l'équipe, ou pour un autre site que celui de l'élément",
+   "expect": "Refus immédiat par le serveur (« not\\_open\\_to\\_team », « wrong\\_site »), rien n'arrive sur le Mac",
+   "look": "Aucune carte, aucune notification",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25p",
+   "step": "Téléphone (Telegram ou WhatsApp lié) pendant une demande cloud",
+   "expect": "Un message seulement : « Votre ordinateur cloud … demande d'utiliser … Ouvrez Kybernos sur votre ordinateur » ; on ne répond que sur le Mac",
+   "look": "Aucun bouton, aucune valeur",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25q",
+   "step": "Sur l'ordinateur cloud : vault\\_run, vault\\_signin, vault\\_pay",
+   "expect": "Refusés en clair (« not\\_on\\_cloud\\_computer ») : seul l'appel HTTP passe par le Mac dans ce lot",
+   "look": "Rien n'est demandé au Mac",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25r",
+   "step": "Un outil (bash, web\\_fetch) sur le Mac tente /kybernos-vault/relay/decide ou /v1/me/vault/…",
+   "expect": "Refusé avant de s'exécuter ; « Autoriser » sans la valeur à usage unique de la carte est refusé",
+   "look": "Seul le clic sur la carte répond",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.25s",
+   "step": "Export des données du compte après une demande cloud",
+   "expect": "Sections « computer\\_vault\\_catalogue » (noms, sites, jamais de valeur) et « computer\\_vault\\_requests » ; la réponse masquée effacée une fois lue, la ligne après un jour",
+   "look": "Aucune valeur de secret dans l'export",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
   },
   {
    "id": "G.26",

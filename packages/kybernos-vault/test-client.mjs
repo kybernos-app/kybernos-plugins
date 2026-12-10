@@ -149,8 +149,9 @@ const T = plugin.__test
   const effects = []
   const ctx = { inject: (_l, cb) => cb({ slots: { inject: (name, fn) => { fn(); return () => {} }, register: (meta, comp) => { registered.push(meta); return () => {} } } }), effect: (fn, why) => { effects.push(why); fn() } }
   plugin.apply(ctx)
-  ok('it registers one Settings section, id kybernos-vault, with a label that follows the language, and the payment panel in the composer\'s dock', registered.length === 2 && registered[1].name === 'conversation.composer.dock' && registered[1].id === 'kybernos-vault-pay' && registered[0].name === 'settings.section' && registered[0].id === 'kybernos-vault' && typeof registered[0].label === 'function' && registered[0].label() === 'Vault', registered)
-  ok('every effect has a name and a cleanup path (style, section and payment panel)', effects.length === 3 && effects.every((e) => /^kybernos-vault: /.test(e)))
+  ok('it registers one Settings section, id kybernos-vault, with a label that follows the language, the payment panel and the cloud computers\' requests in the input dock (seen on the new-chat screen too)', registered.length === 3 && registered[2].name === 'conversation.input.dock' && registered[2].id === 'kybernos-vault-relay' && registered[1].name === 'conversation.composer.dock' && registered[1].id === 'kybernos-vault-pay' && registered[0].name === 'settings.section' && registered[0].id === 'kybernos-vault' && typeof registered[0].label === 'function' && registered[0].label() === 'Vault', registered)
+  ok('every effect has a name and a cleanup path (style, section, payment panel, cloud requests and the « Vault » page seam)', effects.length === 5 && effects.every((e) => /^kybernos-vault: /.test(e)))
+  ok('the seam of the « Vault » page of an agent, a team or a workspace is there for the core plugin', typeof globalThis[Symbol.for('kybernos.vaultScope')] === 'function')
   ok('apply with no slots service or a ctx that throws never throws', (() => { try { plugin.apply({ inject: () => { throw new Error('x') } }); plugin.apply({ inject: (_l, cb) => cb({}), effect: () => {} }); return true } catch (e) { return false } })())
   resolvedLang = 'fr'
   ok('the section label is French when the language is', registered[0].label() === 'Coffre')
@@ -680,6 +681,74 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
   ok('a wide page shows both halves (no « narrow » class, no back button)', !by(wide, { 'data-kb': 'vault-split' })[0].props.className.includes('narrow') && by(wide, { 'data-act': 'back' }).length === 0)
   wide.unmount()
 })
+
+console.log('── « Allowed for » compact, and the « Vault » page of a team, a workspace and Kaby ──')
+await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
+  const key = await (await fakeFetch('/kybernos-vault/add', { method: 'POST', body: JSON.stringify({ kind: 'apikey', name: 'Stripe', origins: ['https://api.stripe.com'], secret: { value: 'sk_test_scope_1234' } }) })).json()
+  const card = await (await fakeFetch('/kybernos-vault/add', { method: 'POST', body: JSON.stringify({ kind: 'card', name: 'Pro card', secret: { number: '4242424242424242', expiry: '12/30', holder: 'Ada L' } }) })).json()
+  const Scope = T.buildScopePanel(React)
+  const team = mountRoot(() => React.createElement(Scope, { scope: 'team', id: 'Sales', name: 'Sales team' }))
+  await settle()
+  const sw = (r, id) => { const row = by(r, { 'data-kb': 'vault-scope-row', 'data-id': id })[0]; return row === undefined ? undefined : flat(row).find((n) => typeof n !== 'string' && n.props['data-kb'] === 'vault-scope-switch') }
+  ok('a team’s « Vault » page lists every item with a switch, all off, and says how many are on', by(team, { 'data-kb': 'vault-scope-row' }).length === 2 && sw(team, key.entry.id).props['aria-checked'] === 'false' && visible(team, '0 of 2 on'))
+  ok('a card cannot be turned on for a team, and says why', sw(team, card.entry.id).props.disabled === true && visible(team, 'A card is used in your own chat only.'))
+  sw(team, key.entry.id).props.onClick(); await settle()
+  const listed = await (await fakeFetch('/kybernos-vault/list')).json()
+  ok('turning it on is the same « Allowed for » as Settings: chats and team:sales', sw(team, key.entry.id).props['aria-checked'] === 'true' && JSON.stringify(listed.entries.find((e) => e.id === key.entry.id).access) === '["chats","team:sales"]' && visible(team, '1 of 2 on'))
+  await click(team, { 'data-kb': 'vault-scope-filter' }) // « All »
+  by(team, { 'data-kb': 'vault-scope-search' })[0].props.onChange({ target: { value: 'nothing-like-this' } }); await settle()
+  ok('the search narrows the list, and says when nothing matches', by(team, { 'data-kb': 'vault-scope-row' }).length === 0 && visible(team, 'Nothing matches.'))
+  ok('the team page shows its last uses (none yet) and how approvals work', by(team, { 'data-kb': 'vault-scope-uses' }).length === 1 && visible(team, 'every use asks for your approval'))
+  team.unmount()
+  const ws = mountRoot(() => React.createElement(Scope, { scope: 'workspace', id: 'w-1', name: 'Shop' }))
+  await settle()
+  ok('a workspace page says an item with no workspace is used everywhere', visible(ws, 'used in every workspace'))
+  sw(ws, key.entry.id).props.onClick(); await settle()
+  ok('…and once on, it is limited to that workspace', visible(ws, 'limited to 1 workspace') && sw(ws, key.entry.id).props['aria-checked'] === 'true')
+  ws.unmount()
+  const kaby = mountRoot(() => React.createElement(Scope, { scope: 'chats', id: 'kaby', name: 'Kaby' }))
+  await settle()
+  ok('Kaby’s page: its own chats are on; an item only Kaby uses cannot be turned off from here (it would leave nobody)', sw(kaby, card.entry.id).props['aria-checked'] === 'true' && sw(kaby, card.entry.id).props.disabled === true && sw(kaby, key.entry.id).props.disabled === false)
+  kaby.unmount()
+  // the form of Settings › Vault: « Allowed for » in one line
+  const root = await page()
+  await click(root, { 'data-kb': 'vault-item' })
+  await click(root, { 'data-act': 'edit' })
+  ok('the form says « Allowed for » in one line and shows only what is chosen', (by(root, { 'data-kb': 'vault-access-summary' })[0] && textOf(by(root, { 'data-kb': 'vault-access-summary' })[0]).includes('My chats · 1 team · 1 workspace')) && by(root, { 'data-kb': 'vault-access-chosen' }).length === 3 && by(root, { 'data-kb': 'vault-access-box' }).length === 0)
+  await click(root, { 'data-act': 'grant-edit' })
+  ok('« Edit » opens the whole list in groups, the chosen ones ticked', by(root, { 'data-kb': 'vault-access-box' }).length === 1 && by(root, { 'data-kb': 'vault-access-group' }).length >= 2 && by(root, { 'data-act': 'grant', 'data-v': 'chats' })[0].props['aria-pressed'] === true)
+  await click(root, { 'data-act': 'grant-edit' })
+  await click(root, { 'data-act': 'grant-remove', 'data-v': 'workspace:w-1' })
+  ok('a ✕ on a chosen chip takes it away', by(root, { 'data-kb': 'vault-access-chosen' }).length === 2 && textOf(by(root, { 'data-kb': 'vault-access-summary' })[0]).includes('everywhere'))
+  root.unmount()
+})
+
+console.log('── what a cloud computer asks of this vault (vault lot 2) ──')
+{
+  const Relay = T.buildRelayCard(React)
+  const card = { en: 'Use “Stripe” to call api.stripe.com?\n  Asked by: the team “Sales”, from a cloud computer', fr: 'Utiliser « Stripe » pour appeler api.stripe.com ?\n  Demandé par : l’équipe “Sales”, depuis un ordinateur cloud' }
+  let shown = [{ id: '01a2f000-0000-7000-8000-000000000001', card, item: 'Stripe', team: 'Sales', computer: 'Night shift', purpose: 'Check the balance', nonce: 'n-1' }]
+  const sent = []
+  overrides['relay'] = () => ({ status: 200, json: { ok: true, requests: shown } })
+  overrides['relay/decide'] = (b) => { sent.push(b); shown = []; return { status: 200, json: { ok: true, state: b.decision === 'allowed' ? 'done' : 'refused' } } }
+  const r = mountRoot(() => React.createElement(Relay))
+  await settle()
+  ok('the card shows the vault\'s words, the computer, the team, the reason, and that this computer makes the call', by(r, { 'data-kb': 'vault-relay-card' }).length === 1 && visible(r, 'Use “Stripe” to call api.stripe.com?') && visible(r, 'Night shift') && visible(r, 'Check the balance') && textOf(by(r, { 'data-kb': 'vault-relay-who' })[0]).includes('the value never leaves it'))
+  await click(r, { 'data-kb': 'vault-relay-allow' })
+  ok('« Allow » carries back the one-time value of the card, and says it is done', sent.length === 1 && sent[0].decision === 'allowed' && sent[0].nonce === 'n-1' && visible(r, 'the value hidden'), sent)
+  r.unmount()
+  shown = [{ id: '01a2f000-0000-7000-8000-000000000002', card, item: 'Stripe', team: null, computer: '', purpose: null, nonce: 'n-2' }]
+  const r2 = mountRoot(() => React.createElement(Relay))
+  await settle()
+  await click(r2, { 'data-kb': 'vault-relay-deny' })
+  ok('« Deny » sends no value', sent.length === 2 && sent[1].decision === 'denied' && sent[1].nonce === undefined)
+  r2.unmount()
+  shown = []
+  const r3 = mountRoot(() => React.createElement(Relay))
+  await settle()
+  ok('nothing waits: nothing is drawn', by(r3, { 'data-kb': 'vault-relay-ask' }).length === 0)
+  r3.unmount()
+}
 
 console.log('── the payment panel beside the chat ──')
 {

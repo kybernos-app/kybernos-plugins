@@ -71,6 +71,11 @@ try {
     await click('[data-act="menu"]')
     await click('[data-act="new"][data-v="apikey"]')
     await waitFor(page, `!!document.querySelector('[data-kb="vault-access"]')`, 6000)
+    // « Allowed for » is one line (lot 2): « Edit » opens the whole list; every group is unfolded so that each box can be clicked where it is drawn
+    check('« Allowed for » is one summary line with « Edit »', /(My chats|Mes conversations)/.test(String(await val(`(document.querySelector('[data-kb="vault-access-summary"]') || {}).innerText`))))
+    await click('[data-kb="vault-access"] [data-act="grant-edit"]')
+    await waitFor(page, `!!document.querySelector('[data-kb="vault-access-box"]')`, 4000)
+    await val(`document.querySelectorAll('[data-kb="vault-access-box"] details').forEach((d) => { d.open = true })`)
     check('the form has the « Allowed for » card, with « My chats » on by default', (await pressed('chats')) === 'true')
     check('and a chip for the team « ' + team.name + ' »' + (space ? ' and one for the workspace' : ''), (await pressed('team:' + team.id)) === 'false' && (space === null || (await pressed('workspace:' + space.id)) === 'false'))
     await typeInto('[data-kb="vault-in-name"]', p.name)

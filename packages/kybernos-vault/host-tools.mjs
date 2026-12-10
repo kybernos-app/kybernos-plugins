@@ -204,6 +204,22 @@ export function createCallerResolver ({ ctx, home, vias, unattended = () => fals
   }
 }
 
+/** The relay through kybernos-cloud's seam, looked up at each call (the bundles load in any order). Each call answers `{ status, body }`; no seam is status 0. */
+export function cloudRelay (target = globalThis) {
+  const call = async (path, options) => {
+    try {
+      const seam = target[Symbol.for('kybernos.cloud')]
+      if (seam === null || typeof seam !== 'object' || typeof seam.computer !== 'function') return { status: 0, body: null, error: 'no_cloud_seam' }
+      return await seam.computer(path, options)
+    } catch (e) { return { status: 0, body: null, error: 'unreachable' } }
+  }
+  return {
+    items: (team) => call('/v1/computer/vault/items' + (typeof team === 'string' && team !== '' ? '?team=' + encodeURIComponent(team) : ''), { method: 'GET' }),
+    ask: (body) => call('/v1/computer/vault/requests', { method: 'POST', body }),
+    state: (id) => call('/v1/computer/vault/requests/' + encodeURIComponent(String(id)), { method: 'GET' })
+  }
+}
+
 /**
  * `options`: `{ log, defineTool }` for the tests (`defineTool: null` means « do not look for dsh-tools »). Returns what was mounted:
  * `{ gate, mask, tools, masker, vault }` (booleans and the objects the tests look at). Never throws.
@@ -232,6 +248,8 @@ export function mountTools (ctx, seam, options = {}) {
       callerOf: (exec) => { try { return callerOf(exec) } catch (e) { return cleanCaller({ via: 'door' }) } }, // unknown is never the owner's chat
       teamName: (id) => teamNameOf(home, id),
       isUnattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent),
+      // On a cloud computer the vault is the owner's own computer's (vault lot 2): kybernos-cloud carries the requests with the computer's token, which it never hands out.
+      relay: onCloudComputer(options.env ?? process.env) ? cloudRelay() : null,
       neverAsks: (exec) => { try { const a = ctx.get('approval'); return a !== undefined && a !== null && typeof a.effectivePolicy === 'function' && a.effectivePolicy(exec.agent.session) === 'never' } catch (e) { return false } },
       log: say
     })

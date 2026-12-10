@@ -17,6 +17,9 @@ const APPROVAL_DOORS = Object.freeze([
   /\/v1\/me\/approvals/i,
   // this host's routes that carry the answer (and the reads that hand out the card's one-time value); never source paths like packages/kybernos-cloud/outbound-approvals.mjs
   /(?<!packages)\/kybernos-cloud\/+(?:outbound-approvals|computers?\/+approvals)(?!\.(?:m?js|ts)\b)/i,
+  // the vault relay (vault lot 2): the server's routes of the person's computer, and the vault's own card routes on this host
+  /\/v1\/me\/vault\//i,
+  /(?<!packages)\/kybernos-vault\/+relay(?![\w-]*\.(?:m?js|ts)\b)/i,
   // the account's state file, where the device token lives (kybernos-cloud.json, kybernos-cloud-<server>.json)
   /kybernos-cloud(?:-[\w.-]+)?\.json/i,
   // DSH's machine secret that signs the browser-session cookie

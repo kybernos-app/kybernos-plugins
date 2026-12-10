@@ -67,6 +67,22 @@ export function accessOf (entry) {
   return list.length > 0 ? list : [...DEFAULT_ACCESS]
 }
 
+/**
+ * The grants after one switch of a team's or a workspace's « Coffre » page: `grant` added (`on`) or taken away. `chats` is Kaby's own switch. Taking away the last team of an entry not open to the
+ * owner's chats gives it back to them; taking « chats » away from an entry no team may use is refused (the default of an entry), so a switch can never leave an entry nobody may use. Throws AccessError like `normalizeAccess`.
+ */
+export function switchGrant (access, grant, on) {
+  const g = grantOf(grant)
+  if (g === null) throw new AccessError('A switch is for « chats », a team or a workspace.', 'bad_access')
+  const cur = accessOf({ access })
+  let next = on === true ? (cur.includes(g) ? cur : cur.concat([g])) : cur.filter((x) => x !== g)
+  if (!next.some((x) => x === CHATS || x.startsWith('team:'))) {
+    if (g === CHATS) throw new AccessError('Only your own chats may use this item: open it to a team first, or delete it in Settings › Vault.', 'no_grant')
+    next = [CHATS].concat(next)
+  }
+  return normalizeAccess(next)
+}
+
 /** A caller, cleaned: unknown fields become the safe value (an unknown `via` is NOT the owner's chat). */
 export function callerOf (raw) {
   if (!isObj(raw)) return null
