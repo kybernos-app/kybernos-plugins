@@ -44,7 +44,7 @@ def main(src, dst):
             m += 1
             cases.append({'id': f'M.{m}', 'step': f'Settings › {c[1]} ({c[0]}) : grille des 10 points, FR et EN, 1440 et 375 px, clair et sombre',
                           'expect': 'Note sur 10, aides tronquées listées avec leur texte complet attendu', 'look': c[2], 'who': 'AUTO'})
-        elif re.match(r'^[0-9A-Z]+\.\d+$', c[0]) and len(c) >= 4:
+        elif re.match(r'^[0-9A-Z]+\.\d+[a-z]?$', c[0]) and len(c) >= 4:
             d = {'id': c[0], 'step': c[1], 'expect': c[2]}
             if len(c) >= 5:
                 d['look'], d['who'] = c[3], c[4]
