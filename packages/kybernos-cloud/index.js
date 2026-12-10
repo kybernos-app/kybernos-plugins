@@ -7289,6 +7289,9 @@ const mountWebRoutes = (ctx, webServer) => {
 //   · /v1/calls/agent-sessions                                            POST only (kybernos-call, "full agent" mode: one short speech-agent session; docs/dev/call-agent-contract.md)
 //   · /v1/calls/face-sessions, /v1/calls/face-wake                        POST only (kybernos-call, the Kybernos face of that mode: its address and a short token, and the wake-up of its card)
 //   · /v1/calls/end                                                       POST only (kybernos-call: « this call is over », which stops the bill of the agent session and of the face on it)
+//   · /v1/gpu/offer, /v1/gpu/models                                       GET only (kybernos-gpu: the Cloud GPU's offer and the text models of « Mon GPU »), billed space named
+//   · /v1/gpu/jobs, /v1/gpu/jobs/<id>/end                                 POST only (kybernos-gpu: open one GPU task, say it is over); the task's data goes to the GPU, never here
+//   · /v1/workspaces/<the ACTIVE workspace>/gpu/instances[/<id>], /gpu/policy   the workspace's GPU instances (GET, POST; PATCH, DELETE on one) and a team's GPU rules (GET, PUT)
 // A path naming any other workspace is refused (`workspace_refused`): the active one is what the person chose, so a bundle cannot reach into another team. `workspace()` answers
 // the id of that active workspace (an id, not a secret; null when signed out) so a caller can build the path.
 const SEAM_PREFIXES = ['/v1/remote/']
@@ -7301,19 +7304,28 @@ const CALL_SESSION_PATHS = ['/v1/calls/agent-sessions', '/v1/calls/face-sessions
 // The vault relay (vault lot 2): the person's own computer publishes what its vault holds (never a value), reads what their cloud computers ask, takes one and answers it.
 const VAULT_ME_PATH = /^\/v1\/me\/vault\/(catalogue|requests|requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(claim|result))$/u
 const vaultMeMethodOk = (m, method) => (m[1] === 'catalogue' ? method === 'PUT' : m[1] === 'requests' ? method === 'GET' : method === 'POST')
+/** The Cloud GPU (kybernos-gpu): a person's routes, with the method each takes; they name the active space in `x-kybernos-workspace` (its credits pay, its rules apply). */
+const GPU_USER_PATH = /^\/v1\/gpu\/(offer|models|jobs|jobs\/[0-9a-f-]{36}\/end)$/u
+const gpuUserMethodOk = (m, method) => (m[1] === 'offer' || m[1] === 'models' ? method === 'GET' : method === 'POST')
+/** A workspace's GPU instances and a team's GPU rules. */
+const GPU_WS_PATH = /^\/v1\/workspaces\/([A-Za-z0-9_-]{1,64})\/gpu\/(instances|instances\/[0-9a-f-]{36}|policy)$/u
+const gpuWsMethodOk = (m, method) => (m[2] === 'instances' ? ['GET', 'POST'] : m[2] === 'policy' ? ['GET', 'PUT'] : ['PATCH', 'DELETE']).includes(method)
 const cloudSeamCall = async (path, options) => {
   const p = typeof path === 'string' ? path : ''
   const callSession = CALL_SESSION_PATHS.includes(p)
   const vaultMe = VAULT_ME_PATH.exec(p)
   if (vaultMe !== null) return vaultMeCall(p, vaultMe, options)
   const remote = SEAM_PREFIXES.some((prefix) => p.startsWith(prefix)) === true && SEAM_PATH.test(p) === true && p.includes('//') !== true && p.includes('..') !== true
-  const team = (remote || callSession) ? null : TEAM_SPACE_PATH.exec(p)
-  if (remote !== true && callSession !== true && team === null) return { status: 0, body: null, error: 'path_refused' }
+  const gpuUser = remote || callSession ? null : GPU_USER_PATH.exec(p)
+  const gpuWs = remote || callSession || gpuUser !== null ? null : GPU_WS_PATH.exec(p)
+  const team = (remote || callSession || gpuUser !== null) ? null : (gpuWs !== null ? gpuWs : TEAM_SPACE_PATH.exec(p))
+  if (remote !== true && callSession !== true && gpuUser === null && team === null) return { status: 0, body: null, error: 'path_refused' }
   // The phone link pairs the account's phone with the DSH that asks: a team's own DSH has none.
   if (remote && pinnedSpace() !== '') return { status: 0, body: null, error: 'personal_only' }
   const o = options !== null && typeof options === 'object' ? options : {}
   const method = typeof o.method === 'string' ? o.method.toUpperCase() : 'GET'
-  if ((callSession ? method === 'POST' : remote ? SEAM_METHODS.includes(method) : teamSpaceMethodOk(team, method)) !== true) return { status: 0, body: null, error: 'method_refused' }
+  const methodOk = callSession ? method === 'POST' : remote ? SEAM_METHODS.includes(method) : gpuUser !== null ? gpuUserMethodOk(gpuUser, method) : gpuWs !== null ? gpuWsMethodOk(gpuWs, method) : teamSpaceMethodOk(team, method)
+  if (methodOk !== true) return { status: 0, body: null, error: 'method_refused' }
   let body = null
   if (o.body !== undefined && o.body !== null) {
     if (typeof o.body !== 'object' || Array.isArray(o.body) || JSON.stringify(o.body).length > (callSession ? 16384 : 8192)) return { status: 0, body: null, error: 'body_refused' } // a call session carries the call's instructions (6000 characters, more once escaped)
@@ -7322,7 +7334,7 @@ const cloudSeamCall = async (path, options) => {
   const state = readState()
   if (!isConnected(state)) return { status: 0, body: null, error: 'not_connected' }
   if (team !== null && team[1] !== espaceActif(state)) return { status: 0, body: null, error: 'workspace_refused' }
-  const r = await apiCall(p, { method, body, token: state.token, timeoutMs: 15000 })
+  const r = await apiCall(p, { method, body, token: state.token, timeoutMs: 15000, ...(gpuUser !== null ? { headers: spaceHeaders(state) } : {}) })
   return { status: r.status, body: r.body, ...(r.error !== undefined ? { error: r.error } : {}), ...(r.status === 0 ? { server: serverIdentity() } : {}) }
 }
 /** The person's own computer, for the vault relay: its routes only, with the person's token (a cloud computer has none of these: its vault is the person's computer's). */

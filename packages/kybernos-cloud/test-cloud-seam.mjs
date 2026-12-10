@@ -18,7 +18,7 @@ const api = createServer((req, res) => {
   let raw = ''
   req.on('data', (c) => { raw += c })
   req.on('end', () => {
-    seen.push({ method: req.method, url: req.url, auth: req.headers.authorization || null, body: raw === '' ? null : JSON.parse(raw) })
+    seen.push({ method: req.method, url: req.url, auth: req.headers.authorization || null, space: req.headers['x-kybernos-workspace'] || null, body: raw === '' ? null : JSON.parse(raw) })
     res.writeHead(req.url.endsWith('/denied') ? 403 : 201, { 'content-type': 'application/json' })
     res.end(JSON.stringify(req.url.endsWith('/denied') ? { error: 'remote_not_in_plan' } : { sid: 's1' }))
   })
@@ -187,6 +187,31 @@ try {
   }
   check('a huge body on the space is refused', (await cloudSeamCall('/v1/workspaces/ws_main/team-space', { method: 'POST', body: { host: 'x'.repeat(9000) } })).error === 'body_refused')
   check('none of the refused team-space calls reached the server', seen.length === afterTeam)
+  // The Cloud GPU (kybernos-gpu): its offer, its models, a task opened and ended, with the active space named; the workspace's instances and a team's rules.
+  const gpuMark = seen.length
+  const JOB = '6f1c2b84-3d0e-4c53-9a37-0b9f6d2a1e55'
+  for (const [path, method] of [['/v1/gpu/offer', 'GET'], ['/v1/gpu/models', 'GET'], ['/v1/gpu/jobs', 'POST'], ['/v1/gpu/jobs/' + JOB + '/end', 'POST'], ['/v1/workspaces/ws_main/gpu/instances', 'GET'], ['/v1/workspaces/ws_main/gpu/instances', 'POST'], ['/v1/workspaces/ws_main/gpu/instances/' + JOB, 'PATCH'], ['/v1/workspaces/ws_main/gpu/instances/' + JOB, 'DELETE'], ['/v1/workspaces/ws_main/gpu/policy', 'GET'], ['/v1/workspaces/ws_main/gpu/policy', 'PUT']]) {
+    const x = await cloudSeamCall(path, { method, body: method === 'GET' || method === 'DELETE' ? undefined : { a: 1 } })
+    const last = seen[seen.length - 1]
+    check('GPU: ' + method + ' ' + path + ' reaches the server with the token', x.status === 201 && last.url === path && last.method === method && last.auth === 'Bearer ' + TOKEN && JSON.stringify(x).includes(TOKEN) === false, JSON.stringify(x))
+  }
+  check('GPU: the person\'s routes name the active space (its credits pay)', seen.slice(gpuMark, gpuMark + 4).every((c) => c.space === 'ws_main'))
+  const gpuRefusedMark = seen.length
+  for (const [label, path, method, error] of [
+    ['POST on the offer', '/v1/gpu/offer', 'POST', 'method_refused'],
+    ['GET on the jobs', '/v1/gpu/jobs', 'GET', 'method_refused'],
+    ['the report (the gateway\'s, never the app\'s)', '/v1/gpu/report', 'POST', 'path_refused'],
+    ['a bad job id', '/v1/gpu/jobs/x/end', 'POST', 'path_refused'],
+    ['another workspace\'s instances', '/v1/workspaces/ws_other/gpu/instances', 'GET', 'workspace_refused'],
+    ['DELETE on the list', '/v1/workspaces/ws_main/gpu/instances', 'DELETE', 'method_refused'],
+    ['POST on one instance', '/v1/workspaces/ws_main/gpu/instances/' + JOB, 'POST', 'method_refused'],
+    ['DELETE on the rules', '/v1/workspaces/ws_main/gpu/policy', 'DELETE', 'method_refused'],
+    ['a query', '/v1/gpu/offer?x=1', 'GET', 'path_refused'],
+  ]) {
+    const x = await cloudSeamCall(path, { method })
+    check('GPU refused: ' + label, x.status === 0 && x.error === error, JSON.stringify(x))
+  }
+  check('none of the refused GPU calls reached the server', seen.length === gpuRefusedMark)
   writeFileSync(stateFile, JSON.stringify({ token: TOKEN, api: process.env.KYBERNOS_CLOUD_API, workspaces: [{ id: 'ws_main' }, { id: 'ws_other' }], active_workspace_id: 'ws_other' }) + '\n', { mode: 0o600 })
   check('switching the active workspace moves what is reachable', seam.workspace() === 'ws_other' && (await cloudSeamCall('/v1/workspaces/ws_main/team-space/hosts', { method: 'GET' })).error === 'workspace_refused' && (await cloudSeamCall('/v1/workspaces/ws_other/team-space/hosts', { method: 'GET' })).status === 201)
   writeFileSync(stateFile, JSON.stringify({ token: TOKEN, api: process.env.KYBERNOS_CLOUD_API }) + '\n', { mode: 0o600 })
