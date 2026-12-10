@@ -268,4 +268,21 @@ assert.equal(patched.moments[0].items[0].target, 'docs/a.md, b.js')
 assert.equal(deriveStory([call(0, 'ap', 'apply_patch', { input: 'rubbish SECRET-LINE' })], { sessionId: 's', runs: [] }).moments[0].items[0].target, null)
 ok('a patch is an edit that names its files')
 
+// `create_image` / `create_video` tool results surface their creation model and USD cost in Journal `models` and `stats.costEur`.
+{
+  const mediaEvents = [
+    call(0, 'im1', 'create_image', { prompt: 'a friendly robot' }),
+    result(1, 'im1', 'Made 1 picture with flux-klein (1024x1024), 0.0108 USD:\n- images/robot.jpg'),
+    call(2, 'vd1', 'create_video', { prompt: 'a short ad' }),
+    result(3, 'vd1', 'Made a 5 s video with video-standard, 1.00 USD:\n- videos/ad.mp4'),
+  ]
+  const ms = deriveStory(mediaEvents, { sessionId: 's-media', runs: [] })
+  const imgM = ms.models.find((m) => m.model === 'flux-klein')
+  const vidM = ms.models.find((m) => m.model === 'video-standard')
+  assert.ok(imgM && imgM.provider === 'kybernos' && imgM.calls === 1 && Math.abs(imgM.costEur - 0.0108) < 1e-6)
+  assert.ok(vidM && vidM.provider === 'kybernos' && vidM.calls === 1 && Math.abs(vidM.costEur - 1.0) < 1e-6)
+  assert.ok(Math.abs(ms.stats.costEur - 1.0108) < 1e-6)
+  ok('create_image and create_video tool results record their model and cost in Journal models')
+}
+
 console.log('\n' + pass + ' groups passed')

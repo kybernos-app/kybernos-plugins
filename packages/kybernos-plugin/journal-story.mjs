@@ -403,6 +403,21 @@ export function deriveStory(events, opts) {
       if (p.work !== undefined) {
         if (p.item !== null && p.item !== undefined) { p.item.durMs = at !== null && p.item.at !== null ? Math.max(0, at - p.item.at) : null; p.item.error = r.isError }
         if (r.isError === true) p.work.failed += 1
+        // Creation tools (create_image / create_video) report the model and USD cost in their result text: surface them in Journal models & cost.
+        if (r.isError !== true && typeof r.text === 'string') {
+          const mediaHit = /^Made\s+(?:\d+\s+pictures?|a\s+\d+\s+s\s+video)\s+with\s+([A-Za-z0-9._:/-]+)(?:\s*\([^)]*\))?(?:,\s*([0-9.]+)\s+USD)?/u.exec(r.text)
+          if (mediaHit !== null) {
+            const mid = mediaHit[1]
+            const usd = mediaHit[2] !== undefined ? Number(mediaHit[2]) : null
+            const mk = 'kybernos/' + mid
+            if (models[mk] === undefined) models[mk] = { provider: 'kybernos', model: mid, calls: 0, tokens: 0, costEur: null }
+            models[mk].calls += 1
+            if (usd !== null && Number.isFinite(usd)) {
+              models[mk].costEur = (models[mk].costEur === null ? 0 : models[mk].costEur) + usd
+              costEur = (costEur === null ? 0 : costEur) + usd
+            }
+          }
+        }
         if (at !== null && (p.work.endAt === null || at > p.work.endAt)) p.work.endAt = at
         continue
       }
@@ -592,7 +607,7 @@ export function deriveStory(events, opts) {
       toolCalls: toolTotal, deliverables: deliverables.length,
     },
     series: thin,
-    models: Object.keys(models).map((k) => models[k]).sort((a, b) => b.tokens - a.tokens),
+    models: Object.keys(models).map((k) => models[k]).sort((a, b) => (b.tokens - a.tokens) || ((b.costEur || 0) - (a.costEur || 0)) || (b.calls - a.calls)),
     connectors: Object.keys(connectors).map((k) => connectors[k]),
     workers: Object.keys(workersMap).map((k) => workersMap[k]),
     crews: crews,

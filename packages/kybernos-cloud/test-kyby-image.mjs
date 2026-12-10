@@ -39,6 +39,7 @@ const world = (options = {}) => {
     now: () => new Date('2026-11-20T15:04:05.678Z')
   }
   if (options.keep !== undefined) deps.keep = async (file) => { kept.push(file); return options.keep(file) }
+  if (options.recommend !== undefined) deps.recommend = options.recommend
   return { tool: imageTool(deps), disk, calls, kept }
 }
 
@@ -239,6 +240,27 @@ ok('the question is the picture asked for, never the arguments, and it is cut an
   const t = world().tool
   ok('the tool is named create_image and requires a prompt', t.name === 'create_image' && JSON.stringify(t.parameters.required) === '["prompt"]' && t.parameters.additionalProperties === false)
   ok('its description sends every picture request here and forbids looking for another way', /EVERY request for a picture/.test(t.description) && /do not look for another way/.test(t.description) && /deliver_files/.test(t.description))
+}
+
+// ── AI Routing top-3 model choice when user does not specify a model ──────────
+{
+  const w = world({
+    catalogue: {
+      status: 200,
+      body: {
+        data: [
+          { id: 'flux-klein', kind: 'image', display_name: 'FLUX Klein', unit_pricing: { unit: 'image', usd: '0.01' } },
+          { id: 'flux-pro', kind: 'image', display_name: 'FLUX Pro', unit_pricing: { unit: 'image', usd: '0.05' } },
+          { id: 'recraft-v4', kind: 'image', display_name: 'Recraft v4', unit_pricing: { unit: 'image', usd: '0.04' } },
+          { id: 'seedream', kind: 'image', display_name: 'Seedream', unit_pricing: { unit: 'image', usd: '0.03' } },
+        ],
+      },
+    },
+    recommend: async () => ['recraft-v4', 'flux-pro', 'flux-klein'],
+  })
+  const r = await w.tool.execute({ prompt: 'a minimalist bakery logo' }, {})
+  ok('without a model and with AI Routing, create_image asks the user among the top 3 in AI Routing order and generates nothing',
+    r.ok === false && w.calls.generate.length === 0 && /1\. recraft-v4[\s\S]*2\. flux-pro[\s\S]*3\. flux-klein/.test(r.text) && !/seedream/.test(r.text), r.text)
 }
 
 console.log(fail === 0 ? '\nall good' : `\n${fail} failed`)
