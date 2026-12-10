@@ -7294,9 +7294,14 @@ const TEAM_SPACE_PATH = /^\/v1\/workspaces\/([A-Za-z0-9_-]{1,64})\/team-space(\/
 /** Which methods the team-space routes take: the computers are read with GET, a space is made with POST (no query) and given back with DELETE (query allowed). */
 const teamSpaceMethodOk = (m, method) => (m[2] !== undefined ? method === 'GET' && m[3] === undefined : (method === 'POST' && m[3] === undefined) || method === 'DELETE')
 const CALL_SESSION_PATHS = ['/v1/calls/agent-sessions', '/v1/calls/face-sessions', '/v1/calls/face-wake', '/v1/calls/end']
+// The vault relay (vault lot 2): the person's own computer publishes what its vault holds (never a value), reads what their cloud computers ask, takes one and answers it.
+const VAULT_ME_PATH = /^\/v1\/me\/vault\/(catalogue|requests|requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(claim|result))$/u
+const vaultMeMethodOk = (m, method) => (m[1] === 'catalogue' ? method === 'PUT' : m[1] === 'requests' ? method === 'GET' : method === 'POST')
 const cloudSeamCall = async (path, options) => {
   const p = typeof path === 'string' ? path : ''
   const callSession = CALL_SESSION_PATHS.includes(p)
+  const vaultMe = VAULT_ME_PATH.exec(p)
+  if (vaultMe !== null) return vaultMeCall(p, vaultMe, options)
   const remote = SEAM_PREFIXES.some((prefix) => p.startsWith(prefix)) === true && SEAM_PATH.test(p) === true && p.includes('//') !== true && p.includes('..') !== true
   const team = (remote || callSession) ? null : TEAM_SPACE_PATH.exec(p)
   if (remote !== true && callSession !== true && team === null) return { status: 0, body: null, error: 'path_refused' }
@@ -7316,6 +7321,37 @@ const cloudSeamCall = async (path, options) => {
   const r = await apiCall(p, { method, body, token: state.token, timeoutMs: 15000 })
   return { status: r.status, body: r.body, ...(r.error !== undefined ? { error: r.error } : {}), ...(r.status === 0 ? { server: serverIdentity() } : {}) }
 }
+/** The person's own computer, for the vault relay: its routes only, with the person's token (a cloud computer has none of these: its vault is the person's computer's). */
+const vaultMeCall = async (p, m, options) => {
+  if (onThisCloudComputer()) return { status: 0, body: null, error: 'personal_only' }
+  const o = options !== null && typeof options === 'object' ? options : {}
+  const method = typeof o.method === 'string' ? o.method.toUpperCase() : 'GET'
+  if (vaultMeMethodOk(m, method) !== true) return { status: 0, body: null, error: 'method_refused' }
+  let body = null
+  if (o.body !== undefined && o.body !== null) {
+    if (typeof o.body !== 'object' || Array.isArray(o.body) || JSON.stringify(o.body).length > 300000) return { status: 0, body: null, error: 'body_refused' } // an answer of a site, at most 256 KB
+    body = o.body
+  }
+  const state = readState()
+  if (!isConnected(state)) return { status: 0, body: null, error: 'not_connected' }
+  const r = await apiCall(p, { method, body, token: state.token, timeoutMs: 15000 })
+  return { status: r.status, body: r.body, ...(r.error !== undefined ? { error: r.error } : {}) }
+}
+const onThisCloudComputer = () => { const me = computerSelf(); return me.api !== '' && me.token !== '' }
+/** A cloud computer's own calls for the vault relay: its routes only, with the computer's token (`turnPlatform`), which is never handed out. Elsewhere: status 0. */
+const VAULT_COMPUTER_PATH = /^\/v1\/computer\/vault\/(items(\?team=[a-z0-9][a-z0-9_-]{0,63})?|requests|requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/u
+const cloudSeamComputer = async (path, options) => {
+  const p = typeof path === 'string' ? path : ''
+  const m = VAULT_COMPUTER_PATH.exec(p)
+  if (m === null) return { status: 0, body: null, error: 'path_refused' }
+  const o = options !== null && typeof options === 'object' ? options : {}
+  const method = typeof o.method === 'string' ? o.method.toUpperCase() : 'GET'
+  if (method !== (m[1] === 'requests' ? 'POST' : 'GET')) return { status: 0, body: null, error: 'method_refused' }
+  if (o.body !== undefined && o.body !== null && (typeof o.body !== 'object' || Array.isArray(o.body) || JSON.stringify(o.body).length > 80000)) return { status: 0, body: null, error: 'body_refused' }
+  if (!onThisCloudComputer()) return { status: 0, body: null, error: 'not_a_cloud_computer' }
+  const r = await turnPlatform(method, p, method === 'POST' ? (o.body ?? {}) : undefined)
+  return { status: r.status, body: r.json }
+}
 const cloudSeamWorkspace = () => {
   try {
     const state = readState()
@@ -7323,7 +7359,7 @@ const cloudSeamWorkspace = () => {
   } catch (e) { return null }
 }
 const publishCloudSeam = (target = globalThis) => {
-  try { target[Symbol.for('kybernos.cloud')] = Object.freeze({ version: 1, call: cloudSeamCall, workspace: cloudSeamWorkspace }) } catch (e) { /* a frozen global: the other bundles degrade */ }
+  try { target[Symbol.for('kybernos.cloud')] = Object.freeze({ version: 1, call: cloudSeamCall, workspace: cloudSeamWorkspace, computer: cloudSeamComputer }) } catch (e) { /* a frozen global: the other bundles degrade */ }
 }
 
 // ── The person seam: who is signed in on this computer (the chat Journal records who decided) ──────────────────────────────────────────────────────

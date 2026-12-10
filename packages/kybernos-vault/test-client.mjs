@@ -149,8 +149,8 @@ const T = plugin.__test
   const effects = []
   const ctx = { inject: (_l, cb) => cb({ slots: { inject: (name, fn) => { fn(); return () => {} }, register: (meta, comp) => { registered.push(meta); return () => {} } } }), effect: (fn, why) => { effects.push(why); fn() } }
   plugin.apply(ctx)
-  ok('it registers one Settings section, id kybernos-vault, with a label that follows the language, and the payment panel in the composer\'s dock', registered.length === 2 && registered[1].name === 'conversation.composer.dock' && registered[1].id === 'kybernos-vault-pay' && registered[0].name === 'settings.section' && registered[0].id === 'kybernos-vault' && typeof registered[0].label === 'function' && registered[0].label() === 'Vault', registered)
-  ok('every effect has a name and a cleanup path (style, section, payment panel and the « Vault » page seam)', effects.length === 4 && effects.every((e) => /^kybernos-vault: /.test(e)))
+  ok('it registers one Settings section, id kybernos-vault, with a label that follows the language, the payment panel and the cloud computers\' requests in the composer\'s dock', registered.length === 3 && registered[2].name === 'conversation.composer.dock' && registered[2].id === 'kybernos-vault-relay' && registered[1].name === 'conversation.composer.dock' && registered[1].id === 'kybernos-vault-pay' && registered[0].name === 'settings.section' && registered[0].id === 'kybernos-vault' && typeof registered[0].label === 'function' && registered[0].label() === 'Vault', registered)
+  ok('every effect has a name and a cleanup path (style, section, payment panel, cloud requests and the « Vault » page seam)', effects.length === 5 && effects.every((e) => /^kybernos-vault: /.test(e)))
   ok('the seam of the « Vault » page of an agent, a team or a workspace is there for the core plugin', typeof globalThis[Symbol.for('kybernos.vaultScope')] === 'function')
   ok('apply with no slots service or a ctx that throws never throws', (() => { try { plugin.apply({ inject: () => { throw new Error('x') } }); plugin.apply({ inject: (_l, cb) => cb({}), effect: () => {} }); return true } catch (e) { return false } })())
   resolvedLang = 'fr'
@@ -722,6 +722,33 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
   ok('a ✕ on a chosen chip takes it away', by(root, { 'data-kb': 'vault-access-chosen' }).length === 2 && textOf(by(root, { 'data-kb': 'vault-access-summary' })[0]).includes('everywhere'))
   root.unmount()
 })
+
+console.log('── what a cloud computer asks of this vault (vault lot 2) ──')
+{
+  const Relay = T.buildRelayCard(React)
+  const card = { en: 'Use “Stripe” to call api.stripe.com?\n  Asked by: the team “Sales”, from a cloud computer', fr: 'Utiliser « Stripe » pour appeler api.stripe.com ?\n  Demandé par : l’équipe “Sales”, depuis un ordinateur cloud' }
+  let shown = [{ id: '01a2f000-0000-7000-8000-000000000001', card, item: 'Stripe', team: 'Sales', computer: 'Night shift', purpose: 'Check the balance', nonce: 'n-1' }]
+  const sent = []
+  overrides['relay'] = () => ({ status: 200, json: { ok: true, requests: shown } })
+  overrides['relay/decide'] = (b) => { sent.push(b); shown = []; return { status: 200, json: { ok: true, state: b.decision === 'allowed' ? 'done' : 'refused' } } }
+  const r = mountRoot(() => React.createElement(Relay))
+  await settle()
+  ok('the card shows the vault\'s words, the computer, the team, the reason, and that this computer makes the call', by(r, { 'data-kb': 'vault-relay-card' }).length === 1 && visible(r, 'Use “Stripe” to call api.stripe.com?') && visible(r, 'Night shift') && visible(r, 'Check the balance') && textOf(by(r, { 'data-kb': 'vault-relay-who' })[0]).includes('the value never leaves it'))
+  await click(r, { 'data-kb': 'vault-relay-allow' })
+  ok('« Allow » carries back the one-time value of the card, and says it is done', sent.length === 1 && sent[0].decision === 'allowed' && sent[0].nonce === 'n-1' && visible(r, 'the value hidden'), sent)
+  r.unmount()
+  shown = [{ id: '01a2f000-0000-7000-8000-000000000002', card, item: 'Stripe', team: null, computer: '', purpose: null, nonce: 'n-2' }]
+  const r2 = mountRoot(() => React.createElement(Relay))
+  await settle()
+  await click(r2, { 'data-kb': 'vault-relay-deny' })
+  ok('« Deny » sends no value', sent.length === 2 && sent[1].decision === 'denied' && sent[1].nonce === undefined)
+  r2.unmount()
+  shown = []
+  const r3 = mountRoot(() => React.createElement(Relay))
+  await settle()
+  ok('nothing waits: nothing is drawn', by(r3, { 'data-kb': 'vault-relay-ask' }).length === 0)
+  r3.unmount()
+}
 
 console.log('── the payment panel beside the chat ──')
 {

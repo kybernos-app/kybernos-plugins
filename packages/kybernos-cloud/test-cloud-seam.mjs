@@ -39,7 +39,7 @@ try {
   const target = {}
   publishCloudSeam(target)
   const seam = target[Symbol.for('kybernos.cloud')]
-  check('the seam is published, frozen, with only `call` and `workspace`', seam !== undefined && Object.isFrozen(seam) && typeof seam.call === 'function' && Object.keys(seam).sort().join(',') === 'call,version,workspace' && typeof seam.workspace === 'function')
+  check('the seam is published, frozen, with only `call`, `computer` and `workspace`', seam !== undefined && Object.isFrozen(seam) && typeof seam.call === 'function' && typeof seam.computer === 'function' && Object.keys(seam).sort().join(',') === 'call,computer,version,workspace' && typeof seam.workspace === 'function')
   check('only the remote routes are reachable', SEAM_PREFIXES.length === 1 && SEAM_PREFIXES[0] === '/v1/remote/')
 
   let r = await cloudSeamCall('/v1/remote/pairings', { method: 'POST', body: { label: 'x' } })
@@ -56,6 +56,26 @@ try {
   check('a path below the prefix works', r.status === 201 && seen.length === 2 && seen[1].url === '/v1/remote/devices/d1/ticket')
   r = await cloudSeamCall('/v1/remote/denied', { method: 'GET' })
   check('a refusal of the server is passed on as it is', r.status === 403 && r.body.error === 'remote_not_in_plan')
+
+  // The vault relay (vault lot 2): the person's computer reaches its five routes, with their own methods only; a cloud computer's routes are not reachable from here.
+  {
+    const mark = seen.length
+    const U = '01a2f000-0000-7000-8000-000000000001'
+    const reach = [['/v1/me/vault/catalogue', 'PUT', { items: [] }], ['/v1/me/vault/requests', 'GET'], ['/v1/me/vault/requests/' + U + '/claim', 'POST'], ['/v1/me/vault/requests/' + U + '/result', 'POST', { outcome: 'refused' }]]
+    for (const [path, method, body] of reach) { const x = await cloudSeamCall(path, { method, body }); check('vault relay: ' + method + ' ' + path.replace(U, '<id>') + ' reaches the server with the account token', x.status === 201 && seen[seen.length - 1].url === path && seen[seen.length - 1].auth === 'Bearer ' + TOKEN) }
+    check('vault relay: four calls, no more', seen.length === mark + 4)
+    for (const [label, path, method] of [['GET of the catalogue', '/v1/me/vault/catalogue', 'GET'], ['POST on the list', '/v1/me/vault/requests', 'POST'], ['GET of a claim', '/v1/me/vault/requests/' + U + '/claim', 'GET'], ['an id that is not one', '/v1/me/vault/requests/../../x/claim', 'POST'], ['another vault route', '/v1/me/vault/secrets', 'GET'], ['a cloud computer\'s route', '/v1/computer/vault/requests', 'POST']]) {
+      const x = await cloudSeamCall(path, { method })
+      check('vault relay refused: ' + label, x.status === 0 && (x.error === 'method_refused' || x.error === 'path_refused'))
+    }
+    check('vault relay: nothing refused reached the server', seen.length === mark + 4)
+    const c = await seam.computer('/v1/computer/vault/items?team=sales', { method: 'GET' })
+    check('on this computer (not a cloud computer) the computer\'s relay routes answer not_a_cloud_computer, with no call', c.status === 0 && c.error === 'not_a_cloud_computer' && seen.length === mark + 4)
+    for (const [label, path, method] of [['a route that is not the relay', '/v1/computer/approvals', 'POST'], ['GET on requests', '/v1/computer/vault/requests', 'GET'], ['a bad team', '/v1/computer/vault/items?team=Bad!', 'GET']]) {
+      const x = await seam.computer(path, { method })
+      check('computer relay refused: ' + label, x.status === 0 && (x.error === 'method_refused' || x.error === 'path_refused'))
+    }
+  }
 
   // The speech-agent session of the "full agent" call mode (kybernos-call): one path, POST only.
   const callMark = seen.length

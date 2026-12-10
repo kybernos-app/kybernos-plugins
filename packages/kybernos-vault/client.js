@@ -1356,6 +1356,58 @@ window.__ModuleLoader__.load({
         network: ['Kybernos ne répond pas. Rien n’a été payé.', 'Kybernos is not answering. Nothing was paid.']
       }
       const payError = (r) => { const m = PAY_ERR[r && r.error]; return m === undefined ? kt('La demande n’a pas pu être traitée. Rien n’a été payé.', 'The request could not be handled. Nothing was paid.') : kt(m[0], m[1]) }
+      // The vault relay (vault lot 2): what the person's cloud computers ask of this vault, on the vault's own card above the message box. The words are the card the vault
+      // always shows (relay-host.mjs builds them with cardFor), with who asks; « Allow » carries back the one-time value the list handed this card. Read every 5 s while it shows.
+      const buildRelayCard = (React) => {
+        const h = React.createElement
+        const tx = (v) => (v !== null && typeof v === 'object' ? (lang() === 'fr' ? v.fr : v.en) : String(v == null ? '' : v))
+        return function VaultRelayAsk () {
+          const [items, setItems] = React.useState([])
+          const [busy, setBusy] = React.useState('')
+          const [said, setSaid] = React.useState({})
+          const read = React.useCallback(() => {
+            if (typeof document !== 'undefined' && document.hidden === true) return
+            fetch('/kybernos-vault/' + 'relay', { credentials: 'same-origin', cache: 'no-store' }).then((r) => r.json()).then((j) => { if (j && j.ok === true && Array.isArray(j.requests)) setItems(j.requests) }).catch(() => null)
+          }, [])
+          React.useEffect(() => {
+            read()
+            const timer = setInterval(read, 5000)
+            const w = typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null
+            if (w !== null) w.addEventListener('focus', read)
+            return () => { clearInterval(timer); if (w !== null) w.removeEventListener('focus', read) }
+          }, [read])
+          const answer = (a, decision) => {
+            setBusy(a.id)
+            fetch('/kybernos-vault/' + 'relay/decide', { method: 'POST', credentials: 'same-origin', cache: 'no-store', headers: { 'content-type': 'application/json' }, body: JSON.stringify(decision === 'allowed' ? { id: a.id, decision, nonce: a.nonce } : { id: a.id, decision }) })
+              .then((r) => r.json()).catch(() => ({ ok: false, error: 'network' }))
+              .then((j) => {
+                const text = j && j.ok === true
+                  ? (decision === 'allowed' ? kt('Fait : la réponse est partie vers l’ordinateur cloud, la valeur masquée.', 'Done: the answer went to the cloud computer, the value hidden.') : kt('Refusé. L’ordinateur cloud le saura.', 'Refused. The cloud computer will know.'))
+                  : (j && j.error === 'late' ? kt('Trop tard : la demande a expiré.', 'Too late: the request expired.') : kt('L’appel n’a pas pu être fait.', 'The call could not be made.'))
+                setSaid((prev) => Object.assign({}, prev, { [a.id]: text }))
+                setBusy('')
+                setTimeout(() => { setSaid((prev) => { const next = Object.assign({}, prev); delete next[a.id]; return next }); read() }, 4000)
+              })
+          }
+          if (items.length === 0 && Object.keys(said).length === 0) return null
+          return h('div', { role: 'region', 'aria-label': kt('Demandes de tes ordinateurs cloud', 'Requests of your cloud computers'), 'data-kb': 'vault-relay-ask', style: { width: '100%' } },
+            items.map((a) => h('div', { key: a.id, className: 'kbvpay', 'data-kb': 'vault-relay-card', 'data-id': a.id },
+              h('h3', null, kt('Coffre · demande d’un ordinateur cloud', 'Vault · a cloud computer asks')),
+              h('p', { style: { whiteSpace: 'pre-wrap', color: 'var(--dsw-alias-label-primary)' }, 'data-kb': 'vault-relay-text' }, tx(a.card)),
+              h('dl', null,
+                h('dt', null, kt('Ordinateur', 'Computer')), h('dd', null, a.computer || kt('ordinateur cloud', 'cloud computer')),
+                a.team ? h('dt', null, kt('Équipe', 'Team')) : null, a.team ? h('dd', null, a.team) : null,
+                a.purpose ? h('dt', null, kt('Pourquoi', 'Why')) : null, a.purpose ? h('dd', null, a.purpose) : null,
+                h('dt', null, kt('Qui fait l’appel', 'Who makes the call')), h('dd', { 'data-kb': 'vault-relay-who' }, kt('ton ordinateur : la valeur ne quitte jamais cette machine, l’ordinateur cloud ne reçoit que la réponse, valeur masquée', 'this computer: the value never leaves it, the cloud computer only gets the answer, the value hidden'))),
+              said[a.id] !== undefined
+                ? h('p', { role: 'status', 'data-kb': 'vault-relay-said' }, said[a.id])
+                : h('div', { className: 'acts' },
+                  h('button', { type: 'button', 'data-kb': 'vault-relay-deny', disabled: busy !== '', onClick: () => answer(a, 'denied') }, kt('Refuser', 'Deny')),
+                  h('button', { type: 'button', className: 'pri', 'data-kb': 'vault-relay-allow', disabled: busy !== '', onClick: (ev) => { if (ev && ev.nativeEvent && ev.nativeEvent.isTrusted === false) return; answer(a, 'allowed') } }, kt('Autoriser cette fois', 'Allow this time'))))),
+            Object.keys(said).filter((id) => !items.some((a) => a.id === id)).map((id) => h('p', { key: id, className: 'kbvpay', role: 'status' }, said[id])))
+        }
+      }
+
       const buildPayPanel = (React) => {
         const h = React.createElement
         const tx = (v) => (v !== null && typeof v === 'object' ? (lang() === 'fr' ? v.fr : v.en) : String(v == null ? '' : v))
@@ -1543,6 +1595,13 @@ window.__ModuleLoader__.load({
               { name: 'conversation.composer.dock', id: 'kybernos-vault-pay', order: 2 },
               (props) => { try { return React.createElement(PayPanel, props) } catch (e) { return null } })), 'kybernos-vault: payment panel')
           } catch (e) { /* the panel is optional: a payment then waits in the tool until it times out */ }
+          // What the person's cloud computers ask of this vault (vault lot 2): its own try/catch, like the payment panel.
+          try {
+            const RelayAsk = buildRelayCard(React)
+            ctx.effect(() => slots.inject('conversation.composer.dock', () => slots.register(
+              { name: 'conversation.composer.dock', id: 'kybernos-vault-relay', order: 3 },
+              () => { try { return React.createElement(RelayAsk) } catch (e) { return null } })), 'kybernos-vault: cloud computer requests')
+          } catch (e) { /* the card is optional: the request then expires, a refusal */ }
           // The « Vault » page of an agent, a team or a workspace (the core plugin draws its menu and head, see buildScopePanel).
           try {
             const VaultScope = buildScopePanel(React)
@@ -1556,7 +1615,7 @@ window.__ModuleLoader__.load({
         try { ctx.inject(['slots'], (scope) => { mount(ctx, scope || {}) }) } catch (e) { /* optional */ }
       }
 
-      return { name: NAME, inject: [], apply: start, __test: { buildPayPanel, buildScopePanel, payHow, payWhy, kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, groupNumber, reformatNumber, reformatExpiry, maskedNumber, cleanCode, parseLimit, limitText, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
+      return { name: NAME, inject: [], apply: start, __test: { buildPayPanel, buildScopePanel, buildRelayCard, payHow, payWhy, kt, lang, readOrigin, luhn, brandOfNumber, brandById, genPassword, validate, totpView, clearClipboardLater, describeActivity, when, say, visibleEntries, subtitleOf, last4Of, tintOf, hostOf, groupNumber, reformatNumber, reformatExpiry, maskedNumber, cleanCode, parseLimit, limitText, toClipboard, CSS, SHOW_MS, CLIP_MS, ICON_PATHS, ALPHABET, FILTERS, KINDS, buildPage } }
     } catch (e) {
       console.warn('[kybernos-vault] disabled:', e)
       return { apply () {} }

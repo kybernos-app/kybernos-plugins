@@ -28,6 +28,8 @@ const APPROVAL_MS = 8 * 60 * 60 * 1000 // a task that lasts longer than this ask
 const MAX_CHATS = 200
 export const PAY_WAIT_MS = 10 * 60 * 1000 // how long vault_pay waits for the owner in the payment panel (a request lives 15 minutes)
 const PAY_POLL_MS = 1000
+export const RELAY_WAIT_MS = 16 * 60 * 1000 // a relayed request lives 15 minutes on the server; a minute more to read its end
+const RELAY_POLL_MS = 3000
 const SHOWN = 300
 const SHOWN_COMMAND = 900
 const COMMAND_HEAD = 560
@@ -286,6 +288,7 @@ export const PARAMETERS = Object.freeze({
   },
   vault_http: {
     entry: { type: 'string', description: 'The id of the entry (from vault_list). Optional when exactly one entry is saved for the address.' },
+    purpose: { type: 'string', description: 'Why, in one line. Shown to the owner when they are asked on their own computer (on a cloud computer).' },
     method: { type: 'string', enum: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'], description: 'The HTTP method. Default GET.' },
     url: { type: 'string', required: true, description: 'The full address (https). Its site must be one the entry is saved for.' },
     headers: { type: 'object', additionalProperties: true, description: 'Extra request headers, as an object of text values. Never put the secret here.' },
@@ -359,7 +362,7 @@ const summaryOf = (e) => {
  * `neverAsks(exec)`: the chat's approval policy is « never ask ». `log(line)` takes one line and never a value. `browser`: the host's side of the dedicated browser (host-browser.mjs),
  * absent when the seam has none (the two sign-in tools then say so).
  */
-export function createVaultTools ({ hands, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS }) {
+export function createVaultTools ({ hands, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS }) {
   const grants = new Map() // callId -> { key, at }: left by the gate for the exact call it asked about
   const say = (line) => { try { log(line) } catch (e) { /* a log line is never worth a call */ } }
   const callHands = async (op, params, options) => (await hands()).call(op, params, options)
@@ -606,6 +609,69 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
     } catch (e) { payments.delete(requestId); return failureOf(e) }
   }
 
+  // ── the relay (vault lot 2): on a cloud computer, the vault is the one of the owner's OWN computer ──────────────────────────────
+  // `relay`: `{ items(team), ask(body), state(id) }`, each answering `{ status, body }` from the server (kybernos-cloud adds the computer's token). The cloud computer holds
+  // no secret: it names the item and the request, the owner's computer asks the owner on its own card, makes the call and sends back the answer with the value hidden.
+  const RELAY_ONLY = { ok: false, status: 'refused', code: 'not_on_cloud_computer', message: 'On a cloud computer only vault_list and vault_http are available: the vault is on the owner\'s own computer, which makes the call. Signing in, running a command and paying are done from the owner\'s computer.' }
+  const teamOfCaller = (exec) => { const c = callerOf(exec); return c !== null && Array.isArray(c.teams) && c.teams.length > 0 ? c.teams[0] : null }
+  const serverRefusal = (r, fallback) => {
+    const code = isObj(r?.body) && typeof r.body.error === 'string' ? r.body.error : (r?.status === 0 ? 'server_unreachable' : fallback)
+    const message = isObj(r?.body) && typeof r.body.message === 'string' ? r.body.message : (r?.status === 0 ? 'The Kybernos server could not be reached. Nothing was used.' : 'The request was refused. Nothing was used.')
+    return { ok: false, status: 'refused', code, message }
+  }
+  async function relayList (args, exec) {
+    const team = teamOfCaller(exec)
+    const r = await relay.items(team)
+    if (r?.status !== 200 || !isObj(r.body)) return serverRefusal(r, 'list_failed')
+    const q = typeof args.query === 'string' ? args.query.toLowerCase() : ''
+    const entries = (Array.isArray(r.body.items) ? r.body.items : [])
+      .filter((e) => isObj(e) && (typeof args.kind !== 'string' || e.kind === args.kind))
+      .map((e) => ({ id: e.id, kind: e.kind, name: clip(e.name, 80), sites: Array.isArray(e.origins) ? e.origins : [], fields: FIELDS[e.kind] ?? [] }))
+      .filter((e) => q === '' || e.name.toLowerCase().includes(q) || e.sites.some((x) => x.toLowerCase().includes(q)))
+    return {
+      ok: true, status: 'done', entries,
+      note: 'These are kept on the owner\'s own computer. Each vault_http waits for the owner\'s yes on that computer (at most 15 minutes)' + (r.body.owner_computer_online === false ? '; it looks off or asleep right now.' : '.')
+    }
+  }
+  async function relayHttp (args, exec) {
+    if (!isObj(args)) return { ok: false, status: 'error', message: 'The arguments are missing.' }
+    if (isUnattended(exec) === true) { say('held: a scheduled run on a cloud computer asked the owner\'s vault'); return { ok: false, status: 'held', code: 'held', message: 'Held: a scheduled run cannot wait for the owner. Nothing was used. Say in your last message what you needed.' } }
+    const team = teamOfCaller(exec)
+    let entry = typeof args.entry === 'string' ? args.entry : ''
+    if (entry === '') { // the only item saved for the address, as on the owner's computer
+      const o = originOfUrl(args.url)
+      if (o.ok !== true) return { ok: false, status: 'refused', code: o.code, message: o.reason.en }
+      const l = await relay.items(team)
+      const fit = (Array.isArray(l?.body?.items) ? l.body.items : []).filter((e) => isObj(e) && Array.isArray(e.origins) && e.origins.includes(o.origin))
+      if (fit.length !== 1) return { ok: false, status: 'refused', code: fit.length === 0 ? 'no_entry' : 'ambiguous', message: fit.length === 0 ? 'No item of the owner\'s vault open to this work is saved for ' + o.origin + '. Call vault_list.' : 'Several items fit ' + o.origin + ': name one by its id (vault_list).' }
+      entry = fit[0].id
+    }
+    const made = await relay.ask({
+      item_id: entry,
+      ...(team === null ? {} : { team }),
+      request: { method: String(args.method ?? 'GET').toUpperCase(), url: args.url, ...(isObj(args.headers) ? { headers: args.headers } : {}), ...(typeof args.body === 'string' ? { body: args.body } : {}), inject: args.inject },
+      ...(typeof args.purpose === 'string' && args.purpose.trim() !== '' ? { purpose: clip(args.purpose, 200) } : {})
+    })
+    if (made?.status !== 200 || !isObj(made.body) || typeof made.body.id !== 'string') return serverRefusal(made, 'ask_failed')
+    const id = made.body.id
+    say('relayed to the owner\'s computer: ' + clip(entry, 40))
+    const until = now() + relayWaitMs
+    for (;;) {
+      if (exec?.signal?.aborted === true) return { ok: false, status: 'not_approved', code: 'stopped', message: 'Stopped while the owner\'s computer was asked. If it answers later, nothing comes back here.' }
+      await new Promise((r) => setTimeout(r, relayPollMs))
+      const st = await relay.state(id)
+      const b = isObj(st?.body) ? st.body : {}
+      if (b.state === 'done') {
+        const res = isObj(b.result) ? b.result : {}
+        return { ok: true, status: 'done', entry: { id: entry }, madeBy: 'the owner\'s computer', http: { status: res.status, headers: res.headers, body: res.body, truncated: res.truncated === true } }
+      }
+      if (b.state === 'refused') return { ok: false, status: 'not_approved', code: b.code ?? 'declined', message: 'The owner did not allow this use on their computer. Nothing was used. Do not ask again in this task unless the owner says so.' }
+      if (b.state === 'failed') return { ok: false, status: 'error', code: b.code ?? 'failed', message: clip(b.reason ?? 'The owner\'s computer could not make the call.', 300) }
+      if (b.state === 'expired') return { ok: false, status: 'not_approved', code: 'expired', message: 'The owner did not answer on their computer within 15 minutes (it may be off or asleep). Nothing was used. Tell the owner what you wanted to do; they can ask you again.' }
+      if (now() >= until) return { ok: false, status: 'not_approved', code: 'expired', message: 'No answer from the owner\'s computer in time. Nothing was used.' }
+    }
+  }
+
   const definitions = {
     [TOOLS.list]: {
       name: TOOLS.list,
@@ -615,6 +681,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
       execute: async (args, exec) => {
         try {
           const a = isObj(args) ? args : {}
+          if (relay !== null) return await relayList(a, exec)
           const caller = callerOf(exec)
           const q = typeof a.query === 'string' ? a.query.toLowerCase() : ''
           const rows = (await entriesNow())
@@ -625,12 +692,12 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
         } catch (e) { return failureOf(e) }
       }
     },
-    [TOOLS.http]: { name: TOOLS.http, description: DESCRIPTIONS.vault_http, parameters: PARAMETERS.vault_http, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return await use('http', args, exec) } catch (e) { return failureOf(e) } } },
-    [TOOLS.run]: { name: TOOLS.run, description: DESCRIPTIONS.vault_run, parameters: PARAMETERS.vault_run, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return await use('run', args, exec) } catch (e) { return failureOf(e) } } },
-    [TOOLS.signin]: { name: TOOLS.signin, description: DESCRIPTIONS.vault_signin, parameters: PARAMETERS.vault_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return await signin(args, exec) } catch (e) { return failureOf(e) } } },
-    [TOOLS.ownerSignin]: { name: TOOLS.ownerSignin, description: DESCRIPTIONS.vault_owner_signin, parameters: PARAMETERS.vault_owner_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return await ownerSignin(args, exec) } catch (e) { return failureOf(e) } } },
-    [TOOLS.payPrepare]: { name: TOOLS.payPrepare, description: DESCRIPTIONS.vault_pay_prepare, parameters: PARAMETERS.vault_pay_prepare, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return await payPrepare(args, exec) } catch (e) { return failureOf(e) } } },
-    [TOOLS.pay]: { name: TOOLS.pay, description: DESCRIPTIONS.vault_pay, parameters: PARAMETERS.vault_pay, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return await pay(args, exec) } catch (e) { return failureOf(e) } } }
+    [TOOLS.http]: { name: TOOLS.http, description: DESCRIPTIONS.vault_http, parameters: PARAMETERS.vault_http, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? await relayHttp(args, exec) : await use('http', args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.run]: { name: TOOLS.run, description: DESCRIPTIONS.vault_run, parameters: PARAMETERS.vault_run, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await use('run', args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.signin]: { name: TOOLS.signin, description: DESCRIPTIONS.vault_signin, parameters: PARAMETERS.vault_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await signin(args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.ownerSignin]: { name: TOOLS.ownerSignin, description: DESCRIPTIONS.vault_owner_signin, parameters: PARAMETERS.vault_owner_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await ownerSignin(args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.payPrepare]: { name: TOOLS.payPrepare, description: DESCRIPTIONS.vault_pay_prepare, parameters: PARAMETERS.vault_pay_prepare, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await payPrepare(args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.pay]: { name: TOOLS.pay, description: DESCRIPTIONS.vault_pay, parameters: PARAMETERS.vault_pay, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await pay(args, exec) } catch (e) { return failureOf(e) } } }
   }
 
   return {
@@ -641,6 +708,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
     /** The engine's `tools/pre-execute` answer for a call of one of our tools: `{ kind: 'ask', … }`, a `deny`, or null (let it run). Never throws. */
     async gate (exec) {
       try {
+        if (relay !== null) return null // the owner's computer asks, on its own card
         if (!isObj(exec) || (exec.name !== TOOLS.http && exec.name !== TOOLS.run && exec.name !== TOOLS.signin && exec.name !== TOOLS.ownerSignin)) return null
         const kind = exec.name === TOOLS.http ? 'http' : exec.name === TOOLS.run ? 'run' : exec.name === TOOLS.signin ? 'signin' : 'owner'
         const args = isObj(exec.arguments) ? exec.arguments : {}

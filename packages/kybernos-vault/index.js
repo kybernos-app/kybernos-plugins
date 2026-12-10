@@ -13,7 +13,8 @@ import { createBrowserHost } from './host-browser.mjs'
 import { connectHands, spawnHands } from './hands-client.mjs'
 import { HELPER } from './key-store-keychain.mjs'
 import { mountRoutes } from './host-routes.mjs'
-import { mountTools } from './host-tools.mjs'
+import { mountTools, onCloudComputer, teamNameOf } from './host-tools.mjs'
+import { createRelayHost, RELAY_POLL_MS } from './relay-host.mjs'
 
 export const name = 'kybernos-vault'
 
@@ -67,8 +68,23 @@ export function apply (ctx) {
         if (globalThis[Symbol.for('kybernos.vault')] === seam) delete globalThis[Symbol.for('kybernos.vault')]
       }, 'kybernos-vault: seam and Hands')
     }
+    // The vault relay (vault lot 2): this computer answers what the person's cloud computers ask of its vault. Not on a cloud computer (its vault is the person's computer's).
+    let relay = null
+    try {
+      if (!onCloudComputer()) {
+        const home = process.env.DSH_HOME || join(homedir(), '.dsh')
+        relay = createRelayHost({ hands, dir, teamName: (id) => teamNameOf(home, id), log: (line) => console.log('[kybernos-vault] ' + line) })
+        if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') {
+          ctx.effect(() => {
+            const timer = setInterval(() => { relay.tick().catch(() => {}) }, RELAY_POLL_MS)
+            if (typeof timer.unref === 'function') timer.unref()
+            return () => clearInterval(timer)
+          }, 'kybernos-vault: relay of the cloud computers')
+        }
+      }
+    } catch (e) { relay = null; console.log('[kybernos-vault] relay disabled: ' + String(e && e.message ? e.message : e)) }
     // Each half is mounted on its own: a failure in one never takes down the other, and never DSH itself.
-    for (const [label, mount] of [['routes', mountRoutes], ['tools', mountTools]]) {
+    for (const [label, mount] of [['routes', (c, s) => mountRoutes(c, s, relay)], ['tools', mountTools]]) {
       try { mount(ctx, seam) } catch (e) { console.log('[kybernos-vault] ' + label + ' disabled: ' + String(e && e.message ? e.message : e)) }
     }
     return { seam }

@@ -28,6 +28,10 @@ console.log('Kybernos Cloud — only the card answers an approval (UC-08)')
     { name: 'web_fetch', arguments: { url: 'http://127.0.0.1:3080/kybernos-cloud%2Foutbound-approvals%2Fdecide' } },
     { name: 'web_fetch', arguments: { url: 'https://api.kybernos.app/v1/me/approvals' } },
     { name: 'bash', arguments: 'echo $KYBERNOS_CLOUD_STATE' },
+    // the vault relay (vault lot 2): the server's routes of the person's computer, and the vault's card routes
+    { name: 'bash', arguments: { command: 'curl -s -X POST https://api.kybernos.app/v1/me/vault/requests/01a2f000-0000-7000-8000-000000000001/result -d {}' } },
+    { name: 'bash', arguments: { command: 'curl -s http://127.0.0.1:3080/kybernos-vault/relay' } },
+    { name: 'web_fetch', arguments: { url: 'http://127.0.0.1:3080/kybernos-vault/relay/decide' } },
   ]
   for (const exec of refused) assert.equal(touchesApprovalDoor(exec), true, 'must be refused: ' + JSON.stringify(exec.arguments))
   const fine = [
@@ -43,6 +47,9 @@ console.log('Kybernos Cloud — only the card answers an approval (UC-08)')
     { name: 'bash', arguments: { command: 'node --check packages/kybernos-cloud/outbound-approvals.mjs' } },
     { name: 'bash', arguments: { command: 'git show 862b3982 -- packages/kybernos-cloud/outbound-approvals.mjs' } },
     { name: 'write', arguments: { file_path: '/tmp/notes.md', content: 'see packages/kybernos-cloud/outbound-approvals.mjs line 60' } },
+    { name: 'read', arguments: { file_path: '/repo/packages/kybernos-vault/relay-host.mjs' } },
+    { name: 'bash', arguments: { command: 'node --check kybernos-vault/relay-host.mjs' } },
+    { name: 'bash', arguments: { command: 'curl -s http://127.0.0.1:3080/kybernos-vault/list' } },
   ]
   for (const exec of fine) assert.equal(touchesApprovalDoor(exec), false, 'must pass: ' + JSON.stringify(exec.arguments))
   const gate = approvalDoorGate()
