@@ -40,7 +40,7 @@ const MAX_NOTE = 10000
 const MAX_VALUE = 4096
 
 const HTTP = {
-  bad_access: 400, too_many_grants: 400, no_grant: 400, late: 410, refused: 403, relay_failed: 502,
+  bad_access: 400, too_many_grants: 400, no_grant: 400, late: 410, refused: 403, relay_failed: 502, on_cloud_computer: 409,
   bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
   bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, bad_kit: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, bad_currency: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, wrong_kit: 409, no_vault: 404, damaged: 409, cannot_be_opened: 409,
@@ -205,7 +205,10 @@ const SEAM_GONE = () => { const e = new Error('The vault is not running.'); e.co
  * `seam`: the object index.js publishes (`keySource()`, `hands()`). Returns `{ path: { methods, handle(req, res) } }`; nothing here starts Hands.
  * `guard` is `writeGuard` unless a test passes another; `now` is for the status only.
  */
-export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh'), relay = null } = {}) {
+// On a cloud computer (vault lot 2) the person's secrets are never stored: its vault tools ask the owner's own computer (relay-host.mjs). Only these routes answer there,
+// so the page can say what the vault is and nothing is saved, revealed or imported on the machine.
+export const CLOUD_COMPUTER_ROUTES = ['/kybernos-vault/status', '/kybernos-vault/list', '/kybernos-vault/scopes', '/kybernos-vault/activity']
+export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh'), relay = null, cloudComputer = false } = {}) {
   const hands = async () => {
     if (seam === undefined || seam === null || typeof seam.hands !== 'function') throw SEAM_GONE()
     try { return await seam.hands() } catch (e) { const err = new Error('The vault could not be started.'); err.code = e?.code === 'hands_gone' ? 'hands_gone' : 'hands_unavailable'; throw err }
@@ -547,5 +550,9 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     return { cancelled: Number.isInteger(r?.cancelled) ? r.cancelled : 0 }
   })
 
+  if (cloudComputer === true) {
+    const closed = route(['GET', 'POST'], {}, async () => { throw refuse('on_cloud_computer', 'This is a cloud computer: your secrets stay in the vault of your own Kybernos. Add them there; this computer asks it for each use.') })
+    for (const path of Object.keys(routes)) if (!CLOUD_COMPUTER_ROUTES.includes(path)) routes[path] = closed
+  }
   return routes
 }

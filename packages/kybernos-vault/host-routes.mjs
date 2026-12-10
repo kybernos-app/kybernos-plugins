@@ -2,6 +2,7 @@
 // `mountRoutes(ctx, seam)` never throws and never starts Hands at start-up: Hands is only asked for when a request comes.
 // Every route of the bundle refuses a Host that is not this listener's (DNS rebinding) before its own guards run (scripts/test-route-hosts.mjs).
 import { createVaultRoutes } from './vault-routes.mjs'
+import { onCloudComputer } from './host-tools.mjs'
 
 // Hosted instance: also the authorities declared to DSH with --trusted-host (published by kybernos-plugin); absent or failing, the guard stays loopback-only.
 const trusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -39,7 +40,7 @@ export function mountRoutes (ctx, seam, relay = null) {
   const mount = (webServer) => {
     try {
       if (webServer === undefined || webServer === null || typeof webServer.register !== 'function') return
-      removers.push(...registerVaultRoutes(webServer, seam, createVaultRoutes({ seam, relay })))
+      removers.push(...registerVaultRoutes(webServer, seam, createVaultRoutes({ seam, relay, cloudComputer: onCloudComputer() })))
     } catch (e) { console.log('[kybernos-vault] routes not mounted: ' + String(e && e.message ? e.message : e)) }
   }
   try {

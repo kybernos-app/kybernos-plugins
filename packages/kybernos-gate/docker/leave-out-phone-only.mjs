@@ -5,6 +5,10 @@
 // A fresh profile activates every package the lifecycle links, so the bundle would load, miss `@deepseek-ai/dsh-subprocess`, leave nine entries inactive and make the installer
 // roll the whole build back. The image never carries it: the folder goes, and its row in `scripts/lifecycle-packages.json` with it.
 //
+// It also switches ON the bundles a computer needs that a desktop install leaves off by default (ON_ON_A_COMPUTER): the vault (vault lot 2, 2026-12-11), whose tools
+// on a computer hold no secret and ask the owner's own computer to make the call (kybernos-vault/relay-host.mjs). Its `defaut` in docs/beta/satellites.json
+// becomes « actif » in the image's copy only, so the install links and activates it.
+//
 //   node leave-out-phone-only.mjs <the plugins folder>
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -35,9 +39,32 @@ export const leaveOut = (root) => {
   return left
 }
 
+export const ON_ON_A_COMPUTER = ['kybernos-vault']
+
+/** Marks the bundles of ON_ON_A_COMPUTER « actif » in `root`'s docs/beta/satellites.json; returns the ones it changed. */
+export const switchOn = (root) => {
+  const file = join(root, 'docs', 'beta', 'satellites.json')
+  if (!existsSync(file)) return []
+  const changed = []
+  const walk = (node) => {
+    if (Array.isArray(node)) return node.map(walk)
+    if (node !== null && typeof node === 'object') {
+      const out = Object.fromEntries(Object.entries(node).map(([key, value]) => [key, walk(value)]))
+      if (ON_ON_A_COMPUTER.includes(out.dir) && typeof out.defaut === 'string' && out.defaut !== 'actif') { out.defaut = 'actif'; changed.push(out.dir) }
+      return out
+    }
+    return node
+  }
+  const after = walk(JSON.parse(readFileSync(file, 'utf8')))
+  if (changed.length) writeFileSync(file, JSON.stringify(after, null, 2) + '\n')
+  return changed
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const root = process.argv[2]
   if (!root) { console.error('usage: leave-out-phone-only.mjs <the plugins folder>'); process.exit(2) }
   const left = leaveOut(root)
   console.log(left.length ? 'left out of the image: ' + left.join(', ') : 'nothing phone-only in ' + root)
+  const on = switchOn(root)
+  console.log(on.length ? 'switched on for a computer: ' + on.join(', ') : 'nothing to switch on in ' + root)
 }

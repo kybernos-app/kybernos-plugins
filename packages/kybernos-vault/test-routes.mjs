@@ -117,6 +117,19 @@ console.log('── the fences: no header, foreign origin, no cookie, forged, ex
   ok('a body over the cap is 413 and Hands is not asked', (await request(routes, '/kybernos-vault/add', { method: 'POST', raw: JSON.stringify({ kind: 'secret', name: 'n', secret: { value: 'x'.repeat(30_000) } }) })).status === 413 && calls === 1) // the one call above is the lock of the 'phone' GET list
 }
 
+console.log('── on a cloud computer: nothing is stored there (vault lot 2) ──')
+{
+  let calls = 0
+  const hands = { call: async (op) => { calls += 1; return op === 'list' ? [] : {} }, gone: false }
+  const routes = createVaultRoutes({ seam: { keySource: () => 'file', hands: async () => hands }, cloudComputer: true })
+  for (const [path, body] of [['/kybernos-vault/add', { kind: 'secret', name: 'n', secret: { value: PW } }], ['/kybernos-vault/import', { text: 'name,url' }], ['/kybernos-vault/reveal', { id: ROW.id, field: 'password', confirm: true }], ['/kybernos-vault/unlock', { passphrase: 'correct horse battery' }], ['/kybernos-vault/relay/decide', { id: 'x', decision: 'allowed' }]]) {
+    const r = await POST(routes, path, body)
+    ok(path.slice(15) + ' on a cloud computer → 409 on_cloud_computer, and the value is not in the answer', r.status === 409 && r.json?.error === 'on_cloud_computer' && !JSON.stringify(r.json).includes(PW), r.json)
+  }
+  ok('… and none of it reached Hands', calls === 0, calls)
+  ok('the list still answers there (an empty vault, for the page)', (await GET(routes, '/kybernos-vault/list')).status === 200)
+}
+
 console.log('── payments: the panel routes ──')
 {
   const RID = 'pay-' + 'c3'.repeat(12)
