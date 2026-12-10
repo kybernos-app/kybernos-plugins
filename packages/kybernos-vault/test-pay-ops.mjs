@@ -175,6 +175,33 @@ try {
       }
       await tt.close()
     }
+    // 2026-12-10: a card pays by itself only from the owner's own chat. The same automatic card, asked by a team, the door, Telegram, a cloud computer or a sub-agent, waits for the panel.
+    {
+      const tc = await openTab('/checkout')
+      const rt = await prep(auto, { caller: { via: 'direct', teams: ['sales'] } })
+      ok('a team the card is not open to cannot even prepare a payment', rt.ok === false && rt.error.code === 'not_allowed_for_team', rt)
+      await tc.close()
+    }
+    for (const caller of [{ via: 'door' }, { via: 'messaging' }, { via: 'cloud' }, { via: 'direct', sub: true }]) {
+      const tc = await openTab('/checkout')
+      const rc = await prep(auto, { caller })
+      const label = JSON.stringify(caller)
+      ok('an automatic card asked by ' + label + ' waits for the panel (« not_own_chat »)', rc.ok === true && rc.result.mode.auto === false && rc.result.mode.reason === 'not_own_chat', rc)
+      if (rc.ok) {
+        ok('  it is on the panel', (await call('payPending', {})).result.some((x) => x.requestId === rc.result.requestId))
+        const before3 = paysBefore()
+        const e = await must('payExecute', { requestId: rc.result.requestId })
+        ok('  and without the yes it does not pay', e.ok === false && e.error.code === 'approval_needed' && paysBefore() === before3, e)
+      }
+      await tc.close()
+    }
+    {
+      const tc = await openTab('/checkout')
+      const rc = await prep(auto, { caller: { via: 'direct' } })
+      ok('the owner\'s own chat (caller given) still pays by itself', rc.ok === true && rc.result.mode.auto === true, rc)
+      if (rc.ok) await must('payCancel', { requestId: rc.result.requestId, reason: 'test' })
+      await tc.close()
+    }
     const tf = await openTab('/checkout-fr')
     const fr = await must('payPrepare', { cardId: auto.id, amount: AMOUNT, chat: 'c-fr' })
     ok('a French page (« 49,90 € ») is read the same way', fr.ok === true && fr.result.mode.auto === true, fr)

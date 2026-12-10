@@ -19,6 +19,7 @@
 import { createHash } from 'node:crypto'
 import { check, entryOrigins, originOfUrl } from './vault-checker.mjs'
 import { isLocalOrigin } from './vault-origin.mjs'
+import { allows, askedBy, callerKey, isOwnChat, lastsText, reuseMs } from './vault-access.mjs'
 
 export const TOOLS = Object.freeze({ list: 'vault_list', http: 'vault_http', run: 'vault_run', signin: 'vault_signin', ownerSignin: 'vault_owner_signin', payPrepare: 'vault_pay_prepare', pay: 'vault_pay' })
 export const NAMES = new Set(Object.values(TOOLS))
@@ -63,10 +64,11 @@ export function createTasks ({ now = () => Date.now() } = {}) {
     /** The number of the chat's current task (a new message of the owner is a new one). */
     current (chat) { return chats.get(chat)?.n ?? 1 },
     approve (chat, key) { if (chat !== '') of(chat).approved.set(key, now()) },
-    approved (chat, key) {
+    /** `maxMs`: how long a yes lasts for this caller (vault-access.mjs `reuseMs`); never more than a task. */
+    approved (chat, key, maxMs = APPROVAL_MS) {
       const c = chats.get(chat)
       const at = c === undefined ? undefined : c.approved.get(key)
-      return at !== undefined && now() - at <= APPROVAL_MS
+      return at !== undefined && maxMs > 0 && now() - at <= Math.min(maxMs, APPROVAL_MS)
     },
     label (chat) { return chat === '' ? null : chat.slice(0, 12) + '#' + of(chat).n },
     forget (chat) { chats.delete(chat) },
@@ -183,6 +185,27 @@ export function approvalText (kind, { entry, origin, args, browserOff = false })
   }
 }
 
+/**
+ * The card for a caller that is not the owner's own chat (vault-access.mjs): the same card, with who asks under the question and how long the yes lasts for them.
+ * The owner's own chat gets the card it always had.
+ */
+const LASTS_PREFIX = { en: '  Lasts:', fr: '  Durée' }
+
+export function cardFor (kind, opts, caller, teamName) {
+  const card = approvalText(kind, opts)
+  const by = askedBy(caller, teamName)
+  if (by === null) return card
+  const out = {}
+  for (const lang of ['en', 'fr']) {
+    const lines = card[lang].split('\n')
+    const i = lines.findIndex((l) => l.startsWith(LASTS_PREFIX[lang]))
+    if (i >= 0) lines[i] = lastsText(caller, { en: lines[i], fr: lines[i] })[lang]
+    lines.splice(1, 0, by[lang])
+    out[lang] = lines.join('\n')
+  }
+  return out
+}
+
 /** What an approval covers: an entry on a site (vault_http), or an exact command with its environment and folder (vault_run). */
 export const approvalKey = (kind, entry, origin, args) => (kind === 'http'
   ? 'http|' + entry.id + '|' + origin
@@ -192,6 +215,7 @@ export const approvalKey = (kind, entry, origin, args) => (kind === 'http'
       ? 'owner|' + origin
       : 'run|' + entry.id + '|' + sha(JSON.stringify([args.argv, isObj(args.env) ? Object.entries(args.env).sort() : [], args.cwd ?? null])))
 
+const OWN_CHAT_ONLY = { ok: false, status: 'refused', code: 'own_chat_only', message: 'vault_run is only for the owner\'s own chat, not for a team, a sub-agent, an outside assistant, Telegram/WhatsApp or a cloud computer. Nothing was run. Use vault_http (it only reaches the entry\'s own sites), or tell the owner what is needed.' }
 const LOCAL_SITE = { ok: false, status: 'refused', code: 'local_site', message: 'This site is on your own computer or network; the vault never signs in there. Nothing was opened, nothing was typed. Tell the owner, who can sign in by hand if the site is theirs.' }
 
 /**
@@ -232,6 +256,7 @@ export const DESCRIPTIONS = Object.freeze({
     + 'Results: status "done" (the website answered, look at its status code yourself: "sent" is not "worked"), "refused", "held" (a scheduled run: say what needs the owner), "not_approved", "locked", or "uncertain" (it may have reached the website: check before trying again, never repeat blindly).',
   vault_run: 'Runs ONE command (an argv list, never a shell line) with secrets of the vault in its environment, without you ever seeing them. `env` maps a variable name to a field of the entry (for example {"API_TOKEN": "value"}). '
     + DONT_ECHO + 'The secret is never on the command line, the environment holds only what you map, and the output is capped, with a timeout. The owner sees the exact command and is asked each time. '
+    + 'Only in the owner\'s own chat: a team, a sub-agent, an outside assistant, Telegram/WhatsApp and a cloud computer are refused (use vault_http). '
     + 'Results: status "done" with the exit code and the hidden output, "refused", "held", "not_approved", "locked" or "uncertain" (it may have run: check before trying again).',
   vault_signin: 'Signs in to a website with a saved login of the vault, in the dedicated browser, without you ever seeing the password. Open the sign-in page first (with the browser tools, or pass its address as `url`), '
     + 'then call this with the entry id: the vault types the user name and password into the page\'s sign-in form and sends it. Only a plain form that posts to the same site works: a login that needs the page\'s own scripts is refused (say so to the owner, who can sign in by hand with vault_owner_signin). '
@@ -334,7 +359,7 @@ const summaryOf = (e) => {
  * `neverAsks(exec)`: the chat's approval policy is « never ask ». `log(line)` takes one line and never a value. `browser`: the host's side of the dedicated browser (host-browser.mjs),
  * absent when the seam has none (the two sign-in tools then say so).
  */
-export function createVaultTools ({ hands, browser = null, chatOf = () => '', isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS }) {
+export function createVaultTools ({ hands, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS }) {
   const grants = new Map() // callId -> { key, at }: left by the gate for the exact call it asked about
   const say = (line) => { try { log(line) } catch (e) { /* a log line is never worth a call */ } }
   const callHands = async (op, params, options) => (await hands()).call(op, params, options)
@@ -347,6 +372,8 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
     let entries
     try { entries = await entriesNow() } catch (e) { return { refusal: failureOf(e) } }
     const unattended = isUnattended(exec) === true
+    const caller = callerOf(exec)
+    if (kind === 'run' && !unattended && !isOwnChat(caller)) return { refusal: OWN_CHAT_ONLY }
     if (kind === 'signin' && typeof args.url === 'string' && args.url.trim() !== '') { // a local address is refused first: nothing else is worth checking, and no card
       const o = originOfUrl(args.url)
       if (o.ok === true && isLocalOrigin(o.origin)) return { refusal: LOCAL_SITE }
@@ -355,7 +382,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
     if (named.refusal !== undefined) return { refusal: named.refusal }
     if (named.id !== undefined) args = { ...args, entry: named.id }
     if (kind === 'signin' && (typeof args.entry !== 'string' || args.entry === '')) entries = entries.filter((e) => e.kind === 'login') // an address alone: only a login can sign in
-    const v = check({ entries, entryId: args.entry, url: kind === 'run' ? undefined : (kind === 'signin' && (typeof args.url !== 'string' || args.url.trim() === '') ? undefined : args.url), unattended })
+    const v = check({ entries, entryId: args.entry, url: kind === 'run' ? undefined : (kind === 'signin' && (typeof args.url !== 'string' || args.url.trim() === '') ? undefined : args.url), unattended, caller })
     if (v.ok !== true) {
       if (v.held === true) say('held: a scheduled run asked for an entry (' + clip(args.entry ?? '', 40) + ')')
       return { refusal: { ok: false, status: v.held === true ? 'held' : 'refused', code: v.code, message: v.reason.en, reason: v.reason } }
@@ -371,7 +398,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
       }
       if (isLocalOrigin(origin)) return { refusal: LOCAL_SITE }
     }
-    return { entry: v.entry, origin, key: approvalKey(kind, v.entry, origin, args), chat: chatOf(exec) }
+    return { entry: v.entry, origin, caller, key: callerKey(caller) + '|' + approvalKey(kind, v.entry, origin, args), chat: chatOf(exec) }
   }
 
   /** vault_owner_signin has no entry: the address is the whole subject. */
@@ -383,7 +410,8 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
       return { refusal: { ok: false, status: 'held', code: 'held', message: 'Held: this is a scheduled or unattended run and nobody is there to sign in. Nothing was opened. Say in your last message what needs the owner.' } }
     }
     if (isLocalOrigin(o.origin)) return { refusal: LOCAL_SITE }
-    return { entry: { id: '', name: '' }, origin: o.origin, url: o.url, key: approvalKey('owner', null, o.origin, args), chat: chatOf(exec) }
+    const caller = callerOf(exec)
+    return { entry: { id: '', name: '' }, origin: o.origin, url: o.url, caller, key: callerKey(caller) + '|' + approvalKey('owner', null, o.origin, args), chat: chatOf(exec) }
   }
 
   /** The grant the gate left for this exact call, or the « not approved » result. Null when the call may go on. */
@@ -394,7 +422,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
     if (grant === undefined || grant.key !== p.key || now() - grant.at > GRANT_MS) {
       return { ok: false, status: 'not_approved', message: 'The owner was not asked, or did not allow this use. Nothing was used. If it matters, tell the owner what you wanted to do and why.' }
     }
-    tasks.approve(p.chat, p.key)
+    if (reuseMs(p.caller) > 0) tasks.approve(p.chat, p.key) // a yes is kept only where it may be reused (vault-access.mjs); anywhere else the next use asks again
     return null
   }
 
@@ -419,7 +447,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
     let use = { browserUse: 'unavailable' }
     try { use = await browser.connect() } catch (e) { say('the dedicated browser did not start: ' + clip(e?.code ?? e?.message, 120)); return failureOf(e) }
     try {
-      const r = await callHands('browserSignin', { entryId: p.entry.id, useId: 'kb-vault-' + exec.callId, task: tasks.label(p.chat), url: typeof args.url === 'string' ? args.url : undefined }, { timeoutMs: 180_000 })
+      const r = await callHands('browserSignin', { entryId: p.entry.id, useId: 'kb-vault-' + exec.callId, task: tasks.label(p.chat), url: typeof args.url === 'string' ? args.url : undefined, ...(p.caller ? { caller: p.caller } : {}) }, { timeoutMs: 180_000 })
       return { ok: true, status: 'done', entry: { id: p.entry.id, name: clip(p.entry.name, 80) }, signin: r, browserUse: use.browserUse, ...browserToolsOf(use) }
     } catch (e) { return failureOf(e) }
   }
@@ -450,14 +478,14 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
       if (kind === 'http') {
         const timeoutMs = Number.isFinite(args.timeoutMs) ? args.timeoutMs : undefined
         const r = await callHands('http', {
-          entryId: p.entry.id, useId, task, timeoutMs,
+          entryId: p.entry.id, useId, task, timeoutMs, ...(p.caller ? { caller: p.caller } : {}),
           request: { method: args.method ?? 'GET', url: args.url, headers: args.headers, body: args.body },
           inject: args.inject
         }, { timeoutMs: Math.min(timeoutMs ?? 30_000, 600_000) + 15_000 })
         return { ok: true, status: 'done', entry: { id: p.entry.id, name: clip(p.entry.name, 80) }, http: r }
       }
       const timeoutMs = Number.isFinite(args.timeoutMs) ? args.timeoutMs : undefined
-      const r = await callHands('run', { entryId: p.entry.id, useId, task, argv: args.argv, env: args.env, cwd: args.cwd, timeoutMs }, { timeoutMs: Math.min(timeoutMs ?? 30_000, 600_000) + 15_000 })
+      const r = await callHands('run', { entryId: p.entry.id, useId, task, argv: args.argv, env: args.env, cwd: args.cwd, timeoutMs, ...(p.caller ? { caller: p.caller } : {}) }, { timeoutMs: Math.min(timeoutMs ?? 30_000, 600_000) + 15_000 })
       return { ok: true, status: 'done', entry: { id: p.entry.id, name: clip(p.entry.name, 80) }, run: r }
     } catch (e) {
       return failureOf(e)
@@ -507,11 +535,15 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
     if (entry === undefined) return { ok: false, status: 'refused', code: 'no_entry', message: 'No such card. Call vault_list to see the entries.' }
     if (entry.kind !== 'card') return { ok: false, status: 'refused', code: 'not_a_card', message: 'Only a card can pay. Call vault_list to see the entries.' }
     if (entry.status !== 'ok') return { ok: false, status: 'refused', code: 'cannot_be_opened', message: '“' + clip(entry.name, 80) + '” cannot be opened with the current key. Tell the owner.' }
+    const caller = callerOf(exec)
+    const who = allows(entry, caller)
+    if (who.ok !== true) return { ok: false, status: 'refused', code: who.code, message: who.reason.en, reason: who.reason }
     const chat = chatOf(exec)
     try {
       const r = await callHands('payPrepare', {
         cardId: entry.id, amount: { value: args.amount, currency: typeof args.currency === 'string' ? args.currency.trim().toUpperCase() : args.currency },
-        ...(typeof args.url === 'string' && args.url.trim() !== '' ? { url: args.url.trim() } : {}), chat, task: tasks.label(chat)
+        ...(typeof args.url === 'string' && args.url.trim() !== '' ? { url: args.url.trim() } : {}), chat, task: tasks.label(chat),
+        ...(caller ? { caller } : {}), forceAsk: !isOwnChat(caller)
       }, { timeoutMs: 90_000 })
       payments.set(r.requestId, { chat, n: tasks.current(chat) })
       if (payments.size > 200) payments.delete(payments.keys().next().value)
@@ -580,12 +612,13 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
       description: DESCRIPTIONS.vault_list,
       parameters: PARAMETERS.vault_list,
       render: (_args, value) => resultOf(value),
-      execute: async (args) => {
+      execute: async (args, exec) => {
         try {
           const a = isObj(args) ? args : {}
+          const caller = callerOf(exec)
           const q = typeof a.query === 'string' ? a.query.toLowerCase() : ''
           const rows = (await entriesNow())
-            .filter((e) => (typeof a.kind !== 'string' || e.kind === a.kind))
+            .filter((e) => (typeof a.kind !== 'string' || e.kind === a.kind) && allows(e, caller).ok === true)
             .map(summaryOf)
             .filter((e) => q === '' || e.name.toLowerCase().includes(q) || e.sites.some((s) => s.toLowerCase().includes(q)))
           return { ok: true, status: 'done', entries: rows }
@@ -615,13 +648,13 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', is
         if (p.refusal !== undefined) return null // the tool answers with the reason: the owner is not asked about something that cannot happen
         const callId = typeof exec.callId === 'string' ? exec.callId : ''
         if (callId === '') return null // no identity for the grant: the tool answers not_approved
-        if (tasks.approved(p.chat, p.key)) { grants.set(callId, { key: p.key, at: now() }); return null }
+        if (tasks.approved(p.chat, p.key, reuseMs(p.caller))) { grants.set(callId, { key: p.key, at: now() }); return null }
         if (neverAsks(exec) === true) return { kind: 'deny', reason: NEVER.en, displayReason: NEVER }
         grants.set(callId, { key: p.key, at: now() })
         if (grants.size > 500) grants.delete(grants.keys().next().value)
         let browserOff = false
         if (kind === 'signin' && browser !== null) { try { const u = (await browser.status()).browserUse; browserOff = !(u?.ok === true && u.mounted === true && u.attached === true && u.disabled === false) } catch (e) { browserOff = false } }
-        const card = approvalText(kind, { entry: p.entry, origin: p.origin, args, browserOff })
+        const card = cardFor(kind, { entry: p.entry, origin: p.origin, args, browserOff }, p.caller, teamName)
         return { kind: 'ask', reason: card.en, displayReason: card }
       } catch (e) { return null }
     },

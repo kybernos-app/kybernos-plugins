@@ -21,6 +21,7 @@ import { openPage } from './browser-fill.mjs'
 import { expired, inspectCheckout, PAY_MESSAGES, payFill } from './browser-pay.mjs'
 import { decideMode, isLargest, mentions, MAX_AMOUNT, showAmount } from './vault-pay-amount.mjs'
 import { UseError } from './vault-uses.mjs'
+import { allows, callerLabel, callerOf, isOwnChat } from './vault-access.mjs'
 
 export const PAY_OPS = ['payPrepare', 'payState', 'payPending', 'payApprove', 'payCancel', 'payExecute']
 /** The operations that wait for a page: served beside the others (hands-server.mjs). */
@@ -134,6 +135,9 @@ export function makePayOps (ctx) {
       if (row === undefined) throw fail('no_entry', 'No such entry. Call vault_list to see the cards.')
       if (row.kind !== 'card') throw refusal('not_a_card')
       if (row.status !== 'ok') throw refusal('card_unusable')
+      const caller = callerOf(params.caller)
+      const who = allows(row, caller)
+      if (who.ok !== true) throw fail(who.code, who.reason.en)
       if (typeof row.expiry === 'string' && expired(row.expiry)) throw refusal('card_expired')
       const internal = internals()
       const cdp = internal?.cdp() ?? null
@@ -144,14 +148,17 @@ export function makePayOps (ctx) {
       const setting = settingOf(row)
       const fields = found.card.desc.fields.map((f) => ({ role: f.role, origin: found.card.origin }))
       const foreign = found.card.origin !== found.top.origin || found.card.desc.action !== found.top.origin
-      const mode = decideMode({ card: setting, amount, largest: isLargest(found.tally, amount), sameOrigin: !foreign })
+      const decided = decideMode({ card: setting, amount, largest: isLargest(found.tally, amount), sameOrigin: !foreign })
+      // A card pays by itself only from the owner's own chat (2026-12-10): a team, a sub-agent, an outside assistant, Telegram/WhatsApp or a cloud computer always waits for the panel.
+      const forceAsk = params.forceAsk === true || !isOwnChat(caller)
+      const mode = forceAsk && decided.auto ? { ...decided, auto: false, reason: 'not_own_chat' } : decided
       const cvvField = fields.some((f) => f.role === 'cvv')
       const chat = typeof params.chat === 'string' ? params.chat : ''
       for (const r of requests.values()) if (r.chat === chat && (stateOf(r) === 'prepared' || r.state === 'approved')) end(r, 'replaced')
       prune()
       const id = 'pay-' + randomBytes(12).toString('hex')
       const r = {
-        id, chat, task: typeof params.task === 'string' ? params.task : null, at: now(), expiresAt: now() + TTL_MS, state: 'prepared',
+        id, chat, task: typeof params.task === 'string' ? params.task : null, by: callerLabel(caller), forceAsk, at: now(), expiresAt: now() + TTL_MS, state: 'prepared',
         cardId: row.id, cardName: clip(row.name, 80), cardBrand: row.brand ?? null, last4: row.last4 ?? null, cardVersion: vault.version(row.id), setting,
         shop: { origin: found.top.origin, url: found.top.url }, targetId: found.targetId, top: found.top, card: found.card, tally: found.tally, amount, mode,
         fields, formAction: found.card.desc.action, submitLabel: found.card.desc.submit.label, cvvField, needsCvv: cvvField && !setting.hasCvv, foreign, sameOrigin: !foreign, typedCvv: null
@@ -209,7 +216,7 @@ export function makePayOps (ctx) {
         const { row } = await cardNow(r)
         // Without the owner's yes the payment may only go when the card's own settings say so; the sealed card decides again below.
         const early = decideMode({ card: settingOf(row), amount: r.amount, largest: true, sameOrigin: r.sameOrigin })
-        if (r.state !== 'approved' && !early.auto) throw refusal('approval_needed')
+        if (r.state !== 'approved' && (!early.auto || r.forceAsk === true)) throw refusal('approval_needed')
       } catch (e) { if (e.code !== 'already_used') refused(e.code); throw e }
 
       const internal = internals()
@@ -234,7 +241,7 @@ export function makePayOps (ctx) {
               decide: ({ tally }) => vault.withSecret(r.cardId, { purpose: 'card', task: label }, (secret) => {
                 const card = { payMode: secret.payMode === 'auto' ? 'auto' : 'ask', hasCvv: typeof secret.cvv === 'string', autoLimit: secret.autoLimit, currency: secret.currency }
                 const d = decideMode({ card, amount: r.amount, largest: isLargest(tally, r.amount), sameOrigin: r.sameOrigin })
-                if (!approved && !d.auto) return { ok: false, reason: 'approval_needed', message: REQUEST_MESSAGES.approval_needed }
+                if (!approved && (!d.auto || r.forceAsk === true)) return { ok: false, reason: 'approval_needed', message: REQUEST_MESSAGES.approval_needed }
                 how = approved ? 'approved' : 'auto'
                 const cvv = typeof secret.cvv === 'string' ? secret.cvv : (r.typedCvv ?? undefined)
                 if (r.cvvField && cvv === undefined) return { ok: false, reason: 'cvv_needed', message: PAY_MESSAGES.cvv_needed }
@@ -251,7 +258,7 @@ export function makePayOps (ctx) {
             throw new UseError(result.message, result.reason, true)
           }
           const row = vault.list().find((x) => x.id === r.cardId)
-          vault.record('pay', { item: row, origin: r.shop.origin, task: label, reason: how + ' · ' + showAmount(r.amount) + (result.navigated ? ' · sent' : ' · stayed') })
+          vault.record('pay', { item: row, origin: r.shop.origin, task: label, by: r.by ?? undefined, reason: how + ' · ' + showAmount(r.amount) + (result.navigated ? ' · sent' : ' · stayed') })
           r.state = 'done'
           return {
             navigated: result.navigated, finalOrigin: result.finalOrigin, documentChanged: result.documentChanged, how, amount: r.amount,

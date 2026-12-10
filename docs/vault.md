@@ -40,6 +40,28 @@ There is **no copy of the vault or of its key on any Kybernos server.**
 - A login is **bound to its sites** (protocol, host and port, never a path): it is only offered to those, not to a look-alike address.
 - The routes of this page are for **you**, not the assistant: they require the same origin and your signed Kybernos session. Through the phone tunnel, only reading is allowed; changing the vault is done on the computer.
 
+### Who may use an item (« Allowed for »)
+
+Each item says who may use it (decided 2026-12-10). It is kept in clear next to the sites, because the list needs it; it is never a value.
+
+- **My chats (no team)**: your conversations with Kaby where no AI Agent Team is active. A new item is for your chats only, and so is every item saved before this existed.
+- **A team**: tick it to let that AI Agent Team (its lead and its members) use the item. When several teams are active, the item must be open to each of them.
+- **Only in these workspaces** (optional): an item that names workspaces is used only from those.
+- The narrowest rule wins, never the sum: a team working in a workspace sees only what is open to that team and, if the item names workspaces, to that workspace. `vault_list` shows nothing else.
+
+**Who asks, and how long a yes lasts.** The vault knows where a call comes from: your own chat, a team, a sub-agent, an outside assistant through the Kaby MCP door, your Telegram or WhatsApp bot, a cloud computer or an automation.
+
+| Where the call comes from | The card | `vault_run` | A card that pays by itself |
+|---|---|---|---|
+| Your own chat (no team) | once per item and site, for the task (as before) | yes, with its card | yes, within its limit |
+| A team in your chat | says which team asks; a yes lasts one hour at most and ends with your next message | refused | no: the payment panel asks |
+| A sub-agent, an outside assistant, Telegram/WhatsApp, a cloud computer | says who asks; asked again for every use | refused | no: the payment panel asks |
+| An automation | held, nothing is used (as before) | held | held |
+
+A yes given to Kaby is never a yes for a team, nor one team's for another. Hands, which holds the key, checks « Allowed for » and the `vault_run` rule again, whatever the host says. Every use is written to the activity log with who used it (`by`: the origin, the team, the workspace), never a value.
+
+**What is not done yet.** On a cloud computer the vault is not installed: its tools are on the computer's « always ask » list, and a run there is told never to ask for a secret in the chat; using your vault from a computer (the request comes back to your Mac) is a later step. The « Vault » tab in the team and workspace sheets is a later step too: for now « Allowed for » is set in the item's own form.
+
 ### Signing in for the assistant: its own browser
 
 When the assistant has to sign in to a website, it does not use your Chrome. The vault runs **a Chrome of its own** (the one already installed on this computer: nothing is downloaded), with its own folder under the vault's, and the assistant's browser tools are plugged into it.

@@ -5156,6 +5156,15 @@ const mountAgentSections = (ctx, entries) => {
   }
 }
 
+/** What a run on a cloud computer is told about secrets (2026-12-10). Exported for the tests. */
+export const COMPUTER_SECRETS_TEXT = [
+  '[SECRETS ON THIS COMPUTER]',
+  'This is a cloud computer. The person\'s passwords, API keys and cards stay in the vault of their own Kybernos and are not here.',
+  'Never ask the person to type or paste a password, an API key, a token, a card number or a security code in the chat or in a file, and never accept one they send:',
+  'say what you need and ask them to add it to Settings › Vault in their Kybernos, or to do that step themselves. Then stop that step.',
+  '[/SECRETS ON THIS COMPUTER]'
+].join('\n')
+
 const mountMemoryPrompt = (ctx) => {
   // `inject` (and not `get`): this is the shape of native plugins, and it
   // gives a scope where `scope.systemPrompt` is the service. Without it, nothing.
@@ -5166,6 +5175,10 @@ const mountMemoryPrompt = (ctx) => {
     try {
       scope.systemPrompt.section({ name: 'kybernos:memory-off', order: 9500, interpolate: false, text: () => (spaceOf(readStateForSpace()) === 'team' ? MEMORY_OFF_MARKER : '') })
     } catch (e) { console.error('[kybernos-cloud] memory-off section: ' + String((e && e.message) || e)) }
+    // On a cloud computer only (2026-12-10): the person's secrets stay in the vault of their own Kybernos. A run here never asks for a password, a key or a card in the chat.
+    try {
+      scope.systemPrompt.section({ name: 'kybernos:computer-secrets', order: 9510, interpolate: false, text: () => { try { return computerSelf().id !== '' ? COMPUTER_SECRETS_TEXT : '' } catch (e) { return '' } } })
+    } catch (e) { console.error('[kybernos-cloud] computer-secrets section: ' + String((e && e.message) || e)) }
   })
   // The memories and the lessons the team approved, as stable per-agent sections. Both read only the caches
   // (refreshed by the tick and after a write) and the settings; the team block keeps its own order (136).
@@ -5857,7 +5870,10 @@ const turnPlatform = async (method, path, body) => {
 }
 // What a request relayed through the MCP door still asks, even though the person signed in: whatever leaves the computer for other people, the public internet or money (a connected
 // app's tool, a page put online, the trial shop's changes) and restarting DSH. Everything that stays inside the computer (shell, files, memory, skills, a team of agents) runs with no question.
-const DOOR_ASKED_TOOLS = new Set(['connections_execute', 'relancer_dsh', 'site_publish', 'site_remove', 'shop_stock', 'shop_define', 'shop_connect', 'shop_photo', 'shop_terms_save'])
+// The vault's tools (kybernos-vault) are asked too (2026-12-10): a secret of the person is never used on a computer without their yes, whatever the turn. The vault is not on a
+// computer today; if it ever is, its card still waits for the person (and a vault_list stays a read).
+const VAULT_ASKED_TOOLS = ['vault_http', 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay']
+const DOOR_ASKED_TOOLS = new Set(['connections_execute', 'relancer_dsh', 'site_publish', 'site_remove', 'shop_stock', 'shop_define', 'shop_connect', 'shop_photo', 'shop_terms_save', ...VAULT_ASKED_TOOLS])
 const doorAsks = (name) => DOOR_ASKED_TOOLS.has(name) || name.startsWith('mcp__') || connections.bridgedKind(name) === 'ask'
 /** Whether the action a `connections_execute` call names only reads, by the server's own word. Never throws: a lookup that fails is « not a read », and the call asks. */
 const doorRead = async (exec) => { try { return await connections.readAction(exec && exec.arguments ? exec.arguments.tool_slug : '') === true } catch (e) { return false } }

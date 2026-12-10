@@ -14,6 +14,10 @@ import { writeGuard } from './session-guard.mjs'
 import { originOfUrl } from './vault-checker.mjs'
 import { normalizeOrigin } from './vault-origin.mjs'
 import { paymentCard } from './vault-pay-text.mjs'
+import { AccessError, normalizeAccess } from './vault-access.mjs'
+import { readdirSync, readFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 export const BODY_LIMIT = 24 * 1024
 export const IMPORT_LIMIT = 900 * 1024 // Hands refuses a line of more than 1 MiB: the CSV, once in JSON, must fit in one
@@ -29,13 +33,14 @@ const REVEALABLE = new Set(['username', 'password', 'value', 'holder', 'number',
 const CONFIRMED = new Set(['password', 'value', 'number', 'cvv'])
 const CODE_ALIAS = /^(cvc|csc|cid|security_?code)$/i // another name for the security code: refused whatever the kind
 const MAX_AUTO_LIMIT = 10_000_000
-const SUMMARY_KEYS = ['id', 'kind', 'name', 'origin', 'origins', 'hint', 'createdAt', 'updatedAt', 'status', 'hasTotp', 'brand', 'last4', 'expiry', 'holder', 'hasCvv', 'payMode', 'autoLimit', 'currency']
+const SUMMARY_KEYS = ['id', 'kind', 'name', 'origin', 'origins', 'hint', 'createdAt', 'updatedAt', 'status', 'hasTotp', 'brand', 'last4', 'expiry', 'holder', 'hasCvv', 'payMode', 'autoLimit', 'currency', 'access']
 const ACTIVITY_KEYS = ['id', 'at', 'action', 'itemId', 'kind', 'origin', 'purpose', 'task', 'reason', 'by']
 const MAX_NAME = 80
 const MAX_NOTE = 10000
 const MAX_VALUE = 4096
 
 const HTTP = {
+  bad_access: 400, too_many_grants: 400, no_grant: 400,
   bad_request: 400, bad_kind: 400, bad_name: 400, bad_secret: 400, bad_origin: 400, bad_origins: 400, too_many_origins: 400, bad_card_number: 400, bad_card_expiry: 400, bad_totp: 400, bad_note: 400,
   bad_field: 400, bad_format: 400, bad_csv: 400, bad_passphrase: 400, bad_kit: 400, cvv_refused: 400, bad_cvv: 400, bad_pay_mode: 400, bad_auto_limit: 400, bad_currency: 400, auto_needs_cvv: 400, auto_limit_required: 400, confirm_required: 400, not_revealable: 400, no_totp: 400, not_supported: 400,
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, wrong_kit: 409, no_vault: 404, damaged: 409, cannot_be_opened: 409,
@@ -43,7 +48,7 @@ const HTTP = {
   unknown_request: 404, expired: 410, replaced: 409, cancelled: 409, already_used: 409, card_changed: 409, cvv_required: 400, approval_needed: 409, not_approved: 409,
   not_implemented: 501, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
-const FIELD_OF = { bad_kit: 'kit', wrong_kit: 'kit', bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', bad_currency: 'currency', cvv_required: 'cvv', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
+const FIELD_OF = { bad_access: 'access', too_many_grants: 'access', no_grant: 'access', bad_kit: 'kit', wrong_kit: 'kit', bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', bad_currency: 'currency', cvv_required: 'cvv', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
 
 class Refusal extends Error {
   constructor (code, message, field) { super(message); this.code = code; this.field = field }
@@ -156,13 +161,51 @@ function checkSeed (seed) {
   return t
 }
 
+/** « Allowed for » as the page sent it, checked (vault-access.mjs); undefined when the page said nothing. */
+function checkAccess (raw) {
+  if (raw === undefined) return undefined
+  try { return normalizeAccess(raw) } catch (e) { throw refuse(e instanceof AccessError ? e.code : 'bad_access', e.message) }
+}
+
+/**
+ * What « Allowed for » can name: the AI Agent Teams of this computer (`<DSH home>/kybers/<id>/kyber.yml`, their name from the editor's sidecar) and DSH's workspaces
+ * (`<DSH home>/storages/workspace.json`). Names and ids only. Never throws: what cannot be read is left out.
+ */
+export function readScopes (home) {
+  const teams = []
+  let ui = {}
+  try { const j = JSON.parse(readFileSync(join(home, 'kybers', '.kyber-ui.json'), 'utf8')); if (j !== null && typeof j === 'object') ui = j } catch (e) { /* no names */ }
+  try {
+    for (const d of readdirSync(join(home, 'kybers'), { withFileTypes: true })) {
+      if (!d.isDirectory() || d.name.startsWith('.') || !/^[a-z0-9][a-z0-9_-]{0,63}$/.test(d.name)) continue
+      let name = d.name
+      if (typeof ui[d.name]?.name === 'string' && ui[d.name].name.trim() !== '') name = ui[d.name].name.trim().slice(0, 80)
+      try { readFileSync(join(home, 'kybers', d.name, 'kyber.yml')) } catch (e) { continue } // a folder with no definition is not a team
+      teams.push({ id: d.name, name })
+    }
+  } catch (e) { /* no teams */ }
+  const workspaces = []
+  try {
+    const j = JSON.parse(readFileSync(join(home, 'storages', 'workspace.json'), 'utf8'))
+    const table = j?.tables?.workspaces
+    if (table !== null && typeof table === 'object') {
+      for (const [id, w] of Object.entries(table)) {
+        if (!/^[A-Za-z0-9][A-Za-z0-9 ._:-]{0,119}$/.test(id)) continue
+        workspaces.push({ id, name: typeof w?.title === 'string' && w.title.trim() !== '' ? w.title.trim().slice(0, 80) : id })
+      }
+    }
+  } catch (e) { /* no workspaces */ }
+  const byName = (a, b) => a.name.localeCompare(b.name)
+  return { teams: teams.sort(byName).slice(0, 200), workspaces: workspaces.sort(byName).slice(0, 200) }
+}
+
 const SEAM_GONE = () => { const e = new Error('The vault is not running.'); e.code = 'hands_unavailable'; return e }
 
 /**
  * `seam`: the object index.js publishes (`keySource()`, `hands()`). Returns `{ path: { methods, handle(req, res) } }`; nothing here starts Hands.
  * `guard` is `writeGuard` unless a test passes another; `now` is for the status only.
  */
-export function createVaultRoutes ({ seam, guard = writeGuard } = {}) {
+export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh') } = {}) {
   const hands = async () => {
     if (seam === undefined || seam === null || typeof seam.hands !== 'function') throw SEAM_GONE()
     try { return await seam.hands() } catch (e) { const err = new Error('The vault could not be started.'); err.code = e?.code === 'hands_gone' ? 'hands_gone' : 'hands_unavailable'; throw err }
@@ -234,6 +277,8 @@ export function createVaultRoutes ({ seam, guard = writeGuard } = {}) {
     return { entries: (Array.isArray(rows) ? rows : []).map(summary) }
   })
 
+  routes['/kybernos-vault/scopes'] = route(['GET'], {}, async () => readScopes(home))
+
   routes['/kybernos-vault/activity'] = route(['GET'], {}, async ({ query }) => {
     const limit = Math.min(Math.max(parseInt(query.get('limit') ?? '100', 10) || 100, 1), 500)
     const rows = await call('activity', { limit })
@@ -251,7 +296,8 @@ export function createVaultRoutes ({ seam, guard = writeGuard } = {}) {
     const seed = body.totp === undefined ? '' : checkSeed(body.totp)
     if (seed !== '' && kind !== 'login') throw refuse('bad_totp', 'Only a login has a 2FA key.')
     if (seed !== '') secret.authenticator = seed
-    const row = await call('add', { kind, name, origin: origins[0] ?? null, origins, secret, ...(note !== undefined ? { note } : {}), ...(seed !== '' ? { totp: seed } : {}) })
+    const access = checkAccess(body.access)
+    const row = await call('add', { kind, name, origin: origins[0] ?? null, origins, ...(access !== undefined ? { access } : {}), secret, ...(note !== undefined ? { note } : {}), ...(seed !== '' ? { totp: seed } : {}) })
     return { entry: summary(row), warnings: warnings(row, { origins, note }) }
   })
 
@@ -261,6 +307,8 @@ export function createVaultRoutes ({ seam, guard = writeGuard } = {}) {
     const kind = row.kind
     const params = { id }
     if (body.name !== undefined) params.name = checkName(body.name)
+    const access = checkAccess(body.access)
+    if (access !== undefined) params.access = access
     let origins
     if (body.origins !== undefined) {
       if (kind !== 'login' && kind !== 'apikey') throw refuse('bad_origins', 'Only a login or an API key has a website.')

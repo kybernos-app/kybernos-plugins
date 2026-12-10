@@ -31,6 +31,7 @@ import { normalizeOrigin } from './vault-origin.mjs'
 import { createMasker } from './vault-mask.mjs'
 import { cardBrand } from './vault-brand.mjs'
 import { isValidSeed, totp as totpCode } from './vault-totp.mjs'
+import { AccessError, accessOf, normalizeAccess } from './vault-access.mjs'
 
 export class VaultError extends Error {
   constructor (message, code) { super(message); this.code = code }
@@ -101,6 +102,11 @@ const HAS_ORIGINS = new Set(['login', 'apikey'])
 
 /** The origins of a stored entry: the list, or the single origin of an entry saved before the list existed. */
 export const originsOf = (e) => (Array.isArray(e.origins) ? e.origins : (typeof e.origin === 'string' ? [e.origin] : []))
+/** `access` (« allowed for », vault-access.mjs) to the list to store; undefined when the caller said nothing about it. */
+function parseAccess (access) {
+  if (access === undefined) return undefined
+  try { return normalizeAccess(access) } catch (err) { throw new VaultError(err.message, err instanceof AccessError ? err.code : 'bad_access') }
+}
 const seedOf = (secret) => (typeof secret?.totp === 'string' && secret.totp !== '' ? secret.totp : (typeof secret?.authenticator === 'string' && secret.authenticator !== '' ? secret.authenticator : ''))
 
 /** `origins` (or the single `origin`) to a list of normalised, distinct origins; undefined when the caller said nothing about them. */
@@ -196,7 +202,7 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     let secret = null
     try { secret = secretOf(e) } catch (err) { /* listed as « cannot_be_opened » */ }
     const origins = originsOf(e)
-    const row = { id: e.id, kind: e.kind, name: e.name, origin: origins[0] ?? null, origins, hint: e.hint, createdAt: e.createdAt, updatedAt: e.updatedAt, status: secret !== null ? 'ok' : 'cannot_be_opened', hasTotp: secret !== null && seedOf(secret) !== '' }
+    const row = { id: e.id, kind: e.kind, name: e.name, origin: origins[0] ?? null, origins, access: accessOf(e), hint: e.hint, createdAt: e.createdAt, updatedAt: e.updatedAt, status: secret !== null ? 'ok' : 'cannot_be_opened', hasTotp: secret !== null && seedOf(secret) !== '' }
     if (e.kind === 'card') {
       const digits = secret !== null ? String(secret.number).replace(/[\s-]/g, '') : ''
       row.brand = secret !== null ? (cardBrand(digits)?.id ?? null) : null
@@ -221,12 +227,13 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     keyStoreId: keyStore.id,
     list: () => doc.entries.map(summary),
 
-    async add ({ kind, name, origin, origins, secret, note, totp }) {
+    async add ({ kind, name, origin, origins, access, secret, note, totp }) {
       if (SHAPES[kind] === undefined) throw new VaultError('Unknown kind: ' + kind, 'bad_kind')
       const sealed = compose(kind, secret, { note, totp })
       const list = parseOrigins(kind, { origin, origins }) ?? []
       if (kind === 'login' && list.length === 0) throw new VaultError('A login needs a website.', 'bad_origin')
-      const e = { id: randomUUID(), kind, name: checkName(name), origin: list[0] ?? null, origins: list, hint: hintOf(kind, secret), createdAt: now(), updatedAt: now(), ciphertext: '' }
+      const grants = parseAccess(access) ?? accessOf(null)
+      const e = { id: randomUUID(), kind, name: checkName(name), origin: list[0] ?? null, origins: list, access: grants, hint: hintOf(kind, secret), createdAt: now(), updatedAt: now(), ciphertext: '' }
       e.ciphertext = sealValue(key, binding(purposeOf(kind), e.id), JSON.stringify(sealed))
       doc.entries.push(e)
       await save()
@@ -238,9 +245,11 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
      * Change the name, the websites, the note, the 2FA key, or replace the secret (its note and 2FA key stay unless given; an empty text removes them).
      * A card changes version when its number, expiry or holder changes (a pending payment then dies).
      */
-    async update (id, { name, origin, origins, secret, note, totp } = {}) {
+    async update (id, { name, origin, origins, access, secret, note, totp } = {}) {
       const e = find(id)
       if (name !== undefined) e.name = checkName(name)
+      const grants = parseAccess(access)
+      if (grants !== undefined) e.access = grants
       const list = parseOrigins(e.kind, { origin, origins })
       if (list !== undefined) { e.origins = list; e.origin = list[0] ?? null }
       if (secret !== undefined || note !== undefined || totp !== undefined) {
@@ -272,17 +281,17 @@ export async function openVault ({ dir, keyStore, now = () => Date.now() }) {
     version: (id) => find(id).version ?? 1,
 
     /** Host code that needs the value: it gets the result of its own `fn`; the value stays inside. `purpose` and `task` go to the log. */
-    async withSecret (id, { purpose, task } = {}, fn) {
+    async withSecret (id, { purpose, task, by } = {}, fn) {
       const e = find(id)
       const secret = unseal(e)
-      log('use', e, { purpose: purpose ?? null, task: task ?? null })
+      log('use', e, { purpose: purpose ?? null, task: task ?? null, ...(typeof by === 'string' && by !== '' ? { by: by.slice(0, 200) } : {}) })
       return fn(secret)
     },
 
     /** A line for the activity log that no value goes with: the browser's own events (the owner signed in by hand, forgot the browser's sessions). A fixed list of actions; `item` (a summary) and `purpose`, `task`, `reason`, `origin` are the only extras. */
-    record (action, { item, origin, purpose, task, reason } = {}) {
+    record (action, { item, origin, purpose, task, reason, by } = {}) {
       if (!RECORDABLE.has(action)) throw new VaultError('Unknown action: ' + action, 'bad_action')
-      log(action, item ?? null, { ...(origin === undefined ? {} : { origin }), purpose: purpose ?? null, task: task ?? null, reason: reason ?? null })
+      log(action, item ?? null, { ...(origin === undefined ? {} : { origin }), purpose: purpose ?? null, task: task ?? null, reason: reason ?? null, ...(typeof by === 'string' && by !== '' ? { by: by.slice(0, 200) } : {}) })
     },
 
     /** The owner asked to see it. The caller has re-authenticated them; the vault records that it happened. */

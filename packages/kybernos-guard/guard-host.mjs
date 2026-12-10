@@ -240,10 +240,10 @@ export function mountGuardHooks (ctx, engine) {
     const offPre = ctx.on('tools/pre-execute', async (exec, next) => {
       try {
         const pol = engine.getSettings()
-        if (pol.mode !== 'off') {
-          const verdict = evaluatePreExecute(exec, pol)
+        const verdict = evaluatePreExecute(exec, pol) // the vault and the DSH secret files come back blocked (`always`) whatever the mode
+        if (pol.mode !== 'off' || verdict.always === true) {
           if (verdict.action === 'block' || verdict.action === 'ask') {
-            const enforced = pol.mode === 'enforce'
+            const enforced = pol.mode === 'enforce' || verdict.always === true
             engine.record({
               session: sessionIdOf(exec),
               tool: exec && exec.name,

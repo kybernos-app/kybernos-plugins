@@ -564,6 +564,7 @@ window.__ModuleLoader__.load({
           const [brUrl, setBrUrl] = useState('')
           const [brName, setBrName] = useState('')
           const [brForget, setBrForget] = useState(false)
+          const [scopes, setScopes] = useState(null) // { teams: [{ id, name }], workspaces: [{ id, name }] } for « Allowed for », asked when a form opens
           const [lockErr, setLockErr] = useState('')
           const [kitAsk, setKitAsk] = useState(false) // « I have my recovery kit » is open
           const [kitErr, setKitErr] = useState('')
@@ -698,9 +699,9 @@ window.__ModuleLoader__.load({
           const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
           const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
 
-          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
+          const newForm = (kind) => { setMenu(false); setSel(null); setForm({ kind, id: null, values: { access: ['chats'], name: '', user: '', pw: '', totp: '', value: '', holder: '', number: '', expiry: '', cvv: '', payMode: 'ask', autoLimit: '', currency: '', hasCvv: false, removeCvv: false, note: '', origins: [''] }, err: {}, dirty: {}, busy: false, loading: false, pwVisible: false }); setPane('form') }
           const openEdit = async (e) => {
-            const base = { name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
+            const base = { access: Array.isArray(e.access) && e.access.length > 0 ? e.access.slice() : ['chats'], name: e.name, user: '', pw: '', totp: '', value: '', holder: e.holder || '', number: '', expiry: e.expiry || '', cvv: '', payMode: e.payMode === 'auto' ? 'auto' : 'ask', autoLimit: e.payMode === 'auto' && e.autoLimit ? String(e.autoLimit) : '', currency: e.payMode === 'auto' && e.currency ? String(e.currency) : '', hasCvv: e.hasCvv === true, removeCvv: false, note: '', origins: (e.origins && e.origins.length ? e.origins : (e.origin ? [e.origin] : [''])).slice() }
             setForm({ kind: e.kind, id: e.id, values: base, err: {}, dirty: {}, busy: false, loading: true, pwVisible: false, hasTotp: e.hasTotp === true }); setPane('form')
             // What the form shows of the saved item is read like any reveal (and written to the log): the user name, the note, a card's holder and expiry. A secret is never put back.
             const wanted = [['note', 'note']].concat(e.kind === 'login' ? [['username', 'user']] : []).concat(e.kind === 'card' ? [['holder', 'holder'], ['expiry', 'expiry']].filter((p) => base[p[1]] === '') : [])
@@ -715,6 +716,8 @@ window.__ModuleLoader__.load({
           }
           const setField = (k, v) => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { [k]: v }), dirty: Object.assign({}, f.dirty, { [k]: true }), err: Object.assign({}, f.err, { [k]: undefined }) }))
           const setOrigin = (i, v) => setForm((f) => { const o = (f.values.origins || ['']).slice(); o[i] = v; return Object.assign({}, f, { values: Object.assign({}, f.values, { origins: o }), dirty: Object.assign({}, f.dirty, { origins: true }), err: Object.assign({}, f.err, { ['origin' + i]: undefined }) }) })
+          useEffect(() => { if (pane === 'form' && scopes === null) { setScopes({ teams: [], workspaces: [] }); api('scopes').then((r) => { if (alive.current && r && r.ok === true) setScopes({ teams: Array.isArray(r.teams) ? r.teams : [], workspaces: Array.isArray(r.workspaces) ? r.workspaces : [] }) }) } }, [pane, scopes])
+          const toggleGrant = (g) => setForm((f) => { const cur = Array.isArray(f.values.access) ? f.values.access : ['chats']; const next = cur.indexOf(g) >= 0 ? cur.filter((x) => x !== g) : cur.concat([g]); return Object.assign({}, f, { values: Object.assign({}, f.values, { access: next }), dirty: Object.assign({}, f.dirty, { access: true }), err: Object.assign({}, f.err, { access: undefined }) }) })
           const addOrigin = () => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { origins: (f.values.origins || ['']).concat(['']) }), dirty: Object.assign({}, f.dirty, { origins: true }) }))
 
           const submit = async () => {
@@ -729,7 +732,7 @@ window.__ModuleLoader__.load({
             if (!editing) {
               const secret = f.kind === 'login' ? { username: v.user.trim(), password: v.pw } : (f.kind === 'card' ? { holder: v.holder.trim(), number: v.number.replace(/[\s-]/g, ''), expiry: v.expiry.trim() } : { value: v.value })
               if (f.kind === 'card') { const code = cleanCode(v.cvv); if (code !== '') secret.cvv = code; if (code !== '' && v.payMode === 'auto') { secret.payMode = 'auto'; secret.autoLimit = parseLimit(v.autoLimit); secret.currency = v.currency.trim().toUpperCase() } }
-              body = { kind: f.kind, name: v.name.trim(), secret }
+              body = { kind: f.kind, name: v.name.trim(), secret, access: v.access }
               if (f.kind === 'login' || f.kind === 'apikey') body.origins = origins
               if (v.note !== '') body.note = v.note
               if (f.kind === 'login' && v.totp.trim() !== '') body.totp = v.totp.trim()
@@ -737,6 +740,7 @@ window.__ModuleLoader__.load({
               body = { id: f.id }
               const d = f.dirty
               if (d.name) body.name = v.name.trim()
+              if (d.access) body.access = v.access
               if (d.origins) body.origins = origins
               if (d.note) body.note = v.note
               if (f.kind === 'login' && d.totp) body.totp = v.totp.trim()
@@ -983,6 +987,7 @@ window.__ModuleLoader__.load({
                 : kt('Je te demande à chaque paiement.', 'I ask you for each payment.')))
             }
             rows.push(Row({ key: 'note', e, field: 'note', label: 'Note', masked: '••••••••', kind: 'note' }))
+            rows.push(Static({ key: 'acc', label: kt('Autorisé pour', 'Allowed for') }, grantsOf(e.access).map((g, i) => h('div', { key: i, 'data-kb': 'vault-grant' }, grantLabel(g)))))
             const b = brandOfEntry(e)
             return h(React.Fragment, null,
               narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: back }, '← ', kt('Retour', 'Back')) : null,
@@ -1014,6 +1019,31 @@ window.__ModuleLoader__.load({
             const r = reformat(value, el && typeof el.selectionStart === 'number' ? el.selectionStart : null, prev, ev && ev.nativeEvent ? ev.nativeEvent.inputType : '')
             caretWant.current = { id, pos: r.caret }
             setField(id, r.text)
+          }
+
+          // « Allowed for » (vault-access.mjs): the owner's chats, a team, a workspace. Ids that the computer no longer has stay listed so that a save does not drop them silently.
+          const grantsOf = (a) => (Array.isArray(a) && a.length > 0 ? a : ['chats'])
+          const grantLabel = (g) => {
+            if (g === 'chats') return kt('Mes conversations (sans équipe)', 'My chats (no team)')
+            const sc = scopes || { teams: [], workspaces: [] }
+            if (g.indexOf('team:') === 0) { const id = g.slice(5); const t = sc.teams.filter((x) => x.id === id)[0]; return kt('Équipe « ', 'Team “') + (t ? t.name : id) + kt(' »', '”') }
+            if (g.indexOf('workspace:') === 0) { const id = g.slice(10); const w = sc.workspaces.filter((x) => x.id === id)[0]; return kt('Espace « ', 'Workspace “') + (w ? w.name : id.slice(0, 12)) + kt(' »', '”') }
+            return g
+          }
+          const AccessCard = () => {
+            const cur = grantsOf(form.values.access)
+            const sc = scopes || { teams: [], workspaces: [] }
+            const all = ['chats'].concat(sc.teams.map((t) => 'team:' + t.id)).concat(sc.workspaces.map((w) => 'workspace:' + w.id))
+            for (const g of cur) if (all.indexOf(g) < 0) all.push(g)
+            const chip = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-chip', 'data-act': 'grant', 'data-v': g, 'aria-pressed': cur.indexOf(g) >= 0, onClick: () => toggleGrant(g) }, grantLabel(g))
+            const err = form.err.access
+            return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
+              h('div', { className: 'kbvlt-ff' + (err ? ' bad' : '') },
+                h('label', null, kt('Autorisé pour', 'Allowed for')),
+                h('div', { className: 'kbvlt-chips', role: 'group' }, all.filter((g) => g.indexOf('workspace:') !== 0).map(chip)),
+                sc.workspaces.length > 0 || cur.some((g) => g.indexOf('workspace:') === 0) ? h('label', { style: { marginTop: 6 } }, kt('Seulement dans ces espaces (facultatif)', 'Only in these workspaces (optional)')) : null,
+                h('div', { className: 'kbvlt-chips', role: 'group' }, all.filter((g) => g.indexOf('workspace:') === 0).map(chip)),
+                err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Une équipe ne voit cet élément que si tu la coches ici. Hors de ta propre conversation, chaque utilisation te demande ton accord (pour une équipe dans ta conversation : une heure au plus).', 'A team sees this item only if you tick it here. Outside your own chat, every use asks for your approval (for a team in your chat: one hour at most).'))))
           }
 
           const Form = () => {
@@ -1076,6 +1106,7 @@ window.__ModuleLoader__.load({
               form.err._top ? h('p', { className: 'kbvlt-err', role: 'alert', 'data-kb': 'vault-form-error' }, form.err._top) : null,
               h('div', { className: 'kbvlt-titlebox' + (form.err.name ? ' bad' : '') }, h('label', { htmlFor: 'kbvlt-f-name' }, kt('Titre', 'Title')), h('input', { id: 'kbvlt-f-name', 'data-kb': 'vault-in-name', value: v.name, placeholder: kt('Sans titre', 'Untitled'), autoComplete: 'off', autoFocus: !editing, onChange: (ev) => setField('name', ev.target.value) }), form.err.name ? h('p', { className: 'kbvlt-err', role: 'alert' }, form.err.name) : null),
               body,
+              AccessCard(),
               h('div', { className: 'kbvlt-fcard' }, FF({ id: 'note', label: 'Note', value: v.note, onChange: (x) => setField('note', x), ph: kt('Ajouter une note', 'Add note') })))
           }
 

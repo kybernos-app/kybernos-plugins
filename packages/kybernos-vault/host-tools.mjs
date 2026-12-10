@@ -16,6 +16,7 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { MIN_LENGTH } from './vault-mask.mjs'
 import { createRuns, createVaultTools, NAMES } from './vault-tools.mjs'
+import { callerOf as cleanCaller } from './vault-access.mjs'
 
 export const MAX_MASK_CHARS = 400_000 // Hands reads one line of at most 1 MiB; past this the rest of a text is not shown (it is not checked, so it is not shown)
 const OMITTED = '\n[kybernos-vault: the rest of this result was not shown: it is too large to be checked for secrets]'
@@ -143,6 +144,66 @@ const chatRootOf = (ctx, id) => {
 }
 const agentId = (agent) => { try { return typeof agent.id === 'string' ? agent.id : agent.session.id } catch (e) { return undefined } }
 
+// ── who is calling (vault-access.mjs) ─────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/** Where the last message a session claimed came from, by its request id: the door (`kb-door-`), the owner's own bot (`kb-tg-`), an automation (`kb-task-`), else the owner. */
+export const viaOfRpc = (rpc) => (typeof rpc !== 'string' ? null : rpc.startsWith('kb-door-') ? 'door' : rpc.startsWith('kb-tg-') ? 'messaging' : rpc.startsWith('kb-task-') ? 'automation' : 'direct')
+/** On a cloud computer: the platform put its id (or the pool slot it was made as) in the machine's environment, which the agent cannot change. */
+export const onCloudComputer = (env = process.env) => (typeof env.KYBERNOS_COMPUTER_ID === 'string' && env.KYBERNOS_COMPUTER_ID !== '') || (typeof env.KYBERNOS_POOL_SLOT === 'string' && env.KYBERNOS_POOL_SLOT !== '')
+
+/** The names of `<DSH home>/kybers/.active/<name>` for a session (the core plugin writes `session-<uuid>`, older files are `<uuid>`). */
+const activeNames = (sid) => {
+  const names = [sid]
+  const uuid = (/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/i.exec(sid) || [])[1]
+  if (typeof uuid === 'string') { if (!names.includes('session-' + uuid)) names.push('session-' + uuid); if (!names.includes(uuid)) names.push(uuid) }
+  return names.map((n) => n.replace(/[^A-Za-z0-9._-]/g, '_')).slice(0, 3)
+}
+/** The AI Agent Teams active in a session (both formats of the core plugin: `kybers: [{ id }]` and the older `kyber`). Never throws. */
+export function activeTeams (home, sid) {
+  if (typeof sid !== 'string' || sid === '') return []
+  for (const name of activeNames(sid)) {
+    try {
+      const j = JSON.parse(readFileSync(join(home, 'kybers', '.active', name), 'utf8'))
+      if (!isObj(j)) continue
+      const out = []
+      if (Array.isArray(j.kybers)) for (const e of j.kybers) if (isObj(e) && typeof e.id === 'string' && e.id !== '') out.push(e.id.toLowerCase())
+      if (typeof j.kyber === 'string' && j.kyber !== '') out.push(j.kyber.toLowerCase())
+      if (out.length > 0) return [...new Set(out)]
+    } catch (e) { /* the next name */ }
+  }
+  return []
+}
+/** The DSH workspace a session belongs to (`<DSH home>/storages/workspace.json`, the table the core plugin reads too), or null. Never throws. */
+export function workspaceOf (home, sid) {
+  try {
+    const j = JSON.parse(readFileSync(join(home, 'storages', 'workspace.json'), 'utf8'))
+    const table = isObj(j) && isObj(j.tables) && isObj(j.tables.workspaces) ? j.tables.workspaces : {}
+    for (const [id, w] of Object.entries(table)) if (isObj(w) && Array.isArray(w.sessionIds) && w.sessionIds.includes(sid)) return id
+  } catch (e) { /* no table */ }
+  return null
+}
+/** A team's name for the card (its editor sidecar), or its id. */
+export function teamNameOf (home, id) {
+  try { const j = JSON.parse(readFileSync(join(home, 'kybers', '.kyber-ui.json'), 'utf8')); const n = isObj(j) && isObj(j[id]) ? j[id].name : undefined; if (typeof n === 'string' && n.trim() !== '') return n.trim().slice(0, 60) } catch (e) { /* the id */ }
+  return id
+}
+
+/**
+ * `(exec) -> caller` (vault-access.mjs). `vias`: the session id -> where its last claimed message came from; `isDoor(sid)`: the core plugin's seam (a task from outside, or the bot's
+ * chat); `unattended(exec)`: a scheduled run. A session whose origin was not seen since the start (a restart) is the owner's chat unless the door seam says otherwise.
+ */
+export function createCallerResolver ({ ctx, home, vias, unattended = () => false, env = process.env }) {
+  const isDoor = (sid) => { try { const s = globalThis[Symbol.for('kybernos.askSessions')]; return s !== null && typeof s === 'object' && typeof s.isDoor === 'function' && s.isDoor(sid) === true } catch (e) { return false } }
+  return (exec) => {
+    const session = agentId(exec && exec.agent) ?? ''
+    const root = chatRootOf(ctx, session) || session
+    let via = unattended(exec) === true ? 'automation' : onCloudComputer(env) ? 'cloud' : (vias.get(root) ?? null)
+    if (via === null || (via === 'direct' && isDoor(root))) via = isDoor(root) ? 'door' : 'direct'
+    const teams = [...new Set([...activeTeams(home, root), ...(session !== root ? activeTeams(home, session) : [])])]
+    return cleanCaller({ via, sub: session !== '' && root !== '' && session !== root, teams, workspace: workspaceOf(home, root) })
+  }
+}
+
 /**
  * `options`: `{ log, defineTool }` for the tests (`defineTool: null` means « do not look for dsh-tools »). Returns what was mounted:
  * `{ gate, mask, tools, masker, vault }` (booleans and the objects the tests look at). Never throws.
@@ -159,12 +220,17 @@ export function mountTools (ctx, seam, options = {}) {
     }
 
     const runs = createRuns()
+    const vias = new Map() // session id -> where its last claimed message came from (viaOfRpc)
     const automationRun = (agent) => { try { const r = globalThis[Symbol.for('kybernos.automationRuns')]; return r !== null && typeof r === 'object' && typeof r.local === 'function' && r.local(agent) === true } catch (e) { return false } }
     const chatOf = (exec) => chatRootOf(ctx, agentId(exec && exec.agent))
+    const home = typeof options.home === 'string' ? options.home : dshHome()
+    const callerOf = typeof options.callerOf === 'function' ? options.callerOf : createCallerResolver({ ctx, home, vias, unattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent) })
     const vault = createVaultTools({
       hands: () => seam.hands(),
       browser: seam.browser ?? null,
       chatOf,
+      callerOf: (exec) => { try { return callerOf(exec) } catch (e) { return cleanCaller({ via: 'door' }) } }, // unknown is never the owner's chat
+      teamName: (id) => teamNameOf(home, id),
       isUnattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent),
       neverAsks: (exec) => { try { const a = ctx.get('approval'); return a !== undefined && a !== null && typeof a.effectivePolicy === 'function' && a.effectivePolicy(exec.agent.session) === 'never' } catch (e) { return false } },
       log: say
@@ -191,8 +257,15 @@ export function mountTools (ctx, seam, options = {}) {
         if (chat !== '' && chat === session.id) vault.tasks.begin(chat)
       } catch (e) { /* a message is not held up by this */ }
     }, undefined, 'task tracking')
-    hook('agent/inbox/claimed', ({ agent, message, turn } = {}) => { try { runs.noteClaim(agentId(agent), turn, message) } catch (e) { /* never break a turn */ } }, undefined, 'run tracking')
-    hook('agent/disposed', ({ agent } = {}) => { try { const id = agentId(agent); vault.tasks.forget(id); runs.forget(id) } catch (e) { /* gone */ } }, undefined, 'tracking clean-up')
+    hook('agent/inbox/claimed', ({ agent, message, turn } = {}) => {
+      try {
+        const sid = agentId(agent)
+        runs.noteClaim(sid, turn, message)
+        const via = viaOfRpc(isObj(message) && isObj(message.source) ? message.source.rpcId : undefined)
+        if (typeof sid === 'string' && sid !== '' && via !== null) { vias.delete(sid); vias.set(sid, via); if (vias.size > 500) vias.delete(vias.keys().next().value) }
+      } catch (e) { /* never break a turn */ }
+    }, undefined, 'run tracking')
+    hook('agent/disposed', ({ agent } = {}) => { try { const id = agentId(agent); vault.tasks.forget(id); runs.forget(id); vias.delete(id) } catch (e) { /* gone */ } }, undefined, 'tracking clean-up')
 
     // The masking of every result, outermost: it sees what the other hooks decided, and has the last word.
     const masker = createResultMasker({ seam, log: say })

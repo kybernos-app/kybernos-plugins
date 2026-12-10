@@ -28,6 +28,7 @@ import { check, entryOrigins, originOfUrl } from './vault-checker.mjs'
 import { loginFingerprint } from './vault-store.mjs'
 import { normalizeOrigin } from './vault-origin.mjs'
 import { UseError } from './vault-uses.mjs'
+import { callerLabel, callerOf } from './vault-access.mjs'
 
 export const BROWSER_OPS = ['browserStatus', 'browserStart', 'browserStop', 'browserForget', 'browserSignin', 'browserOwnerOpen', 'browserOwnerSave', 'browserOwnerDone', 'browserHide']
 /** The operations that wait for a page or a process: served beside the others (hands-server.mjs). */
@@ -149,7 +150,7 @@ export function makeBrowserOps (ctx) {
       let origin = null
       try { origin = new URL(params.url ?? '').origin } catch (e) { origin = entryOrigins(vault.list().find((x) => x.id === params.entryId))[0] ?? null }
       return uses.run({ id: params.useId, kind: 'signin', origin, itemId: params.entryId, task }, async () => {
-        const verdict = check({ entries: vault.list(), entryId: params.entryId, url: params.url })
+        const verdict = check({ entries: vault.list(), entryId: params.entryId, url: params.url, caller: callerOf(params.caller) })
         if (verdict.ok !== true) throw notEntered(verdict.reason.en, verdict.code)
         const entry = verdict.entry
         if (entry.kind !== 'login') throw notEntered('Only a login can be used to sign in.', 'not_a_login')
@@ -170,7 +171,7 @@ export function makeBrowserOps (ctx) {
           held = true
           result = await privateFill(pg, {
             origins, ...(opts.fill ?? {}),
-            values: () => vault.withSecret(entry.id, { purpose: 'sign in to ' + (verdict.origin ?? origins[0] ?? ''), task }, (s) => ({ username: s.username, password: s.password }))
+            values: () => vault.withSecret(entry.id, { purpose: 'sign in to ' + (verdict.origin ?? origins[0] ?? ''), task, by: callerLabel(callerOf(params.caller)) }, (s) => ({ username: s.username, password: s.password }))
           })
         } catch (e) {
           if (e instanceof UseError) throw e

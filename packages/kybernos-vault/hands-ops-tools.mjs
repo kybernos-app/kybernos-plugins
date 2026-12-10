@@ -27,6 +27,7 @@ import { createMasker } from './vault-mask.mjs'
 import { check, entryOrigins } from './vault-checker.mjs'
 import { originMatches } from './vault-origin.mjs'
 import { UseError } from './vault-uses.mjs'
+import { callerLabel, callerOf, isOwnChat } from './vault-access.mjs'
 
 export const TOOL_OPS = ['http', 'run']
 /** The operations that wait for a website or a process: Hands serves them beside the others (hands-server.mjs `serveStream`), never in front of them. */
@@ -95,7 +96,7 @@ function parseHttp (p) {
     if (i.field !== undefined && (typeof i.field !== 'string' || !/^[a-z][A-Za-z0-9_]{0,40}$/.test(i.field))) throw bad('inject.field is a field name of the entry.')
     return { where: i.where, name: i.name, template: i.template, field: i.field }
   })
-  return { useId: p.useId, entryId: p.entryId, task: p.task ?? null, method, url: r.url, headers, body, inject, timeoutMs: timeoutOf(p) }
+  return { useId: p.useId, entryId: p.entryId, task: p.task ?? null, caller: callerOf(p.caller), method, url: r.url, headers, body, inject, timeoutMs: timeoutOf(p) }
 }
 
 function parseRun (p) {
@@ -113,7 +114,7 @@ function parseRun (p) {
     }
   }
   if (p.cwd !== undefined && (typeof p.cwd !== 'string' || p.cwd === '' || p.cwd.includes('\u0000'))) throw bad('cwd must be a folder path.')
-  return { useId: p.useId, entryId: p.entryId, task: p.task ?? null, argv: p.argv, env, cwd: p.cwd, timeoutMs: timeoutOf(p) }
+  return { useId: p.useId, entryId: p.entryId, task: p.task ?? null, caller: callerOf(p.caller), argv: p.argv, env, cwd: p.cwd, timeoutMs: timeoutOf(p) }
 }
 
 // ── the secret, used and hidden ────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -185,12 +186,12 @@ export function makeToolOps (ctx) {
     try { origin = new URL(a.url).origin } catch (e) { /* the checker says so below */ }
     return uses.run({ id: a.useId, kind: 'http', origin, itemId: a.entryId, task: a.task }, async () => {
       const entries = vault.list()
-      const verdict = check({ entries, entryId: a.entryId, url: a.url })
+      const verdict = check({ entries, entryId: a.entryId, url: a.url, caller: a.caller })
       if (verdict.ok !== true) throw notEntered(verdict.reason.en, verdict.code)
       const entry = verdict.entry
       let sent = false
       try {
-        return await vault.withSecret(entry.id, { purpose: 'http ' + a.method + ' ' + verdict.origin, task: a.task }, async (secret) => {
+        return await vault.withSecret(entry.id, { purpose: 'http ' + a.method + ' ' + verdict.origin, task: a.task, by: callerLabel(a.caller) }, async (secret) => {
           let url = new URL(a.url)
           const headers = { 'user-agent': 'kybernos-vault', ...a.headers }
           let body = a.body
@@ -253,7 +254,9 @@ export function makeToolOps (ctx) {
     const vault = await ctx.vault()
     const uses = await ctx.uses()
     return uses.run({ id: a.useId, kind: 'run', origin: null, itemId: a.entryId, task: a.task }, async () => {
-      const verdict = check({ entries: vault.list(), entryId: a.entryId })
+      const verdict = check({ entries: vault.list(), entryId: a.entryId, caller: a.caller })
+      // vault_run is for the owner's own chat only (2026-12-10): a command can send a value anywhere, so nobody else gets it, whatever a host says before.
+      if (!isOwnChat(a.caller)) throw notEntered('vault_run is only for the owner\'s own chat, not for a team, a sub-agent, an outside assistant, Telegram/WhatsApp or a cloud computer. Nothing was run.', 'own_chat_only')
       if (verdict.ok !== true) throw notEntered(verdict.reason.en, verdict.code)
       let cwd = a.cwd === undefined ? tmpdir() : resolve(a.cwd)
       const vaultDir = resolve(ctx.dir)
@@ -261,7 +264,7 @@ export function makeToolOps (ctx) {
       if (!existsSync(cwd) || !statSync(cwd).isDirectory()) throw notEntered('The working folder does not exist.', 'bad_cwd')
       let started = false
       try {
-        return await vault.withSecret(verdict.entry.id, { purpose: 'run ' + a.argv[0].split(/[\\/]/).pop().slice(0, 60), task: a.task }, async (secret) => {
+        return await vault.withSecret(verdict.entry.id, { purpose: 'run ' + a.argv[0].split(/[\\/]/).pop().slice(0, 60), task: a.task, by: callerLabel(a.caller) }, async (secret) => {
           const env = {}
           for (const k of KEPT_ENV) if (typeof process.env[k] === 'string') env[k] = process.env[k]
           const hidden = []

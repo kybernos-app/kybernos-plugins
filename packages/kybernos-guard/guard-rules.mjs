@@ -65,7 +65,11 @@ export const SECRET_RULES = [
   { id: 'secret-stripe-live', label: 'Stripe live key', re: /\b(?:sk|rk)_live_[0-9A-Za-z]{20,}\b/ },
   { id: 'secret-google-key', label: 'Google API key', re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { id: 'secret-slack-token', label: 'Slack token', re: /\bxox[baprs]-[0-9A-Za-z-]{10,}\b/ },
-  { id: 'secret-hf-token', label: 'HuggingFace token', re: /\bhf_[A-Za-z0-9]{25,}\b/ }
+  { id: 'secret-hf-token', label: 'HuggingFace token', re: /\bhf_[A-Za-z0-9]{25,}\b/ },
+  // Kybernos' own (2026-12-10): the account token of this computer, the Kaby MCP door token, a Telegram bot token.
+  { id: 'secret-kybernos-token', label: 'Kybernos account token', re: /\bkys-[A-Za-z0-9_-]{20,}\b/ },
+  { id: 'secret-kaby-door-token', label: 'Kaby MCP door token', re: /\bkbd_[0-9a-f]{48}\b/ },
+  { id: 'secret-telegram-bot-token', label: 'Telegram bot token', re: /\b\d{8,10}:AA[A-Za-z0-9_-]{33}\b/ }
 ]
 
 const clampScan = (text) => {
@@ -677,6 +681,63 @@ const VAULT_ACCESS_RULES = [
   { id: 'vault-hands-socket', re: /\bhands\.sock\b|\bnode\s+\S*kybernos-vault[\\/]hands\.mjs\b/i, label: 'the vault process' }
 ]
 
+// ── 3c. The secret files of the DSH home that are not in the vault yet (audit 2026-12-10): the engine's credentials (provider keys and the secret that signs the session
+// cookie, with which any route of this computer can be reached), the plugins' own key files. The same kind of heuristic as the vault rule, always enforced: the plugins
+// read these files themselves, the model never has to. Moving them into the vault is the real fix (later lots).
+const DSH_SECRET_FILE_RULES = [
+  { id: 'dsh-credentials', re: /\.credentials\.ya?ml\b/i, label: 'the engine\'s credentials file' },
+  { id: 'dsh-env', re: /[\\/]\.dsh[\\/](?:profiles[\\/][^\\/"'\s]+[\\/])?\.env\b/i, label: 'the DSH environment file' },
+  { id: 'dsh-cloud-token', re: /\bkybernos-cloud(?:-[A-Za-z0-9_-]+)?\.json\b/i, label: 'the Kybernos account token file' },
+  { id: 'dsh-computer-identity', re: /\bcomputer-identity\.json\b/i, label: 'the cloud computer identity' },
+  { id: 'dsh-call-keys', re: /[\\/]kybernos[\\/]livekit\.env\b/i, label: 'the call keys' },
+  { id: 'dsh-door-token', re: /[\\/]kybernos[\\/]door[\\/]token\b/i, label: 'the Kaby MCP door token' },
+  { id: 'dsh-connect-secrets', re: /[\\/]kaby-connect[\\/](?:secrets\.json|whatsapp[\\/]auth)\b/i, label: 'the Telegram/WhatsApp keys' },
+  { id: 'dsh-front-desk-secrets', re: /[\\/]front-desk[\\/]secrets\.json\b/i, label: 'the front desk keys' },
+  { id: 'dsh-published-keys', re: /[\\/]kybernos-db[\\/]published\.json\b/i, label: 'the keys of published apps' }
+]
+
+export function scanDshSecretFiles (args) {
+  let text = ''
+  try { text = clampScan(JSON.stringify(args ?? {})) } catch { return null }
+  const plain = text.replace(/\\\\/g, '\\').replace(/\\\//g, '/')
+  for (const rule of DSH_SECRET_FILE_RULES) if (rule.re.test(plain)) return rule
+  return null
+}
+
+/**
+ * What is enforced whatever the guard's mode (off, audit or enforce): the vault (3b) and the secret files of the DSH home (3c). Null when neither is touched.
+ * `always: true` on the verdict tells the host to block even when the guard is off or only auditing (decided 2026-12-10: the vault cannot be bypassed by a setting).
+ */
+export function alwaysEnforced (exec) {
+  if (!isObj(exec)) return null
+  const args = isObj(exec.arguments) ? exec.arguments : {}
+  const vaultHit = scanVaultAccess(args)
+  if (vaultHit !== null) {
+    return {
+      action: 'block', always: true,
+      ruleId: vaultHit.id,
+      kind: 'self-protection',
+      reason: {
+        en: 'Blocked: a tool call may not touch ' + vaultHit.label + '. The vault is used through its own tools; its values are never shown to the assistant.',
+        fr: 'Bloqué : un appel d’outil ne peut pas toucher {what}. Le coffre s’utilise par ses propres outils ; ses valeurs ne sont jamais montrées à l’assistant.'.replace('{what}', vaultHit.label)
+      }
+    }
+  }
+  const fileHit = scanDshSecretFiles(args)
+  if (fileHit !== null) {
+    return {
+      action: 'block', always: true,
+      ruleId: fileHit.id,
+      kind: 'self-protection',
+      reason: {
+        en: 'Blocked: a tool call may not touch ' + fileHit.label + '. Keys are set in Settings and used by Kybernos itself; ask the owner instead of reading the file.',
+        fr: 'Bloqué : un appel d’outil ne peut pas toucher {what}. Les clés se règlent dans les Réglages et Kybernos s’en sert lui-même ; demande au propriétaire au lieu de lire le fichier.'.replace('{what}', fileHit.label)
+      }
+    }
+  }
+  return null
+}
+
 export function scanVaultAccess (args) {
   let text = ''
   try { text = clampScan(JSON.stringify(args ?? {})) } catch { return null }
@@ -692,25 +753,14 @@ export function scanVaultAccess (args) {
  */
 export function evaluatePreExecute (exec, policy = DEFAULT_POLICY) {
   const pol = normalisePolicy(policy)
+  // 0. The vault and the DSH secret files: before the mode, so that « off » and « audit » do not silence them (they are enforced by the host too: guard-host.mjs).
+  const always = alwaysEnforced(exec)
+  if (always !== null) return always
   if (pol.mode === 'off' || !isObj(exec)) return { action: 'allow', ruleId: null, kind: null, reason: null }
 
   const name = str(exec.name).trim()
   const args = isObj(exec.arguments) ? exec.arguments : {}
   const allowed = new Set(pol.allowRules)
-
-  // 0. The vault (always enforced, cannot be silenced)
-  const vaultHit = scanVaultAccess(args)
-  if (vaultHit !== null) {
-    return {
-      action: 'block',
-      ruleId: vaultHit.id,
-      kind: 'self-protection',
-      reason: {
-        en: 'Blocked: a tool call may not touch ' + vaultHit.label + '. The vault is used through its own tools; its values are never shown to the assistant.',
-        fr: 'Bloqué : un appel d’outil ne peut pas toucher {what}. Le coffre s’utilise par ses propres outils ; ses valeurs ne sont jamais montrées à l’assistant.'.replace('{what}', vaultHit.label)
-      }
-    }
-  }
 
   // 1. Protected file writes (always enforced, cannot be silenced for self-protection)
   if (FILE_WRITE_TOOLS.has(name)) {
