@@ -32,7 +32,10 @@ ok('id de session lu dans localStorage « dsh.sessions.current » (pas seulement
 ok('état PAR SESSION : POST /kybernos-auto/session avec sessionId courant', src.indexOf("'/kybernos-auto/session'") !== -1 && src.indexOf('sessionId: sessionIdCourante()') !== -1)
 ok('the chip reads « Auto » for as long as Auto Mode is on, also after Kaby picked (owner 2026-12-08)', src.indexOf('routed === true))') === -1 && src.indexOf('appliquerChipAuto(autoIci(st), st)') !== -1)
 ok('« Auto » is a label of its own beside the seat\'s, never written into it (recette AR-14: the label showed the previous pick)', src.indexOf("lab.setAttribute('data-kb', 'auto-seat-label')") !== -1 && src.indexOf('kbAutoOriginal') === -1 && src.indexOf("seat.style.display = 'none'") !== -1)
-ok('the model Kaby picked is said small after « Auto » (AR-19)', src.indexOf("m.setAttribute('data-kb', 'auto-seat-model')") !== -1 && src.indexOf("' · ' + nomChoisi") !== -1 && src.indexOf('const nomSiege') !== -1)
+ok('the model Kaby picked is said small after « Auto » (AR-19)', src.indexOf("m.setAttribute('data-kb', 'auto-seat-model')") !== -1 && src.indexOf("m.textContent = '· ' + fin") !== -1 && src.indexOf('const nomSiege') !== -1)
+// Lot 7: the chip always names the model AND its thinking mode, even before Kaby picked (it used to vanish).
+ok('the Auto chip shows the model and the thinking mode, with the reason of the pick in its title', src.indexOf("[nomModele, reflexion].filter((x) => x !== '').join(' · ')") !== -1 && src.indexOf("kt('sans réflexion', 'no thinking')") !== -1 && src.indexOf('raisonChoixTxt(d.pourquoi)') !== -1)
+ok('the chip applies only the state of the chat on screen (a stale state from another chat no longer wipes the model)', src.indexOf('etatChip') !== -1 && src.indexOf('lireChip(sessionIdCourante())') !== -1)
 ok('the composer line says what Kaby did in this chat (picked, switched after a failure, off here, off in Settings)', ['d.notice.to', "d.routed === true && d.pick", 'etat.off === true', 'etat.auto !== true'].every((x) => src.indexOf(x) !== -1))
 ok('the composer reads /kybernos-auto/routing/session', src.indexOf("'/kybernos-auto/routing/session?sessionId='") !== -1)
 ok('colonnes Model / Latency / Errors / Cache hit + badge warm cache', src.indexOf("'Cache hit'") !== -1 && src.indexOf("'warm cache'") !== -1 && src.indexOf("'Latency'") !== -1)

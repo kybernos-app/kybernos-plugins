@@ -480,11 +480,15 @@ window.__ModuleLoader__.load({
         paFreeAlso: 'Gratuit\u00a0: {amount} offerts pendant {days} jours.',
         paTagPlus: 'Pour tous les jours',
         paTagPro: 'Pour en faire plus',
+        paTagMax: 'Un seul budget, pour tout',
         paPerMonth: '/ mois',
         paEachMonth: 'Payé chaque mois',
         paOnceAYear: '{total} en une fois, chaque année',
         paBudget: '{total} de budget chaque mois',
         paSplit: 'IA {models} · ordinateur {cloud} · apps {apps}',
+        paSplitTel: 'IA {models} · ordinateur {cloud} · apps {apps} · téléphone {tel}',
+        paPool: 'Un seul budget pour l’IA, l’ordinateur, les apps et le téléphone',
+        paPoolLevels: 'Taille du budget',
         paComputer: 'Un ordinateur en ligne, dans la limite de son budget',
         paLimits: 'Des limites par 5 heures, jour et semaine',
         paTimes: 'Environ {times} fois plus de budget',
@@ -532,6 +536,8 @@ window.__ModuleLoader__.load({
         paOrderMonth: '{name} · {price} par mois',
         paOrderYear: '{name} · {price} par an',
         paOrderSplit: 'Chaque mois\u00a0: IA {models} · ordinateur {cloud} · apps {apps}',
+        paOrderSplitTel: 'Chaque mois\u00a0: IA {models} · ordinateur {cloud} · apps {apps} · téléphone {tel}',
+        paOrderPool: 'Chaque mois\u00a0: {total} de budget, pour tout',
         paOrderTopup: '{budget} de budget · {price}',
         paOrderOnce: 'Payé une seule fois',
         paCheck: 'J’ai payé\u00a0: vérifier',
@@ -557,6 +563,7 @@ window.__ModuleLoader__.load({
         paRowModels: 'dont IA',
         paRowCloud: 'dont ordinateur en ligne',
         paRowApps: 'dont apps reliées',
+        paRowTel: 'dont téléphone',
         paRowNext: 'Prochain paiement',
         paOnDate: '{price} le {date}',
         paRowPaid: 'Payé',
@@ -1336,11 +1343,15 @@ window.__ModuleLoader__.load({
         paFreeAlso: 'Free: {amount} on the house for {days} days.',
         paTagPlus: 'For every day',
         paTagPro: 'To do more',
+        paTagMax: 'One budget, for everything',
         paPerMonth: '/ month',
         paEachMonth: 'Paid every month',
         paOnceAYear: '{total} in one payment, every year',
         paBudget: '{total} of budget every month',
         paSplit: 'AI {models} · computer {cloud} · apps {apps}',
+        paSplitTel: 'AI {models} · computer {cloud} · apps {apps} · phone {tel}',
+        paPool: 'One budget for AI, the computer, apps and phone',
+        paPoolLevels: 'Budget size',
         paComputer: 'A computer online, within its budget',
         paLimits: 'Limits per 5 hours, per day and per week',
         paTimes: 'About {times} times more budget',
@@ -1388,6 +1399,8 @@ window.__ModuleLoader__.load({
         paOrderMonth: '{name} · {price} a month',
         paOrderYear: '{name} · {price} a year',
         paOrderSplit: 'Every month: AI {models} · computer {cloud} · apps {apps}',
+        paOrderSplitTel: 'Every month: AI {models} · computer {cloud} · apps {apps} · phone {tel}',
+        paOrderPool: 'Every month: {total} of budget, for everything',
         paOrderTopup: '{budget} of budget · {price}',
         paOrderOnce: 'Paid once',
         paCheck: 'I have paid: check',
@@ -1413,6 +1426,7 @@ window.__ModuleLoader__.load({
         paRowModels: 'of which AI',
         paRowCloud: 'of which computer online',
         paRowApps: 'of which connected apps',
+        paRowTel: 'of which phone',
         paRowNext: 'Next payment',
         paOnDate: '{price} on {date}',
         paRowPaid: 'Paid',
@@ -2132,6 +2146,10 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbpay-cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;width:100%;text-align:start}
 .kbpay-cards[data-count="1"]{grid-template-columns:minmax(0,1fr);max-width:340px}
 .kbpay-cards[data-count="2"]{grid-template-columns:repeat(2,minmax(0,1fr));max-width:640px}
+/* Free, Plus, Pro and Max (2026-12-10): four in a row on a wide window, two by two below it, one column on a phone (the rule further down). */
+.kbpay-page:has(.kbpay-cards[data-count="4"]){max-width:1240px}
+.kbpay-cards[data-count="4"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:1180px){.kbpay-cards[data-count="4"]{grid-template-columns:repeat(2,minmax(0,1fr));max-width:700px}}
 .kbpay-card{display:flex;flex-direction:column;gap:12px;min-width:0;padding:20px;border:2px solid var(--dsw-alias-border-l2, #3a3a35);border-radius:14px;background:var(--dsw-alias-bg-layer-2, #252523)}
 .kbpay-card[data-first="true"]{border-color:#d92d20;background:color-mix(in srgb, #d92d20 9%, var(--dsw-alias-bg-layer-2, #252523))}
 .kbpay .kbpay-card .kbpay-muted{font-size:13px}
@@ -2153,6 +2171,8 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbpay .kbpay-more h3{font-size:15px}
 .kbpay .kbpay-more .kbpay-muted{font-size:12.5px}
 .kbpay-chips{display:flex;flex-wrap:wrap;gap:8px}
+.kbpay-sizes{display:flex;flex-wrap:wrap;gap:6px}
+.kbpay-sizes .kbpay-chip{min-height:34px;min-width:0;font-size:13px}
 .kbpay-chip{min-width:52px;min-height:42px;padding:0 12px;border:1px solid var(--dsw-alias-border-l3, #55554e);border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:14px;cursor:pointer}
 .kbpay-chip[aria-pressed="true"]{border:2px solid #d92d20;color:var(--kbpay-ink);font-weight:700}
 .kbpay-chip:disabled{opacity:.6;cursor:default}
@@ -2192,6 +2212,8 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbpay-seg button{flex:1 1 0;min-height:44px;padding:0 8px}
 .kbpay-cards,.kbpay-cards[data-count]{grid-template-columns:minmax(0,1fr);max-width:480px;gap:12px}
 .kbpay-card{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px 12px;padding:16px}
+.kbpay-sizes{grid-column:1/-1;flex-wrap:nowrap}
+.kbpay-sizes .kbpay-chip{flex:1 1 0}
 .kbpay-card>.kbpay-btn,.kbpay-card>ul{grid-column:1/-1}
 .kbpay-card>div:nth-child(2){text-align:end}
 .kbpay-card .kbpay-price{justify-content:flex-end}
@@ -2891,7 +2913,16 @@ ${PADLOCK_CSS}
     const payMoney = (cents, currency) => ({ m: (cents / 100).toFixed(2), c: currency })
     const payUsd = (v) => ({ m: v, c: 'USD' })
     const payName = (names, language) => (names[language] !== undefined ? names[language] : names.en)
-    const payIncluded = (b) => payCents(b.models) + payCents(b.cloud) + payCents(b.connectors)
+    // Every budget of a level, the four pots or the one pool of Max: what the server sends, nothing left out (owner, 2026-12-10: the app said 18 dollars for Plus, the server 19).
+    const payIncluded = (b) => Object.keys(b).reduce((sum, k) => sum + payCents(b[k]), 0)
+    /** The words of a level's split: one pool, or the pots (Telephony when the server sends it). `key`: paSplit or paOrderSplit. */
+    const payBudgetWords = (b, key) => {
+      if (b.all !== undefined) return key === 'paOrderSplit' ? ['paOrderPool', { total: payUsd(b.all) }] : ['paPool', {}]
+      const words = { models: payUsd(b.models), cloud: payUsd(b.cloud), apps: payUsd(b.connectors) }
+      return b.telephony !== undefined ? [key === 'paOrderSplit' ? 'paOrderSplitTel' : 'paSplitTel', Object.assign(words, { tel: payUsd(b.telephony) })] : [key, words]
+    }
+    /** A level of Max: one pool spent on every pot. Its four sizes are one card with a size picker, as on the website. */
+    const payPooled = (l) => l.budgets.all !== undefined
     /** The currencies something is sold in, the euro and the dollar first. */
     const payCurrencies = (offers) => {
       const all = new Set()
@@ -2933,7 +2964,7 @@ ${PADLOCK_CSS}
       const each = payCents(level.prices[currency][interval])
       const year = interval === 'year' ? payMoney(each * offers.months_in_year, currency) : null
       const budgets = level.budgets
-      const features = [{ line: ['paBudget', { total: payMoney(payIncluded(budgets), 'USD') }], note: ['paSplit', { models: payUsd(budgets.models), cloud: payUsd(budgets.cloud), apps: payUsd(budgets.connectors) }] }]
+      const features = [{ line: ['paBudget', { total: payMoney(payIncluded(budgets), 'USD') }], note: payBudgetWords(budgets, 'paSplit') }]
       if (i === 0) {
         if (level.features.indexOf('computers') >= 0) features.push({ line: ['paComputer', {}], note: null })
         features.push({ line: ['paLimits', {}], note: null })
@@ -2952,7 +2983,7 @@ ${PADLOCK_CSS}
       else if (who === 'web') button = { id: 'change', tone, label: here ? [interval === 'year' ? 'paDoYear' : 'paDoMonth', {}] : ['paDoLevel', { name }], disabled: sub.actions.change !== true }
       else button = { id: 'buy', tone, label: year !== null ? ['paChooseYear', { name, total: year }] : ['paChoose', { name }], disabled: offers.sells !== true || who === 'failed' || who === 'elsewhere' }
       return {
-        id: level.key, free: false, first: i === 0, current: mine, name: ['paValue', { value: name }], tagline: PAY_TAGLINES[level.key] !== undefined ? [PAY_TAGLINES[level.key], {}] : null,
+        id: level.key, free: false, first: i === 0, current: mine, name: ['paValue', { value: name }], tagline: PAY_TAGLINES[level.key] !== undefined ? [PAY_TAGLINES[level.key], {}] : (payPooled(level) ? ['paTagMax', {}] : null),
         price: payMoney(each, currency), per: ['paPerMonth', {}], charged: year !== null ? ['paOnceAYear', { total: year }] : ['paEachMonth', {}], features, button,
       }
     }
@@ -2981,12 +3012,21 @@ ${PADLOCK_CSS}
       const levels = offers.individual !== null ? offers.individual.levels : []
       const intervals = ['month', 'year'].filter((iv) => levels.some((l) => l.prices[currency] !== undefined && l.prices[currency][iv] !== undefined))
       const interval = intervals.indexOf(choice.interval) >= 0 ? choice.interval : (intervals[0] || 'month')
-      const savings = levels.map((l) => { const p = l.prices[currency]; return p !== undefined && p.year !== undefined && p.month !== undefined ? Math.floor((1 - Number(p.year) / Number(p.month)) * 100) : null })
+      const savings = levels.map((l) => { const p = l.prices[currency]; return p !== undefined && p.year !== undefined && p.month !== undefined ? Math.floor((1 - Number(p.year) / Number(p.month)) * 100 + 1e-6) : null })
       // The smallest saving of all the levels: what the badge promises holds for each of them.
       const saving = savings.length > 0 && savings.every((x) => x !== null && x > 0) ? Math.min.apply(null, savings) : null
-      const shown = levels.filter((l) => l.prices[currency] !== undefined && l.prices[currency][interval] !== undefined)
+      const sold = levels.filter((l) => l.prices[currency] !== undefined && l.prices[currency][interval] !== undefined)
+      // The sizes of Max are one card: the size picked (the one the account holds, else the person's choice, else the smallest).
+      const pools = sold.filter(payPooled)
+      const heldPool = who !== 'out' && sub !== null && sub !== undefined ? pools.filter((l) => l.key === sub.level_key)[0] : undefined
+      const pool = pools.filter((l) => l.key === choice.pool)[0] || heldPool || pools[0]
+      const shown = sold.filter((l) => !payPooled(l) || l === pool)
       const view = { who, sub, currency, interval, language }
-      const cards = (offers.free !== null ? [payFreeCard(offers.free, who, currency)] : []).concat(shown.map((l, i) => payLevelCard(offers, l, i, shown[0], view)))
+      const cards = (offers.free !== null ? [payFreeCard(offers.free, who, currency)] : []).concat(shown.map((l, i) => {
+        const card = payLevelCard(offers, l, i, shown[0], view)
+        if (payPooled(l) && pools.length > 1) card.sizes = pools.map((p) => ({ key: p.key, budget: payUsd(p.budgets.all), on: p === l }))
+        return card
+      }))
       let notice = null
       if (offers.sells !== true) notice = { line: ['paNoSale', {}], mine: false }
       else if (who === 'failed') notice = { line: ['paPastDue', {}], mine: true }
@@ -3048,7 +3088,7 @@ ${PADLOCK_CSS}
       if (o.kind === 'topup') return { title: ['paOrderTopup', { budget: payUsd(o.budget), price }], line: ['paOrderOnce', {}] }
       return {
         title: [o.interval === 'year' ? 'paOrderYear' : 'paOrderMonth', { name: o.name, price }],
-        line: ['paOrderSplit', { models: payUsd(o.budgets.models), cloud: payUsd(o.budgets.cloud), apps: payUsd(o.budgets.connectors) }],
+        line: payBudgetWords(o.budgets, 'paOrderSplit'),
       }
     }
     /** The success screen: the order (null when it is not known any more), the server's answer about its payment page, and the subscription as it now is (null while unread). */
@@ -3069,7 +3109,7 @@ ${PADLOCK_CSS}
       if (order !== null && order.budgets !== undefined && order.budgets !== null) {
         const b = order.budgets
         rows.push({ id: 'budget', name: ['paRowEachMonth', {}], value: ['paOfBudget', { total: payMoney(payIncluded(b), 'USD') }] })
-        for (const [id, key, v] of [['models', 'paRowModels', b.models], ['cloud', 'paRowCloud', b.cloud], ['apps', 'paRowApps', b.connectors]]) rows.push({ id, name: [key, {}], value: ['paValue', { value: payUsd(v) }] })
+        for (const [id, key, v] of [['models', 'paRowModels', b.models], ['cloud', 'paRowCloud', b.cloud], ['apps', 'paRowApps', b.connectors], ['tel', 'paRowTel', b.telephony]]) if (v !== undefined) rows.push({ id, name: [key, {}], value: ['paValue', { value: payUsd(v) }] })
       }
       const next = sub !== null && sub !== undefined ? sub.next_payment : null
       if (next !== null && next !== undefined && next.amount !== null && next.currency !== null) rows.push({ id: 'next', name: ['paRowNext', {}], value: ['paOnDate', { price: { m: next.amount, c: next.currency }, date: { d: next.date } }] })
@@ -3111,7 +3151,7 @@ ${PADLOCK_CSS}
       const sameLevel = from.component === to.component
       const price = { m: preview.next_payment !== null && preview.next_payment.amount !== null ? preview.next_payment.amount : to.price, c: currency }
       const budgets = to.budgets !== null
-        ? { id: 'budgets', name: ['paRowEachMonth', {}], value: ['paSplit', { models: payUsd(to.budgets.models), cloud: payUsd(to.budgets.cloud), apps: payUsd(to.budgets.connectors) }] }
+        ? { id: 'budgets', name: ['paRowEachMonth', {}], value: payBudgetWords(to.budgets, 'paSplit') }
         : null
       const title = sameLevel ? [to.interval === 'year' ? 'paAskYear' : 'paAskMonth', { name: to.name }] : ['paAskLevel', { name: to.name }]
       const stops = preview.ends_at !== null ? ['paAskStops', { date: { d: preview.ends_at } }] : null
@@ -4947,7 +4987,7 @@ ${PADLOCK_CSS}
           const [screen, setScreen] = React.useState(() => (pending !== null ? 'wait' : props.screen))
           const [read, setRead] = React.useState({ offers: null, sub: null })
           // The month is what is offered first (owner's decision); the currency is the account's, else the person's region's.
-          const [choice, setChoice] = React.useState({ interval: 'month', currency: null, amount: null, custom: '' })
+          const [choice, setChoice] = React.useState({ interval: 'month', currency: null, amount: null, custom: '', pool: null })
           const [busy, setBusy] = React.useState('')
           const [note, setNote] = React.useState(null) // { key, bad, action: 'mine' | 'web' | null }
           const [asked, setAsked] = React.useState(false) // waiting: the person asked, and the payment is not seen yet
@@ -5199,6 +5239,8 @@ ${PADLOCK_CSS}
               type: 'button', className: 'kbpay-btn', 'data-tone': c.button.tone, 'data-kb': 'pay-choose-' + c.id, disabled: busy !== '' || c.button.disabled === true,
               onClick: () => { if (c.button.id === 'start') props.onSignIn(); else if (c.button.id === 'change') ask(c); else if (c.button.id === 'buy') buy('buy:' + c.id, { level: c.id }) },
             }, busy === 'buy:' + c.id ? t('paOpening') : kbSay(c.button.label)),
+            c.sizes === undefined ? null : h('div', { className: 'kbpay-sizes', role: 'group', 'aria-label': t('paPoolLevels'), 'data-kb': 'pay-sizes-' + c.id },
+              c.sizes.map((z) => h('button', { key: z.key, type: 'button', className: 'kbpay-chip', 'data-kb': 'pay-size-' + z.key, 'aria-pressed': z.on ? 'true' : 'false', disabled: busy !== '', onClick: () => choose({ pool: z.key }) }, kbWord(z.budget)))),
             h('ul', null, c.features.map((f, i) => h('li', { key: i, 'data-main': f.note === null ? undefined : 'true' }, h('span', null, kbSay(f.line)), f.note === null ? null : h('small', null, kbSay(f.note))))))
 
           const offersScreen = () => {

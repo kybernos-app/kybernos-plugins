@@ -119,10 +119,14 @@ export const topMediaChoices = (available, rankedIds, limit = 3) => {
   return out
 }
 
-export const askModelPrompt = (choices, kindWord, line) =>
-  'No ' + kindWord + ' model was specified by the user. Nothing was generated and nothing was charged. ' +
-  'Ask the user which model they want to use from these top ' + choices.length + ' AI Routing recommendations (put #1 as recommended), then call this tool again with the chosen "model" id:\n' +
-  choices.map((m, i) => (i + 1) + '. ' + line(m)).join('\n')
+export const askModelPrompt = (choices, kindWord, line, why) => {
+  const w = why !== null && typeof why === 'object' ? why : {}
+  const said = choices.some((m) => typeof w[m.id] === 'string' && w[m.id] !== '')
+  return 'No ' + kindWord + ' model was specified by the user. Nothing was generated and nothing was charged. ' +
+    'Ask the user which model they want to use from these top ' + choices.length + ' AI Routing recommendations (put #1 as recommended), then call this tool again with the chosen "model" id' +
+    (said ? '. After each model, say in a few words, in the user\'s language, why AI Routing ranks it there (the reason given after « why: »)' : '') + ':\n' +
+    choices.map((m, i) => (i + 1) + '. ' + line(m) + (typeof w[m.id] === 'string' && w[m.id] !== '' ? ' — why: ' + dataLine(w[m.id], 160) : '')).join('\n')
+}
 
 /**
  * The model a call uses, and why not when there is none: `{ model }` or `{ error }`. `kindWord` is "picture" or "video". The one asked for if the catalogue has it and nothing blocks it;
@@ -136,15 +140,18 @@ export const chooseModel = (available, asked, kindWord, line, rankedIds) => {
     if (usable.length === 0) return { error: 'Every ' + kindWord + ' model of this account waits for the workspace to accept its provider. ' + ACCEPTANCE_HELP + ' Say so in one line and stop.' }
     if (Array.isArray(rankedIds) && usable.length > 1) {
       const top = topMediaChoices(available, rankedIds, 3)
-      if (top.length > 1) return { error: askModelPrompt(top, kindWord, line) }
+      if (top.length > 1) return { error: askModelPrompt(top, kindWord, line, rankedIds.why) }
     }
     return { model: usable[0].id }
   }
   if (available === null) return { model: asked }
-  const found = available.find((m) => m.id === asked)
+  // The exact id, else the one model whose id ends with what was asked (« minimax-h3 » for « minimax/minimax-h3 »), case aside.
+  const low = asked.toLowerCase()
+  const tails = available.filter((m) => m.id.toLowerCase().split('/').pop() === low)
+  const found = available.find((m) => m.id === asked) || (tails.length === 1 ? tails[0] : undefined)
   if (found === undefined) return { error: '"' + dataLine(asked, 60) + '" is not a ' + kindWord + ' model of this account. ' + (available.length === 0 ? 'There is none yet.' : modelsSentence(available, line)) }
   if (found.blocked) return { error: '"' + dataLine(asked, 60) + '" cannot be used yet: the workspace has not accepted its provider. ' + modelsSentence(available, line) + ' Offer a usable model, or wait for the acceptance.' }
-  return { model: asked }
+  return { model: found.id }
 }
 
 const priceLine = (m) => dataLine(m.id, 60) + (m.name !== m.id ? ' (' + dataLine(m.name, 40) + ')' : '') + (m.usd !== null ? ', ' + m.usd + ' USD a picture' : '')

@@ -94,5 +94,19 @@ ok('the refusal sentences never speak of pictures', !/picture/.test(sayRefusal({
 }
 ok('the gate shows the video, not the arguments', videoShown({ prompt: 'waves', seconds: 4 }) === 'Make a 4-second video: waves')
 
+// Lot 7 (session ae2de8ba): « minimax-h3 » was refused although the account lists « minimax/minimax-h3 ».
+{
+  const { chooseModel, askModelPrompt } = await import('./kyby-image.mjs')
+  const avail = [{ id: 'minimax/minimax-h3', name: 'MiniMax H3', blocked: false }, { id: 'kybernos/video-lite', name: 'Video lite', blocked: false }]
+  const line = (m) => m.id
+  ok('a model asked by its short name is found', chooseModel(avail, 'MiniMax-H3', 'video', line).model === 'minimax/minimax-h3')
+  ok('the full id still works', chooseModel(avail, 'minimax/minimax-h3', 'video', line).model === 'minimax/minimax-h3')
+  const twice = [...avail, { id: 'other/minimax-h3', name: 'x', blocked: false }]
+  ok('a short name two models share is not guessed', typeof chooseModel(twice, 'minimax-h3', 'video', line).error === 'string')
+  const said = askModelPrompt(avail, 'video', line, { 'minimax/minimax-h3': 'best quality for this request' })
+  ok('the pick list carries AI Routing\'s reason for each model', said.includes('minimax/minimax-h3 — why: best quality for this request') && said.includes('why AI Routing ranks it'))
+  ok('without reasons nothing is added', !askModelPrompt(avail, 'video', line).includes('why'))
+}
+
 if (fail > 0) { console.log(fail + ' failed'); process.exit(1) }
 console.log('all passed')

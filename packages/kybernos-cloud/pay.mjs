@@ -63,12 +63,26 @@ const pricesOf = (prices, kinds) => {
   return out
 }
 
-/** A level that can be shown and sold: a name, the three budgets it includes each month, and at least one price. */
+/** The pots a monthly budget can be split into, in the order the screens say them (server ADR 0059, amended by ADR 0076 on 2026-12-03: Telephony). */
+export const POTS = ['models', 'cloud', 'connectors', 'telephony']
+/**
+ * The budgets of a level, as the server sends them: the four pots (Telephony may be absent on an older server), or ONE pool `{ all }` spent
+ * on every pot (the Max levels). Null when it is neither. Keeping only three pots lost the Telephony dollar of Plus and Pro (the app said
+ * $18 and $37 where the website and the server say $19 and $39) and every Max level (owner, 2026-12-10).
+ */
+export const budgetsOf = (b) => {
+  if (!isObject(b)) return null
+  if (amount(b.all) !== null && Number(b.all) > 0) return { all: b.all }
+  if (amount(b.models) === null || amount(b.cloud) === null || amount(b.connectors) === null) return null
+  const out = {}
+  for (const pot of POTS) if (amount(b[pot]) !== null) out[pot] = b[pot]
+  return out
+}
+
+/** A level that can be shown and sold: a name, the budgets it includes each month (pots or one pool), and at least one price. */
 const levelOf = (component) => {
   const names = namesOf(component.copy)
-  const b = isObject(component.budgets) ? component.budgets : null
-  const budgets = b !== null && amount(b.models) !== null && amount(b.cloud) !== null && amount(b.connectors) !== null
-    ? { models: b.models, cloud: b.cloud, connectors: b.connectors } : null
+  const budgets = budgetsOf(component.budgets)
   const prices = pricesOf(component.prices, ['year', 'month'])
   if (typeof component.key !== 'string' || !COMPONENT_KEY.test(component.key) || names === null || budgets === null || Object.keys(prices).length === 0) return null
   const times = Number.isFinite(component.usage_multiple) && component.usage_multiple > 0 ? component.usage_multiple : null
@@ -77,7 +91,7 @@ const levelOf = (component) => {
 
 const individualOf = (plan) => {
   if (typeof plan.key !== 'string' || !PLAN_KEY.test(plan.key)) return null
-  const levels = objects(plan.components).map(levelOf).filter((l) => l !== null).slice(0, 6)
+  const levels = objects(plan.components).map(levelOf).filter((l) => l !== null).slice(0, 8)
   return levels.length === 0 ? null : { key: plan.key, levels }
 }
 
@@ -146,8 +160,7 @@ export const changeView = (body) => {
   const currency = currencyOf(body.currency)
   const chargeNow = amount(body.charge_now)
   if (from === null || to === null || rule === null || currency === null || chargeNow === null) return null
-  const b = isObject(body.to.budgets) ? body.to.budgets : null
-  const budgets = b !== null && amount(b.models) !== null && amount(b.cloud) !== null && amount(b.connectors) !== null ? { models: b.models, cloud: b.cloud, connectors: b.connectors } : null
+  const budgets = budgetsOf(body.to.budgets)
   const next = isObject(body.next_payment) && when(body.next_payment.date) !== null ? { date: body.next_payment.date, amount: amount(body.next_payment.amount) } : null
   const proration = whole(body.proration_date, 1, 1e11)
   return { from, to: { ...to, budgets }, rule, currency, can_apply: body.can_apply === true && proration !== null, charge_now: chargeNow, next_payment: next, ends_at: when(body.ends_at), effective_at: rule === 'at_period_end' ? when(body.effective_at) : null, proration_date: proration }

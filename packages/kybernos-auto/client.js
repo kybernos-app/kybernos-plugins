@@ -143,7 +143,7 @@ window.__ModuleLoader__.load({
         const b = e.target.closest ? e.target.closest('[data-kb="auto-chip-toggle"]') : null
         if (b === null || b.getAttribute('aria-disabled') === 'true' || etatPanneau === null || autoIci(etatPanneau)) return
         ecrireSessionAuto(true).then(() => lireRoutageSession(sessionIdCourante())).then((j) => {
-          if (j && j.ok === true) { etatPanneau = j; rendrePanneau() }
+          if (j && j.ok === true) { garderEtat(j); rendrePanneau() }
         })
       })
       return el
@@ -209,18 +209,35 @@ window.__ModuleLoader__.load({
       refs = { sous, sw: ligne, coche }
     }
 
+    /** Why AI Routing picked the model, in one short phrase (the host keeps the facts: routing.mjs `pourquoiChoix`). '' when unknown. */
+    const raisonChoixTxt = (w) => {
+      if (w === null || typeof w !== 'object') return ''
+      const n = w.n
+      const quoi = {
+        pinned: kt('épinglé dans Routage IA', 'pinned in AI Routing'),
+        private: kt('données privées : seul un modèle local ou sans conservation peut les voir', 'private data: only a local or no-retention model may see it'),
+        'top-cheapest': kt('la meilleure qualité au prix le plus bas', 'best quality at the lowest price'),
+        cheapest: kt('le moins cher des ' + n + ' modèles assez bons pour cette demande', 'the cheapest of the ' + n + ' models good enough for this request'),
+        top: kt('la meilleure qualité pour cette demande', 'the best quality for this request'),
+        below: kt('un repli, sous le niveau de qualité visé', 'a fallback, below the quality bar'),
+        balance: kt('assez bon pour cette demande, choisi pour le prix et la vitesse', 'good enough for this request, chosen for price and speed')
+      }[w.code] || ''
+      const champ = { coding: kt('code', 'code'), writing: kt('rédaction', 'writing'), finance: kt('finance', 'finance'), legal: kt('juridique', 'legal'), medical: kt('médical', 'medical'), image: kt('image', 'picture'), video: kt('vidéo', 'video'), generic: '' }[w.field] || ''
+      return (champ !== '' ? champ.charAt(0).toUpperCase() + champ.slice(1) + kt(' : ', ': ') : '') + quoi + (typeof w.score === 'number' ? ' (' + kt('qualité ', 'quality ') + Math.round(w.score) + '/100)' : '')
+    }
+
     /** One line on what Auto Mode does in this chat. */
     const ligneAuto = (etat) => {
       if (etat.auto !== true) return kt('Éteint dans Routage IA (Réglages)', 'Off in AI Routing (Settings)')
       if (etat.off === true) return kt('Kaby choisit le modèle pour toi', 'Kaby picks the model for you')
       const d = etat.decision
       if (d && d.notice && d.notice.to) return nomCourt(d.notice.from) + kt(' n’a pas répondu → ', ' did not answer → ') + nomCourt(d.notice.to)
-      if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick)
+      if (d && d.routed === true && d.pick) return kt('Kaby a choisi ', 'Kaby picked ') + nomCourt(d.pick) + (raisonChoixTxt(d.pourquoi) !== '' ? ' — ' + raisonChoixTxt(d.pourquoi) : '')
       if (d && d.routed === true && d.pick === null && d.raison === 'local-aucun') return kt('Local seulement : aucun modèle sur cet ordinateur, rien n’est envoyé', 'Local only: no model on this computer, nothing is sent')
       if (d && d.routed === true && d.pick === null && d.raison === 'zdr-aucun') return kt('ZDR seulement : aucun modèle local ou ZDR, rien n’est envoyé', 'ZDR only: no local or ZDR model, nothing is sent')
       if (d && d.routed === true && d.pick === null && d.raison === 'europe-aucun') return kt('Europe seulement : aucun modèle hébergé en Europe, rien n’est envoyé', 'Europe only: no model hosted in Europe, nothing is sent')
       if (d && d.routed === true && d.pick === null && d.raison === 'prive-aucun') return kt('Données privées : aucun modèle local ou ZDR, rien n’est envoyé', 'Private data: no local or ZDR model, nothing is sent')
-      if (d && d.cause === 'media') return kt('Image ou vidéo : faite par les outils de création', 'Picture or video: made by the creation tools')
+      if (d && d.cause === 'media') return kt('Image ou vidéo : faite par les outils de création', 'Picture or video: made by the creation tools') + (d.suggested && raisonChoixTxt(d.pourquoi) !== '' ? kt(' — conseillé : ', ' — suggested: ') + nomCourt(d.suggested) + ', ' + raisonChoixTxt(d.pourquoi) : '')
       return kt('Kaby choisit le modèle à ton premier message', 'Kaby picks the model at your first message')
     }
 
@@ -243,10 +260,14 @@ window.__ModuleLoader__.load({
     // in a dataset and given back. A React re-render can bring back the model's name, so the tick re-applies it.
     // The seat's own label is never written to: it is hidden, and « Auto » is a label of ours beside it. Writing « Auto » into React's text
     // node detached it, so the model picked by hand afterwards showed the PREVIOUS name (recette AR-14, 2026-12-08: « one pick behind »).
+    // The chip always reads « Auto · <model> · <thinking> » (owner, 2026-12-10: the model and its thinking mode must show in Auto too, they
+    // « sometimes disappear »). They did, for two reasons: the 300 ms tick applied the state read when the menu was last opened, which could be
+    // ANOTHER chat's or one from before Kaby picked, and fought the 5 s read of the current chat; and with no decision yet the model was left out.
+    // Now the state is kept with the chat it belongs to (`etatChip`), read again when the chat changes, and the model shown is the one Kaby
+    // picked, else the chat's current model (the one that will answer).
     const appliquerChipAuto = (on, etat = etatPanneau) => {
       const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label')
       if (seat === null || seat.parentElement === null) return
-      // The effort badge beside the name (« Off », « High ») belongs to a model, not to « Auto »: « Auto Off » read as Auto switched off.
       const eff = seat.parentElement.querySelector('.kbmsl-effort')
       let lab = seat.parentElement.querySelector('[data-kb="auto-seat-label"]')
       if (on === true) {
@@ -256,24 +277,31 @@ window.__ModuleLoader__.load({
           lab.setAttribute('data-kb', 'auto-seat-label')
           seat.after(lab)
         }
-        // Which model answered, small and grey after « Auto » (Miled, 2026-12-08, recette AR-19): said, not shown as a choice of the person.
         const d = etat !== null && etat !== undefined ? etat.decision : null
         const choisi = d && d.notice && d.notice.to ? d.notice.to : (d && d.routed === true && d.pick ? d.pick : null)
-        // Its display name: the seat's own (hidden) label names the chat's current model, which is the one Kaby picked; else the id's last part.
+        // The seat's own (hidden) label names the chat's current model: after a pick it is the picked one.
         const nomSiege = (seat.textContent || '').trim()
-        const nomChoisi = choisi === null ? '' : (nomSiege !== '' && nomSiege !== 'Auto' ? nomSiege : nomCourt(choisi))
-        const texte = 'Auto' + (choisi !== null ? ' · ' + nomChoisi : '')
+        const siegeOk = nomSiege !== '' && nomSiege !== 'Auto' && !/^(select model|choisir un modèle)$/i.test(nomSiege)
+        const nomModele = siegeOk ? nomSiege : (choisi !== null ? nomCourt(choisi) : '')
+        // The thinking mode: the seat's own caption (« High », « Off »), said so that « Off » never reads as Auto switched off.
+        const effTxt = eff !== null ? (eff.getAttribute('data-kb-eff') || eff.textContent || '').trim() : ''
+        if (eff !== null && effTxt !== '') eff.setAttribute('data-kb-eff', effTxt)
+        const reflexion = effTxt === '' ? '' : (/^(off|none|aucun|désactiv)/i.test(effTxt) ? kt('sans réflexion', 'no thinking') : kt('réflexion ', 'thinking ') + effTxt.toLowerCase())
+        const pourquoi = d && d.routed === true ? raisonChoixTxt(d.pourquoi) : ''
+        const titre = (choisi !== null ? kt('Kaby a choisi ', 'Kaby picked ') + nomModele : kt('Mode Auto · modèle de ce chat : ', 'Auto Mode · this chat\'s model: ') + (nomModele || '—')) + (reflexion !== '' ? ' · ' + reflexion : '') + (pourquoi !== '' ? '\n' + pourquoi : '')
+        const texte = 'Auto|' + nomModele + '|' + reflexion + '|' + titre
         if (lab.getAttribute('data-txt') !== texte) {
           lab.setAttribute('data-txt', texte)
           lab.textContent = 'Auto'
-          if (choisi !== null) {
+          const fin = [nomModele, reflexion].filter((x) => x !== '').join(' · ')
+          if (fin !== '') {
             const m = document.createElement('span')
             m.setAttribute('data-kb', 'auto-seat-model')
             m.style.cssText = 'opacity:.6;font-size:12px;font-weight:400;margin-left:4px'
-            m.textContent = '· ' + nomChoisi
+            m.textContent = '· ' + fin
             lab.appendChild(m)
-            lab.title = kt('Kaby a choisi ', 'Kaby picked ') + nomChoisi
-          } else lab.removeAttribute('title')
+          }
+          lab.title = titre
         }
         seat.style.display = 'none'
         if (eff !== null) eff.style.display = 'none'
@@ -283,6 +311,22 @@ window.__ModuleLoader__.load({
         if (eff !== null) eff.style.display = ''
       }
     }
+
+    // The routing state of the chat on screen, kept WITH its chat id: a state of another chat is never applied.
+    let etatChip = null
+    let lectureChip = null
+    const lireChip = (sid) => {
+      if (lectureChip === sid) return
+      lectureChip = sid
+      lireRoutageSession(sid).then((st) => {
+        if (lectureChip === sid) lectureChip = null
+        if (st && st.ok === true) {
+          etatChip = { sid, etat: st }
+          if (sid === sessionIdCourante()) appliquerChipAuto(autoIci(st), st)
+        }
+      }).catch(() => { if (lectureChip === sid) lectureChip = null })
+    }
+    const garderEtat = (j) => { etatPanneau = j; etatChip = { sid: sessionIdCourante(), etat: j } }
 
     const retirerPanneau = () => {
       if (panneau !== null) { panneau.remove(); panneau = null }
@@ -301,13 +345,15 @@ window.__ModuleLoader__.load({
         if (it.closest('[role="menu"]') === null) return
         const t = (it.textContent || '').trim()
         if (t === '' || EFFORT.test(t)) return
-        ecrireSessionAuto(false).then(() => lireRoutageSession(sessionIdCourante())).then((j) => { if (j && j.ok === true) { etatPanneau = j; rendrePanneau() } })
+        ecrireSessionAuto(false).then(() => lireRoutageSession(sessionIdCourante())).then((j) => { if (j && j.ok === true) { garderEtat(j); rendrePanneau() } })
       } catch (err) { /* never in the way of the menu */ }
     }
 
     const tictacComposer = () => {
       try {
-        if (etatPanneau !== null) appliquerChipAuto(autoIci(etatPanneau))
+        const sidIci = sessionIdCourante()
+        if (etatChip !== null && etatChip.sid === sidIci) appliquerChipAuto(autoIci(etatChip.etat), etatChip.etat)
+        else lireChip(sidIci)
         const menu = menuOuvert()
         if (menu === null) { if (panneau !== null) retirerPanneau(); return }
         // De-duplication: several instances of the client (hot reloads) may each attach their panel; only ours is kept.
@@ -319,7 +365,7 @@ window.__ModuleLoader__.load({
             chargement = false
             const m = menuOuvert()
             if (j === null || j.ok !== true || m === null) return
-            etatPanneau = j
+            garderEtat(j)
             if (panneau === null) panneau = construirePanneau()
             placer(m)
             rendrePanneau()
@@ -1471,19 +1517,11 @@ window.__ModuleLoader__.load({
                 // « Auto » label from the mount: the current session's state is read
                 // without waiting for the menu to open (defect T6 of the 02/10 pass).
         try {
-          const appliquerAuMontage = () => {
-            let sid = 'home'
-            try {
-              const j = JSON.parse(localStorage.getItem('dsh.sessions.current') || 'null')
-              if (j && j.sessionId) sid = String(j.sessionId)
-            } catch (e2) { /* localStorage absent */ }
-            lireRoutageSession(sid)
-              .then((st) => { if (st && st.ok === true) appliquerChipAuto(autoIci(st), st) })
-              .catch(() => { /* hors ligne : réessai au prochain tick */ })
-          }
+          // Read again every few seconds: Kaby's pick lands after the first message.
+          const appliquerAuMontage = () => { try { lireChip(sessionIdCourante()) } catch (e4) { /* no page yet */ } }
           effet(() => {
             appliquerAuMontage()
-            const tic = setInterval(appliquerAuMontage, 5000)
+            const tic = setInterval(appliquerAuMontage, 3000)
             return () => { clearInterval(tic) }
           }, 'kybernos-auto: mount state')
         } catch (e3) { /* sans DOM */ }

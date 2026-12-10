@@ -27,7 +27,7 @@ import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
 import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
-import { FIELDS, LEVELS, MODES } from './routing.mjs'
+import { FIELDS, LEVELS, MODES, pourquoiChoix, phrasePourquoi } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
 const kbTrusted = (host) => { try { const f = globalThis[Symbol.for('kybernos.trustedAuthority')]; return typeof f === 'function' && f(host) === true } catch (e) { return false } }
@@ -747,9 +747,18 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
           if (clean !== '' && !ids.includes(clean)) ids.push(clean)
         }
         add(vue.pick)
-        if (Array.isArray(vue.fallbacks)) for (const f of vue.fallbacks) add(f)
-        if (Array.isArray(vue.candidates)) for (const c of vue.candidates) add(c)
-        return ids.slice(0, 3)
+        // The ranked chain the decision keeps (`vueDecision`): `fallbacks` / `candidates` are older names, kept for an older decide().
+        for (const k of ['chain', 'fallbacks', 'candidates']) if (Array.isArray(vue[k])) for (const f of vue[k]) add(f)
+        const top = ids.slice(0, 3)
+        // Why each one, in one sentence the creation tool hands to the agent (owner, 2026-12-10). An array property: a caller that reads ids only is unchanged.
+        const why = {}
+        for (const id of top) {
+          const cle = (vue.list || []).map((l) => l.cle).find((c) => c === id || c === 'kybernos/' + id) || id
+          const w = phrasePourquoi(pourquoiChoix(vue, cle))
+          if (w !== '') why[id] = w
+        }
+        top.why = why
+        return top
       } catch (e) { return null }
     }
   } catch (e) { /* optional seam */ }

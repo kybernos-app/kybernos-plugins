@@ -3,7 +3,7 @@
  "title": "Recette complète Kybernos / Kaby (golden source)",
  "generated": "2026-12-10",
  "rule": "Generated from the golden-source doc; never edit by hand. Step ids never change. Regenerate after each doc update.",
- "count": 427,
+ "count": 457,
  "cases": [
   {
    "id": "0.1",
@@ -129,6 +129,30 @@
    "id": "0.11",
    "step": "Régler Kaby sur Muse Ember 1.1 en réflexion « high » (page Modèle de la fiche Kaby, Auto coupé) et lui faire faire un vrai appel d'outil",
    "expect": "Appel d'outil réussi, coût à 0, modèle visible sur la tâche",
+   "who": "AUTO",
+   "phase": "0",
+   "phase_title": "Préparation",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "0.12",
+   "step": "node scripts/bug-hunt-ledger.mjs \\<chasse> --verify",
+   "expect": "Chaque ligne P0/P1 affiche REPRODUCED, NOT REPRODUCED ou « sans verdict », jamais déduit du code de sortie du script",
+   "who": "AUTO",
+   "phase": "0",
+   "phase_title": "Préparation",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "0.13",
+   "step": "Avant la campagne : noter l'image des ordinateurs cloud (secret COMPUTERS\\_FLY\\_IMAGE de Fly dev) et la comparer à la branche à tester. Un push du dev des plugins vers backup la remplace automatiquement.",
+   "expect": "L'image notée correspond à la version testée, sinon la campagne ne démarre pas",
    "who": "AUTO",
    "phase": "0",
    "phase_title": "Préparation",
@@ -436,6 +460,21 @@
     "webapp-testing"
    ],
    "runner": "absent"
+  },
+  {
+   "id": "A.21",
+   "step": "Page Pricing du site (à l'année puis au mois) comparée à l'écran des plans de l'app et à /v1/offers",
+   "expect": "Mêmes niveaux et mêmes prix partout : Plus et Pro avec leur budget Téléphone (19 et 39 à l'année), Max en 4 tailles (78, 150, 250, 500)",
+   "look": "Un niveau ou un budget présent d'un côté et absent de l'autre (lot 7 : l'app oubliait Téléphone et Max)",
+   "who": "PROD-LECTURE",
+   "phase": "A",
+   "phase_title": "Visite du site kybernos.app",
+   "skills": [
+    "chasse-bugs-ui",
+    "ux-bug-hunter",
+    "webapp-testing"
+   ],
+   "runner": "prod-read"
   },
   {
    "id": "B.1",
@@ -1741,7 +1780,7 @@
   {
    "id": "G.24",
    "step": "Vault dans une Agent Team et dans un workspace",
-   "expect": "Attendu : secrets de l'équipe séparés des secrets personnels. Le 10 décembre : vault global seulement",
+   "expect": "Attendu : secrets de l'équipe séparés des secrets personnels. Le 10 décembre : lot 1 codé sur branche locale (ligne « Autorisé pour » sur chaque entrée, Kaby seul par défaut), pas encore dans dev",
    "look": "Où le réglage apparaîtrait",
    "who": "ABSENT",
    "phase": "G",
@@ -1755,7 +1794,7 @@
   {
    "id": "G.25",
    "step": "Kaby appelle une Agent Team qui a son propre réglage de vault",
-   "expect": "Attendu : validation demandée, aucun moyen de contourner le vault. Pas construit le 10 décembre",
+   "expect": "Attendu : validation demandée, aucun moyen de contourner le vault. Carte « Demandé par : l'équipe … », accord 1 h max et fin au prochain message. Lot 1 codé le 10 décembre, branche locale",
    "look": "Noter ce qu'on attend",
    "who": "ABSENT",
    "phase": "G",
@@ -1765,6 +1804,90 @@
     "break-ui"
    ],
    "runner": "absent"
+  },
+  {
+   "id": "G.26",
+   "step": "Propriétaire (2e facteur actif) : Membres → + Inviter → « Créer un lien »",
+   "expect": "Lien montré une fois, déjà sélectionné, « Copiez-le maintenant », rôle Membre, valable 7 jours",
+   "look": "Bouton visible seulement du propriétaire ou d'un admin",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.27",
+   "step": "Ouvrir le lien sans être connecté",
+   "expect": "« X vous a invité à rejoindre « équipe » en tant que membre », connexion ou inscription proposée, aucune adresse demandée",
+   "look": "Page en français",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.28",
+   "step": "Ouvrir le lien connecté avec un autre compte, « Rejoindre l'équipe »",
+   "expect": "Membre de l'équipe ; le lien marche encore pour une troisième personne",
+   "look": "Le 10 décembre, non joué en vrai : une équipe sans offre est limitée à 1 membre sur Fly dev",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.29",
+   "step": "Équipe à sa limite de places, rejoindre par le lien",
+   "expect": "« L'équipe n'a plus de place libre… », le lien reste valable",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.30",
+   "step": "« Créer un nouveau lien » puis ouvrir l'ancien ; « Révoquer le lien » puis ouvrir le nouveau",
+   "expect": "Les deux « ne peut pas être utilisé » ; Activité montre créé, remplacé, révoqué, rejoint par le lien",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "G.31",
+   "step": "Un simple membre, ou l'admin d'une autre équipe, appelle les routes du lien",
+   "expect": "403 ou 404, rien ne change",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
   },
   {
    "id": "H.1",
@@ -2307,6 +2430,51 @@
    "runner": "agent"
   },
   {
+   "id": "H.37",
+   "step": "Ouvrir le Journal d'un chat (onglet Journal), puis le détail d'une réponse",
+   "expect": "Chaque ligne de modèle et chaque réponse disent le modèle et son mode de réflexion (« modèle · Réflexion moyenne », ou « Réflexion désactivée »)",
+   "look": "La réflexion affichée est celle vraiment utilisée par la requête, pas seulement celle choisie",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.38",
+   "step": "Mode Auto : regarder l'étiquette du sélecteur avant le premier message, après le choix de Kaby, puis après être passé à un autre chat et revenu",
+   "expect": "Toujours « Auto · modèle · réflexion » ; la bulle dit « Kaby a choisi X · réflexion … » et la raison",
+   "look": "Le modèle ne disparaît jamais ; l'étiquette d'un chat ne montre pas l'état d'un autre chat",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.39",
+   "step": "Panneau Session d'un chat : section « Chat metrics »",
+   "expect": "Section juste après Environment : modèle, réflexion, tokens, cache, vitesse ; plus d'icône jauge dans l'en-tête du chat",
+   "look": "Chat neuf : phrase vide, pas de zéros inventés",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
    "id": "I.1",
    "step": "Fournisseurs et modèles : filtre « Gratuits »",
    "expect": "Liste des modèles gratuits du cloud, synchronisée avec Vercel",
@@ -2506,6 +2674,58 @@
    "step": "Dépasser la limite de débit (connexion, envoi de code, appels modèle)",
    "expect": "Refus propre avec délai d'attente",
    "look": "Pas d'erreur brute",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.17",
+   "step": "GET /v1/models : comparer la sortie max et la fenêtre de chaque modèle",
+   "expect": "Aucun modèle n'a une sortie max ≥ sa fenêtre, même après la synchro horaire Vercel",
+   "look": "63 modèles en défaut avant le 10 décembre",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.18",
+   "step": "Compte Free sans carte : un appel d'environ 95 000 jetons à un modèle cher, puis à Haiku",
+   "expect": "402 « too large for what is left of your budget… » ; le modèle peu cher répond 200",
+   "look": "Rien n'est facturé sur le refus",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.19",
+   "step": "Mode Auto avec Routage IA : envoyer une demande de code, puis ouvrir le sélecteur de modèle",
+   "expect": "La ligne du sélecteur et la bulle de l'étiquette disent pourquoi Kaby a pris ce modèle (ex. « le moins cher des 6 modèles assez bons… — qualité, prix »)",
+   "look": "Raison courte, dans la langue de l'app ; aucune raison inventée quand le modèle est fixé à la main",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.20",
+   "step": "Mode Auto : « fais-moi une image », puis « une vidéo de 5 s », sans nommer de modèle",
+   "expect": "Kaby propose les 3 modèles recommandés, chacun avec la raison du Routage IA, puis génère avec celui choisi",
+   "look": "La raison est dite pour l'image ET pour la vidéo",
    "who": "AUTO",
    "phase": "I",
    "phase_title": "Modèles gratuits, quotas et routage avancé",
@@ -4623,6 +4843,20 @@
    "runner": "agent"
   },
   {
+   "id": "O.14",
+   "step": "Écran des plans de l'app (au mois et à l'année), puis node scripts/test-offers-sources.mjs --require",
+   "expect": "4 cartes : Free, Plus, Pro, Max ; Max montre ses 4 tailles et « Un seul budget, pour tout » ; la commande dit « offers sources agree » (serveur, app et site)",
+   "look": "Plus et Pro comptent le budget Téléphone ; une taille de Max choisie arrive au paiement avec son prix",
+   "who": "AUTO",
+   "phase": "O",
+   "phase_title": "Facturation et factures",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
    "id": "P.1",
    "step": "Ordinateur cloud : Réparer (même version, copie propre)",
    "expect": "Ordinateur sain, données gardées",
@@ -4965,6 +5199,19 @@
    "step": "Demande d'export ou de suppression restée sans réponse (délai abaissé sur le dev)",
    "expect": "Alerte de retard visible côté admin",
    "look": "Rien",
+   "who": "AUTO",
+   "phase": "Q",
+   "phase_title": "Admin back-office",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "Q.20",
+   "step": "GET /healthz",
+   "expect": "status ok, version, sha = le commit déployé (40 caractères hexadécimaux)",
+   "look": "Le sha correspond au commit annoncé",
    "who": "AUTO",
    "phase": "Q",
    "phase_title": "Admin back-office",
@@ -5713,6 +5960,48 @@
    "runner": "agent"
   },
   {
+   "id": "V.12",
+   "step": "DSH réglé en français, navigateur vierge, ouvrir l'app, attendre 16 s",
+   "expect": "Libellés Kybernos en français (barre latérale « Automatisations, Compétences… »), choix enregistré ; au second chargement, français tout de suite",
+   "look": "Libellés restés en anglais",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.13",
+   "step": "DSH réglé en anglais, navigateur vierge",
+   "expect": "Anglais partout, sans rechargement",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.14",
+   "step": "Interface en français, barre latérale à sa largeur par défaut",
+   "expect": "« Espaces de travail » en entier ; un libellé plus long finit par « … »",
+   "look": "Texte coupé net",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
    "id": "W.1",
    "step": "Sur l'ordinateur cloud : « fais-moi une image » puis « une vidéo de 5 s »",
    "expect": "Fichiers produits, coût débité (environ 0,02 USD l'image, 0,04 USD la seconde), refus si budget vide",
@@ -5932,6 +6221,123 @@
     "recette-kybernos"
    ],
    "runner": "owner"
+  },
+  {
+   "id": "W.18",
+   "step": "Compte → Appareils : carte « Mes pages »",
+   "expect": "Chaque page en ligne avec son adresse \\*.kaby.app cliquable, sa date et « Retirer »",
+   "look": "Retirer rend l'adresse morte",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.19",
+   "step": "« Créer une page » : nom, description, choisir un ordinateur cloud, « Demander à Kaby »",
+   "expect": "« Kaby fabrique la page sur \\<ordinateur> » ; la proposition arrive dans « Pages qui vous attendent » ; après « Mettre en ligne », la page est dans Mes pages et son adresse répond 200",
+   "look": "Rien en ligne sans le clic de la personne",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.20",
+   "step": "« Créer une page » avec le nom « admin », puis « Ab cd »",
+   "expect": "« Ce nom est réservé », puis la phrase sur le format ; rien n'est envoyé",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.21",
+   "step": "« Créer une page » avec l'ordinateur d'une autre personne, ou sans ordinateur cloud",
+   "expect": "Refus : « Cet ordinateur ne peut pas la prendre… » ou « Il vous faut un ordinateur cloud »",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.22",
+   "step": "Compte Free avec un ordinateur d'essai endormi : « Créer une page »",
+   "expect": "L'ordinateur se réveille comme avec « Ouvrir », Kaby commence en moins d'une minute ; refus trial\\_day\\_used si les minutes du jour sont épuisées",
+   "look": "Tâche bloquée en « pending »",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.23",
+   "step": "Pendant une demande de page, Kaby pose une question d'accord : cliquer Autoriser, puis refaire en cliquant Refuser",
+   "expect": "« Kaby attend votre accord » dans Mes pages avec la ligne de Kaby ; Autoriser vaut pour cette demande seulement, la page sort ; Refuser arrête la demande sans page",
+   "look": "Le 10 décembre, Refuser non cliqué en vrai",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.24",
+   "step": "Compte Free dont le crédit de bienvenue est épuisé : « Créer une page »",
+   "expect": "Selon la décision de Miled : modèle gratuit, ou refus avec message clair et lien vers l'offre",
+   "look": "Le 10 décembre : 402 sans message pour la personne",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.25",
+   "step": "Supprimer un compte qui a une page en ligne",
+   "expect": "La page répond 404 en moins de 10 minutes",
+   "look": "Rien",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.26",
+   "step": "create\\_video avec le modèle « minimax-h3 » (nom court), après l'import des vidéos avec --video-dearest",
+   "expect": "Vidéo produite avec minimax/minimax-h3, facturée 0,13 USD la seconde",
+   "look": "Le nom court est reconnu ; un nom partagé par deux modèles est refusé ; sans l'import, refus clair « pas un modèle de ce compte »",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
   }
  ]
 }

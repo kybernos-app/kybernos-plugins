@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** L1-03 (audit 2026-10-20): what the client of kybernos-auto starts, it stops.
  *
- *  The client started two `setInterval` (the composer tick at 300 ms, the mount probe at 5 s) and added a `<style>` tag with nothing to
+ *  The client started two `setInterval` (the composer tick at 300 ms, the mount probe at 3 s) and added a `<style>` tag with nothing to
  *  undo them: the composer tick even ran from the load of the module, before `apply`. Unmounting the plugin, or hot reloading its client,
  *  left every one of them alive — one more tick and one more panel fighting over the model menu at each reload.
  *
@@ -72,7 +72,7 @@ const labels = a.effects.map((e) => e.label)
 for (const want of ['kybernos-auto: styles', 'kybernos-auto: composer tick', 'kybernos-auto: mount state']) {
   ok('apply declares the effect « ' + want + ' »', labels.includes(want), labels.join(' | '))
 }
-ok('mounted: the composer tick (300 ms) and the mount probe (5 s) are running', [...timers.values()].map((t) => t.ms).sort((x, y) => x - y).join(',') === '300,5000', [...timers.values()].map((t) => t.ms))
+ok('mounted: the composer tick (300 ms) and the mount probe (3 s) are running', [...timers.values()].map((t) => t.ms).sort((x, y) => x - y).join(',') === '300,3000', [...timers.values()].map((t) => t.ms))
 ok('mounted: one stylesheet tag is in the head', tags.length === 1 && tags[0].dataset.plugin === '@local/kybernos-auto', tags.length)
 // A tick that fires on a page without the menu open must not throw (the real interval would log it every 300 ms).
 let threw = null
