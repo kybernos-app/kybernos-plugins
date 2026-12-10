@@ -111,6 +111,7 @@ const http = (entry, over = {}) => ({ entry, url: ORIGIN + '/x', inject: { where
   who = TEAM
   const denied = await call(TOOLS.http, http(kaby.id))
   ok('a team cannot use an entry kept for the owner\'s chats: refused with no card, nothing sent', denied.gate === null && denied.value.status === 'refused' && denied.value.code === 'not_allowed_for_team' && hits.length === 0)
+  ok('and the refusal names the team by its name, not its id', /“Sales team”/.test(JSON.stringify(denied.value)) && !/“sales”/.test(JSON.stringify(denied.value)), denied.value.message)
 
   who = OWN
   const own1 = await call(TOOLS.http, http(kaby.id))

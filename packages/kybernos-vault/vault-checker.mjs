@@ -44,7 +44,7 @@ export function originOfUrl (url) {
  * `entries`: the summaries; `entryId`: the one named (optional with an address: the only one that fits is taken); `url`: the address for vault_http, absent for vault_run;
  * `unattended`: nobody is there to answer (a scheduled run); `allowScheduled`: the owner's instruction, a function `(entry) -> boolean` (none today: nothing sets it).
  */
-export function check ({ entries, entryId, url, unattended = false, allowScheduled = () => false, caller = null }) {
+export function check ({ entries, entryId, url, unattended = false, allowScheduled = () => false, caller = null, teamName = (id) => id }) {
   const list = Array.isArray(entries) ? entries : []
 
   // 1. the address
@@ -71,7 +71,7 @@ export function check ({ entries, entryId, url, unattended = false, allowSchedul
   if (entry.status === 'cannot_be_opened') return refuse('cannot_be_opened', '“' + clip(entry.name) + '” cannot be opened with the current key. The owner can delete it or restore the key.', '« ' + clip(entry.name) + ' » ne peut pas être ouverte avec la clé actuelle. Le propriétaire peut la supprimer ou rétablir la clé.')
 
   // 2b. who is calling
-  const who = allows(entry, caller)
+  const who = allows(entry, caller, teamName)
   if (who.ok !== true) return refuse(who.code, who.reason.en, who.reason.fr)
 
   // 3. the entry's own allowed sites (only a call with an address has a site to compare)

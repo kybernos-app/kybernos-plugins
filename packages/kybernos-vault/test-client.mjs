@@ -4,7 +4,7 @@
 //
 // The stand-in implements what the page uses (createElement, Fragment, useState, useEffect, useRef, useCallback) and nothing else; the page's own state machine is what runs.
 // Timers are a manual clock: « after 10 seconds » is a call to advance(10000), not a sleep.
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { appendFileSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { PassThrough, Readable } from 'node:stream'
@@ -366,8 +366,11 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async (dir) => 
   await advance(29_000); ok('still on the clipboard at 29 s', clipboard.text === PW)
   await advance(2000); ok('cleared at 30 s', clipboard.text === '', clipboard.text.length)
 
-  // the journal
+  // the journal (two uses from outside the owner's chat: who asked is said in words, vault-access.mjs)
+  appendFileSync(join(dir, 'activity.jsonl'), JSON.stringify({ id: 'by-door', at: Date.now() - 5000, action: 'use', itemId: null, kind: 'apikey', origin: 'https://api.example.com', purpose: 'http', task: 't#1', by: 'door ws:w1' }) + '\n' +
+    JSON.stringify({ id: 'by-team', at: Date.now() - 4000, action: 'use', itemId: null, kind: 'apikey', origin: 'https://api.example.com', purpose: 'http', task: 't#2', by: 'direct+sub team:sales' }) + '\n')
   await click(root, { 'data-act': 'filter', 'data-v': 'journal' })
+  ok('the Activity says who used an item from outside the owner\'s chat: Kaby MCP, a team\'s sub-agent', visible(root, 'by Kaby MCP') && visible(root, 'by a sub-agent, from Team “sales”, from your chat'))
   ok('the Activity filter lists who did what, newest first, and never a value', by(root, { 'data-kb': 'vault-activity' }).length === 1 && visible(root, 'You showed the password of “Reports”') && visible(root, 'You copied the password of “Reports”') && visible(root, 'You added “Reports”') && !visible(root, PW))
   await click(root, { 'data-act': 'filter', 'data-v': 'all' })
   await click(root, { 'data-kb': 'vault-item' })

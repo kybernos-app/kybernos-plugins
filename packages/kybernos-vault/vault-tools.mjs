@@ -382,7 +382,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
     if (named.refusal !== undefined) return { refusal: named.refusal }
     if (named.id !== undefined) args = { ...args, entry: named.id }
     if (kind === 'signin' && (typeof args.entry !== 'string' || args.entry === '')) entries = entries.filter((e) => e.kind === 'login') // an address alone: only a login can sign in
-    const v = check({ entries, entryId: args.entry, url: kind === 'run' ? undefined : (kind === 'signin' && (typeof args.url !== 'string' || args.url.trim() === '') ? undefined : args.url), unattended, caller })
+    const v = check({ entries, entryId: args.entry, url: kind === 'run' ? undefined : (kind === 'signin' && (typeof args.url !== 'string' || args.url.trim() === '') ? undefined : args.url), unattended, caller, teamName })
     if (v.ok !== true) {
       if (v.held === true) say('held: a scheduled run asked for an entry (' + clip(args.entry ?? '', 40) + ')')
       return { refusal: { ok: false, status: v.held === true ? 'held' : 'refused', code: v.code, message: v.reason.en, reason: v.reason } }
@@ -536,7 +536,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
     if (entry.kind !== 'card') return { ok: false, status: 'refused', code: 'not_a_card', message: 'Only a card can pay. Call vault_list to see the entries.' }
     if (entry.status !== 'ok') return { ok: false, status: 'refused', code: 'cannot_be_opened', message: '“' + clip(entry.name, 80) + '” cannot be opened with the current key. Tell the owner.' }
     const caller = callerOf(exec)
-    const who = allows(entry, caller)
+    const who = allows(entry, caller, teamName)
     if (who.ok !== true) return { ok: false, status: 'refused', code: who.code, message: who.reason.en, reason: who.reason }
     const chat = chatOf(exec)
     try {

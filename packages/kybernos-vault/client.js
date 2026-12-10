@@ -338,6 +338,7 @@ window.__ModuleLoader__.load({
   .kbvlt-chips { display: flex; gap: 4px; flex-wrap: wrap; align-items: center }
   .kbvlt-chip { font: inherit; font-size: 11.5px; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--dsw-alias-border-l2); background: transparent; color: var(--dsw-alias-label-secondary); cursor: pointer }
   .kbvlt-chip[aria-pressed='true'] { border-color: var(--dsw-alias-brand-primary); color: var(--dsw-alias-label-primary) }
+  .kbvlt-chip.grant[aria-pressed='true'] { background: var(--dsw-alias-label-primary); color: var(--dsw-alias-bg-layer-1); border-color: transparent }
   .kbvlt-note { font-size: 11.5px; color: var(--dsw-alias-label-tertiary); margin: 0 }
   .kbvlt-card { border-radius: 16px; border: 1px solid var(--dsw-alias-border-l1); background: var(--dsw-alias-bg-layer-1); overflow: hidden }
   .kbvlt-rowline { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 12px 16px; border-top: 1px solid var(--dsw-alias-border-l1) }
@@ -716,7 +717,7 @@ window.__ModuleLoader__.load({
           }
           const setField = (k, v) => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { [k]: v }), dirty: Object.assign({}, f.dirty, { [k]: true }), err: Object.assign({}, f.err, { [k]: undefined }) }))
           const setOrigin = (i, v) => setForm((f) => { const o = (f.values.origins || ['']).slice(); o[i] = v; return Object.assign({}, f, { values: Object.assign({}, f.values, { origins: o }), dirty: Object.assign({}, f.dirty, { origins: true }), err: Object.assign({}, f.err, { ['origin' + i]: undefined }) }) })
-          useEffect(() => { if (pane === 'form' && scopes === null) { setScopes({ teams: [], workspaces: [] }); api('scopes').then((r) => { if (alive.current && r && r.ok === true) setScopes({ teams: Array.isArray(r.teams) ? r.teams : [], workspaces: Array.isArray(r.workspaces) ? r.workspaces : [] }) }) } }, [pane, scopes])
+          useEffect(() => { if (scopes === null) { setScopes({ teams: [], workspaces: [] }); api('scopes').then((r) => { if (alive.current && r && r.ok === true) setScopes({ teams: Array.isArray(r.teams) ? r.teams : [], workspaces: Array.isArray(r.workspaces) ? r.workspaces : [] }) }) } }, [scopes])
           const toggleGrant = (g) => setForm((f) => { const cur = Array.isArray(f.values.access) ? f.values.access : ['chats']; const next = cur.indexOf(g) >= 0 ? cur.filter((x) => x !== g) : cur.concat([g]); return Object.assign({}, f, { values: Object.assign({}, f.values, { access: next }), dirty: Object.assign({}, f.dirty, { access: true }), err: Object.assign({}, f.err, { access: undefined }) }) })
           const addOrigin = () => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { origins: (f.values.origins || ['']).concat(['']) }), dirty: Object.assign({}, f.dirty, { origins: true }) }))
 
@@ -946,6 +947,17 @@ window.__ModuleLoader__.load({
           }
           const Static = ({ key, label, mute }, children) => h('div', { key, className: 'kbvlt-f' }, h('span', { className: 'kbvlt-fl' }, label), h('span', { className: 'kbvlt-fv', style: mute ? { color: 'var(--dsw-alias-label-secondary)' } : undefined }, children))
 
+          // Who used an item (the `by` of the activity, vault-access.mjs callerLabel: « direct team:x ws:y », « door », « messaging+sub »…), in words.
+          const whoLabel = (by) => {
+            if (typeof by !== 'string' || by === '') return ''
+            const parts = by.split(' ')
+            const head = parts[0].split('+')
+            const via = { direct: kt('ta conversation', 'your chat'), door: 'Kaby MCP', messaging: kt('Telegram ou WhatsApp', 'Telegram or WhatsApp'), cloud: kt('un ordinateur cloud', 'a cloud computer'), automation: kt('une automatisation', 'an automation') }[head[0]] || head[0]
+            const team = (parts.filter((x) => x.indexOf('team:') === 0)[0] || '').slice(5)
+            let t = team !== '' ? team.split(',').map((id) => grantLabel('team:' + id)).join(', ') + kt(', depuis ', ', from ') + via : via
+            if (head[1] === 'sub') t = kt('un sous-agent, depuis ', 'a sub-agent, from ') + t
+            return kt('par ', 'by ') + t
+          }
           const ActivityList = ({ rows, withItem }) => {
             if (rows.length === 0) return h('p', { className: 'kbvlt-hint' }, kt('Rien pour l’instant. Chaque usage par l’assistant, chaque affichage et chaque modification apparaîtront ici.', 'Nothing yet. Every use by the assistant, every reveal and every change will show here.'))
             const nameOf = (id) => { const x = entries.filter((y) => y.id === id)[0]; return x ? x.name : '' }
@@ -953,7 +965,7 @@ window.__ModuleLoader__.load({
               const d = describeActivity(r, nameOf)
               return h('div', { className: 'kbvlt-act-row', key: r.id },
                 svg('key', 'kbvlt-ico'),
-                h('span', null, d.text, h('small', null, when(r.at) + (d.why !== '' ? ' · ' + d.why : ''))),
+                h('span', null, d.text, h('small', null, when(r.at) + (whoLabel(r.by) !== '' ? ' · ' + whoLabel(r.by) : '') + (d.why !== '' ? ' · ' + d.why : ''))),
                 h(Badge, { tone: d.tag }, d.by))
             }))
           }
@@ -1035,7 +1047,7 @@ window.__ModuleLoader__.load({
             const sc = scopes || { teams: [], workspaces: [] }
             const all = ['chats'].concat(sc.teams.map((t) => 'team:' + t.id)).concat(sc.workspaces.map((w) => 'workspace:' + w.id))
             for (const g of cur) if (all.indexOf(g) < 0) all.push(g)
-            const chip = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-chip', 'data-act': 'grant', 'data-v': g, 'aria-pressed': cur.indexOf(g) >= 0, onClick: () => toggleGrant(g) }, grantLabel(g))
+            const chip = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-chip grant', 'data-act': 'grant', 'data-v': g, 'aria-pressed': cur.indexOf(g) >= 0, onClick: () => toggleGrant(g) }, (cur.indexOf(g) >= 0 ? '✓ ' : '') + grantLabel(g))
             const err = form.err.access
             return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
               h('div', { className: 'kbvlt-ff' + (err ? ' bad' : '') },

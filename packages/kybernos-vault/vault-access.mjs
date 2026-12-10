@@ -102,7 +102,7 @@ function fillPair (pair, { name, teams = [] }) {
  * May this caller use this entry? `{ ok: true }` or `{ ok: false, code, reason: { en, fr } }`. A caller of null is the old host (no caller known): it is treated as the
  * owner's chat, so that an older host keeps working; every host of this version sends one.
  */
-export function allows (entry, caller) {
+export function allows (entry, caller, teamName = (id) => id) {
   if (caller === null || caller === undefined) return { ok: true }
   const access = accessOf(entry)
   const name = clip(entry?.name, 80)
@@ -111,7 +111,7 @@ export function allows (entry, caller) {
     if (missing.length > 0) {
       return {
         ok: false, code: 'not_allowed_for_team',
-        reason: fillPair(DENY.team, { name, teams: missing.map((t) => clip(t, 40)) })
+        reason: fillPair(DENY.team, { name, teams: missing.map((t) => clip(teamName(t), 40)) })
       }
     }
   } else if (!access.includes(CHATS)) {
