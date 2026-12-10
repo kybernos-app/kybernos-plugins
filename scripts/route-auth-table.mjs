@@ -41,6 +41,8 @@ export const SESSIONLESS = [
     reason: 'The call worker: its one-run secret, else the session (the handler checks).' },
   { bundle: 'kybernos-plugin', path: '/kybernos/tasks/apply', who: 'local', fence: 'token',
     reason: 'The cloud computer\'s reporter (services/computer-image/reporter.mjs): the token file it made, 0600.' },
+  { bundle: 'kybernos-plugin', path: '/kybernos/tasks/fire', who: 'local', fence: 'token',
+    reason: 'The cloud computer\'s runner (services/computer-image/runner.mjs) fires a run the platform asked for (automation_run, webhook_run): the same token file.' },
   { bundle: 'kybernos-plugin', path: '/kybernos/automation-load', who: 'local', fence: 'origin',
     reason: 'The same reporter reads the load before it takes a run. Read-only: a level and counts.' },
   { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/turn', '/kybernos-cloud/turn/answer', '/kybernos-cloud/turn/continue', '/kybernos-cloud/turn/journal', '/kybernos-cloud/turn/stop'], who: 'local', fence: 'token',

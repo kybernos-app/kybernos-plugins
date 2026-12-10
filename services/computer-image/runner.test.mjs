@@ -11,6 +11,7 @@ process.env.KYBERNOS_API = 'https://api.example.test'
 process.env.KYBERNOS_COMPUTER_TOKEN = 'kyd_test_token'
 process.env.KYBERNOS_RUNNER_LEASE_SECONDS = '3000'
 const { buildPrompt, channelOf, claimOnce, filesLine, runLoop, gatherNamed, journalLink, receiveMission, runOne, sendBack, stepData } = await import('./runner.mjs')
+const { endedRuns } = await import('./reporter.mjs')
 const { sha256 } = await import('./mission-files.mjs')
 const { identityBlock } = await import('./kyby-identity.mjs')
 
@@ -48,6 +49,11 @@ const standIn = (options = {}) => {
     calls.push({ host: u.host, path: u.pathname, body, headers: init.headers ?? {} })
     const json = (status, payload) => new Response(JSON.stringify(payload), { status, headers: { 'content-type': 'application/json' } })
     if (u.host === '127.0.0.1:3081') {
+      // The plugin's door for a run the platform asked for: what `options.fire` says (default: started, session s-a).
+      if (u.pathname === '/kybernos/tasks/fire') {
+        const made = typeof options.fire === 'function' ? options.fire(calls.filter((c) => c.path === '/kybernos/tasks/fire').length) : (options.fire ?? { ok: true, sessionId: 's-a' })
+        return json(made.status ?? 200, made.body ?? made)
+      }
       if (u.pathname === '/kybernos-cloud/turn') {
         // `start` is what DSH answers, or a function of the attempt number (1, 2, ...) that answers `{ status, body }` for a DSH that is not ready yet.
         const made = typeof options.start === 'function' ? options.start(calls.filter((c) => c.path === '/kybernos-cloud/turn').length) : (options.start ?? { ok: true, sessionId: 's-1' })
@@ -309,7 +315,7 @@ test('the runner claims both kinds the platform queues for its computer, and no 
   try {
     await claimOnce({ fresh: false }, { timeoutMs: 1000 })
     const claim = s.calls.find((c) => c.path === '/v1/runner/claim')
-    assert.deepEqual(claim.body.kinds, ['agent_turn', 'journal_link'])
+    assert.deepEqual(claim.body.kinds, ['agent_turn', 'journal_link', 'automation_run', 'webhook_run'])
   } finally { s.restore() }
 })
 
@@ -820,4 +826,59 @@ test('a team turn: the lead is told the roles, and what each role used is posted
     const seqs = events.map((e) => e.seq)
     assert.deepEqual(seqs, [...seqs].sort((a, b) => a - b), 'in order')
   } finally { s.restore() }
+})
+
+// ── the runs of an automation the platform asks for (2026-12-10) ────────────────────────────────
+const RUN_CTX = { kind: 'webhook_run', task_id: 'triage-issues', input_text: '{"action":"opened"}', content_type: 'application/json', label: 'github', source: 'webhook' }
+
+test('a webhook run: the plugin fires the automation by its reported id with the event as input, the run is waited for, and the job is done with its first line', async () => {
+  closed('s-a')
+  const s = standIn({ context: RUN_CTX, answer: { ok: true, text: '\n Triaged issue #7.\nMore detail.' } })
+  try {
+    assert.equal(await runOne({ id: 'job-w', kind: 'webhook_run', next_event_seq: 0 }, { applyToken: () => 'a'.repeat(64), pollMs: 5, beatMs: 60_000 }), 'completed')
+    const fire = s.calls.find((c) => c.path === '/kybernos/tasks/fire')
+    assert.deepEqual(fire.body, { ref: 'triage-issues', via: 'webhook', input: '{"action":"opened"}', contentType: 'application/json', label: 'github' })
+    assert.equal(fire.headers['x-kybernos-apply-token'], 'a'.repeat(64))
+    assert.equal(fire.headers.authorization, undefined, 'the computer token never goes to this door')
+    const ackCall = s.calls.find((c) => c.path.endsWith('/ack'))
+    assert.deepEqual(ackCall.body, { status: 'done', result: { outcome: 'completed', result_line: 'Triaged issue #7.' } })
+  } finally { s.restore() }
+})
+
+test('an assistant\'s run (automation_run) goes as via mcp; a refusal of the plugin is a run that ended in error with its code', async () => {
+  for (const [fire, reason] of [[{ ok: false, code: 'automation_paused' }, 'automation_paused'], [{ ok: false, code: 'approval_required' }, 'approval_required'], [{ status: 401, body: { ok: false } }, 'apply_refused'], [{ ok: false, code: 'Not A Code!' }, 'run_failed']]) {
+    const s = standIn({ context: { kind: 'automation_run', task_id: 'daily-digest', input_text: null, source: 'mcp' }, fire })
+    try {
+      assert.equal(await runOne({ id: 'job-m', kind: 'automation_run' }, { applyToken: () => 'b'.repeat(64), pollMs: 5, beatMs: 60_000 }), reason)
+      assert.deepEqual(s.calls.find((c) => c.path === '/kybernos/tasks/fire').body, { ref: 'daily-digest', via: 'mcp' })
+      assert.deepEqual(s.calls.find((c) => c.path.endsWith('/ack')).body, { status: 'done', result: { outcome: 'error', reason } })
+    } finally { s.restore() }
+  }
+})
+
+test('a run with no context, or a context without an automation id, is failed context_unavailable and nothing is fired', async () => {
+  for (const context of [null, { kind: 'webhook_run' }, { kind: 'webhook_run', task_id: '../x' }]) {
+    const s = standIn({ context })
+    try {
+      assert.equal(await runOne({ id: 'job-x', kind: 'webhook_run' }, { applyToken: () => 'c'.repeat(64), beatMs: 60_000 }), 'context_unavailable')
+      assert.equal(s.calls.some((c) => c.path === '/kybernos/tasks/fire'), false)
+    } finally { s.restore() }
+  }
+})
+
+test('a run that does not end in time is stopped and acknowledged as a timeout', async () => {
+  opened('s-slow')
+  const s = standIn({ context: RUN_CTX, fire: { ok: true, sessionId: 's-slow' }, stop: { ok: true, stopped: 1, close: false } })
+  try {
+    assert.equal(await runOne({ id: 'job-t', kind: 'webhook_run' }, { applyToken: () => 'd'.repeat(64), pollMs: 5, timeoutMs: 40, stopSettleMs: 20, beatMs: 60_000 }), 'timeout')
+    assert.ok(s.calls.some((c) => c.path === '/kybernos-cloud/turn/stop'))
+    assert.deepEqual(s.calls.find((c) => c.path.endsWith('/ack')).body, { status: 'done', result: { outcome: 'timeout' } })
+  } finally { s.restore() }
+})
+
+test('the reporter does not report a run the platform asked for a second time', () => {
+  closed('s-job')
+  closed('s-own')
+  const tasks = [{ id: 'triage-issues', schedule: { mode: 'webhook' }, history: [{ at: '2026-12-10T10:00:00.000Z', sessionId: 's-job', status: 'fired', via: 'webhook', job: true }, { at: '2026-12-10T10:05:00.000Z', sessionId: 's-own', status: 'fired', via: 'webhook' }] }]
+  assert.deepEqual(endedRuns(tasks, new Set()).map((r) => r.run_id), ['s-own'])
 })

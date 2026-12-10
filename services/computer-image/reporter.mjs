@@ -164,6 +164,8 @@ export function endedRuns (tasks, reported) {
       if (h === null || typeof h !== 'object') continue
       // A run that stopped to ask its person is not over: it is reported once, when it ends after the answer.
       if (h.status === 'waiting_approval') continue
+      // A run the platform asked for (an assistant's, a webhook's) is reported by the runner's acknowledgement of its job, never a second time here.
+      if (h.job === true) continue
       const started = isoOrNull(h.at)
       if (started === null) continue
       const hasSession = typeof h.sessionId === 'string' && idOk(h.sessionId)
