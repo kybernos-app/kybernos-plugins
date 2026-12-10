@@ -2,7 +2,20 @@
 
 A Team can keep a **private catalogue of automations**. Any member proposes one of their automations, an owner or admin approves it, and every member can then
 install it into their own DSH as a **paused copy that belongs to them**. This file is the contract between the plugins (this repo) and the server
-(`kybernos-server`, a module next to `src/modules/skills`). Nothing implements it yet: it is written first so that the two halves can be built at the same time.
+(`kybernos-server`, a module next to `src/modules/skills`). It was written first so that the two halves could be built at the same time.
+
+**Status (2026-12-10): both halves are built.**
+- **Server** (`dev`, read at `78d040c6`): the module `src/modules/automations/` (`routes.ts`, `service.ts`, `validate.ts`, `account-data.ts`),
+  the table of migration `drizzle/0066_team_automations.sql`, and the seven routes of « Routes » below under
+  `/v1/workspaces/{workspaceId}/automations` (list, `GET /{id}`, `POST`, `POST /check`, `POST /{id}/review`, `POST /{id}/retire`,
+  `DELETE /{id}`). Tests: `test/automations.test.ts` and `src/modules/automations/validate.test.ts`. Deployed on Fly dev or prod: not checked.
+- **Plugins** (this repository's `dev`): the three pieces of « The plugin side » below. `kybernos-cloud/team-automations.mjs` (limits,
+  canonical form, `version`, the server's answers in words) and the relay routes `/kybernos-cloud/team/automations[/item|/check|/add|/review|/retire|/delete]`
+  in `kybernos-cloud/index.js`, with its access journal `team-automations-access.jsonl`; `kybernos-plugin/automation-team.mjs` and the host
+  routes `/kybernos/automation/team-pack`, `team-copies`, `team-install` and `team-update`; the Automations page's « Team »
+  segment. Tests: `kybernos-cloud/test-team-automations.mjs`, `kybernos-plugin/test-automation-team.mjs`,
+  `kybernos-plugin/test-team-automations-client.mjs`, `scripts/test-hidden-text-clients.mjs`.
+- Not to be confused with an AI Agent Team's automation run on a cloud computer (`docs/dev/cloud-team-automations.md`): that is another feature.
 
 It mirrors Team skills (`docs/dev/team-skills-contract.md`) on purpose: same roles, same status flow, same error vocabulary, same guards. The difference is the thing
 shared: a skill is a folder of text files; an automation is **one small definition** (a prompt, a rhythm, the apps it needs), so there is no file table and no path

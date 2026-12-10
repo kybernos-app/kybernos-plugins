@@ -1,9 +1,14 @@
 # The task contract, v1
 
-Status: v1, the server batch (lot 2) built 2026-11-22 and open as server pull request #282 (kybernos-app/kybernos-server, not merged, not
-deployed; ADR 0062 section 31 is its server-side copy). Nothing in this document is built unless a line says "verified" or "built". Facts
-marked verified were read in the server's `origin/dev` (dbe3a9f2) or in this repository's `dev`; lines marked built are in that pull request
-and proven by its tests, not by a deployed server. The page `demo/kybernos-architecture/index.html` carries the same
+**Status (2026-12-10).** The task API is merged into the server's `dev` (read at `78d040c6`): the module `src/modules/tasks/`
+(`admit.ts`, `queue.ts`, `routes.ts`, `service.ts`, `view.ts`), the migration `drizzle/0086_task_api.sql`, and the four routes in
+`contract/openapi.json` (`POST /v1/tasks`, `GET /v1/tasks/{id}`, `GET /v1/tasks/{id}/events`, `POST /v1/tasks/{id}/stop`). Whether it is
+deployed on Fly dev or prod: not checked. Where the code and this document differ, see « Differences with the code » at the end.
+
+History: v1, the server batch (lot 2) was built 2026-11-22 and opened as server pull request #282 (kybernos-app/kybernos-server; ADR 0062
+section 31 is its server-side copy). Nothing in this document is built unless a line says "verified" or "built". Facts
+marked verified were read in the server's `origin/dev` (dbe3a9f2) or in this repository's `dev`; lines marked built were in that pull request
+and are now in the server's `dev` (78d040c6), proven by its tests, not by a deployed server. The page `demo/kybernos-architecture/index.html` carries the same
 facts as evidence and its test (`scripts/test-architecture-map.mjs`) keeps them true.
 
 ## 1. Decision
@@ -128,7 +133,7 @@ calls after the stop.
 
 `contract_version` is in every view. Additive changes stay in v1 (fields, event types). A new state, a renamed field or a removed field
 is v2 and runs beside v1. Migrations stay forward-only: nullable columns (`api_keys.scopes`, `jobs.subject`, the two ledgers' `subject`)
-cost nothing (built: `api_keys.scopes` and `jobs.subject`, migrations 0085 and 0086; the ledgers' `subject` is not built); a rename or a drop takes two steps.
+cost nothing (built: `api_keys.scopes` and `jobs.subject`, both in migration 0086; 0085 is the approvals' `consumed_at`; the ledgers' `subject` is not built); a rename or a drop takes two steps.
 
 ## 10. Out of v1
 
@@ -159,3 +164,28 @@ SSE, outbound webhooks, approvals by API, an "agent" object, sub-accounts, white
 - Proven since (2026-11-22, local container, not deployed): the real engine (DSH 0.2.2-alpha.2) stopped in the middle of a model call, by `services/computer-image/play-stop.mjs`: 12 of 12 on the image with the stop; 9 of 12 on an image built from the commit before it (the call in flight is not closed, the next job starts while the engine is busy, and the cancel is noticed about 40 seconds late instead of 5). Not proven: the lot 1 image on a deployed Fly computer.
 - Shipping order: workers' images first (`hosted/kind.ts` changed and is copied by the worker images), then the server (migrations 0085 and
   0086 are additive); the owner's switch stays off until then.
+
+## Differences with the code (read 2026-12-10, server `dev` 78d040c6)
+
+What the server's code does that this document does not say, or says otherwise. The code wins until this document or the code changes.
+
+- **States.** The seven states are the code's (`TASK_STATES` in `tasks/view.ts`). When a question and approvals both wait, `waiting_answer`
+  wins over `waiting_approval` (`stateOf`). The service never passes a question (`service.ts` calls `taskView` without `question`), so
+  `waiting_answer` and `pending.question: true` are never shown by the cloud (section 12 already says so).
+- **`stopping`.** True only while the job is `claimed` and `cancel_requested` is set. A queued task that is stopped is canceled at once
+  and never shows `stopping`.
+- **`reason`.** A failed task shows `safeReason(job.error)`: a code of `[a-z0-9_]{1,64}`, else the word `failed`. A canceled task with no code
+  shows `canceled`. A task that is `done` but whose answer is gone from the thread is shown as `failed` with `reason: "answer_gone"`.
+  This code is not in section 4.
+- **`source`.** The view knows `telegram`, `whatsapp`, `mcp` and `api` (`TASK_SOURCES`), as section 4 says. The hosted route also accepts
+  `origin: "desktop"` (a mission from Kybernos, `hosted/routes.ts`), which sets the job's source to `desktop`: that value is not in the
+  task view's list.
+- **Events.** Only `started`, `step` and `answered` are shown (`EVENT_TYPES_SHOWN`). A `step` keeps the runner's `data` as it is; every other
+  type is shown with `data: {}`. `limit` is 1 to 200, 100 by default. With no `since` the read starts at `-1` (the first event). `next_seq`
+  is the seq of the last event read, shown or not, else the `since` that was given.
+- **Create.** The body is `{ task, subject? }` (strict: no other field). `task` is 1 to 4,000 characters (`TASK_TEXT_MAX`) with no NUL. The
+  `Idempotency-Key` header is 1 to 200 characters. Refusals the route lists beyond section 7: `403 workspace_not_supported` (a key or a session
+  that is not on the person's own workspace), `409 client_turn_conflict` (the same key with other words), `429 queue_full` and `429 hosted_busy`,
+  `503 not_ready`.
+- **Migrations.** `api_keys.scopes` (with its `tasks` check and the « a `tasks` key must expire » check) and `jobs.subject` (1 to 128
+  characters) are both in `0086_task_api.sql`. `0085_approval_consumed.sql` is the single-use approval of section 7.

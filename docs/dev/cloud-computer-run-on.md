@@ -1,5 +1,12 @@
 # Running a chat on the Cloud Computer — what exists, what does not
 
+> **Status (2026-12-10).** Steps 2, 3 and 4 below are built in this repository's `dev` (e4686d5e): `kybernos-cloud/mission-files.mjs` and
+> `mission-transfer.mjs` (step 2), `kybernos-cloud/cloud-tasks.mjs`, a thread per task and up to `KYBERNOS_RUNNER_PARALLEL` (default 3) turns
+> on the computer (step 3), `team-pack.mjs` and `POST /kybernos-cloud/computer/team-task` (step 4, built 2026-12-09). Server side, in the
+> server's `dev` (read at `78d040c6`): the dispatch's `origin: "desktop"` (`hosted/routes.ts`), the mission files (`computers/mission-files.ts`,
+> `computers/routes-mission-files.ts`, migration `0125_mission_files.sql`) and the per-computer ceiling `computers_max_in_flight_per_computer`
+> (default 3, `billing/settings.ts`). Whether these are deployed on Fly dev or prod: not checked.
+
 > 2026-11-23: the E2B plugin (`kybernos-computers`) named below was removed (2 uses in 1,094 chats). Its code is in the tag `archive/kybernos-computers-avant-suppression`. Where this note compares with « E2B », read it as history; the cloud plugin's own menu is the only one left.
 
 The new-chat page shows the Cloud Computer and can wake it, put it to sleep and open it (`/kybernos-cloud/computer/{resume,suspend,open}`).
@@ -24,13 +31,16 @@ Since 2026-10-15 the public dispatch route takes a computer: `POST /v1/kybers/{i
 
 - **No route on `origin/dev` writes to a computer's `tasks.json`.** The outbox (`PUT/GET /v1/workspaces/{id}/computers/{id}/tasks`) is on
   the pushed branch `feature/computers-page-and-outbox`, not merged. An automation exists on a computer because the person made it in its page.
+  (2026-12-10: no longer true. The outbox `/v1/workspaces/{workspaceId}/computers/{computerId}/tasks` and the computer's
+  `GET /v1/computer/tasks/pending` are in the server's `dev` 78d040c6; the image's reporter fetches the pending definitions and hands each to
+  the plugin's `POST /kybernos/tasks/apply`.)
 - **DSH has no server-side conversation.** The route works on a *thread* (« one of your conversations with this kyber »); a DSH chat is a local
   session.
 
 So a DSH chat cannot be *moved* to the Cloud Computer (its messages are not a server thread). What can be done is to hand it **missions**: each one is a message of
 the person's own Kaby conversation, addressed to the chosen computer. That is what is built.
 
-## The smallest change (step 1 done, steps 2 to 4 not built)
+## The smallest change (2026-10-15 plan: step 1 done; its steps 2 to 4 were replaced by « How it is built » below)
 
 1. **Server** (done 2026-10-15): an optional `computer_id` in the body of `POST /v1/kybers/{id}/threads/dispatch`, passed to `service.dispatch` as `computerId`.
    Everything else is the path Telegram already uses: the same job, the same tool gate, the same approvals, the same owner switch.
@@ -74,13 +84,13 @@ the way, and the cloud computer follows it:
   free plan by itself (its feature `hosted_runs` is in every plan until an owner publishes one without it). The menu shows as soon as the person has a cloud computer; from 2026-12-04
   to 12-08 it only showed once a computer was already the target, which nothing else could set, so nobody could reach it.
 
-- **Approvals, the « mixed » rule** (owner, 2026-12-08): a mission sent from Kybernos carries `origin: "desktop"` in the dispatch (kybernos-server branch `feature/desktop-origin`,
-  not deployed yet: an older server drops the field and the computer asks as for the phone app). The computer then runs its own commands, files, memory, skills and sub-agents with
+- **Approvals, the « mixed » rule** (owner, 2026-12-08): a mission sent from Kybernos carries `origin: "desktop"` in the dispatch (written on kybernos-server branch `feature/desktop-origin`,
+  now in the server's `dev`; deployment not checked: an older server drops the field and the computer asks as for the phone app). The computer then runs its own commands, files, memory, skills and sub-agents with
   no question; what leaves it (connected apps, e-mail, payments, publishing, `mcp__*`) asks, as for Kaby's own turns (`isMixedTurn` of the host gate, channel `desktop` in the image's
   runner). The question waits on the server (`GET /v1/me/approvals`); a card above the message box (`KbComputerAsk`, routes `/kybernos-cloud/computer/approvals[/decide]`) shows the
   chosen computer's questions with Allow, Allow for the whole mission and Deny. The tool's « still working » answer says when a question waits.
 
-## Step 2 — the mission package (design, 2026-12-08, not built yet)
+## Step 2 — the mission package (design 2026-12-08, built: see « Built » below)
 
 Today `cloud_computer_task` sends one line of text. The computer sees neither the chat it came from nor any file, so the person has to retell everything.
 Step 2 sends a **package**: the mission, a short summary of the local chat, and files, then brings back the files the computer made.
@@ -111,7 +121,7 @@ The server has no object storage: bytes live in Postgres like artifacts (`BlobSt
 - `mission-transfer.mjs`: up, back, withdrawing the files of a refused dispatch, and a look every minute for a mission that answered late.
 - `cloud_computer_task`: gains `context` and `files`. The answer says `files_sent`, `files_left_here` (with the reason) and `files_back`.
 - The runner: `receiveMission` and `sendBack`, plus a line in the prompt saying where the files are.
-- The server side is kybernos-server branch `feature/mission-files`.
+- The server side was kybernos-server branch `feature/mission-files`; it is now in the server's `dev` (migration `0125_mission_files.sql`).
 - A restart forgets which missions still owe files. Those files wait on the server and expire after 7 days.
 
 **Not in step 2.**
@@ -136,7 +146,7 @@ a document to the computer (the dispatch carries text only; a document needs a s
 Rejected: a webhook automation seeded on the image to run « whatever the event says » — it turns the event into instructions, which is
 what the webhook prompt is built to prevent (`kbHookPrompt`), and the hook secret would have to be kept on this computer.
 
-## Step 3 — several cloud tasks at once, and a panel (design, 2026-12-08)
+## Step 3 — several cloud tasks at once, and a panel (design 2026-12-08, built: `cloud-tasks.mjs`, `KYBERNOS_RUNNER_PARALLEL`)
 
 Today every mission goes into the person's one Kaby thread, and the server lets a thread hold only one turn at a time (`jobs_turn_pending_uq`).
 A second mission sent while the first runs is refused with `turn_pending`. The computer's runner also claims one job at a time. Step 3 lifts both limits and shows the tasks.
@@ -151,8 +161,8 @@ A second mission sent while the first runs is refused with `turn_pending`. The c
 
 **Server: computer turns count apart.**
 - A turn addressed to the person's own computer runs on their machine, not on the platform. It stops counting toward `hosted_max_in_flight_per_user` (2).
-- It gets its own limit instead, `computer_max_in_flight_per_computer`, default 3, an owner setting like the others. Past it the answer is `computer_busy`, said in words by the tool.
-- This is the only server change. It needs a deploy to dev, asked first.
+- It gets its own limit instead, `computers_max_in_flight_per_computer` (the name in the server's code), default 3, an owner setting like the others. Past it the answer is `computer_busy`, said in words by the tool.
+- This is the only server change. It is in the server's `dev` (78d040c6); deployment not checked.
 
 **The panel « Tâches dans le cloud » (plugin).** It is a card above the composer, the same slot as the approval card. It shows while a task is running or finished in the last hour, collapsed to one line (« 2 tâches dans le cloud · 1 en cours »).
 - **Opened, each task shows:**
@@ -173,7 +183,7 @@ A second mission sent while the first runs is refused with `turn_pending`. The c
 - Server: a computer turn does not count as a hosted turn, and the 4th is refused.
 - The panel renders, « Arrêter » calls cancel, and the end is announced once.
 
-## Step 4 — an AI Agent Team on the cloud computer (design 2026-12-08, BUILT 2026-12-09 on branch claude/cloud-delegation-step4, not deployed)
+## Step 4 — an AI Agent Team on the cloud computer (design 2026-12-08, BUILT 2026-12-09, now in `dev`; deployment not checked)
 
 **What exists today** (read 2026-12-08):
 - **The team.** An AI Agent Team is a folder `<DSH home>/kybers/<id>/` with a `kyber.yml`: its roles (prompt, provider/model, tools), topology and stages, budget, `skills:`.
