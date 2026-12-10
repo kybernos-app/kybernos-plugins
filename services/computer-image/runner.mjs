@@ -326,6 +326,8 @@ async function ack (jobId, body) {
 
 /** The reasons the cloud plugin gives for a model that could not be reached (`model_429` is a rate limit): asking such a turn for words again only waits through the same retries once more. */
 const MODEL_DOWN = /^model_[a-z0-9]{1,20}$/u
+/** A model of the platform's catalogue, as the job's context names it (the server's `models_name_ck`): the turn runs on it, not on the computer's default (recette 2026-12-10, W.24). */
+const TASK_MODEL = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u
 
 /** What a turn with no words is asked once: the words, now. */
 const NUDGE = 'Your last turn ended without a message to the person. Reply now, in one short message: what you did and what you found, or why you could not do it.'
@@ -605,7 +607,7 @@ export async function runOne (job, options = {}) {
     await emit('started')
     // `budgetMs`: how long the turn may last, so that the computer never waits for the person's answer to a question past the end of the turn.
     // `strict` only for a request the platform's entrance filter found suspect: the plugin then never honours « Allow for this task » in that turn (every consequential call asks again).
-    const startBody = { prompt, jobId: job.id, channel: channelOf(ctx.json), budgetMs: timeout, ...(ctx.json.guard === 'suspect' ? { strict: true } : {}), ...(teamOn !== null ? { team: true } : {}) }
+    const startBody = { prompt, jobId: job.id, channel: channelOf(ctx.json), budgetMs: timeout, ...(ctx.json.guard === 'suspect' ? { strict: true } : {}), ...(teamOn !== null ? { team: true } : {}), ...(typeof ctx.json.model === 'string' && TASK_MODEL.test(ctx.json.model) ? { model: ctx.json.model } : {}) }
     const startUntil = Date.now() + (options.startRetryMs ?? START_RETRY_MS)
     let started = await dsh('/kybernos-cloud/turn', startBody)
     while (!(started.status === 200 && started.json !== null && started.json.ok === true && typeof started.json.sessionId === 'string') && startMayWait(started) && !lost && !cancelled && Date.now() < startUntil) {

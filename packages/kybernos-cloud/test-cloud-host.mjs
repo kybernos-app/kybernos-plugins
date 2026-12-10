@@ -1774,6 +1774,27 @@ try {
       assert.equal(prompts[0].content[0].text, 'Post this to my webhook')
       assert.equal(prompts[0].mode, 'queue')
       assert.equal((await turnHit('/kybernos-cloud/turn', { prompt: '   ' }, 'Bearer kyd_computer')).body.ok, false, 'un prompt vide est refuse')
+      // The task's own model (recette 2026-12-10, W.24): selected on the platform's route before the prompt; none named, or a malformed name, selects nothing.
+      {
+        const selected = []
+        fakeSessionController = {
+          create: async () => ({ ok: true, value: { sessionId: 's-m' } }),
+          selectModel: async (request) => { selected.push({ ...request, prompted: prompts.length }); return { ok: true } },
+          prompt: async (request) => { prompts.push(request); return { ok: true } },
+        }
+        const before = prompts.length
+        assert.equal((await turnHit('/kybernos-cloud/turn', { prompt: 'Make my page', model: 'muse-ember-1.1' }, 'Bearer kyd_computer')).body.ok, true)
+        assert.deepEqual(selected, [{ sessionId: 's-m', provider: 'kybernos', model: 'muse-ember-1.1', prompted: before }], 'selected before the prompt')
+        await turnHit('/kybernos-cloud/turn', { prompt: 'No model' }, 'Bearer kyd_computer')
+        await turnHit('/kybernos-cloud/turn', { prompt: 'Bad model', model: 'x y; rm' }, 'Bearer kyd_computer')
+        assert.equal(selected.length, 1, 'nothing selected without a valid model')
+        fakeSessionController.selectModel = async () => { throw new Error('not routable') }
+        assert.equal((await turnHit('/kybernos-cloud/turn', { prompt: 'Still runs', model: 'gone-model' }, 'Bearer kyd_computer')).body.ok, true, 'a refused selection leaves the default')
+        fakeSessionController = {
+          create: async () => ({ ok: true, value: { sessionId: nextSession } }),
+          prompt: async (request) => { prompts.push(request); return { ok: true } },
+        }
+      }
 
       // An AI Agent Team's mission (tokens, 2026-12-09): the lead and its roles are offered a lean list of tools, a role also loses what starts other agents; any other turn keeps the full list.
       {

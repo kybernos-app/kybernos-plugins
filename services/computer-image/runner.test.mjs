@@ -413,6 +413,9 @@ test('the turn asks for strict handling only when the platform marked the reques
   const telegram = await bodyOf({ ...CONTEXT, source: 'telegram' }, 'job-s4')
   assert.deepEqual(Object.keys(telegram).sort(), ['budgetMs', 'channel', 'jobId', 'prompt'])
   assert.equal(telegram.channel, 'telegram')
+  // The model the platform chose for the task goes with the turn (recette 2026-12-10, W.24: a page asked with no credit runs on the free model, not on the computer's default).
+  assert.equal((await bodyOf({ ...CONTEXT, source: 'api', model: 'muse-ember-1.1' }, 'job-s5')).model, 'muse-ember-1.1')
+  assert.equal('model' in (await bodyOf({ ...CONTEXT, source: 'api', model: 'bad model;' }, 'job-s6')), false, 'a malformed name is not sent')
 })
 
 test('a turn claimed while DSH is not ready yet starts again a moment later, and is failed only when it never gets ready', async () => {

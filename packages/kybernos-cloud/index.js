@@ -6378,6 +6378,11 @@ const turnStart = async (req, body) => {
   rememberTurnSession(sessionId, body.jobId, Number(body.budgetMs), body.strict === true)
   // A team's mission: the lead gets the lean list of tools before its first call, and so will its roles (mountTeamTools).
   if (body.team === true && hostCtx !== null && hostCtx !== undefined) leanTeamLead(hostCtx, sessionId)
+  // The model the platform chose for this task (the job's own, e.g. the free model of a page asked with no credit left, recette 2026-12-10 W.24): the turn runs on it through the
+  // platform's route, not on the computer's default. A model the engine will not select leaves the default, and the platform's refusal of that one says why.
+  if (typeof body.model === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u.test(body.model) && typeof sc.selectModel === 'function') {
+    try { await sc.selectModel({ sessionId, provider: PROVIDER_ID, model: body.model }) } catch (e) { /* the default then */ }
+  }
   // Where the message came from, as the runner knows it (a closed word, for the journal); anything else is a phone.
   turnChannels.set(sessionId, typeof body.channel === 'string' && /^[a-z]{2,20}$/u.test(body.channel) ? body.channel : 'phone')
   // Lets the session settle before the turn is assembled, as an automation's fire does.
