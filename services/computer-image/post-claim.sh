@@ -9,6 +9,8 @@ LIB=/usr/local/lib/kybernos-computer
 ids=$(node "$LIB/identity.mjs" env)
 eval "$ids"
 
+# The bundles a newer image switched on that this profile, seeded at the first boot, does not have yet (the vault: profile-bundles.mjs). Before DSH starts; a pool slot's profile is fresh.
+node "$LIB/profile-bundles.mjs" || true
 # The model route of the computer, from the environment: the block between two markers is replaced at every start (a hot reload when DSH is already up).
 sh "$LIB/render-profile.sh"
 
