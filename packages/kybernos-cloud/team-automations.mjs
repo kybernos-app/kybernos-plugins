@@ -2,6 +2,7 @@
 // refusal means. No network, no file: index.js makes the calls with the account token. The contract is docs/dev/team-automations-contract.md; turning a local automation into a
 // proposal and installing a downloaded one is kybernos-plugin's business, this side only carries definitions to and from the server.
 import { createHash } from 'node:crypto'
+import { asShareCheck } from './sharing.mjs'
 
 /** The Team automations routes of a workspace: `/v1/workspaces/{id}/automations`. */
 export const teamAutomationsBase = (workspaceId) => '/v1/workspaces/' + encodeURIComponent(workspaceId) + '/automations'
@@ -163,6 +164,8 @@ export const teamAutomationsFailure = (status, body) => {
   if (status === 400) {
     if (c === 'invalid_automation') return defined({ error: 'invalid_automation', reason: REASONS.includes(body.reason) ? body.reason : undefined, field: word(body.field) })
     // Where the secret is, never what it is: the field, and for the prompt the 1-based line.
+    // The prompt-injection check refused it (lot 8): nothing was saved, and the check says which passage.
+    if (c === 'share_refused') return { error: 'share_refused', check: asShareCheck(body.check) }
     if (c === 'scan_rejected') return defined({ error: 'scan_rejected', field: SCAN_FIELDS.includes(body.field) ? body.field : undefined, line: Number.isInteger(body.line) && body.line >= 1 ? body.line : undefined })
     return { error: 'bad_request' }
   }
@@ -202,6 +205,8 @@ export const asTeamAutomation = (r) => {
     replaces: idOr(row.replaces),
     supersededBy: idOr(row.superseded_by),
     mine: row.mine === true,
+    // The prompt-injection check made when it was proposed (lot 8), shown to its proposer and the admins; null for the others or before checks existed.
+    check: asShareCheck(row.check),
   }
 }
 

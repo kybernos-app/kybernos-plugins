@@ -28,6 +28,8 @@ export const SESSION_WRITE_PATHS = new Set([
   '/kybernos-cloud/signin/code', '/kybernos-cloud/signin/verify', '/kybernos-cloud/signin/second-factor', '/kybernos-cloud/signin/cancel',
   '/kybernos-cloud/team/lessons/retire', '/kybernos-cloud/team/lessons/review', '/kybernos-cloud/team/skills/add', '/kybernos-cloud/team/skills/delete', '/kybernos-cloud/skill-catalogue/fetch',
   '/kybernos-cloud/team/skills/retire', '/kybernos-cloud/team/skills/review',
+  // Sharing with Kybernos (lot 8): sending a share, withdrawing it, counting an install.
+  '/kybernos-cloud/sharing/send', '/kybernos-cloud/sharing/withdraw', '/kybernos-cloud/sharing/community/installed',
   '/kybernos-cloud/team/automations/add', '/kybernos-cloud/team/automations/check', '/kybernos-cloud/team/automations/delete', '/kybernos-cloud/team/automations/retire', '/kybernos-cloud/team/automations/review',
   // The Automations page's two writes to the person's cloud computers (they were under the rule already, and missing here).
   '/kybernos-cloud/computers/publish', '/kybernos-cloud/computers/approvals/decide',

@@ -1013,8 +1013,39 @@
         charger()
         return () => { vivant = false }
       }, [])
+      // « Share with Kybernos » (lot 8): the team file is checked by the server for hidden instructions, then waits for the platform owner's yes.
+      const sharePair = React.useState({ phase: 'idle', check: null, text: '' })
+      // The name of the team file, as the server's check expects it (the entry file of an agent team).
+      const KB_TEAM_FILE = 'kyber.yml'
+      const shareSt = sharePair[0]
+      const setShareSt = sharePair[1]
       if (kyber === null) return h('div', { className: 'kb9-empty' }, kbt('kbui.kyber.notfound'))
       if (draft === null) return null
+      const shareTeam = async () => {
+        if (shareSt.phase === 'sending' || typeof s.detailPath !== 'string' || s.detailPath === '') return
+        setShareSt({ phase: 'sending', check: null, text: '' })
+        let yml = null
+        try { yml = await host.call('kybers/yaml', { path: s.detailPath }) } catch (e) { yml = null }
+        if (yml === null || yml === undefined || yml.ok !== true || typeof yml.text !== 'string') { setShareSt({ phase: 'err', check: null, text: kbt('kbui.share.e.read') }); return }
+        let res = null
+        try {
+          const r = await fetch('/kybernos-cloud/sharing/send', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'team', name: String(draft.name || kyber.id).slice(0, 80), description: String(kyber.mission || '').slice(0, 500), files: [{ path: KB_TEAM_FILE, content: yml.text }] }) })
+          res = await r.json()
+        } catch (e) { res = null }
+        if (res !== null && res.ok === true) { setShareSt({ phase: 'sent', check: res.submission !== undefined && res.submission !== null ? res.submission.check : null, text: '' }); return }
+        const code = res !== null && typeof res.error === 'string' ? res.error : 'network'
+        const known = ['share_refused', 'duplicate', 'too_many_shares', 'rate_limited', 'scan_rejected', 'reconnect_required', 'network'].indexOf(code) >= 0
+        setShareSt({ phase: 'err', check: res !== null && res.check !== undefined ? res.check : null, text: kbt(known ? 'kbui.share.e.' + code : 'kbui.share.e.other') })
+      }
+      const shareCheckView = (check) => {
+        if (check === null || check === undefined || typeof check.verdict !== 'string') return null
+        return h('div', { 'data-kb': 'share-check', 'data-verdict': check.verdict, style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+          h('span', { className: 'kb8-sub' }, kbt('kbui.share.v.' + check.verdict)),
+          (Array.isArray(check.findings) ? check.findings : []).map((f, i) => h('div', { key: i, style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
+            h('span', { className: 'kb8-sub' }, String(f.file || '') + ' · ' + String(f.severity || '')),
+            h('code', { style: { whiteSpace: 'pre-wrap', fontSize: '12px' } }, String(f.quote || '')),
+            f.why ? h('span', { className: 'kb8-sub' }, String(f.why)) : null)))
+      }
       // Mockup v9: the sheet's twenty pages (KB_V9_MENU) and the tab of this sheet that draws each one.
       const v9Tab = { overview: 'Overview', conversations: 'Conversations', identity: 'Identity', instructions: 'Instructions', members: 'Roles', workflows: 'Workflow', vface: 'VoiceFace', calls: 'Calls', connect: 'Messaging', widget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', model: 'Model', skills: kbt('kbui.skills'), connectors: kbt('kbui.connecteurs'), vault: 'Vault', where: 'Where', permissions: 'Permissions', wake: 'Wake', insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), settings: 'Settings', danger: 'Danger Zone' }
       const v9Cur = tab === 'ModelSettings' ? 'model' : (Object.keys(v9Tab).find((k) => v9Tab[k] === tab) || 'overview')
@@ -1506,7 +1537,15 @@
             kyberId: (kyber !== null && kyber !== undefined) ? kyber.id : '',
             sessionId: (typeof s.sessionId === 'string') ? s.sessionId : '',
             onChange: (next) => update({ starters: next }),
-          })))
+          })),
+          h('div', { style: card, 'data-kb': 'team-share' },
+            h('div', { className: 'kb8-idt-h' }, h('strong', null, kbt('kbui.share.h'))),
+            h('span', { className: 'kb8-sub' }, kbt('kbui.share.b')),
+            shareSt.phase === 'sent'
+              ? h('span', { className: 'kb8-sub', role: 'status', 'data-kb': 'team-share-sent' }, kbt('kbui.share.sent'))
+              : h('div', null, h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-share-btn', disabled: shareSt.phase === 'sending' || typeof s.detailPath !== 'string' || s.detailPath === '', onClick: shareTeam }, shareSt.phase === 'sending' ? kbt('kbui.share.sending') : kbt('kbui.share.btn'))),
+            shareSt.phase === 'err' ? h('span', { className: 'kb8-sub', role: 'alert', 'data-kb': 'team-share-error', style: { color: 'var(--dsw-alias-state-error-primary)' } }, shareSt.text) : null,
+            shareCheckView(shareSt.check)))
         return h('div', { className: 'kb8-danger', style: card },
           h('span', { className: 'kb8-danger-ic', 'aria-hidden': 'true' }, Icon('trash', 16)),
           h('div', { className: 'kb8-danger-tx' },

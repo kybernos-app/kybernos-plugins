@@ -27,6 +27,7 @@ const ALLOWED = [
   ["for (const cand of ['kyber.yml'", 'the code that looks for the file'],
   ["'kbat.hr2.a'", 'the path shown on the technical page'],
   ["const chemin =", 'the path built by the code'],
+  ["const KB_TEAM_FILE =", 'the name of the file a share of the team to Kybernos carries (lot 8), never shown'],
 ]
 const stray = mentions.filter(([, t]) => !ALLOWED.some(([k]) => t.includes(k)))
 check('no text a person reads names kyber.yml, but the technical ones', stray.length === 0, stray.map(([n, t]) => n + ' ' + t.slice(0, 90)))
