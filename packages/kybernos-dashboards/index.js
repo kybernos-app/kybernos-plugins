@@ -213,6 +213,11 @@ export function mountRoutes (webServer, host) {
     const r = await host.ensureOverview()
     return send(res, r.ok ? 200 : (r.code === 'no-overview' ? 404 : 400), r.ok ? { ok: true, id: r.id, created: r.created, preset: r.preset } : r)
   })
+  // the person's own copy of one preset, made the first time: what a page that shows a dashboard of its own asks for (the CRM's Dashboard page shows Kaby's activity)
+  post('preset-copy', 4000, async (b, req, res) => {
+    const r = await host.ensureCopy(str(b.preset))
+    return send(res, r.ok ? 200 : (r.code === 'unknown-preset' ? 404 : 400), r.ok ? { ok: true, id: r.id, created: r.created, preset: r.preset } : r)
+  })
   post('clone', 4000, async (b, req, res) => {
     const r = await host.clone(str(b.id))
     return send(res, r.ok ? 200 : 404, r.ok ? { ok: true, id: r.id, rev: r.rev } : r)

@@ -295,19 +295,26 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     if (p === null) return null
     return { preset: p.id, name: p.name, label: rowLabel(p), template: p.template, dashboardId: await copyOf(p.id) }
   }
-  let overviewPending = null
-  /** The copy the « Overview » row opens, made the first time (and again if the person archived theirs). One at a time: two tabs asking together make one copy. */
-  function ensureOverview () {
-    if (overviewPending !== null) return overviewPending
-    overviewPending = (async () => {
-      const p = overviewOf(templateOnes())
-      if (p === null) return { ok: false, code: 'no-overview', message: 'No installed template ships an overview dashboard.' }
-      const have = await copyOf(p.id)
-      if (have !== null) return { ok: true, id: have, created: false, preset: p.id }
-      const made = await fromPreset(p.id)
-      return made.ok ? { ok: true, id: made.id, created: true, preset: p.id } : made
-    })().finally(() => { overviewPending = null })
-    return overviewPending
+  const copyPending = new Map()
+  /** The person's own copy of a preset, made the first time (and again if they archived theirs). One at a time per preset: two pages asking together make one copy. */
+  function ensureCopy (presetId) {
+    const key = String(presetId)
+    if (copyPending.has(key)) return copyPending.get(key)
+    const run = (async () => {
+      if (allPresets().find((x) => x.id === key) === undefined) return { ok: false, code: 'unknown-preset', message: 'Unknown preset.' }
+      const have = await copyOf(key)
+      if (have !== null) return { ok: true, id: have, created: false, preset: key }
+      const made = await fromPreset(key)
+      return made.ok ? { ok: true, id: made.id, created: true, preset: key } : made
+    })().finally(() => { copyPending.delete(key) })
+    copyPending.set(key, run)
+    return run
+  }
+  /** The copy the « Overview » row opens: the one of the installed template's overview preset. */
+  async function ensureOverview () {
+    const p = overviewOf(templateOnes())
+    if (p === null) return { ok: false, code: 'no-overview', message: 'No installed template ships an overview dashboard.' }
+    return ensureCopy(p.id)
   }
   async function clone (id) {
     const r = await readDoc(id)
@@ -428,7 +435,7 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     return out.slice(-2000)
   }
 
-  return { kabyJournal, root, filesDir, readDoc, list, save, create, fromPreset, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
+  return { kabyJournal, root, filesDir, readDoc, list, save, create, fromPreset, ensureCopy, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
 }
 
 // ── the agent's tool ───────────────────────────────────────────────────────────

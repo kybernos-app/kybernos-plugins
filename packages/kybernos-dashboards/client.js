@@ -3280,6 +3280,44 @@ window.__ModuleLoader__.load({
             h(DashboardView, { dash: parsed, tick: 0, edit: false, flashIds: null, onChange: () => {} }))
         }
 
+        /* ── one dashboard inside another page: the CRM's « Dashboard » page shows Kaby's activity (kybernos-plugin, bridge action dash:show) ── */
+        // It shows the person's own copy of the preset (made the first time, the same one the Dashboards page lists), read-only: a dashboard never decides, the
+        // approvals card still sends to the chat. `window.__KB_DASHBOARDS__.View` is how the other page draws it.
+        const EMBED_REFRESH_MS = 60000
+        const embedCopies = new Map()
+        function embedCopy (preset) {
+          if (!embedCopies.has(preset)) embedCopies.set(preset, api('POST', 'preset-copy', { preset }).finally(() => embedCopies.delete(preset)))
+          return embedCopies.get(preset)
+        }
+        function DashboardEmbed (props) {
+          const preset = props && typeof props.preset === 'string' ? props.preset : ''
+          const rootRef = useRef(null)
+          const [st, setSt] = useState({ phase: 'loading' })
+          const [tick, setTick] = useState(0)
+          useEffect(() => {
+            let dead = false
+            ;(async () => {
+              const c = await embedCopy(preset)
+              const r = c.ok ? await api('GET', 'dashboard?id=' + encodeURIComponent(c.json.id)) : c
+              if (!dead) setSt(r.ok ? { phase: 'ready', id: c.json.id, dash: r.json.dashboard } : { phase: 'error' })
+            })()
+            const t = setInterval(() => { clearRoutes(); setTick((x) => x + 1) }, EMBED_REFRESH_MS)
+            return () => { dead = true; clearInterval(t) }
+          }, [preset])
+          useInView(rootRef)
+          const refresh = () => { clearRoutes(); setTick((x) => x + 1) }
+          const full = () => { try { if (st.id) window.__KB_DASHBOARDS__.open(st.id) } catch (e) { /* the page is not available */ } }
+          return h('div', { ref: rootRef, className: 'kbdb kbdb-pane kbdb-embed', 'data-kb': 'dashboards-embed', 'data-preset': preset },
+            st.phase !== 'ready'
+              ? h('div', { className: 'kbdb-empty', style: { padding: 24 } }, st.phase === 'loading' ? kt('Chargement…', 'Loading…') : kt('Ce tableau de bord ne s’ouvre pas pour l’instant.', 'This dashboard does not open right now.'))
+              : [
+                  h('div', { key: 'h', className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, st.dash.name), h('span', { className: 'sp' }),
+                    h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), title: kt('Actualiser', 'Refresh'), onClick: refresh }, Ic('refresh', 14)),
+                    h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir dans Dashboards', 'Open in Dashboards'), title: kt('Ouvrir dans Dashboards', 'Open in Dashboards'), onClick: full }, Ic('ext', 14))),
+                  h('div', { key: 'b', className: 'kbdb-pane-b' }, h(DashboardView, { key: st.id, dash: st.dash, tick, edit: false, flashIds: null, onChange: () => {}, onRetry: refresh })),
+                ])
+        }
+
         // ════════════════════════════════════════════════════════════════════════════
         // main
         // ════════════════════════════════════════════════════════════════════════════
@@ -3579,6 +3617,8 @@ window.__ModuleLoader__.load({
             window.__KB_DASHBOARDS__ = {
               /** The key of the chat on screen (what the host files a dashboard under), for diagnostics and the live check. */
               session: () => sessionId(),
+              /** One dashboard drawn inside another page, by preset id (`{ preset: 'kaby-activity' }`): the person's own copy, read-only. */
+              View: DashboardEmbed,
               /** Open the Dashboards page on one dashboard. Returns false when the page cannot be reached. */
               open (id) {
                 WANT_OPEN_ID = typeof id === 'string' ? id : null
@@ -3596,7 +3636,7 @@ window.__ModuleLoader__.load({
           // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
           inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
           apply,
-          __test: { creationSource, DashboardsPage, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
+          __test: { creationSource, DashboardsPage, DashboardEmbed, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
         }
       })(model, chart)
     } catch (error) {
