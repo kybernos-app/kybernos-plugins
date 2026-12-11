@@ -12103,6 +12103,8 @@ function boot(ctx) {
         '/kybernos-technique/team-flow.js': ['team-flow/team-flow.js', 'text/javascript; charset=utf-8'],
         '/kybernos-technique/team-flow-model.mjs': ['team-flow/team-flow-model.mjs', 'text/javascript; charset=utf-8'],
         '/kybernos-technique/team-flow.css': ['team-flow/team-flow.css', 'text/css; charset=utf-8'],
+        // The model pill of picture and video calls in the chat, imported by client.js (its 4 MB cap).
+        '/kybernos-technique/media-model-pill.js': ['media-model-pill.js', 'text/javascript; charset=utf-8'],
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {

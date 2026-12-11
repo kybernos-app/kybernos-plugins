@@ -1807,7 +1807,10 @@ window.__ModuleLoader__.load({
         const suite = charge.suite
         const modules = suite.modules
         const mgr = gestionnaire()
-        const installes = new Map((charge.bundles || []).map((b) => [String(b.name), b]))
+        // A bundle the profile switches off with a `disabled: true` row never loads, but DSH's manager still reports it enabled: shown off here, and
+        // switching it on goes through the manager, which lifts the row (K.41).
+        const coupes = new Set(Array.isArray(suite.coupes) ? suite.coupes : [])
+        const installes = new Map((charge.bundles || []).map((b) => [String(b.name), coupes.has(String(b.name)) && b.enabled === true ? { ...b, enabled: false, coupe: true } : b]))
         const hub = suite.hub || {}
         const safe = hub.safe && hub.safe.active === true
         const reco = hub.recommendation || {}

@@ -2022,6 +2022,33 @@ window.__ModuleLoader__.load({
           try { root.removeAttribute(PIN_ATTR) } catch (e) { /* gone */ }
         }
       }
+      /** Escape folds the sidebar the person opened in a window too narrow to keep it (recette V.3/V.7, 2026-12-11): from 701 to ESC_NARROW px DSH
+       *  folds it by itself and a click on « Open sidebar » lays it over the chat, with no key to put it away. Only when nothing else takes
+       *  Escape: no dialog, menu or open popup, no field holding text and the focus outside the sidebar, and no handler that already used the key
+       *  (bubble phase, `defaultPrevented`). A phone (≤ 700 px) has kybernos-mobile's drawer. The toggle is DSH's own `data-sidebar-toggle`. */
+      const ESC_NARROW = 1100
+      const escBind = (doc) => {
+        const onKey = (ev) => {
+          try {
+            if (ev.key !== 'Escape' || ev.defaultPrevented || ev.altKey || ev.metaKey || ev.ctrlKey || ev.shiftKey) return
+            const w = doc.defaultView ? doc.defaultView.innerWidth : 0
+            if (!(w > 700 && w <= ESC_NARROW)) return
+            const frame = doc.querySelector('[data-slot="root"] > div')
+            if (frame === null || frame.hasAttribute('data-sidebar-collapsed')) return
+            if (doc.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[aria-haspopup][aria-expanded="true"]') !== null) return
+            const a = doc.activeElement
+            const side = doc.querySelector('[data-slot="sidebar"]')
+            // A field that holds text keeps its Escape; the empty composer (where the focus sits by default) does not need it.
+            if (a && !(side && side.contains(a)) && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && String(a.isContentEditable ? a.textContent : a.value || '').trim() !== '') return
+            const t = doc.querySelector('[data-sidebar-toggle]')
+            if (t === null) return
+            ev.preventDefault(); t.click()
+          } catch (e) { /* the key stays the page's */ }
+        }
+        doc.addEventListener('keydown', onKey)
+        return () => { try { doc.removeEventListener('keydown', onKey) } catch (e) { /* gone */ } }
+      }
+      let escDispose = null
       let effetsDispose = null
       let peekDispose = null
       let pinDispose = null
@@ -2063,6 +2090,7 @@ window.__ModuleLoader__.load({
         if (peekDispose !== null) { try { peekDispose() } catch (e) { /* already removed */ } peekDispose = null }
         if (pinDispose !== null) { try { pinDispose() } catch (e) { /* already removed */ } pinDispose = null }
         if (S.autoHideBars) { try { if (typeof document !== 'undefined') { peekDispose = peekBind(document); pinDispose = pinBind(document) } } catch (e) { /* hors navigateur */ } }
+        if (escDispose === null) { try { if (typeof document !== 'undefined') escDispose = escBind(document) } catch (e) { /* outside a browser */ } }
         // The thinking-animation engine also reads this attribute: “reduce” applies to it too.
         try { if (S.reduceMotion) document.documentElement.setAttribute('data-kbth-reduced', '1'); else document.documentElement.removeAttribute('data-kbth-reduced') } catch (e) { /* hors navigateur */ }
         try { if (S.cbSafe) document.documentElement.setAttribute('data-kbth-cb', '1'); else document.documentElement.removeAttribute('data-kbth-cb') } catch (e) { /* hors navigateur */ }
@@ -7829,7 +7857,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         __test: {
           PW_KEY, PW_MIN, pwResolve, pwCss, pwMount,
           makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY, figtreeCss,
-          skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
+          skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, escBind, ESC_NARROW, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
           LD_PRESETS, LD_PACKS, LD_DEF, LD_SIZES, LD_KEY, ld, ldClean, ldRead, ldSet, ldHash, ldChoose, ldChooseWord, ldWordList, ldById, ldPackById, ldNode, ldDestroy, ldCleanSvg, ldImport,
           knum, ldKo, ldDurText, ldDecorate, ldStart, ldStop, ldApplyText, ldPull, ldAddRecord, ldDelRecord, ldPutWords, ldCacheRead, AnimationPane, LdView,
           appliquerBoot, appliquerTout, appliquerJetons, appliquerFond, appliquerPolice, Page, bootSnapshot, posterBoot, retirerFeuilleBoot, jetonsDe, warmCss, BOOT_ID,
