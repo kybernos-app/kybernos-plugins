@@ -3621,6 +3621,7 @@ body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
 .kbth-hubback:hover{color:var(--dsw-alias-label-primary)}
 .kbth-moon{grid-area:moon;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent);color:var(--dsw-alias-label-primary);cursor:pointer}
 .kbth-hubttl{grid-area:title;margin:0;font-size:22px;font-weight:700;line-height:1.25}
+.kbth-hubttl{display:flex;align-items:center;gap:4px}
 .kbth-tlist{grid-area:list;min-height:0;overflow-y:auto;padding:4px 18px 14px}
 .kbth-tlab{margin:14px 0 8px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .kbth-tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
@@ -7504,7 +7505,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         return h('div', { className: 'kbth-hub', 'data-kb': 'theme-hub', 'data-theme-picked': sel.id },
           h('div', { className: 'kbth-hubtop' },
             h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-back', onClick: settingsBack }, hubIcon(HUB_BACK, 16), kt('Réglages', 'Settings')),
-            h('h2', { className: 'kbth-hubttl' }, kt('Thème', 'Theme')),
+            // The page's « How it works », as on every other Settings page (recette 2026-12-11, M.17: the Theme page had none).
+            h('h2', { className: 'kbth-hubttl' }, kt('Thème', 'Theme'), (() => { try { return window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-theme' }) : null } catch (e) { return null } })()),
             h('button', { type: 'button', className: 'kbth-moon', 'data-kb': 'theme-dark', 'aria-pressed': dark ? 'true' : 'false', 'aria-label': kt('Mode sombre', 'Dark mode'), title: kt('Mode sombre', 'Dark mode'), onClick: () => { themeWear({ mode: dark ? 'light' : 'dark' }); bump() } }, hubIcon(HUB_MOON, 18))),
           h('div', { className: 'kbth-tlist', ref: strip }, group('general', kt('Pour tous', 'For everyone')), group('trade', kt('Par métier', 'By trade'))),
           h('div', { className: 'kbth-habout' },
@@ -7888,7 +7890,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const kbthLabel = (fr, en) => {
             try {
               const a = (typeof window !== 'undefined') ? window.__KB_I18N_ACTIVE__ : null
-              const loc = (a !== null && a !== undefined && a.lang !== null && a.lang !== undefined) ? String(a.lang).toLowerCase() : ''
+              let loc = (a !== null && a !== undefined && a.lang !== null && a.lang !== undefined) ? String(a.lang).toLowerCase() : ''
+              // « kybernos » with no choice written is the theme's default, not a choice: the language DSH stored, handed with the page, decides (V.13).
+              if ((loc === '' || loc === 'kybernos') && localStorage.getItem('kybernos.theme.lang') === null) loc = String((() => { try { return JSON.parse(document.getElementById('kybernos-locale').textContent).preference || null } catch (e) { return null } })() || loc).toLowerCase()
               return (loc === '' || loc === 'kybernos' || loc.split(/[-_]/)[0] === 'fr') ? fr : en
             } catch (e) { return fr }
           }

@@ -1605,11 +1605,10 @@ html[dir="rtl"] .kbln-qp-back svg{transform:scaleX(-1)}
         applyLanguage(langId)
         try {
           registerDshPack(langId)
-          // The built-ins keep DSH in English (the main plugin deliberately does not
-          // force its `kybernos` DSH language); only a language we registered, or
-          // one DSH ships itself, is switched to by name.
-          // In the phone app, Kybernos' French goes with the engine's own French when it has one (one language on screen).
-          const appFrench = langId === 'kybernos' && typeof navigator !== 'undefined' && /KybernosHost\//.test(String(navigator.userAgent)) && dshNative('fr')
+          // English keeps DSH in English; only a language we registered, or one DSH ships itself, is switched to by name.
+          // Kybernos' French goes with the engine's own French when it has one (one language on screen, phone and desktop:
+          // recette 2026-12-11, DSH's pages stayed English under a French Kybernos); an engine with no French stays English.
+          const appFrench = langId === 'kybernos' && dshNative('fr')
           const target = appFrench ? 'fr' : (isBuiltIn(langId) ? 'en' : (ours.has(langId) || dshNative(langId) ? langId : 'en'))
           if (locSvc !== null && typeof locSvc.setLocale === 'function') locSvc.setLocale(target)
         } catch (e) { /* the locale is not registered: Kybernos alone follows */ }

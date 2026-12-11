@@ -8,7 +8,7 @@ import { zstdDecompressSync } from 'node:zlib'
 import { fileURLToPath } from 'node:url'
 import { dirname, normalize as nodePathNormalize, isAbsolute as nodePathIsAbsolute, join as nodePathJoin } from 'node:path'
 import { dshHomeSync } from './dsh-home.mjs'
-import { i18nAnswer, i18nIndexRows } from './i18n-files.mjs'
+import { i18nAnswer, i18nIndexRows, localeIndexRows } from './i18n-files.mjs'
 import { kyberTarget } from './kyber-root.mjs'
 import { readTeamCap as readTeamCapFrom } from './team-cap.mjs'
 import { chatRoute, defaultRoute, kyberRoles } from './kyber-roles.mjs'
@@ -12860,6 +12860,13 @@ function boot(ctx) {
         if (typeof ctx.on === 'function') {
           ctx.effect(() => ctx.on('webserver/index-inject', (table) => {
             try { table.push(...i18nIndexRows(pluginDir + '/i18n')) } catch (e) { console.error('[kybers] page texts not put in the page: ' + errText(e)) }
+            // DSH's stored language, for the labels drawn before DSH has read it (i18n-files.mjs `localeIndexRows`). Read at every page: a change is seen at the next load.
+            try {
+              const prof = (typeof process.env.DSH_PROFILE === 'string' && /^[A-Za-z0-9_-]+$/.test(process.env.DSH_PROFILE)) ? process.env.DSH_PROFILE : 'web'
+              let patch = null
+              try { patch = readFileSync(nodePathJoin(dshHomeSync(), 'profiles', prof, 'cordis.patch.yml'), 'utf8') } catch (e) { patch = null }
+              table.push(...localeIndexRows(patch))
+            } catch (e) { console.error('[kybers] stored language not put in the page: ' + errText(e)) }
           }), 'kybernos: index i18n')
         }
       } catch (e) { console.error('[kybers] page texts: index injection not mounted: ' + errText(e)) }

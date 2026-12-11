@@ -349,7 +349,8 @@ export function createRegistry ({ profileDir, stateFile, draftsDir = null, kyber
       seen.set(rec.id, rec.package)
       recs.set(rec.id, rec)
       const m = rec.manifest
-      const detail = { ...base, description: m.description.en, name: m.name.en, kind: m.kind, version: m.version, pricing: m.pricing, license: m.license, author: m.author, permissions: m.permissions ?? [], requires: m.requires, extends: [] }
+      // The French texts ride along (the Suite's Plugins page in French read the English ones: recette 2026-12-11, M.19); the page picks.
+      const detail = { ...base, description: m.description.en, name: m.name.en, descriptionFr: typeof m.description.fr === 'string' ? m.description.fr : null, nameFr: typeof m.name.fr === 'string' ? m.name.fr : null, kind: m.kind, version: m.version, pricing: m.pricing, license: m.license, author: m.author, permissions: m.permissions ?? [], requires: m.requires, extends: [] }
       const why = problem(m)
       if (why !== null) { plugins.push({ ...detail, ...why }); continue }
       // What the person has to accept before an instruction reaches their agents: any point of the instruction class this plugin contributes to.
