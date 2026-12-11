@@ -3000,7 +3000,8 @@ function boot(ctx) {
       try { ctx.inject(['settings'], (c) => poserPlafondRetries(c.settings)) } catch (e) { /* service absent : rien à borner */ }
     }
     // Each Agent Team member runs on the model its role names: DSH's subagent model selection is kept in step with the teams
-    // (team-model-routes.mjs), at boot and just before a `subagent` call names a route. Nothing here may stop the boot.
+    // (team-model-routes.mjs), at boot here, and just before a `subagent` call names a route (the gate, mounted last with the tool
+    // profiles below). Nothing here may stop the boot.
     try {
       const syncRoutes = (reglages) => {
         syncTeamModelRoutes({ settings: reglages, home: dshHomeSync() })
@@ -3009,13 +3010,6 @@ function boot(ctx) {
       }
       if (settings !== undefined && settings !== null) syncRoutes(settings)
       else ctx.inject(['settings'], (c) => syncRoutes(c.settings))
-      if (typeof ctx.on === 'function') {
-        ctx.on('tools/pre-execute', createSubagentRouteGate({
-          settings: () => settings,
-          home: () => dshHomeSync(),
-          log: (s) => console.log('[kybers] ' + s),
-        }))
-      }
     } catch (e) { console.log('[kybers] team model routes: not mounted — ' + errText(e)) }
     const web = ctx.get('web')
     const agentsSvc = ctx.get('agents')
@@ -15478,6 +15472,14 @@ export function apply(ctx) {
         const workerPolicyFor = (_agent, scopeInfo) => readHarnessWorkerPolicy(scopeInfo)
         const profils = mountToolProfiles(ctx, { workerPolicyFor })
         mountWorkerExecutionGuard(ctx, { workerPolicyFor })
+        // Last of the plugin's tools/pre-execute listeners: a `subagent` call naming a team role's route is authorized first (team-model-routes.mjs).
+        try {
+            ctx.on('tools/pre-execute', createSubagentRouteGate({
+                settings: () => ctx.get('settings'),
+                home: () => dshHomeSync(),
+                log: (s) => console.log('[kybers] ' + s),
+            }))
+        } catch (kbRoutesError) { console.log('[kybers] team model routes gate: not mounted — ' + String(kbRoutesError && kbRoutesError.message ? kbRoutesError.message : kbRoutesError)) }
         if (profils.mode === 'auto') console.log('[kybers] tool profiles: on (auto, full fallback)')
         else if (profils.mode === 'off') console.log('[kybers] tool profiles: off (KYBERNOS_TOOL_PROFILES)')
     } catch (kbProfilsError) {
