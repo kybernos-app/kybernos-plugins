@@ -2942,6 +2942,18 @@ const LUCIDE = {
   textView: ['M4 7V4h16v3', 'M9 20h6', 'M12 4v16'],
   codeView: ['m16 18 6-6-6-6', 'm8 6-6 6 6 6'],
 }
+// Classic drawings, kept: the modern set (icons-modern.json) is drawn over LUCIDE at start (see polish layer).
+const KB_ICONS_CLASSIC = Object.assign({}, LUCIDE)
+let kbIconsModern = false
+const kbIconSw = (size, own) => (kbIconsModern ? (size <= 14 ? 1.75 : (size > 16 ? 1.5 : 1.6)) : (own ? 1.75 : 2))
+// A srcdoc that follows the app's light/dark: data-kb-theme (+ class `dark`) on its root, now and on each kb-theme message.
+const kbThemeNow = () => ((typeof document !== 'undefined' && document.body !== null && document.body.hasAttribute('data-ds-dark-theme')) ? 'dark' : 'light')
+const kbThemeDoc = (html) => {
+  const js = '<script>(function(){var d=document.documentElement;function s(t){d.setAttribute("data-kb-theme",t);d.classList.toggle("dark",t==="dark")}s("' + kbThemeNow() + '");addEventListener("message",function(e){var m=e.data;if(e.source===parent&&m&&m.type==="kb-theme")s(m.theme==="dark"?"dark":"light")})})()<\/script>'
+  const t = String(html)
+  const m = /<head(\s[^>]*)?>|^\s*<!doctype[^>]*>/i.exec(t)
+  return m === null ? js + t : t.slice(0, m.index + m[0].length) + js + t.slice(m.index + m[0].length)
+}
 const Icon = (name, size) => {
   const d = LUCIDE[name]
   if (d === null || d === undefined) return null
@@ -2950,7 +2962,7 @@ const Icon = (name, size) => {
   // `i` (and `s14`…) are the mockup v9's icon classes: its stylesheet, scoped under `.kb9m`, sizes and strokes them as it drew them.
   const cls = (size === undefined || size === 16) ? 'i' : (size === 14 ? 'i s14' : (size === 18 ? 'i s18' : (size === 20 ? 'i s20' : 'i')))
   const odd = !(size === undefined || size === 16 || size === 14 || size === 18 || size === 20)
-  return h('svg', { className: cls, width: size === undefined ? 16 : size, height: size === undefined ? 16 : size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: own ? 1.75 : 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: odd ? { flex: 'none', width: size + 'px', height: size + 'px' } : { flex: 'none' } },
+  return h('svg', { className: cls, width: size === undefined ? 16 : size, height: size === undefined ? 16 : size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: kbIconSw(size, own), strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: odd ? { flex: 'none', width: size + 'px', height: size + 'px' } : { flex: 'none' } },
     d.map((p, i) => (p.charCodeAt(0) === 126 ? h('path', { d: p.slice(1), key: i, fill: 'currentColor', fillOpacity: 0.14, stroke: 'none' }) : h('path', { d: p, key: i }))))
 }
 
@@ -3000,7 +3012,7 @@ const KbDynIcon = (props) => {
   const size = (props !== null && props !== undefined && typeof props.size === 'number') ? props.size : 16
   const nodes = kbIconCache[name]
   if (Array.isArray(nodes) === true) {
-    return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } },
+    return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: kbIconSw(size, false), strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } },
       nodes.map((el, i) => h(el[0], Object.assign({ key: i }, el[1]))))
   }
   const own = Icon(name, size)
@@ -3107,7 +3119,7 @@ try {
   if (typeof window !== 'undefined') {
     window.__KB_MENU_CLASSIC__ = (entry, size) => {
       const name = kbMenuClassicOf(entry)
-      const d = name === null ? null : LUCIDE[name]
+      const d = name === null ? null : KB_ICONS_CLASSIC[name]
       if (d === null || d === undefined) return null
       const px = typeof size === 'number' ? size : 16
       return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d.map((q) => '<path d="' + q + '"/>').join('') + '</svg>'
@@ -9889,6 +9901,21 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
         .catch(() => { /* host route missing until DSH restarts: the sheet stays unstyled, nothing breaks */ })
       return () => { gone = true; if (off !== null) off() }
     }, 'kybers: the Agent Team sheet (mockup v9)')
+    // polish.css (the token layer) and the modern icons (localStorage `kybernos.icons` = `classic` keeps the old ones); frames hear the theme.
+    ctx.effect(() => {
+      let off = null
+      let gone = false
+      const get = (f, then) => fetch('/kybernos-technique/' + f, { credentials: 'same-origin' }).then((r) => (r.ok === true ? r.text() : '')).then((t) => { if (gone === false && t !== '') then(t) }).catch(() => {})
+      get('polish.css', (css) => { off = styles.insert(css) })
+      try { if (localStorage.getItem('kybernos.icons') !== 'classic') get('icons-modern.json', (t) => { Object.assign(LUCIDE, JSON.parse(t).icons); kbIconsModern = true; window.dispatchEvent(new Event('kb-icons-change')) }) } catch (e) { /* no storage */ }
+      let last = kbThemeNow()
+      const tell = (f) => { try { f.contentWindow.postMessage({ type: 'kb-theme', theme: kbThemeNow() }, '*') } catch (e) { /* gone */ } }
+      const mo = new MutationObserver(() => { const t = kbThemeNow(); if (t !== last) { last = t; document.querySelectorAll('iframe').forEach(tell) } })
+      mo.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+      const onLoad = (e) => { if (e.target instanceof HTMLIFrameElement) tell(e.target) }
+      document.addEventListener('load', onLoad, true)
+      return () => { gone = true; if (off !== null) off(); mo.disconnect(); document.removeEventListener('load', onLoad, true) }
+    }, 'kybernos: polish layer, modern icons, frames theme')
     // DSH's Settings from outside the sidebar + the guard on DSH's account launcher (see <kb-open-settings>).
     ctx.effect(() => kbInstallLauncherGuard(), 'kybernos: guard on the account launcher, Settings seam')
     // Design system partagé (généré par scripts/build-shared-ui.mjs) : les
@@ -17760,7 +17787,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
-              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, app.icon || Icon('globe', 14)),
+              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
             h('div', { className: 'kb-pin-topbar-right' },
@@ -17802,7 +17829,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
                   ref: frameRef,
                   key: app.id + ':' + String(reloadKey),
                   className: 'kb-pin-frame',
-                  srcDoc: localHtml,
+                  srcDoc: kbThemeDoc(localHtml),
                   title: app.title,
                   sandbox: 'allow-scripts allow-forms allow-popups'
                 }))
@@ -20174,10 +20201,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (embedEditor !== null && embedEditor.embed !== null && embedEditor.embeds(name) === true) return h(KbFileEmbed, { key: 'rev' + String(typeof rev === 'number' ? rev : 0), editor: embedEditor, path: path, name: name })
       if (load.state === 'loading') return h('div', { className: 'kbg-empty' }, kbt('kbui.loading'))
       if (load.state === 'error') return h('div', { className: 'kbg-empty' }, kbt('deliverables.notfound') + ' — ' + load.error)
-      if (kind === 'html') return h('iframe', { className: 'kb6-frame', srcDoc: load.text, sandbox: 'allow-scripts', title: name })
+      if (kind === 'html') return h('iframe', { className: 'kb6-frame', srcDoc: kbThemeDoc(load.text), sandbox: 'allow-scripts', title: name })
       // Documents md/txt (28/09) : le rendu VIVANT des cartes, en plein cadre —
       // le repli « generic » les traitait en JSON et finissait illisible.
-      if (kind === 'doc') return h('iframe', { className: 'kb6-frame', srcDoc: '<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(load.text) + '</body></html>', sandbox: 'allow-scripts', title: name })
+      if (kind === 'doc') return h('iframe', { className: 'kb6-frame', srcDoc: kbThemeDoc('<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(load.text) + '</body></html>'), sandbox: 'allow-scripts', title: name })
       // Data (json/yaml/csv…): the fields and rows, with the source one click away (it used to be the raw text only).
       if (kind === 'data') return h(KbDataView, { text: load.text, name: name, truncated: load.truncated === true })
       // pdf (28/09) : le navigateur sait l'afficher — iframe du fichier brut.
@@ -21489,7 +21516,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       'code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:1px 5px}' +
       'pre{margin:0 0 14px}pre code{display:block;background:#0f172a;color:#e2e8f0;border:none;padding:13px 15px;border-radius:8px;line-height:1.55;white-space:pre-wrap;word-break:break-word}' +
       'blockquote{margin:0 0 12px;padding:8px 14px;border-left:3px solid #cbd5e1;color:#64748b;background:#f8fafc}' +
-      'hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}strong{font-weight:650}'
+      'hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}strong{font-weight:650}' +
+      '[data-kb-theme=dark]{color-scheme:dark}[data-kb-theme=dark] body{background:transparent;color:#e7e5df}[data-kb-theme=dark] :is(h2,hr){border-color:#ffffff1f}' +
+      '[data-kb-theme=dark] code{background:#ffffff10;border-color:#ffffff1c}[data-kb-theme=dark] blockquote{background:#ffffff0a;border-color:#ffffff33;color:#aeaca4}'
     const KbArtLiveVisual = (p0) => {
       const pair = React.useState(null)
       const texte = pair[0]
@@ -21529,8 +21558,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       }, [p0.path])
       if (typeof texte !== 'string' || texte.length === 0) return p0.fallback
       const doc = p0.lang === 'md'
-        ? '<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(texte) + '</body></html>'
-        : texte
+        ? kbThemeDoc('<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(texte) + '</body></html>')
+        : kbThemeDoc(texte)
       return h('div', { className: 'kb6-live', ref: boxRef, 'aria-hidden': 'true' },
         h('div', { className: 'kb6-live-in', style: { transform: 'scale(' + String(Math.max(scale, 0.05)) + ')' } },
           h('iframe', { className: 'kb6-live-frame', sandbox: 'allow-scripts', srcDoc: doc, scrolling: 'no', title: '' })))
@@ -38815,24 +38844,7 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
       '.kbmai-choice.wrong{border-color:var(--dsw-alias-state-error-primary,#f85149);background:var(--dsw-alias-state-error-secondary,rgba(248,81,73,.12))}',
       '.kbmai-mark{width:12px;flex:none;display:flex;align-items:center}',
       '.kbmai-why{font-size:12px;color:var(--dsw-alias-label-secondary);border-left:2px solid var(--dsw-alias-border-l2);padding-left:10px;line-height:1.5}',
-      // Popup
-      '.kbma-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(2px);animation:kas-rise .2s ease}',
-      '.kbma-popup{width:min(720px,92vw);max-height:85vh;border-radius:16px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base));border:1px solid var(--dsw-alias-border-l1);box-shadow:0 16px 48px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}',
-      '.kbma-popup-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.kbma-popup-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);display:flex;align-items:center;gap:8px}',
-      '.kbma-popup-close{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;justify-content:center;cursor:pointer}',
-      '.kbma-popup-close:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.kbma-popup-body{flex:1;min-height:0;overflow-y:auto;padding:16px}',
-      // Fullpage
-      '.kbma-fullpage{position:fixed;inset:0;z-index:100;background:var(--dsw-alias-bg-base);display:flex;flex-direction:column;animation:kas-rise .2s ease}',
-      '.kbma-fullpage-head{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.kbma-fullpage-body{flex:1;overflow-y:auto;padding:24px;max-width:800px;margin:0 auto;width:100%}',
-      // Sidebar injection
-      '.kbmai-sidebar-wrap{display:flex;flex-direction:column;height:100%;min-height:0}',
-      '.kbmai-sidebar-head{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.kbmai-sidebar-title{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.kbmai-sidebar-actions{display:flex;gap:4px}',
-      '.kbmai-sidebar-body{flex:1;min-height:0;overflow-y:auto;padding:14px}',
+      // The popup, full-page and sidebar windows of a mini-app: in polish.css (client.js 4 MB cap).
     ].join('\n')
 
     ctx.effect(() => styles.insert(KB_MINIAPP_ALL_CSS), 'kybers: styles miniapp 4 modes')

@@ -12105,6 +12105,9 @@ function boot(ctx) {
         '/kybernos-technique/team-flow.css': ['team-flow/team-flow.css', 'text/css; charset=utf-8'],
         // The model pill of picture and video calls in the chat, imported by client.js (its 4 MB cap).
         '/kybernos-technique/media-model-pill.js': ['media-model-pill.js', 'text/javascript; charset=utf-8'],
+        // The polish layer (tokens + the shared surfaces snapped onto them) and the modern icon set, out of client.js for the same 4 MB cap.
+        '/kybernos-technique/polish.css': ['polish.css', 'text/css; charset=utf-8'],
+        '/kybernos-technique/icons-modern.json': ['icons-modern.json', 'application/json; charset=utf-8'],
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {

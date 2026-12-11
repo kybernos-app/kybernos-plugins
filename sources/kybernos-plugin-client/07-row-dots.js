@@ -881,6 +881,21 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
         .catch(() => { /* host route missing until DSH restarts: the sheet stays unstyled, nothing breaks */ })
       return () => { gone = true; if (off !== null) off() }
     }, 'kybers: the Agent Team sheet (mockup v9)')
+    // polish.css (the token layer) and the modern icons (localStorage `kybernos.icons` = `classic` keeps the old ones); frames hear the theme.
+    ctx.effect(() => {
+      let off = null
+      let gone = false
+      const get = (f, then) => fetch('/kybernos-technique/' + f, { credentials: 'same-origin' }).then((r) => (r.ok === true ? r.text() : '')).then((t) => { if (gone === false && t !== '') then(t) }).catch(() => {})
+      get('polish.css', (css) => { off = styles.insert(css) })
+      try { if (localStorage.getItem('kybernos.icons') !== 'classic') get('icons-modern.json', (t) => { Object.assign(LUCIDE, JSON.parse(t).icons); kbIconsModern = true; window.dispatchEvent(new Event('kb-icons-change')) }) } catch (e) { /* no storage */ }
+      let last = kbThemeNow()
+      const tell = (f) => { try { f.contentWindow.postMessage({ type: 'kb-theme', theme: kbThemeNow() }, '*') } catch (e) { /* gone */ } }
+      const mo = new MutationObserver(() => { const t = kbThemeNow(); if (t !== last) { last = t; document.querySelectorAll('iframe').forEach(tell) } })
+      mo.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+      const onLoad = (e) => { if (e.target instanceof HTMLIFrameElement) tell(e.target) }
+      document.addEventListener('load', onLoad, true)
+      return () => { gone = true; if (off !== null) off(); mo.disconnect(); document.removeEventListener('load', onLoad, true) }
+    }, 'kybernos: polish layer, modern icons, frames theme')
     // DSH's Settings from outside the sidebar + the guard on DSH's account launcher (see <kb-open-settings>).
     ctx.effect(() => kbInstallLauncherGuard(), 'kybernos: guard on the account launcher, Settings seam')
     // Design system partagé (généré par scripts/build-shared-ui.mjs) : les
