@@ -266,6 +266,10 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-apdots button[aria-current="true"]{width:16px;background:var(--kbdb-accent)}
 .kbdb-apok{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--kbdb-t3)}
 .kbdb-fchips .kbdb-chip{height:24px;padding-inline:10px}
+.kbdb-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 12px}
+.kbdb-filter{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+.kbdb-filter>span{font-size:12px;color:var(--kbdb-t3,var(--kbdb-t2));margin-inline-end:2px}
+.kbdb-filter .kbdb-chip{height:24px;padding-inline:10px}
 .kbdb-kan{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px;flex:1;min-height:0}
 .kbdb-kcol{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;padding:8px;border-radius:10px;background:var(--kbdb-l2);border:1px solid var(--kbdb-b1);transition:outline-color .15s}
 .kbdb-kcol.over{outline:2px dashed var(--kbdb-accent);outline-offset:-2px}
@@ -1204,11 +1208,13 @@ function SankeyBody ({ wd, table, stale }) {
 
 /* ── the shell around every widget ── */
 const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
-function Widget ({ wd, index, tick, edit, flash, onPatch, onRemove, onMove, onWiden, onRetry }) {
+function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onRetry }) {
   const root = useRef(null)
   const railRef = useRef(null)
   const inView = useInView(root)
   const src = useSourceData(wd.source, tick)
+  // the dashboard's filters narrow the rows of a source that has their column (a filter never empties a widget it does not speak about)
+  const shown = useMemo(() => (src.table && filters && filters.length > 0 ? model.filterTable(src.table, filters, pick) : src.table), [src.table, filters, pick])
   const flow = useFlowData(wd, tick)
   const [asTable, setAsTable] = useState(false)
   const [dragging, setDragging] = useState(false)
@@ -1225,7 +1231,7 @@ function Widget ({ wd, index, tick, edit, flash, onPatch, onRemove, onMove, onWi
     body = h('div', { className: 'kbdb-err-note' }, h('span', null, kt('Cette source n’a pas répondu.', 'This source did not answer.')),
       h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { if (typeof onRetry === 'function') onRetry() } }, kt('Réessayer', 'Try again')))
   } else {
-    const common = { wd, table: src.table, stale, inView, onPatch, edit, flowTables: flow.tables }
+    const common = { wd, table: shown, stale, inView, onPatch, edit, flowTables: flow.tables }
     switch (wd.type) {
       case 'card': body = h(CardBody, common); break
       case 'chart': body = h(ChartBody, Object.assign({ asTable }, common)); break
@@ -1278,8 +1284,27 @@ function Widget ({ wd, index, tick, edit, flash, onPatch, onRemove, onMove, onWi
 }
 
 /* ── the grid: widgets, edit mode, the tooltip ── */
-function DashboardView ({ dash, tick, edit, flashIds, onChange, onAsk, onRetry }) {
+// The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
+const FILTER_FR = { Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram' }
+const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
+/** The choices made on a dashboard's filters, remembered per dashboard and per browser. */
+const filterChoices = {
+  get (id) { try { const v = JSON.parse(window.localStorage.getItem('kybernos.dashboards.filters.' + id) || '{}'); return v !== null && typeof v === 'object' ? v : {} } catch (e) { return {} } },
+  set (id, v) { try { window.localStorage.setItem('kybernos.dashboards.filters.' + id, JSON.stringify(v)) } catch (e) { /* private mode */ } },
+}
+function FilterBar ({ filters, pick, onPick }) {
+  return h('div', { className: 'kbdb-filters', 'data-kb': 'dashboards-filters', role: 'toolbar', 'aria-label': kt('Filtres', 'Filters') },
+    filters.map((f) => h('div', { key: f.id, className: 'kbdb-filter', role: 'group', 'aria-label': filterWord(f.label), 'data-filter': f.id },
+      h('span', null, filterWord(f.label)),
+      f.options.map((o) => h('button', { key: o.value, type: 'button', className: 'kbdb-chip', 'aria-pressed': pick[f.id] === o.value, 'data-value': o.value, onClick: () => onPick(f.id, o.value) }, filterWord(o.label))))))
+}
+
+function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRetry }) {
   const [tip, setTip] = useState(null)
+  const filters = Array.isArray(dash.filters) ? dash.filters : []
+  const [asked, setAsked] = useState(() => (fid ? filterChoices.get(fid) : {}))
+  const pick = useMemo(() => model.filterPick(filters, asked), [filters, asked])
+  const onPick = (id, value) => setAsked((a) => { const next = Object.assign({}, a, { [id]: value }); if (fid) filterChoices.set(fid, next); return next })
   const widgets = dash.widgets
   const setW = (id, patch) => onChange(Object.assign({}, dash, { widgets: widgets.map((w) => (w.id === id ? Object.assign({}, w, patch) : w)) }), 'Edited a widget')
   const remove = (id) => onChange(Object.assign({}, dash, { widgets: widgets.filter((w) => w.id !== id) }), 'Removed a widget')
@@ -1303,9 +1328,10 @@ function DashboardView ({ dash, tick, edit, flashIds, onChange, onAsk, onRetry }
   }
   const place = tip === null ? null : { left: Math.min(tip.x + 14, window.innerWidth - 250), top: Math.min(tip.y + 14, window.innerHeight - 90) }
   return h('div', { className: 'kbdb-viewwrap', onMouseMove, onMouseLeave: () => setTip(null) },
+    filters.length > 0 ? h(FilterBar, { filters, pick, onPick }) : null,
     h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
       widgets.map((w, i) => h(Widget, {
-        key: w.id + ':' + tick, wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry,
+        key: w.id + ':' + tick, wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick,
         onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
       })),
       edit && onAsk ? h('button', { type: 'button', className: 'kbdb-addtile', onClick: () => onAsk('add') }, Ic('spark', 20), h('span', null, kt('Demander à l’IA d’ajouter un widget', 'Ask the AI to add a widget'))) : null),
@@ -1656,7 +1682,7 @@ function DashboardsPage (props) {
       conflict ? h('div', { className: 'kbdb-banner' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, kt('Ce dashboard a changé ailleurs (l’IA, un autre onglet). Tes dernières retouches ne sont pas enregistrées.', 'This dashboard changed elsewhere (the AI, another tab). Your last edits were not saved.')), h('button', { type: 'button', className: 'kbdb-btn sm', onClick: async () => { await load(dash.id); setTick((x) => x + 1) } }, kt('Recharger', 'Reload'))) : null,
       D.widgets.length === 0 ? h('div', { className: 'kbdb-gempty' }, h('b', null, kt('Ce dashboard est vide', 'This dashboard is empty')), h('span', null, kt('Dis à l’IA ce que tu veux y voir.', 'Tell the AI what you want to see here.')), h('button', { type: 'button', className: 'kbdb-btn primary', onClick: askImprove }, Ic('spark', 14), kt('Améliorer avec l’IA', 'Improve with AI')))
         // keyed by the dashboard: widgets of two dashboards share ids (chart-5, card-1…), and a widget that keeps its place between them keeps what it measured (a size from another chart, an unfinished entrance)
-        : h(DashboardView, { key: dash.id, dash: D, tick, edit, flashIds: flash, onChange: change, onAsk: (kind) => { if (kind === 'add') askAdd() }, onRetry: refresh }))
+        : h(DashboardView, { key: dash.id, fid: dash.id, dash: D, tick, edit, flashIds: flash, onChange: change, onAsk: (kind) => { if (kind === 'add') askAdd() }, onRetry: refresh }))
   } else body = null
 
   const menuItem = (key, icon, label, fn) => h('button', { key, type: 'button', className: 'o', onClick: async () => { setMenu(null); await fn() } }, Ic(icon, 14), label)
@@ -1727,7 +1753,7 @@ function DashboardsPane (props) {
     h('div', { className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, dash.dashboard.name), h('span', { className: 'sp' }),
       h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), onClick: () => { clearRoutes(); setTick((x) => x + 1) } }, Ic('refresh', 14)),
       h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir en pleine page', 'Open full page'), title: kt('Ouvrir en pleine page', 'Open full page'), onClick: full }, Ic('ext', 14))),
-    h('div', { className: 'kbdb-pane-b' }, h(DashboardView, { key: dash.id, dash: dash.dashboard, tick, edit: false, flashIds: flash, onChange: () => {}, onRetry: () => { clearRoutes(); setTick((x) => x + 1) } })))
+    h('div', { className: 'kbdb-pane-b' }, h(DashboardView, { key: dash.id, fid: dash.id, dash: dash.dashboard, tick, edit: false, flashIds: flash, onChange: () => {}, onRetry: () => { clearRoutes(); setTick((x) => x + 1) } })))
 }
 
 /* ── the player of the MiniApp door (Creations page, chat card, popup) ── */
@@ -1782,7 +1808,7 @@ function DashboardEmbed (props) {
           h('div', { key: 'h', className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, st.dash.name), h('span', { className: 'sp' }),
             h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), title: kt('Actualiser', 'Refresh'), onClick: refresh }, Ic('refresh', 14)),
             h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir dans Dashboards', 'Open in Dashboards'), title: kt('Ouvrir dans Dashboards', 'Open in Dashboards'), onClick: full }, Ic('ext', 14))),
-          h('div', { key: 'b', className: 'kbdb-pane-b' }, h(DashboardView, { key: st.id, dash: st.dash, tick, edit: false, flashIds: null, onChange: () => {}, onRetry: refresh })),
+          h('div', { key: 'b', className: 'kbdb-pane-b' }, h(DashboardView, { key: st.id, fid: st.id, dash: st.dash, tick, edit: false, flashIds: null, onChange: () => {}, onRetry: refresh })),
         ])
 }
 
@@ -2104,5 +2130,5 @@ return {
   // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
   inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
   apply,
-  __test: { creationSource, DashboardsPage, DashboardEmbed, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
+  __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
 }

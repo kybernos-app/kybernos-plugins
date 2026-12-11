@@ -164,6 +164,17 @@ function approvalRows (parts) {
   return table(PROVIDERS['approvals.pending'].columns, rows)
 }
 
+// Which chat is Kaby's own (the pointer, read by the dashboards' host) and which chats are automation runs: the « Kaby » and « channel » columns of the activity sources.
+const KABY_CHAT_ROUTE = { key: 'kabyChat', method: 'GET', path: '/kybernos-dashboards/kaby-session', optional: true }
+const bareSession = (v) => str(v).replace(/^session-/, '')
+const kabyChatOf = (parts) => bareSession(obj(parts.kabyChat).kaby)
+/** session id (no prefix) → automation name, from the runs each automation keeps. */
+const automationSessions = (tasks) => {
+  const out = new Map()
+  for (const t of taskRows(tasks)) for (const h of arr(t.history)) { const sid = bareSession(obj(h).sessionId); if (sid !== '') out.set(sid, cut(t.name, 80) || t.id) }
+  return out
+}
+
 export const PROVIDERS = {
   'usage.daily': {
     label: 'Tokens per day and model',
@@ -255,8 +266,8 @@ export const PROVIDERS = {
     about: 'Past runs of your automations (the last 20 of each), one row per run.',
     params: { days: 'number 1..45, default 14' },
     period: true,
-    columns: [col('automation', 'Automation', 'string'), col('id', 'Automation id', 'string'), col('at', 'Started', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('state', 'State', 'state'), col('error', 'Error', 'string'), col('session', 'Session', 'string'), col('runs', 'Runs', 'number')],
-    routes: () => [{ key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' } }],
+    columns: [col('automation', 'Automation', 'string'), col('id', 'Automation id', 'string'), col('at', 'Started', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('state', 'State', 'state'), col('error', 'Error', 'string'), col('session', 'Session', 'string'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('runs', 'Runs', 'number')],
+    routes: () => [{ key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' } }, KABY_CHAT_ROUTE],
     build: (parts, p, now) => {
       const days = clampInt(p.days, 1, 45, 14)
       const since = now - days * DAY
@@ -265,7 +276,7 @@ export const PROVIDERS = {
         for (const h of arr(t.history)) {
           const at = toMs(obj(h).at)
           if (at === null || at < since || at > now + DAY) continue
-          rows.push({ automation: cut(t.name, 80) || t.id, id: t.id, at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), state: runStatus(obj(h).status), error: cut(obj(h).error, 120), session: str(obj(h).sessionId), runs: 1 })
+          rows.push({ automation: cut(t.name, 80) || t.id, id: t.id, at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), state: runStatus(obj(h).status), error: cut(obj(h).error, 120), session: str(obj(h).sessionId), channel: 'automation', kaby: kabyChatOf(parts) !== '' && bareSession(obj(h).sessionId) === kabyChatOf(parts) ? 'yes' : 'no', runs: 1 })
         }
       }
       rows.sort((a, b) => (a.at < b.at ? 1 : -1))
@@ -378,21 +389,42 @@ export const PROVIDERS = {
     build: (parts) => approvalRows(parts),
   },
   'kaby.journal': {
-    label: "Kaby's journal",
-    about: 'One row per request Kaby answered on this computer (the last 30 days at most): when, through which channel (chat, phone, whatsapp, telegram, wake, assistant), the first words asked, how many tools ran and how many actions the person refused.',
+    label: 'Requests',
+    about: 'One row per request answered on this computer (the last 7 days at most): Kaby\u2019s own (its chat, its phone, WhatsApp and Telegram, its wake-ups, from Kaby\u2019s journal, with the first words asked) and every other chat and automation (from the activity journal: the chat\u2019s title, never its words). Columns: when, the channel (chat, automation, phone, whatsapp, telegram, wake, assistant), whether it was Kaby (kaby yes/no), how many tools ran, how many actions the person refused, how it ended.',
     params: { days: 'number 1..7, default 1' },
     period: true,
-    columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
-    routes: (p) => [{ key: 'journal', method: 'GET', path: '/kybernos-dashboards/kaby-journal?hours=' + clampInt(p.days, 1, 7, 1) * 24 }],
+    columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('session', 'Chat', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
+    routes: (p) => {
+      const hours = clampInt(p.days, 1, 7, 1) * 24
+      return [
+        { key: 'journal', method: 'GET', path: '/kybernos-dashboards/kaby-journal?hours=' + hours },
+        { key: 'turns', method: 'GET', path: '/kybernos-log/turns?hours=' + hours, optional: true },
+        { key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' }, optional: true },
+      ]
+    },
     build: (parts, p, now) => {
       const days = clampInt(p.days, 1, 7, 1)
-      const rows = arr(obj(parts.journal).entries).filter(isObj).map((e) => {
+      const since = now - days * DAY
+      const journal = obj(parts.journal)
+      const rows = arr(journal.entries).filter(isObj).map((e) => {
         const at = toMs(e.at)
         if (at === null) return null
         const tools = Object.values(obj(e.tools)).reduce((a, n) => a + num(n), 0)
         const refused = num(e.refused)
-        return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', body: cut(e.body, 20), asked: cut(e.asked, 120), tools, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
+        return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', kaby: 'yes', body: cut(e.body, 20), asked: cut(e.asked, 120), session: '', tools, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
       }).filter((r) => r !== null)
+      // Every other chat: one row per finished turn. Kaby's own chat is already in its journal (with its words), so it is left out here.
+      const kabyChat = bareSession(journal.kaby)
+      const automations = automationSessions(parts.tasks)
+      const titles = obj(obj(parts.turns).titles)
+      for (const t of arr(obj(parts.turns).turns)) {
+        if (!isObj(t)) continue
+        const at = toMs(t.at)
+        const sid = bareSession(t.session)
+        if (at === null || at < since || sid === '' || sid === kabyChat) continue
+        const auto = automations.get(sid)
+        rows.push({ at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: auto !== undefined ? 'automation' : 'chat', kaby: 'no', body: 'computer', asked: cut(auto !== undefined ? auto : titles[sid], 120), session: sid, tools: num(t.tools), refused: 0, state: t.status === 'failed' ? 'failed' : 'done', turns: 1 })
+      }
       rows.sort((a, b) => (a.at < b.at ? 1 : -1))
       return table(PROVIDERS['kaby.journal'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
     },
@@ -402,19 +434,21 @@ export const PROVIDERS = {
     about: 'One row per call to a connected app (an MCP tool, or an action in an app connected through Kybernos) in the period, newest first, from the activity journal: the app, the tool, the chat. Up to the last 500 calls.',
     params: { days: 'number 1..30, default 1' },
     period: true,
-    columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('app', 'App', 'string'), col('tool', 'Tool', 'string'), col('session', 'Chat', 'string'), col('title', 'Chat title', 'string'), col('calls', 'Calls', 'number')],
-    routes: () => [{ key: 'log', method: 'GET', path: '/kybernos-log/events?types=connector&limit=500' }],
+    columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('app', 'App', 'string'), col('tool', 'Tool', 'string'), col('session', 'Chat', 'string'), col('title', 'Chat title', 'string'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('calls', 'Calls', 'number')],
+    routes: () => [{ key: 'log', method: 'GET', path: '/kybernos-log/events?types=connector&limit=500' }, KABY_CHAT_ROUTE, { key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' }, optional: true }],
     build: (parts, p, now) => {
       const days = clampInt(p.days, 1, 30, 1)
       const since = now - days * DAY
       const titles = obj(obj(parts.log).titles)
+      const kabyChat = kabyChatOf(parts)
+      const autos = automationSessions(parts.tasks)
       const rows = []
       for (const e of arr(obj(parts.log).events)) {
         if (!isObj(e) || e.kind !== 'call') continue
         const at = toMs(e.at)
         if (at === null || at < since) continue
         const t = appOfCall(e)
-        rows.push({ at: new Date(at).toISOString(), day: dayKey(at), app: t.app, tool: t.tool, session: str(e.session), title: cut(titles[str(e.session)], 80), calls: 1 })
+        rows.push({ at: new Date(at).toISOString(), day: dayKey(at), app: t.app, tool: t.tool, session: str(e.session), title: cut(titles[str(e.session)], 80), channel: autos.has(bareSession(e.session)) ? 'automation' : 'chat', kaby: kabyChat !== '' && bareSession(e.session) === kabyChat ? 'yes' : 'no', calls: 1 })
       }
       rows.sort((a, b) => (a.at < b.at ? 1 : -1))
       return table(PROVIDERS['log.connectors'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
@@ -772,6 +806,62 @@ function cleanWidget (raw, i, errors, usedIds) {
   return w
 }
 
+// ── 3b. dashboard filters: a few choices at the top that narrow every widget whose source has the field ──────────
+// { id, label, field, options: [{ label, value }|{ label, in: [values] }], default }. value '' (or no value, no in) is « all ».
+// A widget whose table has no column `field` is not narrowed: a filter never empties a widget it does not speak about.
+export const FILTER_LIMITS = { filters: 3, options: 8, values: 8, label: 40, value: 40 }
+const FILTER_ID = /^[a-z][a-z0-9_]{0,23}$/
+const FIELD_ID = /^[a-z][a-zA-Z0-9_]{0,39}$/
+const cleanFilters = (raw, errors) => {
+  const out = []
+  const ids = new Set()
+  arr(raw).forEach((f, i) => {
+    const at = 'filters[' + i + ']'
+    if (out.length >= FILTER_LIMITS.filters) { if (i === FILTER_LIMITS.filters) errors.push('filters: only the first ' + FILTER_LIMITS.filters + ' are kept'); return }
+    if (!isObj(f) || !FILTER_ID.test(str(f.id)) || ids.has(f.id)) { errors.push(at + ': needs a unique id (lowercase letters, digits, _)'); return }
+    if (!FIELD_ID.test(str(f.field))) { errors.push(at + ': needs the field (a column id) it narrows'); return }
+    const options = []
+    for (const o of arr(f.options)) {
+      if (options.length >= FILTER_LIMITS.options) break
+      if (!isObj(o)) continue
+      const label = cut(o.label, FILTER_LIMITS.label)
+      if (label === '') continue
+      const list = arr(o.in).filter((v) => typeof v === 'string' && v !== '').map((v) => cut(v, FILTER_LIMITS.value)).slice(0, FILTER_LIMITS.values)
+      const value = list.length > 0 ? list.join('|') : cut(o.value, FILTER_LIMITS.value)
+      if (options.some((x) => x.value === value)) continue
+      options.push(list.length > 1 ? { label, value, in: list } : { label, value })
+    }
+    if (options.length < 2) { errors.push(at + ': needs at least two choices'); return }
+    const def = options.some((o) => o.value === str(f.default)) ? str(f.default) : options[0].value
+    ids.add(f.id)
+    out.push({ id: f.id, label: cut(f.label, FILTER_LIMITS.label) || f.id, field: f.field, options, default: def })
+  })
+  return out
+}
+/** The choice of each filter: the one asked when it is an option, else the filter's default. `{ [id]: value }`. */
+export const filterPick = (filters, asked) => {
+  const a = obj(asked)
+  const out = {}
+  for (const f of arr(filters)) out[f.id] = f.options.some((o) => o.value === a[f.id]) ? a[f.id] : f.default
+  return out
+}
+/** A table narrowed by the filters' choices: only the filters whose field is a column of the table apply. Pure; returns the same table when nothing applies. */
+export const filterTable = (tbl, filters, pick) => {
+  if (!isObj(tbl) || !Array.isArray(tbl.rows)) return tbl
+  const cols = new Set(arr(tbl.columns).map((c) => obj(c).id))
+  const chosen = filterPick(filters, pick)
+  const tests = []
+  for (const f of arr(filters)) {
+    const v = chosen[f.id]
+    if (v === '' || !cols.has(f.field)) continue
+    const o = f.options.find((x) => x.value === v)
+    const allowed = new Set(o !== undefined && Array.isArray(o.in) ? o.in : [v])
+    tests.push((r) => allowed.has(String(r[f.field] === undefined || r[f.field] === null ? '' : r[f.field])))
+  }
+  if (tests.length === 0) return tbl
+  return { ...tbl, rows: tbl.rows.filter((r) => tests.every((t) => t(r))) }
+}
+
 /**
  * A dashboard from anything. Returns { ok, dashboard, errors }.
  * `ok` is false only when the input is not an object at all; a dashboard with no valid widget is still a dashboard.
@@ -789,7 +879,7 @@ export function validateDashboard (raw) {
   return {
     ok: true,
     errors,
-    dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets },
+    dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets, ...(Array.isArray(raw.filters) ? ((f) => (f.length > 0 ? { filters: f } : {}))(cleanFilters(raw.filters, errors)) : {}) },
   }
 }
 export const emptyDashboard = () => ({ version: VERSION, name: 'Dashboard', desc: '', widgets: [] })

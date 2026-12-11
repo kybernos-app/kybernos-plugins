@@ -21,7 +21,7 @@
 //  - nothing is stored that a person would not want in a log file they might share: no text, no arguments.
 
 import { dirname, join } from 'node:path'
-import { mkdirSync, appendFileSync, readFileSync, statSync, renameSync, existsSync, openSync, readSync, closeSync } from 'node:fs'
+import { mkdirSync, appendFileSync, readFileSync, writeFileSync, statSync, renameSync, existsSync, openSync, readSync, closeSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { writeGuard, dshHome } from './session-guard.mjs'
@@ -262,6 +262,26 @@ export const aggregate = (rows, { days = 1, now = Date.now() } = {}) => {
 }
 
 /** The journal: a bounded, rotated JSONL file and the ring the routes read. Never throws into its caller. */
+// ── turns: one line per finished turn of any chat (when, which chat, how many tools ran, how it ended) ──────────────────────────────────────
+// The ring keeps a few thousand records, less than a day on a busy machine; a dashboard that counts the requests of every chat over a week
+// reads this small ledger instead (turns.jsonl beside events.jsonl). No words of the chat: the same fields as the session records.
+const TURNS_MAX = 20000
+const TURN_DAYS = 30
+/** Feeds records in order and calls `done` for each turn that ends: { at, session, started, tools, status }. Pure state, no disk. */
+export const createTurnTracker = (done) => {
+  const open = new Map()
+  return (r) => {
+    if (!isObj(r) || typeof r.session !== 'string' || r.session === '') return
+    if (r.type === 'session' && r.kind === 'turn-start') { open.set(r.session, { started: Number(r.at) || 0, tools: 0 }); if (open.size > 500) open.delete(open.keys().next().value); return }
+    if ((r.type === 'tool' || r.type === 'connector' || r.type === 'websearch') && r.kind === 'call') { const t = open.get(r.session); if (t !== undefined) t.tools += 1; return }
+    if (r.type === 'session' && r.kind === 'turn-end') {
+      const t = open.get(r.session)
+      open.delete(r.session)
+      done({ at: Number(r.at) || 0, session: r.session, started: t === undefined ? null : t.started, tools: t === undefined ? 0 : t.tools, status: r.status === 'failed' ? 'failed' : 'completed' })
+    }
+  }
+}
+
 export const createJournal = ({ file, maxBytes = MAX_BYTES, ring = MAX_RING, now = () => Date.now() } = {}) => {
   const rows = []
   let seq = 0
@@ -275,6 +295,41 @@ export const createJournal = ({ file, maxBytes = MAX_BYTES, ring = MAX_RING, now
     titles.delete(r.session)
     titles.set(r.session, r.title)
     if (titles.size > TITLES_MAX) titles.delete(titles.keys().next().value)
+  }
+
+  // the turns ledger (see createTurnTracker): read once, appended at each turn's end; made from the event files the first time
+  const turnsFile = typeof file === 'string' ? join(dirname(file), 'turns.jsonl') : null
+  let turnList = null
+  const keepTurn = (t) => { turnList.push(t); if (turnList.length > TURNS_MAX) turnList.splice(0, turnList.length - TURNS_MAX) }
+  const liveTurns = createTurnTracker((t) => {
+    if (turnList === null) return
+    keepTurn(t)
+    try { if (turnsFile !== null) { mkdirSync(dirname(turnsFile), { recursive: true }); appendFileSync(turnsFile, JSON.stringify(t) + '\n') } } catch (e) { /* best effort */ }
+  })
+  const loadTurns = () => {
+    if (turnList !== null) return
+    turnList = []
+    const since = now() - TURN_DAYS * 86400000
+    try {
+      if (turnsFile !== null && existsSync(turnsFile)) {
+        let lines = 0
+        for (const line of readFileSync(turnsFile, 'utf8').split('\n')) {
+          if (line.length < 2) continue
+          lines += 1
+          try { const t = JSON.parse(line); if (isObj(t) && Number(t.at) >= since) keepTurn(t) } catch (e) { /* torn line */ }
+        }
+        // the days past the window are dropped from the file now and then, so that it stays small
+        if (lines - turnList.length > 2000) writeFileSync(turnsFile, turnList.map((t) => JSON.stringify(t)).join('\n') + '\n')
+        return
+      }
+      // first time: replay the event files (the rotated one first) so that the days already logged are counted
+      const replay = createTurnTracker((t) => { if (t.at >= since) keepTurn(t) })
+      for (const f of [file + '.1', file]) {
+        if (typeof f !== 'string' || !existsSync(f)) continue
+        for (const line of readFileSync(f, 'utf8').split('\n')) { if (line.length < 2) continue; try { replay(JSON.parse(line)) } catch (e) { /* torn line */ } }
+      }
+      if (turnsFile !== null) { mkdirSync(dirname(turnsFile), { recursive: true }); writeFileSync(turnsFile, turnList.map((t) => JSON.stringify(t)).join('\n') + (turnList.length ? '\n' : '')) }
+    } catch (e) { /* an unreadable ledger is an empty one */ }
   }
 
   const load = () => {
@@ -313,6 +368,8 @@ export const createJournal = ({ file, maxBytes = MAX_BYTES, ring = MAX_RING, now
       const stored = { seq, ...rec, at: typeof rec.at === 'number' ? rec.at : now() }
       rows.push(stored)
       remember(stored)
+      loadTurns()
+      liveTurns(stored)
       if (rows.length > ring) rows.splice(0, rows.length - ring)
       try {
         if (typeof file === 'string') {
@@ -328,6 +385,12 @@ export const createJournal = ({ file, maxBytes = MAX_BYTES, ring = MAX_RING, now
     list (query = {}) { load(); return filterEvents(rows, query) },
     stats (opts = {}) { load(); return aggregate(rows, { now: now(), ...opts }) },
     size () { load(); return { rows: rows.length, seq, bytes: size } },
+    /** The turns that ended since `since` (ms), oldest first, at most `limit`. */
+    turns ({ since = 0, limit = 5000 } = {}) {
+      loadTurns()
+      const out = turnList.filter((t) => t.at >= since)
+      return out.length > limit ? out.slice(out.length - limit) : out
+    },
     /** The titles of the given chats (those the journal knows), as `{ session: title }`. */
     titles (sessions) {
       load()
@@ -533,6 +596,15 @@ export const mountRoutes = (webServer, journal, { subscribe, home } = {}) => {
       const state = journal.size()
       // `titles` names the chats of these rows (from the whole file, not only the ring): the page shows a chat's title, not its id.
       return send(res, 200, { ok: true, events, state, total: state.rows, hasMore: events.length >= limit, titles: journal.titles(new Set(events.map((e) => e.session))) })
+    } })
+    // The finished turns of every chat (a dashboard counts the requests of all chats, not only Kaby's): when, which chat, tools run, how it ended.
+    register({ kind: 'exact', path: '/kybernos-log/turns', handler: (req, res) => {
+      if (!guard(res, req)) return
+      if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
+      let hours = 24
+      try { hours = Math.min(24 * TURN_DAYS, Math.max(1, Number(new URL('http://x' + (req.url || '/')).searchParams.get('hours')) || 24)) } catch (e) { hours = 24 }
+      const turns = journal.turns({ since: Date.now() - hours * 3600000 })
+      return send(res, 200, { ok: true, turns, titles: journal.titles(new Set(turns.map((t) => t.session))) })
     } })
     register({ kind: 'exact', path: '/kybernos-log/stats', handler: (req, res) => {
       if (!guard(res, req)) return

@@ -67,5 +67,14 @@ for (const p of PRESETS) {
   ok('the presets together show every kind of widget', M.WIDGET_TYPES.every((x) => types.has(x)), M.WIDGET_TYPES.filter((x) => !types.has(x)))
   ok('a flow preset and a sankey preset exist', PRESETS.some((p) => p.widgets.some((w) => w.type === 'flow')) && PRESETS.some((p) => p.widgets.some((w) => w.type === 'sankey')))
 }
+{
+  const p = PRESETS.find((x) => x.id === 'kaby-activity')
+  const v = M.validateDashboard(p)
+  ok('kaby activity: its filters are valid (who, channel)', v.errors.length === 0 && v.dashboard.filters.map((f) => f.id).join() === 'who,channel', v.errors)
+  for (const f of v.dashboard.filters) {
+    const speaks = p.widgets.filter((w) => w.source && M.PROVIDERS[w.source.provider].columns.some((c) => c.id === f.field))
+    ok('kaby activity: the « ' + f.id + ' » filter narrows several widgets', speaks.length >= 6, speaks.length)
+  }
+}
 console.log(fail === 0 ? 'presets: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))
 process.exit(fail ? 1 : 0)

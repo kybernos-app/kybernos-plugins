@@ -404,5 +404,60 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
   ok('list: logo carries the app of each row', l.length === 3 && l[0].logo === 'notion')
 }
 
+// ── dashboard filters ───────────────────────────────────────────────────────
+{
+  const v = M.validateDashboard({ name: 'f', widgets: [], filters: [
+    { id: 'who', label: 'Who', field: 'kaby', options: [{ label: 'All', value: '' }, { label: 'Kaby', value: 'yes' }], default: 'nope' },
+    { id: 'channel', field: 'channel', options: [{ label: 'All' }, { label: 'Automations', in: ['automation', 'wake'] }, { label: 'Phone', value: 'phone' }, { label: 'Phone again', value: 'phone' }] },
+    { id: 'who', field: 'x', options: [{ label: 'a', value: '' }, { label: 'b', value: 'b' }] },
+    { id: 'Bad id', field: 'x', options: [] },
+    { id: 'one', field: 'x', options: [{ label: 'Only', value: 'a' }] },
+  ] })
+  ok('filters: the valid ones are kept, the others named in the errors', v.dashboard.filters.map((f) => f.id).join(',') === 'who,channel' && v.errors.length === 3, v)
+  ok('filters: an unknown default falls back to the first choice', v.dashboard.filters[0].default === '')
+  ok('filters: a duplicate choice is dropped, a list choice keeps its values', v.dashboard.filters[1].options.length === 3 && v.dashboard.filters[1].options[1].in.join() === 'automation,wake')
+  ok('filters: none is no field at all', M.validateDashboard({ name: 'x', widgets: [] }).dashboard.filters === undefined && M.validateDashboard({ name: 'x', widgets: [], filters: [] }).dashboard.filters === undefined)
+  ok('filters: at most three', M.validateDashboard({ widgets: [], filters: ['a', 'b', 'c', 'd'].map((id) => ({ id, field: 'x', options: [{ label: '1', value: '' }, { label: '2', value: '2' }] })) }).dashboard.filters.length === 3)
+  const F = v.dashboard.filters
+  const tb = { columns: [{ id: 'kaby' }, { id: 'channel' }], rows: [{ kaby: 'yes', channel: 'chat' }, { kaby: 'no', channel: 'chat' }, { kaby: 'yes', channel: 'wake' }, { kaby: 'no', channel: 'automation' }], meta: {} }
+  ok('filters: « all » keeps the table as it is', M.filterTable(tb, F, {}) === tb)
+  ok('filters: one value', M.filterTable(tb, F, { who: 'yes' }).rows.length === 2)
+  ok('filters: a list of values, combined with another filter', M.filterTable(tb, F, { who: 'yes', channel: 'automation|wake' }).rows.length === 1)
+  ok('filters: an unknown choice is the default', M.filterTable(tb, F, { who: 'maybe' }) === tb)
+  const other = { columns: [{ id: 'app' }], rows: [{ app: 'Gmail' }], meta: {} }
+  ok('filters: a table without the column is not narrowed', M.filterTable(other, F, { who: 'yes', channel: 'phone' }) === other)
+  ok('filters: pick fills in the defaults', JSON.stringify(M.filterPick(F, { channel: 'phone' })) === JSON.stringify({ who: '', channel: 'phone' }))
+}
+
+// ── the « Requests » source: Kaby's journal and every other chat ───────────────
+{
+  const now = Date.parse('2026-12-11T15:00:00Z')
+  const parts = {
+    journal: { ok: true, kaby: 'kkk', entries: [{ at: '2026-12-11T10:00:00Z', channel: 'phone', body: 'cloud', asked: 'Book', tools: { a: 2 }, refused: 1 }, { at: '2026-12-11T11:00:00Z', channel: 'chat', body: 'computer', asked: 'Hi', tools: {}, refused: 0 }] },
+    turns: { ok: true, titles: { aaa: 'Invoices' }, turns: [
+      { at: now - 3600000, session: 'aaa', tools: 3, status: 'completed' },
+      { at: now - 7200000, session: 'kkk', tools: 1, status: 'completed' },
+      { at: now - 1800000, session: 'auto1', tools: 0, status: 'failed' },
+      { at: now - 9 * 86400000, session: 'aaa', tools: 0, status: 'completed' },
+    ] },
+    tasks: { tasks: [{ id: 't1', name: 'Morning brief', history: [{ at: now - 1800000, status: 'fired', sessionId: 'session-auto1' }] }] },
+  }
+  const t = M.buildTable({ provider: 'kaby.journal', params: { days: 1 } }, parts, now)
+  const by = (k) => t.rows.filter((r) => r.kaby === k)
+  ok('requests: Kaby\u2019s journal rows are kaby yes', by('yes').length === 2 && by('yes').every((r) => r.session === ''))
+  ok('requests: every other chat\u2019s turn is a row, kaby no, Kaby\u2019s chat left out (already journaled)', by('no').length === 2 && !t.rows.some((r) => r.session === 'kkk'), t.rows)
+  const chat = t.rows.find((r) => r.session === 'aaa')
+  ok('requests: a chat\u2019s row names its title, never its words', chat.channel === 'chat' && chat.asked === 'Invoices' && chat.tools === 3 && chat.state === 'done')
+  const auto = t.rows.find((r) => r.session === 'auto1')
+  ok('requests: an automation\u2019s run is the automation channel, with its name', auto.channel === 'automation' && auto.asked === 'Morning brief' && auto.state === 'failed')
+  ok('requests: older than the period is left out', t.rows.length === 4)
+  ok('requests: works with the journal alone (older Kybernos)', M.buildTable({ provider: 'kaby.journal', params: { days: 1 } }, { journal: parts.journal }, now).rows.length === 2)
+  ok('requests: plans the turns and the automations as optional reads', M.planFor({ provider: 'kaby.journal', params: { days: 2 } }, now).filter((r) => r.optional === true).map((r) => r.key).join() === 'turns,tasks')
+  const c = M.buildTable({ provider: 'log.connectors', params: { days: 1 } }, { kabyChat: { kaby: 'kkk' }, tasks: parts.tasks, log: { events: [{ at: now - 1000, type: 'connector', kind: 'call', tool: 'mcp__gmail__send', session: 'kkk' }, { at: now - 2000, type: 'connector', kind: 'call', tool: 'mcp__gmail__send', session: 'auto1' }] } }, now)
+  ok('connectors: each call says if it was Kaby and through which channel', c.rows[0].kaby === 'yes' && c.rows[0].channel === 'chat' && c.rows[1].kaby === 'no' && c.rows[1].channel === 'automation', c.rows)
+  const r = M.buildTable({ provider: 'automations.runs', params: { days: 1 } }, { tasks: parts.tasks, kabyChat: { kaby: 'auto1' } }, now)
+  ok('automation runs: channel automation, kaby when it ran in Kaby\u2019s chat', r.rows[0].channel === 'automation' && r.rows[0].kaby === 'yes')
+}
+
 console.log(fail === 0 ? 'model: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))
 process.exit(fail ? 1 : 0)
