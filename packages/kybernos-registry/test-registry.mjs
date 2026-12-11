@@ -134,6 +134,18 @@ console.log('where it came from sets the level')
   check('a link that leaves the profile without being a link: install is refused', e.registry.plugins()[0].status === 'invalid' && /outside the profile/.test(e.registry.plugins()[0].errors.join()), e.registry.plugins()[0])
 }
 
+console.log('the French name and description ride along, for a page in French (recette 2026-12-11, M.19)')
+{
+  const a = fresh()
+  a.install('kybernos-plugin-vet', vetFiles('vet', { id: 'acme/vet', name: { en: 'Veterinary clinic', fr: 'Clinique vétérinaire' }, description: { en: 'A pack for veterinary clinics.', fr: 'Un pack pour les cliniques vétérinaires.' } }), { spec: '1.0.0' })
+  const p = get(a.registry, 'acme/vet')
+  check('English stays in name / description, French in nameFr / descriptionFr', p?.name === 'Veterinary clinic' && p.description === 'A pack for veterinary clinics.' && p.nameFr === 'Clinique vétérinaire' && p.descriptionFr === 'Un pack pour les cliniques vétérinaires.', p)
+  const b = fresh()
+  b.install('kybernos-plugin-vet', vetFiles(), { spec: '1.0.0' })
+  const q = b.registry.plugins()[0]
+  check('no French in the manifest: null, never the English twice', q.nameFr === null && q.descriptionFr === null, q)
+}
+
 console.log('a data plugin cannot make DSH load or run anything')
 {
   const bad = (name, pkg, patch, reasonRe) => {

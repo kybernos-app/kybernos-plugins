@@ -100,6 +100,8 @@ window.__ModuleLoader__.load({
       } catch (e) { return 'en' }
     }
     const kt = (fr, en) => (lang() === 'fr' ? fr : en)
+    // A plugin of the registry in the page's language: it sends the English name and description, and the French ones when the plugin has them (M.19).
+    const enFrancais = (p) => (p !== null && typeof p === 'object' && lang() === 'fr' ? Object.assign({}, p, { name: p.nameFr || p.name, description: p.descriptionFr || p.description }) : p)
     // A [fr, en] row whose sentences are built from a value (a version, an error code): the French is the first argument of a pair helper,
     // so it sits in a dictionary like every other row.
     const pair = (fr, en) => [fr, en]
@@ -142,6 +144,15 @@ window.__ModuleLoader__.load({
      * more, and when the 340 px card, 28 px from the column, fits in the visible box with 16 px to spare. Right to left mirrors it.
      */
     const CARTE_AMARREE = { largeur: 340, ecart: 28, fenetre: 1400 }
+    /**
+     * Pure. The tallest a help card may be: what the window leaves under its top edge, 16 px kept at the bottom. A docked card starts level with its button (`r.top`),
+     * a hanging one 8 px under it (`r.bottom + 8`). Never under 240 px (a button near the foot of a short window: the card then scrolls as a whole, as it must).
+     * It replaced a fixed 560 px box (recette 2026-12-11: 21 of 26 Settings cards hid up to 266 px of text behind a scrollbar of their own while the window had room).
+     */
+    const hauteurDeLaCarte = (r, side, fenetreH) => Math.max(240, Math.floor(fenetreH - (side === 'dock' ? r.top : r.bottom + 8) - 16))
+    // Pure. How far a docked card rises above its button (0 or less) so that its whole text fits in the window: it sits in the margin beside the page, over
+    // nothing, so it may start higher than the button, never above 12 px from the window's top (recette 2026-12-11, M.1: a card opened low was cut).
+    const leveeDeLaCarte = (haut, contenu, fenetreH) => Math.min(0, Math.round(Math.max(12 - haut, fenetreH - 16 - haut - contenu)))
     const carteAmarree = (col, box, rtl, fenetre) => col !== null && col !== undefined && col.right > col.left && fenetre >= CARTE_AMARREE.fenetre &&
       (rtl ? col.left - CARTE_AMARREE.ecart - CARTE_AMARREE.largeur >= box.left + 16 : col.right + CARTE_AMARREE.ecart + CARTE_AMARREE.largeur <= box.right - 16)
     /**
@@ -284,9 +295,9 @@ window.__ModuleLoader__.load({
           steps: [
             { t: kt('Connais les modes', 'Know the modes'), b: kt('Standard pour le quotidien ; PTC, Minimal et Creator pour d’autres besoins : chacun a ses outils et ses habitudes.', 'Standard for everyday tasks; PTC, Minimal and Creator for other needs: each has its own tools and habits.') },
             { t: kt('Crée le tien', 'Create your own'), b: kt('Demande de l’aide à l’agent (le bouton en bas de la page) : il t’interroge, puis écrit le preset.', 'Ask the agent for help (the button at the bottom of the page): it asks you questions, then writes the preset.') },
-            { t: kt('Lance une tâche avec', 'Start a task with it'), b: kt('Choisis le preset à la nouvelle tâche. Celui marqué « New task default » sert quand tu ne choisis pas.', 'Pick the preset when you start a task. The one marked “New task default” is used when you do not choose.') }
+            { t: kt('Lance une tâche avec', 'Start a task with it'), b: kt('Choisis le preset à la nouvelle tâche. Celui marqué « Nouvelle tâche par défaut » sert quand tu ne choisis pas.', 'Pick the preset when you start a task. The one marked “New task default” is used when you do not choose.') }
           ],
-          mock: { bar: 'Agent presets', rows: ['Standard mode'], hot: kt('Mon preset', 'My preset'), states: [kt('À créer', 'To create'), kt('L’agent écrit…', 'The agent writes…'), kt('Prêt', 'Ready')], actions: [kt('Créer avec l’agent', 'Create with the agent'), kt('Écriture…', 'Writing…'), kt('Utiliser', 'Use')] }
+          mock: { bar: kt('Préréglages d\'agent', 'Agent presets'), rows: [kt('Mode standard', 'Standard mode')], hot: kt('Mon preset', 'My preset'), states: [kt('À créer', 'To create'), kt('L’agent écrit…', 'The agent writes…'), kt('Prêt', 'Ready')], actions: [kt('Créer avec l’agent', 'Create with the agent'), kt('Écriture…', 'Writing…'), kt('Utiliser', 'Use')] }
         }
       }
     }
@@ -849,9 +860,10 @@ window.__ModuleLoader__.load({
       '.kbsu-fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px}',
       '.kbsu-vedette{padding:16px;gap:12px}',
       '.kbsu-tag{font-size:11px;color:var(--kybernos-accent,var(--dsw-alias-brand-primary));font-weight:700}',
-      '.kbsu-vedette .kbsu-promise{font-size:13.5px;color:var(--dsw-alias-label-secondary);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}',
+      '.kbsu-vedette .kbsu-promise{font-size:13.5px;color:var(--dsw-alias-label-secondary)}',
       '.kbsu-promise{margin:0;color:var(--dsw-alias-label-secondary);font-size:13px}',
-      '.kbsu-card .kbsu-promise{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;line-height:1.45;min-height:4.35em}',
+            // The whole description, never cut (recette 2026-12-11: ten cards lost their last words to a three-line clamp). The cards of a row stretch to the tallest; three lines are kept as the minimum so short ones still line up.
+      '.kbsu-card .kbsu-promise{line-height:1.45;min-height:4.35em}',
       '.kbsu-badges{display:flex;flex-wrap:wrap;gap:6px}',
       '.kbsu-b{font:600 11px/1 ui-monospace,Menlo,monospace;letter-spacing:.04em;padding:4px 7px;border-radius:6px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-tertiary)}',
       '.kbsu-foot{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin-top:auto}',
@@ -883,7 +895,7 @@ window.__ModuleLoader__.load({
       '.kbhp-q>svg{display:block;width:18px;height:18px;flex:none;transform:translateY(-1px)}',
       // The 44 px zone leaves 13 px empty each side of the drawing: pulled in so the visible gap to the title is 8 px, as for the pill of the other pages.
       '.kbhp-head>.kbhp-wrap{margin-inline-start:-5px}',
-      '.kbhp-pop{box-sizing:border-box;position:absolute;inset-inline-end:0;top:calc(100% + 8px);z-index:60;width:min(420px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:min(70vh,560px);overflow-y:auto;padding:16px 18px;border-radius:18px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);text-align:start;white-space:normal;font-size:14px;font-weight:400;letter-spacing:normal;line-height:1.5;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);box-shadow:0 16px 44px rgba(0,0,0,.42);display:flex;flex-direction:column;gap:12px}',
+      '.kbhp-pop{box-sizing:border-box;position:absolute;inset-inline-end:0;top:calc(100% + 8px);z-index:60;width:min(420px,calc(100vw - 32px));max-width:calc(100vw - 32px);max-height:calc(100vh - 32px);overflow-y:auto;padding:16px 18px;border-radius:18px;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);text-align:start;white-space:normal;font-size:14px;font-weight:400;letter-spacing:normal;line-height:1.5;background:linear-gradient(var(--dsw-specific-menu,#1c1c1f),var(--dsw-specific-menu,#1c1c1f)),var(--dsw-alias-bg-base,#151517);box-shadow:0 16px 44px rgba(0,0,0,.42);display:flex;flex-direction:column;gap:12px}',
       // The ✕ sits at the card's top corner: the title leaves room for it.
       '.kbhp-pop h4{margin:0;padding-inline-end:30px;font-size:17px;font-weight:700}',
       '.kbhp-pop h5{margin:0 0 8px;font-size:11.5px;font-weight:600;color:var(--dsw-alias-label-tertiary)}',
@@ -891,7 +903,7 @@ window.__ModuleLoader__.load({
       '.kbhp-pop p.kbhp-lead{color:var(--dsw-alias-label-primary)}',
       '.kbhp-pop.start{inset-inline-end:auto;inset-inline-start:0}',
       // Docked (V1-23): in the free margin beside the page column (its start is set from the column, inline), level with the button, flat (nothing covered, nothing moves, no popover shadow).
-      '.kbhp-pop.dock{inset-inline-end:auto;top:0;width:340px;max-height:min(80vh,560px);box-shadow:none;background:var(--dsw-alias-bg-layer-1,#151517)}',
+      '.kbhp-pop.dock{inset-inline-end:auto;top:0;width:340px;max-height:calc(100vh - 32px);box-shadow:none;background:var(--dsw-alias-bg-layer-1,#151517)}',
       '.kbhp-x{position:absolute;inset-inline-end:10px;top:10px;width:26px;height:26px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;font-size:14px}',
       '.kbhp-x:hover{background:var(--dsw-alias-interactive-bg-hover)}',
       '.kbhp-act{appearance:none;align-self:flex-start;display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:9px;border:0;font:inherit;font-size:13px;font-weight:600;cursor:pointer;background:var(--dsw-alias-button-primary-fill);color:var(--dsw-alias-label-primary-foreground)}',
@@ -1711,7 +1723,7 @@ window.__ModuleLoader__.load({
         // A move re-orders the DOM and can drop keyboard focus: put it back on the button
         // that was just used (or its twin when that one is now disabled at an end). A layout
         // effect, so focus is back before the browser paints or the next key press.
-        React.useLayoutEffect(() => {
+        ;(React.useLayoutEffect || React.useEffect)(() => {
           const w = refocus.current
           if (w === null) return
           refocus.current = null
@@ -1736,7 +1748,7 @@ window.__ModuleLoader__.load({
             lireJson('/kybernos-registry/drafts?fresh=1')
           ])
           const bundles = deballer(rep)
-          const registre = reg !== null && reg.ok === true && Array.isArray(reg.plugins) && Array.isArray(reg.points) ? reg : null
+          const registre = reg !== null && reg.ok === true && Array.isArray(reg.plugins) && Array.isArray(reg.points) ? Object.assign({}, reg, { plugins: reg.plugins.map(enFrancais) }) : null
           const brouillons = registre !== null && brou !== null && brou.ok === true && Array.isArray(brou.drafts) ? brou.drafts : []
           if (suite === null || suite.ok !== true) { setCharge({ etat: 'error', suite: null, bundles, maint, registre: null, brouillons: [] }); return }
           setCharge({ etat: 'ok', suite, bundles, maint, registre, brouillons })
@@ -1807,7 +1819,10 @@ window.__ModuleLoader__.load({
         const suite = charge.suite
         const modules = suite.modules
         const mgr = gestionnaire()
-        const installes = new Map((charge.bundles || []).map((b) => [String(b.name), b]))
+        // A bundle the profile switches off with a `disabled: true` row never loads, but DSH's manager still reports it enabled: shown off here, and
+        // switching it on goes through the manager, which lifts the row (K.41).
+        const coupes = new Set(Array.isArray(suite.coupes) ? suite.coupes : [])
+        const installes = new Map((charge.bundles || []).map((b) => [String(b.name), coupes.has(String(b.name)) && b.enabled === true ? { ...b, enabled: false, coupe: true } : b]))
         const hub = suite.hub || {}
         const safe = hub.safe && hub.safe.active === true
         const reco = hub.recommendation || {}
@@ -2278,6 +2293,14 @@ window.__ModuleLoader__.load({
         const wrap = React.useRef(null)
         const [shift, setShift] = React.useState(0) // how far a card hanging from the start edge is pulled back when the window is too narrow for either edge
         const dockX = React.useRef(0) // where a docked card starts, measured when it opens or when the window changes
+        const [room, setRoom] = React.useState(0) // the card's max height (hauteurDeLaCarte), measured with its side
+        const [lift, setLift] = React.useState(0) // how far a docked card rises above its button (leveeDeLaCarte)
+        const pop = React.useRef(null)
+        ;(React.useLayoutEffect || React.useEffect)(() => {
+          if (!open || side !== 'dock' || pop.current === null || wrap.current === null) { if (lift !== 0) setLift(0); return }
+          const l = leveeDeLaCarte(wrap.current.getBoundingClientRect().top, pop.current.scrollHeight, window.innerHeight)
+          if (l !== lift) setLift(l)
+        }, [open, side, room, mod])
         React.useEffect(() => {
           let off = false
           lireAides().then((map) => { if (!off) setMod(map[id] !== undefined ? map[id] : null) })
@@ -2300,11 +2323,13 @@ window.__ModuleLoader__.load({
               // Distance from the button's start edge to the card's start edge: the card stands 28 px beyond the column, whatever the place of the button in it.
               dockX.current = Math.round(rtl ? (r.right - col.left) + CARTE_AMARREE.ecart : (col.right - r.left) + CARTE_AMARREE.ecart)
               setSide('dock')
+              setRoom(hauteurDeLaCarte(r, 'dock', window.innerHeight))
             } else {
               // Hang from the end edge (toward the right) unless the card would run out of the window, or of the page that clips it, there.
               const cote = coteDeLaCarte(r, box, w, rtl)
               setShift(cote === 'start' ? decalageDeLaCarte(r, box, w, rtl) : 0)
               setSide(cote)
+              setRoom(hauteurDeLaCarte(r, cote, window.innerHeight))
             }
           }
           place()
@@ -2318,14 +2343,20 @@ window.__ModuleLoader__.load({
         }, [open])
         // A card of the bundle is shown whole. A page that gives a `lead` (its own one-line description, which it no longer draws under its title) gets its button and a card with that
         // line even when the bundle has no card for it, so the description never disappears; with neither, nothing is drawn (never the bundle's help on the wrong page).
-        const leads = (Array.isArray(lead) ? lead : [lead]).filter((x) => typeof x === 'string' && x !== '')
+        // Two paragraphs that open with the same words say the same thing in two wordings (the page's lead and the
+        // bundle's « what » were written apart): the card keeps the first one only (AI Routing and Tools said it twice, 2026-12-11).
+        const debut = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 6).join(' ')
+        const vus = new Set()
+        const leads = (Array.isArray(lead) ? lead : [lead]).filter((x) => typeof x === 'string' && x !== '').filter((x) => { const d = debut(x); if (vus.has(d)) return false; vus.add(d); return true })
         const hasLead = leads.length > 0
         const aide = mod !== null && mod.aide !== undefined && mod.aide !== null ? mod.aide : null
         const card = page === undefined ? null : (aide !== null && aide.pages != null && aide.pages[page] != null ? aide.pages[page] : undefined)
         const full = aide !== null && card !== undefined
         if (!full && !hasLead) return null
         const a = full ? (card === null ? aide : card) : { steps: [] }
-        const titre = !full ? (typeof title === 'string' && title !== '' ? title : id) : (card === null ? (mod.titre || id) : kt(card.title.fr, card.title.en))
+        // The page's own title is already in the reader's language; the module's name in the catalogue is not (« AI Routing » on a French page, 2026-12-11).
+        const titrePage = typeof title === 'string' && title !== '' ? title : null
+        const titre = !full ? (titrePage || id) : (card === null ? (titrePage || mod.titre || id) : kt(card.title.fr, card.title.en))
         const key = page === undefined ? id : id + '-' + page
         // The foot of the card: the article of the help site (when the card has one), and the animation of the page (when it has one).
         const href = adresseAide(a.url, rawLang())
@@ -2337,11 +2368,11 @@ window.__ModuleLoader__.load({
         return h('span', { className: 'kbhp-wrap', ref: wrap, 'data-kb': 'help', 'data-id': id, 'data-page': page },
           h('button', { type: 'button', className: 'kbhp-btn', 'data-kb': 'help-button', 'data-id': id, 'data-page': page, 'aria-expanded': open ? 'true' : 'false', 'aria-controls': 'kbhp-' + key, 'aria-label': kt('Comment ça marche', 'How it works'), title: kt('Comment ça marche', 'How it works'), onClick: () => setOpen(!open) },
             h('span', { className: 'kbhp-q', 'aria-hidden': 'true' }, infoGlyph())),
-          open ? h('section', { className: 'kbhp-pop' + (side === 'start' ? ' start' : '') + (side === 'dock' ? ' dock' : ''), style: side === 'dock' ? { insetInlineStart: dockX.current + 'px' } : (side === 'start' && shift !== 0 ? { insetInlineStart: shift + 'px' } : undefined), id: 'kbhp-' + key, role: 'dialog', 'aria-label': titre + ' — ' + kt('Comment ça marche', 'How it works'), 'data-kb': 'help-panel' },
+          open ? h('section', { className: 'kbhp-pop' + (side === 'start' ? ' start' : '') + (side === 'dock' ? ' dock' : ''), ref: pop, style: Object.assign(room > 0 ? { maxHeight: (room - (side === 'dock' ? lift : 0)) + 'px' } : {}, side === 'dock' ? { insetInlineStart: dockX.current + 'px', top: lift + 'px' } : (side === 'start' && shift !== 0 ? { insetInlineStart: shift + 'px' } : {})), id: 'kbhp-' + key, role: 'dialog', 'aria-label': titre + ' — ' + kt('Comment ça marche', 'How it works'), 'data-kb': 'help-panel' },
             h('button', { type: 'button', className: 'kbhp-x', 'aria-label': kt('Fermer', 'Close'), onClick: () => setOpen(false) }, '✕'),
             h('h4', null, titre),
             leads.map((x, i) => h('p', { key: 'lead' + i, className: 'kbhp-lead', 'data-kb': 'help-lead' }, x)),
-            a.what != null && leads.indexOf(kt(a.what.fr, a.what.en)) < 0 ? h('p', null, kt(a.what.fr, a.what.en)) : null,
+            a.what != null && !vus.has(debut(kt(a.what.fr, a.what.en))) ? h('p', null, kt(a.what.fr, a.what.en)) : null,
             typeof embed === 'function' ? embed() : (Array.isArray(a.steps) && a.steps.length > 0 ? h('div', null, h('h5', null, kt('Comment l’utiliser', 'How to use it')), h('ol', { className: 'kbsu-steps' }, a.steps.map((st, i) => h('li', { key: i }, kt(st.fr, st.en))))) : null),
             a.where != null ? h('p', { className: 'kbsu-where' }, h('b', null, kt('Où le trouver : ', 'Where to find it: ')), kt(a.where.fr, a.where.en)) : null,
             a.good ? h('p', { className: 'kbsu-good' }, kt(a.good.fr, a.good.en)) : null,
@@ -2502,6 +2533,6 @@ window.__ModuleLoader__.load({
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 })

@@ -112,6 +112,36 @@ export function fixturesAt (now) {
     }
   }
 
+  /** GET /kybernos-cloud/outbound-approvals, GET /kybernos-cloud/computer/approvals, GET /kybernos-log/events?types=approval */
+  function approvals () {
+    return {
+      outbound: { ok: true, approvals: [{ id: '0f6a1d2e-3b4c-4d5e-8f90-1a2b3c4d5e6f', kind: 'email', from: 'kaby@acme.test', to: 'client@acme.test', subject: 'Your refund', text: 'Hello', expiresAt: iso(now + 3600000), nonce: 'n1' }] },
+      computer: { ok: true, approvals: [{ id: '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d', kind: 'shell', summary: 'Run the backup script', expiresAt: iso(now + 600000) }] },
+      log: { ok: true, events: [
+        { at: now - 7200000, session: 's1', type: 'approval', kind: 'asked' },
+        { at: now - 7100000, session: 's1', type: 'approval', kind: 'decided' },
+        { at: now - 600000, session: 's2', type: 'approval', kind: 'asked' },
+      ], titles: { s1: 'Old chat', s2: 'Refund for order 4821' } },
+    }
+  }
+  /** GET /kybernos-dashboards/kaby-journal?hours=24 */
+  function kabyJournal () {
+    return { ok: true, entries: [
+      { at: iso(now - 3 * 3600000), channel: 'phone', body: 'computer', asked: 'Book a table for Thursday', tools: { gcal_create: 1 }, refused: 0 },
+      { at: iso(now - 2 * 3600000), channel: 'whatsapp', body: 'cloud', asked: 'Where is my parcel?', tools: { erp_read: 2 }, refused: 0 },
+      { at: iso(now - 3600000), channel: 'chat', body: 'computer', asked: 'Refund order 4821', tools: { stripe_refund: 1 }, refused: 1 },
+    ] }
+  }
+  /** GET /kybernos-log/events?types=connector */
+  function connectorEvents () {
+    return { ok: true, events: [
+      { at: now - 5 * 3600000, session: 's2', type: 'connector', kind: 'call', tool: 'connections_execute', action: 'GMAIL_SEND_EMAIL' },
+      { at: now - 4 * 3600000, session: 's2', type: 'connector', kind: 'result', ok: true },
+      { at: now - 3600000, session: 's3', type: 'connector', kind: 'call', tool: 'mcp__composio__GOOGLECALENDAR_CREATE_EVENT' },
+      { at: now - 1800000, session: 's3', type: 'connector', kind: 'call', tool: 'mcp__notion__search_pages' },
+    ], titles: { s2: 'Refund for order 4821', s3: 'Bookings' } }
+  }
+
   /** The answers of every route a provider asks for, keyed like the provider's plan. */
   const PARTS = {
     'usage.daily': { summary: usageSummary(14) },
@@ -127,6 +157,9 @@ export function fixturesAt (now) {
     'sessions.runs': { index: runsIndex() },
     'deliverables.list': { load: load() },
     'db.rows': tables(),
+    'approvals.pending': approvals(),
+    'kaby.journal': { journal: kabyJournal() },
+    'log.connectors': { log: connectorEvents() },
   }
   return { usageSummary, tasksList, occurrences, load, sessionsState, skills, runsIndex, PARTS }
 }

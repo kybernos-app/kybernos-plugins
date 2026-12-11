@@ -518,6 +518,9 @@ body { font-size: 15px; overflow: hidden; }
 .lfoot { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 16px; padding: 0 4px; font-size: 13px; color: var(--ink-3); }
 .lfoot .theme-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 12px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--ink-2); cursor: pointer; font-size: 13px; }
 .lnow { margin-bottom: 10px; }
+/* The Dashboard page's two views: Kaby's activity (a dashboard Kybernos draws over .dash-slot) and the CRM's own tiles */
+.dtabs { margin-bottom: 12px; }
+.dash-slot { min-height: 320px; border-radius: 14px; }
 
 /* Lists: one block, rows, state by a dot or an icon, never a badge. */
 .lgroup { background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; margin-bottom: 12px; }
@@ -1085,6 +1088,7 @@ body { font-size: 15px; overflow: hidden; }
 
   const ui = {
     page: 'dashboard',
+    dashTab: 'kaby', // the Dashboard page: 'kaby' (Kaby's activity, drawn by Kybernos) or 'crm' (the tiles)
     recordType: null, // 'contact' | 'company' | null
     recordId: null,
     editingContact: false,
@@ -1272,7 +1276,13 @@ body { font-size: 15px; overflow: hidden; }
   function initTheme() {
     let saved = null; try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+    // Inside Kybernos the frame is told the app's theme (data-kb-theme, then { type: 'kb-theme' } on each change): it wins over the saved choice.
+    const kb = document.documentElement.getAttribute('data-kb-theme');
+    applyTheme(kb === 'dark' || kb === 'light' ? kb : (saved || (prefersDark ? 'dark' : 'light')));
+    window.addEventListener('message', (ev) => {
+      const m = ev.data;
+      if (ev.source === window.parent && m && m.type === 'kb-theme' && (m.theme === 'dark' || m.theme === 'light')) applyTheme(m.theme);
+    });
   }
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);
@@ -1503,7 +1513,33 @@ body { font-size: 15px; overflow: hidden; }
     </button>`;
   }
 
+  // Kaby's activity on the Dashboard page: Kybernos draws its « Kaby activity » dashboard over the slot this page keeps (bridge action dash:show).
+  // null: not asked yet; false: this Kybernos cannot (no Dashboards plugin, or the CRM opened alone), and the page shows the tiles only.
+  let kabyDashOk = null;
+  let kabyDashShown = false;
+  function dashTabsHtml() {
+    if (kabyDashOk === false) return '';
+    const tab = (id, label) => `<button type="button" class="bv-tab ${ui.dashTab === id ? 'active' : ''}" role="tab" aria-selected="${ui.dashTab === id}" data-dtab="${id}">${esc(label)}</button>`;
+    return `<div class="bv-tabs dtabs" role="tablist" aria-label="Dashboard">${tab('kaby', 'Kaby activity')}${tab('crm', 'CRM')}</div>`;
+  }
+  function syncKabyDash() {
+    const slot = document.getElementById('dash-slot');
+    const modal = document.getElementById('modal-bg');
+    const covered = Boolean(modal && modal.classList.contains('open'));
+    if (!slot || covered) {
+      if (kabyDashShown) { kabyDashShown = false; bridgeCall('dash:hide', {}).catch(() => {}); }
+      return;
+    }
+    slot.style.height = Math.max(320, window.innerHeight - slot.getBoundingClientRect().top - 22) + 'px';
+    const r = slot.getBoundingClientRect();
+    kabyDashShown = true;
+    bridgeCall('dash:show', { preset: 'kaby-activity', rect: { x: r.left, y: r.top, w: r.width, h: r.height } })
+      .then(() => { kabyDashOk = true; })
+      .catch(() => { kabyDashShown = false; kabyDashOk = false; if (ui.page === 'dashboard') renderBody(); });
+  }
+
   function renderDashboard() {
+    if (ui.dashTab === 'kaby' && kabyDashOk !== false) return dashTabsHtml() + '<div id="dash-slot" class="dash-slot" data-kb="crm-dash-slot"></div>';
     const unread = db.activities.filter((a) => a.unhandled);
     const needsActionCount = db.contacts.filter((c) => c.needsAction).length;
     const openDeals = db.contacts.filter((c) => c.stage !== 'Customer');
@@ -1544,6 +1580,7 @@ body { font-size: 15px; overflow: hidden; }
     ];
 
     return `
+      ${dashTabsHtml()}
       ${now}
       <div class="tiles">${hero}${tiles.join('')}</div>
       <div class="lfoot">
@@ -2859,6 +2896,7 @@ body { font-size: 15px; overflow: hidden; }
     paintThemeToggles();
     fitTiles();
     bvMountMap();
+    syncKabyDash();
     const tabOn = document.querySelector('.bv-tab.active');
     if (tabOn && tabOn.parentElement && tabOn.parentElement.scrollWidth > tabOn.parentElement.clientWidth) tabOn.parentElement.scrollLeft = Math.max(0, tabOn.offsetLeft - 24);
   }
@@ -2881,6 +2919,10 @@ body { font-size: 15px; overflow: hidden; }
     }
   }
   window.addEventListener('resize', fitTiles);
+  window.addEventListener('resize', syncKabyDash);
+  document.addEventListener('scroll', () => { if (kabyDashShown) syncKabyDash(); }, true);
+  // a dialog of the CRM opens above everything: the dashboard steps aside while it is open
+  try { new MutationObserver(syncKabyDash).observe(document.getElementById('modal-bg'), { attributes: true, attributeFilter: ['class'] }); } catch (e) { /* no dialog layer */ }
 
   function render() {
     hideChartTooltip();
@@ -3300,6 +3342,9 @@ body { font-size: 15px; overflow: hidden; }
       openRecord('contact', openCt.dataset.openContact);
       return;
     }
+
+    const dtab = e.target.closest('[data-dtab]');
+    if (dtab) { ui.dashTab = dtab.dataset.dtab === 'crm' ? 'crm' : 'kaby'; renderBody(); return; }
 
     // A tile, or a row that leads to a page
     const goBtn = e.target.closest('[data-go]');

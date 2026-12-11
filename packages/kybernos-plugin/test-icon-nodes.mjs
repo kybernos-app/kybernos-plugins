@@ -33,6 +33,7 @@ const make = (answers) => {
     h: (tag, props) => ({ tag, props }),
     Icon: (name) => (name === 'star' || name === 'waypoints' ? { glyph: name } : null),
     KB_DEFAULT_ICON: 'waypoints',
+    kbIconSw: () => 2,
     setTimeout: (fn, ms) => { timers.push({ fn, ms }); return timers.length },
     fetch: (url) => { calls.push(url); const a = answers.shift(); return a instanceof Error ? Promise.reject(a) : Promise.resolve(a) },
   }

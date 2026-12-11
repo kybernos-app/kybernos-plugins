@@ -63,3 +63,29 @@ export const i18nIndexRows = (dir) => {
   const json = JSON.stringify({ langs: answer.langs }).replaceAll('<', '\\u003c')
   return [{ kind: 'html', placement: 'head', html: '<script type="application/json" id="kybernos-i18n">' + json + '</script>' }]
 }
+
+/**
+ * DSH's STORED interface language, read from the profile's cordis.patch.yml (the `preference` of the `@deepseek-ai/dsh-client-locale` entry), or null
+ * when there is none (DSH then follows the browser) or the text cannot be read. Only a language id comes out: 2 to 3 letters, an optional region.
+ */
+export const storedLocalePreference = (patchText) => {
+  if (typeof patchText !== 'string') return null
+  const at = patchText.indexOf('dsh-client-locale')
+  if (at < 0) return null
+  const next = patchText.indexOf('\n- ', at)
+  const block = patchText.slice(at, next < 0 ? patchText.length : next)
+  const m = /\n\s+preference:\s*["']?([A-Za-z]{2,3}(?:[-_][A-Za-z0-9]{2,8})?|kybernos)["']?\s*(?:#.*)?(?:\n|$)/.exec(block)
+  return m === null ? null : m[1]
+}
+
+/**
+ * The same language put in <head> of every page, for the first paint. In a browser DSH starts on a PROVISIONAL language (the browser's) and reads
+ * the stored one from the host a moment later; the Kybernos labels drawn in that moment (the Settings menu, the page titles) kept the browser's
+ * language: a French browser over an English DSH showed « Thème », « Voix », « Mémoire & contexte » in an English menu (recette 2026-12-11, V.13).
+ * The page reads this block while DSH has not settled (client.js `kbLocaleRead`). No stored language: no row.
+ */
+export const localeIndexRows = (patchText) => {
+  const pref = storedLocalePreference(patchText)
+  if (pref === null) return []
+  return [{ kind: 'html', placement: 'head', html: '<script type="application/json" id="kybernos-locale">' + JSON.stringify({ preference: pref }) + '</script>' }]
+}

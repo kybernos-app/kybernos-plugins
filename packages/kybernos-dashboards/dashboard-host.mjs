@@ -272,13 +272,31 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
       await writeIndex(idx)
     } catch (e) { log(`preset origin not kept: ${e && e.message}`) }
   }
+  const presetRaw = (p) => JSON.parse(JSON.stringify({ name: p.name, desc: p.desc, widgets: p.widgets, ...(Array.isArray(p.filters) ? { filters: p.filters } : {}) }))
+  /** A copy nobody changed (every revision is the preset's) follows the preset when it is improved: same id, same name, a new revision. One the person or the agent edited is theirs and stays as it is. */
+  async function followPreset (id, p) {
+    const r = await readDoc(id)
+    if (!r.ok || !Array.isArray(r.history) || r.history.some((e) => e.by !== 'preset')) return
+    const want = validateDashboard(presetRaw(p)).dashboard
+    const strip = (d) => JSON.stringify({ desc: d.desc, widgets: d.widgets, filters: d.filters || [] })
+    if (strip(want) === strip(r.dashboard)) return
+    await save({ id, raw: { ...presetRaw(p), name: r.dashboard.name }, by: 'preset', what: 'Updated from the preset "' + p.name + '"' })
+  }
   async function fromPreset (presetId, name) {
     const p = allPresets().find((x) => x.id === presetId)
     if (p === undefined) return { ok: false, message: 'Unknown preset.' }
     const own = typeof name === 'string' && name.trim() !== ''
-    const made = await create({ name: own ? name.trim() : p.name, idBase: own ? undefined : p.id, raw: { name: p.name, desc: p.desc, widgets: JSON.parse(JSON.stringify(p.widgets)) }, by: 'preset', what: 'From the preset "' + p.name + '"' })
+    const made = await create({ name: own ? name.trim() : p.name, idBase: own ? undefined : p.id, raw: presetRaw(p), by: 'preset', what: 'From the preset "' + p.name + '"' })
     if (made.ok) await rememberPreset(made.id, p.id)
     return made
+  }
+  /** Brings any unedited copy of a preset up to it (opening one is enough): the person may hold several copies, made from the page. Never throws. */
+  async function followCopy (id) {
+    try {
+      const f = (await readIndex()).flags[id]
+      const p = f && typeof f.preset === 'string' ? allPresets().find((x) => x.id === f.preset) : undefined
+      if (p !== undefined) await followPreset(id, p)
+    } catch (e) { log(`preset copy not refreshed: ${e && e.message}`) }
   }
   /** The person's live copy of a preset (not archived, its file still there): the id, or null. */
   async function copyOf (presetId) {
@@ -295,19 +313,29 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     if (p === null) return null
     return { preset: p.id, name: p.name, label: rowLabel(p), template: p.template, dashboardId: await copyOf(p.id) }
   }
-  let overviewPending = null
-  /** The copy the « Overview » row opens, made the first time (and again if the person archived theirs). One at a time: two tabs asking together make one copy. */
-  function ensureOverview () {
-    if (overviewPending !== null) return overviewPending
-    overviewPending = (async () => {
-      const p = overviewOf(templateOnes())
-      if (p === null) return { ok: false, code: 'no-overview', message: 'No installed template ships an overview dashboard.' }
-      const have = await copyOf(p.id)
-      if (have !== null) return { ok: true, id: have, created: false, preset: p.id }
-      const made = await fromPreset(p.id)
-      return made.ok ? { ok: true, id: made.id, created: true, preset: p.id } : made
-    })().finally(() => { overviewPending = null })
-    return overviewPending
+  const copyPending = new Map()
+  /** The person's own copy of a preset, made the first time (and again if they archived theirs). One at a time per preset: two pages asking together make one copy. */
+  function ensureCopy (presetId) {
+    const key = String(presetId)
+    if (copyPending.has(key)) return copyPending.get(key)
+    const run = (async () => {
+      if (allPresets().find((x) => x.id === key) === undefined) return { ok: false, code: 'unknown-preset', message: 'Unknown preset.' }
+      const have = await copyOf(key)
+      if (have !== null) {
+        try { await followPreset(have, allPresets().find((x) => x.id === key)) } catch (e) { log(`preset copy not refreshed: ${e && e.message}`) }
+        return { ok: true, id: have, created: false, preset: key }
+      }
+      const made = await fromPreset(key)
+      return made.ok ? { ok: true, id: made.id, created: true, preset: key } : made
+    })().finally(() => { copyPending.delete(key) })
+    copyPending.set(key, run)
+    return run
+  }
+  /** The copy the « Overview » row opens: the one of the installed template's overview preset. */
+  async function ensureOverview () {
+    const p = overviewOf(templateOnes())
+    if (p === null) return { ok: false, code: 'no-overview', message: 'No installed template ships an overview dashboard.' }
+    return ensureCopy(p.id)
   }
   async function clone (id) {
     const r = await readDoc(id)
@@ -401,7 +429,43 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     return lastSession !== null ? current.get(lastSession) || null : null
   }
 
-  return { root, filesDir, readDoc, list, save, create, fromPreset, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
+  /**
+   * Kaby's journal (kybernos-cloud kyby-journal.mjs writes it: one JSON line per answered request, one file per UTC day, kept 30 days), read back for the
+   * `kaby.journal` source: the entries of the last `hours` (1..168), oldest first, at most 2000. Only the fields a dashboard shows; a missing folder is an empty list.
+   */
+  async function kabyJournal (hours) {
+    const h = Math.min(168, Math.max(1, Math.round(Number(hours)) || 24))
+    const dir = join(home, 'kybernos', 'kaby-journal')
+    const since = now() - h * 3600000
+    let names = []
+    try { names = (await fs.readdir(dir)).filter((n) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n) && n.slice(0, 10) >= new Date(since - 86400000).toISOString().slice(0, 10)).sort() } catch { return [] }
+    const out = []
+    for (const n of names) {
+      let text = ''
+      try { text = await fs.readFile(join(dir, n), 'utf8') } catch { continue }
+      for (const line of text.split('\n')) {
+        if (line === '') continue
+        let e
+        try { e = JSON.parse(line) } catch { continue }
+        if (e === null || typeof e !== 'object' || typeof e.at !== 'string') continue
+        const t = Date.parse(e.at)
+        if (!Number.isFinite(t) || t < since) continue
+        out.push({ at: e.at, channel: typeof e.channel === 'string' ? e.channel.slice(0, 20) : 'other', body: typeof e.body === 'string' ? e.body.slice(0, 20) : '', asked: typeof e.asked === 'string' ? e.asked.slice(0, 120) : '', tools: e.tools !== null && typeof e.tools === 'object' ? e.tools : {}, refused: Number.isInteger(e.refused) ? e.refused : 0 })
+      }
+    }
+    return out.slice(-2000)
+  }
+
+  /** Which chat is Kaby's own on this computer (kybernos-cloud's pointer file), without the `session-` prefix the activity journal leaves out; null when there is none. */
+  async function kabySession () {
+    try {
+      const j = JSON.parse(await fs.readFile(join(home, 'kybernos-kyby.json'), 'utf8'))
+      const id = j !== null && typeof j === 'object' && typeof j.sessionId === 'string' ? j.sessionId.replace(/^session-/, '') : ''
+      return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : null
+    } catch { return null }
+  }
+
+  return { kabyJournal, kabySession, followCopy, root, filesDir, readDoc, list, save, create, fromPreset, ensureCopy, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
 }
 
 // ── the agent's tool ───────────────────────────────────────────────────────────

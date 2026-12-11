@@ -92,7 +92,7 @@ const css = block.slice(cssStart + 'styles.insert(`'.length, block.lastIndexOf('
   assert.match(css, /@media \(min-width:701px\)\{[\s\S]*data-kb-chat-fold="1"\][^{]*header\.actions"\] > :where\(\[data-slot-item\]\) > :not\(\.kbfold-root\):not\(:has\(\[data-act="hangup-header"\]\)\)\{display:none!important\}/,'actions hidden, our root and a live call spared')
   assert.match(css, /header"\] > \[class\*="tabs"\]\{display:none!important\}/, 'tabs row hidden')
   assert.match(css, /header"\] > \[class\*="titleRow"\]\{align-self:start\}/, 'the title row keeps its place when the tabs row goes (the title does not slide down)')
-  assert.match(css, /composer\.dock"\] > :where\(\[data-slot-item\]\) > :not\(\[data-kb="usage-chip"\]\):not\(\[data-kb="connector-ask"\]\):not\(\[data-kb="limit-strip"\]\)\{display:none!important\}/,'status chips hidden (« files to save » too), except what waits for the person: the question of a connected app (journey UJ-203) and the plan limit warning')
+  assert.match(css, /composer\.dock"\] > :where\(\[data-slot-item\]\) > :not\(\[data-kb="connector-ask"\]\):not\(\[data-kb="limit-strip"\]\)\{display:none!important\}/,'status chips hidden (« files to save » too), except what waits for the person: the question of a connected app (journey UJ-203) and the plan limit warning')
   // Pilot U.8 (2026-12-10): a folded chat keeps the two gauges, the plan's usage ring and DSH's context ring (H.35, I.5 found neither).
   assert.ok(!/circle\)\{display:none/.test(css), 'DSH\'s context ring is no longer hidden in a folded chat')
   assert.ok(!/JObwrW|data-kb="changes"/.test(css), 'neither a hashed class of the ring nor an exception left for the save chip')
@@ -137,8 +137,7 @@ if (JSDOM === undefined) {
         '<span class="kbch-wrap kbch-ok" data-kb="changes" data-state="ok" id="saved">saved</span>',
         '<span class="kbch-wrap kbch-warn" data-kb="changes" data-state="unsaved" id="unsaved">not saved</span>',
         '<span class="kbs-popwrap" id="mem">memory</span>',
-        '<div data-kb="limit-strip" data-state="near" id="limit">80 % used</div>',
-        '<span class="kbus-wrap" data-kb="usage-chip" id="usage"><button>12 %</button></span>'
+        '<div data-kb="limit-strip" data-state="near" id="limit">80 % used</div>'
       ].map(wrap).join('')}</div>
       <span class="x1y2z_root" id="ring"><button aria-haspopup="dialog"><svg><circle></circle></svg><span>35%</span></button></span>
     </div></body></html>`
@@ -147,11 +146,11 @@ if (JSDOM === undefined) {
       const w = new JSDOM(html(live, nocall, wrap)).window
       // seen = neither the element nor anything around it is taken out of the page
       const shown = (id) => { for (let el = w.document.getElementById(id); el !== null; el = el.parentElement) if (w.getComputedStyle(el).display === 'none') return false; return true }
-      return Object.fromEntries(['agent', 'fold', 'teams', 'call', 'utils', 'tabs', 'ask', 'toks', 'saved', 'unsaved', 'mem', 'limit', 'usage', 'ring'].map((id) => [id, shown(id)]))
+      return Object.fromEntries(['agent', 'fold', 'teams', 'call', 'utils', 'tabs', 'ask', 'toks', 'saved', 'unsaved', 'mem', 'limit', 'ring'].map((id) => [id, shown(id)]))
     }
     const folded = show(' data-kb-chat-fold="1"', true)
-    assert.deepEqual(folded, { agent: false, fold: true, teams: false, call: false, utils: true, tabs: false, ask: true, toks: false, saved: false, unsaved: false, mem: false, limit: true, usage: true, ring: true }, shape)
-    ok(shape + ', folded: tags, call, tabs and chips hidden (« files to save » too); toggle, header menu, an approval question, a limit warning and the two gauges (usage, context) stay')
+    assert.deepEqual(folded, { agent: false, fold: true, teams: false, call: false, utils: true, tabs: false, ask: true, toks: false, saved: false, unsaved: false, mem: false, limit: true, ring: true }, shape)
+    ok(shape + ', folded: tags, call, tabs and chips hidden (« files to save » too); toggle, header menu, an approval question, a limit warning and DSH\'s context ring stay (the bundle of the fold does not hide it; kybernos-usage moves it to the Chat metrics)')
     const open = show('', true)
     assert.ok(Object.values(open).every((v) => v === true), shape + ', unfolded: nothing hidden')
     ok(shape + ', unfolded: the header is DSH’s own')

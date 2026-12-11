@@ -51,19 +51,22 @@ export const runtimeReady = (dir) => existsSync(join(dir, 'node_modules', '@whis
 /**
  * `status()` for the page: `{ state, error, qr, code, me }` where state is `off` | `installing` | `starting` | `qr` | `waiting_owner` | `ready` | `error`.
  * `error`: `npm_missing`, `install_failed`, `install_folder`, `runtime_missing`, `logged_out`, `open_failed`, `stopped`.
+ * `muted()` true: Kaby's messages are paused here (Kybernos Connect): nothing is sent, typed or reacted, and nothing read becomes a turn; the link stays.
  */
-export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = installRuntime, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, pollMs = 1000, quietMs = 1500, newCode = () => String(randomInt(0, 1000000)).padStart(6, '0') }) {
+export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = installRuntime, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, muted = () => false, pollMs = 1000, quietMs = 1500, newCode = () => String(randomInt(0, 1000000)).padStart(6, '0') }) {
   let child = null
   let phase = 'off'
   let error = ''
   let qr = null
   let busy = Promise.resolve()
   let restarts = 0
+  const quiet = () => { try { return muted() === true } catch (e) { return false } }
 
   const tellChild = (m) => { try { if (child !== null && child.connected) child.send(m) } catch (e) { /* the child is gone */ } }
   // What was said in the owner's chat lately, in memory only (local-react.mjs): a reaction names a message by its id, a reply of Kaby points at one of the person's.
   const said = createLog()
   const send = async (to, text, opts) => {
+    if (quiet()) return
     const target = opts !== undefined && opts !== null && typeof opts.quote === 'string' && opts.quote !== '' ? said.find(opts.quote) : null
     tellChild(target === null ? { t: 'send', to, text } : { t: 'send', to, text, replyTo: target })
   }
@@ -71,17 +74,18 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
     const s = store.read()
     return s.owner !== null && (m.chat === s.owner.chat || m.chat === s.owner.alt || (m.alt !== null && (m.alt === s.owner.chat || m.alt === s.owner.alt)))
   }
-  const turn = (chat, text) => runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t, o) => send(chat, t, o), typing: async () => tellChild({ t: 'typing', to: chat }), say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), app: 'WhatsApp', sleep, now, pollMs, quietMs })
+  const turn = (chat, text) => runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t, o) => send(chat, t, o), typing: async () => { if (!quiet()) tellChild({ t: 'typing', to: chat }) }, say: (k, v) => say(k, LANG, v), text: text.slice(0, TEXT_MAX), app: 'WhatsApp', sleep, now, pollMs, quietMs })
   /** Kaby reacted (the `react` tool) in this number's conversation: the same emoji under the person's message. */
   const kabyReacts = async (e) => {
     const s = store.read()
     const target = said.find(e.quote)
-    if (s.owner === null || target === null) return
+    if (s.owner === null || target === null || quiet()) return
     tellChild({ t: 'react', to: s.owner.chat, id: target, emoji: e.emoji })
   }
   let unlisten = () => {}
   /** A reaction of the owner under one of Kaby's messages: one emoji becomes a turn, read as their answer to that message. Taking a reaction back says nothing. */
   const handleReaction = async (m) => {
+    if (quiet()) return
     if (m.fromMe === true || m.emoji === '' || !isOwner(m)) return
     try { onTurn() } catch (e) { /* a count is never worth a lost answer */ }
     await turn(m.chat, compose({ emoji: m.emoji, excerptText: said.text(m.target), messageId: m.target }))
@@ -99,7 +103,7 @@ export function createWhatsApp ({ store, facade, spawn = nodeSpawn, install = in
       }
       return
     }
-    if (!isOwner(m)) return
+    if (!isOwner(m) || quiet()) return
     const text = m.text.trim()
     if (/^\/new\b/i.test(text)) { store.patch({ session: null }); await send(m.chat, say('fresh', LANG)); return }
     try { onTurn() } catch (e) { /* a count is never worth a lost answer */ }

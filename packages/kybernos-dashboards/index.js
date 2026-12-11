@@ -184,11 +184,15 @@ export function mountRoutes (webServer, host) {
     send(res, 200, { ok: true, current: cur ? { id: cur.id, name: cur.name, at: cur.at } : null, now: Date.now(), suggested })
   })
   get('list', async (req, res) => { send(res, 200, { ok: true, ...(await host.list()) }) })
+  // Kaby's journal for the `kaby.journal` source (model.mjs): read-only, under the same fences and DSH's signed session as every read here
+  get('kaby-session', async (req, res) => { send(res, 200, { ok: true, kaby: await host.kabySession() }) })
+  get('kaby-journal', async (req, res) => { send(res, 200, { ok: true, entries: await host.kabyJournal(Number(q(req).get('hours')) || 24), kaby: await host.kabySession() }) })
   // the installed templates' presets first (they are what the person came for), then the built-in ones
   get('presets', (req, res) => { send(res, 200, { ok: true, presets: presetSummary(host.allPresets().filter((p) => p.template !== undefined)).concat(presetSummary()) }) })
   // which dashboard the installed templates' overview names (null: none ships one), read-only; the page no longer calls it (the menu has no Overview row)
   get('overview', async (req, res) => { send(res, 200, { ok: true, overview: await host.overviewInfo() }) })
   get('dashboard', async (req, res) => {
+    await host.followCopy(str(q(req).get('id')))
     const r = await host.readDoc(str(q(req).get('id')))
     if (!r.ok) return send(res, 404, r)
     const idx = await host.readIndex()
@@ -210,6 +214,11 @@ export function mountRoutes (webServer, host) {
   post('overview-copy', 4000, async (b, req, res) => {
     const r = await host.ensureOverview()
     return send(res, r.ok ? 200 : (r.code === 'no-overview' ? 404 : 400), r.ok ? { ok: true, id: r.id, created: r.created, preset: r.preset } : r)
+  })
+  // the person's own copy of one preset, made the first time: what a page that shows a dashboard of its own asks for (the CRM's Dashboard page shows Kaby's activity)
+  post('preset-copy', 4000, async (b, req, res) => {
+    const r = await host.ensureCopy(str(b.preset))
+    return send(res, r.ok ? 200 : (r.code === 'unknown-preset' ? 404 : 400), r.ok ? { ok: true, id: r.id, created: r.created, preset: r.preset } : r)
   })
   post('clone', 4000, async (b, req, res) => {
     const r = await host.clone(str(b.id))

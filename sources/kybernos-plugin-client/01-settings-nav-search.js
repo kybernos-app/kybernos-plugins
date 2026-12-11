@@ -692,6 +692,7 @@ const KB_FR_EN = {
   'Déjà monté dans ce profil — rien à faire.': 'Already mounted in this profile — nothing to do.',
   'Demande : ': 'Requires: ',
   'Enregistrement de l’écran + Accessibilité (Réglages système > Confidentialité).': 'Screen Recording + Accessibility (System Settings > Privacy).',
+  'Le navigateur dédié du Coffre (Réglages > Coffre > Navigateur) quand il y est allumé, protégé par kybernos-guard.': 'The Vault\'s dedicated browser (Settings > Vault > Browser) when switched on there, guarded by kybernos-guard.',
   'Installé, non monté': 'Installed, not mounted',
   'Installer & configurer': 'Install & configure',
   'Le paquet est absent de ce profil : écrire le patch sans le paquet casserait le démarrage.': 'The package is missing from this profile: writing the patch without it would break startup.',

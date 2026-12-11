@@ -276,6 +276,7 @@ A crée une team payante, invite B et C, ajoute des sièges et fait héberger la
 | G.25q | Sur l'ordinateur cloud : vault\_run, vault\_signin, vault\_pay | Refusés en clair (« not\_on\_cloud\_computer ») : seul l'appel HTTP passe par le Mac dans ce lot | Rien n'est demandé au Mac | AUTO |
 | G.25r | Un outil (bash, web\_fetch) sur le Mac tente /kybernos-vault/relay/decide ou /v1/me/vault/… | Refusé avant de s'exécuter ; « Autoriser » sans la valeur à usage unique de la carte est refusé | Seul le clic sur la carte répond | AUTO |
 | G.25s | Export des données du compte après une demande cloud | Sections « computer\_vault\_catalogue » (noms, sites, jamais de valeur) et « computer\_vault\_requests » ; la réponse masquée effacée une fois lue, la ligne après un jour | Aucune valeur de secret dans l'export | AUTO |
+| G.25t | Coffre : ouvrir la page d'un élément ouvert à mes conversations, 2 équipes et 1 espace | Une ligne de résumé (« Mes conversations · 2 équipes · 1 espace »), une pastille par portée avec ✕ ; ✕ sur l'espace enregistre tout de suite ; « Modifier » ouvre la liste groupée sur place, décocher une équipe enregistre tout de suite ; la dernière portée conversations/équipe n'a pas de ✕ | Clair et sombre, FR et EN (lot 8, remplace le constat G.25k) | AUTO |
 | G.26 | Propriétaire (2e facteur actif) : Membres → + Inviter → « Créer un lien » | Lien montré une fois, déjà sélectionné, « Copiez-le maintenant », rôle Membre, valable 7 jours | Bouton visible seulement du propriétaire ou d'un admin | AUTO |
 | G.27 | Ouvrir le lien sans être connecté | « X vous a invité à rejoindre « équipe » en tant que membre », connexion ou inscription proposée, aucune adresse demandée | Page en français | AUTO |
 | G.28 | Ouvrir le lien connecté avec un autre compte, « Rejoindre l'équipe » | Membre de l'équipe ; le lien marche encore pour une troisième personne | Le 10 décembre, non joué en vrai : une équipe sans offre est limitée à 1 membre sur Fly dev | AUTO |
@@ -289,7 +290,7 @@ Une journée type est jouée trois fois : dans l'app desktop, dans un navigateur
 
 | # | Étape | Résultat attendu | À regarder | Qui |
 | --- | --- | --- | --- | --- |
-| H.1 | Accueil : 6 à 8 tuiles et le bouton « Plus » | Chaque tuile ouvre sa page | Haut de la barre latérale compact, Nouveau chat en simple ligne de 32 à 36 px | AUTO |
+| H.1 | Accueil : 6 à 8 tuiles et le bouton « Plus » | Chaque carte remplit le composer avec son texte de départ et n'envoie rien ; « Plus » ouvre la liste complète (réécrit au lot 8 : voulu depuis la maquette du 24 novembre) | Haut de la barre latérale compact, Nouveau chat en simple ligne de 32 à 36 px | AUTO |
 | H.2 | Nouveau chat : question simple, puis question avec pièce jointe (PDF, image) | Réponse correcte, pièce jointe lue | Rendu Markdown, tableaux, blocs de code façon terminal, diagrammes mermaid | AUTO |
 | H.3 | En-tête du chat : copier l'ID de session, bouton Appel, actions | Chaque action présente une seule fois, plus de flèche inutile à côté d'Appel (lot 6, point 3) | En-tête rangé et cohérent | AUTO |
 | H.4 | Réactions emoji et réponses à un message | L'agent lit la réaction comme une réponse | Rendu façon messagerie | AUTO |
@@ -328,11 +329,18 @@ Une journée type est jouée trois fois : dans l'app desktop, dans un navigateur
 | H.37 | Ouvrir le Journal d'un chat (onglet Journal), puis le détail d'une réponse | Chaque ligne de modèle et chaque réponse disent le modèle et son mode de réflexion (« modèle · Réflexion moyenne », ou « Réflexion désactivée ») | La réflexion affichée est celle vraiment utilisée par la requête, pas seulement celle choisie | AUTO |
 | H.38 | Mode Auto : regarder l'étiquette du sélecteur avant le premier message, après le choix de Kaby, puis après être passé à un autre chat et revenu | Toujours « Auto · modèle · réflexion » ; la bulle dit « Kaby a choisi X · réflexion … » et la raison | Le modèle ne disparaît jamais ; l'étiquette d'un chat ne montre pas l'état d'un autre chat | AUTO |
 | H.39 | Panneau Session d'un chat : section « Chat metrics » | Section juste après Environment : modèle, réflexion, tokens, cache, vitesse ; plus d'icône jauge dans l'en-tête du chat | Chat neuf : phrase vide, pas de zéros inventés | AUTO |
-| H.43 | Ouvrir un chat existant replié à 1400 px, regarder sous le composer | Anneau d'usage et jauge de contexte visibles ; les autres puces restent repliées | Jauges cachées par le pli (pilote du 10 décembre) | AUTO |
+| H.43 | (Retirée au lot 8, voir H.48) Ouvrir un chat existant replié à 1400 px, regarder sous le composer | Anneau d'usage et jauge de contexte visibles ; les autres puces restent repliées | Jauges cachées par le pli (pilote du 10 décembre) | AUTO |
 | H.44 | Créations > Tous avec un .docx, un .xlsx et un .pptx | Badges Documents, Spreadsheets et Slides, jamais « Other » | Badge sur la carte de la grille | AUTO |
 | H.45 | Ouvrir le .docx sans les éditeurs installés | « Aperçu du texte, en lecture seule » avec titres, paragraphes et lignes de tableau, et une note pour demander à Kaby d'installer les éditeurs | Aucune commande de développeur affichée | AUTO |
 | H.46 | Lire la ligne sous le nom du fichier, puis la survoler | « Documents · \<dossier> » ; le chemin complet seulement au survol | Rien | AUTO |
 | H.47 | Ouvrir un .xlsx sans les éditeurs installés | La carte « non installés » dit « Demande à Kaby de les installer. » | Aucune commande node affichée | AUTO |
+| H.48 | Ouvrir un chat sur un modèle Kybernos, regarder sous le composer puis le panneau Session | Rien sous le composer sauf le bandeau de limite près ou à la limite ; « Chat metrics » montre Context (pourcentage, jetons, clic = détail) et Plan usage (anneau, clic = carte des limites entière, non coupée) | Remplace H.43 (lot 8) | AUTO |
+| H.49 | Chat avec create\_image sans modèle, create\_video avec un modèle, et un sous-agent sur un modèle d'image | Une pastille avec le nom du modèle à côté de chaque appel (jaune pour l'image, violette pour la vidéo) ; aucune pastille sur bash ni sur un sous-agent texte | Lisible en clair et en sombre (lot 8) | AUTO |
+| H.50 | Réponse contenant un lien Markdown vers une page http | Le lien devient une pastille de référence en fin de phrase, la carte s'ouvre au clic | Classe hachée du moteur (constat K.39, lot 8) | AUTO |
+| H.51 | Bac à sable : ajouter `- id: dsh-mermaid` / `disabled: true` au cordis.patch.yml du profil, ouvrir Suite › Kybernos Essentials, puis rallumer Mermaid depuis la Suite | Mermaid affiché « Off » ; une fois rallumé, la ligne disparaît du fichier et un bloc ```mermaid s'affiche en SVG | Constat K.41 (lot 8) ; jamais sur le vrai profil | AUTO |
+| H.52 | Barre latérale avec une app épinglée (CRM) et « Ajouter une app » | Toutes les lignes font 32 px, libellés alignés avec Automatisations et Apps ; icônes au trait uniforme ; `localStorage.kybernos.icons = classic` puis rechargement rend les anciennes icônes sans décalage | Clair et sombre (lot 8, polish) | AUTO |
+| H.53 | Thème DSH sur Sombre avec le système en clair ; ouvrir Documents › un .md, puis Modifier | Le lecteur et la vue Éditeur sont sombres, aucun bloc blanc | Lot 8 ; les éditeurs Sheet et Doc tiers restent clairs | AUTO |
+| H.54 | Ouvrir le CRM épinglé en clair, passer le thème en Sombre depuis la barre latérale, puis revenir | Le CRM suit sans rechargement, dans les deux sens | Lot 8 | AUTO |
 
 ## Phase I · Modèles gratuits, quotas et routage avancé
 
@@ -364,6 +372,9 @@ La personne doit pouvoir travailler gratuitement, savoir à tout moment ce qu'il
 | I.22 | Réglages > Usage > Détails, 7 jours, compte ayant utilisé des modèles Kybernos | Bloc « Modèles Kybernos » : barres de tokens par jour avec le pic, une ligne par modèle avec ses tokens et « sur le plan » ; « Tes clés et modèles locaux » reste en dessous | Chiffres égaux au journal de la machine | AUTO |
 | I.23 | Même page : passer à Aujourd'hui puis à 30 jours | La liste suit la période ; pas de graphique sur Aujourd'hui ; période vide : « Aucun appel d'un modèle Kybernos sur cette période. » | Rien | AUTO |
 | I.24 | Même page en espagnol puis en arabe | Les 5 nouveaux textes sont traduits | Sens de lecture en arabe | AUTO |
+| I.25 | Fenêtre pleine gardée ouverte par le crédit : ouvrir la carte Plan usage et Réglages › Usage | « Repasse sous 100 % le <date> à <heure> » en heure locale ; une fenêtre qui refuse les appels dit « Rouvre … » ; « Se libère en partie … » seulement quand le serveur envoie next\_release\_at | Lot 8 ; champ serveur next\_release\_at à ajouter | AUTO |
+| I.26 | Réglages › Usage | Titre « Usage », limites en haut, modèles Kybernos avec Aujourd'hui / 7 jours / 30 jours et graphiques visibles sans rien ouvrir ; « Détails » contient solde et workers | Constat M.8 (lot 8) | AUTO |
+| I.27 | Console : compter `[data-kb="kybernos-usage-plan"]` sur Réglages › Usage | Seules les cartes du plan ; le bloc des modèles porte `kybernos-usage-plan-models` | Lot 8 | AUTO |
 
 ## Phase J · Notifications et canaux
 
@@ -389,6 +400,8 @@ Une automatisation qui finit, échoue ou attend un accord doit prévenir la pers
 | J.16 | Kaby MCP à distance : se connecter par OAuth depuis un client externe, appeler les 13 outils | Chaque outil répond, accès retiré après révocation | Écran d'accord OAuth clair sur ce qui est partagé | AUTO |
 | J.17 | Mails de sécurité : récupération et remise à zéro de la 2FA, identité liée | Mails reçus, liens valables une seule fois | Bonne langue, expéditeur clair | AUTO |
 | J.18 | Mails au propriétaire de l'espace : résumé du courrier entrant, alerte de messagerie vocale | Mails reçus une fois, contenu juste | Aucune consigne d'un mail entrant reprise comme un ordre | AUTO |
+| J.19 | Kybernos Connect : un bot Telegram ou un numéro WhatsApp à moi sur cet ordinateur, relié ; couper « Messages de Kaby sur ce canal », puis lui écrire | Aucune réponse, réaction ni « en train d'écrire » ; la liste dit « En pause » ; les autres canaux répondent ; rallumer rend les réponses ; « Déconnecter » est un bouton à part | Constat J.14 (lot 8) | AUTO |
+| J.20 | Telegram de Kaby via le compte, connecté | Pas d'interrupteur qui coupe tout, un bouton « Déconnecter » nommé qui demande d'abord ; la ligne « messages » dit comment mettre en pause (/pause) ; après /pause la ligne dit « En pause… /resume » et aucune approbation ni demande du coffre n'arrive sur Telegram | Lot 8 ; interrupteur réel quand le serveur accepte paused | AUTO |
 
 ## Phase K · Tous les plugins de Kybernos Suite
 
@@ -714,6 +727,14 @@ Repris des 102 cas de la recette DSH du 25 novembre (BOOT, NAV, COMP, RESP, I18N
 | V.12 | DSH réglé en français, navigateur vierge, ouvrir l'app, attendre 16 s | Libellés Kybernos en français (barre latérale « Automatisations, Compétences… »), choix enregistré ; au second chargement, français tout de suite | Libellés restés en anglais | AUTO |
 | V.13 | DSH réglé en anglais, navigateur vierge | Anglais partout, sans rechargement | Rien | AUTO |
 | V.14 | Interface en français, barre latérale à sa largeur par défaut | « Espaces de travail » en entier ; un libellé plus long finit par « … » | Texte coupé net | AUTO |
+| V.15 | À 800 px, ouvrir la barre latérale (Alt+Meta+B ou le rail), puis Échap composer vide ; recommencer avec du texte dans le composer ou un menu ouvert ; puis à 1400 px | Échap replie la barre ; avec du texte ou un menu ouvert, elle reste ; à 1400 px Échap ne la replie jamais | Lot 8 | AUTO |
+| V.16 | À 800 px, Alt+Meta+B avec une vraie touche | Ouvre puis ferme la barre latérale | Un événement synthétique sans code KeyB ne compte pas (lot 8) | AUTO |
+| V.17 | Langue Français, ouvrir Général et Agent presets | Tout le texte en français, la ligne Langue affiche « Français » ; une seule entrée « Français » dans la liste de DSH | Constats M.1 et M.13 (lot 8 : Kybernos en français met DSH en fr) | AUTO |
+| V.18 | Depuis le français, Général › Langue › English | Après un rechargement toute l'interface est en anglais, et le reste après un second rechargement | Lot 8 | AUTO |
+| V.19 | Navigateur en français, anglais choisi dans Kybernos, recharger, ouvrir Réglages | Chaque libellé et groupe du menu en anglais, Thème, Serveurs, Commandes et Appels compris | Constat V.13 (lot 8) | AUTO |
+| V.20 | Fenêtre d'environ 900 px de haut, ouvrir chaque bouton d'aide des Réglages en français puis en anglais | Aucune carte avec un ascenseur interne tant que la fenêtre a de la place ; `node scripts/check-help-panels-live.mjs --lang fr` sort à 0 | Défaut transverse de la phase M (lot 8) | AUTO |
+| V.21 | Ouvrir Appels audio et vidéo, puis Workers, puis Thème | Titres sur la ligne de « Retour à l'espace », pas 50 px plus bas ; Thème a son bouton d'aide (i) | Constats M.16 et M.17 (lot 8) | AUTO |
+| V.22 | En français, Kybernos Suite puis Plugins | Aucune description coupée à 3 lignes, noms et descriptions de plugins en français, aucun bouton d'en-tête sur le bouton du coin | Constat M.19 (lot 8) | AUTO |
 
 ## Phase W · Création, partage et autres modules
 
@@ -747,6 +768,12 @@ Modules du serveur et cas du 7 décembre qui n'apparaissent dans aucune autre ph
 | W.24 | Compte Free dont le crédit de bienvenue est épuisé : « Créer une page » | Selon la décision de Miled : modèle gratuit, ou refus avec message clair et lien vers l'offre | Le 10 décembre : 402 sans message pour la personne | AUTO |
 | W.25 | Supprimer un compte qui a une page en ligne | La page répond 404 en moins de 10 minutes | Rien | AUTO |
 | W.26 | create\_video avec le modèle « minimax-h3 » (nom court), après l'import des vidéos avec --video-dearest | Vidéo produite avec minimax/minimax-h3, facturée 0,13 USD la seconde | Le nom court est reconnu ; un nom partagé par deux modèles est refusé ; sans l'import, refus clair « pas un modèle de ce compte » | AUTO |
+| W.27 | Équipe sans when/until (ex. research-desk) › Workflows › Main workflow | Start → étapes dans l'ordre → End, chaque étape avec ses rôles et son modèle ; enregistrer sans changement n'écrit rien ; changer les rôles d'une étape ne change que la ligne roles du kyber.yml | Lot 8, flow façon Node-RED | AUTO |
+| W.28 | Deux dernières étapes qui reçoivent de la même : « Ne s'exécute que si » = « la demande est urgente » sur la première, « else » sur la seconde | Un nœud « Si · 2 branches », fils étiquetés ; Enregistrer écrit `when:` sur les deux ; rechargement identique | Lot 8 | AUTO |
+| W.29 | Sélectionner une étape, « Boucle », puis « Répéter jusqu'à » = « le relecteur approuve », au plus 3, reprise à l'étape précédente | Flèche verte pointillée « again » et sortie « done » ; Enregistrer écrit mode untilConverged, maxRounds 3, until, loopBack ; « Arrêter la boucle » retire les quatre | Lot 8 ; le respect par le chef d'équipe à l'exécution n'est pas encore prouvé | AUTO |
+| W.30 | Glisser le port de sortie de A sur C, puis cliquer ce fil › « Retirer ce lien » | C reçoit de A, puis l'entrée disparaît | Lot 8 | AUTO |
+| W.31 | Même flow à 375 px, clair et sombre | Disposé de haut en bas, lisible sans défilement horizontal, inspecteur empilé | Lot 8 | AUTO |
+| W.32 | loopBack réglé à la main vers une étape suivante dans kyber.yml, puis enregistrer depuis la page | Erreur « ne peut revenir qu'à une étape d'avant », rien d'écrit | Lot 8 | AUTO |
 
 ## Critères de sortie et rapport
 
@@ -808,3 +835,4 @@ Vérifié le 9 décembre : chaque cas des campagnes précédentes a une place da
 | 10 décembre 2026 (lot 7) | Plugins fix/lot-7 cda7db9b (non fusionné), serveur fix/lot-7-video-pricing 771a9576 sur 35fd3e17 (non déployé) | 8 étapes ajoutées pour le lot 7 : A.21 et O.14 (plans serveur / app / site, Téléphone et Max, test-offers-sources.mjs), H.37 (journal : modèle + réflexion), H.38 (sélecteur Auto · modèle · réflexion), H.39 (Chat metrics après Environment), I.19 et I.20 (raison du choix Auto pour texte, image et vidéo), W.26 (MiniMax H3 via create\_video à 0,13 $/s) | Pas de campagne ; preuves du lot : \~/kybernos-archive/lot-7-2026-12-10/ |
 | 10 décembre 2026 (soir) | Plugins fix/pilote-1210 380f937b (sur dev a1cd59af), serveur Fly dev v397 a732a563 | 9 étapes ajoutées après le pilote Kaby : H.43 à H.47 (jauges du chat, aperçu .docx ; Chat metrics déjà couvert par H.39), I.21 à I.24 (page Usage par modèle et par jour) | Pilote : \~/kybernos-archive/recette-2026-12/pilote-kaby-2026-12-10/rapport.html ; preuves : \~/kybernos-archive/recette-2026-12/pilote-fix-1210/ |
 | 11 décembre 2026 | Plugins claude/vault-lot2 (sur dev 8a2876ea), serveur claude/vault-cloud-relay 4f457620 sur a732a563 | 12 étapes ajoutées pour le coffre, lot 2 : G.25h à G.25s (pages « Coffre » d'une équipe, de Kaby et d'un espace, « Autorisé pour » compact, relais de l'ordinateur cloud vers le Mac : fait, refusé, expiré, non ouvert, notification, outils refusés, garde, export) | Pas de campagne |
+| 11 décembre 2026 (lot 8) | Plugins fix/lot-8 (sur dev 5090fac2) | 27 étapes ajoutées pour le lot 8 : G.25t (coffre « Autorisé pour »), H.48 à H.54 (jauges dans Chat metrics, pastille du modèle image/vidéo, pastilles de liens, Mermaid, polish et icônes, sombre dans documents et apps), I.25 à I.27 (renouvellement de l'usage, page Usage), J.19 et J.20 (pause par canal), V.15 à V.22 (Échap, langue des Réglages, aides), W.27 à W.32 (flow d'équipe) ; H.1 réécrite (voulu) ; H.43 retirée au lot 8 | Recette du 11 décembre : recette-campagne-2026-12-11/rapport.html ; livraison : \~/kybernos-projects/lot-8-livraison/ |

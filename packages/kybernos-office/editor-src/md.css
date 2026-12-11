@@ -40,3 +40,24 @@ html,body,#app{margin:0;height:100%}
 .kymd-rich .ProseMirror ul[data-type="taskList"] li>label{flex:none;margin-top:3px}
 .kymd-rich .ProseMirror ul[data-type="taskList"] li>div{flex:1}
 .kymd-rich .ProseMirror .selectedCell{background:#dfe4f5}
+
+/* Dark, when the page is dark (envelope.js sets data-kb-theme): the same layout, warm greys of the app. */
+:root[data-kb-theme="dark"] #app{background:#262624;color:#e7e5df}
+:root[data-kb-theme="dark"] .kymd-top{background:#2b2b29;border-color:#ffffff14}
+:root[data-kb-theme="dark"] .kymd-modes{border-color:#ffffff24}
+:root[data-kb-theme="dark"] .kymd-mode{background:transparent;color:#cfcdc4}
+:root[data-kb-theme="dark"] .kymd-mode.on{background:#f2f1ec;color:#1c1c1e}
+:root[data-kb-theme="dark"] .kymd-tb button{color:#e7e5df}
+:root[data-kb-theme="dark"] .kymd-tb button:hover{background:#ffffff14}
+:root[data-kb-theme="dark"] .kymd-tb button.on{background:#ffffff1f;border-color:#ffffff33}
+:root[data-kb-theme="dark"] .kymd-tb .kymd-sep{background:#ffffff24}
+:root[data-kb-theme="dark"] .kymd-linkbar{background:#3a3520;border-color:#ffffff14}
+:root[data-kb-theme="dark"] .kymd-linkbar input,:root[data-kb-theme="dark"] .kymd-linkbar button{background:#30302e;border-color:#ffffff24;color:#e7e5df}
+:root[data-kb-theme="dark"] .kymd-linkbar button.kymd-ok{background:#f2f1ec;border-color:#f2f1ec;color:#1c1c1e}
+:root[data-kb-theme="dark"] .kymd-src{background:#262624;color:#e7e5df}
+:root[data-kb-theme="dark"] .kymd-rich .ProseMirror a{color:#8fb0ff}
+:root[data-kb-theme="dark"] .kymd-rich .ProseMirror code{background:#ffffff14}
+:root[data-kb-theme="dark"] .kymd-rich .ProseMirror pre,:root[data-kb-theme="dark"] .kymd-rich .ProseMirror th{background:#30302e}
+:root[data-kb-theme="dark"] .kymd-rich .ProseMirror blockquote{border-color:#ffffff33;color:#aeaca4}
+:root[data-kb-theme="dark"] .kymd-rich .ProseMirror hr,:root[data-kb-theme="dark"] .kymd-rich .ProseMirror th,:root[data-kb-theme="dark"] .kymd-rich .ProseMirror td{border-color:#ffffff24}
+:root[data-kb-theme="dark"] .kymd-rich .ProseMirror .selectedCell{background:#33415f}

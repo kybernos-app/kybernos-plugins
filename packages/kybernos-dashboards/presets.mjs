@@ -157,4 +157,26 @@ export const PRESETS = [
       { type: 'chart', title: 'Share by model', kind: 'donut', x: 'model', y: 'tokens', agg: 'sum', source: { provider: 'usage.daily', params: { days: 30 } }, w: 5, h: 4 },
     ],
   },
+  {
+    id: 'kaby-activity',
+    name: 'Kaby activity',
+    desc: 'What was done on this computer today, by Kaby or in every chat: what waits for your yes, the requests answered by channel, the apps used and the automations run.',
+    filters: [
+      { id: 'who', label: 'Who', field: 'kaby', options: [{ label: 'All chats', value: '' }, { label: 'Kaby only', value: 'yes' }], default: '' },
+      { id: 'channel', label: 'Channel', field: 'channel', options: [{ label: 'All channels', value: '' }, { label: 'Chat', value: 'chat' }, { label: 'Automations', in: ['automation', 'wake'] }, { label: 'Phone', value: 'phone' }, { label: 'WhatsApp', value: 'whatsapp' }, { label: 'Telegram', value: 'telegram' }], default: '' },
+    ],
+    widgets: [
+      { type: 'card', title: 'Requests answered', source: { provider: 'kaby.journal', params: { days: 1 } }, metric: { agg: 'count' }, sub: { template: '{v} tools run', metric: { agg: 'sum', field: 'tools' } }, w: 3, h: 2 },
+      { type: 'card', title: 'Waiting for you', source: { provider: 'approvals.pending' }, metric: { agg: 'sum', field: 'count' }, warnAbove: 0, sub: { template: 'requests to decide' }, w: 3, h: 2 },
+      { type: 'card', title: 'App actions', source: { provider: 'log.connectors', params: { days: 1 } }, metric: { agg: 'count' }, sub: { template: 'in {v} apps', metric: { agg: 'distinct', field: 'app' } }, w: 3, h: 2 },
+      { type: 'card', title: 'Automation runs', source: { provider: 'automations.runs', params: { days: 1 } }, metric: { agg: 'count' }, sub: { template: '{v} failed', metric: { agg: 'count', where: [{ field: 'state', op: '=', value: 'failed' }] }, warnAbove: 0 }, w: 3, h: 2 },
+      { type: 'approvals', title: 'Waiting for your yes', source: { provider: 'approvals.pending' }, limit: 12, w: 12, h: 3 },
+      { type: 'chart', title: 'Requests by hour', kind: 'stacked', x: 'hour', series: 'channel', agg: 'count', source: { provider: 'kaby.journal', params: { days: 1 } }, w: 8, h: 4 },
+      { type: 'chart', title: 'By channel', kind: 'donut', x: 'channel', agg: 'count', source: { provider: 'kaby.journal', params: { days: 7 } }, w: 4, h: 4 },
+      { type: 'list', title: 'Latest requests', label: 'asked', sub: 'channel', when: 'at', state: 'state', source: { provider: 'kaby.journal', params: { days: 1 } }, sort: '-at', limit: 10, w: 6, h: 5 },
+      { type: 'list', title: 'Latest app actions', label: 'tool', sub: 'title', when: 'at', logo: 'app', source: { provider: 'log.connectors', params: { days: 1 } }, sort: '-at', limit: 10, w: 6, h: 5 },
+      { type: 'chart', title: 'Apps used, 7 days', kind: 'bars', x: 'app', agg: 'count', limit: 8, source: { provider: 'log.connectors', params: { days: 7 } }, w: 6, h: 4 },
+      { type: 'list', title: 'Latest automation runs', label: 'automation', sub: 'error', when: 'at', state: 'state', source: { provider: 'automations.runs', params: { days: 7 } }, sort: '-at', limit: 8, failedChip: true, w: 6, h: 4 },
+    ],
+  },
 ]

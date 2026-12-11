@@ -264,11 +264,15 @@ const phone = (extra, locOpts, stored) => {
   check('DSH already on fr (the next start): nothing is set, nothing reloads', (loc.calls.setLocale || []).length === 0 && f.reloads.n === 0)
 }
 {
+  // Recette 2026-12-11 (M.1, M.13, M.21): on the desktop DSH stayed English under a French Kybernos, so its own pages were English and its
+  // Language row said « English ». The desktop now does what the phone does.
   const { f, loc } = phone({ kaby: () => false }, { active: 'en' }, 'kybernos')
-  f.advance(900); f.advance(KB_LANG_GRACE_MS + 10); f.advance(500)
-  check('not in Kaby mode (the desktop): DSH stays English under a French Kybernos, by design', (loc.calls.setLocale || []).length === 0 && f.reloads.n === 0)
-  loc._set('en'); f.advance(500)
-  check('… and English there is still no change', f.reloads.n === 0 && f.storage.getItem('kybernos.theme.lang') === 'kybernos')
+  f.advance(900)
+  check('the desktop too: a French Kybernos puts DSH on its own French', JSON.stringify(loc.calls.setLocale) === '["fr"]', loc.calls.setLocale)
+  f.advance(KB_LANG_GRACE_MS + 10); f.advance(500)
+  check('… with no reload, the choice untouched', f.reloads.n === 0 && f.storage.getItem('kybernos.theme.lang') === 'kybernos')
+  loc._set('fr'); f.advance(500); loc._set('en'); f.advance(500)
+  check('… and English picked in DSH afterwards is followed (one reload)', f.storage.getItem('kybernos.theme.lang') === 'en' && f.reloads.n === 1, { lang: f.storage.getItem('kybernos.theme.lang'), n: f.reloads.n })
 }
 {
   const { f, loc } = phone(null, { active: 'en', fr: false }, 'kybernos')
@@ -291,11 +295,12 @@ const phone = (extra, locOpts, stored) => {
   check('… and then moves DSH to fr', JSON.stringify(loc.calls.setLocale) === '["fr"]', loc.calls.setLocale)
 }
 {
-  const f = mkEnv({ kaby: () => { throw new Error('no document') } }); const loc = mkLoc({ fr: true, active: 'en' }); const ctx = mkCtx()
+  const f = mkEnv(); const loc = mkLoc({ fr: true, active: 'en' }); const ctx = mkCtx()
+  loc.setLocale = () => { throw new Error('locale service in flux') }
   f.storage.setItem('kybernos.theme.lang', 'kybernos')
   let threw = false
   try { rtFor(f, loc, ctx); f.advance(900); f.advance(KB_LANG_GRACE_MS + 10) } catch (e) { threw = true }
-  check('a Kaby check that throws: swallowed, DSH stays as it is', threw === false && (loc.calls.setLocale || []).length === 0)
+  check('a locale service that throws when set: swallowed, nothing reloads', threw === false && f.reloads.n === 0)
 }
 
 // ── DSH slow to read its stored language ─────────────────────────────────

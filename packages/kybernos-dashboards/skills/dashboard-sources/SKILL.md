@@ -26,6 +26,9 @@ on this computer and read what DSH already holds. Get the exact list and columns
 | Installed skills | `skills.list` | no period |
 | Sessions that carry runs | `sessions.runs` | no period |
 | Files the teams produced | `deliverables.list` | no period |
+| What waits for the person's yes (e-mails, calls, cloud computer actions, chats stopped on a tool) | `approvals.pending` | no period; read only: the `approvals` widget opens each request where it is decided |
+| What Kaby did: one row per answered request, with its channel (chat, phone, whatsapp, telegram, wake…) and the tools that ran | `kaby.journal` | has a period (`days`, 1 to 7); this computer's journal only |
+| Which connected apps Kaby used (Gmail, Calendar, Notion…) | `log.connectors` | has a period (`days`, up to 30); one row per call; `app` is the app's name, usable as a list's `logo` |
 | The rows of any table made on the Tables page (contacts, properties, deals, products, anything) | `db.rows` | no period; `object` is the table's key, `db` the database (its id, or the id of the template it came from; the first one if left out); the table's own fields are columns under their key: a choice also gives `<key>_key` and a label, a relation the titles it links to, a date `<key>_in` / `<key>_ago`; `order` (a choice field) keeps its options in order on a chart, `diff` (`"stock,reorder_at"`) adds the column `stock_minus_reorder_at` |
 
 ## Honest limits

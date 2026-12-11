@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, appendFil
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  classifyEvent, failureSentence, filterEvents, aggregate, createJournal, mountRoutes, journalPath, dayKey, toolKind,
+  classifyEvent, failureSentence, filterEvents, aggregate, createJournal, mountRoutes, journalPath, dayKey, toolKind, actionOf,
   isFailure, maskSecrets, pluginTag, readTerminal, terminalFile
 } from './index.js'
 import { installSession, browserHeaders, sessionCookie, OTHER_SECRET } from './lib-session-test.mjs'
@@ -30,6 +30,12 @@ const eq = (label, a, b) => ok(label + ' — ' + JSON.stringify(a) + ' ≠ ' + J
   ok('the tool record NEVER stores the arguments', !JSON.stringify(tool).includes('SECRET ARG'))
   eq('mcp__* → connector', classifyEvent('s', { type: 'tool/call', data: { name: 'mcp__playwright__navigate' } }, state).type, 'connector')
   eq('web_search → websearch', classifyEvent('s', { type: 'tool/call', data: { name: 'web_search' } }, state).type, 'websearch')
+  // An action in a connected app (Composio) is a connector call too, and keeps the action's name, never its inputs.
+  const app = classifyEvent('s', { type: 'tool/call', data: { name: 'connections_execute', callId: 'c1', arguments: '{"tool_slug":"GMAIL_SEND_EMAIL","params":{"to":"SECRET@x.y","body":"SECRET BODY"}}' } }, state)
+  eq('connections_execute → connector with its action', { type: app.type, tool: app.tool, action: app.action }, { type: 'connector', tool: 'connections_execute', action: 'GMAIL_SEND_EMAIL' })
+  ok('the connected-app record NEVER stores the inputs', !JSON.stringify(app).includes('SECRET'))
+  eq('a slug that is not a plain name is dropped', [actionOf('{"tool_slug":"a b; rm"}'), actionOf('not json'), actionOf({ tool_slug: 'notion_search' }), actionOf(undefined)], [undefined, undefined, 'NOTION_SEARCH', undefined])
+  eq('connections_execute counts as a connector', toolKind('connections_execute'), 'connector')
   eq('toolKind is pure', [toolKind('mcp__x'), toolKind('web_fetch'), toolKind('read'), toolKind(undefined)], ['connector', 'websearch', 'tool', 'tool'])
 
   const retry = classifyEvent('session-abc', { type: 'llm/retry', time: 1400, data: { provider: 'kimi', retry: 2, maxRetries: 10, failure: { code: 'RATE_LIMIT', message: '429: quota exhausted' } } }, state)
@@ -321,6 +327,47 @@ eq('journalPath follows DSH_HOME', journalPath('/tmp/h'), '/tmp/h/kybernos/log/e
     else process.env.DSH_HOME = before
     rmSync(home, { recursive: true, force: true })
   }
+}
+
+// ── turns: one line per finished turn of any chat ───────────────────────────────────────────────────────────────
+{
+  const dir = mkdtempSync(join(tmpdir(), 'kybernos-log-turns-'))
+  const file = join(dir, 'events.jsonl')
+  try {
+    const t0 = Date.now() - 3600000
+    // events already on disk before the ledger exists (the rotated file first): the first read replays them
+    writeFileSync(file + '.1', [
+      { seq: 1, at: t0, session: 'aaa', type: 'session', kind: 'turn-start' },
+      { seq: 2, at: t0 + 1, session: 'aaa', type: 'tool', kind: 'call', tool: 'bash' },
+      { seq: 3, at: t0 + 2, session: 'aaa', type: 'connector', kind: 'call', tool: 'connections_execute', action: 'GMAIL_SEND_EMAIL' }
+    ].map((r) => JSON.stringify(r)).join('\n') + '\n')
+    writeFileSync(file, [
+      { seq: 4, at: t0 + 3, session: 'aaa', type: 'session', kind: 'turn-end', status: 'completed' },
+      { seq: 5, at: t0 - 40 * 86400000, session: 'old', type: 'session', kind: 'turn-end', status: 'completed' },
+      { seq: 6, at: t0 + 4, session: 'bbb', type: 'session', kind: 'title', title: 'Invoices' }
+    ].map((r) => JSON.stringify(r)).join('\n') + '\n')
+    const j = createJournal({ file })
+    eq('the old events are replayed into turns (tools counted, older than 30 days left out)', j.turns({}).map((t) => [t.session, t.tools, t.status]), [['aaa', 2, 'completed']])
+    ok('the ledger file is written beside the events', existsSync(join(dir, 'turns.jsonl')))
+    j.append({ at: t0 + 10, session: 'bbb', type: 'session', kind: 'turn-start' })
+    j.append({ at: t0 + 11, session: 'bbb', type: 'websearch', kind: 'call', tool: 'web_search' })
+    j.append({ at: t0 + 12, session: 'bbb', type: 'session', kind: 'turn-end', status: 'failed' })
+    j.append({ at: t0 + 13, session: 'ccc', type: 'session', kind: 'turn-end', status: 'completed' })
+    eq('live turns are added as they end', j.turns({}).map((t) => [t.session, t.tools, t.status]), [['aaa', 2, 'completed'], ['bbb', 1, 'failed'], ['ccc', 0, 'completed']])
+    eq('since filters', j.turns({ since: t0 + 11 }).length, 2)
+    const again = createJournal({ file })
+    eq('a new instance reads the ledger, not the events again', again.turns({}).length, 3)
+    ok('the ledger keeps no words of the chats', !readFileSync(join(dir, 'turns.jsonl'), 'utf8').includes('Invoices'))
+    const routes = new Map()
+    mountRoutes({ register: (route) => { routes.set(route.path, route.handler); return () => {} } }, j, { subscribe: () => () => {} })
+    let status = 0
+    let body = ''
+    routes.get('/kybernos-log/turns')({ method: 'GET', url: '/kybernos-log/turns?hours=48', headers: { host: '127.0.0.1:3080' }, socket: { localPort: 3080 }, on: () => {} }, { writeHead: (s) => { status = s }, end: (b) => { body = String(b) }, on: () => {} })
+    const got = JSON.parse(body)
+    ok('the turns route answers with the turns and the chats\u2019 titles', status === 200 && got.turns.length === 3 && got.titles.bbb === 'Invoices')
+    routes.get('/kybernos-log/turns')({ method: 'GET', url: '/kybernos-log/turns', headers: { host: 'evil.example' }, socket: { localPort: 3080 }, on: () => {} }, { writeHead: (s) => { status = s }, end: () => {}, on: () => {} })
+    eq('the turns route refuses a foreign Host', status, 403)
+  } finally { rmSync(dir, { recursive: true, force: true }) }
 }
 
 console.log((fails.length === 0 ? '✓ ' : '✗ ') + pass + ' passed' + (fails.length === 0 ? '' : ', ' + fails.length + ' failed'))

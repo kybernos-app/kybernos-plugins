@@ -79,6 +79,7 @@ import { createUntrustedChats, riskOf, bringsUntrusted, hostOf, hostsIn } from '
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
 import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as journalEntry } from './kyby-journal.mjs'
+import { createCloudJournalReader, createJournalSync } from './kyby-journal-sync.mjs'
 import { actionKey, readItems as askRead, writeItems as askWrite, verdict as askVerdict, denyReason as askDeny, continuationText as askContinuation, ofRun as askOfRun, toContinue as askToContinue } from './automation-approvals.mjs'
 import { knowledgeTool } from './kyby-knowledge.mjs'
 import { fileShown, fileTool } from './kyby-filing.mjs'
@@ -2323,9 +2324,13 @@ const budgetWindowView = (w) => {
   const percent = exhausted ? 100 : budgetPercent(w)
   if (percent === null) return null
   const at = typeof w.resets_at === 'string' && Number.isFinite(Date.parse(w.resets_at)) ? new Date(Date.parse(w.resets_at)).toISOString() : null
-  const view = { kind: w.kind, window_seconds: w.window_seconds, scope: typeof w.scope === 'string' ? w.scope : 'plan', used_percent: percent, exhausted, resets_at: exhausted ? at : null }
+  // `resets_at`: when a window at 100 % has room again. The server gives it while the window is used up, whether calls are refused (`exhausted`) or the credit lets them
+  // through (`lifted`): the Usage card says both « Opens again » and « Back under 100 % » with a date (owner, 2026-12-11).
+  const view = { kind: w.kind, window_seconds: w.window_seconds, scope: typeof w.scope === 'string' ? w.scope : 'plan', used_percent: percent, exhausted, resets_at: exhausted || w.lifted_by_topup === true ? at : null }
   // `lifted`: the allowance is used up and the space's credit is what lets calls through (the server's `lifted_by_topup`).
   if (w.lifted_by_topup === true) view.lifted = true
+  // `next_release_at`, asked of the server (not sent yet): when the oldest spend still in the window drops out of it. Passed on as is once it comes.
+  if (typeof w.next_release_at === 'string' && Number.isFinite(Date.parse(w.next_release_at))) view.next_release_at = new Date(Date.parse(w.next_release_at)).toISOString()
   // A window whose limit is zero is not an allowance that fills and empties: nothing comes back into it (a Free space, once its credit is spent). A flag, not an amount.
   if ((exhausted || view.lifted === true) && w.limit_usd !== null && w.limit_usd !== undefined && Number(w.limit_usd) === 0) view.empty = true
   return view
@@ -5632,7 +5637,19 @@ const journalTurn = (agent) => {
   })
   turnRefusals.delete(sid)
   if (entry !== null) journalAppend(kabyJournalDir(), entry)
+  // On a cloud computer the line also goes to the platform, for the person's laptop to show (never in the way of the turn).
+  if (entry !== null && onComputer) void journalSync.push()
 }
+// Kaby's journal of a cloud computer, sent to the platform with the computer's own token (kyby-journal-sync.mjs); the laptop reads it back from /v1/me/kaby-journal.
+const journalSync = createJournalSync({
+  dir: kabyJournalDir,
+  stateFile: () => join(dshHome(), 'kybernos', 'kaby-journal-sync.json'),
+  isComputer: () => computerSelf().id !== '',
+  post: (path, body) => turnPlatform('POST', path, body),
+})
+const JOURNAL_SYNC_TICK_MS = 10 * 60_000
+// The laptop's side: what Kaby wrote on the person's cloud computers, for the Kaby activity dashboard (kybernos-dashboards' journal source).
+const cloudJournal = createCloudJournalReader({ readState, isConnected, apiCall, isComputer: () => computerSelf().id !== '' })
 const localZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC' } catch (e) { return 'UTC' } }
 const mountKabyJournal = (ctx) => {
   ctx.inject(['tools'], (scope) => {
@@ -5641,6 +5658,15 @@ const mountKabyJournal = (ctx) => {
   ctx.on('agent/turn-stopping', ({ agent }) => {
     try { journalTurn(agent) } catch (e) { /* the journal never breaks a turn */ }
   })
+  // A push that failed (the platform away, the computer just woken) is tried again now and then, and once soon after a start.
+  ctx.effect(() => {
+    if (computerSelf().id === '') return () => {}
+    const first = setTimeout(() => { void journalSync.push() }, 60_000)
+    const timer = setInterval(() => { void journalSync.push() }, JOURNAL_SYNC_TICK_MS)
+    if (typeof first.unref === 'function') first.unref()
+    if (typeof timer.unref === 'function') timer.unref()
+    return () => { clearTimeout(first); clearInterval(timer) }
+  }, 'kybernos-cloud: Kaby journal to the platform')
 }
 
 // ── Kaby's knowledge folder: the documents the person put in a folder of Kaby's own, read by the tool kaby_knowledge (kyby-knowledge.mjs) ────────────────
@@ -7093,6 +7119,8 @@ const ROUTES = [
   { path: '/kybernos-cloud/computer/target/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: computerTargetSet },
   // What the chosen computer asks before an action that leaves it (a mission from Kybernos, « mixed » rule): the card reads it; answering lets an action out, so same origin strictly AND the signed session.
   { path: '/kybernos-cloud/computer/approvals', method: 'GET', guarded: true, run: () => computerAsks.list() },
+  // What Kaby did on the person's cloud computers (the journal the computer sent to the platform): the dashboard shows it with the rest of Kaby's activity.
+  { path: '/kybernos-cloud/kaby-journal/cloud', method: 'GET', guarded: true, run: (req) => cloudJournal.read(queryOf(req)) },
   { path: '/kybernos-cloud/computer/approvals/decide', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => computerAsks.decide(body) },
   // The « Tâches dans le cloud » card (step 3): the tasks, read again from the server while some run, and « Arrêter ».
   { path: '/kybernos-cloud/tasks', method: 'GET', guarded: true, run: async () => { if (cloudTasks.open() > 0) await cloudTasks.refresh(); return cloudTasks.view() } },

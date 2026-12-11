@@ -262,8 +262,6 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   const reload = e.reload || (() => { try { location.reload() } catch (err) { /* no page */ } })
   const later = e.setTimeout || ((fn, ms) => setTimeout(fn, ms))
   const now = e.now || (() => Date.now())
-  // The phone's shell (class `kb-kaby` on <html>): there, the person reads ONE language end to end (see `phoneFrench` below).
-  const kaby = e.kaby || (() => { try { return document.documentElement.classList.contains('kb-kaby') } catch (err) { return false } })
   const ours = new Set() // languages WE registered in DSH (DSH-native ones are told apart)
   const mounted = new Map() // id -> disposer of the registration that is live now
   const ID = /^[a-z]{2,3}(-[A-Za-z0-9]+)?$/
@@ -338,16 +336,17 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   //    « kybernos » entry): follow it;
   //  - English: follow it away from one of OUR languages, and from one DSH ships
   //    itself (Spanish, German… from 0.2.2-rc.5: Kybernos only got there by
-  //    following DSH, so leaving it is a choice) — « kybernos » (French) keeps
-  //    DSH in English by design, so English there is no change.
+  //    following DSH, so leaving it is a choice). Away from French only once DSH
+  //    has been put on its own `fr` (`dshFrench`): on an engine with no French,
+  //    « kybernos » rides on an English DSH, so English there is no change.
   //  - DSH's OWN French (`fr`, shipped by the engine since 0.2.2-rc.5) is the French of Kybernos
   //    (`kybernos`): never copied as the id `fr`, which Kybernos has no table for (it would read English);
   //    from another Kybernos language it follows to French, from French or nothing it changes nothing;
-  //  - phone only, once DSH has been put on `fr` (`phoneFrench`): English while Kybernos is French is a
-  //    CHOICE (the person picked English), not the by-design pairing, so Kybernos follows it.
+  //  - once DSH has been put on `fr` (`dshFrench`): English while Kybernos is French is a
+  //    CHOICE (the person picked English), not the old pairing, so Kybernos follows it.
   const isFrench = (v) => v === 'kybernos' || (typeof v === 'string' && v.split(/[-_]/)[0] === 'fr')
-  let phoneChecked = false
-  let phoneOnFr = false
+  let frChecked = false
+  let dshOnFr = false
   const wanted = (active, cur) => {
     if (active === cur) return null
     if (active === 'fr') {
@@ -362,7 +361,7 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
     if (active !== 'en') return active
     if (cur === null) return null
     if (ours.has(cur) || (!isFrench(cur) && dshNative(cur))) return 'en'
-    return phoneOnFr && isFrench(cur) && kaby() ? 'en' : null
+    return dshOnFr && isFrench(cur) ? 'en' : null
   }
   const follow = (target) => {
     // A choice the browser cannot keep would be followed again after the reload: no loop.
@@ -400,28 +399,29 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
       if (target !== null) follow(target)
     } catch (err) { /* locale service in flux */ }
   }
-  // The phone shows ONE language. Kybernos' French rides on DSH's English (DSH had no French), so a French
-  // phone read « Rappels » and « Récents » over « Workspaces », « New chat » and « Plugins ». DSH ships its own
-  // French now: in Kaby mode, once DSH has read its stored language, a Kybernos that is French (chosen, or the
-  // default of a DSH on « kybernos ») moves DSH to `fr` — through the locale service, which keeps the choice on
-  // the host, so the next start is already French. Run ONCE per page load: after that, an English in DSH is the
-  // person's choice and `wanted` follows it. An engine with no `fr` (older than rc.5) stays as it was.
-  const phoneFrench = () => {
-    if (phoneChecked) return
+  // ONE language on screen. Kybernos' French rode on DSH's English (DSH had no French), so a French phone read
+  // « Rappels » over « Workspaces », and a French desktop showed DSH's own pages (General, Agent presets, Models,
+  // Plugins) in English with « English » in the Language row (recette 2026-12-11, M.1, M.13, M.21). DSH ships its
+  // own French now: once DSH has read its stored language, a Kybernos that is French (chosen, or the default of a
+  // DSH on « kybernos ») moves DSH to `fr` — on the phone and on the desktop — through the locale service, which keeps
+  // the choice on the host, so the next start is already French. Run ONCE per page load: after that, an English in
+  // DSH is the person's choice and `wanted` follows it. An engine with no `fr` (older than rc.5) stays as it was.
+  const dshFrench = () => {
+    if (frChecked) return
     try {
       const ready = settled()
       if (ready === false) {
-        if (now() - bootAt < KB_LANG_SETTLE_MAX_MS) later(phoneFrench, 1000)
+        if (now() - bootAt < KB_LANG_SETTLE_MAX_MS) later(dshFrench, 1000)
         return
       }
-      if (ready === null && now() - bootAt < KB_LANG_GRACE_MS) { later(phoneFrench, KB_LANG_GRACE_MS); return }
-      phoneChecked = true
-      if (!kaby() || !dshNative('fr') || typeof loc.setLocale !== 'function') return
+      if (ready === null && now() - bootAt < KB_LANG_GRACE_MS) { later(dshFrench, KB_LANG_GRACE_MS); return }
+      frChecked = true
+      if (!dshNative('fr') || typeof loc.setLocale !== 'function') return
       const active = String(loc.getLocale().active)
-      if (active === 'fr') { phoneOnFr = true; return }
+      if (active === 'fr') { dshOnFr = true; return }
       const cur = stored()
-      if (cur !== null ? isFrench(cur) : active === 'kybernos') { loc.setLocale('fr'); phoneOnFr = true }
-    } catch (err) { phoneChecked = true /* locale service in flux: keep what is there */ }
+      if (cur !== null ? isFrench(cur) : active === 'kybernos') { loc.setLocale('fr'); dshOnFr = true }
+    } catch (err) { frChecked = true /* locale service in flux: keep what is there */ }
   }
   if (loc !== null && loc !== undefined) {
     for (const id of packIds()) ctx.effect(() => registerPack(id) || (() => {}), 'kybernos: Kybernos language pack ' + id)
@@ -431,7 +431,7 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
       ctx.effect(() => loc.subscribe(() => { if (now() - bootAt >= KB_LANG_GRACE_MS) reconcile() }), 'kybernos: follow the Kybernos language selector')
     }
     later(reconcile, KB_LANG_GRACE_MS)
-    later(phoneFrench, 800)
+    later(dshFrench, 800)
   }
 
   // ── Disk copy
@@ -1552,6 +1552,7 @@ const KB_FR_EN = {
   'Déjà monté dans ce profil — rien à faire.': 'Already mounted in this profile — nothing to do.',
   'Demande : ': 'Requires: ',
   'Enregistrement de l’écran + Accessibilité (Réglages système > Confidentialité).': 'Screen Recording + Accessibility (System Settings > Privacy).',
+  'Le navigateur dédié du Coffre (Réglages > Coffre > Navigateur) quand il y est allumé, protégé par kybernos-guard.': 'The Vault\'s dedicated browser (Settings > Vault > Browser) when switched on there, guarded by kybernos-guard.',
   'Installé, non monté': 'Installed, not mounted',
   'Installer & configurer': 'Install & configure',
   'Le paquet est absent de ce profil : écrire le patch sans le paquet casserait le démarrage.': 'The package is missing from this profile: writing the patch without it would break startup.',
@@ -2942,6 +2943,18 @@ const LUCIDE = {
   textView: ['M4 7V4h16v3', 'M9 20h6', 'M12 4v16'],
   codeView: ['m16 18 6-6-6-6', 'm8 6-6 6 6 6'],
 }
+// Classic drawings, kept: the modern set (icons-modern.json) is drawn over LUCIDE at start (see polish layer).
+const KB_ICONS_CLASSIC = Object.assign({}, LUCIDE)
+let kbIconsModern = false
+const kbIconSw = (size, own) => (kbIconsModern ? (size <= 14 ? 1.75 : (size > 16 ? 1.5 : 1.6)) : (own ? 1.75 : 2))
+// A srcdoc that follows the app's light/dark: data-kb-theme (+ class `dark`) on its root, now and on each kb-theme message.
+const kbThemeNow = () => ((typeof document !== 'undefined' && document.body !== null && document.body.hasAttribute('data-ds-dark-theme')) ? 'dark' : 'light')
+const kbThemeDoc = (html) => {
+  const js = '<script>(function(){var d=document.documentElement;function s(t){d.setAttribute("data-kb-theme",t);d.classList.toggle("dark",t==="dark")}s("' + kbThemeNow() + '");addEventListener("message",function(e){var m=e.data;if(e.source===parent&&m&&m.type==="kb-theme")s(m.theme==="dark"?"dark":"light")})})()<\/script>'
+  const t = String(html)
+  const m = /<head(\s[^>]*)?>|^\s*<!doctype[^>]*>/i.exec(t)
+  return m === null ? js + t : t.slice(0, m.index + m[0].length) + js + t.slice(m.index + m[0].length)
+}
 const Icon = (name, size) => {
   const d = LUCIDE[name]
   if (d === null || d === undefined) return null
@@ -2950,7 +2963,7 @@ const Icon = (name, size) => {
   // `i` (and `s14`…) are the mockup v9's icon classes: its stylesheet, scoped under `.kb9m`, sizes and strokes them as it drew them.
   const cls = (size === undefined || size === 16) ? 'i' : (size === 14 ? 'i s14' : (size === 18 ? 'i s18' : (size === 20 ? 'i s20' : 'i')))
   const odd = !(size === undefined || size === 16 || size === 14 || size === 18 || size === 20)
-  return h('svg', { className: cls, width: size === undefined ? 16 : size, height: size === undefined ? 16 : size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: own ? 1.75 : 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: odd ? { flex: 'none', width: size + 'px', height: size + 'px' } : { flex: 'none' } },
+  return h('svg', { className: cls, width: size === undefined ? 16 : size, height: size === undefined ? 16 : size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: kbIconSw(size, own), strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: odd ? { flex: 'none', width: size + 'px', height: size + 'px' } : { flex: 'none' } },
     d.map((p, i) => (p.charCodeAt(0) === 126 ? h('path', { d: p.slice(1), key: i, fill: 'currentColor', fillOpacity: 0.14, stroke: 'none' }) : h('path', { d: p, key: i }))))
 }
 
@@ -3000,7 +3013,7 @@ const KbDynIcon = (props) => {
   const size = (props !== null && props !== undefined && typeof props.size === 'number') ? props.size : 16
   const nodes = kbIconCache[name]
   if (Array.isArray(nodes) === true) {
-    return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } },
+    return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: kbIconSw(size, false), strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } },
       nodes.map((el, i) => h(el[0], Object.assign({ key: i }, el[1]))))
   }
   const own = Icon(name, size)
@@ -3107,7 +3120,7 @@ try {
   if (typeof window !== 'undefined') {
     window.__KB_MENU_CLASSIC__ = (entry, size) => {
       const name = kbMenuClassicOf(entry)
-      const d = name === null ? null : LUCIDE[name]
+      const d = name === null ? null : KB_ICONS_CLASSIC[name]
       if (d === null || d === undefined) return null
       const px = typeof size === 'number' ? size : 16
       return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d.map((q) => '<path d="' + q + '"/>').join('') + '</svg>'
@@ -4297,6 +4310,7 @@ function affecter(stage, cle, val) {
   else if (cle === 'mode') stage.mode = val
   else if (cle === 'maxRounds') stage.maxRounds = parseInt(val, 10)
   else if (cle === 'adversarial') stage.adversarial = val === 'true'
+  else if (cle === 'when' || cle === 'until' || cle === 'loopBack') { let v = String(val).trim(); try { v = v[0] === '"' ? JSON.parse(v) : v.replace(/^'|'$/g, '') } catch (e) { v = v.replace(/^"|"$/g, '') } if (v !== '') stage[cle] = v }
 }
 
 function lireListe(val) {
@@ -9888,6 +9902,21 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
         .catch(() => { /* host route missing until DSH restarts: the sheet stays unstyled, nothing breaks */ })
       return () => { gone = true; if (off !== null) off() }
     }, 'kybers: the Agent Team sheet (mockup v9)')
+    // polish.css (the token layer) and the modern icons (localStorage `kybernos.icons` = `classic` keeps the old ones); frames hear the theme.
+    ctx.effect(() => {
+      let off = null
+      let gone = false
+      const get = (f, then) => fetch('/kybernos-technique/' + f, { credentials: 'same-origin' }).then((r) => (r.ok === true ? r.text() : '')).then((t) => { if (gone === false && t !== '') then(t) }).catch(() => {})
+      get('polish.css', (css) => { off = styles.insert(css) })
+      try { if (localStorage.getItem('kybernos.icons') !== 'classic') get('icons-modern.json', (t) => { Object.assign(LUCIDE, JSON.parse(t).icons); kbIconsModern = true; window.dispatchEvent(new Event('kb-icons-change')) }) } catch (e) { /* no storage */ }
+      let last = kbThemeNow()
+      const tell = (f) => { try { f.contentWindow.postMessage({ type: 'kb-theme', theme: kbThemeNow() }, '*') } catch (e) { /* gone */ } }
+      const mo = new MutationObserver(() => { const t = kbThemeNow(); if (t !== last) { last = t; document.querySelectorAll('iframe').forEach(tell) } })
+      mo.observe(document.body, { attributes: true, attributeFilter: ['data-ds-dark-theme'] })
+      const onLoad = (e) => { if (e.target instanceof HTMLIFrameElement) tell(e.target) }
+      document.addEventListener('load', onLoad, true)
+      return () => { gone = true; if (off !== null) off(); mo.disconnect(); document.removeEventListener('load', onLoad, true) }
+    }, 'kybernos: polish layer, modern icons, frames theme')
     // DSH's Settings from outside the sidebar + the guard on DSH's account launcher (see <kb-open-settings>).
     ctx.effect(() => kbInstallLauncherGuard(), 'kybernos: guard on the account launcher, Settings seam')
     // Design system partagé (généré par scripts/build-shared-ui.mjs) : les
@@ -16251,12 +16280,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (tab === 'WidgetSoon') return h('div', { style: bare }, h(KbWidgetSoon, { who: 'team' }))
         if (tab === 'Conversations') { headActs = kbConvHeadAct(); return h(KbConversations, { agent: String(kyber.id), name: draft.name || String(kyber.id) }) }
         if (tab === 'Workflow') {
-          // Le graphe des étapes (le canvas commun, comme l'automatisation) au-dessus
-          // de la traduction en clair du kyber.yml. Aucune donnée de démo : le
-          // texte vient de la déclaration, calculé — jamais deviné.
+          // A team file that reads is drawn as a Node-RED-like flow by the workflow editor (KbWfEditor + KbTeamFlow); below, what is shown
+          // while it loads or when it does not read. No demo data: the text comes from the declaration, computed, never guessed.
           const topo = wfData.topo
           const verif = (topo !== null) ? kbWfTraducteur.valider(topo) : { erreurs: [], avertissements: [] }
-          const graphe = (topo !== null && wfData.etat === 'ok') ? kbWfTraducteur.versGraphe(topo) : null
           const carte = (wfPick !== null && topo !== null) ? kbWfTraducteur.traduireEtape(topo, wfPick) : null
           const proposeBlock = h('div', { style: { display: 'flex', flexDirection: 'column', gap: '8px', borderTop: '1px solid var(--dsw-alias-border-l1)', paddingTop: '10px', marginTop: '4px' } },
               h('span', { className: 'kb8-parent' }, kbe('Propose a team file')),
@@ -16283,7 +16310,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             const wfRoles = (Array.isArray(kyber.roles) === true ? kyber.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string')
             const wfStored = (kyber.ui !== null && kyber.ui !== undefined && Array.isArray(kyber.ui.workflows) === true) ? kyber.ui.workflows : []
             const wfMainMeta = wfStored.find((w) => w.id === 'main') || null
-            const wfStagesOf = (list) => (Array.isArray(list) ? list : []).map((x) => ({ id: String(x.id || ''), roles: Array.isArray(x.roles) ? x.roles.slice() : [], mode: typeof x.mode === 'string' ? x.mode : 'once', inputs: Array.isArray(x.inputs) ? x.inputs.slice() : [], maxRounds: typeof x.maxRounds === 'number' ? x.maxRounds : null, adversarial: x.adversarial === true }))
+            const wfStagesOf = (list) => (Array.isArray(list) ? list : []).map((x) => ({ id: String(x.id || ''), roles: Array.isArray(x.roles) ? x.roles.slice() : [], mode: typeof x.mode === 'string' ? x.mode : 'once', inputs: Array.isArray(x.inputs) ? x.inputs.slice() : [], maxRounds: typeof x.maxRounds === 'number' ? x.maxRounds : null, adversarial: x.adversarial === true, when: x.when || '', until: x.until || '', loopBack: x.loopBack || '' }))
             const wfMain = { id: 'main', name: (wfMainMeta !== null && typeof wfMainMeta.name === 'string') ? wfMainMeta.name : kbe('Main workflow', 'Workflow principal'), trigger: (wfMainMeta !== null && typeof wfMainMeta.trigger === 'string') ? wfMainMeta.trigger : 'conversation', topology: typeof topo.topology === 'string' ? topo.topology : 'pipeline', stages: wfStagesOf(topo.stages) }
             const wfExtras = wfStored.filter((w) => w.id !== 'main' && Array.isArray(w.stages) === true)
             const wfAll = [wfMain].concat(wfExtras)
@@ -16390,20 +16417,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               (isMain ? h('details', { className: 'kb8-wfe-raw', 'data-kb': 'team-wf-propose' }, h('summary', null, kbe('Describe a new workflow in words', 'Décrire un nouveau workflow avec des mots')), proposeBlock) : null))
           }
           return h('div', { style: card },
-            (topo !== null && wfData.etat === 'ok' && typeof s.detailPath === 'string')
-              ? h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
-                h('span', { className: 'kb8-sub', style: { flex: 1 } }, kbe('The steps this team works through, read from its team file.', 'Les étapes par lesquelles passe cette équipe, lues dans son fichier.')),
-                h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-wf-edit-open', onClick: () => setWfEditing(true) }, Icon('pencil', 14), ' ' + kbe('Edit the steps', 'Modifier les étapes')))
-              : null,
             (wfData.etat === 'chargement' || wfData.etat === 'init') ? h('span', { className: 'kb8-sub' }, kbe('Reading the team file…')) : null,
             (wfData.etat === 'vide') ? h('span', { className: 'kb8-sub' }, kbt('ui.noyaml')) : null,
             (wfData.etat === 'vide' && wfData.err) ? h('div', { className: 'kb8-sub', style: { color: 'var(--dsw-alias-state-error-primary)', fontSize: '12px', wordBreak: 'break-all' } }, String(wfData.err)) : null,
-            (graphe !== null) ? h(KbFlowCanvas, {
-              nodes: kbWfCards(graphe), links: graphe.aretes.map((e) => ({ from: e.from, to: e.to, label: null, tone: null })),
-              selId: wfPick, onSelect: (id) => { try { setWfPick(wfPick === String(id) ? null : String(id)) } catch (e) { /* clic graphe */ } },
-              storeKey: 'team.' + String(kyber.id), fitHeight: 520 }) : null,
-            (graphe !== null) ? h('div', { className: 'kb8-sub', style: { display: 'flex', gap: '14px', flexWrap: 'wrap' } },
-              [[KB_WF_MODES.once, kbe(' once')], [KB_WF_MODES.forEach, kbe(' per item')], [KB_WF_MODES.untilConverged, ' converge'], [{ k: KB_WF_ADV.k, g: KB_WF_ADV.g }, ' adversarial']].map((x, i) => h('span', { key: i, className: 'kbfc-k-' + x[0].k }, h('b', { style: { color: 'var(--k)' } }, x[0].g), x[1]))) : null,
             (carte !== null) ? h('div', { style: { background: 'var(--dsw-alias-bg-layer-2)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', padding: '10px 12px', fontSize: '12.5px', color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'pre-wrap', display: 'flex', flexDirection: 'column', gap: '6px' } },
               h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px' } },
                 h('span', { style: { fontWeight: 600, color: 'var(--dsw-alias-label-primary)' } }, kbe('Stage "') + wfPick + kbe('"')),
@@ -17292,6 +17308,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         document.head.appendChild(link)
       } catch (e) { /* headless or no document */ }
     }
+    // The model pill of picture and video calls in the chat (media-model-pill.js, served by the host: client.js is at its 4 MB cap).
+    try { if (typeof window !== 'undefined' && window.__KB_MM_PILL__ !== true) import('/kybernos-technique/media-model-pill.js').catch(() => {}) } catch (e) { /* the chat stays as DSH draws it */ }
     const KbPinAppModal = (props) => {
       try {
         const edit = props.editApp !== undefined && props.editApp !== null ? props.editApp : null
@@ -17627,9 +17645,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         const [loadErr, setLoadErr] = React.useState('')
         const frameRef = React.useRef(null)
         const crmFrameRef = React.useRef(false)
+        const [dashSlot, setDashSlot] = React.useState(null) // a dashboard the CRM's Dashboard page shows over its own slot (dash:show)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
         crmFrameRef.current = safeUrl === '/kybernos/apps/crm'
+        React.useEffect(() => { setDashSlot(null) }, [safeUrl, reloadKey])
         const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
         React.useEffect(() => {
           if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
@@ -17659,6 +17679,19 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               let body = null
               // The business base (kybernos-db) seen from the built-in CRM only: its modules, the rows of one table, a picture of a row (as a data URL, the frame
               // has no origin of its own), a row or a saved view written; any other pinned page is answered `unknown_action`.
+              // A dashboard drawn by kybernos-dashboards over the rectangle the CRM keeps for it (`rect`, in the frame's own pixels): read-only, a dashboard never decides.
+              if (action === 'dash:show' || action === 'dash:hide') {
+                const View = window.__KB_DASHBOARDS__ && window.__KB_DASHBOARDS__.View
+                const preset = String(payload.preset || '')
+                const r = payload.rect && typeof payload.rect === 'object' ? payload.rect : {}
+                const n = (v) => Math.max(0, Math.min(20000, Math.round(Number(v) || 0)))
+                if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
+                if (action === 'dash:hide') { setDashSlot(null); reply(true, {}, null); return }
+                if (typeof View !== 'function' || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(preset)) { setDashSlot(null); reply(false, null, 'unavailable'); return }
+                setDashSlot({ View, preset, x: n(r.x), y: n(r.y), w: n(r.w), h: n(r.h) })
+                reply(true, {}, null)
+                return
+              }
               if (action.indexOf('db:') === 0) {
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
@@ -17770,7 +17803,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
-              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, app.icon || Icon('globe', 14)),
+              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
             h('div', { className: 'kb-pin-topbar-right' },
@@ -17808,14 +17841,16 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, 'Could not load creation preview: ' + loadErr)
               : localHtml === null
                 ? h('div', { style: { padding: '24px', opacity: 0.65, fontSize: '13.5px' } }, 'Loading preview…')
-                : h('iframe', {
+                : h('div', { className: 'kb-pin-framewrap' }, h('iframe', {
                   ref: frameRef,
                   key: app.id + ':' + String(reloadKey),
                   className: 'kb-pin-frame',
-                  srcDoc: localHtml,
+                  srcDoc: kbThemeDoc(localHtml),
                   title: app.title,
                   sandbox: 'allow-scripts allow-forms allow-popups'
-                }))
+                }), dashSlot !== null && dashSlot.w > 0 && dashSlot.h > 0
+                  ? h('div', { className: 'kb-pin-dash', 'data-kb': 'pinned-app-dashboard', style: { left: dashSlot.x + 'px', top: dashSlot.y + 'px', width: dashSlot.w + 'px', height: dashSlot.h + 'px' } }, h(dashSlot.View, { preset: dashSlot.preset }))
+                  : null))
             : h('iframe', {
               ref: frameRef,
               key: app.id + ':' + String(reloadKey),
@@ -19268,6 +19303,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (kbCtx === null || kbCtx === undefined || typeof kbCtx.get !== 'function') return 'en'
         const svc = kbCtx.get('locale')
         if (svc !== null && svc !== undefined && typeof svc.getLocale === 'function') {
+          // Until DSH has read its stored language it sits on the browser's: the host hands the stored one with the page (V.13).
+          if (svc.host && typeof svc.host.getSnapshot === 'function' && svc.host.getSnapshot().value === undefined) {
+            const b = document.getElementById('kybernos-locale')
+            const p = b === null ? null : JSON.parse(b.textContent).preference
+            if (typeof p === 'string' && p !== '') return p
+          }
           const snap = svc.getLocale()
           if (snap !== null && snap !== undefined && snap.active !== null && snap.active !== undefined) return String(snap.active)
         }
@@ -20184,10 +20225,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       if (embedEditor !== null && embedEditor.embed !== null && embedEditor.embeds(name) === true) return h(KbFileEmbed, { key: 'rev' + String(typeof rev === 'number' ? rev : 0), editor: embedEditor, path: path, name: name })
       if (load.state === 'loading') return h('div', { className: 'kbg-empty' }, kbt('kbui.loading'))
       if (load.state === 'error') return h('div', { className: 'kbg-empty' }, kbt('deliverables.notfound') + ' — ' + load.error)
-      if (kind === 'html') return h('iframe', { className: 'kb6-frame', srcDoc: load.text, sandbox: 'allow-scripts', title: name })
+      if (kind === 'html') return h('iframe', { className: 'kb6-frame', srcDoc: kbThemeDoc(load.text), sandbox: 'allow-scripts', title: name })
       // Documents md/txt (28/09) : le rendu VIVANT des cartes, en plein cadre —
       // le repli « generic » les traitait en JSON et finissait illisible.
-      if (kind === 'doc') return h('iframe', { className: 'kb6-frame', srcDoc: '<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(load.text) + '</body></html>', sandbox: 'allow-scripts', title: name })
+      if (kind === 'doc') return h('iframe', { className: 'kb6-frame', srcDoc: kbThemeDoc('<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(load.text) + '</body></html>'), sandbox: 'allow-scripts', title: name })
       // Data (json/yaml/csv…): the fields and rows, with the source one click away (it used to be the raw text only).
       if (kind === 'data') return h(KbDataView, { text: load.text, name: name, truncated: load.truncated === true })
       // pdf (28/09) : le navigateur sait l'afficher — iframe du fichier brut.
@@ -21499,7 +21540,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       'code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:1px 5px}' +
       'pre{margin:0 0 14px}pre code{display:block;background:#0f172a;color:#e2e8f0;border:none;padding:13px 15px;border-radius:8px;line-height:1.55;white-space:pre-wrap;word-break:break-word}' +
       'blockquote{margin:0 0 12px;padding:8px 14px;border-left:3px solid #cbd5e1;color:#64748b;background:#f8fafc}' +
-      'hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}strong{font-weight:650}'
+      'hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}strong{font-weight:650}' +
+      '[data-kb-theme=dark]{color-scheme:dark}[data-kb-theme=dark] body{background:transparent;color:#e7e5df}[data-kb-theme=dark] :is(h2,hr){border-color:#ffffff1f}' +
+      '[data-kb-theme=dark] code{background:#ffffff10;border-color:#ffffff1c}[data-kb-theme=dark] blockquote{background:#ffffff0a;border-color:#ffffff33;color:#aeaca4}'
     const KbArtLiveVisual = (p0) => {
       const pair = React.useState(null)
       const texte = pair[0]
@@ -21539,8 +21582,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       }, [p0.path])
       if (typeof texte !== 'string' || texte.length === 0) return p0.fallback
       const doc = p0.lang === 'md'
-        ? '<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(texte) + '</body></html>'
-        : texte
+        ? kbThemeDoc('<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(texte) + '</body></html>')
+        : kbThemeDoc(texte)
       return h('div', { className: 'kb6-live', ref: boxRef, 'aria-hidden': 'true' },
         h('div', { className: 'kb6-live-in', style: { transform: 'scale(' + String(Math.max(scale, 0.05)) + ')' } },
           h('iframe', { className: 'kb6-live-frame', sandbox: 'allow-scripts', srcDoc: doc, scrolling: 'no', title: '' })))
@@ -22965,12 +23008,35 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     ]
     const KB_WF_MODE_WORDS = [['once', 'Once', 'Une fois'], ['forEach', 'Per item', 'Par élément'], ['untilConverged', 'Until agreement', 'Jusqu’à accord']]
     const kbWfSlug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
+    // The Node-RED-like flow of a team: team-flow/ (JS + CSS), served by the host out of client.js, loaded on the first Workflow page.
+    let kbTfMod = null
+    const kbTfLoad = () => {
+      if (kbTfMod === null) {
+        kbTfMod = import('/kybernos-technique/team-flow.js').catch(() => null)
+        try { if (!document.getElementById('kb-team-flow-css')) document.head.appendChild(Object.assign(document.createElement('link'), { id: 'kb-team-flow-css', rel: 'stylesheet', href: '/kybernos-technique/team-flow.css' })) } catch (e) { /* no document */ }
+      }
+      return kbTfMod
+    }
+    const KbTeamFlow = (props) => {
+      const ref = React.useRef(null)
+      const api = React.useRef(null)
+      const pr = React.useRef(props)
+      pr.current = props
+      const bad = React.useState(false)
+      React.useEffect(() => {
+        let gone = false
+        kbTfLoad().then((m) => { if (gone || ref.current === null) return; if (m === null || typeof m.mount !== 'function') bad[1](true); else api.current = m.mount(ref.current, pr.current) })
+        return () => { gone = true; if (api.current !== null) api.current.destroy(); api.current = null }
+      }, [])
+      React.useEffect(() => { if (api.current !== null) api.current.update(props) })
+      return bad[0] ? props.fallback : h('div', { ref: ref, 'data-kb': 'team-flow' })
+    }
     const KbWfEditor = (props) => {
       const roles = (Array.isArray(props.roles) ? props.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string')
       const roleIds = roles.map((r) => r.id)
       const init = () => ({
         topology: typeof props.topo.topology === 'string' ? props.topo.topology : 'pipeline',
-        stages: (props.topo.stages || []).map((s) => ({ id: String(s.id || ''), roles: (s.roles || []).slice(), mode: s.mode || 'once', inputs: (s.inputs || []).slice(), maxRounds: (typeof s.maxRounds === 'number' ? s.maxRounds : null), adversarial: s.adversarial === true }))
+        stages: (props.topo.stages || []).map((s) => ({ id: String(s.id || ''), roles: (s.roles || []).slice(), mode: s.mode || 'once', inputs: (s.inputs || []).slice(), maxRounds: (typeof s.maxRounds === 'number' ? s.maxRounds : null), adversarial: s.adversarial === true, when: s.when || '', until: s.until || '', loopBack: s.loopBack || '' }))
       })
       const draftPair = React.useState(init)
       const draft = draftPair[0]
@@ -23027,7 +23093,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const doSave = async () => {
         if (check.erreurs.length > 0 || dirty !== true) return
         setSave({ state: 'saving' })
-        const stages = draft.stages.map((s) => ({ id: s.id, roles: s.roles, mode: s.mode, inputs: s.inputs, maxRounds: s.mode === 'untilConverged' ? s.maxRounds : null, adversarial: s.adversarial }))
+        const stages = draft.stages.map((s) => ({ id: s.id, roles: s.roles, mode: s.mode, inputs: s.inputs, maxRounds: s.mode === 'untilConverged' ? s.maxRounds : null, adversarial: s.adversarial, when: s.when || undefined, until: s.until || undefined, loopBack: s.loopBack || undefined }))
         let res = null
         try { res = await props.onSave({ topology: draft.topology, stages: stages }) } catch (e) { res = { ok: false, error: String(e && e.message ? e.message : e) } }
         if (res !== null && res !== undefined && res.ok === true) { setSave({ state: 'ok', backup: res.backup }); props.onSaved() }
@@ -23071,13 +23137,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             h('div', { className: 'kb8-wfe-inl kb8-wfe-wrap' }, seg(KB_WF_SHAPES, draft.topology, (t) => setDraft((d) => Object.assign({}, d, { topology: t })), 'team-wf-shape'),
               (shapeSays !== '' ? h('span', { className: 'kb8-sub' }, shapeSays) : null)))),
         h('div', { className: 'kb8-wfe-canvas' },
-          h('div', { className: 'kb8-wfe-canvas-h' }, kbe('Drag the nodes. Click one to edit it.', 'Déplace les étapes. Clique sur l’une pour la modifier.')),
-          h(KbFlowCanvas, {
-            nodes: kbWfCards(graphe), links: graphe.aretes.map((e) => ({ from: e.from, to: e.to, label: null, tone: null })),
-            selId: pick, onSelect: (id) => { const v = String(id); setPick(pick === v ? null : v); idText[1]('') },
-            storeKey: typeof props.storeKey === 'string' ? props.storeKey : 'team.' + String(props.kyberId), fitHeight: 400 }),
-          h('div', { className: 'kb8-wfe-legend' },
-            [[KB_WF_MODES.once, kbe('once', 'une fois')], [KB_WF_MODES.forEach, kbe('per item', 'par élément')], [KB_WF_MODES.untilConverged, kbe('until agreement', 'jusqu’à accord')], [{ k: KB_WF_ADV.k, g: KB_WF_ADV.g }, kbe('adversarial', 'contradictoire')]].map((x, i) => h('span', { key: i, className: 'kbfc-k-' + x[0].k }, h('b', { style: { color: 'var(--k)' } }, x[0].g), ' ' + x[1])))),
+          h(KbTeamFlow, {
+            stages: draft.stages, trigger: props.trigger, roles: roles, t: kbe, selected: pick,
+            onSelect: (id) => { setPick(id === null ? null : String(id)); idText[1]('') },
+            onChange: (st) => setDraft((d) => Object.assign({}, d, { stages: st })),
+            fallback: h(KbFlowCanvas, { nodes: kbWfCards(graphe), links: graphe.aretes.map((e) => ({ from: e.from, to: e.to, label: null, tone: null })), selId: pick, onSelect: (id) => setPick(String(id)), storeKey: 'team.' + String(props.kyberId), fitHeight: 400 }) })),
         h('div', { className: 'kb8-wfe-cols' },
           h('div', { className: 'kb8-wfe-main' }, (st === null ? h('p', { className: 'kb8-wfe-hint' }, kbe('Click a node to edit its step.', 'Clique sur une étape pour la modifier.')) : form),
             h('details', { className: 'kb8-wfe-raw' },
@@ -35571,6 +35635,11 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
 
     const KbSettingsBack = () => {
       const label = kbt('settings.back')
+      // The corner buttons' width in this language (« Open configuration file » is 210 px, its French 250): the pages keep that room free.
+      React.useEffect(() => {
+        const t = setTimeout(() => { try { const d = document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])'), c = d && d.querySelector(':scope > [class$="_header"]'); if (c) d.style.setProperty('--kb-settings-corner', Math.max(210, Math.ceil(c.getBoundingClientRect().width) + 12) + 'px') } catch (e) { /* the default */ } }, 300)
+        return () => clearTimeout(t)
+      }, [label])
       return h(React.Fragment, null,
         h('button', {
           type: 'button', className: 'kbsb', title: label, 'aria-label': label,
@@ -36215,6 +36284,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const effWords = effId !== '' ? (KB_EFFORT_WORDS[effId] || [effId, effId]) : null
       const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
       const row = (k, label, value) => h('div', { key: k, className: 'kbcm-row' }, h('dt', null, label), h('dd', { title: value }, value))
+      // The context and the plan's usage ring (kybernos-usage) come after these rows: they used to sit under the composer (owner, 2026-12-11).
+      const kbUM = typeof window.__KB_USAGE_METRICS__ === 'function' ? window.__KB_USAGE_METRICS__ : null
       return h('div', { className: 'kbcm-sec', 'data-kb': 'chat-metrics' },
         totalTok === 0 && !modelName && !speed
           ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
@@ -36223,7 +36294,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
             effWords !== null ? row('e', kbe('Thinking', 'Réflexion'), kbe(effWords[0], effWords[1])) : null,
             totalTok > 0 ? row('t', kbt('kbui.chat.metrics.tokens'), fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out') : null,
             cachePct !== null ? row('c', kbt('kbui.chat.metrics.cache'), cachePct + '%') : null,
-            speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null))
+            speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null),
+        kbUM !== null ? h(kbUM, props) : null)
     }
     ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
       { name: 'conversation.session.panel.section', id: 'kybernos-chat-metrics', order: 10, label: () => kbt('kbui.chat.metrics') }, KbChatMetrics)),
@@ -36286,11 +36358,11 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbcm-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0}
 .kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0;flex:none}
 .kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:500;margin:0;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards and the Kybernos-only Usage ring. */
+/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards (the Usage ring lives in the Chat metrics now). */
 [data-slot="conversation.composer.dock"] [data-kb="status-pill"],
 [data-slot="conversation.composer.dock"] [data-kb="changes-chip"],
-[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]):not([data-kb="usage-chip"]),
-[data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]):not([data-kb="usage-chip"]){display:none!important}
+[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]),
+[data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]){display:none!important}
 `), 'kybers: styles of the chat tools menu')
     // ── Chat header: one toggle folds the extras, pin and rename live next to the title ──
     // Folded (the default): the title, pin, rename and the toggle. Unfolded: the header as DSH draws
@@ -36556,11 +36628,10 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
      where it was (top row, its own height): folding no longer moves the title, nor the chat under it. */
   html[data-kb-chat-fold="1"] [data-slot="conversation.session.header"] > [class*="titleRow"]{align-self:start}
   /* Under the composer, a folded chat keeps what waits for the person: the question of a connected app in a chat set to never ask (kybernos-cloud, connector-ask: a call is
-     waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip); and the two gauges, the plan's usage ring (kybernos-usage, usage-chip)
-     and DSH's context ring (« 35 % »), which a folded chat used to hide too (pilot U.8, 2026-12-10: H.35 and I.5 found neither). The rest, « files to save » included, comes back with
-     « Show chat tools ». A theme that switched the usage ring off (kybernos-theme, wgUsage) still hides it. */
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="usage-chip"]):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="usage-chip"]):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
+     waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip). The two gauges are in the Chat metrics of the Session panel since
+     2026-12-11, folded or not. The rest, « files to save » included, comes back with « Show chat tools ». */
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
 }
 /* The actions are rows of « … »: no button beside the title. The root keeps the row's height, so the rename window opens under the title. */
 @media (min-width:701px){
@@ -38802,24 +38873,7 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
       '.kbmai-choice.wrong{border-color:var(--dsw-alias-state-error-primary,#f85149);background:var(--dsw-alias-state-error-secondary,rgba(248,81,73,.12))}',
       '.kbmai-mark{width:12px;flex:none;display:flex;align-items:center}',
       '.kbmai-why{font-size:12px;color:var(--dsw-alias-label-secondary);border-left:2px solid var(--dsw-alias-border-l2);padding-left:10px;line-height:1.5}',
-      // Popup
-      '.kbma-overlay{position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(2px);animation:kas-rise .2s ease}',
-      '.kbma-popup{width:min(720px,92vw);max-height:85vh;border-radius:16px;background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-base));border:1px solid var(--dsw-alias-border-l1);box-shadow:0 16px 48px rgba(0,0,0,.25);display:flex;flex-direction:column;overflow:hidden}',
-      '.kbma-popup-head{display:flex;align-items:center;justify-content:space-between;padding:12px 16px;border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.kbma-popup-title{font-size:14px;font-weight:600;color:var(--dsw-alias-label-primary);display:flex;align-items:center;gap:8px}',
-      '.kbma-popup-close{width:28px;height:28px;border:0;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);display:flex;align-items:center;justify-content:center;cursor:pointer}',
-      '.kbma-popup-close:hover{background:var(--dsw-alias-bg-layer-2)}',
-      '.kbma-popup-body{flex:1;min-height:0;overflow-y:auto;padding:16px}',
-      // Fullpage
-      '.kbma-fullpage{position:fixed;inset:0;z-index:100;background:var(--dsw-alias-bg-base);display:flex;flex-direction:column;animation:kas-rise .2s ease}',
-      '.kbma-fullpage-head{height:48px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.kbma-fullpage-body{flex:1;overflow-y:auto;padding:24px;max-width:800px;margin:0 auto;width:100%}',
-      // Sidebar injection
-      '.kbmai-sidebar-wrap{display:flex;flex-direction:column;height:100%;min-height:0}',
-      '.kbmai-sidebar-head{height:44px;flex:none;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid var(--dsw-alias-border-l1)}',
-      '.kbmai-sidebar-title{font-size:13px;font-weight:500;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
-      '.kbmai-sidebar-actions{display:flex;gap:4px}',
-      '.kbmai-sidebar-body{flex:1;min-height:0;overflow-y:auto;padding:14px}',
+      // The popup, full-page and sidebar windows of a mini-app: in polish.css (client.js 4 MB cap).
     ].join('\n')
 
     ctx.effect(() => styles.insert(KB_MINIAPP_ALL_CSS), 'kybers: styles miniapp 4 modes')
@@ -40080,9 +40134,7 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-wfe-cfg .kb8-wfe-row{grid-template-columns:110px minmax(0,1fr)}
 .kb8-wfe-wrap{flex-wrap:wrap}
 .kb8-wfe-canvas{border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden;display:flex;flex-direction:column}
-.kb8-wfe-canvas-h{padding:10px 14px;font-size:12.5px;color:var(--dsw-alias-label-secondary);border-bottom:1px solid var(--dsw-alias-border-l1)}
-.kb8-wfe-canvas>:not(.kb8-wfe-canvas-h):not(.kb8-wfe-legend){border:0!important;border-radius:0!important}
-.kb8-wfe-legend{display:flex;gap:14px;flex-wrap:wrap;padding:8px 14px;font-size:12px;color:var(--dsw-alias-label-secondary);border-top:1px solid var(--dsw-alias-border-l1)}
+.kb8-wfe-canvas>*,.kb8-wfe-canvas .kbtf{border:0!important;border-radius:0!important}
 .kb8-wfe-v5 .kb8-wfe-cols{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
 .kb8-wfe-main{display:flex;flex-direction:column;gap:12px;min-width:0}
 .kb8-wfe-hint{margin:4px 0;font-size:14px;color:var(--dsw-alias-label-primary)}
@@ -42884,8 +42936,8 @@ html [data-shortcut-modal="settings"] [data-kb-settings] [class*="navList"]:has(
         let dLang = null
         let dDict = null
         // Listed in DSH's own General › Language selector: named for what it does (Kybernos in French; DSH had no French before 0.2.2-rc.5).
-        // Not in the phone app over an engine that ships its own French: the list then showed « Français » twice (seen on a phone).
-        const second = (() => { try { return /KybernosHost\//.test(navigator.userAgent) && localeSvc.getLocale().locales.some((l) => String(l.id).toLowerCase() === 'fr') } catch (e) { return false } })()
+        // Not over an engine that ships its own French: the list showed « Français » twice, and French Kybernos now puts DSH on that `fr` (dshFrench).
+        const second = (() => { try { return localeSvc.getLocale().locales.some((l) => String(l.id).toLowerCase() === 'fr') } catch (e) { return false } })()
         if (second) return () => {}
         try { dLang = localeSvc.addLanguage({ id: 'kybernos', label: 'Français', fallback: 'en' }) } catch (e) { /* already registered (update race) */ }
         try { dDict = localeSvc.register('conversation', 'kybernos', {

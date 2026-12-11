@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { signalDe, suiteDeps } from './index.js'
-import { activationAEcrire, activesResolues, avecLesModulesDeCetteCopie, basculer, basculerFonction, charge, installer, lireActivation } from './suite-host.mjs'
+import { activationAEcrire, activesResolues, avecLesModulesDeCetteCopie, basculer, basculerFonction, charge, idsCoupes, installer, sansRangeesCoupees, lireActivation } from './suite-host.mjs'
 import { monterSuite } from './hub-host.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
@@ -291,6 +291,26 @@ const appeler = async (chemin, methode, corps, entetes) => { const { req, res } 
   const b = faux('POST', { confirm: true }); await r3['/kybernos-hub/relaunch'](b.req, b.res)
   ok('overlapping POST /relaunch answers 409 busy (lane-hub-04)', b.res.code === 409 && runs === 1)
   release(); await pa
+}
+
+// K.41: a module switched off by the profile's own `disabled: true` row is reported, so the panel stops calling it « Active ».
+{
+  const patch = '- insert:\n    - id: dsh-mermaid\n      disabled: true\n- id: dsh-mermaid\n  disabled: true\n- id: kybernos-refs\n  disabled: false\n- id: dsh-media-player\n  disabled: true\n  config: {}\n'
+  ok('the hub\'s idsCoupes agrees with the lifecycle engine\'s', JSON.stringify(idsCoupes(patch)) === JSON.stringify(moteur.idsCoupes(patch)), JSON.stringify(idsCoupes(patch)))
+  ok('a nested insert row is not a switch; `disabled: false` is not off', JSON.stringify(idsCoupes(patch)) === JSON.stringify(['dsh-mermaid', 'dsh-media-player']))
+  const p = charge({ catalogue, brut: null, etatHub: null, coupes: ['dsh-mermaid', 'not-a-module'] })
+  ok('GET /suite names the package switched off in the profile (K.41)', JSON.stringify(p.coupes) === JSON.stringify([nomDe('dsh-mermaid')]), JSON.stringify(p.coupes))
+  ok('no profile row, no coupes', charge({ catalogue, brut: null, etatHub: null }).coupes.length === 0)
+  const lev = sansRangeesCoupees(patch, ['dsh-mermaid', 'dsh-media-player'])
+  ok('switching on lifts a row that only says disabled, keeps one with settings', JSON.stringify(lev.retirees) === '["dsh-mermaid"]' && JSON.stringify(lev.gardees) === '["dsh-media-player"]' && JSON.stringify(idsCoupes(lev.texte)) === '["dsh-media-player"]' && lev.texte.includes('    - id: dsh-mermaid'))
+  // The route: « activer » on a module the profile switches off lifts its row.
+  const leves = []
+  const r4 = {}
+  monterSuite({ register: (r) => { r4[r.path] = r.handler } }, { catalogue, hub: { etat: () => null }, lireActivation: () => null, ecrireActivation: () => {}, executer: async () => ({ code: 0 }), lireCoupes: () => ['dsh-mermaid'], leverCoupe: (id) => { leves.push(id); return { retirees: [id], gardees: [] } } })
+  const g = faux('GET'); await r4['/kybernos-hub/suite'](g.req, g.res)
+  ok('the route serves the switched-off package', JSON.stringify(g.res.body.coupes) === JSON.stringify([nomDe('dsh-mermaid')]), JSON.stringify(g.res.body).slice(0, 80))
+  const a = faux('POST', { id: 'dsh-mermaid', action: 'activer' }); await r4['/kybernos-hub/module'](a.req, a.res)
+  ok('POST activer lifts the profile row (K.41)', a.res.code === 200 && JSON.stringify(leves) === '["dsh-mermaid"]', a.res.code + ' ' + JSON.stringify(leves))
 }
 
 console.log('\nSUITE HOST — ' + total + ' assertions, ' + echecs + ' failure(s)')

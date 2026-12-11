@@ -710,6 +710,27 @@ await withVault((dir) => fileKeyStore(join(dir, 'key')), 'file', async () => {
   await settle()
   ok('Kaby’s page: its own chats are on; an item only Kaby uses cannot be turned off from here (it would leave nobody)', sw(kaby, card.entry.id).props['aria-checked'] === 'true' && sw(kaby, card.entry.id).props.disabled === true && sw(kaby, key.entry.id).props.disabled === false)
   kaby.unmount()
+  // the item page (golden G.25k): the same summary and chips, each ✕ saved at once, « Edit » opens the grouped list in place; no form, nothing revealed
+  {
+    const v = await page()
+    await click(v, { 'data-kb': 'vault-item' })
+    const sum = () => textOf(by(v, { 'data-kb': 'vault-access-summary' })[0] || '')
+    const hostAccess = async () => (await (await fakeFetch('/kybernos-vault/list')).json()).entries.find((e) => e.id === key.entry.id).access
+    ok('G.25k: the item page says « Allowed for » in one summary line, with one chip per choice, each with its ✕, and an « Edit » button', by(v, { 'data-kb': 'vault-access-view' }).length === 1 && sum().includes('My chats · 1 team · 1 workspace') && by(v, { 'data-kb': 'vault-access-chosen' }).length === 3 && by(v, { 'data-act': 'grant-remove' }).length === 3 && by(v, { 'data-act': 'grant-edit' }).length === 1, sum())
+    await click(v, { 'data-act': 'grant-remove', 'data-v': 'workspace:w-1' })
+    await settle()
+    ok('G.25k: a ✕ removes that choice at once, saved by the host, without opening the list or a form', JSON.stringify(await hostAccess()) === '["chats","team:sales"]' && sum().includes('everywhere') && by(v, { 'data-kb': 'vault-access-box' }).length === 0 && by(v, { 'data-kb': 'vault-in-name' }).length === 0, JSON.stringify(await hostAccess()))
+    await click(v, { 'data-act': 'grant-edit' })
+    ok('G.25k: « Edit » opens the grouped list in place, the chosen ones ticked', by(v, { 'data-kb': 'vault-access-box' }).length === 1 && by(v, { 'data-act': 'grant', 'data-v': 'team:sales' })[0].props['aria-pressed'] === true && by(v, { 'data-kb': 'vault-in-name' }).length === 0)
+    await click(v, { 'data-act': 'grant', 'data-v': 'team:sales' })
+    await settle()
+    ok('G.25k: unticking a team in the list is saved at once', JSON.stringify(await hostAccess()) === '["chats"]')
+    await click(v, { 'data-act': 'grant-edit' })
+    ok('G.25k: the last choice that lets anyone use it has no ✕ (the host would refuse it)', by(v, { 'data-kb': 'vault-access-chosen' }).length === 1 && by(v, { 'data-act': 'grant-remove' }).length === 0)
+    // put it back for the form's checks below
+    await fakeFetch('/kybernos-vault/update', { method: 'POST', body: JSON.stringify({ id: key.entry.id, access: ['chats', 'team:sales', 'workspace:w-1'] }) })
+    v.unmount()
+  }
   // the form of Settings › Vault: « Allowed for » in one line
   const root = await page()
   await click(root, { 'data-kb': 'vault-item' })

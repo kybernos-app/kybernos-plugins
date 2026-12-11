@@ -46,9 +46,12 @@ export { chunks } from './local-words.mjs'
 /**
  * The bot. `store` is local-store.mjs; `facade()` gives local-turns.mjs's calls (or null). `status()` says where it stands for the page:
  * `off` | `starting` | `waiting_owner` | `ready` | `error` (with `error`: `token_refused`, `network`).
+ * `muted()` true: the person paused Kaby's messages here (Kybernos Connect). The bot keeps reading Telegram so nothing piles up, but sends nothing at all — no answer,
+ * no reaction, no « typing » — and nothing it reads becomes a turn. An answer already being written when the pause comes is dropped too.
  */
-export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, pollMs = 1000, quietMs = 1500 }) {
+export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep = (ms) => new Promise((resolve) => { const t = setTimeout(resolve, ms); if (typeof t?.unref === 'function') t.unref() }), now = Date.now, log = () => {}, onTurn = () => {}, muted = () => false, pollMs = 1000, quietMs = 1500 }) {
   let run = null
+  const quiet = () => { try { return muted() === true } catch (e) { return false } }
   let phase = 'off'
   let error = ''
   let lastSeen = 0
@@ -58,6 +61,7 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
   let current = null
   let unlisten = () => {}
   const sendOut = async (api, chatId, text, opts) => {
+    if (quiet()) return null
     const target = opts !== undefined && opts !== null && typeof opts.quote === 'string' && opts.quote !== '' ? said.find(opts.quote) : null
     const sent = await api.send(chatId, text, target === null ? null : Number(target))
     said.add('out', sent?.message_id, text)
@@ -67,12 +71,12 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
   const kabyReacts = async (e) => {
     const api = current
     const owner = store.read().owner
-    if (api === null || owner === null) return
+    if (api === null || owner === null || quiet()) return
     const target = said.find(e.quote)
     if (target === null) return
     try { await api.react(owner.chatId, Number(target), e.emoji) } catch (err) { await sendOut(api, owner.chatId, e.emoji, null).catch(() => null) }
   }
-  const turn = (api, chatId, lang, text) => runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t, o) => sendOut(api, chatId, t, o), typing: () => api.typing(chatId), say: (k, v) => say(k, lang, v), text: text.slice(0, TEXT_MAX), app: 'Telegram', sleep, now, pollMs, quietMs })
+  const turn = (api, chatId, lang, text) => runTurn({ facade, session: { get: () => store.read().session, set: (id) => store.patch({ session: id }) }, send: (t, o) => sendOut(api, chatId, t, o), typing: () => (quiet() ? null : api.typing(chatId)), say: (k, v) => say(k, lang, v), text: text.slice(0, TEXT_MAX), app: 'Telegram', sleep, now, pollMs, quietMs })
 
   /** A reaction of the owner under a message of their chat: one emoji added becomes a turn, read as their answer to that message. A removed reaction says nothing. */
   const handleReaction = async (api, r) => {
@@ -88,6 +92,7 @@ export function createBot ({ store, facade, fetchImpl = globalThis.fetch, sleep 
 
   /** One update. Only private chats are read: a bot added to a group stays silent there. */
   const handle = async (api, u) => {
+    if (quiet()) return
     if (u.message_reaction !== undefined) { await handleReaction(api, u.message_reaction); return }
     const m = u.message
     if (m === null || typeof m !== 'object' || m.chat === undefined || m.chat.type !== 'private') return

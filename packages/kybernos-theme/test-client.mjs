@@ -1064,7 +1064,7 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
   check('glow: a light of the accent around the message box, with the shadow when both are on', /\[data-composer-card\]\{box-shadow:0 0 18px color-mix/.test(css({ glow: true })) && /box-shadow:0 4px 14px rgba\(0,0,0,\.2\),0 0 18px/.test(css({ glow: true, shadow: 'soft' })))
   check('with Liquid glass the highlight is kept under the shadow', /box-shadow:0 4px 14px rgba\(0,0,0,\.2\),inset 0 0 0 \.5px/.test(css({ wp: 'aurore', glassEffect: 'liquid', glassBlur: 20, shadow: 'soft' })))
   const dock = '[data-slot="conversation.composer.dock"]'
-  check('the pills are shown unless switched off, each on its own', css({}) === '' && css({ wgSessions: false }) === dock + ' [data-kb="status-pill"]{display:none!important}' && css({ wgChanges: false }) === dock + ' [data-kb="changes"]{display:none!important}' && css({ wgUsage: false }) === dock + ' [data-kb="usage-chip"]{display:none!important}')
+  check('the pills are shown unless switched off, each on its own', css({}) === '' && css({ wgSessions: false }) === dock + ' [data-kb="status-pill"]{display:none!important}' && css({ wgChanges: false }) === dock + ' [data-kb="changes"]{display:none!important}' && css({ wgUsage: false }) === dock + ' [data-kb="usage-chip"],[data-kb="usage-metrics"] [data-kb="usage-chip"]{display:none!important}')
   // Bars on hover (owner's call, 2026-10-22): the collapsed rail and the chat's top bar hide to a sliver and come back at the edge.
   check('bars on hover: on by default (owner\'s call), drawn only when on, checked like the other booleans, and kept out of the presets', T.DEF.autoHideBars === true && css({}) === '' && css({ autoHideBars: true }) !== '' && T.effetsCss({ ...T.DEF }) !== '' && T.valeursValides({ autoHideBars: true }).autoHideBars === true && T.valeursValides({ autoHideBars: 'yes' }).autoHideBars === undefined && !Object.values(T.PRESET_GROUPS).some((g) => g.includes('autoHideBars')))
   check('bars on hover: only under a pointer that can hover, and never in a window narrow enough for the phone\'s layout; the rail and the top bar hide to a sliver, and come back on hover, on focus or while a popup they opened is open', (() => {
@@ -1144,6 +1144,43 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
       return ok.every((v) => v === true)
     } finally { globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear }
   })())
+  check('Escape folds the sidebar opened in a narrow window, and only when nothing else takes the key (V.3)', (() => {
+    let width = 800
+    let collapsed = false
+    let dialog = false
+    let clicks = 0
+    let active = null
+    const listeners = []
+    const side = { contains: (x) => x === 'in-side' }
+    const doc = {
+      defaultView: { get innerWidth () { return width } },
+      get activeElement () { return active },
+      querySelector: (sel) => {
+        if (sel === '[data-slot="root"] > div') return { hasAttribute: () => collapsed }
+        if (sel.startsWith('[role="dialog"]')) return dialog ? {} : null
+        if (sel === '[data-slot="sidebar"]') return side
+        if (sel === '[data-sidebar-toggle]') return { click: () => { clicks += 1 } }
+        return null
+      },
+      addEventListener: (t, f) => listeners.push([t, f]),
+      removeEventListener: (t, f) => { const i = listeners.findIndex((a) => a[0] === t && a[1] === f); if (i >= 0) listeners.splice(i, 1) }
+    }
+    const off = T.escBind(doc)
+    const key = (k = 'Escape', extra = {}) => { const ev = { key: k, defaultPrevented: false, preventDefault () { this.defaultPrevented = true }, ...extra }; listeners.find((a) => a[0] === 'keydown')[1](ev); return ev }
+    const r = []
+    r.push(key().defaultPrevented === true && clicks === 1)
+    r.push((key('Enter'), clicks === 1))
+    width = 1400; key(); r.push(clicks === 1)
+    width = 375; key(); r.push(clicks === 1)
+    width = 800; collapsed = true; key(); r.push(clicks === 1)
+    collapsed = false; dialog = true; key(); r.push(clicks === 1)
+    dialog = false; active = { tagName: 'TEXTAREA', value: 'a draft' }; key(); r.push(clicks === 1)
+    active = { tagName: 'DIV', isContentEditable: true, textContent: '' }; key(); r.push(clicks === 2)
+    active = { tagName: 'INPUT', value: 'x' }; side.contains = () => true; key(); r.push(clicks === 3)
+    key('Escape', { defaultPrevented: true }); r.push(clicks === 3)
+    off(); r.push(listeners.length === 0)
+    return r.every(Boolean) || r.join(',')
+  })() === true)
   check('bars on hover: the reach is bound only while the setting is on, and a page without a document does not break it', /if \(S\.autoHideBars\) \{ try \{ if \(typeof document !== 'undefined'\) \{ peekDispose = peekBind\(document\); pinDispose = pinBind\(document\) \} \} catch/.test(SOURCE) && (() => { try { T.appliquerEffets({ ...T.DEF, autoHideBars: true }); return true } catch (e) { return false } })())
   check('bars on hover: no :has() inside a :has() (CSS drops the whole rule: the column\'s position:relative never applied), and that rule is there', (() => {
     const x = css({ autoHideBars: true })

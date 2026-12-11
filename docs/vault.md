@@ -47,6 +47,7 @@ Each item says who may use it (decided 2026-12-10). It is kept in clear next to 
 - **My chats (no team)**: your conversations with Kaby where no AI Agent Team is active. A new item is for your chats only, and so is every item saved before this existed.
 - **A team**: tick it to let that AI Agent Team (its lead and its members) use the item. When several teams are active, the item must be open to each of them.
 - **Only in these workspaces** (optional): an item that names workspaces is used only from those.
+- **Where it is set.** In the item's form, and on the item's own page (2026-12-11, golden G.25k): one summary line (« My chats · 2 teams · 1 workspace »), only the chosen ones as chips, each with a ✕ that removes it at once, and « Edit » that opens the list by groups in place, every tick saved at once. The last choice that lets anyone use the item (your chats or a team) has no ✕: tick another one first.
 - The narrowest rule wins, never the sum: a team working in a workspace sees only what is open to that team and, if the item names workspaces, to that workspace. `vault_list` shows nothing else.
 
 **Who asks, and how long a yes lasts.** The vault knows where a call comes from: your own chat, a team, a sub-agent, an outside assistant through the Kaby MCP door, your Telegram or WhatsApp bot, a cloud computer or an automation.

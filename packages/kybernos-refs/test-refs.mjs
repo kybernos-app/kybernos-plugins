@@ -87,6 +87,10 @@ if (JSDOM === null) {
     '<pre id="code"><a href="https://code.example/1">in code</a></pre>' +
     '</div>' +
     '<div id="outside"><a href="https://outside.example/1">outside</a></div>' +
+    // DSH alpha.4 hashes the module class as `G5Nw3G_markdown` (no trailing underscore): it is a message too (K.39); a neighbour class
+    // that only starts with `_markdown` is not.
+    '<div class="G5Nw3G_markdown"><p id="h">Hashed <a href="https://help.kybernos.app/en/">help</a></p></div>' +
+    '<div class="G5Nw3G_markdownToolbar"><p id="t"><a href="https://toolbar.example/1">toolbar</a></p></div>' +
     '</body>'
   const dom = new JSDOM(html, { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://127.0.0.1:3080/' })
   const w = dom.window
@@ -113,6 +117,9 @@ if (JSDOM === null) {
   const nested = cites('#n')[0]
   assert.ok(nested !== undefined && nested.nextElementSibling !== null && nested.nextElementSibling.tagName === 'UL', 'in an item with a nested list the chip ends the item\'s own text, before the nested list')
   ok('one chip per block, in order, deduplicated, code and outside links untouched, nested lists respected')
+  assert.equal(cites('#h').length, 1, 'a message whose hashed class ends with « _markdown » gets its chip (K.39)')
+  assert.equal($('#t a').hasAttribute('data-kyb-replaced'), false, 'a « …_markdownToolbar » neighbour is not a message')
+  ok('the message is found whatever the hash of the CSS-module class (`_markdown_x` and `G5Nw3G_markdown`)')
 
   // idempotence: a pass over an unchanged page writes nothing, and nothing keeps moving
   const records = []

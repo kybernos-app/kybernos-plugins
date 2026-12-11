@@ -28,7 +28,8 @@ window.__ModuleLoader__.load({
       // ── language: French is the source, English the pair; French only for a French UI, a translated language is looked up by its
       // French text (the dictionary the Language page keeps), and every other language reads English ──
       const lang = () => {
-        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (document.documentElement.lang || 'en')) } catch (e) { return 'en' }
+        // Before the main bundle has set its resolver (the section's label is fixed at registration), the language Kybernos stored, then DSH's, handed with the page (recette 2026-12-11: « Audio & Video Calls » in a French menu, V.13: French in an English one).
+        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (window.localStorage.getItem('kybernos.theme.lang') || (() => { try { return JSON.parse(document.getElementById('kybernos-locale').textContent).preference || null } catch (e) { return null } })() || document.documentElement.lang || 'en')) } catch (e) { return 'en' }
       }
       const kt = (fr, en) => {
         const l = lang()
@@ -1360,6 +1361,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbcl-list{min-width:0;display:flex;flex-direction:column;gap:8px;position:sticky;top:0}
 @container (max-width:700px){.kbcl-lc{grid-template-columns:minmax(0,1fr)}.kbcl-list{position:static}}
 .kbcl-headrow{flex-wrap:nowrap}
+/* Recette 2026-12-11, M.16: the Settings column keeps the corner buttons' room with a float, which pushed this wide page whole below it (title at 68 px).
+   Here the float goes and the head row keeps the corner free, as the Suite page does (desktop Settings only). */
+@media (min-width:768px){[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"]:has(.kbcl-wide)::before{content:none}
+[role="dialog"]:has(> [class$="_navTitle"]):has(nav [class$="_navCell"]) > [class$="_options"] .kbcl-wide .kbcl-headrow{padding-inline-end:var(--kb-settings-corner,210px)}}
 .kbcl-bdot{width:7px;height:7px;border-radius:50%;flex:none;background:${T.faint};opacity:.6}
 .kbcl-bdot[data-state="ok"]{background:${T.ok};opacity:1}
 .kbcl-bdot[data-state="warn"]{background:${T.warn};opacity:1}

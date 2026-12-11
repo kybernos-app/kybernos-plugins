@@ -802,6 +802,8 @@ try {
     '/kybernos-cloud/teams',
     // « Mon GPU »: the engine's own model calls to this DSH (gpu-route.mjs; test-gpu-route.mjs holds its rules).
     '/kybernos-cloud/gpu/v1/chat/completions', '/kybernos-cloud/gpu/v1/models',
+    // What Kaby did on the person's cloud computers, read back from the platform for the Kaby activity dashboard (kyby-journal-sync.mjs, 2026-12-11).
+    '/kybernos-cloud/kaby-journal/cloud',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)
@@ -1137,7 +1139,8 @@ try {
     // A server that does not give the percent yet: it is worked out from what was spent and the limit, by the same rule.
     { kind: 'pool', window_seconds: 86400, scope: 'plan', limit_usd: '4.00', spent_usd: '1.00', remaining_usd: '3.00', exhausted: false },
     { kind: 'pool', window_seconds: 2592000, scope: 'plan', limit_usd: '1000.00', spent_usd: '0.01', remaining_usd: '999.99', exhausted: false },
-    { kind: 'pool', window_seconds: 604800, scope: 'plan', limit_usd: '100.00', spent_usd: '99.90', remaining_usd: '0.10', exhausted: false },
+    { kind: 'pool', window_seconds: 604800, scope: 'plan', limit_usd: '100.00', spent_usd: '99.90', remaining_usd: '0.10', exhausted: false, next_release_at: resetAt },
+    { kind: 'member', window_seconds: 604800, scope: 'plan', limit_usd: '20.00', spent_usd: '20.50', remaining_usd: '0.00', exhausted: false, lifted_by_topup: true, used_percent: 100, resets_at: resetAt },
     { kind: 'other', window_seconds: 18000, scope: 'plan', used_percent: 50 },
   ] }
   spacePlanBody = { source: 'subscription', status: 'past_due', payment_blocked: true, plan: { key: 'team', name: 'Team', kind: 'team' }, level: '1-5 seats', seats: 5, credit_balance_credits: 0 }
@@ -1148,7 +1151,8 @@ try {
     { kind: 'pool', window_seconds: 18000, scope: 'plan', used_percent: 100, exhausted: true, resets_at: resetAt },
     { kind: 'member', window_seconds: 86400, scope: 'team', used_percent: 100, exhausted: true, resets_at: null },
     { kind: 'pool', window_seconds: 86400, scope: 'plan', used_percent: 25, exhausted: false, resets_at: null },
-    { kind: 'pool', window_seconds: 604800, scope: 'plan', used_percent: 99, exhausted: false, resets_at: null },
+    { kind: 'member', window_seconds: 604800, scope: 'plan', used_percent: 100, exhausted: false, resets_at: resetAt, lifted: true },
+    { kind: 'pool', window_seconds: 604800, scope: 'plan', used_percent: 99, exhausted: false, resets_at: null, next_release_at: resetAt },
     { kind: 'member', window_seconds: 2592000, scope: 'plan', used_percent: 30, exhausted: false, resets_at: null },
     { kind: 'pool', window_seconds: 2592000, scope: 'plan', used_percent: 1, exhausted: false, resets_at: null },
   ], 'every window of the active space as a percent, shortest first and the person\'s own before the pool; the unlimited and the unknown are left out; a time that is not a time is dropped; the percent is never 0 once something was spent, never 100 before it is used up')

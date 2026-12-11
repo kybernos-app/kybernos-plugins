@@ -87,6 +87,9 @@ const T = plugin.__test
   ok('every effect has a label (a failure says whose it was)', cleanups.every((e) => typeof e.label === 'string' && e.label.startsWith('kybernos-dashboards:')))
   ok('the MiniApp door gets the dashboard player (queued when the core is not there yet)', Array.isArray(win.__KB_MINIAPP_PENDING__) && win.__KB_MINIAPP_PENDING__.some((x) => x[0] === 'dashboard' && typeof x[1] === 'function'))
   ok('the page can be opened from elsewhere, and the chat key can be read', typeof win.__KB_DASHBOARDS__.open === 'function' && win.__KB_DASHBOARDS__.open('x') === false && typeof win.__KB_DASHBOARDS__.session() === 'string')
+  ok('another page can draw one dashboard (the CRM asks for Kaby activity)', win.__KB_DASHBOARDS__.View === T.DashboardEmbed)
+  const em = T.DashboardEmbed({ preset: 'kaby-activity' })
+  ok('the embedded dashboard says it is loading before its copy answers, and names its preset', em.p['data-kb'] === 'dashboards-embed' && em.p['data-preset'] === 'kaby-activity' && JSON.stringify(em.c).includes('Loading'))
   await new Promise((r) => setTimeout(r, 30))
   ok('the open-on-arrival probe asks for the strict state (never a page edit)', lastFetch !== null && lastFetch.url.includes('/kybernos-dashboards/state?strict=1'), lastFetch && lastFetch.url)
   for (const e of cleanups) if (typeof e.c === 'function') e.c()
@@ -347,6 +350,27 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
   let threw = false
   try { sx.open({ id: 'd1' }); sx.home() } catch (e) { threw = true }
   ok('without the page\'s hooks nothing throws', threw === false)
+}
+
+// ── dashboard filters: a row of choices above the grid, remembered per dashboard ──
+{
+  const filters = T.model.validateDashboard({ widgets: [], filters: [{ id: 'who', label: 'Who', field: 'kaby', options: [{ label: 'All chats', value: '' }, { label: 'Kaby only', value: 'yes' }] }] }).dashboard.filters
+  const flat = (n, out = []) => { if (n === null || n === undefined || typeof n !== 'object') return out; if (Array.isArray(n)) { n.forEach((x) => flat(x, out)); return out } out.push(n); flat(n.c, out); return out }
+  T.filterChoices.set('dash-a', { who: 'yes' })
+  ok('filters: the choice is remembered per dashboard', T.filterChoices.get('dash-a').who === 'yes' && JSON.stringify(T.filterChoices.get('dash-b')) === '{}')
+  const view = T.DashboardView({ dash: { name: 'x', widgets: [{ id: 'w1', type: 'note', text: '', w: 3, h: 2 }], filters }, fid: 'dash-a', tick: 0, edit: false, onChange: () => {} })
+  const nodes = flat(view)
+  const bar = nodes.find((n) => n.t === T.FilterBar)
+  ok('filters: the view draws the bar above the grid with the remembered choice', bar !== undefined && bar.p.pick.who === 'yes')
+  const w = nodes.find((n) => n.p && n.p.wd && n.p.wd.id === 'w1')
+  ok('filters: each widget gets the filters and the choice', w !== undefined && w.p.filters === filters && w.p.pick.who === 'yes')
+  ok('filters: no filters, no bar', !flat(T.DashboardView({ dash: { name: 'x', widgets: [] }, fid: 'dash-c', tick: 0, edit: false, onChange: () => {} })).some((n) => n.t === T.FilterBar))
+  const picked = []
+  const chips = flat(T.FilterBar({ filters, pick: { who: '' }, onPick: (id, v) => picked.push(id + '=' + v) })).filter((n) => n.t === 'button')
+  ok('filters: one chip per choice, the chosen one pressed', chips.length === 2 && chips[0].p['aria-pressed'] === true && chips[1].p['aria-pressed'] === false)
+  chips[1].p.onClick()
+  ok('filters: a chip picks its value', picked.join() === 'who=yes')
+  ok('filters: the chips are styled', T.CSS.includes('.kbdb-filters{') && T.CSS.includes('.kbdb-filter .kbdb-chip'))
 }
 
 console.log(fail === 0 ? 'client: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))

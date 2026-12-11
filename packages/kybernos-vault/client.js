@@ -600,6 +600,7 @@ window.__ModuleLoader__.load({
           const [brForget, setBrForget] = useState(false)
           const [accessEdit, setAccessEdit] = useState(false) // « Allowed for »: the whole list is open
           const [accessQ, setAccessQ] = useState('')
+          const [grantBusy, setGrantBusy] = useState('') // the grant whose ✕ or box on the item page is being saved
           const [scopes, setScopes] = useState(null) // { teams: [{ id, name }], workspaces: [{ id, name }] } for « Allowed for », asked when a form opens
           const [lockErr, setLockErr] = useState('')
           const [kitAsk, setKitAsk] = useState(false) // « I have my recovery kit » is open
@@ -731,7 +732,7 @@ window.__ModuleLoader__.load({
             reloadActivity()
           }
 
-          const select = (id) => { setSel(id); setPane('detail'); setForm(null); setImp(null); if (filter === 'journal') setFilter('all') }
+          const select = (id) => { setSel(id); setPane('detail'); setForm(null); setImp(null); setAccessEdit(false); setAccessQ(''); if (filter === 'journal') setFilter('all') }
           const back = () => { setSel(null); setPane('detail'); setForm(null); setImp(null); importText.current = null }
           const setFilterTo = (f) => { setFilter(f); setMenu(false); if (f === 'journal') { setPane('journal'); setSel(null); reloadActivity() } else if (pane === 'journal') setPane('detail') }
 
@@ -755,6 +756,15 @@ window.__ModuleLoader__.load({
           const setOrigin = (i, v) => setForm((f) => { const o = (f.values.origins || ['']).slice(); o[i] = v; return Object.assign({}, f, { values: Object.assign({}, f.values, { origins: o }), dirty: Object.assign({}, f.dirty, { origins: true }), err: Object.assign({}, f.err, { ['origin' + i]: undefined }) }) })
           useEffect(() => { if (scopes === null) { setScopes({ teams: [], workspaces: [] }); api('scopes').then((r) => { if (alive.current && r && r.ok === true) setScopes({ teams: Array.isArray(r.teams) ? r.teams : [], workspaces: Array.isArray(r.workspaces) ? r.workspaces : [] }) }) } }, [scopes])
           const toggleGrant = (g) => setForm((f) => { const cur = Array.isArray(f.values.access) ? f.values.access : ['chats']; const next = cur.indexOf(g) >= 0 ? cur.filter((x) => x !== g) : cur.concat([g]); return Object.assign({}, f, { values: Object.assign({}, f.values, { access: next }), dirty: Object.assign({}, f.dirty, { access: true }), err: Object.assign({}, f.err, { access: undefined }) }) })
+          // The item page changes « Allowed for » one grant at a time, saved at once (/kybernos-vault/grant, the same call as a team's or a workspace's Vault page): no form, nothing revealed.
+          const flipGrant = async (e, g, on) => {
+            if (grantBusy !== '') return
+            setGrantBusy(g)
+            const r = await api('grant', { id: e.id, grant: g, on })
+            if (!alive.current) return
+            setGrantBusy('')
+            if (r.ok === true && r.entry) { setEntries((list) => (list || []).map((x) => (x.id === e.id ? Object.assign({}, x, r.entry) : x))); reloadActivity() } else sayText(say(r))
+          }
           const addOrigin = () => setForm((f) => Object.assign({}, f, { values: Object.assign({}, f.values, { origins: (f.values.origins || ['']).concat(['']) }), dirty: Object.assign({}, f.dirty, { origins: true }) }))
 
           const submit = async () => {
@@ -1035,7 +1045,7 @@ window.__ModuleLoader__.load({
                 : kt('Je te demande à chaque paiement.', 'I ask you for each payment.')))
             }
             rows.push(Row({ key: 'note', e, field: 'note', label: 'Note', masked: '••••••••', kind: 'note' }))
-            rows.push(Static({ key: 'acc', label: kt('Autorisé pour', 'Allowed for') }, grantsOf(e.access).map((g, i) => h('div', { key: i, 'data-kb': 'vault-grant' }, grantLabel(g)))))
+            rows.push(AccessView({ key: 'acc', e }))
             const b = brandOfEntry(e)
             return h(React.Fragment, null,
               narrow ? h('button', { type: 'button', className: 'kbvlt-btn sm kbvlt-back', 'data-act': 'back', onClick: back }, '← ', kt('Retour', 'Back')) : null,
@@ -1080,21 +1090,23 @@ window.__ModuleLoader__.load({
           }
           // Compact (Miled 2026-12-10: a long list of teams and workspaces filled the form): one summary line, the chosen grants as chips with ✕, and « Edit » opens the
           // whole list in a box with a search and three groups (chats, teams, workspaces), the chosen ones first. A long list never pushes the form down.
-          const AccessCard = () => {
-            const cur = grantsOf(form.values.access)
+          // The same look on the item page (golden G.25k), where a ✕ or a box is saved at once.
+          const isTeamG = (g) => g.indexOf('team:') === 0
+          const isSpaceG = (g) => g.indexOf('workspace:') === 0
+          const accessSummary = (cur) => {
+            const nT = cur.filter(isTeamG).length
+            const nS = cur.filter(isSpaceG).length
+            return [cur.indexOf('chats') >= 0 ? kt('Mes conversations', 'My chats') : null,
+              nT === 0 ? null : (nT === 1 ? kt('1 équipe', '1 team') : kt(nT + ' équipes', nT + ' teams')),
+              nS === 0 ? kt('partout', 'everywhere') : (nS === 1 ? kt('1 espace', '1 workspace') : kt(nS + ' espaces', nS + ' workspaces'))].filter((x) => x !== null).join(' · ')
+          }
+          /** The summary line with « Edit », the chips (each with its ✕ when `canDrop` says so), or the open box. `flip(g)` adds or removes one grant. */
+          const accessBody = (cur, flip, canDrop, busyG) => {
             const sc = scopes || { teams: [], workspaces: [] }
             const all = ['chats'].concat(sc.teams.map((t) => 'team:' + t.id)).concat(sc.workspaces.map((w) => 'workspace:' + w.id))
             for (const g of cur) if (all.indexOf(g) < 0) all.push(g)
-            const isTeam = (g) => g.indexOf('team:') === 0
-            const isSpace = (g) => g.indexOf('workspace:') === 0
-            const nT = cur.filter(isTeam).length
-            const nS = cur.filter(isSpace).length
-            const summary = [cur.indexOf('chats') >= 0 ? kt('Mes conversations', 'My chats') : null,
-              nT === 0 ? null : (nT === 1 ? kt('1 équipe', '1 team') : kt(nT + ' équipes', nT + ' teams')),
-              nS === 0 ? kt('partout', 'everywhere') : (nS === 1 ? kt('1 espace', '1 workspace') : kt(nS + ' espaces', nS + ' workspaces'))].filter((x) => x !== null).join(' · ')
-            const err = form.err.access
             const ql = accessQ.trim().toLowerCase()
-            const opt = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'checkbox', 'data-act': 'grant', 'data-v': g, 'aria-pressed': cur.indexOf(g) >= 0, 'aria-checked': cur.indexOf(g) >= 0, onClick: () => toggleGrant(g) },
+            const opt = (g) => h('button', { type: 'button', key: g, className: 'kbvlt-opt', role: 'checkbox', 'data-act': 'grant', 'data-v': g, 'aria-pressed': cur.indexOf(g) >= 0, 'aria-checked': cur.indexOf(g) >= 0, disabled: busyG !== '', onClick: () => flip(g) },
               h('span', { className: 'kbvlt-box', 'aria-hidden': 'true' }, cur.indexOf(g) >= 0 ? '✓' : ''), grantLabel(g))
             const group = (id, title, list) => {
               const shown = list.filter((g) => ql === '' || grantLabel(g).toLowerCase().indexOf(ql) >= 0)
@@ -1105,20 +1117,40 @@ window.__ModuleLoader__.load({
                 h('summary', null, title, h('span', { className: 'kbvlt-gn' }, list.filter((g) => cur.indexOf(g) >= 0).length + ' / ' + list.length)),
                 shown.length === 0 ? h('p', { className: 'kbvlt-hint' }, kt('Rien ne correspond.', 'Nothing matches.')) : h('div', { className: 'kbvlt-opts' }, on.concat(rest).map(opt)))
             }
+            return h(React.Fragment, null,
+              h('div', { className: 'kbvlt-acc-sum' },
+                h('span', { 'data-kb': 'vault-access-summary' }, accessSummary(cur)),
+                h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'grant-edit', 'aria-expanded': accessEdit ? 'true' : 'false', onClick: () => { setAccessEdit(!accessEdit); setAccessQ('') } }, accessEdit ? kt('Fermer', 'Close') : kt('Modifier', 'Edit'))),
+              accessEdit ? null : h('div', { className: 'kbvlt-chips', role: 'list' }, cur.map((g) => h('span', { key: g, role: 'listitem', className: 'kbvlt-chip grant on', 'data-kb': 'vault-access-chosen' }, h('span', { 'data-kb': 'vault-grant' }, grantLabel(g)),
+                canDrop(g) ? h('button', { type: 'button', className: 'kbvlt-x', 'data-act': 'grant-remove', 'data-v': g, disabled: busyG !== '', 'aria-label': kt('Retirer ', 'Remove ') + grantLabel(g), onClick: () => flip(g) }, '✕') : null))),
+              accessEdit ? h('div', { className: 'kbvlt-accbox', 'data-kb': 'vault-access-box' },
+                all.length > 6 ? h('input', { className: 'kbvlt-accq', value: accessQ, autoFocus: true, placeholder: kt('Chercher une équipe ou un espace…', 'Search a team or a workspace…'), 'aria-label': kt('Chercher une équipe ou un espace', 'Search a team or a workspace'), onChange: (ev) => setAccessQ(ev.target.value) }) : null,
+                group('chats', kt('Conversations', 'Chats'), ['chats']),
+                group('teams', kt('Équipes', 'Teams'), all.filter(isTeamG)),
+                group('spaces', kt('Seulement dans ces espaces (facultatif)', 'Only in these workspaces (optional)'), all.filter(isSpaceG))) : null)
+          }
+          const AccessCard = () => {
+            const cur = grantsOf(form.values.access)
+            const err = form.err.access
             return h('div', { className: 'kbvlt-fcard', 'data-kb': 'vault-access' },
               h('div', { className: 'kbvlt-ff' + (err ? ' bad' : '') },
                 h('label', null, kt('Autorisé pour', 'Allowed for')),
-                h('div', { className: 'kbvlt-acc-sum' },
-                  h('span', { 'data-kb': 'vault-access-summary' }, summary),
-                  h('button', { type: 'button', className: 'kbvlt-btn sm', 'data-act': 'grant-edit', 'aria-expanded': accessEdit ? 'true' : 'false', onClick: () => { setAccessEdit(!accessEdit); setAccessQ('') } }, accessEdit ? kt('Fermer', 'Close') : kt('Modifier', 'Edit'))),
-                accessEdit ? null : h('div', { className: 'kbvlt-chips', role: 'list' }, cur.map((g) => h('span', { key: g, role: 'listitem', className: 'kbvlt-chip grant on', 'data-kb': 'vault-access-chosen' }, grantLabel(g),
-                  h('button', { type: 'button', className: 'kbvlt-x', 'data-act': 'grant-remove', 'data-v': g, 'aria-label': kt('Retirer ', 'Remove ') + grantLabel(g), onClick: () => toggleGrant(g) }, '✕')))),
-                accessEdit ? h('div', { className: 'kbvlt-accbox', 'data-kb': 'vault-access-box' },
-                  all.length > 6 ? h('input', { className: 'kbvlt-accq', value: accessQ, autoFocus: true, placeholder: kt('Chercher une équipe ou un espace…', 'Search a team or a workspace…'), 'aria-label': kt('Chercher une équipe ou un espace', 'Search a team or a workspace'), onChange: (ev) => setAccessQ(ev.target.value) }) : null,
-                  group('chats', kt('Conversations', 'Chats'), ['chats']),
-                  group('teams', kt('Équipes', 'Teams'), all.filter(isTeam)),
-                  group('spaces', kt('Seulement dans ces espaces (facultatif)', 'Only in these workspaces (optional)'), all.filter(isSpace))) : null,
+                accessBody(cur, toggleGrant, () => true, ''),
                 err ? h('p', { className: 'kbvlt-err', role: 'alert' }, err) : h('p', { className: 'kbvlt-hint' }, kt('Une équipe ne voit cet élément que si tu la coches ici, ou si tu l’actives dans la page « Coffre » de l’équipe. Hors de ta propre conversation, chaque utilisation te demande ton accord (pour une équipe dans ta conversation : une heure au plus).', 'A team sees this item only if you tick it here, or turn it on in the team’s “Vault” page. Outside your own chat, every use asks for your approval (for a team in your chat: one hour at most).'))))
+          }
+          /** « Allowed for » on the item page: the same summary, chips and box, each change saved at once. A ✕ that would leave nobody (no chats, no team) is not drawn: the host refuses it. */
+          const AccessView = ({ key, e }) => {
+            const cur = grantsOf(e.access)
+            const who = cur.filter((g) => g === 'chats' || isTeamG(g)).length
+            const canDrop = (g) => isSpaceG(g) || who > 1
+            const flip = (g) => {
+              const on = cur.indexOf(g) < 0
+              if (!on && !canDrop(g)) { sayText(kt('Il faut au moins tes conversations ou une équipe : coche-en une autre avant de retirer celle-ci.', 'At least your chats or one team is needed: tick another one before removing this one.')); return }
+              void flipGrant(e, g, on)
+            }
+            return h('div', { key, className: 'kbvlt-f kbvlt-accv', 'data-kb': 'vault-access-view' },
+              h('span', { className: 'kbvlt-fl' }, kt('Autorisé pour', 'Allowed for')),
+              h('div', { className: 'kbvlt-fv' }, accessBody(cur, flip, canDrop, grantBusy)))
           }
 
           const Form = () => {

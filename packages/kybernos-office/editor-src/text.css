@@ -26,3 +26,17 @@ html,body,#app{margin:0;height:100%}
 .kytx-text{flex:1;min-height:0;width:100%;box-sizing:border-box;margin:0;padding:16px clamp(12px,5vw,48px);border:0;outline:none;resize:none;font:13px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace;color:#1c1c1e;background:#fff}
 .kytx-text.nowrap{white-space:pre;overflow:auto}
 .kytx-text[hidden]{display:none}
+
+/* Dark, when the page is dark (envelope.js sets data-kb-theme). */
+:root[data-kb-theme="dark"] #app,:root[data-kb-theme="dark"] .kytx-table,:root[data-kb-theme="dark"] .kytx-text{background:#262624;color:#e7e5df}
+:root[data-kb-theme="dark"] .kytx-top{background:#2b2b29;border-color:#ffffff14}
+:root[data-kb-theme="dark"] .kytx-modes{border-color:#ffffff24}
+:root[data-kb-theme="dark"] .kytx-mode{background:transparent;color:#cfcdc4}
+:root[data-kb-theme="dark"] .kytx-mode.on{background:#f2f1ec;color:#1c1c1e}
+:root[data-kb-theme="dark"] .kytx-tool{background:#30302e;border-color:#ffffff24;color:#e7e5df}
+:root[data-kb-theme="dark"] .kytx-tool:hover:not(:disabled){background:#3a3a37}
+:root[data-kb-theme="dark"] .kytx-info{color:#aeaca4}
+:root[data-kb-theme="dark"] .kytx-hint{background:#3a3520;border-color:#ffffff14}
+:root[data-kb-theme="dark"] .kytx-grid td,:root[data-kb-theme="dark"] .kytx-grid th{border-color:#ffffff24}
+:root[data-kb-theme="dark"] .kytx-rn,:root[data-kb-theme="dark"] .kytx-grid tr:first-child input{background:#30302e;color:#aeaca4}
+:root[data-kb-theme="dark"] .kytx-grid input:focus,:root[data-kb-theme="dark"] .kytx-grid tr:first-child input:focus{background:#33415f}

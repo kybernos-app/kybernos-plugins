@@ -561,6 +561,8 @@
         document.head.appendChild(link)
       } catch (e) { /* headless or no document */ }
     }
+    // The model pill of picture and video calls in the chat (media-model-pill.js, served by the host: client.js is at its 4 MB cap).
+    try { if (typeof window !== 'undefined' && window.__KB_MM_PILL__ !== true) import('/kybernos-technique/media-model-pill.js').catch(() => {}) } catch (e) { /* the chat stays as DSH draws it */ }
     const KbPinAppModal = (props) => {
       try {
         const edit = props.editApp !== undefined && props.editApp !== null ? props.editApp : null
@@ -896,9 +898,11 @@
         const [loadErr, setLoadErr] = React.useState('')
         const frameRef = React.useRef(null)
         const crmFrameRef = React.useRef(false)
+        const [dashSlot, setDashSlot] = React.useState(null) // a dashboard the CRM's Dashboard page shows over its own slot (dash:show)
         const app = apps.find((a) => a.id === state.pinnedAppId) || null
         const safeUrl = app ? kbPinnedSafeUrl(app.url) : ''
         crmFrameRef.current = safeUrl === '/kybernos/apps/crm'
+        React.useEffect(() => { setDashSlot(null) }, [safeUrl, reloadKey])
         const isLocalRaw = safeUrl.indexOf('/kybernos/art-raw?') === 0 || safeUrl.indexOf('/kybernos/apps/') === 0
         React.useEffect(() => {
           if (!isLocalRaw || !safeUrl) { setLocalHtml(null); setLoadErr(''); return }
@@ -928,6 +932,19 @@
               let body = null
               // The business base (kybernos-db) seen from the built-in CRM only: its modules, the rows of one table, a picture of a row (as a data URL, the frame
               // has no origin of its own), a row or a saved view written; any other pinned page is answered `unknown_action`.
+              // A dashboard drawn by kybernos-dashboards over the rectangle the CRM keeps for it (`rect`, in the frame's own pixels): read-only, a dashboard never decides.
+              if (action === 'dash:show' || action === 'dash:hide') {
+                const View = window.__KB_DASHBOARDS__ && window.__KB_DASHBOARDS__.View
+                const preset = String(payload.preset || '')
+                const r = payload.rect && typeof payload.rect === 'object' ? payload.rect : {}
+                const n = (v) => Math.max(0, Math.min(20000, Math.round(Number(v) || 0)))
+                if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
+                if (action === 'dash:hide') { setDashSlot(null); reply(true, {}, null); return }
+                if (typeof View !== 'function' || !/^[a-z0-9][a-z0-9-]{0,59}$/.test(preset)) { setDashSlot(null); reply(false, null, 'unavailable'); return }
+                setDashSlot({ View, preset, x: n(r.x), y: n(r.y), w: n(r.w), h: n(r.h) })
+                reply(true, {}, null)
+                return
+              }
               if (action.indexOf('db:') === 0) {
                 if (crmFrameRef.current !== true) { reply(false, null, 'unknown_action'); return }
                 const q = (o) => { const u = new URLSearchParams(); for (const k of Object.keys(o)) if (typeof o[k] === 'string' && o[k] !== '') u.set(k, o[k]); return u.toString() }
@@ -1039,7 +1056,7 @@
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
-              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, app.icon || Icon('globe', 14)),
+              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
             h('div', { className: 'kb-pin-topbar-right' },
@@ -1077,14 +1094,16 @@
               ? h('div', { style: { padding: '24px', opacity: 0.8, fontSize: '13.5px' } }, 'Could not load creation preview: ' + loadErr)
               : localHtml === null
                 ? h('div', { style: { padding: '24px', opacity: 0.65, fontSize: '13.5px' } }, 'Loading preview…')
-                : h('iframe', {
+                : h('div', { className: 'kb-pin-framewrap' }, h('iframe', {
                   ref: frameRef,
                   key: app.id + ':' + String(reloadKey),
                   className: 'kb-pin-frame',
-                  srcDoc: localHtml,
+                  srcDoc: kbThemeDoc(localHtml),
                   title: app.title,
                   sandbox: 'allow-scripts allow-forms allow-popups'
-                }))
+                }), dashSlot !== null && dashSlot.w > 0 && dashSlot.h > 0
+                  ? h('div', { className: 'kb-pin-dash', 'data-kb': 'pinned-app-dashboard', style: { left: dashSlot.x + 'px', top: dashSlot.y + 'px', width: dashSlot.w + 'px', height: dashSlot.h + 'px' } }, h(dashSlot.View, { preset: dashSlot.preset }))
+                  : null))
             : h('iframe', {
               ref: frameRef,
               key: app.id + ':' + String(reloadKey),

@@ -101,7 +101,50 @@ export function avecLesModulesDeCetteCopie ({ catalogue, effectif, etatHub }) {
 /** The payload of GET /kybernos-hub/suite. `effectif` is the catalogue to show (the signed online one when there is one, else the shipped
  *  one); activation is always resolved against the SHIPPED catalogue, which decides what can be switched. `distant` says what the online
  *  catalogue amounts to (see etatDistant). */
-export function charge ({ catalogue, brut, etatHub, effectif, distant }) {
+/**
+ * Pure. The ids that the profile's cordis.patch.yml switches off: a top-level row `- id: <id>` whose own body says `disabled: true`. DSH's
+ * plugin manager reports such a bundle as enabled (it only reads `dsh.profile.bundles`), so the Suite said « Active » for a Mermaid that never
+ * loaded (K.41, 2026-12-11: the owner's « light mode » hand edit of 2026-10-27 left `dsh-mermaid` and `dsh-media-player` off). A copy of
+ * `idsCoupes` of scripts/lifecycle-engine.mjs (a bundle cannot import scripts/); test-suite-host.mjs checks the two agree.
+ */
+export function idsCoupes (texte) {
+  const lignes = String(texte ?? '').split('\n')
+  const ids = []
+  for (let i = 0; i < lignes.length; i += 1) {
+    const m = /^- id: (\S+)\s*$/.exec(lignes[i])
+    if (m === null) continue
+    let fin = i + 1
+    while (fin < lignes.length && /^( {2,}|\t)\S/.test(lignes[fin])) fin += 1
+    if (lignes.slice(i + 1, fin).some((l) => /^ {2}disabled:\s*true\s*$/.test(l))) ids.push(m[1].replace(/^['"]|['"]$/g, ''))
+    i = fin - 1
+  }
+  return [...new Set(ids)]
+}
+
+/**
+ * Pure. The text of cordis.patch.yml without the rows that switch `ids` off, when such a row holds nothing but `disabled:` (the same rule as
+ * `retirerRangeesPatch` of scripts/lifecycle-engine.mjs, which `satellites --activer` uses). A row that carries settings too is kept and named.
+ * @returns {{ texte: string, retirees: string[], gardees: string[] }}
+ */
+export function sansRangeesCoupees (texte, ids) {
+  const lignes = String(texte ?? '').split('\n')
+  const liste = (Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && x !== '')
+  const sortie = []
+  const rapport = { retirees: [], gardees: [] }
+  for (let i = 0; i < lignes.length; i += 1) {
+    const m = /^- id: (\S+)\s*$/.exec(lignes[i])
+    if (m === null || !liste.includes(m[1].replace(/^['"]|['"]$/g, ''))) { sortie.push(lignes[i]); continue }
+    let fin = i + 1
+    while (fin < lignes.length && /^( {2,}|\t)\S/.test(lignes[fin])) fin += 1
+    const corps = lignes.slice(i + 1, fin).filter((l) => l.trim() !== '')
+    if (!corps.every((l) => /^ {2}disabled:\s*(true|false)\s*$/.test(l))) { rapport.gardees.push(m[1]); sortie.push(...lignes.slice(i, fin)); i = fin - 1; continue }
+    rapport.retirees.push(m[1])
+    i = fin - 1
+  }
+  return { texte: sortie.join('\n'), ...rapport }
+}
+
+export function charge ({ catalogue, brut, etatHub, effectif, distant, coupes = [] }) {
   const act = lireActivation({ catalogue, brut })
   const actifs = new Set(act.actifs)
   const vu = avecLesModulesDeCetteCopie({ catalogue, effectif: effectif ?? { ...catalogue, source: 'embarque' }, etatHub })
@@ -132,7 +175,10 @@ export function charge ({ catalogue, brut, etatHub, effectif, distant }) {
     modules: [...modules.filter((m) => m.experimental !== true), ...modules.filter((m) => m.experimental === true), ...fonctions],
     activationFichier: act.file,
     hub: etatHub ?? null,
-    distant: distant ?? null
+    distant: distant ?? null,
+    // The package names of the modules the profile switches off by a `disabled: true` row (the patch id is the catalogue id): the panel shows them
+    // off whatever DSH's manager says, and switching one on goes through the manager, which lifts the row.
+    coupes: catalogue.modules.filter((m) => Array.isArray(coupes) && coupes.includes(m.id)).map((m) => m.nom)
   }
 }
 

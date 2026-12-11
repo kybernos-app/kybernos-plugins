@@ -23,7 +23,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { creerHub, monterRoutes, monterSuite } from './hub-host.mjs'
 import { URL_PAR_DEFAUT } from './catalogue-distant.mjs'
-import { detecterHebergement, plateformeDe } from './suite-host.mjs'
+import { detecterHebergement, idsCoupes, plateformeDe, sansRangeesCoupees } from './suite-host.mjs'
 import { balayerOrphelins, creerTelechargeurs } from './telechargement.mjs'
 import { ecrirePaire, lirePaire } from './cache-paire.mjs'
 import { fichierVerrou, lireVerrou } from './install-lock.mjs'
@@ -58,6 +58,7 @@ export function suiteDeps (dshHome, hub) {
   const telechargeurs = creerTelechargeurs()
   const catalogue = JSON.parse(readFileSync(join(ici, 'catalog.json'), 'utf8'))
   const fichier = join(dshHome, 'kybernos', FICHIER_ACTIVATION)
+  const patchProfil = join(process.env.KBLIFE_PROFIL || join(dshHome, 'profiles', 'web'), 'cordis.patch.yml')
   const robot = join(ici, '..', '..', 'scripts', 'dsh-lifecycle.mjs')
   // The relaunch tool: the copy under <DSH home>/tools if the person has one (an older hand-made copy keeps working), else the one the suite carries.
   const outilDeRelance = () => outilRelance(dshHome, racineDepot)
@@ -65,6 +66,13 @@ export function suiteDeps (dshHome, hub) {
     catalogue,
     hub,
     lireActivation: () => { try { return JSON.parse(readFileSync(fichier, 'utf8')) } catch { return null } },
+    // What the profile's cordis.patch.yml switches off by hand (`disabled: true`): DSH's manager still calls those bundles enabled (K.41).
+    lireCoupes: () => { try { return idsCoupes(readFileSync(patchProfil, 'utf8')) } catch { return [] } },
+    leverCoupe: (id) => {
+      const r = sansRangeesCoupees(readFileSync(patchProfil, 'utf8'), [id])
+      if (r.retirees.length > 0) { const tmp = patchProfil + '.tmp-' + process.pid; writeFileSync(tmp, r.texte); renameSync(tmp, patchProfil) }
+      return r
+    },
     // ── the online (signed) catalogue and the suite update: see catalogue-distant.mjs and suite-host.mjs ──
     // The public key(s) this bundle trusts. None installed = the online catalogue is never asked for.
     cles: () => { try { const j = JSON.parse(readFileSync(join(ici, 'catalog-pubkey.json'), 'utf8')); return Array.isArray(j.cles) ? j.cles : [] } catch { return [] } },

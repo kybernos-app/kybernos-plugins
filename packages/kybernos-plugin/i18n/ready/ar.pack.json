@@ -5008,7 +5008,17 @@
     "tokens par modèle et par jour, mesurés sur cette machine": "الرموز حسب النموذج وحسب اليوم، مقيسة على هذا الجهاز",
     "Tokens par jour": "الرموز في اليوم",
     "Aucun appel d’un modèle Kybernos sur cette période.": "لا يوجد أي استدعاء لنموذج Kybernos في هذه الفترة.",
-    "Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "تأتي نسب النوافذ من الخادم؛ وهذه الرموز هي التي رآها هذا الجهاز تمرّ."
+    "Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "تأتي نسب النوافذ من الخادم؛ وهذه الرموز هي التي رآها هذا الجهاز تمرّ.",
+    "Rouvre le {date} à {time}": "يعاد فتحه في {date} عند {time}",
+    "Repasse sous 100 % le {date} à {time}": "يعود دون 100 % في {date} عند {time}",
+    "Se libère en partie le {date} à {time}": "يتحرر جزئيًا في {date} عند {time}",
+    "se libère le {date} à {time}": "يتحرر في {date} عند {time}",
+    "Usage du plan": "استخدام الخطة",
+    "Contexte": "السياق",
+    "Prompt système": "موجّه النظام",
+    "Définitions d’outils": "تعريفات الأدوات",
+    "Messages": "الرسائل",
+    "Retour le {date} à {time}.": "يعود في {date} عند {time}."
   },
   "dsh": {
     "agent-team::blocked": "معطّل بسبب التبعيات",

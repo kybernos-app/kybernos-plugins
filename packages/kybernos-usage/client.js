@@ -22,6 +22,7 @@ window.__ModuleLoader__.load({
   factory (require) {
     try {
       const React = require('react')
+      const ReactDOM = (() => { try { return require('react-dom') } catch (e) { return null } })()
       const h = React.createElement
       const NB = ' '
 
@@ -54,27 +55,21 @@ window.__ModuleLoader__.load({
         gift: ['Budget offert', 'Free budget'],
         giftUsed: ['{pct}\u00a0% utilisés', '{pct}% used'],
         giftOver: ['fini', 'used up'],
-        sessionOwn: ['Cette session · {model}', 'This session · {model}'],
-        cacheLine: ['{tokens} tokens, dont {pct} lus dans le cache (environ {saved} évités).', '{tokens} tokens, {pct} of them read from the cache (about {saved} saved).'],
-        entryNew: ['Entrée neuve', 'New input'],
-        cacheRead: ['Cache lu', 'Cache read'],
-        cacheWrite: ['Cache écrit', 'Cache write'],
-        output: ['Sortie', 'Output'],
-        free: ['Gratuit', 'Free'],
-        freeLine: ['{model} tourne {where}. {tokens} tokens, sans frais.', '{model} runs {where}. {tokens} tokens, free of charge.'],
-        whereLocal: ['sur cette machine', 'on this machine'],
-        whereFree: ['sur une offre gratuite', 'on a free offer'],
-        priceUnknown: ['Prix inconnu', 'Price unknown'],
-        priceUnknownLine: ['{model} n’a pas de prix dans ton catalogue. Ses {tokens} tokens ne sont pas comptés.', '{model} has no price in your catalogue. Its {tokens} tokens are not counted.'],
-        noCostTitle: ['Pas encore de coût', 'No cost yet'],
-        noCostLine: ['Le coût apparaît après le premier échange avec une de tes clés.', 'The cost appears after the first exchange with one of your keys.'],
         signIn: ['Connecte un compte Kybernos pour voir les limites de ton plan.', 'Sign in to a Kybernos account to see your plan’s limits.'],
         window5h: ['Fenêtre glissante de {n} h', 'Rolling {n} h window'],
         windowDays: ['{n} jours', '{n} days'],
         windowDays1: ['{n} jour', '{n} day'],
         windowHours: ['{n} h', '{n} h'],
         teamPool: ['Équipe · {w} (partagé)', 'Team · {w} (shared)'],
-        resetsIn: ['se libère dans environ {t}', 'frees up in about {t}'],
+        whenOpens: ['Rouvre le {date} à {time}', 'Opens again {date}, {time}'],
+        whenUnder: ['Repasse sous 100\u00a0% le {date} à {time}', 'Back under 100% {date}, {time}'],
+        whenRelease: ['Se libère en partie le {date} à {time}', 'Partly frees up {date}, {time}'],
+        whenWorker: ['se libère le {date} à {time}', 'frees up {date}, {time}'],
+        rowPlan: ['Usage du plan', 'Plan usage'],
+        rowContext: ['Contexte', 'Context'],
+        ctxPrompt: ['Prompt système', 'System prompt'],
+        ctxToolDefs: ['Définitions d’outils', 'Tool definitions'],
+        ctxMessages: ['Messages', 'Messages'],
         pillPlan: ['Usage du plan : {pct}', 'Plan usage: {pct}'],
 
         pageLead: ['Le serveur compte ton plan Kybernos, en pourcentage. Tes propres clés et tes modèles locaux sont calculés sur cet ordinateur : rien n’est envoyé.', 'The server counts your Kybernos plan, as a percentage. Your own keys and local models are worked out on this computer: nothing is sent.'],
@@ -84,9 +79,6 @@ window.__ModuleLoader__.load({
         updatedAgo: ['Mis à jour il y a {n} min', 'Updated {n} min ago'],
         winHours: ['Fenêtre de {n} h', '{n}-hour window'],
         winDays: ['Fenêtre de {n} jours', '{n}-day window'],
-        opensAt: ['Rouvre à {at}', 'Opens again at {at}'],
-        opensTomorrow: ['Rouvre demain à {at}', 'Opens again tomorrow at {at}'],
-        opensOn: ['Rouvre {day} à {at}', 'Opens again {day} at {at}'],
         seePlans: ['Changer de plan', 'Upgrade plan'],
         buyCredits: ['Ajouter du budget', 'Add budget'],
         seeAll: ['Tout voir →', 'See all →'],
@@ -154,9 +146,7 @@ window.__ModuleLoader__.load({
         limitHide: ['Masquer ce message', 'Hide this message'],
         freeOnPlan: ['{model} est gratuit : il ne touche pas ton budget.', '{model} is free: it does not touch your budget.'],
         limitOut: ['Ta fenêtre de {window} est épuisée.', 'Your {window} window is used up.'],
-        limitBackAt: ['Retour à {at}.', 'Back at {at}.'],
-        limitBackTomorrow: ['Retour demain à {at}.', 'Back tomorrow at {at}.'],
-        limitBackOn: ['Retour {day} à {at}.', 'Back {day} at {at}.'],
+        limitBack: ['Retour le {date} à {time}.', 'Back {date}, {time}.'],
         limitUpgrade: ['Passer à {name}', 'Switch to {name}'],
         limitUpgradeYear: ['{price} par mois, facturé à l’année', '{price} a month, billed yearly'],
         limitUpgradeMonth: ['{price} par mois', '{price} a month'],
@@ -305,27 +295,22 @@ window.__ModuleLoader__.load({
         else if (secs % 3600 === 0 && secs <= 6 * 3600) label = L('window5h', { n: secs / 3600 })
         else label = L('windowHours', { n: Math.round(secs / 3600) })
         if (w.kind === 'pool') label = L('teamPool', { w: label })
-        let back = null
         let backAt = null
-        if (w.exhausted === true && typeof w.resets_at === 'string') {
-          const at = Date.parse(w.resets_at); const now = serverNow !== null && serverNow !== undefined ? Date.parse(serverNow) : Date.now()
-          if (Number.isFinite(at) && Number.isFinite(now) && at > now) {
-            back = duration(Math.max(1, Math.round((at - now) / 60000)))
-            // The server's clock minus this page's is taken out: the time of return is on THIS computer's clock.
-            backAt = Date.now() + (at - now)
-          }
+        const now = serverNow !== null && serverNow !== undefined ? Date.parse(serverNow) : Date.now()
+        // A server time on THIS computer's clock (the server's clock minus this page's is taken out), or null when it is absent or already past.
+        const local = (iso) => { const at = typeof iso === 'string' ? Date.parse(iso) : NaN; return Number.isFinite(at) && Number.isFinite(now) && at > now ? Date.now() + (at - now) : null }
+        // `resets_at`: when a window at 100 % has room again. Given while it is used up, and also while a top-up lets calls through past it (`lifted`).
+        const lifted = w.lifted === true || w.lifted_by_topup === true
+        if (w.exhausted === true || lifted) {
+          backAt = local(w.resets_at)
         }
+        // `next_release_at` (asked of the server, not sent yet): when the oldest use still in the window drops out of it. Shown once the server gives it.
+        const releaseAt = local(w.next_release_at)
         // `empty`: a limit of zero. Nothing fills and nothing comes back: such a window is told in words, never as a share used. `cap`: a team's admin set it.
-        return { label, short: windowShort(secs), pct: Math.min(100, Math.max(0, pct)), back, backAt, exhausted: w.exhausted === true, empty: w.empty === true, cap: w.scope === 'team', kind: w.kind === 'pool' ? 'pool' : 'member', seconds: secs }
+        return { label, short: windowShort(secs), pct: Math.min(100, Math.max(0, pct)), backAt, releaseAt, lifted, exhausted: w.exhausted === true, empty: w.empty === true, cap: w.scope === 'team', kind: w.kind === 'pool' ? 'pool' : 'member', seconds: secs }
       }
       /** A window named in a sentence: « 5 h », « 24 h », « 7 jours ». */
       const windowShort = (secs) => (secs <= 48 * 3600 ? L('windowHours', { n: Math.round(secs / 3600) }) : L('windowDays', { n: Math.round(secs / 86400) }))
-      /** Minutes as a short phrase: « 40 min », « 1 h 40 », « 3 jours ». */
-      const duration = (min) => {
-        if (min < 60) return min + NB + 'min'
-        if (min < 2880) return Math.floor(min / 60) + NB + 'h' + (min % 60 > 0 ? ' ' + String(min % 60).padStart(2, '0') : '')
-        return Math.round(min / 1440) + NB + (lang().slice(0, 2) === 'fr' || lang() === 'kybernos' ? 'jours' : 'days')
-      }
       // From this share of a window on, the chip turns amber and the strip under the composer says so (the same 75 % as the account menu and the quota notice).
       const LIMIT_NEAR = 75
       const tone = (pct) => (pct >= 100 ? 'err' : (pct >= LIMIT_NEAR ? 'warn' : 'ok'))
@@ -349,33 +334,22 @@ window.__ModuleLoader__.load({
         if (w === null) return null
         return w.exhausted === true ? 'out' : (w.pct >= LIMIT_NEAR ? 'near' : 'ok')
       }
-      /** « 00 h 50 » in French, « 12:50 AM » in English; the day is named when it is not today. */
-      const clockAt = (ms, now) => {
-        const d = new Date(ms); const today = new Date(now === undefined ? Date.now() : now)
-        const fr = lang().slice(0, 2) === 'fr' || lang() === 'kybernos'
-        const hh = String(d.getHours()).padStart(2, '0'); const mm = String(d.getMinutes()).padStart(2, '0')
-        const at = fr ? hh + NB + 'h' + NB + mm : d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' })
-        const key = (x) => x.getFullYear() * 400 + x.getMonth() * 32 + x.getDate()
-        const tomorrow = new Date(today.getTime()); tomorrow.setDate(today.getDate() + 1)
-        if (key(d) === key(today)) return { at, day: null }
-        if (key(d) === key(tomorrow)) return { at, day: 'tomorrow' }
-        let day = ''
-        try { day = d.toLocaleDateString(fr ? 'fr-FR' : 'en-US', { weekday: 'long' }) } catch (e) { day = '' }
-        return { at, day }
+      /** A moment as a local date and time, in the person's language and time zone: « 12 déc. » and « 14:30 », « Dec 12 » and « 2:30 PM ». */
+      const whenAt = (ms) => {
+        const d = new Date(ms); const l = lang()
+        const loc = isFrench() ? 'fr-FR' : (l === 'en' ? 'en-US' : l)
+        try { return { date: d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }), time: d.toLocaleTimeString(loc, { hour: /^h2[34]$/.test(new Intl.DateTimeFormat(loc, { hour: 'numeric' }).resolvedOptions().hourCycle || '') ? '2-digit' : 'numeric', minute: '2-digit' }) } } catch (e) { /* an unknown locale: English */ }
+        return { date: d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }), time: d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) }
       }
       /** The sentence that says when the binding window opens, or null when the server gave no time. */
-      const backSentence = (w, now) => {
-        if (!isObj(w) || w.backAt === null || w.backAt === undefined) return null
-        const c = clockAt(w.backAt, now)
-        if (c.day === null) return L('limitBackAt', { at: c.at })
-        return c.day === 'tomorrow' ? L('limitBackTomorrow', { at: c.at }) : L('limitBackOn', { day: c.day, at: c.at })
-      }
-      /** The same time on the Usage page: « Opens again at 14:39 », or null when the server gave no time (a window with room has none). */
-      const opensSentence = (w, now) => {
-        if (!isObj(w) || w.backAt === null || w.backAt === undefined) return null
-        const c = clockAt(w.backAt, now)
-        if (c.day === null) return L('opensAt', { at: c.at })
-        return c.day === 'tomorrow' ? L('opensTomorrow', { at: c.at }) : L('opensOn', { day: c.day, at: c.at })
+      const backSentence = (w) => (!isObj(w) || typeof w.backAt !== 'number' ? null : L('limitBack', whenAt(w.backAt)))
+      /** When a window renews, on every surface: when it opens again (used up), goes back under 100 % (a top-up lets calls through), or when its oldest use drops out
+       *  (only once the server gives that time). Null when there is no time to tell: a window with room has none from today's server. */
+      const whenSentence = (w) => {
+        if (!isObj(w) || w.empty === true) return null
+        if (typeof w.backAt === 'number') return w.exhausted === true ? L('whenOpens', whenAt(w.backAt)) : L('whenUnder', whenAt(w.backAt))
+        if (typeof w.releaseAt === 'number' && w.pct > 0) return L('whenRelease', whenAt(w.releaseAt))
+        return null
       }
       /** A window as a card of the Usage page names it: « 5-hour window », « 30-day window »; a team's shared one says so. */
       const windowName = (w) => {
@@ -547,6 +521,7 @@ window.__ModuleLoader__.load({
 .kbus-meter.ok i{background:var(--dsw-alias-state-success-primary,#22c55e)}
 .kbus-meter.warn i{background:var(--dsw-alias-state-warn-primary,#f59e0b)}
 .kbus-meter.err i{background:var(--dsw-alias-state-error-primary,#f87171)}
+.kbus-when{margin:4px 0 0;font-size:12px;line-height:1.35;color:var(--dsw-alias-label-tertiary,#8a9096)}
 .kbus-line{margin:12px 0 0;font-size:12.5px;line-height:1.45;color:var(--dsw-alias-label-tertiary,#8a9096)}
 .kbus-hd{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:var(--dsw-alias-label-tertiary,#8a9096)}
 .kbus-split{display:flex;height:6px;border-radius:3px;overflow:hidden;gap:2px;background:var(--dsw-alias-border-l2,rgba(255,255,255,.10));margin:12px 0 10px}
@@ -559,7 +534,7 @@ window.__ModuleLoader__.load({
 .kbus-btn{margin-top:14px;width:100%;height:40px;border:0;border-radius:12px;background:var(--dsw-alias-button-primary-fill,#f9fafb);color:var(--dsw-alias-label-primary-foreground,#0f1115);font:inherit;font-weight:600;cursor:pointer}
 .kbus-link{color:var(--dsw-alias-link,#7aaaff);font-size:12.5px;text-decoration:none}
 .kbus-link:hover{text-decoration:underline}
-@media (max-width:760px){.kbus-pop{position:fixed;left:16px;right:16px;bottom:calc(16px + var(--kb-sab, env(safe-area-inset-bottom,0px)));width:auto;max-height:calc(100vh - 120px)}}
+@media (max-width:760px){.kbus-pop,.kbus-pop.kbus-pop-fixed{position:fixed;top:auto;z-index:1000;left:16px;right:16px;bottom:calc(16px + var(--kb-sab, env(safe-area-inset-bottom,0px)));width:auto;max-height:calc(100vh - 120px)}}
 
 .kbus-pill .kbus-ico .kbus-ring{display:block;color:var(--dsw-alias-state-business-primary,#4176e6)}
 .kbus-pill.is-warn .kbus-ico .kbus-ring{color:var(--dsw-alias-state-warn-primary,#f59e0b)}
@@ -643,7 +618,15 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
 .kbus-pop-acts button{flex:1;height:30px;font-size:12px}
 .kbus-seeall{border:0;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12px;font-weight:600;cursor:pointer;padding:2px 6px;border-radius:6px;margin-left:auto}
 .kbus-seeall:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.08))}
-.kbus-pill.kbus-ringonly{padding:0 7px;min-width:28px;justify-content:center}
+.kbus-metrics{margin-top:6px}
+.kbus-mrow dd{overflow:visible!important}
+.kbus-pill.kbus-mpill{height:22px;padding:0 7px;gap:6px;font-size:12px}
+.kbus-mpill .kbus-of{color:var(--dsw-alias-label-tertiary,#8a9096);font-weight:400;font-variant-numeric:tabular-nums}
+.kbus-ctx{padding:4px 0 2px}
+.kbus-ctx .kbus-leg li{font-size:12px}
+.kbus-pop.kbus-pop-fixed{position:fixed;bottom:auto;z-index:1000}
+/* DSH's own context gauge under the composer: the chat's metrics say the same thing now (owner, 2026-12-11). */
+[data-composer-dock]>span:has(>button[aria-haspopup="dialog"]){display:none!important}
 @media (max-width:600px){.kbus-ctas{flex-direction:column}.kbus-ctas .kbus-btn,.kbus-ctas .kbus-btn2{width:100%;height:44px}}
 .kbus-fold{border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.10));border-radius:14px;background:var(--dsw-alias-bg-layer-2,transparent)}
 .kbus-fold summary{list-style:none;cursor:pointer;display:flex;gap:10px;align-items:center;padding:12px 14px;justify-content:space-between}
@@ -690,9 +673,13 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       /** « Older use drops out » is true of a window that fills: with windows of nothing only, nothing ever comes back. */
       const rollingShown = (windows) => !(windows.length > 0 && windows.every((w) => w.empty === true))
       const RollingNote = ({ windows }) => (rollingShown(windows) ? h('p', { className: 'kbus-line' }, L('rolling')) : null)
-      const LimitRows = ({ windows }) => h('div', { className: 'kbus-lim' }, windows.map((w, i) => h('div', { key: i },
-        h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.empty === true ? L('noAllowance') : w.pct + NB + '%'), w.empty !== true && w.back !== null ? ' · ' + L('resetsIn', { t: w.back }) : '')),
-        w.empty === true ? null : h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })))))
+      const LimitRows = ({ windows }) => h('div', { className: 'kbus-lim' }, windows.map((w, i) => {
+        const when = whenSentence(w)
+        return h('div', { key: i },
+          h('div', { className: 'kbus-r' }, h('span', null, w.label), h('span', { className: 'kbus-v' }, h('b', null, w.empty === true ? L('noAllowance') : w.pct + NB + '%'))),
+          w.empty === true ? null : h('div', { className: 'kbus-meter ' + tone(w.pct), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })),
+          when !== null ? h('div', { className: 'kbus-when', 'data-kb': 'kybernos-usage-when' }, when) : null)
+      }))
       const dollars = (n) => { try { return new Intl.NumberFormat(lang().slice(0, 2) === 'fr' || lang() === 'kybernos' ? 'fr-FR' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(n) } catch (e) { return '$' + n.toFixed(2) } }
       /** The added budget the page draws, in dollars, or null for no row. It is prepaid money, not a rolling quota: beside a window at 55 % a line « $0.00 » reads as « you are out »,
        *  which it does not say, so a balance of zero draws nothing, unless the payment is blocked (`payment_blocked`): then « $0.00 » is the reason the person is stopped (UX-08). */
@@ -746,12 +733,12 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
                   let resetBack = null
                   if (typeof w.resetAt === 'string') {
                     const at = Date.parse(w.resetAt)
-                    if (Number.isFinite(at) && at > Date.now()) resetBack = duration(Math.max(1, Math.round((at - Date.now()) / 60000)))
+                    if (Number.isFinite(at) && at > Date.now()) resetBack = L('whenWorker', whenAt(at))
                   }
                   return h('div', { key: String(w.key || i) },
                     h('div', { className: 'kbus-r' },
                       h('span', null, String(w.label || w.key)),
-                      h('span', { className: 'kbus-v' }, h('b', null, L('workersLeft', { pct: rem + NB + '%' })), resetBack !== null ? ' · ' + L('resetsIn', { t: resetBack }) : '')),
+                      h('span', { className: 'kbus-v' }, h('b', null, L('workersLeft', { pct: rem + NB + '%' })), resetBack !== null ? ' · ' + resetBack : '')),
                     h('div', { className: 'kbus-meter ' + tone(usedPct) }, h('i', { style: { width: rem + '%' } })))
                 })) : null))
           })))
@@ -823,51 +810,31 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           h('circle', { cx: 8, cy: 8, r, stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeDasharray: filled.toFixed(2) + ' ' + c.toFixed(2), transform: 'rotate(-90 8 8)' }))
       }
 
-      /** Computes a horizontal offset (relative to the chip wrapper) that keeps the usage popover inside the viewport. */
-      /** The box the card must stay in: the nearest ancestor that clips its overflow (the chat column when a side panel is open), else null. */
-      const clipBox = (el) => {
-        try {
-          for (let n = el === null || el === undefined ? null : el.parentElement; n !== null && n !== document.body; n = n.parentElement) {
-            const o = window.getComputedStyle(n).overflowX
-            if (o === 'hidden' || o === 'clip' || o === 'auto' || o === 'scroll') { const r = n.getBoundingClientRect(); if (r.width > 0) return { left: r.left, right: r.right } }
-          }
-        } catch (e) { /* no box: the window */ }
-        return null
-      }
-      const clampPopOffset = (anchorRect, popWidth, viewportWidth, margin, rtl, bounds) => {
-        const m = typeof margin === 'number' && Number.isFinite(margin) ? margin : 16
-        const vw = typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) ? viewportWidth : 0
-        if (vw <= 760 || !isObj(anchorRect) || typeof anchorRect.left !== 'number' || !Number.isFinite(anchorRect.left)) return null
-        const pw = typeof popWidth === 'number' && Number.isFinite(popWidth) && popWidth > 0 ? popWidth : Math.min(340, Math.max(0, vw - m * 2))
-        const anchorRight = typeof anchorRect.right === 'number' && Number.isFinite(anchorRect.right) ? anchorRect.right : anchorRect.left
-        const desired = rtl === true ? anchorRight - pw : anchorRect.left
-        // Inside the clipping box when there is one (a side panel open on the right cut the card's values, owner 2026-12-09).
-        const lo = isObj(bounds) && Number.isFinite(bounds.left) ? Math.max(m, bounds.left + m) : m
-        const hi = isObj(bounds) && Number.isFinite(bounds.right) ? Math.min(vw, bounds.right) - m - pw : vw - m - pw
-        const maxLeft = Math.max(lo, hi)
-        const clamped = Math.min(Math.max(desired, lo), maxLeft)
-        return Math.round(clamped - anchorRect.left)
-      }
-
-      function Chip (props) {
-        const sessionId = props.sessionId
-        const up = typeof props.useProjection === 'function' ? props.useProjection : null
+      /**
+       * Under the composer: nothing to see any more (owner, 2026-12-11: the usage ring and the context gauge moved into the Chat metrics of the Session panel). The dock is
+       * still the one place that hands over every session of the store, so this invisible probe keeps booking what each one used (`/kybernos-usage/observe`).
+       */
+      function Reporter (props) {
+        const p = props || {}
+        const up = typeof p.useProjection === 'function' ? p.useProjection : null
         const latestStore = React.useRef(null)
         const usage = up !== null ? up('tokenUsage') : undefined
         const selection = up !== null ? up('modelSelection') : undefined
-        const pressure = up !== null ? up('contextPressure') : undefined
         // Re-render (and report) when any session of the store gets new counters: the sub-agents live there.
-        const storeSig = typeof props.useSessions === 'function'
-          ? props.useSessions((st) => {
-            latestStore.current = st
-            return storeSignature(st)
-          })
-          : ''
+        const storeSig = typeof p.useSessions === 'function' ? p.useSessions((st) => { latestStore.current = st; return storeSignature(st) }) : ''
+        const model = isObj(selection) && isObj(selection.lastUsed) ? selection.lastUsed : null
+        const key = model === null ? '' : String(model.provider || '') + '/' + String(model.model || '')
+        React.useEffect(() => { placeCss() }, [])
+        React.useEffect(() => { reportAll(latestStore.current); if (typeof p.sessionId === 'string' && isObj(usage) && model !== null) reportOne(p.sessionId, usage, model, '') }, [storeSig, usage, key])
+        return null
+      }
+
+      /** The plan's usage ring, as a row of the chat's metrics: a click opens the plan's limits (with when each window renews). Only on a Kybernos model. */
+      function Chip (props) {
+        const up = typeof props.useProjection === 'function' ? props.useProjection : null
+        const selection = up !== null ? up('modelSelection') : undefined
         const [open, setOpen] = React.useState(false)
-        const [price, setPrice] = React.useState(undefined)
-        const [month, setMonth] = React.useState(null)
-        const [ctxInsight, setCtxInsight] = React.useState(null)
-        const [popLeft, setPopLeft] = React.useState(null)
+        const [popAt, setPopAt] = React.useState(null)
         const wrap = React.useRef(null)
         const popRef = React.useRef(null)
         useLangTick()
@@ -878,83 +845,43 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const plan = usePlan(onPlan || open) // undefined: not read · null: unavailable · object
 
         React.useEffect(() => { placeCss() }, [])
-        React.useEffect(() => { reportAll(latestStore.current); if (sessionId !== undefined && isObj(usage) && model !== null) reportOne(sessionId, usage, model, '') }, [storeSig, usage, key])
-        React.useEffect(() => {
-          let alive = true
-          setPrice(undefined)
-          if (key !== null && !onPlan) loadPrice(key).then((p) => { if (alive) setPrice(p) })
-          return () => { alive = false }
-        }, [key, onPlan])
-        React.useEffect(() => {
-          if (onPlan || key === null) return undefined
-          let alive = true
-          loadSummary(31).then(async (s) => {
-            if (!alive || s === null) return
-            const keys = Object.keys(s.models); const prices = await loadPrices(keys)
-            if (!alive) return
-            const ym = String(s.period.to).slice(0, 7)
-            let spent = 0
-            for (const d of s.daily) { if (String(d.day).slice(0, 7) !== ym) continue; for (const k of Object.keys(d.models)) { if (kindOf(k, prices[k]) === 'priced') spent += costOf(d.models[k], prices[k]) } }
-            setMonth({ spent, budget: s.budget })
-          })
-          return () => { alive = false }
-        }, [open, key, onPlan])
-        React.useEffect(() => {
-          if (!open || typeof sessionId !== 'string' || sessionId === '') return undefined
-          let alive = true
-          fetch('/kybernos-usage/context?session=' + encodeURIComponent(sessionId))
-            .then((r) => (r.ok ? r.json() : null))
-            .then((d) => { if (alive && isObj(d) && d.ok === true) setCtxInsight(d) })
-            .catch(() => {})
-          return () => { alive = false }
-        }, [open, sessionId])
         React.useEffect(() => {
           if (!open) return undefined
           const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); setOpen(false) } }
-          const away = (e) => { if (wrap.current !== null && !wrap.current.contains(e.target)) setOpen(false) }
+          // The card lives in <body> (a portal): a press inside it is not « away ».
+          const away = (e) => { if ((wrap.current === null || !wrap.current.contains(e.target)) && (popRef.current === null || !popRef.current.contains(e.target))) setOpen(false) }
           window.addEventListener('keydown', esc, true)
           document.addEventListener('mousedown', away)
           return () => { window.removeEventListener('keydown', esc, true); document.removeEventListener('mousedown', away) }
         }, [open])
         React.useEffect(() => {
-          if (!open) { setPopLeft(null); return undefined }
-          const align = () => {
-            try {
-              if (wrap.current === null) return
-              const rect = wrap.current.getBoundingClientRect()
-              const pw = popRef.current !== null ? (popRef.current.getBoundingClientRect().width || 340) : 340
-              const rtl = typeof document !== 'undefined' && document.documentElement !== null && document.documentElement.dir === 'rtl'
-              setPopLeft(clampPopOffset(rect, pw, typeof window !== 'undefined' ? window.innerWidth : 0, 16, rtl, clipBox(wrap.current)))
-            } catch (e) { /* keep default offset */ }
-          }
+          if (!open) { setPopAt(null); return undefined }
+          // Under the ring, its right edge on the ring's, kept inside the window (the Session panel sits on the right).
+          const align = () => { try { if (wrap.current !== null) setPopAt(popPlace(wrap.current.getBoundingClientRect(), window.innerWidth, window.innerHeight)) } catch (e) { /* the default place */ } }
           align()
           window.addEventListener('resize', align)
           return () => window.removeEventListener('resize', align)
         }, [open])
 
-        const tokens = isObj(usage) ? { u: usage.uncachedInputTokens | 0, o: usage.outputTokens | 0, cr: usage.cacheReadTokens | 0, cw: usage.cacheWriteTokens | 0 } : null
         const windows = isObj(plan) ? plan.windows : []
         const worst = filled(windows).length > 0 ? Math.max.apply(null, filled(windows).map((w) => w.pct)) : null
         const nothing = windows.some((w) => w.empty === true && w.exhausted === true) // calls are refused and nothing will come back
-        const kind = key === null ? null : kindOf(key, price === undefined ? null : price)
-        const cost = kind === 'priced' && tokens !== null ? costOf(tokens, price) : null
-        const overBudget = month !== null && month.budget && month.budget.usd !== null && month.spent >= month.budget.usd
 
-        // Claude-style Usage ring under the composer: shown ONLY when a Kybernos model is active.
         if (!onPlan) return null
         const freeModel = isFreeOnPlan(plan, splitKey(key).model)
-        let cls = ''; let aria = ''
-        if (nothing) { cls = limitState(plan) === 'out' ? 'is-err' : 'is-muted'; aria = L('pillPlan', { pct: L('noAllowance') }) }
+        let cls = ''; let aria = ''; let said = ''
+        if (nothing) { cls = limitState(plan) === 'out' ? 'is-err' : 'is-muted'; said = L('noAllowance'); aria = L('pillPlan', { pct: said }) }
         else if (worst !== null) {
           const left = Math.max(0, 100 - worst)
           cls = limitState(plan) === 'out' ? 'is-err' : (worst >= LIMIT_NEAR ? 'is-warn' : '')
-          aria = L('pillPlan', { pct: L('leftPct', { pct: left + (isFrench() ? NB : '') + '%' }) })
+          said = L('leftPct', { pct: left + (isFrench() ? NB : '') + '%' })
+          aria = L('pillPlan', { pct: said })
         } else if (windows.length > 0) { cls = 'is-muted'; aria = L('onCreditLine') }
-        else if (freeModel) { cls = 'is-free'; aria = L('freeOnPlan', { model: nameOfId(splitKey(key).model) }) }
+        else if (freeModel) { cls = 'is-free'; said = L('freeChip'); aria = L('freeOnPlan', { model: nameOfId(splitKey(key).model) }) }
         else return null
 
         const canBuyChip = isObj(plan) && (plan.personal === true || plan.role === 'owner' || plan.role === 'admin')
-        const card = !open ? null : h('div', { className: 'kbus-pop', ref: popRef, style: popLeft !== null ? { '--kbus-pop-left': popLeft + 'px' } : undefined, role: 'dialog', 'aria-label': L('title'), 'data-kb': 'kybernos-usage-card' },
+        const card = !open ? null : h('div', { className: 'kbus-pop kbus-pop-fixed', ref: popRef, style: popAt !== null ? popAt : undefined, role: 'dialog', 'aria-label': L('title'), 'data-kb': 'kybernos-usage-card' },
           h('div', { className: 'kbus-head' },
             h('span', { className: 'kbus-name' }, svg(ICON.gauge), plan !== null && plan !== undefined && plan.name ? L('planLimits', { name: plan.name }) : L('planLimitsNoName')),
             h('button', { type: 'button', className: 'kbus-seeall', 'data-act': 'see-all', onClick: () => { setOpen(false); openUsageSettings() } }, L('seeAll')),
@@ -969,10 +896,68 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
                   h('button', { type: 'button', className: 'kbus-btn2', 'data-act': 'buy-credits', onClick: () => { setOpen(false); openTopup(plan) } }, L('buyCredits')),
                   h('button', { type: 'button', className: 'kbus-btn2', 'data-act': 'upgrade-plan', onClick: () => { setOpen(false); openPlans(plan) } }, L('seePlans'))) : null))
 
-        return h('span', { className: 'kbus-wrap', ref: wrap, 'data-kb': 'usage-chip' },
-          h('button', { type: 'button', className: 'kbus-pill kbus-ringonly ' + cls, 'aria-expanded': open ? 'true' : 'false', 'aria-haspopup': 'dialog', 'data-kb': 'kybernos-usage-pill', 'data-act': 'toggle', 'aria-label': aria, title: aria, onClick: () => setOpen(!open) },
-            h('span', { className: 'kbus-ico' }, h(Ring, { pct: nothing || worst === null ? 0 : worst }))),
-          card)
+        return h('div', { className: 'kbcm-row kbus-mrow', 'data-kb': 'usage-chip' },
+          h('dt', null, L('rowPlan')),
+          h('dd', null, h('span', { className: 'kbus-wrap', ref: wrap },
+            h('button', { type: 'button', className: 'kbus-pill kbus-mpill ' + cls, 'aria-expanded': open ? 'true' : 'false', 'aria-haspopup': 'dialog', 'data-kb': 'kybernos-usage-pill', 'data-act': 'toggle', 'aria-label': aria, title: aria, onClick: () => setOpen(!open) },
+              h('span', { className: 'kbus-ico' }, h(Ring, { pct: nothing || worst === null ? 0 : worst })), said !== '' ? h('span', { className: 'kbus-n' }, said) : null))),
+          portal(card))
+      }
+      /** The card's place in the window, fixed: under the ring and right-aligned on it, kept 12 px inside; above it when there is no room below. Null on a phone (the CSS docks it). */
+      const popPlace = (r, vw, vh) => {
+        if (!isObj(r) || !(vw > 760)) return null
+        const w = Math.min(340, vw - 24)
+        const left = Math.max(12, Math.min(r.right - w, vw - 12 - w))
+        const below = vh - r.bottom - 12
+        return below >= 320 ? { top: Math.round(r.bottom + 8) + 'px', left: Math.round(left) + 'px', maxHeight: Math.round(below - 8) + 'px' } : { bottom: Math.round(vh - r.top + 8) + 'px', left: Math.round(left) + 'px', maxHeight: Math.round(r.top - 20) + 'px' }
+      }
+      /** A card drawn into <body>, so that no clipping box of the Session panel cuts it; inline where React DOM is not there. */
+      const portal = (node) => {
+        if (node === null) return null
+        try { if (ReactDOM !== null && typeof ReactDOM.createPortal === 'function' && document.body) return ReactDOM.createPortal(node, document.body) } catch (e) { /* inline */ }
+        return node
+      }
+
+      /** The context window as a row of the chat's metrics (what DSH's gauge under the composer said: its share, its tokens, what fills it); a click unfolds the detail. */
+      function ContextRow (props) {
+        const up = typeof props.useProjection === 'function' ? props.useProjection : null
+        const pressure = up !== null ? up('contextPressure') : undefined
+        const breakdown = up !== null ? up('contextBreakdown') : undefined
+        const sessionId = props.sessionId
+        const [open, setOpen] = React.useState(false)
+        const [insight, setInsight] = React.useState(null)
+        useLangTick()
+        React.useEffect(() => {
+          if (!open || typeof sessionId !== 'string' || sessionId === '') return undefined
+          let alive = true
+          getJson('/kybernos-usage/context?session=' + encodeURIComponent(sessionId)).then((d) => { if (alive && isObj(d) && d.ok === true) setInsight(d) })
+          return () => { alive = false }
+        }, [open, sessionId])
+        const c = contextOf(pressure)
+        if (c === null) return null
+        const parts = isObj(breakdown) ? [[L('ctxPrompt'), num(breakdown.systemTokens)], [L('ctxToolDefs'), num(breakdown.toolsTokens)], [L('ctxMessages'), num(breakdown.messageTokens)]].filter((x) => x[1] !== null && x[1] > 0) : []
+        const label = L('rowContext') + ' ' + c.percent + NB + '%'
+        return h(React.Fragment, null,
+          h('div', { className: 'kbcm-row kbus-mrow', 'data-kb': 'context-row' },
+            h('dt', null, L('rowContext')),
+            h('dd', null, h('button', { type: 'button', className: 'kbus-pill kbus-mpill' + (c.percent >= 90 ? ' is-err' : (c.percent >= LIMIT_NEAR ? ' is-warn' : '')), 'aria-expanded': open ? 'true' : 'false', 'data-act': 'context', 'aria-label': label, title: label, onClick: () => setOpen(!open) },
+              h('span', { className: 'kbus-ico' }, h(Ring, { pct: c.percent })), h('span', { className: 'kbus-n' }, c.percent + NB + '%'), h('span', { className: 'kbus-of' }, '~' + fmtTok(c.used) + ' / ' + fmtTok(c.window))))),
+          open ? h('div', { className: 'kbus-ctx', 'data-kb': 'context-detail' },
+            parts.length > 0 ? h('ul', { className: 'kbus-leg' }, parts.map((x, i) => h('li', { key: i }, h('span', { className: 'd', style: { background: ['var(--dsw-static-neutral-500,#8a9096)', 'var(--dsw-static-amber-500,#f59e0b)', 'var(--dsw-static-deepseek-500,#4176e6)'][i] } }), h('span', null, x[0]), h('span', { className: 't' }, fmtTok(x[1])), h('span', { className: 'c' }, fmtPct(x[1] / Math.max(1, c.window)))))) : null,
+            h(ContextInsightBlock, { insight })) : null)
+      }
+      /** DSH's own reading of the context window (contextOccupancy of dsh-client-ui-conversation): the projected tokens, else the measured ones, over the window. */
+      const contextOf = (p) => {
+        if (!isObj(p)) return null
+        const used = num(p.projectedTokens) !== null ? num(p.projectedTokens) : num(p.pressureTokens)
+        const win = num(p.contextWindow)
+        if (used === null || win === null || win <= 0) return null
+        return { percent: Math.min(100, Math.round(used / win * 100)), used, window: win }
+      }
+      /** What the chat's metrics (Session panel, core bundle) draw after their own rows: the context, then the plan's usage. */
+      function Metrics (props) {
+        const p = isObj(props) ? props : {}
+        return h('dl', { className: 'kbcm-grid kbus-metrics', 'data-kb': 'usage-metrics' }, h(ContextRow, p), h(Chip, p))
       }
 
       /** Read-only context composition breakdown for the active session window. */
@@ -1004,36 +989,6 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           topText !== '' ? h('p', { className: 'kbus-line', style: { marginTop: 6 } }, L('ctxTopTools', { list: topText })) : null,
           compN > 0 ? h('p', { className: 'kbus-line', style: { marginTop: 4 } }, compN === 1 ? L('ctxCompactions1') : L('ctxCompactions', { n: compN })) : null,
           compShell > 0 ? h('p', { className: 'kbus-line', style: { marginTop: 4 } }, compShell === 1 ? L('ctxCompressed1') : L('ctxCompressed', { n: compShell })) : null)
-      }
-
-      /** The «this session, on your own key» block of the card. */
-      function OwnBlock ({ key, kind, tokens, price, month }) {
-        const { model } = splitKey(key)
-        const all = tsum(tokens)
-        if (kind === 'free') return h('div', null, h('h3', null, L('free')), h('p', null, L('freeLine', { model, tokens: fmtTok(all), where: FREE_PROVIDERS[splitKey(key).provider.toLowerCase()] === 'free' ? L('whereFree') : L('whereLocal') })))
-        if (kind === 'unknown') return h('div', null, h('h3', null, L('priceUnknown')), h('p', null, L('priceUnknownLine', { model, tokens: fmtTok(all) })))
-        if (kind !== 'priced') return h('div', null, h('h3', null, L('noCostTitle')), h('p', null, L('noCostLine')))
-        const cu = tokens.u * price.in / 1e6; const cc = tokens.cr * (price.cr === null ? price.in : price.cr) / 1e6; const co = tokens.o * price.out / 1e6
-        // L5-01: the title counts the tokens written to the cache (`tsum`, `costOf`), so the lines under it must too, or they do not add up to it.
-        const cw = tokens.cw * (price.cw === null ? price.in : price.cw) / 1e6
-        const wrote = tokens.cw > 0
-        const total = costOf(tokens, price)
-        const over = month !== null && month.budget && month.budget.usd !== null
-        return h('div', null,
-          h('div', { className: 'kbus-hd' }, h('span', null, L('sessionOwn', { model }))),
-          h('h3', { style: { marginTop: 6 } }, fmtMoney(total)),
-          h('p', null, L('cacheLine', { tokens: fmtTok(all), pct: fmtPct(tokens.cr / Math.max(1, tokens.u + tokens.cr + tokens.cw)), saved: fmtMoney(saved(tokens, price)) })),
-          h('div', { className: 'kbus-split', 'aria-hidden': 'true' },
-            h('i', { style: { flex: Math.max(1, tokens.u), background: 'var(--dsw-static-deepseek-500,#4176e6)' } }),
-            h('i', { style: { flex: Math.max(1, tokens.cr), background: 'var(--dsw-static-green-500,#22c55e)' } }),
-            wrote ? h('i', { style: { flex: Math.max(1, tokens.cw), background: 'var(--dsw-static-neutral-500,#8a9096)' } }) : null,
-            h('i', { style: { flex: Math.max(1, tokens.o * 6), background: 'var(--dsw-static-amber-500,#f59e0b)' } })),
-          h('ul', { className: 'kbus-leg' },
-            [[L('entryNew'), tokens.u, cu, 'var(--dsw-static-deepseek-500,#4176e6)'], [L('cacheRead'), tokens.cr, cc, 'var(--dsw-static-green-500,#22c55e)']]
-              .concat(wrote ? [[L('cacheWrite'), tokens.cw, cw, 'var(--dsw-static-neutral-500,#8a9096)']] : [])
-              .concat([[L('output'), tokens.o, co, 'var(--dsw-static-amber-500,#f59e0b)']])
-              .map((r, i) => h('li', { key: i }, h('span', { className: 'd', style: { background: r[3] } }), h('span', null, r[0]), h('span', { className: 't' }, fmtTok(r[1])), h('span', { className: 'c' }, fmtMoney(r[2]))))),
-          over && month.spent >= month.budget.usd ? h('p', { className: 'kbus-line' }, L('budgetOver', { spent: fmtMoney(month.spent), b: fmtMoney(month.budget.usd) })) : null)
       }
 
       // ── the Settings page ────────────────────────────────────────────────────────────────────────────────────
@@ -1115,7 +1070,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
               h('button', { type: 'button', className: 'kbus-btn', 'data-act': 'see-plans', onClick: () => openPlans(plan) }, L('seePlans')),
               h('button', { type: 'button', className: 'kbus-btn2', 'data-act': 'buy-credits', onClick: () => openTopup(plan) }, L('buyCredits'))) : null,
             plan.windows.map((w, i) => {
-              const back = opensSentence(w, Date.now())
+              const back = whenSentence(w)
               const left = Math.max(0, 100 - (typeof w.pct === 'number' ? w.pct : 0))
               return h('div', { key: i, className: 'kbus-card' },
                 h('div', { className: 'kbus-r' },
@@ -1124,7 +1079,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
                     w.empty === true ? L('noAllowance') : L('leftPct', { pct: left + (isFrench() ? NB : '') + '%' }),
                     w.empty === true ? null : h(Ring, { pct: w.pct }))),
                 w.empty === true ? null : h('div', { className: 'kbus-meter ' + (w.exhausted || w.pct >= 100 ? 'err' : (w.pct >= LIMIT_NEAR ? 'warn' : '')), 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } })),
-                w.empty !== true && back !== null ? h('p', { className: 'kbus-line' }, back) : null)
+                back !== null ? h('p', { className: 'kbus-line', 'data-kb': 'kybernos-usage-when' }, back) : null)
             }),
             balanceShown(plan) ? h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside, blocked: plan.blocked })) : null,
             !canBuy ? h('div', { className: 'kbus-card kbus-need' }, h('p', { className: 'kbus-line', style: { margin: 0 } }, L('limitAsk'))) : null)
@@ -1155,7 +1110,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
           if (u.tokens === 0) return h('p', { className: 'kbus-line', 'data-kb': 'kybernos-usage-plan-empty' }, L('planEmpty'))
           const today = summary.period.to
           const top = Math.max(1, ...u.rows.map((r) => r.tokens))
-          return h('div', { 'data-kb': 'kybernos-usage-plan' },
+          return h('div', { 'data-kb': 'kybernos-usage-plan-models' },
             days > 1 ? h('div', { className: 'kbus-sec' },
               h('h3', null, L('planPerDay'), h('small', null, u.peak > 0 ? L('peak', { v: fmtTok(u.peak) }) : '')),
               h('div', { className: 'kbus-chart' },
@@ -1247,28 +1202,32 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const leadFallback = (cls, text) => { try { return typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? null : h('p', { className: cls }, text) } catch (e) { return h('p', { className: cls }, text) } }
         // the plan's chip sits after the title; it is built apart from the `pageHead` call, whose class names are the title's (test-page-titles)
         const planBadge = isObj(plan) && typeof plan.name === 'string' && plan.name !== '' ? h('span', { className: 'kbus-badge' }, plan.name) : null
+        // Recette M.8: the page opened on « Usage limits » and its charts sat folded under « Details », so nobody found them. The page is « Usage »: the plan's limits
+        // first (when each window renews), then the charts with their period, visible; the details that are rarely read (balance, workers, budget) stay folded.
         return h('div', { className: 'kbus-page', 'data-kb': 'kybernos-usage-page' },
           // The title and the Suite's « ? How it works » button (its card is help.json), in the one head every Settings page shares.
-          pageHead({ id: 'kybernos-usage', lead: [L('pageLead'), L('pageFor')], title: L('limitsTitle'), after: planBadge }),
+          pageHead({ id: 'kybernos-usage', lead: [L('pageLead'), L('pageFor')], title: L('title'), after: planBadge }),
           leadFallback('kbus-lead', L('pageLead')),
           leadFallback('kbus-lead kbus-for', L('pageFor')),
-          h('p', { className: 'kbus-sum' }, L('limitsLead')),
-          updated(),
           overBanner,
-          h('div', { className: 'kbus-cards' }, planCards()),
+          h('div', { className: 'kbus-sec', 'data-kb': 'kybernos-usage-limits' },
+            h('h3', null, L('limitsTitle')),
+            h('p', { className: 'kbus-sum', style: { margin: '0 0 2px' } }, L('limitsLead')),
+            updated(),
+            h('div', { className: 'kbus-cards' }, planCards())),
+          // One period for both blocks: the plan's models by model and by day, then the person's own keys and local models.
+          h('div', { className: 'kbus-sec' },
+            h('h3', null, L('planSec'), h('small', null, L('planSecSub'))),
+            h('div', { style: { margin: '0 0 4px' } }, h('span', { className: 'kbus-seg', role: 'group', 'aria-label': L('planSec') },
+              [['today', L('pToday')], ['7', L('p7')], ['30', L('p30')]].map((x) => h('button', { key: x[0], type: 'button', 'data-act': 'period-' + x[0], 'aria-pressed': period === x[0] ? 'true' : 'false', onClick: () => setPeriod(x[0]) }, x[1])))),
+            planBlock()),
+          h('div', { className: 'kbus-sec' },
+            h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),
+            own()),
           h('details', { className: 'kbus-more', open: detailsOpen, onToggle: (e) => { if (e.target === e.currentTarget) setDetailsOpen(e.target.open) }, 'data-kb': 'kybernos-usage-details' },
             h('summary', null, L('details')),
             balanceCardShown(plan) ? h('div', { className: 'kbus-sec' }, h('div', { className: 'kbus-card' }, h(BalanceRow, { beside: plan.beside, blocked: plan.blocked }), h(RollingNote, { windows: plan.windows }))) : null,
             h(WorkersBlock, { quotas: workerQuotas, onRefresh: refreshWorkers, refreshing: workersRefreshing }),
-            // One period for both blocks: the plan's models by model and by day, then the person's own keys and local models.
-            h('div', { className: 'kbus-sec' },
-              h('h3', null, L('planSec'), h('small', null, L('planSecSub'))),
-              h('div', { style: { margin: '0 0 4px' } }, h('span', { className: 'kbus-seg', role: 'group', 'aria-label': L('planSec') },
-                [['today', L('pToday')], ['7', L('p7')], ['30', L('p30')]].map((x) => h('button', { key: x[0], type: 'button', 'data-act': 'period-' + x[0], 'aria-pressed': period === x[0] ? 'true' : 'false', onClick: () => setPeriod(x[0]) }, x[1])))),
-              planBlock()),
-            h('div', { className: 'kbus-sec' },
-              h('h3', null, L('ownSec'), h('small', null, L('ownSecSub'))),
-              own()),
             h('div', { className: 'kbus-sec' }, budgetBlock),
             h('p', { className: 'kbus-line' }, L('why'))))
       }
@@ -1348,7 +1307,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
               h('button', { type: 'button', className: 'kbus-strip-x', 'data-kb': 'limit-hide', 'aria-label': L('limitHide'), title: L('limitHide'), onClick: () => { hide(w.seconds); bump((n) => n + 1) } }, svg(ICON.x, 12))))
         }
 
-        const back = backSentence(w, Date.now())
+        const back = backSentence(w)
         const price = offer === null || offer.price === null ? null
           : (offer.yearly ? L('limitUpgradeYear', { price: offer.price }) : L('limitUpgradeMonth', { price: offer.price }))
         const upgradeSub = price === null ? null : (times !== null ? L('limitUpgradeMore', { price, n: times }) : price)
@@ -1369,14 +1328,19 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       return {
         name: 'kybernos-usage',
         inject: ['slots'],
-        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, planUse, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, clampPopOffset, freeIdsOf, isFreeOnPlan, nameOfId, reportOne, storeSignature, OwnBlock, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, balanceShown, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, clockAt, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
+        __test: { S, L, kt, fmtMoney, fmtTok, fmtPct, priceOf, costOf, saved, kindOf, aggregate, planUse, sessionCost, windowView, tone, splitKey, FREE_PROVIDERS, CSS, popPlace, contextOf, Metrics, Chip, ContextRow, Reporter, freeIdsOf, isFreeOnPlan, nameOfId, reportOne, storeSignature, ContextInsightBlock, WorkersBlock, loadPlan, planStore, BalanceRow, balanceShown, LIMIT_NEAR, bindingWindow, limitState, LimitRows, RollingNote, whenAt, whenSentence, backSentence, isHidden, hide, forgetHidden, pitchStore, LimitStrip, TURN_SETTLE_MS },
         apply (ctx) {
-          // After the sessions pills (order 5) and the changes chip (order 4). The id must NOT be `kybernos-usage`:
-          // the core's usage probe already registers that id in this slot.
+          // The dock keeps an invisible probe that books what every session used. The id must NOT be `kybernos-usage`: the core's usage probe already registers
+          // that id in this slot. The ring itself is drawn in the chat's metrics of the Session panel (owner, 2026-12-11), which the core bundle owns: it draws
+          // `window.__KB_USAGE_METRICS__` after its own rows, with the panel's props (useProjection, sessionId).
           ctx.effect(() => ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register(
             { name: 'conversation.composer.dock', id: 'kybernos-usage-chip', order: 6 },
-            (props) => { try { return h(Chip, props || {}) } catch (e) { return null } }
-          )), 'kybernos-usage: chip in the composer dock')
+            (props) => { try { return h(Reporter, props || {}) } catch (e) { return null } }
+          )), 'kybernos-usage: usage probe in the composer dock')
+          ctx.effect(() => {
+            window.__KB_USAGE_METRICS__ = Metrics
+            return () => { if (window.__KB_USAGE_METRICS__ === Metrics) delete window.__KB_USAGE_METRICS__ }
+          }, 'kybernos-usage: ring and context in the chat metrics')
           // The strip comes last in the row (after the pills of the other bundles, order 85 to 91) and takes a line of its own while it shows.
           ctx.effect(() => ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register(
             { name: 'conversation.composer.dock', id: 'kybernos-usage-limit', order: 99 },

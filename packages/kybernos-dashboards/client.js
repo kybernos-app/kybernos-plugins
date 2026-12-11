@@ -117,6 +117,70 @@ window.__ModuleLoader__.load({
       /** The one title a row has, for the rows that link to it. */
       const dbTitleOf = (rec, o) => (isObj(rec) && isObj(rec.values) ? cut(rec.values[o.title], 120) : '')
 
+      // ── helpers of the activity providers (approvals.pending, log.connectors) ──────────────────────────────────────────────────────────────────
+      /** `mcp__composio__GMAIL_SEND_EMAIL` → { app: 'gmail', tool: 'send email' }; `mcp__notion__search` → { app: 'notion', tool: 'search' }. */
+      const appOfTool = (name) => {
+        const parts = str(name).split('__')
+        if (parts.length < 3) return { app: cut(parts[parts.length - 1], 40).toLowerCase(), tool: '' }
+        const server = parts[1].toLowerCase()
+        const rest = parts.slice(2).join('__')
+        if (server === 'composio' || /^[A-Z0-9]+_[A-Z0-9_]+$/.test(rest)) {
+          const i = rest.indexOf('_')
+          return { app: cut(i < 0 ? rest : rest.slice(0, i), 40).toLowerCase(), tool: cut(i < 0 ? '' : rest.slice(i + 1), 60).toLowerCase().replace(/_/g, ' ') }
+        }
+        return { app: cut(server, 40), tool: cut(rest, 60).replace(/_/g, ' ') }
+      }
+      /** The app of one connector call of the activity journal: an action in a connected app (`connections_execute`, Composio) is named by its
+       *  `action` (GMAIL_SEND_EMAIL → gmail), an MCP tool by its own name. A connected-app call whose action the journal did not keep is still counted. */
+      const appOfCall = (e) => {
+        if (!isObj(e)) return { app: '', tool: '' }
+        if (str(e.tool) === 'connections_execute') return str(e.action) !== '' ? appOfTool('mcp__composio__' + str(e.action)) : { app: 'connected app', tool: '' }
+        return appOfTool(e.tool)
+      }
+      const OUTBOUND_APP = { email: 'gmail', reply: 'gmail', call: 'phone', voice_capture: 'phone', spokesperson: 'phone' }
+      /** The requests that wait for the person, from the three routes that know them. A route that did not answer adds nothing. */
+      function approvalRows (parts) {
+        const rows = []
+        for (const a of arr(obj(parts.outbound).approvals)) {
+          if (!isObj(a) || str(a.id) === '') continue
+          const kind = str(a.kind)
+          const what = kind === 'call' ? 'Call ' + cut(a.to, 80) : (kind === 'voice_capture' ? 'Record a voice for ' + cut(a.to, 80) : (kind === 'spokesperson' ? 'Speak for you to ' + cut(a.to, 80) : 'E-mail to ' + cut(a.to, 80)))
+          rows.push({ id: str(a.id), kind: kind === '' ? 'outbound' : kind, title: what, detail: cut(a.subject, 160) || cut(a.text, 160), app: OUTBOUND_APP[kind] || '', who: cut(a.to, 80), at: str(a.expiresAt), session: '', state: 'queued', count: 1 })
+        }
+        for (const a of arr(obj(parts.computer).approvals)) {
+          if (!isObj(a) || str(a.id) === '') continue
+          rows.push({ id: str(a.id), kind: 'computer', title: 'Cloud computer: ' + (cut(a.kind, 20) || 'action'), detail: cut(a.summary, 160), app: 'computer', who: cut(a.kind, 20) || 'other', at: str(a.expiresAt), session: '', state: 'queued', count: 1 })
+        }
+        // a chat stopped on a tool approval: asked without a decision after it, counted per chat
+        const log = obj(parts.log)
+        const titles = obj(log.titles)
+        const open = new Map()
+        for (const e of arr(log.events)) {
+          if (!isObj(e) || e.type !== 'approval' || str(e.session) === '') continue
+          const s = str(e.session)
+          const cur = open.get(s) || { n: 0, at: '' }
+          if (e.kind === 'asked') { cur.n += 1; cur.at = str(e.at) } else if (e.kind === 'decided') cur.n = Math.max(0, cur.n - 1)
+          open.set(s, cur)
+        }
+        for (const [s, v] of open) {
+          if (v.n <= 0) continue
+          rows.push({ id: 'chat:' + s, kind: 'chat', title: cut(titles[s], 100) || 'A chat', detail: v.n === 1 ? 'A tool waits for your approval' : v.n + ' tools wait for your approval', app: 'chat', who: '', at: v.at, session: s, state: 'queued', count: v.n })
+        }
+        rows.sort((a, b) => (a.at < b.at ? 1 : -1))
+        return table(PROVIDERS['approvals.pending'].columns, rows)
+      }
+
+      // Which chat is Kaby's own (the pointer, read by the dashboards' host) and which chats are automation runs: the « Kaby » and « channel » columns of the activity sources.
+      const KABY_CHAT_ROUTE = { key: 'kabyChat', method: 'GET', path: '/kybernos-dashboards/kaby-session', optional: true }
+      const bareSession = (v) => str(v).replace(/^session-/, '')
+      const kabyChatOf = (parts) => bareSession(obj(parts.kabyChat).kaby)
+      /** session id (no prefix) → automation name, from the runs each automation keeps. */
+      const automationSessions = (tasks) => {
+        const out = new Map()
+        for (const t of taskRows(tasks)) for (const h of arr(t.history)) { const sid = bareSession(obj(h).sessionId); if (sid !== '') out.set(sid, cut(t.name, 80) || t.id) }
+        return out
+      }
+
       const PROVIDERS = {
         'usage.daily': {
           label: 'Tokens per day and model',
@@ -208,8 +272,8 @@ window.__ModuleLoader__.load({
           about: 'Past runs of your automations (the last 20 of each), one row per run.',
           params: { days: 'number 1..45, default 14' },
           period: true,
-          columns: [col('automation', 'Automation', 'string'), col('id', 'Automation id', 'string'), col('at', 'Started', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('state', 'State', 'state'), col('error', 'Error', 'string'), col('session', 'Session', 'string'), col('runs', 'Runs', 'number')],
-          routes: () => [{ key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' } }],
+          columns: [col('automation', 'Automation', 'string'), col('id', 'Automation id', 'string'), col('at', 'Started', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('state', 'State', 'state'), col('error', 'Error', 'string'), col('session', 'Session', 'string'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('runs', 'Runs', 'number')],
+          routes: () => [{ key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' } }, KABY_CHAT_ROUTE],
           build: (parts, p, now) => {
             const days = clampInt(p.days, 1, 45, 14)
             const since = now - days * DAY
@@ -218,7 +282,7 @@ window.__ModuleLoader__.load({
               for (const h of arr(t.history)) {
                 const at = toMs(obj(h).at)
                 if (at === null || at < since || at > now + DAY) continue
-                rows.push({ automation: cut(t.name, 80) || t.id, id: t.id, at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), state: runStatus(obj(h).status), error: cut(obj(h).error, 120), session: str(obj(h).sessionId), runs: 1 })
+                rows.push({ automation: cut(t.name, 80) || t.id, id: t.id, at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), state: runStatus(obj(h).status), error: cut(obj(h).error, 120), session: str(obj(h).sessionId), channel: 'automation', kaby: kabyChatOf(parts) !== '' && bareSession(obj(h).sessionId) === kabyChatOf(parts) ? 'yes' : 'no', runs: 1 })
               }
             }
             rows.sort((a, b) => (a.at < b.at ? 1 : -1))
@@ -315,6 +379,87 @@ window.__ModuleLoader__.load({
               team: k.id, lessons: typeof k.totalLecons === 'number' ? k.totalLecons : arr(k.lecons).length, runs: typeof k.totalRuns === 'number' ? k.totalRuns : 0, last: k.derniereActivite === undefined || k.derniereActivite === null ? '' : String(k.derniereActivite),
             }))
             return table(PROVIDERS['teams.lessons'].columns, rows)
+          },
+        },
+        'approvals.pending': {
+          label: 'Waiting for your yes',
+          about: 'What Kaby prepared and that waits for the person: e-mails, replies and calls to send, actions of the cloud computer, and chats stopped on a tool approval. One row per request, newest first. Read only: deciding happens on the request\'s own card.',
+          params: {},
+          period: false,
+          columns: [col('id', 'Id', 'string'), col('kind', 'Kind', 'string'), col('title', 'What', 'string'), col('detail', 'Detail', 'string'), col('app', 'App', 'string'), col('who', 'To', 'string'), col('at', 'When', 'time'), col('session', 'Chat', 'string'), col('state', 'State', 'state'), col('count', 'Requests', 'number')],
+          routes: () => [
+            { key: 'outbound', method: 'GET', path: '/kybernos-cloud/outbound-approvals', optional: true },
+            { key: 'computer', method: 'GET', path: '/kybernos-cloud/computer/approvals', optional: true },
+            { key: 'log', method: 'GET', path: '/kybernos-log/events?types=approval&limit=500', optional: true },
+          ],
+          build: (parts) => approvalRows(parts),
+        },
+        'kaby.journal': {
+          label: 'Requests',
+          about: 'One row per request answered (the last 7 days at most): Kaby\u2019s own (its chat and wake-ups on this computer, and what it answered on the person\u2019s cloud computers by phone, WhatsApp and Telegram, from Kaby\u2019s journals, with the first words asked) and every other chat and automation (from the activity journal: the chat\u2019s title, never its words). Columns: when, the channel (chat, automation, phone, whatsapp, telegram, wake, assistant), whether it was Kaby (kaby yes/no), how many tools ran, how many actions the person refused, how it ended.',
+          params: { days: 'number 1..7, default 1' },
+          period: true,
+          columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('session', 'Chat', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
+          routes: (p) => {
+            const hours = clampInt(p.days, 1, 7, 1) * 24
+            return [
+              { key: 'journal', method: 'GET', path: '/kybernos-dashboards/kaby-journal?hours=' + hours },
+              { key: 'turns', method: 'GET', path: '/kybernos-log/turns?hours=' + hours, optional: true },
+              { key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' }, optional: true },
+              { key: 'cloud', method: 'GET', path: '/kybernos-cloud/kaby-journal/cloud?hours=' + hours, optional: true },
+            ]
+          },
+          build: (parts, p, now) => {
+            const days = clampInt(p.days, 1, 7, 1)
+            const since = now - days * DAY
+            const journal = obj(parts.journal)
+            // Kaby's journal on this computer, and the one its cloud computers sent to the platform (by phone, WhatsApp, Telegram there): both are Kaby's.
+            const rows = arr(journal.entries).concat(arr(obj(parts.cloud).entries).map((e) => (isObj(e) ? { ...e, body: 'cloud' } : e))).filter(isObj).map((e) => {
+              const at = toMs(e.at)
+              if (at === null) return null
+              const tools = Object.values(obj(e.tools)).reduce((a, n) => a + num(n), 0)
+              const refused = num(e.refused)
+              return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', kaby: 'yes', body: cut(e.body, 20), asked: cut(e.asked, 120), session: '', tools, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
+            }).filter((r) => r !== null)
+            // Every other chat: one row per finished turn. Kaby's own chat is already in its journal (with its words), so it is left out here.
+            const kabyChat = bareSession(journal.kaby)
+            const automations = automationSessions(parts.tasks)
+            const titles = obj(obj(parts.turns).titles)
+            for (const t of arr(obj(parts.turns).turns)) {
+              if (!isObj(t)) continue
+              const at = toMs(t.at)
+              const sid = bareSession(t.session)
+              if (at === null || at < since || sid === '' || sid === kabyChat) continue
+              const auto = automations.get(sid)
+              rows.push({ at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: auto !== undefined ? 'automation' : 'chat', kaby: 'no', body: 'computer', asked: cut(auto !== undefined ? auto : titles[sid], 120), session: sid, tools: num(t.tools), refused: 0, state: t.status === 'failed' ? 'failed' : 'done', turns: 1 })
+            }
+            rows.sort((a, b) => (a.at < b.at ? 1 : -1))
+            return table(PROVIDERS['kaby.journal'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
+          },
+        },
+        'log.connectors': {
+          label: 'Connector calls',
+          about: 'One row per call to a connected app (an MCP tool, or an action in an app connected through Kybernos) in the period, newest first, from the activity journal: the app, the tool, the chat. Up to the last 500 calls.',
+          params: { days: 'number 1..30, default 1' },
+          period: true,
+          columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('app', 'App', 'string'), col('tool', 'Tool', 'string'), col('session', 'Chat', 'string'), col('title', 'Chat title', 'string'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('calls', 'Calls', 'number')],
+          routes: () => [{ key: 'log', method: 'GET', path: '/kybernos-log/events?types=connector&limit=500' }, KABY_CHAT_ROUTE, { key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' }, optional: true }],
+          build: (parts, p, now) => {
+            const days = clampInt(p.days, 1, 30, 1)
+            const since = now - days * DAY
+            const titles = obj(obj(parts.log).titles)
+            const kabyChat = kabyChatOf(parts)
+            const autos = automationSessions(parts.tasks)
+            const rows = []
+            for (const e of arr(obj(parts.log).events)) {
+              if (!isObj(e) || e.kind !== 'call') continue
+              const at = toMs(e.at)
+              if (at === null || at < since) continue
+              const t = appOfCall(e)
+              rows.push({ at: new Date(at).toISOString(), day: dayKey(at), app: t.app, tool: t.tool, session: str(e.session), title: cut(titles[str(e.session)], 80), channel: autos.has(bareSession(e.session)) ? 'automation' : 'chat', kaby: kabyChat !== '' && bareSession(e.session) === kabyChat ? 'yes' : 'no', calls: 1 })
+            }
+            rows.sort((a, b) => (a.at < b.at ? 1 : -1))
+            return table(PROVIDERS['log.connectors'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
           },
         },
         'skills.list': {
@@ -480,7 +625,8 @@ window.__ModuleLoader__.load({
         card: { w: 3, h: 2, bound: true, about: 'One number with a short line under it and an optional sparkline. metric:{agg,field,where,by?} (agg: sum|count|distinct|avg|min|max|last|top; top shows the value of field that weighs most, by = a numeric field, else the most frequent: "Favorite model"), per (divide the number, e.g. 22000 to say "x times a short novel"), format (number|compact|percent), unit, alertAbove (number turns the card amber), sub:{template:"{v} failed", metric:{...}, state, warnAbove}, spark:{x,y,agg}.' },
         chart: { w: 6, h: 4, bound: true, about: 'kind: columns | stacked | bars (ranked, horizontal) | line | area | donut | heatmap (one cell per day, weeks as columns, x must be a date column). x = field to group by, y = numeric field (omit to count rows), series = field to split by, agg, where, sort, limit.' },
         calendar: { w: 8, h: 5, bound: true, about: 'A week (Monday to Sunday) of events. at = time field, label = text field, state = state field. Best with automations.timeline.' },
-        list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; sort ("-at"), limit; failedChip adds an All/Failed filter.' },
+        list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; logo = a field holding an app name (gmail, slack…) drawn as that app\'s logo; sort ("-at"), limit; failedChip adds an All/Failed filter.' },
+        approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
         kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
         table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar.' },
         note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
@@ -581,6 +727,7 @@ window.__ModuleLoader__.load({
           }
           case 'list': {
             w.label = field('label', ''); w.sub = field('sub', ''); w.when = field('when', ''); w.state = field('state', '')
+            if (str(raw.logo) !== '') w.logo = cut(raw.logo, 40)
             if (w.label === '') { errors.push(at + ': a list needs label (the field shown on each row)'); return null }
             const wh = cleanWhere(raw.where); if (wh.length > 0) w.where = wh
             if (str(raw.sort) !== '') w.sort = cut(raw.sort, 41)
@@ -620,6 +767,11 @@ window.__ModuleLoader__.load({
             if (str(raw.sort) !== '') w.sort = cut(raw.sort, 41)
             w.limit = clampInt(raw.limit, 1, 40, 12)
             w.swatch = raw.swatch === true
+            break
+          }
+          case 'approvals': {
+            if (w.source.provider !== 'approvals.pending') { errors.push(at + ': an approvals widget reads approvals.pending'); return null }
+            w.limit = clampInt(raw.limit, 1, 20, 12)
             break
           }
           case 'carousel': {
@@ -662,6 +814,62 @@ window.__ModuleLoader__.load({
         return w
       }
 
+      // ── 3b. dashboard filters: a few choices at the top that narrow every widget whose source has the field ──────────
+      // { id, label, field, options: [{ label, value }|{ label, in: [values] }], default }. value '' (or no value, no in) is « all ».
+      // A widget whose table has no column `field` is not narrowed: a filter never empties a widget it does not speak about.
+      const FILTER_LIMITS = { filters: 3, options: 8, values: 8, label: 40, value: 40 }
+      const FILTER_ID = /^[a-z][a-z0-9_]{0,23}$/
+      const FIELD_ID = /^[a-z][a-zA-Z0-9_]{0,39}$/
+      const cleanFilters = (raw, errors) => {
+        const out = []
+        const ids = new Set()
+        arr(raw).forEach((f, i) => {
+          const at = 'filters[' + i + ']'
+          if (out.length >= FILTER_LIMITS.filters) { if (i === FILTER_LIMITS.filters) errors.push('filters: only the first ' + FILTER_LIMITS.filters + ' are kept'); return }
+          if (!isObj(f) || !FILTER_ID.test(str(f.id)) || ids.has(f.id)) { errors.push(at + ': needs a unique id (lowercase letters, digits, _)'); return }
+          if (!FIELD_ID.test(str(f.field))) { errors.push(at + ': needs the field (a column id) it narrows'); return }
+          const options = []
+          for (const o of arr(f.options)) {
+            if (options.length >= FILTER_LIMITS.options) break
+            if (!isObj(o)) continue
+            const label = cut(o.label, FILTER_LIMITS.label)
+            if (label === '') continue
+            const list = arr(o.in).filter((v) => typeof v === 'string' && v !== '').map((v) => cut(v, FILTER_LIMITS.value)).slice(0, FILTER_LIMITS.values)
+            const value = list.length > 0 ? list.join('|') : cut(o.value, FILTER_LIMITS.value)
+            if (options.some((x) => x.value === value)) continue
+            options.push(list.length > 1 ? { label, value, in: list } : { label, value })
+          }
+          if (options.length < 2) { errors.push(at + ': needs at least two choices'); return }
+          const def = options.some((o) => o.value === str(f.default)) ? str(f.default) : options[0].value
+          ids.add(f.id)
+          out.push({ id: f.id, label: cut(f.label, FILTER_LIMITS.label) || f.id, field: f.field, options, default: def })
+        })
+        return out
+      }
+      /** The choice of each filter: the one asked when it is an option, else the filter's default. `{ [id]: value }`. */
+      const filterPick = (filters, asked) => {
+        const a = obj(asked)
+        const out = {}
+        for (const f of arr(filters)) out[f.id] = f.options.some((o) => o.value === a[f.id]) ? a[f.id] : f.default
+        return out
+      }
+      /** A table narrowed by the filters' choices: only the filters whose field is a column of the table apply. Pure; returns the same table when nothing applies. */
+      const filterTable = (tbl, filters, pick) => {
+        if (!isObj(tbl) || !Array.isArray(tbl.rows)) return tbl
+        const cols = new Set(arr(tbl.columns).map((c) => obj(c).id))
+        const chosen = filterPick(filters, pick)
+        const tests = []
+        for (const f of arr(filters)) {
+          const v = chosen[f.id]
+          if (v === '' || !cols.has(f.field)) continue
+          const o = f.options.find((x) => x.value === v)
+          const allowed = new Set(o !== undefined && Array.isArray(o.in) ? o.in : [v])
+          tests.push((r) => allowed.has(String(r[f.field] === undefined || r[f.field] === null ? '' : r[f.field])))
+        }
+        if (tests.length === 0) return tbl
+        return { ...tbl, rows: tbl.rows.filter((r) => tests.every((t) => t(r))) }
+      }
+
       /**
        * A dashboard from anything. Returns { ok, dashboard, errors }.
        * `ok` is false only when the input is not an object at all; a dashboard with no valid widget is still a dashboard.
@@ -679,7 +887,7 @@ window.__ModuleLoader__.load({
         return {
           ok: true,
           errors,
-          dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets },
+          dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets, ...(Array.isArray(raw.filters) ? ((f) => (f.length > 0 ? { filters: f } : {}))(cleanFilters(raw.filters, errors)) : {}) },
         }
       }
       const emptyDashboard = () => ({ version: VERSION, name: 'Dashboard', desc: '', widgets: [] })
@@ -987,7 +1195,12 @@ window.__ModuleLoader__.load({
           rows = rows.slice().sort((a, b) => { const x = a[f]; const y = b[f]; const c = typeof x === 'number' && typeof y === 'number' ? x - y : (String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0); return desc ? -c : c })
         }
         const subType = w.sub ? colType(t, w.sub) : 'string'
-        return rows.slice(0, w.limit || 12).map((r) => ({ title: String(r[w.label] === undefined ? '' : r[w.label]), sub: w.sub ? String(r[w.sub] === undefined ? '' : r[w.sub]) : '', subType, when: w.when ? String(r[w.when] === undefined ? '' : r[w.when]) : '', whenType, state: w.state ? String(r[w.state] === undefined ? '' : r[w.state]) : '' }))
+        return rows.slice(0, w.limit || 12).map((r) => ({ title: String(r[w.label] === undefined ? '' : r[w.label]), sub: w.sub ? String(r[w.sub] === undefined ? '' : r[w.sub]) : '', subType, when: w.when ? String(r[w.when] === undefined ? '' : r[w.when]) : '', whenType, state: w.state ? String(r[w.state] === undefined ? '' : r[w.state]) : '', logo: w.logo ? String(r[w.logo] === undefined ? '' : r[w.logo]) : '' }))
+      }
+
+      /** The cards of an approvals widget: [{ id, kind, title, detail, app, who, at, session, count }], newest first, cut at limit. */
+      function approvalsData (t, w) {
+        return t.rows.slice(0, w.limit || 12).map((r) => ({ id: str(r.id), kind: str(r.kind), title: str(r.title), detail: str(r.detail), app: str(r.app), who: str(r.who), at: str(r.at), session: str(r.session), count: num(r.count) || 1 }))
       }
 
       /**
@@ -1074,7 +1287,7 @@ window.__ModuleLoader__.load({
         const kept = out.filter((l) => remap[l[0]].has(l[1]) && remap[l[2]].has(l[3])).map((l) => [l[0], remap[l[0]].get(l[1]), l[2], remap[l[2]].get(l[3]), l[4]])
         return { cols: nodes, links: kept, total: nodes[0].reduce((a, n) => a + n.v, 0), empty: kept.length === 0 }
       }
-      return { KIND, VERSION, LIMITS, slug, dayKey, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, WIDGETS, WIDGET_TYPES, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, tableData, kanbanData, carouselData, calendarData, sankeyData }
+      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, approvalsData, tableData, kanbanData, carouselData, calendarData, sankeyData }
       })()
       const chart = (() => {
       // kybernos-dashboards: chart geometry and motion maths. Pure: numbers in, numbers and path strings out. No DOM, no clock,
@@ -1656,7 +1869,31 @@ window.__ModuleLoader__.load({
         .kbdb-lrow .tx i{display:block;font-style:normal;color:var(--kbdb-t3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .kbdb-lrow .when{color:var(--kbdb-t3);font-size:12px;white-space:nowrap}
         .kbdb-fchips{display:flex;gap:6px;margin-bottom:4px}
+        .kbdb-logo{flex:none;width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;background:var(--kbdb-l2);border:1px solid var(--kbdb-b1);overflow:hidden;font-size:11px;font-weight:600;color:var(--kbdb-t2)}
+        .kbdb-logo img{width:15px;height:15px;object-fit:contain}
+        .kbdb-logo.lg{width:34px;height:34px;border-radius:9px}
+        .kbdb-logo.lg img{width:22px;height:22px}
+        .kbdb-lrow .kbdb-logo{margin-top:1px}
+        .kbdb-ap{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+        .kbdb-ap .kbdb-rail{gap:12px}
+        .kbdb-apcard{flex:none;width:min(340px,86%);scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--kbdb-b2);background:var(--kbdb-l2);animation:kbdb-slide-r .5s var(--kbdb-ease) both;animation-delay:calc(var(--i,0) * 60ms + 150ms);animation-play-state:paused}
+        [data-inview] .kbdb-apcard{animation-play-state:running}
+        .kbdb-apcard .top{display:flex;gap:10px;align-items:center;min-width:0}
+        .kbdb-apcard .top .tx{min-width:0;flex:1}
+        .kbdb-apcard .top b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .kbdb-apcard .top i{display:block;font-style:normal;color:var(--kbdb-t3);font-size:12px}
+        .kbdb-apcard p{margin:0;color:var(--kbdb-t2);font-size:12.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
+        .kbdb-apcard .act{display:flex;align-items:center;gap:8px;margin-top:auto}
+        .kbdb-apcard .act span{color:var(--kbdb-t3);font-size:11.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .kbdb-apdots{display:flex;gap:5px;justify-content:center}
+        .kbdb-apdots button{width:6px;height:6px;min-width:0;min-height:0;padding:0;border:0;border-radius:3px;background:var(--kbdb-b3);cursor:pointer;transition:width .2s,background-color .2s}
+        .kbdb-apdots button[aria-current="true"]{width:16px;background:var(--kbdb-accent)}
+        .kbdb-apok{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--kbdb-t3)}
         .kbdb-fchips .kbdb-chip{height:24px;padding-inline:10px}
+        .kbdb-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 12px}
+        .kbdb-filter{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+        .kbdb-filter>span{font-size:12px;color:var(--kbdb-t3,var(--kbdb-t2));margin-inline-end:2px}
+        .kbdb-filter .kbdb-chip{height:24px;padding-inline:10px}
         .kbdb-kan{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px;flex:1;min-height:0}
         .kbdb-kcol{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;padding:8px;border-radius:10px;background:var(--kbdb-l2);border:1px solid var(--kbdb-b1);transition:outline-color .15s}
         .kbdb-kcol.over{outline:2px dashed var(--kbdb-accent);outline-offset:-2px}
@@ -1759,6 +1996,7 @@ window.__ModuleLoader__.load({
         @container kbdb (max-width:480px){
           .kbdb-grid .kbdb-w,.kbdb-grid .kbdb-w[data-w="12"]{grid-column:span 12}
           .kbdb-grid .kbdb-w[data-type="card"]{grid-column:span 6}
+          .kbdb-grid .kbdb-w[data-type="approvals"]{grid-row:span 4}
           .kbdb-cal{grid-template-columns:repeat(7,minmax(96px,1fr));overflow-x:auto}
           .kbdb-kan{grid-template-columns:repeat(var(--cols),minmax(150px,1fr));overflow-x:auto}
         }
@@ -2157,6 +2395,7 @@ window.__ModuleLoader__.load({
         const ICONS = {
           plus: '<path d="M8 3v10M3 8h10"/>', chev: '<path d="M4 6l4 4 4-4"/>', refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/>',
           table: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6.5 6.5V13"/>', grip: '<path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke-width="2.4"/>',
+          phone: '<path d="M5.5 2.5l1.5 3-1.5 1a7 7 0 0 0 3.5 3.5l1-1.5 3 1.5-.5 2.5A1.5 1.5 0 0 1 11 13.5 10 10 0 0 1 2.5 5a1.5 1.5 0 0 1 1.5-1.5z"/>', monitor: '<rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4M8 11v3"/>', chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H7l-3 2.5V11H3a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/>',
           x: '<path d="M4 4l8 8M12 4l-8 8"/>', check: '<path d="M3.5 8.5l3 3 6-7"/>', left: '<path d="M10 3l-5 5 5 5"/>', right: '<path d="M6 3l5 5-5 5"/>',
           minus: '<path d="M3.5 8h9"/>', pencil: '<path d="M3 13l.6-2.8 7.2-7.2a1.4 1.4 0 0 1 2 2L5.6 12.2 3 13Z"/>',
           db: '<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.2 2 5 2s5-.9 5-2V8"/>',
@@ -2376,8 +2615,65 @@ window.__ModuleLoader__.load({
             rows.length === 0 ? h(Empty, null, kt('Aucune ligne.', 'No rows.')) : h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) =>
               h('div', { key: i, className: 'kbdb-lrow', style: { '--i': Math.min(i, 12) } },
                 wd.state ? h('span', { className: dotClass(r.state) }) : null,
+                wd.logo ? h(AppLogo, { app: r.logo }) : null,
                 h('div', { className: 'tx' }, h('b', null, r.title), r.sub !== '' ? h('i', null, fmtWhen(r.sub, r.subType, now)) : null),
                 r.when !== '' ? h('span', { className: 'when' }, fmtWhen(r.when, r.whenType, now)) : null))))
+        }
+
+        /* ── app logos and the approvals slider ── */
+        // a connected app's logo comes from the cloud plugin (same origin, the person's own catalogue); an app it does not know shows its first letter
+        const APP_NAMES = { gmail: 'Gmail', googlecalendar: 'Google Calendar', googledrive: 'Google Drive', slack: 'Slack', notion: 'Notion', hubspot: 'HubSpot', chat: 'Chat' }
+        const appName = (app) => (app === 'phone' ? kt('Téléphone', 'Phone') : app === 'computer' ? kt('Ordinateur cloud', 'Cloud computer') : APP_NAMES[app] || (app ? app.charAt(0).toUpperCase() + app.slice(1) : ''))
+        function AppLogo ({ app, big }) {
+          const [failed, setFailed] = useState(false)
+          useEffect(() => { setFailed(false) }, [app])
+          const a = String(app || '')
+          const own = a === '' || a === 'phone' || a === 'computer' || a === 'chat' || !/^[a-z0-9_-]{1,40}$/.test(a)
+          return h('span', { className: 'kbdb-logo' + (big ? ' lg' : ''), title: appName(a), 'aria-hidden': 'true' },
+            own || failed
+              ? (a === 'phone' ? Ic('phone', big ? 16 : 12) : a === 'computer' ? Ic('monitor', big ? 16 : 12) : a === 'chat' || a === '' ? Ic('chat', big ? 16 : 12) : a.charAt(0).toUpperCase())
+              : h('img', { src: '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(a), alt: '', loading: 'lazy', onError: () => setFailed(true) }))
+        }
+        /** The words of a request card, in the person's language (the source keeps the raw target in `who`). */
+        function approvalText (c) {
+          const to = c.who
+          switch (c.kind) {
+            case 'email': return { title: kt('E-mail à ', 'E-mail to ') + to, kind: kt('E-mail à envoyer', 'E-mail to send') }
+            case 'reply': return { title: kt('Réponse à ', 'Reply to ') + to, kind: kt('Réponse à envoyer', 'Reply to send') }
+            case 'call': return { title: kt('Appeler ', 'Call ') + to, kind: kt('Appel à passer', 'Call to make') }
+            case 'voice_capture': return { title: kt('Enregistrer une voix pour ', 'Record a voice for ') + to, kind: kt('Voix', 'Voice') }
+            case 'spokesperson': return { title: kt('Parler pour toi à ', 'Speak for you to ') + to, kind: kt('Porte-parole', 'Spokesperson') }
+            case 'computer': return { title: kt('Ordinateur cloud : ', 'Cloud computer: ') + ({ shell: kt('commande', 'command'), write: kt('fichier à écrire', 'file to write'), edit: kt('fichier à modifier', 'file to edit'), connector: kt('action dans une app', 'app action') }[to] || kt('action', 'action')), kind: kt('Ordinateur cloud', 'Cloud computer') }
+            case 'chat': return { title: c.title, kind: c.count > 1 ? c.count + kt(' outils attendent ton accord', ' tools wait for your yes') : kt('Un outil attend ton accord', 'A tool waits for your yes') }
+            default: return { title: c.title, kind: c.kind }
+          }
+        }
+        const clock = (iso) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+        /** Where a request is decided: a chat's own card, or the card every chat shows above the message box. A dashboard never decides. */
+        function openApproval (a) {
+          try {
+            const ui = CTX && CTX.get('uiWorkspace')
+            if (!ui) return
+            // the activity journal keeps a chat's id without DSH's `session-` prefix (kybernos-log); DSH only opens the prefixed id, and it reveals the chat itself
+            if (a.session && typeof ui.openSession === 'function') ui.openSession(/^session-/.test(a.session) ? a.session : 'session-' + a.session)
+            else if (typeof ui.startSession === 'function') ui.startSession()
+          } catch (e) { /* navigation unavailable */ }
+        }
+        function ApprovalsBody ({ wd, table, stale, railRef }) {
+          const cards = useMemo(() => model.approvalsData(table, wd).map((c) => Object.assign({ tx: approvalText(c) }, c)), [table, wd])
+          const [at, setAt] = useState(0)
+          const onScroll = (e) => { const el = e.currentTarget; const first = el.firstChild; if (!first) return; setAt(Math.round(el.scrollLeft / (first.getBoundingClientRect().width + 12))) }
+          const go = (i) => { const el = railRef.current; if (el && el.children[i]) el.scrollTo({ left: el.children[i].offsetLeft - el.firstChild.offsetLeft, behavior: 'smooth' }) }
+          if (cards.length === 0) return h('div', { className: 'kbdb-apok' }, Ic('check', 14), kt('Rien n’attend ton accord.', 'Nothing waits for your yes.'))
+          return h('div', { className: 'kbdb-ap' },
+            h('div', { className: 'kbdb-rail-wrap' }, h('div', { className: 'kbdb-rail' + (stale ? ' kbdb-stale' : ''), ref: railRef, onScroll }, cards.map((c, i) =>
+              h('div', { key: c.id || i, className: 'kbdb-apcard', style: { '--i': Math.min(i, 10) } },
+                h('div', { className: 'top' }, h(AppLogo, { app: c.app, big: true }),
+                  h('div', { className: 'tx' }, h('b', { title: c.tx.title }, c.tx.title), h('i', null, c.tx.kind))),
+                h('p', { title: c.detail }, c.kind === 'chat' ? kt('Dans le chat, la carte de l’outil attend Autoriser ou Refuser.', 'In the chat, the tool card waits for Allow or Deny.') : (c.detail || '\u00a0')),
+                h('div', { className: 'act' }, h('span', null, c.at ? (c.session ? kt('Demandé ', 'Asked ') + ago(Date.parse(c.at)) : kt('Expire à ', 'Expires at ') + clock(c.at)) : ''),
+                  h('button', { type: 'button', className: 'kbdb-btn sm', title: c.session ? kt('Ouvre le chat où la demande attend', 'Opens the chat where the request waits') : kt('La carte s’affiche au-dessus de la zone de message', 'The card shows above the message box'), onClick: () => openApproval(c) }, c.session ? kt('Ouvrir le chat', 'Open the chat') : kt('Décider dans un chat', 'Decide in a chat'))))))),
+            cards.length > 1 ? h('div', { className: 'kbdb-apdots' }, cards.map((c, i) => h('button', { key: i, type: 'button', 'aria-label': (i + 1) + ' / ' + cards.length, 'aria-current': at === i, onClick: () => go(i) }))) : null)
         }
 
         /* ── kanban ── */
@@ -2536,11 +2832,13 @@ window.__ModuleLoader__.load({
 
         /* ── the shell around every widget ── */
         const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
-        function Widget ({ wd, index, tick, edit, flash, onPatch, onRemove, onMove, onWiden, onRetry }) {
+        function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onRetry }) {
           const root = useRef(null)
           const railRef = useRef(null)
           const inView = useInView(root)
           const src = useSourceData(wd.source, tick)
+          // the dashboard's filters narrow the rows of a source that has their column (a filter never empties a widget it does not speak about)
+          const shown = useMemo(() => (src.table && filters && filters.length > 0 ? model.filterTable(src.table, filters, pick) : src.table), [src.table, filters, pick])
           const flow = useFlowData(wd, tick)
           const [asTable, setAsTable] = useState(false)
           const [dragging, setDragging] = useState(false)
@@ -2557,7 +2855,7 @@ window.__ModuleLoader__.load({
             body = h('div', { className: 'kbdb-err-note' }, h('span', null, kt('Cette source n’a pas répondu.', 'This source did not answer.')),
               h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { if (typeof onRetry === 'function') onRetry() } }, kt('Réessayer', 'Try again')))
           } else {
-            const common = { wd, table: src.table, stale, inView, onPatch, edit, flowTables: flow.tables }
+            const common = { wd, table: shown, stale, inView, onPatch, edit, flowTables: flow.tables }
             switch (wd.type) {
               case 'card': body = h(CardBody, common); break
               case 'chart': body = h(ChartBody, Object.assign({ asTable }, common)); break
@@ -2566,6 +2864,7 @@ window.__ModuleLoader__.load({
               case 'list': body = h(ListBody, common); break
               case 'kanban': body = h(KanbanBody, common); break
               case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
+              case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
               case 'note': body = h(NoteBody, common); break
               case 'flow': body = h(FlowBody, common); break
               case 'sankey': body = h(SankeyBody, common); break
@@ -2578,7 +2877,7 @@ window.__ModuleLoader__.load({
             isNote
               ? h('span', { className: 'kbdb-tint kbdb-tools' }, ['', 'amber', 'green', 'blue', 'pink'].map((t, i) => h('button', { key: t, type: 'button', className: 't' + i, 'aria-label': t || kt('Sans couleur', 'No colour'), onClick: () => onPatch && onPatch({ tint: t }) })))
               : h('span', { className: 'kbdb-tools', style: { display: 'inline-flex', gap: 2 } },
-                wd.type === 'carousel' ? [
+                wd.type === 'carousel' || wd.type === 'approvals' ? [
                   h('button', { key: 'l', type: 'button', className: 'kbdb-ib', 'aria-label': kt('Défiler à gauche', 'Scroll left'), onClick: () => railRef.current && railRef.current.scrollBy({ left: -212, behavior: 'smooth' }) }, Ic('left', 14)),
                   h('button', { key: 'r', type: 'button', className: 'kbdb-ib', 'aria-label': kt('Défiler à droite', 'Scroll right'), onClick: () => railRef.current && railRef.current.scrollBy({ left: 212, behavior: 'smooth' }) }, Ic('right', 14))] : null,
                 hasTable ? h('button', { type: 'button', className: 'kbdb-ib', 'aria-pressed': asTable, 'aria-label': kt('Voir en tableau', 'Show as a table'), title: kt('Voir en tableau', 'Show as a table'), onClick: () => setAsTable((v) => !v) }, Ic('table', 14)) : null))
@@ -2609,8 +2908,27 @@ window.__ModuleLoader__.load({
         }
 
         /* ── the grid: widgets, edit mode, the tooltip ── */
-        function DashboardView ({ dash, tick, edit, flashIds, onChange, onAsk, onRetry }) {
+        // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
+        const FILTER_FR = { Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram' }
+        const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
+        /** The choices made on a dashboard's filters, remembered per dashboard and per browser. */
+        const filterChoices = {
+          get (id) { try { const v = JSON.parse(window.localStorage.getItem('kybernos.dashboards.filters.' + id) || '{}'); return v !== null && typeof v === 'object' ? v : {} } catch (e) { return {} } },
+          set (id, v) { try { window.localStorage.setItem('kybernos.dashboards.filters.' + id, JSON.stringify(v)) } catch (e) { /* private mode */ } },
+        }
+        function FilterBar ({ filters, pick, onPick }) {
+          return h('div', { className: 'kbdb-filters', 'data-kb': 'dashboards-filters', role: 'toolbar', 'aria-label': kt('Filtres', 'Filters') },
+            filters.map((f) => h('div', { key: f.id, className: 'kbdb-filter', role: 'group', 'aria-label': filterWord(f.label), 'data-filter': f.id },
+              h('span', null, filterWord(f.label)),
+              f.options.map((o) => h('button', { key: o.value, type: 'button', className: 'kbdb-chip', 'aria-pressed': pick[f.id] === o.value, 'data-value': o.value, onClick: () => onPick(f.id, o.value) }, filterWord(o.label))))))
+        }
+
+        function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRetry }) {
           const [tip, setTip] = useState(null)
+          const filters = Array.isArray(dash.filters) ? dash.filters : []
+          const [asked, setAsked] = useState(() => (fid ? filterChoices.get(fid) : {}))
+          const pick = useMemo(() => model.filterPick(filters, asked), [filters, asked])
+          const onPick = (id, value) => setAsked((a) => { const next = Object.assign({}, a, { [id]: value }); if (fid) filterChoices.set(fid, next); return next })
           const widgets = dash.widgets
           const setW = (id, patch) => onChange(Object.assign({}, dash, { widgets: widgets.map((w) => (w.id === id ? Object.assign({}, w, patch) : w)) }), 'Edited a widget')
           const remove = (id) => onChange(Object.assign({}, dash, { widgets: widgets.filter((w) => w.id !== id) }), 'Removed a widget')
@@ -2634,9 +2952,10 @@ window.__ModuleLoader__.load({
           }
           const place = tip === null ? null : { left: Math.min(tip.x + 14, window.innerWidth - 250), top: Math.min(tip.y + 14, window.innerHeight - 90) }
           return h('div', { className: 'kbdb-viewwrap', onMouseMove, onMouseLeave: () => setTip(null) },
+            filters.length > 0 ? h(FilterBar, { filters, pick, onPick }) : null,
             h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
               widgets.map((w, i) => h(Widget, {
-                key: w.id + ':' + tick, wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry,
+                key: w.id + ':' + tick, wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick,
                 onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
               })),
               edit && onAsk ? h('button', { type: 'button', className: 'kbdb-addtile', onClick: () => onAsk('add') }, Ic('spark', 20), h('span', null, kt('Demander à l’IA d’ajouter un widget', 'Ask the AI to add a widget'))) : null),
@@ -2706,6 +3025,8 @@ window.__ModuleLoader__.load({
               return [0, 1, 2].map((c) => '<rect x="' + (3 + c * 15) + '" y="3" width="13.5" height="24" rx="2" style="fill:var(--kbdb-l2)"/>' + [0, 1, 2].slice(0, 3 - c).map((r) => '<rect class="kbdb-s' + (c + 1) + '" fill-opacity=".85" x="' + (4.5 + c * 15) + '" y="' + (5.5 + r * 7) + '" width="10.5" height="5" rx="1.4"/>').join('')).join('')
             case 'carousel':
               return [0, 1, 2, 3].map((i) => '<rect x="' + (2 + i * 12) + '" y="5" width="10.5" height="20" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" fill-opacity=".8" x="' + (3 + i * 12) + '" y="6" width="8.5" height="9" rx="1.4"/><rect class="mi-ink" x="' + (3.5 + i * 12) + '" y="18" width="7.5" height="2" rx="1"/>').join('')
+            case 'approvals':
+              return [0, 1].map((i) => '<rect x="' + (3 + i * 22) + '" y="4" width="20" height="18" rx="2.4" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + (i + 1) + '" x="' + (5 + i * 22) + '" y="6" width="5" height="5" rx="1.4"/><rect class="mi-ink" x="' + (12 + i * 22) + '" y="7" width="9" height="2.4" rx="1.2"/><rect class="mi-dim" x="' + (5 + i * 22) + '" y="14" width="15" height="2" rx="1"/>').join('') + '<rect class="kbdb-s1" x="19" y="25" width="6" height="2" rx="1"/><rect class="mi-dim" x="27" y="25" width="2" height="2" rx="1"/>'
             case 'note':
               return '<rect class="mi-ink" x="5" y="6" width="26" height="2.6" rx="1.3"/><rect class="mi-dim" x="5" y="12" width="36" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="17" width="31" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="22" width="20" height="2.2" rx="1.1"/>'
             case 'flow':
@@ -2985,7 +3306,7 @@ window.__ModuleLoader__.load({
               conflict ? h('div', { className: 'kbdb-banner' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, kt('Ce dashboard a changé ailleurs (l’IA, un autre onglet). Tes dernières retouches ne sont pas enregistrées.', 'This dashboard changed elsewhere (the AI, another tab). Your last edits were not saved.')), h('button', { type: 'button', className: 'kbdb-btn sm', onClick: async () => { await load(dash.id); setTick((x) => x + 1) } }, kt('Recharger', 'Reload'))) : null,
               D.widgets.length === 0 ? h('div', { className: 'kbdb-gempty' }, h('b', null, kt('Ce dashboard est vide', 'This dashboard is empty')), h('span', null, kt('Dis à l’IA ce que tu veux y voir.', 'Tell the AI what you want to see here.')), h('button', { type: 'button', className: 'kbdb-btn primary', onClick: askImprove }, Ic('spark', 14), kt('Améliorer avec l’IA', 'Improve with AI')))
                 // keyed by the dashboard: widgets of two dashboards share ids (chart-5, card-1…), and a widget that keeps its place between them keeps what it measured (a size from another chart, an unfinished entrance)
-                : h(DashboardView, { key: dash.id, dash: D, tick, edit, flashIds: flash, onChange: change, onAsk: (kind) => { if (kind === 'add') askAdd() }, onRetry: refresh }))
+                : h(DashboardView, { key: dash.id, fid: dash.id, dash: D, tick, edit, flashIds: flash, onChange: change, onAsk: (kind) => { if (kind === 'add') askAdd() }, onRetry: refresh }))
           } else body = null
 
           const menuItem = (key, icon, label, fn) => h('button', { key, type: 'button', className: 'o', onClick: async () => { setMenu(null); await fn() } }, Ic(icon, 14), label)
@@ -3056,7 +3377,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, dash.dashboard.name), h('span', { className: 'sp' }),
               h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), onClick: () => { clearRoutes(); setTick((x) => x + 1) } }, Ic('refresh', 14)),
               h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir en pleine page', 'Open full page'), title: kt('Ouvrir en pleine page', 'Open full page'), onClick: full }, Ic('ext', 14))),
-            h('div', { className: 'kbdb-pane-b' }, h(DashboardView, { key: dash.id, dash: dash.dashboard, tick, edit: false, flashIds: flash, onChange: () => {}, onRetry: () => { clearRoutes(); setTick((x) => x + 1) } })))
+            h('div', { className: 'kbdb-pane-b' }, h(DashboardView, { key: dash.id, fid: dash.id, dash: dash.dashboard, tick, edit: false, flashIds: flash, onChange: () => {}, onRetry: () => { clearRoutes(); setTick((x) => x + 1) } })))
         }
 
         /* ── the player of the MiniApp door (Creations page, chat card, popup) ── */
@@ -3075,6 +3396,44 @@ window.__ModuleLoader__.load({
           return h('div', { ref: rootRef, className: 'kbdb kbdb-page', 'data-kb': 'dashboards-player', 'data-kb-path': props.path || '' },
             h('h2', { style: { margin: '0 0 8px', fontSize: 16 } }, parsed.name),
             h(DashboardView, { dash: parsed, tick: 0, edit: false, flashIds: null, onChange: () => {} }))
+        }
+
+        /* ── one dashboard inside another page: the CRM's « Dashboard » page shows Kaby's activity (kybernos-plugin, bridge action dash:show) ── */
+        // It shows the person's own copy of the preset (made the first time, the same one the Dashboards page lists), read-only: a dashboard never decides, the
+        // approvals card still sends to the chat. `window.__KB_DASHBOARDS__.View` is how the other page draws it.
+        const EMBED_REFRESH_MS = 60000
+        const embedCopies = new Map()
+        function embedCopy (preset) {
+          if (!embedCopies.has(preset)) embedCopies.set(preset, api('POST', 'preset-copy', { preset }).finally(() => embedCopies.delete(preset)))
+          return embedCopies.get(preset)
+        }
+        function DashboardEmbed (props) {
+          const preset = props && typeof props.preset === 'string' ? props.preset : ''
+          const rootRef = useRef(null)
+          const [st, setSt] = useState({ phase: 'loading' })
+          const [tick, setTick] = useState(0)
+          useEffect(() => {
+            let dead = false
+            ;(async () => {
+              const c = await embedCopy(preset)
+              const r = c.ok ? await api('GET', 'dashboard?id=' + encodeURIComponent(c.json.id)) : c
+              if (!dead) setSt(r.ok ? { phase: 'ready', id: c.json.id, dash: r.json.dashboard } : { phase: 'error' })
+            })()
+            const t = setInterval(() => { clearRoutes(); setTick((x) => x + 1) }, EMBED_REFRESH_MS)
+            return () => { dead = true; clearInterval(t) }
+          }, [preset])
+          useInView(rootRef)
+          const refresh = () => { clearRoutes(); setTick((x) => x + 1) }
+          const full = () => { try { if (st.id) window.__KB_DASHBOARDS__.open(st.id) } catch (e) { /* the page is not available */ } }
+          return h('div', { ref: rootRef, className: 'kbdb kbdb-pane kbdb-embed', 'data-kb': 'dashboards-embed', 'data-preset': preset },
+            st.phase !== 'ready'
+              ? h('div', { className: 'kbdb-empty', style: { padding: 24 } }, st.phase === 'loading' ? kt('Chargement…', 'Loading…') : kt('Ce tableau de bord ne s’ouvre pas pour l’instant.', 'This dashboard does not open right now.'))
+              : [
+                  h('div', { key: 'h', className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, st.dash.name), h('span', { className: 'sp' }),
+                    h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), title: kt('Actualiser', 'Refresh'), onClick: refresh }, Ic('refresh', 14)),
+                    h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir dans Dashboards', 'Open in Dashboards'), title: kt('Ouvrir dans Dashboards', 'Open in Dashboards'), onClick: full }, Ic('ext', 14))),
+                  h('div', { key: 'b', className: 'kbdb-pane-b' }, h(DashboardView, { key: st.id, fid: st.id, dash: st.dash, tick, edit: false, flashIds: null, onChange: () => {}, onRetry: refresh })),
+                ])
         }
 
         // ════════════════════════════════════════════════════════════════════════════
@@ -3376,6 +3735,8 @@ window.__ModuleLoader__.load({
             window.__KB_DASHBOARDS__ = {
               /** The key of the chat on screen (what the host files a dashboard under), for diagnostics and the live check. */
               session: () => sessionId(),
+              /** One dashboard drawn inside another page, by preset id (`{ preset: 'kaby-activity' }`): the person's own copy, read-only. */
+              View: DashboardEmbed,
               /** Open the Dashboards page on one dashboard. Returns false when the page cannot be reached. */
               open (id) {
                 WANT_OPEN_ID = typeof id === 'string' ? id : null
@@ -3390,9 +3751,10 @@ window.__ModuleLoader__.load({
 
         return {
           // `sidebarRightTabs` must be declared: ui-sidebar-right provides it, and without this `apply` could run before.
-          inject: ['slots', 'sidebarRightTabs'],
+          // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
+          inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
           apply,
-          __test: { creationSource, DashboardsPage, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
+          __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
         }
       })(model, chart)
     } catch (error) {
