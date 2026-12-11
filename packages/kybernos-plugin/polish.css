@@ -38,10 +38,10 @@ body[data-ds-dark-theme]{
 /* ── Sidebar: one row height, one radius, one type size for every list (menu, pinned apps, « Add app ») ── */
 body .kb4-menu .kb4-item,body .kb-pin-row,body .kb-pin-add{min-height:32px;border-radius:var(--kb-r-row);transition:background-color var(--kb-dur-fast) var(--kb-ease),color var(--kb-dur-fast) var(--kb-ease)}
 body .kb-pin-list{gap:0;margin:0}
-body .kb-pin-row{padding:4px 11px 4px 10px;gap:8px;font-size:var(--kb-fs-md)}
+body .kb-pin-row{padding:4px 11px 4px 10px;gap:8px;font-size:14px}
 body .kb-pin-row .kb-pin-ico{width:15px;height:15px}
 body .kb-pin-row .kb-pin-ico svg{width:15px;height:15px}
-body .kb-pin-add{padding:4px 11px 4px 10px;gap:8px;font-size:var(--kb-fs-sm);opacity:1;color:var(--dsw-alias-label-secondary)}
+body .kb-pin-add{padding:4px 11px 4px 10px;gap:8px;font-size:13px;opacity:1;color:var(--dsw-alias-label-secondary)}
 body .kb-pin-add > span:first-child{width:15px}
 body .kb-pin-add:hover{color:var(--dsw-alias-label-primary)}
 body .kb-pin-act{border-radius:var(--kb-r-xs)}
@@ -51,7 +51,7 @@ body .kb4-menu .kb4-ncsolo:hover{background:color-mix(in srgb,var(--dsw-alias-br
 body .kb4-menu .kb4-ncsolo .kb4-plus{border-radius:var(--kb-r-xs)}
 body .kb4-menu .kb4-ncsolo:active{transform:scale(.99)}
 /* the small section labels (Pinned, …) share one size and weight */
-body .kbpin_label{font-size:var(--kb-fs-xs);font-weight:var(--kb-fw-medium);letter-spacing:.01em}
+body .kbpin_label{font-size:12px;font-weight:var(--kb-fw-medium);letter-spacing:.01em}
 
 /* ── Popovers and menus: one radius, one border, one elevation ── */
 body :is(.kas-menu,.kb6-menu,.kb6-pop,.kb6-tb-pop,.kb8-th-menu,.kbct-menu,.kbfc-menu,.kbfold-pop,.kbld-pop,.kbm-cb-pop,.kbm-gear-pop,.kbm-pk-pop,.kbmsl-menu,.kbq-rating-pop,.kbtg-pop,.kbu-rel-pop,.kbv-pop,.kbw-pop){
@@ -61,7 +61,7 @@ body :is(.kb6-menu,.kbfc-menu,.kb8-th-menu,.kbct-menu,.kbmsl-menu) button{border
 body :is(.kb-pin-modal,.kb-task-modal,.kb8-sh-modal,.kbma-popup){border-radius:var(--kb-r-dialog);box-shadow:var(--kb-elev-4)}
 
 /* ── The pinned app's bar (Reload, Open in new tab, Unpin): the app's control shape ── */
-body .kb-pin-topbtn{height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:var(--kb-r-sm);border-color:var(--kb-border);font-size:var(--kb-fs-sm);transition:background-color var(--kb-dur-fast) var(--kb-ease)}
+body .kb-pin-topbtn{height:28px;display:inline-flex;align-items:center;padding:0 10px;border-radius:var(--kb-r-sm);border-color:var(--kb-border);font-size:13px;transition:background-color var(--kb-dur-fast) var(--kb-ease)}
 
 /* ── Creations toolbar: the odd 11 / 13 px corners snapped to the scale ── */
 body :is(.kb6-tb-favbtn,.kb6-tb-filterbtn,.kb6-tb-add,.kb6-tb-ctrlbtn,.kb6-viewctl,.kb6-search-inline,.kb6-headrow .kb-createai){border-radius:var(--kb-r-control)}
@@ -72,7 +72,7 @@ body[data-ds-dark-theme] .kb6-live-frame{background:var(--dsw-alias-bg-document-
 body .kb6-frame{border-radius:var(--kb-r-lg);border-color:var(--kb-border-subtle)}
 
 /* ── Focus: one visible ring for the plugins' controls ── */
-body :is(.kb4-item,.kb-pin-row,.kb-pin-add,.kb4-newchat,.kb-pin-topbtn):focus-visible{outline:2px solid color-mix(in srgb,var(--kybernos-accent,#ff7a1a) 70%,transparent);outline-offset:1px}
+body :is(.kb4-item,.kb-pin-row,.kb-pin-add,.kb4-newchat,.kb-pin-topbtn):focus-visible{outline:2px solid color-mix(in srgb,var(--kybernos-accent) 70%,transparent);outline-offset:1px}
 
 @media (prefers-reduced-motion:reduce){body .kb4-menu .kb4-ncsolo:active{transform:none}}
 

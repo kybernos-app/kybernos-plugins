@@ -355,7 +355,7 @@ window.__ModuleLoader__.load({
         // ── the frame ──────────────────────────────────────────────────────────────
         const mountFrame = (readOnly) => {
           state.readOnly = readOnly
-          frame = el('iframe', { class: 'kyo-frame', 'data-kb': 'office-frame', title: String(name || path), sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', allow: 'clipboard-read; clipboard-write', src: state.url + '?lang=' + lang() + '&theme=' + (document.body.hasAttribute('data-ds-dark-theme') ? 'dark' : 'light') + '&name=' + encodeURIComponent(baseName(name || path)) + (readOnly ? '&ro=1' : '') + (state.text ? '&mode=text' : '') })
+          frame = el('iframe', { class: 'kyo-frame', 'data-kb': 'office-frame', title: String(name || path), sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', allow: 'clipboard-read; clipboard-write', src: state.url + '?lang=' + lang() + '&name=' + encodeURIComponent(baseName(name || path)) + (readOnly ? '&ro=1' : '') + (state.text ? '&mode=text' : '') + (document.body && typeof document.body.hasAttribute === 'function' && document.body.hasAttribute('data-ds-dark-theme') ? '&theme=dark' : '') })
           stage.insertBefore(frame, layer)
           layer.hidden = true
           status(kt('Ouverture…', 'Opening…'))

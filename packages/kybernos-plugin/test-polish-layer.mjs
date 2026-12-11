@@ -72,7 +72,7 @@ check('the CRM starts from data-kb-theme and follows kb-theme messages', /getAtt
 const env = read('packages/kybernos-office/editor-src/envelope.js')
 check('the Office editors take ?theme= and kb-theme messages', /setTheme\(q\.get\('theme'\)\)/.test(env) && /e\.data\.type === 'kb-theme'/.test(env))
 for (const f of ['md.css', 'text.css']) check('Office ' + f + ' has dark rules', /:root\[data-kb-theme="dark"\] #app/.test(read('packages/kybernos-office/editor-src/' + f)))
-check('the Office frame address carries the theme', /'&theme=' \+ \(document\.body\.hasAttribute\('data-ds-dark-theme'\)/.test(read('packages/kybernos-office/client.js')))
+check('the Office frame address carries the theme', read('packages/kybernos-office/client.js').includes("document.body.hasAttribute('data-ds-dark-theme') ? '&theme=dark' : ''"))
 
 console.log(fails === 0 ? '\nall green' : '\n' + fails + ' red')
 process.exit(fails === 0 ? 0 : 1)
