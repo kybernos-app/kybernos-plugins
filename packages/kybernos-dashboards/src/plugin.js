@@ -245,7 +245,7 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-lrow .tx i{display:block;font-style:normal;color:var(--kbdb-t3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbdb-lrow .when{color:var(--kbdb-t3);font-size:12px;white-space:nowrap}
 .kbdb-fchips{display:flex;gap:6px;margin-bottom:4px}
-.kbdb-logo{flex:none;width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;background:var(--kbdb-l2);border:1px solid var(--kbdb-b1);overflow:hidden;font-size:11px;font-weight:600;color:var(--kbdb-t2);text-transform:uppercase}
+.kbdb-logo{flex:none;width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;background:var(--kbdb-l2);border:1px solid var(--kbdb-b1);overflow:hidden;font-size:11px;font-weight:600;color:var(--kbdb-t2)}
 .kbdb-logo img{width:15px;height:15px;object-fit:contain}
 .kbdb-logo.lg{width:34px;height:34px;border-radius:9px}
 .kbdb-logo.lg img{width:22px;height:22px}
@@ -262,7 +262,7 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-apcard .act{display:flex;align-items:center;gap:8px;margin-top:auto}
 .kbdb-apcard .act span{color:var(--kbdb-t3);font-size:11.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbdb-apdots{display:flex;gap:5px;justify-content:center}
-.kbdb-apdots button{width:6px;height:6px;padding:0;border:0;border-radius:3px;background:var(--kbdb-b3);cursor:pointer;transition:width .2s,background-color .2s}
+.kbdb-apdots button{width:6px;height:6px;min-width:0;min-height:0;padding:0;border:0;border-radius:3px;background:var(--kbdb-b3);cursor:pointer;transition:width .2s,background-color .2s}
 .kbdb-apdots button[aria-current="true"]{width:16px;background:var(--kbdb-accent)}
 .kbdb-apok{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--kbdb-t3)}
 .kbdb-fchips .kbdb-chip{height:24px;padding-inline:10px}
@@ -368,6 +368,7 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 @container kbdb (max-width:480px){
   .kbdb-grid .kbdb-w,.kbdb-grid .kbdb-w[data-w="12"]{grid-column:span 12}
   .kbdb-grid .kbdb-w[data-type="card"]{grid-column:span 6}
+  .kbdb-grid .kbdb-w[data-type="approvals"]{grid-row:span 4}
   .kbdb-cal{grid-template-columns:repeat(7,minmax(96px,1fr));overflow-x:auto}
   .kbdb-kan{grid-template-columns:repeat(var(--cols),minmax(150px,1fr));overflow-x:auto}
 }
@@ -1002,7 +1003,7 @@ function AppLogo ({ app, big }) {
   const own = a === '' || a === 'phone' || a === 'computer' || a === 'chat' || !/^[a-z0-9_-]{1,40}$/.test(a)
   return h('span', { className: 'kbdb-logo' + (big ? ' lg' : ''), title: appName(a), 'aria-hidden': 'true' },
     own || failed
-      ? (a === 'phone' ? Ic('phone', big ? 16 : 12) : a === 'computer' ? Ic('monitor', big ? 16 : 12) : a === 'chat' || a === '' ? Ic('chat', big ? 16 : 12) : a.charAt(0))
+      ? (a === 'phone' ? Ic('phone', big ? 16 : 12) : a === 'computer' ? Ic('monitor', big ? 16 : 12) : a === 'chat' || a === '' ? Ic('chat', big ? 16 : 12) : a.charAt(0).toUpperCase())
       : h('img', { src: '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(a), alt: '', loading: 'lazy', onError: () => setFailed(true) }))
 }
 /** The words of a request card, in the person's language (the source keeps the raw target in `who`). */
@@ -1025,7 +1026,8 @@ function openApproval (a) {
   try {
     const ui = CTX && CTX.get('uiWorkspace')
     if (!ui) return
-    if (a.session && typeof ui.openSession === 'function') ui.openSession(a.session)
+    // the activity journal keeps a chat's id without DSH's `session-` prefix (kybernos-log); DSH only opens the prefixed id, and it reveals the chat itself
+    if (a.session && typeof ui.openSession === 'function') ui.openSession(/^session-/.test(a.session) ? a.session : 'session-' + a.session)
     else if (typeof ui.startSession === 'function') ui.startSession()
   } catch (e) { /* navigation unavailable */ }
 }
@@ -2059,7 +2061,8 @@ function apply (ctx) {
 
 return {
   // `sidebarRightTabs` must be declared: ui-sidebar-right provides it, and without this `apply` could run before.
-  inject: ['slots', 'sidebarRightTabs'],
+  // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
+  inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
   apply,
   __test: { creationSource, DashboardsPage, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
 }
