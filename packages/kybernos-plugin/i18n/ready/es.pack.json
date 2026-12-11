@@ -5085,7 +5085,17 @@
     "tokens par modèle et par jour, mesurés sur cette machine": "tokens por modelo y por día, medidos en esta máquina",
     "Tokens par jour": "Tokens por día",
     "Aucun appel d’un modèle Kybernos sur cette période.": "Ninguna llamada a un modelo Kybernos en este periodo.",
-    "Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "El porcentaje de las ventanas viene del servidor; estos tokens son los que esta máquina vio pasar."
+    "Le pourcentage des fenêtres vient du serveur ; ces tokens sont ceux que cette machine a vus passer.": "El porcentaje de las ventanas viene del servidor; estos tokens son los que esta máquina vio pasar.",
+    "Rouvre le {date} à {time}": "Se reabre el {date} a las {time}",
+    "Repasse sous 100 % le {date} à {time}": "Vuelve por debajo del 100 % el {date} a las {time}",
+    "Se libère en partie le {date} à {time}": "Se libera en parte el {date} a las {time}",
+    "se libère le {date} à {time}": "se libera el {date} a las {time}",
+    "Usage du plan": "Uso del plan",
+    "Contexte": "Contexto",
+    "Prompt système": "Prompt del sistema",
+    "Définitions d’outils": "Definiciones de herramientas",
+    "Messages": "Mensajes",
+    "Retour le {date} à {time}.": "De vuelta el {date} a las {time}."
   },
   "dsh": {
     "agent-team::blocked": "Bloqueada por dependencias",
