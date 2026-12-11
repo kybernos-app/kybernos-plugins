@@ -95,6 +95,7 @@ import { installReady as installReadyLanguages, loadKeys as loadLanguagePackKeys
 // a aucune violation (aucune écriture, patch de profil intact). Détails dans
 // retry-policy.mjs.
 import { appliquerPlafondRetries } from './retry-policy.mjs'
+import { syncTeamModelRoutes, createSubagentRouteGate } from './team-model-routes.mjs'
 // ── The product's name on outbound calls (28/10/2026) ──────────────────────
 // Provider requests left with the ENGINE's attribution (`deepseek-harness/<version> (+github url)`),
 // which showed up in the providers' request logs: the brand of the engine, not of the product the
@@ -2998,6 +2999,24 @@ function boot(ctx) {
     else {
       try { ctx.inject(['settings'], (c) => poserPlafondRetries(c.settings)) } catch (e) { /* service absent : rien à borner */ }
     }
+    // Each Agent Team member runs on the model its role names: DSH's subagent model selection is kept in step with the teams
+    // (team-model-routes.mjs), at boot and just before a `subagent` call names a route. Nothing here may stop the boot.
+    try {
+      const syncRoutes = (reglages) => {
+        syncTeamModelRoutes({ settings: reglages, home: dshHomeSync() })
+          .then((r) => console.log('[kybers] team model routes: ' + (r.ok ? (r.wrote ? 'setting updated' : 'already in step') + ' (' + r.routes + ' allowed, ' + r.added + ' from teams, ' + (r.enabled ? 'on' : 'off') + ')' : 'not synced — ' + r.reason)))
+          .catch((e) => console.log('[kybers] team model routes: failed — ' + errText(e)))
+      }
+      if (settings !== undefined && settings !== null) syncRoutes(settings)
+      else ctx.inject(['settings'], (c) => syncRoutes(c.settings))
+      if (typeof ctx.on === 'function') {
+        ctx.on('tools/pre-execute', createSubagentRouteGate({
+          settings: () => settings,
+          home: () => dshHomeSync(),
+          log: (s) => console.log('[kybers] ' + s),
+        }))
+      }
+    } catch (e) { console.log('[kybers] team model routes: not mounted — ' + errText(e)) }
     const web = ctx.get('web')
     const agentsSvc = ctx.get('agents')
     const teamsSvc = ctx.get('agentTeams')
