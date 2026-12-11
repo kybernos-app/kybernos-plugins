@@ -135,7 +135,7 @@ export function fixturesAt (now) {
   /** GET /kybernos-log/events?types=connector */
   function connectorEvents () {
     return { ok: true, events: [
-      { at: now - 5 * 3600000, session: 's2', type: 'connector', kind: 'call', tool: 'mcp__composio__GMAIL_SEND_EMAIL' },
+      { at: now - 5 * 3600000, session: 's2', type: 'connector', kind: 'call', tool: 'connections_execute', action: 'GMAIL_SEND_EMAIL' },
       { at: now - 4 * 3600000, session: 's2', type: 'connector', kind: 'result', ok: true },
       { at: now - 3600000, session: 's3', type: 'connector', kind: 'call', tool: 'mcp__composio__GOOGLECALENDAR_CREATE_EVENT' },
       { at: now - 1800000, session: 's3', type: 'connector', kind: 'call', tool: 'mcp__notion__search_pages' },

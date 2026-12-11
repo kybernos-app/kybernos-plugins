@@ -373,6 +373,9 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
 // ── activity sources: what waits for a yes, Kaby's journal, connector calls ─────────────────────────────────────────────────────────────────────
 {
   ok('appOfTool: a Composio tool names its app', same(M.appOfTool('mcp__composio__GMAIL_SEND_EMAIL'), { app: 'gmail', tool: 'send email' }) || M.appOfTool('mcp__composio__GMAIL_SEND_EMAIL').app === 'gmail')
+  ok('appOfCall: a Composio action names its app', same(M.appOfCall({ tool: 'connections_execute', action: 'GMAIL_SEND_EMAIL' }), { app: 'gmail', tool: 'send email' }))
+  ok('appOfCall: an MCP call keeps its server', M.appOfCall({ tool: 'mcp__notion__search_pages' }).app === 'notion')
+  ok('appOfCall: a connected-app call with no action is still counted', M.appOfCall({ tool: 'connections_execute' }).app === 'connected app')
   ok('appOfTool: an MCP tool names its server', M.appOfTool('mcp__notion__search_pages').app === 'notion')
   const t = M.buildTable({ provider: 'approvals.pending', params: {} }, PARTS['approvals.pending'], NOW)
   ok('approvals: one row per waiting request (e-mail, computer, the chat still waiting)', t.rows.length === 3, t.rows.map((r) => r.id))

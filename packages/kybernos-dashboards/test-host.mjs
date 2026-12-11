@@ -211,7 +211,7 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
     return out
   }
   const page = { origin: 'http://127.0.0.1:3080' }
-  const expected = ['state', 'list', 'kaby-journal', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'save', 'preset', 'clone', 'flags', 'discard', 'open', 'restore']
+  const expected = ['state', 'list', 'kaby-journal', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'save', 'preset', 'preset-copy', 'clone', 'flags', 'discard', 'open', 'restore']
   ok('routes: every route is mounted exactly under /kybernos-dashboards/', expected.every((e) => routes.has('/kybernos-dashboards/' + e)) && routes.size === expected.length, [...routes.keys()])
 
   ok('GET list: empty at first', same((await call('GET', 'list')).body.dashboards, []))
@@ -332,6 +332,11 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
   ok('POST overview-copy: opens the same copy afterwards', again.body.created === false && again.body.id === 'shop-overview')
   ok('GET overview: knows the copy now; GET list carries where it came from', (await call('GET', 'overview')).body.overview.dashboardId === 'shop-overview' && (await call('GET', 'list')).body.dashboards.find((d) => d.id === 'shop-overview').preset === 'shop-overview')
   ok('POST preset: a template\'s preset by its id, under its own name', (await call('POST', 'preset', { preset: 'shop-overview', name: 'Mine' })).body.id === 'mine')
+  // the copy another page shows (the CRM's Dashboard page asks for Kaby's activity): made once, the same one afterwards, together or not
+  const both = await Promise.all([call('POST', 'preset-copy', { preset: 'kaby-activity' }), call('POST', 'preset-copy', { preset: 'kaby-activity' })])
+  ok('POST preset-copy: two pages asking together make one copy', both.every((x) => x.status === 200) && both[0].body.id === both[1].body.id && (await call('GET', 'list')).body.dashboards.filter((d) => d.preset === 'kaby-activity').length === 1, both.map((x) => x.body))
+  ok('POST preset-copy: the same copy afterwards', (await call('POST', 'preset-copy', { preset: 'kaby-activity' })).body.created === false)
+  ok('POST preset-copy: an unknown preset is a 404 that says why', (await call('POST', 'preset-copy', { preset: 'nope' })).status === 404)
   ok('the overview routes are guarded like the others', (await call('POST', 'overview-copy')).status === 403 || (await call('POST', 'overview-copy')).status === 415)
 }
 

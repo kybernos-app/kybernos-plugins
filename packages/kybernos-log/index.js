@@ -60,11 +60,20 @@ export const dayKey = (ms) => {
   return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate())
 }
 
-/** Which family a tool call belongs to. A connector is an MCP/Composio tool (prefixed), a search is the web tool. */
+/** The action a connected-app call names (`tool_slug`), when it is a plain action name; anything else is dropped. Never throws. */
+export const actionOf = (args) => {
+  let a = args
+  if (typeof a === 'string') { try { a = JSON.parse(a) } catch (e) { return undefined } }
+  const slug = isObj(a) ? a.tool_slug : undefined
+  return typeof slug === 'string' && /^[A-Za-z0-9][A-Za-z0-9_]{0,79}$/.test(slug) ? slug.toUpperCase() : undefined
+}
+/** The native tool through which Kaby acts in a connected app (Composio): its action is named by `tool_slug` in the arguments. */
+export const CONNECTED_APP_TOOL = 'connections_execute'
+/** Which family a tool call belongs to. A connector is an MCP tool (prefixed) or an action in a connected app, a search is the web tool. */
 export const toolKind = (toolName) => {
   const n = String(toolName === undefined || toolName === null ? '' : toolName)
   if (n === '') return 'tool'
-  if (/^mcp__/i.test(n)) return 'connector'
+  if (/^mcp__/i.test(n) || n === CONNECTED_APP_TOOL) return 'connector'
   if (/^(web_search|websearch|web_fetch|search_web)$/i.test(n)) return 'websearch'
   return 'tool'
 }
@@ -146,7 +155,9 @@ export const classifyEvent = (sessionId, event, state = {}) => {
     const tool = clampText(data.name, 60)
     if (tool === undefined) return null
     const callId = clampText(data.callId, 80)
-    return { ...base, type: toolKind(tool), kind: 'call', tool, ...(callId !== undefined ? { callId } : {}) }
+    // An action in a connected app keeps its name (GMAIL_SEND_EMAIL), never its inputs: the name says which app was used, the inputs are the person's.
+    const action = tool === CONNECTED_APP_TOOL ? actionOf(data.arguments) : undefined
+    return { ...base, type: toolKind(tool), kind: 'call', tool, ...(action !== undefined ? { action } : {}), ...(callId !== undefined ? { callId } : {}) }
   }
   // What a tool answered: the harness records it separately from the call, and it carries the outcome (isError) and, when
   // it failed, an error code. Without it the page could not say « result » at all — a tool call and its result were one row.

@@ -130,6 +130,13 @@ window.__ModuleLoader__.load({
         }
         return { app: cut(server, 40), tool: cut(rest, 60).replace(/_/g, ' ') }
       }
+      /** The app of one connector call of the activity journal: an action in a connected app (`connections_execute`, Composio) is named by its
+       *  `action` (GMAIL_SEND_EMAIL → gmail), an MCP tool by its own name. A connected-app call whose action the journal did not keep is still counted. */
+      const appOfCall = (e) => {
+        if (!isObj(e)) return { app: '', tool: '' }
+        if (str(e.tool) === 'connections_execute') return str(e.action) !== '' ? appOfTool('mcp__composio__' + str(e.action)) : { app: 'connected app', tool: '' }
+        return appOfTool(e.tool)
+      }
       const OUTBOUND_APP = { email: 'gmail', reply: 'gmail', call: 'phone', voice_capture: 'phone', spokesperson: 'phone' }
       /** The requests that wait for the person, from the three routes that know them. A route that did not answer adds nothing. */
       function approvalRows (parts) {
@@ -398,7 +405,7 @@ window.__ModuleLoader__.load({
         },
         'log.connectors': {
           label: 'Connector calls',
-          about: 'One row per call to a connected app (an MCP or Composio tool) in the period, newest first, from the activity journal: the app, the tool, the chat. Up to the last 500 calls.',
+          about: 'One row per call to a connected app (an MCP tool, or an action in an app connected through Kybernos) in the period, newest first, from the activity journal: the app, the tool, the chat. Up to the last 500 calls.',
           params: { days: 'number 1..30, default 1' },
           period: true,
           columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('app', 'App', 'string'), col('tool', 'Tool', 'string'), col('session', 'Chat', 'string'), col('title', 'Chat title', 'string'), col('calls', 'Calls', 'number')],
@@ -412,7 +419,7 @@ window.__ModuleLoader__.load({
               if (!isObj(e) || e.kind !== 'call') continue
               const at = toMs(e.at)
               if (at === null || at < since) continue
-              const t = appOfTool(e.tool)
+              const t = appOfCall(e)
               rows.push({ at: new Date(at).toISOString(), day: dayKey(at), app: t.app, tool: t.tool, session: str(e.session), title: cut(titles[str(e.session)], 80), calls: 1 })
             }
             rows.sort((a, b) => (a.at < b.at ? 1 : -1))
@@ -1188,7 +1195,7 @@ window.__ModuleLoader__.load({
         const kept = out.filter((l) => remap[l[0]].has(l[1]) && remap[l[2]].has(l[3])).map((l) => [l[0], remap[l[0]].get(l[1]), l[2], remap[l[2]].get(l[3]), l[4]])
         return { cols: nodes, links: kept, total: nodes[0].reduce((a, n) => a + n.v, 0), empty: kept.length === 0 }
       }
-      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, WIDGETS, WIDGET_TYPES, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, approvalsData, tableData, kanbanData, carouselData, calendarData, sankeyData }
+      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, WIDGETS, WIDGET_TYPES, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, approvalsData, tableData, kanbanData, carouselData, calendarData, sankeyData }
       })()
       const chart = (() => {
       // kybernos-dashboards: chart geometry and motion maths. Pure: numbers in, numbers and path strings out. No DOM, no clock,
@@ -3273,6 +3280,44 @@ window.__ModuleLoader__.load({
             h(DashboardView, { dash: parsed, tick: 0, edit: false, flashIds: null, onChange: () => {} }))
         }
 
+        /* ── one dashboard inside another page: the CRM's « Dashboard » page shows Kaby's activity (kybernos-plugin, bridge action dash:show) ── */
+        // It shows the person's own copy of the preset (made the first time, the same one the Dashboards page lists), read-only: a dashboard never decides, the
+        // approvals card still sends to the chat. `window.__KB_DASHBOARDS__.View` is how the other page draws it.
+        const EMBED_REFRESH_MS = 60000
+        const embedCopies = new Map()
+        function embedCopy (preset) {
+          if (!embedCopies.has(preset)) embedCopies.set(preset, api('POST', 'preset-copy', { preset }).finally(() => embedCopies.delete(preset)))
+          return embedCopies.get(preset)
+        }
+        function DashboardEmbed (props) {
+          const preset = props && typeof props.preset === 'string' ? props.preset : ''
+          const rootRef = useRef(null)
+          const [st, setSt] = useState({ phase: 'loading' })
+          const [tick, setTick] = useState(0)
+          useEffect(() => {
+            let dead = false
+            ;(async () => {
+              const c = await embedCopy(preset)
+              const r = c.ok ? await api('GET', 'dashboard?id=' + encodeURIComponent(c.json.id)) : c
+              if (!dead) setSt(r.ok ? { phase: 'ready', id: c.json.id, dash: r.json.dashboard } : { phase: 'error' })
+            })()
+            const t = setInterval(() => { clearRoutes(); setTick((x) => x + 1) }, EMBED_REFRESH_MS)
+            return () => { dead = true; clearInterval(t) }
+          }, [preset])
+          useInView(rootRef)
+          const refresh = () => { clearRoutes(); setTick((x) => x + 1) }
+          const full = () => { try { if (st.id) window.__KB_DASHBOARDS__.open(st.id) } catch (e) { /* the page is not available */ } }
+          return h('div', { ref: rootRef, className: 'kbdb kbdb-pane kbdb-embed', 'data-kb': 'dashboards-embed', 'data-preset': preset },
+            st.phase !== 'ready'
+              ? h('div', { className: 'kbdb-empty', style: { padding: 24 } }, st.phase === 'loading' ? kt('Chargement…', 'Loading…') : kt('Ce tableau de bord ne s’ouvre pas pour l’instant.', 'This dashboard does not open right now.'))
+              : [
+                  h('div', { key: 'h', className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, st.dash.name), h('span', { className: 'sp' }),
+                    h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), title: kt('Actualiser', 'Refresh'), onClick: refresh }, Ic('refresh', 14)),
+                    h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir dans Dashboards', 'Open in Dashboards'), title: kt('Ouvrir dans Dashboards', 'Open in Dashboards'), onClick: full }, Ic('ext', 14))),
+                  h('div', { key: 'b', className: 'kbdb-pane-b' }, h(DashboardView, { key: st.id, dash: st.dash, tick, edit: false, flashIds: null, onChange: () => {}, onRetry: refresh })),
+                ])
+        }
+
         // ════════════════════════════════════════════════════════════════════════════
         // main
         // ════════════════════════════════════════════════════════════════════════════
@@ -3572,6 +3617,8 @@ window.__ModuleLoader__.load({
             window.__KB_DASHBOARDS__ = {
               /** The key of the chat on screen (what the host files a dashboard under), for diagnostics and the live check. */
               session: () => sessionId(),
+              /** One dashboard drawn inside another page, by preset id (`{ preset: 'kaby-activity' }`): the person's own copy, read-only. */
+              View: DashboardEmbed,
               /** Open the Dashboards page on one dashboard. Returns false when the page cannot be reached. */
               open (id) {
                 WANT_OPEN_ID = typeof id === 'string' ? id : null
@@ -3589,7 +3636,7 @@ window.__ModuleLoader__.load({
           // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
           inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
           apply,
-          __test: { creationSource, DashboardsPage, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
+          __test: { creationSource, DashboardsPage, DashboardEmbed, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
         }
       })(model, chart)
     } catch (error) {
