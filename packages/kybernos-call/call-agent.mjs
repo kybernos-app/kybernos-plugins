@@ -82,7 +82,7 @@ export const refusal = (r) => {
   }
   if (r.status === 503) {
     if (said === 'agent_unavailable') return code('agent-unavailable', 'the speech service did not answer; nothing was billed', extra)
-    if (said === 'face_busy') return code('face-busy', 'the face is busy with another conversation', extra)
+    if (said === 'face_busy') return code('face-busy', 'every face is in a call right now', extra)
     return code('not-configured', 'the call service is not set up on this Kybernos server', extra)
   }
   return code('server-error', 'the Kybernos server answered HTTP ' + String(r.status), extra)

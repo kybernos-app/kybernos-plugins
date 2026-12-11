@@ -415,7 +415,7 @@ console.log('kybernos-call client (Kybernos face): the face is late, busy, lost,
   c.face().open()
   c.face().say({ type: 'busy' })
   assert.equal(c.state().mode, 'voice')
-  assert.equal(c.state().faceNote, 'The face is busy: another conversation is using it. Voice only call.')
+  assert.equal(c.state().faceNote, 'Every face is in a call right now: this call goes on in voice only.')
   assert.equal(c.face().closed !== null, true)
   c.agent.say({ event: 'media_output', media: { payload: tone(200) } })
   assert.equal(c.ctx.sources.length, 1)
@@ -457,7 +457,7 @@ console.log('kybernos-call client (Kybernos face): the face is late, busy, lost,
     ['too-many', /reached today’s number of faces: voice only call/],
     ['throttled', /plan limits faces for the moment: voice only call/],
     ['call-in-progress', /A face is already open on your account: voice only call/],
-    ['face-busy', /The face is busy: another conversation is using it\. Voice only call/],
+    ['face-busy', /Every face is in a call right now: this call goes on in voice only/],
     ['workspace-refused', /not in the team chosen to pay for the face: voice only call/],
     ['server-too-old', /does not offer the face yet: voice only call/],
     ['not-configured', /face is not set up on the Kybernos server yet: voice only call/],
@@ -505,7 +505,7 @@ console.log('kybernos-call client (Kybernos face): the face is late, busy, lost,
   const fr = await startCall({}, {}, { lang: 'fr' })
   assert.equal(fr.state().faceNote, 'Le visage démarre… (la voix marche déjà)')
   fr.face().open(); fr.face().say({ type: 'busy' })
-  assert.equal(fr.state().faceNote, 'Le visage est occupé : une autre conversation l’utilise. Appel en voix seule.')
+  assert.equal(fr.state().faceNote, 'Tous les visages sont en appel en ce moment : l’appel continue en voix seule.')
   ok('the sentences are in the person\'s language')
   await fr.t.hangUp()
 }

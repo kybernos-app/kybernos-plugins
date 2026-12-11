@@ -442,9 +442,12 @@ console.log('kybernos-call client (full agent): the server is told the call is o
   }
   {
     const e = makeEnv()
-    const { t } = await startLive(e, Object.assign({}, SESS, { maxSeconds: 1 }))
+    const { t } = await startLive(e, Object.assign({}, SESS, { maxSeconds: 2 }))
     e.responses.push(END_OK)
-    await wait(1250)
+    await wait(1150)
+    assert.match(t.getState().note, /the call ends in 1 s/, 'told before the end')
+    assert.deepEqual(endBodies(e), [], 'not cut yet')
+    await wait(1100)
     assert.match(t.getState().note, /maximum length/)
     assert.deepEqual(endBodies(e), [{ callId: ID }], 'the cap hangs up and tells the server')
   }

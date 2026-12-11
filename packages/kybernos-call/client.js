@@ -788,7 +788,7 @@ window.__ModuleLoader__.load({
         if (code === 'too-many') return kt('Tu as atteint le nombre de visages du jour : appel en voix seule.', 'You have reached today’s number of faces: voice only call.')
         if (code === 'throttled') return kt('Ton offre limite les visages pour le moment : appel en voix seule.', 'Your plan limits faces for the moment: voice only call.')
         if (code === 'call-in-progress') return kt('Un visage est déjà ouvert sur ton compte : appel en voix seule.', 'A face is already open on your account: voice only call.')
-        if (code === 'face-busy') return kt('Le visage est occupé : une autre conversation l’utilise. Appel en voix seule.', 'The face is busy: another conversation is using it. Voice only call.')
+        if (code === 'face-busy') return kt('Tous les visages sont en appel en ce moment : l’appel continue en voix seule.', 'Every face is in a call right now: this call goes on in voice only.')
         if (code === 'workspace-refused') return kt('Tu n’es pas dans l’équipe choisie pour payer le visage : appel en voix seule.', 'You are not in the team chosen to pay for the face: voice only call.')
         if (code === 'server-too-old') return kt('Ce serveur Kybernos ne propose pas encore le visage : appel en voix seule.', 'This Kybernos server does not offer the face yet: voice only call.')
         if (code === 'not-configured') return kt('Le visage n’est pas encore réglé sur le serveur Kybernos : appel en voix seule.', 'The face is not set up on the Kybernos server yet: voice only call.')
@@ -961,6 +961,9 @@ window.__ModuleLoader__.load({
           if (typeof got.maxSeconds === 'number') {
             const cap = Math.min(got.maxSeconds, typeof status.limits === 'object' && status.limits !== null && typeof status.limits.maxMs === 'number' ? Math.round(status.limits.maxMs / 1000) : got.maxSeconds)
             timers.push(setTimeout(() => { if (!ended) hangUp(kt('durée maximale de l’appel atteinte', 'the call reached its maximum length')) }, cap * 1000))
+            // Said before the end, so that nobody is cut off mid-sentence: a minute before (half the call when it is shorter than two).
+            const lead = cap >= 120 ? 60 : Math.floor(cap / 2)
+            if (lead >= 1) timers.push(setTimeout(() => { if (!ended) patch({ note: lead === 60 ? kt('il reste 1 minute d’appel', '1 minute of the call left') : kt('l’appel se termine dans ' + lead + ' s', 'the call ends in ' + lead + ' s') }) }, (cap - lead) * 1000))
           } else if (status.limits !== null && typeof status.limits === 'object' && typeof status.limits.maxMs === 'number') {
             timers.push(setTimeout(() => { if (!ended) hangUp(kt('durée maximale de l’appel atteinte', 'the call reached its maximum length')) }, status.limits.maxMs))
           }
@@ -1071,7 +1074,7 @@ window.__ModuleLoader__.load({
               ready = true
               const lower = quality !== null && quality.asked === 'high' && quality.served !== 'high'
               note(lower ? kt('La haute qualité n’est pas disponible pour l’instant : visage Fluide.', 'High quality is not available right now: Smooth face.') : '', 'video')
-            } else if (name === 'busy') voiceOnly(kt('Le visage est occupé : une autre conversation l’utilise. Appel en voix seule.', 'The face is busy: another conversation is using it. Voice only call.'))
+            } else if (name === 'busy') voiceOnly(kt('Tous les visages sont en appel en ce moment : l’appel continue en voix seule.', 'Every face is in a call right now: this call goes on in voice only.'))
             else if (name === 'lost') voiceOnly(kt('Le visage s’est arrêté : l’appel continue en voix seule.', 'The face stopped: the call goes on as voice only.'))
             else voiceOnly(kt('Le visage n’a pas pu démarrer : appel en voix seule.', 'The face could not start: voice only call.'))
           }

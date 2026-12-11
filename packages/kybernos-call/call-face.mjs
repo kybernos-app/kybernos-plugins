@@ -71,7 +71,7 @@ export const faceRefusal = (r) => {
   if (r.status === 409) return code('call-in-progress', 'a face is already open on this account', extra)
   if (r.status === 429) return code(said === 'call_throttled' ? 'throttled' : 'too-many', said === 'call_throttled' ? 'a limit of the plan is reached for the moment' : 'too many faces today, try again later', extra)
   if (r.status === 503) {
-    if (said === 'face_busy') return code('face-busy', 'the face is busy with another conversation', extra)
+    if (said === 'face_busy') return code('face-busy', 'every face is in a call right now', extra)
     if (said === 'agent_unavailable') return code('agent-unavailable', 'the call service did not answer', extra)
     return code('not-configured', 'the face service is not set up on this Kybernos server', extra)
   }
