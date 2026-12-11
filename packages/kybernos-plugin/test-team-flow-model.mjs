@@ -97,5 +97,11 @@ const SUPPORT = [
   t('the French text when asked', lintFlow([{ id: 'a', roles: ['x'], mode: 'untilConverged', maxRounds: 2 }], (en, fr) => fr)[0].indexOf('boucle sans condition') >= 0)
 }
 
+{
+  // Lot 8 pass (2026-12-11): a decision left with one branch read « 1 branches » on the canvas.
+  const ui = (await import('node:fs')).readFileSync(new URL('./team-flow/team-flow.js', import.meta.url), 'utf8')
+  t('a decision with one branch says « 1 branch », not « 1 branches »', ui.includes("nd.outs.length === 1 ? T('1 branch', '1 branche')"))
+}
+
 console.log('\n' + ok + ' ✓  ' + ko + ' ✗')
 if (ko > 0) process.exit(1)
