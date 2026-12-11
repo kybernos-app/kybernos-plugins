@@ -64,9 +64,15 @@ const clock = (ms) => { const d = new Date(ms); return pad(d.getHours()) + ':' +
 const dayStamp = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + 'h' + pad(d.getMinutes()) }
 const cleanTitle = (t) => String(t ?? '').replace(CONTROL, ' ').replace(/[/\\:*?"<>|]/g, ' ').replace(/^\.+/, '').replace(/\s+/g, ' ').trim().slice(0, 80)
 const isFr = (language) => language === 'fr'
-export const labelsOf = (language) => isFr(language)
-  ? { me: 'Vous', them: 'Réunion', bot: 'Réunion', folder: 'Réunions', title: 'Réunion', summary: 'Compte rendu', transcript: 'Transcription', note: '_Écrit par l’assistant de réunion de Kybernos. Seul le texte a été gardé, pas le son._', nothing: '_Rien n’a été entendu._', noSummary: '_Le compte rendu n’a pas pu être écrit : la transcription est ci-dessous._' }
-  : { me: 'You', them: 'Meeting', bot: 'Meeting', folder: 'Meetings', title: 'Meeting', summary: 'Summary', transcript: 'Transcript', note: '_Written by the Kybernos meeting assistant. Only the text was kept, not the sound._', nothing: '_Nothing was heard._', noSummary: '_The summary could not be written: the transcript is below._' }
+export const labelsOf = (language) => {
+  const say = (fr, en) => (isFr(language) ? fr : en)
+  return {
+    me: say('Moi', 'Me'), them: say('Réunion', 'Meeting'), folder: say('Réunions', 'Meetings'), title: say('Réunion', 'Meeting'), transcript: say('Transcription', 'Transcript'),
+    note: say('_Écrit par l’assistant de réunion de Kybernos. Seul le texte a été gardé, pas le son._', '_Written by the Kybernos meeting assistant. Only the text was kept, not the sound._'),
+    nothing: say('_Rien n’a été entendu._', '_Nothing was heard._'),
+    noSummary: say('_Le compte rendu n’a pas pu être écrit : la transcription est ci-dessous._', '_The summary could not be written: the transcript is below._')
+  }
+}
 
 /** The transcript as text, one line per sentence (« [10:02] You: … »), the most recent `maxChars` only (cut at a line). */
 export const transcriptText = (lines, language, maxChars = Infinity) => {
@@ -84,14 +90,18 @@ export const transcriptText = (lines, language, maxChars = Infinity) => {
 }
 
 export const MEETING_BRIEF = [
-  'MEETING ASSISTANT. The user is in a meeting right now and this session follows it: below is the live transcript (« You » is the user, the other names are the other participants; it comes from speech recognition, so names and numbers may be misheard).',
+  'MEETING ASSISTANT. The user is in a meeting right now and this session follows it: below is the live transcript (« Me » / « Moi » is the user, the other names are the other participants; it comes from speech recognition, so names and numbers may be misheard).',
   '- The user asks you privately: nobody else in the meeting sees or hears your answers. Never write anything meant to be said or sent to the meeting unless the user asks for a draft.',
   '- Answer in the user\'s language, short and to the point (two to five sentences or a few bullets), quoting what was said when it helps (« at 10:02, Marc said … »). If the transcript does not say it, say so.',
   '- Do not suggest agent teams, skills or menus.'
 ].join('\n')
 
-export const SUMMARY_REQUEST_FR = 'La réunion est terminée. Écris son compte rendu en Markdown à partir de la transcription (dans tes instructions), sans rien d’autre avant ni après : « ## Résumé » (5 lignes au plus), « ## Décisions », « ## Tâches » (qui, quoi, pour quand, quand c’est dit), « ## Questions ouvertes ». Une section vide dit « Aucune ». N’invente rien.'
-export const SUMMARY_REQUEST_EN = 'The meeting is over. Write its summary in Markdown from the transcript (in your instructions), with nothing before or after: « ## Summary » (5 lines at most), « ## Decisions », « ## Action items » (who, what, by when, when it was said), « ## Open questions ». An empty section says « None ». Do not make anything up.'
+/** What the meeting's chat is asked at the end, in the meeting's language. */
+export const summaryRequest = (fr, en) => ({ fr, en })
+const SUMMARY = summaryRequest('La réunion est terminée. Écris son compte rendu en Markdown à partir de la transcription (dans tes instructions), sans rien d’autre avant ni après : « ## Résumé » (5 lignes au plus), « ## Décisions », « ## Tâches » (qui, quoi, pour quand, quand c’est dit), « ## Questions ouvertes ». Une section vide dit « Aucune ». N’invente rien.',
+  'The meeting is over. Write its summary in Markdown from the transcript (in your instructions), with nothing before or after: « ## Summary » (5 lines at most), « ## Decisions », « ## Action items » (who, what, by when, when it was said), « ## Open questions ». An empty section says « None ». Do not make anything up.')
+export const SUMMARY_REQUEST_FR = SUMMARY.fr
+export const SUMMARY_REQUEST_EN = SUMMARY.en
 
 /** The default Groq call: one WAV piece → its text, without the sentences Whisper makes up on silence. */
 export const groqTranscribe = async ({ file, language, key, fetchImpl }) => {

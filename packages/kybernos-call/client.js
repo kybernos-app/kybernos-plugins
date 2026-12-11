@@ -2523,14 +2523,14 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       const sourceNote = (m) => {
         const l = m.listener
         if (l === null || l === undefined) return null
-        if (l.mic === 'denied') return ['audio-mic', kt('Le micro est refusé à « Kybernos Listen ». Autorise-le dans Réglages Système › Confidentialité › Micro, puis recommence.', 'The microphone is refused to « Kybernos Listen ». Allow it in System Settings › Privacy › Microphone, then start again.'), 'mic']
-        if (l.system === 'error' || l.system === 'denied') return ['audio-sys', kt('Le son de l’ordinateur n’est pas capté. Autorise « Kybernos Listen » dans Réglages Système › Confidentialité › Enregistrement audio.', 'The computer’s sound is not heard. Allow « Kybernos Listen » in System Settings › Privacy › Audio recording.'), 'audio']
+        if (l.mic === 'denied') return ['audio-mic', kt('Le micro est refusé à « Kybernos Listen ». Autorise-le dans Réglages Système › Confidentialité › Micro, puis recommence.', 'The microphone is refused to "Kybernos Listen". Allow it in System Settings › Privacy › Microphone, then start again.'), 'mic']
+        if (l.system === 'error' || l.system === 'denied') return ['audio-sys', kt('Le son de l’ordinateur n’est pas capté. Autorise « Kybernos Listen » dans Réglages Système › Confidentialité › Enregistrement audio.', 'The computer’s sound is not heard. Allow "Kybernos Listen" in System Settings › Privacy › Audio recording.'), 'audio']
         if (l.mic === 'asking') return ['asking', kt('macOS demande l’accès au micro : réponds à sa fenêtre.', 'macOS is asking for the microphone: answer its window.'), null]
         return null
       }
-      const Meter = (props) => h('span', { className: 'kbmt-src', 'data-on': props.on ? 'true' : 'false' }, [
-        h('span', { key: 'l', className: 'kbmt-srcl' }, props.label),
-        h('span', { key: 'm', className: 'kbmt-meter', 'aria-hidden': 'true' }, h('span', { className: 'kbmt-fill', style: { width: Math.min(100, Math.round(Math.sqrt(Math.max(0, props.level)) * 400)) + '%' } }))
+      const Meter = (props) => h('span', { className: 'kbmeet-src', 'data-on': props.on ? 'true' : 'false' }, [
+        h('span', { key: 'l', className: 'kbmeet-srcl' }, props.label),
+        h('span', { key: 'm', className: 'kbmeet-meter', 'aria-hidden': 'true' }, h('span', { className: 'kbmeet-fill', style: { width: Math.min(100, Math.round(Math.sqrt(Math.max(0, props.level)) * 400)) + '%' } }))
       ])
       const MeetingPanel = () => {
         const [, rerender] = React.useReducer((n) => n + 1, 0)
@@ -2553,10 +2553,10 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
                 : phase === 'summarizing' ? kt('écriture du compte rendu…', 'writing the summary…')
                   : phase === 'error' ? kt('l’écoute s’est arrêtée', 'listening stopped') : kt('terminée', 'ended') + ' · ' + clock(elapsed)
         const mood = phase === 'listening' ? 'ok' : (phase === 'error' ? 'err' : (phase === 'done' ? 'off' : 'warn'))
-        const head = h('div', { key: 'head', className: 'kbmt-head' }, [
-          h('span', { key: 'b', className: 'kbmt-badge', 'data-state': mood }, Ico('ear', 18)),
-          h('div', { key: 't', className: 'kbmt-who' }, [
-            h('span', { key: 'n', className: 'kbmt-name' }, m !== null ? m.title : kt('Assistant de réunion', 'Meeting assistant')),
+        const head = h('div', { key: 'head', className: 'kbmeet-head' }, [
+          h('span', { key: 'b', className: 'kbmeet-badge', 'data-state': mood }, Ico('ear', 18)),
+          h('div', { key: 't', className: 'kbmeet-who' }, [
+            h('span', { key: 'n', className: 'kbmeet-name' }, m !== null ? m.title : kt('Assistant de réunion', 'Meeting assistant')),
             h('span', { key: 's', className: 'kbcl-status', 'data-state': mood, role: 'status', 'aria-live': 'polite' }, [h('i', { key: 'd', className: 'kbcl-dot' }), status])
           ]),
           live ? h('button', { key: 'min', type: 'button', className: 'kbcl-hbtn', 'data-act': 'meeting-small', 'aria-label': kt('Réduire', 'Minimise'), title: kt('Réduire', 'Minimise'), onClick: () => { meeting.small = true; meetingChanged() } }, Ico('shrink', 15)) : null,
@@ -2567,20 +2567,20 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           const d = meeting.draft
           const set = (k, v) => { d[k] = v; meetingChanged() }
           body = [
-            h('p', { key: 'lead', className: 'kbmt-lead' }, kt('Kybernos écoute la réunion sur ce Mac (Meet, Zoom, Teams, téléphone ou en salle), l’écrit en direct et te répond à toi seul. À la fin, le compte rendu est rangé dans Documents.', 'Kybernos listens to the meeting on this Mac (Meet, Zoom, Teams, a phone or in the room), writes it down live and answers you only. At the end, the summary is filed in Documents.')),
-            h('label', { key: 'title', className: 'kbmt-field' }, [h('span', { key: 'l', className: 'kbcl-lab' }, kt('Nom de la réunion', 'Meeting name')), h('input', { key: 'i', className: 'kbcl-in', 'data-act': 'meeting-title', value: d.title, maxLength: 80, placeholder: kt('ex. Point client ACME', 'e.g. ACME client call'), onChange: (e) => set('title', e.target.value) })]),
-            h('label', { key: 'lang', className: 'kbmt-field' }, [h('span', { key: 'l', className: 'kbcl-lab' }, kt('Langue parlée', 'Spoken language')),
+            h('p', { key: 'lead', className: 'kbmeet-lead' }, kt('Kybernos écoute la réunion sur ce Mac (Meet, Zoom, Teams, téléphone ou en salle), l’écrit en direct et te répond à toi seul. À la fin, le compte rendu est rangé dans Documents.', 'Kybernos listens to the meeting on this Mac (Meet, Zoom, Teams, a phone or in the room), writes it down live and answers you only. At the end, the summary is filed in Documents.')),
+            h('label', { key: 'title', className: 'kbmeet-field' }, [h('span', { key: 'l', className: 'kbcl-lab' }, kt('Nom de la réunion', 'Meeting name')), h('input', { key: 'i', className: 'kbcl-in', 'data-act': 'meeting-title', value: d.title, maxLength: 80, placeholder: kt('ex. Point client ACME', 'e.g. ACME client call'), onChange: (e) => set('title', e.target.value) })]),
+            h('label', { key: 'lang', className: 'kbmeet-field' }, [h('span', { key: 'l', className: 'kbcl-lab' }, kt('Langue parlée', 'Spoken language')),
               h('select', { key: 's', className: 'kbcl-in', 'data-act': 'meeting-language', value: d.language ?? uiLang(), onChange: (e) => set('language', e.target.value) }, MEETING_LANGS.map(([v, n]) => h('option', { key: v, value: v }, n ?? kt('Détecter', 'Detect'))))]),
-            h('div', { key: 'src', className: 'kbmt-checks' }, [
+            h('div', { key: 'src', className: 'kbmeet-checks' }, [
               h('label', { key: 'mic' }, [h('input', { key: 'c', type: 'checkbox', 'data-act': 'meeting-mic', checked: d.mic, onChange: (e) => set('mic', e.target.checked) }), kt(' Mon micro (moi)', ' My microphone (me)')]),
               h('label', { key: 'sys' }, [h('input', { key: 'c', type: 'checkbox', 'data-act': 'meeting-system', checked: d.system, onChange: (e) => set('system', e.target.checked) }), kt(' Le son de l’ordinateur (les autres)', ' The computer’s sound (the others)')])
             ]),
-            h('div', { key: 'consent', className: 'kbmt-consent', 'data-kb': 'kybernos-meeting-consent' }, [
+            h('div', { key: 'consent', className: 'kbmeet-consent', 'data-kb': 'kybernos-meeting-consent' }, [
               h('span', { key: 't' }, [h('b', { key: 'b' }, kt('Préviens les participants. ', 'Tell the participants. ')), CONSENT()]),
               h('button', { key: 'c', type: 'button', className: 'kbcl-btn', 'data-act': 'meeting-copy-consent', onClick: copyConsent }, meeting.copied ? kt('Copié', 'Copied') : kt('Copier pour le chat', 'Copy for the chat'))
             ]),
-            h('div', { key: 'go', className: 'kbmt-row' }, [
-              h('span', { key: 'n', className: 'kbmt-fine' }, kt('Seul le texte est gardé. Personne ne voit l’assistant. ≈ 0,04 $ par heure d’écoute.', 'Only the text is kept. Nobody sees the assistant. ≈ $0.04 per hour of listening.')),
+            h('div', { key: 'go', className: 'kbmeet-row' }, [
+              h('span', { key: 'n', className: 'kbmeet-fine' }, kt('Seul le texte est gardé. Personne ne voit l’assistant. ≈ 0,04 $ par heure d’écoute.', 'Only the text is kept. Nobody sees the assistant. ≈ $0.04 per hour of listening.')),
               h('button', { key: 'b', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'meeting-start', disabled: meeting.busy || meeting.sessionId === null, onClick: () => { void startMeeting() } }, meeting.busy ? kt('Démarrage…', 'Starting…') : kt('Commencer l’écoute', 'Start listening'))
             ])
           ]
@@ -2588,42 +2588,42 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           const note = sourceNote(m)
           const lines = Array.isArray(m.lines) ? m.lines : []
           const qs = Array.isArray(m.questions) ? m.questions : []
-          const L = fr ? { me: 'Vous', them: 'Réunion' } : { me: 'You', them: 'Meeting' }
+          const L = { me: kt('Moi', 'Me'), them: kt('Réunion', 'Meeting') }
           body = [
-            phase === 'preparing' ? h('p', { key: 'prep', className: 'kbmt-fine' }, kt('La première fois, Kybernos prépare sa petite app d’écoute (environ une minute), puis macOS demande l’accès au micro et au son de l’ordinateur.', 'The first time, Kybernos builds its small listening app (about a minute), then macOS asks for the microphone and the computer’s sound.')) : null,
-            m.listener !== null && m.listener !== undefined && live ? h('div', { key: 'meters', className: 'kbmt-meters' }, [
+            phase === 'preparing' ? h('p', { key: 'prep', className: 'kbmeet-fine' }, kt('La première fois, Kybernos prépare sa petite app d’écoute (environ une minute), puis macOS demande l’accès au micro et au son de l’ordinateur.', 'The first time, Kybernos builds its small listening app (about a minute), then macOS asks for the microphone and the computer’s sound.')) : null,
+            m.listener !== null && m.listener !== undefined && live ? h('div', { key: 'meters', className: 'kbmeet-meters' }, [
               h(Meter, { key: 'me', label: L.me, on: m.listener.mic === 'ok', level: m.listener.micLevel }),
               h(Meter, { key: 'them', label: L.them, on: m.listener.system === 'ok', level: m.listener.sysLevel })
             ]) : null,
-            note !== null ? h('div', { key: 'perm', className: 'kbmt-warn', 'data-kb': 'kybernos-meeting-permission', 'data-which': note[0] }, [
+            note !== null ? h('div', { key: 'perm', className: 'kbmeet-warn', 'data-kb': 'kybernos-meeting-permission', 'data-which': note[0] }, [
               h('span', { key: 't' }, note[1]),
               note[2] !== null ? h('button', { key: 'b', type: 'button', className: 'kbcl-btn', 'data-act': 'meeting-privacy', onClick: () => { void meetingPost({ action: 'privacy', which: note[2] }) } }, kt('Ouvrir les réglages', 'Open the settings')) : null
             ]) : null,
-            m.error !== null && m.error !== undefined ? h('div', { key: 'err', className: 'kbmt-warn kbmt-bad', role: 'alert' }, m.error.error) : null,
-            h('div', { key: 'tabs', className: 'kbmt-seg', role: 'group', 'aria-label': kt('Afficher', 'Show') }, [
+            m.error !== null && m.error !== undefined ? h('div', { key: 'err', className: 'kbmeet-warn kbmeet-bad', role: 'alert' }, m.error.error) : null,
+            h('div', { key: 'tabs', className: 'kbmeet-seg', role: 'group', 'aria-label': kt('Afficher', 'Show') }, [
               h('button', { key: 'l', type: 'button', 'aria-pressed': meeting.tab === 'live' ? 'true' : 'false', 'data-act': 'meeting-tab-live', onClick: () => { meeting.tab = 'live'; meetingChanged() } }, kt('Transcription', 'Transcript') + (m.lineCount > 0 ? ' · ' + m.lineCount : '')),
               h('button', { key: 'a', type: 'button', 'aria-pressed': meeting.tab === 'ask' ? 'true' : 'false', 'data-act': 'meeting-tab-ask', onClick: () => { meeting.tab = 'ask'; meetingChanged() } }, kt('Mes questions', 'My questions') + (qs.length > 0 ? ' · ' + qs.length : ''))
             ]),
             meeting.tab === 'live'
-              ? h('div', { key: 'lines', ref: listRef, className: 'kbmt-lines', 'data-kb': 'kybernos-meeting-transcript', 'aria-live': 'polite' }, lines.length === 0
-                ? h('span', { className: 'kbmt-fine' }, live ? kt('Rien d’entendu pour l’instant. Les phrases arrivent quelques secondes après avoir été dites.', 'Nothing heard yet. Sentences arrive a few seconds after they are said.') : kt('Rien n’a été entendu.', 'Nothing was heard.'))
-                : lines.slice(-300).map((l) => h('div', { key: l.n, className: 'kbmt-line', 'data-who': l.who }, [h('span', { key: 't', className: 'kbmt-at' }, hhmm(l.at)), h('b', { key: 'w' }, (l.who === 'me' ? L.me : (l.name || L.them)) + ' '), l.text])))
-              : h('div', { key: 'qs', ref: listRef, className: 'kbmt-lines', 'data-kb': 'kybernos-meeting-answers' }, qs.length === 0
-                ? h('span', { className: 'kbmt-fine' }, kt('Pose une question en bas : l’assistant lit la transcription et te répond à toi seul (la question et la réponse restent aussi dans ce chat).', 'Ask a question below: the assistant reads the transcript and answers you only (the question and the answer also stay in this chat).'))
-                : qs.map((q) => h('div', { key: q.id, className: 'kbmt-qa', 'data-state': q.state }, [
-                  h('div', { key: 'q', className: 'kbmt-q' }, q.question),
-                  h('div', { key: 'a', className: 'kbmt-a' }, q.state === 'waiting' ? kt('L’assistant lit la transcription…', 'The assistant is reading the transcript…') : (q.state === 'answered' ? q.answer : (kt('Pas de réponse : ', 'No answer: ') + (q.error ?? ''))))
+              ? h('div', { key: 'lines', ref: listRef, className: 'kbmeet-lines', 'data-kb': 'kybernos-meeting-transcript', 'aria-live': 'polite' }, lines.length === 0
+                ? h('span', { className: 'kbmeet-fine' }, live ? kt('Rien d’entendu pour l’instant. Les phrases arrivent quelques secondes après avoir été dites.', 'Nothing heard yet. Sentences arrive a few seconds after they are said.') : kt('Rien n’a été entendu.', 'Nothing was heard.'))
+                : lines.slice(-300).map((l) => h('div', { key: l.n, className: 'kbmeet-line', 'data-who': l.who }, [h('span', { key: 't', className: 'kbmeet-at' }, hhmm(l.at)), h('b', { key: 'w' }, (l.who === 'me' ? L.me : (l.name || L.them)) + ' '), l.text])))
+              : h('div', { key: 'qs', ref: listRef, className: 'kbmeet-lines', 'data-kb': 'kybernos-meeting-answers' }, qs.length === 0
+                ? h('span', { className: 'kbmeet-fine' }, kt('Pose une question en bas : l’assistant lit la transcription et te répond à toi seul (la question et la réponse restent aussi dans ce chat).', 'Ask a question below: the assistant reads the transcript and answers you only (the question and the answer also stay in this chat).'))
+                : qs.map((q) => h('div', { key: q.id, className: 'kbmeet-qa', 'data-state': q.state }, [
+                  h('div', { key: 'q', className: 'kbmeet-q' }, q.question),
+                  h('div', { key: 'a', className: 'kbmeet-a' }, q.state === 'waiting' ? kt('L’assistant lit la transcription…', 'The assistant is reading the transcript…') : (q.state === 'answered' ? q.answer : (kt('Pas de réponse : ', 'No answer: ') + (q.error ?? ''))))
                 ]))),
-            (phase === 'listening' || phase === 'done' || phase === 'error') ? h('form', { key: 'ask', className: 'kbmt-ask', onSubmit: (e) => { e.preventDefault(); void askMeeting() } }, [
+            (phase === 'listening' || phase === 'done' || phase === 'error') ? h('form', { key: 'ask', className: 'kbmeet-ask', onSubmit: (e) => { e.preventDefault(); void askMeeting() } }, [
               h('input', { key: 'i', className: 'kbcl-in', 'data-act': 'meeting-question', value: meeting.question, maxLength: 1000, placeholder: kt('Ex. Qu’a-t-il dit sur le prix ?', 'E.g. What did he say about the price?'), 'aria-label': kt('Question privée à l’assistant', 'Private question to the assistant'), onChange: (e) => { meeting.question = e.target.value; meetingChanged() } }),
               h('button', { key: 'b', type: 'submit', className: 'kbcl-btn', 'data-act': 'meeting-ask', disabled: meeting.asking || meeting.question.trim() === '' }, meeting.asking ? kt('…', '…') : kt('Demander', 'Ask'))
             ]) : null,
-            phase === 'done' ? h('div', { key: 'filed', className: 'kbmt-done', 'data-kb': 'kybernos-meeting-filed' }, m.docPath !== null && m.docPath !== undefined
+            phase === 'done' ? h('div', { key: 'filed', className: 'kbmeet-done', 'data-kb': 'kybernos-meeting-filed' }, m.docPath !== null && m.docPath !== undefined
               ? [h('b', { key: 'b' }, kt('Compte rendu rangé : ', 'Summary filed: ')), 'Documents › ' + String(m.docPath).split('/').join(' › ')]
               : kt('Rien n’a été rangé : aucune parole entendue.', 'Nothing was filed: no speech was heard.')) : null,
-            m.lastError && live ? h('span', { key: 'le', className: 'kbmt-fine' }, m.lastError) : null,
-            h('div', { key: 'foot', className: 'kbmt-row' }, [
-              h('span', { key: 'c', className: 'kbmt-fine' }, m.minutes > 0 ? (m.minutes + ' min ' + kt('écoutées', 'heard') + ' · ≈ ' + (fr ? String(m.cost.toFixed(3)).replace('.', ',') + ' $' : '$' + m.cost.toFixed(3))) : ''),
+            m.lastError && live ? h('span', { key: 'le', className: 'kbmeet-fine' }, m.lastError) : null,
+            h('div', { key: 'foot', className: 'kbmeet-row' }, [
+              h('span', { key: 'c', className: 'kbmeet-fine' }, m.minutes > 0 ? (m.minutes + ' min ' + kt('écoutées', 'heard') + ' · ≈ ' + (fr ? String(m.cost.toFixed(3)).replace('.', ',') + ' $' : '$' + m.cost.toFixed(3))) : ''),
               (phase === 'listening' || phase === 'preparing' || phase === 'error')
                 ? h('button', { key: 's', type: 'button', className: 'kbcl-btn kbcl-red', 'data-act': 'meeting-stop', disabled: meeting.busy, onClick: () => { void stopMeeting() } }, kt('Terminer et écrire le compte rendu', 'End and write the summary'))
                 : (phase === 'done' ? h('button', { key: 'n', type: 'button', className: 'kbcl-btn', 'data-act': 'meeting-new', onClick: () => { void newMeeting() } }, kt('Nouvelle réunion', 'New meeting')) : null)
@@ -2631,57 +2631,57 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           ]
         }
         const node = meeting.small && live
-          ? h('button', { type: 'button', className: 'kbmt-pill', 'data-kb': 'kybernos-meeting-pill', 'data-act': 'meeting-expand', 'data-state': mood, onClick: () => { meeting.small = false; meetingChanged() } }, [h('i', { key: 'd', className: 'kbcl-dot' }), kt('Réunion', 'Meeting') + ' · ' + clock(elapsed)])
-          : h('div', { role: 'dialog', 'aria-label': kt('Assistant de réunion', 'Meeting assistant'), 'data-kb': 'kybernos-meeting-panel', 'data-phase': phase, className: 'kbmt-card' }, [
+          ? h('button', { type: 'button', className: 'kbmeet-pill', 'data-kb': 'kybernos-meeting-pill', 'data-act': 'meeting-expand', 'data-state': mood, onClick: () => { meeting.small = false; meetingChanged() } }, [h('i', { key: 'd', className: 'kbcl-dot' }), kt('Réunion', 'Meeting') + ' · ' + clock(elapsed)])
+          : h('div', { role: 'dialog', 'aria-label': kt('Assistant de réunion', 'Meeting assistant'), 'data-kb': 'kybernos-meeting-panel', 'data-phase': phase, className: 'kbmeet-card' }, [
             head,
-            meeting.error !== null ? h('div', { key: 'e', className: 'kbmt-warn kbmt-bad', role: 'alert', 'data-kb': 'kybernos-meeting-error' }, meeting.error) : null,
+            meeting.error !== null ? h('div', { key: 'e', className: 'kbmeet-warn kbmeet-bad', role: 'alert', 'data-kb': 'kybernos-meeting-error' }, meeting.error) : null,
             ...body
           ])
         const canPortal = ReactDOM !== null && ReactDOM !== undefined && typeof ReactDOM.createPortal === 'function' && typeof document !== 'undefined' && document.body
         return canPortal ? ReactDOM.createPortal(node, document.body) : node
       }
       const MEETING_CSS = `
-.kbmt-card{position:fixed;right:20px;bottom:20px;z-index:1000;width:400px;max-width:calc(100vw - 40px);max-height:calc(100vh - 40px);box-sizing:border-box;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#16161A);border:1px solid var(--dsw-alias-border-l2,#E4E4E4);border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.22);padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:13px}
-.kbmt-head{display:flex;align-items:center;gap:10px}
-.kbmt-badge{width:38px;height:38px;flex:none;border-radius:10px;background:var(--dsw-alias-label-primary,#16161A);color:var(--dsw-alias-bg-layer-2,#fff);display:flex;align-items:center;justify-content:center}
-.kbmt-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.kbmt-name{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbmt-lead{margin:0;line-height:1.5;color:${T.mute}}
-.kbmt-field{display:flex;flex-direction:column;gap:4px}
-.kbmt-checks{display:flex;flex-direction:column;gap:6px}
-.kbmt-checks label{display:flex;align-items:center;gap:6px;cursor:pointer}
-.kbmt-consent{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid ${T.line};border-radius:10px;line-height:1.45}
-.kbmt-consent .kbcl-btn{align-self:flex-start}
-.kbmt-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.kbmt-fine{font-size:11.5px;line-height:1.45;color:${T.faint};flex:1;min-width:0}
-.kbmt-meters{display:flex;gap:14px}
-.kbmt-src{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:12px;color:${T.mute}}
-.kbmt-src[data-on="false"]{opacity:.45}
-.kbmt-meter{flex:1;height:6px;border-radius:3px;background:${T.hover};overflow:hidden}
-.kbmt-fill{display:block;height:100%;background:${T.ok};transition:width .2s}
-.kbmt-warn{padding:8px 10px;border-radius:8px;border:1px solid ${T.warn};color:${T.text};line-height:1.45;display:flex;flex-direction:column;gap:6px}
-.kbmt-warn .kbcl-btn{align-self:flex-start}
-.kbmt-bad{border-color:${T.err}}
-.kbmt-seg{display:flex;gap:4px;border-bottom:1px solid ${T.line}}
-.kbmt-seg button{appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:${T.mute};font:inherit;font-size:12.5px;padding:6px 8px;cursor:pointer}
-.kbmt-seg button[aria-pressed="true"]{color:${T.text};border-bottom-color:${T.text};font-weight:600}
-.kbmt-lines{display:flex;flex-direction:column;gap:6px;min-height:120px;max-height:min(340px,calc(100vh - 360px));overflow-y:auto;padding-right:4px}
-.kbmt-line{line-height:1.45;overflow-wrap:anywhere}
-.kbmt-line[data-who="me"] b{color:${T.brand}}
-.kbmt-at{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:${T.faint};margin-right:6px}
-.kbmt-qa{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid ${T.line};border-radius:10px}
-.kbmt-q{font-weight:600;overflow-wrap:anywhere}
-.kbmt-a{white-space:pre-wrap;line-height:1.5;overflow-wrap:anywhere;color:${T.text}}
-.kbmt-qa[data-state="waiting"] .kbmt-a{color:${T.faint}}
-.kbmt-qa[data-state="failed"] .kbmt-a{color:${T.err}}
-.kbmt-ask{display:flex;gap:8px}
-.kbmt-ask .kbcl-in{flex:1}
-.kbmt-done{padding:8px 10px;border-radius:8px;border:1px solid ${T.ok};line-height:1.45;overflow-wrap:anywhere}
-.kbmt-pill{position:fixed;right:20px;bottom:20px;z-index:1000;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,#E4E4E4);background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#16161A);box-shadow:0 10px 30px rgba(0,0,0,.2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
-.kbmt-pill .kbcl-dot{background:${T.ok}}
-.kbmt-pill[data-state="warn"] .kbcl-dot{background:${T.warn}}
-.kbmt-pill[data-state="err"] .kbcl-dot{background:${T.err}}
-@media (max-width:600px){.kbmt-card{right:8px;left:8px;bottom:8px;width:auto;max-width:none}}
+.kbmeet-card{position:fixed;right:20px;bottom:20px;z-index:1000;width:400px;max-width:calc(100vw - 40px);max-height:calc(100vh - 40px);box-sizing:border-box;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#16161A);border:1px solid var(--dsw-alias-border-l2,#E4E4E4);border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.22);padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:13px}
+.kbmeet-head{display:flex;align-items:center;gap:10px}
+.kbmeet-badge{width:38px;height:38px;flex:none;border-radius:10px;background:var(--dsw-alias-label-primary,#16161A);color:var(--dsw-alias-bg-layer-2,#fff);display:flex;align-items:center;justify-content:center}
+.kbmeet-who{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.kbmeet-name{font-size:14px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbmeet-lead{margin:0;line-height:1.5;color:${T.mute}}
+.kbmeet-field{display:flex;flex-direction:column;gap:4px}
+.kbmeet-checks{display:flex;flex-direction:column;gap:6px}
+.kbmeet-checks label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.kbmeet-consent{display:flex;flex-direction:column;gap:8px;padding:10px 12px;border:1px solid ${T.line};border-radius:10px;line-height:1.45}
+.kbmeet-consent .kbcl-btn{align-self:flex-start}
+.kbmeet-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.kbmeet-fine{font-size:11.5px;line-height:1.45;color:${T.faint};flex:1;min-width:0}
+.kbmeet-meters{display:flex;gap:14px}
+.kbmeet-src{display:flex;align-items:center;gap:6px;flex:1;min-width:0;font-size:12px;color:${T.mute}}
+.kbmeet-src[data-on="false"]{opacity:.45}
+.kbmeet-meter{flex:1;height:6px;border-radius:3px;background:${T.hover};overflow:hidden}
+.kbmeet-fill{display:block;height:100%;background:${T.ok};transition:width .2s}
+.kbmeet-warn{padding:8px 10px;border-radius:8px;border:1px solid ${T.warn};color:${T.text};line-height:1.45;display:flex;flex-direction:column;gap:6px}
+.kbmeet-warn .kbcl-btn{align-self:flex-start}
+.kbmeet-bad{border-color:${T.err}}
+.kbmeet-seg{display:flex;gap:4px;border-bottom:1px solid ${T.line}}
+.kbmeet-seg button{appearance:none;background:none;border:0;border-bottom:2px solid transparent;color:${T.mute};font:inherit;font-size:12.5px;padding:6px 8px;cursor:pointer}
+.kbmeet-seg button[aria-pressed="true"]{color:${T.text};border-bottom-color:${T.text};font-weight:600}
+.kbmeet-lines{display:flex;flex-direction:column;gap:6px;min-height:120px;max-height:min(340px,calc(100vh - 360px));overflow-y:auto;padding-right:4px}
+.kbmeet-line{line-height:1.45;overflow-wrap:anywhere}
+.kbmeet-line[data-who="me"] b{color:${T.brand}}
+.kbmeet-at{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:10.5px;color:${T.faint};margin-right:6px}
+.kbmeet-qa{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border:1px solid ${T.line};border-radius:10px}
+.kbmeet-q{font-weight:600;overflow-wrap:anywhere}
+.kbmeet-a{white-space:pre-wrap;line-height:1.5;overflow-wrap:anywhere;color:${T.text}}
+.kbmeet-qa[data-state="waiting"] .kbmeet-a{color:${T.faint}}
+.kbmeet-qa[data-state="failed"] .kbmeet-a{color:${T.err}}
+.kbmeet-ask{display:flex;gap:8px}
+.kbmeet-ask .kbcl-in{flex:1}
+.kbmeet-done{padding:8px 10px;border-radius:8px;border:1px solid ${T.ok};line-height:1.45;overflow-wrap:anywhere}
+.kbmeet-pill{position:fixed;right:20px;bottom:20px;z-index:1000;display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2,#E4E4E4);background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#16161A);box-shadow:0 10px 30px rgba(0,0,0,.2);font:inherit;font-size:13px;font-weight:600;cursor:pointer}
+.kbmeet-pill .kbcl-dot{background:${T.ok}}
+.kbmeet-pill[data-state="warn"] .kbcl-dot{background:${T.warn}}
+.kbmeet-pill[data-state="err"] .kbcl-dot{background:${T.err}}
+@media (max-width:600px){.kbmeet-card{right:8px;left:8px;bottom:8px;width:auto;max-width:none}}
 `
 
       // ── the seam ──
