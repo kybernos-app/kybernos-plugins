@@ -268,7 +268,7 @@ window.__ModuleLoader__.load({
             continue
           }
           if (TOOLISH.has(r.type) && r.kind === 'call') {
-            const row = { ...base, what: 'tool', name: r.tool || '', callId: r.callId }
+            const row = { ...base, what: 'tool', name: r.action || r.tool || '', callId: r.callId }
             out.push(row)
             if (typeof r.callId === 'string' && r.callId !== '') calls.set(sid + '\u0001' + r.callId, row)
             if (!open.has(sid)) open.set(sid, [])
@@ -384,6 +384,7 @@ window.__ModuleLoader__.load({
       const workspace = () => { try { return ctxRef !== null && typeof ctxRef.get === 'function' ? ctxRef.get('uiWorkspace') : null } catch (e) { return null } }
       const canOpenChat = () => { const w = workspace(); return w !== null && w !== undefined && typeof w.openSession === 'function' }
       const openChat = (id) => {
+        if (typeof id !== 'string' || id === '') return false
         try {
           const w = workspace()
           if (w === null || w === undefined || typeof w.openSession !== 'function') return false
@@ -393,7 +394,8 @@ window.__ModuleLoader__.load({
               document.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
             }
           } catch (e) { /* no open Settings, or no keyboard event: still try the chat */ }
-          w.openSession(id)
+          // The journal keeps a chat's id without DSH's `session-` prefix (classifyEvent's `base`); DSH opens only the prefixed id.
+          w.openSession(/^session-/.test(String(id)) ? String(id) : 'session-' + String(id))
           return true
         } catch (e) { return false }
       }

@@ -4,7 +4,7 @@ import { mkdtempSync, readFileSync, existsSync, rmSync, writeFileSync, appendFil
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
-  classifyEvent, failureSentence, filterEvents, aggregate, createJournal, mountRoutes, journalPath, dayKey, toolKind,
+  classifyEvent, failureSentence, filterEvents, aggregate, createJournal, mountRoutes, journalPath, dayKey, toolKind, actionOf,
   isFailure, maskSecrets, pluginTag, readTerminal, terminalFile
 } from './index.js'
 import { installSession, browserHeaders, sessionCookie, OTHER_SECRET } from './lib-session-test.mjs'
@@ -30,6 +30,12 @@ const eq = (label, a, b) => ok(label + ' — ' + JSON.stringify(a) + ' ≠ ' + J
   ok('the tool record NEVER stores the arguments', !JSON.stringify(tool).includes('SECRET ARG'))
   eq('mcp__* → connector', classifyEvent('s', { type: 'tool/call', data: { name: 'mcp__playwright__navigate' } }, state).type, 'connector')
   eq('web_search → websearch', classifyEvent('s', { type: 'tool/call', data: { name: 'web_search' } }, state).type, 'websearch')
+  // An action in a connected app (Composio) is a connector call too, and keeps the action's name, never its inputs.
+  const app = classifyEvent('s', { type: 'tool/call', data: { name: 'connections_execute', callId: 'c1', arguments: '{"tool_slug":"GMAIL_SEND_EMAIL","params":{"to":"SECRET@x.y","body":"SECRET BODY"}}' } }, state)
+  eq('connections_execute → connector with its action', { type: app.type, tool: app.tool, action: app.action }, { type: 'connector', tool: 'connections_execute', action: 'GMAIL_SEND_EMAIL' })
+  ok('the connected-app record NEVER stores the inputs', !JSON.stringify(app).includes('SECRET'))
+  eq('a slug that is not a plain name is dropped', [actionOf('{"tool_slug":"a b; rm"}'), actionOf('not json'), actionOf({ tool_slug: 'notion_search' }), actionOf(undefined)], [undefined, undefined, 'NOTION_SEARCH', undefined])
+  eq('connections_execute counts as a connector', toolKind('connections_execute'), 'connector')
   eq('toolKind is pure', [toolKind('mcp__x'), toolKind('web_fetch'), toolKind('read'), toolKind(undefined)], ['connector', 'websearch', 'tool', 'tool'])
 
   const retry = classifyEvent('session-abc', { type: 'llm/retry', time: 1400, data: { provider: 'kimi', retry: 2, maxRetries: 10, failure: { code: 'RATE_LIMIT', message: '429: quota exhausted' } } }, state)
