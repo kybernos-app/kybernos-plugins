@@ -3,10 +3,10 @@
 //   · the person's computer (relay-host.mjs): what it publishes (never a value), the check it makes again, the card's words, the one-time value of « Allow », done / refused / late;
 //   · the cloud computer (vault-tools.mjs with `relay`): vault_list from the server, vault_http waits for the answer (done, refused, expired, not opened), the other tools refused.
 //   node packages/kybernos-vault/test-relay.mjs
-import { mkdtempSync, writeFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { callerOfRequest, catalogueOf, createRelayHost, requestOf } from './relay-host.mjs'
+import { callerOfRequest, catalogueOf, createRelayHost, deviceIdOf, requestOf } from './relay-host.mjs'
 import { cloudRelay } from './host-tools.mjs'
 import { createVaultTools, TOOLS } from './vault-tools.mjs'
 
@@ -30,8 +30,9 @@ function fakeServer (requests) {
   return {
     calls, answers,
     seam: {
-      call: async (path, o = {}) => {
-        calls.push({ path, method: o.method, body: o.body })
+      call: async (full, o = {}) => {
+        const [path, query = ''] = full.split('?')
+        calls.push({ path, query, method: o.method, body: o.body })
         if (path === '/v1/me/vault/catalogue') return { status: 200, body: { ok: true } }
         if (path === '/v1/me/vault/requests') return { status: 200, body: { requests: requests.filter((r) => !claimed.has(r.id)) } }
         const m = /^\/v1\/me\/vault\/requests\/([0-9a-f-]+)\/(claim|result)$/.exec(path)
@@ -96,6 +97,9 @@ console.log('the person\'s computer')
   const pub = srv2.calls.find((c) => c.path === '/v1/me/vault/catalogue')
   ok('with a vault, the catalogue is published (PUT), without a value', pub?.method === 'PUT' && pub.body.items.length === 3 && !JSON.stringify(pub.body).includes(SECRET))
   ok('a request that ran out is not kept for the card', relay2.list().length === 0)
+  const dev = pub?.body.device
+  ok('this computer sends its own id with its list, the same on every call, kept beside the vault', /^[A-Za-z0-9_-]{8,64}$/.test(String(dev)) && srv2.calls.filter((c) => c.path !== '/v1/me/vault/catalogue').every((c) => c.query === 'device=' + dev) && readFileSync(join(dir, 'relay-device'), 'utf8').trim() === dev)
+  ok('the id survives a restart of the app', deviceIdOf(dir) === dev)
   await relay2.tick()
   ok('an unchanged catalogue is not sent again within the minute', srv2.calls.filter((c) => c.path === '/v1/me/vault/catalogue').length === 1)
   const off = createRelayHost({ hands: fakeHands(), dir, cloud: () => undefined })
