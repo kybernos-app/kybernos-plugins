@@ -1440,6 +1440,12 @@
         if (kbCtx === null || kbCtx === undefined || typeof kbCtx.get !== 'function') return 'en'
         const svc = kbCtx.get('locale')
         if (svc !== null && svc !== undefined && typeof svc.getLocale === 'function') {
+          // Until DSH has read its stored language it sits on the browser's: the host hands the stored one with the page (V.13).
+          if (svc.host && typeof svc.host.getSnapshot === 'function' && svc.host.getSnapshot().value === undefined) {
+            const b = document.getElementById('kybernos-locale')
+            const p = b === null ? null : JSON.parse(b.textContent).preference
+            if (typeof p === 'string' && p !== '') return p
+          }
           const snap = svc.getLocale()
           if (snap !== null && snap !== undefined && snap.active !== null && snap.active !== undefined) return String(snap.active)
         }

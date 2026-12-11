@@ -370,8 +370,8 @@ html [data-shortcut-modal="settings"] [data-kb-settings] [class*="navList"]:has(
         let dLang = null
         let dDict = null
         // Listed in DSH's own General › Language selector: named for what it does (Kybernos in French; DSH had no French before 0.2.2-rc.5).
-        // Not in the phone app over an engine that ships its own French: the list then showed « Français » twice (seen on a phone).
-        const second = (() => { try { return /KybernosHost\//.test(navigator.userAgent) && localeSvc.getLocale().locales.some((l) => String(l.id).toLowerCase() === 'fr') } catch (e) { return false } })()
+        // Not over an engine that ships its own French: the list showed « Français » twice, and French Kybernos now puts DSH on that `fr` (dshFrench).
+        const second = (() => { try { return localeSvc.getLocale().locales.some((l) => String(l.id).toLowerCase() === 'fr') } catch (e) { return false } })()
         if (second) return () => {}
         try { dLang = localeSvc.addLanguage({ id: 'kybernos', label: 'Français', fallback: 'en' }) } catch (e) { /* already registered (update race) */ }
         try { dDict = localeSvc.register('conversation', 'kybernos', {

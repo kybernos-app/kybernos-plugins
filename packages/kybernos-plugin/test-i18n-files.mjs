@@ -12,7 +12,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import vm from 'node:vm'
-import { I18N_LANGS, i18nAnswer, i18nIndexRows, readI18nLanguage, wantedI18nLanguages } from './i18n-files.mjs'
+import { I18N_LANGS, i18nAnswer, i18nIndexRows, localeIndexRows, readI18nLanguage, storedLocalePreference, wantedI18nLanguages } from './i18n-files.mjs'
 import { I18N_DIR, PLUGIN_DIR, kbDictLoadSource, loadTable, loadTableWithCalls, readClient, readFiles } from './lib-i18n-test.mjs'
 
 let pass = 0
@@ -121,7 +121,7 @@ const client = readClient()
   const handler = host.slice(at, host.indexOf("'kybernos: route i18n'", at))
   assert.match(handler, /req\.method !== 'GET' && req\.method !== 'HEAD'/, 'GET and HEAD only')
   assert.match(handler, /i18nAnswer\(pluginDir \+ '\/i18n'/, 'it serves ./i18n of the plugin folder')
-  assert.match(host, /import \{ i18nAnswer, i18nIndexRows \} from '\.\/i18n-files\.mjs'/)
+  assert.match(host, /import \{ i18nAnswer, i18nIndexRows, localeIndexRows \} from '\.\/i18n-files\.mjs'/)
   ok('index.js wires GET/HEAD /kybernos/i18n to the folder ./i18n')
   assert.match(host, /ctx\.on\('webserver\/index-inject',[\s\S]{0,200}i18nIndexRows\(pluginDir \+ '\/i18n'\)/, 'index.js hands them with every page')
   ok('index.js puts the texts in every page through DSH\'s webserver/index-inject seam')
@@ -214,6 +214,27 @@ const client = readClient()
   assert.equal(make({ lang: 'ar', KB_T: T, dict: { both: 'نعم' } })('both'), 'نعم', 'a translated language still comes from its pack')
   assert.equal(make({ lang: 'ar', KB_T: T, dict: {} })('both'), 'Yes', 'a language with no pack text gets English')
   ok('kbt: language text, else the generated pack, else English, else French, else the key')
+}
+
+// ── 6. DSH's stored language, handed with the page (V.13: a French browser over an English DSH drew French labels) ─────────────────────────────
+{
+  const patch = (pref) => '- id: theme\n  name: "@deepseek-ai/dsh-client-ui-theme"\n  config:\n    preference: dark\n- id: locale\n  name: "@deepseek-ai/dsh-client-locale"\n  config:\n' + (pref === null ? '    other: 1\n' : '    preference: ' + pref + '\n') + '- id: permission\n  name: x\n  config:\n    preference: full\n'
+  assert.equal(storedLocalePreference(patch('en')), 'en')
+  assert.equal(storedLocalePreference(patch('fr')), 'fr')
+  assert.equal(storedLocalePreference(patch('"pt-BR"')), 'pt-BR')
+  assert.equal(storedLocalePreference(patch('kybernos')), 'kybernos')
+  assert.equal(storedLocalePreference(patch(null)), null, 'no preference in the locale entry: the theme\'s or the next entry\'s is never taken')
+  assert.equal(storedLocalePreference(patch('../../etc')), null, 'only a language id comes out')
+  assert.equal(storedLocalePreference(patch('en <script>')), null)
+  assert.equal(storedLocalePreference(null), null)
+  assert.equal(storedLocalePreference('- id: theme\n  config:\n    preference: dark\n'), null, 'no locale entry at all')
+  const rows = localeIndexRows(patch('fr'))
+  assert.equal(rows.length, 1)
+  assert.equal(rows[0].placement, 'head')
+  assert.equal(rows[0].html, '<script type="application/json" id="kybernos-locale">{"preference":"fr"}</script>')
+  assert.deepEqual(localeIndexRows(patch(null)), [], 'nothing stored: no row, DSH follows the browser')
+  assert.ok(/kybernos-locale/.test(client) && /kbLocaleRead = \(\) => \{[\s\S]{0,1600}kybernos-locale/.test(client), 'client.js reads the block while DSH has not settled')
+  ok('the stored language is read from the profile, handed with the page, and read by the client until DSH has settled')
 }
 
 mkdirSync(tmp, { recursive: true })

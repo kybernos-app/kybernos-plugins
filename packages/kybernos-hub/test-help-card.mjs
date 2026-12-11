@@ -75,6 +75,35 @@ console.log('which edge of the button the card hangs from (coteDeLaCarte)')
   check('the margin from the window or the box is 16 px, as it was', T.coteDeLaCarte({ left: 400, right: 436 }, win, W, false) === 'end' && T.coteDeLaCarte({ left: 400, right: 435 }, win, W, false) === 'start' && T.coteDeLaCarte({ left: 0, right: 436 }, { left: 0, right: 1500 }, W, false) === 'end')
 }
 
+console.log('a docked card opened low rises so its whole text fits (leveeDeLaCarte)')
+check('a short card stays on its button', T.leveeDeLaCarte(125, 400, 813) === 0)
+check('a long card opened at 125 px rises just enough (757 px of text in 813)', T.leveeDeLaCarte(125, 757, 813) === -85)
+check('it never rises above 12 px from the top', T.leveeDeLaCarte(125, 2000, 813) === -113)
+check('a card already at the top does not move', T.leveeDeLaCarte(12, 900, 813) === 0)
+check('the card is drawn with its lift and a taller max height', /top: lift \+ 'px'/.test(SOURCE) && /room - \(side === 'dock' \? lift : 0\)/.test(SOURCE))
+
+console.log('a plugin of the registry in the page\'s language (enFrancais)')
+{
+  const p = { id: 'kybernos-themes/ecommerce', name: 'E-commerce shop', description: 'An online shop', nameFr: 'Boutique en ligne', descriptionFr: 'Une boutique en ligne' }
+  check('English page: the English texts', T.enFrancais(p).name === 'E-commerce shop' && T.enFrancais(p).description === 'An online shop')
+  win.__KB_LANG_RESOLVE__ = () => 'kybernos'
+  check('French page: the French texts (recette 2026-12-11, M.19: the Plugins page read English under French)', T.enFrancais(p).name === 'Boutique en ligne' && T.enFrancais(p).description === 'Une boutique en ligne')
+  check('a plugin with no French keeps its English', T.enFrancais({ name: 'X', description: 'Only English', nameFr: null, descriptionFr: null }).description === 'Only English')
+  check('the plugin itself is not changed', p.name === 'E-commerce shop')
+  win.__KB_LANG_RESOLVE__ = () => 'en'
+}
+console.log('the descriptions of the Suite\'s cards are never cut (recette 2026-12-11, M.19)')
+check('no line clamp on a card\'s description', !/kbsu-promise\{[^}]*line-clamp/.test(SOURCE) && !/kbsu-vedette \.kbsu-promise\{[^}]*line-clamp/.test(SOURCE))
+
+console.log('a card is as tall as the window lets it be (hauteurDeLaCarte)')
+{
+  // Recette 2026-12-11: the Usage card held 805 px of text in a 560 px box under a button at y=12 of an 813 px window.
+  check('docked level with a button at the top of an 813 px window: 785 px, room for the 805 px card minus its 20 px', T.hauteurDeLaCarte({ top: 12, bottom: 56 }, 'dock', 813) === 785)
+  check('hanging under its button: from 8 px under the button to 16 px above the foot', T.hauteurDeLaCarte({ top: 40, bottom: 84 }, 'end', 900) === 900 - 92 - 16 && T.hauteurDeLaCarte({ top: 40, bottom: 84 }, 'start', 900) === 792)
+  check('a button near the foot of a short window: never under 240 px (the card then scrolls as a whole)', T.hauteurDeLaCarte({ top: 500, bottom: 544 }, 'end', 600) === 240)
+  check('the fixed 560 px box is gone from the card\'s style', !/kbhp-pop[^']*max-height:min\(\d+vh,560px\)/.test(SOURCE))
+}
+
 console.log('a card that fits neither edge is pulled back into the window (decalageDeLaCarte)')
 {
   const W = 420
@@ -125,7 +154,7 @@ console.log('docked in the margin beside the page (V1-23: carteAmarree)')
   const { React: React2 } = fakeReact([true, { id: 'kybernos-x', titre: 'Thing', aide: { what: { fr: 'a', en: 'a' }, steps: [{ fr: 'u', en: 'u' }, { fr: 'd', en: 'd' }], where: { fr: 'i', en: 'i', page: true } } }, 'end'])
   check('a hanging card has no dock class', !/\bdock\b/.test(find(T.construireAide(React2).Help({ id: 'kybernos-x' }), attr('data-kb', 'help-panel'))[0].props.className))
   const src = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
-  check('the dock class is drawn level with the button, 340 px, flat, and its start is set inline from the column', /\.kbhp-pop\.dock\{[^}]*top:0[^}]*width:340px[^}]*box-shadow:none/.test(src) && /style: side === 'dock' \? \{ insetInlineStart: dockX\.current \+ 'px' \}/.test(src))
+  check('the dock class is drawn level with the button, 340 px, flat, and its start is set inline from the column', /\.kbhp-pop\.dock\{[^}]*top:0[^}]*width:340px[^}]*box-shadow:none/.test(src) && /side === 'dock' \? \{ insetInlineStart: dockX\.current \+ 'px', top: lift \+ 'px' \}/.test(src))
   check('a click on the page does not close a docked card, a hanging card still closes on it', /querySelector\('\.kbhp-pop\.dock'\) === null\) setOpen\(false\)/.test(src))
 }
 

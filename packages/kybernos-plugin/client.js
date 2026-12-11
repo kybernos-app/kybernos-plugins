@@ -262,8 +262,6 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   const reload = e.reload || (() => { try { location.reload() } catch (err) { /* no page */ } })
   const later = e.setTimeout || ((fn, ms) => setTimeout(fn, ms))
   const now = e.now || (() => Date.now())
-  // The phone's shell (class `kb-kaby` on <html>): there, the person reads ONE language end to end (see `phoneFrench` below).
-  const kaby = e.kaby || (() => { try { return document.documentElement.classList.contains('kb-kaby') } catch (err) { return false } })
   const ours = new Set() // languages WE registered in DSH (DSH-native ones are told apart)
   const mounted = new Map() // id -> disposer of the registration that is live now
   const ID = /^[a-z]{2,3}(-[A-Za-z0-9]+)?$/
@@ -338,16 +336,17 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   //    « kybernos » entry): follow it;
   //  - English: follow it away from one of OUR languages, and from one DSH ships
   //    itself (Spanish, German… from 0.2.2-rc.5: Kybernos only got there by
-  //    following DSH, so leaving it is a choice) — « kybernos » (French) keeps
-  //    DSH in English by design, so English there is no change.
+  //    following DSH, so leaving it is a choice). Away from French only once DSH
+  //    has been put on its own `fr` (`dshFrench`): on an engine with no French,
+  //    « kybernos » rides on an English DSH, so English there is no change.
   //  - DSH's OWN French (`fr`, shipped by the engine since 0.2.2-rc.5) is the French of Kybernos
   //    (`kybernos`): never copied as the id `fr`, which Kybernos has no table for (it would read English);
   //    from another Kybernos language it follows to French, from French or nothing it changes nothing;
-  //  - phone only, once DSH has been put on `fr` (`phoneFrench`): English while Kybernos is French is a
-  //    CHOICE (the person picked English), not the by-design pairing, so Kybernos follows it.
+  //  - once DSH has been put on `fr` (`dshFrench`): English while Kybernos is French is a
+  //    CHOICE (the person picked English), not the old pairing, so Kybernos follows it.
   const isFrench = (v) => v === 'kybernos' || (typeof v === 'string' && v.split(/[-_]/)[0] === 'fr')
-  let phoneChecked = false
-  let phoneOnFr = false
+  let frChecked = false
+  let dshOnFr = false
   const wanted = (active, cur) => {
     if (active === cur) return null
     if (active === 'fr') {
@@ -362,7 +361,7 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
     if (active !== 'en') return active
     if (cur === null) return null
     if (ours.has(cur) || (!isFrench(cur) && dshNative(cur))) return 'en'
-    return phoneOnFr && isFrench(cur) && kaby() ? 'en' : null
+    return dshOnFr && isFrench(cur) ? 'en' : null
   }
   const follow = (target) => {
     // A choice the browser cannot keep would be followed again after the reload: no loop.
@@ -400,28 +399,29 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
       if (target !== null) follow(target)
     } catch (err) { /* locale service in flux */ }
   }
-  // The phone shows ONE language. Kybernos' French rides on DSH's English (DSH had no French), so a French
-  // phone read « Rappels » and « Récents » over « Workspaces », « New chat » and « Plugins ». DSH ships its own
-  // French now: in Kaby mode, once DSH has read its stored language, a Kybernos that is French (chosen, or the
-  // default of a DSH on « kybernos ») moves DSH to `fr` — through the locale service, which keeps the choice on
-  // the host, so the next start is already French. Run ONCE per page load: after that, an English in DSH is the
-  // person's choice and `wanted` follows it. An engine with no `fr` (older than rc.5) stays as it was.
-  const phoneFrench = () => {
-    if (phoneChecked) return
+  // ONE language on screen. Kybernos' French rode on DSH's English (DSH had no French), so a French phone read
+  // « Rappels » over « Workspaces », and a French desktop showed DSH's own pages (General, Agent presets, Models,
+  // Plugins) in English with « English » in the Language row (recette 2026-12-11, M.1, M.13, M.21). DSH ships its
+  // own French now: once DSH has read its stored language, a Kybernos that is French (chosen, or the default of a
+  // DSH on « kybernos ») moves DSH to `fr` — on the phone and on the desktop — through the locale service, which keeps
+  // the choice on the host, so the next start is already French. Run ONCE per page load: after that, an English in
+  // DSH is the person's choice and `wanted` follows it. An engine with no `fr` (older than rc.5) stays as it was.
+  const dshFrench = () => {
+    if (frChecked) return
     try {
       const ready = settled()
       if (ready === false) {
-        if (now() - bootAt < KB_LANG_SETTLE_MAX_MS) later(phoneFrench, 1000)
+        if (now() - bootAt < KB_LANG_SETTLE_MAX_MS) later(dshFrench, 1000)
         return
       }
-      if (ready === null && now() - bootAt < KB_LANG_GRACE_MS) { later(phoneFrench, KB_LANG_GRACE_MS); return }
-      phoneChecked = true
-      if (!kaby() || !dshNative('fr') || typeof loc.setLocale !== 'function') return
+      if (ready === null && now() - bootAt < KB_LANG_GRACE_MS) { later(dshFrench, KB_LANG_GRACE_MS); return }
+      frChecked = true
+      if (!dshNative('fr') || typeof loc.setLocale !== 'function') return
       const active = String(loc.getLocale().active)
-      if (active === 'fr') { phoneOnFr = true; return }
+      if (active === 'fr') { dshOnFr = true; return }
       const cur = stored()
-      if (cur !== null ? isFrench(cur) : active === 'kybernos') { loc.setLocale('fr'); phoneOnFr = true }
-    } catch (err) { phoneChecked = true /* locale service in flux: keep what is there */ }
+      if (cur !== null ? isFrench(cur) : active === 'kybernos') { loc.setLocale('fr'); dshOnFr = true }
+    } catch (err) { frChecked = true /* locale service in flux: keep what is there */ }
   }
   if (loc !== null && loc !== undefined) {
     for (const id of packIds()) ctx.effect(() => registerPack(id) || (() => {}), 'kybernos: Kybernos language pack ' + id)
@@ -431,7 +431,7 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
       ctx.effect(() => loc.subscribe(() => { if (now() - bootAt >= KB_LANG_GRACE_MS) reconcile() }), 'kybernos: follow the Kybernos language selector')
     }
     later(reconcile, KB_LANG_GRACE_MS)
-    later(phoneFrench, 800)
+    later(dshFrench, 800)
   }
 
   // ── Disk copy
@@ -1552,6 +1552,7 @@ const KB_FR_EN = {
   'Déjà monté dans ce profil — rien à faire.': 'Already mounted in this profile — nothing to do.',
   'Demande : ': 'Requires: ',
   'Enregistrement de l’écran + Accessibilité (Réglages système > Confidentialité).': 'Screen Recording + Accessibility (System Settings > Privacy).',
+  'Le navigateur dédié du Coffre (Réglages > Coffre > Navigateur) quand il y est allumé, protégé par kybernos-guard.': 'The Vault\'s dedicated browser (Settings > Vault > Browser) when switched on there, guarded by kybernos-guard.',
   'Installé, non monté': 'Installed, not mounted',
   'Installer & configurer': 'Install & configure',
   'Le paquet est absent de ce profil : écrire le patch sans le paquet casserait le démarrage.': 'The package is missing from this profile: writing the patch without it would break startup.',
@@ -19268,6 +19269,12 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         if (kbCtx === null || kbCtx === undefined || typeof kbCtx.get !== 'function') return 'en'
         const svc = kbCtx.get('locale')
         if (svc !== null && svc !== undefined && typeof svc.getLocale === 'function') {
+          // Until DSH has read its stored language it sits on the browser's: the host hands the stored one with the page (V.13).
+          if (svc.host && typeof svc.host.getSnapshot === 'function' && svc.host.getSnapshot().value === undefined) {
+            const b = document.getElementById('kybernos-locale')
+            const p = b === null ? null : JSON.parse(b.textContent).preference
+            if (typeof p === 'string' && p !== '') return p
+          }
           const snap = svc.getLocale()
           if (snap !== null && snap !== undefined && snap.active !== null && snap.active !== undefined) return String(snap.active)
         }
@@ -42884,8 +42891,8 @@ html [data-shortcut-modal="settings"] [data-kb-settings] [class*="navList"]:has(
         let dLang = null
         let dDict = null
         // Listed in DSH's own General › Language selector: named for what it does (Kybernos in French; DSH had no French before 0.2.2-rc.5).
-        // Not in the phone app over an engine that ships its own French: the list then showed « Français » twice (seen on a phone).
-        const second = (() => { try { return /KybernosHost\//.test(navigator.userAgent) && localeSvc.getLocale().locales.some((l) => String(l.id).toLowerCase() === 'fr') } catch (e) { return false } })()
+        // Not over an engine that ships its own French: the list showed « Français » twice, and French Kybernos now puts DSH on that `fr` (dshFrench).
+        const second = (() => { try { return localeSvc.getLocale().locales.some((l) => String(l.id).toLowerCase() === 'fr') } catch (e) { return false } })()
         if (second) return () => {}
         try { dLang = localeSvc.addLanguage({ id: 'kybernos', label: 'Français', fallback: 'en' }) } catch (e) { /* already registered (update race) */ }
         try { dDict = localeSvc.register('conversation', 'kybernos', {

@@ -249,6 +249,8 @@ window.__ModuleLoader__.load({
       // ── header ───────────────────────────────────────────────────────────
       '.kbwk-head{display:flex;flex-wrap:wrap;gap:10px 16px;justify-content:space-between;align-items:center;min-width:0}',
       '.kbwk-hd{flex:1 1 auto;min-width:160px}',
+      // Recette 2026-12-11: the Settings column's float for its corner buttons pushed this page whole below it (title at 68 px): the head row keeps the corner free instead.
+      '@media (min-width:768px){[role="dialog"]:has(nav [class$="_navCell"]) > [class$="_options"]:has(.kbwk)::before{content:none}[role="dialog"]:has(nav [class$="_navCell"]) > [class$="_options"] .kbwk-head{padding-inline-end:var(--kb-settings-corner,210px)}}',
       '.kbwk-head p{margin:0;color:var(--dsw-alias-label-secondary);max-width:60ch}',
       '.kbwk-hbtn{display:inline-flex;gap:8px;align-items:center;flex-wrap:wrap}',
       '.kbwk-count{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}',
