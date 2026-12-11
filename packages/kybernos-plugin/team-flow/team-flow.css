@@ -7,7 +7,7 @@
   --kbtf-fg3: var(--dsw-alias-label-tertiary, #8a8a90);
   --kbtf-line: var(--dsw-alias-border-l2, rgba(0, 0, 0, .14));
   --kbtf-wire: color-mix(in srgb, var(--kbtf-fg) 42%, transparent);
-  --kbtf-accent: var(--dsw-alias-brand-primary, #ff7a1a);
+  --kbtf-accent: var(--kybernos-accent, var(--dsw-alias-brand-primary));
   --kbtf-agent: #4c7dd9;
   --kbtf-each: #1f9e8f;
   --kbtf-adv: #c98a1c;

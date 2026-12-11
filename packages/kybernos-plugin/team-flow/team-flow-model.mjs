@@ -313,7 +313,7 @@ export const disconnect = (stages, link) => {
 
 /** What the canvas warns about before a save (the host checks again: kyber-workflow.mjs cleanStages). */
 export const lintFlow = (stages, t) => {
-  const say = typeof t === 'function' ? t : (en) => en
+  const say = (en, fr) => (typeof t === 'function' ? t(en, fr) : en)
   const st = normStages(stages)
   const out = []
   const groups = {}
