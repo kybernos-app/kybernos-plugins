@@ -124,6 +124,13 @@ export const appOfTool = (name) => {
   }
   return { app: cut(server, 40), tool: cut(rest, 60).replace(/_/g, ' ') }
 }
+/** The app of one connector call of the activity journal: an action in a connected app (`connections_execute`, Composio) is named by its
+ *  `action` (GMAIL_SEND_EMAIL → gmail), an MCP tool by its own name. A connected-app call whose action the journal did not keep is still counted. */
+export const appOfCall = (e) => {
+  if (!isObj(e)) return { app: '', tool: '' }
+  if (str(e.tool) === 'connections_execute') return str(e.action) !== '' ? appOfTool('mcp__composio__' + str(e.action)) : { app: 'connected app', tool: '' }
+  return appOfTool(e.tool)
+}
 const OUTBOUND_APP = { email: 'gmail', reply: 'gmail', call: 'phone', voice_capture: 'phone', spokesperson: 'phone' }
 /** The requests that wait for the person, from the three routes that know them. A route that did not answer adds nothing. */
 function approvalRows (parts) {
@@ -392,7 +399,7 @@ export const PROVIDERS = {
   },
   'log.connectors': {
     label: 'Connector calls',
-    about: 'One row per call to a connected app (an MCP or Composio tool) in the period, newest first, from the activity journal: the app, the tool, the chat. Up to the last 500 calls.',
+    about: 'One row per call to a connected app (an MCP tool, or an action in an app connected through Kybernos) in the period, newest first, from the activity journal: the app, the tool, the chat. Up to the last 500 calls.',
     params: { days: 'number 1..30, default 1' },
     period: true,
     columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('app', 'App', 'string'), col('tool', 'Tool', 'string'), col('session', 'Chat', 'string'), col('title', 'Chat title', 'string'), col('calls', 'Calls', 'number')],
@@ -406,7 +413,7 @@ export const PROVIDERS = {
         if (!isObj(e) || e.kind !== 'call') continue
         const at = toMs(e.at)
         if (at === null || at < since) continue
-        const t = appOfTool(e.tool)
+        const t = appOfCall(e)
         rows.push({ at: new Date(at).toISOString(), day: dayKey(at), app: t.app, tool: t.tool, session: str(e.session), title: cut(titles[str(e.session)], 80), calls: 1 })
       }
       rows.sort((a, b) => (a.at < b.at ? 1 : -1))
