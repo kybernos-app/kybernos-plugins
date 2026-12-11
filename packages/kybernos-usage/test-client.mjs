@@ -363,6 +363,7 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
     const at1 = at(2026, 11, 12, 14, 30)
     const fr = new Date(at1).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
     ok('when, French: a local date and a 24-hour time', T.whenAt(at1).date === fr && T.whenAt(at1).time === '14:30', JSON.stringify(T.whenAt(at1)))
+    { const t = T.backSentence({ backAt: at(2026, 11, 14, 3, 30) }); ok('sentence, French: an early hour keeps its two digits (« 03:30 », not « 3:30 »)', /à 03:30\.$/.test(t || ''), t) }
     ok('sentence, French: the date and the time, and nothing without a time', T.backSentence({ backAt: at1 }) === 'Retour le ' + fr + ' à 14:30.' && T.backSentence({ backAt: null }) === null && T.backSentence(null) === null, T.backSentence({ backAt: at1 }))
     ok('renews, French: used up, at 100 % on a top-up, oldest use dropping out, nothing', T.whenSentence({ pct: 100, exhausted: true, backAt: at1 }) === 'Rouvre le ' + fr + ' à 14:30'
       && T.whenSentence({ pct: 100, exhausted: false, lifted: true, backAt: at1 }) === 'Repasse sous 100\u00a0% le ' + fr + ' à 14:30'
@@ -443,7 +444,7 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
 
     const out = draw(onPlan, planOf([usedUp(18000, 3), view(86400, 60), view(604800, 20), view(2592000, 7)]), plus)
     const outText = text(out).replace(/ /g, ' ')
-    ok('strip, used up: says which window and when it opens again', out !== null && out.props['data-state'] === 'out' && outText.includes('Ta fenêtre de 5 h est épuisée.') && /Retour le \d{1,2} [^ ]+ à \d{1,2}:\d\d\./.test(outText), outText)
+    ok('strip, used up: says which window and when it opens again', out !== null && out.props['data-state'] === 'out' && outText.includes('Ta fenêtre de 5 h est épuisée.') && /Retour le \d{1,2} [^ ]+ à \d\d:\d\d\./.test(outText), outText)
     ok('strip, used up: the next level with its price and the multiple, and a key of one\'s own', hook(out, 'limit-upgrade').length === 1 && /Passer à Plus/.test(text(hook(out, 'limit-upgrade')[0]))
       && /19 \$ par mois, facturé à l’année · 20 fois plus/.test(text(hook(out, 'limit-upgrade')[0])) && hook(out, 'limit-own').length === 1, text(hook(out, 'limit-upgrade')[0] || {}))
     ok('strip, used up: the four windows are handed to the list, the used-up one with its time of return', (() => { const rows = find(out, (n) => n.props && Array.isArray(n.props.windows))[0]; return rows !== undefined && rows.props.windows.length === 4 && rows.props.windows.filter((w) => typeof w.backAt === 'number').length === 1 && rows.props.windows.map((w) => w.label).join('|') === '5 h|24 h|7 jours|30 jours' })())
