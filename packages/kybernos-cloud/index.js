@@ -7299,7 +7299,8 @@ const TEAM_SPACE_PATH = /^\/v1\/workspaces\/([A-Za-z0-9_-]{1,64})\/team-space(\/
 const teamSpaceMethodOk = (m, method) => (m[2] !== undefined ? method === 'GET' && m[3] === undefined : (method === 'POST' && m[3] === undefined) || method === 'DELETE')
 const CALL_SESSION_PATHS = ['/v1/calls/agent-sessions', '/v1/calls/face-sessions', '/v1/calls/face-wake', '/v1/calls/end']
 // The vault relay (vault lot 2): the person's own computer publishes what its vault holds (never a value), reads what their cloud computers ask, takes one and answers it.
-const VAULT_ME_PATH = /^\/v1\/me\/vault\/(catalogue|requests|requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(claim|result))$/u
+// `?device=` (2026-12-11): the random id the computer keeps beside its vault, so the server lists and gives it only what its own vault holds (one list per computer of the person).
+const VAULT_ME_PATH = /^\/v1\/me\/vault\/(catalogue|requests|requests\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\/(claim|result))(\?device=[A-Za-z0-9_-]{1,64})?$/u
 const vaultMeMethodOk = (m, method) => (m[1] === 'catalogue' ? method === 'PUT' : m[1] === 'requests' ? method === 'GET' : method === 'POST')
 const cloudSeamCall = async (path, options) => {
   const p = typeof path === 'string' ? path : ''

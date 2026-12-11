@@ -61,10 +61,10 @@ try {
   {
     const mark = seen.length
     const U = '01a2f000-0000-7000-8000-000000000001'
-    const reach = [['/v1/me/vault/catalogue', 'PUT', { items: [] }], ['/v1/me/vault/requests', 'GET'], ['/v1/me/vault/requests/' + U + '/claim', 'POST'], ['/v1/me/vault/requests/' + U + '/result', 'POST', { outcome: 'refused' }]]
+    const reach = [['/v1/me/vault/catalogue', 'PUT', { items: [] }], ['/v1/me/vault/requests?device=Ab-3_x', 'GET'], ['/v1/me/vault/requests/' + U + '/claim?device=Ab-3_x', 'POST'], ['/v1/me/vault/requests/' + U + '/result', 'POST', { outcome: 'refused' }]]
     for (const [path, method, body] of reach) { const x = await cloudSeamCall(path, { method, body }); check('vault relay: ' + method + ' ' + path.replace(U, '<id>') + ' reaches the server with the account token', x.status === 201 && seen[seen.length - 1].url === path && seen[seen.length - 1].auth === 'Bearer ' + TOKEN) }
     check('vault relay: four calls, no more', seen.length === mark + 4)
-    for (const [label, path, method] of [['GET of the catalogue', '/v1/me/vault/catalogue', 'GET'], ['POST on the list', '/v1/me/vault/requests', 'POST'], ['GET of a claim', '/v1/me/vault/requests/' + U + '/claim', 'GET'], ['an id that is not one', '/v1/me/vault/requests/../../x/claim', 'POST'], ['another vault route', '/v1/me/vault/secrets', 'GET'], ['a cloud computer\'s route', '/v1/computer/vault/requests', 'POST']]) {
+    for (const [label, path, method] of [['GET of the catalogue', '/v1/me/vault/catalogue', 'GET'], ['POST on the list', '/v1/me/vault/requests', 'POST'], ['GET of a claim', '/v1/me/vault/requests/' + U + '/claim', 'GET'], ['an id that is not one', '/v1/me/vault/requests/../../x/claim', 'POST'], ['another query than the device', '/v1/me/vault/requests?team=x', 'GET'], ['a device id with a slash', '/v1/me/vault/requests?device=a/b', 'GET'], ['another vault route', '/v1/me/vault/secrets', 'GET'], ['a cloud computer\'s route', '/v1/computer/vault/requests', 'POST']]) {
       const x = await cloudSeamCall(path, { method })
       check('vault relay refused: ' + label, x.status === 0 && (x.error === 'method_refused' || x.error === 'path_refused'))
     }
