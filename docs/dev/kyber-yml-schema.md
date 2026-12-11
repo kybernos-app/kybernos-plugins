@@ -100,12 +100,18 @@ The editor refuses a role written inline (`- { id: x, … }` or a comma on the `
 | `inputs` | list | yes | yes | when given | owns | ids of the stages this one receives from; never itself |
 | `maxRounds` | number | **no** | yes | never | owns | 1 to 50; required with `untilConverged` |
 | `adversarial` | bool | yes | yes | never | owns | this stage tries to refute its first input; it must come after it |
+| `when` | string | no | yes | never | owns (flow canvas) | a branch: this stage runs only if the condition holds on what it receives; `else` (or `otherwise`, `sinon`) = when no sibling's condition holds. Stages with the same `inputs` and a `when` are drawn under one decision node. One line, 80 characters, no `#`, written double-quoted |
+| `until` | string | no | yes | never | owns (flow canvas) | only with `untilConverged`: the exit condition, judged by the stage's own check; drawn as a loop node (« done » / « again ») |
+| `loopBack` | string | no | yes | never | owns (flow canvas) | only with `untilConverged`: the stage each new round starts from (itself when absent); must come before or be the stage |
 | `cap` | number | yes | no | when given | kept | shown on the page; no code uses it |
 | `gate` | bool | yes | no | always writes it (`true` or `false`) | kept | shown on the page; no code uses it |
 
 Checks (`cleanStages` on save, `valider` on the page): 1 to 24 stages; known roles only; inputs name existing stages; `loop` needs at
 least one `untilConverged` stage; an `adversarial` stage needs an input and comes after it. The page warns that `forEach` with n roles makes
-n agents per item. A file whose stages are in flow style (`- { id: x, … }`) is refused by the Workflow editor: edit it by hand.
+n agents per item. The flow keys are optional: a team without them reads, draws (Start → its stages → End) and saves exactly as before;
+the Workflow page draws the stages as a Node-RED-like flow (`packages/kybernos-plugin/team-flow/`, tested by `test-team-flow-model.mjs`).
+The run rules for `when`/`until`/`loopBack` reach the team lead through the Agent Teams prompt block (`agent-teams-prompt.mjs`); the
+`kyber-topology` skill (outside this repository) does not describe them yet. A file whose stages are in flow style (`- { id: x, … }`) is refused by the Workflow editor: edit it by hand.
 
 ### Budget (`budget:`, keys at 2 spaces)
 
@@ -154,7 +160,7 @@ the mission, budget, skills, each role's provider, model, fallback and prompt mu
 point). It writes a `.bak-<stamp>` first.
 
 - Owned (replaced, added or removed): `mission`, `budget.total|currency|usdEur|deadline`, `skills`, `topology`, each stage's `roles`, `mode`,
-  `inputs`, `maxRounds`, `adversarial`, each role's `provider`, `model`, `prompt`, `fallback`.
+  `inputs`, `maxRounds`, `adversarial`, `when`, `until`, `loopBack`, each role's `provider`, `model`, `prompt`, `fallback`.
 - Kept as written: comments, every key the editor does not know (`definitionOfDone`, `memory`, `elucidation`, `maxDepth`, `name`, a stage's
   `cap` and `gate`, a role's `kind`, `tools`, `needs`, other budget keys), and the order of the stages it keeps.
 - Never written by any editor: a role's `tools` and `needs`, a stage's `cap` and `gate` after creation.

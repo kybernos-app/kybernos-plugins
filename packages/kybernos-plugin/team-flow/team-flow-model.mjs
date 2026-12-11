@@ -115,13 +115,14 @@ export const buildFlow = (topo) => {
   if (stages.length === 0) wire(START, 0, END)
   for (const s of ends) { const e = exitOf(s.id); wire(e.from, e.port, END, { label: looping(s) ? 'done' : '' }) }
   // A loop's « done » that goes on to other stages is labelled on its first wire.
-  for (const w of wires) if (w.back !== true && w.label === '' && w.from.indexOf('@loop:') === 0 && w.port === 0) w.label = 'done'
+  const doneSaid = new Set(wires.filter((w) => w.label === 'done').map((w) => w.from))
+  for (const w of wires) if (w.back !== true && w.label === '' && w.from.indexOf('@loop:') === 0 && w.port === 0 && !doneSaid.has(w.from)) { w.label = 'done'; doneSaid.add(w.from) }
   return { nodes, wires }
 }
 
 export const SIZES = {
   LR: { agent: [184, 56], start: [124, 38], end: [84, 38], loop: [164, 56], ifW: 120, port: 26, gapX: 54, gapY: 24, pad: 20 },
-  TB: { agent: [220, 58], start: [150, 40], end: [110, 40], loop: [200, 58], ifW: 200, port: 0, gapX: 18, gapY: 54, pad: 18 },
+  TB: { agent: [220, 58], start: [150, 40], end: [110, 40], loop: [220, 58], ifW: 220, port: 0, gapX: 18, gapY: 54, pad: 18 },
 }
 
 /** The size of a node: a decision grows with its branches (one output port per branch, Node-RED's « switch »). */

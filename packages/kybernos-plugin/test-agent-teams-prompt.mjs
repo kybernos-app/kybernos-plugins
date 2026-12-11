@@ -28,7 +28,7 @@ try {
   const block = renderTeamsBlock(['audit', 'dev-team'])
   assert.ok(block.startsWith('[KYBERNOS AGENT TEAMS] Agent Teams on this machine: audit, dev-team.'))
   for (const part of ['side by side', 'Team Lead', 'cannot spawn another', 'count the seats', '<team>-<role>', '[<team>]', 'kyber-selection skill (section 6)']) assert.ok(block.includes(part), part)
-  for (const part of ['declared workflow', 'never invent or reorder a stage', 'triage stage', 'never past its gate or its test', 'Say which stages ran']) assert.ok(block.includes(part), part)
+  for (const part of ['declared workflow', 'never invent or reorder a stage', 'triage stage', 'never past its gate or its test', 'Say which stages ran', 'when:', 'loopBack:']) assert.ok(block.includes(part), part)
   assert.ok(block.length < 1000, 'the block stays small: ' + String(block.length))
   assert.equal(renderTeamsBlock([]), ''); assert.equal(renderTeamsBlock(['audit']), '', 'one team needs no coordination'); assert.equal(renderTeamsBlock(null), '')
   assert.equal(TEAMS_MIN, 2)
