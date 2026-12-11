@@ -161,14 +161,27 @@ let screenSaid = null
 /** Writes the platform's word on the screen when it changed. An answer without a boolean `screen` changes nothing. */
 export function noteScreen (json, file = SCREEN_FILE) {
   if (json === null || typeof json !== 'object' || typeof json.screen !== 'boolean') return false
-  if (screenSaid === json.screen && file === SCREEN_FILE) return false
+  // « Recette » (step 6) rides with it: the platform's end of it, or null. The turn gate reads it there (kybernos-cloud/recette-gate.mjs).
+  const recette = typeof json.recette_until === 'string' ? json.recette_until : null
+  const said = JSON.stringify({ screen: json.screen, recette_until: recette })
+  if (screenSaid === said && file === SCREEN_FILE) return false
   try {
     mkdirSync(dirname(file), { recursive: true })
-    writeFileSync(file + '.tmp', JSON.stringify({ screen: json.screen }), { mode: 0o600 })
+    writeFileSync(file + '.tmp', said, { mode: 0o600 })
     renameSync(file + '.tmp', file)
-    if (file === SCREEN_FILE) screenSaid = json.screen
+    if (file === SCREEN_FILE) screenSaid = said
     return true
   } catch (e) { return false }
+}
+
+/** How many apps the profile has: the bundles it lists (the plugins it was given and the ones the person installed). Null when it cannot be read. */
+export function installedAppsOf (home = HOME) {
+  if (!home) return null
+  try {
+    const pkg = JSON.parse(readFileSync(join(home, 'profiles', 'web', 'package.json'), 'utf8'))
+    const b = pkg && pkg.dsh && pkg.dsh.profile && pkg.dsh.profile.bundles
+    return Array.isArray(b) ? b.length : null
+  } catch (e) { return null }
 }
 
 /** Runs of the automations that have ended and were not reported yet: a session the plugin fired whose turn is closed. */
@@ -335,8 +348,9 @@ export function runningTasksOf (view, nowMs, ids) {
 }
 
 /** The body of a beat: what it always said (sessions open, memory in use), and the load when the plugin could say it. An older platform ignores the added keys. */
-export function beatOf (sessions, usedMb, view, memory, nowMs, ids) {
+export function beatOf (sessions, usedMb, view, memory, nowMs, ids, installed = null) {
   const body = { sessions, rss_mb: usedMb }
+  if (Number.isInteger(installed) && installed >= 0 && installed <= 100_000) body.installed_apps = installed
   const load = loadOf(view, memory)
   if (load !== null) { body.load = load; body.running_tasks = runningTasksOf(view, nowMs, ids) }
   return body
@@ -477,7 +491,7 @@ async function main () {
     }
     // A beat: sessions open, memory in use, and how loaded the machine is (the plugin's own reading, asked on the loopback with a short timeout).
     const used = Math.max(0, Math.round((os.totalmem() - os.freemem()) / 1048576))
-    const body = beatOf(openSessions(), used, await readLoadView(), readMemory(), Date.now(), new Map(tasks.map((t) => [String(t.id), externalIdOf(t)])))
+    const body = beatOf(openSessions(), used, await readLoadView(), readMemory(), Date.now(), new Map(tasks.map((t) => [String(t.id), externalIdOf(t)])), installedAppsOf())
     const beat = await call('POST', '/v1/computer/heartbeat', body, HEARTBEAT_TIMEOUT_MS)
     if (beat.status === 200) noteScreen(beat.json)
     if (beat.status === 401 || beat.status === 404) await sleep(300_000)

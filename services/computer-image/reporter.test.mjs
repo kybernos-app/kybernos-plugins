@@ -170,6 +170,22 @@ test('a published task is reported, in the schedule, in its runs and in the beat
   assert.deepEqual(runningTasksOf(v, now).map((r) => r.task_ref), ['st-moon-2', 'st-local-1'], 'without a map the plugin\'s ids are kept')
 })
 
+test('a beat says how many apps the profile has (step 6), and only a sane count', async () => {
+  const { installedAppsOf } = await import('./reporter.mjs')
+  const { mkdtempSync, mkdirSync, writeFileSync } = await import('node:fs')
+  const { tmpdir } = await import('node:os')
+  const { join } = await import('node:path')
+  const home = mkdtempSync(join(tmpdir(), 'apps-'))
+  assert.equal(installedAppsOf(home), null, 'no profile: nothing said')
+  mkdirSync(join(home, 'profiles', 'web'), { recursive: true })
+  writeFileSync(join(home, 'profiles', 'web', 'package.json'), JSON.stringify({ dsh: { profile: { bundles: ['@local/a', '@local/b', '@local/c'] } } }))
+  assert.equal(installedAppsOf(home), 3)
+  const now = Date.parse('2026-10-23T12:00:00Z')
+  assert.equal(beatOf(0, 1, null, null, now, undefined, 3).installed_apps, 3)
+  assert.equal('installed_apps' in beatOf(0, 1, null, null, now, undefined, null), false)
+  assert.equal('installed_apps' in beatOf(0, 1, null, null, now, undefined, -2), false)
+})
+
 test('a team automation run sends its answer (with what each role used) and its out files, under the run key', async () => {
   const { answerFile, sendRunResults, runOutDir } = await import('./reporter.mjs')
   const file = answerFile('Three suppliers compared.', [{ who: 'Kaby', model: 'kybernos/default', tokens: 1200 }, { who: 'writer', model: '', tokens: 0 }, { who: '' }])

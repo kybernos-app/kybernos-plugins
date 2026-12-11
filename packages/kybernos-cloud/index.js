@@ -71,6 +71,7 @@ import { createSubscription } from './subscription.mjs'
 import { createPayments } from './pay.mjs'
 import { identityOf } from './computer-identity.mjs'
 import { lireSecretSession, writeGuard } from './session-guard.mjs'
+import { createRecetteGate } from './recette-gate.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
@@ -5934,6 +5935,7 @@ const DOOR_ASKED_TOOLS = new Set(['connections_execute', 'relancer_dsh', 'site_p
 const doorAsks = (name) => DOOR_ASKED_TOOLS.has(name) || name.startsWith('mcp__') || connections.bridgedKind(name) === 'ask'
 /** Whether the action a `connections_execute` call names only reads, by the server's own word. Never throws: a lookup that fails is « not a read », and the call asks. */
 const doorRead = async (exec) => { try { return await connections.readAction(exec && exec.arguments ? exec.arguments.tool_slug : '') === true } catch (e) { return false } }
+const recetteGate = createRecetteGate()
 const turnGate = (ctx) => async (exec, next) => {
   if (computerSelf().id === '') return next()
   const root = turnRootOf(ctx, exec && exec.agent ? exec.agent.id : undefined)
@@ -5968,6 +5970,8 @@ const turnGate = (ctx) => async (exec, next) => {
     // in there, and reading changes nothing in the app. A send, a delete, anything the server does not call a read still asks (DOOR_ASKED_TOOLS); so does every action in a strict turn, which never gets here.
     if (name === 'connections_execute' && isMixedTurn(root) && await doorRead(exec)) return next()
     if (mandateStore.allow(name, root, isAssistantTurn(root) ? 'assistant' : 'turn').allow === true) return next()
+    // « Recette » set on the platform for this computer (recette-gate.mjs): the screen's tools only, while it lasts, within its day's count.
+    if (recetteGate.allows(name)) return next()
     // 3. A request an outside assistant relayed (the MCP door) is the person's own: they signed in at the door (OAuth consent, scope `kaby.run`) and that is the whole permission, with no
     //    second signature in Settings and no tap per action (2026-11-20, the owner: « the user only needs to authenticate »). The entrance filter's verdict still counts (a strict turn
     //    never gets here), and what leaves the computer still asks (DOOR_ASKED_TOOLS).
