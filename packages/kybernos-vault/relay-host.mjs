@@ -6,7 +6,8 @@
 //   3. shows the person the vault's own card above the message box (client.js, `vault-relay-ask`), with who asks: « a cloud computer (team X) »;
 //   4. on « Allow », makes the call itself through Hands (the value never leaves Hands) and sends back the answer with the value hidden (`…/result`); on « Deny », `refused`.
 // The server's calls go through kybernos-cloud's seam, which adds the person's token and never hands it out. Nothing here runs on a cloud computer. Never throws.
-import { existsSync } from 'node:fs'
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createApprovalNonces } from './relay-nonces.mjs'
 import { cardFor } from './vault-tools.mjs'
@@ -29,6 +30,20 @@ export function catalogueOf (entries) {
     .filter((e) => isObj(e) && ITEM.test(String(e.id)) && e.kind !== 'card' && e.status !== 'cannot_be_opened' && ['login', 'apikey', 'secret'].includes(e.kind))
     .slice(0, 200)
     .map((e) => ({ id: e.id, name: clip(e.name, 120) || e.id, kind: e.kind, origins: entryOrigins(e).slice(0, 10), access: accessOf(e) }))
+}
+
+/**
+ * The id this computer keeps beside its vault (`relay-device`), so that the server holds one list per computer of the person: with two Macs on one account, a request
+ * goes only to the one whose vault holds the item. Random, made once; nothing about the machine is in it. No folder (tests): one id for the process.
+ */
+export function deviceIdOf (dir) {
+  const fresh = () => randomBytes(12).toString('base64url')
+  if (dir === undefined) return fresh()
+  const file = join(dir, 'relay-device')
+  try { const v = readFileSync(file, 'utf8').trim(); if (/^[A-Za-z0-9_-]{1,64}$/.test(v)) return v } catch (e) { /* not made yet */ }
+  const v = fresh()
+  try { mkdirSync(dir, { recursive: true }); writeFileSync(file, v + '\n', { mode: 0o600 }) } catch (e) { /* kept for this process only */ }
+  return v
 }
 
 /** The request as the card and Hands read it, or null for anything that is not one. */
@@ -67,6 +82,15 @@ export function createRelayHost ({ hands, dir, cloud = () => globalThis[Symbol.f
   let lastCatalogue = ''
   let catalogueAt = 0
   let busy = false
+  let device = null
+  let passing = null
+  // Kept beside the vault only once there is a vault: a folder with no vault file is never written to (a test or a fresh install tears it down at any time).
+  const deviceId = () => {
+    if (device !== null) return device
+    if (dir !== undefined && !existsSync(join(dir, 'vault.json'))) return (passing ??= deviceIdOf(undefined))
+    return (device = deviceIdOf(dir))
+  }
+  const q = () => '?device=' + deviceId()
 
   const call = async (path, options) => {
     try {
@@ -86,7 +110,7 @@ export function createRelayHost ({ hands, dir, cloud = () => globalThis[Symbol.f
     try { items = catalogueOf(await listEntries()) } catch (e) { return } // a locked or missing vault: nothing to say
     const text = JSON.stringify(items)
     if (text === lastCatalogue && now() - (publish.sentAt ?? 0) < CATALOGUE_REFRESH_MS) return
-    const r = await call('/v1/me/vault/catalogue', { method: 'PUT', body: { items } })
+    const r = await call('/v1/me/vault/catalogue', { method: 'PUT', body: { items, device: deviceId() } })
     if (r.status === 200) { lastCatalogue = text; publish.sentAt = now() }
   }
 
@@ -99,7 +123,7 @@ export function createRelayHost ({ hands, dir, cloud = () => globalThis[Symbol.f
     let entries
     try { entries = await listEntries() } catch (e) { return } // a locked vault here: another computer of the person may hold it; else the request runs out (expired)
     if (!(Array.isArray(entries) ? entries : []).some((e) => isObj(e) && e.id === req.itemId)) return
-    const got = await call('/v1/me/vault/requests/' + req.id + '/claim', { method: 'POST' })
+    const got = await call('/v1/me/vault/requests/' + req.id + '/claim' + q(), { method: 'POST' })
     if (got.status !== 200) return // another computer of the person took it, or it ran out
     const caller = callerOfRequest(req)
     const v = check({ entries, entryId: req.itemId, url: req.request.url, caller, teamName })
@@ -118,7 +142,7 @@ export function createRelayHost ({ hands, dir, cloud = () => globalThis[Symbol.f
     busy = true
     try {
       await publish()
-      const r = await call('/v1/me/vault/requests', { method: 'GET' })
+      const r = await call('/v1/me/vault/requests' + q(), { method: 'GET' })
       if (r.status === 200 && isObj(r.body) && Array.isArray(r.body.requests)) for (const x of r.body.requests.slice(0, 20)) await take(x)
       for (const [id, w] of waiting) if (w.req.expiresAt !== null && Date.parse(w.req.expiresAt) <= now()) { waiting.delete(id); nonces.forget(id) }
     } catch (e) { say('relay: ' + clip(e?.message ?? e, 120)) } finally { busy = false }
