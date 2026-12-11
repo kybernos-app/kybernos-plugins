@@ -271,6 +271,8 @@
       const effWords = effId !== '' ? (KB_EFFORT_WORDS[effId] || [effId, effId]) : null
       const fmtTok = (n) => (n >= 1000000 ? (n / 1000000).toFixed(1) + 'M' : (n >= 1000 ? (n / 1000).toFixed(1) + 'k' : String(n)))
       const row = (k, label, value) => h('div', { key: k, className: 'kbcm-row' }, h('dt', null, label), h('dd', { title: value }, value))
+      // The context and the plan's usage ring (kybernos-usage) come after these rows: they used to sit under the composer (owner, 2026-12-11).
+      const kbUM = typeof window.__KB_USAGE_METRICS__ === 'function' ? window.__KB_USAGE_METRICS__ : null
       return h('div', { className: 'kbcm-sec', 'data-kb': 'chat-metrics' },
         totalTok === 0 && !modelName && !speed
           ? h('div', { className: 'kbcm-empty' }, kbt('kbui.chat.metrics.empty'))
@@ -279,7 +281,8 @@
             effWords !== null ? row('e', kbe('Thinking', 'Réflexion'), kbe(effWords[0], effWords[1])) : null,
             totalTok > 0 ? row('t', kbt('kbui.chat.metrics.tokens'), fmtTok(inTok) + ' in · ' + fmtTok(outTok) + ' out') : null,
             cachePct !== null ? row('c', kbt('kbui.chat.metrics.cache'), cachePct + '%') : null,
-            speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null))
+            speed ? row('s', kbt('kbui.chat.metrics.speed'), speed) : null),
+        kbUM !== null ? h(kbUM, props) : null)
     }
     ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
       { name: 'conversation.session.panel.section', id: 'kybernos-chat-metrics', order: 10, label: () => kbt('kbui.chat.metrics') }, KbChatMetrics)),
@@ -342,11 +345,11 @@
 .kbcm-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0}
 .kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0;flex:none}
 .kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:500;margin:0;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards and the Kybernos-only Usage ring. */
+/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards (the Usage ring lives in the Chat metrics now). */
 [data-slot="conversation.composer.dock"] [data-kb="status-pill"],
 [data-slot="conversation.composer.dock"] [data-kb="changes-chip"],
-[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]):not([data-kb="usage-chip"]),
-[data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]):not([data-kb="usage-chip"]){display:none!important}
+[data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]),
+[data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]){display:none!important}
 `), 'kybers: styles of the chat tools menu')
     // ── Chat header: one toggle folds the extras, pin and rename live next to the title ──
     // Folded (the default): the title, pin, rename and the toggle. Unfolded: the header as DSH draws
@@ -612,11 +615,10 @@
      where it was (top row, its own height): folding no longer moves the title, nor the chat under it. */
   html[data-kb-chat-fold="1"] [data-slot="conversation.session.header"] > [class*="titleRow"]{align-self:start}
   /* Under the composer, a folded chat keeps what waits for the person: the question of a connected app in a chat set to never ask (kybernos-cloud, connector-ask: a call is
-     waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip); and the two gauges, the plan's usage ring (kybernos-usage, usage-chip)
-     and DSH's context ring (« 35 % »), which a folded chat used to hide too (pilot U.8, 2026-12-10: H.35 and I.5 found neither). The rest, « files to save » included, comes back with
-     « Show chat tools ». A theme that switched the usage ring off (kybernos-theme, wgUsage) still hides it. */
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="usage-chip"]):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
-  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="usage-chip"]):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
+     waiting for their tap) and the warning of a plan window nearly or fully used (kybernos-usage, limit-strip). The two gauges are in the Chat metrics of the Session panel since
+     2026-12-11, folded or not. The rest, « files to save » included, comes back with « Show chat tools ». */
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]),
+  html[data-kb-chat-fold="1"] [data-slot="conversation.composer.dock"] > :where([data-slot-item]) > :not([data-kb="connector-ask"]):not([data-kb="limit-strip"]){display:none!important}
 }
 /* The actions are rows of « … »: no button beside the title. The root keeps the row's height, so the rename window opens under the title. */
 @media (min-width:701px){

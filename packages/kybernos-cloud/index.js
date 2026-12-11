@@ -2266,9 +2266,13 @@ const budgetWindowView = (w) => {
   const percent = exhausted ? 100 : budgetPercent(w)
   if (percent === null) return null
   const at = typeof w.resets_at === 'string' && Number.isFinite(Date.parse(w.resets_at)) ? new Date(Date.parse(w.resets_at)).toISOString() : null
-  const view = { kind: w.kind, window_seconds: w.window_seconds, scope: typeof w.scope === 'string' ? w.scope : 'plan', used_percent: percent, exhausted, resets_at: exhausted ? at : null }
+  // `resets_at`: when a window at 100 % has room again. The server gives it while the window is used up, whether calls are refused (`exhausted`) or the credit lets them
+  // through (`lifted`): the Usage card says both « Opens again » and « Back under 100 % » with a date (owner, 2026-12-11).
+  const view = { kind: w.kind, window_seconds: w.window_seconds, scope: typeof w.scope === 'string' ? w.scope : 'plan', used_percent: percent, exhausted, resets_at: exhausted || w.lifted_by_topup === true ? at : null }
   // `lifted`: the allowance is used up and the space's credit is what lets calls through (the server's `lifted_by_topup`).
   if (w.lifted_by_topup === true) view.lifted = true
+  // `next_release_at`, asked of the server (not sent yet): when the oldest spend still in the window drops out of it. Passed on as is once it comes.
+  if (typeof w.next_release_at === 'string' && Number.isFinite(Date.parse(w.next_release_at))) view.next_release_at = new Date(Date.parse(w.next_release_at)).toISOString()
   // A window whose limit is zero is not an allowance that fills and empties: nothing comes back into it (a Free space, once its credit is spent). A flag, not an amount.
   if ((exhausted || view.lifted === true) && w.limit_usd !== null && w.limit_usd !== undefined && Number(w.limit_usd) === 0) view.empty = true
   return view

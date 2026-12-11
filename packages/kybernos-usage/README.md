@@ -13,11 +13,15 @@ How much your work uses, in two separate columns because the data comes from two
 
 ## What the user sees
 
-- **A chip in the composer dock** (slot `conversation.composer.dock`, id `kybernos-usage-chip`): the busiest plan window in
-  percent while the chat runs on a Kybernos model; the session's cost in dollars on a key of one's own; "free" on a local or free
-  offer; "price unknown" when the model has no price in the catalogue. On a Kybernos model the chip carries a ring that fills
-  with the busiest window: amber from 75 %, red once calls are turned away. On a key of one's own it is amber when the month's
-  budget is exceeded. It shows nothing when it has nothing to say.
+- **Two rows in the chat's « Chat metrics »** (Session panel, drawn by the core's `KbChatMetrics` through
+  `window.__KB_USAGE_METRICS__`): « Context » (DSH's context gauge, moved here: percent, tokens of the window, a click opens
+  the breakdown and what fills it) and « Plan usage » (only on a Kybernos model: a ring with the busiest window, amber from
+  75 %, red once calls are turned away; a click opens the plan limits card, drawn in a portal so the panel never clips it).
+  Nothing of it stays under the composer: the dock entry `kybernos-usage-chip` only reports usage to the host, and DSH's own
+  gauge in the dock is hidden by CSS.
+- **When it renews**, as a local date and time in the person's time zone, under every window (card, Settings › Usage):
+  « Opens again Dec 12, 2:30 PM » when calls are refused, « Back under 100% … » when the credit lets them through, « Partly
+  frees up … » for a window in use (from `next_release_at`, a field asked of the server: until it sends it, the line is absent).
 - **A limit strip under the pills** (same slot, id `kybernos-usage-limit`, last in the row, a line of its own while it shows).
   Only on a Kybernos model, and only when the plan's busiest window is close or used up. From 75 %: one line ("75 % of your 5 h
   window is used. Plus gives you 20 times more.") with a "See the plans" button and a cross; the cross hides it until that window
