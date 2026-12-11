@@ -160,3 +160,4 @@ export async function modelesConnus (services = {}) {
     return sortie
   } catch (e) { return null }
 }
+

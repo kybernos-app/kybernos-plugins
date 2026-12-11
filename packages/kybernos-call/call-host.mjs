@@ -20,6 +20,12 @@ import { configOf, providerById } from './providers.mjs'
 import { settingsForAgent } from './call-store.mjs'
 import { TOKEN_ENV, createWorkerToken } from './worker-token.mjs'
 
+/** « 100 % privé » is on in this DSH's settings (`routingPrivateAll`); a file there that cannot be read counts as on (fail closed). */
+export const privateAllOn = (home) => {
+  const file = join(home, 'kybernos', 'settings.json')
+  try { return JSON.parse(readFileSync(file, 'utf8')).routingPrivateAll === true } catch (e) { return existsSync(file) }
+}
+
 export const AGENT_NAME = 'kybernos-appel'
 
 /**
@@ -299,6 +305,9 @@ export function createCall (deps = {}) {
     if (python === null) return { ok: false, running: false, error: 'call venv missing (<DSH_HOME>/kybernos/appel-venv)' }
     const home = await dshHome()
     if (typeof home !== 'string' || home.length === 0) return { ok: false, running: false, error: 'DSH home not found' }
+    // « 100 % privé » (AI Routing): the call worker listens, speaks and shows its face through services outside the person's machines, from a process
+    // the plugins' net does not see (kybernos-auto/garde-prive.mjs). It is not started at all while the switch is on.
+    if (privateAllOn(home)) return { ok: false, running: false, error: '100 % private is on in AI Routing: a call uses voice services outside your machines, so none is started.' }
     // A worker this host did not start (it outlived a DSH restart or a reload of this plugin) holds a secret nobody here knows any more: every request it made would
     // be refused. It is replaced, which is also what a call started after a restart needs.
     if (running.length > 0) await endWorkers(running)

@@ -130,6 +130,10 @@ ok('un champ de saisie a ses états ARIA (invalide, décrit par son message)', s
     ok('Try it: the fallbacks are numbered from 2 and end with « then Kaby asks you »', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-fallbacks').some((nd) => textOf(nd).includes('2') && textOf(nd).includes('then Kaby asks you')))
     ok('Try it: the ranking lists every model with its score', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-ranking').some((nd) => nd.children[0].length === 3))
     ok('the cache line reads « 68 % cache hit · −41 % on input »', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-cache').some((nd) => textOf(nd) === '68 % cache hit · −41 % on input'))
+    const triedGpu = { ...tried, via: 'gpu:kybernos-gpu/qwen', decision: { ...tried.decision, pick: 'kybernos-gpu/qwen', chain: ['kybernos-gpu/qwen'], list: [{ cle: 'kybernos-gpu/qwen', nom: 'qwen', fournisseur: 'kybernos-gpu', prix: 0, unite: 'M', score: 50, auDessus: true, tarif: { source: 'gpu' } }] } }
+    const gpuPage = renderSettings({ 0: fixture, 4: triedGpu, 11: 'gpu:kybernos-gpu/qwen' })
+    const cost = gpuPage === null ? [] : walk(gpuPage, (nd) => nd.props && nd.props['data-kb'] === 'routing-pick-cost')
+    ok('a « Mon GPU » pick says it is billed by the second, never « $0 »', cost.length === 1 && /by the second/.test(textOf(cost[0])) && !/\$0/.test(textOf(cost[0])), cost[0] && textOf(cost[0]))
     ok('the decision model drop-down lists My GPU, Kybernos Cloud, this computer and the simple rules', walk(normal, (nd) => nd.type === 'optgroup').length === 4)
   }
   const deleg = renderSettings({ 0: { ok: true, global: false, whitelist: [], classifier: '', sessionOn: false, sante: [], total: 0, disponibles: 0, chaud: null, failover: { enabled: false, last: null }, sondeEnCours: false, plafond: 10, ttlSondeS: 60, checkedAt: 1792163152877, intervalS: 60 } }, 'delegations')

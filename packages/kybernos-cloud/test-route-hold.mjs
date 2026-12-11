@@ -44,7 +44,7 @@ const apiServer = http.createServer((req, res) => {
     return api.planDelayMs > 0 ? setTimeout(answer, api.planDelayMs) : answer()
   }
   if (req.method === 'GET' && path === '/v1/models') {
-    const answer = () => reply(200, { object: 'list', data: [{ id: 'kys-test-model', object: 'model' }] })
+    const answer = () => reply(200, { object: 'list', data: api.noModels === true ? [] : [{ id: 'kybernos/test-model', object: 'model' }] })
     // `modelsOnce`: only the first read is slow (the import of the switch), the next ones (the refresh's own) are not.
     const delay = api.modelsDelayMs
     if (api.modelsOnce === true) api.modelsDelayMs = 0
@@ -229,6 +229,14 @@ try {
   await assert.rejects(preStep(agentIn(SB, dir), 1, 1, refusedTrace), (e) => e.message === 'Your messages would be billed to Personal. Try again.', 'the turn is refused, with the sentence that names the team it would be billed to')
   assert.deepEqual(refusedTrace, [], 'no request went out')
   ok('the route still names the previous team and the server does not answer: the first request is refused with « Your messages would be billed to Personal. Try again. », nothing is sent')
+  // A turn on « Mon GPU » does not go through the Kybernos route (its GPU task names the active space itself): it is not held.
+  const gpuAgent = agentIn('session-acme-gpu', dir)
+  gpuAgent.model = { current: () => ({ provider: 'kybernos-gpu', model: 'qwen4-35b-a3b' }) }
+  const gpuTrace = []
+  await preStep(gpuAgent, 1, 1, gpuTrace)
+  assert.deepEqual(gpuTrace, ['next'])
+  fire('agent/disposed', { agent: gpuAgent })
+  ok('a turn on « Mon GPU » is not held by a stale Kybernos route (its task is billed to the active space)')
 
   // The server is back: the next turn puts the route right BEFORE its request (no wait for the five-minute profile read) and goes ahead.
   api.down = false
@@ -294,6 +302,22 @@ try {
   mod.ROUTE_REPAIR_TUNING.delaysMs = [10000, 30000, 120000]
   ok('a server that stays down gets three tries after the failure and no more')
   settingsOn = false
+
+  // 6b. A team whose plan has no Kybernos Cloud model (the Cloud GPU only, seen live 2026-12-11): the engine refuses a route with no model, so the
+  // old route stayed and every turn was refused as « billed to Personal ». With no model there is no route, and nothing to hold.
+  settingsOn = true
+  assert.equal((await post('space/active', { workspace_id: PERSONAL.id })).json.route, 'written')
+  assert.equal(liveRouteHeader(), PERSONAL.id)
+  api.noModels = true
+  await post('space/active', { workspace_id: ACME.id })
+  assert.equal(fakeSettings.describe()[0].value.providers.kybernos, undefined, 'the route of the previous space is gone')
+  const planGpuOnly = []
+  await preStep(agentIn('session-acme-gpu-only', dir), 1, 1, planGpuOnly)
+  assert.deepEqual(planGpuOnly, ['next'])
+  api.noModels = false
+  assert.equal((await post('space/active', { workspace_id: PERSONAL.id })).json.route, 'written')
+  settingsOn = false
+  ok('a space with no Kybernos Cloud model has no Kybernos route: its turns are not refused (the guard stays for a route that names another space)')
 
   // 7. What is not what the engine sends breaks nothing.
   for (const junk of [{}, { agent: null }, { agent: {} }, { agent: { session: null } }, { agent: { session: { id: 'session-x-123' } }, turn: 1 }]) {

@@ -22,6 +22,7 @@ import { DELAI_DEFAUT, normaliserListe, sonderUn } from './sonde.mjs'
 import { TTL_SONDE_MS, apresIssue, issueDeRapport, plafondEssais, resoudre, triCandidats, vueModele } from './resilience.mjs'
 import { createFailover } from './failover.mjs'
 import { SCOPES, etendre, modelesConnus, refuserListe, scopeEnVigueur } from './modeles.mjs'
+import { installerGarde } from './garde-prive.mjs'
 import { writeGuard } from './session-guard.mjs'
 import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
@@ -1170,8 +1171,26 @@ export function mountFailover (ctx, failover) {
   }
 }
 
+/** « 100 % privé » under every plugin's own `fetch` (garde-prive.mjs): on while `routingPrivateAll` is in this DSH's settings. Never throws. */
+function monterGardePrivee (ctx) {
+  try {
+    const fichier = join(dshHome(), 'kybernos', 'settings.json')
+    let lu = { at: 0, on: false }
+    const actif = () => {
+      if (Date.now() - lu.at < 1000) return lu.on
+      let on = false
+      try { on = JSON.parse(readFileSync(fichier, 'utf8')).routingPrivateAll === true } catch (e) { on = existsSync(fichier) }   // unreadable but there: held
+      lu = { at: Date.now(), on }
+      return on
+    }
+    const retirer = installerGarde({ actif, log: (l) => console.log('[kybernos-auto] ' + l) })
+    if (typeof ctx.effect === 'function') ctx.effect(() => retirer, 'kybernos-auto: 100 % private net')
+  } catch (e) { console.error('[kybernos-auto] 100 % private net not mounted', e) }
+}
+
 export function apply (ctx) {
   if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => kbRetirerRoutes, 'kybernos-auto: routes')
+  if (ctx !== null && ctx !== undefined) monterGardePrivee(ctx)
   // The failover needs no web server: its hooks are mounted first, and guarded on their own.
   let failover = null
   let routage = null

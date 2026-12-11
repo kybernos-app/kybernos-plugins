@@ -19,13 +19,14 @@ try {
   assert.deepEqual(splitModelId('glm-5.3@' + INST), { model: 'glm-5.3', instance_id: INST })
   assert.deepEqual(splitModelId('a@b'), { model: 'a@b', instance_id: undefined })
   const entries = routeEntries([
-    { id: 'qwen4-35b-a3b', name: 'Qwen 4 35B', source: 'kybernos' },
-    { id: 'qwen4-35b-a3b', name: 'Qwen 4 35B', source: 'kybernos' },
+    { id: 'qwen4-35b-a3b', name: 'Qwen 4 35B', source: 'kybernos', context: 16384 },
+    { id: 'qwen4-35b-a3b', name: 'Qwen 4 35B', source: 'kybernos', context: 16384 },
     { id: 'glm-5.3', name: 'GLM 5.3', source: 'instance', instance_id: INST, instance_name: 'Labo' },
     { id: '', name: 'x' },
   ])
   assert.deepEqual(entries.map((e) => [e.id, e.name]), [['qwen4-35b-a3b', 'Qwen 4 35B · GPU Kybernos'], ['glm-5.3@' + INST, 'GLM 5.3 · Labo']])
-  ok('one entry per model and place, named with where it runs')
+  assert.deepEqual(entries.map((e) => [e.contextWindow, e.maxTokens]), [[16384, 4096], [32768, 8192]])
+  ok('one entry per model and place, named with where it runs, sized by the context the server says (a cautious one when it does not)')
 
   const keyFile = join(dir, 'kybernos', 'gpu-local-key')
   const k1 = localKey(keyFile)

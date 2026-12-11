@@ -94,7 +94,7 @@ import { createLazyRetouch } from './shop-photo.mjs'
 import { createPageMap, createSitePages } from './site-page.mjs'
 import { readJson, writeJson } from './kyby-files.mjs'
 import { UNREADABLE, spaceKind, publishSpaceSeam } from './team-space.mjs'
-import { createGpuRoute, GPU_PATH } from './gpu-route.mjs'
+import { createGpuRoute, GPU_PATH, GPU_ROUTE } from './gpu-route.mjs'
 import { documentsDir, ensureTeamFolder, isChildOf, rootOf } from './team-folder.mjs'
 import { activeAutomationsIn, createTeamInstances, personalHomeOf, personalOnlyRoute, shouldExit, teamOfEnv } from './team-instances.mjs'
 import { createAccountPages } from './account-pages.mjs'
@@ -772,7 +772,9 @@ const mountChatSpace = (ctx) => {
       const id = payload.agent.session.id
       if (heldTurns.get(id) !== payload.turn) {
         heldTurns.set(id, payload.turn)
-        await holdForStaleRoute()
+        // A turn on « Mon GPU » never goes through the Kybernos route: its task names the active space itself, so a stale route cannot misbill it.
+        const sel = payload.agent.model !== undefined && typeof payload.agent.model.current === 'function' ? payload.agent.model.current() : null
+        if (!(sel !== null && typeof sel === 'object' && sel.provider === GPU_ROUTE)) await holdForStaleRoute()
       }
     } catch (e) { if (e instanceof StaleRouteRefusal) throw e }
     return next()
@@ -1719,6 +1721,12 @@ const importLlmCatalog = async (cause, options = {}) => {
 const writeProviderRoute = async (state, entries) => {
   const svc = service('settings')
   if (svc === null || typeof svc.mutate !== 'function') return { wrote: false, reason: 'settings_absent' }
+  // A space whose plan has no Kybernos Cloud model (a team that only has the Cloud GPU): the engine refuses a route with no model, and a route
+  // left from another space would then hold every turn as « billed to another team » (seen live 2026-12-11). No model, no route.
+  if (!Array.isArray(entries) || entries.length === 0) {
+    try { await svc.mutate('llm-pi-ai', [{ op: 'unset', path: ['providers', PROVIDER_ID] }], undefined) } catch (e) { /* already absent */ }
+    return { wrote: true, empty: true }
+  }
   try {
     await svc.mutate('llm-pi-ai', [{ op: 'set', path: ['providers', PROVIDER_ID], value: providerValue(state, entries) }], undefined)
     return { wrote: true }

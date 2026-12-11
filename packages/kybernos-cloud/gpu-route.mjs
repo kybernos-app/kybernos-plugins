@@ -17,9 +17,15 @@ import { dirname } from 'node:path'
 export const GPU_ROUTE = 'kybernos-gpu'
 export const GPU_KEY_REF = 'KYBERNOS_GPU_LOCAL_KEY'
 export const GPU_PATH = '/kybernos-cloud/gpu/v1'
-/** What a GPU model is declared with: its gateway's own limits are not listed by the server yet, so the route says a safe size. */
-export const GPU_CONTEXT = 65536
+/** The context a GPU model is declared with when the server does not say it (`context: null`, a workspace's own gateway): a cautious size,
+ *  so the engine compacts a long chat before the gateway refuses it. The server says it for the Kybernos GPU (`context` in /v1/gpu/models). */
+export const GPU_CONTEXT = 32768
 export const GPU_MAX_TOKENS = 8192
+/** The context and the longest answer of one model: the answer takes at most a quarter of the context, the rest is for the request. */
+export const sizesOf = (m) => {
+  const context = Number.isInteger(m.context) && m.context >= 2048 && m.context <= 4194304 ? m.context : GPU_CONTEXT
+  return { contextWindow: context, maxTokens: Math.min(GPU_MAX_TOKENS, Math.floor(context / 4)) }
+}
 /** The longest a call waits for its GPU's line, and the longest one request body may be. */
 export const WAIT_MAX_MS = 15 * 60 * 1000
 const BODY_MAX = 16 * 1024 * 1024
@@ -46,7 +52,7 @@ export const routeEntries = (models) => {
     seen.add(id)
     const name = typeof m.name === 'string' && m.name !== '' ? m.name : m.id
     const where = m.source === 'instance' ? (typeof m.instance_name === 'string' && m.instance_name !== '' ? m.instance_name : 'GPU') : 'GPU Kybernos'
-    out.push({ id, name: name + ' · ' + where, contextWindow: GPU_CONTEXT, maxTokens: GPU_MAX_TOKENS })
+    out.push({ id, name: name + ' · ' + where, ...sizesOf(m) })
   }
   return out
 }
@@ -149,7 +155,8 @@ export function createGpuRoute (io) {
   // The words of its answers: French when this computer speaks French (`io.fr` overrides it, for a test).
   const fr = () => (typeof io.fr === 'function' ? io.fr() === true : localeFr())
   const say = (pair) => pick(pair, fr())
-  const fetchImpl = io.fetch || fetch
+  // Read at each call: « 100 % privé » (kybernos-auto) may wrap the process's fetch after this route is made.
+  const fetchImpl = (url, init) => (io.fetch || globalThis.fetch)(url, init)
   const sleep = io.sleep || ((ms) => new Promise((resolve) => setTimeout(resolve, ms)))
   const now = io.now || (() => Date.now())
   const log = io.log || (() => {})
@@ -249,6 +256,8 @@ export function createGpuRoute (io) {
     let ok = false
     try {
       // The request as the engine built it, the route's own id put back to the model's: nothing added, nothing kept.
+      // The GPU's gateway is one of the person's machines for « 100 % privé »: its origin passes that net (garde-prive.mjs in kybernos-auto).
+      try { const allow = globalThis[Symbol.for('kybernos.private.allow')] instanceof Set ? globalThis[Symbol.for('kybernos.private.allow')] : (globalThis[Symbol.for('kybernos.private.allow')] = new Set()); allow.add(new URL(job.url).origin) } catch (e) { /* a frozen global: the net, if any, holds it */ }
       const up = await fetchImpl(job.url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + job.token, accept: String((req.headers && req.headers.accept) || 'application/json') },

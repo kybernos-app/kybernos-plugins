@@ -666,6 +666,7 @@ window.__ModuleLoader__.load({
       'Vérifie cette carte d’identité'
     ]
     const prixTxt = (x) => {
+      if (x.tarif !== null && x.tarif !== undefined && x.tarif.source === 'gpu') return kt('Mon GPU', 'My GPU')
       if (x.prix === null || x.prix === undefined) return '—'
       if (x.unite === 'image') return '$' + x.prix.toFixed(x.prix < 0.01 ? 3 : 2) + kt(' / image', ' an image')
       if (x.unite === 'second') return '$' + x.prix.toFixed(2) + ' / s'
@@ -683,7 +684,10 @@ window.__ModuleLoader__.load({
       const lus = Math.min(rq.input, rq.cached || 0)
       return ((rq.input - lus) * t.in + lus * (t.cache !== null && t.cache !== undefined ? t.cache : t.in) + (rq.output || 0) * t.out) / 1e6
     }
-    const coutTxt = (x, rq) => { const c = coutQuestion(x, rq); return c === null ? prixTxt(x) : ((x.tarif.source === 'aa' || x.tarif.cacheEstime ? '~' : '') + usd(c)) }
+    // « Mon GPU » has no price per token: the task is billed by the second from the credits, never « $0 ».
+    const estGpu = (x) => x !== null && x !== undefined && x.tarif !== null && x.tarif !== undefined && x.tarif.source === 'gpu'
+    const parQuestion = (x, rq) => (estGpu(x) ? kt('à la seconde, sur tes crédits', 'by the second, from your credits') : coutTxt(x, rq) + kt(' la question', ' a question'))
+    const coutTxt = (x, rq) => { if (estGpu(x)) return kt('facturé à la seconde sur tes crédits', 'billed by the second from your credits'); const c = coutQuestion(x, rq); return c === null ? prixTxt(x) : ((x.tarif.source === 'aa' || x.tarif.cacheEstime ? '~' : '') + usd(c)) }
     const tarifTxt = (x) => {
       const t = x !== null && x !== undefined ? x.tarif : null
       if (t === null || t === undefined) return ''
@@ -828,7 +832,7 @@ window.__ModuleLoader__.load({
           pastille(x, 22),
           h('span', { className: 'kar-mapd-n' }, x.nom, h('small', null, x.fournisseur + (x.estime ? kt(' · score estimé', ' · estimated score') : '') + (Number.isFinite(x.vitesse) ? ' · ' + x.vitesse + kt(' jetons/s', ' tokens/s') : ''))),
           h('span', null, kt('Score ', 'Score ') + Math.round(x.score)),
-          h('span', { title: tarifTxt(x) }, coutTxt(x, rq) + kt(' la question', ' a question')),
+          h('span', { title: tarifTxt(x) }, parQuestion(x, rq)),
           h('span', { className: 'kar-mapd-s' }, x.cle === d.pick ? kt('Choisi', 'Picked') : (ci > 0 ? kt('Essai n° ', 'Try no. ') + (ci + 1) : (x.auDessus ? kt('Au-dessus de la barre', 'Above the bar') : kt('Sous la barre', 'Below the bar')))),
           x.tarif ? h('span', { className: 'kar-mapd-t' }, tarifTxt(x)) : null),
         h('p', { className: 'kar-src', 'data-kb': 'routing-sources' },
@@ -1087,7 +1091,7 @@ window.__ModuleLoader__.load({
           w !== null && !w.ready ? h('p', { className: 'kar-note' }, w.label + kt(' est près de sa limite : une longue tâche de code ira au modèle ci-dessus.', ' is near its limit: a long coding task goes to the model above.')) : null,
           d.chain.length > 1 ? h('div', { className: 'kar-fb', 'data-kb': 'routing-fallbacks' },
             h('div', { className: 'kar-fb-h' }, kt('S’il ne répond pas', 'If it does not answer')),
-            d.chain.slice(1, 6).map((c, i) => { const x = parCle[c] || { cle: c, nom: nomCourt(c), fournisseur: '', score: 0 }; return h('div', { key: c, className: 'kar-fbr' + (x.auDessus === false ? ' low' : '') }, h('span', { className: 'kar-nb' }, String(i + 2)), pastille(x, 20), h('span', { title: tarifTxt(x) }, x.nom, h('small', null, Math.round(x.score) + ' · ' + coutTxt(x, info.requete) + kt(' la question', ' a question') + (x.auDessus === false ? kt(' · sous la barre', ' · below the bar') : '')))) }),
+            d.chain.slice(1, 6).map((c, i) => { const x = parCle[c] || { cle: c, nom: nomCourt(c), fournisseur: '', score: 0 }; return h('div', { key: c, className: 'kar-fbr' + (x.auDessus === false ? ' low' : '') }, h('span', { className: 'kar-nb' }, String(i + 2)), pastille(x, 20), h('span', { title: tarifTxt(x) }, x.nom, h('small', null, Math.round(x.score) + ' · ' + parQuestion(x, info.requete) + (x.auDessus === false ? kt(' · sous la barre', ' · below the bar') : '')))) }),
             h('div', { className: 'kar-fbr end' }, h('span', { className: 'kar-nb' }, '…'), h('span', null, kt('puis Kaby te demande', 'then Kaby asks you')))) : null))
 
       const sc = info.scores || {}
