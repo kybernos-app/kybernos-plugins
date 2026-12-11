@@ -2343,7 +2343,11 @@ window.__ModuleLoader__.load({
         }, [open])
         // A card of the bundle is shown whole. A page that gives a `lead` (its own one-line description, which it no longer draws under its title) gets its button and a card with that
         // line even when the bundle has no card for it, so the description never disappears; with neither, nothing is drawn (never the bundle's help on the wrong page).
-        const leads = (Array.isArray(lead) ? lead : [lead]).filter((x) => typeof x === 'string' && x !== '')
+        // Two paragraphs that open with the same words say the same thing in two wordings (the page's lead and the
+        // bundle's « what » were written apart): the card keeps the first one only (AI Routing and Tools said it twice, 2026-12-11).
+        const debut = (x) => String(x).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim().split(' ').slice(0, 6).join(' ')
+        const vus = new Set()
+        const leads = (Array.isArray(lead) ? lead : [lead]).filter((x) => typeof x === 'string' && x !== '').filter((x) => { const d = debut(x); if (vus.has(d)) return false; vus.add(d); return true })
         const hasLead = leads.length > 0
         const aide = mod !== null && mod.aide !== undefined && mod.aide !== null ? mod.aide : null
         const card = page === undefined ? null : (aide !== null && aide.pages != null && aide.pages[page] != null ? aide.pages[page] : undefined)
@@ -2366,7 +2370,7 @@ window.__ModuleLoader__.load({
             h('button', { type: 'button', className: 'kbhp-x', 'aria-label': kt('Fermer', 'Close'), onClick: () => setOpen(false) }, '✕'),
             h('h4', null, titre),
             leads.map((x, i) => h('p', { key: 'lead' + i, className: 'kbhp-lead', 'data-kb': 'help-lead' }, x)),
-            a.what != null && leads.indexOf(kt(a.what.fr, a.what.en)) < 0 ? h('p', null, kt(a.what.fr, a.what.en)) : null,
+            a.what != null && !vus.has(debut(kt(a.what.fr, a.what.en))) ? h('p', null, kt(a.what.fr, a.what.en)) : null,
             typeof embed === 'function' ? embed() : (Array.isArray(a.steps) && a.steps.length > 0 ? h('div', null, h('h5', null, kt('Comment l’utiliser', 'How to use it')), h('ol', { className: 'kbsu-steps' }, a.steps.map((st, i) => h('li', { key: i }, kt(st.fr, st.en))))) : null),
             a.where != null ? h('p', { className: 'kbsu-where' }, h('b', null, kt('Où le trouver : ', 'Where to find it: ')), kt(a.where.fr, a.where.en)) : null,
             a.good ? h('p', { className: 'kbsu-good' }, kt(a.good.fr, a.good.en)) : null,

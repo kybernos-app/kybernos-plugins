@@ -158,6 +158,23 @@ console.log('docked in the margin beside the page (V1-23: carteAmarree)')
   check('a click on the page does not close a docked card, a hanging card still closes on it', /querySelector\('\.kbhp-pop\.dock'\) === null\) setOpen\(false\)/.test(src))
 }
 
+console.log('the card says a thing once (lot 8 pass, 2026-12-11: AI Routing and Tools said their first sentence twice)')
+{
+  win.__KB_LANG_RESOLVE__ = () => 'en'
+  const card = (lead, what) => {
+    const { React } = fakeReact([true, { id: 'kybernos-x', titre: 'Thing', aide: { what: { fr: what, en: what }, steps: [], where: { fr: 'i', en: 'i', page: true } } }, 'end'])
+    const tree = T.construireAide(React).Help({ id: 'kybernos-x', lead })
+    return find(tree, (n) => n.type === 'p' && !(n.props && /kbsu-where|kbsu-good/.test(n.props.className || ''))).map(text)
+  }
+  const routing = card('Auto Mode picks the model of each new chat: it reads the request, keeps the good ones. The chat keeps it.', 'Auto Mode picks the model of each new chat: it reads the request and takes the cheapest.')
+  check('a « what » that opens with the same words as the lead is not drawn under it', routing.length === 1 && /The chat keeps it/.test(routing[0]), routing)
+  const tools = card(['Turns on tools.', 'Tools add abilities to a Kybernos profile: experimental ones and links.'], 'Tools add abilities to a Kybernos profile: experimental features and links to outside tools.')
+  check('…nor when it repeats the second paragraph of a lead', tools.length === 2, tools)
+  const twice = card(['Tools add abilities to a profile: one wording.', 'Tools add abilities to a profile: another wording.'], 'Something else entirely.')
+  check('two lead paragraphs that open alike are drawn once, a different « what » still shows', twice.length === 2 && /one wording/.test(twice[0]) && /Something else/.test(twice[1]), twice)
+  check('a different « what » is kept after a lead', card('Look.', 'Does a thing.').length === 2)
+}
+
 console.log('the card of a page: the link at its foot')
 {
   const aide = (extra = {}) => ({ what: { fr: 'Fait une chose.', en: 'Does a thing.' }, steps: [{ fr: 'Un.', en: 'One.' }, { fr: 'Deux.', en: 'Two.' }], where: { fr: 'Ici', en: 'Here', page: true }, ...extra })
