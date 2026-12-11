@@ -258,13 +258,31 @@ export function createGpuRoute (io) {
       // The request as the engine built it, the route's own id put back to the model's: nothing added, nothing kept.
       // The GPU's gateway is one of the person's machines for « 100 % privé »: its origin passes that net (garde-prive.mjs in kybernos-auto).
       try { const allow = globalThis[Symbol.for('kybernos.private.allow')] instanceof Set ? globalThis[Symbol.for('kybernos.private.allow')] : (globalThis[Symbol.for('kybernos.private.allow')] = new Set()); allow.add(new URL(job.url).origin) } catch (e) { /* a frozen global: the net, if any, holds it */ }
-      const up = await fetchImpl(job.url, {
+      let up = await fetchImpl(job.url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + job.token, accept: String((req.headers && req.headers.accept) || 'application/json') },
         body: JSON.stringify({ ...body, model: want.model }),
         redirect: 'manual',
         signal: ctrl.signal,
       })
+      // Modal answers 303 to a request still running after 150 s (a GPU waking up from zero takes about 3 minutes): the answer is then read at the
+      // address it gives, on the same gateway. Only the gateway's own origin is followed, so its token never goes anywhere else (first real start, 2026-12-11).
+      for (let hops = 0; hops < 12 && up.status === 303; hops += 1) {
+        let next
+        try { next = new URL(String(up.headers.get('location') || ''), job.url) } catch (e) { break }
+        if (next.origin !== new URL(job.url).origin) break
+        try { await up.body?.cancel() } catch (e) { /* nothing to read */ }
+        up = await fetchImpl(next.href, {
+          method: 'GET',
+          headers: { authorization: 'Bearer ' + job.token, accept: String((req.headers && req.headers.accept) || 'application/json') },
+          redirect: 'manual',
+          signal: ctrl.signal,
+        })
+      }
+      if (up.status >= 300 && up.status < 400) {
+        try { await up.body?.cancel() } catch (e) { /* nothing to read */ }
+        throw new Error('gpu redirect')
+      }
       ok = up.status >= 200 && up.status < 300
       // One of two constant types: the GPU's own type is never passed on.
       const streamed = /^text\/event-stream/i.test(String(up.headers.get('content-type') || ''))

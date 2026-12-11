@@ -44,6 +44,8 @@ try {
   const calls = []
   let openAnswers = []
   let gpuSeen = null
+  let redirects = []
+  const gpuHops = []
   const route = createGpuRoute({
     fr: () => true,
     keyFile: () => keyFile,
@@ -60,7 +62,10 @@ try {
     writeMark: (m) => { mark = m },
     sleep: async () => {},
     fetch: async (url, init) => {
-      gpuSeen = { url, init, body: JSON.parse(init.body) }
+      gpuHops.push([init.method, url])
+      if (redirects.length) return new Response(null, { status: 303, headers: { location: redirects.shift() } })
+      if (init.method === 'GET') gpuSeen = { ...gpuSeen, followed: url, followedInit: init }
+      else gpuSeen = { url, init, body: JSON.parse(init.body) }
       const enc = new TextEncoder()
       const stream = new ReadableStream({ start (c) { c.enqueue(enc.encode('data: {"choices":[{"delta":{"content":"Bon"}}]}\n\n')); c.enqueue(enc.encode('data: [DONE]\n\n')); c.close() } })
       return new Response(stream, { status: 200, headers: { 'content-type': 'text/event-stream' } })
@@ -135,6 +140,27 @@ try {
   assert.match(j.error.message, /pas assez de crédits/)
   assert.equal(calls.filter((c) => c[0] === 'end').length, 0)
   ok('a refusal of the server is said in the person\'s words, nothing is sent to a GPU')
+
+  // Modal's 303 after 150 s: followed with a GET on the gateway's own origin, the answer streamed as usual; another origin is never followed.
+  calls.length = 0; gpuHops.length = 0
+  redirects = ['/__modal/result?id=fc-1', 'https://gpu.test/__modal/result?id=fc-1']
+  openAnswers = [{ status: 200, body: { job_id: 'j2', url: 'https://gpu.test/v1/chat/completions', token: 'v1.aa.bb', max_seconds: 600, expires_in: 120, provider: 'modal', card: null, instance_id: INST } }]
+  res = await send({ model: 'qwen4-35b-a3b', stream: true, messages: [] })
+  assert.equal(res.status, 200)
+  assert.match(await res.text(), /Bon/)
+  assert.deepEqual(gpuHops, [['POST', 'https://gpu.test/v1/chat/completions'], ['GET', 'https://gpu.test/__modal/result?id=fc-1'], ['GET', 'https://gpu.test/__modal/result?id=fc-1']])
+  assert.equal(gpuSeen.followedInit.headers.authorization, 'Bearer v1.aa.bb')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(calls.at(-1), ['end', 'j2', false])
+  calls.length = 0; gpuHops.length = 0
+  redirects = ['https://elsewhere.test/steal']
+  openAnswers = [{ status: 200, body: { job_id: 'j3', url: 'https://gpu.test/v1/chat/completions', token: 'v1.aa.bb', max_seconds: 600, expires_in: 120, provider: 'modal', card: null, instance_id: INST } }]
+  res = await send({ model: 'qwen4-35b-a3b', stream: true, messages: [] })
+  assert.equal(res.status, 502)
+  assert.deepEqual(gpuHops, [['POST', 'https://gpu.test/v1/chat/completions']])
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(calls.at(-1), ['end', 'j3', true])
+  ok('a GPU still waking up past 150 s (Modal\'s 303) is read at the address it gives on the same gateway; another origin is never followed')
 
   res = await fetch(base + '/models', { headers: { authorization: 'Bearer ' + k1 } })
   assert.deepEqual((await res.json()).data.map((m) => m.id), ['qwen4-35b-a3b'])
