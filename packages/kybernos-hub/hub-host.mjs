@@ -195,6 +195,8 @@ export function monterSuite (webServer, deps, liens = {}) {
   // The temp folders of an update that was cut short are removed when the suite routes are mounted, after DSH has finished starting.
   if (typeof deps.balayer === 'function') setImmediate(() => { try { deps.balayer() } catch { /* best effort */ } })
   const lire = () => { try { return deps.lireActivation() } catch { return null } }
+  // The profile's own `disabled: true` rows (optional dep: the tests of the activation logic have none).
+  const lireCoupes = () => { try { return typeof deps.lireCoupes === 'function' ? (deps.lireCoupes() ?? []) : [] } catch { return [] } }
   // The online catalogue is optional: a deps object without it (the tests of the activation logic) serves the shipped one.
   const enLigne = typeof deps.lireCache === 'function'
   let derniere = null
@@ -207,7 +209,7 @@ export function monterSuite (webServer, deps, liens = {}) {
     if (req.method !== 'GET') return envoyer(res, 405, { ok: false, error: 'method-not-allowed' })
     if (sameOriginLax(req) === false) return envoyer(res, 403, { ok: false, error: 'origin-refused' })
     const ev = evaluation()
-    return envoyer(res, 200, charge({ catalogue: deps.catalogue, brut: lire(), etatHub: deps.hub.etat(), effectif: catalogueEffectif({ embarque: deps.catalogue, evaluation: ev }), distant: distant(ev) }))
+    return envoyer(res, 200, charge({ catalogue: deps.catalogue, brut: lire(), etatHub: deps.hub.etat(), effectif: catalogueEffectif({ embarque: deps.catalogue, evaluation: ev }), distant: distant(ev), coupes: lireCoupes() }))
   }
   // Every POST of the Suite panel changes the machine (a module installed, the engine replaced, DSH restarted, the signed catalogue fetched), so
   // it needs DSH's signed browser session as well as the right Origin (session-guard.mjs, kybernos-terminal's rule, L3-14): DSH before 0.2.3 serves plugin routes
@@ -237,6 +239,10 @@ export function monterSuite (webServer, deps, liens = {}) {
         const b = basculer({ catalogue: deps.catalogue, brut: lire(), id, actif: action === 'activer' })
         if (!b.ok) return envoyer(res, b.error === 'unknown-module' ? 404 : 403, b)
         try { deps.ecrireActivation(b.ecrit) } catch (e) { return envoyer(res, 500, { ok: false, error: 'activation-write-failed', detail: String(e?.message ?? e) }) }
+        // Switching on also lifts the profile's own `disabled: true` row (K.41), as `satellites --activer` does: otherwise the bundle stays off whatever the file says.
+        if (action === 'activer' && typeof deps.leverCoupe === 'function' && lireCoupes().includes(id)) {
+          try { const r = deps.leverCoupe(id); if (r && r.gardees && r.gardees.length > 0) return envoyer(res, 200, { ok: true, gardees: r.gardees }) } catch { /* the activation is saved; the row stays and the card keeps saying off */ }
+        }
         return envoyer(res, 200, { ok: true })
       }
       return envoyer(res, 400, { ok: false, error: 'bad-action' })
