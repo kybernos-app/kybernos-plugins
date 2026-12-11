@@ -83,6 +83,12 @@ console.log('the person\'s computer')
   ok('« Deny » sends refused, declined', (await relay.decide({ id: ID(4), decision: 'denied' })).state === 'refused' && srv.answers.get(ID(4))?.code === 'declined')
   ok('nothing waits any more', relay.list().length === 0)
 
+  // Two computers of the person on the same account: the one that does not hold the item leaves the request alone (no claim, no refusal)
+  const srvB = fakeServer([REQ(7, { item_id: 'not-here' })])
+  const relayB = createRelayHost({ hands: fakeHands(), dir, cloud: () => srvB.seam })
+  await relayB.tick()
+  ok('an item this computer does not hold is neither claimed nor refused: it is left for the person\'s other computer', !srvB.calls.some((c) => c.path.endsWith('/claim')) && srvB.answers.size === 0 && relayB.size() === 0)
+
   writeFileSync(join(dir, 'vault.json'), '{}')
   const srv2 = fakeServer([REQ(6, { expires_at: new Date(Date.now() - 1000).toISOString() })])
   const relay2 = createRelayHost({ hands: fakeHands(), dir, cloud: () => srv2.seam })

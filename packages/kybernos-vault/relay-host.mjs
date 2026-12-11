@@ -94,14 +94,14 @@ export function createRelayHost ({ hands, dir, cloud = () => globalThis[Symbol.f
   async function take (raw) {
     const req = requestOf(raw)
     if (req === null || waiting.has(req.id)) return
+    // A person may run Kybernos on two computers signed into the same account: only the one whose vault holds the item takes the request (measured on Fly dev, 2026-12-11:
+    // the other one claimed it and refused it, « no_entry »). An item nobody here holds is left for the other computer, never refused from here.
+    let entries
+    try { entries = await listEntries() } catch (e) { return } // a locked vault here: another computer of the person may hold it; else the request runs out (expired)
+    if (!(Array.isArray(entries) ? entries : []).some((e) => isObj(e) && e.id === req.itemId)) return
     const got = await call('/v1/me/vault/requests/' + req.id + '/claim', { method: 'POST' })
     if (got.status !== 200) return // another computer of the person took it, or it ran out
     const caller = callerOfRequest(req)
-    let entries
-    try { entries = await listEntries() } catch (e) {
-      await answer(req.id, { outcome: 'failed', code: 'vault_locked', reason: 'The vault of the owner\'s computer could not be opened.' })
-      return
-    }
     const v = check({ entries, entryId: req.itemId, url: req.request.url, caller, teamName })
     if (v.ok !== true) {
       await answer(req.id, { outcome: 'refused', code: v.code ?? 'not_allowed', reason: v.reason?.en ?? 'Not allowed.' })
