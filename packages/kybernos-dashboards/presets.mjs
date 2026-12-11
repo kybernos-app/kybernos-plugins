@@ -160,7 +160,11 @@ export const PRESETS = [
   {
     id: 'kaby-activity',
     name: 'Kaby activity',
-    desc: 'What Kaby did for you today: what waits for your yes, the requests it answered by channel, the apps it used and the automations it ran.',
+    desc: 'What was done on this computer today, by Kaby or in every chat: what waits for your yes, the requests answered by channel, the apps used and the automations run.',
+    filters: [
+      { id: 'who', label: 'Who', field: 'kaby', options: [{ label: 'All chats', value: '' }, { label: 'Kaby only', value: 'yes' }], default: '' },
+      { id: 'channel', label: 'Channel', field: 'channel', options: [{ label: 'All channels', value: '' }, { label: 'Chat', value: 'chat' }, { label: 'Automations', in: ['automation', 'wake'] }, { label: 'Phone', value: 'phone' }, { label: 'WhatsApp', value: 'whatsapp' }, { label: 'Telegram', value: 'telegram' }], default: '' },
+    ],
     widgets: [
       { type: 'card', title: 'Requests answered', source: { provider: 'kaby.journal', params: { days: 1 } }, metric: { agg: 'count' }, sub: { template: '{v} tools run', metric: { agg: 'sum', field: 'tools' } }, w: 3, h: 2 },
       { type: 'card', title: 'Waiting for you', source: { provider: 'approvals.pending' }, metric: { agg: 'sum', field: 'count' }, warnAbove: 0, sub: { template: 'requests to decide' }, w: 3, h: 2 },

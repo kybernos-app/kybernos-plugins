@@ -170,6 +170,17 @@ window.__ModuleLoader__.load({
         return table(PROVIDERS['approvals.pending'].columns, rows)
       }
 
+      // Which chat is Kaby's own (the pointer, read by the dashboards' host) and which chats are automation runs: the « Kaby » and « channel » columns of the activity sources.
+      const KABY_CHAT_ROUTE = { key: 'kabyChat', method: 'GET', path: '/kybernos-dashboards/kaby-session', optional: true }
+      const bareSession = (v) => str(v).replace(/^session-/, '')
+      const kabyChatOf = (parts) => bareSession(obj(parts.kabyChat).kaby)
+      /** session id (no prefix) → automation name, from the runs each automation keeps. */
+      const automationSessions = (tasks) => {
+        const out = new Map()
+        for (const t of taskRows(tasks)) for (const h of arr(t.history)) { const sid = bareSession(obj(h).sessionId); if (sid !== '') out.set(sid, cut(t.name, 80) || t.id) }
+        return out
+      }
+
       const PROVIDERS = {
         'usage.daily': {
           label: 'Tokens per day and model',
@@ -261,8 +272,8 @@ window.__ModuleLoader__.load({
           about: 'Past runs of your automations (the last 20 of each), one row per run.',
           params: { days: 'number 1..45, default 14' },
           period: true,
-          columns: [col('automation', 'Automation', 'string'), col('id', 'Automation id', 'string'), col('at', 'Started', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('state', 'State', 'state'), col('error', 'Error', 'string'), col('session', 'Session', 'string'), col('runs', 'Runs', 'number')],
-          routes: () => [{ key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' } }],
+          columns: [col('automation', 'Automation', 'string'), col('id', 'Automation id', 'string'), col('at', 'Started', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('state', 'State', 'state'), col('error', 'Error', 'string'), col('session', 'Session', 'string'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('runs', 'Runs', 'number')],
+          routes: () => [{ key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' } }, KABY_CHAT_ROUTE],
           build: (parts, p, now) => {
             const days = clampInt(p.days, 1, 45, 14)
             const since = now - days * DAY
@@ -271,7 +282,7 @@ window.__ModuleLoader__.load({
               for (const h of arr(t.history)) {
                 const at = toMs(obj(h).at)
                 if (at === null || at < since || at > now + DAY) continue
-                rows.push({ automation: cut(t.name, 80) || t.id, id: t.id, at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), state: runStatus(obj(h).status), error: cut(obj(h).error, 120), session: str(obj(h).sessionId), runs: 1 })
+                rows.push({ automation: cut(t.name, 80) || t.id, id: t.id, at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), state: runStatus(obj(h).status), error: cut(obj(h).error, 120), session: str(obj(h).sessionId), channel: 'automation', kaby: kabyChatOf(parts) !== '' && bareSession(obj(h).sessionId) === kabyChatOf(parts) ? 'yes' : 'no', runs: 1 })
               }
             }
             rows.sort((a, b) => (a.at < b.at ? 1 : -1))
@@ -384,21 +395,42 @@ window.__ModuleLoader__.load({
           build: (parts) => approvalRows(parts),
         },
         'kaby.journal': {
-          label: "Kaby's journal",
-          about: 'One row per request Kaby answered on this computer (the last 30 days at most): when, through which channel (chat, phone, whatsapp, telegram, wake, assistant), the first words asked, how many tools ran and how many actions the person refused.',
+          label: 'Requests',
+          about: 'One row per request answered on this computer (the last 7 days at most): Kaby\u2019s own (its chat, its phone, WhatsApp and Telegram, its wake-ups, from Kaby\u2019s journal, with the first words asked) and every other chat and automation (from the activity journal: the chat\u2019s title, never its words). Columns: when, the channel (chat, automation, phone, whatsapp, telegram, wake, assistant), whether it was Kaby (kaby yes/no), how many tools ran, how many actions the person refused, how it ended.',
           params: { days: 'number 1..7, default 1' },
           period: true,
-          columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
-          routes: (p) => [{ key: 'journal', method: 'GET', path: '/kybernos-dashboards/kaby-journal?hours=' + clampInt(p.days, 1, 7, 1) * 24 }],
+          columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('session', 'Chat', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
+          routes: (p) => {
+            const hours = clampInt(p.days, 1, 7, 1) * 24
+            return [
+              { key: 'journal', method: 'GET', path: '/kybernos-dashboards/kaby-journal?hours=' + hours },
+              { key: 'turns', method: 'GET', path: '/kybernos-log/turns?hours=' + hours, optional: true },
+              { key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' }, optional: true },
+            ]
+          },
           build: (parts, p, now) => {
             const days = clampInt(p.days, 1, 7, 1)
-            const rows = arr(obj(parts.journal).entries).filter(isObj).map((e) => {
+            const since = now - days * DAY
+            const journal = obj(parts.journal)
+            const rows = arr(journal.entries).filter(isObj).map((e) => {
               const at = toMs(e.at)
               if (at === null) return null
               const tools = Object.values(obj(e.tools)).reduce((a, n) => a + num(n), 0)
               const refused = num(e.refused)
-              return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', body: cut(e.body, 20), asked: cut(e.asked, 120), tools, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
+              return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', kaby: 'yes', body: cut(e.body, 20), asked: cut(e.asked, 120), session: '', tools, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
             }).filter((r) => r !== null)
+            // Every other chat: one row per finished turn. Kaby's own chat is already in its journal (with its words), so it is left out here.
+            const kabyChat = bareSession(journal.kaby)
+            const automations = automationSessions(parts.tasks)
+            const titles = obj(obj(parts.turns).titles)
+            for (const t of arr(obj(parts.turns).turns)) {
+              if (!isObj(t)) continue
+              const at = toMs(t.at)
+              const sid = bareSession(t.session)
+              if (at === null || at < since || sid === '' || sid === kabyChat) continue
+              const auto = automations.get(sid)
+              rows.push({ at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: auto !== undefined ? 'automation' : 'chat', kaby: 'no', body: 'computer', asked: cut(auto !== undefined ? auto : titles[sid], 120), session: sid, tools: num(t.tools), refused: 0, state: t.status === 'failed' ? 'failed' : 'done', turns: 1 })
+            }
             rows.sort((a, b) => (a.at < b.at ? 1 : -1))
             return table(PROVIDERS['kaby.journal'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
           },
@@ -408,19 +440,21 @@ window.__ModuleLoader__.load({
           about: 'One row per call to a connected app (an MCP tool, or an action in an app connected through Kybernos) in the period, newest first, from the activity journal: the app, the tool, the chat. Up to the last 500 calls.',
           params: { days: 'number 1..30, default 1' },
           period: true,
-          columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('app', 'App', 'string'), col('tool', 'Tool', 'string'), col('session', 'Chat', 'string'), col('title', 'Chat title', 'string'), col('calls', 'Calls', 'number')],
-          routes: () => [{ key: 'log', method: 'GET', path: '/kybernos-log/events?types=connector&limit=500' }],
+          columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('app', 'App', 'string'), col('tool', 'Tool', 'string'), col('session', 'Chat', 'string'), col('title', 'Chat title', 'string'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('calls', 'Calls', 'number')],
+          routes: () => [{ key: 'log', method: 'GET', path: '/kybernos-log/events?types=connector&limit=500' }, KABY_CHAT_ROUTE, { key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' }, optional: true }],
           build: (parts, p, now) => {
             const days = clampInt(p.days, 1, 30, 1)
             const since = now - days * DAY
             const titles = obj(obj(parts.log).titles)
+            const kabyChat = kabyChatOf(parts)
+            const autos = automationSessions(parts.tasks)
             const rows = []
             for (const e of arr(obj(parts.log).events)) {
               if (!isObj(e) || e.kind !== 'call') continue
               const at = toMs(e.at)
               if (at === null || at < since) continue
               const t = appOfCall(e)
-              rows.push({ at: new Date(at).toISOString(), day: dayKey(at), app: t.app, tool: t.tool, session: str(e.session), title: cut(titles[str(e.session)], 80), calls: 1 })
+              rows.push({ at: new Date(at).toISOString(), day: dayKey(at), app: t.app, tool: t.tool, session: str(e.session), title: cut(titles[str(e.session)], 80), channel: autos.has(bareSession(e.session)) ? 'automation' : 'chat', kaby: kabyChat !== '' && bareSession(e.session) === kabyChat ? 'yes' : 'no', calls: 1 })
             }
             rows.sort((a, b) => (a.at < b.at ? 1 : -1))
             return table(PROVIDERS['log.connectors'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
@@ -778,6 +812,62 @@ window.__ModuleLoader__.load({
         return w
       }
 
+      // ── 3b. dashboard filters: a few choices at the top that narrow every widget whose source has the field ──────────
+      // { id, label, field, options: [{ label, value }|{ label, in: [values] }], default }. value '' (or no value, no in) is « all ».
+      // A widget whose table has no column `field` is not narrowed: a filter never empties a widget it does not speak about.
+      const FILTER_LIMITS = { filters: 3, options: 8, values: 8, label: 40, value: 40 }
+      const FILTER_ID = /^[a-z][a-z0-9_]{0,23}$/
+      const FIELD_ID = /^[a-z][a-zA-Z0-9_]{0,39}$/
+      const cleanFilters = (raw, errors) => {
+        const out = []
+        const ids = new Set()
+        arr(raw).forEach((f, i) => {
+          const at = 'filters[' + i + ']'
+          if (out.length >= FILTER_LIMITS.filters) { if (i === FILTER_LIMITS.filters) errors.push('filters: only the first ' + FILTER_LIMITS.filters + ' are kept'); return }
+          if (!isObj(f) || !FILTER_ID.test(str(f.id)) || ids.has(f.id)) { errors.push(at + ': needs a unique id (lowercase letters, digits, _)'); return }
+          if (!FIELD_ID.test(str(f.field))) { errors.push(at + ': needs the field (a column id) it narrows'); return }
+          const options = []
+          for (const o of arr(f.options)) {
+            if (options.length >= FILTER_LIMITS.options) break
+            if (!isObj(o)) continue
+            const label = cut(o.label, FILTER_LIMITS.label)
+            if (label === '') continue
+            const list = arr(o.in).filter((v) => typeof v === 'string' && v !== '').map((v) => cut(v, FILTER_LIMITS.value)).slice(0, FILTER_LIMITS.values)
+            const value = list.length > 0 ? list.join('|') : cut(o.value, FILTER_LIMITS.value)
+            if (options.some((x) => x.value === value)) continue
+            options.push(list.length > 1 ? { label, value, in: list } : { label, value })
+          }
+          if (options.length < 2) { errors.push(at + ': needs at least two choices'); return }
+          const def = options.some((o) => o.value === str(f.default)) ? str(f.default) : options[0].value
+          ids.add(f.id)
+          out.push({ id: f.id, label: cut(f.label, FILTER_LIMITS.label) || f.id, field: f.field, options, default: def })
+        })
+        return out
+      }
+      /** The choice of each filter: the one asked when it is an option, else the filter's default. `{ [id]: value }`. */
+      const filterPick = (filters, asked) => {
+        const a = obj(asked)
+        const out = {}
+        for (const f of arr(filters)) out[f.id] = f.options.some((o) => o.value === a[f.id]) ? a[f.id] : f.default
+        return out
+      }
+      /** A table narrowed by the filters' choices: only the filters whose field is a column of the table apply. Pure; returns the same table when nothing applies. */
+      const filterTable = (tbl, filters, pick) => {
+        if (!isObj(tbl) || !Array.isArray(tbl.rows)) return tbl
+        const cols = new Set(arr(tbl.columns).map((c) => obj(c).id))
+        const chosen = filterPick(filters, pick)
+        const tests = []
+        for (const f of arr(filters)) {
+          const v = chosen[f.id]
+          if (v === '' || !cols.has(f.field)) continue
+          const o = f.options.find((x) => x.value === v)
+          const allowed = new Set(o !== undefined && Array.isArray(o.in) ? o.in : [v])
+          tests.push((r) => allowed.has(String(r[f.field] === undefined || r[f.field] === null ? '' : r[f.field])))
+        }
+        if (tests.length === 0) return tbl
+        return { ...tbl, rows: tbl.rows.filter((r) => tests.every((t) => t(r))) }
+      }
+
       /**
        * A dashboard from anything. Returns { ok, dashboard, errors }.
        * `ok` is false only when the input is not an object at all; a dashboard with no valid widget is still a dashboard.
@@ -795,7 +885,7 @@ window.__ModuleLoader__.load({
         return {
           ok: true,
           errors,
-          dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets },
+          dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets, ...(Array.isArray(raw.filters) ? ((f) => (f.length > 0 ? { filters: f } : {}))(cleanFilters(raw.filters, errors)) : {}) },
         }
       }
       const emptyDashboard = () => ({ version: VERSION, name: 'Dashboard', desc: '', widgets: [] })
@@ -1195,7 +1285,7 @@ window.__ModuleLoader__.load({
         const kept = out.filter((l) => remap[l[0]].has(l[1]) && remap[l[2]].has(l[3])).map((l) => [l[0], remap[l[0]].get(l[1]), l[2], remap[l[2]].get(l[3]), l[4]])
         return { cols: nodes, links: kept, total: nodes[0].reduce((a, n) => a + n.v, 0), empty: kept.length === 0 }
       }
-      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, WIDGETS, WIDGET_TYPES, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, approvalsData, tableData, kanbanData, carouselData, calendarData, sankeyData }
+      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, approvalsData, tableData, kanbanData, carouselData, calendarData, sankeyData }
       })()
       const chart = (() => {
       // kybernos-dashboards: chart geometry and motion maths. Pure: numbers in, numbers and path strings out. No DOM, no clock,
@@ -1798,6 +1888,10 @@ window.__ModuleLoader__.load({
         .kbdb-apdots button[aria-current="true"]{width:16px;background:var(--kbdb-accent)}
         .kbdb-apok{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--kbdb-t3)}
         .kbdb-fchips .kbdb-chip{height:24px;padding-inline:10px}
+        .kbdb-filters{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;margin:0 0 12px}
+        .kbdb-filter{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}
+        .kbdb-filter>span{font-size:12px;color:var(--kbdb-t3,var(--kbdb-t2));margin-inline-end:2px}
+        .kbdb-filter .kbdb-chip{height:24px;padding-inline:10px}
         .kbdb-kan{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px;flex:1;min-height:0}
         .kbdb-kcol{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;padding:8px;border-radius:10px;background:var(--kbdb-l2);border:1px solid var(--kbdb-b1);transition:outline-color .15s}
         .kbdb-kcol.over{outline:2px dashed var(--kbdb-accent);outline-offset:-2px}
@@ -2736,11 +2830,13 @@ window.__ModuleLoader__.load({
 
         /* ── the shell around every widget ── */
         const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
-        function Widget ({ wd, index, tick, edit, flash, onPatch, onRemove, onMove, onWiden, onRetry }) {
+        function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onRetry }) {
           const root = useRef(null)
           const railRef = useRef(null)
           const inView = useInView(root)
           const src = useSourceData(wd.source, tick)
+          // the dashboard's filters narrow the rows of a source that has their column (a filter never empties a widget it does not speak about)
+          const shown = useMemo(() => (src.table && filters && filters.length > 0 ? model.filterTable(src.table, filters, pick) : src.table), [src.table, filters, pick])
           const flow = useFlowData(wd, tick)
           const [asTable, setAsTable] = useState(false)
           const [dragging, setDragging] = useState(false)
@@ -2757,7 +2853,7 @@ window.__ModuleLoader__.load({
             body = h('div', { className: 'kbdb-err-note' }, h('span', null, kt('Cette source n’a pas répondu.', 'This source did not answer.')),
               h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { if (typeof onRetry === 'function') onRetry() } }, kt('Réessayer', 'Try again')))
           } else {
-            const common = { wd, table: src.table, stale, inView, onPatch, edit, flowTables: flow.tables }
+            const common = { wd, table: shown, stale, inView, onPatch, edit, flowTables: flow.tables }
             switch (wd.type) {
               case 'card': body = h(CardBody, common); break
               case 'chart': body = h(ChartBody, Object.assign({ asTable }, common)); break
@@ -2810,8 +2906,27 @@ window.__ModuleLoader__.load({
         }
 
         /* ── the grid: widgets, edit mode, the tooltip ── */
-        function DashboardView ({ dash, tick, edit, flashIds, onChange, onAsk, onRetry }) {
+        // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
+        const FILTER_FR = { Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram' }
+        const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
+        /** The choices made on a dashboard's filters, remembered per dashboard and per browser. */
+        const filterChoices = {
+          get (id) { try { const v = JSON.parse(window.localStorage.getItem('kybernos.dashboards.filters.' + id) || '{}'); return v !== null && typeof v === 'object' ? v : {} } catch (e) { return {} } },
+          set (id, v) { try { window.localStorage.setItem('kybernos.dashboards.filters.' + id, JSON.stringify(v)) } catch (e) { /* private mode */ } },
+        }
+        function FilterBar ({ filters, pick, onPick }) {
+          return h('div', { className: 'kbdb-filters', 'data-kb': 'dashboards-filters', role: 'toolbar', 'aria-label': kt('Filtres', 'Filters') },
+            filters.map((f) => h('div', { key: f.id, className: 'kbdb-filter', role: 'group', 'aria-label': filterWord(f.label), 'data-filter': f.id },
+              h('span', null, filterWord(f.label)),
+              f.options.map((o) => h('button', { key: o.value, type: 'button', className: 'kbdb-chip', 'aria-pressed': pick[f.id] === o.value, 'data-value': o.value, onClick: () => onPick(f.id, o.value) }, filterWord(o.label))))))
+        }
+
+        function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRetry }) {
           const [tip, setTip] = useState(null)
+          const filters = Array.isArray(dash.filters) ? dash.filters : []
+          const [asked, setAsked] = useState(() => (fid ? filterChoices.get(fid) : {}))
+          const pick = useMemo(() => model.filterPick(filters, asked), [filters, asked])
+          const onPick = (id, value) => setAsked((a) => { const next = Object.assign({}, a, { [id]: value }); if (fid) filterChoices.set(fid, next); return next })
           const widgets = dash.widgets
           const setW = (id, patch) => onChange(Object.assign({}, dash, { widgets: widgets.map((w) => (w.id === id ? Object.assign({}, w, patch) : w)) }), 'Edited a widget')
           const remove = (id) => onChange(Object.assign({}, dash, { widgets: widgets.filter((w) => w.id !== id) }), 'Removed a widget')
@@ -2835,9 +2950,10 @@ window.__ModuleLoader__.load({
           }
           const place = tip === null ? null : { left: Math.min(tip.x + 14, window.innerWidth - 250), top: Math.min(tip.y + 14, window.innerHeight - 90) }
           return h('div', { className: 'kbdb-viewwrap', onMouseMove, onMouseLeave: () => setTip(null) },
+            filters.length > 0 ? h(FilterBar, { filters, pick, onPick }) : null,
             h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
               widgets.map((w, i) => h(Widget, {
-                key: w.id + ':' + tick, wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry,
+                key: w.id + ':' + tick, wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick,
                 onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
               })),
               edit && onAsk ? h('button', { type: 'button', className: 'kbdb-addtile', onClick: () => onAsk('add') }, Ic('spark', 20), h('span', null, kt('Demander à l’IA d’ajouter un widget', 'Ask the AI to add a widget'))) : null),
@@ -3188,7 +3304,7 @@ window.__ModuleLoader__.load({
               conflict ? h('div', { className: 'kbdb-banner' }, h('span', { className: 'kbdb-dot warn' }), h('span', { className: 'sp' }, kt('Ce dashboard a changé ailleurs (l’IA, un autre onglet). Tes dernières retouches ne sont pas enregistrées.', 'This dashboard changed elsewhere (the AI, another tab). Your last edits were not saved.')), h('button', { type: 'button', className: 'kbdb-btn sm', onClick: async () => { await load(dash.id); setTick((x) => x + 1) } }, kt('Recharger', 'Reload'))) : null,
               D.widgets.length === 0 ? h('div', { className: 'kbdb-gempty' }, h('b', null, kt('Ce dashboard est vide', 'This dashboard is empty')), h('span', null, kt('Dis à l’IA ce que tu veux y voir.', 'Tell the AI what you want to see here.')), h('button', { type: 'button', className: 'kbdb-btn primary', onClick: askImprove }, Ic('spark', 14), kt('Améliorer avec l’IA', 'Improve with AI')))
                 // keyed by the dashboard: widgets of two dashboards share ids (chart-5, card-1…), and a widget that keeps its place between them keeps what it measured (a size from another chart, an unfinished entrance)
-                : h(DashboardView, { key: dash.id, dash: D, tick, edit, flashIds: flash, onChange: change, onAsk: (kind) => { if (kind === 'add') askAdd() }, onRetry: refresh }))
+                : h(DashboardView, { key: dash.id, fid: dash.id, dash: D, tick, edit, flashIds: flash, onChange: change, onAsk: (kind) => { if (kind === 'add') askAdd() }, onRetry: refresh }))
           } else body = null
 
           const menuItem = (key, icon, label, fn) => h('button', { key, type: 'button', className: 'o', onClick: async () => { setMenu(null); await fn() } }, Ic(icon, 14), label)
@@ -3259,7 +3375,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, dash.dashboard.name), h('span', { className: 'sp' }),
               h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), onClick: () => { clearRoutes(); setTick((x) => x + 1) } }, Ic('refresh', 14)),
               h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir en pleine page', 'Open full page'), title: kt('Ouvrir en pleine page', 'Open full page'), onClick: full }, Ic('ext', 14))),
-            h('div', { className: 'kbdb-pane-b' }, h(DashboardView, { key: dash.id, dash: dash.dashboard, tick, edit: false, flashIds: flash, onChange: () => {}, onRetry: () => { clearRoutes(); setTick((x) => x + 1) } })))
+            h('div', { className: 'kbdb-pane-b' }, h(DashboardView, { key: dash.id, fid: dash.id, dash: dash.dashboard, tick, edit: false, flashIds: flash, onChange: () => {}, onRetry: () => { clearRoutes(); setTick((x) => x + 1) } })))
         }
 
         /* ── the player of the MiniApp door (Creations page, chat card, popup) ── */
@@ -3314,7 +3430,7 @@ window.__ModuleLoader__.load({
                   h('div', { key: 'h', className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, st.dash.name), h('span', { className: 'sp' }),
                     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), title: kt('Actualiser', 'Refresh'), onClick: refresh }, Ic('refresh', 14)),
                     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir dans Dashboards', 'Open in Dashboards'), title: kt('Ouvrir dans Dashboards', 'Open in Dashboards'), onClick: full }, Ic('ext', 14))),
-                  h('div', { key: 'b', className: 'kbdb-pane-b' }, h(DashboardView, { key: st.id, dash: st.dash, tick, edit: false, flashIds: null, onChange: () => {}, onRetry: refresh })),
+                  h('div', { key: 'b', className: 'kbdb-pane-b' }, h(DashboardView, { key: st.id, fid: st.id, dash: st.dash, tick, edit: false, flashIds: null, onChange: () => {}, onRetry: refresh })),
                 ])
         }
 
@@ -3636,7 +3752,7 @@ window.__ModuleLoader__.load({
           // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
           inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
           apply,
-          __test: { creationSource, DashboardsPage, DashboardEmbed, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
+          __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
         }
       })(model, chart)
     } catch (error) {

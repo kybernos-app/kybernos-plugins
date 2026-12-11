@@ -272,11 +272,21 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
       await writeIndex(idx)
     } catch (e) { log(`preset origin not kept: ${e && e.message}`) }
   }
+  const presetRaw = (p) => JSON.parse(JSON.stringify({ name: p.name, desc: p.desc, widgets: p.widgets, ...(Array.isArray(p.filters) ? { filters: p.filters } : {}) }))
+  /** A copy nobody changed (every revision is the preset's) follows the preset when it is improved: same id, same name, a new revision. One the person or the agent edited is theirs and stays as it is. */
+  async function followPreset (id, p) {
+    const r = await readDoc(id)
+    if (!r.ok || !Array.isArray(r.history) || r.history.some((e) => e.by !== 'preset')) return
+    const want = validateDashboard(presetRaw(p)).dashboard
+    const strip = (d) => JSON.stringify({ desc: d.desc, widgets: d.widgets, filters: d.filters || [] })
+    if (strip(want) === strip(r.dashboard)) return
+    await save({ id, raw: { ...presetRaw(p), name: r.dashboard.name }, by: 'preset', what: 'Updated from the preset "' + p.name + '"' })
+  }
   async function fromPreset (presetId, name) {
     const p = allPresets().find((x) => x.id === presetId)
     if (p === undefined) return { ok: false, message: 'Unknown preset.' }
     const own = typeof name === 'string' && name.trim() !== ''
-    const made = await create({ name: own ? name.trim() : p.name, idBase: own ? undefined : p.id, raw: { name: p.name, desc: p.desc, widgets: JSON.parse(JSON.stringify(p.widgets)) }, by: 'preset', what: 'From the preset "' + p.name + '"' })
+    const made = await create({ name: own ? name.trim() : p.name, idBase: own ? undefined : p.id, raw: presetRaw(p), by: 'preset', what: 'From the preset "' + p.name + '"' })
     if (made.ok) await rememberPreset(made.id, p.id)
     return made
   }
@@ -303,7 +313,10 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     const run = (async () => {
       if (allPresets().find((x) => x.id === key) === undefined) return { ok: false, code: 'unknown-preset', message: 'Unknown preset.' }
       const have = await copyOf(key)
-      if (have !== null) return { ok: true, id: have, created: false, preset: key }
+      if (have !== null) {
+        try { await followPreset(have, allPresets().find((x) => x.id === key)) } catch (e) { log(`preset copy not refreshed: ${e && e.message}`) }
+        return { ok: true, id: have, created: false, preset: key }
+      }
       const made = await fromPreset(key)
       return made.ok ? { ok: true, id: made.id, created: true, preset: key } : made
     })().finally(() => { copyPending.delete(key) })
@@ -435,7 +448,16 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     return out.slice(-2000)
   }
 
-  return { kabyJournal, root, filesDir, readDoc, list, save, create, fromPreset, ensureCopy, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
+  /** Which chat is Kaby's own on this computer (kybernos-cloud's pointer file), without the `session-` prefix the activity journal leaves out; null when there is none. */
+  async function kabySession () {
+    try {
+      const j = JSON.parse(await fs.readFile(join(home, 'kybernos-kyby.json'), 'utf8'))
+      const id = j !== null && typeof j === 'object' && typeof j.sessionId === 'string' ? j.sessionId.replace(/^session-/, '') : ''
+      return /^[A-Za-z0-9_-]{1,80}$/.test(id) ? id : null
+    } catch { return null }
+  }
+
+  return { kabyJournal, kabySession, root, filesDir, readDoc, list, save, create, fromPreset, ensureCopy, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
 }
 
 // ── the agent's tool ───────────────────────────────────────────────────────────

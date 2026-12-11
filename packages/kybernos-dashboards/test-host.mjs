@@ -211,7 +211,7 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
     return out
   }
   const page = { origin: 'http://127.0.0.1:3080' }
-  const expected = ['state', 'list', 'kaby-journal', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'save', 'preset', 'preset-copy', 'clone', 'flags', 'discard', 'open', 'restore']
+  const expected = ['state', 'list', 'kaby-journal', 'kaby-session', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'save', 'preset', 'preset-copy', 'clone', 'flags', 'discard', 'open', 'restore']
   ok('routes: every route is mounted exactly under /kybernos-dashboards/', expected.every((e) => routes.has('/kybernos-dashboards/' + e)) && routes.size === expected.length, [...routes.keys()])
 
   ok('GET list: empty at first', same((await call('GET', 'list')).body.dashboards, []))
@@ -360,6 +360,34 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
   ok('kaby journal: a week back reaches the older line', (await host.kabyJournal(168)).length === 2)
   const tb = M.buildTable({ provider: 'kaby.journal', params: { days: 7 } }, { journal: { ok: true, entries: await host.kabyJournal(168) } }, t)
   ok('kaby journal: the source turns the lines into rows', tb.rows.length === 2 && tb.rows[0].channel === 'phone' && tb.rows[0].tools === 1, tb.rows)
+}
+
+// Kaby's chat (the pointer kybernos-cloud keeps), and a preset copy nobody changed follows its preset
+{
+  const home = tmp()
+  const host = createHost({ fs: fsp, home, now: () => Date.now(), log: () => {} })
+  ok('kaby session: no pointer is null', (await host.kabySession()) === null)
+  writeFileSync(join(home, 'kybernos-kyby.json'), JSON.stringify({ sessionId: 'session-abc-123', at: 'x' }))
+  ok('kaby session: the pointer, without the session- prefix', (await host.kabySession()) === 'abc-123')
+  writeFileSync(join(home, 'kybernos-kyby.json'), JSON.stringify({ sessionId: '../../etc' }))
+  ok('kaby session: a strange id is refused', (await host.kabySession()) === null)
+  const made = await host.ensureCopy('kaby-activity')
+  const first = await host.readDoc(made.id)
+  ok('preset copy: carries the preset\u2019s filters', made.ok && Array.isArray(first.dashboard.filters) && first.dashboard.filters.map((f) => f.id).join(',') === 'who,channel', first.dashboard.filters)
+  // an older copy, made before the preset had filters: nobody edited it, so it is brought up to the preset (same id, same name, one more revision)
+  const old = { ...first.dashboard, name: 'Kaby activity 2' }
+  delete old.filters
+  await host.save({ id: made.id, raw: old, by: 'preset', what: 'older preset' })
+  const again = await host.ensureCopy('kaby-activity')
+  const now2 = await host.readDoc(made.id)
+  ok('preset copy: an unedited copy follows the preset', again.id === made.id && again.created === false && Array.isArray(now2.dashboard.filters) && now2.dashboard.name === 'Kaby activity 2', now2.dashboard)
+  const rev = now2.rev
+  await host.ensureCopy('kaby-activity')
+  ok('preset copy: nothing to change is no new revision', (await host.readDoc(made.id)).rev === rev)
+  // one the person edited is theirs
+  await host.save({ id: made.id, raw: old, by: 'user', what: 'Removed the filters' })
+  await host.ensureCopy('kaby-activity')
+  ok('preset copy: an edited copy is left as it is', (await host.readDoc(made.id)).dashboard.filters === undefined)
 }
 
 console.log(fail === 0 ? 'host: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))
