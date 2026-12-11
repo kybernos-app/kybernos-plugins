@@ -28,6 +28,24 @@ export const sizesOf = (m) => {
 }
 /** The longest a call waits for its GPU's line, and the longest one request body may be. */
 export const WAIT_MAX_MS = 15 * 60 * 1000
+/** How long the GPU may stay silent before the chat is told it is starting: a warm GPU answers in about a second, one waking from zero in about 3 minutes. */
+export const WAKE_NOTE_MS = 10 * 1000
+/** How often the note says how long it has waited. */
+export const WAKE_TICK_MS = 30 * 1000
+/** The note's lines start with this mark: they are the chat's « thinking », and are taken out of the messages sent back to the GPU. */
+export const WAKE_MARK = '⏳'
+const WAKE_WORDS = { start: ['Le GPU démarre (≈ 3 min la première fois)…', 'The GPU is starting up (≈ 3 min the first time)…'], waited: ['attendu', 'waited'] }
+/** « 1 min 30 s », « 45 s ». */
+export const waitedText = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); const m = Math.floor(t / 60); const r = t % 60; return m === 0 ? r + ' s' : m + ' min' + (r === 0 ? '' : ' ' + r + ' s') }
+/** The messages as the GPU must see them: the wake note's lines (replayed by the engine as the assistant's reasoning) taken out. */
+export const withoutWakeNotes = (messages) => (Array.isArray(messages) ? messages : []).map((m) => {
+  if (m === null || typeof m !== 'object' || typeof m.reasoning_content !== 'string' || !m.reasoning_content.includes(WAKE_MARK)) return m
+  const kept = m.reasoning_content.split('\n').filter((l) => !l.startsWith(WAKE_MARK)).join('\n').trim()
+  const out = { ...m }
+  if (kept === '') delete out.reasoning_content
+  else out.reasoning_content = kept
+  return out
+})
 const BODY_MAX = 16 * 1024 * 1024
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
@@ -254,6 +272,25 @@ export function createGpuRoute (io) {
     const ctrl = new AbortController()
     res.on('close', () => { if (!res.writableFinished) ctrl.abort() })
     let ok = false
+    // A streamed call whose GPU stays silent is told, in the chat's « thinking », that the GPU is starting, then how long it has waited: a GPU
+    // waking from zero takes about 3 minutes and the person saw nothing but a spinner (2026-12-11). The headers are then already sent, so a
+    // failure after it is written as an OpenAI stream error (`data: {"error": …}`), which the engine reads as the call's failure.
+    const streamed = body.stream === true
+    let noted = false
+    let tick = null
+    let noteTimer = null
+    const chunk = (delta) => 'data: ' + JSON.stringify({ id: 'kb-gpu-wake', object: 'chat.completion.chunk', created: Math.floor(now() / 1000), model: body.model, choices: [{ index: 0, delta, finish_reason: null }] }) + '\n\n'
+    const t0 = now()
+    const note = () => {
+      if (noted || gone || res.headersSent) return
+      noted = true
+      res.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-store' })
+      res.write(chunk({ role: 'assistant', reasoning_content: WAKE_MARK + ' ' + say(WAKE_WORDS.start) + '\n' }))
+      tick = setInterval(() => { if (!gone) res.write(chunk({ reasoning_content: WAKE_MARK + ' ' + say(WAKE_WORDS.waited) + ' ' + waitedText(now() - t0) + '\n' })) }, io.wakeTickMs || WAKE_TICK_MS)
+    }
+    const stopNote = () => { if (noteTimer !== null) clearTimeout(noteTimer); if (tick !== null) clearInterval(tick); noteTimer = null; tick = null }
+    const streamError = (code, message) => { stopNote(); if (!gone) { res.write('data: ' + JSON.stringify({ error: { message, type: 'kybernos_gpu', code } }) + '\n\n'); res.end() } }
+    if (streamed) noteTimer = setTimeout(note, io.wakeNoteMs || WAKE_NOTE_MS)
     try {
       // The request as the engine built it, the route's own id put back to the model's: nothing added, nothing kept.
       // The GPU's gateway is one of the person's machines for « 100 % privé »: its origin passes that net (garde-prive.mjs in kybernos-auto).
@@ -261,7 +298,7 @@ export function createGpuRoute (io) {
       let up = await fetchImpl(job.url, {
         method: 'POST',
         headers: { 'content-type': 'application/json', authorization: 'Bearer ' + job.token, accept: String((req.headers && req.headers.accept) || 'application/json') },
-        body: JSON.stringify({ ...body, model: want.model }),
+        body: JSON.stringify({ ...body, model: want.model, ...(Array.isArray(body.messages) ? { messages: withoutWakeNotes(body.messages) } : {}) }),
         redirect: 'manual',
         signal: ctrl.signal,
       })
@@ -284,14 +321,26 @@ export function createGpuRoute (io) {
         throw new Error('gpu redirect')
       }
       ok = up.status >= 200 && up.status < 300
+      stopNote()
       // One of two constant types: the GPU's own type is never passed on.
-      const streamed = /^text\/event-stream/i.test(String(up.headers.get('content-type') || ''))
-      res.writeHead(up.status, { 'content-type': streamed ? 'text/event-stream' : 'application/json', 'cache-control': 'no-store' })
-      if (up.body !== null && up.body !== undefined) for await (const chunk of up.body) res.write(chunk)
+      const upStreamed = /^text\/event-stream/i.test(String(up.headers.get('content-type') || ''))
+      if (noted) {
+        // The note's headers are out: a stream goes on after it, anything else becomes the stream's error.
+        if (!(ok && upStreamed)) {
+          let message = say(WORDS.gpu)
+          try { const j = JSON.parse(await up.text()); if (j && j.error && typeof j.error.message === 'string') message = j.error.message } catch (e) { /* the generic words */ }
+          ok = false
+          return streamError('gpu_failed', message)
+        }
+      } else res.writeHead(up.status, { 'content-type': upStreamed ? 'text/event-stream' : 'application/json', 'cache-control': 'no-store' })
+      if (up.body !== null && up.body !== undefined) for await (const c of up.body) res.write(c)
       res.end()
     } catch (e) {
-      if (!gone) failure(res, 502, 'gpu_unreachable', say(WORDS.gpu))
+      stopNote()
+      if (noted) streamError('gpu_unreachable', say(WORDS.gpu))
+      else if (!gone) failure(res, 502, 'gpu_unreachable', say(WORDS.gpu))
     } finally {
+      stopNote()
       try { await io.endJob(job.job_id, ok !== true) } catch (e) { /* the gateway's report settles it anyway */ }
     }
   }

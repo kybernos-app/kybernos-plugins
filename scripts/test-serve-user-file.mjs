@@ -82,7 +82,7 @@ check('helper: sendUserFile answers 200 with the headers and the bytes', sent.le
 // ── 3. the family: every content type computed at run time, classified ───────────────────────────────────────────────────
 // `package/file :: expression` -> why it is safe. A file of a person's (project, store, profile) NEVER appears here: it goes through sendUserFile.
 const CLASSIFIED = new Map([
-  ['kybernos-cloud/gpu-route.mjs :: streamed ? \'text/event-stream\' : \'application/json\'', '« Mon GPU »: the answer of a GPU chat completion to the engine\'s own call; one of two constant types, chosen by whether the GPU streams; never a file'],
+  ['kybernos-cloud/gpu-route.mjs :: upStreamed ? \'text/event-stream\' : \'application/json\'', '« Mon GPU »: the answer of a GPU chat completion to the engine\'s own call; one of two constant types, chosen by whether the GPU streams; never a file'],
   ['kybernos-plugin/index.js :: type', 'technique/: two files of the plugin\'s own folder, the type is in a table next to them'],
   ['kybernos-plugin/index.js :: mimeForExt(ext)', 'art-raw: the extension must be an image or a deliverable of the whitelist, the answer carries nosniff and a closed CSP, an SVG is a download (H-04); the path is confined to a project (strict)'],
   ['kybernos-plugin/index.js :: mime', 'doc-raw (a chat attachment: the type is read from the first bytes, nosniff, a download unless it is a raster picture) and serveVendor (a vendored library of the plugin, a constant type)'],

@@ -48864,7 +48864,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }, [open, box])
       const groups = snap !== null && Array.isArray(snap.groups) ? snap.groups : []
       const current = snap !== null && snap.current !== null && typeof snap.current === 'object' ? snap.current : null
-      const currentModel = current === null ? null : groups.reduce((found, g) => found !== null ? found : (Array.isArray(g.models) ? g.models : []).reduce((hit, m) => hit !== null ? hit : (m.id === current.model ? m : null), null), null)
+      // The current model is looked up in ITS provider's group first: the same id in two groups (« qwen3-coder-30b-a3b » in the Kybernos cloud catalogue and in
+      // « Mon GPU ») named the chosen GPU model after the cloud one (2026-12-11).
+      const findIn = (list) => list.reduce((found, g) => found !== null ? found : (Array.isArray(g.models) ? g.models : []).reduce((hit, m) => hit !== null ? hit : (m.id === current.model ? m : null), null), null)
+      const currentModel = current === null ? null : (findIn(groups.filter((g) => g.id === current.provider)) || findIn(groups))
       const llmCurrentName = currentModel !== null && typeof currentModel.name === 'string' && currentModel.name !== '' ? currentModel.name : (current !== null && typeof current.model === 'string' ? current.model : '')
       // The effort caption: the engine fills `retainedEffort` only while the saved model is missing from the catalogue, so for a model that IS
       // there the caption is the name of the saved level, else of the model's default level (owner, 2026-12-10: « the thinking mode disappears »).

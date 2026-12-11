@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { GPU_KEY_REF, GPU_PATH, GPU_ROUTE, createGpuRoute, localKey, modelIdOf, routeEntries, splitModelId } from './gpu-route.mjs'
+import { GPU_KEY_REF, GPU_PATH, GPU_ROUTE, WAKE_MARK, createGpuRoute, localKey, modelIdOf, routeEntries, splitModelId, waitedText, withoutWakeNotes } from './gpu-route.mjs'
 
 let pass = 0
 const ok = (name) => { pass++; console.log('  ✓ ' + name) }
@@ -45,6 +45,8 @@ try {
   let openAnswers = []
   let gpuSeen = null
   let redirects = []
+  let gpuDelay = 0
+  let gpuFails = false
   const gpuHops = []
   const route = createGpuRoute({
     fr: () => true,
@@ -61,8 +63,12 @@ try {
     readMark: () => mark,
     writeMark: (m) => { mark = m },
     sleep: async () => {},
+    wakeNoteMs: 40,
+    wakeTickMs: 50,
     fetch: async (url, init) => {
       gpuHops.push([init.method, url])
+      if (gpuDelay > 0) await new Promise((resolve) => setTimeout(resolve, gpuDelay))
+      if (gpuFails) return new Response(JSON.stringify({ error: { message: 'model_not_deployed', type: 'gpu' } }), { status: 404, headers: { 'content-type': 'application/json' } })
       if (redirects.length) return new Response(null, { status: 303, headers: { location: redirects.shift() } })
       if (init.method === 'GET') gpuSeen = { ...gpuSeen, followed: url, followedInit: init }
       else gpuSeen = { url, init, body: JSON.parse(init.body) }
@@ -161,6 +167,43 @@ try {
   await new Promise((resolve) => setTimeout(resolve, 20))
   assert.deepEqual(calls.at(-1), ['end', 'j3', true])
   ok('a GPU still waking up past 150 s (Modal\'s 303) is read at the address it gives on the same gateway; another origin is never followed')
+
+  // A GPU that stays silent (waking from zero): the chat's « thinking » says it is starting and how long it has waited, then the answer streams after it.
+  calls.length = 0
+  gpuDelay = 130
+  openAnswers = [{ status: 200, body: { job_id: 'j4', url: 'https://gpu.test/v1/chat/completions', token: 'v1.aa.bb', max_seconds: 600, expires_in: 120, provider: 'modal', card: null, instance_id: INST } }]
+  res = await send({ model: 'qwen4-35b-a3b', stream: true, messages: [{ role: 'user', content: 'Bonjour' }, { role: 'assistant', content: 'Oui', reasoning_content: WAKE_MARK + ' Le GPU démarre\nvrai raisonnement\n' + WAKE_MARK + ' attendu 30 s' }, { role: 'assistant', content: 'B', reasoning_content: WAKE_MARK + ' seul' }] })
+  assert.equal(res.status, 200)
+  let streamText = await res.text()
+  const deltas = streamText.split('\n\n').filter((l) => l.startsWith('data: {')).map((l) => JSON.parse(l.slice(6)))
+  assert.match(deltas[0].choices[0].delta.reasoning_content, /^⏳ Le GPU démarre \(≈ 3 min la première fois\)…/)
+  assert.ok(deltas.some((d) => /attendu \d+ s/.test(d.choices?.[0]?.delta?.reasoning_content || '')))
+  assert.match(streamText, /Bon/)
+  assert.ok(streamText.indexOf('Bon') > streamText.indexOf('Le GPU démarre'))
+  assert.deepEqual(gpuSeen.body.messages[1], { role: 'assistant', content: 'Oui', reasoning_content: 'vrai raisonnement' })
+  assert.deepEqual(gpuSeen.body.messages[2], { role: 'assistant', content: 'B' })
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(calls.at(-1), ['end', 'j4', false])
+  // The same silence ending in a refusal: written as the stream's error, the task closed as failed.
+  calls.length = 0
+  gpuFails = true
+  openAnswers = [{ status: 200, body: { job_id: 'j5', url: 'https://gpu.test/v1/chat/completions', token: 'v1.aa.bb', max_seconds: 600, expires_in: 120, provider: 'modal', card: null, instance_id: INST } }]
+  res = await send({ model: 'qwen4-35b-a3b', stream: true, messages: [] })
+  streamText = await res.text()
+  assert.match(streamText, /data: \{"error":\{"message":"model_not_deployed"/)
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  assert.deepEqual(calls.at(-1), ['end', 'j5', true])
+  // A quick GPU says nothing about starting; a call that does not stream is never noted.
+  gpuFails = false
+  gpuDelay = 0
+  openAnswers = [{ status: 200, body: { job_id: 'j6', url: 'https://gpu.test/v1/chat/completions', token: 'v1.aa.bb', max_seconds: 600, expires_in: 120, provider: 'modal', card: null, instance_id: INST } }]
+  res = await send({ model: 'qwen4-35b-a3b', stream: true, messages: [] })
+  assert.equal(/démarre/.test(await res.text()), false)
+  assert.equal(waitedText(90000), '1 min 30 s')
+  assert.equal(waitedText(45000), '45 s')
+  assert.equal(waitedText(120000), '2 min')
+  assert.deepEqual(withoutWakeNotes([{ role: 'user', content: 'x' }]), [{ role: 'user', content: 'x' }])
+  ok('a GPU waking up is said in the chat with the time waited, then the answer streams; a refusal after it is the stream\'s error; the note never goes back to the GPU')
 
   res = await fetch(base + '/models', { headers: { authorization: 'Bearer ' + k1 } })
   assert.deepEqual((await res.json()).data.map((m) => m.id), ['qwen4-35b-a3b'])
