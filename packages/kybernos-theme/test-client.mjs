@@ -1144,6 +1144,43 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
       return ok.every((v) => v === true)
     } finally { globalThis.setTimeout = realSet; globalThis.clearTimeout = realClear }
   })())
+  check('Escape folds the sidebar opened in a narrow window, and only when nothing else takes the key (V.3)', (() => {
+    let width = 800
+    let collapsed = false
+    let dialog = false
+    let clicks = 0
+    let active = null
+    const listeners = []
+    const side = { contains: (x) => x === 'in-side' }
+    const doc = {
+      defaultView: { get innerWidth () { return width } },
+      get activeElement () { return active },
+      querySelector: (sel) => {
+        if (sel === '[data-slot="root"] > div') return { hasAttribute: () => collapsed }
+        if (sel.startsWith('[role="dialog"]')) return dialog ? {} : null
+        if (sel === '[data-slot="sidebar"]') return side
+        if (sel === '[data-sidebar-toggle]') return { click: () => { clicks += 1 } }
+        return null
+      },
+      addEventListener: (t, f) => listeners.push([t, f]),
+      removeEventListener: (t, f) => { const i = listeners.findIndex((a) => a[0] === t && a[1] === f); if (i >= 0) listeners.splice(i, 1) }
+    }
+    const off = T.escBind(doc)
+    const key = (k = 'Escape', extra = {}) => { const ev = { key: k, defaultPrevented: false, preventDefault () { this.defaultPrevented = true }, ...extra }; listeners.find((a) => a[0] === 'keydown')[1](ev); return ev }
+    const r = []
+    r.push(key().defaultPrevented === true && clicks === 1)
+    r.push((key('Enter'), clicks === 1))
+    width = 1400; key(); r.push(clicks === 1)
+    width = 375; key(); r.push(clicks === 1)
+    width = 800; collapsed = true; key(); r.push(clicks === 1)
+    collapsed = false; dialog = true; key(); r.push(clicks === 1)
+    dialog = false; active = { tagName: 'TEXTAREA', value: 'a draft' }; key(); r.push(clicks === 1)
+    active = { tagName: 'DIV', isContentEditable: true, textContent: '' }; key(); r.push(clicks === 2)
+    active = { tagName: 'INPUT', value: 'x' }; side.contains = () => true; key(); r.push(clicks === 3)
+    key('Escape', { defaultPrevented: true }); r.push(clicks === 3)
+    off(); r.push(listeners.length === 0)
+    return r.every(Boolean) || r.join(',')
+  })() === true)
   check('bars on hover: the reach is bound only while the setting is on, and a page without a document does not break it', /if \(S\.autoHideBars\) \{ try \{ if \(typeof document !== 'undefined'\) \{ peekDispose = peekBind\(document\); pinDispose = pinBind\(document\) \} \} catch/.test(SOURCE) && (() => { try { T.appliquerEffets({ ...T.DEF, autoHideBars: true }); return true } catch (e) { return false } })())
   check('bars on hover: no :has() inside a :has() (CSS drops the whole rule: the column\'s position:relative never applied), and that rule is there', (() => {
     const x = css({ autoHideBars: true })
