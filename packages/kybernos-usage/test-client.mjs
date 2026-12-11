@@ -34,6 +34,18 @@ const T = plugin.__test
   const sec = regs.find((r) => r.meta.name === 'settings.section')
   ok('a chip in the composer dock', dock !== undefined && dock.meta.id === 'kybernos-usage-chip')
   ok('the dock id does not collide with the core usage probe', dock.meta.id !== 'kybernos-usage')
+  ok('under the composer only an invisible probe is left: it draws nothing (the ring moved to the chat metrics, 2026-12-11)', dock.comp({ sessionId: 's1', useProjection: () => undefined }).type === T.Reporter && T.Reporter({ sessionId: 's1', useProjection: () => undefined }) === null)
+  ok('the ring and the context are handed to the core\'s Chat metrics through window.__KB_USAGE_METRICS__', globalThis.window.__KB_USAGE_METRICS__ === T.Metrics)
+  ok('DSH\'s own context gauge under the composer is hidden (the chat metrics say it)', T.CSS.includes('[data-composer-dock]>span:has(>button[aria-haspopup="dialog"]){display:none!important}'))
+  {
+    const proj = (k) => (k === 'contextPressure' ? { pressureTokens: 18000, contextWindow: 200000 } : (k === 'modelSelection' ? { lastUsed: { provider: 'kybernos', model: 'glm' } } : undefined))
+    const m = T.Metrics({ sessionId: 's1', useProjection: proj })
+    ok('the metrics block: a context row then the plan row, in a dl of the chat metrics', m.type === 'dl' && m.props['data-kb'] === 'usage-metrics' && m.kids[0].type === T.ContextRow && m.kids[1].type === T.Chip)
+    const row = T.ContextRow({ sessionId: 's1', useProjection: proj })
+    ok('the context row says the share and the tokens, like DSH\'s gauge', JSON.stringify(row).includes('9') && JSON.stringify(row).includes('~18') && JSON.stringify(row).includes('200'))
+    ok('no context reading, no row', T.ContextRow({ useProjection: () => undefined }) === null)
+    ok('the plan row is drawn only on a Kybernos model', T.Chip({ useProjection: (k) => (k === 'modelSelection' ? { lastUsed: { provider: 'deepseek', model: 'pro' } } : undefined) }) === null)
+  }
   ok('a Settings page', sec !== undefined && sec.meta.id === 'kybernos-usage' && sec.meta.label === 'Usage')
   const strip = regs.find((r) => r.meta.id === 'kybernos-usage-limit')
   ok('a limit strip in the composer dock, after the chip and the other bundles\' pills', strip !== undefined && strip.meta.name === 'conversation.composer.dock' && strip.meta.order > dock.meta.order && strip.meta.order >= 99)
@@ -123,9 +135,14 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
 }
 { // plan windows as the server gives them: percent always, a reset time only once used up
   const w = T.windowView({ kind: 'member', window_seconds: 18000, used_percent: 38, exhausted: false, resets_at: null }, null)
-  ok('window: 5 h, 38 %, no reset time', w.label.includes('5') && w.pct === 38 && w.back === null)
+  ok('window: 5 h, 38 %, no reset time', w.label.includes('5') && w.pct === 38 && w.backAt === null && w.releaseAt === null)
   const x = T.windowView({ kind: 'member', window_seconds: 18000, used_percent: 100, exhausted: true, resets_at: '2026-10-12T11:40:00.000Z' }, '2026-10-12T10:00:00.000Z')
-  ok('window: used up tells when it frees up, on the server clock', x.back === '1 h 40', String(x.back))
+  ok('window: used up tells when it frees up, on the server clock', Math.abs(x.backAt - (Date.now() + 100 * 60000)) < 2000, String(x.backAt))
+  const lifted = T.windowView({ kind: 'member', window_seconds: 604800, used_percent: 100, exhausted: false, lifted: true, resets_at: '2026-10-12T12:00:00.000Z' }, '2026-10-12T10:00:00.000Z')
+  ok('window: at 100 % paid past by a top-up, it still tells when it goes back under 100 %', lifted.lifted === true && Math.abs(lifted.backAt - (Date.now() + 120 * 60000)) < 2000)
+  const rel = T.windowView({ kind: 'member', window_seconds: 86400, used_percent: 40, exhausted: false, next_release_at: '2026-10-12T10:30:00.000Z' }, '2026-10-12T10:00:00.000Z')
+  ok('window: the server\'s next_release_at (when it gives one) is kept, on this clock', rel.backAt === null && Math.abs(rel.releaseAt - (Date.now() + 30 * 60000)) < 2000)
+  ok('window: a time already past is no time', T.windowView({ kind: 'member', window_seconds: 86400, used_percent: 40, next_release_at: '2026-10-12T09:00:00.000Z' }, '2026-10-12T10:00:00.000Z').releaseAt === null)
   ok('window: 30 days', T.windowView({ kind: 'member', window_seconds: 2592000, used_percent: 21, exhausted: false }, null).label === '30 jours')
 
   // windowDays1 branch: singular for exactly one day, plural otherwise. The
@@ -173,33 +190,7 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
     return out
   }
   const text = (n) => (n === null || n === undefined || n === false ? '' : typeof n !== 'object' ? String(n) : (n.kids || []).flat().map(text).join(' '))
-  const price = { in: 3, out: 15, cr: 0.3, cw: 3.75 }
-  const card = (tokens, p = price) => T.OwnBlock({ key: 'acme/pro', kind: 'priced', tokens, price: p, month: null })
-  const rows = (el) => find(el, (n) => n.type === 'li').map((li) => { const cells = find(li, (n) => n.type === 'span' && !(n.props && n.props.className === 'd')).map(text); return { label: cells[0], tokens: cells[1], cost: cells[2] } })
-  const segments = (el) => find(el, (n) => n.props && n.props.className === 'kbus-split').flatMap((n) => find(n, (k) => k.type === 'i'))
-
-  const without = { u: 1e6, cr: 2e6, cw: 0, o: 1e5 }
-  const r3 = rows(card(without))
-  ok('no cache write: the three lines stay three (New input, Cache read, Output)', r3.map((r) => r.label).join('|') === 'New input|Cache read|Output', r3.map((r) => r.label).join('|'))
-  ok('no cache write: the bar keeps its three segments', segments(card(without)).length === 3, String(segments(card(without)).length))
-
-  const withCw = { u: 1e6, cr: 2e6, cw: 1e6, o: 1e5 }
-  const el = card(withCw)
-  const r4 = rows(el)
-  ok('with a cache write: a fourth line, in the order the bar draws', r4.map((r) => r.label).join('|') === 'New input|Cache read|Cache write|Output', r4.map((r) => r.label).join('|'))
-  ok('...and a fourth segment in the bar', segments(el).length === 4, String(segments(el).length))
-  const want = [withCw.u, withCw.cr, withCw.cw, withCw.o]
-  ok('the token column lists the four counters', r4.every((r, i) => r.tokens === T.fmtTok(want[i])), JSON.stringify(r4.map((r) => r.tokens)))
-  const parts = [withCw.u * price.in, withCw.cr * price.cr, withCw.cw * price.cw, withCw.o * price.out].map((v) => v / 1e6)
-  ok('the cost column prices each line (cache write at the cache-write rate)', r4.every((r, i) => r.cost === T.fmtMoney(parts[i])), JSON.stringify(r4.map((r) => r.cost)))
-  ok('the four lines make the title: tokens add up to the total and costs to costOf',
-    want.reduce((a, b) => a + b, 0) === 4.1e6 && Math.abs(parts.reduce((a, b) => a + b, 0) - T.costOf(withCw, price)) < 1e-9)
-  ok('the title is that cost', text(el).includes(T.fmtMoney(T.costOf(withCw, price))), text(el).slice(0, 80))
-  const noRate = card(withCw, { ...price, cw: null })
-  ok('a model with no cache-write rate prices the written tokens at the input rate, like costOf', rows(noRate)[2].cost === T.fmtMoney(withCw.cw * price.in / 1e6), rows(noRate)[2].cost)
-  // The share read from the cache is a share of ALL input tokens (new + read + written): 1M read of 4M = 25 %, not 50 %.
-  const share = card({ u: 1e6, cr: 1e6, cw: 2e6, o: 0 })
-  ok('the cache share counts the written tokens too (1M read out of 4M input = 25 %)', text(share).includes(T.fmtPct(0.25)) && !text(share).includes(T.fmtPct(0.5)), text(share).slice(0, 140))
+  ok('the own-key session card is gone with the chip under the composer (it was never drawn: dead code, 2026-12-11)', T.OwnBlock === undefined)
   globalThis.window.__KB_LANG_RESOLVE__ = prevLang
 }
 
@@ -247,7 +238,7 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   const forFr = Array.isArray(helpFr.props.lead) ? String(helpFr.props.lead[1]) : ''
   ok('the French twin says the same, with « console »', /tous les modèles/i.test(forFr) && /console Kybernos/i.test(forFr), forFr)
   ok('the page draws its head through the Suite’s Title, once, for this bundle', find(en, (n) => n.type === fake.Title).length === 1 && find(en, (n) => n.type === fake.Title)[0].props.id === 'kybernos-usage')
-  ok('with the Suite the page passes both description paragraphs to Help as `lead` (the plan sentence first), and its name as `title`, in English and in French', Array.isArray(helpEn.props.lead) && helpEn.props.lead.length === 2 && helpEn.props.lead[0] === T.S.pageLead[1] && helpEn.props.lead[1] === T.S.pageFor[1] && helpEn.props.title === T.S.limitsTitle[1] && helpFr.props.lead[0] === T.S.pageLead[0] && helpFr.props.lead[1] === T.S.pageFor[0] && helpFr.props.title === T.S.limitsTitle[0], JSON.stringify(helpEn.props))
+  ok('with the Suite the page passes both description paragraphs to Help as `lead` (the plan sentence first), and its name as `title`, in English and in French', Array.isArray(helpEn.props.lead) && helpEn.props.lead.length === 2 && helpEn.props.lead[0] === T.S.pageLead[1] && helpEn.props.lead[1] === T.S.pageFor[1] && helpEn.props.title === T.S.title[1] && helpFr.props.lead[0] === T.S.pageLead[0] && helpFr.props.lead[1] === T.S.pageFor[0] && helpFr.props.title === T.S.title[0], JSON.stringify(helpEn.props))
   ok('the balance is drawn in dollars, formatted the French way for the built-in French as for the others (J18-11), and the unit « credits » is not shown any more', /new Intl\.NumberFormat\(lang\(\)\.slice\(0, 2\) === 'fr' \|\| lang\(\) === 'kybernos' \? 'fr-FR' : 'en-US', \{ style: 'currency', currency: 'USD'/.test(src) && /credit_balance_usd/.test(src) && !/creditsUnit/.test(src) && !/credit_balance_credits/.test(src))
   ok('the page title has no style of its own: it comes through the shared head, with no rule on the page heading or its row', /const pageHead = \(props\) => \{ try \{ if \(window\.__KB_HELP__ && window\.__KB_HELP__\.Title\) return h\(window\.__KB_HELP__\.Title, props\)/.test(src) && /pageHead\(\{ id: 'kybernos-usage'/.test(src) && !/\.kbus-page h2\{/.test(src) && !/kbus-titlerow/.test(src))
   ok('...and it no longer draws those paragraphs under the title', find(en, (n) => n.props && /\bkbus-lead\b/.test(n.props.className)).length === 0 && find(fr, (n) => n.props && /\bkbus-lead\b/.test(n.props.className)).length === 0)
@@ -278,10 +269,10 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   const tree = draw(plan)
   const all = walk(tree)
   const page1 = text(tree)
-  ok('the title is « Usage limits », with the plan beside it and one line that says what the plan limits', /Usage limits/.test(page1) && walk(tree).some((n) => n.props && n.props.className === 'kbus-badge' && text(n) === 'Plus') && /Your plan limits Kybernos models\./.test(page1) && /Updated just now/.test(page1))
+  ok('the title is « Usage » (recette M.8), the first section « Usage limits », with the plan beside the title and one line that says what the plan limits', /Usage limits/.test(page1) && walk(tree).some((n) => n.props && n.props['data-kb'] === 'kybernos-usage-limits') && walk(tree).some((n) => n.props && n.props.className === 'kbus-badge' && text(n) === 'Plus') && /Your plan limits Kybernos models\./.test(page1) && /Updated just now/.test(page1))
   const cards = all.find((n) => n.props && n.props['data-kb'] === 'kybernos-usage-plan')
   ok('one card per window, named by its length, with its share left', cards !== undefined && /5-hour window\s+0% left/.test(text(cards)) && /30-day window\s+88% left/.test(text(cards)), cards === undefined ? 'no cards' : text(cards))
-  ok('the used-up window says when it opens again (today: the hour alone); the other says no time', (text(cards).match(/Opens again/g) || []).length === 1 && /Opens again at 2:39\sPM/.test(text(cards)), text(cards))
+  ok('the used-up window says when it opens again, as a local date and time; the other says no time', (text(cards).match(/Opens again/g) || []).length === 1 && /Opens again [A-Z][a-z]{2} \d{1,2}, 2:39\sPM/.test(text(cards)), text(cards))
   ok('…and its bar is red, the other one is not', walk(cards).filter((n) => n.props && /\bkbus-meter\b/.test(n.props.className || '')).map((n) => n.props.className.trim()).join('|') === 'kbus-meter err|kbus-meter')
   ok('Upgrade plan & Add budget buttons are offered', walk(cards).some((n) => n.type === 'button' && n.props['data-act'] === 'see-plans' && text(n) === 'Upgrade plan') && walk(cards).some((n) => n.type === 'button' && n.props['data-act'] === 'buy-credits' && text(n) === 'Add budget'))
   const member = text(draw({ ...plan, personal: false, role: 'member' }))
@@ -369,15 +360,18 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
     const at = (y, m, d, h, mi) => new Date(y, m, d, h, mi).getTime()
     const now = at(2026, 9, 22, 22, 0)
     globalThis.window.__KB_LANG_RESOLVE__ = () => 'fr'
-    ok('clock, French: « 00 h 50 », today / tomorrow / another day', T.clockAt(at(2026, 9, 22, 23, 5), now).at === '23 h 05' && T.clockAt(at(2026, 9, 22, 23, 5), now).day === null
-      && T.clockAt(at(2026, 9, 23, 0, 50), now).at === '00 h 50' && T.clockAt(at(2026, 9, 23, 0, 50), now).day === 'tomorrow'
-      && T.clockAt(at(2026, 9, 26, 14, 0), now).day === new Date(2026, 9, 26).toLocaleDateString('fr-FR', { weekday: 'long' }))
-    ok('sentence, French: today, tomorrow, another day, and nothing without a time', T.backSentence({ backAt: at(2026, 9, 22, 23, 5) }, now) === 'Retour à 23 h 05.'
-      && T.backSentence({ backAt: at(2026, 9, 23, 0, 50) }, now) === 'Retour demain à 00 h 50.'
-      && T.backSentence({ backAt: at(2026, 9, 26, 14, 0) }, now) === 'Retour ' + new Date(2026, 9, 26).toLocaleDateString('fr-FR', { weekday: 'long' }) + ' à 14 h 00.'
-      && T.backSentence({ backAt: null }, now) === null && T.backSentence(null, now) === null)
+    const at1 = at(2026, 11, 12, 14, 30)
+    const fr = new Date(at1).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+    ok('when, French: a local date and a 24-hour time', T.whenAt(at1).date === fr && T.whenAt(at1).time === '14:30', JSON.stringify(T.whenAt(at1)))
+    ok('sentence, French: the date and the time, and nothing without a time', T.backSentence({ backAt: at1 }) === 'Retour le ' + fr + ' à 14:30.' && T.backSentence({ backAt: null }) === null && T.backSentence(null) === null, T.backSentence({ backAt: at1 }))
+    ok('renews, French: used up, at 100 % on a top-up, oldest use dropping out, nothing', T.whenSentence({ pct: 100, exhausted: true, backAt: at1 }) === 'Rouvre le ' + fr + ' à 14:30'
+      && T.whenSentence({ pct: 100, exhausted: false, lifted: true, backAt: at1 }) === 'Repasse sous 100\u00a0% le ' + fr + ' à 14:30'
+      && T.whenSentence({ pct: 40, backAt: null, releaseAt: at1 }) === 'Se libère en partie le ' + fr + ' à 14:30'
+      && T.whenSentence({ pct: 0, backAt: null, releaseAt: at1 }) === null && T.whenSentence({ pct: 40, backAt: null, releaseAt: null }) === null && T.whenSentence({ empty: true, backAt: at1 }) === null && T.whenSentence(null) === null)
     globalThis.window.__KB_LANG_RESOLVE__ = () => 'en'
-    ok('sentence, English: a 12-hour clock', /^Back at 11:05\s?PM\.$/.test(T.backSentence({ backAt: at(2026, 9, 22, 23, 5) }, now)) && /^Back tomorrow at 12:50\s?AM\.$/.test(T.backSentence({ backAt: at(2026, 9, 23, 0, 50) }, now)), T.backSentence({ backAt: at(2026, 9, 23, 0, 50) }, now))
+    ok('sentence, English: « Dec 12, 2:30 PM »', /^Back Dec 12, 2:30\sPM\.$/.test(T.backSentence({ backAt: at1 })) && /^Back under 100% Dec 12, 2:30\sPM$/.test(T.whenSentence({ pct: 100, lifted: true, backAt: at1 })), T.backSentence({ backAt: at1 }))
+    const list = JSON.stringify(T.LimitRows({ windows: [{ label: '7 days', pct: 100, exhausted: false, lifted: true, backAt: at1, releaseAt: null }, { label: '5 h', pct: 20, backAt: null, releaseAt: null }] }))
+    ok('rows: the renew line sits under its window, only where there is a time', list.split('kybernos-usage-when').length === 2 && /Back under 100%/.test(list), list)
     globalThis.window.__KB_LANG_RESOLVE__ = prevLang
   }
 
@@ -449,10 +443,10 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
 
     const out = draw(onPlan, planOf([usedUp(18000, 3), view(86400, 60), view(604800, 20), view(2592000, 7)]), plus)
     const outText = text(out).replace(/ /g, ' ')
-    ok('strip, used up: says which window and when it opens again', out !== null && out.props['data-state'] === 'out' && outText.includes('Ta fenêtre de 5 h est épuisée.') && /Retour (demain )?(\w+ )?à \d\d h \d\d\./.test(outText), outText)
+    ok('strip, used up: says which window and when it opens again', out !== null && out.props['data-state'] === 'out' && outText.includes('Ta fenêtre de 5 h est épuisée.') && /Retour le \d{1,2} [^ ]+ à \d\d:\d\d\./.test(outText), outText)
     ok('strip, used up: the next level with its price and the multiple, and a key of one\'s own', hook(out, 'limit-upgrade').length === 1 && /Passer à Plus/.test(text(hook(out, 'limit-upgrade')[0]))
       && /19 \$ par mois, facturé à l’année · 20 fois plus/.test(text(hook(out, 'limit-upgrade')[0])) && hook(out, 'limit-own').length === 1, text(hook(out, 'limit-upgrade')[0] || {}))
-    ok('strip, used up: the four windows are handed to the list, the used-up one with its time of return', (() => { const rows = find(out, (n) => n.props && Array.isArray(n.props.windows))[0]; return rows !== undefined && rows.props.windows.length === 4 && rows.props.windows.filter((w) => w.back !== null).length === 1 && rows.props.windows.map((w) => w.label).join('|') === '5 h|24 h|7 jours|30 jours' })())
+    ok('strip, used up: the four windows are handed to the list, the used-up one with its time of return', (() => { const rows = find(out, (n) => n.props && Array.isArray(n.props.windows))[0]; return rows !== undefined && rows.props.windows.length === 4 && rows.props.windows.filter((w) => typeof w.backAt === 'number').length === 1 && rows.props.windows.map((w) => w.label).join('|') === '5 h|24 h|7 jours|30 jours' })())
     ok('strip, used up: the primary path comes first', (() => { const paths = find(out, (n) => n.props && n.props.className === 'kbus-paths')[0]; return paths !== undefined && paths.kids.flat().filter(Boolean)[0].props['data-kb'] === 'limit-upgrade' })())
     const asked = draw(onPlan, planOf([usedUp(18000, 3)], { personal: false, role: 'member' }), plus)
     ok('strip, used up, a member of a team: who to ask, no buy button, still the way to a key of one\'s own', hook(asked, 'limit-upgrade').length === 0 && hook(asked, 'limit-ask').length === 1 && hook(asked, 'limit-own').length === 1)
@@ -498,18 +492,12 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   ok('the free Kybernos models are the ones priced 0/0 in the imported catalogue', fr.join() === 'muse-ember-1.1', fr.join())
   ok('a free model is known on the plan, a paid one is not, no plan is never free', T.isFreeOnPlan({ free: fr }, 'muse-ember-1.1') && !T.isFreeOnPlan({ free: fr }, 'claude-sonnet-5.5') && !T.isFreeOnPlan(null, 'muse-ember-1.1'))
   ok('a model id is said as a name', T.nameOfId('muse-ember-1.1') === 'Muse Ember 1.1')
-  ok('clampPopOffset helper is exported', typeof T.clampPopOffset === 'function')
-  if (typeof T.clampPopOffset === 'function') {
-    const rightSide = T.clampPopOffset({ left: 1080, right: 1140 }, 340, 1280, 16, false)
-    ok('1280px far-right chip shifts card left so right edge stays 16px inside viewport', rightSide === -156 && 1080 + rightSide + 340 === 1264, String(rightSide))
-    const leftSide = T.clampPopOffset({ left: 320, right: 380 }, 340, 1280, 16, false)
-    ok('1280px roomy chip keeps offset 0 (aligned to chip left)', leftSide === 0, String(leftSide))
-    const rtlLeft = T.clampPopOffset({ left: 100, right: 160 }, 340, 1280, 16, true)
-    ok('1280px RTL chip near left edge clamps inside viewport left margin', rtlLeft === -84 && 100 + rtlLeft === 16, String(rtlLeft))
-    const boxed = T.clampPopOffset({ left: 500, right: 560 }, 340, 1280, 16, false, { left: 0, right: 600 })
-    ok('a clipping column on the right (side panel open) keeps the whole card inside it', boxed === 600 - 16 - 340 - 500, boxed)
-    const mobile = T.clampPopOffset({ left: 300, right: 360 }, 340, 760, 16, false)
-    ok('mobile viewport (<= 760px) yields null so fixed mobile sheet CSS applies', mobile === null, String(mobile))
-  }
+  // the plan's limits open from the chat's metrics (Session panel): a fixed card under the ring, right-aligned on it, inside the window
+  const below = T.popPlace({ left: 1300, right: 1380, top: 140, bottom: 162 }, 1400, 900)
+  ok('card under the ring, its right edge on the ring\'s, inside the window', below.top === '170px' && below.left === (1380 - 340) + 'px', JSON.stringify(below))
+  const above = T.popPlace({ left: 600, right: 680, top: 700, bottom: 722 }, 1400, 900)
+  ok('…above it when there is no room below', above.bottom === (900 - 700 + 8) + 'px' && above.top === undefined, JSON.stringify(above))
+  ok('…kept 12 px inside on the left, and left to the phone CSS on a phone', T.popPlace({ left: 10, right: 60, top: 100, bottom: 120 }, 1400, 900).left === '12px' && T.popPlace({ left: 10, right: 60, top: 100, bottom: 120 }, 375, 812) === null && T.popPlace(null, 1400, 900) === null)
+  ok('context: DSH\'s own reading (projected tokens first), or nothing', T.contextOf({ projectedTokens: 18000, pressureTokens: 9000, contextWindow: 200000 }).percent === 9 && T.contextOf({ pressureTokens: 50000, contextWindow: 200000 }).percent === 25 && T.contextOf({ surfaceTokens: 3 }) === null && T.contextOf(undefined) === null)
 }
 process.exit(fail ? 1 : 0)
