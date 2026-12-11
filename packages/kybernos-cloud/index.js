@@ -7073,9 +7073,10 @@ const ROUTES = [
   // The card of a connected app in a chat set to « never ask » (connector-ask.mjs): the page reads the questions of its chat and sends the person's tap. Only the person's own page answers (strict origin, signed session).
   { path: '/kybernos-cloud/connector-asks', method: 'GET', guarded: true, run: (req) => ({ ok: true, asks: connectorAsks.list(queryOf(req).get('session') || '') }) },
   { path: '/kybernos-cloud/connector-asks/answer', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: (req, body) => connectorAsks.answer(body !== null && typeof body === 'object' ? body.id : undefined, body !== null && typeof body === 'object' ? body.answer : undefined) },
-  { path: '/kybernos-cloud/kyby/mandate', method: 'GET', guarded: true, run: () => ({ ok: true, ...mandateStore.view() }) },
+  // `screenHere`: this DSH is a cloud computer, where the image may give Kaby a browser and a screen (services/computer-image/screen.mjs); the page then offers « Recette ».
+  { path: '/kybernos-cloud/kyby/mandate', method: 'GET', guarded: true, run: () => ({ ok: true, ...mandateStore.view(), screenHere: computerSelf().id !== '' }) },
   { path: '/kybernos-cloud/kyby/mandate/log', method: 'GET', guarded: true, run: () => ({ ok: true, entries: mandateStore.log() }) },
-  { path: '/kybernos-cloud/kyby/mandate/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => mandateStore.set(body) },
+  { path: '/kybernos-cloud/kyby/mandate/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: (req, body) => { const r = mandateStore.set(body); return r.ok === true ? { ...r, view: { ...r.view, screenHere: computerSelf().id !== '' } } : r } },
   { path: '/kybernos-cloud/kyby/native', method: 'GET', guarded: true, run: kybySessionRoute },
   { path: '/kybernos-cloud/kyby/native/set', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 1024, run: kybySessionSet },
   { path: '/kybernos-cloud/computer/resume', method: 'POST', guarded: true, strict: true, session: true, run: () => computerAction('resume') },

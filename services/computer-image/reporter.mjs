@@ -11,7 +11,7 @@
 // It never stops DSH and is never fatal: a platform that cannot be reached is tried again with a pause; a token that is refused makes it
 // quiet (one try every five minutes), because a computer whose token was revoked has nothing left to say.
 import { mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { dirname, join } from 'node:path'
 import os from 'node:os'
 import { randomBytes } from 'node:crypto'
 import * as fsp from 'node:fs/promises'
@@ -152,6 +152,23 @@ function saveReported (set) {
     writeFileSync(reportedFile() + '.tmp', JSON.stringify(list), { mode: 0o600 })
     renameSync(reportedFile() + '.tmp', reportedFile())
   } catch (e) { /* the next report will send them again: the platform counts a run once */ }
+}
+
+// The screen (step 5): what the platform says of Kaby's browser and screen on this computer (`screen` in every answer about itself: false when the person's team keeps them
+// from a member's own computer). Written where screen.mjs reads it, in a folder of this boot only, so that a computer never starts its screen on an answer of a past boot.
+export const SCREEN_FILE = process.env.KYBERNOS_SCREEN_FILE || '/tmp/kybernos-computer/screen.json'
+let screenSaid = null
+/** Writes the platform's word on the screen when it changed. An answer without a boolean `screen` changes nothing. */
+export function noteScreen (json, file = SCREEN_FILE) {
+  if (json === null || typeof json !== 'object' || typeof json.screen !== 'boolean') return false
+  if (screenSaid === json.screen && file === SCREEN_FILE) return false
+  try {
+    mkdirSync(dirname(file), { recursive: true })
+    writeFileSync(file + '.tmp', JSON.stringify({ screen: json.screen }), { mode: 0o600 })
+    renameSync(file + '.tmp', file)
+    if (file === SCREEN_FILE) screenSaid = json.screen
+    return true
+  } catch (e) { return false }
 }
 
 /** Runs of the automations that have ended and were not reported yet: a session the plugin fired whose turn is closed. */
@@ -421,7 +438,7 @@ async function main () {
   let said = false
   for (let attempt = 0; !said; attempt += 1) {
     const r = await call('POST', '/v1/computer/ready', Object.assign(VERSION === '' ? {} : { version: VERSION }, { capabilities: CAPABILITIES }))
-    if (r.status === 200) { said = true; log('ready: the platform knows this computer is up'); break }
+    if (r.status === 200) { said = true; noteScreen(r.json); log('ready: the platform knows this computer is up'); break }
     await sleep(Math.min(300_000, 5000 * (attempt + 1)))
   }
 
@@ -462,6 +479,7 @@ async function main () {
     const used = Math.max(0, Math.round((os.totalmem() - os.freemem()) / 1048576))
     const body = beatOf(openSessions(), used, await readLoadView(), readMemory(), Date.now(), new Map(tasks.map((t) => [String(t.id), externalIdOf(t)])))
     const beat = await call('POST', '/v1/computer/heartbeat', body, HEARTBEAT_TIMEOUT_MS)
+    if (beat.status === 200) noteScreen(beat.json)
     if (beat.status === 401 || beat.status === 404) await sleep(300_000)
     // What the person's laptop published since: fetched, applied by the plugin, acknowledged. The schedule is told again at once (the top of the loop), so that
     // the laptop sees the automation will fire.

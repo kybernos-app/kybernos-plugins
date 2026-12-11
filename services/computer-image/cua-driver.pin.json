@@ -1,0 +1,9 @@
+{
+  "comment": "The desktop driver of a cloud computer's screen (Cua Driver, MIT, github.com/trycua/cua): the Linux release the image downloads and the SHA-256 of each archive, from the release's SHA256SUMS. A new version is a new pin, checked by hand.",
+  "version": "0.73.7",
+  "tag": "cua-driver-rs-v0.73.7",
+  "assets": {
+    "amd64": { "name": "cua-driver-rs-0.73.7-linux-x86_64-binary.tar.gz", "sha256": "dd1fe766084961b7b13117b87321d7fc501ace870eb2d50330ef94921ba1081e" },
+    "arm64": { "name": "cua-driver-rs-0.73.7-linux-arm64-binary.tar.gz", "sha256": "78fb9aa5808d9957a5d2fa1f6d65bd490ca1a724806760a71d38c51afd26d680" }
+  }
+}

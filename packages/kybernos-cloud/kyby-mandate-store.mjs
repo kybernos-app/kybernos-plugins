@@ -46,7 +46,7 @@ export function createMandateStore (deps) {
         writeJson(recordFile(), signed.record)
         cached = { at: 0, text: '' }
         const v = describe(signed.record, secret(), readJson(usageFile()), now())
-        audit({ kind: 'signed', preset: v.preset, memory: v.memory, computer: v.computer, memoryPerDay: v.memoryPerDay, computerPerDay: v.computerPerDay, paused: v.paused })
+        audit({ kind: 'signed', preset: v.preset, memory: v.memory, computer: v.computer, screen: v.screen, memoryPerDay: v.memoryPerDay, computerPerDay: v.computerPerDay, screenPerDay: v.screenPerDay, until: v.until, paused: v.paused })
         return { ok: true, view: v }
       } catch (e) { return { ok: false, error: 'write_failed' } }
     },
@@ -69,7 +69,7 @@ export function createMandateStore (deps) {
       try {
         const t = now()
         if (t - cached.at < TEXT_TTL_MS) return cached.text
-        cached = { at: t, text: mandateText(readJson(recordFile()), secret()) }
+        cached = { at: t, text: mandateText(readJson(recordFile()), secret(), t) }
       } catch (e) { cached = { at: 0, text: '' } }
       return cached.text
     },

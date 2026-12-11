@@ -35,6 +35,13 @@ if curl -s -o /dev/null --max-time 2 "http://127.0.0.1:${DSH_PORT:-3081}/"; then
   }
 fi
 
+# Kaby's browser and screen (screen.mjs): the rows of a past boot are taken out before DSH reads the profile, then the supervisor follows what the platform says (the reporter
+# writes it). DSH and what it starts (the browser, the desktop driver) draw on the virtual screen.
+export DISPLAY="${KYBERNOS_DISPLAY:-:99}"
+export DBUS_SESSION_BUS_ADDRESS="unix:path=/tmp/kybernos-computer/bus"
+node "$LIB/screen.mjs" strip || true
+node "$LIB/screen.mjs" &
+
 # The reporter: says to the platform that the computer is up, that it is busy, what it runs and which runs ended.
 node "$LIB/reporter.mjs" &
 

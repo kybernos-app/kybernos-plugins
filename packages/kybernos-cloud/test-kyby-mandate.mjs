@@ -3,7 +3,7 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { MANDATE_HEAD, PRESETS, TOOL_CLASS, countUse, decide, describe, dayKey, emptyUsage, inForce, mandateText, presetOf, readRequest, sign, usageOf, verify } from './kyby-mandate.mjs'
+import { MANDATE_HEAD, PRESETS, RECETTE_DAYS, TOOL_CLASS, classOf, countUse, decide, describe, dayKey, emptyUsage, inForce, mandateText, presetOf, readRequest, sign, usageOf, verify } from './kyby-mandate.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
 
 let fail = 0
@@ -116,6 +116,26 @@ ok('a corrupt count is read as zero', usageOf({ day: dayKey(T0), memory: -3, com
   } finally {
     rmSync(home, { recursive: true, force: true })
   }
+}
+
+// ── the screen of a cloud computer and the « Recette » preset (step 5): its browser and desktop tools, for seven days ──────────────────────────────
+{
+  const createMac = (await import('node:crypto')).createHmac
+  const recette = signed({ ...PRESETS.recette })
+  const click = 'mcp__playwright-mcp__browser_click'
+  ok('the browser and the desktop of the screen are the screen class, nothing else is', classOf(click) === 'screen' && classOf('mcp__cua-driver-mcp__click') === 'screen' && classOf('mcp__zapier__send') === null && classOf('mcp__playwright-mcp__') === null && classOf('mcp__playwright-mcp__a b') === null && classOf('mcp__cua-driver-mcp__install_extension') === null && classOf('mcp__cua-driver-mcp__set_config') === null && classOf('memory_write') === 'memory')
+  ok('the Recette preset lets a click through, with no question', decide(recette, SECRET, null, click, T0 + 1000).allow === true && presetOf(readRequest({ preset: 'recette' }, null).fields) === 'recette')
+  ok('it ends after seven days, then it asks again', recette.until === new Date(T0 + RECETTE_DAYS * DAY).toISOString() && decide(recette, SECRET, null, click, T0 + RECETTE_DAYS * DAY + 1).why === 'expired' && decide(recette, SECRET, null, 'memory_write', T0 + 8 * DAY).allow === false)
+  ok('the other presets never cover the screen', ['off', 'prudent', 'standard', 'intensive'].every((n) => decide(signed(PRESETS[n]), SECRET, null, click, T0).allow === false))
+  ok('the screen switched on by hand gets the same end; switched off, the end goes', (() => { const r = readRequest({ screen: true }, signed(PRESETS.standard)); const off = readRequest({ screen: false }, recette); return r.fields.days === RECETTE_DAYS && off.fields.until === null && off.fields.days === 0 })())
+  ok('the end is signed: moving it voids the record', verify({ ...recette, until: '2099-01-01T00:00:00.000Z' }, SECRET).why === 'altered' && verify({ ...recette, screen: false }, SECRET).why === 'altered')
+  ok('the screen has its own daily limit', (() => { const small = signed({ ...PRESETS.recette, screenPerDay: 2 }); let u = null; u = countUse(u, 'screen', T0); u = countUse(u, 'screen', T0); return decide(small, SECRET, u, click, T0).why === 'limit_reached' && decide(small, SECRET, u, 'memory_write', T0).allow === true })())
+  ok('the prompt says the screen and its end', /browser and the screen/.test(mandateText(recette, SECRET, T0)) && mandateText(recette, SECRET, T0 + 8 * DAY) === '')
+  // A record signed before this version (v1) still holds, as it was, with no screen.
+  const v1body = { v: 1, signedAt: new Date(T0).toISOString(), memory: true, computer: true, memoryPerDay: 40, computerPerDay: 40, paused: false }
+  const keys = ['v', 'signedAt', 'memory', 'computer', 'memoryPerDay', 'computerPerDay', 'paused']
+  const v1 = { ...v1body, sig: createMac('sha256', SECRET).update('kyby-mandate:' + JSON.stringify(keys.map((k) => [k, v1body[k]]))).digest('hex') }
+  ok('a mandate signed before the screen (v1) still holds, screen off', verify(v1, SECRET).ok === true && decide(v1, SECRET, null, 'memory_write', T0).allow === true && decide(v1, SECRET, null, click, T0).why === 'class_off' && describe(v1, SECRET, null, T0).preset === 'standard')
 }
 
 console.log(fail === 0 ? '\nall good' : `\n${fail} failed`)

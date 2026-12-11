@@ -165,19 +165,23 @@ window.__ModuleLoader__.load({
     /** `{name}`-style tokens filled in: one sentence per language, the numbers and names put in afterwards. */
     const fill = (s, vars) => Object.keys(vars).reduce((acc, k) => acc.split('{' + k + '}').join(String(vars[k])), s)
     const PRESET_ORDER = ['off', 'prudent', 'standard', 'intensive']
+    // « Recette » (a test run on a cloud computer's browser and screen, for seven days) is offered only where that screen is: the page of a cloud computer (`screenHere`).
+    const presetOrder = (view) => view !== null && typeof view === 'object' && view.screenHere === true ? PRESET_ORDER.concat(['recette']) : PRESET_ORDER
     const presetLabel = (name) => ({
       off: kt('Arrêt', 'Off'),
       prudent: kt('Prudent', 'Careful'),
       standard: kt('Standard', 'Standard'),
-      intensive: kt('Intensif', 'Intensive')
+      intensive: kt('Intensif', 'Intensive'),
+      recette: kt('Recette · 7 jours', 'Test run · 7 days')
     }[name] || name)
     /** The fields the page edits, read from the host's view. */
-    const draftOf = (view) => ({ memory: view.memory === true, computer: view.computer === true, memoryPerDay: view.memoryPerDay, computerPerDay: view.computerPerDay })
+    const draftOf = (view) => ({ memory: view.memory === true, computer: view.computer === true, screen: view.screen === true, memoryPerDay: view.memoryPerDay, computerPerDay: view.computerPerDay, screenPerDay: view.screenPerDay })
     /** The starting point a draft equals (the host sends them), or `custom`. */
     const draftPreset = (d, presets) => {
-      for (const name of PRESET_ORDER) {
+      for (const name of PRESET_ORDER.concat(['recette'])) {
         const p = presets !== null && typeof presets === 'object' ? presets[name] : undefined
-        if (p !== undefined && p !== null && p.memory === d.memory && p.computer === d.computer && p.memoryPerDay === d.memoryPerDay && p.computerPerDay === d.computerPerDay) return name
+        if (p !== undefined && p !== null && p.memory === d.memory && p.computer === d.computer && p.memoryPerDay === d.memoryPerDay && p.computerPerDay === d.computerPerDay &&
+          (p.screen === true) === (d.screen === true) && (p.screen !== true || p.screenPerDay === d.screenPerDay)) return name
       }
       return 'custom'
     }
@@ -657,11 +661,11 @@ const readWake = async () => {
         const dirty = draft !== null
         const chip = mandateChip(view, dirty)
         const locked = view.canSign !== true || busy
-        const used = view.usedToday || { memory: 0, computer: 0 }
+        const used = view.usedToday || { memory: 0, computer: 0, screen: 0 }
         const showUse = view.inForce === true && !dirty
         const preset = draftPreset(d, view.presets)
         const edit = (patch) => setDraft(Object.assign({}, d, patch))
-        const pickPreset = (pname) => { const p = view.presets !== null && typeof view.presets === 'object' ? view.presets[pname] : undefined; if (p !== undefined) setDraft({ memory: p.memory, computer: p.computer, memoryPerDay: p.memoryPerDay, computerPerDay: p.computerPerDay }) }
+        const pickPreset = (pname) => { const p = view.presets !== null && typeof view.presets === 'object' ? view.presets[pname] : undefined; if (p !== undefined) setDraft({ memory: p.memory, computer: p.computer, screen: p.screen === true, memoryPerDay: p.memoryPerDay, computerPerDay: p.computerPerDay, screenPerDay: p.screenPerDay }) }
         const setLimit = (key, raw) => { const n = parseInt(raw, 10); const max = view.limits !== null && typeof view.limits === 'object' && Number.isInteger(view.limits[key]) ? view.limits[key] : 500; if (Number.isFinite(n)) edit({ [key]: Math.max(1, Math.min(max, n)) }) }
         const send = async (body) => {
           setBusy(true)
@@ -671,7 +675,7 @@ const readWake = async () => {
           if (r.status === 200 && r.json !== null && r.json.ok === true) { store.mandate = r.json.view; setView(r.json.view); setDraft(null); if (logOpen) loadLog(); return }
           setProblem(mandateProblem(r.status === 401 || r.status === 403 ? 'session' : (r.json !== null && typeof r.json.error === 'string' ? r.json.error : 'down')))
         }
-        const sign = () => (draft !== null ? send({ memory: d.memory, computer: d.computer, memoryPerDay: d.memoryPerDay, computerPerDay: d.computerPerDay }) : undefined)
+        const sign = () => (draft !== null ? send(Object.assign({ memory: d.memory, computer: d.computer, memoryPerDay: d.memoryPerDay, computerPerDay: d.computerPerDay }, view.screenHere === true ? { screen: d.screen === true, screenPerDay: d.screenPerDay } : {})) : undefined)
         const pause = () => send({ paused: view.paused !== true })
         const loadLog = async () => { const r = await mandateCall('/log'); setLog(r.status === 200 && r.json !== null && Array.isArray(r.json.entries) ? r.json.entries : []) }
         const toggleLog = () => { const next = !logOpen; setLogOpen(next); if (next) loadLog() }
@@ -705,8 +709,9 @@ const readWake = async () => {
         const chipEl = h('span', { key: 's', className: 'kbkc-chip ' + chip.cls, 'data-kb': 'kaby-custom-mandate-chip', 'data-state': chip.code }, chip.text)
         const linesEl = h('div', { key: 'lines', className: E ? 'kbkc-elines' : 'kbkc-lines' }, [
           line('memory', kt('Mémoire', 'Memory'), kt('Écrire sa mémoire et ses leçons, sur cet ordinateur.', 'Write its memory and its lessons, on this computer.'), kt('par jour', 'a day'), kt('Mémoire : autoriser sans demander', 'Memory: allow without asking')),
-          line('computer', kt('Son cloud computer', 'Its cloud computer'), kt('Le commander depuis cet ordinateur : le démarrer, l’arrêter, y écrire, y exécuter.', 'Command it from this computer: start it, stop it, write to it, run things on it.'), kt('actions par jour', 'actions a day'), kt('Son cloud computer : autoriser sans demander', 'Its cloud computer: allow without asking'))
-        ])
+          line('computer', kt('Son cloud computer', 'Its cloud computer'), kt('Le commander depuis cet ordinateur : le démarrer, l’arrêter, y écrire, y exécuter.', 'Command it from this computer: start it, stop it, write to it, run things on it.'), kt('actions par jour', 'actions a day'), kt('Son cloud computer : autoriser sans demander', 'Its cloud computer: allow without asking')),
+          view.screenHere === true ? line('screen', kt('Navigateur et écran', 'Browser and screen'), (typeof view.until === 'string' && view.screen === true ? fill(kt('Ouvrir des pages, cliquer et taper sur l’écran de cet ordinateur cloud, pour tes tests. Jusqu’au {date}.', 'Open pages, click and type on this cloud computer’s screen, for your tests. Until {date}.'), { date: dateText(view.until) }) : kt('Ouvrir des pages, cliquer et taper sur l’écran de cet ordinateur cloud, pour tes tests. Sept jours, puis il te redemande.', 'Open pages, click and type on this cloud computer’s screen, for your tests. Seven days, then it asks again.')), kt('actions par jour', 'actions a day'), kt('Navigateur et écran : autoriser sans demander', 'Browser and screen: allow without asking')) : null
+        ].filter(Boolean))
         const askEl = h('div', { key: 'ask', className: E ? 'kbkc-eask' : 'kbkc-ask', 'data-kb': 'kaby-custom-mandate-asked' }, [
           E ? null : svg(h, ICON.lock, 16),
           h('div', { key: 'x' }, [
@@ -732,7 +737,7 @@ const readWake = async () => {
             : log.length === 0 ? h('div', { key: 'z', className: 'kbkc-help', 'data-kb': 'kaby-custom-mandate-log-empty' }, kt('Rien n’est passé sans question aujourd’hui.', 'Nothing ran without a question today.'))
               : log.map((e, i) => h('div', { key: i, className: 'kbkc-logrow', 'data-kb': 'kaby-custom-mandate-log-row' }, [
                 h('span', { key: 'a', className: 'kbkc-help', style: { minWidth: 44 } }, timeOf(e.at)),
-                h('b', { key: 'b', style: { minWidth: 110 } }, e.klass === 'computer' ? kt('Cloud computer', 'Cloud computer') : kt('Mémoire', 'Memory')),
+                h('b', { key: 'b', style: { minWidth: 110 } }, e.klass === 'computer' ? kt('Cloud computer', 'Cloud computer') : (e.klass === 'screen' ? kt('Écran', 'Screen') : kt('Mémoire', 'Memory'))),
                 h('span', { key: 'c', className: 'kbkc-help' }, e.tool)
               ]))
         ]) : null
@@ -741,7 +746,7 @@ const readWake = async () => {
         if (E) {
           const presetEl = h('div', { key: 'pr', className: 'kbkc-frow' }, [
             h('span', { key: 'l', className: 'kbkc-lab' }, kt('Point de départ', 'Starting point')),
-            h('div', { key: 'r', className: 'kb8-sp-seg kbkc-seg', role: 'group' }, PRESET_ORDER.map((p) => h('button', { key: p, type: 'button', className: preset === p ? 'on' : '', 'data-kb': 'kaby-custom-mandate-preset', 'data-preset': p, 'aria-pressed': preset === p ? 'true' : 'false', disabled: locked, onClick: () => pickPreset(p) }, presetLabel(p)))
+            h('div', { key: 'r', className: 'kb8-sp-seg kbkc-seg', role: 'group' }, presetOrder(view).map((p) => h('button', { key: p, type: 'button', className: preset === p ? 'on' : '', 'data-kb': 'kaby-custom-mandate-preset', 'data-preset': p, 'aria-pressed': preset === p ? 'true' : 'false', disabled: locked, onClick: () => pickPreset(p) }, presetLabel(p)))
               .concat(preset === 'custom' ? [h('span', { key: 'custom', className: 'kbkc-seg-custom', 'data-kb': 'kaby-custom-mandate-custom' }, kt('Personnalisé', 'Custom'))] : []))
           ])
           return h('div', { className: 'kbkc-stack', 'data-kb': 'kaby-custom-mandate' }, [
@@ -756,7 +761,7 @@ const readWake = async () => {
           noteEl,
           h('div', { key: 'pr', className: 'kbkc-col' }, [
             h('div', { key: 'l', className: 'kbkc-lab' }, kt('Point de départ', 'Starting point')),
-            h('div', { key: 'r', className: 'kbkc-row', style: { gap: 8 } }, PRESET_ORDER.map((p) => h('button', { key: p, type: 'button', className: 'kbkc-vp', 'data-kb': 'kaby-custom-mandate-preset', 'data-preset': p, 'aria-pressed': preset === p ? 'true' : 'false', disabled: locked, onClick: () => pickPreset(p) }, presetLabel(p)))
+            h('div', { key: 'r', className: 'kbkc-row', style: { gap: 8 } }, presetOrder(view).map((p) => h('button', { key: p, type: 'button', className: 'kbkc-vp', 'data-kb': 'kaby-custom-mandate-preset', 'data-preset': p, 'aria-pressed': preset === p ? 'true' : 'false', disabled: locked, onClick: () => pickPreset(p) }, presetLabel(p)))
               .concat(preset === 'custom' ? [h('span', { key: 'custom', className: 'kbkc-vp custom', 'data-kb': 'kaby-custom-mandate-custom' }, kt('Personnalisé', 'Custom'))] : []))
           ]),
           linesEl,
@@ -1480,7 +1485,7 @@ const readWake = async () => {
       name: NAME,
       inject: [],
       apply: start,
-      __test: { summary, buildPanel, openKaby, EMBED_SECTIONS, buildCards, fill, draftOf, draftPreset, mandateChip, mandateProblem, whereChip, dateText, presetLabel, PRESET_ORDER, MANDATE, TASKS, NATIVE, LOAD, WAKE_CRON, wakePrompt, wakeInput, wakeTaskOf, wakeApproved, wakeChip, wakeProblem, readWake, prettyVoice, NOVELTY_VOICES, isNovelty, splitVoice, langName, kt, tx, lang, nameText, portraitProblem, portraitPrompt, voicePills, sameVoice, voiceSummary, sampleLine, providerState, publish, store, CSS, NAME_MAX, PILLS_SHOWN, TAB_IDS }
+      __test: { summary, buildPanel, openKaby, EMBED_SECTIONS, buildCards, fill, draftOf, draftPreset, presetOrder, mandateChip, mandateProblem, whereChip, dateText, presetLabel, PRESET_ORDER, MANDATE, TASKS, NATIVE, LOAD, WAKE_CRON, wakePrompt, wakeInput, wakeTaskOf, wakeApproved, wakeChip, wakeProblem, readWake, prettyVoice, NOVELTY_VOICES, isNovelty, splitVoice, langName, kt, tx, lang, nameText, portraitProblem, portraitPrompt, voicePills, sameVoice, voiceSummary, sampleLine, providerState, publish, store, CSS, NAME_MAX, PILLS_SHOWN, TAB_IDS }
     }
   }
 })

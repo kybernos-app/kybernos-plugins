@@ -57,6 +57,37 @@ ENV KYBERNOS_IMAGE_VERSION=${VERSION}
 RUN apt-get update && apt-get install -y --no-install-recommends nftables \
     && rm -rf /var/lib/apt/lists/*
 
+# Kaby's browser and screen (step 5, 2026-12-11; screen.mjs starts them only while the platform allows them): a virtual screen with a small window manager, Chromium (the browser
+# Kaby drives through Playwright MCP) and Firefox (on the screen, through the desktop driver), the fonts pages need, and what the desktop driver reads the screen with (XInput,
+# XTest, the accessibility bus). About 450 MB more in the image.
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      xvfb x11-utils openbox dbus dbus-x11 at-spi2-core libxi6 libxtst6 \
+      chromium firefox-esr fonts-liberation fonts-dejavu-core fonts-noto-color-emoji \
+    && rm -rf /var/lib/apt/lists/* \
+    && mkdir -p /tmp/.X11-unix && chmod 1777 /tmp/.X11-unix
+
+# The desktop driver (Cua Driver, MIT): the Linux release pinned in cua-driver.pin.json, checked against its SHA-256 before it is unpacked. Owned by root, run by `node`.
+ARG TARGETARCH
+COPY services/computer-image/cua-driver.pin.json /tmp/cua-driver.pin.json
+RUN arch="${TARGETARCH:-$(dpkg --print-architecture)}" \
+    && name=$(node -e 'const p=require("/tmp/cua-driver.pin.json");const a=p.assets[process.argv[1]];if(!a)process.exit(1);console.log(a.name)' "$arch") \
+    && sum=$(node -e 'console.log(require("/tmp/cua-driver.pin.json").assets[process.argv[1]].sha256)' "$arch") \
+    && tag=$(node -e 'console.log(require("/tmp/cua-driver.pin.json").tag)') \
+    && curl -fsSL -o /tmp/cua.tgz "https://github.com/trycua/cua/releases/download/$tag/$name" \
+    && echo "$sum  /tmp/cua.tgz" | sha256sum -c - \
+    && mkdir -p /opt/cua-driver && tar -xzf /tmp/cua.tgz -C /opt/cua-driver \
+    && ln -sf /opt/cua-driver/cua-driver /usr/local/bin/cua-driver \
+    && rm -f /tmp/cua.tgz /tmp/cua-driver.pin.json \
+    && cua-driver --version
+
+# The engine's browser and computer-use packages, at the engine's own version, in a folder of their own (an install in the profile itself would rebuild its node_modules and drop
+# the plugins' links: measured). screen.mjs links them into the profile's node_modules, a profile seeded before this image included.
+RUN mkdir -p /opt/kybernos-screen && cd /opt/kybernos-screen && v=$(/home/node/.npm-global/bin/dsh --version) \
+    && printf '{"name":"kybernos-screen","private":true}\n' > package.json \
+    && npm install --ignore-scripts --no-audit --no-fund "@deepseek-ai/dsh-browser-use@$v" "@deepseek-ai/dsh-experimental-browser-use-playwright-mcp@$v" \
+         "@deepseek-ai/dsh-computer-use@$v" "@deepseek-ai/dsh-experimental-computer-use-cua-driver-mcp@$v" \
+    && test -d node_modules/@deepseek-ai/dsh-experimental-browser-use-playwright-mcp
+
 # The gate of THIS checkout: it knows the platform's link (the base's own copy was cloned at a release tag that does not).
 COPY packages/kybernos-gate/ /opt/kybernos-plugins/packages/kybernos-gate/
 
@@ -92,7 +123,7 @@ COPY services/computer-image/entrypoint.sh /usr/local/bin/kybernos-computer-entr
 # The own-number WhatsApp bridge (empty without the build context above), owned by root: the agent, which runs as `node`, can read it and cannot change it.
 COPY --from=whatsapp-bridge-install /opt/kybernos-whatsapp-bridge /opt/kybernos-whatsapp-bridge
 # post-claim.sh, pool-hold.sh, claimer.mjs, identity.mjs and computer-identity.mjs are the pool's (a computer made ahead of need and handed to a person later: see docs/dev/computers.md).
-COPY services/computer-image/egress.sh services/computer-image/render-profile.sh services/computer-image/profile-action.sh services/computer-image/post-claim.sh services/computer-image/pool-hold.sh services/computer-image/reporter.mjs services/computer-image/runner.mjs services/computer-image/claimer.mjs services/computer-image/identity.mjs services/computer-image/computer-identity.mjs services/computer-image/kyby-identity.mjs services/computer-image/mission-files.mjs services/computer-image/team-pack.mjs services/computer-image/link-account.mjs services/computer-image/whatsapp-own.mjs services/computer-image/loopback-listen.mjs services/computer-image/profile-bundles.mjs /usr/local/lib/kybernos-computer/
+COPY services/computer-image/egress.sh services/computer-image/render-profile.sh services/computer-image/profile-action.sh services/computer-image/post-claim.sh services/computer-image/pool-hold.sh services/computer-image/reporter.mjs services/computer-image/runner.mjs services/computer-image/claimer.mjs services/computer-image/identity.mjs services/computer-image/computer-identity.mjs services/computer-image/kyby-identity.mjs services/computer-image/mission-files.mjs services/computer-image/team-pack.mjs services/computer-image/link-account.mjs services/computer-image/whatsapp-own.mjs services/computer-image/loopback-listen.mjs services/computer-image/profile-bundles.mjs services/computer-image/screen.mjs /usr/local/lib/kybernos-computer/
 RUN chmod 0755 /usr/local/bin/kybernos-computer-entrypoint /usr/local/lib/kybernos-computer/egress.sh /usr/local/lib/kybernos-computer/render-profile.sh /usr/local/lib/kybernos-computer/profile-action.sh /usr/local/lib/kybernos-computer/post-claim.sh /usr/local/lib/kybernos-computer/pool-hold.sh
 ENTRYPOINT ["/usr/local/bin/kybernos-computer-entrypoint"]
 CMD []

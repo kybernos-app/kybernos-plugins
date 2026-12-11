@@ -5240,7 +5240,7 @@ try {
       assert.equal(logged.entries.map((e) => e.tool).join(), 'computer_start,computer_exec,lesson_write,memory_write')
       assert.deepEqual(Object.keys(logged.entries[0]).sort(), ['at', 'klass', 'tool'])
       assert.equal(logged.entries[0].klass, 'computer')
-      assert.deepEqual((await view()).presets.intensive, { memory: true, computer: true, memoryPerDay: 100, computerPerDay: 150 }, 'the page draws its starting points from the host')
+      assert.deepEqual((await view()).presets.intensive, { memory: true, computer: true, screen: false, memoryPerDay: 100, computerPerDay: 150, screenPerDay: 400, days: 0 }, 'the page draws its starting points from the host')
     } finally {
       fakeApproval = undefined
       if (md_saved === undefined) delete process.env.DSH_HOME; else process.env.DSH_HOME = md_saved
