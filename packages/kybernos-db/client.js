@@ -1974,6 +1974,8 @@ window.__ModuleLoader__.load({
         const metaFields = (p, skip, max) => p.obj.fields.filter((f) => f.key !== p.obj.title && !skip.includes(f.key) && !p.view.state.hidden.includes(f.key) && f.protection !== 'secret' && f.type !== 'longtext' && f.type !== 'attachment').slice(0, max)
 
         const BoardView = ({ p }) => {
+          const [dragging, setDragging] = useState(null)
+          const [over, setOver] = useState(null)
           const by = p.obj.fields.find((f) => f.key === p.view.by)
           if (!by) return null
           const cols = boardColumns(by, p.rows)
@@ -1981,8 +1983,6 @@ window.__ModuleLoader__.load({
           const sum = totalField(p.obj, p.view.state.hidden)
           // a live table (an order board) is moved by hand: a card dropped on a column changes that field, the way the drawer's buttons do
           const movable = p.liveFeed !== null && p.liveFeed !== undefined && by.type === 'choice'
-          const [dragging, setDragging] = useState(null)
-          const [over, setOver] = useState(null)
           return h('div', { className: 'kbtb-board', 'data-kb': 'tables-board', 'data-movable': movable ? 'true' : 'false' }, cols.map((col) => {
             const hue = hueOfColor(col.color)
             const total = sum === undefined ? null : columnTotal(sum, col.rows)
@@ -2952,9 +2952,9 @@ window.__ModuleLoader__.load({
 
         // ── live orders (live/ on the host): the shop writes rows by API, the page hears it at once, an order that ships calls the shop back ─────────
         const SHOP_INFO = () => ({
-          shopify: { name: 'Shopify', how: kt('Dans Shopify : Paramètres › Notifications › Webhooks › Créer un webhook. Événement « Création de commande » (et « Mise à jour de commande » si tu veux suivre les annulations), format JSON, colle l’adresse. Shopify affiche alors « Vos webhooks seront signés avec… » : colle cette clé ici.', 'In Shopify: Settings › Notifications › Webhooks › Create webhook. Event “Order creation” (and “Order update” to follow cancellations), JSON format, paste the address. Shopify then shows “Your webhooks will be signed with…”: paste that key here.'), key: kt('Clé de signature Shopify', 'Shopify signing key') },
-          woocommerce: { name: 'WooCommerce', how: kt('Dans WooCommerce : Réglages › Avancé › Webhooks › Ajouter. Sujet « Commande créée », version API la plus récente, colle l’adresse. Choisis un secret dans WooCommerce et colle le même ici.', 'In WooCommerce: Settings › Advanced › Webhooks › Add. Topic “Order created”, latest API version, paste the address. Choose a secret in WooCommerce and paste the same one here.'), key: kt('Secret du webhook WooCommerce', 'WooCommerce webhook secret') },
-          stripe: { name: 'Stripe', how: kt('Dans Stripe : Développeurs › Webhooks › Ajouter un endpoint. Événement checkout.session.completed (et charge.refunded pour les remboursements), colle l’adresse. Stripe donne un secret « whsec_… » : colle-le ici.', 'In Stripe: Developers › Webhooks › Add endpoint. Event checkout.session.completed (and charge.refunded for refunds), paste the address. Stripe gives a “whsec_…” secret: paste it here.'), key: kt('Secret de signature Stripe', 'Stripe signing secret') },
+          shopify: { name: 'Shopify', how: kt('Dans Shopify, ouvre les paramètres, puis Notifications, puis Webhooks, et crée un webhook. Événement « Création de commande » (et « Mise à jour de commande » pour suivre les annulations), format JSON, colle l’adresse. Shopify montre alors la clé qui signe ses webhooks : colle-la ici.', 'In Shopify, open the settings, then Notifications, then Webhooks, and create a webhook. Event “Order creation” (and “Order update” to follow cancellations), JSON format, paste the address. Shopify then shows the key that signs its webhooks: paste it here.'), key: kt('Clé de signature Shopify', 'Shopify signing key') },
+          woocommerce: { name: 'WooCommerce', how: kt('Dans WooCommerce, ouvre les réglages, puis Avancé, puis Webhooks, et ajoutes-en un. Sujet « Commande créée », version d’API la plus récente, colle l’adresse. Choisis un secret dans WooCommerce et colle le même ici.', 'In WooCommerce, open the settings, then Advanced, then Webhooks, and add one. Topic “Order created”, latest API version, paste the address. Choose a secret in WooCommerce and paste the same one here.'), key: kt('Secret du webhook WooCommerce', 'WooCommerce webhook secret') },
+          stripe: { name: 'Stripe', how: kt('Dans Stripe, ouvre Développeurs, puis Webhooks, et ajoute un endpoint. Événement checkout.session.completed (et charge.refunded pour les remboursements), colle l’adresse. Stripe donne un secret « whsec_… » : colle-le ici.', 'In Stripe, open Developers, then Webhooks, and add an endpoint. Event checkout.session.completed (and charge.refunded for refunds), paste the address. Stripe gives a “whsec_…” secret: paste it here.'), key: kt('Secret de signature Stripe', 'Stripe signing secret') },
           generic: { name: kt('Autre (JSON)', 'Other (JSON)'), how: kt('N’importe quel service qui sait envoyer un POST JSON : { number, amount, customer_name, customer_email, items, status }, avec le secret dans l’en-tête x-hook-secret.', 'Any service that can send a JSON POST: { number, amount, customer_name, customer_email, items, status }, with the secret in the x-hook-secret header.'), key: null },
         })
         const feedOf = (feeds, db, obj) => (db === null || obj === null ? null : (feeds || []).find((f) => f.db === db.id && f.object === obj.key) || null)
@@ -3043,7 +3043,7 @@ window.__ModuleLoader__.load({
               h('h4', null, kt('3. Essayer', '3. Try it')),
               h('div', { className: 'kbtb-copyrow' },
                 h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'live-test', onClick: async () => { const r = await p.liveTest(f.id); setMsg(r.ok ? { text: kt('Commande d’essai ' + r.number + ' reçue.', 'Test order ' + r.number + ' received.') } : { bad: true, text: errorText(r) }) } }, svg('bolt', 14), kt('Envoyer une commande d’essai', 'Send a test order')),
-                h('span', { className: 'kbtb-note faint' }, f.received + ' ' + plural(f.received, 'commande reçue', 'commandes reçues', 'order received', 'orders received'))),
+                h('span', { className: 'kbtb-note faint' }, f.received + ' ' + (f.received === 1 ? kt('commande reçue', 'order received') : kt('commandes reçues', 'orders received')))),
               f.events.length > 0 ? h('ul', { className: 'kbtb-evs', 'data-kb': 'live-events' }, f.events.slice(0, 6).map((e, k) => h('li', { key: k, className: e.ok ? '' : 'bad' }, h('span', null, evWhen(e.at)), h('b', null, e.number || '—'), h('span', null, e.ok ? EV_TEXT()[e.op] || e.op : kt('refusée (' + e.code + ')', 'refused (' + e.code + ')'))))) : null),
             msg !== null ? h('p', { className: 'kbtb-note' + (msg.bad ? ' bad' : ' good'), role: msg.bad ? 'alert' : 'status', 'data-kb': 'live-msg' }, msg.text) : null,
             h('div', { className: 'kbtb-acts' },
