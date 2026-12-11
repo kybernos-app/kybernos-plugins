@@ -12099,6 +12099,10 @@ function boot(ctx) {
         '/kybernos-technique/team-automations.css': ['team-automations.css', 'text/css; charset=utf-8'],
         // The Team Insight styles (AI Team sheet), out of client.js for the same 4 MB cap.
         '/kybernos-technique/team-insight.css': ['team-insight.css', 'text/css; charset=utf-8'],
+        // The Node-RED-like flow canvas of an Agent Team's workflow (team-flow/), imported by the client when a Workflow page opens.
+        '/kybernos-technique/team-flow.js': ['team-flow/team-flow.js', 'text/javascript; charset=utf-8'],
+        '/kybernos-technique/team-flow-model.mjs': ['team-flow/team-flow-model.mjs', 'text/javascript; charset=utf-8'],
+        '/kybernos-technique/team-flow.css': ['team-flow/team-flow.css', 'text/css; charset=utf-8'],
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {

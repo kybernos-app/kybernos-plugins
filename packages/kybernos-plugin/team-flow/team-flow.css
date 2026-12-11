@@ -1,0 +1,159 @@
+/* The flow canvas of an AI Agent Team (team-flow.js), Node-RED-like. Served at /kybernos-technique/team-flow.css, out of client.js (4 MB cap).
+   Colours come from DSH's theme tokens, so light and dark follow the app; the node hues are mixed into the page's own background. */
+.kbtf {
+  --kbtf-bg: var(--dsw-alias-bg-base, #fff);
+  --kbtf-fg: var(--dsw-alias-label-primary, #1c1c1e);
+  --kbtf-fg2: var(--dsw-alias-label-secondary, #5b5b60);
+  --kbtf-fg3: var(--dsw-alias-label-tertiary, #8a8a90);
+  --kbtf-line: var(--dsw-alias-border-l2, rgba(0, 0, 0, .14));
+  --kbtf-wire: color-mix(in srgb, var(--kbtf-fg) 42%, transparent);
+  --kbtf-accent: var(--dsw-alias-brand-primary, #ff7a1a);
+  --kbtf-agent: #4c7dd9;
+  --kbtf-each: #1f9e8f;
+  --kbtf-adv: #c98a1c;
+  --kbtf-if: #b0569e;
+  --kbtf-loop: #2f9e57;
+  --kbtf-start: #6b7280;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  border: 1px solid var(--kbtf-line);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--kbtf-bg);
+  color: var(--kbtf-fg);
+  font-size: 12.5px;
+  min-width: 0;
+}
+.kbtf-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--kbtf-line);
+}
+.kbtf-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--kbtf-line);
+  background: transparent;
+  color: var(--kbtf-fg);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.kbtf-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, .12)); }
+.kbtf-btn:disabled { opacity: .45; cursor: default; }
+.kbtf-btn:focus-visible { outline: 2px solid var(--kbtf-accent); outline-offset: 1px; }
+.kbtf-btn[aria-label][title]:not(:has(span)) { width: 28px; padding: 0; justify-content: center; }
+.kbtf-sp { flex: 1 1 auto; }
+.kbtf-zv { min-width: 40px; text-align: center; color: var(--kbtf-fg2); font-variant-numeric: tabular-nums; }
+.kbtf-legend { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; color: var(--kbtf-fg2); font-size: 12px; }
+.kbtf-lg { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-left: 6px; }
+.kbtf-lg-agent { background: var(--kbtf-agent); }
+.kbtf-lg-if { background: var(--kbtf-if); }
+.kbtf-lg-loop { background: var(--kbtf-loop); }
+
+.kbtf-view {
+  position: relative;
+  overflow: hidden;
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+  background-color: color-mix(in srgb, var(--kbtf-fg) 2.5%, var(--kbtf-bg));
+  background-image: radial-gradient(color-mix(in srgb, var(--kbtf-fg) 16%, transparent) 1px, transparent 1.2px);
+  background-size: 20px 20px;
+}
+.kbtf-view.panning { cursor: grabbing; }
+.kbtf-svg { display: block; user-select: none; -webkit-user-select: none; }
+.kbtf-hint {
+  padding: 6px 12px;
+  border-top: 1px solid var(--kbtf-line);
+  color: var(--kbtf-fg3);
+  font-size: 11.5px;
+}
+.kbtf-hint:empty { display: none; }
+
+/* Nodes */
+.kbtf-node { --c: var(--kbtf-agent); cursor: pointer; outline: none; }
+.kbtf-node .kbtf-body { fill: color-mix(in srgb, var(--c) 13%, var(--kbtf-bg)); stroke: color-mix(in srgb, var(--c) 55%, var(--kbtf-bg)); stroke-width: 1.2; }
+.kbtf-node .kbtf-icbox { fill: color-mix(in srgb, var(--c) 30%, var(--kbtf-bg)); }
+.kbtf-node .kbtf-icsep { stroke: color-mix(in srgb, var(--c) 55%, var(--kbtf-bg)); stroke-width: 1; }
+.kbtf-node .kbtf-ic { color: color-mix(in srgb, var(--c) 80%, var(--kbtf-fg)); }
+.kbtf-node .kbtf-t { fill: var(--kbtf-fg); font-weight: 600; font-size: 12.5px; }
+.kbtf-node .kbtf-s { fill: var(--kbtf-fg2); font-size: 11px; }
+.kbtf-node .kbtf-badge { fill: color-mix(in srgb, var(--c) 24%, var(--kbtf-bg)); }
+.kbtf-node .kbtf-badget { fill: color-mix(in srgb, var(--c) 70%, var(--kbtf-fg)); font-size: 10px; font-weight: 600; }
+.kbtf-node:hover .kbtf-body { stroke: color-mix(in srgb, var(--c) 85%, var(--kbtf-bg)); }
+.kbtf-node.sel .kbtf-body, .kbtf-node:focus-visible .kbtf-body { stroke: var(--kbtf-accent); stroke-width: 2.2; }
+.kbtf-node.drop .kbtf-body { stroke: var(--kbtf-accent); stroke-width: 2.2; stroke-dasharray: 5 3; }
+.kbtf-each { --c: var(--kbtf-each); }
+.kbtf-adv { --c: var(--kbtf-adv); }
+.kbtf-if { --c: var(--kbtf-if); }
+.kbtf-loop { --c: var(--kbtf-loop); }
+.kbtf-start, .kbtf-end { --c: var(--kbtf-start); cursor: default; }
+.kbtf-start .kbtf-body, .kbtf-end .kbtf-body { fill: color-mix(in srgb, var(--c) 16%, var(--kbtf-bg)); }
+
+/* Ports: Node-RED's small squares; an output port can be dragged onto a step when the flow is editable. */
+.kbtf-port { fill: var(--kbtf-bg); stroke: color-mix(in srgb, var(--kbtf-fg) 45%, var(--kbtf-bg)); stroke-width: 1.2; }
+.kbtf-port.again { stroke: var(--kbtf-loop); }
+.kbtf-port.live { cursor: crosshair; }
+.kbtf-port.live:hover { fill: var(--kbtf-accent); stroke: var(--kbtf-accent); }
+
+/* Wires */
+.kbtf-wire { fill: none; stroke: var(--kbtf-wire); stroke-width: 2; pointer-events: none; }
+.kbtf-wire.branch { stroke: color-mix(in srgb, var(--kbtf-if) 70%, var(--kbtf-fg)); }
+.kbtf-wire.back { stroke: var(--kbtf-loop); stroke-dasharray: 6 4; }
+.kbtf-wire.sel { stroke: var(--kbtf-accent); stroke-width: 3; }
+.kbtf-wire.temp { stroke: var(--kbtf-accent); stroke-dasharray: 4 3; }
+.kbtf-hit { fill: none; stroke: transparent; stroke-width: 12; cursor: pointer; pointer-events: stroke; }
+.kbtf-arrhead { fill: var(--kbtf-loop); }
+.kbtf-wl { cursor: pointer; }
+.kbtf-wl rect { fill: var(--kbtf-bg); stroke: var(--kbtf-line); stroke-width: 1; }
+.kbtf-wl text { fill: var(--kbtf-fg2); font-size: 11px; font-weight: 500; }
+.kbtf-wl.branch rect { stroke: color-mix(in srgb, var(--kbtf-if) 60%, var(--kbtf-bg)); }
+.kbtf-wl.branch text { fill: color-mix(in srgb, var(--kbtf-if) 65%, var(--kbtf-fg)); font-weight: 600; }
+.kbtf-wl.back rect { stroke: color-mix(in srgb, var(--kbtf-loop) 60%, var(--kbtf-bg)); }
+.kbtf-wl.back text { fill: color-mix(in srgb, var(--kbtf-loop) 70%, var(--kbtf-fg)); }
+.kbtf-wl.sel rect { stroke: var(--kbtf-accent); }
+
+/* Inspector and warnings */
+.kbtf-insp { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-top: 1px solid var(--kbtf-line); }
+.kbtf-insp[hidden], .kbtf-lint[hidden] { display: none; }
+.kbtf-ih { font-size: 13px; overflow-wrap: anywhere; }
+.kbtf-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.kbtf-fk { color: var(--kbtf-fg2); font-size: 12px; }
+.kbtf-fh { color: var(--kbtf-fg3); font-size: 11.5px; margin: 0; }
+.kbtf-in {
+  height: 30px;
+  padding: 0 9px;
+  border-radius: 8px;
+  border: 1px solid var(--kbtf-line);
+  background: var(--dsw-alias-bg-module-platform, transparent);
+  color: var(--kbtf-fg);
+  font: inherit;
+  font-size: 12.5px;
+  min-width: 0;
+  max-width: 100%;
+}
+.kbtf-in:focus { outline: 2px solid color-mix(in srgb, var(--kbtf-accent) 60%, transparent); outline-offset: 0; }
+.kbtf-num { width: 80px; }
+.kbtf-row { display: flex; gap: 12px; flex-wrap: wrap; }
+.kbtf-br { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: center; gap: 8px; }
+.kbtf-brk { color: var(--kbtf-if); font-weight: 600; }
+.kbtf-brto { color: var(--kbtf-fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 160px; }
+.kbtf-acts { display: flex; gap: 6px; flex-wrap: wrap; }
+.kbtf-lint { display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; border-top: 1px solid var(--kbtf-line); }
+.kbtf-warn { color: var(--dsw-alias-state-warn-primary, #b7791f); font-size: 12px; }
+
+@media (max-width: 560px) {
+  .kbtf-legend { display: none; }
+  .kbtf-br { grid-template-columns: 44px minmax(0, 1fr); }
+  .kbtf-brto { grid-column: 2; }
+}

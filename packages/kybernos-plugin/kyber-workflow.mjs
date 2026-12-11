@@ -2,14 +2,21 @@
 // text here, and writes what comes back (with its .bak), so the rule can be tested without a host.
 //
 // The file is the person's: it holds comments, keys this editor does not know (definitionOfDone, budgets) and stages in the order they
-// chose. So the edit is a PATCH, never a rewrite: a stage that exists keeps its lines and its comments, only the five keys the editor owns
-// (roles, mode, inputs, maxRounds, adversarial) are replaced, added or removed; a new stage is appended in block style; a removed stage
+// chose. So the edit is a PATCH, never a rewrite: a stage that exists keeps its lines and its comments, only the keys the editor owns
+// (roles, mode, inputs, maxRounds, adversarial, and the flow keys when, until, loopBack) are replaced, added or removed; a new stage is appended in block style; a removed stage
 // loses its block. A file whose stages are written in flow style (`- { id: x, … }`) is refused: patching it line by line would be a guess.
-// The format is the subset the engine reads (the `kyber-topology` schema): nothing here adds a key the engine does not know.
+// The format is the subset the engine reads (the `kyber-topology` schema), plus three optional flow keys a team lead reads as plain words
+// (see docs/dev/kyber-yml-schema.md): `when` (this stage runs only if the condition holds; `else` = when no sibling's does), `until` (the
+// exit condition of an `untilConverged` stage) and `loopBack` (the earlier stage each new round starts from). A file without them reads,
+// draws and saves exactly as before.
 
 export const TOPOLOGIES = ['pool', 'pipeline', 'adversarial', 'mapreduce', 'loop']
 export const MODES = ['once', 'forEach', 'untilConverged']
-const OWNED = ['roles', 'mode', 'inputs', 'maxRounds', 'adversarial']
+const OWNED = ['roles', 'mode', 'inputs', 'maxRounds', 'adversarial', 'when', 'until', 'loopBack']
+export const CONDITION_MAX = 80
+
+/** A condition as the file keeps it: one line, no comment mark, no control character, at most CONDITION_MAX characters; '' = none. */
+export const cleanCondition = (raw) => (typeof raw === 'string' ? raw.replace(/[\u0000-\u001f\u007f#]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, CONDITION_MAX).trim() : '')
 const ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 const isTop = (line) => line.length > 0 && /^\S/.test(line)
@@ -41,13 +48,28 @@ export const cleanStages = (raw, roleIds) => {
     const inputs = Array.isArray(s.inputs) ? s.inputs.filter((x) => typeof x === 'string').map((x) => x.trim()) : []
     const maxRounds = (mode === 'untilConverged' && Number.isInteger(s.maxRounds) && s.maxRounds >= 1 && s.maxRounds <= 50) ? s.maxRounds : null
     if (mode === 'untilConverged' && maxRounds === null) return { ok: false, error: 'stage "' + id + '": until agreement needs a number of rounds (1 to 50)' }
-    out.push({ id: id, roles: Array.from(new Set(roles)), mode: mode, inputs: Array.from(new Set(inputs)), maxRounds: maxRounds, adversarial: s.adversarial === true })
+    const one = { id: id, roles: Array.from(new Set(roles)), mode: mode, inputs: Array.from(new Set(inputs)), maxRounds: maxRounds, adversarial: s.adversarial === true }
+    // The flow keys are only kept when they say something: a stage without them is the stage it always was.
+    const when = cleanCondition(s.when)
+    if (when !== '') one.when = when
+    if (mode === 'untilConverged') {
+      const until = cleanCondition(s.until)
+      if (until !== '') one.until = until
+      const back = typeof s.loopBack === 'string' ? s.loopBack.trim() : ''
+      if (back !== '' && back !== id) one.loopBack = back
+    }
+    out.push(one)
   }
   const ids = out.map((s) => s.id)
   for (const s of out) {
     for (const i of s.inputs) {
       if (ids.indexOf(i) < 0) return { ok: false, error: 'stage "' + s.id + '" receives from "' + i.slice(0, 48) + '", which is not a stage' }
       if (i === s.id) return { ok: false, error: 'stage "' + s.id + '" cannot receive from itself' }
+    }
+    if (typeof s.loopBack === 'string') {
+      const at = ids.indexOf(s.loopBack)
+      if (at < 0) return { ok: false, error: 'stage "' + s.id + '" loops back to "' + s.loopBack.slice(0, 48) + '", which is not a stage' }
+      if (at > ids.indexOf(s.id)) return { ok: false, error: 'stage "' + s.id + '" can only loop back to a stage that comes before it' }
     }
   }
   return { ok: true, stages: out }
@@ -99,6 +121,7 @@ const keyLines = (s, pad) => {
   if (s.inputs.length > 0) out.push(pad + 'inputs: ' + listOf(s.inputs))
   if (s.maxRounds !== null) out.push(pad + 'maxRounds: ' + String(s.maxRounds))
   if (s.adversarial === true) out.push(pad + 'adversarial: true')
+  for (const k of ['when', 'until', 'loopBack']) { const v = valueLine(s, k, pad); if (v !== null) out.push(v) }
   return out
 }
 const valueLine = (s, key, pad) => {
@@ -106,6 +129,9 @@ const valueLine = (s, key, pad) => {
   if (key === 'mode') return pad + 'mode: ' + s.mode
   if (key === 'inputs') return s.inputs.length > 0 ? pad + 'inputs: ' + listOf(s.inputs) : null
   if (key === 'maxRounds') return s.maxRounds !== null ? pad + 'maxRounds: ' + String(s.maxRounds) : null
+  // A condition is written as a double-quoted string (JSON is valid YAML), so a colon or a quote in the person's words stays text.
+  if (key === 'when' || key === 'until') return typeof s[key] === 'string' && s[key] !== '' ? pad + key + ': ' + JSON.stringify(s[key]) : null
+  if (key === 'loopBack') return typeof s.loopBack === 'string' && s.loopBack !== '' ? pad + 'loopBack: ' + s.loopBack : null
   return s.adversarial === true ? pad + 'adversarial: true' : null
 }
 
