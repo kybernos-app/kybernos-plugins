@@ -12,7 +12,7 @@
 //     the observer ignores the mutations our own nodes make. (The first version moved EVERY chip to the end of the
 //     block on every pass: with two chips in a block they swapped places forever, 5 times a second, and the observer
 //     re-armed itself on its own moves — the « two tags that switch places and move » the owner reported.)
-//   - transform links outside messages (`div[class*="_markdown_"]`) or inside code (`pre`, `code`).
+//   - transform links outside messages (MESSAGES below) or inside code (`pre`, `code`).
 //
 // Loaded through window.__ModuleLoader__.load — same shape as the ui-* packages. RUNNER CONTRACT (incident of 26/09,
 // measured): the FACTORY must RETURN a cordis plugin — an object with `apply(ctx)`. A factory that returns nothing
@@ -246,6 +246,11 @@ window.__ModuleLoader__.load({
         }
       }
 
+      // An assistant message's body. DSH's CSS-module class names are hashed: older builds wrote `_markdown_x1y2`, alpha.4 writes
+      // `G5Nw3G_markdown` (no trailing underscore, measured 2026-12-11, K.39), so the class token may end the attribute, be followed by a
+      // space or by `_`. `[class*="_markdown"]` alone would also take `…_markdownCode`-like neighbours.
+      var MESSAGES = 'div[class$="_markdown"], div[class*="_markdown "], div[class*="_markdown_"]'
+
       function blockOf(link) {
         return link.closest(BLOCKS) || link.parentElement
       }
@@ -255,7 +260,7 @@ window.__ModuleLoader__.load({
       // changed, text streamed in after the chip) — otherwise it touches nothing and the observer falls asleep.
 
       function pass() {
-        document.querySelectorAll('div[class*="_markdown_"]').forEach(function (message) {
+        document.querySelectorAll(MESSAGES).forEach(function (message) {
           var perBlock = new Map()
           message.querySelectorAll('a[href^="http"]').forEach(function (link) {
             // The whole wrapper (chip, card, rows) is out: the chip IS an <a href^=http>, and leaving it in the selector
