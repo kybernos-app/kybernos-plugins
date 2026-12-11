@@ -1861,7 +1861,8 @@ window.__ModuleLoader__.load({
         const dock = '[data-slot="conversation.composer.dock"]'
         if (!S.wgSessions) css.push(dock + ' [data-kb="status-pill"]{display:none!important}')
         if (!S.wgChanges) css.push(dock + ' [data-kb="changes"]{display:none!important}')
-        if (!S.wgUsage) css.push(dock + ' [data-kb="usage-chip"]{display:none!important}')
+        // The plan usage ring now sits in Chat metrics (lot 8): the same switch hides it there too (Miled 2026-12-11).
+        if (!S.wgUsage) css.push(dock + ' [data-kb="usage-chip"],[data-kb="usage-metrics"] [data-kb="usage-chip"]{display:none!important}')
         if (S.skin === 'epure') {
           css.push(EPURE_CSS)
           if (S.bubbleUser === 'auto') css.push(EPURE_BUBBLE_CSS)
