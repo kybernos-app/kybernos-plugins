@@ -12099,6 +12099,8 @@ function boot(ctx) {
         '/kybernos-technique/team-automations.css': ['team-automations.css', 'text/css; charset=utf-8'],
         // The Team Insight styles (AI Team sheet), out of client.js for the same 4 MB cap.
         '/kybernos-technique/team-insight.css': ['team-insight.css', 'text/css; charset=utf-8'],
+        // The model pill of picture and video calls in the chat, imported by client.js (its 4 MB cap).
+        '/kybernos-technique/media-model-pill.js': ['media-model-pill.js', 'text/javascript; charset=utf-8'],
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {
