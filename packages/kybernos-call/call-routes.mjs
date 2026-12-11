@@ -67,6 +67,7 @@ export const ROUTES = {
   photoFace: '/kybernos-call/photo-face',
   health: '/kybernos-call/health',
   engine: '/kybernos-call/engine',
+  meeting: '/kybernos-call/meeting',
   vendor: '/kybernos-call/vendor/livekit-client.js'
 }
 
@@ -134,7 +135,7 @@ export const serveVendor = (pluginDir, file, mime) => (req, res) => {
  * Registers the routes. `effect(fn, label)` wraps each registration so it is undone when the
  * plugin stops (ctx.effect in DSH, a plain call in tests).
  */
-export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null, admin = null) {
+export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null, admin = null, meetings = null) {
   webServer = kbFenced(webServer)
   // `auth` is only given for the two routes the worker calls (route-auth.mjs); every other route keeps DSH's default, its browser session.
   const reg = (path, handler, label, auth) => effect(() => webServer.register({ kind: 'exact', path: path, ...(auth === undefined ? {} : { auth: auth }), handler: handler }), 'kybernos-call: route ' + label)
@@ -208,6 +209,29 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
       return sendJson(res, out.ok === true ? 200 : (out.code === 'bad-request' ? 400 : 502), out)
     } catch (e) { return sendJson(res, 500, { ok: false, code: 'not-sent', error: errText(e) }) }
   }, 'agent-tool')
+
+  // The meeting assistant (meeting.mjs): start, stop and follow the listening of a meeting, and ask the meeting's chat a private question.
+  // It starts a program, spends the Groq key and runs turns of the session: the person's own page only (same origin and the signed session).
+  reg(ROUTES.meeting, async (req, res) => {
+    if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+    const refused = pageRefusal(req)
+    if (refused !== null) return sendJson(res, refused.status, { ok: false, error: refused.error })
+    if (meetings === null || meetings === undefined) return sendJson(res, 503, { ok: false, code: 'off', error: 'the meeting assistant is not loaded' })
+    let body = null
+    try { body = await readJsonBody(req, 16384) } catch (e) { return sendJson(res, 400, { ok: false, error: errText(e) }) }
+    const b = body !== null && typeof body === 'object' ? body : {}
+    try {
+      let out = null
+      if (b.action === 'start') out = await meetings.start(b)
+      else if (b.action === 'stop') out = await meetings.stop()
+      else if (b.action === 'ask') out = await meetings.ask(b)
+      else if (b.action === 'dismiss') out = meetings.dismiss()
+      else if (b.action === 'privacy' && typeof meetings.privacy === 'function') out = await meetings.privacy(b)
+      else if (b.action === 'status') out = meetings.status(b.after)
+      else return sendJson(res, 400, { ok: false, code: 'bad-request', error: 'action: start, stop, ask, dismiss, privacy or status' })
+      return sendJson(res, 200, out)
+    } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }
+  }, 'meeting')
 
   // The Kybernos face of the full agent call (call-face.mjs): the address of the face service and a short token, and the wake-up of its card. Both cost (a card that runs is billed),
   // so both are the person's own page's alone: same origin and the signed session. The quality is never taken from the request: only from the settings.

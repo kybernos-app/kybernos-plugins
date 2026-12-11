@@ -35,10 +35,11 @@ export function createSpeechFeed (options = {}) {
 
   const wake = (r) => { for (const fn of [...r.waiters]) { try { fn() } catch (e) { /* a dead waiter */ } } }
 
-  const register = (room, sessionId) => {
+  // `options.quiet`: the room follows the session's answers but is not a call (the meeting assistant's private questions): `active()` ignores it, so the spoken-answer brief does not apply.
+  const register = (room, sessionId, options = {}) => {
     if (typeof room !== 'string' || room === '' || typeof sessionId !== 'string' || sessionId === '') return false
     unregister(room)
-    rooms.set(room, { sessionId, since: now(), polledAt: now(), items: [], next: 1, waiters: new Set() })
+    rooms.set(room, { sessionId, since: now(), polledAt: now(), items: [], next: 1, waiters: new Set(), quiet: options !== null && typeof options === 'object' && options.quiet === true })
     if (!bySession.has(sessionId)) bySession.set(sessionId, new Set())
     bySession.get(sessionId).add(room)
     return true
@@ -121,7 +122,7 @@ export function createSpeechFeed (options = {}) {
     if (set === undefined) return false
     for (const room of set) {
       const r = rooms.get(room)
-      if (r !== undefined && now() - Math.max(r.since, r.polledAt) < ttlMs) return true
+      if (r !== undefined && r.quiet !== true && now() - Math.max(r.since, r.polledAt) < ttlMs) return true
     }
     return false
   }
