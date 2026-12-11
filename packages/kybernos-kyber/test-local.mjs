@@ -167,6 +167,39 @@ console.log('the bot: waiting for an approval, a refused seam, a refused token')
   await bot4.stop()
 }
 
+console.log('the bot: a paused connection (golden J.14)')
+{
+  const home = join(TMP, 'bot-muted')
+  const store = createStore({ home: () => home })
+  store.setBot(TOKEN, { id: 4242, username: 'MonKabyBot' })
+  store.patch({ owner: { chatId: '500', name: 'Miled' } })
+  const tg = fakeTelegram()
+  const engine = fakeEngine()
+  let muted = true
+  let turns = 0
+  const bot = createBot({ store, facade: () => engine.facade, fetchImpl: tg.fetchImpl, pollMs: 10, quietMs: 20, onTurn: () => { turns += 1 }, muted: () => muted })
+  bot.start()
+  tg.say(500, 'tu es là ?')
+  tg.say(777, 'hello')
+  tg.say(500, '/new')
+  ok('paused: the messages are read (nothing piles up for later)', await until(() => store.read().offset === 4))
+  await wait(120)
+  ok('paused: nothing at all is sent on this bot — no answer, no « not the owner », no reply to /new', tg.sent.length === 0, JSON.stringify(tg.sent))
+  ok('paused: no message becomes a turn of Kaby, none is counted', engine.prompts.length === 0 && turns === 0 && engine.sessions.size === 0)
+  ok('paused: the link stays (owner, bot and token kept)', store.read().owner !== null && store.token() === TOKEN && bot.status().state === 'ready')
+  muted = false
+  tg.say(500, 'et maintenant ?')
+  ok('resumed: the next message is answered as before', await until(() => tg.sent.some((m) => m.text === 'Réponse à : et maintenant ?')))
+  // An answer still being written when the pause comes is not sent.
+  const engineSlow = engine
+  tg.say(500, 'une longue question')
+  ok('a turn starts', await until(() => engineSlow.prompts.length === 2))
+  muted = true
+  await wait(200)
+  ok('paused during a turn: its answer is not sent', !tg.sent.some((m) => m.text === 'Réponse à : une longue question'))
+  await bot.stop()
+}
+
 console.log('long answers')
 {
   const parts = chunks('a'.repeat(9000))

@@ -64,6 +64,7 @@ for l in "$SB_PROFILE"/node_modules/@local/*; do
   t="$(readlink "$l")"
   case "$t" in
     "$KB_WORKTREE"/packages/*) ;;
+    */kybernos-plugins-pro/packages/*) ;; # paid modules (private repo), linked as they are
     *) echo "FAIL: $(basename "$l") -> $t"; bad=1 ;;
   esac
   [ -d "$l" ] || { echo "FAIL: dangling link $(basename "$l")"; bad=1; }

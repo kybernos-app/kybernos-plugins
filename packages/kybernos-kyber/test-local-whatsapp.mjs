@@ -125,6 +125,32 @@ console.log('linking, the code, who is answered')
   ok('logged out from the phone: off, the keys erased, the page told', !existsSync(store.authDir()) && store.read().on === false && wa.status().error === 'logged_out')
 }
 
+console.log('a paused number (golden J.14)')
+{
+  const store = createWaStore({ home: () => join(TMP, 'muted') })
+  const kids = fakeChildren()
+  const engine = fakeEngine()
+  let muted = false
+  let turns = 0
+  const wa = createWhatsApp({ store, facade: () => engine.facade, onTurn: () => { turns += 1 }, muted: () => muted, spawn: kids.spawn, install: async () => { makeRuntime(store); return { ok: true } }, pollMs: 10, quietMs: 20, newCode: () => '111222' })
+  await wa.start()
+  kids.last().say({ t: 'open', me: ME })
+  kids.last().say({ t: 'text', id: '1', chat: OWNER, alt: null, text: '111222', fromMe: false })
+  ok('linked and owned', await until(() => store.read().owner?.chat === OWNER && wa.status().state === 'ready'))
+  muted = true
+  const before = kids.last().sent.length
+  kids.last().say({ t: 'text', id: '2', chat: OWNER, alt: null, text: 'tu es là ?', fromMe: false })
+  kids.last().say({ t: 'text', id: '3', chat: OWNER, alt: null, text: '/new', fromMe: false })
+  kids.last().say({ t: 'reaction', id: '4', chat: OWNER, alt: null, target: 'x', emoji: '👍', fromMe: false })
+  await wait(150)
+  ok('paused: nothing is sent, typed or reacted on this number', kids.last().sent.length === before, JSON.stringify(kids.last().sent.slice(before)))
+  ok('paused: no message becomes a turn, none is counted, the link stays', engine.sessions.size === 0 && turns === 0 && store.read().owner !== null && wa.status().state === 'ready')
+  muted = false
+  kids.last().say({ t: 'text', id: '5', chat: OWNER, alt: null, text: 'et maintenant ?', fromMe: false })
+  ok('resumed: answered as before', await until(() => kids.last().sent.some((m) => m.t === 'send' && m.text === 'Réponse : et maintenant ?')))
+  await wa.stop()
+}
+
 console.log('unlinking')
 {
   const store = createWaStore({ home: () => join(TMP, 'unlink') })
