@@ -384,6 +384,12 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
   const rev = now2.rev
   await host.ensureCopy('kaby-activity')
   ok('preset copy: nothing to change is no new revision', (await host.readDoc(made.id)).rev === rev)
+  // a second copy made from the page follows too, as soon as it is opened
+  const second = await host.fromPreset('kaby-activity', 'Kaby activity 3')
+  await host.save({ id: second.id, raw: old, by: 'preset', what: 'older preset' })
+  await host.followCopy(second.id)
+  ok('preset copy: any unedited copy follows when opened', Array.isArray((await host.readDoc(second.id)).dashboard.filters))
+  await host.followCopy('nope')
   // one the person edited is theirs
   await host.save({ id: made.id, raw: old, by: 'user', what: 'Removed the filters' })
   await host.ensureCopy('kaby-activity')

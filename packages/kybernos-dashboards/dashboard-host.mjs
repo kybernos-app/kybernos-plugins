@@ -290,6 +290,14 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     if (made.ok) await rememberPreset(made.id, p.id)
     return made
   }
+  /** Brings any unedited copy of a preset up to it (opening one is enough): the person may hold several copies, made from the page. Never throws. */
+  async function followCopy (id) {
+    try {
+      const f = (await readIndex()).flags[id]
+      const p = f && typeof f.preset === 'string' ? allPresets().find((x) => x.id === f.preset) : undefined
+      if (p !== undefined) await followPreset(id, p)
+    } catch (e) { log(`preset copy not refreshed: ${e && e.message}`) }
+  }
   /** The person's live copy of a preset (not archived, its file still there): the id, or null. */
   async function copyOf (presetId) {
     const idx = await readIndex()
@@ -457,7 +465,7 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     } catch { return null }
   }
 
-  return { kabyJournal, kabySession, root, filesDir, readDoc, list, save, create, fromPreset, ensureCopy, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
+  return { kabyJournal, kabySession, followCopy, root, filesDir, readDoc, list, save, create, fromPreset, ensureCopy, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
 }
 
 // ── the agent's tool ───────────────────────────────────────────────────────────

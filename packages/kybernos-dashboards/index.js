@@ -192,6 +192,7 @@ export function mountRoutes (webServer, host) {
   // which dashboard the installed templates' overview names (null: none ships one), read-only; the page no longer calls it (the menu has no Overview row)
   get('overview', async (req, res) => { send(res, 200, { ok: true, overview: await host.overviewInfo() }) })
   get('dashboard', async (req, res) => {
+    await host.followCopy(str(q(req).get('id')))
     const r = await host.readDoc(str(q(req).get('id')))
     if (!r.ok) return send(res, 404, r)
     const idx = await host.readIndex()
