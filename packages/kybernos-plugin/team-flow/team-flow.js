@@ -226,7 +226,7 @@ export function mount (root, first) {
       if (s.mode === 'untilConverged') kind += ' looped'
     } else if (nd.kind === 'if') {
       title = T('If', 'Si')
-      sub = T('{n} branches', '{n} branches').replace('{n}', String(nd.outs.length))
+      sub = (nd.outs.length === 1 ? T('1 branch', '1 branche') : T('{n} branches', '{n} branches')).replace('{n}', String(nd.outs.length))
     } else if (nd.kind === 'loop') {
       title = nd.label !== '' ? T('Until {c}', 'Jusqu’à {c}').replace('{c}', nd.label) : T('Until agreement', 'Jusqu’à accord')
       sub = T('at most {n} rounds', '{n} tours au plus').replace('{n}', String(nd.sub || '?'))

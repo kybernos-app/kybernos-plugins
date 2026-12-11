@@ -185,5 +185,14 @@ console.log('the shipped bundle carries the same code')
   check('client/client.js contains the detection block (run `node scripts/build.mjs` after editing src/plugin.js)', flat.includes(block.join('\n')))
 }
 
+console.log('colours are read where DSH sets its tokens')
+{
+  // DSH 0.2.3 puts the --dsw-* tokens on <body>; reading <html> gave the dark fallback in the light theme.
+  const bundle = readFileSync(join(here, 'client', 'client.js'), 'utf8')
+  const read = 'getComputedStyle(document.body || document.documentElement)'
+  check('src/plugin.js reads the palette from <body> first', source.includes(read))
+  check('client/client.js does the same', bundle.includes(read))
+}
+
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)
 process.exit(failed === 0 ? 0 : 1)
