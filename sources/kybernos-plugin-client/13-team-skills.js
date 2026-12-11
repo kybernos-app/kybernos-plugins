@@ -561,6 +561,8 @@
         document.head.appendChild(link)
       } catch (e) { /* headless or no document */ }
     }
+    // The model pill of picture and video calls in the chat (media-model-pill.js, served by the host: client.js is at its 4 MB cap).
+    try { if (typeof window !== 'undefined' && window.__KB_MM_PILL__ !== true) import('/kybernos-technique/media-model-pill.js').catch(() => {}) } catch (e) { /* the chat stays as DSH draws it */ }
     const KbPinAppModal = (props) => {
       try {
         const edit = props.editApp !== undefined && props.editApp !== null ? props.editApp : null
@@ -1039,7 +1041,7 @@
         return h('div', { className: 'kb-pin-canvas', 'data-kb': 'pinned-app-canvas' },
           h('div', { className: 'kb-pin-topbar' },
             h('div', { className: 'kb-pin-topbar-left' },
-              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, app.icon || Icon('globe', 14)),
+              h('span', { 'aria-hidden': 'true', style: { fontSize: '14px', flexShrink: 0, display: 'inline-flex', alignItems: 'center' } }, kbPinnedIconOf(app)),
               h('span', { className: 'kb-pin-topbar-title', title: app.title }, app.title),
               domain ? h('span', { className: 'kb-pin-pill', title: safeUrl }, domain) : null),
             h('div', { className: 'kb-pin-topbar-right' },
@@ -1081,7 +1083,7 @@
                   ref: frameRef,
                   key: app.id + ':' + String(reloadKey),
                   className: 'kb-pin-frame',
-                  srcDoc: localHtml,
+                  srcDoc: kbThemeDoc(localHtml),
                   title: app.title,
                   sandbox: 'allow-scripts allow-forms allow-popups'
                 }))

@@ -157,6 +157,18 @@ const LUCIDE = {
   textView: ['M4 7V4h16v3', 'M9 20h6', 'M12 4v16'],
   codeView: ['m16 18 6-6-6-6', 'm8 6-6 6 6 6'],
 }
+// Classic drawings, kept: the modern set (icons-modern.json) is drawn over LUCIDE at start (see polish layer).
+const KB_ICONS_CLASSIC = Object.assign({}, LUCIDE)
+let kbIconsModern = false
+const kbIconSw = (size, own) => (kbIconsModern ? (size <= 14 ? 1.75 : (size > 16 ? 1.5 : 1.6)) : (own ? 1.75 : 2))
+// A srcdoc that follows the app's light/dark: data-kb-theme (+ class `dark`) on its root, now and on each kb-theme message.
+const kbThemeNow = () => ((typeof document !== 'undefined' && document.body !== null && document.body.hasAttribute('data-ds-dark-theme')) ? 'dark' : 'light')
+const kbThemeDoc = (html) => {
+  const js = '<script>(function(){var d=document.documentElement;function s(t){d.setAttribute("data-kb-theme",t);d.classList.toggle("dark",t==="dark")}s("' + kbThemeNow() + '");addEventListener("message",function(e){var m=e.data;if(e.source===parent&&m&&m.type==="kb-theme")s(m.theme==="dark"?"dark":"light")})})()<\/script>'
+  const t = String(html)
+  const m = /<head(\s[^>]*)?>|^\s*<!doctype[^>]*>/i.exec(t)
+  return m === null ? js + t : t.slice(0, m.index + m[0].length) + js + t.slice(m.index + m[0].length)
+}
 const Icon = (name, size) => {
   const d = LUCIDE[name]
   if (d === null || d === undefined) return null
@@ -165,7 +177,7 @@ const Icon = (name, size) => {
   // `i` (and `s14`…) are the mockup v9's icon classes: its stylesheet, scoped under `.kb9m`, sizes and strokes them as it drew them.
   const cls = (size === undefined || size === 16) ? 'i' : (size === 14 ? 'i s14' : (size === 18 ? 'i s18' : (size === 20 ? 'i s20' : 'i')))
   const odd = !(size === undefined || size === 16 || size === 14 || size === 18 || size === 20)
-  return h('svg', { className: cls, width: size === undefined ? 16 : size, height: size === undefined ? 16 : size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: own ? 1.75 : 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: odd ? { flex: 'none', width: size + 'px', height: size + 'px' } : { flex: 'none' } },
+  return h('svg', { className: cls, width: size === undefined ? 16 : size, height: size === undefined ? 16 : size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: kbIconSw(size, own), strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: odd ? { flex: 'none', width: size + 'px', height: size + 'px' } : { flex: 'none' } },
     d.map((p, i) => (p.charCodeAt(0) === 126 ? h('path', { d: p.slice(1), key: i, fill: 'currentColor', fillOpacity: 0.14, stroke: 'none' }) : h('path', { d: p, key: i }))))
 }
 
@@ -215,7 +227,7 @@ const KbDynIcon = (props) => {
   const size = (props !== null && props !== undefined && typeof props.size === 'number') ? props.size : 16
   const nodes = kbIconCache[name]
   if (Array.isArray(nodes) === true) {
-    return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } },
+    return h('svg', { width: size, height: size, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: kbIconSw(size, false), strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } },
       nodes.map((el, i) => h(el[0], Object.assign({ key: i }, el[1]))))
   }
   const own = Icon(name, size)
@@ -322,7 +334,7 @@ try {
   if (typeof window !== 'undefined') {
     window.__KB_MENU_CLASSIC__ = (entry, size) => {
       const name = kbMenuClassicOf(entry)
-      const d = name === null ? null : LUCIDE[name]
+      const d = name === null ? null : KB_ICONS_CLASSIC[name]
       if (d === null || d === undefined) return null
       const px = typeof size === 'number' ? size : 16
       return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d.map((q) => '<path d="' + q + '"/>').join('') + '</svg>'
@@ -1512,6 +1524,7 @@ function affecter(stage, cle, val) {
   else if (cle === 'mode') stage.mode = val
   else if (cle === 'maxRounds') stage.maxRounds = parseInt(val, 10)
   else if (cle === 'adversarial') stage.adversarial = val === 'true'
+  else if (cle === 'when' || cle === 'until' || cle === 'loopBack') { let v = String(val).trim(); try { v = v[0] === '"' ? JSON.parse(v) : v.replace(/^'|'$/g, '') } catch (e) { v = v.replace(/^"|"$/g, '') } if (v !== '') stage[cle] = v }
 }
 
 function lireListe(val) {

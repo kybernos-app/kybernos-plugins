@@ -1391,8 +1391,8 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 .kbcp-carte-note{font-size:11.5px;color:var(--dsw-alias-label-tertiary,#adb2b8);line-height:1.4}
 .kbcp-carte-lien{display:inline-flex;align-items:center;gap:5px;width:fit-content;margin-top:2px;font-size:11px;color:var(--dsw-alias-label-tertiary,#adb2b8);text-decoration:none;cursor:pointer}
 .kbcp-carte-lien:hover{color:var(--dsw-alias-label-secondary,#cfd3d6);text-decoration:none}
-[class*="_markdown_"] a.kbcp-carte-lien{color:var(--dsw-alias-label-tertiary,#adb2b8);text-decoration:none}
-[class*="_markdown_"] a.kbcp-carte-lien:hover{color:var(--dsw-alias-label-secondary,#cfd3d6);text-decoration:none}
+:is([class$="_markdown"],[class*="_markdown "],[class*="_markdown_"]) a.kbcp-carte-lien{color:var(--dsw-alias-label-tertiary,#adb2b8);text-decoration:none}
+:is([class$="_markdown"],[class*="_markdown "],[class*="_markdown_"]) a.kbcp-carte-lien:hover{color:var(--dsw-alias-label-secondary,#cfd3d6);text-decoration:none}
 .kbcp-carte-etat{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600}
 .kbcp-carte-pt{width:6px;height:6px;border-radius:50%;background:currentColor}
 .kbcp-etat-ok{color:var(--dsw-alias-state-success-primary,#22c55e)}
@@ -1403,7 +1403,7 @@ body:not([data-ds-dark-theme]) .kb7-pill.pend{color:color-mix(in srgb,var(--dsw-
 .kbcp-carte-action:hover{filter:brightness(.96)}
 /* the markdown paints its links blue (rule ._markdown_ a): double the
    specificity so the button keeps its native pair (fill + label) */
-[class*="_markdown_"] a.kbcp-carte-action{color:var(--dsw-alias-label-primary-foreground,#18181b);text-decoration:none}
+:is([class$="_markdown"],[class*="_markdown "],[class*="_markdown_"]) a.kbcp-carte-action{color:var(--dsw-alias-label-primary-foreground,#18181b);text-decoration:none}
 .kbcp-carte-ghost{flex-shrink:0;display:inline-flex;align-items:center;height:28px;padding:0 11px;border-radius:7px;border:1px solid var(--dsw-alias-border-l3,#ffffff29);color:var(--dsw-alias-label-secondary,#cfd3d6);font-size:11.5px}
 /* ── Kybernos connections mode: the mode switch, the quota meter, the app picker of the add window ── */
 .kb7-seclab{display:flex;align-items:center;gap:8px;margin:18px 0 8px;font-size:12px;opacity:.7;font-weight:600}

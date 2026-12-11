@@ -2022,6 +2022,33 @@ window.__ModuleLoader__.load({
           try { root.removeAttribute(PIN_ATTR) } catch (e) { /* gone */ }
         }
       }
+      /** Escape folds the sidebar the person opened in a window too narrow to keep it (recette V.3/V.7, 2026-12-11): from 701 to ESC_NARROW px DSH
+       *  folds it by itself and a click on « Open sidebar » lays it over the chat, with no key to put it away. Only when nothing else takes
+       *  Escape: no dialog, menu or open popup, no field holding text and the focus outside the sidebar, and no handler that already used the key
+       *  (bubble phase, `defaultPrevented`). A phone (≤ 700 px) has kybernos-mobile's drawer. The toggle is DSH's own `data-sidebar-toggle`. */
+      const ESC_NARROW = 1100
+      const escBind = (doc) => {
+        const onKey = (ev) => {
+          try {
+            if (ev.key !== 'Escape' || ev.defaultPrevented || ev.altKey || ev.metaKey || ev.ctrlKey || ev.shiftKey) return
+            const w = doc.defaultView ? doc.defaultView.innerWidth : 0
+            if (!(w > 700 && w <= ESC_NARROW)) return
+            const frame = doc.querySelector('[data-slot="root"] > div')
+            if (frame === null || frame.hasAttribute('data-sidebar-collapsed')) return
+            if (doc.querySelector('[role="dialog"],[role="alertdialog"],[role="menu"],[role="listbox"],[aria-haspopup][aria-expanded="true"]') !== null) return
+            const a = doc.activeElement
+            const side = doc.querySelector('[data-slot="sidebar"]')
+            // A field that holds text keeps its Escape; the empty composer (where the focus sits by default) does not need it.
+            if (a && !(side && side.contains(a)) && (a.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) && String(a.isContentEditable ? a.textContent : a.value || '').trim() !== '') return
+            const t = doc.querySelector('[data-sidebar-toggle]')
+            if (t === null) return
+            ev.preventDefault(); t.click()
+          } catch (e) { /* the key stays the page's */ }
+        }
+        doc.addEventListener('keydown', onKey)
+        return () => { try { doc.removeEventListener('keydown', onKey) } catch (e) { /* gone */ } }
+      }
+      let escDispose = null
       let effetsDispose = null
       let peekDispose = null
       let pinDispose = null
@@ -2063,6 +2090,7 @@ window.__ModuleLoader__.load({
         if (peekDispose !== null) { try { peekDispose() } catch (e) { /* already removed */ } peekDispose = null }
         if (pinDispose !== null) { try { pinDispose() } catch (e) { /* already removed */ } pinDispose = null }
         if (S.autoHideBars) { try { if (typeof document !== 'undefined') { peekDispose = peekBind(document); pinDispose = pinBind(document) } } catch (e) { /* hors navigateur */ } }
+        if (escDispose === null) { try { if (typeof document !== 'undefined') escDispose = escBind(document) } catch (e) { /* outside a browser */ } }
         // The thinking-animation engine also reads this attribute: “reduce” applies to it too.
         try { if (S.reduceMotion) document.documentElement.setAttribute('data-kbth-reduced', '1'); else document.documentElement.removeAttribute('data-kbth-reduced') } catch (e) { /* hors navigateur */ }
         try { if (S.cbSafe) document.documentElement.setAttribute('data-kbth-cb', '1'); else document.documentElement.removeAttribute('data-kbth-cb') } catch (e) { /* hors navigateur */ }
@@ -3593,6 +3621,7 @@ body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
 .kbth-hubback:hover{color:var(--dsw-alias-label-primary)}
 .kbth-moon{grid-area:moon;display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:0;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-label-primary) 7%,transparent);color:var(--dsw-alias-label-primary);cursor:pointer}
 .kbth-hubttl{grid-area:title;margin:0;font-size:22px;font-weight:700;line-height:1.25}
+.kbth-hubttl{display:flex;align-items:center;gap:4px}
 .kbth-tlist{grid-area:list;min-height:0;overflow-y:auto;padding:4px 18px 14px}
 .kbth-tlab{margin:14px 0 8px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary)}
 .kbth-tgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 10px}
@@ -7476,7 +7505,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         return h('div', { className: 'kbth-hub', 'data-kb': 'theme-hub', 'data-theme-picked': sel.id },
           h('div', { className: 'kbth-hubtop' },
             h('button', { type: 'button', className: 'kbth-hubback', 'data-kb': 'theme-back', onClick: settingsBack }, hubIcon(HUB_BACK, 16), kt('Réglages', 'Settings')),
-            h('h2', { className: 'kbth-hubttl' }, kt('Thème', 'Theme')),
+            // The page's « How it works », as on every other Settings page (recette 2026-12-11, M.17: the Theme page had none).
+            h('h2', { className: 'kbth-hubttl' }, kt('Thème', 'Theme'), (() => { try { return window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-theme' }) : null } catch (e) { return null } })()),
             h('button', { type: 'button', className: 'kbth-moon', 'data-kb': 'theme-dark', 'aria-pressed': dark ? 'true' : 'false', 'aria-label': kt('Mode sombre', 'Dark mode'), title: kt('Mode sombre', 'Dark mode'), onClick: () => { themeWear({ mode: dark ? 'light' : 'dark' }); bump() } }, hubIcon(HUB_MOON, 18))),
           h('div', { className: 'kbth-tlist', ref: strip }, group('general', kt('Pour tous', 'For everyone')), group('trade', kt('Par métier', 'By trade'))),
           h('div', { className: 'kbth-habout' },
@@ -7829,7 +7859,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         __test: {
           PW_KEY, PW_MIN, pwResolve, pwCss, pwMount,
           makeTheme, ratio, HEX, toHex, mix, SKINS, WPS, WPCATS, FONTS, ACCS, TOKMAP, DEF, STORE_KEY, figtreeCss,
-          skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
+          skinPatch, skinAccent, legacyAdopt, readState, writeState, estNaturel, accentsPropres, surprendre, sanitiserImport, schemeSombre, effetsCss, touchCss, TOUCH_RULES, TOUCH_ATTR, TOUCH_MEDIA, TOUCH_TABS, presCss, presTokens, presSync, presWalk, PRES_RULES, PRES_TOKENS, PRES_ATTR, PRES_MEDIA, lockedOptions, lockedPresentation, escBind, ESC_NARROW, peekBind, PEEK_ZONE, PEEK_LINGER, pinBind, PIN_KEY, PIN_ATTR, exportTexte, filtreFond, ajustementFond, avecAlpha, valeursValides, appliquerEffets, ENUMS, RANGES, BOOLS, RADIUS_DEF, jetonsRetouches, tailleNative, appliquerTaille,
           LD_PRESETS, LD_PACKS, LD_DEF, LD_SIZES, LD_KEY, ld, ldClean, ldRead, ldSet, ldHash, ldChoose, ldChooseWord, ldWordList, ldById, ldPackById, ldNode, ldDestroy, ldCleanSvg, ldImport,
           knum, ldKo, ldDurText, ldDecorate, ldStart, ldStop, ldApplyText, ldPull, ldAddRecord, ldDelRecord, ldPutWords, ldCacheRead, AnimationPane, LdView,
           appliquerBoot, appliquerTout, appliquerJetons, appliquerFond, appliquerPolice, Page, bootSnapshot, posterBoot, retirerFeuilleBoot, jetonsDe, warmCss, BOOT_ID,
@@ -7860,7 +7890,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const kbthLabel = (fr, en) => {
             try {
               const a = (typeof window !== 'undefined') ? window.__KB_I18N_ACTIVE__ : null
-              const loc = (a !== null && a !== undefined && a.lang !== null && a.lang !== undefined) ? String(a.lang).toLowerCase() : ''
+              let loc = (a !== null && a !== undefined && a.lang !== null && a.lang !== undefined) ? String(a.lang).toLowerCase() : ''
+              // « kybernos » with no choice written is the theme's default, not a choice: the language DSH stored, handed with the page, decides (V.13).
+              if ((loc === '' || loc === 'kybernos') && localStorage.getItem('kybernos.theme.lang') === null) loc = String((() => { try { return JSON.parse(document.getElementById('kybernos-locale').textContent).preference || null } catch (e) { return null } })() || loc).toLowerCase()
               return (loc === '' || loc === 'kybernos' || loc.split(/[-_]/)[0] === 'fr') ? fr : en
             } catch (e) { return fr }
           }

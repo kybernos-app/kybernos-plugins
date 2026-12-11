@@ -148,6 +148,8 @@ window.__ModuleLoader__.load({
       const kbslLang = () => {
         try {
           let r = (typeof window !== 'undefined' && typeof window.__KB_LANG_RESOLVE__ === 'function') ? String(window.__KB_LANG_RESOLVE__()) : null
+          // Before the main bundle's resolver exists: Kybernos's choice, then the language DSH stored, handed with the page (V.13), before the theme's default.
+          if (r === null) { try { r = localStorage.getItem('kybernos.theme.lang') || (() => { try { return JSON.parse(document.getElementById('kybernos-locale').textContent).preference || null } catch (e) { return null } })() } catch (e) { r = null } }
           if (r === null) {
             const a = (typeof window !== 'undefined') ? window.__KB_I18N_ACTIVE__ : null
             r = (a && a.lang !== null && a.lang !== undefined) ? String(a.lang) : ((typeof document !== 'undefined' && document.documentElement && document.documentElement.lang) ? document.documentElement.lang : ((typeof navigator !== 'undefined' && navigator.language) || 'en'))

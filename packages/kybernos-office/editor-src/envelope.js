@@ -11,6 +11,10 @@ export const LANG = q.get('lang') === 'fr' ? 'fr' : 'en'
 export const READONLY = q.get('ro') === '1'
 // The file's name, for the editors that show one (the document editor's title bar); it is only a label, the frame never uses it to read or write.
 export const NAME = (q.get('name') || '').slice(0, 200)
+// The page's light or dark: `?theme=` at start, then { type: 'kb-theme', theme } on each change. The editors' stylesheets read :root[data-kb-theme="dark"].
+export const setTheme = (t) => { const dark = t === 'dark'; document.documentElement.setAttribute('data-kb-theme', dark ? 'dark' : 'light'); document.documentElement.style.colorScheme = dark ? 'dark' : 'light' }
+setTheme(q.get('theme'))
+window.addEventListener('message', (e) => { if (e.source === window.parent && e.data !== null && typeof e.data === 'object' && e.data.type === 'kb-theme') setTheme(e.data.theme) })
 
 const tell = (msg, transfer) => { try { window.parent.postMessage({ ky: 'office', ...msg }, '*', transfer || []) } catch (e) { /* no parent: opened on its own */ } }
 export const loaded = (hash, readOnly) => tell({ op: 'loaded', hash, readOnly })

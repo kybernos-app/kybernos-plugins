@@ -1272,7 +1272,13 @@ body { font-size: 15px; overflow: hidden; }
   function initTheme() {
     let saved = null; try { saved = localStorage.getItem(THEME_KEY); } catch (e) {}
     const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
-    applyTheme(saved || (prefersDark ? 'dark' : 'light'));
+    // Inside Kybernos the frame is told the app's theme (data-kb-theme, then { type: 'kb-theme' } on each change): it wins over the saved choice.
+    const kb = document.documentElement.getAttribute('data-kb-theme');
+    applyTheme(kb === 'dark' || kb === 'light' ? kb : (saved || (prefersDark ? 'dark' : 'light')));
+    window.addEventListener('message', (ev) => {
+      const m = ev.data;
+      if (ev.source === window.parent && m && m.type === 'kb-theme' && (m.theme === 'dark' || m.theme === 'light')) applyTheme(m.theme);
+    });
   }
   function applyTheme(mode) {
     document.documentElement.setAttribute('data-theme', mode);

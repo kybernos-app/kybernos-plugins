@@ -433,12 +433,35 @@
     ]
     const KB_WF_MODE_WORDS = [['once', 'Once', 'Une fois'], ['forEach', 'Per item', 'Par élément'], ['untilConverged', 'Until agreement', 'Jusqu’à accord']]
     const kbWfSlug = (s) => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 48)
+    // The Node-RED-like flow of a team: team-flow/ (JS + CSS), served by the host out of client.js, loaded on the first Workflow page.
+    let kbTfMod = null
+    const kbTfLoad = () => {
+      if (kbTfMod === null) {
+        kbTfMod = import('/kybernos-technique/team-flow.js').catch(() => null)
+        try { if (!document.getElementById('kb-team-flow-css')) document.head.appendChild(Object.assign(document.createElement('link'), { id: 'kb-team-flow-css', rel: 'stylesheet', href: '/kybernos-technique/team-flow.css' })) } catch (e) { /* no document */ }
+      }
+      return kbTfMod
+    }
+    const KbTeamFlow = (props) => {
+      const ref = React.useRef(null)
+      const api = React.useRef(null)
+      const pr = React.useRef(props)
+      pr.current = props
+      const bad = React.useState(false)
+      React.useEffect(() => {
+        let gone = false
+        kbTfLoad().then((m) => { if (gone || ref.current === null) return; if (m === null || typeof m.mount !== 'function') bad[1](true); else api.current = m.mount(ref.current, pr.current) })
+        return () => { gone = true; if (api.current !== null) api.current.destroy(); api.current = null }
+      }, [])
+      React.useEffect(() => { if (api.current !== null) api.current.update(props) })
+      return bad[0] ? props.fallback : h('div', { ref: ref, 'data-kb': 'team-flow' })
+    }
     const KbWfEditor = (props) => {
       const roles = (Array.isArray(props.roles) ? props.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string')
       const roleIds = roles.map((r) => r.id)
       const init = () => ({
         topology: typeof props.topo.topology === 'string' ? props.topo.topology : 'pipeline',
-        stages: (props.topo.stages || []).map((s) => ({ id: String(s.id || ''), roles: (s.roles || []).slice(), mode: s.mode || 'once', inputs: (s.inputs || []).slice(), maxRounds: (typeof s.maxRounds === 'number' ? s.maxRounds : null), adversarial: s.adversarial === true }))
+        stages: (props.topo.stages || []).map((s) => ({ id: String(s.id || ''), roles: (s.roles || []).slice(), mode: s.mode || 'once', inputs: (s.inputs || []).slice(), maxRounds: (typeof s.maxRounds === 'number' ? s.maxRounds : null), adversarial: s.adversarial === true, when: s.when || '', until: s.until || '', loopBack: s.loopBack || '' }))
       })
       const draftPair = React.useState(init)
       const draft = draftPair[0]
@@ -495,7 +518,7 @@
       const doSave = async () => {
         if (check.erreurs.length > 0 || dirty !== true) return
         setSave({ state: 'saving' })
-        const stages = draft.stages.map((s) => ({ id: s.id, roles: s.roles, mode: s.mode, inputs: s.inputs, maxRounds: s.mode === 'untilConverged' ? s.maxRounds : null, adversarial: s.adversarial }))
+        const stages = draft.stages.map((s) => ({ id: s.id, roles: s.roles, mode: s.mode, inputs: s.inputs, maxRounds: s.mode === 'untilConverged' ? s.maxRounds : null, adversarial: s.adversarial, when: s.when || undefined, until: s.until || undefined, loopBack: s.loopBack || undefined }))
         let res = null
         try { res = await props.onSave({ topology: draft.topology, stages: stages }) } catch (e) { res = { ok: false, error: String(e && e.message ? e.message : e) } }
         if (res !== null && res !== undefined && res.ok === true) { setSave({ state: 'ok', backup: res.backup }); props.onSaved() }
@@ -539,13 +562,11 @@
             h('div', { className: 'kb8-wfe-inl kb8-wfe-wrap' }, seg(KB_WF_SHAPES, draft.topology, (t) => setDraft((d) => Object.assign({}, d, { topology: t })), 'team-wf-shape'),
               (shapeSays !== '' ? h('span', { className: 'kb8-sub' }, shapeSays) : null)))),
         h('div', { className: 'kb8-wfe-canvas' },
-          h('div', { className: 'kb8-wfe-canvas-h' }, kbe('Drag the nodes. Click one to edit it.', 'Déplace les étapes. Clique sur l’une pour la modifier.')),
-          h(KbFlowCanvas, {
-            nodes: kbWfCards(graphe), links: graphe.aretes.map((e) => ({ from: e.from, to: e.to, label: null, tone: null })),
-            selId: pick, onSelect: (id) => { const v = String(id); setPick(pick === v ? null : v); idText[1]('') },
-            storeKey: typeof props.storeKey === 'string' ? props.storeKey : 'team.' + String(props.kyberId), fitHeight: 400 }),
-          h('div', { className: 'kb8-wfe-legend' },
-            [[KB_WF_MODES.once, kbe('once', 'une fois')], [KB_WF_MODES.forEach, kbe('per item', 'par élément')], [KB_WF_MODES.untilConverged, kbe('until agreement', 'jusqu’à accord')], [{ k: KB_WF_ADV.k, g: KB_WF_ADV.g }, kbe('adversarial', 'contradictoire')]].map((x, i) => h('span', { key: i, className: 'kbfc-k-' + x[0].k }, h('b', { style: { color: 'var(--k)' } }, x[0].g), ' ' + x[1])))),
+          h(KbTeamFlow, {
+            stages: draft.stages, trigger: props.trigger, roles: roles, t: kbe, selected: pick,
+            onSelect: (id) => { setPick(id === null ? null : String(id)); idText[1]('') },
+            onChange: (st) => setDraft((d) => Object.assign({}, d, { stages: st })),
+            fallback: h(KbFlowCanvas, { nodes: kbWfCards(graphe), links: graphe.aretes.map((e) => ({ from: e.from, to: e.to, label: null, tone: null })), selId: pick, onSelect: (id) => setPick(String(id)), storeKey: 'team.' + String(props.kyberId), fitHeight: 400 }) })),
         h('div', { className: 'kb8-wfe-cols' },
           h('div', { className: 'kb8-wfe-main' }, (st === null ? h('p', { className: 'kb8-wfe-hint' }, kbe('Click a node to edit its step.', 'Clique sur une étape pour la modifier.')) : form),
             h('details', { className: 'kb8-wfe-raw' },

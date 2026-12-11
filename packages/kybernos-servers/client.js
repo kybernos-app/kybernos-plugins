@@ -20,8 +20,9 @@ window.__ModuleLoader__.load({
 
       // French is the source, English the pair; French only for a French UI, a translated language is looked up by its French text,
       // and every other language (and a language not known yet) reads English (scripts/test-no-french-literals.mjs).
+      // Before the main bundle's resolver exists: Kybernos's choice, then the language DSH stored, handed with the page (V.13), never the browser's.
       const lang = () => {
-        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (localStorage.getItem('kybernos.theme.lang') || document.documentElement.lang || 'en')) } catch (e) { return 'en' }
+        try { return String(typeof window.__KB_LANG_RESOLVE__ === 'function' ? window.__KB_LANG_RESOLVE__() : (localStorage.getItem('kybernos.theme.lang') || (() => { try { return JSON.parse(document.getElementById('kybernos-locale').textContent).preference || null } catch (e) { return null } })() || document.documentElement.lang || 'en')) } catch (e) { return 'en' }
       }
       const kt = (fr, en) => {
         const l = lang()

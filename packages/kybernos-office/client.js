@@ -167,7 +167,7 @@ window.__ModuleLoader__.load({
 @media (prefers-reduced-motion:reduce){.kyo-btn{transition:none}.kyo-status::before{animation:none!important}}
 .kyo-note{flex:none;padding:6px 12px;font-size:12px;background:var(--dsw-alias-bg-layer-2,#f5f5f5);border-bottom:1px solid var(--dsw-alias-border-l2,#ddd);color:var(--dsw-alias-label-secondary,#555)}
 .kyo-stage{flex:1;min-height:0;position:relative}
-.kyo-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff}
+.kyo-frame{position:absolute;inset:0;width:100%;height:100%;border:0;background:var(--dsw-alias-bg-document-preview,#fff)}
 .kyo-layer{position:absolute;inset:0;display:flex;align-items:flex-start;justify-content:center;overflow:auto;background:var(--dsw-alias-bg-layer-1,#fff)}
 .kyo-layer[hidden]{display:none}
 .kyo-card{margin:64px 16px;max-width:520px;padding:20px;border:1px solid var(--dsw-alias-border-l2,#ddd);border-radius:12px;background:var(--dsw-alias-bg-layer-2,#f8f8f8)}
@@ -355,7 +355,7 @@ window.__ModuleLoader__.load({
         // ── the frame ──────────────────────────────────────────────────────────────
         const mountFrame = (readOnly) => {
           state.readOnly = readOnly
-          frame = el('iframe', { class: 'kyo-frame', 'data-kb': 'office-frame', title: String(name || path), sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', allow: 'clipboard-read; clipboard-write', src: state.url + '?lang=' + lang() + '&name=' + encodeURIComponent(baseName(name || path)) + (readOnly ? '&ro=1' : '') + (state.text ? '&mode=text' : '') })
+          frame = el('iframe', { class: 'kyo-frame', 'data-kb': 'office-frame', title: String(name || path), sandbox: 'allow-scripts', referrerpolicy: 'no-referrer', allow: 'clipboard-read; clipboard-write', src: state.url + '?lang=' + lang() + '&name=' + encodeURIComponent(baseName(name || path)) + (readOnly ? '&ro=1' : '') + (state.text ? '&mode=text' : '') + (document.body && typeof document.body.hasAttribute === 'function' && document.body.hasAttribute('data-ds-dark-theme') ? '&theme=dark' : '') })
           stage.insertBefore(frame, layer)
           layer.hidden = true
           status(kt('Ouverture…', 'Opening…'))

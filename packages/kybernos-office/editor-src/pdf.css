@@ -1,1 +1,2 @@
 html,body,#app{margin:0;height:100%;background:#fff}
+:root[data-kb-theme="dark"] :is(html,body,#app){background:#262624}

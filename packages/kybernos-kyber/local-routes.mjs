@@ -2,7 +2,8 @@
 //
 //   GET  /kybernos-kyber/local/connections   every connection of this computer: { list: [{ id, kind, agent, state, … }] } (never a token)
 //   POST /kybernos-kyber/local/connections   { add: 'telegram' | 'whatsapp' } a new empty one; then, with its { id }: { token } links a Telegram bot, { on: true } links a
-//                                            WhatsApp number (the answer does not wait), { off: true } unlinks, { remove: true } erases it, { agent } says who answers there
+//                                            WhatsApp number (the answer does not wait), { off: true } unlinks, { remove: true } erases it, { agent } says who answers there,
+//                                            { muted: true | false } pauses or resumes Kaby's messages there without unlinking
 //
 // It needs this listener's own Host, the right Origin and DSH's signed browser session (session-guard.mjs, the rule of every write in this repository), and a change never
 // comes through the phone link. Nothing here can throw out to DSH.
@@ -93,6 +94,13 @@ export function createConnectionsHandler ({ conns, log = () => {} }) {
       if (typeof body.agent === 'string') {
         const a = conns.setAgent(c.id, body.agent)
         if (!a.ok) { send(res, 400, { ok: false, error: a.error }); return }
+        send(res, 200, all())
+        return
+      }
+      if (typeof body.muted === 'boolean') {
+        const m = conns.setMuted(c.id, body.muted)
+        if (!m.ok) { send(res, 400, { ok: false, error: m.error }); return }
+        log(c.id + (body.muted ? ': muted' : ': unmuted'))
         send(res, 200, all())
         return
       }

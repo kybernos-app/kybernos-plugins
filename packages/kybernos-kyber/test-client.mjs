@@ -621,19 +621,19 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
     reset(); set({ home: null, wa: { configured: true, enabled: true, available: true, linked: { display: 'Amina', linked_at: '2026-10-20T10:00:00.000Z', paused: false } } })
     {
       const col = colWa()
-      ok('connected: the row says who and that Kaby answers within 24 hours', /Connecté : Amina/.test(textOf(one(col, 'kybernos-kyber-chan-whatsapp'))) && /24 h/.test(textOf(one(col, 'kybernos-kyber-chan-whatsapp'))) && one(col, 'kybernos-kyber-whatsapp-switch').props['aria-checked'] === 'true' && byKb(col, 'kybernos-kyber-whatsapp').length === 0)
-      await press(col, 'kybernos-kyber-whatsapp-switch')
+      ok('connected: the row says who and that Kaby answers within 24 hours, and disconnecting is its own named button, not a switch (J.14)', /Connecté : Amina/.test(textOf(one(col, 'kybernos-kyber-chan-whatsapp'))) && /24 h/.test(textOf(one(col, 'kybernos-kyber-chan-whatsapp'))) && textOf(one(col, 'kybernos-kyber-wa-disconnect-btn')) === 'Déconnecter' && byKb(col, 'kybernos-kyber-whatsapp-switch').length === 0 && byKb(col, 'kybernos-kyber-whatsapp').length === 0)
+      await press(col, 'kybernos-kyber-wa-disconnect-btn')
       const ask = colWa()
       ok('turning it off asks first: nothing is sent, and the question is about WhatsApp', calls.length === 0 && T.state.wa.confirmDisc === true && T.state.confirmDisc === false && /Déconnecter WhatsApp/.test(textOf(one(ask, 'kybernos-kyber-whatsapp'))))
       await press(ask, 'kybernos-kyber-wa-unlink-no')
       ok('« Annuler » leaves it connected and sends nothing', T.state.wa.confirmDisc === false && calls.length === 0 && byKb(colWa(), 'kybernos-kyber-whatsapp').length === 0)
-      await press(colWa(), 'kybernos-kyber-whatsapp-switch')
+      await press(colWa(), 'kybernos-kyber-wa-disconnect-btn')
       answer = (u) => (u.endsWith('/whatsapp/unlink') ? { ok: true } : { ok: true, connected: true, telegram: null, whatsapp: { configured: true, enabled: true, available: true, linked: null } })
       await press(colWa(), 'kybernos-kyber-wa-unlink-yes')
       ok('« Confirmer » disconnects on WhatsApp\'s route (one POST) and the state is read again', calls.filter((c) => c.method === 'POST').length === 1 && calls.find((c) => c.method === 'POST').url === '/kybernos-cloud/whatsapp/unlink' && calls.some((c) => c.url === '/kybernos-cloud/kyber'))
     }
     reset(); set({ home: null, wa: { configured: true, enabled: true, available: true, linked: { display: 'Amina', linked_at: '2026-10-20T10:00:00.000Z', paused: true } } })
-    ok('paused: the row says how to resume, in WhatsApp\'s own words', /resume/.test(textOf(one(colWa(), 'kybernos-kyber-chan-whatsapp'))) && !/\/resume/.test(textOf(one(colWa(), 'kybernos-kyber-chan-whatsapp'))))
+    ok('paused: the « messages » row says how to resume, in WhatsApp\'s own words (J.14)', /resume/.test(textOf(one(colWa(), 'kybernos-kyber-wa-mute'))) && !/\/resume/.test(textOf(one(colWa(), 'kybernos-kyber-wa-mute'))) && one(colWa(), 'kybernos-kyber-wa-mute').props['data-state'] === 'muted')
     {
       // the two doors do not share a pairing: a Telegram code in flight does not show on WhatsApp's row, nor the other way round
       reset(); set({ home: null, wa: { configured: true, enabled: true, available: true, linked: null } })
@@ -648,21 +648,29 @@ const server = { ok: true, server: { api: 'https://server-dev-7831.up.railway.ap
   reset(); set({ tg: LINKED, home: null })
   {
     const strip = ui(T.views.ChannelsColumn)
-    const sw = one(strip, 'kybernos-kyber-tg-switch')
-    ok('connected: the switch is on, the row names the chat, the bot has its link', sw.props['aria-checked'] === 'true' && textOf(one(strip, 'kybernos-kyber-tg-row')).includes('Amina (@alex)') && one(strip, 'kybernos-kyber-bot').props.href === 'https://t.me/kybernos_bot' && byKb(strip, 'kybernos-kyber-telegram').length === 0)
-    await press(strip, 'kybernos-kyber-tg-switch')
+    ok('connected: no switch that would cut everything, a named « Déconnecter » button instead; the row names the chat, the bot has its link (J.14)', byKb(strip, 'kybernos-kyber-tg-switch').length === 0 && textOf(one(strip, 'kybernos-kyber-tg-disconnect-btn')) === 'Déconnecter' && textOf(one(strip, 'kybernos-kyber-tg-row')).includes('Amina (@alex)') && one(strip, 'kybernos-kyber-bot').props.href === 'https://t.me/kybernos_bot' && byKb(strip, 'kybernos-kyber-telegram').length === 0)
+    await press(strip, 'kybernos-kyber-tg-disconnect-btn')
     const asking = ui(T.views.ChannelsColumn)
     ok('turning it off does not disconnect: it asks first, and nothing is sent', calls.length === 0 && one(asking, 'kybernos-kyber-telegram').props['data-state'] === 'disconnect' && one(asking, 'kybernos-kyber-unlink-yes') !== undefined)
     await press(asking, 'kybernos-kyber-unlink-no')
     ok('cancelling closes the question and sends nothing', calls.length === 0 && T.state.confirmDisc === false && byKb(ui(T.views.ChannelsColumn), 'kybernos-kyber-telegram').length === 0)
-    await press(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-switch')
+    await press(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-disconnect-btn')
     await press(ui(T.views.ChannelsColumn), 'kybernos-kyber-unlink-yes')
     ok('confirming disconnects, once, with the confirmation the host asks for', calls.some((c) => c.url === '/kybernos-cloud/telegram/unlink' && c.body.confirm === true) && calls.filter((c) => c.url === '/kybernos-cloud/telegram/unlink').length === 1 && T.state.confirmDisc === false)
   }
   {
     reset(); set({ tg: Object.assign({}, LINKED, { linked: Object.assign({}, LINKED.linked, { paused: true }) }), home: null })
     const row = one(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-row')
-    ok('a paused chat says so in its row, as a warning', textOf(row).includes('En pause') && walk(row).some((n) => n.tag === 'span' && /warn/.test(n.props.className || '')))
+    ok('a paused chat still reads « connected » on its row: the pause is said once, on the « messages » row (J.14)', textOf(row).includes('Amina (@alex)') && !textOf(row).includes('En pause'))
+    const mute = one(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-mute')
+    ok('J.14: its own « messages » row says they are paused and how to resume, the chat a click away', mute !== undefined && mute.props['data-state'] === 'muted' && /\/resume/.test(textOf(mute)) && one(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-mute-open').props.href === 'https://t.me/kybernos_bot')
+  }
+  {
+    reset(); set({ tg: LINKED, home: null })
+    const mute = one(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-mute')
+    ok('J.14: connected and not paused, the « messages » row says they are on and how to pause them without disconnecting', mute !== undefined && mute.props['data-state'] === 'on' && /\/pause/.test(textOf(mute)) && /sans te déconnecter/.test(textOf(mute)))
+    reset(); set({ home: null })
+    ok('J.14: no connected chat, no « messages » row', byKb(ui(T.views.ChannelsColumn), 'kybernos-kyber-tg-mute').length === 0)
   }
 
   // ── the three states of the Telegram door: a bot, no bot on this server, a server too old for the pairing routes (the owner, 2026-10-16) ──
@@ -1128,6 +1136,20 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   ok('another agent answering is said by its id until Agent Team names it', /Agent relié : support/.test(textOf(one(waiting, 'kybernos-kyber-lc-agent'))))
   const wa = render([list, 'wa-c', '', false, '', '', false])
   ok('a linked number says who it answers, and can be disconnected', /répond, à toi seul/.test(textOf(one(wa, 'kybernos-kyber-lc-detail'))) && one(wa, 'kybernos-kyber-lc-off') !== undefined)
+  const sw = one(wa, 'kybernos-kyber-lc-mute-switch')
+  ok('J.14: a linked number has its own « messages » switch, on, apart from « Déconnecter »', sw !== undefined && sw.props['aria-checked'] === 'true' && /Actifs/.test(textOf(one(wa, 'kybernos-kyber-lc-mute'))) && one(wa, 'kybernos-kyber-lc-off') !== undefined && textOf(one(wa, 'kybernos-kyber-lc-off')) === 'Déconnecter')
+  {
+    const posts = []
+    const realF = globalThis.fetch
+    globalThis.fetch = async (url, opts) => { posts.push({ url: String(url), body: opts && opts.body ? JSON.parse(opts.body) : null }); return { ok: true, json: async () => ({ ok: true, list }) } }
+    await sw.props.onClick()
+    globalThis.fetch = realF
+    ok('J.14: turning it off pauses that connection only (one POST, muted: true), and does not unlink it', posts.length === 1 && posts[0].url === '/kybernos-kyber/local/connections' && posts[0].body.id === 'wa-c' && posts[0].body.muted === true && posts[0].body.off === undefined, JSON.stringify(posts))
+  }
+  const WA_MUTED = Object.assign({}, WA_READY, { muted: true })
+  const mutedView = render([[TG_NEW, TG_WAIT, WA_MUTED], 'wa-c', '', false, '', '', false])
+  ok('J.14: a paused number says so in its detail (switch off, what it means) and in the list', one(mutedView, 'kybernos-kyber-lc-mute-switch').props['aria-checked'] === 'false' && /En pause/.test(textOf(one(mutedView, 'kybernos-kyber-lc-mute'))) && /n’est pas lu/.test(textOf(one(mutedView, 'kybernos-kyber-lc-mute'))) && /En pause/.test(textOf(all(mutedView).filter((n) => n.props['data-kb'] === 'kybernos-kyber-lc-item')[2])))
+  ok('J.14: a bot still waiting for its owner has no « messages » switch yet', one(render([list, 'tg-b', '', false, '', '', false]), 'kybernos-kyber-lc-mute') === undefined)
   const confirming = render([list, 'wa-c', '', false, '', '', true])
   ok('removing asks first, saying what is erased', /effacés de cet ordinateur/.test(textOf(one(confirming, 'kybernos-kyber-lc-confirm'))) && one(confirming, 'kybernos-kyber-lc-remove-yes') !== undefined)
   ok('the row names: a bot by its @, a new one by what it will be', T.lcName(TG_NEW) === 'Nouveau bot Telegram' && T.lcName(TG_WAIT) === '@ShopBot' && T.lcName({ kind: 'whatsapp', me: null }) === 'Nouveau numéro WhatsApp')

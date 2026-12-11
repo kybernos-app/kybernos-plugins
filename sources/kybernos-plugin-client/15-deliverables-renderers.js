@@ -908,10 +908,10 @@
       if (embedEditor !== null && embedEditor.embed !== null && embedEditor.embeds(name) === true) return h(KbFileEmbed, { key: 'rev' + String(typeof rev === 'number' ? rev : 0), editor: embedEditor, path: path, name: name })
       if (load.state === 'loading') return h('div', { className: 'kbg-empty' }, kbt('kbui.loading'))
       if (load.state === 'error') return h('div', { className: 'kbg-empty' }, kbt('deliverables.notfound') + ' — ' + load.error)
-      if (kind === 'html') return h('iframe', { className: 'kb6-frame', srcDoc: load.text, sandbox: 'allow-scripts', title: name })
+      if (kind === 'html') return h('iframe', { className: 'kb6-frame', srcDoc: kbThemeDoc(load.text), sandbox: 'allow-scripts', title: name })
       // Documents md/txt (28/09) : le rendu VIVANT des cartes, en plein cadre —
       // le repli « generic » les traitait en JSON et finissait illisible.
-      if (kind === 'doc') return h('iframe', { className: 'kb6-frame', srcDoc: '<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(load.text) + '</body></html>', sandbox: 'allow-scripts', title: name })
+      if (kind === 'doc') return h('iframe', { className: 'kb6-frame', srcDoc: kbThemeDoc('<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(load.text) + '</body></html>'), sandbox: 'allow-scripts', title: name })
       // Data (json/yaml/csv…): the fields and rows, with the source one click away (it used to be the raw text only).
       if (kind === 'data') return h(KbDataView, { text: load.text, name: name, truncated: load.truncated === true })
       // pdf (28/09) : le navigateur sait l'afficher — iframe du fichier brut.
@@ -2223,7 +2223,9 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       'code{font-family:ui-monospace,Menlo,monospace;font-size:12.5px;background:#f1f5f9;border:1px solid #e2e8f0;border-radius:4px;padding:1px 5px}' +
       'pre{margin:0 0 14px}pre code{display:block;background:#0f172a;color:#e2e8f0;border:none;padding:13px 15px;border-radius:8px;line-height:1.55;white-space:pre-wrap;word-break:break-word}' +
       'blockquote{margin:0 0 12px;padding:8px 14px;border-left:3px solid #cbd5e1;color:#64748b;background:#f8fafc}' +
-      'hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}strong{font-weight:650}'
+      'hr{border:none;border-top:1px solid #e5e7eb;margin:18px 0}strong{font-weight:650}' +
+      '[data-kb-theme=dark]{color-scheme:dark}[data-kb-theme=dark] body{background:transparent;color:#e7e5df}[data-kb-theme=dark] :is(h2,hr){border-color:#ffffff1f}' +
+      '[data-kb-theme=dark] code{background:#ffffff10;border-color:#ffffff1c}[data-kb-theme=dark] blockquote{background:#ffffff0a;border-color:#ffffff33;color:#aeaca4}'
     const KbArtLiveVisual = (p0) => {
       const pair = React.useState(null)
       const texte = pair[0]
@@ -2263,8 +2265,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       }, [p0.path])
       if (typeof texte !== 'string' || texte.length === 0) return p0.fallback
       const doc = p0.lang === 'md'
-        ? '<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(texte) + '</body></html>'
-        : texte
+        ? kbThemeDoc('<!doctype html><html><head><meta charset="utf-8"><style>' + KB_DOC_CSS + '</style></head><body>' + kbMdToDoc(texte) + '</body></html>')
+        : kbThemeDoc(texte)
       return h('div', { className: 'kb6-live', ref: boxRef, 'aria-hidden': 'true' },
         h('div', { className: 'kb6-live-in', style: { transform: 'scale(' + String(Math.max(scale, 0.05)) + ')' } },
           h('iframe', { className: 'kb6-live-frame', sandbox: 'allow-scripts', srcDoc: doc, scrolling: 'no', title: '' })))

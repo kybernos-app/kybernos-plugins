@@ -278,6 +278,17 @@ window.__ModuleLoader__.load({
         signedOut: ['Connecte-toi à Kybernos pour voir ton {NAME}.', 'Sign in to Kybernos to see your {NAME}.'],
         failed: ['Impossible de lire l’état pour l’instant.', 'The state cannot be read right now.'],
         loading: ['Lecture…', 'Reading…'],
+        // one channel's messages, paused without disconnecting it (golden J.14)
+        muteH: ['Messages de {NAME} sur ce canal', 'Messages from {NAME} on this channel'],
+        muteOn: ['Actifs : {NAME} répond ici.', 'On: {NAME} answers here.'],
+        muteOff: ['En pause : {NAME} n’envoie plus rien ici, la connexion reste. Ce que tu écris pendant la pause n’est pas lu.', 'Paused: {NAME} sends nothing here, the connection stays. What you write during the pause is not read.'],
+        mutePaused: ['En pause', 'Paused'],
+        muteCloudOn: ['Actifs. Pour couper ses messages ici sans te déconnecter, écris /pause au bot dans Telegram.', 'On. To pause its messages here without disconnecting, write /pause to the bot in Telegram.'],
+        muteCloudOff: ['En pause : plus aucun message ni demande ici. Écris /resume au bot pour reprendre.', 'Paused: no more messages or requests here. Write /resume to the bot to resume.'],
+        muteCloudWaOn: ['Actifs. Pour couper ses messages ici sans te déconnecter, écris pause à {NAME} dans WhatsApp.', 'On. To pause its messages here without disconnecting, write pause to {NAME} in WhatsApp.'],
+        muteCloudWaOff: ['En pause : plus aucun message ni demande ici. Écris resume à {NAME} dans WhatsApp pour reprendre.', 'Paused: no more messages or requests here. Write resume to {NAME} in WhatsApp to resume.'],
+        muteOpen: ['Ouvrir la conversation', 'Open the chat'],
+        discLong: ['Déconnecter ce canal…', 'Disconnect this channel…'],
       }
       const L = (key, p) => { const pair = S[key]; return pair === undefined ? key : fill(kt(pair[0], pair[1]), p) }
 
@@ -580,6 +591,8 @@ window.__ModuleLoader__.load({
         shield: ['M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z', 'm9 12 2 2 4-4'],
         link: ['M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71', 'M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71'],
         ext: ['M15 3h6v6', 'M10 14 21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
+        bell: ['M10.268 21a2 2 0 0 0 3.464 0', 'M3.262 15.326A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.673C19.41 13.956 18 12.499 18 8A6 6 0 0 0 6 8c0 4.499-1.411 5.956-2.738 7.326'],
+        belloff: ['M10.268 21a2 2 0 0 0 3.464 0', 'M17 17H4a1 1 0 0 1-.74-1.673C4.59 13.956 6 12.499 6 8a6 6 0 0 1 .258-1.742', 'm2 2 20 20', 'M8.668 3.01A6 6 0 0 1 18 8c0 2.687.77 4.653 1.707 6.05'],
         star: ['M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z'],
       }
       const Ic = (name, size, w) => h('svg', { width: size || 16, height: size || 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: w || 2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', style: { flex: 'none' } }, PATHS[name].map((d, i) => h('path', { key: i, d })))
@@ -648,6 +661,9 @@ window.__ModuleLoader__.load({
       const ChanRow = (props) => h('div', { className: 'kbky-crow', 'data-kb': props.kb, 'data-state': props.stateKey },
         h(Mark, null, props.mark), h('div', { className: 'kbky-ta' }, h('b', null, props.name, props.badge === undefined ? null : h('span', { className: 'kbky-chip kbky-badge' + (props.badgeWarn === true ? ' warn' : '') }, props.badge)), h('span', { className: props.warn ? 'warn' : '' }, props.sub), props.extra === undefined ? null : props.extra), h('div', { className: 'kbky-ra' }, props.right))
 
+      /** One channel's messages, paused or not (golden J.14): its own row, apart from disconnecting. `right` is the switch where this computer holds the setting. */
+      const MuteRow = (props) => h(ChanRow, { kb: props.kb, stateKey: props.muted ? 'muted' : 'on', mark: Ic(props.muted ? 'belloff' : 'bell', 20), name: L('muteH'), sub: props.sub, warn: props.muted === true, right: props.right })
+
       /** Why Telegram is off on this server: « switch to a server that has a bot » everywhere but on Kybernos Cloud (the built-in server's name, kybernos-cloud/server-profile.mjs), where it only is not switched on yet. */
       const offWhyOf = (v) => L(v.server.name === 'Kybernos Cloud' ? 'offWhyHere' : 'offWhy')
       /** What Telegram's row says of itself: the connection, or the pairing in flight. */
@@ -675,12 +691,16 @@ window.__ModuleLoader__.load({
         const bot = hasBot ? h('a', { className: 'kbky-iconlink', href: tg.botUrl, target: '_blank', rel: 'noopener noreferrer', 'data-kb': 'kybernos-kyber-bot', 'aria-label': L('openBot') }, Ic('ext', 15)) : null
         // A bot the person blocked is a broken link: « Reconnect » opens the bot in Telegram, where it is unblocked; « Disconnect » stays, as a link under the sentence.
         const broken = hasBot && tg.blocked === true && tg.paused !== true
-        return h(ChanRow, { kb: 'kybernos-kyber-tg-row', stateKey: row.key, mark: BRAND.telegram(20), name: L('telegram'), sub: broken ? L('discSub', { why: row.sub }) : row.sub, warn: row.warn === true,
+        // A pause is said once, on the « messages » row under this one (cloudMute): here the chat stays « connected ».
+        const pausedOnly = tg.state === 'linked' && tg.paused === true && tg.blocked !== true
+        return h(ChanRow, { kb: 'kybernos-kyber-tg-row', stateKey: row.key, mark: BRAND.telegram(20), name: L('telegram'), sub: broken ? L('discSub', { why: row.sub }) : pausedOnly ? L('linked', { name: tg.name }) : row.sub, warn: row.warn === true && !pausedOnly,
           // No bot here, or a server too old: the way out is on the row, when the registry names another server.
           extra: broken ? h('button', { type: 'button', className: 'kbky-link kbky-unlink', 'data-kb': 'kybernos-kyber-tg-disconnect', onClick: telegramSwitch }, L('unlinkBtn'))
             : (row.key === 'off' || row.key === 'old') && v.server.canSwitch === true ? h(Btn, { kb: 'kybernos-kyber-tg-switch-server', onClick: openServers }, L('switchServer')) : undefined,
           right: broken ? h('a', { className: 'kbky-reconnect', href: tg.botUrl, target: '_blank', rel: 'noopener noreferrer', 'data-kb': 'kybernos-kyber-tg-reconnect' }, L('reconnect'))
-            : h(React.Fragment, null, bot, h(Switch, { on, disabled: tg.state === 'off' || tg.state === 'old', label: L('telegram'), kb: 'kybernos-kyber-tg-switch', onClick: telegramSwitch })) })
+            // Connected: disconnecting is its own, named button (J.14); the switch only ever turns a door on.
+            : tg.state === 'linked' ? h(React.Fragment, null, bot, h(Btn, { kb: 'kybernos-kyber-tg-disconnect-btn', onClick: telegramSwitch }, L('unlinkBtn')))
+              : h(React.Fragment, null, bot, h(Switch, { on, disabled: tg.state === 'off' || tg.state === 'old', label: L('telegram'), kb: 'kybernos-kyber-tg-switch', onClick: telegramSwitch })) })
       }
 
       /** What WhatsApp's row says of itself: not offered, no bridge open, the connection, or the pairing in flight (the same sentences as Telegram's where they are not about the app). */
@@ -704,8 +724,10 @@ window.__ModuleLoader__.load({
         const w = v.whatsapp
         const row = whatsappRow(v)
         const on = w.state === 'linked' || state.wa.starting || pairLive('whatsapp')
-        return h(ChanRow, { key: 'whatsapp', kb: 'kybernos-kyber-chan-whatsapp', stateKey: row.key, mark: BRAND.whatsapp(20), name: 'WhatsApp', sub: L('beta') + ' · ' + row.sub, warn: row.warn === true,
-          right: h(Switch, { on, disabled: w.state === 'off' || w.state === 'closed', label: 'WhatsApp', kb: 'kybernos-kyber-whatsapp-switch', onClick: whatsappSwitch }) })
+        const pausedOnly = w.state === 'linked' && w.paused === true && w.broken !== true
+        return h(ChanRow, { key: 'whatsapp', kb: 'kybernos-kyber-chan-whatsapp', stateKey: row.key, mark: BRAND.whatsapp(20), name: 'WhatsApp', sub: L('beta') + ' · ' + (pausedOnly ? L('waLinked', { name: w.name }) : row.sub), warn: row.warn === true && !pausedOnly,
+          right: w.state === 'linked' ? h(Btn, { kb: 'kybernos-kyber-wa-disconnect-btn', onClick: whatsappSwitch }, L('unlinkBtn'))
+            : h(Switch, { on, disabled: w.state === 'off' || w.state === 'closed', label: 'WhatsApp', kb: 'kybernos-kyber-whatsapp-switch', onClick: whatsappSwitch }) })
       }
 
       /**
@@ -723,6 +745,8 @@ window.__ModuleLoader__.load({
       const lcKindWord = (kind) => (kind === 'telegram' ? 'Telegram' : 'WhatsApp')
       /** What a connection is called: its bot or its number once linked, « new … » before. */
       const lcName = (c) => (c.cloud === true ? c.label : c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : L('lcNewTg')) : (typeof c.me === 'string' && c.me !== '' ? c.me : L('lcNewWa')))
+      /** Kaby's messages paused there: this computer's switch, or the account door's own pause. */
+      const lcMuted = (c) => c.muted === true
       /** Where it stands, in one line. */
       const lcSub = (c) => {
         if (c.cloud === true) return c.sub
@@ -908,9 +932,19 @@ window.__ModuleLoader__.load({
         const wa = whatsappRow(v)
         const st = (linked, key) => (linked ? 'ready' : key === 'idle' || key === 'off' || key === 'old' || key === 'closed' ? 'off' : key === 'error' ? 'error' : 'waiting_owner')
         return [
-          { id: 'k-telegram', kind: 'telegram', cloud: true, agent: 'kaby', label: L('lcKabyTg'), sub: tg.sub, state: st(v.telegram.state === 'linked', tg.key) },
-          { id: 'k-whatsapp', kind: 'whatsapp', cloud: true, agent: 'kaby', label: L('lcKabyWa'), sub: L('beta') + ' · ' + wa.sub, state: st(v.whatsapp.state === 'linked', wa.key) },
+          { id: 'k-telegram', kind: 'telegram', cloud: true, agent: 'kaby', label: L('lcKabyTg'), sub: tg.sub, state: st(v.telegram.state === 'linked', tg.key), muted: v.telegram.state === 'linked' && v.telegram.paused === true },
+          { id: 'k-whatsapp', kind: 'whatsapp', cloud: true, agent: 'kaby', label: L('lcKabyWa'), sub: L('beta') + ' · ' + wa.sub, state: st(v.whatsapp.state === 'linked', wa.key), muted: v.whatsapp.state === 'linked' && v.whatsapp.paused === true },
         ]
+      }
+
+      /** The pause of an account door: kept by the server, set from the chat itself (/pause, /resume), so the row says where it stands and how, with the chat a click away. */
+      const cloudMute = (v, kind) => {
+        const d = v === null || v === undefined || v.kind !== 'ok' ? null : (kind === 'telegram' ? v.telegram : v.whatsapp)
+        if (d === null || d.state !== 'linked') return null
+        const wa = kind === 'whatsapp'
+        const url = !wa && typeof d.botUrl === 'string' && d.botUrl !== '' ? d.botUrl : ''
+        return h(MuteRow, { kb: 'kybernos-kyber-' + (wa ? 'wa' : 'tg') + '-mute', muted: d.paused === true, sub: L(wa ? (d.paused ? 'muteCloudWaOff' : 'muteCloudWaOn') : (d.paused ? 'muteCloudOff' : 'muteCloudOn')),
+          right: url === '' ? null : h(Btn, { kb: 'kybernos-kyber-tg-mute-open', href: url }, L('muteOpen')) })
       }
 
       /** kybernos-mobile's cards (the phone link, the other browsers), and Kaby MCP's Settings page (kybernos-door), read at render time; null when not loaded. */
@@ -1033,7 +1067,7 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbky-lcglabel' }, lcKindWord(g.k) + ' (' + g.n + ')'),
             g.items.map((c) => h('button', { key: c.id, type: 'button', className: 'kbky-lcitem' + (cur !== null && c.id === cur.id ? ' sel' : ''), 'aria-current': cur !== null && c.id === cur.id ? 'true' : undefined, 'data-kb': 'kybernos-kyber-lc-item', 'data-id': c.id, onClick: () => { setSel(c.id); setConfirm(false); setErr(''); setToken('') } },
               BRAND[lcBrand(c.kind)](26),
-              h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, c.cloud === true ? L('lcAccount') : L('lcHere'))),
+              h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lcname' }, lcName(c)), h('span', { className: 'kbky-lcsub' }, (c.cloud === true ? L('lcAccount') : L('lcHere')) + (lcMuted(c) ? ' · ' + L('mutePaused') : ''))),
               h('span', { className: 'kbky-lcdot ' + lcDot(c), role: 'img', 'aria-label': lcSub(c) }))))),
           pages > 1 ? h('div', { className: 'kbky-lcpager', 'data-kb': 'kybernos-kyber-lc-pager' },
             h('span', null, L('lcRange', { a: String(pg * LC_PER + 1), b: String(pg * LC_PER + shown.length), n: String(hit.length) })),
@@ -1047,7 +1081,8 @@ window.__ModuleLoader__.load({
           h('div', { className: 'kbky-lctop' }, BRAND[lcBrand(cur.kind)](36),
             h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, lcName(cur)), h('span', { className: 'kbky-lcsub' }, (cur.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcAccount'))),
             h('span', { className: 'kbky-lcchip ' + lcDot(cur) }, cur.state === 'ready' ? L('lcLinked') : cur.state === 'off' ? L('lcToSet') : cur.state === 'error' ? L('lcProblem') : L('lcOnWay'))),
-          h('div', { className: 'kbky-chlist kbky-collist' }, cur.kind === 'telegram' ? telegramChanRow(view) : whatsappChanRow(view), h(ChannelPanel, { view, channel: cur.kind })),
+          h('div', { className: 'kbky-chlist kbky-collist' }, cur.kind === 'telegram' ? telegramChanRow(view) : whatsappChanRow(view),
+            cloudMute(view, cur.kind), h(ChannelPanel, { view, channel: cur.kind })),
           h('div', { className: 'kbky-does', 'data-kb': 'kybernos-kyber-column-rights' }, h('b', null, L('doesK')), h('span', null, L('msgDoes')), h('b', null, L('neverK')), h('span', null, L('msgNever'))),
           h('p', { className: 'kbky-lcagent', 'data-kb': 'kybernos-kyber-lc-agent' }, L('lcAgent', { agent: NAME }))) : null
         const detail = cur === null ? null : cur.cloud === true ? cloudDetail : h('section', { className: 'kbky-lcdetail', 'data-kb': 'kybernos-kyber-lc-detail', 'data-state': cur.state, 'aria-label': lcName(cur) },
@@ -1055,6 +1090,8 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbky-lctext' }, h('span', { className: 'kbky-lctitle' }, lcName(cur)), h('span', { className: 'kbky-lcsub' }, (cur.kind === 'telegram' ? 'Telegram' : 'WhatsApp · ' + L('beta')) + ' · ' + L('lcHere'))),
             h('span', { className: 'kbky-lcchip ' + lcDot(cur) }, cur.state === 'ready' ? L('lcLinked') : cur.state === 'off' ? L('lcToSet') : cur.state === 'error' ? L('lcProblem') : L('lcOnWay'))),
           cur.kind === 'telegram' ? lcTelegram(cur, ui) : lcWhatsApp(cur, ui),
+          cur.state === 'ready' || cur.muted === true ? h('div', { className: 'kbky-chlist kbky-collist' }, h(MuteRow, { kb: 'kybernos-kyber-lc-mute', muted: cur.muted === true, sub: L(cur.muted === true ? 'muteOff' : 'muteOn'),
+            right: h(Switch, { on: cur.muted !== true, disabled: busy, label: L('muteH'), kb: 'kybernos-kyber-lc-mute-switch', onClick: () => { void act({ muted: cur.muted !== true }) } }) })) : null,
           err !== '' ? h('p', { className: 'kbky-err', role: 'alert', 'data-kb': 'kybernos-kyber-own-error' }, L(err)) : null,
           h('p', { className: 'kbky-lcagent', 'data-kb': 'kybernos-kyber-lc-agent' }, L('lcAgent', { agent: lcAgent(cur) })),
           h('details', { className: 'kbky-lcadv' }, h('summary', null, L('lcAdv')),

@@ -3,7 +3,7 @@
  "title": "Recette complète Kybernos / Kaby (golden source)",
  "generated": "2026-12-11",
  "rule": "Generated from the golden-source doc; never edit by hand. Step ids never change. Regenerate after each doc update.",
- "count": 485,
+ "count": 512,
  "cases": [
   {
    "id": "0.1",
@@ -2072,6 +2072,20 @@
    "runner": "agent"
   },
   {
+   "id": "G.25t",
+   "step": "Coffre : ouvrir la page d'un élément ouvert à mes conversations, 2 équipes et 1 espace",
+   "expect": "Une ligne de résumé (« Mes conversations · 2 équipes · 1 espace »), une pastille par portée avec ✕ ; ✕ sur l'espace enregistre tout de suite ; « Modifier » ouvre la liste groupée sur place, décocher une équipe enregistre tout de suite ; la dernière portée conversations/équipe n'a pas de ✕",
+   "look": "Clair et sombre, FR et EN (lot 8, remplace le constat G.25k)",
+   "who": "AUTO",
+   "phase": "G",
+   "phase_title": "Team : création, invitations, sièges, quota, hébergement cloud",
+   "skills": [
+    "recette-kybernos",
+    "break-ui"
+   ],
+   "runner": "agent"
+  },
+  {
    "id": "G.26",
    "step": "Propriétaire (2e facteur actif) : Membres → + Inviter → « Créer un lien »",
    "expect": "Lien montré une fois, déjà sélectionné, « Copiez-le maintenant », rôle Membre, valable 7 jours",
@@ -2158,7 +2172,7 @@
   {
    "id": "H.1",
    "step": "Accueil : 6 à 8 tuiles et le bouton « Plus »",
-   "expect": "Chaque tuile ouvre sa page",
+   "expect": "Chaque carte remplit le composer avec son texte de départ et n'envoie rien ; « Plus » ouvre la liste complète (réécrit au lot 8 : voulu depuis la maquette du 24 novembre)",
    "look": "Haut de la barre latérale compact, Nouveau chat en simple ligne de 32 à 36 px",
    "who": "AUTO",
    "phase": "H",
@@ -2742,7 +2756,7 @@
   },
   {
    "id": "H.43",
-   "step": "Ouvrir un chat existant replié à 1400 px, regarder sous le composer",
+   "step": "(Retirée au lot 8, voir H.48) Ouvrir un chat existant replié à 1400 px, regarder sous le composer",
    "expect": "Anneau d'usage et jauge de contexte visibles ; les autres puces restent repliées",
    "look": "Jauges cachées par le pli (pilote du 10 décembre)",
    "who": "AUTO",
@@ -2805,6 +2819,111 @@
    "step": "Ouvrir un .xlsx sans les éditeurs installés",
    "expect": "La carte « non installés » dit « Demande à Kaby de les installer. »",
    "look": "Aucune commande node affichée",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.48",
+   "step": "Ouvrir un chat sur un modèle Kybernos, regarder sous le composer puis le panneau Session",
+   "expect": "Rien sous le composer sauf le bandeau de limite près ou à la limite ; « Chat metrics » montre Context (pourcentage, jetons, clic = détail) et Plan usage (anneau, clic = carte des limites entière, non coupée)",
+   "look": "Remplace H.43 (lot 8)",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.49",
+   "step": "Chat avec create\\_image sans modèle, create\\_video avec un modèle, et un sous-agent sur un modèle d'image",
+   "expect": "Une pastille avec le nom du modèle à côté de chaque appel (jaune pour l'image, violette pour la vidéo) ; aucune pastille sur bash ni sur un sous-agent texte",
+   "look": "Lisible en clair et en sombre (lot 8)",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.50",
+   "step": "Réponse contenant un lien Markdown vers une page http",
+   "expect": "Le lien devient une pastille de référence en fin de phrase, la carte s'ouvre au clic",
+   "look": "Classe hachée du moteur (constat K.39, lot 8)",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.51",
+   "step": "Bac à sable : ajouter `- id: dsh-mermaid` / `disabled: true` au cordis.patch.yml du profil, ouvrir Suite › Kybernos Essentials, puis rallumer Mermaid depuis la Suite",
+   "expect": "Mermaid affiché « Off » ; une fois rallumé, la ligne disparaît du fichier et un bloc ```mermaid s'affiche en SVG",
+   "look": "Constat K.41 (lot 8) ; jamais sur le vrai profil",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.52",
+   "step": "Barre latérale avec une app épinglée (CRM) et « Ajouter une app »",
+   "expect": "Toutes les lignes font 32 px, libellés alignés avec Automatisations et Apps ; icônes au trait uniforme ; `localStorage.kybernos.icons = classic` puis rechargement rend les anciennes icônes sans décalage",
+   "look": "Clair et sombre (lot 8, polish)",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.53",
+   "step": "Thème DSH sur Sombre avec le système en clair ; ouvrir Documents › un .md, puis Modifier",
+   "expect": "Le lecteur et la vue Éditeur sont sombres, aucun bloc blanc",
+   "look": "Lot 8 ; les éditeurs Sheet et Doc tiers restent clairs",
+   "who": "AUTO",
+   "phase": "H",
+   "phase_title": "Usage quotidien sur desktop, web et mobile",
+   "skills": [
+    "dsh-local-recette",
+    "dsh-update-recette",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "H.54",
+   "step": "Ouvrir le CRM épinglé en clair, passer le thème en Sombre depuis la barre latérale, puis revenir",
+   "expect": "Le CRM suit sans rechargement, dans les deux sens",
+   "look": "Lot 8",
    "who": "AUTO",
    "phase": "H",
    "phase_title": "Usage quotidien sur desktop, web et mobile",
@@ -3128,6 +3247,45 @@
    "runner": "agent"
   },
   {
+   "id": "I.25",
+   "step": "Fenêtre pleine gardée ouverte par le crédit : ouvrir la carte Plan usage et Réglages › Usage",
+   "expect": "« Repasse sous 100 % le <date> à <heure> » en heure locale ; une fenêtre qui refuse les appels dit « Rouvre … » ; « Se libère en partie … » seulement quand le serveur envoie next\\_release\\_at",
+   "look": "Lot 8 ; champ serveur next\\_release\\_at à ajouter",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.26",
+   "step": "Réglages › Usage",
+   "expect": "Titre « Usage », limites en haut, modèles Kybernos avec Aujourd'hui / 7 jours / 30 jours et graphiques visibles sans rien ouvrir ; « Détails » contient solde et workers",
+   "look": "Constat M.8 (lot 8)",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "I.27",
+   "step": "Console : compter `[data-kb=\"kybernos-usage-plan\"]` sur Réglages › Usage",
+   "expect": "Seules les cartes du plan ; le bloc des modèles porte `kybernos-usage-plan-models`",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "I",
+   "phase_title": "Modèles gratuits, quotas et routage avancé",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
    "id": "J.1",
    "step": "Lancer 3 automatisations : une qui réussit, une qui échoue, une qui attend un accord",
    "expect": "Pulse affiche les 3 dans sa fenêtre flottante, bannière et badge",
@@ -3353,6 +3511,32 @@
    "step": "Mails au propriétaire de l'espace : résumé du courrier entrant, alerte de messagerie vocale",
    "expect": "Mails reçus une fois, contenu juste",
    "look": "Aucune consigne d'un mail entrant reprise comme un ordre",
+   "who": "AUTO",
+   "phase": "J",
+   "phase_title": "Notifications et canaux",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "J.19",
+   "step": "Kybernos Connect : un bot Telegram ou un numéro WhatsApp à moi sur cet ordinateur, relié ; couper « Messages de Kaby sur ce canal », puis lui écrire",
+   "expect": "Aucune réponse, réaction ni « en train d'écrire » ; la liste dit « En pause » ; les autres canaux répondent ; rallumer rend les réponses ; « Déconnecter » est un bouton à part",
+   "look": "Constat J.14 (lot 8)",
+   "who": "AUTO",
+   "phase": "J",
+   "phase_title": "Notifications et canaux",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "J.20",
+   "step": "Telegram de Kaby via le compte, connecté",
+   "expect": "Pas d'interrupteur qui coupe tout, un bouton « Déconnecter » nommé qui demande d'abord ; la ligne « messages » dit comment mettre en pause (/pause) ; après /pause la ligne dit « En pause… /resume » et aucune approbation ni demande du coffre n'arrive sur Telegram",
+   "look": "Lot 8 ; interrupteur réel quand le serveur accepte paused",
    "who": "AUTO",
    "phase": "J",
    "phase_title": "Notifications et canaux",
@@ -6395,6 +6579,118 @@
    "runner": "agent"
   },
   {
+   "id": "V.15",
+   "step": "À 800 px, ouvrir la barre latérale (Alt+Meta+B ou le rail), puis Échap composer vide ; recommencer avec du texte dans le composer ou un menu ouvert ; puis à 1400 px",
+   "expect": "Échap replie la barre ; avec du texte ou un menu ouvert, elle reste ; à 1400 px Échap ne la replie jamais",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.16",
+   "step": "À 800 px, Alt+Meta+B avec une vraie touche",
+   "expect": "Ouvre puis ferme la barre latérale",
+   "look": "Un événement synthétique sans code KeyB ne compte pas (lot 8)",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.17",
+   "step": "Langue Français, ouvrir Général et Agent presets",
+   "expect": "Tout le texte en français, la ligne Langue affiche « Français » ; une seule entrée « Français » dans la liste de DSH",
+   "look": "Constats M.1 et M.13 (lot 8 : Kybernos en français met DSH en fr)",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.18",
+   "step": "Depuis le français, Général › Langue › English",
+   "expect": "Après un rechargement toute l'interface est en anglais, et le reste après un second rechargement",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.19",
+   "step": "Navigateur en français, anglais choisi dans Kybernos, recharger, ouvrir Réglages",
+   "expect": "Chaque libellé et groupe du menu en anglais, Thème, Serveurs, Commandes et Appels compris",
+   "look": "Constat V.13 (lot 8)",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.20",
+   "step": "Fenêtre d'environ 900 px de haut, ouvrir chaque bouton d'aide des Réglages en français puis en anglais",
+   "expect": "Aucune carte avec un ascenseur interne tant que la fenêtre a de la place ; `node scripts/check-help-panels-live.mjs --lang fr` sort à 0",
+   "look": "Défaut transverse de la phase M (lot 8)",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.21",
+   "step": "Ouvrir Appels audio et vidéo, puis Workers, puis Thème",
+   "expect": "Titres sur la ligne de « Retour à l'espace », pas 50 px plus bas ; Thème a son bouton d'aide (i)",
+   "look": "Constats M.16 et M.17 (lot 8)",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "V.22",
+   "step": "En français, Kybernos Suite puis Plugins",
+   "expect": "Aucune description coupée à 3 lignes, noms et descriptions de plugins en français, aucun bouton d'en-tête sur le bouton du coin",
+   "look": "Constat M.19 (lot 8)",
+   "who": "AUTO",
+   "phase": "V",
+   "phase_title": "Robustesse de l'app, accessibilité et langues",
+   "skills": [
+    "dsh-update-recette",
+    "dsh-local-recette"
+   ],
+   "runner": "agent"
+  },
+  {
    "id": "W.1",
    "step": "Sur l'ordinateur cloud : « fais-moi une image » puis « une vidéo de 5 s »",
    "expect": "Fichiers produits, coût débité (environ 0,02 USD l'image, 0,04 USD la seconde), refus si budget vide",
@@ -6724,6 +7020,84 @@
    "step": "create\\_video avec le modèle « minimax-h3 » (nom court), après l'import des vidéos avec --video-dearest",
    "expect": "Vidéo produite avec minimax/minimax-h3, facturée 0,13 USD la seconde",
    "look": "Le nom court est reconnu ; un nom partagé par deux modèles est refusé ; sans l'import, refus clair « pas un modèle de ce compte »",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.27",
+   "step": "Équipe sans when/until (ex. research-desk) › Workflows › Main workflow",
+   "expect": "Start → étapes dans l'ordre → End, chaque étape avec ses rôles et son modèle ; enregistrer sans changement n'écrit rien ; changer les rôles d'une étape ne change que la ligne roles du kyber.yml",
+   "look": "Lot 8, flow façon Node-RED",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.28",
+   "step": "Deux dernières étapes qui reçoivent de la même : « Ne s'exécute que si » = « la demande est urgente » sur la première, « else » sur la seconde",
+   "expect": "Un nœud « Si · 2 branches », fils étiquetés ; Enregistrer écrit `when:` sur les deux ; rechargement identique",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.29",
+   "step": "Sélectionner une étape, « Boucle », puis « Répéter jusqu'à » = « le relecteur approuve », au plus 3, reprise à l'étape précédente",
+   "expect": "Flèche verte pointillée « again » et sortie « done » ; Enregistrer écrit mode untilConverged, maxRounds 3, until, loopBack ; « Arrêter la boucle » retire les quatre",
+   "look": "Lot 8 ; le respect par le chef d'équipe à l'exécution n'est pas encore prouvé",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.30",
+   "step": "Glisser le port de sortie de A sur C, puis cliquer ce fil › « Retirer ce lien »",
+   "expect": "C reçoit de A, puis l'entrée disparaît",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.31",
+   "step": "Même flow à 375 px, clair et sombre",
+   "expect": "Disposé de haut en bas, lisible sans défilement horizontal, inspecteur empilé",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.32",
+   "step": "loopBack réglé à la main vers une étape suivante dans kyber.yml, puis enregistrer depuis la page",
+   "expect": "Erreur « ne peut revenir qu'à une étape d'avant », rien d'écrit",
+   "look": "Lot 8",
    "who": "AUTO",
    "phase": "W",
    "phase_title": "Création, partage et autres modules",

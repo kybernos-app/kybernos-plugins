@@ -3379,9 +3379,19 @@ ${PADLOCK_CSS}
       const ms = typeof iso === 'string' ? Date.parse(iso) - now : NaN
       if (!(ms > 0)) return null
       const minutes = Math.ceil(ms / 60000)
-      if (minutes < 60) return quotaFill(t('quotaBackMin'), { n: minutes })
-      const hours = Math.round(minutes / 60)
-      return hours < 48 ? quotaFill(t('quotaBackHours'), { n: hours }) : quotaCount(t, 'quotaBackDays', Math.round(hours / 24))
+      // The local date and time follow, in the person's time zone (owner, 2026-12-11): « in about 3 h (Dec 12, 2:30 PM) ».
+      const at = quotaLocalAt(Date.now() + ms)
+      const said = minutes < 60 ? quotaFill(t('quotaBackMin'), { n: minutes }) : (Math.round(minutes / 60) < 48 ? quotaFill(t('quotaBackHours'), { n: Math.round(minutes / 60) }) : quotaCount(t, 'quotaBackDays', Math.round(minutes / 1440)))
+      return at === '' ? said : said + ' (' + at + ')'
+    }
+    /** « 12 déc., 14:30 » / « Dec 12, 2:30 PM »: a moment in the page's language and this computer's time zone; empty when the browser cannot say it. */
+    const quotaLocalAt = (ms) => {
+      try {
+        const l = String(document.documentElement.lang || 'en')
+        const loc = l.slice(0, 2) === 'fr' ? 'fr-FR' : (l === 'en' ? 'en-US' : l)
+        const d = new Date(ms)
+        return d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' })
+      } catch (e) { return '' }
     }
     // The windows the host relayed, each with its percent; anything unreadable is left out.
     const quotaWindows = (info) => (Array.isArray(info.usage) ? info.usage : [])

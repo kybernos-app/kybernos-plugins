@@ -1840,7 +1840,9 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-pill.ok{color:var(--kybernos-ok-i
 .kbss-page .kbl-pv{display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;overflow:hidden}
 .kbss-page .kbl-pr{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(70px,1fr) 28px auto;gap:10px;align-items:center;padding:9px 12px;font-size:12.5px;color:var(--dsw-alias-label-secondary)}
 .kbss-page .kbl-pr+.kbl-pr{border-top:1px solid var(--dsw-alias-border-l1)}
-.kbss-page .kbl-pr b{font-weight:500;color:var(--dsw-alias-label-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* The whole name and the whole reason, on two lines when they need them (recette 2026-12-11, M.15: « tidy-memory-less… » cut beside a long reason). */
+.kbss-page .kbl-pr b{font-weight:500;color:var(--dsw-alias-label-primary);overflow-wrap:anywhere}
+.kbss-page .kbl-pr .kbl-pill{height:auto;min-height:22px;padding:2px 9px;line-height:1.35;white-space:normal;max-width:260px}
 .kbss-page .kbl-stops{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:9px}
 .kbss-page .kbl-stops li{display:flex;gap:10px;align-items:flex-start;font-size:12.5px;line-height:1.5;color:var(--dsw-alias-label-secondary)}
 .kbss-page .kbl-stops svg{flex:none;margin-top:2px;color:var(--dsw-alias-label-primary)}
