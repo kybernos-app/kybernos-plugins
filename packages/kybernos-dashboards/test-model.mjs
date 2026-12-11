@@ -370,5 +370,36 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
   ok('the catalogue text names db.rows with its params', (() => { const d = M.describeCatalogue().providers; return d.includes('db.rows') && d.includes('order (') && d.includes('diff (') })())
 }
 
+// ── activity sources: what waits for a yes, Kaby's journal, connector calls ─────────────────────────────────────────────────────────────────────
+{
+  ok('appOfTool: a Composio tool names its app', same(M.appOfTool('mcp__composio__GMAIL_SEND_EMAIL'), { app: 'gmail', tool: 'send email' }) || M.appOfTool('mcp__composio__GMAIL_SEND_EMAIL').app === 'gmail')
+  ok('appOfTool: an MCP tool names its server', M.appOfTool('mcp__notion__search_pages').app === 'notion')
+  const t = M.buildTable({ provider: 'approvals.pending', params: {} }, PARTS['approvals.pending'], NOW)
+  ok('approvals: one row per waiting request (e-mail, computer, the chat still waiting)', t.rows.length === 3, t.rows.map((r) => r.id))
+  ok('approvals: a decided chat request is gone', !t.rows.some((r) => r.session === 's1'))
+  const chat = t.rows.find((r) => r.kind === 'chat')
+  ok('approvals: the chat row opens its chat and carries its title', chat && chat.session === 's2' && chat.title === 'Refund for order 4821' && chat.app === 'chat')
+  const mail = t.rows.find((r) => r.kind === 'email')
+  ok('approvals: the e-mail row names its app and target, and never the one-time value', mail && mail.app === 'gmail' && mail.who === 'client@acme.test' && !JSON.stringify(t).includes('"n1"'))
+  ok('approvals: the computer row', t.rows.some((r) => r.kind === 'computer' && r.app === 'computer' && r.who === 'shell'))
+  ok('approvals: a missing route is no error (optional parts)', M.buildTable({ provider: 'approvals.pending', params: {} }, { outbound: null, computer: null, log: null }, NOW).rows.length === 0)
+  ok('approvals: the plan asks only optional reads', M.PROVIDERS['approvals.pending'].routes({}).every((r) => r.optional === true && r.method === 'GET'))
+  const cards = M.approvalsData(t, { limit: 2 })
+  ok('approvalsData: cut at limit, with what a card shows', cards.length === 2 && cards.every((c) => 'who' in c && 'session' in c && c.count >= 1))
+  const v = M.validateDashboard({ widgets: [{ type: 'approvals', title: 'a', source: { provider: 'kaby.journal' } }] })
+  ok('approvals widget: refuses another source', v.errors.length > 0)
+
+  const j = M.buildTable({ provider: 'kaby.journal', params: { days: 1 } }, PARTS['kaby.journal'], NOW)
+  ok('kaby.journal: one row per request, newest first', j.rows.length === 3 && j.rows[0].channel === 'chat')
+  ok('kaby.journal: tools are counted and a refusal shows', j.rows[0].tools === 1 && j.rows[0].refused === 1 && j.rows[0].state === 'queued' && j.rows[1].state === 'done')
+  ok('kaby.journal: the period is capped at 7 days', M.PROVIDERS['kaby.journal'].routes({ days: 99 })[0].path.endsWith('hours=168'))
+
+  const c = M.buildTable({ provider: 'log.connectors', params: { days: 1 } }, PARTS['log.connectors'], NOW)
+  ok('log.connectors: only calls, with their app', c.rows.length === 3 && same(c.rows.map((r) => r.app), ['notion', 'googlecalendar', 'gmail']))
+  ok('log.connectors: the chat title comes along', c.rows[2].title === 'Refund for order 4821')
+  const l = M.listData(c, M.validateDashboard({ widgets: [{ type: 'list', title: 'a', label: 'tool', logo: 'app', source: { provider: 'log.connectors' } }] }).dashboard.widgets[0], 'all')
+  ok('list: logo carries the app of each row', l.length === 3 && l[0].logo === 'notion')
+}
+
 console.log(fail === 0 ? 'model: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))
 process.exit(fail ? 1 : 0)

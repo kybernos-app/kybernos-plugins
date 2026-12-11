@@ -111,6 +111,52 @@ const dbDay = (stamp) => { const ms = toMs(obj(stamp).at); return ms === null ? 
 /** The one title a row has, for the rows that link to it. */
 const dbTitleOf = (rec, o) => (isObj(rec) && isObj(rec.values) ? cut(rec.values[o.title], 120) : '')
 
+// ── helpers of the activity providers (approvals.pending, log.connectors) ──────────────────────────────────────────────────────────────────
+/** `mcp__composio__GMAIL_SEND_EMAIL` → { app: 'gmail', tool: 'send email' }; `mcp__notion__search` → { app: 'notion', tool: 'search' }. */
+export const appOfTool = (name) => {
+  const parts = str(name).split('__')
+  if (parts.length < 3) return { app: cut(parts[parts.length - 1], 40).toLowerCase(), tool: '' }
+  const server = parts[1].toLowerCase()
+  const rest = parts.slice(2).join('__')
+  if (server === 'composio' || /^[A-Z0-9]+_[A-Z0-9_]+$/.test(rest)) {
+    const i = rest.indexOf('_')
+    return { app: cut(i < 0 ? rest : rest.slice(0, i), 40).toLowerCase(), tool: cut(i < 0 ? '' : rest.slice(i + 1), 60).toLowerCase().replace(/_/g, ' ') }
+  }
+  return { app: cut(server, 40), tool: cut(rest, 60).replace(/_/g, ' ') }
+}
+const OUTBOUND_APP = { email: 'gmail', reply: 'gmail', call: 'phone', voice_capture: 'phone', spokesperson: 'phone' }
+/** The requests that wait for the person, from the three routes that know them. A route that did not answer adds nothing. */
+function approvalRows (parts) {
+  const rows = []
+  for (const a of arr(obj(parts.outbound).approvals)) {
+    if (!isObj(a) || str(a.id) === '') continue
+    const kind = str(a.kind)
+    const what = kind === 'call' ? 'Call ' + cut(a.to, 80) : (kind === 'voice_capture' ? 'Record a voice for ' + cut(a.to, 80) : (kind === 'spokesperson' ? 'Speak for you to ' + cut(a.to, 80) : 'E-mail to ' + cut(a.to, 80)))
+    rows.push({ id: str(a.id), kind: kind === '' ? 'outbound' : kind, title: what, detail: cut(a.subject, 160) || cut(a.text, 160), app: OUTBOUND_APP[kind] || '', who: cut(a.to, 80), at: str(a.expiresAt), session: '', state: 'queued', count: 1 })
+  }
+  for (const a of arr(obj(parts.computer).approvals)) {
+    if (!isObj(a) || str(a.id) === '') continue
+    rows.push({ id: str(a.id), kind: 'computer', title: 'Cloud computer: ' + (cut(a.kind, 20) || 'action'), detail: cut(a.summary, 160), app: 'computer', who: cut(a.kind, 20) || 'other', at: str(a.expiresAt), session: '', state: 'queued', count: 1 })
+  }
+  // a chat stopped on a tool approval: asked without a decision after it, counted per chat
+  const log = obj(parts.log)
+  const titles = obj(log.titles)
+  const open = new Map()
+  for (const e of arr(log.events)) {
+    if (!isObj(e) || e.type !== 'approval' || str(e.session) === '') continue
+    const s = str(e.session)
+    const cur = open.get(s) || { n: 0, at: '' }
+    if (e.kind === 'asked') { cur.n += 1; cur.at = str(e.at) } else if (e.kind === 'decided') cur.n = Math.max(0, cur.n - 1)
+    open.set(s, cur)
+  }
+  for (const [s, v] of open) {
+    if (v.n <= 0) continue
+    rows.push({ id: 'chat:' + s, kind: 'chat', title: cut(titles[s], 100) || 'A chat', detail: v.n === 1 ? 'A tool waits for your approval' : v.n + ' tools wait for your approval', app: 'chat', who: '', at: v.at, session: s, state: 'queued', count: v.n })
+  }
+  rows.sort((a, b) => (a.at < b.at ? 1 : -1))
+  return table(PROVIDERS['approvals.pending'].columns, rows)
+}
+
 export const PROVIDERS = {
   'usage.daily': {
     label: 'Tokens per day and model',
@@ -311,6 +357,62 @@ export const PROVIDERS = {
       return table(PROVIDERS['teams.lessons'].columns, rows)
     },
   },
+  'approvals.pending': {
+    label: 'Waiting for your yes',
+    about: 'What Kaby prepared and that waits for the person: e-mails, replies and calls to send, actions of the cloud computer, and chats stopped on a tool approval. One row per request, newest first. Read only: deciding happens on the request\'s own card.',
+    params: {},
+    period: false,
+    columns: [col('id', 'Id', 'string'), col('kind', 'Kind', 'string'), col('title', 'What', 'string'), col('detail', 'Detail', 'string'), col('app', 'App', 'string'), col('who', 'To', 'string'), col('at', 'When', 'time'), col('session', 'Chat', 'string'), col('state', 'State', 'state'), col('count', 'Requests', 'number')],
+    routes: () => [
+      { key: 'outbound', method: 'GET', path: '/kybernos-cloud/outbound-approvals', optional: true },
+      { key: 'computer', method: 'GET', path: '/kybernos-cloud/computer/approvals', optional: true },
+      { key: 'log', method: 'GET', path: '/kybernos-log/events?types=approval&limit=500', optional: true },
+    ],
+    build: (parts) => approvalRows(parts),
+  },
+  'kaby.journal': {
+    label: "Kaby's journal",
+    about: 'One row per request Kaby answered on this computer (the last 30 days at most): when, through which channel (chat, phone, whatsapp, telegram, wake, assistant), the first words asked, how many tools ran and how many actions the person refused.',
+    params: { days: 'number 1..7, default 1' },
+    period: true,
+    columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
+    routes: (p) => [{ key: 'journal', method: 'GET', path: '/kybernos-dashboards/kaby-journal?hours=' + clampInt(p.days, 1, 7, 1) * 24 }],
+    build: (parts, p, now) => {
+      const days = clampInt(p.days, 1, 7, 1)
+      const rows = arr(obj(parts.journal).entries).filter(isObj).map((e) => {
+        const at = toMs(e.at)
+        if (at === null) return null
+        const tools = Object.values(obj(e.tools)).reduce((a, n) => a + num(n), 0)
+        const refused = num(e.refused)
+        return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', body: cut(e.body, 20), asked: cut(e.asked, 120), tools, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
+      }).filter((r) => r !== null)
+      rows.sort((a, b) => (a.at < b.at ? 1 : -1))
+      return table(PROVIDERS['kaby.journal'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
+    },
+  },
+  'log.connectors': {
+    label: 'Connector calls',
+    about: 'One row per call to a connected app (an MCP or Composio tool) in the period, newest first, from the activity journal: the app, the tool, the chat. Up to the last 500 calls.',
+    params: { days: 'number 1..30, default 1' },
+    period: true,
+    columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('app', 'App', 'string'), col('tool', 'Tool', 'string'), col('session', 'Chat', 'string'), col('title', 'Chat title', 'string'), col('calls', 'Calls', 'number')],
+    routes: () => [{ key: 'log', method: 'GET', path: '/kybernos-log/events?types=connector&limit=500' }],
+    build: (parts, p, now) => {
+      const days = clampInt(p.days, 1, 30, 1)
+      const since = now - days * DAY
+      const titles = obj(obj(parts.log).titles)
+      const rows = []
+      for (const e of arr(obj(parts.log).events)) {
+        if (!isObj(e) || e.kind !== 'call') continue
+        const at = toMs(e.at)
+        if (at === null || at < since) continue
+        const t = appOfTool(e.tool)
+        rows.push({ at: new Date(at).toISOString(), day: dayKey(at), app: t.app, tool: t.tool, session: str(e.session), title: cut(titles[str(e.session)], 80), calls: 1 })
+      }
+      rows.sort((a, b) => (a.at < b.at ? 1 : -1))
+      return table(PROVIDERS['log.connectors'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
+    },
+  },
   'skills.list': {
     label: 'Skills',
     about: 'The skills installed on this computer.',
@@ -474,7 +576,8 @@ export const WIDGETS = {
   card: { w: 3, h: 2, bound: true, about: 'One number with a short line under it and an optional sparkline. metric:{agg,field,where,by?} (agg: sum|count|distinct|avg|min|max|last|top; top shows the value of field that weighs most, by = a numeric field, else the most frequent: "Favorite model"), per (divide the number, e.g. 22000 to say "x times a short novel"), format (number|compact|percent), unit, alertAbove (number turns the card amber), sub:{template:"{v} failed", metric:{...}, state, warnAbove}, spark:{x,y,agg}.' },
   chart: { w: 6, h: 4, bound: true, about: 'kind: columns | stacked | bars (ranked, horizontal) | line | area | donut | heatmap (one cell per day, weeks as columns, x must be a date column). x = field to group by, y = numeric field (omit to count rows), series = field to split by, agg, where, sort, limit.' },
   calendar: { w: 8, h: 5, bound: true, about: 'A week (Monday to Sunday) of events. at = time field, label = text field, state = state field. Best with automations.timeline.' },
-  list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; sort ("-at"), limit; failedChip adds an All/Failed filter.' },
+  list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; logo = a field holding an app name (gmail, slack…) drawn as that app\'s logo; sort ("-at"), limit; failedChip adds an All/Failed filter.' },
+  approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
   kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
   table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar.' },
   note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
@@ -575,6 +678,7 @@ function cleanWidget (raw, i, errors, usedIds) {
     }
     case 'list': {
       w.label = field('label', ''); w.sub = field('sub', ''); w.when = field('when', ''); w.state = field('state', '')
+      if (str(raw.logo) !== '') w.logo = cut(raw.logo, 40)
       if (w.label === '') { errors.push(at + ': a list needs label (the field shown on each row)'); return null }
       const wh = cleanWhere(raw.where); if (wh.length > 0) w.where = wh
       if (str(raw.sort) !== '') w.sort = cut(raw.sort, 41)
@@ -614,6 +718,11 @@ function cleanWidget (raw, i, errors, usedIds) {
       if (str(raw.sort) !== '') w.sort = cut(raw.sort, 41)
       w.limit = clampInt(raw.limit, 1, 40, 12)
       w.swatch = raw.swatch === true
+      break
+    }
+    case 'approvals': {
+      if (w.source.provider !== 'approvals.pending') { errors.push(at + ': an approvals widget reads approvals.pending'); return null }
+      w.limit = clampInt(raw.limit, 1, 20, 12)
       break
     }
     case 'carousel': {
@@ -981,7 +1090,12 @@ export function listData (t, w, chip) {
     rows = rows.slice().sort((a, b) => { const x = a[f]; const y = b[f]; const c = typeof x === 'number' && typeof y === 'number' ? x - y : (String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0); return desc ? -c : c })
   }
   const subType = w.sub ? colType(t, w.sub) : 'string'
-  return rows.slice(0, w.limit || 12).map((r) => ({ title: String(r[w.label] === undefined ? '' : r[w.label]), sub: w.sub ? String(r[w.sub] === undefined ? '' : r[w.sub]) : '', subType, when: w.when ? String(r[w.when] === undefined ? '' : r[w.when]) : '', whenType, state: w.state ? String(r[w.state] === undefined ? '' : r[w.state]) : '' }))
+  return rows.slice(0, w.limit || 12).map((r) => ({ title: String(r[w.label] === undefined ? '' : r[w.label]), sub: w.sub ? String(r[w.sub] === undefined ? '' : r[w.sub]) : '', subType, when: w.when ? String(r[w.when] === undefined ? '' : r[w.when]) : '', whenType, state: w.state ? String(r[w.state] === undefined ? '' : r[w.state]) : '', logo: w.logo ? String(r[w.logo] === undefined ? '' : r[w.logo]) : '' }))
+}
+
+/** The cards of an approvals widget: [{ id, kind, title, detail, app, who, at, session, count }], newest first, cut at limit. */
+export function approvalsData (t, w) {
+  return t.rows.slice(0, w.limit || 12).map((r) => ({ id: str(r.id), kind: str(r.kind), title: str(r.title), detail: str(r.detail), app: str(r.app), who: str(r.who), at: str(r.at), session: str(r.session), count: num(r.count) || 1 }))
 }
 
 /**

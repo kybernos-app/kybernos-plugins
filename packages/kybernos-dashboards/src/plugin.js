@@ -245,6 +245,26 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-lrow .tx i{display:block;font-style:normal;color:var(--kbdb-t3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbdb-lrow .when{color:var(--kbdb-t3);font-size:12px;white-space:nowrap}
 .kbdb-fchips{display:flex;gap:6px;margin-bottom:4px}
+.kbdb-logo{flex:none;width:22px;height:22px;border-radius:6px;display:inline-grid;place-items:center;background:var(--kbdb-l2);border:1px solid var(--kbdb-b1);overflow:hidden;font-size:11px;font-weight:600;color:var(--kbdb-t2);text-transform:uppercase}
+.kbdb-logo img{width:15px;height:15px;object-fit:contain}
+.kbdb-logo.lg{width:34px;height:34px;border-radius:9px}
+.kbdb-logo.lg img{width:22px;height:22px}
+.kbdb-lrow .kbdb-logo{margin-top:1px}
+.kbdb-ap{flex:1;min-height:0;display:flex;flex-direction:column;gap:8px;min-width:0}
+.kbdb-ap .kbdb-rail{gap:12px}
+.kbdb-apcard{flex:none;width:min(340px,86%);scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:12px;border:1px solid var(--kbdb-b2);background:var(--kbdb-l2);animation:kbdb-slide-r .5s var(--kbdb-ease) both;animation-delay:calc(var(--i,0) * 60ms + 150ms);animation-play-state:paused}
+[data-inview] .kbdb-apcard{animation-play-state:running}
+.kbdb-apcard .top{display:flex;gap:10px;align-items:center;min-width:0}
+.kbdb-apcard .top .tx{min-width:0;flex:1}
+.kbdb-apcard .top b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbdb-apcard .top i{display:block;font-style:normal;color:var(--kbdb-t3);font-size:12px}
+.kbdb-apcard p{margin:0;color:var(--kbdb-t2);font-size:12.5px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.8em}
+.kbdb-apcard .act{display:flex;align-items:center;gap:8px;margin-top:auto}
+.kbdb-apcard .act span{color:var(--kbdb-t3);font-size:11.5px;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbdb-apdots{display:flex;gap:5px;justify-content:center}
+.kbdb-apdots button{width:6px;height:6px;padding:0;border:0;border-radius:3px;background:var(--kbdb-b3);cursor:pointer;transition:width .2s,background-color .2s}
+.kbdb-apdots button[aria-current="true"]{width:16px;background:var(--kbdb-accent)}
+.kbdb-apok{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;color:var(--kbdb-t3)}
 .kbdb-fchips .kbdb-chip{height:24px;padding-inline:10px}
 .kbdb-kan{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:8px;flex:1;min-height:0}
 .kbdb-kcol{display:flex;flex-direction:column;gap:6px;min-width:0;min-height:0;padding:8px;border-radius:10px;background:var(--kbdb-l2);border:1px solid var(--kbdb-b1);transition:outline-color .15s}
@@ -746,6 +766,7 @@ const { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } = R
 const ICONS = {
   plus: '<path d="M8 3v10M3 8h10"/>', chev: '<path d="M4 6l4 4 4-4"/>', refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/>',
   table: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6.5 6.5V13"/>', grip: '<path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke-width="2.4"/>',
+  phone: '<path d="M5.5 2.5l1.5 3-1.5 1a7 7 0 0 0 3.5 3.5l1-1.5 3 1.5-.5 2.5A1.5 1.5 0 0 1 11 13.5 10 10 0 0 1 2.5 5a1.5 1.5 0 0 1 1.5-1.5z"/>', monitor: '<rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4M8 11v3"/>', chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H7l-3 2.5V11H3a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/>',
   x: '<path d="M4 4l8 8M12 4l-8 8"/>', check: '<path d="M3.5 8.5l3 3 6-7"/>', left: '<path d="M10 3l-5 5 5 5"/>', right: '<path d="M6 3l5 5-5 5"/>',
   minus: '<path d="M3.5 8h9"/>', pencil: '<path d="M3 13l.6-2.8 7.2-7.2a1.4 1.4 0 0 1 2 2L5.6 12.2 3 13Z"/>',
   db: '<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.2 2 5 2s5-.9 5-2V8"/>',
@@ -965,8 +986,64 @@ function ListBody ({ wd, table, stale }) {
     rows.length === 0 ? h(Empty, null, kt('Aucune ligne.', 'No rows.')) : h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) =>
       h('div', { key: i, className: 'kbdb-lrow', style: { '--i': Math.min(i, 12) } },
         wd.state ? h('span', { className: dotClass(r.state) }) : null,
+        wd.logo ? h(AppLogo, { app: r.logo }) : null,
         h('div', { className: 'tx' }, h('b', null, r.title), r.sub !== '' ? h('i', null, fmtWhen(r.sub, r.subType, now)) : null),
         r.when !== '' ? h('span', { className: 'when' }, fmtWhen(r.when, r.whenType, now)) : null))))
+}
+
+/* ── app logos and the approvals slider ── */
+// a connected app's logo comes from the cloud plugin (same origin, the person's own catalogue); an app it does not know shows its first letter
+const APP_NAMES = { gmail: 'Gmail', googlecalendar: 'Google Calendar', googledrive: 'Google Drive', slack: 'Slack', notion: 'Notion', hubspot: 'HubSpot', chat: 'Chat' }
+const appName = (app) => (app === 'phone' ? kt('Téléphone', 'Phone') : app === 'computer' ? kt('Ordinateur cloud', 'Cloud computer') : APP_NAMES[app] || (app ? app.charAt(0).toUpperCase() + app.slice(1) : ''))
+function AppLogo ({ app, big }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { setFailed(false) }, [app])
+  const a = String(app || '')
+  const own = a === '' || a === 'phone' || a === 'computer' || a === 'chat' || !/^[a-z0-9_-]{1,40}$/.test(a)
+  return h('span', { className: 'kbdb-logo' + (big ? ' lg' : ''), title: appName(a), 'aria-hidden': 'true' },
+    own || failed
+      ? (a === 'phone' ? Ic('phone', big ? 16 : 12) : a === 'computer' ? Ic('monitor', big ? 16 : 12) : a === 'chat' || a === '' ? Ic('chat', big ? 16 : 12) : a.charAt(0))
+      : h('img', { src: '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(a), alt: '', loading: 'lazy', onError: () => setFailed(true) }))
+}
+/** The words of a request card, in the person's language (the source keeps the raw target in `who`). */
+function approvalText (c) {
+  const to = c.who
+  switch (c.kind) {
+    case 'email': return { title: kt('E-mail à ', 'E-mail to ') + to, kind: kt('E-mail à envoyer', 'E-mail to send') }
+    case 'reply': return { title: kt('Réponse à ', 'Reply to ') + to, kind: kt('Réponse à envoyer', 'Reply to send') }
+    case 'call': return { title: kt('Appeler ', 'Call ') + to, kind: kt('Appel à passer', 'Call to make') }
+    case 'voice_capture': return { title: kt('Enregistrer une voix pour ', 'Record a voice for ') + to, kind: kt('Voix', 'Voice') }
+    case 'spokesperson': return { title: kt('Parler pour toi à ', 'Speak for you to ') + to, kind: kt('Porte-parole', 'Spokesperson') }
+    case 'computer': return { title: kt('Ordinateur cloud : ', 'Cloud computer: ') + ({ shell: kt('commande', 'command'), write: kt('fichier à écrire', 'file to write'), edit: kt('fichier à modifier', 'file to edit'), connector: kt('action dans une app', 'app action') }[to] || kt('action', 'action')), kind: kt('Ordinateur cloud', 'Cloud computer') }
+    case 'chat': return { title: c.title, kind: c.count > 1 ? c.count + kt(' outils attendent ton accord', ' tools wait for your yes') : kt('Un outil attend ton accord', 'A tool waits for your yes') }
+    default: return { title: c.title, kind: c.kind }
+  }
+}
+const clock = (iso) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+/** Where a request is decided: a chat's own card, or the card every chat shows above the message box. A dashboard never decides. */
+function openApproval (a) {
+  try {
+    const ui = CTX && CTX.get('uiWorkspace')
+    if (!ui) return
+    if (a.session && typeof ui.openSession === 'function') ui.openSession(a.session)
+    else if (typeof ui.startSession === 'function') ui.startSession()
+  } catch (e) { /* navigation unavailable */ }
+}
+function ApprovalsBody ({ wd, table, stale, railRef }) {
+  const cards = useMemo(() => model.approvalsData(table, wd).map((c) => Object.assign({ tx: approvalText(c) }, c)), [table, wd])
+  const [at, setAt] = useState(0)
+  const onScroll = (e) => { const el = e.currentTarget; const first = el.firstChild; if (!first) return; setAt(Math.round(el.scrollLeft / (first.getBoundingClientRect().width + 12))) }
+  const go = (i) => { const el = railRef.current; if (el && el.children[i]) el.scrollTo({ left: el.children[i].offsetLeft - el.firstChild.offsetLeft, behavior: 'smooth' }) }
+  if (cards.length === 0) return h('div', { className: 'kbdb-apok' }, Ic('check', 14), kt('Rien n’attend ton accord.', 'Nothing waits for your yes.'))
+  return h('div', { className: 'kbdb-ap' },
+    h('div', { className: 'kbdb-rail-wrap' }, h('div', { className: 'kbdb-rail' + (stale ? ' kbdb-stale' : ''), ref: railRef, onScroll }, cards.map((c, i) =>
+      h('div', { key: c.id || i, className: 'kbdb-apcard', style: { '--i': Math.min(i, 10) } },
+        h('div', { className: 'top' }, h(AppLogo, { app: c.app, big: true }),
+          h('div', { className: 'tx' }, h('b', { title: c.tx.title }, c.tx.title), h('i', null, c.tx.kind))),
+        h('p', { title: c.detail }, c.kind === 'chat' ? kt('Dans le chat, la carte de l’outil attend Autoriser ou Refuser.', 'In the chat, the tool card waits for Allow or Deny.') : (c.detail || '\u00a0')),
+        h('div', { className: 'act' }, h('span', null, c.at ? (c.session ? kt('Demandé ', 'Asked ') + ago(Date.parse(c.at)) : kt('Expire à ', 'Expires at ') + clock(c.at)) : ''),
+          h('button', { type: 'button', className: 'kbdb-btn sm', title: c.session ? kt('Ouvre le chat où la demande attend', 'Opens the chat where the request waits') : kt('La carte s’affiche au-dessus de la zone de message', 'The card shows above the message box'), onClick: () => openApproval(c) }, c.session ? kt('Ouvrir le chat', 'Open the chat') : kt('Décider dans un chat', 'Decide in a chat'))))))),
+    cards.length > 1 ? h('div', { className: 'kbdb-apdots' }, cards.map((c, i) => h('button', { key: i, type: 'button', 'aria-label': (i + 1) + ' / ' + cards.length, 'aria-current': at === i, onClick: () => go(i) }))) : null)
 }
 
 /* ── kanban ── */
@@ -1155,6 +1232,7 @@ function Widget ({ wd, index, tick, edit, flash, onPatch, onRemove, onMove, onWi
       case 'list': body = h(ListBody, common); break
       case 'kanban': body = h(KanbanBody, common); break
       case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
+      case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
       case 'note': body = h(NoteBody, common); break
       case 'flow': body = h(FlowBody, common); break
       case 'sankey': body = h(SankeyBody, common); break
@@ -1167,7 +1245,7 @@ function Widget ({ wd, index, tick, edit, flash, onPatch, onRemove, onMove, onWi
     isNote
       ? h('span', { className: 'kbdb-tint kbdb-tools' }, ['', 'amber', 'green', 'blue', 'pink'].map((t, i) => h('button', { key: t, type: 'button', className: 't' + i, 'aria-label': t || kt('Sans couleur', 'No colour'), onClick: () => onPatch && onPatch({ tint: t }) })))
       : h('span', { className: 'kbdb-tools', style: { display: 'inline-flex', gap: 2 } },
-        wd.type === 'carousel' ? [
+        wd.type === 'carousel' || wd.type === 'approvals' ? [
           h('button', { key: 'l', type: 'button', className: 'kbdb-ib', 'aria-label': kt('Défiler à gauche', 'Scroll left'), onClick: () => railRef.current && railRef.current.scrollBy({ left: -212, behavior: 'smooth' }) }, Ic('left', 14)),
           h('button', { key: 'r', type: 'button', className: 'kbdb-ib', 'aria-label': kt('Défiler à droite', 'Scroll right'), onClick: () => railRef.current && railRef.current.scrollBy({ left: 212, behavior: 'smooth' }) }, Ic('right', 14))] : null,
         hasTable ? h('button', { type: 'button', className: 'kbdb-ib', 'aria-pressed': asTable, 'aria-label': kt('Voir en tableau', 'Show as a table'), title: kt('Voir en tableau', 'Show as a table'), onClick: () => setAsTable((v) => !v) }, Ic('table', 14)) : null))
@@ -1295,6 +1373,8 @@ function miniGlyph (s) {
       return [0, 1, 2].map((c) => '<rect x="' + (3 + c * 15) + '" y="3" width="13.5" height="24" rx="2" style="fill:var(--kbdb-l2)"/>' + [0, 1, 2].slice(0, 3 - c).map((r) => '<rect class="kbdb-s' + (c + 1) + '" fill-opacity=".85" x="' + (4.5 + c * 15) + '" y="' + (5.5 + r * 7) + '" width="10.5" height="5" rx="1.4"/>').join('')).join('')
     case 'carousel':
       return [0, 1, 2, 3].map((i) => '<rect x="' + (2 + i * 12) + '" y="5" width="10.5" height="20" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" fill-opacity=".8" x="' + (3 + i * 12) + '" y="6" width="8.5" height="9" rx="1.4"/><rect class="mi-ink" x="' + (3.5 + i * 12) + '" y="18" width="7.5" height="2" rx="1"/>').join('')
+    case 'approvals':
+      return [0, 1].map((i) => '<rect x="' + (3 + i * 22) + '" y="4" width="20" height="18" rx="2.4" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + (i + 1) + '" x="' + (5 + i * 22) + '" y="6" width="5" height="5" rx="1.4"/><rect class="mi-ink" x="' + (12 + i * 22) + '" y="7" width="9" height="2.4" rx="1.2"/><rect class="mi-dim" x="' + (5 + i * 22) + '" y="14" width="15" height="2" rx="1"/>').join('') + '<rect class="kbdb-s1" x="19" y="25" width="6" height="2" rx="1"/><rect class="mi-dim" x="27" y="25" width="2" height="2" rx="1"/>'
     case 'note':
       return '<rect class="mi-ink" x="5" y="6" width="26" height="2.6" rx="1.3"/><rect class="mi-dim" x="5" y="12" width="36" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="17" width="31" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="22" width="20" height="2.2" rx="1.1"/>'
     case 'flow':

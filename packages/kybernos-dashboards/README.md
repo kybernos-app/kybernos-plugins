@@ -16,8 +16,9 @@ dashboard shown live in the right sidebar like a mini app.
 - **Edit layout** moves (grip), resizes (− / +) and removes widgets. Notes, checklists and the cards of a manual kanban
   are edited in place. Every change is a revision (the History menu restores one).
 - **Widgets**: card (count-up, sparkline, or a name: the favourite model), chart (columns, stacked, bars, line, area, donut, a calendar heatmap, each with a table view), table (rows and columns, with a colour swatch and share bars),
-  calendar (a week), list (with an All / Failed filter), kanban (bound to a field, or manual and draggable), notes and
-  checklists (colours), carousel, flow (nodes you drag; a node can carry a live number read from a source, `bind`), sankey.
+  calendar (a week), list (with an All / Failed filter, and an app logo per row with `logo`), kanban (bound to a field, or manual and draggable), notes and
+  checklists (colours), carousel, approvals (the requests waiting for the person, as cards to slide through; the button opens the chat
+  where the request is decided, a dashboard never decides), flow (nodes you drag; a node can carry a live number read from a source, `bind`), sankey.
 - **Motion**: charts draw themselves when they scroll into view (bars rise with a stagger, lines draw and an end dot pings,
   donut slices sweep, ribbons flow, cards count up), with hover lifts and a crosshair on lines. Everything is off under
   `prefers-reduced-motion`.
@@ -37,6 +38,9 @@ computer, read when the page opens or you refresh. Nothing leaves the machine.
 | `teams.lessons` | `GET /kybernos-sessions/state` | no |
 | `skills.list` | `GET /kybernos-skills/skills` | no |
 | `sessions.runs` | `GET /kybernos/runs-index` | no |
+| `approvals.pending` | `GET /kybernos-cloud/outbound-approvals`, `GET /kybernos-cloud/computer/approvals`, `GET /kybernos-log/events?types=approval` (each optional) | no |
+| `kaby.journal` | `GET /kybernos-dashboards/kaby-journal?hours=` (this plugin reads `kybernos/kaby-journal/*.jsonl`, fields at, channel, body, asked, tools, refused only) | yes (`days`, 1 to 7) |
+| `log.connectors` | `GET /kybernos-log/events?types=connector&limit=500` | yes (`days`) |
 | `db.rows` | `GET /kybernos-db/state`, then `GET /kybernos-db/records?db=&object=` of the table and of the tables its relations point to (up to four) | no |
 
 `db.rows` reads one table of a database made on the Tables page: its fields are the columns under their key (a choice also gives `<key>_key`, a relation the titles it links to, a date `<key>_in` / `<key>_ago`; files and the fields kept back, `sensitive` and `secret`, are never columns). `db` is a database id or the id of the template it came from, so that a shipped dashboard can name its data; `order` and `diff` are described in the catalogue. It is the source the three sector templates' overviews use; the three Business sources below stay until the old Contacts, Catalog and Pipeline pages are removed.

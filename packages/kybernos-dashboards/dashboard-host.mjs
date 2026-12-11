@@ -401,7 +401,34 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
     return lastSession !== null ? current.get(lastSession) || null : null
   }
 
-  return { root, filesDir, readDoc, list, save, create, fromPreset, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
+  /**
+   * Kaby's journal (kybernos-cloud kyby-journal.mjs writes it: one JSON line per answered request, one file per UTC day, kept 30 days), read back for the
+   * `kaby.journal` source: the entries of the last `hours` (1..168), oldest first, at most 2000. Only the fields a dashboard shows; a missing folder is an empty list.
+   */
+  async function kabyJournal (hours) {
+    const h = Math.min(168, Math.max(1, Math.round(Number(hours)) || 24))
+    const dir = join(home, 'kybernos', 'kaby-journal')
+    const since = now() - h * 3600000
+    let names = []
+    try { names = (await fs.readdir(dir)).filter((n) => /^\d{4}-\d{2}-\d{2}\.jsonl$/.test(n) && n.slice(0, 10) >= new Date(since - 86400000).toISOString().slice(0, 10)).sort() } catch { return [] }
+    const out = []
+    for (const n of names) {
+      let text = ''
+      try { text = await fs.readFile(join(dir, n), 'utf8') } catch { continue }
+      for (const line of text.split('\n')) {
+        if (line === '') continue
+        let e
+        try { e = JSON.parse(line) } catch { continue }
+        if (e === null || typeof e !== 'object' || typeof e.at !== 'string') continue
+        const t = Date.parse(e.at)
+        if (!Number.isFinite(t) || t < since) continue
+        out.push({ at: e.at, channel: typeof e.channel === 'string' ? e.channel.slice(0, 20) : 'other', body: typeof e.body === 'string' ? e.body.slice(0, 20) : '', asked: typeof e.asked === 'string' ? e.asked.slice(0, 120) : '', tools: e.tools !== null && typeof e.tools === 'object' ? e.tools : {}, refused: Number.isInteger(e.refused) ? e.refused : 0 })
+      }
+    }
+    return out.slice(-2000)
+  }
+
+  return { kabyJournal, root, filesDir, readDoc, list, save, create, fromPreset, allPresets, overviewInfo, ensureOverview, clone, setFlags, suggestedCount, markSuggested, discardSuggested, readIndex, revisions, restore, userEditsSince, setCurrent, getCurrent }
 }
 
 // ── the agent's tool ───────────────────────────────────────────────────────────

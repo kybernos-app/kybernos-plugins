@@ -211,7 +211,7 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
     return out
   }
   const page = { origin: 'http://127.0.0.1:3080' }
-  const expected = ['state', 'list', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'save', 'preset', 'clone', 'flags', 'discard', 'open', 'restore']
+  const expected = ['state', 'list', 'kaby-journal', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'save', 'preset', 'clone', 'flags', 'discard', 'open', 'restore']
   ok('routes: every route is mounted exactly under /kybernos-dashboards/', expected.every((e) => routes.has('/kybernos-dashboards/' + e)) && routes.size === expected.length, [...routes.keys()])
 
   ok('GET list: empty at first', same((await call('GET', 'list')).body.dashboards, []))
@@ -333,6 +333,28 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
   ok('GET overview: knows the copy now; GET list carries where it came from', (await call('GET', 'overview')).body.overview.dashboardId === 'shop-overview' && (await call('GET', 'list')).body.dashboards.find((d) => d.id === 'shop-overview').preset === 'shop-overview')
   ok('POST preset: a template\'s preset by its id, under its own name', (await call('POST', 'preset', { preset: 'shop-overview', name: 'Mine' })).body.id === 'mine')
   ok('the overview routes are guarded like the others', (await call('POST', 'overview-copy')).status === 403 || (await call('POST', 'overview-copy')).status === 415)
+}
+
+// Kaby's journal (the kaby.journal source): the lines of the period, the fields a dashboard shows, nothing else; no folder is an empty list
+{
+  const home = tmp()
+  let t = Date.parse('2026-12-11T12:00:00Z')
+  const host = createHost({ fs: fsp, home, now: () => t, log: () => {} })
+  ok('kaby journal: no folder is an empty list', (await host.kabyJournal(24)).length === 0)
+  const dir = join(home, 'kybernos', 'kaby-journal')
+  await fsp.mkdir(dir, { recursive: true })
+  writeFileSync(join(dir, '2026-12-11.jsonl'), [
+    JSON.stringify({ at: '2026-12-11T09:00:00.000Z', channel: 'phone', body: 'computer', asked: 'Book a table', tools: { gcal: 1 }, refused: 0, secret: 'x' }),
+    'not json',
+    JSON.stringify({ at: '2026-12-10T08:00:00.000Z', channel: 'chat', asked: 'Too old' }),
+  ].join('\n') + '\n')
+  writeFileSync(join(dir, '2026-12-01.jsonl'), JSON.stringify({ at: '2026-12-01T09:00:00.000Z', channel: 'chat', asked: 'Way too old' }) + '\n')
+  const e = await host.kabyJournal(24)
+  ok('kaby journal: the lines of the last hours only, bad lines skipped', e.length === 1 && e[0].asked === 'Book a table' && e[0].channel === 'phone', e)
+  ok('kaby journal: only the fields a dashboard shows', Object.keys(e[0]).sort().join(',') === 'asked,at,body,channel,refused,tools', e[0])
+  ok('kaby journal: a week back reaches the older line', (await host.kabyJournal(168)).length === 2)
+  const tb = M.buildTable({ provider: 'kaby.journal', params: { days: 7 } }, { journal: { ok: true, entries: await host.kabyJournal(168) } }, t)
+  ok('kaby journal: the source turns the lines into rows', tb.rows.length === 2 && tb.rows[0].channel === 'phone' && tb.rows[0].tools === 1, tb.rows)
 }
 
 console.log(fail === 0 ? 'host: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))

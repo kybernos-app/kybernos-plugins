@@ -184,6 +184,8 @@ export function mountRoutes (webServer, host) {
     send(res, 200, { ok: true, current: cur ? { id: cur.id, name: cur.name, at: cur.at } : null, now: Date.now(), suggested })
   })
   get('list', async (req, res) => { send(res, 200, { ok: true, ...(await host.list()) }) })
+  // Kaby's journal for the `kaby.journal` source (model.mjs): read-only, under the same fences and DSH's signed session as every read here
+  get('kaby-journal', async (req, res) => { send(res, 200, { ok: true, entries: await host.kabyJournal(Number(q(req).get('hours')) || 24) }) })
   // the installed templates' presets first (they are what the person came for), then the built-in ones
   get('presets', (req, res) => { send(res, 200, { ok: true, presets: presetSummary(host.allPresets().filter((p) => p.template !== undefined)).concat(presetSummary()) }) })
   // which dashboard the installed templates' overview names (null: none ships one), read-only; the page no longer calls it (the menu has no Overview row)
