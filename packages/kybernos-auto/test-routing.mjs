@@ -12,6 +12,8 @@ import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
 import { chatFacts, cheapestChat, creationEntry } from '../kybernos-cloud/index.js'
 import { creerPoolRoutage, fichierNuage, monterRoutesRoutage, noterCache, noterRequete, vueCache, vueRequete, workerPour } from './index.js'
 import { browserHeaders, installSession } from './lib-session-test.mjs'
+import { sonderUn } from './sonde.mjs'
+import { sonderUn as sonderCerveau } from '../kybernos-sessions/brain-health.mjs'
 
 let failed = 0
 let passed = 0
@@ -723,6 +725,64 @@ console.log('A better model the ZDR or Europe option left out is named (2026-12-
   const e = decider(sig, ms, { europe: true })
   check('Europe only: the better one outside Europe is named', e.ecarte.cle === 'x/best' && e.ecarte.cause === 'europe')
   check('a left-out model no better than the pick is not named', decider(sig, [mk('x/low', 50, false, false), mk('x/z', 60, true, false)], { zdrTout: true }).ecarte === null)
+}
+
+console.log('« Mon GPU » and « 100 % privé » (step 4, 2026-12-11)')
+{
+  const INST = '3f2a5b6c-1d2e-4f50-8a9b-0c1d2e3f4a5b'
+  // The catalogue: « Mon GPU » is the kybernos-gpu route at this DSH's own address, so the host sees it as local; an instance model keeps its model's scores.
+  const snap = { aa: { 'qwen4-35b-a3b': { slug: 'qwen4-35b-a3b', name: 'Qwen4 35B A3B', intelligenceIndex: 40, evaluations: {} } } }
+  const cat = catalogue({ cles: ['kybernos-gpu/qwen4-35b-a3b@' + INST, 'ollama/qwen3.5:2b', 'kybernos/claude-sonnet-5.5'], connus: [{ cle: 'kybernos-gpu/qwen4-35b-a3b@' + INST, route: 'kybernos-gpu', id: 'qwen4-35b-a3b@' + INST, locale: true }, { cle: 'ollama/qwen3.5:2b', route: 'ollama', id: 'qwen3.5:2b', locale: true }], snap, nuage: null })
+  const g = cat.find((m) => m.route === 'kybernos-gpu')
+  check('a GPU model is private, flagged, priced by its credits, and its id on an instance is read as the model', g.local === true && g.gpu === true && g.tarif.source === 'gpu' && cat.find((m) => m.route === 'ollama').gpu === false, g)
+  const mk = (cle, sc, o) => ({ cle, nom: cle, prix: 1, unite: 'M', scores: sc === null ? {} : { generic: sc, writing: sc }, estimes: {}, ...o })
+  const ms = [mk('kybernos/sonnet', 80, {}), mk('kybernos-gpu/qwen', null, { local: true, gpu: true, prix: 0 }), mk('ollama/tiny', 30, { local: true, prix: 0 })]
+  const sig = { field: 'writing', level: 'normal', style: 'agent', sensible: false }
+  check('« Best answer »: an ordinary request never goes to « Mon GPU »', decider(sig, ms, { mode: 'best' }).chain.every((x) => x.m.gpu !== true))
+  check('« Local only »: this computer, not « Mon GPU »', decider(sig, ms, { mode: 'local' }).pick.m.cle === 'ollama/tiny' && decider(sig, ms, { mode: 'local' }).chain.length === 1)
+  const p = decider(sig, ms, { mode: 'private' })
+  check('« Private »: « Mon GPU » and this computer only, an unscored GPU model still answers', p.chain.length === 2 && p.chain.every((x) => x.m.local === true) && p.chain.some((x) => x.m.gpu === true), p.chain.map((x) => x.m.cle))
+  check('private data in « Best answer » may go to « Mon GPU »', decider({ ...sig, sensible: true }, ms, { mode: 'best' }).chain.some((x) => x.m.gpu === true))
+  check('« Private » with nothing private: nothing picked, the reason says so', decider(sig, [ms[0]], { mode: 'private' }).raison === 'private-aucun')
+
+  // The decision model: « Mon GPU » reads the request in Private mode, the cloud never; a GPU asleep leaves it to the rules.
+  const POOL_GPU = [{ cle: 'kybernos-gpu/qwen', nom: 'qwen', local: true, gpu: true, prix: 0, scores: { generic: 50, writing: 50 }, estimes: {} }]
+  const asked = []
+  const llmAnswers = (txt) => ({ stream: undefined, complete: async (o) => { asked.push(o.provider + '/' + o.model); return { text: txt } } })
+  const wg = routing({ reg: { routingMode: 'private', routingDecider: 'cloud' }, io: { catalogue: async () => POOL_GPU, demanderDecision: async () => { asked.push('cloud-decision'); return null }, decideursDecision: () => [{ cle: 'kybernos/jev', id: 'jev' }] } })
+  const d1 = await wg.chat.decide('Rédige un courrier à mon bailleur')
+  check('in « Private » a cloud decision model is never asked', asked.indexOf('cloud-decision') < 0 && /^(gpu:|rules)/.test(d1.via) && d1.trace.model === 'gpu:kybernos-gpu/qwen', [d1.via, d1.trace.model, asked])
+  check('a GPU that does not answer in time: the rules decide', d1.via === 'rules-fallback')
+  const flux = { stream: (o) => { asked.push('stream:' + o.provider + '/' + o.model); return (async function * () { yield { type: 'text-delta', text: '{"field":"legal","level":"normal","style":"agent"}' } })() } }
+  const wg2 = routing({ reg: { routingMode: 'private', routingDecider: 'cloud' }, llm: flux, io: { catalogue: async () => POOL_GPU, demanderDecision: async () => { asked.push('cloud-decision'); return null }, decideursDecision: () => [{ cle: 'kybernos/jev', id: 'jev' }] } })
+  const d2 = await wg2.chat.decide('Rédige un courrier à mon bailleur')
+  check('an awake GPU reads the request itself', d2.via === 'gpu:kybernos-gpu/qwen' && d2.sig.field === 'legal' && asked.indexOf('stream:kybernos-gpu/qwen') >= 0 && asked.indexOf('cloud-decision') < 0, [d2.via, asked])
+
+  // « 100 % privé »: fail-closed on every streaming call.
+  const lire = async (it) => { const out = []; for await (const c of it) out.push(c); return out }
+  let appels = 0
+  const next = () => { appels += 1; return (async function * () { yield { type: 'text-delta', index: 0, text: 'ok' }; yield { type: 'finish', reason: { kind: 'stop' } } })() }
+  const prives = new Set(['ollama', 'kybernos-gpu'])
+  const wt = routing({ reg: { routingPrivateAll: true, routingMode: 'best' }, io: { routePrivee: async (r) => prives.has(r) } })
+  check('« 100 % privé » forces « Private » mode', wt.chat.reglages().mode === 'private' && wt.chat.reglages().privateAll === true)
+  const held = await lire(wt.chat.onLlmStream({ provider: 'kybernos', model: 'claude', sessionId: 'p1', tools: [{ name: 'x' }] }, next))
+  check('a chat turn to Kybernos Cloud is held, never sent, and says why', appels === 0 && /100 % privé/.test(held.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')))
+  let threw = false
+  try { await lire(wt.chat.onLlmStream({ provider: 'anthropic', model: 'x' }, next)) } catch (e) { threw = /100 % private/.test(e.message) }
+  check('a side call (a title, a summary) to an outside provider fails instead of going out', threw && appels === 0)
+  const passe = await lire(wt.chat.onLlmStream({ provider: 'kybernos-gpu', model: 'qwen', sessionId: 'p1', tools: [{ name: 'x' }] }, next))
+  await lire(wt.chat.onLlmStream({ provider: 'ollama', model: 'tiny' }, next))
+  check('« Mon GPU » and this computer go through', appels === 2 && passe.some((c) => c.text === 'ok'))
+  const wu = routing({ reg: { routingPrivateAll: true }, io: {} })
+  threw = false
+  try { await lire(wu.chat.onLlmStream({ provider: 'ollama', model: 'tiny' }, next)) } catch (e) { threw = true }
+  check('a route it cannot tell is private is held (fail-closed)', threw && appels === 2)
+  // The health probes never open a paid GPU task (seen live 2026-12-11: one « ping » per GPU model at each round).
+  let sondes = 0
+  const llmS = { stream: () => { sondes += 1; return (async function * () { yield { type: 'finish', reason: { kind: 'stop' } } })() } }
+  const s1 = await sonderUn(llmS, 'kybernos-gpu/qwen4-35b-a3b', 1000, () => 0)
+  const s2 = await sonderCerveau(llmS, 'kybernos-gpu/qwen4-35b-a3b', 1000, () => 0)
+  check('the Auto and Study health probes skip « Mon GPU »: nothing is sent, it counts as healthy', sondes === 0 && s1.etat === 'ok' && s2.etat === 'ok' && s1.code === 'NOT_PROBED')
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

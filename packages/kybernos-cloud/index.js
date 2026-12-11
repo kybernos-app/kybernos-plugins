@@ -94,6 +94,7 @@ import { createLazyRetouch } from './shop-photo.mjs'
 import { createPageMap, createSitePages } from './site-page.mjs'
 import { readJson, writeJson } from './kyby-files.mjs'
 import { UNREADABLE, spaceKind, publishSpaceSeam } from './team-space.mjs'
+import { createGpuRoute, GPU_PATH } from './gpu-route.mjs'
 import { documentsDir, ensureTeamFolder, isChildOf, rootOf } from './team-folder.mjs'
 import { activeAutomationsIn, createTeamInstances, personalHomeOf, personalOnlyRoute, shouldExit, teamOfEnv } from './team-instances.mjs'
 import { createAccountPages } from './account-pages.mjs'
@@ -938,7 +939,20 @@ const readBoundedText = async (res, max) => {
  *  The server is a JSON API, not a site: a redirect is never followed (it would carry the request body to another
  *  host and that host's answer would pass for the server's), a response that is too big or cut off is a network failure,
  *  and a success status with a body that is not JSON (a captive portal's page) is not a success. */
+// « 100 % privé » (Settings › AI Routing, key `routingPrivateAll` of the shared settings.json): no AI call leaves the person's machines. The chat's own model is
+// held by kybernos-auto (llm/stream); here, every call this bundle makes to the server's AI (a picture, a video, a decision, embeddings, a chat) is refused before
+// it is sent. Read at most once a second; an unreadable file is « off », as the page shows it.
+const PRIVATE_AI_PATH = /^\/v1\/(chat\/completions|completions|responses|messages|embeddings|images\/|videos\/|audio\/|decisions)/
+let privateAllRead = { at: 0, on: false }
+const privateAllOn = (file = join(dshHome(), 'kybernos', 'settings.json')) => {
+  if (Date.now() - privateAllRead.at < 1000) return privateAllRead.on
+  let on = false
+  try { const v = JSON.parse(readFileSync(file, 'utf8')); on = v !== null && typeof v === 'object' && v.routingPrivateAll === true } catch (e) { on = false }
+  privateAllRead = { at: Date.now(), on }
+  return on
+}
 const apiFetch = async (path, options = {}) => {
+  if (typeof path === 'string' && PRIVATE_AI_PATH.test(path) && privateAllOn()) return { status: 403, body: { error: 'private_mode', message: '100 % private: no AI call leaves your machines.' } }
   const method = typeof options.method === 'string' ? options.method : 'GET'
   const token = typeof options.token === 'string' ? options.token : null
   const body = options.body !== undefined && options.body !== null ? options.body : null
@@ -1633,7 +1647,7 @@ const catalogFingerprint = (state, entries, plan, embed, space, creation, vision
 
 /** Import (or refresh): catalogue → settings → credential → state.
  *  Never throws: each failure is an explicit reason in the response. */
-const importCatalog = async (cause, options = {}) => {
+const importLlmCatalog = async (cause, options = {}) => {
   const state = readState()
   if (isConnected(state) !== true) return { ok: true, connected: false, status: 'none' }
   if (server().profile.services.llm === false) {
@@ -1727,6 +1741,7 @@ const storeCredential = async (token) => {
  *  and the credential — never a kybernos route written by hand before
  *  the pairing (models.provider absent → no-op). */
 const removeImportedCatalog = async (state) => {
+  try { await gpuRoute.remove() } catch (e) { /* the next sync tries again */ }
   const imported = state !== null && state.models !== undefined && state.models !== null
     && state.models.provider === PROVIDER_ID
   if (imported !== true) return { removed: false }
@@ -1747,6 +1762,39 @@ const removeImportedCatalog = async (state) => {
       try { await cred.unset(CRED_REF); out.credential = true } catch (e) { /* left behind, with no consumer */ }
     }
   }
+  return out
+}
+
+// ── « Mon GPU » (gpu-route.mjs) ─────────────────────────────────────────────────────────────────────────────────────
+// The text models of the active space's GPUs, as a provider route of the engine whose address is this DSH: the request the engine builds (memory, skills, context
+// included) goes from here to the GPU with a token signed for that one task, never through the server and never written down. Kept in line with the server on every
+// import of the catalogue (sign-in, refresh, a switch of space), taken away on sign-out.
+const gpuMarkFile = () => join(dshHome(), 'kybernos', 'gpu-route.json')
+const activeSpaceIsTeam = (state) => {
+  const id = espaceActif(state)
+  const w = (state !== null && Array.isArray(state.workspaces) ? state.workspaces : []).find((x) => x !== null && typeof x === 'object' && x.id === id)
+  return w !== undefined && w.personal !== true && w.name !== 'My workspace'
+}
+const gpuRoute = createGpuRoute({
+  keyFile: () => join(dshHome(), 'kybernos', 'gpu-local-key'),
+  connected: () => isConnected(readState()) === true && server().profile.services.llm !== false,
+  team: () => activeSpaceIsTeam(readState()),
+  port: () => (Number.isInteger(listenPort) ? listenPort : (Number.parseInt(String(process.env.DSH_WEB_PORT || ''), 10) || DEFAULT_DSH_PORT)),
+  settings: () => service('settings'),
+  credentials: () => service('credentials'),
+  listModels: () => { const st = readState(); return apiFetch('/v1/gpu/models', { token: st.token, headers: spaceHeaders(st) }) },
+  openJob: (body) => { const st = readState(); return apiFetch('/v1/gpu/jobs', { method: 'POST', token: st.token, headers: spaceHeaders(st), body }) },
+  endJob: (id, failed) => { const st = readState(); return apiFetch('/v1/gpu/jobs/' + encodeURIComponent(id) + '/end', { method: 'POST', token: st.token, headers: spaceHeaders(st), body: { failed: failed === true } }) },
+  leaveLine: (id) => { const st = readState(); return apiFetch('/v1/gpu/waits/' + encodeURIComponent(id), { method: 'DELETE', token: st.token, headers: spaceHeaders(st) }) },
+  readMark: () => readObjectFile(gpuMarkFile()),
+  writeMark: (m) => { try { mkdirSync(dirname(gpuMarkFile()), { recursive: true }); writeAtomic(gpuMarkFile(), JSON.stringify(m) + '\n', false) } catch (e) { /* written again at the next sync */ } },
+  log: (m) => console.log('[kybernos-cloud] ' + m),
+})
+/** The catalogue, then « Mon GPU » beside it (its failures never change the catalogue's answer). */
+const importCatalog = async (cause, options = {}) => {
+  const out = await importLlmCatalog(cause, options)
+  // Awaited (it never throws): the request it makes belongs to this import, not to whatever comes next.
+  await gpuRoute.sync()
   return out
 }
 
@@ -7275,6 +7323,20 @@ const mountWebRoutes = (ctx, webServer) => {
       }
     }
     ctx.effect(() => webServer.register({ kind: 'exact', path: route.path, ...(route.auth === undefined ? {} : { auth: route.auth }), handler }), 'kybernos-cloud: route ' + route.path)
+  }
+  // « Mon GPU »: the engine's own calls (no Origin, no browser session): the route checks this computer's key itself (gpu-route.mjs).
+  for (const path of [GPU_PATH + '/chat/completions', GPU_PATH + '/models']) {
+    const handler = async (req, res) => {
+      if (hostAllowed(req) !== true) return sendJson(res, 403, { ok: false, error: 'origine refusee' })
+      noteListenPort(req)
+      try { await gpuRoute.handle(req, res) } catch (e) {
+        console.error('[kybernos-cloud] ' + path + ': ' + String((e && e.message) || e))
+        if (!res.headersSent) sendJson(res, 500, { error: { message: 'internal error', type: 'kybernos_gpu', code: 'internal' } })
+      }
+    }
+    // `auth: localProgram`: since engine 0.2.3 a route that does not say so needs a browser session, and the engine's own model call has none (seen
+    // live 2026-12-11: « API key is invalid »). Loopback only; the handler then checks this computer's key in constant time.
+    ctx.effect(() => webServer.register({ kind: 'exact', path, auth: localProgram, handler }), 'kybernos-cloud: route ' + path)
   }
   console.log('[kybernos-cloud] routes /kybernos-cloud/* enregistrees (start, poll, status, refresh, disconnect, models, models/sync, referral, artifacts, memory/*)')
 }

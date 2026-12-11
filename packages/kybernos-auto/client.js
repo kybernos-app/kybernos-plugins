@@ -312,6 +312,22 @@ window.__ModuleLoader__.load({
       }
     }
 
+    // « 100 % privé »: a badge beside the model picker of the composer, while the switch is on (nothing then leaves the person's machines).
+    const appliquerBadgePrive = (on) => {
+      const siege = document.querySelector('[data-kb="model-seat"]')
+      let b = document.querySelector('[data-kb="private-all-badge"]')
+      if (on !== true || siege === null || siege.parentElement === null) { if (b !== null) b.remove(); return }
+      if (b === null) {
+        b = document.createElement('span')
+        b.setAttribute('data-kb', 'private-all-badge')
+        b.className = 'kaa-privebadge'
+        b.setAttribute('role', 'status')
+        b.textContent = kt('100 % privé', '100 % private')
+        b.title = kt('Aucun appel IA ne sort de tes machines : Mon GPU et cet ordinateur seulement (Réglages › Routage IA).', 'No AI call leaves your machines: My GPU and this computer only (Settings › AI Routing).')
+      }
+      if (b.previousSibling !== siege) siege.after(b)
+    }
+
     // The routing state of the chat on screen, kept WITH its chat id: a state of another chat is never applied.
     let etatChip = null
     let lectureChip = null
@@ -321,6 +337,7 @@ window.__ModuleLoader__.load({
       lireRoutageSession(sid).then((st) => {
         if (lectureChip === sid) lectureChip = null
         if (st && st.ok === true) {
+          appliquerBadgePrive(st.privateAll === true)
           etatChip = { sid, etat: st }
           if (sid === sessionIdCourante()) appliquerChipAuto(autoIci(st), st)
         }
@@ -670,6 +687,7 @@ window.__ModuleLoader__.load({
     const tarifTxt = (x) => {
       const t = x !== null && x !== undefined ? x.tarif : null
       if (t === null || t === undefined) return ''
+      if (t.source === 'gpu') return kt('Mon GPU : payé sur tes crédits, à la seconde', 'My GPU: paid from your credits, by the second')
       if (t.source === 'local' || t.source === 'free') return t.source === 'local' ? kt('Sur cet ordinateur : gratuit', 'On this computer: free') : kt('Gratuit', 'Free')
       const m = (v) => (v === null || v === undefined ? '—' : '$' + (v < 0.1 ? v.toFixed(3) : v.toFixed(2)))
       return kt('Entrée ', 'Input ') + m(t.in) + ' · ' + kt('Sortie ', 'Output ') + m(t.out) + ' · ' + kt('Cache ', 'Cache ') + (t.cacheEstime ? '~' : '') + m(t.cache) + ' / M' +
@@ -956,15 +974,28 @@ window.__ModuleLoader__.load({
       const localEff = locaux.length > 0 && locaux.indexOf(reg.localModel) < 0 ? locaux[0] : reg.localModel
       // « Local only »: nothing leaves this computer, so the request is read here too, whatever decision model is set.
       const localForce = reg.mode === 'local' && reg.decider !== 'rules'
-      const valeurDec = reg.decider === 'rules' ? 'rules' : (reg.decider === 'local' || localForce ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decisions[0] ? decisions[0].cle : (decideurs[0] ? decideurs[0].cle : ''))))
+      // The text models of « Mon GPU »: they read a request without it leaving the person's own GPUs.
+      const gpus = Array.isArray(info.gpu) ? info.gpu : []
+      const gpuEff = gpus.find((x) => x.cle === reg.gpuModel) || gpus[0]
+      // « Private » mode (and « 100 % privé »): Kybernos Cloud never reads the request; a cloud choice reads as « Mon GPU », else this computer.
+      const priveForce = reg.mode === 'private' && reg.decider === 'cloud'
+      const nomGpu = (cle) => String(cle || '').split('/').pop().replace(/@[0-9a-f-]{36}$/i, '')
+      const valeurDec = reg.decider === 'rules' ? 'rules'
+        : (reg.decider === 'gpu' || (priveForce && gpuEff !== undefined)) ? 'gpu:' + (gpuEff ? gpuEff.cle : '')
+        : (reg.decider === 'local' || localForce || priveForce ? 'local:' + localEff : 'cloud:' + (reg.deciderModel || (decisions[0] ? decisions[0].cle : (decideurs[0] ? decideurs[0].cle : ''))))
       const choisirDec = (v) => {
         if (v === 'rules') ecrire({ routingDecider: 'rules' })
+        else if (v.indexOf('gpu:') === 0) ecrire({ routingDecider: 'gpu', routingGpuModel: v.slice(4) })
         else if (v.indexOf('local:') === 0) ecrire({ routingDecider: 'local', routingLocalModel: v.slice(6) })
         else ecrire({ routingDecider: 'cloud', routingDeciderModel: v.slice(6) })
       }
       const decCourant = decideurs.find((x) => 'cloud:' + x.cle === valeurDec)
       const decDecision = decisions.find((x) => 'cloud:' + x.cle === valeurDec)
-      const decLigne = reg.decider === 'rules'
+      const decLigne = valeurDec.indexOf('gpu:') === 0
+          ? kt('Mon GPU · la demande ne sort pas de tes GPU · payé sur tes crédits. Tant que le GPU se réveille, les règles simples décident.', 'My GPU · the request does not leave your GPUs · paid from your credits. While the GPU wakes up, the simple rules decide.')
+        : priveForce
+          ? kt('Mode « Privé » : la demande est lue sur cet ordinateur (Ollama), Kybernos Cloud ne la voit pas.', '“Private” mode: the request is read on this computer (Ollama); Kybernos Cloud does not see it.')
+        : reg.decider === 'rules'
         ? kt('Mots en français et en anglais · instantané · sans modèle. C’est aussi le repli quand le modèle de décision ne répond pas.', 'Words in French and English · instant · no model. Also the fallback when the decision model does not answer.')
         : localForce && reg.decider !== 'local'
           ? kt('Mode « Local seulement » : la demande est lue sur cet ordinateur (Ollama), rien ne sort. Repasse en « Meilleure réponse » pour un modèle de Kybernos Cloud.', '“Local only” mode: the request is read on this computer (Ollama), nothing leaves. Switch back to “Best answer” for a Kybernos Cloud model.')
@@ -1078,13 +1109,17 @@ window.__ModuleLoader__.load({
             ligne(kt('Modèle de décision', 'Decision model'), decLigne,
               h('label', { className: 'kar-sel' },
                 h('select', { 'data-kb': 'routing-decider', 'aria-label': kt('Modèle de décision', 'Decision model'), value: valeurDec, disabled: localForce && reg.decider !== 'local', onChange: (e) => choisirDec(e.target.value) },
-                  decisions.length > 0 ? h('optgroup', { label: kt('Kybernos Cloud · modèles de décision', 'Kybernos Cloud · decision models') },
-                    decisions.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom))) : null,
+                  h('optgroup', { label: kt('Mon GPU', 'My GPU') },
+                    gpus.length === 0
+                      ? h('option', { value: 'gpu:', disabled: true }, kt('aucun : pas de modèle texte sur tes GPU', 'none: no text model on your GPUs'))
+                      : gpus.map((x) => h('option', { key: x.cle, value: 'gpu:' + x.cle }, nomGpu(x.cle)))),
+                  decisions.length > 0 ? h('optgroup', { label: kt('Kybernos Cloud · modèles de décision', 'Kybernos Cloud · decision models') + (reg.mode === 'private' ? kt(' (pas en mode Privé)', ' (not in Private mode)') : '') },
+                    decisions.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle, disabled: reg.mode === 'private' }, x.nom))) : null,
                   // Only the decision models of the server (owner, 2026-12-08): a language model is offered here only by a server that has none,
                   // or when it is the one already chosen (kept visible so the menu does not lie about what reads).
                   decisions.length === 0
                     ? h('optgroup', { label: kt('Kybernos Cloud · modèles faits pour décider', 'Kybernos Cloud · models suited to deciding') },
-                      decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle }, x.nom)))
+                      decideurs.length === 0 ? h('option', { value: 'cloud:', disabled: true }, kt('aucun : connecte Kybernos Cloud', 'none: connect Kybernos Cloud')) : decideurs.map((x) => h('option', { key: x.cle, value: 'cloud:' + x.cle, disabled: reg.mode === 'private' }, x.nom)))
                     : (decCourant !== undefined && decDecision === undefined ? h('optgroup', { label: kt('Choix actuel · modèle de langage', 'Current choice · language model') }, h('option', { value: 'cloud:' + decCourant.cle }, decCourant.nom)) : null),
                   h('optgroup', { label: kt('Sur cet ordinateur (Ollama)', 'On this computer (Ollama)') },
                     locaux.length === 0
@@ -1098,13 +1133,15 @@ window.__ModuleLoader__.load({
               return ligne(kt('Kaby penche vers', 'Kaby leans to'), triTxt(tri),
                 h(Triangle, { valeur: tri, onChange: (w) => { setInfo({ ...info, reglages: { ...reg, triangle: w } }); ecrire({ routingTriangle: w }) } }), null, true)
             })(),
-            ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, ou cet ordinateur seulement.', 'Best answer, free models first, or this computer only.'),
-              h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')]].map(([k, l]) =>
-                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
+            ligne('Mode', kt('La meilleure réponse, les modèles gratuits d’abord, cet ordinateur seulement, ou privé : Mon GPU et cet ordinateur.', 'Best answer, free models first, this computer only, or private: My GPU and this computer.'),
+              h('div', { className: 'kaa-seg', role: 'radiogroup', 'data-kb': 'routing-mode' }, [['best', kt('Meilleure réponse', 'Best answer')], ['free', kt('Gratuit d’abord', 'Free first')], ['local', kt('Local seulement', 'Local only')], ['private', kt('Privé', 'Private')]].map(([k, l]) =>
+                h('button', { key: k, type: 'button', role: 'radio', 'aria-checked': String(reg.mode === k), disabled: reg.privateAll === true && k !== 'private', title: reg.privateAll === true && k !== 'private' ? kt('Coupe « 100 % privé » pour changer de mode', 'Turn “100 % private” off to change the mode') : undefined, className: 'kaa-seg-btn' + (reg.mode === k ? ' on' : ''), onClick: () => ecrire({ routingMode: k }) }, l))), null, true),
+            ligne(kt('100 % privé', '100 % private'), kt('Aucun appel IA ne sort de tes machines : seulement Mon GPU et les modèles de cet ordinateur. Tout autre modèle est bloqué avant l’envoi, même choisi à la main. Un badge le rappelle dans la zone de saisie.', 'No AI call leaves your machines: only My GPU and the models of this computer. Any other model is held before sending, even picked by hand. A badge says so in the composer.'),
+              interrupteur(reg.privateAll === true, 'routingPrivateAll', kt('100 % privé', '100 % private'))),
             h('div', { className: 'kar-sec' }, kt('Règles', 'Rules')),
             ligne(kt('Le cache d’abord', 'Cache first'), kt('Un chat garde son modèle, pour que le cache du fournisseur continue de servir.', 'A conversation keeps its model, so the provider’s cache keeps working.'), null,
               h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)),
-            ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
+            ligne(kt('Données privées', 'Private data'), kt('Une pièce d’identité, un RIB, une fiche de paie ou un nom de ta liste privée : cet ordinateur, Mon GPU ou un fournisseur ZDR seulement, quel que soit le mode. C’est vérifié sur cet ordinateur avant tout envoi.', 'An ID, bank details, a payslip or a name of your private list: this computer, My GPU or a ZDR provider only, whatever the mode. Checked on this computer before anything is sent.'),
               interrupteur(reg.prive === true, 'routingPrivate', kt('Données privées', 'Private data'))),
             ligne(kt('ZDR seulement', 'ZDR only'), kt('Auto ne prend que cet ordinateur et les fournisseurs qui ne gardent aucune donnée (ceux que tu as déclarés ZDR, et les modèles Kybernos Cloud que le serveur dit ZDR). Moins de modèles au choix.', 'Auto only takes this computer and the providers that keep no data (the ones you declared ZDR, and the Kybernos Cloud models the server says are ZDR). Fewer models to choose from.'),
               interrupteur(reg.zdrTout === true, 'routingZdrAll', kt('ZDR seulement', 'ZDR only'))),
@@ -1285,6 +1322,8 @@ window.__ModuleLoader__.load({
       '.kaa-ligne-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}',
       '.kaa-ligne-txt b{font-size:14px;font-weight:400}',
       '.kaa-ligne-txt span{font-size:13px;color:var(--dsw-alias-label-tertiary);line-height:1.45}',
+      '.kaa-privebadge{display:inline-flex;align-items:center;gap:4px;margin-left:6px;padding:2px 8px;border-radius:999px;font-size:11.5px;font-weight:600;line-height:18px;white-space:nowrap;color:var(--dsw-alias-state-success-primary);background:color-mix(in srgb,var(--dsw-alias-state-success-primary) 12%,transparent);border:0.5px solid color-mix(in srgb,var(--dsw-alias-state-success-primary) 40%,transparent)}',
+      '.kaa-privebadge::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}',
       '.kaa-chips-col{flex:none;width:320px;display:flex;flex-direction:column;gap:8px}',
       '.kaa-chips{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;min-height:40px;border:0.5px solid var(--dsw-alias-border-l2);border-radius:10px;background:var(--dsw-alias-bg-layer-1)}',
       '.kaa-vide{font-size:12.5px;color:var(--dsw-alias-label-tertiary)}',
@@ -1507,7 +1546,7 @@ window.__ModuleLoader__.load({
             if (typeof document.removeEventListener === 'function') document.removeEventListener('click', surChoixModele, true)
             // A menu left open keeps what this instance did to it: the greyed-out rows and the lift. Give them back before the panel goes.
             try { const m = menuOuvert(); if (m !== null) m.style.transform = '' } catch (e) { /* the menu is gone with its DOM */ }
-            retirerPanneau(); appliquerChipAuto(false)
+            retirerPanneau(); appliquerChipAuto(false); appliquerBadgePrive(false)
           }
         }, 'kybernos-auto: composer tick')
         try {

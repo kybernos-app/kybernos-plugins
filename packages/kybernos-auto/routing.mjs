@@ -16,7 +16,8 @@ export const FIELDS = ['generic', 'finance', 'legal', 'medical', 'coding', 'writ
 export const LEVELS = ['draft', 'normal', 'expert']
 /** How the answer is made: direct (a plain reply, no thinking), thinking (reasoning on), agent (the tools, as today). */
 export const STYLES = ['direct', 'thinking', 'agent']
-export const MODES = ['best', 'free', 'local']
+/** best, free first, this computer only, or private: this computer and « Mon GPU » (the person's or the team's own GPUs). */
+export const MODES = ['best', 'free', 'local', 'private']
 export const MARGIN = { draft: 28, normal: 12, expert: 3 }
 /** The bar of a plain reply: an absolute score any decent model clears. */
 export const BAR_DIRECT = 35
@@ -180,14 +181,18 @@ export const decider = (sig, modeles, opts = {}) => {
     .filter((m) => m !== null && typeof m === 'object' && typeof m.cle === 'string')
     .filter((m) => (media(f) ? m.media === f : !m.media))
     .filter((m) => !privee || m.local === true || m.zdr === true)
-    .filter((m) => (mode === 'local' ? m.local === true : true))
+    .filter((m) => (mode === 'local' ? m.local === true && m.gpu !== true : true))
+    .filter((m) => (mode === 'private' ? m.local === true : true))
+    // « Mon GPU » is paid by the credits and wakes a GPU: only a private request (the mode, or private data) goes there.
+    .filter((m) => m.gpu !== true || mode === 'private' || privee)
   const pool = avantOptions
     // The two options of the page (Miled, 2026-12-08, both off by default): only providers that keep no data, only hosting in Europe.
     // This computer's own models count for both: nothing leaves it.
     .filter((m) => opts.zdrTout !== true || m.local === true || m.zdr === true)
     .filter((m) => opts.europe !== true || m.local === true || m.europe === true)
   const list = pool
-    .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : null }))
+    // A private model the rankings do not know (a GPU's open model, a local one) still answers a private request, after every scored one.
+    .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : ((mode === 'private' || privee) && m.local === true ? 0 : null) }))
     .filter((x) => x.sc !== null)
     .sort((a, b) => b.sc - a.sc || prixTri(a.m) - prixTri(b.m) || (a.m.cle < b.m.cle ? -1 : 1))
   // The best model the two options left out, when it scores above every one kept: the page says so (Miled, 2026-12-09: « ZDR only » hid
@@ -196,7 +201,7 @@ export const decider = (sig, modeles, opts = {}) => {
   const horsOptions = avantOptions.filter((m) => pool.indexOf(m) < 0 && score(m) !== null).sort((a, b) => score(b) - score(a) || prixTri(a) - prixTri(b) || a.cle.length - b.cle.length)[0]
   const ecarte = horsOptions === undefined || (list.length > 0 && score(horsOptions) <= list[0].sc) ? null
     : { cle: horsOptions.cle, nom: horsOptions.nom || horsOptions.cle, score: Math.round(score(horsOptions) * 10) / 10, cause: opts.zdrTout === true && horsOptions.local !== true && horsOptions.zdr !== true ? 'zdr' : 'europe' }
-  if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : 'aucun'))), n: 0, sansScore: pool.length }
+  if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : mode === 'private' ? 'private-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : 'aucun'))), n: 0, sansScore: pool.length }
   const top = list[0].sc
   // A plain reply (a greeting, small talk, a quick fact) needs no strong model: any decent one clears the bar, and the cheapest wins
   // (Miled, 2026-12-08: « bonjour » must not go to Haiku when many models cost far less).

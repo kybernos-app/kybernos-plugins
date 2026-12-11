@@ -147,6 +147,8 @@ try {
   assert.equal(routes.has('/kybernos-cloud/space/busy'), false)
   assert.equal((await post('space/for-folder', { path: dir })).status, 404)
   // The claim of a turn in a team's folder (the engine's event, with a chat that stands in it) moves nothing: Personal stays active, and no request is made.
+  // The boot import ends with « Mon GPU »'s own read of the server (/v1/gpu/models): let it land before counting.
+  await new Promise((resolve) => setTimeout(resolve, 100))
   const callsAtStart = api.calls.length
   fire('agent/inbox/claimed', { agent: agentIn('session-in-team-folder', join(DOCS, 'Kybernos', 'Acme')), turn: 1, message: {} })
   fire('agent/status', { agent: agentIn('session-in-team-folder', join(DOCS, 'Kybernos', 'Acme')), status: 'running' })

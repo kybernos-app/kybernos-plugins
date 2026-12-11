@@ -800,6 +800,8 @@ try {
     '/kybernos-cloud/computer/team-task',
     // The person's AI Agent Teams, for the « Team » row of an automation that runs in the cloud (2026-12-09).
     '/kybernos-cloud/teams',
+    // « Mon GPU »: the engine's own model calls to this DSH (gpu-route.mjs; test-gpu-route.mjs holds its rules).
+    '/kybernos-cloud/gpu/v1/chat/completions', '/kybernos-cloud/gpu/v1/models',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)

@@ -680,6 +680,13 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.
     nomDuMembre,
     roleDeLEquipe: lecteurEquipes(home),
+    // « 100 % privé »: is this provider route one of the person's machines (a model of this computer, « Mon GPU »)? Read from the engine's
+    // own profiles (a loopback address, Ollama), 15 s at most old. Unknown is not private.
+    routePrivee: async (route) => {
+      let liste = univers.cache()
+      if (!Array.isArray(liste) && typeof univers.lire === 'function') { try { liste = await univers.lire() } catch (e) { liste = null } }
+      return Array.isArray(liste) && liste.some((x) => x !== null && typeof x === 'object' && x.route === route && x.locale === true)
+    },
     log: log || ((l) => console.log('[kybernos-auto] ' + l))
   })
   return { chat, pool, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier } }
@@ -775,6 +782,8 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
       decisions: decideursDecision(typeof pool.nuage === 'function' ? pool.nuage() : null),
       portee: typeof pool.portee === 'function' ? pool.portee() : null,
       ollama: opts.ollamaModeles ? await opts.ollamaModeles() : await modelesOllama(),
+      // The text models of « Mon GPU » (kybernos-cloud gpu-route.mjs), a decision model that keeps the request private.
+      gpu: (typeof pool.lireTout === 'function' ? await pool.lireTout() : cat).filter((m) => m.gpu === true && !m.media).map((m) => ({ cle: m.cle, nom: m.nom })),
       cache: vueCache(lireObjet(fichiers.cacheFichier), horloge()),
       requete: vueRequete(lireObjet(fichiers.requetesFichier)),
       workers: vueWorkersRoutage(home, pool, horloge()),
@@ -793,7 +802,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c === null) return
     const maj = {}
     const refus = (code) => { envoyer(res, 400, { ok: false, code, erreur: code + ': bad value' }) }
-    if (c.routingDecider !== undefined) { if (['cloud', 'local', 'rules'].indexOf(c.routingDecider) < 0) return refus('decider'); maj.routingDecider = c.routingDecider }
+    if (c.routingDecider !== undefined) { if (['cloud', 'local', 'gpu', 'rules'].indexOf(c.routingDecider) < 0) return refus('decider'); maj.routingDecider = c.routingDecider }
     if (c.routingDeciderModel !== undefined) { if (typeof c.routingDeciderModel !== 'string' || c.routingDeciderModel.length > 200) return refus('decider-model'); maj.routingDeciderModel = c.routingDeciderModel }
     if (c.routingLocalModel !== undefined) { if (typeof c.routingLocalModel !== 'string' || !/^[A-Za-z0-9._:/-]{1,120}$/.test(c.routingLocalModel)) return refus('local-model'); maj.routingLocalModel = c.routingLocalModel }
     if (c.routingTriangle !== undefined) { if (!triangleOk(c.routingTriangle)) return refus('triangle'); maj.routingTriangle = c.routingTriangle.slice() }
@@ -802,7 +811,8 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
     if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }
     if (c.routingFallback !== undefined) { if (c.routingFallback !== 'auto' && c.routingFallback !== 'none' && !cleModele(c.routingFallback)) return refus('fallback'); maj.routingFallback = c.routingFallback }
-    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
+    if (c.routingGpuModel !== undefined) { if (typeof c.routingGpuModel !== 'string' || c.routingGpuModel.length > 200) return refus('gpu-model'); maj.routingGpuModel = c.routingGpuModel }
+    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly', 'routingPrivateAll']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
     for (const k of ['routingZdr', 'routingPrivateList']) if (c[k] !== undefined) {
       if (!Array.isArray(c[k]) || c[k].length > 200 || !c[k].every((x) => typeof x === 'string' && x.length > 0 && x.length <= 120)) return refus(k)
       maj[k] = Array.from(new Set(c[k]))
@@ -883,7 +893,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
     const id = new URL(req.url, 'http://x').searchParams.get('sessionId') || ''
     const rec = id === '' ? null : (lireObjet(fichiers.decisionsFichier)[id] || null)
-    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, off: id !== '' && lireSessions(fichiers.sessionsFichier)[id] === false, decision: rec })
+    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, privateAll: chat.reglages().privateAll === true, off: id !== '' && lireSessions(fichiers.sessionsFichier)[id] === false, decision: rec })
   } })
 }
 

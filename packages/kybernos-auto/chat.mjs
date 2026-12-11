@@ -24,7 +24,10 @@ import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSur
 export const DECISIONS_MAX = 300
 /** How long a decision model may think before the rules decide. */
 export const DELAI_DECISION_MS = 4000
-export const DECIDERS = ['cloud', 'local', 'rules']
+/** Who reads a request: a Kybernos Cloud decision model, a model of this computer (Ollama), a text model of « Mon GPU », or the simple rules. */
+export const DECIDERS = ['cloud', 'local', 'gpu', 'rules']
+/** The route of « Mon GPU » (kybernos-cloud gpu-route.mjs). */
+export const ROUTE_GPU = 'kybernos-gpu'
 const PETIT = /(flash|lite|mini|nano|haiku|small|fast|instant|\bair\b|micro|turbo)/i
 
 /** A routing triangle as stored: three whole percents (Better, Cheaper, Faster) that add up to 100. */
@@ -51,7 +54,11 @@ export const lireReglagesRoutage = (brut) => {
     triangle: triangleOk(b.routingTriangle) ? b.routingTriangle.slice() : null,
     biais: triangleOk(b.routingTriangle) ? Math.max(-2, Math.min(2, Math.round((b.routingTriangle[0] - b.routingTriangle[1]) / 25))) : (Number.isFinite(b.routingBias) ? Math.max(-2, Math.min(2, Math.round(b.routingBias))) : 0),
     vite: triangleOk(b.routingTriangle) ? b.routingTriangle[2] / 100 : 0,
-    mode: ['best', 'free', 'local'].indexOf(b.routingMode) >= 0 ? b.routingMode : 'best',
+    // « 100 % privé » (owner, 2026-12-11): fail-closed. Every model call that would leave the person's machines (this computer, « Mon GPU ») is held,
+    // and AI Routing works in « Private » mode, read by a private model or the rules.
+    privateAll: b.routingPrivateAll === true,
+    mode: b.routingPrivateAll === true ? 'private' : (['best', 'free', 'local', 'private'].indexOf(b.routingMode) >= 0 ? b.routingMode : 'best'),
+    gpuModel: typeof b.routingGpuModel === 'string' && b.routingGpuModel.length <= 200 ? b.routingGpuModel : '',
     prive: b.routingPrivate !== false,
     askMedia: b.routingAskPaidMedia !== false,
     zdr: liste(b.routingZdr, 64),
@@ -314,7 +321,21 @@ export function createChatRouting (io) {
     let brut = null
     let via = 'rules'
     const t0 = now()
-    if (reg.decider === 'local' || reg.mode === 'local') {
+    // In « Private » mode (and « 100 % privé ») the request is never sent to a cloud decision model: « Mon GPU » reads it, else this computer.
+    const gpus = (Array.isArray(cat) ? cat : []).filter((m) => m !== null && typeof m === 'object' && m.gpu === true && !m.media)
+    const decideur = reg.mode === 'private' && reg.decider === 'cloud' ? (gpus.length > 0 ? 'gpu' : 'local') : reg.decider
+    if (decideur === 'gpu') {
+      const voulu = gpus.find((m) => m.cle === reg.gpuModel) || gpus[0]
+      if (voulu === undefined) {
+        trace.model = 'gpu:'
+        return { sig: base, via: 'rules-fallback', trace }
+      }
+      // A GPU asleep does not answer within the delay: the rules read this request while the call goes on waking it for the next.
+      trace.model = 'gpu:' + voulu.cle
+      trace.request = { prompt: promptDecision(texte) }
+      brut = await demanderTexte(io.llm(), voulu.cle, promptDecision(texte), delai)
+      if (brut !== null) via = 'gpu:' + voulu.cle
+    } else if (decideur === 'local' || reg.mode === 'local') {
       // The model set for it when Ollama has it, else the first one Ollama has: a default never installed is no decider.
       const installes = typeof io.modelesOllama === 'function' ? await io.modelesOllama() : null
       const local = Array.isArray(installes) && installes.length > 0 && installes.indexOf(reg.localModel) < 0 ? installes[0] : reg.localModel
@@ -588,6 +609,14 @@ export function createChatRouting (io) {
       fr: 'Option « Hébergé en Europe » : aucun modèle de cet ordinateur ni aucun fournisseur hébergé en Europe ne peut répondre, et rien n’a été envoyé. Connecte un fournisseur européen (Mistral, Scaleway…) ou coupe l’option dans Routage IA.',
       en: '“Hosted in Europe” option: no model on this computer nor any provider hosted in Europe can answer, and nothing was sent. Connect a European provider (Mistral, Scaleway…) or turn the option off in AI Routing.',
     },
+    'private-aucun': {
+      fr: 'Mode « Privé » : ni « Mon GPU » ni un modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé ailleurs. Ajoute un modèle texte à tes GPU, installe un modèle local (Ollama), ou repasse Routage IA sur « Meilleure réponse ».',
+      en: '“Private” mode: neither “My GPU” nor a model on this computer can answer, and nothing was sent anywhere else. Add a text model to your GPUs, install a local model (Ollama), or set AI Routing back to “Best answer”.',
+    },
+    'tout-prive': {
+      fr: '« 100 % privé » : ce modèle sort de tes machines, rien n’a été envoyé. Choisis un modèle de « Mon GPU » ou de cet ordinateur, ou coupe « 100 % privé » dans Routage IA.',
+      en: '“100 % private”: this model leaves your machines, nothing was sent. Pick a model of “My GPU” or of this computer, or turn “100 % private” off in AI Routing.',
+    },
     'local-aucun': {
       fr: 'Mode « Local seulement » : aucun modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé au cloud. Installe un modèle local (Ollama) ou repasse Routage IA sur « Meilleure réponse ».',
       en: '“Local only” mode: no model on this computer can answer, and nothing was sent to the cloud. Install a local model (Ollama) or set AI Routing back to “Best answer”.',
@@ -602,6 +631,7 @@ export function createChatRouting (io) {
     if (rec === undefined || rec === null || rec.routed !== true || rec.pick !== null) return null
     if (rec.raison === 'local-aucun' && reglages().mode === 'local') return rec.raison
     if (rec.raison === 'prive-aucun') return rec.raison
+    if (rec.raison === 'private-aucun' && reglages().mode === 'private') return rec.raison
     if (rec.raison === 'zdr-aucun' && reglages().zdrTout === true) return rec.raison
     if (rec.raison === 'europe-aucun' && reglages().europe === true) return rec.raison
     return null
@@ -610,6 +640,27 @@ export function createChatRouting (io) {
    *  model it was opened with (recette AR-12: « Local only » with no local model answered from Kybernos Cloud, and said nothing).
    *  Only the chat's own turns (they carry tools); a title or another side request goes on. */
   function onLlmStream (options, next) {
+    // « 100 % privé »: every streaming model call, the chat's turns, a teammate's, a title or a summary alike, goes only to a private route (this
+    // computer's own models, « Mon GPU »). Anything else is held before it is sent: the chat reads why; any other call fails.
+    let tout = false
+    try { tout = reglages().privateAll === true } catch (e) { tout = true }
+    if (tout) {
+      const provider = options !== null && typeof options === 'object' && typeof options.provider === 'string' ? options.provider : ''
+      const outils = Array.isArray(options && options.tools) && options.tools.length > 0
+      return (async function * () {
+        let prive = false
+        try { prive = provider !== '' && typeof io.routePrivee === 'function' && (await io.routePrivee(provider)) === true } catch (e) { prive = false }
+        if (prive) { yield * next(); return }
+        log('routing: 100 % private: a call to ' + (provider || '?') + ' was held, nothing sent')
+        if (!outils) throw new Error('100 % private: ' + (provider || 'this route') + ' leaves your machines; nothing was sent')
+        const text = motBloque('tout-prive')
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'text-delta', index: 0, text }
+        yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+        yield { type: 'usage', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      })()
+    }
     try {
       const id = options !== null && typeof options === 'object' ? options.sessionId : undefined
       const raison = Array.isArray(options && options.tools) && options.tools.length > 0 ? bloque(id) : null

@@ -126,6 +126,9 @@ export async function sonderUn (llm, cle, delaiMs, horloge) {
   if (parts === null) {
     return { cle, route: '', modele: '', ms: 0, etat: 'erreur', code: 'INVALID_MODEL', message: 'a « route/id » identifier was expected' }
   }
+  // « Mon GPU » (kybernos-cloud's local route) is never probed: every call opens a task paid by the second and may wake a GPU (seen live 2026-12-11: one
+  // « ping » per GPU model at each probe round). It answers « not probed », counted as healthy; a real failure shows on the real request.
+  if (parts.route === 'kybernos-gpu') return { cle, route: parts.route, modele: parts.modele, ms: 0, etat: 'ok', code: 'NOT_PROBED' }
   const coupe = new AbortController()
   let tropTard = false
   const minuteur = setTimeout(() => { tropTard = true; coupe.abort() }, delaiMs)

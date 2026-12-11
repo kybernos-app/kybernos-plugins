@@ -54,7 +54,8 @@ export const maxima = (snap) => {
 
 /** The names a model id can be known by: its last segment, with and without its `:tag`, the tag joined with a dash. */
 export const cibles = (id, nom) => {
-  const brut = String(id === undefined || id === null ? '' : id)
+  // A model of « Mon GPU » on one of the workspace's instances is `<model>@<instance id>` (kybernos-cloud gpu-route.mjs): the model is the same one.
+  const brut = String(id === undefined || id === null ? '' : id).replace(/@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, '')
   const dernier = brut.split('/').filter((s) => s !== '').pop() || brut
   const sansTag = dernier.replace(/:[A-Za-z0-9._-]+$/, '')
   const out = [kbNorm(dernier), kbNorm(sansTag), kbNorm(dernier.replace(':', '-'))]
@@ -202,6 +203,8 @@ export const ABONNEMENTS = ['claude-code', 'ollama-cloud', 'codex', 'openai-code
  */
 /** The provider routes whose models are hosted in Europe (their own data centres, in the EU or Switzerland). A Kybernos Cloud model counts
  *  when the server says its provider's region is « eu ». */
+/** The route of « Mon GPU » (kybernos-cloud gpu-route.mjs). */
+export const ROUTE_GPU = 'kybernos-gpu'
 export const ROUTES_EUROPE = ['mistral', 'scaleway', 'ovhcloud', 'ionos', 'infomaniak', 'regolo', 'berget']
 export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'kybernos', gratuite = 'opencode-free' }) => {
   const mx = maxima(snap)
@@ -223,6 +226,9 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     if (route === routeNuage && faitsNuage[id] !== null && typeof faitsNuage[id] === 'object' && faitsNuage[id].blocked === true) continue
     const k = parCle.get(cle) || {}
     const local = k.locale === true
+    // « Mon GPU » (kybernos-cloud's route at this DSH's own address): private like this computer, paid by the credits by the second, and never
+    // a pick of an ordinary request (routing.mjs: only in « Private » mode or for private data).
+    const gpu = route === ROUTE_GPU
     const s = scoresTexte(snap, mx, id, k.nom)
     let prix = null
     let prixEstime = false
@@ -235,14 +241,14 @@ export const catalogue = ({ cles, connus, snap, nuage, zdr = [], routeNuage = 'k
     // taken at the share Artificial Analysis gives), else Artificial Analysis's; free and local models cost nothing. `source` says where it comes from.
     const aa = s === null ? null : s.tarifAa
     let tarif = null
-    if (prix === 0) tarif = { in: 0, out: 0, cache: 0, source: local ? 'local' : 'free' }
+    if (prix === 0) tarif = { in: 0, out: 0, cache: 0, source: gpu ? 'gpu' : (local ? 'local' : 'free') }
     else if (Array.isArray(pn) && PRIX_RE.test(String(pn[0])) && PRIX_RE.test(String(pn[1]))) {
       const i = Number(pn[0])
       const c = pn[2] !== undefined && PRIX_RE.test(String(pn[2])) ? Number(pn[2]) : (aa !== null && aa.cache !== null && aa.in > 0 ? Math.round(i * aa.cache / aa.in * 10000) / 10000 : null)
       tarif = { in: i, out: Number(pn[1]), cache: c, cacheEstime: pn[2] === undefined && c !== null, source: 'kybernos' }
     } else if (aa !== null) tarif = { in: aa.in, out: aa.out, cache: aa.cache, source: 'aa' }
     out.push({
-      cle, route, id, nom: id, fournisseur: route, local, abonnement,
+      cle, route, id, nom: id, fournisseur: route, local, gpu, abonnement,
       zdr: zdr.indexOf(route) >= 0 || (route === routeNuage && faitsNuage[id] !== undefined && faitsNuage[id].zdr === true),
       europe: local || ROUTES_EUROPE.indexOf(route) >= 0 || (route === routeNuage && faitsNuage[id] !== undefined && faitsNuage[id].region === 'eu'),
       media: null, unite: 'M',

@@ -49,6 +49,8 @@ export const SESSIONLESS = [
     reason: 'The cloud computer\'s runner (services/computer-image/runner.mjs): the computer\'s own token (turnAuthorized).' },
   { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/computer/claimed', '/kybernos-cloud/computer/route'], who: 'local', fence: 'origin',
     reason: 'The cloud computer\'s claim step (services/computer-image/claimer.mjs). One asks DSH to read the identity on the volume, the other says whether the model route is live.' },
+  { bundle: 'kybernos-cloud', paths: ['/kybernos-cloud/gpu/v1/chat/completions', '/kybernos-cloud/gpu/v1/models'], who: 'local', fence: 'token',
+    reason: '« Mon GPU »: the engine\'s own model call to this DSH (no session); the handler checks this computer\'s GPU key in constant time (gpu-route.mjs).' },
   { bundle: 'kybernos-cloud', path: '/kybernos-cloud/models', who: 'local', fence: 'host',
     reason: 'The video skills (photo-alive, video-creator, tiktok-studio) read the models and prices with curl.' },
   { bundle: 'kybernos-auto', paths: ['/kybernos-auto/router', '/kybernos-auto/report'], who: 'local', fence: 'origin',

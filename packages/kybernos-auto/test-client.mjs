@@ -130,7 +130,7 @@ ok('un champ de saisie a ses états ARIA (invalide, décrit par son message)', s
     ok('Try it: the fallbacks are numbered from 2 and end with « then Kaby asks you »', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-fallbacks').some((nd) => textOf(nd).includes('2') && textOf(nd).includes('then Kaby asks you')))
     ok('Try it: the ranking lists every model with its score', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-ranking').some((nd) => nd.children[0].length === 3))
     ok('the cache line reads « 68 % cache hit · −41 % on input »', walk(normal, (nd) => nd.props && nd.props['data-kb'] === 'routing-cache').some((nd) => textOf(nd) === '68 % cache hit · −41 % on input'))
-    ok('the decision model drop-down lists Kybernos Cloud, this computer and the simple rules', walk(normal, (nd) => nd.type === 'optgroup').length === 3)
+    ok('the decision model drop-down lists My GPU, Kybernos Cloud, this computer and the simple rules', walk(normal, (nd) => nd.type === 'optgroup').length === 4)
   }
   const deleg = renderSettings({ 0: { ok: true, global: false, whitelist: [], classifier: '', sessionOn: false, sante: [], total: 0, disponibles: 0, chaud: null, failover: { enabled: false, last: null }, sondeEnCours: false, plafond: 10, ttlSondeS: 60, checkedAt: 1792163152877, intervalS: 60 } }, 'delegations')
   ok('the delegations part renders folded under the page, with no title of its own and its advanced rows open', deleg !== null && walk(deleg, (nd) => nd.type === 'h2').length === 0 && walk(deleg, (nd) => nd.props && nd.props['data-kb'] === 'auto-advanced-body').length === 1)
