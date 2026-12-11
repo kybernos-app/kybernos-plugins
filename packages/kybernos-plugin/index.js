@@ -12099,6 +12099,9 @@ function boot(ctx) {
         '/kybernos-technique/team-automations.css': ['team-automations.css', 'text/css; charset=utf-8'],
         // The Team Insight styles (AI Team sheet), out of client.js for the same 4 MB cap.
         '/kybernos-technique/team-insight.css': ['team-insight.css', 'text/css; charset=utf-8'],
+        // The polish layer (tokens + the shared surfaces snapped onto them) and the modern icon set, out of client.js for the same 4 MB cap.
+        '/kybernos-technique/polish.css': ['polish.css', 'text/css; charset=utf-8'],
+        '/kybernos-technique/icons-modern.json': ['icons-modern.json', 'application/json; charset=utf-8'],
       }
       for (const [route, [relatif, type]] of Object.entries(TECHNIQUE_FICHIERS)) {
         ctx.effect(() => webServerSvc.register({ kind: 'exact', path: route, handler: async (req, res) => {
