@@ -35578,6 +35578,11 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
 
     const KbSettingsBack = () => {
       const label = kbt('settings.back')
+      // The corner buttons' width in this language (« Open configuration file » is 210 px, its French 250): the pages keep that room free.
+      React.useEffect(() => {
+        const t = setTimeout(() => { try { const d = document.querySelector('[role="dialog"]:has(> [class$="_navTitle"])'), c = d && d.querySelector(':scope > [class$="_header"]'); if (c) d.style.setProperty('--kb-settings-corner', Math.max(210, Math.ceil(c.getBoundingClientRect().width) + 12) + 'px') } catch (e) { /* the default */ } }, 300)
+        return () => clearTimeout(t)
+      }, [label])
       return h(React.Fragment, null,
         h('button', {
           type: 'button', className: 'kbsb', title: label, 'aria-label': label,

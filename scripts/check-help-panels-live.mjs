@@ -161,8 +161,8 @@ try {
       if (card.top < 0 || card.bottom > card.vh + 1) found(tag, 'the card leaves the window', { top: card.top, bottom: card.bottom, vh: card.vh })
       if (card.left < 0 || card.right > card.vw + 1) found(tag, 'the card leaves the window sideways', { left: card.left, right: card.right, vw: card.vw })
       const cut = card.inner.filter((x) => x.overflow === 'hidden' || x.hidden > 0)
-      // A scrollbar is acceptable only when the card already takes the whole height the window gives it (16 px margins).
-      const full = card.height >= card.vh - 48
+      // A scrollbar is acceptable only when the card already takes the whole height the window gives it: it reaches the window's bottom (16 px margin).
+      const full = card.bottom >= card.vh - 24
       if (cut.length > 0 && !full) found(tag, 'text hidden behind an inner scrollbar while the window has room', cut)
       else if (cut.length > 0) note(tag, 'the card fills the window and scrolls', cut)
       await shot(slug(cell.t || cell.label) + '-help' + (i + 1))

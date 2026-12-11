@@ -7862,7 +7862,9 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const kbthLabel = (fr, en) => {
             try {
               const a = (typeof window !== 'undefined') ? window.__KB_I18N_ACTIVE__ : null
-              const loc = (a !== null && a !== undefined && a.lang !== null && a.lang !== undefined) ? String(a.lang).toLowerCase() : ''
+              let loc = (a !== null && a !== undefined && a.lang !== null && a.lang !== undefined) ? String(a.lang).toLowerCase() : ''
+              // « kybernos » with no choice written is the theme's default, not a choice: the language DSH stored, handed with the page, decides (V.13).
+              if ((loc === '' || loc === 'kybernos') && localStorage.getItem('kybernos.theme.lang') === null) loc = String((() => { try { return JSON.parse(document.getElementById('kybernos-locale').textContent).preference || null } catch (e) { return null } })() || loc).toLowerCase()
               return (loc === '' || loc === 'kybernos' || loc.split(/[-_]/)[0] === 'fr') ? fr : en
             } catch (e) { return fr }
           }

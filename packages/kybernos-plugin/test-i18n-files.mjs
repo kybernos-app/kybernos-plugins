@@ -234,6 +234,11 @@ const client = readClient()
   assert.equal(rows[0].html, '<script type="application/json" id="kybernos-locale">{"preference":"fr"}</script>')
   assert.deepEqual(localeIndexRows(patch(null)), [], 'nothing stored: no row, DSH follows the browser')
   assert.ok(/kybernos-locale/.test(client) && /kbLocaleRead = \(\) => \{[\s\S]{0,1600}kybernos-locale/.test(client), 'client.js reads the block while DSH has not settled')
+  // Bundles that fix a Settings label before the main bundle's resolver exists read the same block (V.13: « Thème », « Serveurs », « Commandes »,
+  // « Appels audio et vidéo » under an English interface opened from a French browser).
+  for (const dir of ['kybernos-theme', 'kybernos-servers', 'kybernos-slash', 'kybernos-call']) {
+    assert.ok(readFileSync(new URL('../' + dir + '/client.js', import.meta.url), 'utf8').includes("document.getElementById('kybernos-locale')"), dir + ' reads the stored language handed with the page')
+  }
   ok('the stored language is read from the profile, handed with the page, and read by the client until DSH has settled')
 }
 
