@@ -396,7 +396,7 @@ window.__ModuleLoader__.load({
         },
         'kaby.journal': {
           label: 'Requests',
-          about: 'One row per request answered on this computer (the last 7 days at most): Kaby\u2019s own (its chat, its phone, WhatsApp and Telegram, its wake-ups, from Kaby\u2019s journal, with the first words asked) and every other chat and automation (from the activity journal: the chat\u2019s title, never its words). Columns: when, the channel (chat, automation, phone, whatsapp, telegram, wake, assistant), whether it was Kaby (kaby yes/no), how many tools ran, how many actions the person refused, how it ended.',
+          about: 'One row per request answered (the last 7 days at most): Kaby\u2019s own (its chat and wake-ups on this computer, and what it answered on the person\u2019s cloud computers by phone, WhatsApp and Telegram, from Kaby\u2019s journals, with the first words asked) and every other chat and automation (from the activity journal: the chat\u2019s title, never its words). Columns: when, the channel (chat, automation, phone, whatsapp, telegram, wake, assistant), whether it was Kaby (kaby yes/no), how many tools ran, how many actions the person refused, how it ended.',
           params: { days: 'number 1..7, default 1' },
           period: true,
           columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('session', 'Chat', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
@@ -406,13 +406,15 @@ window.__ModuleLoader__.load({
               { key: 'journal', method: 'GET', path: '/kybernos-dashboards/kaby-journal?hours=' + hours },
               { key: 'turns', method: 'GET', path: '/kybernos-log/turns?hours=' + hours, optional: true },
               { key: 'tasks', method: 'POST', path: '/kybernos/tasks', body: { action: 'list' }, optional: true },
+              { key: 'cloud', method: 'GET', path: '/kybernos-cloud/kaby-journal/cloud?hours=' + hours, optional: true },
             ]
           },
           build: (parts, p, now) => {
             const days = clampInt(p.days, 1, 7, 1)
             const since = now - days * DAY
             const journal = obj(parts.journal)
-            const rows = arr(journal.entries).filter(isObj).map((e) => {
+            // Kaby's journal on this computer, and the one its cloud computers sent to the platform (by phone, WhatsApp, Telegram there): both are Kaby's.
+            const rows = arr(journal.entries).concat(arr(obj(parts.cloud).entries).map((e) => (isObj(e) ? { ...e, body: 'cloud' } : e))).filter(isObj).map((e) => {
               const at = toMs(e.at)
               if (at === null) return null
               const tools = Object.values(obj(e.tools)).reduce((a, n) => a + num(n), 0)

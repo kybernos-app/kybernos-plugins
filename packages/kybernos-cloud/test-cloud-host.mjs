@@ -800,6 +800,8 @@ try {
     '/kybernos-cloud/computer/team-task',
     // The person's AI Agent Teams, for the « Team » row of an automation that runs in the cloud (2026-12-09).
     '/kybernos-cloud/teams',
+    // What Kaby did on the person's cloud computers, read back from the platform for the Kaby activity dashboard (kyby-journal-sync.mjs, 2026-12-11).
+    '/kybernos-cloud/kaby-journal/cloud',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)
