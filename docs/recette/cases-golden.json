@@ -1989,7 +1989,7 @@
   },
   {
    "id": "G.25n",
-   "step": "Même demande, Mac éteint ou en veille plus de 15 minutes",
+   "step": "Même demande, Mac éteint ou en veille plus de 8 minutes",
    "expect": "L'ordinateur cloud reçoit « expiré », le dit en clair ; vault\\_list prévient que le Mac semble éteint",
    "look": "La demande n'apparaît plus au réveil du Mac",
    "who": "AUTO",

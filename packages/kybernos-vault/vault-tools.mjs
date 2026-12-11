@@ -28,7 +28,7 @@ const APPROVAL_MS = 8 * 60 * 60 * 1000 // a task that lasts longer than this ask
 const MAX_CHATS = 200
 export const PAY_WAIT_MS = 10 * 60 * 1000 // how long vault_pay waits for the owner in the payment panel (a request lives 15 minutes)
 const PAY_POLL_MS = 1000
-export const RELAY_WAIT_MS = 16 * 60 * 1000 // a relayed request lives 15 minutes on the server; a minute more to read its end
+export const RELAY_WAIT_MS = 9 * 60 * 1000 // a relayed request lives 8 minutes on the server (a cloud task is stopped after about 10); a minute more to read its end
 const RELAY_POLL_MS = 3000
 const SHOWN = 300
 const SHOWN_COMMAND = 900
@@ -630,7 +630,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
       .filter((e) => q === '' || e.name.toLowerCase().includes(q) || e.sites.some((x) => x.toLowerCase().includes(q)))
     return {
       ok: true, status: 'done', entries,
-      note: 'These are kept on the owner\'s own computer. Each vault_http waits for the owner\'s yes on that computer (at most 15 minutes)' + (r.body.owner_computer_online === false ? '; it looks off or asleep right now.' : '.')
+      note: 'These are kept on the owner\'s own computer. Each vault_http waits for the owner\'s yes on that computer (at most 8 minutes)' + (r.body.owner_computer_online === false ? '; it looks off or asleep right now.' : '.')
     }
   }
   async function relayHttp (args, exec) {
@@ -667,7 +667,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
       }
       if (b.state === 'refused') return { ok: false, status: 'not_approved', code: b.code ?? 'declined', message: 'The owner did not allow this use on their computer. Nothing was used. Do not ask again in this task unless the owner says so.' }
       if (b.state === 'failed') return { ok: false, status: 'error', code: b.code ?? 'failed', message: clip(b.reason ?? 'The owner\'s computer could not make the call.', 300) }
-      if (b.state === 'expired') return { ok: false, status: 'not_approved', code: 'expired', message: 'The owner did not answer on their computer within 15 minutes (it may be off or asleep). Nothing was used. Tell the owner what you wanted to do; they can ask you again.' }
+      if (b.state === 'expired') return { ok: false, status: 'not_approved', code: 'expired', message: 'The owner did not answer on their computer within 8 minutes (it may be off or asleep). Nothing was used. Tell the owner what you wanted to do; they can ask you again.' }
       if (now() >= until) return { ok: false, status: 'not_approved', code: 'expired', message: 'No answer from the owner\'s computer in time. Nothing was used.' }
     }
   }
