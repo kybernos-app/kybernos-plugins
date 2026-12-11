@@ -3361,7 +3361,9 @@ window.__ModuleLoader__.load({
 
         /** Palette read from DSH tokens — no hard-coded colour outside the fallback. */
         function palette() {
-          const cs = getComputedStyle(document.documentElement)
+          // DSH 0.2.3 sets its --dsw-* tokens on <body>, not on <html>: read them there, or every diagram fell
+          // back to the dark palette, black boxes in the light theme (seen 2026-12-11, lot 8 pass).
+          const cs = getComputedStyle(document.body || document.documentElement)
           const bg = couleurSure(token(cs, '--dsw-alias-bg-base', ''), COULEURS_REPLI.bg)
           const layer1 = couleurSure(token(cs, '--dsw-alias-bg-layer-1', ''), COULEURS_REPLI.layer1)
           const layer2 = couleurSure(token(cs, '--dsw-alias-bg-layer-2', ''), COULEURS_REPLI.layer2)

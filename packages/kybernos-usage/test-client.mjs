@@ -363,6 +363,7 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
     const at1 = at(2026, 11, 12, 14, 30)
     const fr = new Date(at1).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
     ok('when, French: a local date and a 24-hour time', T.whenAt(at1).date === fr && T.whenAt(at1).time === '14:30', JSON.stringify(T.whenAt(at1)))
+    { const t = T.backSentence({ backAt: at(2026, 11, 14, 3, 30) }); ok('sentence, French: an early hour keeps its two digits (« 03:30 », not « 3:30 »)', /à 03:30\.$/.test(t || ''), t) }
     ok('sentence, French: the date and the time, and nothing without a time', T.backSentence({ backAt: at1 }) === 'Retour le ' + fr + ' à 14:30.' && T.backSentence({ backAt: null }) === null && T.backSentence(null) === null, T.backSentence({ backAt: at1 }))
     ok('renews, French: used up, at 100 % on a top-up, oldest use dropping out, nothing', T.whenSentence({ pct: 100, exhausted: true, backAt: at1 }) === 'Rouvre le ' + fr + ' à 14:30'
       && T.whenSentence({ pct: 100, exhausted: false, lifted: true, backAt: at1 }) === 'Repasse sous 100\u00a0% le ' + fr + ' à 14:30'
