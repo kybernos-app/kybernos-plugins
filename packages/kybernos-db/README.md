@@ -10,7 +10,7 @@ page: `api.mjs` + `routes.mjs` (the host's door for it) and `client.js` (the « 
 templates (`template.mjs`, `instantiate.mjs`), and `remote/`, what moves an app between a computer and a team space and keeps it there (« Moving an app » and « Publish », below).**
 
 ```bash
-node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
+node packages/kybernos-db/test-agent.mjs && node packages/kybernos-db/test-live.mjs && node packages/kybernos-db/test-host.mjs && node packages/kybernos-db/test-routes.mjs && node packages/kybernos-db/test-client.mjs && node packages/kybernos-db/test-remote.mjs && node packages/kybernos-db/test-publish.mjs
 ```
 
 The agent tests were checked by 35 mutations (a secret field shown, a mask that leaks, a protected value that can be searched, a lowering allowed, a view that
@@ -112,6 +112,32 @@ The registry of the modules is the meta key `modules` of the base (`db.modules()
 - The page: a Modules tab on the base; `POST /kybernos-db/module { db, id, op: on|off|rollback }`, owner only. The dashboards find a trade's db through `templates`.
 
 Tests: `test-modules.mjs`.
+
+## Live orders (`live/`, since 2026-12-12)
+
+An app another piece of software fills **by API, by the second, with no model in the way** (lot 8, design 3). « New app » › « Live orders » installs the `live-orders` module
+(`modules/live-orders.json`: tables Orders and Calls to the shop) into the business base and makes one **feed**: a public address and a secret.
+
+- **In.** `POST /kybernos-db/feed?id=fd_…` is public by design (the shop calls it from another machine, `auth: 'anonymous'`). Its fence is the feed's secret in `x-hook-secret`, or the
+  shop's own signature over the raw body with the key the person pasted (Shopify `x-shopify-hmac-sha256`, WooCommerce `x-wc-webhook-signature`, Stripe `stripe-signature` within five
+  minutes). Order of the checks: feed 404, size 413 (256 KB), sender 401, paused 409, rate 429 (600 a minute), then JSON 400 and shape 422. `live/core.mjs` turns each shop's body into
+  values (no mapping to configure); one row per order number (the same order again updates it; a status the shop says nothing about is left as the person set it); the customer is the
+  base's contact with that e-mail, made when there is none. Every write is journalled as `feed:<id>`.
+- **Out.** Once a second, the journal of the orders table is read after the last step seen: an order that becomes « shipped » by anyone but the feed (the person, Kaby, a member) calls
+  the shop once, `POST` to the address the person gave (https, or http to this computer), signed `x-kybernos-signature: sha256=<hmac of the body with the feed's secret>`, with an optional
+  bearer token; three tries; each call is a row of « Calls to the shop » (Delivered, Failed with the status, or Not set up).
+- **Real time.** `GET /kybernos-db/stream?db=` (signed-in, Server-Sent Events) sends `change` when the db's fingerprint moves (checked every 250 ms, whoever wrote, another process
+  included). The page opens it for the app on screen and reads again; the 3 s poll stays as the net. A new order shows in about 0.1 s on the sandbox.
+- **The page.** A strip over the orders (live or paused, today's count and total, the last order), « Feed settings » (the address to copy, the shop's steps, its key, the call back
+  address and token, a test order through the very public path, the last events), and **moving an order by hand**: on a live table only, a board card can be dragged to another
+  status column, and the drawer has the same as buttons (the keyboard's way). This is the one hand edit of the Apps page, decided with design 3.
+- **Kept where.** `<DSH home>/kybernos/kybernos-db/live-feeds.json` (0600). The secret, the shop's key and the token are in no answer but `GET /kybernos-db/live-secret` (signed-in, the secret alone).
+
+Not yet: a feed into a **published** app (refused with 409: the hosted copy is the truth), the cloud computer's own public address for it (the route works on any DSH; reaching it from
+the internet is the server's routing), a shop-specific call back (Shopify fulfilment, WooCommerce status: today one signed generic POST), a currency per order (the module's money field is EUR).
+
+Tests: `test-live.mjs` (the shapes, the signatures, the feed over a real base, the call back, the routes over a real HTTP server, the stream under a second) and, on a sandbox,
+`node scripts/check-live-orders-live.mjs [--shots <dir>]` (the person, a real test shop with Shopify signatures, and Kaby's write path, in the real GUI).
 
 ## Putting away and deleting
 
