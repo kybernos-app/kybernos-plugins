@@ -3390,7 +3390,7 @@ ${PADLOCK_CSS}
         const l = String(document.documentElement.lang || 'en')
         const loc = l.slice(0, 2) === 'fr' ? 'fr-FR' : (l === 'en' ? 'en-US' : l)
         const d = new Date(ms)
-        return d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' })
+        return d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }) + ', ' + d.toLocaleTimeString(loc, { hour: /^h2[34]$/.test(new Intl.DateTimeFormat(loc, { hour: 'numeric' }).resolvedOptions().hourCycle || '') ? '2-digit' : 'numeric', minute: '2-digit' })
       } catch (e) { return '' }
     }
     // The windows the host relayed, each with its percent; anything unreadable is left out.

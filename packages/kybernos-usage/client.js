@@ -338,7 +338,7 @@ window.__ModuleLoader__.load({
       const whenAt = (ms) => {
         const d = new Date(ms); const l = lang()
         const loc = isFrench() ? 'fr-FR' : (l === 'en' ? 'en-US' : l)
-        try { return { date: d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }), time: d.toLocaleTimeString(loc, { hour: 'numeric', minute: '2-digit' }) } } catch (e) { /* an unknown locale: English */ }
+        try { return { date: d.toLocaleDateString(loc, { day: 'numeric', month: 'short' }), time: d.toLocaleTimeString(loc, { hour: /^h2[34]$/.test(new Intl.DateTimeFormat(loc, { hour: 'numeric' }).resolvedOptions().hourCycle || '') ? '2-digit' : 'numeric', minute: '2-digit' }) } } catch (e) { /* an unknown locale: English */ }
         return { date: d.toLocaleDateString('en-US', { day: 'numeric', month: 'short' }), time: d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) }
       }
       /** The sentence that says when the binding window opens, or null when the server gave no time. */

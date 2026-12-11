@@ -175,6 +175,15 @@ console.log('the card says a thing once (lot 8 pass, 2026-12-11: AI Routing and 
   check('a different « what » is kept after a lead', card('Look.', 'Does a thing.').length === 2)
 }
 
+console.log('the card is named in the page’s language')
+{
+  win.__KB_LANG_RESOLVE__ = () => 'fr'
+  const named = (title) => { const { React } = fakeReact([true, { id: 'kybernos-x', titre: 'AI Routing', aide: { what: { fr: 'w', en: 'w' }, steps: [], where: { fr: 'i', en: 'i', page: true } } }, 'end']); return text(find(T.construireAide(React).Help({ id: 'kybernos-x', title }), (n) => n.type === 'h4')[0]) }
+  check('the title the page gives (« Routage IA ») names the card, not the catalogue name', named('Routage IA') === 'Routage IA', named('Routage IA'))
+  check('without one, the catalogue name stays', named(undefined) === 'AI Routing')
+  win.__KB_LANG_RESOLVE__ = () => 'en'
+}
+
 console.log('the card of a page: the link at its foot')
 {
   const aide = (extra = {}) => ({ what: { fr: 'Fait une chose.', en: 'Does a thing.' }, steps: [{ fr: 'Un.', en: 'One.' }, { fr: 'Deux.', en: 'Two.' }], where: { fr: 'Ici', en: 'Here', page: true }, ...extra })

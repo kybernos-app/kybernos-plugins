@@ -2354,7 +2354,9 @@ window.__ModuleLoader__.load({
         const full = aide !== null && card !== undefined
         if (!full && !hasLead) return null
         const a = full ? (card === null ? aide : card) : { steps: [] }
-        const titre = !full ? (typeof title === 'string' && title !== '' ? title : id) : (card === null ? (mod.titre || id) : kt(card.title.fr, card.title.en))
+        // The page's own title is already in the reader's language; the module's name in the catalogue is not (« AI Routing » on a French page, 2026-12-11).
+        const titrePage = typeof title === 'string' && title !== '' ? title : null
+        const titre = !full ? (titrePage || id) : (card === null ? (titrePage || mod.titre || id) : kt(card.title.fr, card.title.en))
         const key = page === undefined ? id : id + '-' + page
         // The foot of the card: the article of the help site (when the card has one), and the animation of the page (when it has one).
         const href = adresseAide(a.url, rawLang())
