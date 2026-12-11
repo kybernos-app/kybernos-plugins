@@ -38,3 +38,7 @@ packages/kybernos-vault/keychain-macos/build/
 
 # Recette runs (acceptance passes): reports, captures, and the dev passwords and cookies of their test accounts. Never committed.
 recette-*/
+
+# Kybernos Listen (meeting listener, Mac app): Swift build output
+packages/kybernos-call/meeting-helper/.build/
+packages/kybernos-call/meeting-helper/build/
