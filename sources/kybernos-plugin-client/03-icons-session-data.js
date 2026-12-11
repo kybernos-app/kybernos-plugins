@@ -1512,6 +1512,7 @@ function affecter(stage, cle, val) {
   else if (cle === 'mode') stage.mode = val
   else if (cle === 'maxRounds') stage.maxRounds = parseInt(val, 10)
   else if (cle === 'adversarial') stage.adversarial = val === 'true'
+  else if (cle === 'when' || cle === 'until' || cle === 'loopBack') { let v = String(val).trim(); try { v = v[0] === '"' ? JSON.parse(v) : v.replace(/^'|'$/g, '') } catch (e) { v = v.replace(/^"|"$/g, '') } if (v !== '') stage[cle] = v }
 }
 
 function lireListe(val) {

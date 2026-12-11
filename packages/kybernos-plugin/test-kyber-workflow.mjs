@@ -106,5 +106,40 @@ console.log('── a file with no stages, and refusals ──')
   t('a broken stored list reads as none', readWorkflowList([{ id: 'BAD' }]).length === 0 && readWorkflowList(undefined).length === 0)
 }
 
+{
+  console.log('flow keys: when, until, loopBack (branches and loops)')
+  const R = ['triager', 'writer', 'reviewer', 'caller', 'mailer']
+  const raw = [
+    { id: 'triage', roles: ['triager'] },
+    { id: 'draft', roles: ['writer'], inputs: ['triage'] },
+    { id: 'review', roles: ['reviewer'], mode: 'untilConverged', maxRounds: 3, inputs: ['draft'], until: 'the reviewer approves', loopBack: 'draft' },
+    { id: 'phone', roles: ['caller'], inputs: ['review'], when: ' urgent:  "now" # x ' },
+    { id: 'email', roles: ['mailer'], inputs: ['review'], when: 'else' }
+  ]
+  const c = cleanStages(raw, R)
+  t('a branching, looping team is accepted', c.ok === true)
+  const by = (id) => c.stages.find((s) => s.id === id)
+  t('a condition is one clean line (no comment mark)', by('phone').when === 'urgent: "now" x')
+  t('until and loopBack are kept on a loop', by('review').until === 'the reviewer approves' && by('review').loopBack === 'draft')
+  t('a stage without flow keys gets none (old teams unchanged)', !('when' in by('triage')) && !('until' in by('triage')) && !('loopBack' in by('triage')))
+  t('until and loopBack are dropped when the stage does not loop', (() => { const r = cleanStages([{ id: 'a', roles: ['writer'] }, { id: 'b', roles: ['writer'], inputs: ['a'], until: 'x', loopBack: 'a' }], R); return r.ok === true && !('until' in r.stages[1]) && !('loopBack' in r.stages[1]) })())
+  t('a loop back to a later stage is refused', cleanStages([{ id: 'a', roles: ['writer'], mode: 'untilConverged', maxRounds: 2, loopBack: 'b' }, { id: 'b', roles: ['writer'], inputs: ['a'] }], R).ok === false)
+  t('a loop back to an unknown stage is refused', cleanStages([{ id: 'a', roles: ['writer'], mode: 'untilConverged', maxRounds: 2, loopBack: 'zz' }], R).ok === false)
+  t('a loop back to itself means no loopBack key', !('loopBack' in cleanStages([{ id: 'a', roles: ['writer'], mode: 'untilConverged', maxRounds: 2, loopBack: 'a' }], R).stages[0]))
+  t('a condition is capped at 80 characters', cleanStages([{ id: 'a', roles: ['writer'], when: 'x'.repeat(200) }], R).stages[0].when.length === 80)
+  const file = 'id: support\ntopology: pipeline\nstages:\n  - id: triage\n    roles: [triager]\n    mode: once\n  # the answer\n  - id: phone\n    roles: [caller]\n    mode: once\n    inputs: [triage]\n    gate: true\n'
+  const w = applyWorkflow(file, { topology: 'pipeline', stages: cleanStages([{ id: 'triage', roles: ['triager'] }, { id: 'phone', roles: ['caller'], inputs: ['triage'], when: 'urgent' }, { id: 'email', roles: ['mailer'], inputs: ['triage'], when: 'else' }], R).stages })
+  t('when is written as a quoted string in an existing stage, its other keys kept', w.ok === true && w.text.includes('    inputs: [triage]\n    gate: true\n    when: "urgent"\n') && w.text.includes('  # the answer\n'))
+  t('a new stage carries its condition', w.ok === true && w.text.includes('  - id: email\n    roles: [mailer]\n    mode: once\n    inputs: [triage]\n    when: "else"\n'))
+  const back = applyWorkflow(w.text, { topology: 'pipeline', stages: cleanStages([{ id: 'triage', roles: ['triager'] }, { id: 'phone', roles: ['caller'], inputs: ['triage'] }, { id: 'email', roles: ['mailer'], inputs: ['triage'], when: 'else' }], R).stages })
+  t('clearing a condition removes its line', back.ok === true && back.text.indexOf('when: "urgent"') < 0 && back.text.includes('when: "else"'))
+  const loop = applyWorkflow(file, { topology: 'loop', stages: cleanStages([{ id: 'triage', roles: ['triager'] }, { id: 'phone', roles: ['caller'], inputs: ['triage'], mode: 'untilConverged', maxRounds: 4, until: 'say "ok"', loopBack: 'triage' }], R).stages })
+  t('until and loopBack are written', loop.ok === true && loop.text.includes('    maxRounds: 4\n') && loop.text.includes('    until: "say \\"ok\\""\n') && loop.text.includes('    loopBack: triage\n'))
+  const plain = applyWorkflow(file, { topology: 'pipeline', stages: cleanStages([{ id: 'triage', roles: ['triager'] }, { id: 'phone', roles: ['caller'], inputs: ['triage'] }], R).stages })
+  t('a team without flow keys is saved byte for byte as before', plain.ok === true && plain.text === file)
+  const list = cleanWorkflowList([{ id: 'wf-2', name: 'Branches', stages: raw }])
+  t('a draft workflow keeps its flow keys', list.ok === true && list.workflows[0].stages[4].when === 'else' && list.workflows[0].stages[2].loopBack === 'draft')
+}
+
 console.log('\n' + ok + ' ✓  ' + ko + ' ✗')
 if (ko > 0) process.exit(1)
