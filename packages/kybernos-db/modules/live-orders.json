@@ -1,0 +1,59 @@
+{
+  "id": "live-orders",
+  "version": "1.0.0",
+  "name": { "en": "Live orders", "fr": "Commandes en direct" },
+  "description": {
+    "en": "Orders that a shop sends by API, written straight into the base without a model, and the calls sent back to the shop when an order ships.",
+    "fr": "Les commandes qu'une boutique envoie par API, rangées dans la base sans passer par un modèle, et les appels renvoyés à la boutique quand une commande part."
+  },
+  "requires": ["core"],
+  "objects": [
+    {
+      "key": "live_orders",
+      "label": { "en": "Orders", "fr": "Commandes" },
+      "title": "number",
+      "fields": [
+        { "key": "number", "type": "text", "required": true, "label": { "en": "Number", "fr": "N°" } },
+        { "key": "status", "type": "choice", "label": { "en": "Status", "fr": "Statut" }, "options": [
+          { "key": "new", "label": { "en": "New", "fr": "Nouvelle" }, "color": "blue" },
+          { "key": "prepared", "label": { "en": "Prepared", "fr": "Préparée" }, "color": "amber" },
+          { "key": "shipped", "label": { "en": "Shipped", "fr": "Expédiée" }, "color": "green" },
+          { "key": "cancelled", "label": { "en": "Cancelled", "fr": "Annulée" }, "color": "gray" }
+        ] },
+        { "key": "amount", "type": "money", "currency": "EUR", "label": { "en": "Amount", "fr": "Montant" } },
+        { "key": "customer", "type": "relation", "to": "contact", "label": { "en": "Customer", "fr": "Client" }, "inverse": { "en": "Live orders", "fr": "Commandes en direct" } },
+        { "key": "customer_name", "type": "text", "label": { "en": "Customer name", "fr": "Nom du client" } },
+        { "key": "customer_email", "type": "email", "protection": "personal", "label": { "en": "Customer email", "fr": "E-mail du client" } },
+        { "key": "items", "type": "longtext", "label": { "en": "Items", "fr": "Articles" } },
+        { "key": "received_on", "type": "date", "label": { "en": "Received on", "fr": "Reçue le" } },
+        { "key": "received_at", "type": "text", "label": { "en": "Received at", "fr": "Reçue à" } },
+        { "key": "source", "type": "text", "label": { "en": "Shop", "fr": "Boutique" } },
+        { "key": "tracking", "type": "text", "label": { "en": "Tracking", "fr": "Suivi" } }
+      ]
+    },
+    {
+      "key": "live_orders_sends",
+      "label": { "en": "Calls to the shop", "fr": "Envois à la boutique" },
+      "title": "order_number",
+      "fields": [
+        { "key": "order_number", "type": "text", "required": true, "label": { "en": "Order", "fr": "Commande" } },
+        { "key": "order", "type": "relation", "to": "live_orders", "label": { "en": "Order row", "fr": "Ligne de commande" }, "inverse": { "en": "Calls to the shop", "fr": "Envois à la boutique" } },
+        { "key": "result", "type": "choice", "label": { "en": "Result", "fr": "Résultat" }, "options": [
+          { "key": "ok", "label": { "en": "Delivered", "fr": "Reçu" }, "color": "green" },
+          { "key": "failed", "label": { "en": "Failed", "fr": "Échec" }, "color": "red" },
+          { "key": "skipped", "label": { "en": "Not set up", "fr": "Non configuré" }, "color": "gray" }
+        ] },
+        { "key": "http_status", "type": "number", "label": { "en": "HTTP status", "fr": "Code HTTP" } },
+        { "key": "target", "type": "text", "label": { "en": "Sent to", "fr": "Envoyé à" } },
+        { "key": "detail", "type": "text", "label": { "en": "Detail", "fr": "Détail" } },
+        { "key": "sent_on", "type": "date", "label": { "en": "Sent on", "fr": "Envoyé le" } },
+        { "key": "sent_at", "type": "text", "label": { "en": "Sent at", "fr": "Envoyé à (heure)" } }
+      ]
+    }
+  ],
+  "views": [
+    { "object": "live_orders", "id": "live-orders-board", "name": { "en": "Board", "fr": "Tableau" }, "kind": "board", "by": "status", "fav": true },
+    { "object": "live_orders", "id": "live-orders-list", "name": { "en": "List", "fr": "Liste" }, "kind": "table", "fav": true },
+    { "object": "live_orders_sends", "id": "live-orders-sends", "name": { "en": "Journal", "fr": "Journal" }, "kind": "table", "fav": true }
+  ]
+}

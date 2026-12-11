@@ -36,6 +36,8 @@ import { envHosting, unavailableHosting } from './remote/hosting.mjs'
 import { makePublisher } from './remote/publisher.mjs'
 import { REGISTRY_FILE, openPublishedRegistry } from './remote/registry.mjs'
 import { DB_TEMPLATE_POINT } from './template.mjs'
+import { makeLive } from './live/service.mjs'
+import { mountLiveRoutes } from './live/routes.mjs'
 
 export const name = 'kybernos-db'
 
@@ -236,10 +238,20 @@ export function apply (ctx, options = {}) {
     const api = makeApi({ service, ports: { markers: () => readMarkers(join(dirname(dbsDir(home)), MARKER_FILE)), remote, ...options.toolPorts } })
     // A dashboard shared as a snapshot (share/): it reads the same two routes the Dashboards page reads, through this door, and publishes through `options.snapshots` when the account gives one.
     const share = makeSharing({ api, dashboardsDir: join(home, 'kybernos', 'dashboards', 'files'), sharesDir: join(home, 'kybernos', 'shares'), snapshots: options.snapshots })
+    // Live orders (live/): a shop writes into a table by API with no model in the way, the page hears every change at once, and an order that ships calls the shop back.
+    let live = null
+    try {
+      live = makeLive({ service, log: say })
+      const timer = setInterval(() => { try { live.tick() } catch (e) { /* the next tick tries again */ } }, Number.isFinite(options.liveTickMs) ? options.liveTickMs : 1000)
+      if (timer !== undefined && timer !== null && typeof timer.unref === 'function') timer.unref()
+      retraits.push(() => clearInterval(timer))
+    } catch (e) { live = null; say('live orders not available: ' + why(e)) }
+    const fingerprintOf = (id) => { try { const r = service.byId(id); return r.ok ? r.db.fingerprint() : null } catch (e) { return null } }
     const mountWeb = (c) => {
       try {
         const webServer = c.get('webServer')
         if (webServer !== undefined) retraits.push(...mountRoutes(webServer, api, publisher === null ? undefined : publisher))
+        if (webServer !== undefined && live !== null) retraits.push(...mountLiveRoutes(webServer, live, fingerprintOf))
       } catch (e) { say('routes not mounted: ' + why(e)) }
     }
     // the mirror of a published app is kept fresh on a timer that never holds DSH open and is taken off with everything else

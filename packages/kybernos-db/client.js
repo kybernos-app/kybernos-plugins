@@ -1519,6 +1519,42 @@ window.__ModuleLoader__.load({
         .kbtb-mi2.dis{opacity:.55;cursor:not-allowed}
         .kbtb-mi2.dis:hover{background:transparent}
         .kbtb-mi2 .kbtb-why{margin-inline-start:auto;color:var(--dsw-alias-label-tertiary);font-size:11.5px;white-space:nowrap}
+        .kbtb-live{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin:0 0 12px;padding:9px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);font-size:13px}
+        .kbtb-livedot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--dsw-alias-label-tertiary)}
+        .kbtb-livedot.on{background:var(--dsw-alias-state-success-primary);box-shadow:0 0 0 0 color-mix(in srgb,var(--dsw-alias-state-success-primary) 50%,transparent);animation:kbtb-pulse 2s ease-out infinite}
+        .kbtb-livedot.paused{background:var(--dsw-alias-state-warn-primary)}
+        @keyframes kbtb-pulse{70%{box-shadow:0 0 0 7px transparent}100%{box-shadow:0 0 0 0 transparent}}
+        .kbtb-livename{font-weight:650}
+        .kbtb-livestat{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
+        .kbtb-livestat b{color:var(--dsw-alias-label-primary)}
+        .kbtb-livelast{flex:1;min-width:0;color:var(--dsw-alias-label-tertiary);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .kbtb-livemove{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--dsw-alias-border-l1)}
+        .kbtb-livemove .kbtb-note{margin:0 4px 0 0}
+        .kbtb-chipbtn{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;cursor:pointer}
+        .kbtb-chipbtn:hover:not(:disabled){background:var(--dsw-alias-bg-layer-2)}
+        .kbtb-chipbtn.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 9%,transparent);cursor:default}
+        .kbtb-bcard.still{cursor:pointer}
+        .kbtb-liveicon{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border-radius:12px;color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 11%,transparent)}
+        .kbtb-shops{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:18px 0 0;padding:0;border:none}
+        .kbtb-shops legend{margin-bottom:8px;font-size:12.5px;color:var(--dsw-alias-label-tertiary)}
+        .kbtb-shop{display:flex;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;cursor:pointer;font-size:13.5px}
+        .kbtb-shop.on{border-color:var(--dsw-alias-brand-primary);background:color-mix(in srgb,var(--dsw-alias-brand-primary) 7%,transparent)}
+        .kbtb-shop input{accent-color:var(--dsw-alias-brand-primary);margin:0}
+        .kbtb-shop small{margin-inline-start:auto;color:var(--dsw-alias-brand-primary);font-size:11.5px;font-weight:600}
+        .kbtb-livesec{margin-top:18px;padding-top:16px;border-top:1px solid var(--dsw-alias-border-l1)}
+        .kbtb-livesec h4{margin:0 0 8px;font-size:13.5px;font-weight:650}
+        .kbtb-copyrow{display:flex;align-items:center;gap:8px;margin:8px 0}
+        .kbtb-copyrow .kbtb-inp{flex:1}
+        .kbtb-note.bad{color:var(--dsw-alias-state-error-primary)}
+        .kbtb-note.good{color:var(--dsw-alias-state-success-primary)}
+        .kbtb-evs{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-direction:column;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;font-size:12.5px}
+        .kbtb-evs li{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;padding:7px 10px;border-top:1px solid var(--dsw-alias-border-l1)}
+        .kbtb-evs li:first-child{border-top:none}
+        .kbtb-evs li span:first-child{color:var(--dsw-alias-label-tertiary);font-variant-numeric:tabular-nums}
+        .kbtb-evs li b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .kbtb-evs li.bad span:last-child{color:var(--dsw-alias-state-error-primary)}
+        @media (max-width:640px){.kbtb-shops{grid-template-columns:1fr}.kbtb-copyrow{flex-wrap:wrap}}
+        @media (prefers-reduced-motion:reduce){.kbtb-livedot.on{animation:none}}
 `
 
       const ICONS = {
@@ -1943,13 +1979,25 @@ window.__ModuleLoader__.load({
           const cols = boardColumns(by, p.rows)
           const meta = metaFields(p, [by.key], 3)
           const sum = totalField(p.obj, p.view.state.hidden)
-          return h('div', { className: 'kbtb-board', 'data-kb': 'tables-board' }, cols.map((col) => {
+          // a live table (an order board) is moved by hand: a card dropped on a column changes that field, the way the drawer's buttons do
+          const movable = p.liveFeed !== null && p.liveFeed !== undefined && by.type === 'choice'
+          const [dragging, setDragging] = useState(null)
+          const [over, setOver] = useState(null)
+          return h('div', { className: 'kbtb-board', 'data-kb': 'tables-board', 'data-movable': movable ? 'true' : 'false' }, cols.map((col) => {
             const hue = hueOfColor(col.color)
             const total = sum === undefined ? null : columnTotal(sum, col.rows)
-            return h('div', { key: col.key === '' ? '__none' : col.key, className: 'kbtb-col', 'data-col': col.key },
+            const drop = !movable || col.key === '' ? {} : {
+              onDragOver: (e) => { if (dragging === null) return; e.preventDefault(); if (over !== col.key) setOver(col.key) },
+              onDragLeave: (e) => { if (e.currentTarget.contains(e.relatedTarget)) return; setOver(null) },
+              onDrop: (e) => { e.preventDefault(); const id = dragging; setOver(null); setDragging(null); const r = p.all.find((x) => x.id === id); if (r && r.values[by.key] !== col.key) p.moveCard(id, col.key) },
+            }
+            return h('div', Object.assign({ key: col.key === '' ? '__none' : col.key, className: 'kbtb-col' + (over === col.key ? ' over' : ''), 'data-col': col.key }, drop),
               h('div', { className: 'kbtb-colh' }, h('i', { className: 'kbtb-dot' + (hue === null ? '' : ' hue'), style: hue === null ? undefined : { '--kbtb-h': hue }, 'aria-hidden': 'true' }), h('span', { className: 'kbtb-colt' }, col.label), h('span', { className: 'kbtb-colc' }, String(col.rows.length)),
                 total === null ? null : h('span', { className: 'kbtb-colv', 'data-kb': 'tables-col-total', title: kt('Total : ', 'Total: ') + sum.label }, fmtMoney(sum, total))),
-              col.rows.map((r) => h('div', { key: r.id, className: 'kbtb-bcard', role: 'button', tabIndex: 0, 'data-kb': 'tables-card', 'data-id': r.id,
+              col.rows.map((r) => h('div', { key: r.id, className: 'kbtb-bcard' + (dragging === r.id ? ' drag' : '') + (movable ? '' : ' still'), role: 'button', tabIndex: 0, 'data-kb': 'tables-card', 'data-id': r.id,
+                draggable: movable ? 'true' : undefined,
+                onDragStart: movable ? (e) => { setDragging(r.id); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', r.id) } catch (x) { /* no data transfer */ } } : undefined,
+                onDragEnd: movable ? () => { setDragging(null); setOver(null) } : undefined,
                 onClick: () => p.openRecord(r.id),
                 onKeyDown: (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); p.openRecord(r.id) } } },
               h('div', { className: 'kbtb-bt' }, titleOf(p.obj, r)),
@@ -2643,6 +2691,7 @@ window.__ModuleLoader__.load({
           }
           return h('aside', { className: 'kbtb-drawer', 'data-kb': 'tables-drawer', 'aria-label': titleOf(p.obj, rec) },
             h('div', { className: 'kbtb-dh' }, backBtn, h('b', null, titleOf(p.obj, rec)), closeBtn),
+            p.liveFeed ? h(LiveStatus, { p, rec }) : null,
             h('div', { className: 'kbtb-dfields' }, ordered.map((f) => h(FieldRow, { key: f.key, field: f, rec, p }))),
             h(LinkedFrom, { p, id: rec.id }),
             h('div', { className: 'kbtb-dfoot split' },
@@ -2768,6 +2817,14 @@ window.__ModuleLoader__.load({
               h('h4', { className: 'kbtb-sh' }, kt('Partir d’un modèle', 'Start from a template')),
               h('p', { className: 'kbtb-sub' }, kt('Un modèle est une app prête pour un métier, avec des lignes d’exemple. Il peut aussi apporter son tableau de bord, ses automatisations, ses skills et son équipe d’agents IA.', 'A template is a ready-made app for a trade, with sample rows. It can also bring its dashboard, automations, skills and AI agent team.')),
               h('div', { className: 'kbtb-gal' }, tpl.map((t) => h(TemplateCard, { key: t.id, p, t })))) : null,
+            h('section', { className: 'kbtb-sec', 'data-kb': 'apps-live' },
+              h('h4', { className: 'kbtb-sh' }, kt('Branchée en direct', 'Connected live')),
+              h('p', { className: 'kbtb-sub' }, kt('Une app que remplit un autre logiciel, par API, à la seconde, sans passer par l’IA.', 'An app another piece of software fills, by API, by the second, without going through the AI.')),
+              h('div', { className: 'kbtb-gal' }, h('div', { className: 'kbtb-appcard' },
+                h('button', { type: 'button', className: 'kbtb-appopen', 'data-kb': 'apps-live-orders', onClick: () => p.openLive() },
+                  h(Tile, { app: { id: 'live-orders', name: kt('Commandes en direct', 'Live orders') } }),
+                  h('span', { className: 'kbtb-appmid' }, h('span', { className: 'kbtb-appname' }, kt('Commandes en direct', 'Live orders')), h('span', { className: 'kbtb-appline' }, kt('Shopify, WooCommerce ou Stripe envoient leurs commandes ; « Expédiée » prévient la boutique.', 'Shopify, WooCommerce or Stripe send their orders; “Shipped” tells the shop.'))),
+                  h('span', { className: 'kbtb-appfoot' }, h('span', { className: 'kbtb-state add' }, svg('bolt', 13), kt('Brancher ma boutique', 'Connect my shop'))))))),
             h('section', { className: 'kbtb-sec', 'data-kb': 'apps-starts' },
               h('h4', { className: 'kbtb-sh' }, kt('Départs simples', 'Simple starts')),
               h('p', { className: 'kbtb-sub' }, kt('Trois formes sans métier attaché. Kaby les met en place dans un chat.', 'Three shapes with no trade attached. Kaby sets them up in a chat.')),
@@ -2891,6 +2948,105 @@ window.__ModuleLoader__.load({
             h('div', { className: 'kbtb-mods' }, mods.map(card)),
             h('button', { type: 'button', className: 'kbtb-link flat', 'data-kb': 'modules-ask', onClick: () => p.askKaby(moduleAskText(p.db)) }, svg('sparkle', 13), kt('Créer un module avec Kaby', 'Make a module with Kaby')),
             dlg)
+        }
+
+        // ── live orders (live/ on the host): the shop writes rows by API, the page hears it at once, an order that ships calls the shop back ─────────
+        const SHOP_INFO = () => ({
+          shopify: { name: 'Shopify', how: kt('Dans Shopify : Paramètres › Notifications › Webhooks › Créer un webhook. Événement « Création de commande » (et « Mise à jour de commande » si tu veux suivre les annulations), format JSON, colle l’adresse. Shopify affiche alors « Vos webhooks seront signés avec… » : colle cette clé ici.', 'In Shopify: Settings › Notifications › Webhooks › Create webhook. Event “Order creation” (and “Order update” to follow cancellations), JSON format, paste the address. Shopify then shows “Your webhooks will be signed with…”: paste that key here.'), key: kt('Clé de signature Shopify', 'Shopify signing key') },
+          woocommerce: { name: 'WooCommerce', how: kt('Dans WooCommerce : Réglages › Avancé › Webhooks › Ajouter. Sujet « Commande créée », version API la plus récente, colle l’adresse. Choisis un secret dans WooCommerce et colle le même ici.', 'In WooCommerce: Settings › Advanced › Webhooks › Add. Topic “Order created”, latest API version, paste the address. Choose a secret in WooCommerce and paste the same one here.'), key: kt('Secret du webhook WooCommerce', 'WooCommerce webhook secret') },
+          stripe: { name: 'Stripe', how: kt('Dans Stripe : Développeurs › Webhooks › Ajouter un endpoint. Événement checkout.session.completed (et charge.refunded pour les remboursements), colle l’adresse. Stripe donne un secret « whsec_… » : colle-le ici.', 'In Stripe: Developers › Webhooks › Add endpoint. Event checkout.session.completed (and charge.refunded for refunds), paste the address. Stripe gives a “whsec_…” secret: paste it here.'), key: kt('Secret de signature Stripe', 'Stripe signing secret') },
+          generic: { name: kt('Autre (JSON)', 'Other (JSON)'), how: kt('N’importe quel service qui sait envoyer un POST JSON : { number, amount, customer_name, customer_email, items, status }, avec le secret dans l’en-tête x-hook-secret.', 'Any service that can send a JSON POST: { number, amount, customer_name, customer_email, items, status }, with the secret in the x-hook-secret header.'), key: null },
+        })
+        const feedOf = (feeds, db, obj) => (db === null || obj === null ? null : (feeds || []).find((f) => f.db === db.id && f.object === obj.key) || null)
+        const feedUrl = (f) => { try { return window.location.origin + f.path } catch (e) { return f.path } }
+        const loopbackPage = () => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) } catch (e) { return false } }
+        const evWhen = (iso) => { try { return new Date(iso).toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) } catch (e) { return '' } }
+        const EV_TEXT = () => ({ created: kt('nouvelle', 'new'), updated: kt('mise à jour', 'updated'), same: kt('déjà à jour', 'already up to date') })
+
+        /** Above the orders: live or not, today's count and total, the last event, and the feed's settings. */
+        const LiveStrip = ({ p }) => {
+          const f = p.liveFeed
+          const money = p.obj.fields.find((x) => x.type === 'money')
+          const day = p.all.filter((r) => r.values.received_on === p.today)
+          const sum = money === undefined ? null : day.reduce((n, r) => n + (typeof r.values[money.key] === 'number' ? r.values[money.key] : 0), 0)
+          const last = f.events.find((e) => e.ok === true)
+          const state = f.paused ? 'paused' : p.streamOn ? 'on' : 'off'
+          return h('div', { className: 'kbtb-live', 'data-kb': 'live-strip', 'data-state': state },
+            h('span', { className: 'kbtb-livedot ' + state, 'aria-hidden': 'true' }),
+            h('b', { className: 'kbtb-livename' }, state === 'paused' ? kt('Flux en pause', 'Feed paused') : kt('En direct', 'Live')),
+            h('span', { className: 'kbtb-livestat', 'data-kb': 'live-today' }, kt('Aujourd’hui : ', 'Today: '), h('b', null, String(day.length)), ' ' + plural(day.length, 'commande', 'commandes', 'order', 'orders'), sum === null ? null : h('span', null, ' · ', h('b', null, fmtMoney(money, sum)))),
+            last !== undefined ? h('span', { className: 'kbtb-livelast' }, kt('Dernière : ', 'Last: ') + (last.number || '') + ' · ' + evWhen(last.at)) : h('span', { className: 'kbtb-livelast' }, kt('Aucune commande reçue pour l’instant', 'No order received yet')),
+            h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'live-open', onClick: () => p.openLive() }, svg('bolt', 14), kt('Réglages du flux', 'Feed settings')))
+        }
+
+        /** The order's status, from the drawer: the keyboard's way to do what dragging a card does. */
+        const LiveStatus = ({ p, rec }) => {
+          const by = p.obj.fields.find((x) => x.key === 'status' && x.type === 'choice')
+          if (by === undefined) return null
+          return h('div', { className: 'kbtb-livemove', role: 'group', 'aria-label': kt('Changer le statut', 'Change the status'), 'data-kb': 'live-move' },
+            h('span', { className: 'kbtb-note faint' }, kt('Statut', 'Status')),
+            (by.options || []).map((o) => h('button', { key: o.key, type: 'button', className: 'kbtb-chipbtn' + (rec.values.status === o.key ? ' on' : ''), 'aria-pressed': rec.values.status === o.key ? 'true' : 'false', 'data-kb': 'live-move-to', 'data-to': o.key, disabled: rec.values.status === o.key, onClick: () => p.moveCard(rec.id, o.key) }, o.label)))
+        }
+
+        const LiveDialog = ({ p }) => {
+          const d = p.dialog
+          const info = SHOP_INFO()
+          const f = d.feedId ? (p.feeds || []).find((x) => x.id === d.feedId) || null : null
+          const [shop, setShop] = useState(f !== null ? f.shop : 'shopify')
+          const [key, setKey] = useState('')
+          const [out, setOut] = useState(f !== null && f.outbound !== null ? f.outbound.url : '')
+          const [token, setToken] = useState('')
+          const [copied, setCopied] = useState('')
+          const [msg, setMsg] = useState(null)
+          const copyText = async (what, text) => { try { await navigator.clipboard.writeText(text); setCopied(what); setTimeout(() => setCopied(''), 1600) } catch (e) { setMsg({ bad: true, text: kt('Copie refusée par le navigateur : sélectionne le texte.', 'The browser refused to copy: select the text.') }) } }
+          const busy = d.busy === true
+          if (f === null) {
+            return h(Dialog, { label: kt('Commandes en direct', 'Live orders'), onClose: () => { if (!busy) p.closeDialog() } },
+              h('div', { className: 'kbtb-dlgh' }, h('span', { className: 'kbtb-liveicon' }, svg('bolt', 20)), h('h3', null, kt('Commandes en direct', 'Live orders'))),
+              h('p', { className: 'kbtb-lead' }, kt('Ta boutique envoie chaque commande à une adresse de cet ordinateur. Elle est rangée tout de suite dans une table, sans passer par l’IA : c’est gratuit et instantané. Quand tu passes une commande sur « Expédiée », la boutique est prévenue.', 'Your shop sends each order to an address on this computer. It lands in a table at once, without going through the AI: free and instant. When you move an order to “Shipped”, the shop is told.')),
+              h('fieldset', { className: 'kbtb-shops', 'data-kb': 'live-shops' }, h('legend', null, kt('Ta boutique', 'Your shop')),
+                ['shopify', 'woocommerce', 'stripe', 'generic'].map((k) => h('label', { key: k, className: 'kbtb-shop' + (shop === k ? ' on' : '') },
+                  h('input', { type: 'radio', name: 'kbtb-shop', value: k, checked: shop === k, onChange: () => setShop(k), 'data-kb': 'live-shop', 'data-shop': k }),
+                  h('b', null, info[k].name), k === 'shopify' ? h('small', null, kt('Conseillé', 'Recommended')) : null))),
+              h(Facts, { rows: [{ k: kt('Ce qui est créé', 'What is made'), v: kt('Deux tables dans « Mon entreprise » : Commandes et Envois à la boutique', 'Two tables in “My business”: Orders and Calls to the shop'), sm: kt('Chaque client est relié à tes contacts par son e-mail.', 'Each customer is linked to your contacts by e-mail.') }, { k: kt('Coût', 'Cost'), v: kt('0 $ par commande', '$0 per order') }] }),
+              d.error ? h('p', { className: 'kbtb-note bad', role: 'alert' }, d.error) : null,
+              h('div', { className: 'kbtb-acts' },
+                h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-cancel', disabled: busy, onClick: p.closeDialog }, kt('Annuler', 'Cancel')),
+                h('button', { type: 'button', className: 'kbtb-btn primary', 'data-kb': 'live-create', disabled: busy, onClick: () => p.liveSetup(shop) }, busy ? kt('Création…', 'Creating…') : kt('Créer la table et l’adresse', 'Create the table and the address'))))
+          }
+          const i = info[f.shop]
+          const save = async (patch, done) => { const r = await p.liveUpdate(Object.assign({ id: f.id }, patch)); setMsg(r.ok ? { text: done } : { bad: true, text: errorText(r) }); return r }
+          const url = feedUrl(f)
+          return h(Dialog, { label: kt('Réglages du flux', 'Feed settings'), onClose: p.closeDialog },
+            h('div', { className: 'kbtb-dlgh' }, h('span', { className: 'kbtb-liveicon' }, svg('bolt', 20)), h('h3', null, kt('Flux en direct · ', 'Live feed · ') + i.name)),
+            h('section', { className: 'kbtb-livesec' },
+              h('h4', null, kt('1. L’adresse à donner à la boutique', '1. The address to give the shop')),
+              h('div', { className: 'kbtb-copyrow' }, h('input', { className: 'kbtb-inp', readOnly: true, value: url, 'aria-label': kt('Adresse du flux', 'Feed address'), 'data-kb': 'live-url', onFocus: (e) => e.target.select() }),
+                h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'live-copy-url', onClick: () => copyText('url', url) }, svg(copied === 'url' ? 'check' : 'copy', 14), copied === 'url' ? kt('Copiée', 'Copied') : kt('Copier', 'Copy'))),
+              loopbackPage() ? h('p', { className: 'kbtb-note faint', 'data-kb': 'live-local-note' }, kt('Cette adresse ne répond que sur cet ordinateur. Pour une boutique en ligne, ouvre l’app sur ton ordinateur cloud : l’adresse y est publique.', 'This address only answers on this computer. For an online shop, open the app on your cloud computer: the address is public there.')) : null,
+              h('p', { className: 'kbtb-note' }, i.how),
+              i.key !== null ? h('div', { className: 'kbtb-copyrow' },
+                h('input', { className: 'kbtb-inp', type: 'password', autoComplete: 'off', placeholder: f.signingKey ? kt('Clé enregistrée · colle une autre pour la changer', 'Key saved · paste another to change it') : i.key, 'aria-label': i.key, 'data-kb': 'live-key', value: key, onChange: (e) => setKey(e.target.value) }),
+                h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'live-key-save', disabled: key.trim() === '', onClick: async () => { const r = await save({ signingKey: key }, kt('Clé enregistrée.', 'Key saved.')); if (r.ok) setKey('') } }, kt('Enregistrer', 'Save')))
+                : h('div', { className: 'kbtb-copyrow' }, h('span', { className: 'kbtb-note' }, kt('Secret pour l’en-tête x-hook-secret', 'Secret for the x-hook-secret header')),
+                  h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'live-copy-secret', onClick: async () => { const r = await p.liveSecret(f.id); if (r.ok) copyText('secret', r.secret); else setMsg({ bad: true, text: errorText(r) }) } }, svg(copied === 'secret' ? 'check' : 'copy', 14), copied === 'secret' ? kt('Copié', 'Copied') : kt('Copier le secret', 'Copy the secret'))),
+              i.key !== null ? h('p', { className: 'kbtb-note faint', 'data-kb': 'live-key-state' }, f.signingKey ? kt('✓ Clé de la boutique enregistrée : ses commandes signées sont acceptées.', '✓ Shop key saved: its signed orders are accepted.') : kt('Sans cette clé, seules les commandes qui portent le secret du flux sont acceptées.', 'Without this key, only orders that carry the feed’s secret are accepted.')) : null),
+            h('section', { className: 'kbtb-livesec' },
+              h('h4', null, kt('2. Quand une commande passe à « Expédiée »', '2. When an order moves to “Shipped”')),
+              h('p', { className: 'kbtb-note' }, kt('Kybernos envoie un POST signé (en-tête x-kybernos-signature) à cette adresse de ta boutique. Chaque envoi est noté dans la table « Envois à la boutique ».', 'Kybernos sends a signed POST (x-kybernos-signature header) to this address of your shop. Each call is written in the “Calls to the shop” table.')),
+              h('div', { className: 'kbtb-copyrow' }, h('input', { className: 'kbtb-inp', type: 'url', placeholder: kt('Adresse https de ta boutique', 'Your shop\u2019s https address'), 'aria-label': kt('Adresse de la boutique', 'Shop address'), 'data-kb': 'live-out-url', value: out, onChange: (e) => setOut(e.target.value) })),
+              h('div', { className: 'kbtb-copyrow' }, h('input', { className: 'kbtb-inp', type: 'password', autoComplete: 'off', placeholder: f.outbound !== null && f.outbound.token ? kt('Jeton enregistré', 'Token saved') : kt('Jeton d’accès (facultatif)', 'Access token (optional)'), 'aria-label': kt('Jeton d’accès', 'Access token'), 'data-kb': 'live-out-token', value: token, onChange: (e) => setToken(e.target.value) }),
+                h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'live-out-save', onClick: async () => { const r = await save(Object.assign({ outboundUrl: out.trim() }, token.trim() !== '' ? { outboundToken: token } : {}), out.trim() === '' ? kt('Envoi à la boutique coupé.', 'Calls to the shop turned off.') : kt('Adresse enregistrée.', 'Address saved.')); if (r.ok) setToken('') } }, kt('Enregistrer', 'Save')))),
+            h('section', { className: 'kbtb-livesec' },
+              h('h4', null, kt('3. Essayer', '3. Try it')),
+              h('div', { className: 'kbtb-copyrow' },
+                h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'live-test', onClick: async () => { const r = await p.liveTest(f.id); setMsg(r.ok ? { text: kt('Commande d’essai ' + r.number + ' reçue.', 'Test order ' + r.number + ' received.') } : { bad: true, text: errorText(r) }) } }, svg('bolt', 14), kt('Envoyer une commande d’essai', 'Send a test order')),
+                h('span', { className: 'kbtb-note faint' }, f.received + ' ' + plural(f.received, 'commande reçue', 'commandes reçues', 'order received', 'orders received'))),
+              f.events.length > 0 ? h('ul', { className: 'kbtb-evs', 'data-kb': 'live-events' }, f.events.slice(0, 6).map((e, k) => h('li', { key: k, className: e.ok ? '' : 'bad' }, h('span', null, evWhen(e.at)), h('b', null, e.number || '—'), h('span', null, e.ok ? EV_TEXT()[e.op] || e.op : kt('refusée (' + e.code + ')', 'refused (' + e.code + ')'))))) : null),
+            msg !== null ? h('p', { className: 'kbtb-note' + (msg.bad ? ' bad' : ' good'), role: msg.bad ? 'alert' : 'status', 'data-kb': 'live-msg' }, msg.text) : null,
+            h('div', { className: 'kbtb-acts' },
+              h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'live-pause', onClick: () => save({ paused: !f.paused }, f.paused ? kt('Flux repris.', 'Feed resumed.') : kt('Flux en pause : la boutique reçoit « 409 ».', 'Feed paused: the shop gets “409”.')) }, f.paused ? kt('Reprendre', 'Resume') : kt('Mettre en pause', 'Pause')),
+              h('button', { type: 'button', className: 'kbtb-btn primary', 'data-kb': 'live-close', onClick: p.closeDialog }, kt('Fermer', 'Close'))))
         }
 
         // ── confirmations: putting an app or a table away, deleting it for good, adding a template ────────────────────────────
@@ -3109,7 +3265,7 @@ window.__ModuleLoader__.load({
               d.canForget === true && !d.forget ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-forget', disabled: d.busy, onClick: () => p.startForget() }, kt('Garder ma copie locale…', 'Keep my local copy…')) : null,
               h('button', { type: 'button', className: 'kbtb-btn danger', 'data-kb': 'apps-confirm', disabled: !sure || d.busy, onClick: () => p.runDialog(typed) }, d.forget ? kt('Garder ma copie et oublier l’app web', 'Keep my copy and forget the web app') : d.busy ? kt('Retrait…', 'Unpublishing…') : kt('Arrêter la publication', 'Unpublish'))))
         }
-        const Dialogs = ({ p }) => (p.dialog === null ? null : p.dialog.kind === 'template' ? h(TemplateDialog, { p }) : p.dialog.kind === 'publish' ? h(PublishDialog, { p }) : p.dialog.kind === 'unpublish' ? h(UnpublishDialog, { p }) : h(AppDialog, { p }))
+        const Dialogs = ({ p }) => (p.dialog === null ? null : p.dialog.kind === 'template' ? h(TemplateDialog, { p }) : p.dialog.kind === 'publish' ? h(PublishDialog, { p }) : p.dialog.kind === 'unpublish' ? h(UnpublishDialog, { p }) : p.dialog.kind === 'live' ? h(LiveDialog, { p }) : h(AppDialog, { p }))
 
         // ── the page ─────────────────────────────────────────────────────────────────────────────────────────────────────────
         const EMPTY_SEL = { db: '', object: '', views: {} }
@@ -3148,6 +3304,8 @@ window.__ModuleLoader__.load({
           const [toast, setToast] = useState(null)
           const [months, setMonths] = useState({})
           const [syncBusy, setSyncBusy] = useState('')
+          const [feeds, setFeeds] = useState([])
+          const [streamOn, setStreamOn] = useState(false)
           const [, setClock] = useState(0)
           const live = useRef({})
           const alive = useRef(true)
@@ -3201,8 +3359,9 @@ window.__ModuleLoader__.load({
             if (inflight.current) return
             inflight.current = true
             try {
-              const r = await call('GET', '/state')
+              const [r, fl] = await Promise.all([call('GET', '/state'), call('GET', '/live')])
               if (!alive.current) return
+              if (fl.ok && Array.isArray(fl.feeds)) setFeeds((old) => (JSON.stringify(old) === JSON.stringify(fl.feeds) ? old : fl.feeds))
               if (!r.ok) { setData((d) => (d.status === 'ok' ? Object.assign({}, d, { stale: true }) : Object.assign({}, d, { status: 'error', error: r }))); return }
               const raw = JSON.stringify(r)
               if (raw === lastRaw.current) { setData((d) => (d.stale ? Object.assign({}, d, { stale: false }) : d)); return }
@@ -3452,6 +3611,40 @@ window.__ModuleLoader__.load({
             if (!r.ok) say(errorText(r))
             await refresh()
           }
+          // ── live orders: the feed of the table on screen, its settings, and moving an order by hand ──
+          const liveFeed = ready ? feedOf(feeds, db, obj) : null
+          const loadFeeds = async () => { const r = await call('GET', '/live'); if (alive.current && r.ok && Array.isArray(r.feeds)) setFeeds(r.feeds); return r }
+          const openLive = () => { setMenu(null); const f = ready ? feedOf(feeds, db, obj) : null; setDialog({ kind: 'live', feedId: f !== null ? f.id : null, busy: false, error: null }) }
+          const liveSetup = async (shop) => {
+            setDialog((d) => (d !== null && d.kind === 'live' ? Object.assign({}, d, { busy: true, error: null }) : d))
+            const r = await call('POST', '/live', { op: 'setup', shop, lang: lang().slice(0, 2) === 'fr' ? 'fr' : 'en' })
+            if (!alive.current) return
+            if (!r.ok) { setDialog((d) => (d !== null && d.kind === 'live' ? Object.assign({}, d, { busy: false, error: errorText(r) }) : d)); return }
+            await loadFeeds()
+            setNewApp(false); setDrawer(null); setQuery('')
+            choose({ db: r.db, object: r.feed.object })
+            setDialog({ kind: 'live', feedId: r.feed.id, busy: false, error: null })
+            await refresh()
+          }
+          const liveUpdate = async (patch) => { const r = await call('POST', '/live', Object.assign({ op: 'update' }, patch)); if (r.ok) await loadFeeds(); return r }
+          const liveSecret = (id) => call('GET', '/live-secret' + qs({ id }))
+          const liveTest = async (id) => { const r = await call('POST', '/live', { op: 'test', id }); await loadFeeds(); refresh(); return r }
+          const moveCard = async (id, to) => {
+            const L = live.current
+            if (!L.ready) return
+            const by = L.obj.fields.find((f) => f.key === 'status')
+            const before = L.all.find((r) => r.id === id)
+            if (by === undefined || before === undefined) return
+            const label = ((by.options || []).find((o) => o.key === to) || {}).label || to
+            // the card moves at once; the host's answer (and the stream) confirm it
+            setRec((r) => (r.key !== L.db.id + '/' + L.obj.key ? r : Object.assign({}, r, { rows: r.rows.map((x) => (x.id === id ? Object.assign({}, x, { values: Object.assign({}, x.values, { status: to }) }) : x)) })))
+            const w = await call('POST', '/write', { db: L.db.id, object: L.obj.key, op: 'update', id, values: { status: to } })
+            if (!alive.current) return
+            if (!w.ok) { say(errorText(w)); setReload((n) => n + 1); return }
+            const was = before.values.status
+            say(titleOf(L.obj, before) + ' → ' + label + (to === 'shipped' ? kt(' · la boutique est prévenue', ' · the shop is told') : ''), was === undefined || was === null ? null : { label: kt('Annuler', 'Undo'), run: () => moveCard(id, was) })
+            refresh()
+          }
           const openTemplate = (id) => {
             const t = templates !== null && templates.status === 'ok' ? templates.list.find((x) => x.id === id) : undefined
             if (t !== undefined) setDialog({ kind: 'template', template: t, opts: { sample: true, kit: true }, busy: false, error: null })
@@ -3483,6 +3676,17 @@ window.__ModuleLoader__.load({
             try { document.addEventListener('visibilitychange', vis) } catch (e) { /* no document */ }
             return () => { clearInterval(t); try { document.removeEventListener('visibilitychange', vis) } catch (e) { /* no document */ } }
           }, [coreState])
+          // an app on screen hears its changes as they happen (the host's stream, live/routes.mjs): a row a shop, Kaby or a member writes shows in under a second. The poll stays as the net.
+          const streamDb = coreState === 'ok' && screen === 'app' && db !== null ? db.id : ''
+          useEffect(() => {
+            if (streamDb === '' || typeof EventSource !== 'function') return undefined
+            let es = null
+            try { es = new EventSource(BASE + '/stream' + qs({ db: streamDb })) } catch (e) { return undefined }
+            es.addEventListener('hello', () => { if (alive.current) setStreamOn(true) })
+            es.addEventListener('change', () => { if (alive.current) refresh() })
+            es.onerror = () => { if (alive.current) setStreamOn(false) }
+            return () => { try { es.close() } catch (e) { /* gone */ } setStreamOn(false) }
+          }, [streamDb])
           // the records of the table on screen: read again when the host's fingerprint of the app moves, or, for a table bigger than a page, when what is searched, filtered or sorted changes
           const fingerprint = db !== null ? db.fingerprint : ''
           const hostQuery = ready && mine.status === 'ok' && mine.total > PAGE_ROWS ? hostQueryOf(query, flt, view.state.sorts) : ''
@@ -3558,6 +3762,7 @@ window.__ModuleLoader__.load({
             confirmArchive, confirmDelete, restoreApp, restoreTable, setModule, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
             hosting: data.hosting, syncBusy, openPublish, retryPublish, pickHost, orderComputer, openUnpublish, startForget, openWeb, refreshNow,
             setMonth: (id, ym) => setMonths((m) => Object.assign({}, m, { [id]: ym })),
+            feeds, liveFeed, streamOn, today: data.today, openLive, liveSetup, liveUpdate, liveSecret, liveTest, moveCard,
           }
 
           // ── drawing ──
@@ -3591,6 +3796,7 @@ window.__ModuleLoader__.load({
               actions: h('div', { className: 'kbtb-actions' },
                 pub !== null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-open-web', onClick: () => openWeb(db.id) }, svg('external', 15), kt('Ouvrir l’app web', 'Open web app'))
                   : canPublishVia(data.hosting) ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-publish', onClick: () => openPublish(db.id) }, svg('upload', 15), kt('Publier…', 'Publish…')) : null,
+                ready && (liveFeed !== null || obj.key === 'live_orders') && pub === null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'live-header', onClick: openLive }, svg('bolt', 15), liveFeed !== null ? kt('Flux en direct', 'Live feed') : kt('Brancher la boutique', 'Connect the shop')) : null,
                 h('button', { type: 'button', className: 'kb8-primary kbtb-new', 'data-kb': 'tables-ask-kaby', onClick: () => askKaby() }, svg('sparkle', 15), kt('Demander à Kaby', 'Ask Kaby')),
                 h(AppMenu, { p })) })
             if (db.objects.length === 0) {
@@ -3620,6 +3826,7 @@ window.__ModuleLoader__.load({
               banners,
               inTable ? h('div', { className: 'kbtb-tbrow' }, toolbar) : null,
               inTable ? h(Chips, { p }) : null,
+              inTable && liveFeed !== null && mine.status === 'ok' ? h(LiveStrip, { p }) : null,
               h('div', { className: 'kbtb-body' + (drawer !== null && inTable ? ' has-drawer' : '') },
                 h('div', { className: 'kbtb-content' }, body),
                 inTable && drawer !== null ? h(Drawer, { key: drawer.id, p }) : null)),
@@ -3627,7 +3834,7 @@ window.__ModuleLoader__.load({
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
-        Page.parts = { PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
+        Page.parts = { LiveStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
         return Page
       }
 
