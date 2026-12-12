@@ -185,6 +185,37 @@ console.log('refusals and failures')
   ok('a refused key stops the transcription at once (no loop of paid requests) and is said')
 }
 
+console.log('the bot that joins the meeting (option B) feeds the same pipeline')
+{
+  let sent = null
+  const m = createMeetings({ dshHome: async () => home, readKey: async () => 'k', timers: null, log: () => {}, now: () => T0,
+    launchBot: async (a) => { sent = a; return { ok: true } },
+    transcribe: async () => ({ ok: true, text: 'Le budget du projet Delta est de quarante mille euros.' }) })
+  assert.equal((await m.start({ sessionId: SESSION, source: 'bot', url: 'ftp://x' })).code, 'bad-url')
+  assert.equal((await m.start({ sessionId: SESSION, source: 'bot', url: '' })).code, 'bad-url')
+  const s = await m.start({ sessionId: SESSION, source: 'bot', url: 'meet.google.com/abc-defg-hij', title: 'Delta' })
+  assert.equal(s.ok, true)
+  await sleep(10)
+  assert.equal(sent.url, 'https://meet.google.com/abc-defg-hij')
+  assert.equal(sent.name, 'Kaby – notes')
+  const audio = join(home, 'kybernos/meetings', s.meeting.id, 'audio')
+  writeFileSync(join(audio, 'status.json'), JSON.stringify({ state: 'listening', mic: 'off', system: 'starting', at: T0, bot: { platform: 'meet', step: 'waiting-admit', tracks: 0 } }))
+  await m.tick()
+  assert.equal(m.status().meeting.bot.step, 'waiting-admit')
+  writeFileSync(join(audio, 'status.json'), JSON.stringify({ state: 'listening', mic: 'off', system: 'ok', at: T0, bot: { platform: 'meet', step: 'inside', tracks: 2 } }))
+  writeFileSync(join(audio, 'chunks', 'sys-000001-' + T0 + '.wav'), wav(7))
+  await m.tick()
+  assert.equal(m.status().meeting.lines[0].text, 'Le budget du projet Delta est de quarante mille euros.')
+  assert.equal(m.status().meeting.lines[0].who, 'them')
+  writeFileSync(join(audio, 'status.json'), JSON.stringify({ state: 'stopped', at: T0, bot: { platform: 'meet', step: 'ended', tracks: 0 } }))
+  await m.tick()
+  assert.equal(m.status().meeting.error.code, 'meeting-ended')
+  await m.stop()
+  for (let i = 0; i < 100 && m.status().meeting.phase !== 'done'; i += 1) await sleep(20)
+  assert.ok(m.status().meeting.docPath.endsWith('Delta.md') || m.status().meeting.docPath.includes('Delta'))
+  ok('a pasted link without https is completed; the bot\'s steps (waiting to be let in, inside, the meeting ended) reach the panel; its pieces become lines and the summary is filed')
+}
+
 console.log('the private question does not make the chat a voice call')
 {
   const feed = createSpeechFeed()

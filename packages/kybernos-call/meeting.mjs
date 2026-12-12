@@ -11,11 +11,12 @@
 //         « Meetings/<date> <title>.md » in Documents (the knowledge folder), summary first and the whole transcript under it.
 //
 // One meeting at a time. Nothing here throws to the caller; every failure is a state the panel can say. The bot that joins a meeting
-// (option B) feeds the same transcript through `addLine` (meeting-bot.mjs).
+// (option B, meeting-bot.mjs) leaves its pieces in the same folder with the same status file: the rest is the same.
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes } from 'node:crypto'
 import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { platformOf } from './meeting-bot.mjs'
 
 export const MEETINGS_REL = 'kybernos/meetings'
 export const DOCS_REL = 'kybernos/kyby/knowledge'
@@ -169,6 +170,20 @@ export const macLauncher = ({ pluginDir, dshHome, platform = process.platform })
   return { ok: true }
 }
 
+/** The name the bot shows in the meeting. */
+export const BOT_LABEL = 'Kaby – notes'
+
+/** The default way to send the bot: this computer's Chrome, driven by meeting-bot.mjs in a process of its own (it outlives a slow page, not the host: the alive file). */
+export const botLauncher = ({ pluginDir, nodePath = process.execPath, chrome }) => async ({ outDir, url, name }) => {
+  try {
+    const args = [join(pluginDir, 'meeting-bot.mjs'), '--url', url, '--out', outDir, '--name', name]
+    if (typeof chrome === 'string' && chrome !== '') args.push('--chrome', chrome)
+    const child = spawn(nodePath, args, { stdio: ['ignore', 'ignore', 'ignore'], detached: true })
+    child.unref()
+    return { ok: true }
+  } catch (e) { return { ok: false, code: 'open-failed', error: 'the bot did not start: ' + String(e && e.message ? e.message : e).slice(0, 160) } }
+}
+
 /** Opens an address with the Mac's `open` (the privacy panes of System Settings). */
 export const macOpenUrl = (platform = process.platform) => async (url) => {
   if (platform !== 'darwin') return { ok: false, code: 'not-mac', error: 'only on a Mac' }
@@ -179,7 +194,7 @@ export const macOpenUrl = (platform = process.platform) => async (url) => {
 
 /**
  * deps: `dshHome()` (async), `openUrl(url)` (the privacy panes), `readKey(name)` (async: the Groq key, or null), `ask({ sessionId, request })` (a quiet turn of the session,
- * call-tool.mjs; null: no summary and no questions), `launch({ outDir, mic, system })`, `transcribe({ file, language, key })`, `now()`,
+ * call-tool.mjs; null: no summary and no questions), `launch({ outDir, mic, system })` (this Mac), `launchBot({ outDir, url, name })` (the bot), `transcribe({ file, language, key })`, `now()`,
  * `timers` ({ setInterval, clearInterval }; null: the caller calls `tick()` itself, the tests), `tickMs`.
  */
 export function createMeetings (deps = {}) {
@@ -188,6 +203,7 @@ export function createMeetings (deps = {}) {
   const ask = deps.ask ?? null
   const launch = deps.launch ?? (async () => ({ ok: false, code: 'not-mac', error: 'no listener on this computer' }))
   const transcribe = deps.transcribe ?? groqTranscribe
+  const launchBot = deps.launchBot ?? (async () => ({ ok: false, code: 'no-bot', error: 'no bot on this computer' }))
   const now = deps.now ?? (() => Date.now())
   const timers = deps.timers === undefined ? { setInterval, clearInterval } : deps.timers
   const tickMs = deps.tickMs ?? 1000
@@ -268,14 +284,16 @@ export function createMeetings (deps = {}) {
     if (live === null || ticking) return
     ticking = true
     try {
-      if (live.source === 'mac' && (live.phase === 'listening' || live.phase === 'preparing')) {
+      if (live.phase === 'listening' || live.phase === 'preparing') {
         try { const t = new Date(now()); utimesSync(join(live.dir, 'audio', 'alive'), t, t) } catch (e) { try { writeFileSync(join(live.dir, 'audio', 'alive'), '') } catch (e2) { /* folder gone */ } }
         const st = readStatus()
         if (st !== null) {
           live.helper = st
+          if (live.source === 'bot' && st.bot !== null && typeof st.bot === 'object') live.bot = { platform: String(st.bot.platform ?? ''), step: String(st.bot.step ?? ''), tracks: Number(st.bot.tracks) || 0 }
           if (live.phase === 'preparing' && st.state === 'listening') { live.phase = 'listening'; saveMeta() }
           if (st.state === 'error' && live.phase !== 'stopping') { live.phase = 'error'; live.error = { code: 'listener', error: String(st.error ?? 'the listener could not hear anything') }; saveMeta() }
-          if (st.state === 'stopped' && live.phase === 'listening') { live.phase = 'error'; live.error = { code: 'listener-stopped', error: 'the listener stopped by itself' }; saveMeta() }
+          if (st.state === 'stopped' && live.phase === 'listening') { live.phase = 'error'; live.error = live.source === 'bot' && live.bot !== null && live.bot.step === 'ended' ? { code: 'meeting-ended', error: 'the meeting ended: the bot left' } : { code: 'listener-stopped', error: 'the listener stopped by itself' }; saveMeta() }
+          if (live.source === 'bot' && st.state === 'error' && st.bot !== null && typeof st.bot === 'object') live.error = { code: String(st.bot.step ?? 'bot'), error: String(st.error ?? 'the bot could not join') }
           if (live.phase === 'listening' && Number.isFinite(st.at) && now() - st.at > 20000) { live.phase = 'error'; live.error = { code: 'listener-stopped', error: 'the listener stopped answering' }; saveMeta() }
         } else if (live.phase === 'listening' && now() - live.launchedAt > 20000) {
           live.phase = 'error'; live.error = { code: 'listener-stopped', error: 'the listener never started' }; saveMeta()
@@ -305,7 +323,7 @@ export function createMeetings (deps = {}) {
       meeting: {
         id: live.id, sessionId: live.sessionId, title: live.title, language: live.language, source: live.source, phase: live.phase,
         startedAt: live.startedAt, endedAt: live.endedAt, error: live.error, lastError: live.lastError,
-        listener: live.source === 'mac' ? { mic: h.mic ?? 'starting', system: h.system ?? 'starting', micLevel: Number(h.micLevel) || 0, sysLevel: Number(h.sysLevel) || 0, micHeard: h.micHeard === true, sysHeard: h.sysHeard === true } : null,
+        listener: live.helper !== null || live.source === 'mac' ? { mic: h.mic ?? 'starting', system: h.system ?? 'starting', micLevel: Number(h.micLevel) || 0, sysLevel: Number(h.sysLevel) || 0, micHeard: h.micHeard === true, sysHeard: h.sysHeard === true } : null,
         bot: live.bot ?? null,
         lines: live.lines.filter((l) => l.n > from), lineCount: live.lines.length, lost: live.lost, echoes: live.echoes,
         minutes: Math.round(live.seconds / 6) / 10, cost: Math.round(live.seconds / 3600 * 0.04 * 1000) / 1000,
@@ -324,8 +342,11 @@ export function createMeetings (deps = {}) {
     const language = LANGS.includes(b.language) ? b.language : 'auto'
     const mic = b.mic !== false
     const system = b.system !== false
+    const raw = typeof b.url === 'string' ? b.url.trim() : ''
+    const url = raw !== '' && !/^[a-z]+:/i.test(raw) ? 'https://' + raw : raw // « meet.google.com/abc-defg-hij » as pasted
+    if (source === 'bot' && platformOf(url) === null) return { ok: false, code: 'bad-url', error: 'paste the meeting\'s link (https://…)' }
     if (source === 'mac' && !mic && !system) return { ok: false, code: 'nothing-to-hear', error: 'choose the microphone, the computer\'s sound, or both' }
-    if (source === 'mac') {
+    {
       const key = await readKey('GROQ_API_KEY')
       if (typeof key !== 'string' || key === '') return { ok: false, code: 'no-key', error: 'the listening key (Groq) is missing: add it in Settings › AI Providers and Models › Your keys' }
     }
@@ -337,17 +358,17 @@ export function createMeetings (deps = {}) {
     const L = labelsOf(language === 'auto' ? (b.uiLanguage === 'fr' ? 'fr' : 'en') : language)
     live = {
       id, dir, sessionId, language, source, startedAt, endedAt: null, launchedAt: startedAt,
-      title: cleanTitle(b.title) || L.title, phase: source === 'mac' ? 'preparing' : 'listening', error: null, lastError: null,
+      title: cleanTitle(b.title) || L.title, phase: 'preparing', url: source === 'bot' ? url : null, error: null, lastError: null,
       lines: [], next: 1, questions: [], helper: null, bot: null, tries: new Map(), lost: 0, echoes: 0, seconds: 0, keyRefused: false,
       docPath: null, summary: null, uiLanguage: b.uiLanguage === 'fr' ? 'fr' : 'en'
     }
     saveMeta()
-    if (source === 'mac') {
+    {
       try { writeFileSync(join(dir, 'audio', 'alive'), '') } catch (e) { /* the listener stops after 30 s without it */ }
       const mine = live
       void (async () => {
         let got = null
-        try { got = await launch({ outDir: join(dir, 'audio'), mic, system }) } catch (e) { got = { ok: false, code: 'open-failed', error: String(e && e.message ? e.message : e) } }
+        try { got = source === 'bot' ? await launchBot({ outDir: join(dir, 'audio'), url, name: BOT_LABEL }) : await launch({ outDir: join(dir, 'audio'), mic, system }) } catch (e) { got = { ok: false, code: 'open-failed', error: String(e && e.message ? e.message : e) } }
         if (live !== mine) return
         live.launchedAt = now()
         if (got === null || got.ok !== true) { live.phase = 'error'; live.error = { code: got?.code ?? 'open-failed', error: got?.error ?? 'the listener did not start' }; saveMeta(); say('listener not started: ' + live.error.error) }
@@ -387,9 +408,9 @@ export function createMeetings (deps = {}) {
   /** The end: the listener stops, its last pieces are written down, the session writes the summary, the document is filed. */
   const finish = async () => {
     const mine = live
-    if (mine.source === 'mac') {
+    {
       try { writeFileSync(join(mine.dir, 'audio', 'stop'), '') } catch (e) { /* the alive file stops it anyway */ }
-      for (let i = 0; i < 40; i += 1) {
+      for (let i = 0; i < (mine.source === 'bot' ? 60 : 40); i += 1) {
         const st = readStatus()
         if (st === null || st.state === 'stopped') break
         await new Promise((resolve) => setTimeout(resolve, 250))
@@ -424,7 +445,6 @@ export function createMeetings (deps = {}) {
     if (live === null || !['preparing', 'listening', 'error'].includes(live.phase)) return { ok: false, code: 'no-meeting', error: 'no meeting is being followed' }
     live.phase = 'stopping'
     saveMeta()
-    if (live.bot !== null && typeof deps.onStop === 'function') { try { await deps.onStop(live) } catch (e) { /* the bot leaves by itself */ } }
     void finish().catch((e) => { if (live !== null) { live.phase = 'done'; live.lastError = String(e && e.message ? e.message : e).slice(0, 160); saveMeta() } })
     return status(0)
   }
@@ -461,7 +481,7 @@ export function createMeetings (deps = {}) {
 
   const dispose = () => {
     stopTimer()
-    if (live !== null && live.source === 'mac' && PHASES_LIVE.includes(live.phase)) { try { writeFileSync(join(live.dir, 'audio', 'stop'), '') } catch (e) { /* gone */ } }
+    if (live !== null && PHASES_LIVE.includes(live.phase)) { try { writeFileSync(join(live.dir, 'audio', 'stop'), '') } catch (e) { /* gone */ } }
   }
 
   /** Clears a finished meeting from the panel (the files stay). */
@@ -478,5 +498,5 @@ export function createMeetings (deps = {}) {
     try { return await deps.openUrl('x-apple.systempreferences:com.apple.preference.security?' + pane) } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) } }
   }
 
-  return { start, stop, status, privacy, ask: askQuestion, tick, contextFor, addLine, dispose, dismiss, current: () => live, setBot: (bot) => { if (live !== null) live.bot = bot } }
+  return { start, stop, status, privacy, ask: askQuestion, tick, contextFor, addLine, dispose, dismiss, current: () => live }
 }
