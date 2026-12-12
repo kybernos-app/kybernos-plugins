@@ -7564,6 +7564,10 @@ const CSS = `
 .kb4-ncsolo:hover{filter:brightness(.965)}
 .kb4-ncsolo:active{filter:brightness(.93)}
 .kb4-ncsolo:focus-visible{outline:2px solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:2px}
+/* U-47 (2026-12-12 recette, 375 px): under 701 px the solo button kept the base rule's pale
+   brand fill with the fill's own label colour (1.16:1 in light, 1.44:1 in dark, measured
+   live). The readable text colour applies at every width; the wide-screen block keeps it. */
+.kb4-menu .kb4-ncsolo{color:var(--dsw-alias-label-primary)}
 /* Prominent « New chat » button on wide screens too: brand-tinted surface, crisp border, and filled plus badge (light & dark). */
 @media (min-width:701px){
 .kb4-menu .kb4-ncsolo{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 13%,var(--dsw-alias-bg-layer-2,transparent));border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 32%,var(--dsw-alias-border-l2,transparent));color:var(--dsw-alias-label-primary);min-height:36px;height:36px;padding:0 .65em;margin:.15em 0 .45em;border-radius:10px;gap:.6em;transition:background .15s ease,border-color .15s ease}
@@ -7586,9 +7590,9 @@ const CSS = `
    would remove New chat and every item with it) nor on the native « Automation tasks » entry we hide (its row is gone, the pin stayed as a ghost
    button under the next row). No word is read: the shell's own panelUnpin class, inside the entry that holds our menu or our hidden marker. */
 [class*="panelEntry"]:has(.kb4-menu) > [class*="panelUnpin"],[class*="panelEntry"]:has(> [data-kb-hidden="schedules"]) > [class*="panelUnpin"]{display:none !important}
-.kb4-split{position:relative;display:flex;align-items:stretch;width:100%;margin:.2em 0 .55em;border-radius:.95em;background:var(--dsw-alias-brand-primary, var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base));overflow:visible}
+.kb4-split{position:relative;display:flex;align-items:stretch;width:100%;margin:.2em 0 .55em;border-radius:.95em;background:var(--dsw-alias-brand-primary, var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary);overflow:visible}
 .kb4-split:hover{filter:brightness(1.06)}
-.kb4-split .kb4-newchat{flex:1 1 auto;min-width:0;margin:0;border-radius:.95em 0 0 .95em;background:transparent;overflow:hidden}
+.kb4-split .kb4-newchat{flex:1 1 auto;min-width:0;margin:0;border-radius:.95em 0 0 .95em;background:transparent;color:var(--dsw-alias-label-primary);overflow:hidden}
 .kb4-split .kb4-newchat:hover{filter:none;background:transparent}
 .kb4-split .kb4-chevbtn{flex:none;width:2.7em;display:flex;align-items:center;justify-content:center;border:none;border-left:1px solid rgba(128,128,128,.35);border-left-color:color-mix(in srgb, currentColor 30%, transparent);border-radius:0 .95em .95em 0;background:transparent;color:inherit;cursor:pointer;font:inherit}
 .kb4-split .kb4-chevbtn:hover{background:transparent}
@@ -42383,7 +42387,9 @@ html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
 .kbu-rel-save{flex:0 0 auto;height:var(--kb-field-h,32px);padding:0 12px;border:none;border-radius:var(--kb-btn-r,999px);background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .kbu-rel-hint{display:block;margin-top:6px;font-size:10.5px;line-height:1.3;color:var(--dsw-alias-label-secondary)}
 .kbu-rel-src{display:block;margin-top:6px;font-size:10.5px;line-height:1.3;color:#f59e0b}
-body:not([data-ds-dark-theme]) .kbu-rel-src{color:var(--dsw-alias-state-warn-label,#92400e)}
+/* U-46: the warn-label token resolves to #DD8629 on the host rc.1 (2.79:1 on white), so the
+   #92400e fallback never applies. Mix toward the primary label, as kybernos-log does. */
+body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-alias-state-warn-label,#92400e) 55%,var(--dsw-alias-label-primary,#222))}
 .kbu-rel-acts{display:flex;gap:6px;margin-top:12px}
 .kbu-rel-share{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border:none;border-radius:10px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#3b2606;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 .kbu-rel-share:hover{background:linear-gradient(180deg,#fcd34d,#fbbf24)}

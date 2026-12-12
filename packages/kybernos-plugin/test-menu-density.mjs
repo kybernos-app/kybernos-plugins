@@ -35,6 +35,18 @@ check('the split control is still whole behind it (button, chevron, team picker,
 check('the button alone starts a plain chat: no kyber to choose, no team bound', /onClick: \(\) => kbStartPlainChat\(\)/.test(SRC))
 check('…and it keeps the plus tile and the name (no « with … » line), with a styling rule of its own', /className: 'kb4-newchat kb4-ncsolo'/.test(SRC) && /'data-kb': 'new-chat'/.test(SRC) && rule(SRC, '.kb4-ncsolo') !== null)
 
+// U-47 (recette 2026-12-12, 375 px): below 701 px the solo button kept the base rule's pale
+// brand fill with the fill's own label colour (1.16:1 in light, 1.44:1 in dark, measured live);
+// the readable tinted treatment existed only inside the min-width:701px block. The text colour
+// must come from label-primary at every width (\.kb4-menu \.kb4-ncsolo beats the base rule).
+check('…and under 701 px its text is still label-primary, not the fill label on a pale fill (U-47)', /\.kb4-menu \.kb4-ncsolo\{color:var\(--dsw-alias-label-primary\)\}/.test(SRC))
+check('the split variant carries label-primary too, so its chevron inherits a readable colour (U-47)', /color:var\(--dsw-alias-label-primary\)/.test(rule(SRC, '.kb4-split') || '') && /color:var\(--dsw-alias-label-primary\)/.test(rule(SRC, '.kb4-split .kb4-newchat') || ''))
+
+// U-46: on the host rc.1 the warn-label token resolves to #DD8629 (2.79:1 on white at 10.5px),
+// so the light-scheme fallback never saves the referral source line. Mix the token toward the
+// primary label (the proven kybernos-log pattern) instead of trusting the fallback.
+check('the referral source line mixes the warn token toward the primary label in the light scheme (U-46)', /body:not\(\[data-ds-dark-theme\]\) \.kbu-rel-src\{color:color-mix\(in srgb,var\(--dsw-alias-state-warn-label,#92400e\) 55%,var\(--dsw-alias-label-primary,#222\)\)\}/.test(SRC))
+
 console.log('the blocks of the shell around it')
 check('one variable carries the size for them (--kb-u, from the same engine value)', /body\{--kb-u:var\(--dsh-content-font-size,13px\)\}/.test(SRC))
 const logo = /\[class\*="_root"\]:not\(\[class\*="_collapsed"\]\) > \[class\*="_logoRow"\]\{([^}]*)\}/.exec(SRC)

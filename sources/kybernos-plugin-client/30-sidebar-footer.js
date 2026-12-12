@@ -354,7 +354,9 @@ html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
 .kbu-rel-save{flex:0 0 auto;height:var(--kb-field-h,32px);padding:0 12px;border:none;border-radius:var(--kb-btn-r,999px);background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .kbu-rel-hint{display:block;margin-top:6px;font-size:10.5px;line-height:1.3;color:var(--dsw-alias-label-secondary)}
 .kbu-rel-src{display:block;margin-top:6px;font-size:10.5px;line-height:1.3;color:#f59e0b}
-body:not([data-ds-dark-theme]) .kbu-rel-src{color:var(--dsw-alias-state-warn-label,#92400e)}
+/* U-46: the warn-label token resolves to #DD8629 on the host rc.1 (2.79:1 on white), so the
+   #92400e fallback never applies. Mix toward the primary label, as kybernos-log does. */
+body:not([data-ds-dark-theme]) .kbu-rel-src{color:color-mix(in srgb,var(--dsw-alias-state-warn-label,#92400e) 55%,var(--dsw-alias-label-primary,#222))}
 .kbu-rel-acts{display:flex;gap:6px;margin-top:12px}
 .kbu-rel-share{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border:none;border-radius:10px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#3b2606;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 .kbu-rel-share:hover{background:linear-gradient(180deg,#fcd34d,#fbbf24)}
