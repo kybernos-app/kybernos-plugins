@@ -36417,6 +36417,90 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
       { name: 'conversation.session.panel.section', id: 'kybernos-chat-metrics', order: 10, label: () => kbt('kbui.chat.metrics') }, KbChatMetrics)),
     'kybers: chat metrics section of the Session panel, after Environment')
+    // « Équipe », the same section slot right after Chat metrics (order 15, owner 2026-12-13):
+    // the native « Subagents » list below is flat and truncates "[kyber] role…" labels, so a
+    // kyber's crew never reads as a team. This block groups the session's subagent catalog by
+    // kyber — from the « [kyber] … » label prefix our delegations carry, else the name prefix
+    // (<kyber>-<role>) — and shows role + status per member. Grouping is display only: execution
+    // stays isolated subagents (CONVENTION §12), the native list below remains the detail path.
+    // Data: the usage probe's store (__sessions = byId of every session incl. sub-sessions,
+    // projectionValues.subagentCatalog on the parent, per-child tokenUsage/modelSelection/
+    // subagentTiming). Every read is guarded: an absent catalog renders nothing.
+    const KbEquipe = (props) => {
+      const sid = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
+      const [, setTick] = React.useState(0)
+      React.useEffect(() => {
+        const fn = () => setTick((n) => n + 1)
+        kbUsageStore.subs.push(fn)
+        return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) }
+      }, [])
+      if (sid === '') return null
+      const st = kbUsageStore.__sessions !== null && kbUsageStore.__sessions !== undefined ? kbUsageStore.__sessions : null
+      const byId = st && st.byId && typeof st.byId === 'object' ? st.byId : null
+      const parent = byId ? byId[sid] : null
+      const ppv = parent && parent.projectionValues && typeof parent.projectionValues === 'object' ? parent.projectionValues : null
+      let catalog = ppv ? ppv.subagentCatalog : null
+      if (catalog !== null && catalog !== undefined && !Array.isArray(catalog) && typeof catalog === 'object') {
+        catalog = Array.isArray(catalog.entries) ? catalog.entries : (Array.isArray(catalog.values) ? catalog.values : Object.values(catalog).filter((v) => v !== null && typeof v === 'object'))
+      }
+      if (!Array.isArray(catalog) || catalog.length === 0) return null
+      const word = (en, fr) => kbe(en, fr)
+      const statusOf = (e, cpv) => {
+        if (e && e.mode === 'external') return word('External', 'Externe')
+        const t = cpv && cpv.subagentTiming && typeof cpv.subagentTiming === 'object' ? cpv.subagentTiming : null
+        if (t && ((t.active && t.active.since) || t.running)) return word('Running', 'En cours')
+        if (t && t.lastTurnCompleted) return word('Done', 'Terminé')
+        return word('Idle', 'En attente')
+      }
+      const groupOf = (e) => {
+        const lab = e && typeof e.label === 'string' ? e.label : ''
+        const m = lab.match(/^\[([a-z0-9][a-z0-9-]*)\]/i)
+        if (m) return { kyber: m[1], rest: lab.slice(m[0].length).trim() }
+        const nm = e && typeof e.name === 'string' ? e.name : ''
+        const idx = nm.lastIndexOf('-')
+        if (idx > 0) return { kyber: nm.slice(0, idx), rest: nm.slice(idx + 1) }
+        return { kyber: '', rest: lab !== '' ? lab : (nm !== '' ? nm : String(e && e.id ? e.id : '')) }
+      }
+      const groups = new Map()
+      for (const e of catalog) {
+        if (e === null || typeof e !== 'object' || typeof e.id !== 'string') continue
+        const g = groupOf(e)
+        const centry = byId && byId[e.id] && typeof byId[e.id] === 'object' ? byId[e.id] : null
+        const cpv = centry && centry.projectionValues && typeof centry.projectionValues === 'object' ? centry.projectionValues : null
+        const msel = cpv && cpv.modelSelection && typeof cpv.modelSelection === 'object' ? cpv.modelSelection : null
+        const modelName = msel && msel.lastUsed && typeof msel.lastUsed.model === 'string' && msel.lastUsed.model !== '' ? msel.lastUsed.model
+          : (msel && typeof msel.modelId === 'string' && msel.modelId !== '' ? msel.modelId : '')
+        const role = g.rest !== '' ? g.rest : (typeof e.name === 'string' && e.name !== '' ? e.name : e.id)
+        const st8 = statusOf(e, cpv)
+        const key = g.kyber
+        if (!groups.has(key)) groups.set(key, { kyber: key, members: [] })
+        groups.get(key).members.push({ id: e.id, role, status: st8, model: modelName })
+      }
+      if (groups.size === 0) return null
+      const rows = []
+      let total = 0
+      for (const g of groups.values()) {
+        total += g.members.length
+        if (g.kyber !== '') {
+          const done = g.members.filter((mm) => mm.status === word('Done', 'Terminé')).length
+          const ext = g.members.filter((mm) => mm.status === word('External', 'Externe')).length
+          const bits = []
+          if (done > 0) bits.push(done + ' ' + word('done', 'terminés'))
+          if (ext > 0) bits.push(ext + ' ' + word('external', 'externes'))
+          rows.push(h('div', { key: 'g-' + g.kyber, className: 'kbcm-row kbeq-group' }, h('dt', { title: g.kyber }, g.kyber), h('dd', null, bits.length > 0 ? bits.join(' · ') : String(g.members.length))))
+        }
+        for (const mm of g.members) {
+          rows.push(h('div', { key: mm.id, className: 'kbcm-row kbeq-member' },
+            h('dt', { title: mm.role }, mm.role),
+            h('dd', { title: mm.model !== '' ? mm.status + ' · ' + mm.model : mm.status }, mm.model !== '' ? mm.status + ' · ' + mm.model : mm.status)))
+        }
+      }
+      return h('div', { className: 'kbcm-sec', 'data-kb': 'equipe' },
+        h('dl', { className: 'kbcm-grid kbeq-grid' }, rows))
+    }
+    ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
+      { name: 'conversation.session.panel.section', id: 'kybernos-equipe', order: 15, label: () => kbe('Team', 'Équipe') }, KbEquipe)),
+    'kybers: team section of the Session panel, after Chat metrics — subagents grouped by kyber')
     try {
       ctx.inject(['slots', 'contextMenus'], (scope) => {
         const menus = scope.contextMenus
@@ -36475,6 +36559,11 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbcm-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0}
 .kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0;flex:none}
 .kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:500;margin:0;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbeq-grid dt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbeq-grid dd{flex:none}
+.kbeq-group dt{color:var(--dsw-alias-label-primary);font-weight:600}
+.kbeq-member{padding-inline-start:14px}
+.kbeq-member dd{color:var(--dsw-alias-label-secondary);font-weight:400}
 /* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards (the Usage ring lives in the Chat metrics now). */
 [data-slot="conversation.composer.dock"] [data-kb="status-pill"],
 [data-slot="conversation.composer.dock"] [data-kb="changes-chip"],
