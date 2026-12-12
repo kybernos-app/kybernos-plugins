@@ -7564,13 +7564,15 @@ const CSS = `
 .kb4-ncsolo:hover{filter:brightness(.965)}
 .kb4-ncsolo:active{filter:brightness(.93)}
 .kb4-ncsolo:focus-visible{outline:2px solid color-mix(in srgb,currentColor 55%,transparent);outline-offset:2px}
-/* U-47 (2026-12-12 recette, 375 px): under 701 px the solo button kept the base rule's pale
-   brand fill with the fill's own label colour (1.16:1 in light, 1.44:1 in dark, measured
-   live). The readable text colour applies at every width; the wide-screen block keeps it. */
-.kb4-menu .kb4-ncsolo{color:var(--dsw-alias-label-primary)}
+/* U-47 (2026-12-12 recette, 375 px; corrected after the independent review): the pale fill
+   under 701 px comes from polish.css's 7% brand tint (polish.css:63), loaded async — not from
+   the base rule. Pair the readable text colour with that same tint HERE, so the button keeps
+   its 4.5:1+ pair at every width and even before polish.css (or if it fails) arrives; the
+   wide-screen block below then deepens the tint to 13%. */
+.kb4-menu .kb4-ncsolo{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 7%,var(--dsw-alias-bg-layer-1,transparent));color:var(--dsw-alias-label-primary)}
 /* Prominent « New chat » button on wide screens too: brand-tinted surface, crisp border, and filled plus badge (light & dark). */
 @media (min-width:701px){
-.kb4-menu .kb4-ncsolo{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 13%,var(--dsw-alias-bg-layer-2,transparent));border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 32%,var(--dsw-alias-border-l2,transparent));color:var(--dsw-alias-label-primary);min-height:36px;height:36px;padding:0 .65em;margin:.15em 0 .45em;border-radius:10px;gap:.6em;transition:background .15s ease,border-color .15s ease}
+.kb4-menu .kb4-ncsolo{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 13%,var(--dsw-alias-bg-layer-2,transparent));border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 32%,var(--dsw-alias-border-l2,transparent));min-height:36px;height:36px;padding:0 .65em;margin:.15em 0 .45em;border-radius:10px;gap:.6em;transition:background .15s ease,border-color .15s ease}
 .kb4-menu .kb4-ncsolo:hover{background:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 20%,var(--dsw-alias-bg-layer-2,transparent));border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill)) 52%,var(--dsw-alias-border-l2,transparent));filter:none}
 .kb4-menu .kb4-ncsolo .kb4-plus{width:1.5em;height:1.5em;border-radius:.45em;background:var(--dsw-alias-brand-primary,var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-foreground,#fff);font-size:1em;font-weight:700}
 .kb4-menu .kb4-ncsolo .kb4-nct{font-weight:650;font-size:1em}
@@ -7589,10 +7591,13 @@ const CSS = `
 /* The shell draws a pin ("Unpin ... from sidebar") over the right end of every sidebar entry on hover. It has no place on our menu (unpinning it
    would remove New chat and every item with it) nor on the native « Automation tasks » entry we hide (its row is gone, the pin stayed as a ghost
    button under the next row). No word is read: the shell's own panelUnpin class, inside the entry that holds our menu or our hidden marker. */
+/* The split shell keeps the solid brand fill (polish.css never tints it), so its text and
+   chevron take the fill's own foreground token — the pair the base .kb4-newchat rule uses.
+   label-primary here was 1.00:1 in the default theme (both tokens are the same colour). */
 [class*="panelEntry"]:has(.kb4-menu) > [class*="panelUnpin"],[class*="panelEntry"]:has(> [data-kb-hidden="schedules"]) > [class*="panelUnpin"]{display:none !important}
-.kb4-split{position:relative;display:flex;align-items:stretch;width:100%;margin:.2em 0 .55em;border-radius:.95em;background:var(--dsw-alias-brand-primary, var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary);overflow:visible}
+.kb4-split{position:relative;display:flex;align-items:stretch;width:100%;margin:.2em 0 .55em;border-radius:.95em;background:var(--dsw-alias-brand-primary, var(--dsw-alias-button-primary-fill));color:var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base));overflow:visible}
 .kb4-split:hover{filter:brightness(1.06)}
-.kb4-split .kb4-newchat{flex:1 1 auto;min-width:0;margin:0;border-radius:.95em 0 0 .95em;background:transparent;color:var(--dsw-alias-label-primary);overflow:hidden}
+.kb4-split .kb4-newchat{flex:1 1 auto;min-width:0;margin:0;border-radius:.95em 0 0 .95em;background:transparent;color:var(--dsw-alias-label-primary-foreground, var(--dsw-alias-bg-base));overflow:hidden}
 .kb4-split .kb4-newchat:hover{filter:none;background:transparent}
 .kb4-split .kb4-chevbtn{flex:none;width:2.7em;display:flex;align-items:center;justify-content:center;border:none;border-left:1px solid rgba(128,128,128,.35);border-left-color:color-mix(in srgb, currentColor 30%, transparent);border-radius:0 .95em .95em 0;background:transparent;color:inherit;cursor:pointer;font:inherit}
 .kb4-split .kb4-chevbtn:hover{background:transparent}
@@ -7692,6 +7697,10 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 [class*="collapsed"] .kb4-menu .kb4-pick{display:none}
 [class*="collapsed"] .kb4-menu .kb4-newchat{width:36px;height:36px;margin:8px auto;padding:0;justify-content:center;border-radius:12px}
 [class*="collapsed"] .kb4-menu .kb4-newchat .kb4-plus{width:36px;height:36px;background:transparent}
+/* Solo only: the collapsed tile drops the badge fill, so the glyph falls back to the button's
+   text colour — at >=701px the wide block had set it to the fill's foreground (white on the
+   pale tint, 1.16:1). The split variant keeps the foreground token: its shell is solid brand. */
+[class*="collapsed"] .kb4-menu .kb4-ncsolo .kb4-plus{color:var(--dsw-alias-label-primary)}
 [class*="collapsed"] .kb4-menu .kb4-newchat .kb4-nct{display:none !important}
 [class*="collapsed"] .kb4-menu .kb4-item{width:36px;height:36px;margin:1px auto;padding:0;justify-content:center;gap:0;border-radius:12px;position:relative}
 [class*="collapsed"] .kb4-menu .kb4-end{position:absolute;z-index:1;top:2px;inset-inline-end:2px;width:8px;height:8px;min-width:0;min-height:0;margin:0;gap:0}
@@ -8216,7 +8225,6 @@ const deadlineBits = (daysLeft) => {
 const FileIcon = () => h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', 'aria-hidden': 'true', fill: 'none' },
   h('path', { d: 'M4 1.8h5.2L13 5.6v8.6H4V1.8Z', stroke: 'currentColor', strokeWidth: 1.1, strokeLinejoin: 'round' }),
   h('path', { d: 'M9 2v4h4', stroke: 'currentColor', strokeWidth: 0.9, opacity: 0.6 }))
-
 // ── Barre « Ongoing Goal » : objectif sur deux lignes, hauteur libre
 // Migre en CSS plugin (26/09/2026) les deux règles « barre » de la retouche
 // moteur `goal-affichage` (dsh-client-ui-goal) : le patch écrivait dans le
@@ -42298,6 +42306,11 @@ button[class*="_indicator_"][data-phase]:active{background:color-mix(in srgb,var
 button[class*="_indicator_"][data-phase="connecting"] [class*="_icon_"]{animation:kb-conn-breathe 1.6s ease-in-out infinite}
 @keyframes kb-conn-breathe{0%,100%{opacity:1}50%{opacity:.45}}
 button[class*="_indicator_"][data-phase]:hover [class*="_label_"],button[class*="_indicator_"][data-phase]:focus-visible [class*="_label_"]{position:absolute;right:0;bottom:calc(100% + 7px);z-index:40;width:auto;height:auto;margin:0;padding:4px 8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-label) 30%,transparent);border-radius:8px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-state-warn-label);font-size:11px;line-height:1.3;white-space:nowrap;clip:auto;overflow:visible;box-shadow:var(--dsw-elevation-soft)}
+/* Same U-46 cause as .kbu-rel-src below: in the light scheme the bare warn-label token is
+   #DD8629 on the host rc.1 (2.79:1 at 11px). Mix it toward the primary label, light scheme only;
+   the dark scheme keeps the bare token, which reads fine on the dark layers. */
+body:not([data-ds-dark-theme]) button[class*="_indicator_"][data-phase]{color:color-mix(in srgb,var(--dsw-alias-state-warn-label,#92400e) 55%,var(--dsw-alias-label-primary,#222))}
+body:not([data-ds-dark-theme]) button[class*="_indicator_"][data-phase]:hover [class*="_label_"],body:not([data-ds-dark-theme]) button[class*="_indicator_"][data-phase]:focus-visible [class*="_label_"]{color:color-mix(in srgb,var(--dsw-alias-state-warn-label,#92400e) 55%,var(--dsw-alias-label-primary,#222))}
 @media (prefers-reduced-motion: reduce){button[class*="_indicator_"][data-phase="connecting"] [class*="_icon_"]{animation:none}}
 /* Rail replie (36 px) : le shell ne rend plus d'etat de connexion une fois le
    repli stabilise (wide est faux, lu dans SidebarRoot.js) ; la puce se borne au
@@ -42687,7 +42700,6 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         .catch(() => { /* host route missing until DSH restarts: the page stays unstyled, nothing breaks */ })
       return () => { gone = true; if (off !== null) off() }
     }, 'kybers: team automations styles')
-
     // ── Settings menu: sections, order, icons and the Advanced fold ──
     // The shell's nav is a flex column: no node is MOVED (the shell's reconciler stays in charge of the DOM). Each cell gets a style.order
     // and the section headers are inserted; an observer applies it again whenever the shell renders the nav anew.

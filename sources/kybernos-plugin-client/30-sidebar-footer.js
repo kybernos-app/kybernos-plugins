@@ -265,6 +265,11 @@ button[class*="_indicator_"][data-phase]:active{background:color-mix(in srgb,var
 button[class*="_indicator_"][data-phase="connecting"] [class*="_icon_"]{animation:kb-conn-breathe 1.6s ease-in-out infinite}
 @keyframes kb-conn-breathe{0%,100%{opacity:1}50%{opacity:.45}}
 button[class*="_indicator_"][data-phase]:hover [class*="_label_"],button[class*="_indicator_"][data-phase]:focus-visible [class*="_label_"]{position:absolute;right:0;bottom:calc(100% + 7px);z-index:40;width:auto;height:auto;margin:0;padding:4px 8px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-label) 30%,transparent);border-radius:8px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-state-warn-label);font-size:11px;line-height:1.3;white-space:nowrap;clip:auto;overflow:visible;box-shadow:var(--dsw-elevation-soft)}
+/* Same U-46 cause as .kbu-rel-src below: in the light scheme the bare warn-label token is
+   #DD8629 on the host rc.1 (2.79:1 at 11px). Mix it toward the primary label, light scheme only;
+   the dark scheme keeps the bare token, which reads fine on the dark layers. */
+body:not([data-ds-dark-theme]) button[class*="_indicator_"][data-phase]{color:color-mix(in srgb,var(--dsw-alias-state-warn-label,#92400e) 55%,var(--dsw-alias-label-primary,#222))}
+body:not([data-ds-dark-theme]) button[class*="_indicator_"][data-phase]:hover [class*="_label_"],body:not([data-ds-dark-theme]) button[class*="_indicator_"][data-phase]:focus-visible [class*="_label_"]{color:color-mix(in srgb,var(--dsw-alias-state-warn-label,#92400e) 55%,var(--dsw-alias-label-primary,#222))}
 @media (prefers-reduced-motion: reduce){button[class*="_indicator_"][data-phase="connecting"] [class*="_icon_"]{animation:none}}
 /* Rail replie (36 px) : le shell ne rend plus d'etat de connexion une fois le
    repli stabilise (wide est faux, lu dans SidebarRoot.js) ; la puce se borne au
@@ -654,4 +659,3 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
         .catch(() => { /* host route missing until DSH restarts: the page stays unstyled, nothing breaks */ })
       return () => { gone = true; if (off !== null) off() }
     }, 'kybers: team automations styles')
-
