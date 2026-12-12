@@ -2138,6 +2138,7 @@
     "kbsd.err.members": "Miembros ilegibles: {m}",
     "kbsd.err.nolink": "Ningún enlace que copiar",
     "kbsd.err.nopath": "Ruta de la creación desconocida",
+    "kbsd.err.storeonly": "Esta creación se guarda en tu espacio en la nube: un enlace de este ordenador no puede servirla. Abre el archivo original y comparte ese.",
     "kbsd.err.norevoke": "Estado del enlace no confirmado por la nube: no se puede revocar por ahora.",
     "kbsd.err.push": "Alojamiento rechazado: {m}",
     "kbsd.err.read": "Creación ilegible: {m}",

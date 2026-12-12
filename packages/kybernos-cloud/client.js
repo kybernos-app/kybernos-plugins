@@ -2200,6 +2200,8 @@ body[data-ds-dark-theme] .kbpay-a{color:#8fb4ff}
 .kbpay-ask .kbpay-askerr{overflow-wrap:anywhere}
 .kbpay-ask .kbpay-code{display:flex;gap:8px;align-items:center}
 .kbpay-ask .kbpay-code .kbpay-input{height:42px;flex:1;min-width:0}
+/* « Apply » sizes to its word beside the field: a full-width button squeezed the field to 30 px and ran off a 375 px sheet (recette Z.1). */
+.kbpay-ask .kbpay-code .kbpay-btn{width:auto;min-height:42px;flex:0 0 auto}
 @keyframes kbpay-turn{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion: reduce){.kbpay-spin{animation:none}}
 .kbpay a:focus-visible,.kbpay button:focus-visible,.kbpay input:focus-visible{outline:2px solid #3b82f6;outline-offset:2px}

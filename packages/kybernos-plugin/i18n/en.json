@@ -1789,6 +1789,7 @@
   "kbsd.ok.revoked": "Public link revoked",
   "kbsd.err.save": "Save refused: {m}",
   "kbsd.err.nopath": "Unknown creation path",
+  "kbsd.err.storeonly": "This creation is kept in your cloud space: a link from this computer cannot serve it. Open the file it came from and share that one.",
   "kbsd.err.share": "Sharing refused: {m}",
   "kbsd.err.norevoke": "Link state not confirmed by the Cloud: revocation is not possible right now.",
   "kbsd.err.revoke": "Revocation refused: {m}",

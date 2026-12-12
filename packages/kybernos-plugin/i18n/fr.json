@@ -1789,6 +1789,7 @@
   "kbsd.ok.revoked": "Lien public révoqué",
   "kbsd.err.save": "Enregistrement refusé : {m}",
   "kbsd.err.nopath": "Chemin de la création inconnu",
+  "kbsd.err.storeonly": "Cette création est gardée dans ton espace cloud : un lien de cet ordinateur ne peut pas la servir. Ouvre le fichier d'origine et partage celui-là.",
   "kbsd.err.share": "Partage refusé : {m}",
   "kbsd.err.norevoke": "État du lien non confirmé par le Cloud : révocation impossible pour l’instant.",
   "kbsd.err.revoke": "Révocation refusée : {m}",

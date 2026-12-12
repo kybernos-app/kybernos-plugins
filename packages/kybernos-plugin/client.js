@@ -10098,7 +10098,8 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
           const ext = KB_STORE_EXT[dtype] || KB_STORE_EXT[kind] || 'md'
           return {
             path: 'store:' + id,
-            name: title + '.' + ext,
+            // A title that already ends in its extension keeps it once (recette GAP-APP-30: « notes.md.md »).
+            name: title.toLowerCase().endsWith('.' + ext) ? title : title + '.' + ext,
             size: (a !== null && typeof a.bytes === 'number') ? a.bytes : null,
             mtimeMs: (a !== null && a.created_at) ? Date.parse(a.created_at) : Date.now(),
             workspaceId: null,
@@ -11333,6 +11334,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             }
           }
         }
+        // A creation of the cloud store (`store:<id>`) has no file here: the host's link would answer 415 to everyone (recette GAP-APP-29).
+        if (item.path.indexOf('store:') === 0) { dire('err', T('kbsd.err.storeonly')); return null }
         // 2) This host: /kybernos/share mints the token, /kybernos/s/<token> serves the file to anyone holding it, with no session.
         const j = await kbSpPost('/kybernos/share', { kind: item.kind, id: item.id, access: 'public', role: acc.role }).then(kbSpJson)
         if (j === null || j.ok !== true) { dire('err', T('kbsd.err.save', { m: (j !== null && j.error) ? j.error : '?' })); return null }
