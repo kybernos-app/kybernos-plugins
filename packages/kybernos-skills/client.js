@@ -4915,7 +4915,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         const kind = check.verdict === 'clean' ? 'ok' : (check.verdict === 'refused' ? 'err' : (check.verdict === 'doubtful' ? 'warn' : ''))
         return h('div', { className: 'kbt-stack', 'data-kb': 'share-check', 'data-verdict': check.verdict },
           banner(kind, check.verdict === 'clean' ? 'check' : 'alert', t('sh.v.' + check.verdict)),
-          (check.findings || []).map((f, i) => h('div', { key: i, className: 'kbt-kv', style: { display: 'grid', gap: '4px' } },
+          (check.findings || []).map((f, i) => h('div', { key: i, className: 'kbt-kv', style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '4px' } },
             h('span', { className: 'kbt-cap' }, f.file + ' · ' + t(f.by === 'model' ? 'sh.by.model' : 'sh.by.rule') + ' · ' + f.severity),
             h('pre', { className: 'kb-local-body', style: { margin: '0', whiteSpace: 'pre-wrap' } }, f.quote),
             f.why !== '' ? h('span', { className: 'kbt-cap' }, f.why) : null)))
@@ -5177,13 +5177,14 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           st.phase === 'loading' ? h('span', { className: 'kb8-mono' }, t('tm.det.loading')) : null,
           st.phase === 'error' ? h('div', { className: 'kbs-err' }, st.error) : null,
           st.phase === 'ready' ? h('div', { className: 'kbt-stack' },
+            // The injection check first: the admin reads its verdict and the quoted passage before the files.
+            shareCheckBox(st.check),
             filesList(shown, sel, setSel, st.base !== null ? statuses : null),
             cur === undefined ? null : codeBox(cur.content, statuses[cur.path] === 'changed' && baseOf !== undefined ? baseOf.content : null),
             // « Checked by the server: no secret » only over files that can be read in full: with an invisible or direction-changing character in one of them the sheet says so instead.
             st.hidden === true || s.hidden === true
               ? h('div', { className: 'kbs-err', role: 'alert', 'data-kb': 'tm-hidden' }, t('tm.r.hidden'))
-              : h('span', { className: 'kbt-cap' }, t('tm.r.scan', { n: files.length, kb: kbOf(s.bytes || files.reduce((a, f) => a + byteLen(f.content), 0)) })),
-            shareCheckBox(st.check)) : null)
+              : h('span', { className: 'kbt-cap' }, t('tm.r.scan', { n: files.length, kb: kbOf(s.bytes || files.reduce((a, f) => a + byteLen(f.content), 0)) }))) : null)
       }
 
       // One skill, opened: its files first (what will be copied), then the install panel.
