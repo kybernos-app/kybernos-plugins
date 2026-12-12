@@ -142,11 +142,12 @@ console.log('kybernos-call: the plugin object and the seam')
   plugin.apply({ slots, effect: (fn) => { const c = fn(); cleanups.push(c) } })
   assert.deepEqual(registered.map((r) => [r.name, r.r.meta.id]), [
     ['shell.overlay', 'kybernos-call-overlay'],
+    ['shell.overlay', 'kybernos-call-meeting'],
     ['conversation.session.header.actions', 'kybernos-call-header'],
     ['settings.section', 'kybernos-call']
   ])
-  assert.equal(registered[1].r.meta.order, 50)
-  assert.equal(registered[2].r.meta.label, 'Audio & Video Calls')
+  assert.equal(registered[2].r.meta.order, 50)
+  assert.equal(registered[3].r.meta.label, 'Audio & Video Calls')
   assert.equal(typeof e.win.__KB_CALL__.open, 'function')
   assert.equal(e.win.__KB_CALL__.version, 1)
   assert.equal(e.styles.length, 1)
@@ -499,7 +500,7 @@ console.log('kybernos-call: the call buttons at the top right of a chat')
     const added = []
     const reg = { add (tool) { added.push(tool); return () => { added.splice(added.indexOf(tool), 1) } } }
     const off = t.addCallTools(reg)
-    assert.deepEqual(added.map((x) => x.id), ['call-video', 'call-setup'], 'video call and call settings go to the chat menu')
+    assert.deepEqual(added.map((x) => x.id), ['call-video', 'call-setup', 'call-meeting'], 'video call, call settings and the meeting assistant go to the chat menu')
     assert.equal(added[1].label(), 'Call settings…')
     off()
     assert.equal(added.length, 0, 'and leave it with the bundle')

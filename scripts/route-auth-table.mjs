@@ -18,6 +18,8 @@ export const SESSIONLESS = [
   // ── anyone ────────────────────────────────────────────────────────────────────────────────────────────────────
   { bundle: 'kybernos-plugin', path: '/kybernos/hooks', who: 'anyone', fence: 'secret',
     reason: 'The webhook receiver: the outside service that fires an automation has the automation\'s own secret and no session.' },
+  { bundle: 'kybernos-db', path: '/kybernos-db/feed', who: 'anyone', fence: 'secret',
+    reason: 'Live orders: the shop posts each order from another machine with no session; the feed\'s secret, or the shop\'s own signature over the body with the key the person pasted, is the fence (kybernos-db/live).' },
   { bundle: 'kybernos-plugin', path: '/kybernos/s', who: 'anyone', fence: 'token',
     reason: 'A share link: the token is the whole fence (GET and HEAD only).' },
   { bundle: 'kybernos-plugin', path: '/kybernos/widget.js', who: 'anyone', fence: 'public',

@@ -18,6 +18,9 @@ import { mountCallRoutes } from './call-routes.mjs'
 import { createServices } from './call-services.mjs'
 import { createSpeechFeed } from './speech-feed.mjs'
 import { createStore } from './call-store.mjs'
+import { createAgentTool } from './call-tool.mjs'
+import { dshHomeSync } from './dsh-home.mjs'
+import { botLauncher, createMeetings, macLauncher, macOpenUrl } from './meeting.mjs'
 import { publishWorkerCheck } from './worker-token.mjs'
 
 export const name = 'kybernos-call'
@@ -51,6 +54,24 @@ export function apply (ctx) {
     const services = createServices()
     const admin = createAdmin({ store, services, call, health: createHealth({ store, services, call }), installer: createInstaller({ pluginDir }) })
     const effect = (fn, label) => ctx.effect(fn, label)
+    // The meeting assistant (meeting.mjs): this Mac listens, the meeting's chat answers privately (quiet turns: no spoken-answer brief) and writes the summary.
+    let meetings = null
+    try {
+      const quietTool = feed !== null ? createAgentTool({ feed, utterance: call.utterance, quiet: true, turnMs: 180000, resultMax: 12000 }) : null
+      const dshHome = async () => dshHomeSync(process.env)
+      meetings = createMeetings({
+        dshHome,
+        readKey: async (name) => { try { const k = await store.readKeys(); return typeof k[name] === 'string' ? k[name] : null } catch (e) { return null } },
+        ask: quietTool !== null ? quietTool.ask : null,
+        launch: macLauncher({ pluginDir, dshHome }),
+        launchBot: botLauncher({ pluginDir }),
+        openUrl: macOpenUrl()
+      })
+      effect(() => () => { try { meetings.dispose() } catch (e) { /* stopping anyway */ } }, 'kybernos-call: meeting listener')
+      ctx.inject(['systemPrompt'], (scope) => {
+        try { scope.systemPrompt.context({ name: 'kybernos:meeting', order: 9001, text: (context) => { try { return meetings.contextFor(context.agent.session.id) } catch (e) { return '' } } }) } catch (e) { say('meeting brief not registered: ' + String(e && e.message ? e.message : e)) }
+      })
+    } catch (e) { meetings = null; say('meeting assistant off: ' + String(e && e.message ? e.message : e)) }
     // The core's voice routes (transcribe, listen, probe, speak) also accept this worker's one-run secret: the check is published for them, and withdrawn with the plugin.
     try {
       effect(() => {
@@ -59,7 +80,7 @@ export function apply (ctx) {
       }, 'kybernos-call: worker credential')
     } catch (e) { say('worker credential not published: ' + String(e && e.message ? e.message : e)) }
     const mount = (webServer) => {
-      try { mountCallRoutes(webServer, call, pluginDir, effect, feed, admin); say('routes mounted' + (feed === null ? ' (the worker answers with its own voice model)' : '')) } catch (e) { say('routes not mounted: ' + String(e && e.message ? e.message : e)) }
+      try { mountCallRoutes(webServer, call, pluginDir, effect, feed, admin, meetings); say('routes mounted' + (feed === null ? ' (the worker answers with its own voice model)' : '')) } catch (e) { say('routes not mounted: ' + String(e && e.message ? e.message : e)) }
     }
     if (ctx.get('webServer') !== undefined) mount(ctx.get('webServer'))
     else ctx.inject(['webServer'], (host) => mount(host.webServer))

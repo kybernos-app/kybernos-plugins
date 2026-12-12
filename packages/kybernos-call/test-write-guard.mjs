@@ -64,7 +64,8 @@ const call = {
 }
 const feed = { poll: count('speech', { ok: true, known: true, items: [], next: 0 }) }
 const routes = new Map()
-mountCallRoutes({ register: (r) => { routes.set(r.path, r); return () => {} } }, call, here, (fn) => fn(), feed, admin)
+const meetings = { start: count('meeting', { ok: true }), stop: count('meeting', { ok: true }), ask: count('meeting', { ok: true }), dismiss: count('meeting', { ok: true }), status: count('meeting', { ok: true }) }
+mountCallRoutes({ register: (r) => { routes.set(r.path, r); return () => {} } }, call, here, (fn) => fn(), feed, admin, meetings)
 
 const makeReq = (method, headers, body, url) => {
   const req = Readable.from([Buffer.from(JSON.stringify(body === undefined || body === null ? {} : body))])
@@ -103,6 +104,7 @@ const FAMILY = [
   [ROUTES.avatars, 'POST', PAGE, {}],
   [ROUTES.photoFace, 'POST', PAGE, { action: 'create', agent: 'kaby', consent: true, photo: 'data:image/png;base64,AAAA' }],
   [ROUTES.engine, 'POST', PAGE, { action: 'install' }],
+  [ROUTES.meeting, 'POST', PAGE, { action: 'start', sessionId: 'session-aaaaaaaa' }],
 ]
 // Reads that hold no secret (the settings tab's GET says what is set, never a key) and the SDK file.
 const PLAIN_READS = [ROUTES.status, ROUTES.vendor]
