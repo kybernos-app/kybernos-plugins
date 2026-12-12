@@ -2447,7 +2447,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 
       // ── the meeting assistant (meeting.mjs): this Mac listens to a meeting, the chat it was started from answers privately, the summary is filed in Documents ──
       // A card of its own (bottom right), opened from the chat's « More actions » menu: set up → listening (transcript, private questions) → summary filed.
-      const meeting = { open: false, sessionId: null, data: null, busy: false, error: null, tab: 'live', small: false, draft: { title: '', language: null, mic: true, system: true }, question: '', asking: false, copied: false }
+      const meeting = { open: false, sessionId: null, data: null, busy: false, error: null, tab: 'live', small: false, draft: { title: '', language: null, mic: true, system: true, source: 'mac', url: '' }, question: '', asking: false, copied: false }
       const meetingSubs = new Set()
       const meetingChanged = () => { meetingSubs.forEach((fn) => { try { fn() } catch (e) { /* a dead subscriber */ } }) }
       const uiLang = () => (lang().slice(0, 2) === 'fr' || lang() === 'kybernos' ? 'fr' : 'en')
@@ -2477,7 +2477,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         meeting.error = null
         meetingChanged()
         const d = meeting.draft
-        const got = await meetingPost({ action: 'start', sessionId: meeting.sessionId, title: d.title, language: d.language ?? uiLang(), uiLanguage: uiLang(), mic: d.mic, system: d.system })
+        const got = await meetingPost({ action: 'start', sessionId: meeting.sessionId, title: d.title, language: d.language ?? uiLang(), uiLanguage: uiLang(), mic: d.mic, system: d.system, source: d.source, url: d.source === 'bot' ? d.url : undefined })
         meeting.busy = false
         if (got !== null && got !== undefined && got.ok === true) { meeting.data = got.meeting; meeting.tab = 'live'; meetingStartPolling() } else meeting.error = meetingError(got)
         meetingChanged()
@@ -2511,12 +2511,21 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         if (code === 'no-session') return kt('Ouvre d’abord un chat : la réunion est suivie dans un chat.', 'Open a chat first: the meeting is followed in a chat.')
         if (code === 'busy') return kt('Une réunion est déjà suivie.', 'A meeting is already being followed.')
         if (code === 'nothing-to-hear') return kt('Choisis le micro, le son de l’ordinateur, ou les deux.', 'Choose the microphone, the computer’s sound, or both.')
+        if (code === 'bad-url') return kt('Colle le lien complet de la réunion.', 'Paste the meeting’s whole link.')
         if (code === 'timeout') return kt('L’assistant n’a pas répondu à temps.', 'The assistant did not answer in time.')
         return got !== null && got !== undefined && typeof got.error === 'string' ? got.error : kt('Le service d’appel ne répond pas — réessaie.', 'The call service is not answering — try again.')
       }
       const CONSENT = () => kt('Je prends des notes de cette réunion avec un assistant (Kybernos). Seul le texte est gardé, pas le son.', 'I am taking notes of this meeting with an assistant (Kybernos). Only the text is kept, not the sound.')
       const copyConsent = async () => {
         try { await navigator.clipboard.writeText(CONSENT()); meeting.copied = true; meetingChanged(); setTimeout(() => { meeting.copied = false; meetingChanged() }, 2000) } catch (e) { /* no clipboard: the sentence is on screen */ }
+      }
+      // An answer is the chat's Markdown: its bold is drawn, its other marks are dropped (no HTML is ever built from it).
+      const answerText = (text) => String(text ?? '').replace(/`([^`]*)`/g, '$1').replace(/^#{1,6}\s+/gm, '').split(/(\*\*[^*]+\*\*|__[^_]+__)/g).map((part, i) => (/^(\*\*|__).+(\*\*|__)$/.test(part) ? h('b', { key: i }, part.slice(2, -2)) : part))
+      const meetingCost = (m) => {
+        const fr = uiLang() === 'fr'
+        const min = fr ? String(m.minutes).replace('.', ',') : String(m.minutes)
+        const cost = m.cost < 0.01 ? (fr ? '< 0,01 $' : '< $0.01') : (fr ? m.cost.toFixed(2).replace('.', ',') + ' $' : '$' + m.cost.toFixed(2))
+        return min + ' min ' + kt('écoutées', 'heard') + ' · ≈ ' + cost
       }
       const hhmm = (ms) => { const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
       const MEETING_LANGS = [['fr', 'Français'], ['en', 'English'], ['auto', null], ['es', 'Español'], ['de', 'Deutsch'], ['it', 'Italiano'], ['pt', 'Português'], ['nl', 'Nederlands'], ['ar', 'العربية']]
@@ -2526,6 +2535,25 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         if (l.mic === 'denied') return ['audio-mic', kt('Le micro est refusé à « Kybernos Listen ». Autorise-le dans Réglages Système › Confidentialité › Micro, puis recommence.', 'The microphone is refused to "Kybernos Listen". Allow it in System Settings › Privacy › Microphone, then start again.'), 'mic']
         if (l.system === 'error' || l.system === 'denied') return ['audio-sys', kt('Le son de l’ordinateur n’est pas capté. Autorise « Kybernos Listen » dans Réglages Système › Confidentialité › Enregistrement audio.', 'The computer’s sound is not heard. Allow "Kybernos Listen" in System Settings › Privacy › Audio recording.'), 'audio']
         if (l.mic === 'asking') return ['asking', kt('macOS demande l’accès au micro : réponds à sa fenêtre.', 'macOS is asking for the microphone: answer its window.'), null]
+        return null
+      }
+      // What the host says when listening stopped, in the page's language (the host's own sentence is the fall-back).
+      const stopText = (e) => {
+        const code = e !== null && e !== undefined ? e.code : null
+        if (code === 'refused') return kt('La réunion a refusé le bot : personne ne l’a laissé entrer, ou les invités n’y sont pas admis.', 'The meeting refused the bot: nobody let it in, or guests are not allowed.')
+        if (code === 'not-admitted') return kt('Personne n’a laissé entrer le bot en dix minutes.', 'Nobody let the bot in within ten minutes.')
+        if (code === 'meeting-ended') return kt('La réunion est finie : le bot est parti. Termine pour écrire le compte rendu.', 'The meeting is over: the bot left. End it to write the summary.')
+        if (code === 'no-chrome') return kt('Il faut Google Chrome sur cet ordinateur pour envoyer le bot.', 'Google Chrome is needed on this computer to send the bot.')
+        if (code === 'not-mac') return kt('L’écoute sur l’ordinateur n’existe que sur Mac. Envoie plutôt un bot dans la réunion.', 'Listening on the computer only exists on a Mac. Send a bot to the meeting instead.')
+        if (code === 'build-failed') return kt('La petite app d’écoute n’a pas pu être préparée (il faut les outils Xcode : xcode-select --install).', 'The small listening app could not be built (the Xcode tools are needed: xcode-select --install).')
+        if (code === 'listener-stopped' || code === 'listener') return kt('L’écoute s’est arrêtée. Termine pour écrire le compte rendu de ce qui a été entendu, puis recommence.', 'Listening stopped. End it to write the summary of what was heard, then start again.')
+        return e !== null && e !== undefined && typeof e.error === 'string' ? e.error : ''
+      }
+      const botNote = (m) => {
+        if (m.source !== 'bot' || m.bot === null || m.bot === undefined || !MEETING_LIVE.includes(m.phase)) return null
+        if (m.bot.step === 'joining' || m.bot.step === 'starting') return kt('Le bot « Kaby – notes » rejoint la réunion…', 'The "Kaby – notes" bot is joining the meeting…')
+        if (m.bot.step === 'waiting-admit') return kt('Laisse entrer « Kaby – notes » dans la réunion : il attend dans la salle d’attente.', 'Let "Kaby – notes" into the meeting: it is in the waiting room.')
+        if (m.bot.step === 'inside' && m.bot.tracks === 0) return kt('Le bot est dans la réunion ; il attend que quelqu’un parle.', 'The bot is in the meeting; it is waiting for someone to speak.')
         return null
       }
       const Meter = (props) => h('span', { className: 'kbmeet-src', 'data-on': props.on ? 'true' : 'false' }, [
@@ -2567,11 +2595,17 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           const d = meeting.draft
           const set = (k, v) => { d[k] = v; meetingChanged() }
           body = [
-            h('p', { key: 'lead', className: 'kbmeet-lead' }, kt('Kybernos écoute la réunion sur ce Mac (Meet, Zoom, Teams, téléphone ou en salle), l’écrit en direct et te répond à toi seul. À la fin, le compte rendu est rangé dans Documents.', 'Kybernos listens to the meeting on this Mac (Meet, Zoom, Teams, a phone or in the room), writes it down live and answers you only. At the end, the summary is filed in Documents.')),
+            h('p', { key: 'lead', className: 'kbmeet-lead' }, kt('Kybernos écoute la réunion, l’écrit en direct et te répond à toi seul. À la fin, le compte rendu est rangé dans Documents.', 'Kybernos listens to the meeting, writes it down live and answers you only. At the end, the summary is filed in Documents.')),
+            h('div', { key: 'how', className: 'kbmeet-seg', role: 'group', 'aria-label': kt('Comment écouter', 'How to listen') }, [
+              h('button', { key: 'mac', type: 'button', 'aria-pressed': d.source !== 'bot' ? 'true' : 'false', 'data-act': 'meeting-source-mac', onClick: () => set('source', 'mac') }, kt('Sur ce Mac', 'On this Mac')),
+              h('button', { key: 'bot', type: 'button', 'aria-pressed': d.source === 'bot' ? 'true' : 'false', 'data-act': 'meeting-source-bot', onClick: () => set('source', 'bot') }, kt('Un bot rejoint la réunion', 'A bot joins the meeting'))
+            ]),
             h('label', { key: 'title', className: 'kbmeet-field' }, [h('span', { key: 'l', className: 'kbcl-lab' }, kt('Nom de la réunion', 'Meeting name')), h('input', { key: 'i', className: 'kbcl-in', 'data-act': 'meeting-title', value: d.title, maxLength: 80, placeholder: kt('ex. Point client ACME', 'e.g. ACME client call'), onChange: (e) => set('title', e.target.value) })]),
             h('label', { key: 'lang', className: 'kbmeet-field' }, [h('span', { key: 'l', className: 'kbcl-lab' }, kt('Langue parlée', 'Spoken language')),
               h('select', { key: 's', className: 'kbcl-in', 'data-act': 'meeting-language', value: d.language ?? uiLang(), onChange: (e) => set('language', e.target.value) }, MEETING_LANGS.map(([v, n]) => h('option', { key: v, value: v }, n ?? kt('Détecter', 'Detect'))))]),
-            h('div', { key: 'src', className: 'kbmeet-checks' }, [
+            d.source === 'bot' ? h('label', { key: 'url', className: 'kbmeet-field' }, [h('span', { key: 'l', className: 'kbcl-lab' }, kt('Lien de la réunion (Meet, Teams, Zoom)', 'Meeting link (Meet, Teams, Zoom)')), h('input', { key: 'i', className: 'kbcl-in', 'data-act': 'meeting-url', value: d.url, maxLength: 2000, placeholder: 'meet.google.com/abc-defg-hij', onChange: (e) => set('url', e.target.value) }),
+              h('span', { key: 'n', className: 'kbmeet-fine' }, kt('« Kaby – notes » demande à entrer : laisse-le entrer. Il n’a ni micro ni caméra, ne parle pas et n’écrit rien dans la réunion. Il part quand tu termines.', '"Kaby – notes" asks to come in: let it in. It has no microphone or camera, never speaks and writes nothing in the meeting. It leaves when you end.'))]) : null,
+            d.source === 'bot' ? null : h('div', { key: 'src', className: 'kbmeet-checks' }, [
               h('label', { key: 'mic' }, [h('input', { key: 'c', type: 'checkbox', 'data-act': 'meeting-mic', checked: d.mic, onChange: (e) => set('mic', e.target.checked) }), kt(' Mon micro (moi)', ' My microphone (me)')]),
               h('label', { key: 'sys' }, [h('input', { key: 'c', type: 'checkbox', 'data-act': 'meeting-system', checked: d.system, onChange: (e) => set('system', e.target.checked) }), kt(' Le son de l’ordinateur (les autres)', ' The computer’s sound (the others)')])
             ]),
@@ -2580,8 +2614,8 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               h('button', { key: 'c', type: 'button', className: 'kbcl-btn', 'data-act': 'meeting-copy-consent', onClick: copyConsent }, meeting.copied ? kt('Copié', 'Copied') : kt('Copier pour le chat', 'Copy for the chat'))
             ]),
             h('div', { key: 'go', className: 'kbmeet-row' }, [
-              h('span', { key: 'n', className: 'kbmeet-fine' }, kt('Seul le texte est gardé. Personne ne voit l’assistant. ≈ 0,04 $ par heure d’écoute.', 'Only the text is kept. Nobody sees the assistant. ≈ $0.04 per hour of listening.')),
-              h('button', { key: 'b', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'meeting-start', disabled: meeting.busy || meeting.sessionId === null, onClick: () => { void startMeeting() } }, meeting.busy ? kt('Démarrage…', 'Starting…') : kt('Commencer l’écoute', 'Start listening'))
+              h('span', { key: 'n', className: 'kbmeet-fine' }, (meeting.draft.source === 'bot' ? kt('Seul le texte est gardé. ≈ 0,04 $ par heure d’écoute.', 'Only the text is kept. ≈ $0.04 per hour of listening.') : kt('Seul le texte est gardé. Personne ne voit l’assistant. ≈ 0,04 $ par heure d’écoute.', 'Only the text is kept. Nobody sees the assistant. ≈ $0.04 per hour of listening.'))),
+              h('button', { key: 'b', type: 'button', className: 'kbcl-btn kbcl-pri', 'data-act': 'meeting-start', disabled: meeting.busy || meeting.sessionId === null || (meeting.draft.source === 'bot' && meeting.draft.url.trim() === ''), onClick: () => { void startMeeting() } }, meeting.busy ? kt('Démarrage…', 'Starting…') : kt('Commencer l’écoute', 'Start listening'))
             ])
           ]
         } else {
@@ -2590,16 +2624,17 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
           const qs = Array.isArray(m.questions) ? m.questions : []
           const L = { me: kt('Moi', 'Me'), them: kt('Réunion', 'Meeting') }
           body = [
-            phase === 'preparing' ? h('p', { key: 'prep', className: 'kbmeet-fine' }, kt('La première fois, Kybernos prépare sa petite app d’écoute (environ une minute), puis macOS demande l’accès au micro et au son de l’ordinateur.', 'The first time, Kybernos builds its small listening app (about a minute), then macOS asks for the microphone and the computer’s sound.')) : null,
+            phase === 'preparing' && m.source !== 'bot' ? h('p', { key: 'prep', className: 'kbmeet-fine' }, kt('La première fois, Kybernos prépare sa petite app d’écoute (environ une minute), puis macOS demande l’accès au micro et au son de l’ordinateur.', 'The first time, Kybernos builds its small listening app (about a minute), then macOS asks for the microphone and the computer’s sound.')) : null,
             m.listener !== null && m.listener !== undefined && live ? h('div', { key: 'meters', className: 'kbmeet-meters' }, [
-              h(Meter, { key: 'me', label: L.me, on: m.listener.mic === 'ok', level: m.listener.micLevel }),
+              m.source === 'bot' ? null : h(Meter, { key: 'me', label: L.me, on: m.listener.mic === 'ok', level: m.listener.micLevel }),
               h(Meter, { key: 'them', label: L.them, on: m.listener.system === 'ok', level: m.listener.sysLevel })
             ]) : null,
             note !== null ? h('div', { key: 'perm', className: 'kbmeet-warn', 'data-kb': 'kybernos-meeting-permission', 'data-which': note[0] }, [
               h('span', { key: 't' }, note[1]),
               note[2] !== null ? h('button', { key: 'b', type: 'button', className: 'kbcl-btn', 'data-act': 'meeting-privacy', onClick: () => { void meetingPost({ action: 'privacy', which: note[2] }) } }, kt('Ouvrir les réglages', 'Open the settings')) : null
             ]) : null,
-            m.error !== null && m.error !== undefined ? h('div', { key: 'err', className: 'kbmeet-warn kbmeet-bad', role: 'alert' }, m.error.error) : null,
+            botNote(m) !== null ? h('div', { key: 'bot', className: 'kbmeet-warn', role: 'status', 'data-kb': 'kybernos-meeting-bot', 'data-step': m.bot.step }, botNote(m)) : null,
+            m.error !== null && m.error !== undefined ? h('div', { key: 'err', className: 'kbmeet-warn kbmeet-bad', role: 'alert', 'data-kb': 'kybernos-meeting-stopped', 'data-code': m.error.code }, stopText(m.error)) : null,
             h('div', { key: 'tabs', className: 'kbmeet-seg', role: 'group', 'aria-label': kt('Afficher', 'Show') }, [
               h('button', { key: 'l', type: 'button', 'aria-pressed': meeting.tab === 'live' ? 'true' : 'false', 'data-act': 'meeting-tab-live', onClick: () => { meeting.tab = 'live'; meetingChanged() } }, kt('Transcription', 'Transcript') + (m.lineCount > 0 ? ' · ' + m.lineCount : '')),
               h('button', { key: 'a', type: 'button', 'aria-pressed': meeting.tab === 'ask' ? 'true' : 'false', 'data-act': 'meeting-tab-ask', onClick: () => { meeting.tab = 'ask'; meetingChanged() } }, kt('Mes questions', 'My questions') + (qs.length > 0 ? ' · ' + qs.length : ''))
@@ -2612,7 +2647,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
                 ? h('span', { className: 'kbmeet-fine' }, kt('Pose une question en bas : l’assistant lit la transcription et te répond à toi seul (la question et la réponse restent aussi dans ce chat).', 'Ask a question below: the assistant reads the transcript and answers you only (the question and the answer also stay in this chat).'))
                 : qs.map((q) => h('div', { key: q.id, className: 'kbmeet-qa', 'data-state': q.state }, [
                   h('div', { key: 'q', className: 'kbmeet-q' }, q.question),
-                  h('div', { key: 'a', className: 'kbmeet-a' }, q.state === 'waiting' ? kt('L’assistant lit la transcription…', 'The assistant is reading the transcript…') : (q.state === 'answered' ? q.answer : (kt('Pas de réponse : ', 'No answer: ') + (q.error ?? ''))))
+                  h('div', { key: 'a', className: 'kbmeet-a' }, q.state === 'waiting' ? kt('L’assistant lit la transcription…', 'The assistant is reading the transcript…') : (q.state === 'answered' ? answerText(q.answer) : (kt('Pas de réponse : ', 'No answer: ') + (q.error ?? ''))))
                 ]))),
             (phase === 'listening' || phase === 'done' || phase === 'error') ? h('form', { key: 'ask', className: 'kbmeet-ask', onSubmit: (e) => { e.preventDefault(); void askMeeting() } }, [
               h('input', { key: 'i', className: 'kbcl-in', 'data-act': 'meeting-question', value: meeting.question, maxLength: 1000, placeholder: kt('Ex. Qu’a-t-il dit sur le prix ?', 'E.g. What did he say about the price?'), 'aria-label': kt('Question privée à l’assistant', 'Private question to the assistant'), onChange: (e) => { meeting.question = e.target.value; meetingChanged() } }),
@@ -2623,7 +2658,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
               : kt('Rien n’a été rangé : aucune parole entendue.', 'Nothing was filed: no speech was heard.')) : null,
             m.lastError && live ? h('span', { key: 'le', className: 'kbmeet-fine' }, m.lastError) : null,
             h('div', { key: 'foot', className: 'kbmeet-row' }, [
-              h('span', { key: 'c', className: 'kbmeet-fine' }, m.minutes > 0 ? (m.minutes + ' min ' + kt('écoutées', 'heard') + ' · ≈ ' + (fr ? String(m.cost.toFixed(3)).replace('.', ',') + ' $' : '$' + m.cost.toFixed(3))) : ''),
+              h('span', { key: 'c', className: 'kbmeet-fine' }, m.minutes > 0 ? meetingCost(m) : ''),
               (phase === 'listening' || phase === 'preparing' || phase === 'error')
                 ? h('button', { key: 's', type: 'button', className: 'kbcl-btn kbcl-red', 'data-act': 'meeting-stop', disabled: meeting.busy, onClick: () => { void stopMeeting() } }, kt('Terminer et écrire le compte rendu', 'End and write the summary'))
                 : (phase === 'done' ? h('button', { key: 'n', type: 'button', className: 'kbcl-btn', 'data-act': 'meeting-new', onClick: () => { void newMeeting() } }, kt('Nouvelle réunion', 'New meeting')) : null)

@@ -20,7 +20,7 @@ import { createSpeechFeed } from './speech-feed.mjs'
 import { createStore } from './call-store.mjs'
 import { createAgentTool } from './call-tool.mjs'
 import { dshHomeSync } from './dsh-home.mjs'
-import { createMeetings, macLauncher, macOpenUrl } from './meeting.mjs'
+import { botLauncher, createMeetings, macLauncher, macOpenUrl } from './meeting.mjs'
 import { publishWorkerCheck } from './worker-token.mjs'
 
 export const name = 'kybernos-call'
@@ -64,6 +64,7 @@ export function apply (ctx) {
         readKey: async (name) => { try { const k = await store.readKeys(); return typeof k[name] === 'string' ? k[name] : null } catch (e) { return null } },
         ask: quietTool !== null ? quietTool.ask : null,
         launch: macLauncher({ pluginDir, dshHome }),
+        launchBot: botLauncher({ pluginDir }),
         openUrl: macOpenUrl()
       })
       effect(() => () => { try { meetings.dispose() } catch (e) { /* stopping anyway */ } }, 'kybernos-call: meeting listener')
