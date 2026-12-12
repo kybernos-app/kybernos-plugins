@@ -621,7 +621,9 @@ export const meetingTool = (meetings) => ({
   description: 'Follows a meeting, a call, a video or any sound on this computer, and writes it down for the person. '
     + 'action "join": a bot named « ' + BOT_LABEL + ' » joins an online meeting by its link (Google Meet, Zoom, Teams); someone in the meeting must admit it. '
     + 'action "listen_here": listen on this Mac to one application (Zoom, a browser, a video player…) or to the whole computer; the person chooses and allows it on a card in the chat, you wait for that answer. '
-    + 'action "stop": end it; the summary is filed in Documents › Meetings and you are told. action "status": where it is. '
+    + 'action "stop": end it, ONLY when the person asks to end or leave; the summary is filed in Documents › Meetings and you are told. action "status": where it is. '
+    + 'A meeting runs on its own after "join" or "listen_here": never call "stop" in the same turn. '
+    + 'When the person says « tell me if / when X comes up », put X in watch_for: you will get a message when it is said. '
     + 'While it runs, the transcript is in your instructions: answer the person\'s questions from it in the chat. Only text is kept, never the sound. '
     + 'Use it only when the person asks you to join, attend, listen to or take notes of something.',
   parameters: {
@@ -632,7 +634,7 @@ export const meetingTool = (meetings) => ({
       url: { type: 'string', description: 'join: the meeting\'s link, as the person gave it.' },
       app: { type: 'string', description: 'listen_here: the application the person named (Zoom, Chrome, Netflix in Safari…), or "all" for the whole computer. The card lets the person change it.' },
       title: { type: 'string', description: 'A short name for the meeting, e.g. « Point budget ».' },
-      watch_for: { type: 'array', items: { type: 'string' }, description: 'Words or names the person wants to be told about when they are said (e.g. « devis Delta »).' },
+      watch_for: { type: 'array', items: { type: 'string' }, description: 'The words or names the person wants to be told about (« dis-moi si on parle du devis Delta » → ["devis Delta"]). Short: two or three words each.' },
       language: { type: 'string', description: 'The language spoken in the meeting (fr, en…), if known.' },
       reply_language: { type: 'string', enum: ['fr', 'en'], description: 'The language you speak with the person.' }
     },
@@ -661,7 +663,7 @@ export const meetingTool = (meetings) => ({
       if (a.action === 'join') {
         const got = await meetings.start({ sessionId, source: 'bot', url: a.url, title: a.title, language: a.language, uiLanguage: ui, watch, fromChat: true })
         if (got.ok !== true) return { ok: false, code: got.code, message: 'Not started: ' + got.error }
-        return { ok: true, message: 'The bot « ' + BOT_LABEL + ' » is asking to enter the meeting. Someone in it must click « Admit ». Its steps and the live transcript show above the message box.' + (watch.length > 0 ? ' You will be told when ' + watch.map((w) => '« ' + w + ' »').join(', ') + ' is said.' : '') }
+        return { ok: true, message: 'Started. The bot « ' + BOT_LABEL + ' » is asking to enter the meeting; someone in it must click « Admit ». Its steps and the live transcript show above the message box. It keeps running until the person asks you to end it: do not call stop now.' + (watch.length > 0 ? ' You will be told when ' + watch.map((w) => '« ' + w + ' »').join(', ') + ' is said.' : '') + ' Tell the person this in one or two sentences.' }
       }
       if (a.action === 'listen_here') {
         const busy = meetings.current()
@@ -673,7 +675,7 @@ export const meetingTool = (meetings) => ({
         const got = await meetings.start({ sessionId, source: 'mac', app, mic: false, system: true, frame: true, title: a.title, language: a.language, uiLanguage: ui, watch, fromChat: true })
         if (got.ok !== true) return { ok: false, code: got.code, message: 'Not started: ' + got.error }
         const name = app === null ? 'the whole computer' : (KNOWN_APPS.find((x) => x.id === app)?.name ?? app)
-        return { ok: true, message: 'Listening to ' + name + ' on this Mac: a red frame shows what is heard and a bar at the top has a Stop button. The live transcript shows above the message box.' }
+        return { ok: true, message: 'Started: listening to ' + name + ' on this Mac. A red frame shows what is heard and a bar at the top of the screen has a Stop button. The live transcript shows above the message box. It keeps running until the person ends it: do not call stop now.' + (watch.length > 0 ? ' You will be told when ' + watch.map((w) => '« ' + w + ' »').join(', ') + ' is said.' : '') + ' Tell the person this in one or two sentences.' }
       }
       return { ok: false, code: 'bad-request', message: 'action: join, listen_here, stop or status' }
     } catch (e) { return { ok: false, code: 'error', message: String(e && e.message ? e.message : e).slice(0, 200) } }
