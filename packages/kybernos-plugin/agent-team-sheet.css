@@ -32,7 +32,7 @@
 .kb9m .plint > div,.kb9m .plint.ok{display: flex; align-items: center; gap: 6px; flex-direction: row;}
 .kb9m .plint.ok{color: var(--dsw-alias-state-success-primary);}
 .kb9m .vmenu{position: relative;}
-.kb9m .vlist{position: absolute; top: 100%; left: 0px; z-index: 20; width: 280px; background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 12px; box-shadow: rgba(0, 0, 0, 0.14) 0px 10px 30px; padding: 4px;}
+.kb9m .vlist{position: absolute; top: 100%; left: 0px; z-index: 20; width: min(280px, calc(100vw - 32px)); background: var(--dsw-alias-bg-base); border: 0.5px solid var(--dsw-alias-border-l2); border-radius: 12px; box-shadow: rgba(0, 0, 0, 0.14) 0px 10px 30px; padding: 4px;}
 .kb9m .vlist button{display: flex; flex-direction: column; gap: 1px; width: 100%; text-align: left; border: 0px; background: none; padding: 7px 9px; border-radius: 8px; font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-size: 13px; color: inherit; cursor: pointer;}
 .kb9m .vlist button:hover{background: var(--dsw-alias-interactive-bg-hover);}
 .kb9m .vlist span{font-size: 12px; color: var(--dsw-alias-label-tertiary);}
@@ -97,6 +97,7 @@
 .kb9m .rcard:hover{border-color: var(--dsw-alias-border-l4); box-shadow: rgba(0, 0, 0, 0.05) 0px 2px 10px;}
 .kb9m .rcard > svg.i{color: var(--dsw-alias-label-tertiary);}
 .kb9m .rcard.prev{cursor: default;}
+.kb9m .rcard.prev:hover{border-color: var(--dsw-alias-border-l3); box-shadow: none;}
 .kb9m .rcard.add{justify-content: center; border-style: dashed; color: var(--dsw-alias-label-secondary); min-height: 84px; gap: 8px;}
 .kb9m .rpic{width: 52px; height: 52px; border-radius: 14px; object-fit: cover; object-position: center top; flex: 0 0 auto; display: grid; place-items: center; background: var(--dsw-alias-bg-module-platform); font-weight: 600; font-size: 18px;}
 .kb9m .rbody{flex: 1 1 0%; min-width: 0px; display: flex; flex-direction: column; gap: 2px;}
@@ -150,8 +151,8 @@
 .kb9m .srch4 svg{position: absolute; left: 10px; top: 10px; color: var(--dsw-alias-label-tertiary);}
 .kb9m .srch4 .field{padding-left: 30px;}
 .kb9m .wrap4{flex-wrap: wrap;}
-.kb9m .kpis{display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px;}
-.kb9m .kpis.three{grid-template-columns: repeat(3, 1fr); margin: 0px 0px 8px;}
+.kb9m .kpis{display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 10px; margin-bottom: 12px;}
+.kb9m .kpis.three{grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); margin: 0px 0px 8px;}
 .kb9m .kpi{display: flex; flex-direction: column; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 0.5px solid var(--dsw-alias-border-l3);}
 .kb9m .kpi strong{font-size: 20px; line-height: 28px; font-weight: 600;}
 .kb9m svg.bars{width: 100%; height: 110px; display: block;}
@@ -239,7 +240,7 @@
 .kb9m .hlp{margin-top: 12px; border-radius: 10px; background: var(--dsw-alias-bg-module-platform); padding: 10px 14px;}
 .kb9m .hlp summary{cursor: pointer; font-size: 13px; font-weight: 600;}
 .kb9m .hlp .hb{font-size: 13px; color: var(--dsw-alias-label-secondary); margin-top: 6px;}
-.kb9m .crm5{display: grid; grid-template-columns: minmax(220px, 250px) minmax(0px, 1fr) minmax(250px, 290px); gap: 12px; align-items: start;}
+.kb9m .crm5{display: grid; grid-template-columns: minmax(210px, 235px) minmax(0px, 1fr) minmax(240px, 270px); gap: 12px; align-items: start;}
 .kb9m .crml5{display: flex; flex-direction: column; gap: 4px;}
 .kb9m .cv5{display: flex; gap: 8px; align-items: flex-start; text-align: left; padding: 9px 10px; border-radius: 10px; border: 0.5px solid transparent; background: none; color: inherit; font: inherit; cursor: pointer; min-width: 0px;}
 .kb9m .cv5 .grow{display: flex; flex-direction: column; gap: 2px; min-width: 0px;}
@@ -261,7 +262,6 @@
 @media (max-width: 1100px){.kb9m .crm5{grid-template-columns: minmax(200px, 230px) minmax(0px, 1fr);}
 .kb9m .crmr5{grid-column: 1 / -1;}}
 .kb9m .main .kbm-btn{white-space: nowrap;}
-.kb9m .crm5{grid-template-columns: minmax(210px, 235px) minmax(0px, 1fr) minmax(240px, 270px);}
 .kb9m .main .kbm-btn,.kb9m .dlg .kbm-btn{white-space: nowrap; flex: 0 0 auto;}
 .kb9m .g6{display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: var(--dsw-alias-label-secondary); padding: 10px 8px 4px;}
 .kb9m .g6 .chip{font-size: 10.5px; padding: 1px 7px;}
@@ -296,19 +296,6 @@
 .kb9m .warningIcon{flex: 0 0 auto; margin-top: 2px; color: var(--dsw-alias-state-error-primary);}
 .kb9m .modalAction{min-width: 72px;}
 @media (prefers-reduced-motion: reduce){.kb9m .root[data-text-shimmer]{background-image: none; -webkit-text-fill-color: currentcolor; animation: auto ease 0s 1 normal none running none;}}
-.kb9m h6){font: var(--dsw-font-markdown-base-strong); margin: 16px 0px;}
-.kb9m h6) strong{font-weight: inherit;}
-.kb9m h6) + :where(ul,.kb9m ol){margin-top: 8px;}
-.kb9m h6):has(+ :where(ul,.kb9m ol)){margin-bottom: 8px;}
-.kb9m ol){margin: 16px 0px; padding-left: 18px;}
-.kb9m ol){margin-top: 4px;}
-.kb9m ol) ol{list-style-position: inside; padding-left: 0px;}
-.kb9m ol) ol li p{display: inline;}
-.kb9m h6) code{font-style: inherit; font-variant: inherit; font-weight: inherit; font-stretch: inherit; font-size: inherit; line-height: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-family: var(--ds-font-family-code);}
-.kb9m h6){margin: 8px 0px 4px; font-style: inherit; font-variant: inherit; font-stretch: inherit; font-size: inherit; line-height: inherit; font-family: inherit; font-optical-sizing: inherit; font-size-adjust: inherit; font-kerning: inherit; font-feature-settings: inherit; font-variation-settings: inherit; font-language-override: inherit; font-weight: 600; color: inherit;}
-.kb9m ul,.kb9m ol,.kb9m blockquote){margin: 4px 0px;}
-.kb9m span){color: inherit !important;}
-.kb9m td){padding: 4px 8px; font: inherit;}
 .kb9m .warning{background: var(--dsw-alias-state-warn-tertiary); color: var(--dsw-alias-state-warn-label); border-color: color-mix(in srgb, var(--dsw-alias-state-warn-label) 20%, transparent); cursor: pointer;}
 .kb9m .warning:hover{background: color-mix( in srgb, var(--dsw-alias-state-warn-tertiary), var(--dsw-alias-state-warn-primary) 6% );}
 .kb9m .warning:active{background: color-mix( in srgb, var(--dsw-alias-state-warn-tertiary), var(--dsw-alias-state-warn-primary) 10% );}
@@ -485,8 +472,8 @@
 .kb9m .inh7{display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--dsw-alias-bg-module-platform); font-size: 13px; margin-bottom: 12px;}
 .kb9m .inh7 .grow{flex: 1 1 0%; min-width: 0px;}
 .kb9m .g9{display: inline-grid; place-items: center; border-radius: 8px; color: rgb(255, 255, 255); flex: 0 0 auto;}
-.kb9m .g9 b{font-size: 13px;}
-.kb9m .g9 svg{stroke: rgb(255, 255, 255);}
+.kb9m .g9 b{font-size: 13px; text-shadow: 0 0 2px rgba(0, 0, 0, 0.45);}
+.kb9m .g9 svg{stroke: rgb(255, 255, 255); filter: drop-shadow(0 0 1px rgba(0, 0, 0, 0.5));}
 .kb9m .sbtn9{display: flex; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 12px; border: 0.5px solid var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-base); color: inherit; font: inherit; text-align: left; cursor: pointer;}
 .kb9m .sbtn9 .grow{display: flex; flex-direction: column; min-width: 0px;}
 .kb9m .sbtn9:hover{border-color: var(--dsw-alias-border-l4);}
@@ -567,7 +554,7 @@
 .kb9m .body{grid-template-columns:minmax(0,1fr);min-height:0}
 .kb9m .nav{position:sticky;top:0;z-index:20;padding:8px 12px;background:var(--dsw-alias-bg-base);border-right:0;border-bottom:.5px solid var(--dsw-alias-border-l2)}
 .kb9m .nav>button,.kb9m .nav>.grp{display:none}
-.kb9m .kb9v-navsel{display:block;width:100%;height:36px;padding:0 34px 0 12px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);font:inherit;font-weight:600;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+.kb9m .kb9v-navsel{display:block;width:100%;height:44px;padding:0 34px 0 12px;border-radius:8px;border:.5px solid var(--dsw-alias-border-l3);background:var(--dsw-alias-bg-module-platform);color:var(--dsw-alias-label-primary);font:inherit;font-weight:600;cursor:pointer;-webkit-appearance:none;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23999' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
 .kb9m .main{padding:16px 16px 48px}
 .kb9m .top{flex-wrap:wrap;gap:6px 10px;padding:10px 16px 12px}
 .kb9m .top .crumbrow{flex:0 0 100%}
@@ -576,4 +563,17 @@
 .kb9m .ttl .nm{min-width:0}
 .kb9m .ttl .meta{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kb9m .top>.sub{margin-right:auto}
+/* Recette 2026-12-12: the page clips what overflows sideways (.kb8-page), so nothing may keep desktop columns here.
+   Conversations (U-01): one column, the list, then the thread, then the contact. Identity (U-02): the preview goes under the form.
+   Quality (U-12): the score ring above the notes; two-card rows stack, so the Prompt Lab menu (U-11) opens in the page's width. A form row (U-13): its label above its control, and a segment wraps. */
+.kb9m .crm5{grid-template-columns:minmax(0,1fr)}
+.kb9m .crmr5{grid-column:auto}
+.kb9m .idg{grid-template-columns:minmax(0,1fr)}
+.kb9m .idg .sticky4{position:static}
+.kb9m .qtop{flex-direction:column}
+.kb9m .qring{width:auto}
+.kb9m .frow{flex-wrap:wrap}
+.kb9m .frow>.fl:not(.grow){width:100%;padding-top:0}
+.kb9m .seg{flex-wrap:wrap;max-width:100%}
+.kb9m .grid2{grid-template-columns:minmax(0,1fr)}
 }
