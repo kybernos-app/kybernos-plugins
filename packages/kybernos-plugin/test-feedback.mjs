@@ -351,6 +351,16 @@ try {
   assert.equal(posts.length, 2, 'nothing more is posted')
   ok('a report the public door took is recognised as already sent, with no issue address to prove it')
 
+  // 17. The tool reaches the agent through the plugin seam `ctx.inject(['tools'])`, never a `harness` global the engine does not give (review 2026-12-12).
+  const registered = []
+  const fakeCtx = { inject: (_keys, fn) => fn({ tools: { register: (t) => registered.push(t) } }) }
+  assert.equal(mod.kbFeedbackInstallTool(fakeCtx), true)
+  assert.deepEqual(registered.map((t) => t.name), ['kybernos_report_feedback'])
+  assert.equal(typeof registered[0].execute, 'function')
+  assert.deepEqual(registered[0].parameters.required, ['kind', 'title', 'body'])
+  assert.equal(mod.kbFeedbackInstallTool({ inject: () => { throw new Error('no seam') } }), false, 'a missing seam drops the tool only')
+  ok('the feedback tool is registered through the tools seam, so the agent has it')
+
   console.log('\n' + n + ' checks, all green')
 } finally {
   globalThis.fetch = realFetch

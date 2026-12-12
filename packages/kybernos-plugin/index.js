@@ -15247,41 +15247,30 @@ const kbFeedbackToolName = 'kybernos_report_feedback'
 // calls the old tool name, so that name stays registered as long as that copy exists.
 const KB_FEEDBACK_TOOL_LEGACY = 'kybernos_signaler_retour'
 const KB_FEEDBACK_SKILL_LEGACY = 'signaler-retour'
-const kbFeedbackRegisterTool = (harnessRef, args, name = kbFeedbackToolName) => {
-  if (typeof harnessRef.defineTool !== 'function' || typeof harnessRef.registerTool !== 'function') return false
-  const tool = harnessRef.defineTool({
-    name: name,
-    description: 'Sends beta feedback (a bug or an improvement) to the team: the report plus the technical context, with no GitHub token and no network access for the agent. Call it ONLY after explicit consent, with the title and the body shown in the preview.',
-    parameters: {
-      kind: { type: 'string', required: true, description: "Kind of feedback: 'bug' or 'feature'." },
-      title: { type: 'string', required: true, description: 'Short title, one line, 160 characters at most.' },
-      body: { type: 'string', required: true, description: 'Body of the report: what was done, what was expected, what happened, the impact.' },
+/** The tool as a literal the `tools` registry accepts (the seam every agent tool of this plugin uses). It used to be built with `harness.defineTool`
+ *  on a `harness` global the engine does not give a plugin: the tool was never there, and the skill ended on « the tool does not exist »
+ *  (the bug `kybernos_create_team` had, golden recette 2026-12-09 H.13; found again for this tool by the 12-12 review). */
+const kbFeedbackTool = (name = kbFeedbackToolName) => ({
+  name: name,
+  description: 'Sends beta feedback (a bug or an improvement) to the team: the report plus the technical context, with no GitHub token and no network access for the agent. Call it ONLY after explicit consent, with the title and the body shown in the preview.',
+  parameters: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      kind: { type: 'string', description: "Kind of feedback: 'bug' or 'feature'." },
+      title: { type: 'string', description: 'Short title, one line, 160 characters at most.' },
+      body: { type: 'string', description: 'Body of the report: what was done, what was expected, what happened, the impact.' },
       reporter: { type: 'string', description: 'Contact the user chose to leave (empty if none).' },
       errors: { type: 'array', items: { type: 'string' }, description: 'Exact error messages given by the user (optional).' },
     },
-    output: {
-      schema: {
-        type: 'object',
-        additionalProperties: false,
-        properties: {
-          ok: { type: 'boolean', required: true },
-          error: { type: 'string' },
-          issue_url: { type: 'string' },
-          deduped: { type: 'boolean' },
-          truncated: { type: 'boolean' },
-          retry_after: { type: 'number' },
-          mailto: { type: 'string' },
-          outbox_file: { type: 'string' },
-          report: { type: 'json', required: true },
-        },
-      },
-      render: (_a, value) => [{ type: 'text', text: kbFeedbackToolText(value) }],
-    },
-    execute: async (toolArgs) => await kbFeedbackExecute(toolArgs),
-  })
-  harnessRef.registerTool(tool)
-  return true
-}
+    required: ['kind', 'title', 'body'],
+  },
+  output: {
+    schema: { type: 'object' },
+    render: (_a, value) => [{ type: 'text', text: kbFeedbackToolText(value) }],
+  },
+  async execute (toolArgs) { return await kbFeedbackExecute(toolArgs) },
+})
 
 /** Puts the skill `report-feedback` into <DSH home>/skills. Without it the « Send feedback » button would open a chat on an unknown
  *  command. It goes through the same careful seeding as every skill this plugin ships (seed-skills.mjs): absent → written, ours and
@@ -15340,17 +15329,17 @@ const kbSeedShippedSkills = () => {
   return results
 }
 
-/** Enregistre l'outil agent. Séparé de `boot` : un échec ici (moitié hôte non
- *  sandboxée, registre absent) ne doit jamais couper les routes /kybernos/*. */
+/** Mounts the agent tool through the plugin seam `ctx.inject(['tools'])`. Separate from `boot` and guarded: a failure here never cuts the
+ *  /kybernos/* routes. An old copy of the skill the person edited still calls the old name, so that name is registered too while the copy exists. */
 const kbFeedbackInstallTool = (ctx) => {
-  const harnessRef = (typeof harness !== 'undefined' && harness !== null && typeof harness === 'object')
-    ? harness
-    : null
-  if (harnessRef === null || typeof harnessRef.registerTool !== 'function') return false
-  const ok = kbFeedbackRegisterTool(harnessRef, {})
-  // an old copy of the skill that the person edited (see kbFeedbackRetireLegacySkill) still calls the old tool name
-  try { if (existsSync(nodePathJoin(dshHomeSync(), 'skills', KB_FEEDBACK_SKILL_LEGACY, 'SKILL.md'))) kbFeedbackRegisterTool(harnessRef, {}, KB_FEEDBACK_TOOL_LEGACY) } catch (e) { /* no alias: the old copy says the tool is missing */ }
-  return ok
+  try {
+    ctx.inject(['tools'], (scope) => {
+      if (scope === null || typeof scope !== 'object' || scope.tools === undefined || typeof scope.tools.register !== 'function') return
+      scope.tools.register(kbFeedbackTool())
+      try { if (existsSync(nodePathJoin(dshHomeSync(), 'skills', KB_FEEDBACK_SKILL_LEGACY, 'SKILL.md'))) scope.tools.register(kbFeedbackTool(KB_FEEDBACK_TOOL_LEGACY)) } catch (e) { /* no alias: the old copy says the tool is missing */ }
+    })
+    return true
+  } catch (e) { try { console.error('[kybernos] feedback tool not mounted: ' + String((e && e.message) || e)) } catch (err) { /* console unavailable */ } return false }
 }
 
 export function apply(ctx) {
@@ -15494,6 +15483,8 @@ export function apply(ctx) {
 // de bord ni accès réseau ; `kbFeedbackExecute` fait l'aller-retour complet et
 // est testée avec un `fetch` simulé et un HOME jetable.
 export {
+    kbFeedbackTool,
+    kbFeedbackInstallTool,
     kbFeedbackReport,
     kbFeedbackMask,
     kbFeedbackPlainText,
