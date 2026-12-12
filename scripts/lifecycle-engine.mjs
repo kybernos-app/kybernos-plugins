@@ -419,6 +419,12 @@ const PREMIERE_SANS_MODE = '0.2.2-alpha.2'
 const PREMIERE_EQUIPE_SOUS_AGENTS = '0.2.2-rc.2'
 const CLES_EQUIPE_REFUSEES = ['maxMembers', 'maxMessageBytes', 'disposalTimeoutMs', 'maxPendingMessagesPerMember']
 
+// Fourth case, read in the 0.3.0-rc.1 sources on 2026-12-12: `@deepseek-ai/dsh-agent-loop` declares `agents` as `z.never()` (« Removed.
+// Create and resume Agents through ctx.agents »), so a row that still carries `agents:`, even `agents: []` (the real profile has it, a
+// leftover of the declarative config), stops the agent loop from loading and no chat answers. Only the empty list is dropped; a row
+// that declares real agents is left and named: those agents need code (`ctx.agents.create`), not a deleted line.
+const PREMIERE_SANS_AGENTS = '0.3.0-alpha.1'
+
 // Third case, seen on a real profile on 2026-11-30 (0.2.3-alpha.3): `@deepseek-ai/dsh-subagent-claude-code` and `-codex` are
 // bundles that mount their own rows (`subagent-<id>`, `tool-subagent-<id>`). Rows Kybernos wrote under its own ids load beside
 // them, and DSH refuses the second at every start ('tool "subagent_claude_code" is already registered'). Under the bundle's id
@@ -486,6 +492,7 @@ export function migrerProfil ({ fs, profilDir, cible }) {
   if (!fs.existe(chemin)) return rapport
   const sansMode = comparerVersions(cible, PREMIERE_SANS_MODE) >= 0
   const equipe = comparerVersions(cible, PREMIERE_EQUIPE_SOUS_AGENTS) >= 0
+  const sansAgents = comparerVersions(cible, PREMIERE_SANS_AGENTS) >= 0
   const lignes = fs.lire(chemin).split('\n')
   renommerRangeesDeBundle(lignes, bundlesDuProfil(fs, profilDir), rapport)
   const sortie = []
@@ -517,6 +524,21 @@ export function migrerProfil ({ fs, profilDir, cible }) {
         sortie.push(lignes[i], '  config:', ...reste)
       }
       rapport.nettoyes.push({ rangee: 'agent-team', cles: noms, supprimee: reste.length === 0 })
+      i = fin - 1
+      continue
+    }
+    if (sansAgents && /^- id: agent-loop\s*$/.test(lignes[i])) {
+      const fin = finDeRangee(lignes, i)
+      const corps = lignes.slice(i + 1, fin)
+      const k = corps.findIndex((l) => /^ {4}agents:/.test(l))
+      if (k < 0) { sortie.push(...lignes.slice(i, fin)); i = fin - 1; continue }
+      if (!/^ {4}agents:\s*\[\s*\]\s*(#.*)?$/.test(corps[k])) { rapport.gardes.push('agent-loop'); sortie.push(...lignes.slice(i, fin)); i = fin - 1; continue }
+      const reste = corps.filter((_, j) => j !== k)
+      const cfg = reste.findIndex((l) => /^ {2}config:\s*$/.test(l))
+      // `config:` left with nothing under it would be `config: null`: drop it too.
+      const vide = cfg >= 0 && !reste.slice(cfg + 1).some((l) => /^ {4}\S/.test(l))
+      sortie.push(lignes[i], ...(vide ? reste.filter((_, j) => j !== cfg) : reste))
+      rapport.nettoyes.push({ rangee: 'agent-loop', cles: ['agents'], supprimee: false })
       i = fin - 1
       continue
     }

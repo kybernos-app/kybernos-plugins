@@ -533,6 +533,30 @@ ok('le cache de racine tombe quand le moteur change', /RACINE_CACHE = null[\s\S]
   ok('migrerProfil: an agent-team row that only carries accepted keys is not touched', migrerProfil({ fs: fsDur, profilDir: e6, cible: '0.2.2-rc.5' }).nettoyes.length === 0 && /maxTasks: 128\n    defaultEnabled: true/.test(lire(e6)))
 }
 
+// ── migrerProfil: the `agent-loop` row's `agents: []` goes for DSH 0.3.0 (`agents: z.never()` in the 0.3.0-rc.1 sources) ──
+{
+  const fsDur = { existe: existsSync, lire: (p) => readFileSync(p, 'utf8'), ecrire: writeFileSync }
+  const profil = (nom, contenu) => { const d = join(R, nom); mkdirSync(d, { recursive: true }); writeFileSync(join(d, 'cordis.patch.yml'), contenu); return d }
+  const lire = (d) => readFileSync(join(d, 'cordis.patch.yml'), 'utf8')
+  // The shape of the real profile (2026-12-12).
+  const boucle = '- id: agent-loop\n  name: "@deepseek-ai/dsh-agent-loop"\n  config:\n    agents: []\n    maxParallelToolCalls: 20\n'
+  const avant = '- id: tool-web\n  config:\n    fetch: true\n' + boucle + '- id: subagent\n  config:\n    maxDepth: 2\n'
+  const a = profil('migrer-al-a', avant)
+  const ra = migrerProfil({ fs: fsDur, profilDir: a, cible: '0.3.0-rc.1' })
+  ok('migrerProfil: `agents: []` leaves the agent-loop row on 0.3.0-rc.1, maxParallelToolCalls stays', ra.nettoyes.length === 1 && ra.nettoyes[0].rangee === 'agent-loop'
+    && !/agents:/.test(lire(a)) && /- id: agent-loop\n  name: "@deepseek-ai\/dsh-agent-loop"\n  config:\n    maxParallelToolCalls: 20\n- id: subagent/.test(lire(a)))
+  ok('migrerProfil: the rows around agent-loop are untouched', /- id: tool-web\n  config:\n    fetch: true\n/.test(lire(a)) && /- id: subagent\n  config:\n    maxDepth: 2\n/.test(lire(a)))
+  ok('migrerProfil: a second run on agent-loop changes nothing', migrerProfil({ fs: fsDur, profilDir: a, cible: '0.3.0-rc.1' }).nettoyes.length === 0)
+  const b = profil('migrer-al-b', avant)
+  ok('migrerProfil: on 0.2.3-alpha.4 the agent-loop row is NOT touched — the engine still accepts it there', migrerProfil({ fs: fsDur, profilDir: b, cible: '0.2.3-alpha.4' }).nettoyes.length === 0 && lire(b) === avant)
+  const c = profil('migrer-al-c', '- id: agent-loop\n  config:\n    agents: []\n- id: x\n  config: {}\n')
+  migrerProfil({ fs: fsDur, profilDir: c, cible: '0.3.0' })
+  ok('migrerProfil: a `config:` left empty goes with `agents: []` (never a null config)', /^- id: agent-loop\n- id: x\n  config: \{\}\n$/.test(lire(c)))
+  const d = profil('migrer-al-d', '- id: agent-loop\n  config:\n    agents:\n      - id: main\n        provider: x\n')
+  const rd = migrerProfil({ fs: fsDur, profilDir: d, cible: '0.3.0-rc.1' })
+  ok('migrerProfil: a row that declares real agents is kept and named, never emptied', rd.nettoyes.length === 0 && rd.gardes.includes('agent-loop') && /- id: main/.test(lire(d)))
+}
+
 // ── migrerProfil: Claude Code / Codex rows written under Kybernos' own ids take the id of the bundle that mounts them ──
 {
   const fsDur = { existe: existsSync, lire: (p) => readFileSync(p, 'utf8'), ecrire: writeFileSync }
