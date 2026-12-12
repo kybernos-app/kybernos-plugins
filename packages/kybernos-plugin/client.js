@@ -7722,7 +7722,7 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 .kbg-talk:disabled,.kbg-open:disabled{opacity:0.45;cursor:not-allowed}.kbg-yaml{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow:auto;max-height:420px;white-space:pre;margin:0}
 /* (28/09, audit) Gabarit commun : mêmes padding et même centrage 1084px que
    .kb8-page — le titre de Livrables/Ressources s'aligne sur les autres pages. */
-.kbg-root{padding:30px 28px 36px;padding-left:max(28px,calc((100% - 1084px) / 2));padding-right:max(28px,calc((100% - 1084px) / 2));box-sizing:border-box;width:100%;max-width:none;font:inherit}
+.kbg-root{padding:var(--kb-page-pt,24px) var(--kb-page-px,28px) var(--kb-page-pb,36px);padding-left:max(var(--kb-page-px,28px),calc((100% - 1084px) / 2));padding-right:max(var(--kb-page-px,28px),calc((100% - 1084px) / 2));box-sizing:border-box;width:100%;max-width:none;font:inherit}
 .kbg-title{font-size:30px;font-weight:700;letter-spacing:-.015em;color:var(--dsw-alias-label-primary)}
 .kbg-sub{margin-top:8px;font-size:14.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);max-width:660px}
 .kbg-search{margin-top:24px;display:flex;align-items:center;gap:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:11px 14px;max-width:640px}
@@ -36941,7 +36941,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 [class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}
 [class$="_options"] [class*="_section"]>p[class*="_intro"]{margin:-6px 0 8px}
 [class$="_options"] .kb9-empty{border-radius:14px}
-[class$="_options"] :is(.kbm-btn,.kbm-pill){border-radius:10px}
+[class$="_options"] .kbm-pill{border-radius:10px}
+[class$="_options"] .kbm-btn{border-radius:var(--kb-btn-r,999px)}
 [class$="_options"] .kbm-pagehead{margin:0 0 20px}
 html [class$="_options"] :is(.kbth-seg,.kbth-btn,.kbln-btn,.kbth-hex,.kbth-select,.kbln-select,.kbth-fsbtn,.kbfp-sw,.kbm-setfield-input,.kbm-setform-save,.kbm-in-wrap,.kbsl-tab,.kbsl-search,.kbsl-tile,.kbsl-ibtn,.kbsl-btn,.kbsl-chip,.kbo-btn,.kb8-primary,.kbt2-seg-btn,.kbt2-part,.kbt2-cmd-copy,.kb6-search-inline,.kbf-avatar,.kbmp-card-logo,.kbmh-hero-logo,.kbmp-logo-chip,.kbth-seg button,.kbth-ramp,.kbth-tok,.kbth-adv-preview,.kml-mod-chip,.kml-rangee-init,.kbth-adv-tab){border-radius:10px}
 html [class$="_options"] :is(.kbp-card,.kbsl-lrow,.kb8-tile,.kbth-adv-editor,.kml-rangee){border-radius:14px}
@@ -39177,7 +39178,7 @@ body:not([data-ds-dark-theme]) .kbt-micro-warn{color:color-mix(in srgb,var(--dsw
    geste a l'hote des qu'il ne peut pas le consommer.
    Garde-fou : scripts/check-scroll-pages-browser.mjs balaie toutes les pages
    de la vraie GUI, scripts/test-kybernos-client.mjs verifie la regle statique. */
-.kb8-page{display:flex;flex-direction:column;gap:18px;width:100%;max-width:none;box-sizing:border-box;padding:30px 28px 36px;padding-left:max(28px,calc((100% - 1084px) / 2));padding-right:max(28px,calc((100% - 1084px) / 2));max-height:100%;overflow-y:auto;overflow-x:hidden;min-height:0}
+.kb8-page{display:flex;flex-direction:column;gap:18px;width:100%;max-width:none;box-sizing:border-box;padding:var(--kb-page-pt,24px) var(--kb-page-px,28px) var(--kb-page-pb,36px);padding-left:max(var(--kb-page-px,28px),calc((100% - 1084px) / 2));padding-right:max(var(--kb-page-px,28px),calc((100% - 1084px) / 2));max-height:100%;overflow-y:auto;overflow-x:hidden;min-height:0}
 /* Light schemes (recette 2026-12-12, U-44): label-tertiary is 3.7:1 on white, under AA for the 11-12 px hints of these pages; inside them it reads as
    label-secondary (5.8:1), as the cloud plugin's pages already do. The dark scheme keeps its hierarchy (tertiary is 7.4:1 there). */
 body:not([data-ds-dark-theme]) :is(.kb8-page,.kbmsl-menu,.kb-pin-modal){--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary)}
@@ -39225,7 +39226,7 @@ body:not([data-ds-dark-theme]) .kb8-cmp .kb8-desc.kb8-none{color:var(--dsw-alias
 .kb8-cmp .kb8-cardfoot{position:relative;display:flex;align-items:center;gap:8px;min-width:0;min-height:26px;margin-top:auto}
 .kb8-cmp .kb8-cardfoot .kb8-pills{flex:1 1 auto;min-width:0;min-height:0;max-height:28px;overflow:hidden}
 .kb8-cmp .kb8-cardfoot .kb8-cardacts{flex:0 0 auto;margin-inline-start:auto}
-.kb8-cmp .kb8-cardacts .kb8-primary{padding:5px 12px;border-radius:9px;font-size:12.5px;gap:6px}
+.kb8-cmp .kb8-cardacts .kb8-primary{min-height:var(--kb-btn-h-sm,28px);padding:0 12px;border-radius:var(--kb-btn-r,999px);font-size:var(--kb-btn-fs-sm,12.5px);gap:6px}
 .kb8-cmp .kb8-cardacts .kb8-chip{padding:5px 12px;font-size:12.5px}
 @media (hover:hover){
 .kb8-cmp .kb8-cardacts{position:absolute;inset-inline-end:0;top:50%;transform:translateY(-50%);z-index:1;min-height:0;padding:2px 3px;border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 0 0 5px var(--dsw-alias-bg-layer-1);pointer-events:none}
@@ -39294,7 +39295,7 @@ body[data-ds-dark-theme] .kb8-cf-wm{color:color-mix(in srgb,var(--kb8-pc,var(--d
 .kb8-rf-ph{visibility:hidden}
 .kb8-rf-acts{display:flex;align-items:center;gap:1px;flex:0 0 auto}
 .kb8-rf-btns{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-end;gap:6px;flex:0 0 auto;min-width:176px}
-.kb8-rf-btns .kb8-primary{padding:5px 12px;border-radius:9px;font-size:12.5px;gap:6px}
+.kb8-rf-btns .kb8-primary{min-height:var(--kb-btn-h-sm,28px);padding:0 12px;border-radius:var(--kb-btn-r,999px);font-size:var(--kb-btn-fs-sm,12.5px);gap:6px}
 .kb8-rf-btns .kb8-chip{padding:5px 12px;font-size:12.5px}
 @media (hover:hover){
 .kb8-rf-acts .kb-favbtn{opacity:0;transition:opacity .15s ease,color .14s ease,background .14s ease}
@@ -39313,7 +39314,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 /* Étoile « favori » partagée par Projets, Kybers et Automations : bouton
    discret transparent, marque ambre quand active, gris sinon, survol léger.
    Bidi-sûr : aucune position left/right dure, tout reste dans le flux inline. */
-.kb-favbtn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;flex:0 0 auto;border:0;border-radius:9px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;padding:0;transition:color .14s ease,background .14s ease}
+.kb-favbtn{display:inline-flex;align-items:center;justify-content:center;width:var(--kb-icon-btn,28px);height:var(--kb-icon-btn,28px);flex:0 0 auto;border:0;border-radius:var(--kb-icon-btn-r,8px);background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;padding:0;transition:color .14s ease,background .14s ease}
 .kb-favbtn:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
 .kb-favbtn.on{color:var(--dsw-alias-state-warn-primary)}
 .kb-favbtn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
@@ -39587,14 +39588,14 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 /* ── Page Automations (port maquette v3 : liste → détail → Text·Flow·Code) ── */
 /* Portée du prototype validé (docs/handoff/automations/maquette-v3) aux jetons
    DSH : mêmes structures, matière exclusivement en --dsw-*. */
-.kba-root{display:flex;flex-direction:column;gap:18px;min-height:0;flex:1;box-sizing:border-box;padding:30px 28px 36px;padding-left:max(28px,calc((100% - 1084px) / 2));padding-right:max(28px,calc((100% - 1084px) / 2));max-height:100%;overflow-y:auto;overflow-x:hidden}
+.kba-root{display:flex;flex-direction:column;gap:18px;min-height:0;flex:1;box-sizing:border-box;padding:var(--kb-page-pt,24px) var(--kb-page-px,28px) var(--kb-page-pb,36px);padding-left:max(var(--kb-page-px,28px),calc((100% - 1084px) / 2));padding-right:max(var(--kb-page-px,28px),calc((100% - 1084px) / 2));max-height:100%;overflow-y:auto;overflow-x:hidden}
 /* The sections of the page keep their height and the page scrolls (the overflow above says so). A card carries overflow:hidden, which
    zeroes its automatic minimum size: left to shrink, every block of the page got squashed and cut (the idea cards lost their last row,
    the automation list its bottom rows, unreachable since nothing scrolled). */
 .kba-root>*{flex:0 0 auto}
 /* (28/09, gabarit) Bouton primaire unifié : .kba-new-btn n'est plus qu'un
    alias de .kb8-primary — une seule implémentation. */
-.kb8-primary,.kba-new-btn{display:inline-flex;align-items:center;gap:9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);border-radius:12px;padding:13px 20px;font-size:14px;font-weight:600;cursor:pointer;border:none;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kb8-primary,.kba-new-btn{display:inline-flex;align-items:center;gap:9px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);border-radius:var(--kb-btn-r,999px);padding:13px 20px;font-size:var(--kb-btn-fs-md,14px);font-weight:600;cursor:pointer;border:none;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .kb8-primary:hover,.kba-new-btn:hover{filter:brightness(.96)}
 .kba-toast{display:flex;align-items:center;gap:12px;align-self:center;padding:10px 14px;border-radius:12px;background:var(--dsw-alias-bg-layer-2);border:1px solid var(--dsw-alias-border-l2);font-size:13px;color:var(--dsw-alias-label-primary);max-width:min(92%,560px)}
 .kba-toast button{border:0;background:transparent;color:var(--dsw-alias-label-secondary);font-size:15px;cursor:pointer}
@@ -40549,9 +40550,9 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-th-pill .d{width:7px;height:7px;border-radius:50%;background:var(--dsw-alias-state-success-primary)}
 .kb8-th-pill.warn{cursor:pointer;color:var(--dsw-alias-state-error-primary)}
 .kb8-th-pill.warn .d{background:var(--dsw-alias-state-error-primary)}
-.kb8-th-btn{height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font:inherit;font-size:13.5px;color:var(--dsw-alias-label-primary);cursor:pointer}
+.kb8-th-btn{height:var(--kb-btn-h-md,36px);padding:0 14px;border-radius:var(--kb-btn-r,999px);border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);font:inherit;font-size:13.5px;color:var(--dsw-alias-label-primary);cursor:pointer}
 .kb8-th-more{position:relative}
-.kb8-th-dots{width:34px;height:34px;border-radius:8px;border:0;background:none;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
+.kb8-th-dots{width:var(--kb-btn-h-md,36px);height:var(--kb-btn-h-md,36px);border-radius:var(--kb-icon-btn-r,8px);border:0;background:none;color:var(--dsw-alias-label-secondary);display:inline-flex;align-items:center;justify-content:center;cursor:pointer}
 .kb8-th-dots:hover{background:var(--dsw-alias-bg-layer-2)}
 .kb8-th-menu{position:absolute;right:0;top:38px;z-index:20;min-width:180px;display:flex;flex-direction:column;padding:4px;border:1px solid var(--dsw-alias-border-l1);border-radius:10px;background:var(--dsw-alias-bg-layer-1);box-shadow:0 8px 24px rgba(0,0,0,.12)}
 .kb8-th-menu button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:6px;font:inherit;font-size:13px;color:var(--dsw-alias-label-primary);cursor:pointer}
@@ -40577,11 +40578,11 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-danger{display:flex!important;flex-direction:row!important;align-items:flex-start;gap:12px;border:1px solid var(--dsw-alias-state-error-primary)!important;background:none!important}
 .kb8-danger-ic{color:var(--dsw-alias-state-error-primary);margin-top:2px;flex:none}
 .kb8-danger-tx{display:flex;flex-direction:column;gap:4px;flex:1;min-width:0}
-.kb8-danger-btn{flex:none;height:30px;padding:0 12px;border-radius:999px;border:1px solid var(--dsw-alias-state-error-primary);background:none;color:var(--dsw-alias-state-error-primary);font:inherit;font-size:13px;cursor:pointer}
+.kb8-danger-btn{flex:none;height:var(--kb-btn-h-sm,28px);padding:0 12px;border-radius:var(--kb-btn-r,999px);border:1px solid var(--dsw-alias-state-error-primary);background:none;color:var(--dsw-alias-state-error-primary);font:inherit;font-size:13px;cursor:pointer}
 .kb8-danger-btn:disabled{cursor:not-allowed}
 .kb8-snav-g{display:flex;flex-direction:column;gap:2px}
 .kb8-snav-h{font-size:12px;font-weight:600;color:var(--dsw-alias-label-tertiary);padding:0 10px 4px}
-.kb8-snav-i{display:flex;align-items:center;gap:9px;width:100%;text-align:left;padding:7px 10px;border-radius:8px;border:0;background:none;font:inherit;font-size:13.5px;color:var(--dsw-alias-label-secondary);cursor:pointer}
+.kb8-snav-i{display:flex;align-items:center;gap:9px;width:100%;min-height:var(--kb-nav-h,32px);text-align:left;padding:0 var(--kb-nav-px,10px);border-radius:var(--kb-nav-r,10px);border:0;background:none;font:inherit;font-size:var(--kb-nav-fs,13px);color:var(--dsw-alias-label-secondary);cursor:pointer}
 .kb8-snav-i:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .kb8-snav-i.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
 .kb8-snav-i:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
@@ -40863,7 +40864,7 @@ video.kb6-avfull{max-height:70vh;border-radius:8px}
 .kb6-popbody{padding:16px 18px 30px;overflow-y:auto;min-height:0;flex:1}
 .kb6-popbody .kb6-frame{height:min(78vh,760px)}
 /* Matrice déclaré/exécuté : une ligne = un rôle, colonnes alignées. */
-.kb9-split{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:18px;width:100%;max-width:none;box-sizing:border-box;padding:30px 28px 36px;padding-left:max(28px,calc((100% - 1184px) / 2));padding-right:max(28px,calc((100% - 1184px) / 2));max-height:100%;overflow-y:auto;min-height:0}
+.kb9-split{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:18px;width:100%;max-width:none;box-sizing:border-box;padding:var(--kb-page-pt,24px) var(--kb-page-px,28px) var(--kb-page-pb,36px);padding-left:max(var(--kb-page-px,28px),calc((100% - 1184px) / 2));padding-right:max(var(--kb-page-px,28px),calc((100% - 1184px) / 2));max-height:100%;overflow-y:auto;min-height:0}
 .kb9-tree{width:240px;flex:0 0 auto;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:18px;display:flex;flex-direction:column;padding:14px 10px 18px;gap:12px;max-height:calc(100vh - 150px)}
 .kb9-col{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:18px}
 .kb9-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:16px;overflow:hidden}
@@ -40881,7 +40882,7 @@ video.kb6-avfull{max-height:70vh;border-radius:8px}
 .kb9-emptyx-b{margin-top:6px}
 .kb9-bar{height:6px;border-radius:3px;background:var(--dsw-alias-bg-layer-2);overflow:hidden}
 .kb9-bar span{display:block;height:100%;background:var(--dsw-alias-brand-primary)}
-.kba-page{display:flex;flex-direction:column;gap:26px;width:100%;max-width:none;box-sizing:border-box;padding:30px 28px 36px;padding-left:max(28px,calc((100% - 1124px) / 2));padding-right:max(28px,calc((100% - 1124px) / 2));max-height:100%;overflow-y:auto;min-height:0}
+.kba-page{display:flex;flex-direction:column;gap:26px;width:100%;max-width:none;box-sizing:border-box;padding:var(--kb-page-pt,24px) var(--kb-page-px,28px) var(--kb-page-pb,36px);padding-left:max(var(--kb-page-px,28px),calc((100% - 1124px) / 2));padding-right:max(var(--kb-page-px,28px),calc((100% - 1124px) / 2));max-height:100%;overflow-y:auto;min-height:0}
 .kba-hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;align-items:center}
 .kba-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:16px}
 .kba-card{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px;animation:kbaUp .4s ease both}
@@ -42372,14 +42373,14 @@ html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
 .kbu-rel-cl{display:block;font-size:11px;color:var(--dsw-alias-label-secondary)}
 .kbu-rel-cv{display:flex;align-items:center;gap:8px;margin-top:5px}
 .kbu-rel-code-v{flex:1 1 auto;min-width:0;padding:9px 11px;border-radius:11px;border:1px dashed color-mix(in srgb,#f59e0b 42%,transparent);background:color-mix(in srgb,#f59e0b 8%,transparent);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:17px;font-weight:700;letter-spacing:.14em;text-align:center;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbu-rel-mini{flex:0 0 auto;height:30px;padding:0 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer}
+.kbu-rel-mini{flex:0 0 auto;height:var(--kb-btn-h-sm,28px);padding:0 10px;border-radius:var(--kb-btn-r,999px);border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:11.5px;cursor:pointer}
 .kbu-rel-mini:hover{color:var(--dsw-alias-label-primary);border-color:var(--dsw-alias-label-secondary)}
 .kbu-rel-form{margin-top:12px}
 .kbu-rel-lab{display:block;font-size:11.5px;line-height:1.3;color:var(--dsw-alias-label-secondary)}
 .kbu-rel-row{display:flex;gap:6px;margin-top:6px}
-.kbu-rel-in{flex:1 1 auto;min-width:0;height:32px;padding:0 10px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px}
+.kbu-rel-in{flex:1 1 auto;min-width:0;height:var(--kb-field-h,32px);padding:0 10px;border-radius:var(--kb-field-r,8px);border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px}
 .kbu-rel-in:focus{outline:none;border-color:#f59e0b}
-.kbu-rel-save{flex:0 0 auto;height:32px;padding:0 12px;border:none;border-radius:9px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
+.kbu-rel-save{flex:0 0 auto;height:var(--kb-field-h,32px);padding:0 12px;border:none;border-radius:var(--kb-btn-r,999px);background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .kbu-rel-hint{display:block;margin-top:6px;font-size:10.5px;line-height:1.3;color:var(--dsw-alias-label-secondary)}
 .kbu-rel-src{display:block;margin-top:6px;font-size:10.5px;line-height:1.3;color:#f59e0b}
 body:not([data-ds-dark-theme]) .kbu-rel-src{color:var(--dsw-alias-state-warn-label,#92400e)}
@@ -43011,7 +43012,7 @@ html[data-kb-mode="simple"] .kbld:not([data-kbld-level="high"]){display:none}
     }, 'kybers: a way back to Settings on the Plugins page')
     ctx.effect(() => styles.insert(`
 /* Group headers of the Settings menu: a row like a page (drawing, name, chevron), a fold. Shell tokens only. */
-[class*="navList"] [data-kb="settings-group"]{display:flex;align-items:center;align-self:stretch;gap:12px;min-height:40px;margin:0;padding:0 12px;border-radius:12px;color:var(--dsw-alias-label-secondary);font-size:13px;font-weight:500;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+[class*="navList"] [data-kb="settings-group"]{display:flex;align-items:center;align-self:stretch;gap:12px;min-height:var(--kb-nav-h-lg,40px);margin:0;padding:0 12px;border-radius:var(--kb-nav-r,10px);color:var(--dsw-alias-label-secondary);font-size:var(--kb-nav-fs,13px);font-weight:500;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 [class*="navList"] [data-kb="settings-group"]:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 [class*="navList"] [data-kb="settings-group"]:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
 /* An open group has no fill: its chevron turns down and its name is heavier. The soft pill is the open page's alone. */
@@ -43023,15 +43024,16 @@ html[dir="rtl"] [class*="navList"] [data-kb="settings-group"][aria-expanded="tru
 [class*="navList"] [data-kb="settings-group"] .kb-nav-ic{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
 [class*="navList"] [data-kb="settings-group"] .kb-nav-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [class*="navList"] [data-kb="settings-group"] .kb-cz-chev{color:var(--dsw-alias-label-tertiary)}
-/* The phone layout draws the shell's rows at 56px and 20px text (measured): the headers follow, or they would read as small print over the pages. */
-@media (max-width:700px),(pointer:coarse){[class*="navList"] [data-kb="settings-group"]{min-height:48px;padding:0 16px;gap:14px;font-size:16px}[class*="navList"] [data-kb="settings-group"] .kb-nav-ic{width:20px;height:20px}[class*="navList"] [data-kb="settings-group"] .kb-cz-chev svg{width:16px;height:16px}}
+/* The phone layout (kybernos-mobile, mobile.css) draws the shell's rows at 48px, 17px text and 22px icons, under its own media: the headers follow
+   with the same numbers under the same media, or they would read as small print over the pages (W-10). */
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){[class*="navList"] [data-kb="settings-group"]{min-height:48px;padding:0 16px;gap:14px;font-size:var(--kbmob-t-body,17px)}[class*="navList"] [data-kb="settings-group"] .kb-nav-ic{width:22px;height:22px}[class*="navList"] [data-kb="settings-group"] .kb-cz-chev svg{width:16px;height:16px}}
 /* While a search runs: a count on each group and page with a match, a quiet look on the others. */
 .kb-nav-cnt{display:none;flex:none;min-width:20px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);color:var(--dsw-alias-label-primary);font-size:11.5px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
 [class*="navList"] [data-kb-hits] .kb-nav-cnt{display:inline-block}
 [class*="navList"] [data-kb-dim]{opacity:.45}
 /* Settings menu only (set by the organiser): room under the last tab, tab names a notch smaller. */
 [class*="navList"][data-kb-settings]{padding-bottom:32px}
-[class*="navList"][data-kb-settings] [class*="navCell"]{font-size:13px}
+[class*="navList"][data-kb-settings] [class*="navCell"]{font-size:var(--kb-nav-fs,13px)}
 /* A group that is not open hides its pages (the search opens the groups with a match by setting data-kb-shown on their cells). A live check
    that must press a cell with a real mouse sets data-kb-all-pages on <html> to have every page drawn. */
 html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold-cell]:not([data-kb-shown]){display:none}

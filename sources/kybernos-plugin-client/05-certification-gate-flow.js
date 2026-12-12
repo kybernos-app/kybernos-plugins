@@ -1823,7 +1823,7 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 .kbg-talk:disabled,.kbg-open:disabled{opacity:0.45;cursor:not-allowed}.kbg-yaml{background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:12px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:var(--dsw-alias-label-secondary);overflow:auto;max-height:420px;white-space:pre;margin:0}
 /* (28/09, audit) Gabarit commun : mêmes padding et même centrage 1084px que
    .kb8-page — le titre de Livrables/Ressources s'aligne sur les autres pages. */
-.kbg-root{padding:30px 28px 36px;padding-left:max(28px,calc((100% - 1084px) / 2));padding-right:max(28px,calc((100% - 1084px) / 2));box-sizing:border-box;width:100%;max-width:none;font:inherit}
+.kbg-root{padding:var(--kb-page-pt,24px) var(--kb-page-px,28px) var(--kb-page-pb,36px);padding-left:max(var(--kb-page-px,28px),calc((100% - 1084px) / 2));padding-right:max(var(--kb-page-px,28px),calc((100% - 1084px) / 2));box-sizing:border-box;width:100%;max-width:none;font:inherit}
 .kbg-title{font-size:30px;font-weight:700;letter-spacing:-.015em;color:var(--dsw-alias-label-primary)}
 .kbg-sub{margin-top:8px;font-size:14.5px;line-height:1.55;color:var(--dsw-alias-label-secondary);max-width:660px}
 .kbg-search{margin-top:24px;display:flex;align-items:center;gap:10px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:11px 14px;max-width:640px}

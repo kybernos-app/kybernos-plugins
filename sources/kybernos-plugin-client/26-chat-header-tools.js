@@ -823,7 +823,8 @@
 [class$="_options"] [data-slot="settings.section"]>:where([data-slot-item])>*{width:100%;max-width:720px;margin-inline:0;box-sizing:border-box}
 [class$="_options"] [class*="_section"]>p[class*="_intro"]{margin:-6px 0 8px}
 [class$="_options"] .kb9-empty{border-radius:14px}
-[class$="_options"] :is(.kbm-btn,.kbm-pill){border-radius:10px}
+[class$="_options"] .kbm-pill{border-radius:10px}
+[class$="_options"] .kbm-btn{border-radius:var(--kb-btn-r,999px)}
 [class$="_options"] .kbm-pagehead{margin:0 0 20px}
 html [class$="_options"] :is(.kbth-seg,.kbth-btn,.kbln-btn,.kbth-hex,.kbth-select,.kbln-select,.kbth-fsbtn,.kbfp-sw,.kbm-setfield-input,.kbm-setform-save,.kbm-in-wrap,.kbsl-tab,.kbsl-search,.kbsl-tile,.kbsl-ibtn,.kbsl-btn,.kbsl-chip,.kbo-btn,.kb8-primary,.kbt2-seg-btn,.kbt2-part,.kbt2-cmd-copy,.kb6-search-inline,.kbf-avatar,.kbmp-card-logo,.kbmh-hero-logo,.kbmp-logo-chip,.kbth-seg button,.kbth-ramp,.kbth-tok,.kbth-adv-preview,.kml-mod-chip,.kml-rangee-init,.kbth-adv-tab){border-radius:10px}
 html [class$="_options"] :is(.kbp-card,.kbsl-lrow,.kb8-tile,.kbth-adv-editor,.kml-rangee){border-radius:14px}

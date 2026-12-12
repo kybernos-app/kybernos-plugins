@@ -328,7 +328,7 @@
     }, 'kybers: a way back to Settings on the Plugins page')
     ctx.effect(() => styles.insert(`
 /* Group headers of the Settings menu: a row like a page (drawing, name, chevron), a fold. Shell tokens only. */
-[class*="navList"] [data-kb="settings-group"]{display:flex;align-items:center;align-self:stretch;gap:12px;min-height:40px;margin:0;padding:0 12px;border-radius:12px;color:var(--dsw-alias-label-secondary);font-size:13px;font-weight:500;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+[class*="navList"] [data-kb="settings-group"]{display:flex;align-items:center;align-self:stretch;gap:12px;min-height:var(--kb-nav-h-lg,40px);margin:0;padding:0 12px;border-radius:var(--kb-nav-r,10px);color:var(--dsw-alias-label-secondary);font-size:var(--kb-nav-fs,13px);font-weight:500;cursor:pointer;-webkit-user-select:none;user-select:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 [class*="navList"] [data-kb="settings-group"]:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 [class*="navList"] [data-kb="settings-group"]:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}
 /* An open group has no fill: its chevron turns down and its name is heavier. The soft pill is the open page's alone. */
@@ -340,15 +340,16 @@ html[dir="rtl"] [class*="navList"] [data-kb="settings-group"][aria-expanded="tru
 [class*="navList"] [data-kb="settings-group"] .kb-nav-ic{flex:none;width:16px;height:16px;stroke:currentColor;fill:none;stroke-linecap:round;stroke-linejoin:round}
 [class*="navList"] [data-kb="settings-group"] .kb-nav-t{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 [class*="navList"] [data-kb="settings-group"] .kb-cz-chev{color:var(--dsw-alias-label-tertiary)}
-/* The phone layout draws the shell's rows at 56px and 20px text (measured): the headers follow, or they would read as small print over the pages. */
-@media (max-width:700px),(pointer:coarse){[class*="navList"] [data-kb="settings-group"]{min-height:48px;padding:0 16px;gap:14px;font-size:16px}[class*="navList"] [data-kb="settings-group"] .kb-nav-ic{width:20px;height:20px}[class*="navList"] [data-kb="settings-group"] .kb-cz-chev svg{width:16px;height:16px}}
+/* The phone layout (kybernos-mobile, mobile.css) draws the shell's rows at 48px, 17px text and 22px icons, under its own media: the headers follow
+   with the same numbers under the same media, or they would read as small print over the pages (W-10). */
+@media (max-width:700px),(max-height:500px) and (pointer:coarse){[class*="navList"] [data-kb="settings-group"]{min-height:48px;padding:0 16px;gap:14px;font-size:var(--kbmob-t-body,17px)}[class*="navList"] [data-kb="settings-group"] .kb-nav-ic{width:22px;height:22px}[class*="navList"] [data-kb="settings-group"] .kb-cz-chev svg{width:16px;height:16px}}
 /* While a search runs: a count on each group and page with a match, a quiet look on the others. */
 .kb-nav-cnt{display:none;flex:none;min-width:20px;padding:1px 7px;border-radius:999px;background:color-mix(in srgb,var(--dsw-alias-brand-primary) 18%,transparent);color:var(--dsw-alias-label-primary);font-size:11.5px;font-weight:600;text-align:center;font-variant-numeric:tabular-nums}
 [class*="navList"] [data-kb-hits] .kb-nav-cnt{display:inline-block}
 [class*="navList"] [data-kb-dim]{opacity:.45}
 /* Settings menu only (set by the organiser): room under the last tab, tab names a notch smaller. */
 [class*="navList"][data-kb-settings]{padding-bottom:32px}
-[class*="navList"][data-kb-settings] [class*="navCell"]{font-size:13px}
+[class*="navList"][data-kb-settings] [class*="navCell"]{font-size:var(--kb-nav-fs,13px)}
 /* A group that is not open hides its pages (the search opens the groups with a match by setting data-kb-shown on their cells). A live check
    that must press a cell with a real mouse sets data-kb-all-pages on <html> to have every page drawn. */
 html:not([data-kb-all-pages]) [class*="navList"][data-kb-settings] [data-kb-fold-cell]:not([data-kb-shown]){display:none}

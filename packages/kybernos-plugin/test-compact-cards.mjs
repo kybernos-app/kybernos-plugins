@@ -119,9 +119,11 @@ const media = (query, needle) => {
     assert.ok(!card.includes("marginTop: 'auto'"), 'no plain flex row of big buttons left')
   }
   const cmpBtn = rule('.kb8-cmp .kb8-cardacts .kb8-primary')
-  assert.ok(Number(/padding:(\d+)px/.exec(cmpBtn)[1]) <= 6, 'Install is compact (it was 13 px of padding: 43 px high)')
+  // Compact = the small step of the control scale (polish.css --kb-btn-h-sm, 28 px; recette 2026-12-12 U-51), with no vertical padding of its own.
+  const compact = (r) => /min-height:var\(--kb-btn-h-sm,28px\)/.test(r) && /padding:0 \d+px/.test(r)
+  assert.ok(compact(cmpBtn), 'Install is compact (it was 13 px of padding: 43 px high)')
   const rowBtn = rule('.kb8-rf-btns .kb8-primary')
-  assert.ok(Number(/padding:(\d+)px/.exec(rowBtn)[1]) <= 6, 'and compact in a list row too')
+  assert.ok(compact(rowBtn), 'and compact in a list row too')
   ok('Install and Preview live in .kb8-cardacts, compact')
 }
 

@@ -307,7 +307,7 @@
 .kb9m svg.i.s14{width: 14px; height: 14px;}
 .kb9m svg.i.s18{width: 18px; height: 18px;}
 .kb9m svg.i.s20{width: 20px; height: 20px;}
-.kb9m .top{display: flex; align-items: center; gap: 12px; padding: 18px 28px 14px; border-bottom: 0.5px solid var(--dsw-alias-border-l2);}
+.kb9m .top{display: flex; align-items: center; gap: 12px; padding: var(--kb-page-pt,24px) var(--kb-page-px,28px) 14px; border-bottom: 0.5px solid var(--dsw-alias-border-l2);}
 .kb9m .crumb{display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--dsw-alias-label-tertiary); background: none; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; padding: 0px; cursor: pointer;}
 .kb9m .crumb:hover{color: var(--dsw-alias-label-primary);}
 .kb9m .tile{position: relative; width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; flex: 0 0 auto; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; cursor: pointer; background: color-mix(in srgb,var(--c,transparent) 13%,var(--dsw-alias-bg-base)); color: var(--c,var(--dsw-alias-label-secondary)); transition: box-shadow 0.15s;}
@@ -334,14 +334,14 @@
 .kb9m .nav{padding: 14px 10px; border-right: 0.5px solid var(--dsw-alias-border-l2);}
 .kb9m .nav .grp{font-size: 11px; line-height: 16px; letter-spacing: 0.02em; color: var(--dsw-alias-label-tertiary); padding: 12px 10px 4px;}
 .kb9m .nav .grp:first-child{padding-top: 2px;}
-.kb9m .nav button{display: flex; align-items: center; gap: 10px; width: 100%; height: 32px; padding: 0px 10px; border-width: medium; border-style: none; border-color: currentcolor; border-image: none; border-radius: 8px; background: none; cursor: pointer; color: var(--dsw-alias-label-secondary); text-align: left;}
+.kb9m .nav button{display: flex; align-items: center; gap: 10px; width: 100%; min-height: var(--kb-nav-h,32px); padding: 0px var(--kb-nav-px,10px); font-size: var(--kb-nav-fs,13px); border-width: medium; border-style: none; border-color: currentcolor; border-image: none; border-radius: var(--kb-nav-r,10px); background: none; cursor: pointer; color: var(--dsw-alias-label-secondary); text-align: left;}
 .kb9m .nav button:hover{background: var(--dsw-alias-interactive-bg-hover); color: var(--dsw-alias-label-primary);}
 .kb9m .nav button.on{background: var(--dsw-alias-bg-module-platform); color: var(--dsw-alias-label-primary); font-weight: 600;}
 .kb9m .nav button .t{flex: 1 1 0%; min-width: 0px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
 .kb9m .nav button .n{font-size: 12px; color: var(--dsw-alias-label-tertiary); font-weight: 400;}
 .kb9m .nav button .warnd{width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-state-warn-primary);}
 .kb9m .nav button .badd{width: 7px; height: 7px; border-radius: 50%; background: var(--dsw-alias-state-error-primary);}
-.kb9m .main{padding: 22px 32px 64px; max-width: 720px;}
+.kb9m .main{padding: var(--kb-page-pt,24px) var(--kb-page-px,28px) 64px; max-width: 720px;}
 .kb9m .ph{display: flex; align-items: flex-start; gap: 12px; margin-bottom: 18px;}
 .kb9m .ph .back{display: none;}
 .kb9m .ph h2{margin: 0px; font-size: 16px; line-height: 24px; font-weight: 600;}
@@ -356,7 +356,7 @@
 .kb9m .sub{font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary);}
 .kb9m .fine{font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-tertiary); margin: 8px 0px 0px;}
 .kb9m .lbl{display: block; font-size: 12px; line-height: 18px; color: var(--dsw-alias-label-secondary); margin-bottom: 6px;}
-.kb9m .field{width: 100%; min-height: 34px; padding: 6px 10px; border-radius: 8px; border: 0.5px solid var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit;}
+.kb9m .field{width: 100%; min-height: var(--kb-field-h,32px); padding: 6px 10px; border-radius: var(--kb-field-r,8px); border: 0.5px solid var(--dsw-alias-border-l3); background: var(--dsw-alias-bg-base); color: var(--dsw-alias-label-primary); font: inherit;}
 .kb9m .field:focus{outline: none; border-color: var(--dsw-alias-brand-primary); box-shadow: 0 0 0 3px var(--dsw-alias-interactive-bg-hover);}
 .kb9m textarea.field{resize: vertical; min-height: 84px; line-height: 20px;}
 .kb9m .field.sm{width: 96px;}

@@ -33,13 +33,15 @@
   padding: 8px 10px;
   border-bottom: 1px solid var(--kbtf-line);
 }
+/* Recette 2026-12-12 (W-08): buttons, fields and help text take the plugins' control scale (polish.css): 44 px under a finger, help in the
+   secondary label colour at 12 px (the tertiary was 3.71:1 at 11.5 px). */
 .kbtf-btn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 28px;
+  height: var(--kb-btn-h-sm, 28px);
   padding: 0 10px;
-  border-radius: 8px;
+  border-radius: var(--kb-r-control, 10px);
   border: 1px solid var(--kbtf-line);
   background: transparent;
   color: var(--kbtf-fg);
@@ -51,7 +53,7 @@
 .kbtf-btn:hover:not(:disabled) { background: var(--dsw-alias-interactive-bg-hover, rgba(127, 127, 127, .12)); }
 .kbtf-btn:disabled { opacity: .45; cursor: default; }
 .kbtf-btn:focus-visible { outline: 2px solid var(--kbtf-accent); outline-offset: 1px; }
-.kbtf-btn[aria-label][title]:not(:has(span)) { width: 28px; padding: 0; justify-content: center; }
+.kbtf-btn[aria-label][title]:not(:has(span)) { width: var(--kb-btn-h-sm, 28px); padding: 0; justify-content: center; }
 .kbtf-sp { flex: 1 1 auto; }
 .kbtf-zv { min-width: 40px; text-align: center; color: var(--kbtf-fg2); font-variant-numeric: tabular-nums; }
 .kbtf-legend { display: inline-flex; align-items: center; gap: 5px; margin-left: 6px; color: var(--kbtf-fg2); font-size: 12px; }
@@ -75,8 +77,8 @@
 .kbtf-hint {
   padding: 6px 12px;
   border-top: 1px solid var(--kbtf-line);
-  color: var(--kbtf-fg3);
-  font-size: 11.5px;
+  color: var(--kbtf-fg2);
+  font-size: var(--kb-fs-xs, 12px);
 }
 .kbtf-hint:empty { display: none; }
 
@@ -129,11 +131,11 @@
 .kbtf-ih { font-size: 13px; overflow-wrap: anywhere; }
 .kbtf-f { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .kbtf-fk { color: var(--kbtf-fg2); font-size: 12px; }
-.kbtf-fh { color: var(--kbtf-fg3); font-size: 11.5px; margin: 0; }
+.kbtf-fh { color: var(--kbtf-fg2); font-size: var(--kb-fs-xs, 12px); margin: 0; }
 .kbtf-in {
-  height: 30px;
+  height: var(--kb-field-h, 32px);
   padding: 0 9px;
-  border-radius: 8px;
+  border-radius: var(--kb-field-r, 8px);
   border: 1px solid var(--kbtf-line);
   background: var(--dsw-alias-bg-module-platform, transparent);
   color: var(--kbtf-fg);
