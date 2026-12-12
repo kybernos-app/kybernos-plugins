@@ -120,6 +120,7 @@ import { createProbe } from './audio-probe.mjs'
 import { createModelsAudio } from './models-audio.mjs'
 import { expandOccurrences, parseOccurrenceRange } from './automation-occurrences.mjs'
 import { lastTurnOutcome } from './session-outcome.mjs'
+import { cachedProjectionValues, canReadProjectionCache } from './projection-cache-read.mjs'
 import { goalFromEvents, sortGoals } from './project-goals.mjs'
 import { summarizeRun } from './automation-runs.mjs'
 import { localProgram } from './route-auth.mjs'
@@ -3017,6 +3018,9 @@ function boot(ctx) {
     const goalsSvc = ctx.get('goals')
     const persistence = ctx.get('sessionPersistence')
     const projCache = ctx.get('sessionProjectionCache')
+    // DSH 0.3.0 reads the stored projection values through the registry (getProjectionsFromCache); see projection-cache-read.mjs.
+    let projections = null
+    try { projections = ctx.get('sessionProjections') } catch (e) { projections = null }
     const workspacesAt = () => {
       try {
         const w = ctx.get('workspaceRegistry')
@@ -5199,26 +5203,15 @@ function boot(ctx) {
     // ── token usage of one session, from the projection cache ───────────────
     const usageOfSession = async (sessionId) => {
       const out = { sessionId, tokens: null, title: null, route: null }
-      if (projCache === undefined || projCache === null || typeof projCache.cachedSnapshot !== 'function') return out
+      if (!canReadProjectionCache({ projections, projCache })) return out
       if (persistence === undefined || persistence === null || typeof persistence.stat !== 'function') return out
       try {
         const snap = await persistence.stat(sessionId)
         if (snap === null || snap === undefined || typeof snap !== 'object') return out
-        const meta = snap.meta !== undefined ? snap.meta : snap.header
-        const count = typeof snap.inheritedEventCount === 'number' ? snap.inheritedEventCount : 0
-        const cut = projCache.cachedSnapshot(meta, count, ['tokenUsage', 'title', 'modelSelection'])
-        if (cut === null || cut === undefined || typeof cut !== 'object') return out
-        const rowVal = (root, key) => {
-          if (root === null || root === undefined || typeof root !== 'object') return null
-          const rows = root.rows !== undefined ? root.rows : root
-          const row = rows && typeof rows === 'object' ? rows[key] : null
-          if (row === null || row === undefined) {
-            const vals = root.values
-            return vals !== null && vals !== undefined && typeof vals === 'object' ? vals[key] : null
-          }
-          return row.val !== undefined ? row.val : row.value !== undefined ? row.value : row
-        }
-        const tu = rowVal(cut, 'tokenUsage')
+        const header = snap.meta !== undefined ? snap.meta : snap.header
+        const vals = cachedProjectionValues({ projections, projCache, header, keys: ['tokenUsage', 'title', 'modelSelection'] })
+        if (vals === null) return out
+        const tu = vals.tokenUsage
         const usage = tu !== null && tu !== undefined && typeof tu === 'object' ? (tu.totals !== undefined ? tu.totals : tu) : null
         if (usage !== null && typeof usage === 'object') {
           out.tokens = {
@@ -5229,11 +5222,10 @@ function boot(ctx) {
           }
           out.tokens.total = out.tokens.uncachedInput + out.tokens.cacheRead + out.tokens.cacheWrite + out.tokens.output
         }
-        const t = rowVal(snap, 'title')
-        out.title = typeof t === 'string' ? t : null
-        const ms = rowVal(snap, 'modelSelection')
+        out.title = typeof vals.title === 'string' ? vals.title : null
+        const ms = vals.modelSelection
         const lastUsed = ms !== null && ms !== undefined && typeof ms === 'object' ? ms.lastUsed : null
-        if (lastUsed !== null && typeof lastUsed === 'object') {
+        if (lastUsed !== null && lastUsed !== undefined && typeof lastUsed === 'object') {
           out.route = { provider: str(lastUsed.provider), model: str(lastUsed.model) }
         }
       } catch (e) { /* session non listable: usage inconnu */ }
@@ -5241,24 +5233,18 @@ function boot(ctx) {
     }
     // ── fast path: real route facts already materialized in the projection cache ──
     const factFromCache = async (childId) => {
-      if (projCache === undefined || projCache === null || typeof projCache.cachedSnapshot !== 'function') return null
+      if (!canReadProjectionCache({ projections, projCache })) return null
       if (persistence === undefined || persistence === null || typeof persistence.stat !== 'function') return null
       try {
         const snap = await persistence.stat(childId)
         if (snap === null || snap === undefined || typeof snap !== 'object') return null
-        const meta = snap.meta !== undefined ? snap.meta : snap.header
-        const count = typeof snap.inheritedEventCount === 'number' ? snap.inheritedEventCount : 0
-        // Cache chaud uniquement, zero I/O. Il ne sert a rien pour l'enfant d'un run ancien:
-        // ses cellules ne sont pas dans les tables en memoire de ce processus — c'est
-        // exactement le cas que factFromLog couvre, a partir du journal durable.
-        const cut = projCache.cachedSnapshot(meta, count, ['modelSelection', 'tokenUsage'])
-        if (cut === null || cut === undefined || typeof cut !== 'object') return null
-        const vals = cut.values !== undefined ? cut.values : (cut.rows !== undefined ? cut.rows : null)
-        if (vals === null || vals === undefined || typeof vals !== 'object') return null
+        const header = snap.meta !== undefined ? snap.meta : snap.header
+        // Stored rows only, zero I/O. An old run's child may have none: factFromLog covers it from the durable log.
+        const vals = cachedProjectionValues({ projections, projCache, header, keys: ['modelSelection', 'tokenUsage'] })
+        if (vals === null) return null
         const ms = vals.modelSelection
-        // Forme reelle de la cellule: { lastUsed: {provider, model} | null, pending }. Le champ
-        // `next` n'existe pas dans cette projection: le lire rendait le modele toujours nul.
-        const picked = ms !== null && ms !== undefined && typeof ms === 'object' ? (ms.lastUsed !== undefined ? ms.lastUsed : ms.pending) : null
+        // The view is { lastUsed, next } (0.3.0) or the state { lastUsed, pending } (older engines).
+        const picked = ms !== null && ms !== undefined && typeof ms === 'object' ? (ms.lastUsed !== undefined && ms.lastUsed !== null ? ms.lastUsed : (ms.next !== undefined ? ms.next : ms.pending)) : null
         const provider = picked !== null && picked !== undefined && typeof picked === 'object' ? str(picked.provider) : null
         const model = picked !== null && picked !== undefined && typeof picked === 'object' ? str(picked.model) : null
         const tu = vals.tokenUsage
@@ -5288,7 +5274,7 @@ function boot(ctx) {
       } catch (e) { return null }
     }
     // ── durable path: real route facts read from the child's own journal ────
-    // cachedSnapshot ne sert que les cellules deja materialisees en memoire: l'enfant d'un run
+    // Le cache de projections ne sert que les lignes deja ecrites: l'enfant d'un run
     // ancien n'y est pas. Le journal est la trace durable et porte le fait brut, lu par la
     // fonction pure routeFactFromEvents (request/context + assistant/message.usage).
     // Repli journal brut: un journal herite v2 (session.jsonl.zstd) est refuse par

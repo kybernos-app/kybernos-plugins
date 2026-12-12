@@ -21,3 +21,17 @@
 - id: tool-skill
   config:
     catalogDescriptionMaxLength: 180
+
+# DeepSeek chat import. Up to DSH 0.2.3 it was an optional bundle whose button under the logo client.js hides (owner, 2026-11-18). From
+# DSH 0.3.0 `@deepseek-ai/dsh-web-app` mounts the row itself and the entry moves to Settings › General › Data management, where nothing
+# hid it; it only serves a DeepSeek account, which Kybernos does not use (study of 0.3.0-rc.1, 2026-12-12). Disabled here, the row is
+# not served at all. On an engine that does not mount it, this entry only logs « patch: entry not found ». Reversible: delete it.
+- id: deepseek-chat-import
+  disabled: true
+
+# The « chat » agent preset. DSH 0.3.0 ships a fourth preset (`preset-chat`, inserted by `@deepseek-ai/dsh-web-app`): the persona of
+# DeepSeek's own chat site, web search and compaction only. Kybernos keeps its presets as they are until a screen is designed for a
+# light chat mode (decision of the 0.3.0-rc.1 study, 2026-12-12). A disabled `dsh-agent-preset` row registers nothing, so the
+# picker does not list it. Older engines have no such row: « patch: entry not found » only. Reversible: delete this entry.
+- id: preset-chat
+  disabled: true
