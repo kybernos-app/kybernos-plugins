@@ -310,6 +310,41 @@ console.log('Auto Mode at the first message of a chat')
   const vers2 = c.sel.provider + '/' + c.sel.model
   check('K.27: refused again, it goes cheaper still (never back to a dearer one)', vers2 === vers || prixDe(vers2) < prixDe(vers), { vers, vers2 })
 }
+console.log('a used-up quota routes to a free model (recette 2026-12-12, I.14)')
+{
+  const FREE = POOL.concat([M('kybernos/muse-free', 0, { generic: 72, finance: 60, coding: 70, legal: 55 }), M('kybernos/flint-free', 0, { generic: 60, finance: 50, coding: 58, legal: 45 })])
+  const bv = decider({ field: 'finance', level: 'expert' }, FREE, { budgetVide: true })
+  check('the budget refuses paid calls: an expert request goes to the BEST free model, whatever the bar', bv.pick.m.cle === 'kybernos/muse-free' && bv.raison === 'budget', [bv.pick.m.cle, bv.raison])
+  const pinned = decider({ field: 'coding', level: 'normal' }, FREE, { budgetVide: true, epingles: { 'coding/normal': 'kybernos/sonnet' } })
+  check('…and a paid pin does not hold while the quota is used up', pinned.pick.m.prix === 0, pinned.pick.m.cle)
+  const sansGratuit = decider({ field: 'finance', level: 'expert' }, POOL.filter((m) => m.prix !== 0), { budgetVide: true })
+  check('no free model at all: the pick is as before', sansGratuit.pick.m.cle === 'kybernos/fable' && sansGratuit.raison !== 'budget', sansGratuit.pick.m.cle)
+
+  let asked = 0
+  const w = routing({ reg: { routingDecider: 'rules' }, io: { catalogue: async () => FREE, budgetVide: async () => { asked += 1; return true } } })
+  const a = fakeAgent('i14', DEFAULT)
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')], modelSelection: DEFAULT }, async () => 'next')
+  check('I.14: a new chat on Auto with the quota used up starts on a free model, and the decision says why', a.sel.model === 'muse-free' && w.decisions.i14.budget === 'used_up' && w.decisions.i14.pourquoi.code === 'budget', { sel: a.sel, d: w.decisions.i14 })
+  const b = fakeAgent('i14b', DEFAULT)
+  await w.chat.onPreStep({ agent: b, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  check('the account is asked at most once a minute', asked === 1 && b.sel.model.indexOf('free') > 0, { asked, sel: b.sel })
+
+  const ok = routing({ reg: { routingDecider: 'rules' }, io: { catalogue: async () => FREE, budgetVide: async () => false } })
+  const c = fakeAgent('i14c', DEFAULT)
+  await ok.chat.onPreStep({ agent: c, step: 1, messages: [msg('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')], modelSelection: DEFAULT }, async () => 'next')
+  check('a budget with room: the routing is unchanged', c.sel.model === 'fable' && ok.decisions.i14c.budget === undefined, c.sel)
+  const unk = routing({ reg: { routingDecider: 'rules' }, io: { catalogue: async () => FREE, budgetVide: async () => { throw new Error('down') } } })
+  const e = fakeAgent('i14e', DEFAULT)
+  await unk.chat.onPreStep({ agent: e, step: 1, messages: [msg('Analyse le bilan 2025 de ma société : ratio de liquidité et BFR')], modelSelection: DEFAULT }, async () => 'next')
+  check('a budget that cannot be read changes nothing', e.sel.model === 'fable', e.sel)
+
+  // A refusal for the budget on a chain with no free model in it: the free models of the catalogue come after the chain.
+  const r = routing({ reg: { routingDecider: 'rules', routingPrimary: 'kybernos/sonnet' }, io: { catalogue: async () => FREE, sains: (chain) => chain.filter((x) => x.indexOf('kybernos/') === 0 && x !== 'kybernos/haiku' && x !== 'kybernos/flash') } })
+  const g = fakeAgent('i14g', DEFAULT)
+  await r.chat.onPreStep({ agent: g, step: 1, messages: [msg('Corrige ce bug dans mon projet')], modelSelection: DEFAULT }, async () => 'next')
+  await r.chat.onRequestError({ agent: g, failure: { code: 'QUOTA', message: '402: {"message":"Your budget for the last 7 days is used up.","code":"budget_exhausted"}' }, signal: new AbortController().signal }, async () => undefined)
+  check('refused for the budget with no cheaper paid model left: the chat moves to a free one', g.sel.model === 'muse-free' || g.sel.model === 'flint-free', { sel: g.sel, n: r.decisions.i14g.notice })
+}
 console.log('Kaby’s Model page: primary, fallback, recommended models')
 {
   const r0 = lireReglagesRoutage({})

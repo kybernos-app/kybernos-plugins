@@ -210,6 +210,10 @@ export const decider = (sig, modeles, opts = {}) => {
   let ok = list.filter((x) => x.sc >= bar)
   if (privee) { const l = ok.filter((x) => x.m.local === true); if (l.length > 0) ok = l }
   if (mode === 'free') { const g = ok.filter((x) => x.m.prix === 0); if (g.length > 0) ok = g }
+  // The account's budget turns paid calls away (kybernos-cloud's seam): only a free model can answer, so the free ones are the choice whatever
+  // the bar, the best of them first; a paid pick would only lose the turn (recette 2026-12-12, I.14). No free model: unchanged.
+  const budgetVide = opts.budgetVide === true && list.some((x) => x.m.prix === 0)
+  if (budgetVide) ok = list.filter((x) => x.m.prix === 0)
   // At the same price, the lightest model that clears the bar: a subscription's quota or a free model's limits are kept for what needs more.
   // With a « Faster » weight (the routing triangle), price and speed share the choice by rank: the cheaper and the faster, the better;
   // a model with no speed measured counts as the middle one.
@@ -229,12 +233,13 @@ export const decider = (sig, modeles, opts = {}) => {
     parPrix = (a, b) => (lent(a) ? 1 : 0) - (lent(b) ? 1 : 0) || cout(a) - cout(b) || avant(a, b)
   }
   const epingle = opts.epingles !== null && typeof opts.epingles === 'object' ? opts.epingles[f + '/' + level] : undefined
-  const pin = typeof epingle === 'string' ? list.find((x) => x.m.cle === epingle) : undefined
+  const pin = typeof epingle === 'string' && !budgetVide ? list.find((x) => x.m.cle === epingle) : undefined
+  if (budgetVide) parPrix = (a, b) => (lent(a) ? 1 : 0) - (lent(b) ? 1 : 0) || b.sc - a.sc
   const pick = pin !== undefined ? pin : ok.slice().sort(parPrix)[0]
   const rest = ok.filter((x) => x !== pick).sort(parPrix)
   const below = list.filter((x) => ok.indexOf(x) < 0 && x !== pick)
   const chain = [pick].concat(rest, below).slice(0, CHAIN_MAX)
-  const raison = pin !== undefined ? 'epingle' : (privee ? 'prive' : level)
+  const raison = pin !== undefined ? 'epingle' : (privee ? 'prive' : (budgetVide ? 'budget' : level))
   return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, ecarte }
 }
 
@@ -269,6 +274,7 @@ export const pourquoiChoix = (vue, cle) => {
   const top = Number.isFinite(x.score) && x.score >= best
   const code = vue.pick === cle && vue.raison === 'epingle' ? 'pinned'
     : (vue.pick === cle && vue.raison === 'prive' ? 'private'
+      : vue.pick === cle && vue.raison === 'budget' ? 'budget'
       : (x.auDessus !== true ? 'below' : (top && moinsCher ? 'top-cheapest' : (moinsCher ? 'cheapest' : (top ? 'top' : 'balance')))))
   return { code, field: vue.field || null, level: vue.level || null, score: Number.isFinite(x.score) ? x.score : null, best: Number.isFinite(best) ? best : null, prix: typeof x.prix === 'number' ? x.prix : null, unite: x.unite || 'M', n: ok.length }
 }
@@ -280,6 +286,7 @@ export const phrasePourquoi = (w) => {
   const sc = w.score !== null ? 'quality ' + Math.round(w.score) + '/100' : 'quality not scored'
   const quoi = w.code === 'pinned' ? 'pinned in AI Routing'
     : (w.code === 'private' ? 'private data: only a local or no-retention model may see it'
+      : w.code === 'budget' ? 'the plan\'s quota is used up: the best free model answers'
       : (w.code === 'top-cheapest' ? 'best quality and lowest price'
         : (w.code === 'cheapest' ? 'lowest price among the ' + w.n + ' models good enough for this request' + (w.best !== null ? ' (best quality is ' + Math.round(w.best) + '/100)' : '')
           : (w.code === 'top' ? 'best quality for this request'

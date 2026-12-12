@@ -396,8 +396,25 @@ export function createChatRouting (io) {
     if (pol.allowed !== null && !permis.applique) log('routing: the owner\'s list of models names none of this computer\'s, it is not applied')
     const cat = permis.cat
     const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat)
-    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe })
+    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe })
     return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
+  }
+
+  // Whether the account's budget refuses paid calls right now, asked of kybernos-cloud at most once a minute (a refusal seen by a chat counts too).
+  // A used-up quota routes a new chat among the free models: a paid pick would only lose the turn (recette 2026-12-12, I.14).
+  let budget = { vide: null, at: -Infinity }
+  const BUDGET_TTL_MS = 60_000
+  const budgetVide = async () => {
+    if (now() - budget.at < BUDGET_TTL_MS) return budget.vide
+    let v = null
+    try {
+      if (typeof io.budgetVide === 'function') {
+        const r = await Promise.race([Promise.resolve(io.budgetVide()), new Promise((resolve) => setTimeout(() => resolve(null), 3000))])
+        v = r === true ? true : (r === false ? false : null)
+      }
+    } catch (e) { v = null }
+    budget = { vide: v, at: now() }
+    return v
   }
 
   const memoire = (id, patch) => {
@@ -519,13 +536,19 @@ export function createChatRouting (io) {
       let d = null
       // A fixed primary with a fixed or no fallback needs no reading at all.
       const lecture = reg.primary === '' || reg.fallback === 'auto'
-      try { if (lecture) d = await decide(texte) } finally { enCours.delete(id) }
+      let vide = null
+      try {
+        if (lecture) {
+          vide = reg.mode === 'local' || reg.mode === 'private' ? null : await budgetVide()
+          d = await decide(texte, vide === true ? { budgetVide: true } : {})
+        }
+      } finally { enCours.delete(id) }
       // A picture or a video is made by Kaby's creation tools from the chat's own model: the chat model is not swapped for a creation model.
       if (d !== null && (d.sig.field === 'image' || d.sig.field === 'video')) { memoire(id, { routed: false, cause: 'media', sig: d.sig, via: d.via, suggested: d.vue.pick, pourquoi: d.vue.pick === null ? null : pourquoiChoix(d.vue, d.vue.pick) }); return next() }
       const voulu = chaineAvecChoix(reg, d === null ? null : d.vue)
       const chain = voulu.pick === null ? voulu.chain : await joignables(voulu.chain && voulu.chain.length > 0 ? voulu.chain : [voulu.pick])
       const pick = voulu.pick === null || chain.length === 0 ? null : chain[0]
-      memoire(id, { routed: true, sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model })
+      memoire(id, { routed: true, ...(vide === true ? { budget: 'used_up' } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model })
       // How to answer (Jev's third question): a plain reply without thinking, thinking on, or the default effort for an agent turn.
       const effort = pick === null || d === null ? undefined : await effortPour(pick, d.sig.style)
       if (pick === null || (pick === sel.provider + '/' + sel.model && (effort === undefined || effort === sel.reasoningEffort))) return next()
@@ -570,7 +593,12 @@ export function createChatRouting (io) {
         try { prix = new Map((await io.catalogue()).filter((m) => m && typeof m.prix === 'number').map((m) => [m.cle, m.prix])) } catch (e) { prix = null }
       }
       const moinsCher = (c) => prix !== null && prix.has(c) && prix.has(failed) && prix.get(c) < prix.get(failed)
-      const suite = io.sains((rec.chain || []).filter((c) => tried.indexOf(c) < 0 && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
+      // A budget refusal also tells the next new chats: they route among the free models for a minute (then the account is asked again).
+      if (compte) budget = { vide: true, at: now() }
+      // After the chain, the free models: a used-up quota never refuses them (I.14: a free model answered in the same chat at once).
+      const gratuits = compte && prix !== null ? [...prix.entries()].filter(([, p]) => p === 0).map(([c]) => c) : []
+      const candidats = (rec.chain || []).concat(gratuits.filter((c) => (rec.chain || []).indexOf(c) < 0))
+      const suite = io.sains(candidats.filter((c) => tried.indexOf(c) < 0 && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
       const to = suite[0]
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
       const coupe = to.indexOf('/')

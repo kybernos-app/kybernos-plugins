@@ -676,6 +676,8 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     decideursDecision: () => decideursDecision(pool.nuage()),
     // The owner's AI Routing policy, through kybernos-cloud's seam (absent: the app's own questions and every model).
     politique: politique !== undefined ? politique : () => { const f = globalThis[Symbol.for('kybernos.routingPolicy')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
+    // Whether the account's budget turns paid calls away now (kybernos-cloud's seam; absent or unreadable: null, nothing changes).
+    budgetVide: () => { const f = globalThis[Symbol.for('kybernos.budget')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
     demanderDecision: decide !== undefined ? decide : (body) => { const f = globalThis[Symbol.for('kybernos.decide')]; return typeof f === 'function' ? f(body) : Promise.resolve(null) },
     now: horloge,
     // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.

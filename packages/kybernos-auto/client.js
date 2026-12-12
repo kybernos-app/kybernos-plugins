@@ -216,6 +216,7 @@ window.__ModuleLoader__.load({
       const quoi = {
         pinned: kt('épinglé dans Routage IA', 'pinned in AI Routing'),
         private: kt('données privées : seul un modèle local ou sans conservation peut les voir', 'private data: only a local or no-retention model may see it'),
+        budget: kt('ton quota est épuisé : le meilleur modèle gratuit répond', 'your quota is used up: the best free model answers'),
         'top-cheapest': kt('la meilleure qualité au prix le plus bas', 'best quality at the lowest price'),
         cheapest: kt('le moins cher des ' + n + ' modèles assez bons pour cette demande', 'the cheapest of the ' + n + ' models good enough for this request'),
         top: kt('la meilleure qualité pour cette demande', 'the best quality for this request'),
@@ -709,6 +710,7 @@ window.__ModuleLoader__.load({
       if (r === 'aucun') return kt('Aucun modèle noté pour ce domaine : le modèle du chat reste.', 'No scored model for this field: the chat keeps its model.')
       if (r === 'epingle') return kt('Modèle épinglé pour ce domaine et ce niveau.', 'Pinned model for this field and level.')
       if (r === 'prive') return kt('Données privées : seulement cet ordinateur ou un fournisseur ZDR.', 'Private data: only this computer or a ZDR provider.')
+      if (r === 'budget') return kt('Ton quota est épuisé : seuls les modèles gratuits peuvent répondre, Kaby prend le meilleur.', 'Your quota is used up: only the free models can answer, Kaby takes the best one.')
       if (d.vite >= 0.5) return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le plus rapide.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the fastest.')
       if (d.vite > 0) return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby pèse le prix et la vitesse.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby weighs price and speed.')
       return kt(d.n + ' modèle(s) au-dessus de la barre (' + d.bar + ') : Kaby prend le moins cher.', d.n + ' model(s) above the bar (' + d.bar + '): Kaby takes the cheapest.')

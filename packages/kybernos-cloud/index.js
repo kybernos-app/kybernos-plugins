@@ -5856,6 +5856,15 @@ const publishDecideSeam = (ask, target = globalThis, symbol = DECIDE_SEAM) => {
 // the questions a decision model is put, the models Auto may pick; null for either keeps the app's own).
 const POLICY_SEAM = Symbol.for('kybernos.routingPolicy')
 const POLICY_TIMEOUT_MS = 10_000
+// globalThis[Symbol.for('kybernos.budget')] is a function () => Promise<boolean|null>: whether a budget window of the active space turns paid calls away right now (used up,
+// and no top-up lifts it), read from `GET /v1/workspaces/{id}/llm/budget`; null when it cannot be told. AI Routing asks it before it routes a new chat, so a used-up quota
+// routes to a free model instead of losing the turn on a paid one (recette 2026-12-12, I.14). It says yes or no and nothing else: no amount, no percent, no window.
+const BUDGET_SEAM = Symbol.for('kybernos.budget')
+const BUDGET_TIMEOUT_MS = 5_000
+const budgetRefuses = (body) => {
+  if (body === null || typeof body !== 'object' || Array.isArray(body.windows) !== true) return null
+  return body.windows.some((w) => w !== null && typeof w === 'object' && w.exhausted === true && w.lifted_by_topup !== true)
+}
 const mountKabyImages = (ctx) => {
   const onComputer = () => computerSelf().id !== ''
   const viaAccount = (method, path, body, timeoutMs) => {
@@ -5902,6 +5911,14 @@ const mountKabyImages = (ctx) => {
   // AI Routing (kybernos-auto) reads a request with a decision model through the seam below, by the same doors as a picture: the body goes, the answer comes back, the token stays here.
   try { ctx.effect(() => publishDecideSeam((body) => call('POST', '/v1/decisions', body, DECIDE_TIMEOUT_MS)), 'kybernos-cloud: decide seam') } catch (e) { console.error('[kybernos-cloud] decide seam: ' + String((e && e.message) || e)) }
   try { ctx.effect(() => publishDecideSeam(() => call('GET', '/v1/routing/policy', undefined, POLICY_TIMEOUT_MS), globalThis, POLICY_SEAM), 'kybernos-cloud: routing policy seam') } catch (e) { console.error('[kybernos-cloud] routing policy seam: ' + String((e && e.message) || e)) }
+  try {
+    ctx.effect(() => publishDecideSeam(async () => {
+      const ws = cloudSeamWorkspace()
+      if (ws === null) return null
+      const r = await call('GET', '/v1/workspaces/' + encodeURIComponent(ws) + '/llm/budget', undefined, BUDGET_TIMEOUT_MS)
+      return r !== null && typeof r === 'object' && r.status === 200 ? budgetRefuses(r.body) : null
+    }, globalThis, BUDGET_SEAM), 'kybernos-cloud: budget seam')
+  } catch (e) { console.error('[kybernos-cloud] budget seam: ' + String((e && e.message) || e)) }
   // A video: the same doors and folder, a longer wait (the server waits on the provider up to nine minutes), and a clip the provider may hand back by address (fetched here, size-capped).
   const videoDeps = {
     ...deps,
@@ -7936,7 +7953,7 @@ export function apply(ctx) {
 // Exported for the out-of-DSH test (scripts/test-cloud-host.mjs): no other
 // public surface is promised.
 export {
-  cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, POLICY_SEAM, creationEntry, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
+  cloudSeamCall, publishCloudSeam, SEAM_PREFIXES, publishDecideSeam, DECIDE_SEAM, POLICY_SEAM, BUDGET_SEAM, budgetRefuses, creationEntry, publishJanitorSeam, JANITOR_MEMORY_SEAM, publishMemoriesTidySeam, MEMORIES_TIDY_SEAM, memoriesTidyNow, publishPersonSeam, PERSON_SEAM, personSeamRead, publishSnapshotsSeam, SNAPSHOTS_SEAM,
   dshHome, resolveApi, stateFile, server, serverApply, serverRoute, deviceLabel, publicState, ROUTES, importCatalog, CRED_REF, PROVIDER_ID, connections,
   // Keeping the picture of the account current (test: kybernos-cloud/test-profile-refresh.mjs).
   profileRefreshTick, PROFILE_REFRESH_TUNING, ROUTE_REPAIR_TUNING, sameOrigin, hostAllowed,
