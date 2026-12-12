@@ -92,14 +92,22 @@ const fakeAdmin = {
   runHealth: async (base, auth) => { adminCalls.push(['health', base, auth]); return { ok: true, checks: [] } },
   engine: async (action) => { adminCalls.push(['engine', action]); return action === 'status' || action === 'install' ? { ok: true, state: 'idle' } : { ok: false, error: 'unknown action' } }
 }
-mountCallRoutes(webServer, fakeCall, here, (fn, label) => { effects.push(label); return fn() }, feed, fakeAdmin)
+const meetingCalls = []
+const fakeMeetings = {
+  start: async (b) => { meetingCalls.push(['start', b.sessionId]); return { ok: true, meeting: { phase: 'preparing' } } },
+  stop: async () => { meetingCalls.push(['stop']); return { ok: true } },
+  ask: async (b) => { meetingCalls.push(['ask', b.question]); return { ok: true } },
+  dismiss: () => { meetingCalls.push(['dismiss']); return { ok: true } },
+  status: (after) => { meetingCalls.push(['status', after]); return { ok: true, meeting: null } }
+}
+mountCallRoutes(webServer, fakeCall, here, (fn, label) => { effects.push(label); return fn() }, feed, fakeAdmin, fakeMeetings)
 assert.deepEqual([...registered.keys()].sort(), Object.values(ROUTES).sort())
-assert.equal(effects.length, 19)
+assert.equal(effects.length, 20)
 for (const path of registered.keys()) assert.match(path, /^\/kybernos-call\//)
-ok('twenty routes, all under /kybernos-call/, each registered through the plugin\'s effect')
+ok('twenty-one routes, all under /kybernos-call/, each registered through the plugin\'s effect')
 const bare = new Map()
 mountCallRoutes({ register: (r) => { bare.set(r.path, r); return () => {} } }, fakeCall, here, (fn) => fn())
-assert.equal(bare.size, 10)
+assert.equal(bare.size, 11)
 assert.equal(bare.has(ROUTES.speech), false)
 for (const p of [ROUTES.settings, ROUTES.keys, ROUTES.test, ROUTES.clone]) assert.equal(bare.has(p), false)
 ok('without a session event source there is no speech route (a call keeps the worker\'s own voice model), and without the admin part no settings routes')
@@ -112,7 +120,7 @@ res = await run(ROUTES.status, makeReq('POST'))
 assert.equal(res.status, 405)
 ok('status: GET answers, other methods get 405, and it needs no origin (it holds no secret)')
 
-for (const path of [ROUTES.token, ROUTES.agent, ROUTES.agentSession, ROUTES.agentEnd, ROUTES.agentTool, ROUTES.faceSession, ROUTES.faceWake, ROUTES.utterance]) {
+for (const path of [ROUTES.token, ROUTES.agent, ROUTES.agentSession, ROUTES.agentEnd, ROUTES.agentTool, ROUTES.faceSession, ROUTES.faceWake, ROUTES.utterance, ROUTES.meeting]) {
   res = await run(path, makeReq('GET'))
   assert.equal(res.status, 405, path)
   res = await run(path, makeReq('POST', { body: {} }))
@@ -124,6 +132,17 @@ for (const path of [ROUTES.token, ROUTES.agent, ROUTES.agentSession, ROUTES.agen
 ok('token, agent, agent-session, agent-end, face-session, face-wake, utterance: GET → 405, no or foreign origin → 403 (before anything is read or done)')
 
 const same = { origin: 'http://127.0.0.1:3080', cookie: sessionCookie('127.0.0.1:3080') }
+res = await run(ROUTES.meeting, makeReq('POST', { origin: 'http://127.0.0.1:3080', body: { action: 'start' } }))
+assert.equal(res.status, 401, 'the meeting listener starts a program and spends the Groq key: an Origin alone is not enough')
+assert.deepEqual(meetingCalls, [])
+for (const action of ['start', 'stop', 'ask', 'dismiss', 'status']) {
+  res = await run(ROUTES.meeting, makeReq('POST', { ...same, body: { action, sessionId: 'session-abcdefabcdef', question: 'q', after: 2 } }))
+  assert.equal(res.status, 200, action)
+}
+assert.deepEqual(meetingCalls.map((c) => c[0]), ['start', 'stop', 'ask', 'dismiss', 'status'])
+res = await run(ROUTES.meeting, makeReq('POST', { ...same, body: { action: 'erase' } }))
+assert.equal(res.status, 400)
+ok('meeting: the signed page only; start, stop, ask, dismiss and status reach the meeting assistant, anything else is 400')
 const pageOnlyOrigin = { origin: 'http://127.0.0.1:3080' }
 res = await run(ROUTES.agentSession, makeReq('POST', { origin: 'http://127.0.0.1:3080', body: { language: 'fr' } }))
 assert.equal(res.status, 401, 'a forged Origin alone is not a login: the speech session is what a call costs')
@@ -373,21 +392,21 @@ try {
   const handlers = new Map()
   const reg3 = new Map()
   apply({ get: (n) => (n === 'webServer' ? { register: (r) => { reg3.set(r.path, r); return () => {} } } : undefined), inject: () => {}, effect: (fn) => fn(), on: (event, fn) => { handlers.set(event, fn); return () => {} } })
-  assert.equal(reg3.size, 19)
+  assert.equal(reg3.size, 20)
   assert.equal(typeof handlers.get('session/event'), 'function')
   // a broken event source must not stop it
   const reg4 = new Map()
   apply({ get: (n) => (n === 'webServer' ? { register: (r) => { reg4.set(r.path, r); return () => {} } } : undefined), inject: () => {}, effect: (fn) => fn(), on: () => { throw new Error('no events here') } })
-  assert.equal(reg4.size, 18)
+  assert.equal(reg4.size, 19)
   // a broken context must not throw
   apply(undefined)
   apply({ get: () => { throw new Error('boom') } })
   console.log = origLog
-  assert.equal(reg1.size, 18)
+  assert.equal(reg1.size, 19)
   assert.equal(reg1.has(ROUTES.speech), false)
   assert.equal(reg1.has(ROUTES.settings), true)
   assert.deepEqual(injected, ['webServer'])
-  assert.equal(reg2.size, 18)
+  assert.equal(reg2.size, 19)
   ok('apply mounts its routes (nine without a session event source) when the web server is there, or as soon as it is injected')
   ok('with the session event source apply also mounts the speech route and listens to session/event; if listening fails it still mounts the rest')
   ok('apply never throws, even with a missing or broken context (a bundle must never stop DSH from starting)')

@@ -19,13 +19,14 @@ const SESSION_RE = /^session-[A-Za-z0-9-]{6,80}$/
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u0008\u000b-\u001f\u007f]/g
 
-const clip = (text) => {
+const clip = (text, max = RESULT_MAX) => {
   const t = String(text).replace(CONTROL, '').trim()
-  return t.length > RESULT_MAX ? t.slice(0, RESULT_MAX - 20).trimEnd() + ' … (cut short)' : t
+  return t.length > max ? t.slice(0, max - 20).trimEnd() + ' … (cut short)' : t
 }
 
 /**
- * deps: `feed` (speech-feed.mjs), `utterance({ sessionId, text, mode })` (the host's: a session/prompt turn), `turnMs` (default TURN_MS), `now()`.
+ * deps: `feed` (speech-feed.mjs), `utterance({ sessionId, text, mode })` (the host's: a session/prompt turn), `turnMs` (default TURN_MS), `now()`,
+ * `quiet` (the turns are not a call: the spoken-answer brief stays off; the meeting assistant), `resultMax` (default RESULT_MAX), `requestMax` (default REQUEST_MAX).
  * `ask({ sessionId, request })` → `{ ok: true, text, tools, partial? }` or `{ ok: false, code, error }` with code one of:
  * bad-request, no-session, no-feed, not-sent, timeout. It never throws.
  */
@@ -34,11 +35,14 @@ export function createAgentTool (deps = {}) {
   const utterance = deps.utterance
   const turnMs = deps.turnMs ?? TURN_MS
   const now = deps.now ?? (() => Date.now())
+  const quiet = deps.quiet === true
+  const resultMax = deps.resultMax ?? RESULT_MAX
+  const requestMax = deps.requestMax ?? REQUEST_MAX
   const chains = new Map() // sessionId → the last request still running
 
   const turn = async (sessionId, request) => {
-    const room = 'tool-' + randomUUID()
-    feed.register(room, sessionId) // from here the session's replies are kept for this request, and the session knows a call is on (its spoken-answer brief applies)
+    const room = (quiet ? 'quiet-' : 'tool-') + randomUUID()
+    feed.register(room, sessionId, { quiet: quiet }) // from here the session's replies are kept for this request, and the session knows a call is on (its spoken-answer brief applies)
     try {
       const sent = await utterance({ sessionId: sessionId, text: request, mode: 'queue' })
       if (sent === null || typeof sent !== 'object' || sent.ok !== true) return { ok: false, code: 'not-sent', error: 'the session did not take the request' + ((sent !== null && typeof sent === 'object' && typeof sent.error === 'string') ? ' (' + sent.error.slice(0, 80) + ')' : '') }
@@ -59,12 +63,12 @@ export function createAgentTool (deps = {}) {
           else if (item.kind === 'end') {
             // The first « end » with nothing before it may be the end of a turn that was already running when ours was queued: once, it is skipped.
             if (texts.length === 0 && tools.length === 0 && staleEnd === false) { staleEnd = true; continue }
-            const text = texts.length > 0 ? clip(texts.join('\n\n')) : 'Done.' + (tools.length > 0 ? ' (used: ' + tools.slice(0, 6).join(', ') + ')' : '')
+            const text = texts.length > 0 ? clip(texts.join('\n\n'), resultMax) : 'Done.' + (tools.length > 0 ? ' (used: ' + tools.slice(0, 6).join(', ') + ')' : '')
             return { ok: true, text: text, tools: tools.slice(0, 12) }
           }
         }
       }
-      if (texts.length > 0) return { ok: true, text: clip(texts.join('\n\n') + '\n(the assistant is still working on it)'), tools: tools.slice(0, 12), partial: true }
+      if (texts.length > 0) return { ok: true, text: clip(texts.join('\n\n') + '\n(the assistant is still working on it)', resultMax), tools: tools.slice(0, 12), partial: true }
       return { ok: false, code: 'timeout', error: 'the assistant did not answer in time' }
     } finally { try { feed.unregister(room) } catch (e) { /* gone */ } }
   }
@@ -73,7 +77,7 @@ export function createAgentTool (deps = {}) {
     const a = (asked !== null && typeof asked === 'object') ? asked : {}
     const sessionId = typeof a.sessionId === 'string' ? a.sessionId : ''
     const request = typeof a.request === 'string' ? a.request.replace(CONTROL, ' ').trim() : ''
-    if (request === '' || request.length > REQUEST_MAX) return Promise.resolve({ ok: false, code: 'bad-request', error: request === '' ? 'nothing to ask' : 'the request is too long (' + String(REQUEST_MAX) + ' characters at most)' })
+    if (request === '' || request.length > requestMax) return Promise.resolve({ ok: false, code: 'bad-request', error: request === '' ? 'nothing to ask' : 'the request is too long (' + String(requestMax) + ' characters at most)' })
     if (!SESSION_RE.test(sessionId)) return Promise.resolve({ ok: false, code: 'no-session', error: 'this call has no session to ask' })
     if (feed === null || typeof utterance !== 'function') return Promise.resolve({ ok: false, code: 'no-feed', error: 'this computer cannot follow a session\'s answer' })
     const before = chains.get(sessionId) ?? Promise.resolve()
