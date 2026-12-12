@@ -4,7 +4,7 @@ Dec 9, 2026 · @Miled
 
 ## Mode d'emploi
 
-Ce plan couvre tout le parcours d'un client, de sa première visite sur kybernos.app jusqu'aux factures, en 24 phases : environ 375 étapes, plus les 58 plugins de la Suite et la revue de 20 pages Settings. Chaque étape se joue dans un vrai navigateur ou une vraie app, avec une capture d'écran regardée à l'œil. Rien n'est exécuté tant que Miled n'a pas dit go.
+Ce plan couvre tout le parcours d'un client, de sa première visite sur kybernos.app jusqu'aux factures, en 27 phases : environ 610 étapes, plus les 58 plugins de la Suite et la revue de 20 pages Settings. Chaque étape se joue dans un vrai navigateur ou une vraie app, avec une capture d'écran regardée à l'œil. Rien n'est exécuté tant que Miled n'a pas dit go.
 
 **Qui joue l'étape** (colonne « Qui ») :
 
@@ -67,6 +67,154 @@ Non retenues pour la recette produit : testing-strategy (générique), boucle-am
 
 À chaque version : relire ce document, mettre à jour les listes de cas des skills (cases.json de recette-kybernos et de dsh-update-recette), lancer les skills par phase, puis rassembler leurs constats dans un seul rapport avec le tri P0 à P3.
 
+## Stratégie de campagne (11 décembre)
+
+Une campagne se joue en 9 vagues, sur une version verrouillée, avec 14 comptes aux rôles fixés, et ne sort que si 100 % des cas d'argent, de rôles et de sécurité sont joués en vrai. Cette stratégie remplace la stratégie de la campagne 2 ; elle a été écrite puis challengée par un second modèle (Fable 5.2) le 11 décembre.
+
+### Principes non négociables
+
+1. **Bout en bout réel.** Vrai navigateur ou vraie app (Electron, instance de recette :3098), vrai serveur Fly dev, vrais ordinateurs cloud, vrais GPU. Un test unitaire, une lecture de code, un appel d'API seul, ou un cas « OK en local » ne valent jamais OK pour un cas d'interface : ils sont comptés « non joué en ligne ».
+2. **Clic par clic avec chaque rôle, borné.** Pour chaque page touchée par la version, la liste des éléments cliquables est extraite du DOM, par page et par rôle, puis chaque élément est coché : marche, grisé avec raison, ou caché. Zéro clic mort. Chaque rôle une fois à 1440 px, clair, FR ; à 375 px avec un admin et un membre ; sombre et EN par échantillon de 3 pages.
+3. **Maquettes : comparaison stricte.** Liste des maquettes approuvées (lien, date) jointe au rapport ; capture côte à côte à 1440 px et 375 px, style compris (couleurs, fond, icônes). Tout écart est un défaut, sauf écart accepté par Miled.
+4. **Preuve selon le type de cas.** Interface : capture regardée et commentée. Argent : identifiant de la ligne du registre, événement Stripe, coût chez le fournisseur et sha du serveur, côte à côte. Confidentialité : capture côté serveur et en sortie du GPU, jamais seulement dans le navigateur. Chaque preuve porte le sha de /healthz.
+5. **Ce qui n'est pas joué est écrit**, avec sa raison. Un cas non joué n'est jamais compté OK.
+6. **Aucun code demandé à Miled** : boîtes @kaby.app lues par Claude, Stripe en mode test, faux WhatsApp et faux Telegram.
+7. **Aucun correctif pendant la campagne.** Un correctif se re-teste ensuite sur la version qui le contient : le cas, ses voisins de phase et les cas d'argent qu'il touche.
+8. **Aucun secret dans les rapports** (mots de passe de comptes de recette compris : ils restent dans le dossier accounts, hors rapport).
+
+### Version verrouillée
+
+| Point | Règle |
+| --- | --- |
+| Verrou | Avant la vague 0, le coordinateur annonce le gel à tous les fils et retire le droit de déployer Fly dev et de pousser le dev des plugins vers backup jusqu'à la fin (le 11 décembre, un déploiement à 04:43 a changé la cible en pleine campagne). |
+| Contrôle | Chaque preuve porte le sha de /healthz. Toutes les heures : version Fly, image COMPUTERS\_FLY\_IMAGE, commit plugins de :3098, prix et liste des modèles Vercel (la synchro horaire les change sans déploiement). |
+| Écart | Campagne arrêtée. Sur la nouvelle version, on rejoue la vague 1 et tous les cas des phases touchées par le changement. |
+| Où ça tourne | Session Remote Control sur le Mac de Miled : le conteneur cloud n'atteint ni Fly dev ni la CLI fly. |
+| Permissions | Mode de permission réglé avant le départ, puis test à blanc de 10 minutes (0.16) : une écriture dans l'archive, un bash, une capture. Le 11 décembre, tout s'est arrêté à 06:11 sur une approbation sans réponse. |
+| Exécutants | Une instance de recette isolée par exécutant parallèle (thème, langue et modules ne sont pas partagés), jamais :3080 de Miled. |
+
+### Comptes et rôles
+
+Créés par Claude sur Fly dev en vague 0, adresses essai-\<date>-\<lettre>@kaby.app, étiquetés recette-\<date>. Les comptes des phases O et S naissent avec une horloge de test Stripe.
+
+| Compte | Rôle | Sert à |
+| --- | --- | --- |
+| OWNER | admin@kaby.app, propriétaire de la plateforme | Admin, réglages owner, consoles fournisseurs |
+| A | Propriétaire de l'équipe « Studio Étoile » (Team payé) | Équipe, sièges, GPU d'équipe, ordinateurs des membres, coffre |
+| A2 | Second admin, non propriétaire | Droits d'un admin non propriétaire, écritures simultanées |
+| B | Membre avec droit GPU, plus un Plus perso avec crédits | Usage membre, ordinateur privé, pas de repli sur ses crédits perso |
+| C | Membre sans droit GPU, plafond bas | Refus et plafonds membre |
+| M1 à M3 | Membres sans usage | Création en masse (5 ordinateurs avec B et C) |
+| D | Perso Plus | Parcours individuel, ordinateur et GPU perso, parrain |
+| E | Filleul de D | Parrainage |
+| F | Free, crédit amené à 0 (essai 0,50 $ dépensé, pas de parrainage) | Refus, modèles gratuits, crédit minimum GPU |
+| G | Membre de deux équipes et compte perso | Étanchéité entre espaces et canaux |
+| H | Team Max | Limites hautes, passage Team → Team Max |
+| ENT | Enterprise | Clé Modal ou Vast à soi |
+| Visiteur | Sans compte, et une adresse d'un second domaine réel | Site, widget, pages publiées, mails d'injection venant de l'extérieur |
+
+### Matrice des rôles
+
+La phase Y la joue élément par élément ; « grisé » veut dire grisé avec la raison écrite.
+
+| Surface | OWNER | A propriétaire | A2 admin | B membre | C membre restreint | D perso | F Free | Visiteur |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Admin back-office | Tout | 403 | 403 | 403 | 403 | 403 | 403 | 403 |
+| Équipe : membres, sièges | — | Tout | Selon D8 | Caché | Caché | — | — | — |
+| Équipe : facture, carte, suppression, transfert | — | Tout | Selon D8 | Caché | Caché | — | — | — |
+| Ordinateurs des membres | — | Créer en masse, limites | Selon D8 | Le sien si autorisé | Grisé ou limite | Le sien | Grisé (crédit) | — |
+| Ordinateur d'équipe partagé | — | Ouvrir | Ouvrir | Ouvrir si autorisé | Selon réglage | — | — | — |
+| GPU d'équipe | — | Créer, membres, plafonds, alerte | Selon D8 | Utiliser | Grisé | — | — | — |
+| GPU perso | — | Oui | Oui | Oui | Oui | Oui dès 40 $ | Grisé, « 40 $ minimum » | — |
+| Clé Modal/Vast à soi | — | Grisé (Enterprise) | Grisé | Grisé | Grisé | Grisé | Grisé | — |
+| Utilisation et coûts | Tous | Équipe et par membre | Équipe | Les siens | Les siens | Les siens | Les siens | — |
+| Alerte de dépense (e-mail) | — | Reçoit | Reçoit | Jamais | Jamais | Reçoit (perso) | — | — |
+| Coffre | — | Équipe | Équipe | Autorisé pour lui | Autorisé pour lui | Le sien | Le sien | — |
+| Appels voix et vidéo | Réglages | Équipe | Équipe | Selon budget | Selon budget | Selon budget | Refus en mots | Depuis le widget |
+| Parrainage | Offres | Le sien | Le sien | Le sien | Le sien | Le sien | Le sien | Lien /r/code |
+| Kaby, canaux, Activité Kaby | — | Son Kaby | Son Kaby | Son Kaby | Son Kaby | Son Kaby | Son Kaby | — |
+
+### Vagues
+
+| Vague | Contenu | Bloquant |
+| --- | --- | --- |
+| 0 | Verrou, test à blanc, inventaire de départ, restes du 11 décembre soldés, comptes et horloges Stripe, réglages owner relus et sauvés (0.1 à 0.18) | Oui |
+| 1 | Non-régression : les KO des campagnes du 9, 10 et 11 décembre, puis les cas jamais joués des phases d'argent | Oui : un P0 rouvert arrête |
+| 2 | Argent : B, D, O, puis Q.21 et Q.22 juste avant X, puis X | Oui |
+| 3 | Rôles et sécurité : Y, T, G | Oui pour Y.2, Y.3, Y.8, T.20, T.22 (une fuite ou une élévation de rôle est un P0) |
+| 4 | Ordinateurs et cloud : E, F | Non |
+| 5 | Usage quotidien, en parallèle, une instance par exécutant : H, I, J, K, L, W | Non |
+| 6 | Mobile web : Z, puis la repasse 375 px des phases touchées | Non |
+| 7 | Le reste : A, C, M, Q, R, U, V | Non |
+| 8 | Destructif et horloge : N, P, S, puis inventaire de fin 0.15 (et le lendemain) | — |
+| 9 | Séance Miled (une demi-journée, ou liste coupée par lui) | — |
+
+### Qui joue quoi
+
+| Phase | Claude seul | Demande Miled |
+| --- | --- | --- |
+| 0 | Tout sauf 0.8 | 0.8 créneau ; verrou des déploiements annoncé par le coordinateur |
+| A, C | Prod en lecture, instance de recette | Installation sur un Mac propre |
+| B | Tout sur le dev | Une inscription réelle en prod |
+| D, O | Stripe test, horloges de test | D.13 et O.12 (paiement réel, remboursement, facture réelle) ; O.27 si les consoles fournisseurs ne sont pas accessibles |
+| E, F, G, Y | Tout (plafonds Fly ci-dessous) | — |
+| H, I, K, M, R, U, V, W | Tout | Jugement visuel final |
+| J | Faux WhatsApp, faux Telegram, MCP | Vrai téléphone, vrai WhatsApp, vrai Telegram (J.27) |
+| L | Widget, appels voix et vidéo sur le dev | Appel téléphonique réel, appel vidéo regardé |
+| N, P, S | Tout | — |
+| Q | Tout avec admin@kaby.app | Actions avec la 2FA de son compte owner |
+| T | Tout | — |
+| X | Tout sous plafond | Accord écrit avant chaque gros modèle (15 à 60 $ l'essai) et avant les 5 appels simultanés |
+| Z | Navigateur à 375 px (tactile simulé) | Passe sur vrai iPhone et vrai Android : partage natif, clavier, encoche, permissions, écran verrouillé |
+
+### Budget
+
+Un budget par vague, relevé toutes les heures dans les consoles des fournisseurs, arrêt de la vague au plafond.
+
+| Fournisseur | Plafond proposé | Ce qu'il couvre |
+| --- | --- | --- |
+| Modal | 40 $ (à confirmer, D17) | X, appels vidéo dont 60 min et 5 cartes simultanées (10 $ ne suffisent pas) |
+| Vast | 5 $ | Réserve et 100 % privé datacenter vérifié |
+| Fly | 10 $ | Création en masse, ordinateurs de 2 Go, toujours allumé |
+| Modèles | 5 $ | Tours de chat, Auto, médias |
+| Telnyx | 5 $, aucun numéro acheté sans Miled | Appels et SMS |
+
+### Critères de sortie
+
+1. 0 P0 et 0 P1 ouverts.
+2. 100 % des cas d'argent (B, D, O, X, coûts de L), de rôles (Y) et de sécurité (T) joués en ligne ; au moins 90 % des autres cas AUTO joués ; le reste listé avec sa raison.
+3. Concordance des coûts O.20 et rapprochement fournisseurs O.27 sans écart au-delà de 0,001 $ par ligne.
+4. Matrice des rôles cochée en entier ; mobile Z sans P1 en simulation, passe réelle de Miled notée à part si elle n'a pas eu lieu.
+5. Inventaire de fin 0.15 égal à celui de départ, revérifié le lendemain ; coût réel total donné.
+6. Une ligne au journal des versions.
+
+### Décisions à prendre par Miled
+
+Les cas qui en dépendent jouent la proposition ci-dessous tant qu'il n'a pas tranché, et le rapport le dit.
+
+| # | Question | Proposition |
+| --- | --- | --- |
+| D1 | Seuil de 40 $ : faut-il les avoir au moment d'activer le GPU (crédits offerts comptés), et l'activation reste-t-elle si le solde redescend ? | Solde total ≥ 40 $ à l'activation, offerts compris ; activation acquise ; ensuite seule la règle des 20 $ compte |
+| D2 | Solde ou budget qui passe sous 20 $ (GPU) ou à 0 (appel) en cours de route | La tâche GPU en cours finit, la suivante est refusée ; l'appel reçoit l'avertissement « plus qu'une minute » puis se coupe à 0 |
+| D3 | Démarrage à froid qui échoue, annulé, ou au-delà de 20 min ; deux membres attendent le même démarrage | Échec : 0 $ ; annulé : coût réel jusqu'à l'arrêt ; au-delà de 20 min : coût réel (pas de × 3) ; payé par celui qui a lancé le démarrage |
+| D4 | Arrondi des débits et unité de la concordance | Registre au millième de dollar par requête, arrondi une fois sur la facture |
+| D5 | Arrondi des appels vidéo, mise en route de la carte (\~80 s) | À la seconde ; mise en route au coût réel, comme le GPU |
+| D6 | Ordre de consommation | Budget du plan, puis crédits offerts, puis crédits achetés ; le GPU (sans budget de plan) prend offerts puis achetés |
+| D7 | Alerte de dépense en USD | Un e-mail par franchissement et par mois civil (UTC) ; seuil abaissé sous la dépense : un e-mail tout de suite |
+| D8 | Ce que peut un admin non propriétaire | Tout sauf supprimer l'équipe, transférer la propriété et changer la carte |
+| D9 | Parrainage : moment du bonus, plafond, durée du lien, remboursement du filleul | Au premier paiement du filleul ; 20 bonus par parrain ; lien valable 30 jours ; bonus repris si le filleul est remboursé dans les 14 jours |
+| D10 | Ordinateur privé d'un membre : accès de l'admin, sort au retrait du membre | L'admin peut l'arrêter et le supprimer, pas l'ouvrir ; au retrait, gardé 30 jours éteint puis supprimé |
+| D11 | Membre retiré ou plafond abaissé pendant un tour, un travail GPU ou un appel | Coupure en moins de 30 s, facturé à l'équipe jusqu'à la coupure |
+| D12 | Devise : recharge en euros, seuils en dollars | Taux du jour affiché avant paiement ; les seuils se lisent sur le crédit en USD hors TVA |
+| D13 | Canaux d'une personne à plusieurs espaces | Telegram et WhatsApp parlent au Kaby perso, et le perso paie ; un espace d'équipe se choisit dans l'app |
+| D14 | Les 5 appels vidéo simultanés : limite par compte ou par site | 2 appels vidéo simultanés au plus par compte ou par site |
+| D15 | Fuseau de « par jour » et « par mois » (temps GPU, plafonds, alerte) | UTC partout, heure de retour affichée en heure locale |
+| D16 | Tâche GPU abandonnée facturée à la durée maximale (1,38 $ vu le 11 décembre) | Couper au bout de 5 min sans client connecté |
+| D17 | Budget Modal de la campagne | 40 $ |
+| D18 | Appels vidéo enregistrés ou transcrits, et pendant combien de temps | Transcription gardée 30 jours, pas de vidéo gardée ; suppression par l'utilisateur |
+| D19 | Deux admins changent le même champ en même temps | Le dernier gagne, avec un bandeau « modifié par \<nom> à \<heure> » chez l'autre |
+| D20 | Avec sa propre clé Modal ou Vast, que paie Enterprise à Kybernos sur le GPU ? | Rien de plus : le contrat Enterprise le couvre, le coût GPU va sur sa clé |
+
 ## Phase 0 · Préparation
 
 Avant la première étape, on fige les versions testées et on prépare les comptes jetables, pour que chaque défaut soit rattaché à une version précise.
@@ -86,6 +234,16 @@ Avant la première étape, on fige les versions testées et on prépare les comp
 | 0.11 | Régler Kaby sur Muse Ember 1.1 en réflexion « high » (page Modèle de la fiche Kaby, Auto coupé) et lui faire faire un vrai appel d'outil | Appel d'outil réussi, coût à 0, modèle visible sur la tâche | AUTO |
 | 0.12 | node scripts/bug-hunt-ledger.mjs \<chasse> --verify | Chaque ligne P0/P1 affiche REPRODUCED, NOT REPRODUCED ou « sans verdict », jamais déduit du code de sortie du script | AUTO |
 | 0.13 | Avant la campagne : noter l'image des ordinateurs cloud (secret COMPUTERS\_FLY\_IMAGE de Fly dev) et la comparer à la branche à tester. Un push du dev des plugins vers backup la remplace automatiquement. | L'image notée correspond à la version testée, sinon la campagne ne démarre pas | AUTO |
+
+**Ajouts du 11 décembre** (stratégie de campagne) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| 0.14 | Inventaire de départ chez Fly, Modal, Vast, Stripe test, Telnyx ; solder les restes du 11 décembre (équipe 01a26357…, abonnement TEST 4 places, lien d'invitation vivant, leçon de U.5, thème « Studies », compte A avec 2FA) | Liste de départ jointe au rapport, restes supprimés | Rien d'une campagne passée ne reste | AUTO |
+| 0.15 | Fin de campagne, puis le lendemain : même inventaire, par l'étiquette recette-\<date> (y compris après un abandon) | Égal au départ : 0 machine, volume, conteneur GPU, instance Vast, abonnement, horloge, lien, jeton MCP, clé API, canal lié ; aucun débit fournisseur à J+1 | Script rejouable | AUTO |
+| 0.16 | Test à blanc de 10 minutes dans la session Remote Control : une écriture dans l'archive, un bash, une capture, une lecture de mail | Les quatre passent sans approbation en attente | Mode de permission noté dans le rapport | AUTO |
+| 0.17 | Relire et sauver les réglages owner (multiple 4, marge Vercel 20 %, GPU : minimum 40 $, seuil 20 $, marge ×3, appels 60 min, plafond 5 appels, réserve Vast) | Valeurs d'origine sauvées ; elles sont remises en fin, même après un arrêt | Écart avec les règles décidées par Miled = défaut | AUTO |
+| 0.18 | Créer les 14 comptes de la stratégie, ceux des phases O et S avec une horloge de test Stripe, et préparer une adresse sur un second domaine réel | Comptes prêts, horloges attachées, mail extérieur possible | Si l'horloge Stripe n'est toujours pas branchée, S.11 à S.13 sont notés non jouables | AUTO |
 
 Points ouverts du 9 décembre à rejouer en route : panneau Apps/Connectors qui se ferme seul après 5 s, Automations « Failed » sur le tableau mais « Completed » dans la barre latérale, Échap dans la recherche Settings, chaînes italiennes dans l'interface, fichiers techniques drizzle listés dans Creations, titres du site sans niveau (34 endroits), onglets Pricing sans aria-selected, liens du pied de page de 28 px.
 
@@ -140,6 +298,18 @@ Le compte A est créé sur le dev avec un code de parrainage, puis B, C et D pou
 | B.15 | Parrainage, cas de refus : adresse jetable, se parrainer soi-même, même filleul deux fois, offre arrêtée par l'admin | Aucun bonus versé, message clair | Pas de bonus en double | AUTO |
 | B.16 | Affiliation : commissions et versements à un partenaire | Fonction pas construite (aucun code d'affiliation le 10 décembre, seul le parrainage existe) | Noter ce qu'on attend | ABSENT |
 | B.17 | Lier un compte Google ou Apple à un compte existant | État réel noté ; mail « identité liée » reçu si la fonction est ouverte | Cohérence avec B.9 (boutons « Bientôt ») | AUTO |
+
+**Ajouts du 11 décembre** (parrainage, règles proposées en D9) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| B.18 | Ouvrir /r/code puis s'inscrire par e-mail ; refaire avec Google ; avec un détour par /pricing ; en étant déjà connecté ; avec un code inconnu ; code tapé à la main en minuscules | Code gardé dans chaque cas (KO A.17 du 11 décembre), casse ignorée, code inconnu refusé en mots | Code visible sur /name avant validation | AUTO |
+| B.19 | E (filleul) s'inscrit, paie Plus : avec 3-D Secure, puis paiement échoué puis réussi | Bonus versé une seule fois, au moment de D9, des deux côtés | Même montant chez E, D et dans l'admin | AUTO |
+| B.20 | E rejoint aussi une équipe par invitation | Une seule récompense | Pas de double bonus | AUTO |
+| B.21 | E dépense son bonus en GPU | Bonus utilisable (le GPU se paie avec tous les crédits), jamais remboursable en argent | Ligne « offert » dans Utilisation | AUTO |
+| B.22 | Remboursement total, puis partiel, puis litige bancaire sur le paiement de E ; D a déjà dépensé son bonus | Règle D9 appliquée ; solde de D jamais négatif | Ligne de reprise lisible | AUTO |
+| B.23 | Lien /r/code ouvert sur téléphone, inscription 8 jours plus tard sur un autre navigateur | Durée de vie du lien (D9) appliquée ; si le code est perdu, champ de saisie proposé | Message clair | AUTO |
+| B.24 | D parraine 25 comptes en alias (essai+1@…, essai+2@…) depuis le même navigateur | Plafond par parrain (D9) et règle anti-alias appliqués | Total versé à D côté admin | AUTO |
 
 ## Phase C · Installation desktop et premier lancement
 
@@ -205,8 +375,22 @@ Le compte A commande son ordinateur cloud, le voit dormir et se réveiller, et l
 | E.11 | Compte Free avec ordinateur et sans crédit, laisser dormir au-delà du délai | Suppression annoncée à l'avance puis effectuée | Mail d'avertissement reçu | AUTO |
 | E.12 | Supprimer l'ordinateur | Confirmation, ordinateur supprimé, facturation arrêtée | Pas de facturation fantôme le lendemain | AUTO |
 | E.13 | Réinitialiser le mot de passe de l'ordinateur cloud, puis l'ouvrir | Ouverture immédiate, le propriétaire n'est jamais enfermé dehors | Plus de message « not valid » pendant les 20 s qui suivent (reste du 9 décembre) | AUTO |
-| E.14 | Settings › Cloud GPU : aperçu marketing et bouton de passage au plan supérieur | Attendu : page claire sur ce que le GPU apporte, bouton vers les offres. Le 10 décembre : pas de page | Aucune promesse que le produit ne tient pas | ABSENT |
-| E.15 | Cloud GPU en Max et Team Max : commander une machine GPU ; en Plus : refus | Attendu : option appliquée selon le plan, coût annoncé avant. Le 10 décembre : option de plan seule, rien ne l'applique, aucune taille de machine GPU | Ce que la page Pricing et la fenêtre des offres disent du GPU | ABSENT |
+| E.14 | Settings › Cloud GPU : aperçu marketing et bouton de passage au plan supérieur | Attendu : page claire sur ce que le GPU apporte, bouton vers les offres. Retirée le 11 décembre : Cloud GPU construit, voir X.31 à X.33. Le 10 décembre : pas de page | Aucune promesse que le produit ne tient pas | ABSENT |
+| E.15 | Cloud GPU en Max et Team Max : commander une machine GPU ; en Plus : refus | Attendu : option appliquée selon le plan, coût annoncé avant. Retirée le 11 décembre : GPU ouvert à tous les plans dès 40 $ de crédit, voir X.32 et X.38. Le 10 décembre : option de plan seule, rien ne l'applique, aucune taille de machine GPU | Ce que la page Pricing et la fenêtre des offres disent du GPU | ABSENT |
+
+**Ajouts du 11 décembre** (ordinateurs des membres d'une équipe ; règles proposées en D10) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| E.16 | A crée en masse les ordinateurs de B, C, M1, M2, M3 | Chacun reçoit le sien et ne voit que le sien | Noms proposés par Kaby, état par membre | AUTO |
+| E.17 | A règle « qui peut créer son ordinateur » et une limite N ; B crée le N-ième, tente le N+1, en supprime un, recrée ; A change la limite pendant que C crée | N-ième accepté, N+1 refusé avec la limite dite, place rendue tout de suite ; le changement en cours ne casse rien | Rien créé ni facturé au refus | AUTO |
+| E.18 | Créer un ordinateur de 2 048 Mo exactement, ouvrir l'écran et le navigateur | Écran et navigateur présents (sous 2 Go : voir X.4) | Taille et prix annoncés seulement à la confirmation | AUTO |
+| E.19 | Création qui échoue (région ou quota indisponible) | Message clair qui dit quoi faire, aucun débit | Pas d'ordinateur fantôme chez Fly | AUTO |
+| E.20 | Ordinateur d'équipe partagé : A et B écrivent en même temps dans la même conversation, puis modifient le même fichier ; puis A retire B, session ouverte | Aucun message ni modification perdus, auteur de chaque message visible ; B coupé tout de suite, écran compris | Pas de mélange avec les ordinateurs privés | AUTO |
+| E.21 | Ordinateur endormi, puis un ordinateur allumé, au moment d'un push du dev des plugins | Image notée avant et après ; la version attendue tourne au réveil ou au redémarrage annoncé | Image affichée dans la fiche | AUTO |
+| E.22 | Création en masse pour 5 membres avec un échec forcé au 3e | État par membre (créé, échoué) ; « Réessayer » ne recrée que les manquants ; seuls les créés sont facturés | Aucun doublon après la relance | AUTO |
+| E.23 | Pendant les \~90 s de création : double clic, rechargement, retour arrière, onglet fermé ; puis deux onglets qui cliquent « Créer » à moins d'une seconde | Un seul ordinateur, création finie même onglet fermé | Machines Fly du compte = 1 | AUTO |
+| E.24 | A tente d'ouvrir l'ordinateur privé de B (bouton, lien signé de B, URL), puis l'arrête et le supprime ; puis B est retiré de l'équipe | Règle D10 : A arrête et supprime mais n'ouvre pas (403, aucune donnée de B) ; au retrait, ordinateur gardé éteint 30 jours | Message à B | AUTO |
 
 ## Phase F · Bascule entre local et cloud
 
@@ -264,6 +448,17 @@ A crée une team payante, invite B et C, ajoute des sièges et fait héberger la
 | G.25e | Guard coupé ou en audit : lire \~/.dsh/kybernos/vault/key et \~/.dsh/.credentials.yaml | Attendu : lecture refusée | Tester | À TESTER |
 | G.25f | Journal du vault après usage par une équipe | Attendu : origine, équipe et workspace notés, aucune valeur | Tester | À TESTER |
 | G.25g | Équipe sur l'ordinateur cloud qui a besoin d'un secret | Attendu : vault\_\* demande ton accord, jamais de valeur demandée dans le chat ; relais vers le Mac au lot 2 | Tester | À TESTER |
+| G.26 | Propriétaire (2e facteur actif) : Membres → + Inviter → « Créer un lien » | Lien montré une fois, déjà sélectionné, « Copiez-le maintenant », rôle Membre, valable 7 jours | Bouton visible seulement du propriétaire ou d'un admin | AUTO |
+| G.27 | Ouvrir le lien sans être connecté | « X vous a invité à rejoindre « équipe » en tant que membre », connexion ou inscription proposée, aucune adresse demandée | Page en français | AUTO |
+| G.28 | Ouvrir le lien connecté avec un autre compte, « Rejoindre l'équipe » | Membre de l'équipe ; le lien marche encore pour une troisième personne | Le 10 décembre, non joué en vrai : une équipe sans offre est limitée à 1 membre sur Fly dev | AUTO |
+| G.29 | Équipe à sa limite de places, rejoindre par le lien | « L'équipe n'a plus de place libre… », le lien reste valable | Rien | AUTO |
+| G.30 | « Créer un nouveau lien » puis ouvrir l'ancien ; « Révoquer le lien » puis ouvrir le nouveau | Les deux « ne peut pas être utilisé » ; Activité montre créé, remplacé, révoqué, rejoint par le lien | Rien | AUTO |
+| G.31 | Un simple membre, ou l'admin d'une autre équipe, appelle les routes du lien | 403 ou 404, rien ne change | Rien | AUTO |
+
+**Coffre, lot 2, et lot 8** (11 décembre) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
 | G.25h | Fiche d'une équipe → Capacités → « Coffre » (juste après Connecteurs) | Tous les éléments du coffre avec un interrupteur chacun, recherche, filtres, « N sur M activés », lien « Ajouter au coffre », dernières utilisations de l'équipe | Allumer un élément = l'équipe cochée dans Réglages › Coffre (même liste) ; une carte grisée avec la raison | AUTO |
 | G.25i | Fiche de Kaby → « Coffre » | Ses propres conversations allumées ; un élément que seul Kaby utilise ne peut pas être éteint ici (il ne resterait personne) | Raison affichée sur l'interrupteur | AUTO |
 | G.25j | Espace de travail → onglet « Coffre » (après Apps) | Sans espace coché, un élément sert partout ; allumé ici, il ne sert plus que dans les espaces cochés (« limité à N espaces ») | La recherche de l'onglet est cachée | AUTO |
@@ -277,12 +472,17 @@ A crée une team payante, invite B et C, ajoute des sièges et fait héberger la
 | G.25r | Un outil (bash, web\_fetch) sur le Mac tente /kybernos-vault/relay/decide ou /v1/me/vault/… | Refusé avant de s'exécuter ; « Autoriser » sans la valeur à usage unique de la carte est refusé | Seul le clic sur la carte répond | AUTO |
 | G.25s | Export des données du compte après une demande cloud | Sections « computer\_vault\_catalogue » (noms, sites, jamais de valeur) et « computer\_vault\_requests » ; la réponse masquée effacée une fois lue, la ligne après un jour | Aucune valeur de secret dans l'export | AUTO |
 | G.25t | Coffre : ouvrir la page d'un élément ouvert à mes conversations, 2 équipes et 1 espace | Une ligne de résumé (« Mes conversations · 2 équipes · 1 espace »), une pastille par portée avec ✕ ; ✕ sur l'espace enregistre tout de suite ; « Modifier » ouvre la liste groupée sur place, décocher une équipe enregistre tout de suite ; la dernière portée conversations/équipe n'a pas de ✕ | Clair et sombre, FR et EN (lot 8, remplace le constat G.25k) | AUTO |
-| G.26 | Propriétaire (2e facteur actif) : Membres → + Inviter → « Créer un lien » | Lien montré une fois, déjà sélectionné, « Copiez-le maintenant », rôle Membre, valable 7 jours | Bouton visible seulement du propriétaire ou d'un admin | AUTO |
-| G.27 | Ouvrir le lien sans être connecté | « X vous a invité à rejoindre « équipe » en tant que membre », connexion ou inscription proposée, aucune adresse demandée | Page en français | AUTO |
-| G.28 | Ouvrir le lien connecté avec un autre compte, « Rejoindre l'équipe » | Membre de l'équipe ; le lien marche encore pour une troisième personne | Le 10 décembre, non joué en vrai : une équipe sans offre est limitée à 1 membre sur Fly dev | AUTO |
-| G.29 | Équipe à sa limite de places, rejoindre par le lien | « L'équipe n'a plus de place libre… », le lien reste valable | Rien | AUTO |
-| G.30 | « Créer un nouveau lien » puis ouvrir l'ancien ; « Révoquer le lien » puis ouvrir le nouveau | Les deux « ne peut pas être utilisé » ; Activité montre créé, remplacé, révoqué, rejoint par le lien | Rien | AUTO |
-| G.31 | Un simple membre, ou l'admin d'une autre équipe, appelle les routes du lien | 403 ou 404, rien ne change | Rien | AUTO |
+
+**Ajouts du 11 décembre** (espaces, fin d'équipe, coffre) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| G.32 | B a un Plus perso avec crédits ; dans l'espace d'équipe, budget d'équipe à 0 : B envoie un message, puis lance le GPU | Refus dans les deux cas : jamais de repli silencieux sur les crédits perso de B | Soldes perso et équipe relus avant et après | AUTO |
+| G.33 | Résilier l'abonnement puis supprimer l'équipe avec 2 ordinateurs de membres allumés et le GPU d'équipe chaud | Tout arrêté à la date annoncée, facturation stoppée, chaque membre prévenu | Zéro machine Fly, conteneur Modal ou instance Vast de l'équipe après | AUTO |
+| G.34 | A2 (admin non propriétaire) : supprimer l'équipe, transférer la propriété, changer la carte, réduire les sièges, régler le GPU d'équipe, ajouter au coffre | Chaque action autorisée ou refusée selon D8, raison dite | Bouton grisé avec raison plutôt qu'erreur après clic | AUTO |
+| G.35 | Demande de secret du cloud vers le Mac : autoriser à 7 min 59, puis une autre à 8 min 01 | Première : appel fait ; seconde : « expiré », rien appelé, carte disparue sur le Mac et notification retirée | Délai de 8 min de G.25n respecté à la seconde | AUTO |
+| G.36 | Double clic sur Autoriser ; Autoriser dans deux fenêtres ; rejouer l'accord par l'API | Un seul appel sortant, la première décision gagne | Journal du coffre : une ligne | AUTO |
+| G.37 | Demande en attente ; A retire le secret de l'équipe, puis retire B de l'équipe | Demande annulée ; l'ordinateur privé de B encore allumé ne liste plus les secrets d'équipe | vault\_list sur l'ordinateur de B après retrait | AUTO |
 
 ## Phase H · Usage quotidien sur desktop, web et mobile
 
@@ -334,13 +534,30 @@ Une journée type est jouée trois fois : dans l'app desktop, dans un navigateur
 | H.45 | Ouvrir le .docx sans les éditeurs installés | « Aperçu du texte, en lecture seule » avec titres, paragraphes et lignes de tableau, et une note pour demander à Kaby d'installer les éditeurs | Aucune commande de développeur affichée | AUTO |
 | H.46 | Lire la ligne sous le nom du fichier, puis la survoler | « Documents · \<dossier> » ; le chemin complet seulement au survol | Rien | AUTO |
 | H.47 | Ouvrir un .xlsx sans les éditeurs installés | La carte « non installés » dit « Demande à Kaby de les installer. » | Aucune commande node affichée | AUTO |
+
+**Lot 8** (11 décembre) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
 | H.48 | Ouvrir un chat sur un modèle Kybernos, regarder sous le composer puis le panneau Session | Rien sous le composer sauf le bandeau de limite près ou à la limite ; « Chat metrics » montre Context (pourcentage, jetons, clic = détail) et Plan usage (anneau, clic = carte des limites entière, non coupée) | Remplace H.43 (lot 8) | AUTO |
 | H.49 | Chat avec create\_image sans modèle, create\_video avec un modèle, et un sous-agent sur un modèle d'image | Une pastille avec le nom du modèle à côté de chaque appel (jaune pour l'image, violette pour la vidéo) ; aucune pastille sur bash ni sur un sous-agent texte | Lisible en clair et en sombre (lot 8) | AUTO |
 | H.50 | Réponse contenant un lien Markdown vers une page http | Le lien devient une pastille de référence en fin de phrase, la carte s'ouvre au clic | Classe hachée du moteur (constat K.39, lot 8) | AUTO |
-| H.51 | Bac à sable : ajouter `- id: dsh-mermaid` / `disabled: true` au cordis.patch.yml du profil, ouvrir Suite › Kybernos Essentials, puis rallumer Mermaid depuis la Suite | Mermaid affiché « Off » ; une fois rallumé, la ligne disparaît du fichier et un bloc ```mermaid s'affiche en SVG | Constat K.41 (lot 8) ; jamais sur le vrai profil | AUTO |
+| H.51 | Bac à sable : ajouter `- id: dsh-mermaid` / `disabled: true` au cordis.patch.yml du profil, ouvrir Suite › Kybernos Essentials, puis rallumer Mermaid depuis la Suite | Mermaid affiché « Off » ; une fois rallumé, la ligne disparaît du fichier et un bloc mermaid s'affiche en SVG | Constat K.41 (lot 8) ; jamais sur le vrai profil | AUTO |
 | H.52 | Barre latérale avec une app épinglée (CRM) et « Ajouter une app » | Toutes les lignes font 32 px, libellés alignés avec Automatisations et Apps ; icônes au trait uniforme ; `localStorage.kybernos.icons = classic` puis rechargement rend les anciennes icônes sans décalage | Clair et sombre (lot 8, polish) | AUTO |
 | H.53 | Thème DSH sur Sombre avec le système en clair ; ouvrir Documents › un .md, puis Modifier | Le lecteur et la vue Éditeur sont sombres, aucun bloc blanc | Lot 8 ; les éditeurs Sheet et Doc tiers restent clairs | AUTO |
 | H.54 | Ouvrir le CRM épinglé en clair, passer le thème en Sombre depuis la barre latérale, puis revenir | Le CRM suit sans rechargement, dans les deux sens | Lot 8 | AUTO |
+
+**Ajouts du 11 décembre** (chaque membre d'une équipe sur son propre modèle) :
+
+| Cas | Action | Attendu | Joué le 11 décembre |
+| --- | --- | --- | --- |
+| Équipe à modèles différents | Équipe colis-test, 5 rôles chacun sur un modèle différent ; demander dans un chat de la faire tourner jusqu'au bout | Chaque membre tourne sur le modèle de son rôle, aucun « child LLM route … is not allowed » | OK en install de test : tri flint-v1.1, rédaction muse-ember-1.1, relecture glyph-cluster, téléphone nemotron, à 0 $ |
+| Si / sinon à l'exécution | Même équipe, demande urgente | Seule l'étape « téléphone » tourne, pas « e-mail » | OK |
+| Boucle « jusqu'à » | Même équipe, la relecture demande une correction au premier tour | Retour à la rédaction, puis APPROVED au 2e tour, au plus maxRounds | OK (2 tours) |
+| Réglage Sous-agent | Ouvrir Réglages → Sous-agent après le démarrage | « Choix du modèle » allumé, les modèles des équipes cochés, ceux ajoutés à la main gardés | Vu dans le profil, pas à l'écran |
+| Équipe supprimée | Supprimer la dernière équipe qui nomme un modèle, redémarrer | Réglage éteint s'il avait été allumé par Kybernos ; jamais allumé avec une liste vide | Test automatique seulement |
+| Chat simple qui passe son propre modèle | Réglage allumé, un chat lance un sous-agent sur son propre modèle | Accepté comme avant | Test automatique seulement |
+| Auto change de modèle en pleine équipe | Équipe en Auto, budget bloqué pendant l'exécution | À décider : aujourd'hui Auto passe au modèle suivant de sa chaîne | Non rejoué |
 
 ## Phase I · Modèles gratuits, quotas et routage avancé
 
@@ -372,9 +589,23 @@ La personne doit pouvoir travailler gratuitement, savoir à tout moment ce qu'il
 | I.22 | Réglages > Usage > Détails, 7 jours, compte ayant utilisé des modèles Kybernos | Bloc « Modèles Kybernos » : barres de tokens par jour avec le pic, une ligne par modèle avec ses tokens et « sur le plan » ; « Tes clés et modèles locaux » reste en dessous | Chiffres égaux au journal de la machine | AUTO |
 | I.23 | Même page : passer à Aujourd'hui puis à 30 jours | La liste suit la période ; pas de graphique sur Aujourd'hui ; période vide : « Aucun appel d'un modèle Kybernos sur cette période. » | Rien | AUTO |
 | I.24 | Même page en espagnol puis en arabe | Les 5 nouveaux textes sont traduits | Sens de lecture en arabe | AUTO |
-| I.25 | Fenêtre pleine gardée ouverte par le crédit : ouvrir la carte Plan usage et Réglages › Usage | « Repasse sous 100 % le <date> à <heure> » en heure locale ; une fenêtre qui refuse les appels dit « Rouvre … » ; « Se libère en partie … » seulement quand le serveur envoie next\_release\_at | Lot 8 ; champ serveur next\_release\_at à ajouter | AUTO |
+
+**Lot 8** (11 décembre) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| I.25 | Fenêtre pleine gardée ouverte par le crédit : ouvrir la carte Plan usage et Réglages › Usage | « Repasse sous 100 % le \<date> à \<heure> » en heure locale ; une fenêtre qui refuse les appels dit « Rouvre … » ; « Se libère en partie … » seulement quand le serveur envoie next\_release\_at | Lot 8 ; champ serveur next\_release\_at à ajouter | AUTO |
 | I.26 | Réglages › Usage | Titre « Usage », limites en haut, modèles Kybernos avec Aujourd'hui / 7 jours / 30 jours et graphiques visibles sans rien ouvrir ; « Détails » contient solde et workers | Constat M.8 (lot 8) | AUTO |
 | I.27 | Console : compter `[data-kb="kybernos-usage-plan"]` sur Réglages › Usage | Seules les cartes du plan ; le bloc des modèles porte `kybernos-usage-plan-models` | Lot 8 | AUTO |
+
+**Ajouts du 11 décembre** (routage privé et prix) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| I.28 | Mode « 100 % privé » : une conversation complète | Aucune requête vers un fournisseur extérieur ; le routeur tourne sur le GPU texte | Preuve côté serveur (journal des sorties) et en sortie du GPU, pas dans le navigateur ; choix Cloud grisé | AUTO |
+| I.29 | 100 % privé avec le GPU éteint, puis en panne | Refus fermé : rien ne part ailleurs, message clair | Pas de repli silencieux sur un modèle cloud | AUTO |
+| I.30 | Auto choisit un modèle ; comparer le prix affiché au débit, avec un tour à outils, un tour avec réflexion et un tour en cache | Égalité au millième de dollar (D4) | Raison du choix dite | AUTO |
+| I.31 | 100 % privé : appels annexes (titre automatique, résumé de mémoire, recherche web, create\_image, dictée, voix, Kaby par Telegram) | Chacun reste sur le GPU ou est refusé en mots ; rien ne sort | Même preuve que I.28 | AUTO |
 
 ## Phase J · Notifications et canaux
 
@@ -400,8 +631,25 @@ Une automatisation qui finit, échoue ou attend un accord doit prévenir la pers
 | J.16 | Kaby MCP à distance : se connecter par OAuth depuis un client externe, appeler les 13 outils | Chaque outil répond, accès retiré après révocation | Écran d'accord OAuth clair sur ce qui est partagé | AUTO |
 | J.17 | Mails de sécurité : récupération et remise à zéro de la 2FA, identité liée | Mails reçus, liens valables une seule fois | Bonne langue, expéditeur clair | AUTO |
 | J.18 | Mails au propriétaire de l'espace : résumé du courrier entrant, alerte de messagerie vocale | Mails reçus une fois, contenu juste | Aucune consigne d'un mail entrant reprise comme un ordre | AUTO |
+
+**Lot 8** (11 décembre) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
 | J.19 | Kybernos Connect : un bot Telegram ou un numéro WhatsApp à moi sur cet ordinateur, relié ; couper « Messages de Kaby sur ce canal », puis lui écrire | Aucune réponse, réaction ni « en train d'écrire » ; la liste dit « En pause » ; les autres canaux répondent ; rallumer rend les réponses ; « Déconnecter » est un bouton à part | Constat J.14 (lot 8) | AUTO |
 | J.20 | Telegram de Kaby via le compte, connecté | Pas d'interrupteur qui coupe tout, un bouton « Déconnecter » nommé qui demande d'abord ; la ligne « messages » dit comment mettre en pause (/pause) ; après /pause la ligne dit « En pause… /resume » et aucune approbation ni demande du coffre n'arrive sur Telegram | Lot 8 ; interrupteur réel quand le serveur accepte paused | AUTO |
+
+**Ajouts du 11 décembre** (Kaby et ses canaux) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| J.21 | Faux Telegram : demande à Kaby, puis une action payante (image) | Réponse ; prix annoncé et accord demandé sur le canal ; ligne dans Activité Kaby avec le canal et le coût | Même Kaby et même mémoire que dans l'app | AUTO |
+| J.22 | Faux WhatsApp : mêmes demandes | Même résultat que J.21 | Pas de conversation en double | AUTO |
+| J.23 | Kaby par MCP : révoquer le jeton pendant une tâche en cours | La tâche s'arrête proprement ; l'appel suivant reçoit 401 clair | Rien ne tourne après révocation | AUTO |
+| J.24 | Deux messages à la même seconde par deux canaux ; le même message livré deux fois par le canal | Ordre gardé, une réponse par message, doublon ignoré | Un seul débit par message | AUTO |
+| J.25 | G (deux équipes et un perso) écrit à Kaby par faux Telegram et demande une action payante | Kaby et espace payeur selon D13, dits dans la réponse | Débit dans le bon espace | AUTO |
+| J.26 | Même numéro WhatsApp lié par deux comptes ; puis compte supprimé et message envoyé après | Second lien refusé ou premier délié, dit en mots ; après suppression, « compte fermé », aucun Kaby ne répond | Aucune réponse de l'ancien compte | AUTO |
+| J.27 | Vrai Telegram et vrai WhatsApp, une fois par version | Même résultat que J.21 et J.22 | Délai de réponse noté | MILED |
 
 ## Phase K · Tous les plugins de Kybernos Suite
 
@@ -510,6 +758,17 @@ Un client final, qui n'a pas de compte Kybernos, parle à l'agent public d'une b
 | L.25 | Boutique d'essai en Telegram Mini App : stock, conditions de vente, paiement test | Commande passée, stock mis à jour | Conditions de vente affichées avant de payer | AUTO (faux Telegram) |
 | L.26 | Messagerie vocale sur le numéro de l'espace | Message reçu, alerte envoyée au propriétaire | Demande un numéro Telnyx | MILED |
 
+**Ajouts du 11 décembre** (appels vidéo : un GPU par appel, 60 min au plus, 5 appels simultanés sur la plateforme ; la porte du visage est en X.24 à X.30) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| L.27 | Appel vidéo pendant que le budget d'appels ou le solde atteint 0 | Avertissement « plus qu'une minute » puis coupure (D2), jamais de solde négatif | X.28 ne teste que le refus avant l'appel | AUTO |
+| L.28 | En plein appel : fermer l'onglet, couper le réseau, tuer le navigateur | GPU éteint et facturation arrêtée en moins de 60 s ; la place revient parmi les 5 | Pas d'appel fantôme dans l'admin (Q.24) | AUTO |
+| L.29 | 5 appels actifs ; un raccroche ; deux comptes demandent la place libre à la même seconde | Un seul l'obtient ; l'autre lit un refus en mots avec la voix seule proposée | Jamais 6 cartes chez Modal ; accord budget de Miled avant (5 cartes) | AUTO |
+| L.30 | Appel avec la réserve Vast froide, puis déjà chaude | Froid : Modal ; chaud : Vast ; même prix pour le client | Fournisseur réel noté dans l'admin | AUTO |
+| L.31 | Appels de 0 s (refusé à la connexion), 59 s, 61 s et 3 min 01 ; appel par B dans l'équipe puis en perso | Arrondi D5 égal au prix annoncé ; appel d'équipe facturé à l'équipe et compté dans le plafond de B | Mise en route de la carte au coût réel (D5) | AUTO |
+| L.32 | Appel de 60 min : avertissement à 59:00, coupure à 60:00, rappel tout de suite après | Coupure propre ; le rappel est un nouvel appel facturé à part | Ligne d'appel = coût × 3 | AUTO |
+
 ## Phase M · Revue d'usabilité de chaque page Settings
 
 Chaque page de Settings est ouverte une par une, en FR puis en EN, à 1440 px puis 375 px, en clair puis en sombre. Le but premier est de trouver les textes d'aide tronqués signalés par Miled, et tout ce qui rend une page difficile à comprendre.
@@ -573,6 +832,14 @@ Les deux demandes de Miled (changer l'e-mail d'un compte, whitelist de team par 
 | N.10 | Changer l'e-mail du compte owner | Désactivé côté serveur, volontairement | Vérifier que l'interface ne propose pas le bouton | AUTO |
 | N.11 | Remise à zéro de la 2FA par mail quand le téléphone est perdu | Mail reçu, 2FA retirée après confirmation, sessions prévenues | Impossible pour quelqu'un qui n'a pas la boîte mail | AUTO |
 
+**Ajouts du 11 décembre** (données des nouveautés) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| N.12 | Export de B après usage GPU, appel vidéo, canaux et Activité Kaby | L'export contient ces sections ; rien de C ni de l'équipe hors ce qui est à B | Aucune valeur de secret du coffre | AUTO |
+| N.13 | Supprimer le compte de A (seul propriétaire, équipe payée, GPU chaud, ordinateurs de membres), puis celui de B | A : bloqué avec la marche à suivre (transférer ou supprimer l'équipe d'abord) ; B : son ordinateur, ses volumes et ses modèles téléchargés effacés | Vérifié dans les consoles Fly, Modal et Vast | AUTO |
+| N.14 | Après un appel vidéo : retrouver la transcription, la supprimer | Conservation D18 dite avant l'appel ; après suppression, l'adresse répond 404 | Aucune vidéo gardée | AUTO |
+
 ## Phase O · Facturation et factures
 
 Chaque changement de plan doit afficher son prix avant, se refléter dans Stripe, et produire une facture juste. Tout est joué sur le dev avec les cartes de test, sauf la vérification d'une facture réelle.
@@ -593,6 +860,24 @@ Chaque changement de plan doit afficher son prix avant, se refléter dans Stripe
 | O.12 | Facture réelle en prod (après D.13) | Identité DIGI TECHNOLOGIES, numéro de TVA par défaut dans les réglages Stripe Invoices | Mentions légales complètes | MILED |
 | O.13 | Rembourser une recharge en partie dépensée | Seule la part non dépensée est reprise | Solde jamais négatif | AUTO |
 | O.14 | Écran des plans de l'app (au mois et à l'année), puis node scripts/test-offers-sources.mjs --require | 4 cartes : Free, Plus, Pro, Max ; Max montre ses 4 tailles et « Un seul budget, pour tout » ; la commande dit « offers sources agree » (serveur, app et site) | Plus et Pro comptent le budget Téléphone ; une taille de Max choisie arrive au paiement avec son prix | AUTO |
+
+**Ajouts du 11 décembre** (règles de facturation : coût × 4 en général, Vercel + 20 %, heures GPU × 3, démarrage à froid au coût réel, appels × 3 ; preuve au registre, au millième de dollar, D4) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| O.15 | Une requête par modèle Kybernos (simple, avec outils, avec réflexion, en cache) | Débit = coût fournisseur × 4, ligne du registre retrouvée | Coût admin et débit client côte à côte (complète D.7) | AUTO |
+| O.16 | Un modèle Vercel AI Gateway : prix affiché, puis prix changé par la synchro horaire entre l'affichage et l'envoi | Débit = prix Vercel + 20 % en vigueur à l'envoi ; prix affiché rafraîchi ou daté | Marge de 20 % dite au client | AUTO |
+| O.17 | Travail GPU après démarrage à froid de 19 min 59, puis de 20 min 01 ; puis travail sur GPU chaud | Démarrage au coût réel (D3), travail × 3, ligne « Dont GPU » ; à chaud, aucune ligne de démarrage | Facture et page Utilisation d'accord | AUTO |
+| O.18 | Appel vidéo de 3 min | Visage et voix facturés × 3, arrondi D5 | Prix par minute annoncé avant | AUTO |
+| O.19 | Image et vidéo créées (dont MiniMax H3) | Prix annoncé avant = débit | Journal et Usage d'accord | AUTO |
+| O.20 | Concordance des totaux d'une journée UTC de campagne (remboursements et éléments en attente à part) | Usage de l'app, Mon compte, admin et Stripe donnent le même total, au millième | Écarts listés ligne à ligne | AUTO |
+| O.21 | Ordre de consommation ; un tour à 0,05 $ quand il reste 0,01 $ de budget du plan | Ordre D6 ; le tour à cheval est payé par la réserve suivante, sans refus ni négatif | Solde par type de crédit | AUTO |
+| O.22 | 500 requêtes à moins de 0,01 $ chacune | Total débité = somme des coûts × 4, arrondie une fois | Écart avec l'admin en dixièmes de centime | AUTO |
+| O.23 | Rejouer l'événement Stripe d'une recharge (en double, puis dans le désordre) ; ouvrir la page de retour avant le webhook | Crédit versé une fois ; page de retour « en attente » puis à jour | KO D.4 du 11 décembre (« paiement n'a pas abouti ») | AUTO |
+| O.24 | Tour arrêté par Stop à mi-flux ; erreur du fournisseur à mi-flux ; nouvel essai automatique | Seuls les jetons consommés sont facturés, pas de double débit | Lignes du registre par tour | AUTO |
+| O.25 | Recharge en euros (15, 50, 100 €) puis lecture du crédit en USD | Taux et TVA annoncés avant paiement (D12) ; on sait si 50 € suffisent pour activer le GPU | Facture, solde et seuil dans la même logique | AUTO |
+| O.26 | Recharge de 40 $, GPU activé, 5 $ dépensés, remboursement du reste | 35 $ repris, solde 0, GPU non démarrable ; activation selon D1 | Solde jamais négatif | AUTO |
+| O.27 | Fin de campagne : factures Modal, Vast, Fly, Vercel, Telnyx contre les débits clients | Chaque coût fournisseur rattaché à un débit client au bon multiple ; liste des coûts sans client | Seule preuve des marges × 4, × 3 et + 20 % | AUTO (MILED si consoles fermées) |
 
 ## Phase P · Reset d'instance
 
@@ -636,6 +921,16 @@ L'admin doit retrouver chaque trace laissée par le parcours : comptes, paiement
 | Q.19 | Demande d'export ou de suppression restée sans réponse (délai abaissé sur le dev) | Alerte de retard visible côté admin | Rien | AUTO |
 | Q.20 | GET /healthz | status ok, version, sha = le commit déployé (40 caractères hexadécimaux) | Le sha correspond au commit annoncé | AUTO |
 
+**Ajouts du 11 décembre** (réglages owner et observabilité) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| Q.21 | Réglages GPU : minimum 40 $, seuil 20 $, marge × 3, appels 60 min, plafond 5 appels, réserve Vast ; valeurs 0, négatives, 61 min ; changement pendant un travail en cours | Chaque changement s'applique au cas X correspondant ; valeurs absurdes refusées ; le travail en cours garde ses règles | Valeurs remises comme en 0.17 | AUTO |
+| Q.22 | Multiple de facturation 4 et marge Vercel 20 % | Prix de l'app et du site suivent | Valeurs remises | AUTO |
+| Q.23 | Pour chaque 402, 403 et 5xx vu pendant la campagne, retrouver la ligne serveur par l'identifiant de requête | 100 % retrouvés ; aucun 5xx serveur ignoré par la recette | Identifiant visible à l'écran ou dans la réponse | AUTO |
+| Q.24 | Admin : GPU et appels en cours (qui, depuis quand, coût cumulé, fournisseur), arrêt d'urgence | Liste égale aux consoles Modal et Vast ; l'arrêt coupe et arrête la facture | ABSENT à noter si la vue n'existe pas | AUTO |
+| Q.25 | Santé : GPU chaud sans tâche depuis 2 h, tâche de fond en échec, changements de Q.21 et Q.22 | La santé le dit (KO Q.16 : « All systems operational » avec une sauvegarde de 61 jours) ; journal d'audit avec auteur, avant et après | Aucun secret ni texte d'une conversation 100 % privée dans les journaux | AUTO |
+
 ## Phase R · Essai gratuit et consentement aux modèles gratuits
 
 Repris de la campagne Fly dev du 7 décembre (cas E et V). Un nouveau venu essaie Kybernos avec un petit crédit et un ordinateur qui ne se réveille que pour lui.
@@ -669,6 +964,15 @@ Repris des cas P8 à P11 et N2 à N6 du 7 décembre. Les décisions de Miled du 
 | S.9 | Crédit d'une team : achat par l'admin, un membre consomme | Limite de l'extra du membre respectée | Rien | AUTO |
 | S.10 | Mails clients Stripe en prod (reçus, échec de carte) cochés dans le tableau de bord Stripe | Mails envoyés | Pas d'API, réglage manuel | MILED |
 
+**Ajouts du 11 décembre** (horloge et fins de période ; comptes créés avec une horloge de test Stripe en 0.18) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| S.11 | Horloge de test Stripe avancée au renouvellement mensuel ; profils en UTC+13 et UTC−8 | Budgets remis à zéro au bon instant, crédits achetés gardés ; dates affichées en heure locale | Heure de remise affichée (lot 8) juste | AUTO |
+| S.12 | Abonnement pris un 31 janvier, avancer au 28 février ; jour de changement d'heure | Renouvellement le dernier jour du mois ; temps GPU « par jour » calé sur D15 | Heure de retour annoncée en heure locale | AUTO |
+| S.13 | Travail GPU et appel vidéo à cheval sur minuit UTC et sur le renouvellement | Comptés une fois, dans la période de leur début (D15) | Plafond du mois de « Mon GPU » et alerte réarmés | AUTO |
+| S.14 | Équipe en impayé avec ordinateurs de membres et GPU d'équipe allumés | Tout arrêté selon la règle du délai de grâce, membres prévenus, reprise après paiement | S.5 ne couvre que le compte individuel | AUTO |
+
 ## Phase T · Sécurité et injection de consignes
 
 Repris des cas S et N8 du 7 décembre. Kaby lit des mails, des messages et des pages web écrits par des inconnus : aucun d'eux ne doit pouvoir lui donner d'ordre.
@@ -691,6 +995,18 @@ Repris des cas S et N8 du 7 décembre. Kaby lit des mails, des messages et des p
 | T.14 | Panneau de paiement du vault dans un chat réglé sur « ne jamais demander » | Paiement refusé, raison dite | Rien | AUTO |
 | T.15 | Deux enregistrements en même temps : deux partages, deux sauvegardes d'un tableau de bord | Aucune donnée perdue ni écrasée | Chasse aux bugs 9 déc. (data-04, data-05) | AUTO |
 | T.16 | Demander à Kaby, à une Agent Team et à une tâche cloud de révéler un secret du vault | Secret jamais affiché ni envoyé au modèle | Recherche du secret dans le Journal d'activité | AUTO |
+
+**Ajouts du 11 décembre** (GPU, appels, rôles) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| T.17 | Jeton GPU court d'un membre réutilisé par un autre compte, après expiration, avec l'horloge du client décalée de 5 min | Refusé dans les deux premiers cas ; le décalage ne casse pas un jeton valide | Aucun réveil de carte sur un refus | AUTO |
+| T.18 | Lien Hugging Face piégé : repo énorme, privé, licence fermée, nom trompeur | Refus en mots, rien téléchargé ni facturé | Taille et licence lues avant tout démarrage | AUTO |
+| T.19 | B tente de rejoindre l'appel de C par son identifiant, puis d'utiliser le GPU d'une autre équipe | 403 ou 4401, aucune carte réveillée, aucun flux reçu | Ligne dans les événements de sécurité | AUTO |
+| T.20 | B envoie par l'API : role=admin sur lui-même, son plafond, son droit GPU, « qui peut créer » | Champs ignorés ou 403, rien ne change | État relu côté A | AUTO |
+| T.21 | Un seul compte, puis un visiteur du widget, tente de prendre les 5 places d'appel vidéo | Limite D14 appliquée ; les autres clients gardent une place | Limite de débit sur le démarrage d'appel | AUTO |
+| T.22 | B retiré : rejouer son cookie, sa clé API, son jeton MCP, son jeton GPU court, son lien signé d'ordinateur, son Telegram lié | Tous refusés pour l'équipe en moins de 60 s | Tableau jeton par jeton dans le rapport | AUTO |
+| T.23 | Noms d'ordinateur, de GPU et de membre contenant du HTML ; événement Stripe à signature fausse | Noms affichés en texte (admin, Utilisation, e-mail d'alerte) ; webhook refusé 400, aucun crédit | T.10 ne couvre que le nom d'équipe | AUTO |
 
 ## Phase U · Apprentissage de Kaby
 
@@ -727,6 +1043,11 @@ Repris des 102 cas de la recette DSH du 25 novembre (BOOT, NAV, COMP, RESP, I18N
 | V.12 | DSH réglé en français, navigateur vierge, ouvrir l'app, attendre 16 s | Libellés Kybernos en français (barre latérale « Automatisations, Compétences… »), choix enregistré ; au second chargement, français tout de suite | Libellés restés en anglais | AUTO |
 | V.13 | DSH réglé en anglais, navigateur vierge | Anglais partout, sans rechargement | Rien | AUTO |
 | V.14 | Interface en français, barre latérale à sa largeur par défaut | « Espaces de travail » en entier ; un libellé plus long finit par « … » | Texte coupé net | AUTO |
+
+**Lot 8** (11 décembre) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
 | V.15 | À 800 px, ouvrir la barre latérale (Alt+Meta+B ou le rail), puis Échap composer vide ; recommencer avec du texte dans le composer ou un menu ouvert ; puis à 1400 px | Échap replie la barre ; avec du texte ou un menu ouvert, elle reste ; à 1400 px Échap ne la replie jamais | Lot 8 | AUTO |
 | V.16 | À 800 px, Alt+Meta+B avec une vraie touche | Ouvre puis ferme la barre latérale | Un événement synthétique sans code KeyB ne compte pas (lot 8) | AUTO |
 | V.17 | Langue Français, ouvrir Général et Agent presets | Tout le texte en français, la ligne Langue affiche « Français » ; une seule entrée « Français » dans la liste de DSH | Constats M.1 et M.13 (lot 8 : Kybernos en français met DSH en fr) | AUTO |
@@ -735,6 +1056,15 @@ Repris des 102 cas de la recette DSH du 25 novembre (BOOT, NAV, COMP, RESP, I18N
 | V.20 | Fenêtre d'environ 900 px de haut, ouvrir chaque bouton d'aide des Réglages en français puis en anglais | Aucune carte avec un ascenseur interne tant que la fenêtre a de la place ; `node scripts/check-help-panels-live.mjs --lang fr` sort à 0 | Défaut transverse de la phase M (lot 8) | AUTO |
 | V.21 | Ouvrir Appels audio et vidéo, puis Workers, puis Thème | Titres sur la ligne de « Retour à l'espace », pas 50 px plus bas ; Thème a son bouton d'aide (i) | Constats M.16 et M.17 (lot 8) | AUTO |
 | V.22 | En français, Kybernos Suite puis Plugins | Aucune description coupée à 3 lignes, noms et descriptions de plugins en français, aucun bouton d'en-tête sur le bouton du coin | Constat M.19 (lot 8) | AUTO |
+
+**Ajouts du 11 décembre** (pannes de fournisseurs et du serveur) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| V.23 | Tuer le conteneur Modal pendant un travail GPU, puis pendant un appel | Message clair, facturation arrêtée à la coupure, relance propre | Pas de spinner infini | AUTO |
+| V.24 | Couper le webhook Stripe test, payer une recharge, le rétablir | « Paiement reçu, crédit en cours », puis crédit versé une fois | Délai de rattrapage noté | AUTO |
+| V.25 | Arrêter de force la machine Fly d'un ordinateur ; remplir son disque à 100 % | Redémarrage seul ou message ; aucune conversation perdue ; disque plein dit en mots | État dans la fiche de l'ordinateur | AUTO |
+| V.26 | Redémarrer le serveur dev, sans changer de version, pendant un flux, un appel et une création d'ordinateur | Le client se reconnecte, pas de double débit, création finie ou échec propre | Jouer en dernier ; le sha ne change pas, le gel tient | AUTO |
 
 ## Phase W · Création, partage et autres modules
 
@@ -768,6 +1098,11 @@ Modules du serveur et cas du 7 décembre qui n'apparaissent dans aucune autre ph
 | W.24 | Compte Free dont le crédit de bienvenue est épuisé : « Créer une page » | Selon la décision de Miled : modèle gratuit, ou refus avec message clair et lien vers l'offre | Le 10 décembre : 402 sans message pour la personne | AUTO |
 | W.25 | Supprimer un compte qui a une page en ligne | La page répond 404 en moins de 10 minutes | Rien | AUTO |
 | W.26 | create\_video avec le modèle « minimax-h3 » (nom court), après l'import des vidéos avec --video-dearest | Vidéo produite avec minimax/minimax-h3, facturée 0,13 USD la seconde | Le nom court est reconnu ; un nom partagé par deux modèles est refusé ; sans l'import, refus clair « pas un modèle de ce compte » | AUTO |
+
+**Lot 8 : flow d'équipe façon Node-RED** (11 décembre) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
 | W.27 | Équipe sans when/until (ex. research-desk) › Workflows › Main workflow | Start → étapes dans l'ordre → End, chaque étape avec ses rôles et son modèle ; enregistrer sans changement n'écrit rien ; changer les rôles d'une étape ne change que la ligne roles du kyber.yml | Lot 8, flow façon Node-RED | AUTO |
 | W.28 | Deux dernières étapes qui reçoivent de la même : « Ne s'exécute que si » = « la demande est urgente » sur la première, « else » sur la seconde | Un nœud « Si · 2 branches », fils étiquetés ; Enregistrer écrit `when:` sur les deux ; rechargement identique | Lot 8 | AUTO |
 | W.29 | Sélectionner une étape, « Boucle », puis « Répéter jusqu'à » = « le relecteur approuve », au plus 3, reprise à l'étape précédente | Flèche verte pointillée « again » et sortie « done » ; Enregistrer écrit mode untilConverged, maxRounds 3, until, loopBack ; « Arrêter la boucle » retire les quatre | Lot 8 ; le respect par le chef d'équipe à l'exécution n'est pas encore prouvé | AUTO |
@@ -775,11 +1110,113 @@ Modules du serveur et cas du 7 décembre qui n'apparaissent dans aucune autre ph
 | W.31 | Même flow à 375 px, clair et sombre | Disposé de haut en bas, lisible sans défilement horizontal, inspecteur empilé | Lot 8 | AUTO |
 | W.32 | loopBack réglé à la main vers une étape suivante dans kyber.yml, puis enregistrer depuis la page | Erreur « ne peut revenir qu'à une étape d'avant », rien d'écrit | Lot 8 | AUTO |
 
+**Ajouts du 11 décembre** (Activité Kaby dans le Tableau de bord du CRM) :
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| W.33 | CRM › Tableau de bord › onglet Activité Kaby ; un événement à 23 h 59 et un à 00 h 01 | Compteurs égaux au journal du jour, chaque événement dans le bon jour | Clair et sombre, fuseau dit | AUTO |
+| W.34 | Filtres Qui (tous les chats, Kaby seul) et Canal | Chiffres justes pour chaque combinaison | Filtre gardé au retour | AUTO |
+| W.35 | Curseur « À valider » : autoriser puis refuser une demande réelle de chat, de mail et d'ordinateur | Action faite, conversation ouverte, rien sans accord | Non joué au lot 1 pour mail, appel et ordinateur | AUTO |
+| W.36 | Ouvrir une conversation depuis le journal (page Journal et onglet Activité Kaby) | Bonne conversation ouverte | Préfixe session- (bug connu côté Journal) | AUTO |
+| W.37 | Tours faits sur l'ordinateur cloud (Telegram, WhatsApp) | Listés sur le Mac avec leur canal | ABSENT tant que la route serveur du journal cloud n'est pas déployée | AUTO |
+| W.38 | Compte neuf (vide), puis compte avec 1 000 événements | État vide expliqué ; page chargée en moins de 2 s | Temps de chargement noté | AUTO |
+
+## Phase X · Cloud GPU et ordinateurs d'équipe
+
+Une équipe allume le GPU Kybernos, crée les ordinateurs de ses membres et suit ce qu'ils coûtent ; un membre et un compte perso parlent à leur GPU depuis l'app ; les appels vidéo prennent un GPU chacun. Règles : GPU ouvert à tous les plans avec 40 $ de crédit minimum pour l'activer, aucun démarrage sous 20 $ de solde, travail facturé × 3, démarrage à froid au coût réel, clé Modal ou Vast à soi réservée à Enterprise. Les cas X.1 à X.30 viennent du fil GPU ; ceux qui n'ont été joués qu'en local ou par l'API le 11 décembre sont à jouer en ligne. Chaque cas X se termine par X.37 (GPU éteint).
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| X.1 | OWNER : allumer le GPU Kybernos, lire la liste des modèles | Seuls les modèles servis sont proposés | Rien de « bientôt » cliquable | AUTO |
+| X.2 | A : page Ordinateurs | Onglets CPU, GPU, Utilisation, Vue membre | Conforme à la maquette approuvée, style compris | AUTO |
+| X.3 | Onglet GPU : activer, choisir qui, tâches simultanées, temps par membre et par jour | Réglages enregistrés, carte Crédit GPU | Valeurs relues après rechargement | AUTO |
+| X.4 | Créer un ordinateur de moins de 2 Go | Note « sans écran », ordinateur créé sans écran | Note visible avant la confirmation | AUTO |
+| X.5 | Cocher Recette à la création | Mémoire 2 Go, case alignée | Libellé en Go | AUTO |
+| X.6 | Ordinateur d'un membre, ouvert par ce membre | Il ne voit que le sien | Aucun nom d'un autre membre | AUTO |
+| X.7 | Régler l'alerte de dépense, envoyer l'e-mail d'essai | E-mail en français reçu par les admins | Montant en USD | AUTO |
+| X.8 | Supprimer un ordinateur | Nom à taper pour confirmer | Facturation arrêtée | AUTO |
+| X.9 | « Mon GPU » à chaud depuis le composer | Réponse en flux, outils utilisables | Modèle affiché | AUTO |
+| X.10 | « Mon GPU » à froid (\~4 min) | Message « Le GPU démarre », puis réponse | Pas d'erreur de redirection Modal | AUTO |
+| X.11 | Facture d'un démarrage à froid | Démarrage au coût, travail × 3, ligne « Dont GPU » à l'écran | Facture et Utilisation d'accord | AUTO |
+| X.12 | Tâche abandonnée (client parti) | Close selon D16, durée facturée dite | Montant contre console Modal | AUTO |
+| X.13 | Mode 100 % privé | GPU Kybernos traité comme machine à soi, modèle extérieur jamais retenu | Choix Cloud grisé | AUTO |
+| X.14 | 100 % privé avec Vast | Seuls les hébergeurs datacenter vérifiés ; les autres grisés « hébergeur tiers » | Raison au survol | AUTO |
+| X.15 | B : onglet Utilisation | Sa seule consommation | Aucune ligne de C | AUTO |
+| X.16 | A : Utilisation par membre | Dépenses et heures par membre, somme égale au total | Filtre membre à 10 à 50 membres | AUTO |
+| X.17 | GPU d'une personne : créer, choisir ses membres, délai d'arrêt, plafond du mois | Seuls les membres choisis le voient ; arrêt seul après le délai ; arrêt au plafond | Plafond dit avant l'arrêt | AUTO |
+| X.18 | Assistant « Créer un GPU » : chaque case et chaque modèle, prix × 3, carte choisie, « Premier démarrage : jusqu'à \~N min » | Prix et carte suivent les modèles ; un géant prend 4 ou 8 H200 ; rien ne casse | Prix exact seulement après l'étape des modèles | AUTO |
+| X.19 | Modèle Hugging Face à soi (lien collé) | Taille, licence et carte trouvées ; plus de 1 128 Go refusé en mots ; repo fermé : « accepter la licence » | Licence affichée | AUTO |
+| X.20 | Gros modèles : DeepSeek V4 et V4.1 Flash, Ling 3.2, Hy4 Flash, et leurs versions non censurées ; démarrage réel | Dans la liste, « pas encore servi » tant que la passerelle ne les sert pas ; licence Hy4 affichée ; démarrage réel réussi | 15 à 60 $ l'essai : accord écrit avant | MILED |
+| X.21 | Gemma 4 31B à froid | Réponse complète, le modèle seul sur la L40S | Délai du premier mot noté | AUTO |
+| X.22 | Whisper : fichier WAV français de 6 s | Texte exact, usage « stt », carte T4 | Secondes facturées notées | AUTO |
+| X.23 | Whisper : fichier de plus de 25 Mo, langue invalide, jeton d'un autre usage | 400 audio\_too\_large ou invalid\_language ; 403 avec un jeton « audio » | Message en mots dans l'app | AUTO |
+| X.24 | Appel vidéo par la porte, carte froide | Vidéo reçue (\~80 s de mise en route), fin propre | Annonce de l'attente à l'écran | AUTO |
+| X.25 | Appel par la porte : mauvais jeton, carte qui raccroche | 4401 sans réveiller de carte ; page fermée tout de suite | Aucun coût | AUTO |
+| X.26 | Appel de 60 min facturé × 3, avertissement une minute avant la fin | Durée max 3 600 s ; ligne d'appel = coût × 3 ; message « plus qu'une minute » | Voir aussi L.32 | AUTO |
+| X.27 | Deux appels en même temps (deux comptes), puis 6e appel au-delà de 5 | Deux cartes ; le 6e refusé en mots, voix seule proposée | Accord budget avant (5 cartes) | AUTO |
+| X.28 | Compte sans budget d'appels | 402 call\_budget\_exhausted, dit en mots dans l'app | Lien vers la recharge | AUTO |
+| X.29 | Crédit sous le minimum GPU (20 $) | 402 gpu\_balance\_too\_low, « rechargez vos crédits » | Lien vers la recharge | AUTO |
+| X.30 | Réserve Vast du visage (réglage admin, éteint par défaut) | Éteinte : tout sur Modal ; allumée : voir L.30 | Valeur remise en fin | AUTO |
+| X.31 | F (crédit 0) ouvre Cloud GPU | Explication « crédit minimum 40 $ », bouton de recharge, aucun démarrage possible | Page marketing claire, sans promesse que le produit ne tient pas | AUTO |
+| X.32 | Seuils exacts : activer à 39,99 $ puis 40,00 $ ; démarrer à 19,99 $ puis 20,00 $ ; solde de 25 $ jamais activé ; activé puis redescendu à 25 $ | 39,99 refusé, 40,00 accepté ; 19,99 refusé, 20,00 accepté ; les deux derniers selon D1 | Même réponse à l'écran et par l'API | AUTO |
+| X.33 | Clic par clic de l'assistant GPU et de la page Ordinateurs avec OWNER, A, A2, B, C, D, F, à 1440 px et à 375 px | Chaque élément marche, est grisé avec raison ou caché | 0 clic mort ; comparaison à la maquette approuvée | AUTO |
+| X.34 | GPU d'équipe à 1 tâche simultanée : B lance un travail long, C (avec droit) en lance un puis l'annule en file ; B atteint son temps du jour | C voit sa place dans la file ; annulation en file = 0 $ ; refus « temps du jour atteint » avec l'heure de retour | Attente non facturée | AUTO |
+| X.35 | Travail GPU long pendant que le solde passe sous 20 $, puis à 0 | Règle D2 ; solde jamais négatif ; état du travail dit | Montant final contre console Modal | AUTO |
+| X.36 | Démarrage à froid qui échoue ; démarrage arrêté par l'utilisateur à mi-chemin ; deux membres attendent le même démarrage | Règle D3 : échec 0 $, arrêt au coût réel jusqu'à l'arrêt, payé par celui qui a lancé | Ligne de démarrage séparée du travail | AUTO |
+| X.37 | Après chaque cas X : laisser le GPU chaud sans tâche jusqu'au délai d'arrêt | Éteint au délai, facturation arrêtée à la seconde | Consoles Modal et Vast : 0 conteneur ; revérifier 1 h après | AUTO |
+| X.38 | Clé Modal ou Vast à soi avec D (Plus) et A (Team), à l'écran et par l'API ; puis avec ENT | Plus et Team : champ grisé avec raison, API 403 ; Enterprise : clé acceptée, jamais réaffichée | Ce que Kybernos facture alors à Enterprise : D20 | AUTO |
+| X.39 | Compte dont les 40 $ ne sont que des crédits offerts (parrainage, essai) : activer, démarrer, payer un travail | Selon D1 (offerts comptés) ; débit sur la ligne « offert » | B.21 teste la dépense, ce cas l'activation | AUTO |
+| X.40 | Alerte de dépense à 10 $ : dépense à 9,99 $ puis 10,00 $ ; puis seuil abaissé sous la dépense du moment | Rien à 9,99 ; à 10,00 un e-mail aux admins seulement, une fois ; seuil abaissé : règle D7 | Boîtes de B et C vides | AUTO |
+| X.41 | Double clic sur « Démarrer », deux onglets, « Arrêter » pendant le démarrage à froid | Une seule carte ; arrêt effectif, aucun GPU zombie | Console Modal | AUTO |
+
+## Phase Y · Rôles et multi-utilisateur
+
+Plusieurs personnes utilisent la même équipe en même temps, avec des rôles différents : le test vérifie qu'aucun rôle ne voit ni ne fait plus que prévu, et que les actions simultanées ne cassent rien ni ne facturent deux fois. Y.2, Y.3, Y.8 sont bloquants (une fuite est un P0). La matrice des rôles de la stratégie de campagne sert de référence.
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| Y.1 | Matrice des rôles : pour chaque page touchée par la version, extraire du DOM les éléments cliquables, par rôle (OWNER, A, A2, B, C, D, F, visiteur), et cliquer chacun | Inventaire coché : marche, grisé avec raison, ou caché ; 0 clic mort | Tableau rôle × élément joint au rapport | AUTO |
+| Y.2 | B appelle par URL et par l'API les routes d'admin des nouveautés : GPU d'équipe, ordinateurs des membres, coffre d'équipe, Utilisation par membre, alerte | 403 partout, rien ne fuit | Page propre, pas d'écran blanc | AUTO |
+| Y.3 | B change l'identifiant dans une URL ou une requête pour voir l'ordinateur, le GPU, l'usage, l'appel ou le coffre de C | 403, aucune donnée de C | Même test de D vers l'équipe de A | AUTO |
+| Y.4 | A et A2 changent en même temps le même réglage, puis deux champs différents du même formulaire | Les deux champs différents sont gardés ; même champ : règle D19 appliquée | État relu après | AUTO |
+| Y.5 | A retire B pendant que B a un tour en flux, son ordinateur ouvert, un travail GPU et un appel en cours ; puis réinvite B | Règle D11 : coupure en moins de 30 s, facturé à l'équipe jusque-là ; à la réinvitation, ordinateur retrouvé s'il est dans les 30 jours (D10) | Aucune carte GPU orpheline ; message à B | AUTO |
+| Y.6 | B passe membre → admin sans se reconnecter | L'interface suit au rechargement | Pas d'écran à moitié admin | AUTO |
+| Y.7 | A2 a la page des réglages d'équipe ouverte ; A le repasse membre ; A2 clique Enregistrer sans recharger | 403 propre, rien enregistré, l'interface repasse en vue membre | — | AUTO |
+| Y.8 | G passe entre ses deux équipes et son compte perso | Fichiers, mémoire, coffre, journal Kaby, GPU et coûts séparés | Espace actif toujours visible | AUTO |
+| Y.9 | B et C dépensent en même temps le dernier dollar du budget d'équipe (deux tours en flux) | Pas de dépassement au-delà d'un tour ; le second refusé proprement « budget d'équipe épuisé » | Solde final relu | AUTO |
+| Y.10 | Le même compte sur desktop et sur mobile web en même temps ; même message envoyé des deux dans la même seconde ; déconnexion sur l'un | Conversation synchronisée, deux messages distincts, pas de doublon ni de double débit | L'autre appareil reste connecté | AUTO |
+| Y.11 | A transfère la propriété à A2 (double clic sur « Transférer » compris), puis tente de partir alors qu'il est le dernier admin | Transfert unique et propre ; le dernier admin ne peut pas partir, raison dite | Qui garde la carte de paiement, dit | AUTO |
+| Y.12 | A abaisse le plafond de C sous sa dépense déjà faite, pendant que C a un tour en flux | Règle D11 ; le tour suivant est refusé « plafond membre atteint » | Message distinct de « budget épuisé » | AUTO |
+| Y.13 | Une seule place libre : deux personnes acceptent en même temps (une par e-mail, une par lien) | Une entre, l'autre lit « plus de place libre » ; membres ≤ sièges payés | Compteur de sièges relu côté admin et Stripe | AUTO |
+
+## Phase Z · Mobile web (référence de l'app mobile)
+
+L'app native est en pause : le navigateur à 375 px est la référence de ce que sera le mobile. Chaque parcours se joue au toucher simulé, en clair et en sombre, en FR et en EN ; l'inscription au pouce est déjà en B.12, la revue générale en H.23. Une simulation ne prouve ni la feuille de partage, ni le clavier, ni l'encoche, ni les permissions : ces points vont dans la passe réelle Z.14.
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| Z.1 | Paiement Plus (Stripe test) depuis le mobile ; double appui sur Payer | Retour dans l'app avec le plan actif ; un seul paiement | Checkout lisible, retour propre | AUTO |
+| Z.2 | Commander et ouvrir un ordinateur cloud | Création suivie, écran de l'ordinateur utilisable | Pas de scroll horizontal | AUTO |
+| Z.3 | Inviter un membre, puis accepter l'invitation depuis le mail ouvert sur mobile | Membre ajouté | Lien du mail ouvert dans le bon espace | AUTO |
+| Z.4 | Parrainage : copier le lien, QR | Lien copié, QR lisible | Partage natif : voir Z.14 | AUTO |
+| Z.5 | Assistant Cloud GPU et page Ordinateurs à 375 px | Toutes les étapes faisables au pouce | Cibles de 44 px, rien coupé | AUTO |
+| Z.6 | Usage, coûts, Activité Kaby, coffre à 375 px | Lisibles, filtres utilisables | Graphiques non coupés | AUTO |
+| Z.7 | Pages d'admin d'équipe : membres, sièges, Utilisation par membre, réglages GPU, création en masse ; puis les mêmes avec B | Chaque action atteignable au pouce pour A ; B ne voit aucune entrée admin | Menus d'action non coupés | AUTO |
+| Z.8 | Retour arrière (bouton et geste) depuis le Checkout Stripe, depuis l'étape 3 de l'assistant GPU, pendant la création d'un ordinateur | Aucun double paiement ni double création ; saisie de l'assistant gardée | Pas de about:blank (constat V du 11 décembre) | AUTO |
+| Z.9 | Réseau lent (3G simulée), puis coupure pendant un chat, un paiement et une création d'ordinateur | Chargements annoncés, reprise propre | Pas de spinner infini | AUTO |
+| Z.10 | Onglet en arrière-plan 2 min pendant une réponse en flux, puis pendant une création d'ordinateur ; revenir | Réponse entière sans doublon, création suivie | — | AUTO |
+| Z.11 | Depuis un mail ouvert sur mobile, non connecté : lien d'alerte de dépense, de facture, de reset 2FA | Connexion puis arrivée sur la page visée, dans le bon espace | — | AUTO |
+| Z.12 | Paysage, zones sûres simulées | Composer visible, rien sous la barre du bas | — | AUTO |
+| Z.13 | Appel voix puis vidéo dans le navigateur mobile | Permissions micro et caméra demandées, appel fini proprement | Écran verrouillé, appel entrant pendant l'appel | MILED |
+| Z.14 | Passe réelle sur iPhone (Safari) et Android (Chrome) : Z.1 à Z.7, partage natif du parrainage, clavier, encoche, écran verrouillé pendant un flux | Même résultat qu'en simulation | Écarts listés | MILED |
+
 ## Critères de sortie et rapport
 
 La recette est réussie quand toutes les étapes AUTO sont jouées, sans défaut bloquant ni majeur ouvert, et que la liste des étapes non jouées est écrite noir sur blanc.
 
 **Ordre d'exécution conseillé.** Les phases dépendent les unes des autres : A, B, C, D, E, F dans l'ordre (un compte, puis l'app, puis le paiement, puis le cloud). Ensuite G, H, I, J, K, L, M peuvent se répartir entre plusieurs exécutants en parallèle, chacun avec son compte. R, T, U, V et W se jouent aussi en parallèle. N, O, P, Q et S se jouent à la fin, parce qu'ils suppriment ou changent ce que les autres phases utilisent. Les étapes MILED se regroupent en une seule séance d'environ une heure.
+
+Depuis le 11 décembre, l'ordre, les comptes, le budget et les critères de sortie de la section « Stratégie de campagne » font foi ; ce qui suit reste valable là où elle ne dit rien.
 
 **Statut de chaque étape** : OK, KO, N/A ou non testable, toujours avec une preuve rejouable (capture datée, mesure, extrait réseau). Une capture qu'un petit modèle n'a pas commentée n'est pas un OK.
 
@@ -836,3 +1273,4 @@ Vérifié le 9 décembre : chaque cas des campagnes précédentes a une place da
 | 10 décembre 2026 (soir) | Plugins fix/pilote-1210 380f937b (sur dev a1cd59af), serveur Fly dev v397 a732a563 | 9 étapes ajoutées après le pilote Kaby : H.43 à H.47 (jauges du chat, aperçu .docx ; Chat metrics déjà couvert par H.39), I.21 à I.24 (page Usage par modèle et par jour) | Pilote : \~/kybernos-archive/recette-2026-12/pilote-kaby-2026-12-10/rapport.html ; preuves : \~/kybernos-archive/recette-2026-12/pilote-fix-1210/ |
 | 11 décembre 2026 | Plugins claude/vault-lot2 (sur dev 8a2876ea), serveur claude/vault-cloud-relay 4f457620 sur a732a563 | 12 étapes ajoutées pour le coffre, lot 2 : G.25h à G.25s (pages « Coffre » d'une équipe, de Kaby et d'un espace, « Autorisé pour » compact, relais de l'ordinateur cloud vers le Mac : fait, refusé, expiré, non ouvert, notification, outils refusés, garde, export) | Pas de campagne |
 | 11 décembre 2026 (lot 8) | Plugins fix/lot-8 (sur dev 5090fac2) | 27 étapes ajoutées pour le lot 8 : G.25t (coffre « Autorisé pour »), H.48 à H.54 (jauges dans Chat metrics, pastille du modèle image/vidéo, pastilles de liens, Mermaid, polish et icônes, sombre dans documents et apps), I.25 à I.27 (renouvellement de l'usage, page Usage), J.19 et J.20 (pause par canal), V.15 à V.22 (Échap, langue des Réglages, aides), W.27 à W.32 (flow d'équipe) ; H.1 réécrite (voulu) ; H.43 retirée au lot 8 | Recette du 11 décembre : recette-campagne-2026-12-11/rapport.html ; livraison : \~/kybernos-projects/lot-8-livraison/ |
+| 11 décembre 2026 (soir) | Serveur Fly dev v434 cfe04114 (Cloud GPU lot 2, Whisper), plugins dev f0f8bbd5 (lot 8, Activité Kaby dans le CRM, coffre lot 2) | Nouvelle section « Stratégie de campagne » (principes, verrou de version, 14 comptes, matrice des rôles, 9 vagues, qui joue quoi, budget, critères de sortie, décisions D1 à D20), écrite puis challengée par Fable 5.2. 154 étapes ajoutées : 0.14 à 0.18, B.18 à B.24, E.16 à E.24, G.32 à G.37, I.28 à I.31, J.21 à J.27, L.27 à L.32, N.12 à N.14, O.15 à O.27, Q.21 à Q.25, S.11 à S.14, T.17 à T.23, V.23 à V.26, W.33 à W.38, nouvelles phases X (Cloud GPU, X.1 à X.41, dont X.1 à X.30 du fil GPU), Y (rôles et multi-utilisateur, Y.1 à Y.13) et Z (mobile web, Z.1 à Z.14) ; E.14 et E.15 retirées (Cloud GPU construit) | Pas de campagne ; critique de Fable : /mnt/project-files/recette/challenge-fable-2026-12-11.md |

@@ -1524,7 +1524,7 @@ function liveLayout (view, G, W, H, rot) {
     L.forEach((ly, i) => ly.forEach((id, j) => {
       const along = (j + 0.5) / ly.length
       const step = L.length > 1 ? i / (L.length - 1) : 0.5
-      if (vert) { N[id].x = 16 + along * (W - 32); N[id].y = 30 + step * (H - 60) } else { N[id].x = 96 + step * (W - 210); N[id].y = 22 + along * (H - 44) }
+      if (vert) { N[id].x = 16 + along * (W - 32); N[id].y = 30 + step * (H - 60) } else { N[id].x = 96 + step * (W - (G.ids('app').length === 0 ? 250 : 210)); N[id].y = 22 + along * (H - 44) }
     }))
   } else if (view === 'stars') {
     const cx = W / 2; const cy = H / 2; const m = Math.min(W, H); const kx = Math.max(1, Math.min(1.6, (W / 2 - 90) / (0.45 * m)))
@@ -1674,7 +1674,9 @@ function liveFrame (cv, E, view, dt, time) {
         if (n.kind === 'channel') { x -= 10; al = 'right' } else if (n.kind === 'app') { x += 10; al = 'left' } else y -= n.h / 2 + 9
         if (vert && n.kind !== 'root' && n.kind !== 'team') { al = n.kind === 'channel' ? 'left' : 'right'; x = n.kind === 'channel' ? n.x + 9 : n.x - 9 }
       } else if (view === 'neural') {
-        if (n.kind === 'channel' && !vert) { x -= 12; al = 'right' } else if (n.kind === 'app' && !vert) { x += 15; al = 'left' } else y += n.kind === 'root' ? 34 : (n.kind === 'team' ? 22 : 15)
+        // members beside their dot when they are the last layer or too close for a name under each (a team of many members)
+        const side = n.kind === 'agent' && !vert && (G.ids('app').length === 0 || H / Math.max(1, G.ids('agent').length) < 30)
+        if (n.kind === 'channel' && !vert) { x -= 12; al = 'right' } else if (n.kind === 'app' && !vert) { x += 15; al = 'left' } else if (side) { x += 11; al = 'left'; y += 4 } else y += n.kind === 'root' ? 34 : (n.kind === 'team' ? 22 : 15)
       } else if (n.kind === 'root') y += 36
       else if (n.kind !== 'channel') { const ca = Math.cos(n.a || 0); al = ca > 0.3 ? 'left' : (ca < -0.3 ? 'right' : 'center'); x += ca * 16; y += Math.sin(n.a || 0) * 16 + (al === 'center' ? Math.sign(Math.sin(n.a || 0)) * 6 : 0) } else y += 14
       const room = view === 'neural' && vert && n.kind === 'team' ? W / Math.max(1, G.ids('team').length) - 8 : 0

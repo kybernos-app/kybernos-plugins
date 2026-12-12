@@ -14,6 +14,7 @@ SKILLS = {
     'M': ['ux-bug-hunter', 'ui-homogeneity-audit', 'chasse-bugs-ui'], 'N': ['recette-kybernos'], 'O': ['recette-kybernos', 'preuve-parcours-ui'],
     'P': ['recette-kybernos'], 'Q': ['recette-kybernos'], 'R': ['recette-kybernos'], 'S': ['recette-kybernos', 'preuve-parcours-ui'],
     'T': ['recette-kybernos', 'plugin-bug-hunter'], 'U': ['recette-kybernos'], 'V': ['dsh-update-recette', 'dsh-local-recette'], 'W': ['recette-kybernos'],
+    'X': ['recette-kybernos', 'preuve-parcours-ui'], 'Y': ['recette-kybernos', 'break-ui'], 'Z': ['recette-kybernos', 'chasse-bugs-ui', 'webapp-testing'],
 }
 RUNNER = {'MILED': 'owner', 'PROD-LECTURE': 'prod-read', 'ABSENT': 'absent'}
 
