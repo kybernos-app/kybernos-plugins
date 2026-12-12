@@ -20,7 +20,7 @@ import { createSpeechFeed } from './speech-feed.mjs'
 import { createStore } from './call-store.mjs'
 import { createAgentTool } from './call-tool.mjs'
 import { dshHomeSync } from './dsh-home.mjs'
-import { botLauncher, createMeetings, macLauncher, macOpenUrl } from './meeting.mjs'
+import { botLauncher, createMeetings, macLauncher, macOpenUrl, macRunningApps, meetingTool } from './meeting.mjs'
 import { publishWorkerCheck } from './worker-token.mjs'
 
 export const name = 'kybernos-call'
@@ -65,9 +65,18 @@ export function apply (ctx) {
         ask: quietTool !== null ? quietTool.ask : null,
         launch: macLauncher({ pluginDir, dshHome }),
         launchBot: botLauncher({ pluginDir }),
-        openUrl: macOpenUrl()
+        openUrl: macOpenUrl(),
+        runningApps: macRunningApps(),
+        // A meeting started from the chat tells the chat (words it watches for, the end): a turn Kaby answers in the open.
+        notify: async ({ sessionId, text }) => { try { return await call.utterance({ sessionId, text, mode: 'queue' }) } catch (e) { return null } }
       })
       effect(() => () => { try { meetings.dispose() } catch (e) { /* stopping anyway */ } }, 'kybernos-call: meeting listener')
+      // The agent tool: « Kaby, join this meeting » / « listen to my Zoom » from the chat. A missing seam drops the tool only.
+      try {
+        ctx.inject(['tools'], (scope) => {
+          try { if (scope !== null && typeof scope === 'object' && scope.tools !== undefined && typeof scope.tools.register === 'function') scope.tools.register(meetingTool(meetings)) } catch (e) { say('meeting tool not registered: ' + String(e && e.message ? e.message : e)) }
+        })
+      } catch (e) { say('meeting tool not registered: ' + String(e && e.message ? e.message : e)) }
       ctx.inject(['systemPrompt'], (scope) => {
         try { scope.systemPrompt.context({ name: 'kybernos:meeting', order: 9001, text: (context) => { try { return meetings.contextFor(context.agent.session.id) } catch (e) { return '' } } }) } catch (e) { say('meeting brief not registered: ' + String(e && e.message ? e.message : e)) }
       })

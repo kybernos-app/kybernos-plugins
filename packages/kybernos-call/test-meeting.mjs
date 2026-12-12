@@ -6,7 +6,7 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createMeetings, isHallucination, overlap, parsePiece, transcriptText, SUMMARY_REQUEST_FR, MEETING_BRIEF } from './meeting.mjs'
+import { createMeetings, isHallucination, meetingTool, overlap, parsePiece, runningAppsOf, transcriptText, watchList, SUMMARY_REQUEST_FR, MEETING_BRIEF } from './meeting.mjs'
 import { createAgentTool } from './call-tool.mjs'
 import { createSpeechFeed } from './speech-feed.mjs'
 
@@ -214,6 +214,104 @@ console.log('the bot that joins the meeting (option B) feeds the same pipeline')
   for (let i = 0; i < 100 && m.status().meeting.phase !== 'done'; i += 1) await sleep(20)
   assert.ok(m.status().meeting.docPath.endsWith('Delta.md') || m.status().meeting.docPath.includes('Delta'))
   ok('a pasted link without https is completed; the bot\'s steps (waiting to be let in, inside, the meeting ended) reach the panel; its pieces become lines and the summary is filed')
+}
+
+console.log('from the chat: the agent tool, the consent card, the words watched for, the Stop of the bar')
+{
+  assert.deepEqual(runningAppsOf('/Applications/zoom.us.app/Contents/MacOS/zoom.us\n/Applications/Safari.app/Contents/MacOS/Safari\n/bin/zsh'), [{ id: 'us.zoom.xos', name: 'Zoom' }, { id: 'com.apple.Safari', name: 'Safari' }])
+  assert.deepEqual(runningAppsOf(''), [])
+  assert.deepEqual(watchList(['devis Delta', 'x', 3, '  prix  ', 'a'.repeat(70)]), ['devis Delta', 'prix'])
+  ok('the consent card offers only the known applications that run; the words to watch for are cleaned')
+
+  const told = []
+  let launched = null
+  let said = 'Bon, pour le Devis délta on part sur douze mille euros.'
+  const m = createMeetings({ dshHome: async () => home, readKey: async () => 'k', timers: null, log: () => {}, now: () => T0, askMs: 2000,
+    runningApps: async () => [{ id: 'com.apple.Safari', name: 'Safari' }, { id: 'us.zoom.xos', name: 'Zoom' }],
+    launch: async (a) => { launched = a; return { ok: true } },
+    launchBot: async () => ({ ok: true }),
+    transcribe: async () => ({ ok: true, text: said }),
+    notify: async (n) => { told.push(n); return { ok: true } },
+    ask: async () => ({ ok: true, text: 'Résumé : devis Delta à douze mille euros.' }) })
+  const tool = meetingTool(m)
+  assert.equal(tool.name, 'meeting_assistant')
+  assert.deepEqual(tool.parameters.properties.action.enum, ['join', 'listen_here', 'stop', 'status'])
+  const exec = { agent: { session: { id: SESSION } } }
+
+  // a « no » on the card: nothing starts
+  const refused = tool.execute({ action: 'listen_here', app: 'Zoom', title: 'Point' }, exec)
+  for (let i = 0; i < 50 && m.status().ask === null; i += 1) await sleep(5)
+  const ask1 = m.status().ask
+  assert.equal(ask1.sessionId, SESSION)
+  assert.deepEqual(ask1.apps.map((a) => a.id), ['us.zoom.xos', 'com.apple.Safari'])
+  assert.equal(m.consent({ id: 'nope', choice: 'no' }).code, 'late')
+  assert.equal(m.consent({ id: ask1.id, choice: 'com.evil.app' }).code, 'bad-request')
+  assert.equal(m.consent({ id: ask1.id, choice: 'no' }).ok, true)
+  assert.equal((await refused).code, 'refused')
+  assert.equal(launched, null)
+  assert.equal(m.status().ask, null)
+  ok('listen_here waits for the card; the application Kaby was told comes first; a « no » starts nothing; an unknown answer or a stale card is refused')
+
+  // a yes for Zoom: the listener hears Zoom only, with the frame; a watched word tells the chat once
+  const going = tool.execute({ action: 'listen_here', app: 'Zoom', title: 'Point Delta', watch_for: ['devis Delta'] }, exec)
+  for (let i = 0; i < 50 && m.status().ask === null; i += 1) await sleep(5)
+  assert.equal(m.consent({ id: m.status().ask.id, choice: 'us.zoom.xos' }).ok, true)
+  const r = await going
+  assert.equal(r.ok, true)
+  for (let i = 0; i < 50 && launched === null; i += 1) await sleep(5)
+  assert.equal(launched.app, 'us.zoom.xos')
+  assert.equal(launched.frame, true)
+  assert.equal(launched.mic, false)
+  assert.equal(launched.label, 'Zoom')
+  assert.equal(launched.lang, 'fr')
+  const id = m.status().meeting.id
+  const audio = join(home, 'kybernos/meetings', id, 'audio')
+  writeFileSync(join(audio, 'status.json'), JSON.stringify({ state: 'listening', mic: 'off', system: 'ok', at: T0, app: 'us.zoom.xos', appFound: true }))
+  writeFileSync(join(audio, 'chunks', 'sys-000001-' + T0 + '.wav'), wav(7))
+  await m.tick()
+  assert.equal(m.status().meeting.appName, 'Zoom')
+  assert.equal(m.status().meeting.fromChat, true)
+  assert.equal(told.length, 1)
+  assert.equal(told[0].sessionId, SESSION)
+  assert.match(told[0].text, /^\[Réunion\] « devis Delta » vient d’être dit/)
+  said = 'Le devis Delta est validé.'
+  writeFileSync(join(audio, 'chunks', 'sys-000002-' + (T0 + 8000) + '.wav'), wav(7))
+  await m.tick()
+  assert.equal(told.length, 1)
+  ok('after the yes, the listener hears Zoom only, draws the frame, and the chat is told once when « devis Delta » is said (accents and case ignored, not again within three minutes)')
+
+  // the Stop button of the bar ends it like « End »: summary filed, the chat told
+  writeFileSync(join(audio, 'status.json'), JSON.stringify({ state: 'stopped', stoppedBy: 'user', mic: 'off', system: 'ok', at: T0 }))
+  await m.tick()
+  for (let i = 0; i < 100 && m.status().meeting.phase !== 'done'; i += 1) await sleep(20)
+  assert.equal(m.status().meeting.phase, 'done')
+  assert.equal(told.length, 2)
+  assert.match(told[1].text, /est terminée\. Le compte rendu est rangé dans Documents › /)
+  ok('the Stop of the bar on the screen ends the meeting normally: the summary is filed and the chat is told where')
+
+  // join: the bot, from the chat
+  m.dismiss()
+  const j = await tool.execute({ action: 'join', url: 'meet.google.com/abc-defg-hij', title: 'Devis', reply_language: 'fr' }, exec)
+  assert.equal(j.ok, true)
+  assert.match(j.message, /Admit/)
+  assert.equal(m.status().meeting.source, 'bot')
+  assert.equal(m.status().meeting.sessionId, SESSION)
+  assert.equal((await tool.execute({ action: 'listen_here' }, exec)).code, 'busy')
+  assert.match((await tool.execute({ action: 'status' }, exec)).message, /Devis/)
+  assert.equal((await tool.execute({ action: 'stop' }, exec)).ok, true)
+  for (let i = 0; i < 100 && m.status().meeting.phase !== 'done'; i += 1) await sleep(20)
+  assert.equal((await tool.execute({ action: 'join', url: 'ftp://x' }, exec)).ok, false)
+  assert.equal((await tool.execute({ action: 'nope' }, exec)).code, 'bad-request')
+  assert.equal((await tool.execute(null, {})).ok, false)
+  ok('join sends the bot for the chat that asked; a second meeting is refused while one runs; status and stop work; a bad link or action is refused, never thrown')
+
+  // no answer on the card
+  m.dismiss()
+  const hold = setInterval(() => {}, 100) // the card's timer does not keep a process alive on its own (unref)
+  const late = await tool.execute({ action: 'listen_here', app: 'all' }, exec)
+  clearInterval(hold)
+  assert.equal(late.code, 'timeout')
+  ok('no answer on the card in time: nothing is listened to')
 }
 
 console.log('the private question does not make the chat a voice call')

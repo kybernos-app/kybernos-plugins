@@ -32,7 +32,7 @@ cat > "$app/Contents/Info.plist" <<'PLIST'
   <key>CFBundleVersion</key><string>1</string>
   <key>LSMinimumSystemVersion</key><string>14.4</string>
   <key>LSUIElement</key><true/>
-  <key>NSMicrophoneUsageDescription</key><string>Kybernos écoute votre voix pendant la réunion pour l’écrire. Le son n’est pas gardé. / Kybernos listens to your voice during the meeting to write it down. The sound is not kept.</string>
+  <key>NSMicrophoneUsageDescription</key><string>Kybernos écoute ta voix pendant la réunion pour l’écrire. Le son n’est pas gardé. / Kybernos listens to your voice during the meeting to write it down. The sound is not kept.</string>
   <key>NSAudioCaptureUsageDescription</key><string>Kybernos écoute le son de la réunion (les autres participants) pour l’écrire. Le son n’est pas gardé. / Kybernos listens to the meeting's sound (the other people) to write it down. The sound is not kept.</string>
 </dict>
 </plist>

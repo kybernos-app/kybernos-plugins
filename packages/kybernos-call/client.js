@@ -2675,6 +2675,86 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
         const canPortal = ReactDOM !== null && ReactDOM !== undefined && typeof ReactDOM.createPortal === 'function' && typeof document !== 'undefined' && document.body
         return canPortal ? ReactDOM.createPortal(node, document.body) : node
       }
+      // ── the meeting in the chat (the agent tool `meeting_assistant`): above the message box of the chat that asked ──
+      // Kaby's question to listen on this Mac (which application, or the whole computer: the person's yes), then the meeting as it goes: the bot's
+      // steps, the last lines heard, a button to end it, and where the summary was filed. Questions are asked in the chat itself.
+      const dockChoiceOf = (ask) => (ask.what === 'all' || ask.apps.length === 0 ? 'all' : ask.apps[0].id)
+      const dockStep = (m) => {
+        if (m.phase === 'stopping' || m.phase === 'summarizing') return kt('Kaby écrit le compte rendu…', 'Kaby is writing the summary…')
+        if (m.phase === 'error') return stopText(m.error) || kt('L’écoute s’est arrêtée.', 'Listening stopped.')
+        if (m.source === 'bot') {
+          const step = m.bot !== null && m.bot !== undefined ? m.bot.step : 'starting'
+          if (step === 'waiting-admit') return kt('« Kaby – notes » attend qu’on le laisse entrer : clique « Admettre » dans la réunion.', '"Kaby – notes" is waiting to be let in: click "Admit" in the meeting.')
+          if (step === 'inside') return kt('« Kaby – notes » est dans la réunion', '"Kaby – notes" is in the meeting')
+          return kt('« Kaby – notes » rejoint la réunion…', '"Kaby – notes" is joining the meeting…')
+        }
+        if (m.listener !== null && m.listener !== undefined && m.listener.system === 'waiting-app') return kt('Kaby attend le premier son de ', 'Kaby is waiting for the first sound of ') + (m.appName || '…')
+        return kt('Kaby écoute ', 'Kaby is listening to ') + (m.appName !== '' && m.appName !== undefined ? m.appName : kt('l’ordinateur', 'the computer'))
+      }
+      const MeetingDock = (props) => {
+        const sessionId = props !== null && props !== undefined && typeof props.sessionId === 'string' ? props.sessionId : ''
+        const [view, setView] = React.useState({ meeting: null, ask: null })
+        const [choice, setChoice] = React.useState(null)
+        const [open, setOpen] = React.useState(false)
+        const [busy, setBusy] = React.useState(false)
+        const read = React.useCallback(async () => {
+          const got = await meetingPost({ action: 'status' })
+          if (got !== null && got !== undefined && got.ok === true) setView({ meeting: got.meeting ?? null, ask: got.ask ?? null })
+        }, [])
+        const live = view.meeting !== null && view.meeting.sessionId === sessionId && view.meeting.fromChat === true && view.meeting.phase !== undefined
+        const asking = view.ask !== null && view.ask.sessionId === sessionId
+        React.useEffect(() => {
+          if (sessionId === '') return undefined
+          void read()
+          const id = setInterval(() => { if (document.visibilityState === 'visible') void read() }, live || asking ? 1500 : 4000)
+          return () => clearInterval(id)
+        }, [sessionId, read, live, asking])
+        if (sessionId === '' || (!live && !asking)) return null
+        if (asking) {
+          const ask = view.ask
+          const picked = choice !== null && (choice === 'all' || ask.apps.some((a) => a.id === choice)) ? choice : dockChoiceOf(ask)
+          const answer = async (c) => {
+            setBusy(true)
+            await meetingPost({ action: 'consent', id: ask.id, choice: c })
+            setBusy(false)
+            setChoice(null)
+            void read()
+          }
+          const opts = ask.apps.map((a) => ({ id: a.id, name: a.name, sub: kt('seulement le son de cette app', 'only this app’s sound') })).concat([{ id: 'all', name: kt('Tout l’ordinateur', 'The whole computer'), sub: kt('une vidéo, un film, un match', 'a video, a film, a match') }])
+          return h('div', { className: 'kbmeet-dock', role: 'region', 'aria-label': kt('Kaby demande à écouter', 'Kaby asks to listen'), 'data-kb': 'meeting-ask' }, [
+            h('p', { key: 't', className: 'kbmeet-dock-title' }, kt('Kaby veut écouter sur ce Mac. Qu’est-ce qu’il écoute ?', 'Kaby wants to listen on this Mac. What should it listen to?')),
+            h('div', { key: 'o', className: 'kbmeet-opts', role: 'radiogroup', 'aria-label': kt('Ce que Kaby écoute', 'What Kaby listens to') }, opts.map((o) => h('button', {
+              key: o.id, type: 'button', role: 'radio', 'aria-checked': picked === o.id ? 'true' : 'false', className: 'kbmeet-opt', 'data-app': o.id, onClick: () => setChoice(o.id)
+            }, [h('b', { key: 'n' }, o.name), h('span', { key: 's' }, o.sub)]))),
+            h('p', { key: 'f', className: 'kbmeet-fine' }, kt('Un cadre rouge montre ce qui est écouté, et une barre en haut de l’écran a un bouton Arrêter. Seul le texte est gardé.', 'A red frame shows what is heard, and a bar at the top of the screen has a Stop button. Only the text is kept.')),
+            h('div', { key: 'a', className: 'kbmeet-acts' }, [
+              h('button', { key: 'y', type: 'button', className: 'kbcl-btn kbcl-pri', disabled: busy, 'data-act': 'meeting-allow', onClick: () => { void answer(picked) } }, kt('Autoriser', 'Allow')),
+              h('button', { key: 'n', type: 'button', className: 'kbcl-btn', disabled: busy, 'data-act': 'meeting-deny', onClick: () => { void answer('no') } }, kt('Non', 'No'))
+            ])
+          ])
+        }
+        const m = view.meeting
+        const done = m.phase === 'done'
+        const going = MEETING_LIVE.includes(m.phase)
+        const lines = Array.isArray(m.lines) ? m.lines : []
+        const L = { me: kt('Moi', 'Me'), them: kt('Réunion', 'Meeting') }
+        const shown = open ? lines : lines.slice(-3)
+        const end = async () => { setBusy(true); await meetingPost({ action: 'stop' }); setBusy(false); void read() }
+        const close = async () => { setBusy(true); await meetingPost({ action: 'dismiss' }); setBusy(false); void read() }
+        return h('div', { className: 'kbmeet-dock', role: 'region', 'aria-label': kt('Réunion suivie par Kaby', 'Meeting followed by Kaby'), 'data-kb': 'meeting-dock', 'data-phase': m.phase }, [
+          h('div', { key: 'h', className: 'kbmeet-dock-head' }, [
+            h('span', { key: 'd', className: 'kbcl-dot', 'data-state': m.phase === 'error' ? 'err' : done ? 'ok' : (m.source === 'bot' && (m.bot === null || m.bot === undefined || m.bot.step !== 'inside')) ? 'warn' : 'ok', 'aria-hidden': 'true' }),
+            h('span', { key: 't', className: 'kbmeet-dock-step', role: 'status' }, done ? (m.docPath !== null && m.docPath !== undefined ? kt('Compte rendu rangé dans Documents › ', 'Summary filed in Documents › ') + m.docPath : kt('Réunion terminée.', 'Meeting over.')) : (m.title + ' · ' + dockStep(m))),
+            lines.length > 3 && !done ? h('button', { key: 'o', type: 'button', className: 'kbcl-btn', 'aria-expanded': open ? 'true' : 'false', onClick: () => setOpen(!open) }, open ? kt('Réduire', 'Less') : kt('Tout voir', 'See all')) : null,
+            going && m.phase !== 'stopping' && m.phase !== 'summarizing' ? h('button', { key: 'e', type: 'button', className: 'kbcl-btn kbmeet-end', disabled: busy, 'data-act': 'meeting-dock-end', onClick: () => { void end() } }, kt('Terminer', 'End')) : null,
+            done || m.phase === 'error' ? h('button', { key: 'c', type: 'button', className: 'kbcl-btn', disabled: busy, 'data-act': 'meeting-dock-close', onClick: () => { void (m.phase === 'error' ? end() : close()) } }, m.phase === 'error' ? kt('Écrire le compte rendu', 'Write the summary') : kt('Fermer', 'Close')) : null
+          ]),
+          done || shown.length === 0 ? null : h('div', { key: 'l', className: 'kbmeet-dock-lines' + (open ? ' kbmeet-dock-open' : ''), 'aria-live': 'polite' }, shown.map((l) => h('p', { key: l.n, className: 'kbmeet-line', 'data-who': l.who }, [
+            h('span', { key: 'a', className: 'kbmeet-at' }, hhmm(l.at)), h('b', { key: 'w' }, (l.name || (l.who === 'me' ? L.me : L.them)) + ' '), l.text
+          ])))
+        ])
+      }
+
       const MEETING_CSS = `
 .kbmeet-card{position:fixed;right:20px;bottom:20px;z-index:1000;width:400px;max-width:calc(100vw - 40px);max-height:calc(100vh - 40px);box-sizing:border-box;background:var(--dsw-alias-bg-layer-2,#fff);color:var(--dsw-alias-label-primary,#16161A);border:1px solid var(--dsw-alias-border-l2,#E4E4E4);border-radius:14px;box-shadow:0 18px 48px rgba(0,0,0,.22);padding:14px 16px;display:flex;flex-direction:column;gap:10px;font-size:13px}
 .kbmeet-head{display:flex;align-items:center;gap:10px}
@@ -2716,6 +2796,21 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
 .kbmeet-pill .kbcl-dot{background:${T.ok}}
 .kbmeet-pill[data-state="warn"] .kbcl-dot{background:${T.warn}}
 .kbmeet-pill[data-state="err"] .kbcl-dot{background:${T.err}}
+.kbmeet-dock{position:relative;width:calc(100% - 32px);max-width:calc(var(--dsh-chat-content-max-width,760px));margin:0 auto 8px;box-sizing:border-box;padding:10px 12px;border:1px solid ${T.line};border-radius:12px;background:var(--dsw-alias-bg-layer-2,#fff);color:${T.text};display:flex;flex-direction:column;gap:8px;font-size:13px}
+.kbmeet-dock-title{margin:0;font-weight:600}
+.kbmeet-opts{display:flex;gap:6px;flex-wrap:wrap}
+.kbmeet-opt{appearance:none;font:inherit;color:inherit;background:none;border:1px solid ${T.line};border-radius:10px;padding:7px 10px;cursor:pointer;display:flex;flex-direction:column;align-items:flex-start;gap:1px;text-align:left;min-width:130px;flex:1}
+.kbmeet-opt span{font-size:11.5px;color:${T.mute}}
+.kbmeet-opt[aria-checked="true"]{border-color:${T.brand};box-shadow:0 0 0 2px color-mix(in srgb,${T.brand} 25%,transparent)}
+.kbmeet-acts{display:flex;gap:8px;flex-wrap:wrap}
+.kbmeet-dock-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kbmeet-dock-step{flex:1;min-width:160px;overflow-wrap:anywhere}
+.kbmeet-dock-head .kbcl-dot[data-state="warn"]{background:${T.warn}}
+.kbmeet-dock-head .kbcl-dot[data-state="err"]{background:${T.err}}
+.kbmeet-dock-head .kbcl-dot[data-state="ok"]{background:${T.ok}}
+.kbmeet-end{color:${T.err}}
+.kbmeet-dock-lines{display:flex;flex-direction:column;gap:4px;max-height:84px;overflow:hidden}
+.kbmeet-dock-open{max-height:min(300px,40vh);overflow-y:auto}
 @media (max-width:600px){.kbmeet-card{right:8px;left:8px;bottom:8px;width:auto;max-width:none}}
 `
 
@@ -2739,7 +2834,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
       return {
         name: 'kybernos-call',
         inject: ['slots'],
-        __test: { MeetingPanel, openMeeting, getMeeting: () => meeting, MEETING_CSS, addCallTools, ProviderForm, PhotoFacePanel, CallKeysPanel, isKeyField, kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Setups: Setups, SetupDetail: SetupDetail, BlockPicker: BlockPicker, CallOptions: CallOptions, FoundModels: FoundModels },
+        __test: { MeetingPanel, MeetingDock, openMeeting, getMeeting: () => meeting, MEETING_CSS, addCallTools, ProviderForm, PhotoFacePanel, CallKeysPanel, isKeyField, kabyCallOf, getGoto: () => settingsGoto, openCallSettings: openCallSettings, open: open, hangUp: hangUp, toggleMute: toggleMute, toggleSounds: toggleSounds, getState: () => state, setAudioHost: (el) => { audioHost = el }, switchMic: switchMic, CallHeader: CallHeader, SettingsPage: SettingsPage, CSS: CSS, cloneNote: cloneNote, sampleFor: sampleFor, kt: kt, HelpBox: HelpBox, LEAD: LEAD, HELP: HELP, Setups: Setups, SetupDetail: SetupDetail, BlockPicker: BlockPicker, CallOptions: CallOptions, FoundModels: FoundModels },
         apply (ctx) {
           try {
             const slots = ctx.slots
@@ -2755,6 +2850,8 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             ctx.effect(() => slots.inject('shell.overlay', () => slots.register(
               { name: 'shell.overlay', id: 'kybernos-call-meeting', order: 31 }, MeetingPanel)), 'kybernos-call: meeting assistant')
             ctx.effect(() => () => { meetingStopPolling() }, 'kybernos-call: meeting polling')
+            ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
+              { name: 'conversation.input.dock', id: 'kybernos-call-meeting-dock', order: 15 }, (props) => { try { return h(MeetingDock, props) } catch (e) { return null } })), 'kybernos-call: the meeting in the chat, above the message box')
             // Voice and video buttons at the top right of the chat of every session: the call belongs to the session, not to a team.
             ctx.effect(() => slots.inject('conversation.session.header.actions', () => slots.register(
               { name: 'conversation.session.header.actions', id: 'kybernos-call-header', order: 50 },

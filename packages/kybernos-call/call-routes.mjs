@@ -228,6 +228,7 @@ export function mountCallRoutes (webServer, call, pluginDir, effect, feed = null
       else if (b.action === 'dismiss') out = meetings.dismiss()
       else if (b.action === 'privacy' && typeof meetings.privacy === 'function') out = await meetings.privacy(b)
       else if (b.action === 'status') out = meetings.status(b.after)
+      else if (b.action === 'consent' && typeof meetings.consent === 'function') out = meetings.consent(b)
       else return sendJson(res, 400, { ok: false, code: 'bad-request', error: 'action: start, stop, ask, dismiss, privacy or status' })
       return sendJson(res, 200, out)
     } catch (e) { return sendJson(res, 500, { ok: false, code: 'server-error', error: errText(e) }) }

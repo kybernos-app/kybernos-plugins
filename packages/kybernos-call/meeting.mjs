@@ -65,6 +65,11 @@ const clock = (ms) => { const d = new Date(ms); return pad(d.getHours()) + ':' +
 const dayStamp = (ms) => { const d = new Date(ms); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + 'h' + pad(d.getMinutes()) }
 const cleanTitle = (t) => String(t ?? '').replace(CONTROL, ' ').replace(/[/\\:*?"<>|]/g, ' ').replace(/^\.+/, '').replace(/\s+/g, ' ').trim().slice(0, 80)
 const isFr = (language) => language === 'fr'
+const ALERT_GAP_MS = 180000
+/** Lower case, no accents: « Devis » matches « devis », « réunion » matches « reunion ». */
+const fold = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** Up to eight words to watch for, each 2 to 60 characters. */
+export const watchList = (list) => (Array.isArray(list) ? list : []).filter((w) => typeof w === 'string').map((w) => w.replace(CONTROL, ' ').replace(/\s+/g, ' ').trim()).filter((w) => w.length >= 2 && w.length <= 60).slice(0, 8)
 export const labelsOf = (language) => {
   const say = (fr, en) => (isFr(language) ? fr : en)
   return {
@@ -150,24 +155,64 @@ const runCmd = (cmd, args, timeoutMs) => new Promise((resolve) => {
  * The default way to start the listener: build « Kybernos Listen.app » under <DSH_HOME>/kybernos/listen-app the first time (and again when its
  * sources change), then open it with LaunchServices (`open -n -g`), so that macOS asks for the microphone and the computer's sound in ITS name.
  */
-export const macLauncher = ({ pluginDir, dshHome, platform = process.platform }) => async ({ outDir, mic, system }) => {
+export const macLauncher = ({ pluginDir, dshHome, platform = process.platform }) => async ({ outDir, mic, system, app = null, frame = false, lang = 'en', label = '' }) => {
   if (platform !== 'darwin') return { ok: false, code: 'not-mac', error: 'listening on the computer is only built for a Mac' }
   const home = await dshHome()
   const appDir = join(home, APP_REL)
-  const app = join(appDir, APP_NAME)
+  const appPath = join(appDir, APP_NAME)
   const want = sourcesHash(pluginDir)
   const stampFile = join(appDir, 'sources.sha')
   let have = ''
   try { have = readFileSync(stampFile, 'utf8').trim() } catch (e) { have = '' }
-  if (!existsSync(join(app, 'Contents', 'MacOS', 'KybernosListen')) || have !== want) {
+  if (!existsSync(join(appPath, 'Contents', 'MacOS', 'KybernosListen')) || have !== want) {
     mkdirSync(appDir, { recursive: true })
     const built = await runCmd('bash', [join(pluginDir, 'meeting-helper', 'build.sh'), appDir], 10 * 60 * 1000)
     if (built.code !== 0) return { ok: false, code: 'build-failed', error: 'the listener could not be built: ' + (built.err.trim().split('\n').pop() ?? '').slice(0, 200) }
     writeFileSync(stampFile, want + '\n')
   }
-  const opened = await runCmd('open', ['-n', '-g', app, '--args', '--out', outDir, '--mic', mic ? '1' : '0', '--system', system ? '1' : '0'], 30000)
+  const extra = []
+  if (typeof app === 'string' && /^[A-Za-z0-9.-]{3,100}$/.test(app)) extra.push('--app', app)
+  if (frame) extra.push('--frame', '1', '--lang', lang === 'fr' ? 'fr' : 'en')
+  if (typeof label === 'string' && label !== '') extra.push('--label', label.replace(CONTROL, ' ').slice(0, 60))
+  const opened = await runCmd('open', ['-n', '-g', appPath, '--args', '--out', outDir, '--mic', mic ? '1' : '0', '--system', system ? '1' : '0', ...extra], 30000)
   if (opened.code !== 0) return { ok: false, code: 'open-failed', error: 'the listener did not open: ' + opened.err.trim().slice(0, 200) }
   return { ok: true }
+}
+
+/**
+ * The applications a person may ask Kaby to listen to, one at a time (the listener taps that application's sound only). `proc` is how its
+ * main program shows in `ps`; `id` is the bundle id the listener matches (a browser's audio helpers start with the same id).
+ */
+export const KNOWN_APPS = [
+  { id: 'us.zoom.xos', name: 'Zoom', proc: 'zoom.us.app/' },
+  { id: 'com.microsoft.teams2', name: 'Microsoft Teams', proc: 'Microsoft Teams.app/' },
+  { id: 'com.google.Chrome', name: 'Google Chrome', proc: 'Google Chrome.app/' },
+  { id: 'com.apple.Safari', name: 'Safari', proc: 'Safari.app/' },
+  { id: 'company.thebrowser.Browser', name: 'Arc', proc: 'Arc.app/' },
+  { id: 'com.microsoft.edgemac', name: 'Microsoft Edge', proc: 'Microsoft Edge.app/' },
+  { id: 'org.mozilla.firefox', name: 'Firefox', proc: 'Firefox.app/' },
+  { id: 'com.brave.Browser', name: 'Brave', proc: 'Brave Browser.app/' },
+  { id: 'com.apple.FaceTime', name: 'FaceTime', proc: 'FaceTime.app/' },
+  { id: 'net.whatsapp.WhatsApp', name: 'WhatsApp', proc: 'WhatsApp.app/' },
+  { id: 'com.tinyspeck.slackmacgap', name: 'Slack', proc: 'Slack.app/' },
+  { id: 'com.hnc.Discord', name: 'Discord', proc: 'Discord.app/' },
+  { id: 'com.cisco.webexmeetingsapp', name: 'Webex', proc: 'Webex.app/' },
+  { id: 'org.videolan.vlc', name: 'VLC', proc: 'VLC.app/' },
+  { id: 'com.apple.QuickTimePlayerX', name: 'QuickTime Player', proc: 'QuickTime Player.app/' },
+  { id: 'com.apple.TV', name: 'TV', proc: 'TV.app/' },
+  { id: 'com.apple.Music', name: 'Music', proc: 'Music.app/' },
+  { id: 'com.spotify.client', name: 'Spotify', proc: 'Spotify.app/' }
+]
+
+/** Which of KNOWN_APPS run now (`ps`): the choices of the consent card. Never throws. */
+export const runningAppsOf = (psOutput) => {
+  const text = String(psOutput ?? '')
+  return KNOWN_APPS.filter((a) => text.includes('/' + a.proc)).map((a) => ({ id: a.id, name: a.name }))
+}
+export const macRunningApps = (platform = process.platform) => async () => {
+  if (platform !== 'darwin') return []
+  const r = await runCmd('ps', ['-axo', 'comm='], 10000)
+  return r.code === 0 ? runningAppsOf(r.out) : []
 }
 
 /** The name the bot shows in the meeting. */
@@ -208,6 +253,12 @@ export function createMeetings (deps = {}) {
   const timers = deps.timers === undefined ? { setInterval, clearInterval } : deps.timers
   const tickMs = deps.tickMs ?? 1000
   const say = deps.log ?? ((m) => console.log('[kybernos-call] meeting: ' + m))
+  // `notify({ sessionId, text })`: a turn of the meeting's chat that Kaby answers in the open (the host's `utterance`, mode queue). Only for a meeting
+  // started from the chat (the agent tool): words it was asked to watch for, and the end. Null: nothing is said in the chat.
+  const notify = deps.notify ?? null
+  const runningApps = deps.runningApps ?? (async () => [])
+  const askMs = deps.askMs ?? 120000
+  let pendingAsk = null // the consent card the chat shows: { id, sessionId, what, apps, title, language, uiLanguage, at, resolve }
 
   let live = null // the current (or last) meeting
   let timer = null
@@ -216,7 +267,7 @@ export function createMeetings (deps = {}) {
   const file = (name) => join(live.dir, name)
   const saveMeta = () => {
     try {
-      const meta = { id: live.id, sessionId: live.sessionId, title: live.title, language: live.language, source: live.source, startedAt: live.startedAt, endedAt: live.endedAt, phase: live.phase, docPath: live.docPath, seconds: Math.round(live.seconds) }
+      const meta = { id: live.id, sessionId: live.sessionId, title: live.title, language: live.language, source: live.source, app: live.app, startedAt: live.startedAt, endedAt: live.endedAt, phase: live.phase, docPath: live.docPath, seconds: Math.round(live.seconds) }
       writeFileSync(file('meeting.json'), JSON.stringify(meta, null, 2) + '\n')
     } catch (e) { /* the transcript still lives in memory */ }
   }
@@ -247,7 +298,24 @@ export function createMeetings (deps = {}) {
     while (i > 0 && live.lines[i - 1].at > at) i -= 1
     live.lines.splice(i, 0, entry)
     try { appendFileSync(file('transcript.jsonl'), JSON.stringify(entry) + '\n') } catch (e) { /* kept in memory */ }
+    watchFor(entry)
     return true
+  }
+
+  /** A word the person asked Kaby to watch for was just said: the chat is told (at most once every three minutes per word). */
+  const watchFor = (entry) => {
+    if (notify === null || !live.fromChat || live.watch.length === 0) return
+    const said = fold(entry.text)
+    for (const w of live.watch) {
+      if (!said.includes(fold(w))) continue
+      const last = live.alerted.get(w) ?? 0
+      if (entry.at - last < ALERT_GAP_MS && last !== 0) continue
+      live.alerted.set(w, entry.at)
+      const tell = (fr, en) => (live.uiLanguage === 'fr' ? fr : en)
+      const text = tell('[Réunion] « ', '[Meeting] "') + w + tell(' » vient d’être dit, à ', '" was just said, at ') + clock(entry.at) + ': "' + entry.text.slice(0, 600) + '". '
+        + tell('Préviens-moi en une ou deux phrases, d’après la transcription.', 'Tell me in one or two sentences, from the transcript.')
+      void Promise.resolve(notify({ sessionId: live.sessionId, text })).catch(() => null)
+    }
   }
 
   const readStatus = () => {
@@ -292,6 +360,7 @@ export function createMeetings (deps = {}) {
           if (live.source === 'bot' && st.bot !== null && typeof st.bot === 'object') live.bot = { platform: String(st.bot.platform ?? ''), step: String(st.bot.step ?? ''), tracks: Number(st.bot.tracks) || 0 }
           if (live.phase === 'preparing' && st.state === 'listening') { live.phase = 'listening'; saveMeta() }
           if (st.state === 'error' && live.phase !== 'stopping') { live.phase = 'error'; live.error = { code: 'listener', error: String(st.error ?? 'the listener could not hear anything') }; saveMeta() }
+          if (st.state === 'stopped' && st.stoppedBy === 'user' && (live.phase === 'listening' || live.phase === 'preparing')) { void stop(); return }
           if (st.state === 'stopped' && live.phase === 'listening') { live.phase = 'error'; live.error = live.source === 'bot' && live.bot !== null && live.bot.step === 'ended' ? { code: 'meeting-ended', error: 'the meeting ended: the bot left' } : { code: 'listener-stopped', error: 'the listener stopped by itself' }; saveMeta() }
           if (live.source === 'bot' && st.state === 'error' && st.bot !== null && typeof st.bot === 'object') live.error = { code: String(st.bot.step ?? 'bot'), error: String(st.error ?? 'the bot could not join') }
           if (live.phase === 'listening' && Number.isFinite(st.at) && now() - st.at > 20000) { live.phase = 'error'; live.error = { code: 'listener-stopped', error: 'the listener stopped answering' }; saveMeta() }
@@ -315,7 +384,7 @@ export function createMeetings (deps = {}) {
   }
 
   const status = (after = 0) => {
-    if (live === null) return { ok: true, meeting: null }
+    if (live === null) return { ok: true, meeting: null, ask: askView() }
     const from = Number.isFinite(Number(after)) ? Number(after) : 0
     const h = live.helper ?? {}
     return {
@@ -327,8 +396,9 @@ export function createMeetings (deps = {}) {
         bot: live.bot ?? null,
         lines: live.lines.filter((l) => l.n > from), lineCount: live.lines.length, lost: live.lost, echoes: live.echoes,
         minutes: Math.round(live.seconds / 6) / 10, cost: Math.round(live.seconds / 3600 * 0.04 * 1000) / 1000,
-        questions: live.questions.slice(-20), docPath: live.docPath, summary: live.summary
-      }
+        questions: live.questions.slice(-20), docPath: live.docPath, summary: live.summary, app: live.app, appName: live.appName, fromChat: live.fromChat
+      },
+      ask: askView()
     }
   }
 
@@ -360,15 +430,18 @@ export function createMeetings (deps = {}) {
       id, dir, sessionId, language, source, startedAt, endedAt: null, launchedAt: startedAt,
       title: cleanTitle(b.title) || L.title, phase: 'preparing', url: source === 'bot' ? url : null, error: null, lastError: null,
       lines: [], next: 1, questions: [], helper: null, bot: null, tries: new Map(), lost: 0, echoes: 0, seconds: 0, keyRefused: false,
-      docPath: null, summary: null, uiLanguage: b.uiLanguage === 'fr' ? 'fr' : 'en'
+      docPath: null, summary: null, uiLanguage: b.uiLanguage === 'fr' ? 'fr' : 'en',
+      app: source === 'mac' && typeof b.app === 'string' && KNOWN_APPS.some((a) => a.id === b.app) ? b.app : null,
+      appName: '', fromChat: b.fromChat === true, watch: watchList(b.watch), alerted: new Map()
     }
+    if (live.app !== null) live.appName = KNOWN_APPS.find((a) => a.id === live.app).name
     saveMeta()
     {
       try { writeFileSync(join(dir, 'audio', 'alive'), '') } catch (e) { /* the listener stops after 30 s without it */ }
       const mine = live
       void (async () => {
         let got = null
-        try { got = source === 'bot' ? await launchBot({ outDir: join(dir, 'audio'), url, name: BOT_LABEL }) : await launch({ outDir: join(dir, 'audio'), mic, system }) } catch (e) { got = { ok: false, code: 'open-failed', error: String(e && e.message ? e.message : e) } }
+        try { got = source === 'bot' ? await launchBot({ outDir: join(dir, 'audio'), url, name: BOT_LABEL }) : await launch({ outDir: join(dir, 'audio'), mic, system, app: live.app, frame: b.frame === true, lang: live.uiLanguage, label: live.appName }) } catch (e) { got = { ok: false, code: 'open-failed', error: String(e && e.message ? e.message : e) } }
         if (live !== mine) return
         live.launchedAt = now()
         if (got === null || got.ok !== true) { live.phase = 'error'; live.error = { code: got?.code ?? 'open-failed', error: got?.error ?? 'the listener did not start' }; saveMeta(); say('listener not started: ' + live.error.error) }
@@ -438,6 +511,13 @@ export function createMeetings (deps = {}) {
     try { if (mine.lines.length > 0) mine.docPath = await writeDoc(summaryText) } catch (e) { mine.lastError = 'the document was not filed: ' + String(e && e.message ? e.message : e).slice(0, 120) }
     mine.phase = 'done'
     saveMeta()
+    if (notify !== null && mine.fromChat) {
+      const tell = (fr, en) => (mine.uiLanguage === 'fr' ? fr : en)
+      const text = tell('[Réunion] « ', '[Meeting] "') + mine.title + tell(' » ', '" ') + (mine.docPath !== null
+        ? tell('est terminée. Le compte rendu est rangé dans Documents › ', 'is over. The summary is filed in Documents › ') + mine.docPath + tell('. Dis-le-moi en deux ou trois lignes : décisions et tâches pour moi.', '. Tell me in two or three lines: decisions and tasks for me.')
+        : tell('est terminée, sans rien entendu à écrire.', 'is over, with nothing heard to write down.'))
+      void Promise.resolve(notify({ sessionId: mine.sessionId, text })).catch(() => null)
+    }
     say('ended ' + mine.id + ' (' + mine.lines.length + ' lines' + (mine.docPath !== null ? ', filed' : '') + ')')
   }
 
@@ -498,5 +578,104 @@ export function createMeetings (deps = {}) {
     try { return await deps.openUrl('x-apple.systempreferences:com.apple.preference.security?' + pane) } catch (e) { return { ok: false, error: String(e && e.message ? e.message : e) } }
   }
 
-  return { start, stop, status, privacy, ask: askQuestion, tick, contextFor, addLine, dispose, dismiss, current: () => live }
+  const askView = () => pendingAsk === null ? null : { id: pendingAsk.id, sessionId: pendingAsk.sessionId, what: pendingAsk.what, apps: pendingAsk.apps, title: pendingAsk.title, at: pendingAsk.at }
+
+  /**
+   * Kaby asks, in the chat, to listen on this Mac: a card above the message box offers the applications that run (or the whole computer) and
+   * waits for the person's answer. Resolves `{ choice: <app id> | 'all' | 'no' | 'timeout' | 'replaced' }`. One card at a time.
+   */
+  const requestConsent = async ({ sessionId, what = 'app', title = '', suggest = '' }) => {
+    if (pendingAsk !== null) pendingAsk.resolve({ choice: 'replaced' })
+    let apps = []
+    try { apps = await runningApps() } catch (e) { apps = [] }
+    const want = typeof suggest === 'string' ? suggest.toLowerCase() : ''
+    apps.sort((a, b) => (b.name.toLowerCase().includes(want) && want !== '' ? 1 : 0) - (a.name.toLowerCase().includes(want) && want !== '' ? 1 : 0))
+    return await new Promise((resolve) => {
+      const me = { id: randomBytes(4).toString('hex'), sessionId, what: what === 'all' ? 'all' : 'app', apps, title: cleanTitle(title), at: now(), resolve: null }
+      const t = setTimeout(() => done({ choice: 'timeout' }), askMs)
+      if (t !== null && typeof t === 'object' && typeof t.unref === 'function') t.unref()
+      const done = (answer) => { clearTimeout(t); if (pendingAsk === me) pendingAsk = null; resolve(answer) }
+      me.resolve = done
+      pendingAsk = me
+    })
+  }
+
+  /** The person's answer on the card (the route). */
+  const consent = (body = {}) => {
+    if (pendingAsk === null || body?.id !== pendingAsk.id) return { ok: false, code: 'late', error: 'this question is no longer asked' }
+    const choice = body.choice === 'no' ? 'no' : body.choice === 'all' ? 'all' : pendingAsk.apps.some((a) => a.id === body.choice) ? body.choice : null
+    if (choice === null) return { ok: false, code: 'bad-request', error: 'choose an application, the whole computer, or no' }
+    pendingAsk.resolve({ choice })
+    return { ok: true }
+  }
+
+  return { start, stop, status, privacy, ask: askQuestion, tick, contextFor, addLine, dispose, dismiss, current: () => live, requestConsent, consent }
 }
+
+/**
+ * The agent tool `meeting_assistant`: Kaby joins a meeting by its link (the bot), or listens on this Mac after the person's yes on a card, and
+ * stops. `meetings` is createMeetings'. The session is the one of the chat that asked (never chosen by the model).
+ */
+export const meetingTool = (meetings) => ({
+  name: 'meeting_assistant',
+  description: 'Follows a meeting, a call, a video or any sound on this computer, and writes it down for the person. '
+    + 'action "join": a bot named « ' + BOT_LABEL + ' » joins an online meeting by its link (Google Meet, Zoom, Teams); someone in the meeting must admit it. '
+    + 'action "listen_here": listen on this Mac to one application (Zoom, a browser, a video player…) or to the whole computer; the person chooses and allows it on a card in the chat, you wait for that answer. '
+    + 'action "stop": end it; the summary is filed in Documents › Meetings and you are told. action "status": where it is. '
+    + 'While it runs, the transcript is in your instructions: answer the person\'s questions from it in the chat. Only text is kept, never the sound. '
+    + 'Use it only when the person asks you to join, attend, listen to or take notes of something.',
+  parameters: {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      action: { type: 'string', enum: ['join', 'listen_here', 'stop', 'status'] },
+      url: { type: 'string', description: 'join: the meeting\'s link, as the person gave it.' },
+      app: { type: 'string', description: 'listen_here: the application the person named (Zoom, Chrome, Netflix in Safari…), or "all" for the whole computer. The card lets the person change it.' },
+      title: { type: 'string', description: 'A short name for the meeting, e.g. « Point budget ».' },
+      watch_for: { type: 'array', items: { type: 'string' }, description: 'Words or names the person wants to be told about when they are said (e.g. « devis Delta »).' },
+      language: { type: 'string', description: 'The language spoken in the meeting (fr, en…), if known.' },
+      reply_language: { type: 'string', enum: ['fr', 'en'], description: 'The language you speak with the person.' }
+    },
+    required: ['action']
+  },
+  output: {
+    schema: { type: 'object' },
+    render: (args, value) => [{ type: 'text', text: value !== null && typeof value === 'object' && typeof value.message === 'string' ? value.message : JSON.stringify(value) }]
+  },
+  async execute (args, exec) {
+    const a = args !== null && typeof args === 'object' ? args : {}
+    let sessionId = null
+    try { sessionId = exec.agent.session.id } catch (e) { sessionId = null }
+    const ui = a.reply_language === 'en' ? 'en' : 'fr'
+    const watch = Array.isArray(a.watch_for) ? a.watch_for : []
+    try {
+      if (a.action === 'status') {
+        const st = meetings.status(0)
+        const m = st.meeting
+        return m === null ? { ok: true, message: 'No meeting is being followed.' } : { ok: true, phase: m.phase, source: m.source, bot: m.bot, lines: m.lineCount, docPath: m.docPath, error: m.error, message: 'Meeting « ' + m.title + ' »: ' + m.phase + (m.bot !== null ? ' (bot: ' + m.bot.step + ')' : '') + ', ' + m.lineCount + ' lines written down.' }
+      }
+      if (a.action === 'stop') {
+        const got = await meetings.stop()
+        return got.ok === true ? { ok: true, message: 'Stopping. The summary is being written; you will be told when it is filed.' } : { ok: false, code: got.code, message: got.error }
+      }
+      if (a.action === 'join') {
+        const got = await meetings.start({ sessionId, source: 'bot', url: a.url, title: a.title, language: a.language, uiLanguage: ui, watch, fromChat: true })
+        if (got.ok !== true) return { ok: false, code: got.code, message: 'Not started: ' + got.error }
+        return { ok: true, message: 'The bot « ' + BOT_LABEL + ' » is asking to enter the meeting. Someone in it must click « Admit ». Its steps and the live transcript show above the message box.' + (watch.length > 0 ? ' You will be told when ' + watch.map((w) => '« ' + w + ' »').join(', ') + ' is said.' : '') }
+      }
+      if (a.action === 'listen_here') {
+        const busy = meetings.current()
+        if (busy !== null && PHASES_LIVE.includes(busy.phase)) return { ok: false, code: 'busy', message: 'A meeting is already being followed: stop it first.' }
+        const answer = await meetings.requestConsent({ sessionId, what: a.app === 'all' ? 'all' : 'app', title: a.title, suggest: a.app })
+        if (answer.choice === 'no') return { ok: false, code: 'refused', message: 'The person said no: nothing is listened to.' }
+        if (answer.choice === 'timeout' || answer.choice === 'replaced') return { ok: false, code: answer.choice, message: 'No answer on the card: nothing is listened to.' }
+        const app = answer.choice === 'all' ? null : answer.choice
+        const got = await meetings.start({ sessionId, source: 'mac', app, mic: false, system: true, frame: true, title: a.title, language: a.language, uiLanguage: ui, watch, fromChat: true })
+        if (got.ok !== true) return { ok: false, code: got.code, message: 'Not started: ' + got.error }
+        const name = app === null ? 'the whole computer' : (KNOWN_APPS.find((x) => x.id === app)?.name ?? app)
+        return { ok: true, message: 'Listening to ' + name + ' on this Mac: a red frame shows what is heard and a bar at the top has a Stop button. The live transcript shows above the message box.' }
+      }
+      return { ok: false, code: 'bad-request', message: 'action: join, listen_here, stop or status' }
+    } catch (e) { return { ok: false, code: 'error', message: String(e && e.message ? e.message : e).slice(0, 200) } }
+  }
+})
