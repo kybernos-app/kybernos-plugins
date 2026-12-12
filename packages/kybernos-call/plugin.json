@@ -28,9 +28,11 @@
     "kybernos": ">=0.1.0"
   },
   "permissions": [
+    "ui.slot:conversation.input.dock",
     "ui.slot:conversation.session.header.actions",
     "ui.slot:settings.section",
     "ui.slot:shell.overlay",
+    "agent.tools",
     "host.routes:/kybernos-call:write",
     "fs.write:dsh-home",
     "net:*.cartesia.ai",

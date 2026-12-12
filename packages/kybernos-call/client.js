@@ -2720,7 +2720,7 @@ body:not([data-ds-dark-theme]) .kbcl-chip.kbcl-warn{color:color-mix(in srgb,${T.
             setChoice(null)
             void read()
           }
-          const opts = ask.apps.map((a) => ({ id: a.id, name: a.name, sub: kt('seulement le son de cette app', 'only this app’s sound') })).concat([{ id: 'all', name: kt('Tout l’ordinateur', 'The whole computer'), sub: kt('une vidéo, un film, un match', 'a video, a film, a match') }])
+          const opts = [...ask.apps.map((a) => ({ id: a.id, name: a.name, sub: kt('seulement le son de cette app', 'only this app’s sound') })), { id: 'all', name: kt('Tout l’ordinateur', 'The whole computer'), sub: kt('une vidéo, un film, un match', 'a video, a film, a match') }]
           return h('div', { className: 'kbmeet-dock', role: 'region', 'aria-label': kt('Kaby demande à écouter', 'Kaby asks to listen'), 'data-kb': 'meeting-ask' }, [
             h('p', { key: 't', className: 'kbmeet-dock-title' }, kt('Kaby veut écouter sur ce Mac. Qu’est-ce qu’il écoute ?', 'Kaby wants to listen on this Mac. What should it listen to?')),
             h('div', { key: 'o', className: 'kbmeet-opts', role: 'radiogroup', 'aria-label': kt('Ce que Kaby écoute', 'What Kaby listens to') }, opts.map((o) => h('button', {
