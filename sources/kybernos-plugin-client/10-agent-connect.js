@@ -375,7 +375,8 @@
           kbSoonRow('globe', 'WordPress', kbe('Plugins, then Insert code, in the footer', 'Extensions, puis Insérer un code, dans le pied de page'), null, 'wp'),
           kbSoonRow('globe', 'Wix', kbe('Its custom code, at the end of Body', 'Son code personnalisé, à la fin du corps'), null, 'wix'),
           kbSoonRow('globe', 'Shopify', kbe('Theme, then Edit code, in theme.liquid', 'Thème, puis Modifier le code, dans theme.liquid'), null, 'shop')),
-        h('button', { type: 'button', className: 'kb8-chip', disabled: true, style: { marginTop: '10px' } }, kbe('Check the installation', 'Vérifier l’installation')))
+        // Recette 2026-12-12 (U-36): the check is not built; it was a button disabled for good with no reason beside it. It says so in words, out of the tab order.
+        h('p', { className: 'fine', 'data-kb': 'widget-check-soon', style: { marginTop: '10px', display: 'flex', alignItems: 'center', gap: '6px' } }, kbe('Checking the installation from here', 'Vérifier l’installation d’ici'), kbSoonChip()))
       if (editPair[0] !== true) return h('div', { 'data-kb': 'widget-soon' },
         h('div', { className: 'row', style: { marginBottom: '10px' } },
           h('p', { className: 'hint grow', style: { margin: 0 } }, kbe('A widget is a public door to ', 'Un widget est une porte publique vers ') + who + kbe(', placed on a website.', ', posée sur un site.')),
@@ -751,7 +752,7 @@
           h('button', { type: 'button', className: 'tile kfacetile', 'data-kb': 'kaby-tile', 'aria-label': kbe('Change the face', 'Changer le visage'), onClick: () => set({ kabySection: 'identity' }) }, h('span', { className: 'kft' }, face), h('span', { className: 'edit' }, Icon('pencil', 11))),
           h('div', { className: 'ttl' },
             h('div', { className: 'nm' }, h('h1', { className: 'kb8-th-name' }, kabyHeadName), h('span', { className: 'pill' }, kbe('Default agent', 'Agent par défaut'))),
-            h('div', { className: 'meta' }, kbe('Your assistant · answers whatever no other agent holds · cannot be deleted', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend · ne peut pas être supprimé'))),
+            h('div', { className: 'meta', title: kbe('Your assistant · answers whatever no other agent holds · cannot be deleted', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend · ne peut pas être supprimé') }, kbe('Your assistant · answers whatever no other agent holds · cannot be deleted', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend · ne peut pas être supprimé'))),
           h('span', { className: 'sub' }, kbe('Saved', 'Enregistré')),
           h('span', { className: 'pill ok', 'data-kb': 'kaby-state' }, h('span', { className: 'd' }), kbe('Ready', 'Prêt')),
           h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kb': 'kaby-ask-kaby', onClick: () => kbStartChatText(kbe('About my default agent, ' + kabyHeadName + ': ', 'À propos de mon agent par défaut, ' + kabyHeadName + ' : ')) }, kbe('Ask Kaby', 'Demander à Kaby')),

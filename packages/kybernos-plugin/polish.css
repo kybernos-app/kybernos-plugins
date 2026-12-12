@@ -38,11 +38,13 @@ body[data-ds-dark-theme]{
 /* ── Sidebar: one row height, one radius, one type size for every list (menu, pinned apps, « Add app ») ── */
 body .kb4-menu .kb4-item,body .kb-pin-row,body .kb-pin-add{min-height:32px;border-radius:var(--kb-r-row);transition:background-color var(--kb-dur-fast) var(--kb-ease),color var(--kb-dur-fast) var(--kb-ease)}
 body .kb-pin-list{gap:0;margin:0}
-body .kb-pin-row{padding:4px 11px 4px 10px;gap:8px;font-size:14px}
-body .kb-pin-row .kb-pin-ico{width:15px;height:15px}
-body .kb-pin-row .kb-pin-ico svg{width:15px;height:15px}
-body .kb-pin-add{padding:4px 11px 4px 10px;gap:8px;font-size:13px;opacity:1;color:var(--dsw-alias-label-secondary)}
-body .kb-pin-add > span:first-child{width:15px}
+/* Recette 2026-12-12 (U-50): the pinned rows take the menu row's own measures (.kb4-item: 1em text, .6em in, a 1.25em icon, .5em gap), so their icons
+   and their text start where the menu's do (they were 1.25 px and 2.45 px off: « the icons are shifted »). */
+body .kb-pin-row{padding:.3em .8em .3em .6em;gap:.5em;font-size:13px}
+body .kb-pin-row .kb-pin-ico{width:1.25em;height:1.25em}
+body .kb-pin-row .kb-pin-ico svg{width:1.25em;height:1.25em}
+body .kb-pin-add{padding:.3em .8em .3em .6em;gap:.5em;font-size:13px;opacity:1;color:var(--dsw-alias-label-secondary)}
+body .kb-pin-add > span:first-child{width:1.25em}
 body .kb-pin-add:hover{color:var(--dsw-alias-label-primary)}
 body .kb-pin-act{border-radius:var(--kb-r-xs)}
 /* « New chat »: the same brand tint, lighter, with a hairline and a soft lift instead of a heavy outline */

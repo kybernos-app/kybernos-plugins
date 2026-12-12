@@ -818,6 +818,8 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
             let narrow = false
             try { narrow = window.matchMedia('(max-width: 600px)').matches === true } catch (e) { narrow = false }
             setText(head, cue !== null && cue !== undefined && typeof cue.heading === 'string' && cue.heading !== '' ? cue.heading : kbt(narrow ? 'kbnc.hero.phone' : 'kbnc.hero.' + g.getAttribute('data-kb-hero')))
+            // Recette 2026-12-12 (W-03): the headline is the page's title for a screen reader too (DSH draws it as a div).
+            try { if (!/^H[1-6]$/.test(String(head.tagName)) && head.getAttribute('role') !== 'heading') { head.setAttribute('role', 'heading'); head.setAttribute('aria-level', '1') } } catch (e) { /* not an element */ }
             setText(badge, 'Beta')
             if (badge.getAttribute('data-kb-beta') === null) badge.setAttribute('data-kb-beta', '1')
           }

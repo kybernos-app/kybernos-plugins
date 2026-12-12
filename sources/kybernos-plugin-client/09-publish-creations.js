@@ -298,7 +298,7 @@
             h('span', { className: 'kb8-name' }, name),
             h('span', { className: 'kb8-kaby-chip' }, kbe('Default', 'Par défaut')),
             h('span', { className: 'kb8-kaby-lock', title: kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé'), 'aria-label': kbe('Kaby cannot be deleted', 'Kaby ne peut pas être supprimé') }, Icon('lock', 13))),
-          h('span', { className: 'kb8-cf-sub' }, kbe('Your assistant · answers whatever no other agent holds', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend'))),
+          h('span', { className: 'kb8-cf-sub', title: kbe('Your assistant · answers whatever no other agent holds', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend') }, kbe('Your assistant · answers whatever no other agent holds', 'Ton assistant · répond à tout ce qu’aucun autre agent ne prend'))),
         h('span', { className: 'kb8-kaby-go' }, kbe('Open', 'Ouvrir'), Icon('chevronRight', 14)))
     }
     // Kaby's sheet: the default agent, set like any AI Agent Team, in the same frame (a second menu beside the page). Its settings are the

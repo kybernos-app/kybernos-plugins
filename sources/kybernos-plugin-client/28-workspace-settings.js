@@ -537,6 +537,9 @@ body:not([data-ds-dark-theme]) .kbt-micro-warn{color:color-mix(in srgb,var(--dsw
    Garde-fou : scripts/check-scroll-pages-browser.mjs balaie toutes les pages
    de la vraie GUI, scripts/test-kybernos-client.mjs verifie la regle statique. */
 .kb8-page{display:flex;flex-direction:column;gap:18px;width:100%;max-width:none;box-sizing:border-box;padding:30px 28px 36px;padding-left:max(28px,calc((100% - 1084px) / 2));padding-right:max(28px,calc((100% - 1084px) / 2));max-height:100%;overflow-y:auto;overflow-x:hidden;min-height:0}
+/* Light schemes (recette 2026-12-12, U-44): label-tertiary is 3.7:1 on white, under AA for the 11-12 px hints of these pages; inside them it reads as
+   label-secondary (5.8:1), as the cloud plugin's pages already do. The dark scheme keeps its hierarchy (tertiary is 7.4:1 there). */
+body:not([data-ds-dark-theme]) :is(.kb8-page,.kbmsl-menu,.kb-pin-modal){--dsw-alias-label-tertiary:var(--dsw-alias-label-secondary)}
 /* Les enfants d'une page defilante ne doivent JAMAIS se compresser. Un enfant
    portant overflow:hidden (les listes arrondies en sont pleines) a une taille
    minimale automatique de ZERO : flex le reduisait donc a la place restante, la
@@ -984,6 +987,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
   .kba-rowline-head{display:none}
   .kba-rowbtn{grid-template-columns:minmax(0,1fr);row-gap:4px;padding:10px 0}
   .kba-rowbtn .kba-ell{white-space:normal;overflow:visible;text-overflow:clip}
+  .kba-rowbtn .kba-name{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 }
 @container (max-width:519px){
   .kba-rowline{grid-template-columns:minmax(0,1fr) 40px;grid-template-areas:"main sw" "acts acts";padding:0 12px 6px}
@@ -1332,6 +1336,7 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kbcc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:14px}
 .kbcc-card{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid var(--dsw-alias-border-l2);border-radius:16px;background:var(--dsw-alias-bg-layer-2);cursor:pointer;min-width:0}
 .kbcc-card:hover,.kbcc-card:focus-visible{border-color:var(--dsw-alias-border-l3);outline:none}
+.kbcc-card:focus-visible{outline:2px solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary,#3b82f6));outline-offset:2px}
 .kbcc-card.attn{border-color:var(--dsw-alias-state-warn-primary)}
 .kbcc-card.off .kbcc-title b{color:var(--dsw-alias-label-secondary)}
 .kbcc-head{display:flex;align-items:center;gap:10px}
@@ -1505,7 +1510,7 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-kaby-face{flex:none;width:48px;height:48px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;overflow:hidden}
 .kb8-kaby-face svg{width:48px;height:48px}
 .kb8-kaby-face-lg,.kb8-kaby-face-lg svg{width:44px;height:44px}
-.kb8-kaby-face-x{background:var(--dsw-alias-brand-primary);color:#fff}
+.kb8-kaby-face-x{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-bg-base,#fff)}
 .kb8-kaby-txt{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
 .kb8-kaby-l1{display:flex;align-items:center;gap:8px;min-width:0}
 .kb8-kaby-chip{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary)}
@@ -1610,6 +1615,7 @@ button.kbbd-chip:hover{background:var(--dsw-alias-interactive-bg-hover,#f0f0f0)}
 .kb8-wfe-v5 .kb8-wfe-form .kb8-chip{height:auto;min-height:0;padding:3px 11px;font-size:12.5px;border-radius:999px}
 .kb8-wfe-v5 .kb8-wfe-head .kb8-chip{padding:3px 8px}
 .kb8-wfe-v5 .kb8-wfe-top .kb8-chip{padding:5px 12px;font-size:13px}
+.kb8-wfe-soon{display:inline-flex;align-items:center;gap:4px;cursor:default}
 .kb8-wfe-sticky{position:sticky;bottom:0;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:12px;padding:10px 14px;z-index:2}
 .kb8-wfe-seg,.kb8-sp-seg{display:inline-flex;flex-wrap:wrap;border:0;border-radius:10px;padding:2px;gap:2px;background:var(--dsw-alias-interactive-bg-hover,var(--dsw-alias-bg-layer-3))}
 .kb8-wfe-seg button,.kb8-sp-seg button{border:1px solid transparent!important;border-radius:8px;background:none;padding:4px 10px}
@@ -1922,7 +1928,7 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-page>[data-kb=team-sheet] .kb8-kaby-note p{max-width:none}
 .kb8-te-pane .kbm-root{background:transparent}
 .kb8-te-pane .kbm-root .kbm-mode{max-width:100%;flex-wrap:wrap;border-radius:18px}
-@media (max-width: 760px){.kb8-snav,[data-kb=team-sheet]>.kb8-snav{align-self:start;align-items:flex-start;border-right:0;padding:0 0 4px;margin-top:0}.kb8-snav-g{align-items:center;flex:none}.kb8-snav-i{flex:none;height:34px}}
+@media (max-width: 760px){.kb8-snav,[data-kb=team-sheet]>.kb8-snav{align-self:start;align-items:flex-start;border-right:0;padding:0 0 4px;margin-top:0}.kb8-snav-g{align-items:center;flex:none}.kb8-snav-i{flex:none;height:40px}}
 .kbm-root .kbm-mhead.kbm-mhead-v5{display:flex;flex-direction:column;align-items:stretch;flex-wrap:nowrap;gap:12px}
 .kbm-mhead-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px}
 .kb8-radd-btn{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px}
@@ -1938,7 +1944,7 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-snav-i:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
 .kb8-snav-i.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary);font-weight:600}
 .kb8-snav-i:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-@media (max-width: 760px){.kb8-te{grid-template-columns:minmax(0,1fr);gap:12px}.kb8-snav{position:static;flex-direction:row;overflow-x:auto;gap:4px;scrollbar-width:none}.kb8-snav-g{flex-direction:row;gap:4px}.kb8-snav-h{display:none}.kb8-snav-i{width:auto;white-space:nowrap;border:1px solid var(--dsw-alias-border-l1)}}
+@media (max-width: 760px){.kb8-te{grid-template-columns:minmax(0,1fr);gap:12px}.kb8-snav{position:static;flex-direction:row;overflow-x:auto;gap:4px;scrollbar-width:thin;padding-bottom:6px}.kb8-snav-g{flex-direction:row;gap:4px}.kb8-snav-h{display:none}.kb8-snav-i{width:auto;white-space:nowrap;border:1px solid var(--dsw-alias-border-l1)}}
 .kb8-tab{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:999px;font-size:13.5px;cursor:pointer;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary)}
 .kb8-tab.on{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-brand-primary)}
 .kb8-iconpick{display:grid;grid-template-columns:repeat(auto-fill,minmax(40px,1fr));gap:8px}
@@ -1955,6 +1961,7 @@ button.kb9v-chip.on{background:var(--dsw-alias-label-primary);color:var(--dsw-al
 .kb8-starter-p{font-family:ui-monospace,monospace;font-size:11.5px;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:9px;padding:6px 8px;margin-top:8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .kb8-starter-acts{position:absolute;right:8px;top:8px;display:flex;gap:2px;padding:2px;border-radius:10px;border:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-1);opacity:0;transition:opacity .12s}
 .kb8-starter:hover .kb8-starter-acts,.kb8-starter:focus-within .kb8-starter-acts{opacity:1}
+@media (hover:none){.kb8-starter-acts{opacity:1}}
 .kb8-starter-add{display:flex;align-items:center;justify-content:center;gap:8px;min-height:62px;border-radius:14px;border:1px dashed var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:13px;cursor:pointer}
 .kb8-starter-add:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
 .kb8-starter-empty{grid-column:1/-1;padding:18px;text-align:center;font-size:12.5px;color:var(--dsw-alias-label-secondary);border:1px dashed var(--dsw-alias-border-l1);border-radius:14px}

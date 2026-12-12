@@ -835,7 +835,12 @@
             h(KbArtMenu, { a: a, hosted: false, onAction: doAction, pinned: pinned, onPin: togglePin })))
         })) : null),
         (vp.mode === 'cards' && shown.length > 0 ? h('div', { className: 'kb6-grid' }, shown.map((a, i) => h(KbArtCard, { key: a.path, a: a, appear: kbIn(i), onOpen: () => openArtifact(a), preview: (prev[a.path] !== null && prev[a.path] !== undefined) ? prev[a.path] : null, onAction: doAction, pinned: pins[a.path] === true, onPin: togglePin, read: (p) => host.call('kybers/art-read', { path: p }) }))) : null),
-        (shown.length === 0 && srcShown.length === 0 ? h('div', { className: 'kbg-empty', 'data-kb': 'art-empty' }, kbt(kbArtNarrowed(q, tbArts[0].fav, selTypes, tbArts[0].period) ? 'deliverables.nomatch' : 'deliverables.empty')) : null),
+        // Recette 2026-12-12 (U-30, U-34): an empty Creations page (nothing narrowed) is the shared empty state with its way out, not a bare sentence.
+        (shown.length === 0 && srcShown.length === 0
+          ? (kbArtNarrowed(q, tbArts[0].fav, selTypes, tbArts[0].period)
+            ? h('div', { className: 'kbg-empty', 'data-kb': 'art-empty' }, kbt('deliverables.nomatch'))
+            : KbEmptyState({ kb: 'art-empty', title: kbt('deliverables.empty'), text: kbe('What Kaby and your teams make (documents, pages, tables, pictures) shows up here.', 'Ce que Kaby et tes équipes fabriquent (documents, pages, tableaux, images) apparaît ici.'), action: { act: 'ask-kaby', label: kbe('Ask Kaby to make something', 'Demander une création à Kaby'), run: () => { try { kbStartChatText('') } catch (e) { /* the chat did not open */ } } } }))
+          : null),
         (reste > 0 ? h('button', { type: 'button', className: 'kb6-more', 'data-kb': 'art-more', title: kbt('deliverables.more').replace('{n}', String(reste)), onClick: () => setReveal(reveal + KB_ART_STEP) },
           kbt('deliverables.more').replace('{n}', String(reste)),
           h('span', { className: 'kb6-morechev', 'aria-hidden': 'true' }, '⌄')) : null))),

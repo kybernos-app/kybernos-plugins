@@ -968,9 +968,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           item('market', 'store', kbt('kbui.hire.kyber'), kbt('kbui.kybers.built'), () => call(p.onMarket))) : null))
     }
     const KbPager = (props) => (props.pages <= 1 ? null : h('div', { className: 'kb6-pager' },
-      h('button', { type: 'button', className: 'kb6-pgbtn', disabled: props.page <= 0, onClick: () => props.setPage(props.page - 1) }, '‹'),
+      h('button', { type: 'button', className: 'kb6-pgbtn', 'aria-label': kbe('Previous page', 'Page précédente'), title: kbe('Previous page', 'Page précédente'), disabled: props.page <= 0, onClick: () => props.setPage(props.page - 1) }, '‹'),
       h('span', { className: 'kb6-pglabel' }, kbt('kbui.page') + (props.page + 1) + '/' + props.pages),
-      h('button', { type: 'button', className: 'kb6-pgbtn', disabled: props.page >= props.pages - 1, onClick: () => props.setPage(props.page + 1) }, '›')))
+      h('button', { type: 'button', className: 'kb6-pgbtn', 'aria-label': kbe('Next page', 'Page suivante'), title: kbe('Next page', 'Page suivante'), disabled: props.page >= props.pages - 1, onClick: () => props.setPage(props.page + 1) }, '›')))
     // <kb-empty-state>
     // An empty list teaches (UX audit 2026-10-20): a small drawing, what lives here, and the way to add the first one.
     // Pure: `o` = { kb, title, text?, action?: { act, label, run } }.
@@ -1046,8 +1046,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         const budgetPill = (k.budget !== null && k.budget !== undefined && typeof k.budget.total === 'number' ? h('span', { className: 'kbg-pill' }, kbt('ui.budget.pill').replace('{amount}', fmtEur(k.budget.total, k.budget.currency))) : null);
         const openTeam = () => { set({ view: 'teaminfo', detailPath: k.file, detailRoot: it.rootId }); try { if (layoutSvc !== undefined && layoutSvc !== null && typeof layoutSvc.selectPanel === 'function') layoutSvc.selectPanel('kybers') } catch (e) { } }
-        kids.push(h('div', { className: 'kbg-card', key: key, onClick: openTeam, title: kbt('ui.showteam'), style: { cursor: 'pointer' } },
-          h('div', { className: 'kbg-cardhead', onClick: openTeam, title: kbt('ui.viewedit'), style: { cursor: 'pointer' } },
+        // Recette 2026-12-12 (U-40): the card opens the team, so the keyboard and a screen reader reach it too (the inner buttons stop their own clicks).
+        const onCardKey = (ev) => { if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openTeam() } }
+        kids.push(h('div', { className: 'kbg-card', key: key, role: 'button', tabIndex: 0, 'aria-label': dname, onKeyDown: onCardKey, onClick: openTeam, title: kbt('ui.showteam'), style: { cursor: 'pointer' } },
+          h('div', { className: 'kbg-cardhead', title: kbt('ui.viewedit'), style: { cursor: 'pointer' } },
                         h('div', { className: 'kbg-avatar', style: { background: avBg } }, avTxt),
             h('div', { className: 'kbg-cardheadtxt' },
               h('div', { className: 'kbg-kname' }, dname),
@@ -1056,11 +1058,11 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           h('div', { className: 'kbg-stats' },
             budgetPill,
             h('span', { className: 'kbg-pill' }, okCount + '/' + roles.length + kbt('ui.probedok')),
-            h('button', { type: 'button', className: 'kbg-fav' + (favs[key] === true ? ' on' : ''), title: kbt('kbui.favori'), onClick: () => { const next = Object.assign({}, favs); if (next[key] === true) delete next[key]; else next[key] = true; set({ pfavs: next }) } }, favs[key] === true ? '★' : '☆'),
-            h('button', { type: 'button', className: 'kbg-pin' + (pins[key] === true ? ' on' : ''), title: pins[key] === true ? kbt('ui.unpin') : kbt('ui.pin'), onClick: (e2) => { e2.stopPropagation(); const next = Object.assign({}, pins); if (next[key] === true) delete next[key]; else next[key] = true; set({ ppins: next }) } }, '📌')),
+            h('button', { type: 'button', className: 'kbg-fav' + (favs[key] === true ? ' on' : ''), title: kbt('kbui.favori'), 'aria-label': kbt('kbui.favori'), 'aria-pressed': favs[key] === true ? 'true' : 'false', onClick: (e2) => { e2.stopPropagation(); const next = Object.assign({}, favs); if (next[key] === true) delete next[key]; else next[key] = true; set({ pfavs: next }) } }, favs[key] === true ? '★' : '☆'),
+            h('button', { type: 'button', className: 'kbg-pin' + (pins[key] === true ? ' on' : ''), title: pins[key] === true ? kbt('ui.unpin') : kbt('ui.pin'), 'aria-label': pins[key] === true ? kbt('ui.unpin') : kbt('ui.pin'), 'aria-pressed': pins[key] === true ? 'true' : 'false', onClick: (e2) => { e2.stopPropagation(); const next = Object.assign({}, pins); if (next[key] === true) delete next[key]; else next[key] = true; set({ ppins: next }) } }, '📌')),
           (open === true ? h('div', { className: 'kbg-roles' }, roleRows) : null),
           h('div', { className: 'kbg-cta' },
-            h('button', { type: 'button', className: 'kbg-open', onClick: () => { const next = Object.assign({}, s.expanded); next[key] = !open; set({ expanded: next }) } }, open ? kbt('ui.hideroles') : kbt('ui.showroles')),
+            h('button', { type: 'button', className: 'kbg-open', onClick: (e2) => { e2.stopPropagation(); const next = Object.assign({}, s.expanded); next[key] = !open; set({ expanded: next }) } }, open ? kbt('ui.hideroles') : kbt('ui.showroles')),
             (sid !== null ? h('button', { type: 'button', className: 'kbg-talk', onClick: (e2) => { e2.stopPropagation(); try { if (sessionsSvc !== undefined && sessionsSvc !== null && typeof sessionsSvc.open === 'function') sessionsSvc.open(sid) } catch (e) { /* session inconnue */ } } }, kbt('ui.opensession.verb')) : null))));
       }
       const chipLabel = (c) => (c === 'all' ? kbe('All', 'Tous') : (c === 'favs' ? kbe('Favourites') : (c === 'other' ? kbe('other') : c)));
@@ -1084,14 +1086,15 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               const roles2 = k.roles || []
               let ok2 = 0
               for (const r of roles2) { if (r.probeOk === true) ok2 += 1 }
-              return h('div', { className: 'kb6-lrow', key: 'lr' + key2, onClick: () => set({ view: 'teaminfo', detailPath: k.file, detailRoot: it.rootId }) },
+              const openRow = () => set({ view: 'teaminfo', detailPath: k.file, detailRoot: it.rootId })
+              return h('div', { className: 'kb6-lrow', key: 'lr' + key2, role: 'button', tabIndex: 0, 'aria-label': dn, onKeyDown: (ev) => { if (ev.target === ev.currentTarget && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); openRow() } }, onClick: openRow },
                 h('div', { className: 'kbg-avatar', style: { width: 26, height: 26, fontSize: 10 } }, (typeof ui2.icon === 'string' && ui2.icon.length > 0) ? ui2.icon : String(k.id).slice(0, 2).toUpperCase()),
                 h('div', { style: { minWidth: 0, flex: 1 } },
                   h('div', { className: 'kb6-lrowname' }, dn),
                   h('div', { className: 'kb6-lrowsub' }, String(k.topology || kbe('team')).toUpperCase() + ' · ' + roles2.length + kbt('kbui.frag.agents2') + k.id)),
                 h('span', { className: 'kbg-pill' }, ok2 + '/' + roles2.length + ' OK'),
-                h('button', { type: 'button', className: 'kbg-fav' + (favs[key2] === true ? ' on' : ''), onClick: (e2) => { e2.stopPropagation(); const next = Object.assign({}, favs); if (next[key2] === true) delete next[key2]; else next[key2] = true; set({ pfavs: next }) } }, favs[key2] === true ? '★' : '☆'),
-                h('button', { type: 'button', className: 'kbg-pin' + (pins[key2] === true ? ' on' : ''), onClick: (e2) => { e2.stopPropagation(); const next = Object.assign({}, pins); if (next[key2] === true) delete next[key2]; else next[key2] = true; set({ ppins: next }) } }, '📌'))
+                h('button', { type: 'button', className: 'kbg-fav' + (favs[key2] === true ? ' on' : ''), title: kbt('kbui.favori'), 'aria-label': kbt('kbui.favori'), 'aria-pressed': favs[key2] === true ? 'true' : 'false', onClick: (e2) => { e2.stopPropagation(); const next = Object.assign({}, favs); if (next[key2] === true) delete next[key2]; else next[key2] = true; set({ pfavs: next }) } }, favs[key2] === true ? '★' : '☆'),
+                h('button', { type: 'button', className: 'kbg-pin' + (pins[key2] === true ? ' on' : ''), title: pins[key2] === true ? kbt('ui.unpin') : kbt('ui.pin'), 'aria-label': pins[key2] === true ? kbt('ui.unpin') : kbt('ui.pin'), 'aria-pressed': pins[key2] === true ? 'true' : 'false', onClick: (e2) => { e2.stopPropagation(); const next = Object.assign({}, pins); if (next[key2] === true) delete next[key2]; else next[key2] = true; set({ ppins: next }) } }, '📌'))
             }))
           : null),
         (vp.mode === 'cards' ? h('div', { className: 'kbg-grid' },

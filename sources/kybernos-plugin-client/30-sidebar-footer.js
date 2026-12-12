@@ -276,14 +276,17 @@ button[class*="_indicator_"][data-phase]:hover [class*="_label_"],button[class*=
    plugin cloud sur <html data-kb-cloud>). Tant que la lecture est en cours,
    l'attribut est absent — la cloche reste visible plutot que de mentir. */
 html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
-.kbn-toast{position:fixed;inset-inline-end:20px;bottom:20px;z-index:10000;display:flex;flex-direction:column;gap:6px;max-width:min(360px,calc(100vw - 40px));padding:12px 36px 12px 14px;border-radius:12px;
+.kbn-toast{position:fixed;inset-inline-end:20px;bottom:20px;z-index:10000;display:flex;flex-direction:column;gap:6px;max-width:min(360px,calc(100vw - 40px));padding:12px 36px 12px 14px;border-radius:12px;pointer-events:none;
   border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);box-shadow:0 12px 32px rgba(0,0,0,.40);font-size:13px;line-height:18px}
 .kbn-toast b{font-weight:600}
 .kbn-toast[data-kind="error"] b{color:var(--dsw-alias-state-error-primary)}
 .kbn-toast span{color:var(--dsw-alias-label-secondary)}
-.kbn-toast-act{align-self:flex-start;appearance:none;font:inherit;font-size:12px;padding:4px 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}
+.kbn-toast-act{pointer-events:auto;align-self:flex-start;appearance:none;font:inherit;font-size:12px;padding:4px 12px;border-radius:8px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);cursor:pointer}
 .kbn-toast-act:hover{border-color:var(--dsw-alias-border-l4)}
-.kbn-toast-x{position:absolute;top:6px;inset-inline-end:8px;appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:18px;line-height:1;cursor:pointer}
+.kbn-toast-x{pointer-events:auto;position:absolute;top:6px;inset-inline-end:8px;appearance:none;border:0;background:transparent;color:var(--dsw-alias-label-tertiary);font-size:18px;line-height:1;cursor:pointer;min-width:28px;min-height:28px}
+/* Recette 2026-12-12 (U-03): the toast lets taps through (only its two buttons take them) and, on a phone, sits under the top bar, not on the composer
+   and the account card at the foot of the drawer. */
+@media (max-width:760px){.kbn-toast{top:calc(var(--kbmob-head,56px) + env(safe-area-inset-top,0px) + 8px);bottom:auto;inset-inline-start:12px;inset-inline-end:12px;max-width:none}.kbn-toast-x{min-width:40px;min-height:40px;top:2px;inset-inline-end:2px}}
 /* Un SEUL modele de boite pour toutes les icones du pied — boutons ET lien.
    Mesure du 24/09/2026 (feet deploye, 256 px) : le cadeau est un <a>, donc sans
    le remplissage par defaut d'un <button> (1px 6px) ni son box-sizing. A
@@ -294,6 +297,7 @@ html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
    dont le navigateur n'a pas le meme remplissage natif. */
 .kbu-btn{flex:1 1 0;width:100%;min-width:28px;height:28px;box-sizing:border-box;padding:1px 6px;border-radius:9px;background:transparent;border:none;display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--dsw-alias-label-secondary)}
 .kbu-btn:hover{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-primary)}
+@media (pointer:coarse){.kbu-btn{height:40px}}
 .kbu-btn.on{background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-brand-primary)}
 /* Le cadeau d'invitation : meme gabarit que les autres icones (le <a> herite du
    .kbu-btn), mais peint en AMBRE et non en gris — c'est la seule entree coloree
@@ -350,6 +354,7 @@ html[data-kb-cloud="off"] .kbu-btn-bell{display:none !important}
 .kbu-rel-save{flex:0 0 auto;height:32px;padding:0 12px;border:none;border-radius:9px;background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-3);font:inherit;font-size:12.5px;font-weight:600;cursor:pointer}
 .kbu-rel-hint{display:block;margin-top:6px;font-size:10.5px;line-height:1.3;color:var(--dsw-alias-label-secondary)}
 .kbu-rel-src{display:block;margin-top:6px;font-size:10.5px;line-height:1.3;color:#f59e0b}
+body:not([data-ds-dark-theme]) .kbu-rel-src{color:var(--dsw-alias-state-warn-label,#92400e)}
 .kbu-rel-acts{display:flex;gap:6px;margin-top:12px}
 .kbu-rel-share{flex:1 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;border:none;border-radius:10px;background:linear-gradient(180deg,#fbbf24,#f59e0b);color:#3b2606;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
 .kbu-rel-share:hover{background:linear-gradient(180deg,#fcd34d,#fbbf24)}

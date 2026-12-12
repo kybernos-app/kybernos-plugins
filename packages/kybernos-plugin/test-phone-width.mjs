@@ -113,4 +113,37 @@ const rule = (sel) => { const m = new RegExp('(?:^|\\n)' + esc(sel) + '\\{([^}]*
   ok('Agent Team sheet at 375 px: one picker (' + ids.length + ' sections) in a sticky opaque bar, one column, the header wraps without overlap')
 }
 
+// Recette 2026-12-12 (U-01, U-02, U-10 to U-13): the sheet's pages kept desktop columns at 375 px and `.kb8-page` clips what overflows sideways, so
+// two Conversations columns, the Identity form (1 px left), the KPI labels, the Quality notes and a three-choice segment were out of reach.
+{
+  const css = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'agent-team-sheet.css'), 'utf8')
+  const q1100 = css.indexOf('@media (max-width: 1100px){.kb9m .crm5')
+  assert.ok(q1100 > 0, 'the 1100 px step of Conversations is there')
+  const threeCols = [...css.matchAll(/\.kb9m \.crm5\{[^}]*minmax\(240px, 270px\)/g)].map((m) => m.index)
+  assert.ok(threeCols.length === 1 && threeCols[0] < q1100, 'the three-column Conversations rule comes BEFORE the 1100 px step (after it, it won at every width)')
+  assert.match(css, /\.kb9m \.kpis\{display: grid; grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 130px\), 1fr\)\)/, 'the KPI tiles share the row as they fit')
+  assert.doesNotMatch(css, /\.kb9m \.kpis(\.three)?\{[^}]*repeat\([34], 1fr\)/, 'no fixed four- or three-column KPI row')
+  assert.match(css, /\.kb9m \.vlist\{[^}]*width: min\(280px, calc\(100vw - 32px\)\)/, 'a menu is never wider than the screen')
+  const phone = css.slice(css.indexOf('@media (max-width:760px){\n.kb9m .body'))
+  for (const [re, what] of [
+    [/\.kb9m \.crm5\{grid-template-columns:minmax\(0,1fr\)\}/, 'Conversations: one column'],
+    [/\.kb9m \.idg\{grid-template-columns:minmax\(0,1fr\)\}/, 'Identity: the preview under the form'],
+    [/\.kb9m \.qtop\{flex-direction:column\}/, 'Quality: the ring above the notes'],
+    [/\.kb9m \.frow\{flex-wrap:wrap\}/, 'a form row wraps'],
+    [/\.kb9m \.seg\{flex-wrap:wrap;max-width:100%\}/, 'a segment wraps'],
+    [/\.kb9m \.grid2\{grid-template-columns:minmax\(0,1fr\)\}/, 'two-card rows stack (the Prompt Lab menu opens in the page width)']
+  ]) assert.match(phone, re, what)
+  assert.doesNotMatch(css, /\.kb9m [a-z0-9]+\)/, 'no selector broken by the compiler (`.kb9m h6)`) is left in the sheet')
+  ok('Agent Team sheet at 375 px: Conversations, Identity, KPI, Quality, Prompt Lab and form rows fit the phone')
+}
+
+// Recette 2026-12-12 (U-03): the toast lets taps through to the composer (only its buttons take them) and sits under the top bar on a phone.
+{
+  assert.match(rule('.kbn-toast') || '', /pointer-events:none/, 'the toast itself takes no tap')
+  assert.match(src, /\.kbn-toast-act\{pointer-events:auto;/, 'its action button does')
+  assert.match(src, /\.kbn-toast-x\{pointer-events:auto;/, 'its close button does')
+  assert.match(src, /@media \(max-width:760px\)\{\.kbn-toast\{top:calc\(var\(--kbmob-head,56px\)[^}]*bottom:auto/, 'on a phone it sits at the top, not on the composer')
+  ok('the toast no longer swallows the taps meant for the composer')
+}
+
 console.log('\n' + pass + ' checks passed')

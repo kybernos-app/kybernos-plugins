@@ -554,7 +554,9 @@
           h('span', { className: 'kb8-wfe-file' }, typeof props.fileNote === 'string' ? props.fileNote : kbe('in the team file', 'dans le fichier de l’équipe')),
           h('span', { style: { flex: 1 } }),
           h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-wf-add', onClick: add }, Icon('plus', 14), ' ' + kbe('Add a step', 'Ajouter une étape')),
-          h('button', { type: 'button', className: 'kb8-chip', disabled: true, title: kbe('Coming soon', 'Bientôt') }, Icon('play', 14), ' ' + kbe('Test run', 'Essai'))),
+          // Recette 2026-12-12 (U-38): a test run of a workflow is not built; it was a button disabled for good with its reason in a tooltip.
+          // It is now a label that says so in words, out of the tab order.
+          h('span', { className: 'kb8-chip kb8-wfe-soon', 'data-kb': 'team-wf-test-soon' }, Icon('play', 14), ' ' + kbe('Test run', 'Essai'), ' ', kbSoonChip())),
         h('div', { className: 'kb8-wfe-cfg' },
           h('div', { className: 'kb8-wfe-row' }, h('span', { className: 'kb8-wfe-k' }, kbe('Starts', 'Démarre')),
             h('div', { className: 'kb8-wfe-inl' }, kbSoonSeg([['inbound', kbe('Inbound message', 'Message entrant')], ['scheduled', kbe('Scheduled', 'Planifié')], ['manual', kbe('Manual', 'Manuel')], ['conversation', kbe('From a conversation', 'Depuis une conversation')]], typeof props.trigger === 'string' ? props.trigger : 'conversation'), kbSoonChip())),

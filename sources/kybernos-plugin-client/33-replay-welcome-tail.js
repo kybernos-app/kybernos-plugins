@@ -1751,15 +1751,16 @@
                 h('div', { className: 'kbmsl-sk-icons', role: 'list', 'aria-label': say(['Compétences du modèle', 'Model skills']) },
                   sk.badges.map((b) => {
                     const tipText = b.label + ' — ' + (b.on ? say(['Disponible', 'Supported']) : say(['Non pris en charge', 'Not supported']))
-                    return h('button', {
-                      key: b.id, type: 'button', role: 'listitem',
+                    // Recette 2026-12-12 (U-39): a skill badge says something and does nothing, so it is not a button (it was a Tab stop with no action);
+                    // its name is read by a screen reader from the list item, and the tip still follows the pointer.
+                    return h('span', {
+                      key: b.id, role: 'listitem',
                       className: 'kbmsl-sk-ic' + (b.on ? ' on' : ' off'),
                       'data-kb': 'model-seat-skill-' + b.id,
                       'aria-label': tipText,
                       style: b.on ? { color: b.color, borderColor: 'color-mix(in srgb,' + b.color + ' 34%,transparent)', background: 'color-mix(in srgb,' + b.color + ' 13%,transparent)' } : undefined,
                       onMouseEnter: () => setSkillTip(b),
-                      onFocus: () => setSkillTip(b),
-                      onBlur: () => setSkillTip(null)
+                      onMouseLeave: () => setSkillTip(null)
                     }, skillIconSvg(b.id))
                   })))
             })() : null)))

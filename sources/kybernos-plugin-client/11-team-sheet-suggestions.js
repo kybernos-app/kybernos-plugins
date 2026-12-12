@@ -818,7 +818,7 @@
         },
           h('div', { className: 'kbi-card-hd' },
             h('span', { className: 'kbi-type-ico', style: { '--kbi-c': kbiVueCouleur2(v.cle) }, dangerouslySetInnerHTML: { __html: kbiVueIcone2(v.cle) } }),
-            h('span', { className: 'kbi-type-lab' }, v.nom),
+            h('span', { className: 'kbi-type-lab', title: v.nom }, v.nom),
             h('span', { className: 'kbi-type-cnt' }, String(v.blocs.length) + (v.blocs.length === 1 ? kbe(' block') : kbe(' blocks')))),
           h('div', { className: 'kbi-vue-d' }, v.blocs.map((b) => (b === 'cles' ? kbe('keys') : (b === 'llm' ? 'LLM' : (b === 'roi' ? 'ROI' : b)))).join(', ')),
           h('div', { className: 'kbi-card-ft' },

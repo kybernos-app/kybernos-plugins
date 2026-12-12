@@ -1058,7 +1058,7 @@
       const deleteTeam = async () => {
         let res = null
         try { res = await host.call('kybers/kyber-delete', { rootId: rootId, kyberId: kyber.id }) } catch (e) { res = { ok: false, error: String(e && e.message ? e.message : e) } }
-        if (res === null || res === undefined || res.ok !== true) { setDelErr(kbt('kbui.delete.kyber') + ' — ' + String(res !== null && res !== undefined && res.error !== undefined ? res.error : 'no answer')); return }
+        if (res === null || res === undefined || res.ok !== true) { setDelErr(kbe('The team could not be deleted: {e}', 'L’équipe n’a pas pu être supprimée : {e}').replace('{e}', String(res !== null && res !== undefined && res.error !== undefined ? res.error : kbe('no answer', 'pas de réponse')))); return }
         try { load() } catch (e) { /* the list reloads at the next visit */ }
         set({ view: 'gallery' })
       }
@@ -1229,7 +1229,11 @@
                       h('span', { className: 'fmini', 'aria-hidden': 'true' }, w.stages.slice(0, 5).map((st, i2) => [
                         (i2 > 0 ? h('span', { key: 'a' + String(i2), className: 'fa' }, Icon('chevronRight', 12)) : null),
                         h('span', { key: 's' + String(i2), className: 'fs' }, st.roles.slice(0, 3).map((rid, j2) => { const r0 = wfRoles.find((x) => x.id === rid); const nm = r0 !== undefined ? String(r0.name || r0.id) : String(rid); return h(React.Fragment, { key: 'f' + String(j2) }, kbV9Face(nm, (wfMm[String(rid)] !== undefined && wfMm[String(rid)] !== null) ? kbMemberAvatarUrl(rootId, kyber.id, String(rid), '0') : '', 20)) }))]))),
-                    h('span', { role: 'switch', className: 'sw' + (runs ? ' on' : ''), 'aria-checked': runs ? 'true' : 'false', 'aria-disabled': 'true', title: runs ? kbe('The team runs this workflow.', 'L’équipe exécute ce workflow.') : kbe('Coming soon', 'Bientôt') }))
+                    // Recette 2026-12-12 (U-37, U-62): choosing which workflow runs is not built yet, so the card shows a state in words, not a switch
+                    // nobody can turn (it was a role=switch with no handler, its reason in a tooltip only).
+                    (runs
+                      ? h('span', { className: 'chip yes', 'data-kb': 'team-wf-state', 'data-state': 'runs' }, kbe('Runs', 'Exécuté'))
+                      : h('span', { className: 'chip', 'data-kb': 'team-wf-state', 'data-state': 'soon' }, kbe('Running it: coming soon', 'Exécution : bientôt'))))
                 })),
                 wfHelp,
                 h('details', { className: 'hlp', 'data-kb': 'team-wf-propose' }, h('summary', null, kbe('Describe a new workflow in words', 'Décrire un nouveau workflow avec des mots')), h('div', { className: 'hb' }, proposeBlock)))
@@ -1335,7 +1339,7 @@
                       ? h('div', { className: 'chips', style: { marginTop: '8px' } },
                         h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kb': 'team-icon-open', 'aria-expanded': idtIconPair[0] === true ? 'true' : 'false', onClick: () => idtIconPair[1](!idtIconPair[0]) }, Icon('search', 14), ' ' + kbe('Choose the icon', 'Choisir l’icône')),
                         h('span', { className: 'sub' }, kbe('from {n}', 'parmi {n}').replace('{n}', (Array.isArray(allIcons) ? allIcons.length : 0).toLocaleString(kbLocaleTag()))))
-                      : h('div', { style: { marginTop: '8px' } }, kbLookImage({ hint: 'PNG, JPG, WebP, GIF or SVG · max 3 MB. Clicking an icon below replaces the image.', onFile: onAvatarFile, hasImage: hasAvatar === true, onClear: () => update({ clearAvatar: true }) }))))),
+                      : h('div', { style: { marginTop: '8px' } }, kbLookImage({ hint: kbe('PNG, JPG, WebP, GIF or SVG · max 3 MB. Clicking an icon below replaces the image.', 'PNG, JPG, WebP, GIF ou SVG · 3 Mo au plus. Cliquer une icône ci-dessous remplace l’image.'), onFile: onAvatarFile, hasImage: hasAvatar === true, onClear: () => update({ clearAvatar: true }) }))))),
                 (idtMode === 'icon' && idtIconPair[0] === true ? h('div', { style: { marginTop: '12px' } }, kbLookIcon({ icons: allIcons, query: iconQ, words: iconTags, onQuery: setIconQ, icon: draft.icon, color: draft.color, onPick: (n) => update({ icon: n, clearAvatar: true }) })) : null),
                 // The Local/Hosted choice, its label and its sentence show together, and only in a build that speaks of Hosted (`KB_SHOW_HOSTED`).
                 (KB_SHOW_HOSTED === true ? h('span', { className: 'kb8-parent' }, 'Type') : null),
@@ -1583,7 +1587,7 @@
             h('span', { className: 'edit' }, Icon('pencil', 11))),
           h('div', { className: 'ttl' },
             h('div', { className: 'nm' }, h('h1', { className: 'kb8-th-name' }, headName), h('span', { className: 'pill' }, headKind)),
-            h('div', { className: 'meta' }, headMeta)),
+            h('div', { className: 'meta', title: typeof headMeta === 'string' ? headMeta : undefined }, headMeta)),
           h('span', { className: 'sub', style: { color: saveColor } }, saveLabel),
           (headWarn > 0
             ? h('button', { type: 'button', className: 'pill warn', 'data-kb': 'team-state', onClick: () => setTab('Roles') }, h('span', { className: 'd' }), roleInfo !== null ? kbe('No model', 'Sans modèle') : kbe(headWarn + ' without a model', headWarn + ' sans modèle'))

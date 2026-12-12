@@ -6,7 +6,7 @@
 .kbmsl-trigger:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}
 .kbmsl-ic{display:var(--dsh-composer-model-icon-display,none);flex:none}
 .kbmsl-label{display:var(--dsh-composer-model-text-display,block);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.kbmsl-effort{display:var(--dsh-composer-model-text-display,block);color:var(--dsw-alias-label-caption);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kbmsl-effort{display:var(--dsh-composer-model-text-display,block);color:var(--dsw-alias-label-secondary);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbmsl-chev{flex:none;color:var(--dsw-alias-label-caption)}
 .kbmsl-menu{box-sizing:border-box;position:fixed;z-index:1100;display:flex;flex-direction:column;width:min(740px,100vw - 24px);min-width:min(300px,100vw - 32px);max-width:min(760px,100vw - 24px);max-height:min(420px,100vh - 128px);padding:6px;border:0;border-radius:14px;background:var(--dsw-alias-bg-layer-2);box-shadow:var(--dsw-elevation-prominent),0 0 0 .5px var(--dsw-alias-border-l2);color:var(--dsw-alias-label-primary);overscroll-behavior:contain}
 .kbmsl-rtip{position:absolute;left:152px;z-index:20;pointer-events:none;display:flex;flex-direction:column;gap:1px;padding:6px 10px;border-radius:9px;background:var(--dsw-alias-bg-layer-3,#1f2024);border:.5px solid var(--dsw-alias-border-l3);box-shadow:0 8px 24px rgba(0,0,0,.35);white-space:nowrap}
@@ -31,7 +31,7 @@
 .kbmsl-rowwrap{display:flex;align-items:center;gap:3px;min-width:0;border-radius:8px;padding-right:5px}
 .kbmsl-rowwrap:hover,.kbmsl-rowwrap.is-on{background:var(--dsw-alias-interactive-bg-hover)}
 .kbmsl-fav{flex:none;width:22px;height:22px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-tertiary);cursor:pointer;opacity:0;font-size:13px;display:grid;place-items:center}
-.kbmsl-rowwrap:hover .kbmsl-fav,.kbmsl-fav.is-fav{opacity:1}
+.kbmsl-rowwrap:hover .kbmsl-fav,.kbmsl-rowwrap:focus-within .kbmsl-fav,.kbmsl-fav:focus-visible,.kbmsl-fav.is-fav{opacity:1}
 .kbmsl-fav.is-fav{color:#f59e0b}
 .kbmsl-kbd{flex:none;font:10px ui-monospace,Menlo,monospace;color:var(--dsw-alias-label-tertiary);padding:1px 4px;border-radius:4px;border:.5px solid var(--dsw-alias-border-l2)}
 .kbmsl-rhead{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:2px}
@@ -97,4 +97,7 @@
 .kbmsl-chip{height:24px;padding:0 9px;border:1px solid var(--dsw-alias-border-l3);border-radius:999px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer}
 .kbmsl-chip.is-on{border-color:transparent;background:var(--dsw-alias-button-ghost-active-fill,var(--dsw-alias-bg-layer-3));color:var(--dsw-alias-label-primary)}
 @media (max-width:700px){.kbmsl-row{min-height:44px}.kbmsl-band-b{height:36px}}
+/* Recette 2026-12-12 (U-04, U-16): a finger has no hover, so the favourite star is always shown, and the small targets of the menu grow to 44 px. */
+@media (hover:none){.kbmsl-fav{opacity:.72}}
+@media (pointer:coarse){.kbmsl-fav{width:44px;height:44px}.kbmsl-chip{height:44px;padding:0 14px}.kbmsl-band-b{height:44px}.kbmsl-eff{height:44px}.kbmsl-trigger{min-height:36px}}
 @media (max-width:600px){.kbmsl-panes{grid-template-columns:50px minmax(0,1fr)}.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,14px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip,.kbmsl-price,.kbmsl-unit,.kbmsl-sub){font-size:var(--kbmob-t-min,13px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}

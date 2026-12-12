@@ -657,7 +657,7 @@
         h('div', { className: 'kb6-cardrow' },
           h('div', { className: 'kb6-ico kb6-ico-ti kb8-sl-stage' }, kbTiArt(kbTiOfName(a.name))),
           h('div', { className: 'kb6-cname' },
-            h('div', { className: 'kbg-name' }, a.name || '—')),
+            h('div', { className: 'kbg-name', title: a.name || undefined }, a.name || '—')),
           h('span', { className: 'kb6-type', style: { background: t.tint, '--kb6-ink': t.color } }, t.label),
           h('button', { type: 'button', className: 'kb6-cbtn', 'data-kb': 'art-locate', title: kbt('kbui.localiser') + a.path, onClick: (e) => { e.stopPropagation(); if (typeof onAction === 'function') onAction('reveal', a) } }, Icon('folderOpen', 13)),
           h('button', {

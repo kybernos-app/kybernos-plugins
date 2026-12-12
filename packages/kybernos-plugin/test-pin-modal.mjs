@@ -32,6 +32,8 @@ const context = vm.createContext({
   h: React.createElement,
   Icon: (name) => React.createElement('icon-' + name, null),
   kbPortalDe,
+  // The dialog's words go through kbe (English here: the test reads the English labels).
+  kbe: (en) => en,
   kbPinnedSafeUrl: () => true,
   kbPinnedAdd: async () => ({ ok: true }),
   fetch: async () => ({ ok: false, text: async () => '', json: async () => null }),
@@ -54,7 +56,7 @@ const tree = root.tree
 {
   const dialog = lite.find(tree, (n) => n.props.role === 'dialog')
   assert.equal(dialog.length, 1)
-  assert.equal(dialog[0].props['aria-label'], 'Add app')
+  assert.equal(dialog[0].props['aria-label'], 'Pin an app to sidebar', 'the dialog is named by the title it shows (recette 2026-12-12)')
   const tabs = lite.find(tree, (n) => String(n.props.className || '').startsWith('kb-pin-tab ') || n.props.className === 'kb-pin-tab').map((n) => lite.textOf(n))
   assert.deepEqual(tabs.slice(0, 3), ['Creations', 'Cloud Computer', 'External URL'], 'the three tabs are still there')
   const bg = lite.find(tree, (n) => n.props.className === 'kb-pin-modal-bg')[0]

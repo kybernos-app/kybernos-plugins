@@ -57,4 +57,7 @@ check('V1-11: a search that matches nothing does not claim the project has no ch
   /Clear the search to see every chat of this project\./.test(SRC))
 check('V1-11: the no-chat-at-all state keeps its « open a chat » action', /kb: 'project-threads-empty', title: kbe\('No thread yet'/.test(SRC) && /chatAction\(kbe\('New chat in this project'/.test(SRC))
 
+// Recette 2026-12-12 (U-30, U-34): an empty Creations page is the shared empty state with its action, a search that finds nothing keeps its own line.
+check('Creations: the empty page is KbEmptyState with an action (ask Kaby)', /KbEmptyState\(\{ kb: 'art-empty', title: kbt\('deliverables\.empty'\), text: kbe\('[^']+', '[^']+'\), action: \{ act: 'ask-kaby'/.test(SRC))
+check('Creations: a narrowed list that finds nothing keeps its plain « no match » line', /kbt\('deliverables\.nomatch'\)/.test(SRC))
 process.exit(fail === 0 ? 0 : 1)
