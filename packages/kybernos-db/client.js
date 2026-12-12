@@ -1528,6 +1528,7 @@ window.__ModuleLoader__.load({
         .kbtb-livestat{color:var(--dsw-alias-label-secondary);font-variant-numeric:tabular-nums}
         .kbtb-livestat b{color:var(--dsw-alias-label-primary)}
         .kbtb-livelast{flex:1;min-width:0;color:var(--dsw-alias-label-tertiary);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .kbtb-livebtns{display:flex;flex-wrap:wrap;gap:6px;margin-left:auto}
         .kbtb-livemove{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:10px 16px;border-bottom:1px solid var(--dsw-alias-border-l1)}
         .kbtb-livemove .kbtb-note{margin:0 4px 0 0}
         .kbtb-chipbtn{height:28px;padding:0 11px;border-radius:999px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:12.5px;cursor:pointer}
@@ -1918,8 +1919,8 @@ window.__ModuleLoader__.load({
                   : it.locked ? h('button', { key: it.id, type: 'button', role: 'menuitem', 'aria-disabled': 'true', className: 'kbtb-mi2 dis', 'data-kb': hook + '-' + it.id, title: kt('Arrête la publication pour changer cela', 'Unpublish to change this'), onClick: stop }, svg(it.icon, 15), it.label, h('span', { className: 'kbtb-why' }, it.locked))
                     : h('button', { key: it.id, type: 'button', role: 'menuitem', className: 'kbtb-mi2' + (it.danger ? ' bad' : ''), 'data-kb': hook + '-' + it.id, onClick: (e) => { stop(e); p.setMenu(null); onPick(it.id) } }, svg(it.icon, 15), it.label)))) : null)
         }
-        const TableMenu = ({ p }) => h(ActionMenu, { p, id: 'topt', hook: 'tables-menu-topt', label: kt('Options de la table', 'Table options'), onPick: (id) => (id === 'ask' ? p.askKaby() : p.confirmArchive(p.db.id, p.obj.key)),
-          items: [{ id: 'ask', icon: 'sparkle', label: kt('Demander à Kaby au sujet de cette table', 'Ask Kaby about this table') }, { id: 'sep', sep: true }, { id: 'archive', icon: 'archive', label: kt('Ranger la table…', 'Archive table…') }] })
+        const TableMenu = ({ p }) => h(ActionMenu, { p, id: 'topt', hook: 'tables-menu-topt', label: kt('Options de la table', 'Table options'), onPick: (id) => (id === 'ask' ? p.askKaby() : id === 'link' ? p.askKaby(linkAsk(p.db.name, p.obj.label || p.obj.key)) : p.confirmArchive(p.db.id, p.obj.key)),
+          items: [{ id: 'ask', icon: 'sparkle', label: kt('Demander à Kaby au sujet de cette table', 'Ask Kaby about this table') }, { id: 'link', icon: 'bolt', label: kt('Brancher en temps réel sur une autre app…', 'Connect live to another app…') }, { id: 'sep', sep: true }, { id: 'archive', icon: 'archive', label: kt('Ranger la table…', 'Archive table…') }] })
         const Bar = ({ p }) => {
           const nCond = countConditions(p.view.state.flt)
           const shown = barViews(p.views, p.view.id)
@@ -1982,7 +1983,7 @@ window.__ModuleLoader__.load({
           const meta = metaFields(p, [by.key], 3)
           const sum = totalField(p.obj, p.view.state.hidden)
           // a live table (an order board) is moved by hand: a card dropped on a column changes that field, the way the drawer's buttons do
-          const movable = p.liveFeed !== null && p.liveFeed !== undefined && by.type === 'choice'
+          const movable = ((p.liveFeed !== null && p.liveFeed !== undefined) || (p.liveLink !== null && p.liveLink !== undefined && by.key === 'status')) && by.type === 'choice'
           return h('div', { className: 'kbtb-board', 'data-kb': 'tables-board', 'data-movable': movable ? 'true' : 'false' }, cols.map((col) => {
             const hue = hueOfColor(col.color)
             const total = sum === undefined ? null : columnTotal(sum, col.rows)
@@ -2691,7 +2692,7 @@ window.__ModuleLoader__.load({
           }
           return h('aside', { className: 'kbtb-drawer', 'data-kb': 'tables-drawer', 'aria-label': titleOf(p.obj, rec) },
             h('div', { className: 'kbtb-dh' }, backBtn, h('b', null, titleOf(p.obj, rec)), closeBtn),
-            p.liveFeed ? h(LiveStatus, { p, rec }) : null,
+            p.liveFeed || p.liveLink ? h(LiveStatus, { p, rec }) : null,
             h('div', { className: 'kbtb-dfields' }, ordered.map((f) => h(FieldRow, { key: f.key, field: f, rec, p }))),
             h(LinkedFrom, { p, id: rec.id }),
             h('div', { className: 'kbtb-dfoot split' },
@@ -2819,12 +2820,17 @@ window.__ModuleLoader__.load({
               h('div', { className: 'kbtb-gal' }, tpl.map((t) => h(TemplateCard, { key: t.id, p, t })))) : null,
             h('section', { className: 'kbtb-sec', 'data-kb': 'apps-live' },
               h('h4', { className: 'kbtb-sh' }, kt('Branchée en direct', 'Connected live')),
-              h('p', { className: 'kbtb-sub' }, kt('Une app que remplit un autre logiciel, par API, à la seconde, sans passer par l’IA.', 'An app another piece of software fills, by API, by the second, without going through the AI.')),
+              h('p', { className: 'kbtb-sub' }, kt('Une app que remplit un autre logiciel, toute seule, sans passer par l’IA.', 'An app another piece of software fills on its own, without going through the AI.')),
               h('div', { className: 'kbtb-gal' }, h('div', { className: 'kbtb-appcard' },
+                h('button', { type: 'button', className: 'kbtb-appopen', 'data-kb': 'apps-live-link', onClick: () => p.askKaby(linkAsk(null, null)) },
+                  h(Tile, { app: { id: 'live-link', name: kt('Brancher une autre app', 'Connect another app') } }),
+                  h('span', { className: 'kbtb-appmid' }, h('span', { className: 'kbtb-appname' }, kt('Brancher une autre app', 'Connect another app')), h('span', { className: 'kbtb-appline' }, kt('Shopify, WooCommerce, HubSpot, un ERP, un CRM… Kaby fait la connexion avec toi ; ensuite tout se met à jour seul, chaque minute.', 'Shopify, WooCommerce, HubSpot, an ERP, a CRM… Kaby makes the connection with you; then everything updates on its own, every minute.'))),
+                  h('span', { className: 'kbtb-appfoot' }, h('span', { className: 'kbtb-state add' }, svg('sparkle', 13), kt('Brancher avec Kaby', 'Connect with Kaby'))))),
+                h('div', { className: 'kbtb-appcard' },
                 h('button', { type: 'button', className: 'kbtb-appopen', 'data-kb': 'apps-live-orders', onClick: () => p.openLive() },
                   h(Tile, { app: { id: 'live-orders', name: kt('Commandes en direct', 'Live orders') } }),
                   h('span', { className: 'kbtb-appmid' }, h('span', { className: 'kbtb-appname' }, kt('Commandes en direct', 'Live orders')), h('span', { className: 'kbtb-appline' }, kt('Shopify, WooCommerce ou Stripe envoient leurs commandes ; « Expédiée » prévient la boutique.', 'Shopify, WooCommerce or Stripe send their orders; “Shipped” tells the shop.'))),
-                  h('span', { className: 'kbtb-appfoot' }, h('span', { className: 'kbtb-state add' }, svg('bolt', 13), kt('Brancher ma boutique', 'Connect my shop'))))))),
+                  h('span', { className: 'kbtb-appfoot' }, h('span', { className: 'kbtb-state add' }, svg('bolt', 13), kt('Par webhook (avancé)', 'By webhook (advanced)'))))))),
             h('section', { className: 'kbtb-sec', 'data-kb': 'apps-starts' },
               h('h4', { className: 'kbtb-sh' }, kt('Départs simples', 'Simple starts')),
               h('p', { className: 'kbtb-sub' }, kt('Trois formes sans métier attaché. Kaby les met en place dans un chat.', 'Three shapes with no trade attached. Kaby sets them up in a chat.')),
@@ -2960,6 +2966,14 @@ window.__ModuleLoader__.load({
         const feedOf = (feeds, db, obj) => (db === null || obj === null ? null : (feeds || []).find((f) => f.db === db.id && f.object === obj.key) || null)
         const feedUrl = (f) => { try { return window.location.origin + f.path } catch (e) { return f.path } }
         const loopbackPage = () => { try { return ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname) } catch (e) { return false } }
+        const linkOf = (links, db, obj) => (db === null || obj === null ? null : (links || []).find((l) => l.db === db.id && l.object === obj.key) || null)
+        const appName = (slug) => { const s = String(slug || ''); return s === '' ? '' : s[0].toUpperCase() + s.slice(1) }
+        /** How long ago, in words: « il y a 20 s », « il y a 3 min ». */
+        const agoText = (iso) => { const t = Date.parse(iso); if (!Number.isFinite(t)) return ''; const s = Math.max(0, Math.round((Date.now() - t) / 1000)); return s < 60 ? kt('il y a ' + s + ' s', s + ' s ago') : s < 3600 ? kt('il y a ' + Math.round(s / 60) + ' min', Math.round(s / 60) + ' min ago') : evWhen(iso) }
+        /** The sentence that opens a chat with Kaby to connect a table, or a new app, to another app live (the live-link skill). */
+        const linkAsk = (dbName, objName) => (objName
+          ? kt('Branche la table « ' + objName + ' » de l’app « ' + dbName + ' » en temps réel sur une autre application, avec le skill live-link. Demande-moi laquelle (Shopify, WooCommerce, HubSpot, un ERP, un CRM…) et ce qu’il faut garder.', 'Connect the table « ' + objName + ' » of the app « ' + dbName + ' » live to another application, with the live-link skill. Ask me which one (Shopify, WooCommerce, HubSpot, an ERP, a CRM…) and what to keep.')
+          : kt('Je veux une app branchée en temps réel sur une autre application, avec le skill live-link. Demande-moi laquelle (Shopify, WooCommerce, HubSpot, un ERP, un CRM…) et ce qu’il faut garder.', 'I want an app connected live to another application, with the live-link skill. Ask me which one (Shopify, WooCommerce, HubSpot, an ERP, a CRM…) and what to keep.'))
         const evWhen = (iso) => { try { return new Date(iso).toLocaleTimeString(lang(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }) } catch (e) { return '' } }
         const EV_TEXT = () => ({ created: kt('nouvelle', 'new'), updated: kt('mise à jour', 'updated'), same: kt('déjà à jour', 'already up to date') })
 
@@ -2977,6 +2991,24 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbtb-livestat', 'data-kb': 'live-today' }, kt('Aujourd’hui : ', 'Today: '), h('b', null, String(day.length)), ' ' + plural(day.length, 'commande', 'commandes', 'order', 'orders'), sum === null ? null : h('span', null, ' · ', h('b', null, fmtMoney(money, sum)))),
             last !== undefined ? h('span', { className: 'kbtb-livelast' }, kt('Dernière : ', 'Last: ') + (last.number || '') + ' · ' + evWhen(last.at)) : h('span', { className: 'kbtb-livelast' }, kt('Aucune commande reçue pour l’instant', 'No order received yet')),
             h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'live-open', onClick: () => p.openLive() }, svg('bolt', 14), kt('Réglages du flux', 'Feed settings')))
+        }
+
+        /** Above a table kept in step with another app: which app, the last read, what it brought, and the way to pause, read now or change it with Kaby. */
+        const LinkStrip = ({ p }) => {
+          const l = p.liveLink
+          const state = l.paused ? 'paused' : l.lastError ? 'bad' : p.streamOn ? 'on' : 'off'
+          const last = (l.events || []).find((e) => e.kind === 'read' && e.ok === true && (e.created || e.updated))
+          return h('div', { className: 'kbtb-live', 'data-kb': 'link-strip', 'data-state': state },
+            h('span', { className: 'kbtb-livedot ' + (state === 'bad' ? 'paused' : state), 'aria-hidden': 'true' }),
+            h('b', { className: 'kbtb-livename' }, l.paused ? kt('Branchement en pause', 'Link paused') : kt('Branchée sur ', 'Connected to ') + (l.label || appName(l.app))),
+            h('span', { className: 'kbtb-livestat', 'data-kb': 'link-last' }, l.lastRunAt ? kt('Lu ', 'Read ') + agoText(l.lastRunAt) : kt('Première lecture dans quelques secondes', 'First read in a few seconds'),
+              last !== undefined ? ' · ' + [last.created ? last.created + ' ' + plural(last.created, 'nouvelle', 'nouvelles', 'new', 'new') : '', last.updated ? last.updated + ' ' + (last.updated === 1 ? kt('mise à jour', 'update') : kt('mises à jour', 'updates')) : ''].filter(Boolean).join(', ') + ' ' + evWhen(last.at) : null),
+            l.lastError ? h('span', { className: 'kbtb-note bad', role: 'status', 'data-kb': 'link-error' }, /no Composio key|connectors .*not available/i.test(l.lastError) ? kt('Composio n’est pas encore connecté sur cet ordinateur.', 'Composio is not connected on this computer yet.') : kt('Dernière lecture refusée : ', 'Last read refused: ') + l.lastError) : null,
+            p.connector === false ? h('span', { className: 'kbtb-note bad', 'data-kb': 'link-noconn' }, kt('Les connecteurs ne sont pas disponibles sur cet ordinateur.', 'The connectors are not available on this computer.')) : null,
+            h('span', { className: 'kbtb-livebtns' },
+              h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'link-run', disabled: l.paused, onClick: () => p.linkOp('link-run', { id: l.id }) }, svg('refresh', 14), kt('Lire maintenant', 'Read now')),
+              h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'link-pause', onClick: () => p.linkOp('link-pause', { id: l.id, paused: !l.paused }) }, l.paused ? kt('Reprendre', 'Resume') : kt('Pause', 'Pause')),
+              h('button', { type: 'button', className: 'kbtb-btn sm', 'data-kb': 'link-change', onClick: () => p.askKaby(kt('Je veux changer le branchement ' + l.id + ' (' + (l.label || l.app) + ') de cette table, avec le skill live-link.', 'I want to change the link ' + l.id + ' (' + (l.label || l.app) + ') of this table, with the live-link skill.')) }, svg('sparkle', 14), kt('Changer avec Kaby', 'Change with Kaby'))))
         }
 
         /** The order's status, from the drawer: the keyboard's way to do what dragging a card does. */
@@ -3307,6 +3339,8 @@ window.__ModuleLoader__.load({
           const [months, setMonths] = useState({})
           const [syncBusy, setSyncBusy] = useState('')
           const [feeds, setFeeds] = useState([])
+          const [links, setLinks] = useState([])
+          const [connector, setConnector] = useState(null)
           const [streamOn, setStreamOn] = useState(false)
           const [, setClock] = useState(0)
           const live = useRef({})
@@ -3343,7 +3377,7 @@ window.__ModuleLoader__.load({
           }, [ready, data.today, db, related])
           const mine = rec.key === (ready ? db.id + '/' + obj.key : '') ? rec : { rows: [], status: 'loading', total: 0, matched: 0 }
           const rows = useMemo(() => (ready && mine.status === 'ok' ? K.queryRecords(mine.rows, { fields: obj.fields, q: query, flt, sorts: view.state.sorts }, ctx) : []), [ready, mine, obj, query, flt, view, ctx])
-          live.current = { db, obj, view, views, ready, sel: sel.views, all: mine.rows, openLinked: () => {} }
+          live.current = { db, obj, view, views, ready, sel: sel.views, all: mine.rows, link: ready ? linkOf(links, db, obj) : null, openLinked: () => {} }
           dialogRef.current = dialog
 
           // ── small helpers ──
@@ -3364,6 +3398,7 @@ window.__ModuleLoader__.load({
               const [r, fl] = await Promise.all([call('GET', '/state'), call('GET', '/live')])
               if (!alive.current) return
               if (fl.ok && Array.isArray(fl.feeds)) setFeeds((old) => (JSON.stringify(old) === JSON.stringify(fl.feeds) ? old : fl.feeds))
+              if (fl.ok && Array.isArray(fl.links)) { setLinks((old) => (JSON.stringify(old) === JSON.stringify(fl.links) ? old : fl.links)); setConnector(fl.connector === true) }
               if (!r.ok) { setData((d) => (d.status === 'ok' ? Object.assign({}, d, { stale: true }) : Object.assign({}, d, { status: 'error', error: r }))); return }
               const raw = JSON.stringify(r)
               if (raw === lastRaw.current) { setData((d) => (d.stale ? Object.assign({}, d, { stale: false }) : d)); return }
@@ -3615,6 +3650,14 @@ window.__ModuleLoader__.load({
           }
           // ── live orders: the feed of the table on screen, its settings, and moving an order by hand ──
           const liveFeed = ready ? feedOf(feeds, db, obj) : null
+          const liveLink = ready ? linkOf(links, db, obj) : null
+          const linkOp = async (op, body) => {
+            const r = await call('POST', '/live', Object.assign({ op }, body))
+            if (!alive.current) return
+            if (!r.ok) say(errorText(r))
+            else if (op === 'link-run') say(r.busy ? kt('Lecture déjà en cours.', 'Already reading.') : kt('Lu : ', 'Read: ') + (r.created || 0) + ' ' + plural(r.created || 0, 'nouvelle', 'nouvelles', 'new', 'new') + ', ' + (r.updated || 0) + ' ' + ((r.updated || 0) === 1 ? kt('mise à jour', 'update') : kt('mises à jour', 'updates')))
+            refresh()
+          }
           const loadFeeds = async () => { const r = await call('GET', '/live'); if (alive.current && r.ok && Array.isArray(r.feeds)) setFeeds(r.feeds); return r }
           const openLive = () => { setMenu(null); const f = ready ? feedOf(feeds, db, obj) : null; setDialog({ kind: 'live', feedId: f !== null ? f.id : null, busy: false, error: null }) }
           const liveSetup = async (shop) => {
@@ -3644,7 +3687,9 @@ window.__ModuleLoader__.load({
             if (!alive.current) return
             if (!w.ok) { say(errorText(w)); setReload((n) => n + 1); return }
             const was = before.values.status
-            say(titleOf(L.obj, before) + ' → ' + label + (to === 'shipped' ? kt(' · la boutique est prévenue', ' · the shop is told') : ''), was === undefined || was === null ? null : { label: kt('Annuler', 'Undo'), run: () => moveCard(id, was) })
+            const lk = L.link || null
+            const told = lk !== null ? ((lk.back || []).some((b) => b.field === 'status' && b.to === to) ? kt(' · envoyé à ', ' · sent to ') + appName(lk.app) : '') : (to === 'shipped' ? kt(' · la boutique est prévenue', ' · the shop is told') : '')
+            say(titleOf(L.obj, before) + ' → ' + label + told, was === undefined || was === null ? null : { label: kt('Annuler', 'Undo'), run: () => moveCard(id, was) })
             refresh()
           }
           const openTemplate = (id) => {
@@ -3764,7 +3809,7 @@ window.__ModuleLoader__.load({
             confirmArchive, confirmDelete, restoreApp, restoreTable, setModule, closeDialog: () => setDialog(null), runDialog, openTemplate, setTemplateOpt,
             hosting: data.hosting, syncBusy, openPublish, retryPublish, pickHost, orderComputer, openUnpublish, startForget, openWeb, refreshNow,
             setMonth: (id, ym) => setMonths((m) => Object.assign({}, m, { [id]: ym })),
-            feeds, liveFeed, streamOn, today: data.today, openLive, liveSetup, liveUpdate, liveSecret, liveTest, moveCard,
+            feeds, liveFeed, liveLink, linkOp, connector, streamOn, today: data.today, openLive, liveSetup, liveUpdate, liveSecret, liveTest, moveCard,
           }
 
           // ── drawing ──
@@ -3798,7 +3843,7 @@ window.__ModuleLoader__.load({
               actions: h('div', { className: 'kbtb-actions' },
                 pub !== null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-open-web', onClick: () => openWeb(db.id) }, svg('external', 15), kt('Ouvrir l’app web', 'Open web app'))
                   : canPublishVia(data.hosting) ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'apps-publish', onClick: () => openPublish(db.id) }, svg('upload', 15), kt('Publier…', 'Publish…')) : null,
-                ready && (liveFeed !== null || obj.key === 'live_orders') && pub === null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'live-header', onClick: openLive }, svg('bolt', 15), liveFeed !== null ? kt('Flux en direct', 'Live feed') : kt('Brancher la boutique', 'Connect the shop')) : null,
+                ready && (liveFeed !== null || (obj.key === 'live_orders' && liveLink === null)) && pub === null ? h('button', { type: 'button', className: 'kbtb-btn', 'data-kb': 'live-header', onClick: openLive }, svg('bolt', 15), liveFeed !== null ? kt('Flux en direct', 'Live feed') : kt('Brancher la boutique', 'Connect the shop')) : null,
                 h('button', { type: 'button', className: 'kb8-primary kbtb-new', 'data-kb': 'tables-ask-kaby', onClick: () => askKaby() }, svg('sparkle', 15), kt('Demander à Kaby', 'Ask Kaby')),
                 h(AppMenu, { p })) })
             if (db.objects.length === 0) {
@@ -3829,6 +3874,7 @@ window.__ModuleLoader__.load({
               inTable ? h('div', { className: 'kbtb-tbrow' }, toolbar) : null,
               inTable ? h(Chips, { p }) : null,
               inTable && liveFeed !== null && mine.status === 'ok' ? h(LiveStrip, { p }) : null,
+              inTable && liveLink !== null && mine.status === 'ok' ? h(LinkStrip, { p }) : null,
               h('div', { className: 'kbtb-body' + (drawer !== null && inTable ? ' has-drawer' : '') },
                 h('div', { className: 'kbtb-content' }, body),
                 inTable && drawer !== null ? h(Drawer, { key: drawer.id, p }) : null)),
@@ -3836,7 +3882,7 @@ window.__ModuleLoader__.load({
             toast !== null ? h('div', { className: 'kbtb-toast', role: 'status', 'data-kb': 'tables-toast', key: toast.id }, svg('check', 15), h('span', null, toast.text), toast.action ? h('button', { type: 'button', className: 'kbtb-tact', 'data-kb': 'tables-toast-action', onClick: () => { const run = toast.action.run; setToast(null); run() } }, toast.action.label) : null) : null)
         }
         // the pieces, handed out for the tests (they render each one in a state the page takes a while to reach)
-        Page.parts = { LiveStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
+        Page.parts = { LiveStrip, LinkStrip, LiveDialog, LiveStatus, PubPill, PublishedNote, PublishDialog, HostPicker, WhereBlock, UnpublishDialog, Bar, MenuButton, ActionMenu, TableMenu, ViewsPop, FieldsPop, FilterPop, SortPop, ValueCell, TableView, BoardView, CardsView, CalendarView, GeoView, MapSwitch, RealMap, MapView, Chips, Drawer, FieldRow, Empty, Gallery, AppCard, ArchivedCard, NewApp, TemplateCard, AppHeader, AppMenu, Tabs, RelationsView, ModulesView, AppDialog, TemplateDialog, Dialogs, Cell, Opt, LinkChips, LinkedFrom, LinkedGroups, LinkMap, Thumb, FileChips, FileDetail, AudioFile }
         return Page
       }
 

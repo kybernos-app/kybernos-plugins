@@ -39,7 +39,7 @@ const guarded = (req, res) => {
   if (denied !== null) { send(res, denied.status, { ok: false, error: denied.error }); return false }
   return true
 }
-const STATUS = { invalid: 400, missing: 404, failed: 500, requires: 409 }
+const STATUS = { invalid: 400, missing: 404, failed: 500, requires: 409, exists: 409, published: 409, no_connector: 503, call_failed: 502, no_list: 422 }
 
 export const feedHandler = (live) => async (req, res) => {
   try {
@@ -60,7 +60,7 @@ export const liveHandler = (live) => async (req, res) => {
   try {
     if (!guarded(req, res)) return undefined
     const method = String(req.method || 'GET').toUpperCase()
-    if (method === 'GET') return send(res, 200, live.list())
+    if (method === 'GET') { const l = live.links ? live.links.list() : { links: [], connector: false }; return send(res, 200, { ...live.list(), links: l.links, connector: l.connector }) }
     if (method !== 'POST') return send(res, 405, { ok: false, error: 'method not allowed' }, { allow: 'GET, POST' })
     const type = String((req.headers && req.headers['content-type']) || '').toLowerCase()
     if (type.indexOf('application/json') !== 0) return send(res, 415, { ok: false, error: 'application/json content-type expected' })
@@ -69,9 +69,10 @@ export const liveHandler = (live) => async (req, res) => {
     let body = null
     try { body = JSON.parse(raw.toString('utf8') || '{}') } catch (e) { return send(res, 400, { ok: false, error: 'body is not JSON' }) }
     const op = body !== null && typeof body === 'object' ? body.op : undefined
-    const fn = { setup: live.setup, update: live.update, remove: live.remove, test: live.test }[op]
-    if (fn === undefined) return send(res, 400, { ok: false, error: 'op is setup, update, remove or test' })
-    const answer = fn(body)
+    const L = live.links || null
+    const fn = { setup: live.setup, update: live.update, remove: live.remove, test: live.test, ...(L ? { 'link-pause': L.pause, 'link-remove': L.remove, 'link-run': L.runNow } : {}) }[op]
+    if (fn === undefined) return send(res, 400, { ok: false, error: 'op is setup, update, remove, test, link-pause, link-remove or link-run' })
+    const answer = await fn(body)
     return send(res, answer.ok === true ? 200 : (STATUS[answer.error] || 400), answer)
   } catch (e) {
     try { console.log('[kybernos-db] live failed: ' + String((e && e.message) || e).slice(0, 200)) } catch (e2) { /* console unavailable */ }

@@ -1,6 +1,6 @@
 // kybernos-db — host half.
 //
-// It gives the agents and the person their own databases: seventeen tools (db_list, db_create, object_define, field_add, relation_add, field_update, view_save,
+// It gives the agents and the person their own databases (and live links to other apps: live_link_test, live_link_save, live_link_list, live_link_remove): seventeen tools (db_list, db_create, object_define, field_add, relation_add, field_update, view_save,
 // records_list, records_get, records_create, records_update, records_import, dashboard_share, records_delete, records_restore, db_archive, db_restore), the short block of their system prompt that names the
 // databases, the `db-builder` skill that says how to design one, and the routes the Tables page reads and writes through. The data is a SQLite file per database under `<DSH home>/kybernos/kybernos-db/dbs`
 // (store/), the rules are the pure ones of core/. Nothing here reaches the network by itself: the one thing that leaves, a shared dashboard (share/), goes through the `snapshots` port that
@@ -25,6 +25,8 @@ import { SECTION_NAME, SECTION_ORDER, renderBlock } from './agent/context.mjs'
 import { makeService } from './agent/service.mjs'
 import { approvalGate, tools as dbTools } from './agent/tools.mjs'
 import { moduleGate, moduleTools } from './agent/module-tools.mjs'
+import { linkGate, linkTools } from './agent/link-tools.mjs'
+import { makeLinks } from './live/links.mjs'
 import { MARKER_FILE, readMarkers } from './instantiate.mjs'
 import { installTemplateModule, migrateTemplateApps, pathsOf } from './modules/host.mjs'
 import { contactsDoor } from './modules/contacts.mjs'
@@ -44,7 +46,7 @@ export const name = 'kybernos-db'
 const pluginDir = dirname(fileURLToPath(import.meta.url))
 /** The skills this bundle ships (`<bundle>/skills/<name>/SKILL.md`), seeded into the DSH home at host start. */
 export const SKILLS_DIR = join(pluginDir, 'skills')
-export const SEEDED_SKILLS = ['db-builder']
+export const SEEDED_SKILLS = ['db-builder', 'live-link']
 
 const say = (text) => { try { console.log('[kybernos-db] ' + text) } catch (e) { /* console unavailable */ } }
 const why = (e) => String((e && e.message) || e)
@@ -242,7 +244,8 @@ export function apply (ctx, options = {}) {
     let live = null
     try {
       live = makeLive({ service, log: say })
-      const timer = setInterval(() => { try { live.tick() } catch (e) { /* the next tick tries again */ } }, Number.isFinite(options.liveTickMs) ? options.liveTickMs : 1000)
+      try { live.links = makeLinks({ service, call: options.connectorCall || null, log: say }) } catch (e) { live.links = null; say('live links not available: ' + why(e)) }
+      const timer = setInterval(() => { try { live.tick() } catch (e) { /* the next tick tries again */ } try { if (live.links) live.links.tick() } catch (e) { /* the same */ } }, Number.isFinite(options.liveTickMs) ? options.liveTickMs : 1000)
       if (timer !== undefined && timer !== null && typeof timer.unref === 'function') timer.unref()
       retraits.push(() => clearInterval(timer))
     } catch (e) { live = null; say('live orders not available: ' + why(e)) }
@@ -265,7 +268,7 @@ export function apply (ctx, options = {}) {
       try {
         const registry = c.get('tools')
         if (registry === undefined) return
-        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) })]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
+        for (const tool of [...dbTools(service, { importsDir: join(home, 'kybernos', 'imports'), share, ...options.toolPorts }), ...moduleTools(service, { paths: pathsOf(dbsDir(home)) }), ...(live !== null && live.links ? linkTools(live.links) : [])]) { const retrait = registry.register(tool); if (typeof retrait === 'function') retraits.push(retrait) }
       } catch (e) { say('tools not registered: ' + why(e)) }
     }
     if (ctx.get('tools') !== undefined) mountTools(ctx)
@@ -277,6 +280,7 @@ export function apply (ctx, options = {}) {
         let gate = null
         try { gate = approvalGate(service, exec) } catch (e) { gate = null }
         if (gate === null) { try { gate = moduleGate(service, exec, pathsOf(dbsDir(home))) } catch (e) { gate = null } }
+        if (gate === null) { try { gate = linkGate(service, exec) } catch (e) { gate = null } }
         return gate === null ? next() : gate
       })
       if (typeof retrait === 'function') retraits.push(retrait)

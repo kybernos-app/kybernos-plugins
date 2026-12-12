@@ -1889,11 +1889,43 @@ function readBody(req) {
   })
 }
 
+// ── the connector seam: another bundle (kybernos-db's live links) runs one Composio tool with no model ─────────────
+// globalThis[Symbol.for('kybernos.connectorCall')] is a function (toolSlug, args) => Promise<{ ok, data, error }>: one tool through the Composio MCP's
+// COMPOSIO_MULTI_EXECUTE_TOOL, with the key resolved at each call (never cached, never handed out). `data` is the tool's own `data` (its answer when it has none).
+export const CONNECTOR_SEAM = Symbol.for('kybernos.connectorCall')
+const TOOL_SLUG_RE = /^[A-Z][A-Z0-9_]{2,119}$/
+
+export function makeConnectorCall(ctx, call) {
+  const run = typeof call === 'function' ? call : mcpToolCall
+  return async (tool, args) => {
+    try {
+      if (!TOOL_SLUG_RE.test(String(tool))) return { ok: false, error: 'not a tool slug' }
+      const key = await resolveComposioKey(ctx)
+      if (key === null) return { ok: false, error: 'no Composio key' }
+      const result = await run(key.value, 'COMPOSIO_MULTI_EXECUTE_TOOL', { tools: [{ tool_slug: tool, arguments: args !== null && typeof args === 'object' ? args : {} }], sync_response_to_workbench: false, thought: 'Kybernos live link' })
+      if (result !== null && result !== undefined && result.isError === true) return { ok: false, error: textOf(result) || 'the tool failed' }
+      const payload = toolPayload(result)
+      if (payload === null || typeof payload !== 'object') return { ok: false, error: 'no answer' }
+      const one = payload.data !== null && typeof payload.data === 'object' && Array.isArray(payload.data.results) ? payload.data.results[0] : undefined
+      if (one === undefined) return { ok: false, error: String(payload.error || 'no result').slice(0, 300) }
+      if (one.error) return { ok: false, error: String(one.error).slice(0, 300) }
+      const r = one.response
+      if (r !== null && typeof r === 'object' && r.successful === false) return { ok: false, error: String(r.error || 'the app refused').slice(0, 300) }
+      return { ok: true, data: r !== null && typeof r === 'object' && r.data !== undefined ? r.data : r }
+    } catch (e) { return { ok: false, error: 'call failed: ' + failureCode(e) } }
+  }
+}
+
 export function apply(ctx) {
   const log = (message) => { try { if (ctx.logger !== undefined && ctx.logger !== null) ctx.logger.info(message) } catch (e) { /* the logger is optional */ } }
   // AGENTS.md rule 2: a bundle must never stop DSH from starting. Nothing below may throw out
   // of apply(): a failure here only costs this bundle's routes.
   try { mountRoutes(ctx, log) } catch (e) { log('[composio] routes not mounted: ' + fsMessage('error', e)) }
+  try {
+    const seam = makeConnectorCall(ctx)
+    globalThis[CONNECTOR_SEAM] = seam
+    if (typeof ctx.effect === 'function') ctx.effect(() => () => { try { if (globalThis[CONNECTOR_SEAM] === seam) delete globalThis[CONNECTOR_SEAM] } catch (e) { /* a frozen global */ } }, 'kybernos-composio: connector seam')
+  } catch (e) { log('[composio] connector seam not published: ' + fsMessage('error', e)) }
 }
 
 // ── Settings › Connectors: the provider choice, and API connectors from an OpenAPI spec ─────────────────────────
