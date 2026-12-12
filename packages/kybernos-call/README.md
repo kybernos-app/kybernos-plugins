@@ -241,6 +241,18 @@ Proved live on the development install (2026-12-12, `scripts/live-meeting-check.
 question, the filed summary; the bot against a stand-in WebRTC page. Not proved: the microphone permission prompt, a real Meet, Teams
 or Zoom meeting, a run on the cloud computer.
 
+### From the chat (agent tool `meeting_assistant`)
+
+Kaby also takes it from a plain message. « Kaby, join the 3 pm meeting and tell me if Delta comes up: meet.google.com/… » sends the bot
+(`join`); « listen to what plays on my Mac » shows a consent card above the message box (`listen_here`): the applications that run
+(Zoom, a browser, a player…) or the whole computer, then « Allow » or « No ». After a yes the listener taps that application's sound only
+(`--app <bundle id>`), draws a red frame around its window and a bar at the top of the screen with a Stop button (`--frame`); Stop ends
+the meeting like « End ». The meeting then shows above that chat's message box (`conversation.input.dock`): the bot's steps, the last
+lines heard, « End ». Words to watch for (`watch_for`) and the end (where the summary is filed) come into the chat as visible
+« [Meeting] … » messages that Kaby answers; questions are asked in the chat itself, the transcript being in its instructions.
+`scripts/live-meeting-chat-check.mjs` plays it with real messages on the development install (the bot's Chrome is muted; the card is
+answered « No », so nothing is listened to on the Mac).
+
 ## Known limits
 
 - **Run once with real speech, not replayed since.** A first real call (2026-10-08: speech-to-text, a model's answer, the voice) found and
