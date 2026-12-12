@@ -139,6 +139,29 @@ the internet is the server's routing), a shop-specific call back (Shopify fulfil
 Tests: `test-live.mjs` (the shapes, the signatures, the feed over a real base, the call back, the routes over a real HTTP server, the stream under a second) and, on a sandbox,
 `node scripts/check-live-orders-live.mjs [--shots <dir>]` (the person, a real test shop with Shopify signatures, and Kaby's write path, in the real GUI).
 
+## Live links (`live/links*.mjs`, since 2026-12-12)
+
+The generic way to keep a table in step with **another app**: Shopify, WooCommerce, HubSpot, an ERP, a CRM, anything a connector reaches. The person never types a webhook,
+a key or a path: « Connect live to another app… » (the table's menu) or « Connect another app » (New app) opens a chat with Kaby and the `live-link` skill
+(`skills/live-link/SKILL.md`, seeded into the DSH home). Kaby finds the connector's tools, reads a sample, designs or picks the table, then:
+
+- `live_link_test` reads once through the link and writes nothing (the first rows as the table would get them);
+- `live_link_save` saves it, after the person approves a card that says what is read, how often and what is sent back;
+- `live_link_list`, `live_link_remove`.
+
+A link (`<DSH home>/kybernos/kybernos-db/live-links.json`, mode 0600, no secret in it) is `{ app, read: { tool, args, list }, key: { from, to }, map, defaults, every, back }`.
+The host runs it with **no model**: every `every` seconds (30 to 86 400, 60 by default) it calls `read.tool` through the connector seam, writes the new rows (with `defaults`)
+and only the changed values of the known ones (matched by `key`), as `link:<id>`. A rule of `back` calls a tool of the other app when a person or Kaby sets a choice field
+to an option here (`{{field}}` in its args is the record's value); the link's own writes never call back. A failing read waits twice as long each time (an hour at most) and
+says why on the table's strip (« Connected to … », last read, Read now, Pause, Change with Kaby).
+
+The connector is the Composio bundle's seam `globalThis[Symbol.for('kybernos.connectorCall')]` = `(toolSlug, args) => { ok, data, error }`: one tool through the Composio
+MCP's `COMPOSIO_MULTI_EXECUTE_TOOL`, the key resolved at each call and never handed out. Without it the link waits and says so.
+Tests: `test-links.mjs` (the link rules, the reads, the call back, the back-off, Kaby's tools and card, the seam's answer read right).
+
+Not yet: a real store or CRM behind it (the seam is proven with a stubbed MCP answer); an app's own push (a Composio trigger) for instant rows; API connectors from an
+OpenAPI spec as the connector (Composio only today).
+
 ## Putting away and deleting
 
 A table, or a whole database (an « app »), is **archived** before it can go: `db.archiveObject(key, by)` / `db.restoreObject(key, by)` and `db.archive(by)` / `db.unarchive()`. An archived
