@@ -104,8 +104,8 @@ export const MEETING_BRIEF = [
 
 /** What the meeting's chat is asked at the end, in the meeting's language. */
 export const summaryRequest = (fr, en) => ({ fr, en })
-const SUMMARY = summaryRequest('La réunion est terminée. Écris son compte rendu en Markdown à partir de la transcription (dans tes instructions), sans rien d’autre avant ni après : « ## Résumé » (5 lignes au plus), « ## Décisions », « ## Tâches » (qui, quoi, pour quand, quand c’est dit), « ## Questions ouvertes ». Une section vide dit « Aucune ». N’invente rien.',
-  'The meeting is over. Write its summary in Markdown from the transcript (in your instructions), with nothing before or after: « ## Summary » (5 lines at most), « ## Decisions », « ## Action items » (who, what, by when, when it was said), « ## Open questions ». An empty section says « None ». Do not make anything up.')
+const SUMMARY = summaryRequest('[Réunion] La réunion est terminée. Écris son compte rendu en Markdown à partir de la transcription (dans tes instructions), sans rien d’autre avant ni après : « ## Résumé » (5 lignes au plus), « ## Décisions », « ## Tâches » (qui, quoi, pour quand, quand c’est dit), « ## Questions ouvertes ». Une section vide dit « Aucune ». N’invente rien.',
+  '[Meeting] The meeting is over. Write its summary in Markdown from the transcript (in your instructions), with nothing before or after: « ## Summary » (5 lines at most), « ## Decisions », « ## Action items » (who, what, by when, when it was said), « ## Open questions ». An empty section says « None ». Do not make anything up.')
 export const SUMMARY_REQUEST_FR = SUMMARY.fr
 export const SUMMARY_REQUEST_EN = SUMMARY.en
 
@@ -554,7 +554,7 @@ export function createMeetings (deps = {}) {
       const lang = live.language === 'auto' ? live.uiLanguage : live.language
       const full = live.phase === 'summarizing' || live.phase === 'stopping'
       const t = transcriptText(live.lines, lang, full ? FULL_CHARS : TAIL_CHARS)
-      const head = MEETING_BRIEF + '\nMeeting « ' + live.title + ' », started at ' + clock(live.startedAt) + (live.phase === 'listening' ? ', still going on' : ', just ended') + '. The whole transcript is in ' + join(live.dir, 'transcript.jsonl') + '.'
+      const head = MEETING_BRIEF + '\nMeeting « ' + live.title + ' », started at ' + clock(live.startedAt) + (live.phase === 'preparing' ? ', starting (the listener or the bot is getting ready: nothing is heard yet, it has NOT ended)' : live.phase === 'listening' ? ', still going on' : ', just ended') + '. The whole transcript is in ' + join(live.dir, 'transcript.jsonl') + '.'
       return head + '\n\nTRANSCRIPT' + (t.cut > 0 ? ' (the last lines; ' + t.cut + ' earlier lines are in the file)' : '') + ':\n' + (t.text === '' ? '(nothing heard yet)' : t.text)
     } catch (e) { return '' }
   }

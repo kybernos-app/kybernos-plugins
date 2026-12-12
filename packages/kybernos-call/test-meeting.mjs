@@ -264,6 +264,7 @@ console.log('from the chat: the agent tool, the consent card, the words watched 
   assert.equal(launched.mic, false)
   assert.equal(launched.label, 'Zoom')
   assert.equal(launched.lang, 'fr')
+  assert.match(m.contextFor(SESSION), /starting .*it has NOT ended/)
   const id = m.status().meeting.id
   const audio = join(home, 'kybernos/meetings', id, 'audio')
   writeFileSync(join(audio, 'status.json'), JSON.stringify({ state: 'listening', mic: 'off', system: 'ok', at: T0, app: 'us.zoom.xos', appFound: true }))
