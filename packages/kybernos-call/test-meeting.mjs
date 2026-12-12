@@ -253,7 +253,7 @@ console.log('from the chat: the agent tool, the consent card, the words watched 
   ok('listen_here waits for the card; the application Kaby was told comes first; a « no » starts nothing; an unknown answer or a stale card is refused')
 
   // a yes for Zoom: the listener hears Zoom only, with the frame; a watched word tells the chat once
-  const going = tool.execute({ action: 'listen_here', app: 'Zoom', title: 'Point Delta', watch_for: ['devis Delta'] }, exec)
+  const going = tool.execute({ action: 'listen_here', app: 'Zoom', title: 'Point Delta', watch_for: ['devis Delta', 'Delta'] }, exec)
   for (let i = 0; i < 50 && m.status().ask === null; i += 1) await sleep(5)
   assert.equal(m.consent({ id: m.status().ask.id, choice: 'us.zoom.xos' }).ok, true)
   const r = await going
@@ -274,7 +274,7 @@ console.log('from the chat: the agent tool, the consent card, the words watched 
   assert.equal(m.status().meeting.fromChat, true)
   assert.equal(told.length, 1)
   assert.equal(told[0].sessionId, SESSION)
-  assert.match(told[0].text, /^\[Réunion\] « devis Delta » vient d’être dit/)
+  assert.match(told[0].text, /^\[Réunion\] « devis Delta », « Delta » vient d’être dit/)
   said = 'Le devis Delta est validé.'
   writeFileSync(join(audio, 'chunks', 'sys-000002-' + (T0 + 8000) + '.wav'), wav(7))
   await m.tick()

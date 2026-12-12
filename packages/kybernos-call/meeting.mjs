@@ -306,16 +306,15 @@ export function createMeetings (deps = {}) {
   const watchFor = (entry) => {
     if (notify === null || !live.fromChat || live.watch.length === 0) return
     const said = fold(entry.text)
-    for (const w of live.watch) {
-      if (!said.includes(fold(w))) continue
-      const last = live.alerted.get(w) ?? 0
-      if (entry.at - last < ALERT_GAP_MS && last !== 0) continue
-      live.alerted.set(w, entry.at)
-      const tell = (fr, en) => (live.uiLanguage === 'fr' ? fr : en)
-      const text = tell('[Réunion] « ', '[Meeting] "') + w + tell(' » vient d’être dit, à ', '" was just said, at ') + clock(entry.at) + ': "' + entry.text.slice(0, 600) + '". '
-        + tell('Préviens-moi en une ou deux phrases, d’après la transcription.', 'Tell me in one or two sentences, from the transcript.')
-      void Promise.resolve(notify({ sessionId: live.sessionId, text })).catch(() => null)
-    }
+    // every word heard in this line and not told in the last three minutes; one message for the line, however many words it holds
+    const hit = live.watch.filter((w) => said.includes(fold(w)) && !(live.alerted.has(w) && entry.at - live.alerted.get(w) < ALERT_GAP_MS))
+    if (hit.length === 0) return
+    for (const w of hit) live.alerted.set(w, entry.at)
+    const tell = (fr, en) => (live.uiLanguage === 'fr' ? fr : en)
+    const words = hit.map((w) => tell('« ' + w + ' »', '"' + w + '"')).join(', ')
+    const text = tell('[Réunion] ', '[Meeting] ') + words + tell(' vient d’être dit, à ', ' was just said, at ') + clock(entry.at) + ': "' + entry.text.slice(0, 600) + '". '
+      + tell('Préviens-moi en une ou deux phrases, d’après la transcription.', 'Tell me in one or two sentences, from the transcript.')
+    void Promise.resolve(notify({ sessionId: live.sessionId, text })).catch(() => null)
   }
 
   const readStatus = () => {
