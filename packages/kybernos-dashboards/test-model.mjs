@@ -1,6 +1,7 @@
 // kybernos-dashboards: the pure model. `cd packages/kybernos-dashboards && node test-model.mjs`
 import * as M from './model.mjs'
 import { PARTS, NOW } from './lib-fixtures.mjs'
+import { sampleParts } from './sample.mjs'
 
 let fail = 0
 let passed = 0
@@ -460,6 +461,95 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
   ok('connectors: each call says if it was Kaby and through which channel', c.rows[0].kaby === 'yes' && c.rows[0].channel === 'chat' && c.rows[1].kaby === 'no' && c.rows[1].channel === 'automation', c.rows)
   const r = M.buildTable({ provider: 'automations.runs', params: { days: 1 } }, { tasks: parts.tasks, kabyChat: { kaby: 'auto1' } }, now)
   ok('automation runs: channel automation, kaby when it ran in Kaby\u2019s chat', r.rows[0].channel === 'automation' && r.rows[0].kaby === 'yes')
+}
+
+// the activity look (kaby-activity like the mock-up): cost from public prices, apps per request, share, ranks, runs, tiles, quick filters, sample data
+{
+  const summary = { ok: true, daily: [], models: { 'anthropic/sonnet': { u: 1e6, o: 1e5, cr: 2e6, cw: 0 }, 'kybernos/fast': { u: 5e5, o: 0, cr: 0, cw: 0 }, 'ollama/llama': { u: 1e5, o: 0, cr: 0, cw: 0 }, 'acme/unknown': { u: 1e5, o: 0, cr: 0, cw: 0 } } }
+  const next = M.planNext({ provider: 'usage.models', params: { days: 7 } }, { summary }, NOW)
+  ok('usage.models: asks the public price of the priced models only, as optional reads', next.map((r) => r.key).sort().join() === 'price:acme/unknown,price:anthropic/sonnet' && next.every((r) => r.optional === true && r.path.startsWith('/kybernos-models/modelsdev?route=')), next)
+  const t = M.buildTable({ provider: 'usage.models', params: { days: 7 } }, { summary, 'price:anthropic/sonnet': { match: { costIn: 3, costOut: 15, cacheRead: 0.3 } }, 'price:acme/unknown': { match: null } }, NOW)
+  const by = Object.fromEntries(t.rows.map((r) => [r.model, r]))
+  ok('usage.models: the cost of a priced model is its tokens at the public price', by.sonnet.cost === 5.1 && by.sonnet.priced === 'yes', by.sonnet)
+  ok('usage.models: a plan model, a local one and an unknown price cost nothing said, each marked', by.fast.priced === 'plan' && by.llama.priced === 'free' && by.unknown.priced === 'no' && by.unknown.cost === 0)
+  ok('format money: two decimals, a dollar sign', M.formatNumber(1234.5, 'money') === '$1,234.50' && M.formatNumber(0, 'money') === '$0.00')
+}
+{
+  const parts = { journal: { ok: true, entries: [{ at: new Date(NOW - 3600000).toISOString(), channel: 'phone', asked: 'Book', tools: { mcp__composio__GOOGLECALENDAR_CREATE_EVENT: 1, Bash: 2, mcp__notion__search: 1 }, refused: 0 }] } }
+  const t = M.buildTable({ provider: 'kaby.journal', params: { days: 1 } }, parts, NOW)
+  ok('kaby.journal: the apps of a request are its MCP tools’ apps, no built-in tool', t.rows[0].apps === 'googlecalendar,notion', t.rows[0].apps)
+  const share = M.measure([{ s: 'done', r: 0 }, { s: 'done', r: 1 }, { s: 'failed', r: 0 }, { s: 'done', r: 0 }], { agg: 'share', match: [{ field: 's', op: '=', value: 'done' }, { field: 'r', op: '=', value: 0 }] })
+  ok('share: the percent of rows that match', share.v === 50, share)
+  ok('share: no rows is 0, never 100', M.measure([], { agg: 'share', match: [{ field: 's', op: '=', value: 'done' }] }).v === 0)
+  const v = M.validateDashboard({ sample: true, widgets: [
+    { type: 'card', title: 'a', icon: 'money', format: 'money', source: { provider: 'usage.models' }, metric: { agg: 'share', match: [{ field: 'priced', op: '=', value: 'yes' }] } },
+    { type: 'card', title: 'b', icon: 'rocket', source: { provider: 'usage.models' } },
+    { type: 'chart', title: 'c', kind: 'ranks', x: 'channel', source: { provider: 'kaby.journal' } },
+    { type: 'list', title: 'd', label: 'asked', icon: 'channel', logos: 'apps', detail: true, detailNote: 'n', chips: [{ label: 'Waiting', field: 'state', value: 'queued' }, { label: 'Auto', field: 'channel', in: ['automation', 'wake'] }, { label: '', field: 'x' }], source: { provider: 'kaby.journal' } },
+    { type: 'runs', title: 'e', source: { provider: 'automations.runs' } },
+    { type: 'tiles', title: 'f', label: 'app', logo: true, dimBelow: 2, source: { provider: 'log.connectors' } },
+    { type: 'tiles', title: 'g', source: { provider: 'log.connectors' } },
+    { type: 'note', title: 'h', rules: true, check: [['r', 1]] },
+  ] })
+  const W = v.dashboard.widgets
+  ok('validate: a sample flag, a card icon from the list only, share kept with its match', v.dashboard.sample === true && W[0].icon === 'money' && W[0].format === 'money' && W[0].metric.match.length === 1 && W[1].icon === undefined)
+  ok('validate: ranks, the journal list options, runs defaults, tiles need label, rules', W[2].kind === 'ranks' && W[3].detail === true && W[3].chips.length === 2 && W[3].chips[1].in.length === 2 && W[4].label === 'automation' && W[4].last === 7 && W.length === 7 && W[6].rules === true, W.map((w) => w.type))
+  ok('inspect: the new widgets name real columns', M.inspectDashboard(v.dashboard).length === 0, M.inspectDashboard(v.dashboard))
+  const P = sampleParts(NOW, true)
+  const j = M.buildTable({ provider: 'kaby.journal', params: { days: 7 } }, P['kaby.journal'], NOW)
+  const rk = M.chartData(j, W[2])
+  ok('ranks: one row per channel, the largest first', rk.labels.length >= 4 && rk.totals[0] >= rk.totals[rk.totals.length - 1], rk.labels)
+  const all = M.listData(j, W[3], 'all')
+  const waiting = M.listData(j, W[3], 0)
+  const autos = M.listData(j, W[3], 1)
+  ok('list chips: a chip keeps its rows, its count says so', waiting.length > 0 && waiting.every((r) => r.row.state === 'queued') && autos.every((r) => ['automation', 'wake'].includes(r.icon)) && M.listChipCounts(j, W[3])[0] === waiting.length && all.length > waiting.length, [waiting.length, autos.map((r) => r.icon), M.listChipCounts(j, W[3]), all.length])
+  ok('list: the apps of a row as logos, the row itself for the side panel', all.some((r) => r.logos.length === 2) && all[0].row !== undefined)
+  const d = M.rowDetail(j, all[0].row)
+  ok('row detail: the labelled fields, the empty ones left out', d.length > 3 && d.every((f) => f.value !== '' && typeof f.label === 'string'))
+  const runs = M.runsData(M.buildTable({ provider: 'automations.runs', params: { days: 14 } }, P['automations.runs'], NOW), W[4])
+  ok('runs: one row per automation, its last 7 runs oldest to newest, a failure counted', runs.length === 3 && runs[0].runs.length <= 7 && runs.some((r) => r.failed > 0 && r.runs.includes('failed')), runs)
+  const tiles = M.tilesData(M.buildTable({ provider: 'log.connectors', params: { days: 7 } }, P['log.connectors'], NOW), W[5])
+  ok('tiles: one per app, the busiest first, the quiet ones dimmed', tiles[0].label === 'gmail' && tiles[0].value >= tiles[1].value && tiles.some((t) => t.dim) && tiles.some((t) => !t.dim), tiles)
+  ok('sample data: every source of the kaby activity has some', ['approvals.pending', 'kaby.journal', 'log.connectors', 'automations.runs', 'teams.lessons', 'usage.models'].every((k) => M.buildTable({ provider: k, params: { days: 7 } }, P[k], NOW).rows.length > 0))
+  ok('sample data: the words follow the language', sampleParts(NOW, false)['kaby.journal'].journal.entries[0].asked !== P['kaby.journal'].journal.entries[0].asked)
+}
+
+// who does what, live (kaby.flow + live widget) and what Kaby saves you (kaby.gain + gain widget)
+{
+  const P = sampleParts(NOW, false)
+  const t = M.buildTable({ provider: 'kaby.flow', params: { days: 7 } }, P['kaby.flow'], NOW)
+  const by = Object.fromEntries(t.rows.map((r) => [r.node, r]))
+  ok('kaby.flow: Kaby counts every request of the period', by.k && by.k.count === M.buildTable({ provider: 'kaby.journal', params: { days: 7 } }, P['kaby.journal'], NOW).rows.length, by.k)
+  ok('kaby.flow: the channels feed Kaby', by.k.parents.split(',').every((p) => by[p] && by[p].kind === 'channel'))
+  ok('kaby.flow: Kaby itself is a team of its own, its chat a member', by['t:self'] && by['self:kaby'] && by['self:kaby'].parents === 't:self')
+  ok('kaby.flow: a team carries its name and its members their runs', by['t:front-desk'].label === 'Front desk' && by['a:front-desk:Phone desk'].count === 12)
+  ok('kaby.flow: a member whose last run failed is failed, and its team too', by['a:quotes:Reminders'].state === 'failed' && by['t:quotes'].state === 'failed')
+  ok('kaby.flow: an app hangs off the member that called it and the roles that declare it', by['app:gmail'].parents.split(',').includes('self:kaby') && by['app:gmail'].parents.split(',').includes('a:quotes:Reminders'), by['app:gmail'])
+  ok('kaby.flow: the meta says which chat is Kaby\'s and the channel of the others', t.meta.kabyChat === 'kaby' && t.meta.sessions['inv-0'] === 'automation')
+  ok('kaby.flow: nothing measured is an empty table', M.buildTable({ provider: 'kaby.flow', params: {} }, { 'j/journal': { ok: true, entries: [] } }, NOW).rows.length === 0)
+  const g = M.flowGraph(t)
+  ok('flowGraph: one edge per parent, never to a node that is not there', g.edges.length === t.rows.reduce((a, r) => a + r.parents.split(',').filter((p) => p !== '').length, 0) && g.edges.every(([a, b]) => by[a] && by[b]))
+  ok('flowGraph: a declared link weighs at least 1', g.edges.every((e) => e[2] >= 1))
+  const call = M.liveEvent({ at: NOW, session: 'session-kaby', type: 'connector', kind: 'call', tool: 'connections_execute', action: 'GMAIL_SEND_EMAIL' }, t.meta, g)
+  ok('liveEvent: a call of Kaby runs from its channel through Kaby to the app', same(call.path, ['ch:chat', 'k', 't:self', 'self:kaby', 'app:gmail']) && call.app === 'gmail' && call.tool === 'send email' && call.kaby === true, call)
+  const fail = M.liveEvent({ at: NOW, session: 'inv-0', type: 'session', kind: 'turn-end', status: 'failed' }, t.meta, g)
+  ok('liveEvent: a failed automation turn is a red line on the automation path', fail.tone === 'bad' && same(fail.path, ['ch:automation', 'k', 't:self', 'self:auto']) && fail.title === 'Invoice reminders', fail)
+  ok('liveEvent: an approval asked waits for the person', M.liveEvent({ session: 'chat-site', type: 'approval', kind: 'asked' }, t.meta, g).tone === 'wait')
+  ok('liveEvent: an app the graph does not know stops the path at the member', same(M.liveEvent({ session: 'chat-site', type: 'connector', kind: 'call', tool: 'mcp__linear__create_issue' }, t.meta, g).path, ['ch:chat', 'k', 't:self', 'self:chats']))
+  ok('liveEvent: what the widget does not show is null', M.liveEvent({ type: 'llm', kind: 'request' }, t.meta, g) === null && M.liveEvent(null, t.meta, g) === null)
+  const gt = M.buildTable({ provider: 'kaby.gain', params: { days: 7 } }, P['kaby.gain'], NOW)
+  ok('kaby.gain: one row per kind of request with its starting minutes', gt.rows.length > 0 && gt.rows.every((r) => r.minutes === M.GAIN_MINUTES[r.kind]))
+  ok('kaby.gain: the AI cost of the period is measured at public prices', gt.meta.cost > 0 && gt.meta.costRead === true, gt.meta)
+  const d = M.gainFigures(gt, { rate: 60 }, 'day'); const m = M.gainFigures(gt, { rate: 60 }, 'month')
+  ok('gainFigures: a month is thirty days of the period\'s pace', Math.abs(m.ai - d.ai * 30) < 0.2 && Math.abs(m.human - d.human * 30) < 0.5, [d, m])
+  ok('gainFigures: the gain is the person\'s cost minus the AI cost', Math.abs(d.gain - (d.human - d.ai)) < 0.011)
+  const mine = M.gainFigures(gt, { rate: 60, minutes: { chat: 60 } }, 'day')
+  ok('gainFigures: the person\'s guesses change the human side only', mine.human > d.human && mine.ai === d.ai)
+  ok('gainFigures: no AI cost gives no ratio, never a division by zero', M.gainFigures({ rows: [{ kind: 'chat', tasks: 3, minutes: 8 }], meta: { days: 1, cost: 0 } }, {}, 'day').times === null)
+  ok('gainFigures: nothing in, nothing out', M.gainFigures({ rows: [], meta: {} }, {}, 'year').human === 0)
+  const v = M.validateDashboard({ widgets: [{ type: 'live', title: 'x', view: 'stars', source: { provider: 'kaby.flow' } }, { type: 'live', title: 'y', view: 'bogus', source: { provider: 'kaby.flow' } }, { type: 'gain', title: 'z', rate: -4, source: { provider: 'kaby.gain' } }] }).dashboard.widgets
+  ok('live and gain widgets: a known view is kept, an unknown one is the tree, a bad rate is 35', v[0].view === 'stars' && v[1].view === 'tree' && v[2].rate === 35, v)
+  ok('inspect: a live widget on another source is flagged', M.inspectDashboard(M.validateDashboard({ widgets: [{ type: 'live', title: 'x', source: { provider: 'kaby.journal' } }] }).dashboard).some((x) => x.includes('kaby.flow')))
 }
 
 console.log(fail === 0 ? 'model: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))

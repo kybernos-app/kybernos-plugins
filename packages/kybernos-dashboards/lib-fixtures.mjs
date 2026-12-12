@@ -160,6 +160,9 @@ export function fixturesAt (now) {
     'approvals.pending': approvals(),
     'kaby.journal': { journal: kabyJournal() },
     'log.connectors': { log: connectorEvents() },
+    // the composed sources: each route key carries the letter of the provider it comes from
+    'kaby.flow': { 'j/journal': kabyJournal(), 'j/tasks': tasksList(), 'c/log': connectorEvents(), 't/load': load(), 'l/state': sessionsState() },
+    'kaby.gain': { 'j/journal': kabyJournal(), 'u/summary': usageSummary(7) },
   }
   return { usageSummary, tasksList, occurrences, load, sessionsState, skills, runsIndex, PARTS }
 }
