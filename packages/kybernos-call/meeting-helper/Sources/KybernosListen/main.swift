@@ -397,13 +397,19 @@ func makeFrame() {
     row.frame = box.bounds
     box.addSubview(row)
     p.contentView = box
-    if let screen = NSScreen.main {
-        let f = screen.visibleFrame
-        p.setFrameOrigin(NSPoint(x: f.midX - fit.width / 2, y: f.maxY - fit.height - 8))
-    }
-    p.orderFrontRegardless()
     barPanel = p
+    placeBar(on: NSScreen.screens.first)
+    p.orderFrontRegardless()
     placeFrame()
+}
+
+/** The bar goes at the top of the screen where the frame is (the screen with the menu bar when the whole computer is heard). */
+var barScreen: NSScreen? = nil
+func placeBar(on screen: NSScreen?) {
+    guard let p = barPanel, let screen = screen, screen !== barScreen else { return }
+    barScreen = screen
+    let f = screen.visibleFrame
+    p.setFrameOrigin(NSPoint(x: f.midX - p.frame.width / 2, y: f.maxY - p.frame.height - 8))
 }
 
 /** Puts the frame on the heard application's largest window on screen, or around the whole main screen. Window bounds need no screen recording. */
@@ -425,6 +431,8 @@ func placeFrame() {
     let cocoa = NSRect(x: r.minX - 4, y: main.frame.height - r.maxY - 4, width: r.width + 8, height: r.height + 8)
     if w.frame != cocoa { w.setFrame(cocoa, display: true) }
     w.orderFrontRegardless()
+    let mid = NSPoint(x: cocoa.midX, y: cocoa.midY)
+    placeBar(on: NSScreen.screens.first(where: { $0.frame.contains(mid) }) ?? main)
 }
 
 // ── stopping ──
