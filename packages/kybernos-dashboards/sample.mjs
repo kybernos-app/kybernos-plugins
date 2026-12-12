@@ -83,6 +83,19 @@ export function sampleParts (now, isFr) {
     { id: kt('Contenu et réseaux', 'Content and socials'), totalLecons: 1, totalRuns: 3, derniereActivite: ago(30) },
   ] }
   const kabyChat = { ok: true, kaby: 'session-kaby' }
+  // the teams as the flow sees them: their definition (names, roles and the apps each role may use) and their members' runs
+  const team = (id, name, roles) => ({ id, ui: { name }, roles: roles.map(([r, tools]) => ({ id: r, tools: tools.map((t) => 'mcp__composio__' + t) })) })
+  const load = { ok: true, roots: [{ kybers: [
+    team('front-desk', kt('Accueil client', 'Front desk'), [[kt('Accueil téléphone', 'Phone desk'), ['GOOGLECALENDAR_CREATE_EVENT']], [kt('Réponses WhatsApp', 'WhatsApp replies'), ['SHOPIFY_GET_ORDER']], [kt('Retours', 'Returns'), ['STRIPE_CREATE_REFUND']]]),
+    team('quotes', kt('Devis et factures', 'Quotes and invoices'), [[kt('Devis', 'Quotes'), ['GOOGLEDRIVE_CREATE_FILE']], [kt('Relances', 'Reminders'), ['GMAIL_SEND_EMAIL']]]),
+    team('content', kt('Contenu et réseaux', 'Content and socials'), [[kt('Rédaction', 'Writing'), ['NOTION_SEARCH']], [kt('Réseaux', 'Socials'), ['SLACK_SEND_MESSAGE']]]),
+  ] }] }
+  const member = (role, runs, outcome) => ({ role, runs, dernier: ago(2), outcome })
+  const flowLessons = { ok: true, kybers: [
+    { id: 'front-desk', totalRuns: 23, membres: [member(kt('Accueil téléphone', 'Phone desk'), 12, 'ok'), member(kt('Réponses WhatsApp', 'WhatsApp replies'), 8, 'ok'), member(kt('Retours', 'Returns'), 3, 'ok')] },
+    { id: 'quotes', totalRuns: 11, membres: [member(kt('Devis', 'Quotes'), 6, 'ok'), member(kt('Relances', 'Reminders'), 5, 'failed')] },
+    { id: 'content', totalRuns: 3, membres: [member(kt('Rédaction', 'Writing'), 2, 'ok'), member(kt('Réseaux', 'Socials'), 1, 'ok')] },
+  ] }
   return {
     'approvals.pending': approvals,
     'kaby.journal': { journal, turns, tasks },
@@ -93,5 +106,8 @@ export function sampleParts (now, isFr) {
     'usage.models': usage,
     'usage.totals': { summary },
     'usage.daily': { summary },
+    // the composed sources: each route key carries the letter of the provider it comes from
+    'kaby.flow': { 'j/journal': journal, 'j/turns': turns, 'j/tasks': tasks, 'c/log': connectorEvents, 'c/kabyChat': kabyChat, 't/load': load, 'l/state': flowLessons },
+    'kaby.gain': { 'j/journal': journal, 'j/turns': turns, 'j/tasks': tasks, 'u/summary': summary, 'u/price:anthropic/claude-sonnet-5-5': usage['price:anthropic/claude-sonnet-5-5'], 'u/price:deepseek-official/deepseek-v4': usage['price:deepseek-official/deepseek-v4'] },
   }
 }

@@ -462,6 +462,68 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-sample span{flex:1;min-width:200px;color:var(--kbdb-t2)}
 .kbdb-filters .kbdb-samplechip{margin-inline-start:auto}
 .kbdb-samplechip[aria-pressed="true"]{background:var(--kbdb-warn-t);border-color:var(--kbdb-warn)}
+/* who does what, live (kaby.flow) and what Kaby saves you (kaby.gain) */
+.kbdb-lv,.kbdb-gain{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+.kbdb-lvbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+@container kbdb (max-width:480px){.kbdb-lv .kbdb-vseg .l{display:none}}
+.kbdb-vseg{display:inline-flex;padding:2px;border-radius:10px;background:var(--kbdb-l2);gap:2px;flex-wrap:wrap}
+.kbdb-vseg button{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border:0;border-radius:8px;background:transparent;font-size:12px;color:var(--kbdb-t2)}
+.kbdb-vseg button:hover{color:var(--kbdb-t1)}
+.kbdb-vseg button.on{background:var(--kbdb-l1);color:var(--kbdb-t1);box-shadow:0 1px 2px #0002}
+.kbdb-lvcount{flex:1;min-width:0;font-size:11.5px;color:var(--kbdb-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-lvon{display:inline-flex;align-items:center;gap:6px}
+.kbdb-lvsd{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--kbdb-ok);flex:none}
+.kbdb-lvsd.wait{background:var(--kbdb-warn)}.kbdb-lvsd.bad{background:var(--kbdb-err)}
+.kbdb-lvsd.run{background:var(--kbdb-accent);animation:kbdb-breathe 1.4s infinite}
+.kbdb-lvviz{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:10px;flex:1;min-height:260px}
+.kbdb-lvscene{position:relative;min-height:260px;border-radius:12px;background:radial-gradient(circle at 50% 45%,var(--kbdb-l1),var(--kbdb-l2));overflow:hidden}
+.kbdb-lvcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.kbdb-lvfeed{display:flex;flex-direction:column;gap:2px;min-height:0;overflow:auto;border-radius:12px;background:var(--kbdb-l2);padding:8px}
+.kbdb-lvfeed .fh{display:flex;align-items:center;gap:6px;font-size:12px;padding:2px 4px 6px}
+.kbdb-lvfeed .fh b{font-weight:600;flex:1}
+.kbdb-lvwait{font-size:12px;color:var(--kbdb-t3);padding:6px 4px;line-height:17px}
+.kbdb-lvfi{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:6px 4px;border-radius:8px}
+.kbdb-lvfi .kbdb-ic{width:24px;height:24px}
+.kbdb-lvfi.new{animation:kbdb-slide-in .45s var(--kbdb-ease) both;background:var(--kbdb-l1)}
+.kbdb-lvfi.bad{background:color-mix(in srgb,var(--kbdb-err) 8%,transparent)}.kbdb-lvfi.wait{background:var(--kbdb-warn-t)}
+.kbdb-lvfi .tx{min-width:0}
+.kbdb-lvfi .ti{display:block;font-size:12.5px;line-height:17px;overflow-wrap:anywhere}
+.kbdb-lvfi .mt{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px;color:var(--kbdb-t3);margin-top:2px}
+.kbdb-lvfi .mt .kbdb-logo,.kbdb-lvnd .mb .kbdb-logo{width:16px;height:16px;border-radius:4px}
+.kbdb-lvfi .mt .kbdb-logo img,.kbdb-lvnd .mb .kbdb-logo img{width:11px;height:11px}
+.kbdb-lvlg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--kbdb-t3)}
+.kbdb-lvlg span{display:inline-flex;align-items:center;gap:5px}
+.kbdb-lvlg .note{flex-basis:100%}
+.kbdb-lvtree{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.15fr);gap:8px 56px;align-items:center;min-height:260px;padding:6px 2px;overflow:auto}
+.kbdb-lvlinks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.kbdb-lvlinks path{fill:none;stroke:var(--kbdb-b3);stroke-width:1.4}
+.kbdb-lvroot{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:12px 8px;border-radius:14px;background:var(--kbdb-l1);border:1px solid var(--kbdb-b2)}
+.kbdb-lvroot .big{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--kbdb-accent);color:var(--kbdb-fg);font-weight:700;font-size:18px;box-shadow:0 0 0 6px color-mix(in srgb,var(--kbdb-accent) 16%,transparent)}
+.kbdb-lvroot small{font-size:11px;color:var(--kbdb-t3)}
+.kbdb-lvcol{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
+.kbdb-lvnd{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:10px;background:var(--kbdb-l1);border:1px solid var(--kbdb-b2);min-width:0}
+.kbdb-lvnd .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+.kbdb-lvnd.ag{padding:4px 9px}.kbdb-lvnd.ag .tx{flex-direction:row;align-items:center;gap:8px}.kbdb-lvnd.ag .nm{flex:0 1 auto}
+.kbdb-lvnd .nm{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-lvnd .mb{display:flex;gap:3px;align-items:center;font-size:11px;color:var(--kbdb-t3);white-space:nowrap;overflow:hidden}
+.kbdb-lvnd .ct{font-size:12px;color:var(--kbdb-t2);font-variant-numeric:tabular-nums}
+.kbdb-lvnd.tm .kbdb-av{width:26px;height:26px}
+.kbdb-gfigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px}
+.kbdb-gfig{padding:10px 12px;border-radius:12px;background:var(--kbdb-l2);min-width:0}
+.kbdb-gfig.big{background:var(--kbdb-ok-t)}
+.kbdb-gfig .lab{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--kbdb-t2)}
+.kbdb-gfig .lab .kbdb-ic{width:22px;height:22px}
+.kbdb-gfig .v{font-size:22px;font-weight:600;line-height:30px;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-gfig .dl{font-size:11.5px;color:var(--kbdb-t3);line-height:16px}
+.kbdb-gcmp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:12px}
+.kbdb-gcmp .n{font-variant-numeric:tabular-nums;color:var(--kbdb-t2);text-align:right}
+.kbdb-ghyp{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;align-items:end;padding:10px;border-radius:12px;border:1px dashed var(--kbdb-b3)}
+.kbdb-ghyp label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--kbdb-t2)}
+.kbdb-ghyp input{font:inherit;font-size:13px;height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--kbdb-b3);background:var(--kbdb-l1);color:var(--kbdb-t1)}
+.kbdb-gnote{margin:0;font-size:11.5px;color:var(--kbdb-t3);line-height:16px}
+.kbdb-gain,.kbdb-lv{overflow:auto}
+.kbdb-lvnd.ping,.kbdb-lvroot.ping{animation:kbdb-today .8s var(--kbdb-ease)}
+@container kbdb (max-width:640px){.kbdb-lvviz{flex:none;grid-template-rows:300px auto;grid-template-columns:minmax(0,1fr)}.kbdb-lvfeed{max-height:220px}.kbdb-lvtree{grid-template-columns:minmax(0,1fr);gap:8px}.kbdb-lvlinks{display:none}}
 @keyframes kbdb-drawer-in{from{transform:translateX(102%)}}
 @container kbdb (max-width:480px){.kbdb-jr{grid-template-columns:38px 24px minmax(0,1fr)}.kbdb-jr .kbdb-spill{display:none}.kbdb-chr{grid-template-columns:24px minmax(56px,auto) minmax(0,1fr) 32px}}
 `
@@ -837,6 +899,9 @@ const { useState, useEffect, useLayoutEffect, useRef, useMemo, useCallback } = R
 
 /* ── icons ── */
 const ICONS = {
+  vtree: '<rect x="2" y="6" width="3.5" height="4" rx="1"/><rect x="10.5" y="2.5" width="3.5" height="3" rx="1"/><rect x="10.5" y="10.5" width="3.5" height="3" rx="1"/><path d="M5.5 8h2.5M8 4v8M8 4h2.5M8 12h2.5"/>',
+  vneural: '<circle cx="3" cy="4" r="1.4"/><circle cx="3" cy="12" r="1.4"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="4" r="1.4"/><circle cx="13" cy="12" r="1.4"/><path d="M4.3 4.6 6.6 7.3M4.3 11.4 6.6 8.7M9.4 7.3l2.3-2.7M9.4 8.7l2.3 2.7"/>',
+  vflow: '<path d="M2 4c5 0 6 4 12 4M2 12c5 0 6-4 12-4"/><path d="M2 8h12"/>',
   plus: '<path d="M8 3v10M3 8h10"/>', chev: '<path d="M4 6l4 4 4-4"/>', refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/>',
   table: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6.5 6.5V13"/>', grip: '<path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke-width="2.4"/>',
   phone: '<path d="M5.5 2.5l1.5 3-1.5 1a7 7 0 0 0 3.5 3.5l1-1.5 3 1.5-.5 2.5A1.5 1.5 0 0 1 11 13.5 10 10 0 0 1 2.5 5a1.5 1.5 0 0 1 1.5-1.5z"/>', monitor: '<rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4M8 11v3"/>', chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H7l-3 2.5V11H3a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/>',
@@ -1381,6 +1446,463 @@ function SankeyBody ({ wd, table, stale }) {
   return h('div', { className: 'kbdb-chart' + (stale ? ' kbdb-stale' : ''), ref, dangerouslySetInnerHTML: { __html: svg } })
 }
 
+/* ── who does what, live (kaby.flow) and what Kaby saves you (kaby.gain) ── */
+const LIVE_VIEW_NAME = { tree: () => kt('Arbre', 'Tree'), neural: () => kt('Neurones', 'Neurons'), stars: () => kt('Constellation', 'Constellation'), flow: () => kt('Flux', 'Flow') }
+const LIVE_VIEW_ICON = { tree: 'vtree', neural: 'vneural', stars: 'spark', flow: 'vflow' }
+const LIVE_CH_TONE = { chat: 's1', phone: 's3', whatsapp: 's3', telegram: 's1', automation: 's4', wake: 's5', assistant: 's6', other: 's6' }
+const LIVE_TEAM_TONE = ['s6', 's3', 's1', 's4', 's5', 's2']
+const readPref = (k) => { try { return window.localStorage.getItem(k) } catch (e) { return null } }
+const writePref = (k, v) => { try { window.localStorage.setItem(k, v) } catch (e) { /* private mode: the choice lasts the visit */ } }
+const isDarkAt = (el) => { try { return (el && el.closest('[data-ds-dark-theme]') !== null) || document.body.hasAttribute('data-ds-dark-theme') } catch (e) { return false } }
+/** the element of a node or of a link, by its exact id (ids hold colons and spaces: no selector escaping needed) */
+const byAttr = (root, sel, attr, id) => { if (!root) return null; for (const el of root.querySelectorAll(sel)) if (el.getAttribute(attr) === id) return el; return null }
+const liveName = (n) => (n.kind === 'channel' ? channelName(n.label) : (n.kind === 'app' ? appName(n.app) : filterWord(n.label)))
+/** the graph with what the page draws: each node's tone, its team's order, its children */
+function liveGraph (table) {
+  const g = model.flowGraph(table)
+  const by = {}
+  for (const n of g.nodes) by[n.id] = Object.assign({}, n, { kids: [], parents: [], f: 0 })
+  for (const [a, b, w] of g.edges) { if (by[a] && by[b]) { by[a].kids.push(b); by[b].parents.push([a, w]) } }
+  const teams = g.nodes.filter((n) => n.kind === 'team').map((n) => n.id)
+  for (const n of Object.values(by)) {
+    const t = n.kind === 'team' ? n.id : (n.kind === 'agent' ? n.parents.map((p) => p[0])[0] : '')
+    n.tone = n.kind === 'app' ? LIVE_TEAM_TONE[(g.nodes.filter((x) => x.kind === 'app').findIndex((x) => x.id === n.id) + 2) % LIVE_TEAM_TONE.length] : n.kind === 'root' ? 'accent' : (n.kind === 'channel' ? (LIVE_CH_TONE[n.label] || 's6') : (t ? LIVE_TEAM_TONE[Math.max(0, teams.indexOf(t)) % LIVE_TEAM_TONE.length] : 's6'))
+  }
+  return { N: by, E: g.edges, ids: (kind) => g.nodes.filter((n) => n.kind === kind).map((n) => n.id), teams }
+}
+/** a made-up event of the sample: a member picked by its weight, one of its apps */
+function sampleLiveEvent (G) {
+  const agents = G.ids('agent').map((id) => G.N[id]).filter((n) => n.count > 0)
+  if (agents.length === 0) return null
+  let r = Math.random() * agents.reduce((a, n) => a + n.count, 0)
+  let a = agents[0]
+  for (const n of agents) { r -= n.count; if (r <= 0) { a = n; break } }
+  const team = a.parents.length > 0 ? a.parents[0][0] : ''
+  const chans = G.ids('channel')
+  const ch = chans.length > 0 ? chans[Math.floor(Math.random() * chans.length)] : ''
+  const app = a.kids.length > 0 ? a.kids[Math.floor(Math.random() * a.kids.length)] : ''
+  const roll = Math.random()
+  const tone = roll < 0.1 ? 'wait' : (roll < 0.16 && a.state === 'failed' ? 'bad' : (app ? 'run' : 'ok'))
+  return { kind: tone === 'wait' ? 'asked' : (app ? 'call' : 'end'), tone, path: [ch, 'k', team, a.id].concat(app ? [app] : []).filter((x) => x !== ''), channel: ch ? G.N[ch].label : 'chat', app: app ? G.N[app].app : '', tool: '', title: liveName(a), at: Date.now(), who: team ? liveName(G.N[team]) : '' }
+}
+/** the live events: the activity journal's stream, or with the sample one made-up event every 1.7 s; nothing while paused */
+function useLiveEvents (on, sample, G, meta, onEvent) {
+  const cb = useRef(onEvent); cb.current = onEvent
+  const cur = useRef({ G, meta }); cur.current = { G, meta }
+  useEffect(() => {
+    if (!on) return undefined
+    if (sample) {
+      const id = setInterval(() => { if (document.hidden) return; const e = sampleLiveEvent(cur.current.G); if (e) cb.current(e) }, 1700)
+      return () => clearInterval(id)
+    }
+    let es = null
+    try { es = new window.EventSource('/kybernos-log/stream') } catch (e) { return undefined }
+    es.addEventListener('record', (m) => {
+      let rec = null
+      try { rec = JSON.parse(m.data) } catch (e) { return }
+      const ev = model.liveEvent(rec, cur.current.meta, { nodes: Object.values(cur.current.G.N) })
+      if (ev) cb.current(ev)
+    })
+    return () => { try { es.close() } catch (e) { /* closed */ } }
+  }, [on, sample])
+}
+const liveText = (e) => {
+  if (e.kind === 'call') return (e.app ? appName(e.app) : kt('Une app', 'An app')) + (e.tool ? ' · ' + e.tool : '') + (e.title && !e.tool ? ' · ' + e.title : '')
+  if (e.kind === 'asked') return kt('Attend ton oui', 'Waits for your yes') + (e.title ? ' · ' + e.title : '')
+  if (e.kind === 'decided') return kt('Décidé', 'Decided') + (e.title ? ' · ' + e.title : '')
+  if (e.kind === 'start') return kt('Nouvelle demande', 'New request') + (e.title ? ' · ' + e.title : '')
+  return (e.tone === 'bad' ? kt('Échec', 'Failed') : kt('Demande terminée', 'Request done')) + (e.title ? ' · ' + e.title : '')
+}
+const liveWho = (e) => (e.who ? e.who : (e.kaby ? 'Kaby' : (e.channel === 'automation' ? kt('Automatisation', 'Automation') : kt('Un chat', 'A chat'))))
+
+// the canvas views: where each node sits, then one frame
+function liveLayout (view, G, W, H, rot) {
+  const N = G.N
+  const vert = W < 560
+  if (view === 'neural') {
+    const L = [G.ids('channel'), ['k'], G.ids('team'), G.ids('agent'), G.ids('app')].filter((l) => l.length > 0 && l.every((id) => N[id]))
+    L.forEach((ly, i) => ly.forEach((id, j) => {
+      const along = (j + 0.5) / ly.length
+      const step = L.length > 1 ? i / (L.length - 1) : 0.5
+      if (vert) { N[id].x = 16 + along * (W - 32); N[id].y = 30 + step * (H - 60) } else { N[id].x = 96 + step * (W - 210); N[id].y = 22 + along * (H - 44) }
+    }))
+  } else if (view === 'stars') {
+    const cx = W / 2; const cy = H / 2; const m = Math.min(W, H); const kx = Math.max(1, Math.min(1.6, (W / 2 - 90) / (0.45 * m)))
+    const P = (id, a, r) => { N[id].x = cx + Math.cos(a) * r * m * kx; N[id].y = cy + Math.sin(a) * r * m; N[id].a = a }
+    if (N.k) { N.k.x = cx; N.k.y = cy; N.k.a = 0 }
+    G.ids('channel').forEach((id, j, l) => P(id, rot * 1.6 + (j / l.length) * 6.283, 0.13))
+    const teams = G.ids('team')
+    const appAng = {}
+    teams.forEach((tid, i) => {
+      const a0 = rot + (i / Math.max(1, teams.length)) * 6.283 - 1.57
+      P(tid, a0, 0.25)
+      const kids = N[tid].kids.filter((k) => N[k].kind === 'agent')
+      kids.forEach((aid, k) => { const aa = a0 + (k - (kids.length - 1) / 2) * 0.28; P(aid, aa, 0.37); for (const ap of N[aid].kids) (appAng[ap] = appAng[ap] || []).push(aa) })
+    })
+    const apps = G.ids('app')
+    const st = 6.283 / Math.max(1, apps.length)
+    apps.map((id) => [id, (appAng[id] || [0]).reduce((s, a) => s + a, 0) / (appAng[id] || [0]).length]).sort((a, b) => a[1] - b[1]).forEach(([id], i) => P(id, rot - 1.2 + i * st, 0.46))
+  } else {
+    const cols = [G.ids('channel'), ['k'], G.ids('team'), G.ids('app')].filter((c) => c.every((id) => N[id]))
+    const xs = vert ? [18, W * 0.36, W * 0.62, W - 18] : [86, W * 0.34, W * 0.6, W - 110]
+    cols.forEach((cl, i) => {
+      const tot = cl.reduce((s, id) => s + Math.max(1, N[id].count), 0); const gap = 8
+      const sc = (H - 36 - gap * Math.max(0, cl.length - 1)) / Math.max(1, tot)
+      let y = 18
+      cl.forEach((id) => { const hh = Math.max(6, Math.max(1, N[id].count) * sc); N[id].x = xs[i]; N[id].y = y + hh / 2; N[id].h = hh; y += hh + gap })
+    })
+  }
+}
+const liveCurve = (view, a, b, W) => {
+  if (view === 'stars') return (u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u })
+  const vert = W < 560 && view === 'neural'
+  const p = vert ? [a, { x: a.x, y: (a.y + b.y) / 2 }, { x: b.x, y: (a.y + b.y) / 2 }, b] : [a, { x: (a.x + b.x) / 2, y: a.y }, { x: (a.x + b.x) / 2, y: b.y }, b]
+  return (u) => { const v = 1 - u; return { x: v * v * v * p[0].x + 3 * v * v * u * p[1].x + 3 * v * u * u * p[2].x + u * u * u * p[3].x, y: v * v * v * p[0].y + 3 * v * v * u * p[1].y + 3 * v * u * u * p[2].y + u * u * u * p[3].y } }
+}
+const liveStroke = (ctx, f, steps) => { ctx.beginPath(); for (let i = 0; i <= steps; i++) { const q = f(i / steps); if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y) } ctx.stroke() }
+const LOGO_IMG = new Map()
+const logoImg = (app) => {
+  if (!/^[a-z0-9_-]{1,40}$/.test(app)) return null
+  let im = LOGO_IMG.get(app)
+  if (im === undefined) { im = new window.Image(); im.src = '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(app); LOGO_IMG.set(app, im) }
+  return im.complete && im.naturalWidth > 0 ? im : null
+}
+function liveFrame (cv, E, view, dt, time) {
+  const W = cv.clientWidth; const H = cv.clientHeight
+  if (W < 10 || H < 10) return
+  const dpr = window.devicePixelRatio || 1
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr) }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+  E.frames = (E.frames || 0) + 1
+  const dk = isDarkAt(cv)
+  if (dk !== E.dark || E.frames % 30 === 0) { E.dark = dk; E.colors = liveColors(cv) }
+  const G = E.G; const N = G.N; const C = E.colors; const D = E.dark
+  const ink = D ? '#ffffff' : '#0f1115'
+  if (view === 'stars' && E.moving && !E.hover) E.rot += dt * 0.035
+  liveLayout(view, G, W, H, E.rot)
+  ctx.clearRect(0, 0, W, H)
+  if (view === 'stars') {
+    if (!E.stars) E.stars = Array.from({ length: 120 }, () => [Math.random(), Math.random(), Math.random() * 1.2 + 0.2, Math.random() * 6])
+    ctx.fillStyle = ink
+    for (const [x, y, r, ph] of E.stars) { ctx.globalAlpha = (D ? 0.12 : 0.06) + (E.moving ? 0.2 * (1 + Math.sin(time * 1.3 + ph)) / 2 : 0.08); ctx.beginPath(); ctx.arc(x * W, y * H, r, 0, 6.283); ctx.fill() }
+    ctx.globalAlpha = 1
+  }
+  const hv = E.hover && N[E.hover] ? N[E.hover] : null
+  const col = (n) => C[n.tone] || C.accent
+  const touches = (e) => hv !== null && (e[0] === hv.id || e[1] === hv.id || (hv.kind === 'team' && (N[e[0]].parents.some((p) => p[0] === hv.id) || N[e[1]].parents.some((p) => p[0] === hv.id))))
+  ctx.lineCap = 'round'
+  if (view === 'flow') {
+    const fe = []
+    const TP = {}
+    for (const [a, b, w] of G.E) {
+      if (N[a].kind === 'agent' && N[b].kind === 'app') { const t = N[a].parents.length > 0 ? N[a].parents[0][0] : ''; if (t) TP[t + '|' + b] = (TP[t + '|' + b] || 0) + w } else if (N[b].kind !== 'agent') fe.push([a, b, w])
+    }
+    for (const k of Object.keys(TP)) { const [a, b] = k.split('|'); fe.push([a, b, TP[k]]) }
+    const tot = fe.filter((e) => e[1] === 'k').reduce((s, e) => s + e[2], 0) || 1
+    const sc = (H - 90) / tot
+    for (const e of fe) {
+      const a = N[e[0]]; const b = N[e[1]]
+      if (a.x === undefined || b.x === undefined) continue
+      const on = touches(e)
+      ctx.strokeStyle = col(b.kind === 'app' ? a : b); ctx.globalAlpha = on ? 0.55 : (hv ? 0.07 : 0.2); ctx.lineWidth = Math.max(1.5, Math.min(40, e[2] * sc)); ctx.lineCap = 'butt'
+      const f = liveCurve(view, { x: a.x + 5, y: a.y }, { x: b.x - 5, y: b.y }, W)
+      liveStroke(ctx, f, 28)
+      if (E.moving) { ctx.globalAlpha = 0.5; ctx.fillStyle = ink; const k = Math.max(1, Math.round(e[2] / 4)); for (let i = 0; i < Math.min(k, 6); i++) { const q = f((time * 0.22 + i / k + e[2] * 0.137) % 1); ctx.beginPath(); ctx.arc(q.x, q.y, 1.3, 0, 6.283); ctx.fill() } }
+    }
+    ctx.globalAlpha = 1; ctx.lineCap = 'round'
+  } else {
+    for (const e of G.E) {
+      const a = N[e[0]]; const b = N[e[1]]
+      if (a.x === undefined || b.x === undefined) continue
+      const on = touches(e)
+      ctx.strokeStyle = on ? col(b) : ink; ctx.globalAlpha = on ? 0.9 : (view === 'stars' ? 0.15 : 0.17); ctx.lineWidth = on ? 2 : 1
+      liveStroke(ctx, liveCurve(view, a, b, W), view === 'stars' ? 1 : 18)
+    }
+    ctx.globalAlpha = 1
+  }
+  // the pulses: one dot per live event, along its path, each node it reaches lights up
+  for (const p of E.pulses) {
+    p.u += dt / 0.42
+    while (p.u >= 1 && p.i < p.path.length - 1) { p.u -= 1; p.i += 1; const n = N[p.path[p.i]]; if (n) { n.f = 1; E.ripples.push({ x: n.x, y: n.y, t: 0, c: p.c }) } }
+    if (p.i >= p.path.length - 1) { p.done = true; continue }
+    const a = N[p.path[p.i]]; const b = N[p.path[p.i + 1]]
+    if (!a || !b || a.x === undefined || b.x === undefined) { p.done = true; continue }
+    const q = liveCurve(view, a, b, W)(Math.min(1, p.u))
+    p.trail.push(q); if (p.trail.length > 12) p.trail.shift()
+    ctx.fillStyle = p.c
+    p.trail.forEach((t, j) => { ctx.globalAlpha = (j / p.trail.length) * 0.5; ctx.beginPath(); ctx.arc(t.x, t.y, 1 + j / 5, 0, 6.283); ctx.fill() })
+    ctx.globalAlpha = 1; ctx.shadowBlur = 16; ctx.shadowColor = p.c; ctx.fillStyle = D ? '#ffffff' : p.c; ctx.beginPath(); ctx.arc(q.x, q.y, 3.4, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0
+  }
+  E.pulses = E.pulses.filter((p) => !p.done)
+  for (const r of E.ripples) { r.t += dt; ctx.strokeStyle = r.c; ctx.globalAlpha = Math.max(0, 0.8 - r.t * 1.2); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x, r.y, 8 + r.t * 40, 0, 6.283); ctx.stroke() }
+  ctx.globalAlpha = 1
+  E.ripples = E.ripples.filter((r) => r.t < 0.7)
+  // the nodes and their names
+  const vert = W < 560
+  ctx.textBaseline = 'middle'
+  for (const n of Object.values(N)) {
+    if (n.x === undefined) continue
+    n.f = Math.max(0, n.f - dt * 1.6)
+    const c = col(n)
+    const dim = hv !== null && hv.id !== n.id && n.id !== 'k' && !(hv.kind === 'team' && n.parents.some((p) => p[0] === hv.id))
+    ctx.globalAlpha = dim ? 0.45 : 1
+    if (view === 'flow') {
+      ctx.shadowBlur = 6 + n.f * 24; ctx.shadowColor = c; ctx.fillStyle = c; ctx.fillRect(n.x - 5, n.y - n.h / 2, 10, n.h); ctx.shadowBlur = 0
+    } else {
+      const r = ({ root: 19, team: 11, agent: 7, app: 11, channel: 6 }[n.kind] || 7) * (1 + n.f * 0.35)
+      ctx.shadowBlur = 10 + n.f * 26; ctx.shadowColor = c
+      ctx.fillStyle = n.kind === 'app' ? '#ffffff' : c
+      ctx.beginPath()
+      if (n.kind === 'app') { if (typeof ctx.roundRect === 'function') ctx.roundRect(n.x - r, n.y - r, r * 2, r * 2, 5); else ctx.rect(n.x - r, n.y - r, r * 2, r * 2) } else ctx.arc(n.x, n.y, r, 0, 6.283)
+      ctx.fill(); ctx.shadowBlur = 0
+      if (n.kind === 'app') { ctx.strokeStyle = '#0000001f'; ctx.lineWidth = 1; ctx.stroke() }
+      if (n.kind === 'root') { ctx.strokeStyle = c; ctx.globalAlpha = E.moving ? 0.35 + 0.25 * Math.sin(time * 2) : 0.4; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, r + 7 + (E.moving ? 2 * Math.sin(time * 2) : 0), 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.font = '700 14px Figtree,-apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('K', n.x, n.y + 1) }
+      if (n.kind === 'app') {
+        const im = logoImg(n.app)
+        if (im !== null) ctx.drawImage(im, n.x - r * 0.68, n.y - r * 0.68, r * 1.36, r * 1.36)
+        else { ctx.fillStyle = '#0f1115'; ctx.font = '600 11px Figtree,-apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.fillText((n.app || '?').charAt(0).toUpperCase(), n.x, n.y + 1) }
+      }
+      if (n.kind === 'agent' && n.state !== 'done') { ctx.strokeStyle = n.state === 'failed' ? C.err : C.warn; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, r + 3.5, 0, 6.283); ctx.stroke() }
+    }
+    const show = !vert || n.kind === 'root' || n.kind === 'team' || view === 'flow'
+    const star = view === 'stars' && ((n.kind === 'channel' && (hv === null || hv.id !== n.id)) || (n.kind === 'agent' && (hv === null || (hv.id !== n.id && !n.parents.some((p) => p[0] === hv.id)))))
+    if (show && !star) {
+      let label = liveName(n)
+      ctx.font = (n.kind === 'team' || n.kind === 'root' ? '600 12px ' : '500 11px ') + 'Figtree,-apple-system,sans-serif'
+      let x = n.x; let y = n.y; let al = 'center'
+      if (view === 'flow') {
+        if (n.kind === 'channel') { x -= 10; al = 'right' } else if (n.kind === 'app') { x += 10; al = 'left' } else y -= n.h / 2 + 9
+        if (vert && n.kind !== 'root' && n.kind !== 'team') { al = n.kind === 'channel' ? 'left' : 'right'; x = n.kind === 'channel' ? n.x + 9 : n.x - 9 }
+      } else if (view === 'neural') {
+        if (n.kind === 'channel' && !vert) { x -= 12; al = 'right' } else if (n.kind === 'app' && !vert) { x += 15; al = 'left' } else y += n.kind === 'root' ? 34 : (n.kind === 'team' ? 22 : 15)
+      } else if (n.kind === 'root') y += 36
+      else if (n.kind !== 'channel') { const ca = Math.cos(n.a || 0); al = ca > 0.3 ? 'left' : (ca < -0.3 ? 'right' : 'center'); x += ca * 16; y += Math.sin(n.a || 0) * 16 + (al === 'center' ? Math.sign(Math.sin(n.a || 0)) * 6 : 0) } else y += 14
+      const room = view === 'neural' && vert && n.kind === 'team' ? W / Math.max(1, G.ids('team').length) - 8 : 0
+      if (room > 0 && ctx.measureText(label).width > room) { while (label.length > 2 && ctx.measureText(label + '…').width > room) label = label.slice(0, -1); label += '…' }
+      ctx.textAlign = al; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'
+      ctx.strokeStyle = D ? '#0a0c10' : '#ffffff'; ctx.globalAlpha = dim ? 0.4 : 0.85; ctx.strokeText(label, x, y)
+      ctx.fillStyle = ink; ctx.globalAlpha = dim ? 0.4 : (n.kind === 'agent' || n.kind === 'channel' ? 0.72 : 0.92); ctx.fillText(label, x, y)
+    }
+    ctx.globalAlpha = 1
+  }
+  if (hv !== null && hv.x !== undefined) {
+    const t1 = liveName(hv)
+    const t2 = liveCount(hv) + (hv.state === 'failed' ? kt(' · un échec', ' · a failure') : (hv.state === 'queued' ? kt(' · attend ton oui', ' · waits for your yes') : ''))
+    ctx.font = '600 12px Figtree,-apple-system,sans-serif'
+    const w = Math.max(ctx.measureText(t1).width, ctx.measureText(t2).width) + 20
+    const x = Math.min(W - w - 8, Math.max(8, hv.x + 14)); const y = Math.max(8, Math.min(H - 52, hv.y - 54))
+    ctx.shadowBlur = 14; ctx.shadowColor = '#0000002e'; ctx.fillStyle = '#ffffff'; ctx.beginPath()
+    if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, 44, 10); else ctx.rect(x, y, w, 44)
+    ctx.fill(); ctx.shadowBlur = 0
+    ctx.textAlign = 'left'; ctx.fillStyle = '#0f1115'; ctx.fillText(t1, x + 10, y + 15); ctx.font = '500 11px Figtree,-apple-system,sans-serif'; ctx.fillStyle = '#61666b'; ctx.fillText(t2, x + 10, y + 31)
+  }
+}
+const liveCount = (n) => {
+  const v = model.formatNumber(n.count, 'compact')
+  if (n.kind === 'app') return n.count === 0 ? kt('prévue pour ce rôle', 'declared for this role') : v + ' ' + (n.count === 1 ? kt('action', 'action') : kt('actions', 'actions'))
+  if (n.kind === 'channel' || n.kind === 'root' || n.team === 'self') return v + ' ' + (n.count === 1 ? kt('demande', 'request') : kt('demandes', 'requests'))
+  return v + ' ' + (n.count === 1 ? kt('exécution', 'run') : kt('exécutions', 'runs'))
+}
+const liveColors = (el) => {
+  const cs = window.getComputedStyle(el)
+  const v = (k, d) => (cs.getPropertyValue(k) || '').trim() || d
+  return { accent: v('--kbdb-accent', '#4176e6'), s1: v('--kbdb-s1', '#2a78d6'), s2: v('--kbdb-s2', '#eb6834'), s3: v('--kbdb-s3', '#1baf7a'), s4: v('--kbdb-s4', '#eda100'), s5: v('--kbdb-s5', '#e87ba4'), s6: v('--kbdb-s6', '#4a3aa7'), ok: v('--kbdb-ok', '#22c55e'), warn: v('--kbdb-warn', '#f59e0b'), err: v('--kbdb-err', '#ec1313') }
+}
+function LiveCanvas ({ engine, view, moving, inView }) {
+  const ref = useRef(null)
+  useEffect(() => {
+    const cv = ref.current
+    if (!cv) return undefined
+    const E = engine.current
+    E.colors = liveColors(cv); E.dark = isDarkAt(cv); E.moving = moving
+    let raf = 0; let last = 0
+    const frame = (ts) => {
+      const dt = last === 0 ? 0 : Math.min(0.05, (ts - last) / 1000); last = ts
+      liveFrame(cv, E, view, dt, ts / 1000)
+      if (moving && inView && !document.hidden) raf = requestAnimationFrame(frame); else raf = 0
+    }
+    raf = requestAnimationFrame(frame)
+    E.redraw = () => { if (raf === 0) raf = requestAnimationFrame(frame) }
+    const ro = new window.ResizeObserver(() => { E.colors = liveColors(cv); E.dark = isDarkAt(cv); if (E.redraw) E.redraw() })
+    ro.observe(cv)
+    const vis = () => { if (!document.hidden && E.redraw) E.redraw() }
+    document.addEventListener('visibilitychange', vis)
+    return () => { cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', vis); E.redraw = null }
+  }, [view, moving, inView, engine])
+  const pick = (e) => {
+    const E = engine.current; const r = e.currentTarget.getBoundingClientRect(); const x = e.clientX - r.left; const y = e.clientY - r.top
+    let best = null; let bd = 22
+    for (const n of Object.values(E.G.N)) { if (n.x === undefined) continue; const d = Math.hypot(n.x - x, (n.y - y) * (view === 'flow' ? Math.min(1, 20 / (n.h || 20)) : 1)); if (d < bd) { bd = d; best = n.id } }
+    return best
+  }
+  return h('canvas', {
+    ref, className: 'kbdb-lvcv', role: 'img', 'aria-label': kt('Qui fait quoi : Kaby, ses canaux, ses équipes et les apps', 'Who does what: Kaby, its channels, its teams and the apps'),
+    onMouseMove: (e) => { const E = engine.current; const id = pick(e); if (id !== E.hover) { E.hover = id; if (E.redraw) E.redraw() } },
+    onMouseLeave: () => { const E = engine.current; E.hover = null; if (E.redraw) E.redraw() },
+  })
+}
+/** the tree: Kaby, its teams, their members (and the apps each touches), the links drawn once laid out; a live event runs its dot down */
+function LiveTree ({ engine, moving }) {
+  const box = useRef(null)
+  const svg = useRef(null)
+  const G = engine.current.G
+  const teams = G.ids('team').map((id) => G.N[id])
+  const draw = useCallback(() => {
+    const b = box.current; const s = svg.current
+    if (!b || !s) return
+    if (b.clientWidth < 520) { s.innerHTML = ''; return }
+    const R = b.getBoundingClientRect()
+    const at = (id) => { const el = byAttr(b, '[data-node]', 'data-node', id); if (!el) return null; const r = el.getBoundingClientRect(); return { l: r.left - R.left, r: r.right - R.left, y: r.top - R.top + r.height / 2 } }
+    const curve = (a, c) => { const mx = (a.r + c.l) / 2; return 'M' + a.r + ',' + a.y + ' C' + mx + ',' + a.y + ' ' + mx + ',' + c.y + ' ' + c.l + ',' + c.y }
+    const root = at('k')
+    let html = ''
+    for (const t of teams) {
+      const tb = at(t.id); if (!root || !tb) continue
+      html += '<path data-seg="' + esc(t.id) + '" d="' + curve(root, tb) + '"/>'
+      for (const aid of t.kids) { const ab = at(aid); if (ab) html += '<path data-seg="' + esc(aid) + '" d="' + curve(tb, ab) + '"/>' }
+    }
+    s.innerHTML = html
+  }, [G])
+  useLayoutEffect(() => {
+    draw()
+    const ro = new window.ResizeObserver(() => draw())
+    if (box.current) ro.observe(box.current)
+    return () => ro.disconnect()
+  }, [draw])
+  // the dots of live events, moved along the drawn links
+  useEffect(() => {
+    const E = engine.current
+    if (!moving) { E.treeFire = null; return undefined }
+    const dots = []
+    let raf = 0; let last = 0
+    const ping = (id) => { const el = byAttr(box.current, '[data-node]', 'data-node', id); if (el) { el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping') } }
+    const step = (ts) => {
+      const dt = last === 0 ? 0 : Math.min(0.05, (ts - last) / 1000); last = ts
+      for (const d of dots) {
+        d.u += dt / 0.5
+        if (d.u >= 1) { d.u = 0; d.i += 1; ping(d.segs[d.i - 1].id) }
+        if (d.i >= d.segs.length) { d.el.remove(); d.done = true; continue }
+        const p = d.segs[d.i].el
+        try { const q = p.getPointAtLength(p.getTotalLength() * d.u); d.el.setAttribute('cx', q.x); d.el.setAttribute('cy', q.y) } catch (e) { d.done = true; d.el.remove() }
+      }
+      for (let i = dots.length - 1; i >= 0; i--) if (dots[i].done) dots.splice(i, 1)
+      raf = dots.length > 0 ? requestAnimationFrame(step) : 0
+      if (raf === 0) last = 0
+    }
+    E.treeFire = (path, color) => {
+      const s = svg.current; if (!s) return
+      ping('k')
+      const segs = path.filter((id) => { const n = E.G.N[id]; return n && (n.kind === 'team' || n.kind === 'agent') }).map((id) => ({ id, el: byAttr(s, 'path[data-seg]', 'data-seg', id) })).filter((x) => x.el !== null)
+      if (segs.length === 0) { for (const id of path) ping(id); return }
+      const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+      el.setAttribute('r', '4.5'); el.setAttribute('fill', color); el.setAttribute('style', 'filter:drop-shadow(0 0 6px ' + color + ')')
+      s.appendChild(el)
+      dots.push({ el, segs, i: 0, u: 0 })
+      if (raf === 0) raf = requestAnimationFrame(step)
+    }
+    return () => { cancelAnimationFrame(raf); for (const d of dots) d.el.remove(); E.treeFire = null }
+  }, [moving, engine])
+  const dot = (st) => h('i', { className: 'kbdb-lvsd ' + (st === 'failed' ? 'bad' : (st === 'queued' ? 'wait' : '')) })
+  const total = G.N.k ? G.N.k.count : 0
+  return h('div', { className: 'kbdb-lvtree', ref: box },
+    h('svg', { className: 'kbdb-lvlinks', ref: svg, 'aria-hidden': 'true' }),
+    h('div', { className: 'kbdb-lvroot', 'data-node': 'k' }, h('span', { className: 'big' }, 'K'), h('b', null, 'Kaby'),
+      h('small', null, model.formatNumber(total, 'compact') + ' ' + (total === 1 ? kt('demande', 'request') : kt('demandes', 'requests')) + ' · ' + teams.length + ' ' + (teams.length === 1 ? kt('équipe', 'team') : kt('équipes', 'teams')))),
+    h('div', { className: 'kbdb-lvcol' }, teams.map((t, i) => h('div', { key: t.id, className: 'kbdb-lvnd tm', 'data-node': t.id, style: { order: i * 10 + 1 } },
+      h('span', { className: 'kbdb-av', style: { background: 'color-mix(in srgb,var(--kbdb-' + t.tone + ') 16%,transparent)', color: 'var(--kbdb-' + t.tone + ')' } }, t.team === 'self' ? 'K' : liveName(t).charAt(0).toUpperCase()),
+      h('span', { className: 'tx' }, h('span', { className: 'nm' }, liveName(t)), h('span', { className: 'mb' }, t.kids.length + ' ' + (t.kids.length === 1 ? kt('membre', 'member') : kt('membres', 'members')))),
+      h('span', { className: 'ct' }, model.formatNumber(t.count, 'compact')), dot(t.state)))),
+    h('div', { className: 'kbdb-lvcol' }, teams.map((t, i) => t.kids.map((aid, k) => {
+      const a = G.N[aid]
+      return h('div', { key: aid, className: 'kbdb-lvnd ag', 'data-node': aid, style: { order: i * 10 + k + 2 }, title: liveCount(a) },
+        h('span', { className: 'tx' }, h('span', { className: 'nm' }, liveName(a)), a.kids.length > 0 ? h('span', { className: 'mb' }, a.kids.slice(0, 4).map((p) => h(AppLogo, { key: p, app: G.N[p].app }))) : null),
+        h('span', { className: 'ct' }, model.formatNumber(a.count, 'compact')), dot(a.state))
+    }))))
+}
+function LiveBody ({ wd, table, sample, inView }) {
+  const vKey = 'kybernos.dashboards.view.' + wd.id
+  const [view, setView] = useState(() => { const v = readPref(vKey); return model.LIVE_VIEWS.includes(v) ? v : (wd.view || 'tree') })
+  const [on, setOn] = useState(() => !reduceMotion())
+  const [feed, setFeed] = useState([])
+  const [count, setCount] = useState(0)
+  const G = useMemo(() => liveGraph(table), [table])
+  const engine = useRef({ G, pulses: [], ripples: [], hover: null, rot: 0, colors: {}, dark: false, moving: false })
+  engine.current.G = G
+  useEffect(() => { setFeed([]); setCount(0) }, [sample])
+  useLiveEvents(on, sample === true, G, table && table.meta, (e) => {
+    const E = engine.current
+    const tone = E.colors[e.tone === 'bad' ? 'err' : (e.tone === 'wait' ? 'warn' : '')] || (e.path.length > 2 && E.G.N[e.path[2]] ? E.colors[E.G.N[e.path[2]].tone] : E.colors.accent) || '#4176e6'
+    const path = e.path.filter((id) => E.G.N[id])
+    if (path.length > 1 && !reduceMotion()) { E.pulses.push({ path: view === 'flow' ? path.filter((id) => E.G.N[id].kind !== 'agent') : path, i: 0, u: 0, trail: [], c: tone }); if (E.G.N[path[0]]) E.G.N[path[0]].f = 1; if (E.redraw) E.redraw() }
+    if (view === 'tree' && typeof E.treeFire === 'function' && !reduceMotion()) E.treeFire(path, tone)
+    setCount((c) => c + 1)
+    setFeed((f) => [Object.assign({ key: Date.now() + ':' + Math.random() }, e)].concat(f).slice(0, 8))
+  })
+  const pickView = (v) => { setView(v); writePref(vKey, v); engine.current.pulses = []; engine.current.hover = null }
+  const moving = on && !reduceMotion()
+  const blank = G.ids('team').length === 0 && G.ids('channel').length === 0
+  const now = Date.now()
+  return h('div', { className: 'kbdb-lv' },
+    h('div', { className: 'kbdb-lvbar' },
+      h('div', { className: 'kbdb-vseg', role: 'group', 'aria-label': kt('Vue', 'View') }, model.LIVE_VIEWS.map((v) => h('button', { key: v, type: 'button', 'aria-pressed': view === v, 'aria-label': LIVE_VIEW_NAME[v](), title: LIVE_VIEW_NAME[v](), className: view === v ? 'on' : '', onClick: () => pickView(v) }, Ic(LIVE_VIEW_ICON[v], 13), h('span', { className: 'l' }, LIVE_VIEW_NAME[v]())))),
+      h('span', { className: 'kbdb-lvcount' }, count > 0 ? '+' + count + kt(' depuis l’ouverture', ' since you opened it') : ''),
+      h('button', { type: 'button', className: 'kbdb-btn sm kbdb-lvon', 'aria-pressed': on, onClick: () => setOn((x) => !x) }, on ? h('i', { className: 'kbdb-lvsd run' }) : Ic('clock', 13), on ? kt('En direct', 'Live') : kt('En pause', 'Paused'))),
+    h('div', { className: 'kbdb-lvviz' },
+      blank ? h('div', { className: 'kbdb-lvscene' }, h(Empty, null, kt('Rien sur la période : le schéma se remplit dès que Kaby travaille. Ses actions s’affichent à droite au moment où elles arrivent.', 'Nothing in this period: the map fills in once Kaby works. Its actions show on the right as they happen.'))) : view === 'tree' ? h(LiveTree, { engine, moving }) : h('div', { className: 'kbdb-lvscene' }, h(LiveCanvas, { engine, view, moving, inView: inView !== false })),
+      h('aside', { className: 'kbdb-lvfeed', 'aria-live': 'polite' },
+        h('div', { className: 'fh' }, on ? h('i', { className: 'kbdb-lvsd run' }) : null, h('b', null, kt('En direct', 'Live')), sample ? h('span', { className: 'kbdb-spill' }, kt('exemple', 'sample')) : null),
+        feed.length === 0
+          ? h('div', { className: 'kbdb-lvwait' }, on ? kt('Les prochaines actions de Kaby apparaissent ici, au moment où elles arrivent.', 'Kaby’s next actions show up here as they happen.') : kt('Direct en pause.', 'Live is paused.'))
+          : feed.map((e, i) => h('div', { key: e.key, className: 'kbdb-lvfi' + (i === 0 ? ' new' : '') + (e.tone === 'bad' ? ' bad' : (e.tone === 'wait' ? ' wait' : '')) },
+            h('span', { className: 'kbdb-ic ' + (e.tone === 'bad' ? 'terr' : (e.tone === 'wait' ? 't4' : 't1')) }, Ic(e.tone === 'bad' ? 'alert' : (CHANNEL_ICON[e.channel] || 'chat'), 13)),
+            h('span', { className: 'tx' }, h('span', { className: 'ti' }, liveText(e)),
+              h('span', { className: 'mt' }, e.app ? h(AppLogo, { app: e.app }) : null, h('span', null, liveWho(e)), '·', h('span', null, new Date(e.at).toLocaleTimeString(langBase() === 'fr' ? 'fr-FR' : 'en-US')),
+                e.tone === 'wait' ? h('span', { className: 'kbdb-spill wait' }, kt('à valider', 'to approve')) : null, e.tone === 'bad' ? h('span', { className: 'kbdb-spill bad' }, kt('échec', 'failed')) : null)))))),
+    h('div', { className: 'kbdb-lvlg' },
+      h('span', null, h('i', { className: 'kbdb-lvsd run' }), kt('en cours', 'running')), h('span', null, h('i', { className: 'kbdb-lvsd' }), kt('tout va bien', 'all good')),
+      h('span', null, h('i', { className: 'kbdb-lvsd wait' }), kt('attend ton oui', 'waits for your yes')), h('span', null, h('i', { className: 'kbdb-lvsd bad' }), kt('échec à corriger', 'failure to fix')),
+      h('span', null, view === 'tree' ? kt('Le chiffre = demandes ou exécutions', 'The number = requests or runs') : kt('Un point lumineux = une action de Kaby, au moment où elle arrive', 'A moving dot = an action of Kaby, as it happens')),
+      now > 0 && table && table.meta && table.meta.note ? h('span', { className: 'note' }, filterWord(table.meta.note)) : null))
+}
+
+/* what Kaby saves you: the measured AI cost against the person's guesses of the time it would take */
+const hoursText = (m) => (m < 6000 ? Math.floor(m / 60) + ' h ' + String(Math.round(m % 60)).padStart(2, '0') : model.formatNumber(Math.round(m / 60), 'number') + ' h')
+function GainBody ({ wd, table, sample }) {
+  const key = 'kybernos.dashboards.gain.' + wd.id
+  const [hyp, setHyp] = useState(() => { try { const v = JSON.parse(readPref(key) || 'null'); if (v && typeof v === 'object') return v } catch (e) { /* none saved */ } return { rate: wd.rate || 35, minutes: {} } })
+  const [scale, setScale] = useState(() => (readPref(key + '.scale') in model.GAIN_SCALES ? readPref(key + '.scale') : 'month'))
+  const [open, setOpen] = useState(false)
+  const save = (next) => { setHyp(next); if (!sample) writePref(key, JSON.stringify(next)) }
+  const f = useMemo(() => model.gainFigures(table, hyp, scale), [table, hyp, scale])
+  const meta = (table && table.meta) || {}
+  if (!table || table.rows.length === 0) return h(Empty, null, kt('Pas encore de demande sur la période : le gain se calcule dès que Kaby travaille.', 'No request in this period yet: the gain shows once Kaby works.'))
+  const costKnown = meta.costRead !== false
+  const fig = (tone, icon, label, value, sub, big) => h('div', { className: 'kbdb-gfig' + (big ? ' big' : '') }, h('div', { className: 'lab' }, h('span', { className: 'kbdb-ic ' + tone }, Ic(icon, 13)), label), h('div', { className: 'v' }, value), h('div', { className: 'dl' }, sub))
+  const kinds = table.rows.map((r) => r.kind)
+  const minOf = (k) => (hyp.minutes && typeof hyp.minutes[k] === 'number' ? hyp.minutes[k] : (table.rows.find((r) => r.kind === k) || {}).minutes)
+  const humanW = f.human > 0 ? 100 : 0
+  const aiW = f.human > 0 ? Math.max(0.8, Math.min(100, (f.ai / f.human) * 100)) : (f.ai > 0 ? 100 : 0)
+  return h('div', { className: 'kbdb-gain' },
+    h('div', { className: 'kbdb-lvbar' },
+      h('div', { className: 'kbdb-vseg', role: 'group', 'aria-label': kt('Période', 'Period') }, [['day', kt('Par jour', 'Per day')], ['month', kt('Par mois', 'Per month')], ['year', kt('Par an', 'Per year')]].map(([k, l]) => h('button', { key: k, type: 'button', 'aria-pressed': scale === k, className: scale === k ? 'on' : '', onClick: () => { setScale(k); writePref(key + '.scale', k) } }, l))),
+      h('span', { className: 'kbdb-spill wait' }, kt('Estimation', 'Estimate')),
+      h('span', { className: 'kbdb-lvcount' }, kt('rythme des ', 'at the pace of the last ') + f.days + kt(' derniers jours', ' days')),
+      h('button', { type: 'button', className: 'kbdb-btn sm', 'aria-expanded': open, onClick: () => setOpen((x) => !x) }, Ic('pencil', 13), kt('Hypothèses', 'Assumptions'))),
+    h('div', { className: 'kbdb-gfigs' },
+      fig('t4', 'money', kt('Coût IA réel', 'Real AI cost'), costKnown ? money(f.ai) : '—', costKnown ? model.formatNumber(f.tasks, 'number') + ' ' + kt('demandes', 'requests') + ' · ' + money(f.perTask) + kt(' la demande', ' each') + (f.unpriced > 0 ? kt(' · ', ' · ') + f.unpriced + kt(' modèle(s) sans prix public', ' model(s) with no public price') : '') : kt('Usage non lu', 'Usage not read')),
+      fig('t1', 'clock', kt('Temps humain évité', 'Human time saved'), hoursText(f.minutes), '≈ ' + model.formatNumber(Math.round((f.minutes / 420) * 10) / 10, 'number') + kt(' journées de 7 h', ' days of 7 h')),
+      fig('t3', 'chat', kt('Ce que ça aurait coûté', 'What it would have cost'), money(f.human), kt('à ', 'at ') + money(f.rate) + kt(' de l’heure (ton hypothèse)', ' an hour (your guess)')),
+      fig('t3', 'spark', kt('Gain estimé', 'Estimated gain'), costKnown ? money(f.gain) : '—', f.times !== null ? model.formatNumber(f.times, 'number') + kt(' fois moins cher qu’à la main', ' times cheaper than by hand') : kt('Coût IA nul ou non mesuré', 'AI cost zero or not measured'), true)),
+    h('div', { className: 'kbdb-gcmp' },
+      h('span', null, kt('Une personne', 'A person')), h('span', { className: 'kbdb-rbar' }, h('i', { style: { width: humanW + '%', background: 'var(--kbdb-s5)' } })), h('span', { className: 'n' }, money(f.human)),
+      h('span', null, 'Kaby'), h('span', { className: 'kbdb-rbar' }, h('i', { style: { width: aiW + '%', background: 'var(--kbdb-s4)' } })), h('span', { className: 'n' }, costKnown ? money(f.ai) : '—')),
+    open ? h('div', { className: 'kbdb-ghyp' },
+      h('label', null, kt('Coût d’une heure de travail ($)', 'An hour of work ($)'), h('input', { type: 'number', min: 1, max: 1000, value: f.rate, onChange: (e) => save(Object.assign({}, hyp, { rate: Math.max(0, Number(e.target.value) || 0) })) })),
+      kinds.map((k) => h('label', { key: k }, channelName(k) + kt(' (min par demande)', ' (min per request)'), h('input', { type: 'number', min: 0, max: 480, value: minOf(k), onChange: (e) => save(Object.assign({}, hyp, { minutes: Object.assign({}, hyp.minutes, { [k]: Math.max(0, Number(e.target.value) || 0) }) })) }))),
+      h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => save({ rate: wd.rate || 35, minutes: {} }) }, Ic('undo', 13), kt('Valeurs de départ', 'Starting values'))) : null,
+    h('p', { className: 'kbdb-gnote' }, kt('Le coût IA est mesuré, aux prix publics des modèles. Le temps humain vient de tes hypothèses, pas d’une mesure : change-les pour qu’elles collent à ton métier.', 'The AI cost is measured, at the models’ public prices. The human time comes from your guesses, not a measure: change them to fit your trade.')))
+}
+
 /* ── the shell around every widget ── */
 const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
 const CARD_TONE = { check: 't3', spark: 't1', money: 't4', alert: 'terr' }
@@ -1416,6 +1938,8 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
       case 'list': body = h(ListBody, Object.assign({ onOpenRow }, common)); break
       case 'runs': body = h(RunsBody, common); break
       case 'tiles': body = h(TilesBody, common); break
+      case 'live': body = h(LiveBody, common); break
+      case 'gain': body = h(GainBody, common); break
       case 'kanban': body = h(KanbanBody, common); break
       case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
       case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
@@ -1472,6 +1996,9 @@ const FILTER_FR = {
   '{v} tools run': '{v} outils lancés', 'no refusal, no failure': 'sans refus ni échec', 'at public prices, {v} unpriced': 'aux prix publics, {v} sans prix', '{v} of them automations': 'dont {v} automatisations',
   Requests: 'Demandes', 'Tokens per model': 'Tokens par modèle', 'Automation runs': 'Exécutions des automatisations', 'Lessons per AI Agent Team': 'Leçons par équipe', 'Connector calls': 'Appels aux apps',
   runs: 'exécutions', run: 'exécution', actions: 'actions', action: 'action', tokens: 'tokens',
+  'Who does what, live': 'Qui fait quoi, en direct', 'What Kaby saves you': 'Ce que Kaby te fait gagner', 'Who does what': 'Qui fait quoi',
+  'Kaby and your chats': 'Kaby et tes chats', 'Kaby itself': 'Kaby lui-même', 'Other chats': 'Autres chats',
+  'A team member counts its runs since the team exists; its apps are the ones its role declares.': 'Un membre d’équipe compte ses exécutions depuis la création de l’équipe ; ses apps sont celles que son rôle déclare.',
   'The model and the cost of each task are not measured yet.': 'Le modèle et le coût de chaque tâche ne sont pas encore mesurés.',
   'An e-mail, a reply or a call Kaby prepared waits for your yes': 'Un e-mail, une réponse ou un appel préparé par Kaby attend ton oui',
   'A tool that asks for approval stops the chat until you answer': 'Un outil qui demande l’accord arrête le chat jusqu’à ta réponse',

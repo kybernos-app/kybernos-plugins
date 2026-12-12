@@ -21,7 +21,8 @@ for (const p of PRESETS) {
   ok(p.id + ': every widget is accepted as written', v.errors.length === 0 && v.dashboard.widgets.length === p.widgets.length, v.errors)
   ok(p.id + ': no warning', M.inspectDashboard(v.dashboard).length === 0, M.inspectDashboard(v.dashboard))
   ok(p.id + ': a name and a one-line description', p.name.length > 0 && p.name.length <= 40 && p.desc.length > 10 && p.desc.length <= M.LIMITS.desc)
-  ok(p.id + ': room on the page, 6 to 12 widgets', v.dashboard.widgets.length >= 6 && v.dashboard.widgets.length <= 12, v.dashboard.widgets.length)
+  // 14 at most: the Kaby activity board, drawn after its validated mock-up, has fourteen blocks
+  ok(p.id + ': room on the page, 6 to 14 widgets', v.dashboard.widgets.length >= 6 && v.dashboard.widgets.length <= 14, v.dashboard.widgets.length)
   ok(p.id + ': titles are filled and unique', v.dashboard.widgets.filter((w) => w.type !== 'note').every((w) => w.title !== '') && new Set(v.dashboard.widgets.map((w) => w.title)).size === v.dashboard.widgets.length)
   // numbers first, as the builder skill says: the first widgets of a preset are cards
   ok(p.id + ': leads with the numbers', ['card'].includes(v.dashboard.widgets[0].type))

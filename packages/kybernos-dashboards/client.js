@@ -192,6 +192,72 @@ window.__ModuleLoader__.load({
         return out
       }
 
+      // ── composed sources (kaby.flow, kaby.gain): one widget reads several providers, each route key prefixed by the provider's letter ──
+      const subRoutes = (pre, id, p, now) => arr(PROVIDERS[id].routes(p, now)).map((r) => ({ ...r, key: pre + '/' + r.key }))
+      const subParts = (parts, pre) => { const o = {}; for (const k of Object.keys(obj(parts))) if (k.startsWith(pre + '/')) o[k.slice(pre.length + 1)] = parts[k]; return o }
+      const subNext = (pre, id, parts, p, now) => (typeof PROVIDERS[id].next === 'function' ? arr(PROVIDERS[id].next(subParts(parts, pre), p, now)).map((r) => ({ ...r, key: pre + '/' + r.key })) : [])
+      const subBuild = (pre, id, parts, p, now, extra) => { try { return PROVIDERS[id].build(Object.assign(subParts(parts, pre), extra || {}), p, now) } catch (e) { return table(PROVIDERS[id].columns, []) } }
+      /** The minutes a person would take for one request of each kind: the gain widget's starting guess, which the person changes. */
+      const GAIN_MINUTES = { chat: 8, phone: 6, whatsapp: 4, telegram: 4, automation: 10, wake: 15, assistant: 5, other: 5 }
+      const FLOW_LIMITS = { channels: 8, teams: 5, agents: 4, apps: 10 }
+      const worstState = (states) => (states.includes('failed') ? 'failed' : (states.includes('queued') ? 'queued' : 'done'))
+      /** The rows of kaby.flow: one per node, measured where the journals measure, declared where only the team's definition knows. */
+      function flowRows (parts, days, now) {
+        const j = subBuild('j', 'kaby.journal', parts, { days }, now).rows
+        const c = subBuild('c', 'log.connectors', parts, { days }, now, { tasks: parts['j/tasks'] }).rows
+        const rows = []
+        const node = (o) => { const r = Object.assign({ parents: '', count: 0, state: 'done', app: '', team: '' }, o); rows.push(r); return r }
+        // the channels, then Kaby
+        const ch = new Map()
+        for (const r of j) { const k = r.channel || 'other'; const v = ch.get(k) || { n: 0, st: [] }; v.n += 1; v.st.push(r.state); ch.set(k, v) }
+        const chans = Array.from(ch.entries()).sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1)).slice(0, FLOW_LIMITS.channels)
+        for (const [k, v] of chans) node({ node: 'ch:' + k, kind: 'channel', label: k, count: v.n, state: worstState(v.st) })
+        node({ node: 'k', kind: 'root', label: 'Kaby', parents: chans.map(([k]) => 'ch:' + k).join(','), count: j.length, state: worstState(j.map((r) => r.state)) })
+        // Kaby itself, as a team: its own requests, the other chats, the automations
+        const selfOf = (r) => (r.kaby === 'yes' ? 'self:kaby' : (r.channel === 'automation' ? 'self:auto' : 'self:chats'))
+        const self = new Map([['self:kaby', { label: 'Kaby itself', n: 0, st: [] }], ['self:chats', { label: 'Other chats', n: 0, st: [] }], ['self:auto', { label: 'Automations', n: 0, st: [] }]])
+        for (const r of j) { const v = self.get(selfOf(r)); v.n += 1; v.st.push(r.state) }
+        const apps = new Map()
+        const addApp = (app, parent, n) => { if (app === '' || app === 'connected app') return; const v = apps.get(app) || { n: 0, from: new Set() }; v.n += n; v.from.add(parent); apps.set(app, v) }
+        for (const r of c) { const a = selfOf(r); if (self.get(a).n === 0) self.get(a).touched = true; addApp(r.app, a, 1) }
+        const selfAgents = Array.from(self.entries()).filter(([, v]) => v.n > 0 || v.touched === true)
+        if (selfAgents.length > 0) {
+          node({ node: 't:self', kind: 'team', label: 'Kaby and your chats', parents: 'k', count: selfAgents.reduce((a, [, v]) => a + v.n, 0), state: worstState(selfAgents.flatMap(([, v]) => v.st)), team: 'self' })
+          for (const [id, v] of selfAgents) node({ node: id, kind: 'agent', label: v.label, parents: 't:self', count: v.n, state: worstState(v.st), team: 'self' })
+        }
+        // the AI Agent Teams: their members' runs (the team's ledger), the apps their roles declare
+        const names = new Map(subBuild('t', 'teams.list', parts, {}, now).rows.map((r) => [r.id, r.team]))
+        const roles = new Map()
+        for (const root of arr(obj(subParts(parts, 't').load).roots)) for (const k of arr(obj(root).kybers)) { const id = str(obj(k).id).toLowerCase(); if (id !== '' && !roles.has(id)) roles.set(id, arr(k.roles).filter(isObj)) }
+        const ledgers = new Map(arr(obj(subParts(parts, 'l').state).kybers).filter((k) => isObj(k) && typeof k.id === 'string').map((k) => [k.id.toLowerCase(), k]))
+        const teamIds = Array.from(new Set(Array.from(names.keys()).concat(Array.from(ledgers.keys()))))
+        const runsOf = (id) => num(obj(ledgers.get(id)).totalRuns)
+        teamIds.sort((a, b) => runsOf(b) - runsOf(a) || (a < b ? -1 : 1))
+        for (const id of teamIds.slice(0, FLOW_LIMITS.teams)) {
+          const led = obj(ledgers.get(id))
+          const decl = roles.get(id) || []
+          let members = arr(led.membres).filter(isObj).map((m) => ({ role: cut(m.role, 40), runs: num(m.runs), bad: /fail|error|échec|echec|\bko\b/i.test(str(m.outcome)) }))
+          if (members.length === 0) members = decl.map((r) => ({ role: cut(r.id, 40), runs: 0, bad: false }))
+          members = members.filter((m) => m.role !== '' && m.role !== '?').slice(0, FLOW_LIMITS.agents)
+          const tid = 't:' + id
+          node({ node: tid, kind: 'team', label: names.get(id) || id, parents: 'k', count: num(led.totalRuns) || members.reduce((a, m) => a + m.runs, 0), state: members.some((m) => m.bad) ? 'failed' : 'done', team: id })
+          for (const m of members) {
+            const aid = 'a:' + id + ':' + m.role
+            node({ node: aid, kind: 'agent', label: m.role, parents: tid, count: m.runs, state: m.bad ? 'failed' : 'done', team: id })
+            const r = decl.find((x) => str(x.id) === m.role)
+            for (const t of arr(r && r.tools)) if (str(t).startsWith('mcp__')) addApp(appOfTool(t).app, aid, 0)
+          }
+        }
+        for (const [app, v] of Array.from(apps.entries()).sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1)).slice(0, FLOW_LIMITS.apps)) node({ node: 'app:' + app, kind: 'app', label: app, parents: Array.from(v.from).join(','), count: v.n, app })
+        if (rows.every((r) => r.kind === 'root')) rows.length = 0
+        // who a live event belongs to: the chat of each request (its channel, and whether it is Kaby's), its title
+        const sessions = {}
+        const titles = {}
+        for (const r of j) if (r.session !== '') { sessions[r.session] = r.channel; if (r.asked !== '') titles[r.session] = r.asked }
+        for (const r of c) if (r.session !== '' && sessions[bareSession(r.session)] === undefined) sessions[bareSession(r.session)] = r.channel
+        return table(PROVIDERS['kaby.flow'].columns, rows, { kabyChat: bareSession(obj(parts['j/journal']).kaby), sessions, titles, note: rows.some((r) => r.kind === 'team' && r.node !== 't:self') ? 'A team member counts its runs since the team exists; its apps are the ones its role declares.' : '' })
+      }
+
       const PROVIDERS = {
         'usage.daily': {
           label: 'Tokens per day and model',
@@ -606,6 +672,35 @@ window.__ModuleLoader__.load({
             return table(columns, bizComplete(rows, columns), { xDomain: order === undefined ? null : { field: order.key, values: arr(order.options).filter(isObj).map((x) => cut(x.label, 60)) }, note })
           },
         },
+        'kaby.flow': {
+          label: 'Who does what',
+          about: 'The graph of who did what in the period: the channels requests came by, Kaby, the AI Agent Teams and their members, and the apps they touched. One row per node (kind root | channel | team | agent | app) with the nodes it comes from (parents, comma-separated) and a count. Kaby itself is a team (« self ») whose members are its own chat, the other chats and the automations; the apps hang off the member that called them. A team member\'s count is its runs since the team exists (its ledger is not dated by period), and its apps are the ones its role declares. Draw it with a live widget, which adds what happens next as it happens.',
+          params: { days: 'number 1..7, default 1' },
+          period: true,
+          columns: [col('node', 'Node', 'string'), col('kind', 'Kind', 'string'), col('label', 'Name', 'string'), col('parents', 'Comes from', 'string'), col('count', 'Count', 'number'), col('state', 'State', 'state'), col('app', 'App', 'string'), col('team', 'Team', 'string')],
+          routes: (p, now) => [].concat(subRoutes('j', 'kaby.journal', { days: clampInt(p.days, 1, 7, 1) }, now), subRoutes('c', 'log.connectors', { days: clampInt(p.days, 1, 7, 1) }, now).filter((r) => r.key !== 'c/tasks').map((r) => ({ ...r, optional: true })), subRoutes('t', 'teams.list', {}, now).map((r) => ({ ...r, optional: true })), subRoutes('l', 'teams.lessons', {}, now).map((r) => ({ ...r, optional: true }))),
+          build: (parts, p, now) => flowRows(parts, clampInt(p.days, 1, 7, 1), now),
+        },
+        'kaby.gain': {
+          label: 'What Kaby saves you',
+          about: 'The requests of the period by kind (chat, phone, WhatsApp, Telegram, automation, wake-up), one row per kind with how many there were and the minutes a person would take for one (an editable guess, not a measure), and in its meta the real AI cost of the same period at public prices. Draw it with a gain widget, which compares the two by day, month or year.',
+          params: { days: 'number 1..7, default 7' },
+          period: true,
+          columns: [col('kind', 'Kind', 'string'), col('tasks', 'Requests', 'number'), col('minutes', 'Minutes a person would take (guess)', 'number')],
+          routes: (p, now) => [].concat(subRoutes('j', 'kaby.journal', { days: clampInt(p.days, 1, 7, 7) }, now), subRoutes('u', 'usage.models', { days: clampInt(p.days, 1, 7, 7) }, now).map((r) => ({ ...r, optional: true }))),
+          next: (parts, p, now) => subNext('u', 'usage.models', parts, { days: clampInt(p.days, 1, 7, 7) }, now),
+          build: (parts, p, now) => {
+            const days = clampInt(p.days, 1, 7, 7)
+            const j = subBuild('j', 'kaby.journal', parts, { days }, now)
+            const u = subBuild('u', 'usage.models', parts, { days }, now)
+            const by = new Map()
+            for (const r of j.rows) { const k = GAIN_MINUTES[r.channel] === undefined ? 'other' : r.channel; by.set(k, (by.get(k) || 0) + 1) }
+            const rows = Object.keys(GAIN_MINUTES).filter((k) => by.has(k)).map((k) => ({ kind: k, tasks: by.get(k), minutes: GAIN_MINUTES[k] }))
+            const cost = Math.round(u.rows.reduce((a, r) => a + num(r.cost), 0) * 100) / 100
+            const unpriced = u.rows.filter((r) => r.priced === 'no').length
+            return table(PROVIDERS['kaby.gain'].columns, rows, { days, cost, unpriced, costRead: subParts(parts, 'u').summary !== undefined, note: 'The minutes are a guess you can change; the AI cost is measured at public prices.' })
+          },
+        },
       }
       const PROVIDER_IDS = Object.keys(PROVIDERS)
 
@@ -650,6 +745,8 @@ window.__ModuleLoader__.load({
         list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; logo = a field holding an app name (gmail, slack…) drawn as that app\'s logo; logos = a field holding app names separated by commas (drawn small at the end of the row); icon = a field holding a channel (chat, phone, whatsapp, telegram, automation…) drawn as its icon; sort ("-at"), limit; failedChip adds an All/Failed filter; chips:[{label, field, value | in:[values]}] adds quick filters (All first); detail:true opens a row in a side panel with every field of it, detailNote = one line said there (what the source does not measure).' },
         runs: { w: 4, h: 4, bound: true, about: 'One row per name with its last runs as dots, oldest to newest (ok, failed, waiting). label = the field that names the row (automation), state = state field, at = time field; last = how many dots (default 7); limit.' },
         tiles: { w: 6, h: 3, bound: true, about: 'A grid of tiles, one per value of label (an app, a team), with a number: value = numeric field summed (omit to count rows), sub = field whose latest value is shown under it, at = time field that orders "latest"; logo:true draws label as an app logo, else an initial; dimBelow = tiles under this number are dimmed; limit.' },
+        live: { w: 12, h: 6, bound: true, about: 'Who does what, live (source kaby.flow): Kaby, the channels, the AI Agent Teams and their members, the apps, drawn as a tree, neurons, a constellation or a flow (view, the person can switch), with the next actions of Kaby lighting their path as they happen and a feed beside it (failures and approvals stand out). Read only.' },
+        gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
         approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
         kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
         table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar.' },
@@ -768,6 +865,14 @@ window.__ModuleLoader__.load({
             if (chips.length > 0) w.chips = chips
             if (raw.detail === true) w.detail = true
             if (str(raw.detailNote) !== '') w.detailNote = cut(raw.detailNote, 160)
+            break
+          }
+          case 'live': {
+            w.view = LIVE_VIEWS.includes(raw.view) ? raw.view : 'tree'
+            break
+          }
+          case 'gain': {
+            w.rate = typeof raw.rate === 'number' && Number.isFinite(raw.rate) && raw.rate > 0 ? Math.min(1000, raw.rate) : 35
             break
           }
           case 'runs': {
@@ -1001,6 +1106,8 @@ window.__ModuleLoader__.load({
             for (const c of arr(w.chips)) need(w, cols, c.field, 'chip field', false)
           }
           if (w.type === 'runs') { need(w, cols, w.label, 'label', false); need(w, cols, w.state, 'state', false); need(w, cols, w.at, 'at', false) }
+          if (w.type === 'live' && w.source && w.source.provider !== 'kaby.flow') out.push('widget "' + w.id + '": a live widget draws the source kaby.flow')
+          if (w.type === 'gain' && w.source && w.source.provider !== 'kaby.gain') out.push('widget "' + w.id + '": a gain widget reads the source kaby.gain')
           if (w.type === 'tiles') { need(w, cols, w.label, 'label', false); need(w, cols, w.value, 'value', true); need(w, cols, w.sub, 'sub', false); need(w, cols, w.at, 'at', false) }
           if (w.type === 'kanban' && w.manual !== true) { need(w, cols, w.groupBy, 'groupBy', false); need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false) }
           if (w.type === 'carousel') { need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.kindField, 'kind', false) }
@@ -1315,6 +1422,70 @@ window.__ModuleLoader__.load({
       }
 
       /**
+       * The graph a live widget draws from a kaby.flow table: { nodes: [{ id, kind, label, count, state, app, team }], edges: [[from, to, weight]] }.
+       * An edge goes from each parent to its node; its weight is the node's count shared between its parents (at least 1, so a declared link shows).
+       */
+      const LIVE_VIEWS = ['tree', 'neural', 'stars', 'flow']
+      function flowGraph (t) {
+        const rows = arr(t && t.rows).filter((r) => isObj(r) && str(r.node) !== '')
+        const ids = new Set(rows.map((r) => r.node))
+        const nodes = rows.map((r) => ({ id: r.node, kind: str(r.kind), label: str(r.label), count: num(r.count), state: str(r.state) || 'done', app: str(r.app), team: str(r.team) }))
+        const edges = []
+        for (const r of rows) {
+          const from = str(r.parents).split(',').filter((p) => p !== '' && ids.has(p))
+          for (const p of from) edges.push([p, r.node, Math.max(1, num(r.count) / from.length)])
+        }
+        return { nodes, edges }
+      }
+      /**
+       * One record of the activity journal's live stream → what the live widget shows for it, or null when it says nothing worth a line:
+       * { kind: 'start' | 'end' | 'call' | 'asked' | 'decided', tone: 'run' | 'ok' | 'bad' | 'wait', path: [node ids, existing ones only], channel, app, tool, title, at }.
+       * `meta` is the kaby.flow table's meta (which chat is Kaby's, the channel of each chat, their titles).
+       */
+      function liveEvent (rec, meta, graph) {
+        if (!isObj(rec)) return null
+        const m = obj(meta)
+        const sid = bareSession(rec.session)
+        const kaby = sid !== '' && sid === str(m.kabyChat)
+        const channel = kaby ? 'chat' : (str(obj(m.sessions)[sid]) || 'chat')
+        const agent = kaby ? 'self:kaby' : (channel === 'automation' ? 'self:auto' : 'self:chats')
+        let kind = ''; let tone = 'run'; let app = ''; let tool = ''
+        if (rec.type === 'session' && rec.kind === 'turn-start') kind = 'start'
+        else if (rec.type === 'session' && rec.kind === 'turn-end') { kind = 'end'; tone = rec.status === 'failed' ? 'bad' : 'ok' } else if (rec.type === 'connector' && rec.kind === 'call') { kind = 'call'; const a = appOfCall(rec); app = a.app === 'connected app' ? '' : a.app; tool = a.tool } else if (rec.type === 'approval') { kind = rec.kind === 'asked' ? 'asked' : 'decided'; tone = rec.kind === 'asked' ? 'wait' : 'ok' } else return null
+        const have = new Set(arr(graph && graph.nodes).map((n) => n.id))
+        const want = ['ch:' + channel, 'k', 't:self', agent].concat(app !== '' ? ['app:' + app] : [])
+        const path = []
+        for (const id of want) { if (!have.has(id)) { if (id === 'ch:' + channel) continue; break } path.push(id) }
+        const at = typeof rec.at === 'number' ? rec.at : Date.now()
+        return { kind, tone, path, channel, kaby, app, tool, title: cut(obj(m.titles)[sid], 80), at }
+      }
+      /**
+       * The gain of a period, from a kaby.gain table and the person's guesses: { tasks, minutes, ai, human, gain, times, perTask, days, unpriced }.
+       * `hyp` = { rate (an hour of a person, in dollars), minutes: { [kind]: minutes } }; `scale` = 'day' | 'month' | 'year' (the period's daily average
+       * times 1, 30 or 365). `times` is how many times cheaper Kaby is, null when the AI cost is 0 (nothing to divide by).
+       */
+      const GAIN_SCALES = { day: 1, month: 30, year: 365 }
+      function gainFigures (t, hyp, scale) {
+        const meta = obj(t && t.meta)
+        const days = clampInt(meta.days, 1, 365, 1)
+        const k = (GAIN_SCALES[scale] || 1) / days
+        const h = obj(hyp)
+        const rate = typeof h.rate === 'number' && Number.isFinite(h.rate) && h.rate >= 0 ? h.rate : 35
+        const mins = obj(h.minutes)
+        let tasks = 0; let minutes = 0
+        for (const r of arr(t && t.rows)) {
+          if (!isObj(r)) continue
+          const n = num(r.tasks)
+          const m = typeof mins[r.kind] === 'number' && Number.isFinite(mins[r.kind]) && mins[r.kind] >= 0 ? mins[r.kind] : num(r.minutes)
+          tasks += n; minutes += n * m
+        }
+        const ai = num(meta.cost) * k
+        const human = (minutes / 60) * rate * k
+        const round2 = (x) => Math.round(x * 100) / 100
+        return { tasks: Math.round(tasks * k * 10) / 10, minutes: Math.round(minutes * k), ai: round2(ai), human: round2(human), gain: round2(human - ai), times: ai > 0 ? Math.round(human / ai) : null, perTask: tasks > 0 ? round2(num(meta.cost) / tasks) : 0, days, unpriced: num(meta.unpriced), rate }
+      }
+
+      /**
        * What a table draws: { columns:[{field,label,type,format,bar,max}], rows:[[{v,t}...]] , total }. Sorted ("-tokens"), cut at limit.
        * `max` is the largest value of a bar column (the bar of a row is its share of that).
        */
@@ -1398,7 +1569,7 @@ window.__ModuleLoader__.load({
         const kept = out.filter((l) => remap[l[0]].has(l[1]) && remap[l[2]].has(l[3])).map((l) => [l[0], remap[l[0]].get(l[1]), l[2], remap[l[2]].get(l[3]), l[4]])
         return { cols: nodes, links: kept, total: nodes[0].reduce((a, n) => a + n.v, 0), empty: kept.length === 0 }
       }
-      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, CARD_ICONS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, listChipCounts, rowDetail, runsData, tilesData, approvalsData, tableData, kanbanData, carouselData, calendarData, sankeyData }
+      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, GAIN_MINUTES, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, CARD_ICONS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, listChipCounts, rowDetail, runsData, tilesData, approvalsData, LIVE_VIEWS, flowGraph, liveEvent, GAIN_SCALES, gainFigures, tableData, kanbanData, carouselData, calendarData, sankeyData }
       })()
       const chart = (() => {
       // kybernos-dashboards: chart geometry and motion maths. Pure: numbers in, numbers and path strings out. No DOM, no clock,
@@ -1817,6 +1988,19 @@ window.__ModuleLoader__.load({
           { id: kt('Contenu et réseaux', 'Content and socials'), totalLecons: 1, totalRuns: 3, derniereActivite: ago(30) },
         ] }
         const kabyChat = { ok: true, kaby: 'session-kaby' }
+        // the teams as the flow sees them: their definition (names, roles and the apps each role may use) and their members' runs
+        const team = (id, name, roles) => ({ id, ui: { name }, roles: roles.map(([r, tools]) => ({ id: r, tools: tools.map((t) => 'mcp__composio__' + t) })) })
+        const load = { ok: true, roots: [{ kybers: [
+          team('front-desk', kt('Accueil client', 'Front desk'), [[kt('Accueil téléphone', 'Phone desk'), ['GOOGLECALENDAR_CREATE_EVENT']], [kt('Réponses WhatsApp', 'WhatsApp replies'), ['SHOPIFY_GET_ORDER']], [kt('Retours', 'Returns'), ['STRIPE_CREATE_REFUND']]]),
+          team('quotes', kt('Devis et factures', 'Quotes and invoices'), [[kt('Devis', 'Quotes'), ['GOOGLEDRIVE_CREATE_FILE']], [kt('Relances', 'Reminders'), ['GMAIL_SEND_EMAIL']]]),
+          team('content', kt('Contenu et réseaux', 'Content and socials'), [[kt('Rédaction', 'Writing'), ['NOTION_SEARCH']], [kt('Réseaux', 'Socials'), ['SLACK_SEND_MESSAGE']]]),
+        ] }] }
+        const member = (role, runs, outcome) => ({ role, runs, dernier: ago(2), outcome })
+        const flowLessons = { ok: true, kybers: [
+          { id: 'front-desk', totalRuns: 23, membres: [member(kt('Accueil téléphone', 'Phone desk'), 12, 'ok'), member(kt('Réponses WhatsApp', 'WhatsApp replies'), 8, 'ok'), member(kt('Retours', 'Returns'), 3, 'ok')] },
+          { id: 'quotes', totalRuns: 11, membres: [member(kt('Devis', 'Quotes'), 6, 'ok'), member(kt('Relances', 'Reminders'), 5, 'failed')] },
+          { id: 'content', totalRuns: 3, membres: [member(kt('Rédaction', 'Writing'), 2, 'ok'), member(kt('Réseaux', 'Socials'), 1, 'ok')] },
+        ] }
         return {
           'approvals.pending': approvals,
           'kaby.journal': { journal, turns, tasks },
@@ -1827,6 +2011,9 @@ window.__ModuleLoader__.load({
           'usage.models': usage,
           'usage.totals': { summary },
           'usage.daily': { summary },
+          // the composed sources: each route key carries the letter of the provider it comes from
+          'kaby.flow': { 'j/journal': journal, 'j/turns': turns, 'j/tasks': tasks, 'c/log': connectorEvents, 'c/kabyChat': kabyChat, 't/load': load, 'l/state': flowLessons },
+          'kaby.gain': { 'j/journal': journal, 'j/turns': turns, 'j/tasks': tasks, 'u/summary': summary, 'u/price:anthropic/claude-sonnet-5-5': usage['price:anthropic/claude-sonnet-5-5'], 'u/price:deepseek-official/deepseek-v4': usage['price:deepseek-official/deepseek-v4'] },
         }
       }
       return { sampleParts }
@@ -2297,6 +2484,68 @@ window.__ModuleLoader__.load({
         .kbdb-sample span{flex:1;min-width:200px;color:var(--kbdb-t2)}
         .kbdb-filters .kbdb-samplechip{margin-inline-start:auto}
         .kbdb-samplechip[aria-pressed="true"]{background:var(--kbdb-warn-t);border-color:var(--kbdb-warn)}
+        /* who does what, live (kaby.flow) and what Kaby saves you (kaby.gain) */
+        .kbdb-lv,.kbdb-gain{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+        .kbdb-lvbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+        @container kbdb (max-width:480px){.kbdb-lv .kbdb-vseg .l{display:none}}
+        .kbdb-vseg{display:inline-flex;padding:2px;border-radius:10px;background:var(--kbdb-l2);gap:2px;flex-wrap:wrap}
+        .kbdb-vseg button{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 10px;border:0;border-radius:8px;background:transparent;font-size:12px;color:var(--kbdb-t2)}
+        .kbdb-vseg button:hover{color:var(--kbdb-t1)}
+        .kbdb-vseg button.on{background:var(--kbdb-l1);color:var(--kbdb-t1);box-shadow:0 1px 2px #0002}
+        .kbdb-lvcount{flex:1;min-width:0;font-size:11.5px;color:var(--kbdb-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-lvon{display:inline-flex;align-items:center;gap:6px}
+        .kbdb-lvsd{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--kbdb-ok);flex:none}
+        .kbdb-lvsd.wait{background:var(--kbdb-warn)}.kbdb-lvsd.bad{background:var(--kbdb-err)}
+        .kbdb-lvsd.run{background:var(--kbdb-accent);animation:kbdb-breathe 1.4s infinite}
+        .kbdb-lvviz{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:10px;flex:1;min-height:260px}
+        .kbdb-lvscene{position:relative;min-height:260px;border-radius:12px;background:radial-gradient(circle at 50% 45%,var(--kbdb-l1),var(--kbdb-l2));overflow:hidden}
+        .kbdb-lvcv{position:absolute;inset:0;width:100%;height:100%;display:block}
+        .kbdb-lvfeed{display:flex;flex-direction:column;gap:2px;min-height:0;overflow:auto;border-radius:12px;background:var(--kbdb-l2);padding:8px}
+        .kbdb-lvfeed .fh{display:flex;align-items:center;gap:6px;font-size:12px;padding:2px 4px 6px}
+        .kbdb-lvfeed .fh b{font-weight:600;flex:1}
+        .kbdb-lvwait{font-size:12px;color:var(--kbdb-t3);padding:6px 4px;line-height:17px}
+        .kbdb-lvfi{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:start;padding:6px 4px;border-radius:8px}
+        .kbdb-lvfi .kbdb-ic{width:24px;height:24px}
+        .kbdb-lvfi.new{animation:kbdb-slide-in .45s var(--kbdb-ease) both;background:var(--kbdb-l1)}
+        .kbdb-lvfi.bad{background:color-mix(in srgb,var(--kbdb-err) 8%,transparent)}.kbdb-lvfi.wait{background:var(--kbdb-warn-t)}
+        .kbdb-lvfi .tx{min-width:0}
+        .kbdb-lvfi .ti{display:block;font-size:12.5px;line-height:17px;overflow-wrap:anywhere}
+        .kbdb-lvfi .mt{display:flex;flex-wrap:wrap;gap:5px;align-items:center;font-size:11px;color:var(--kbdb-t3);margin-top:2px}
+        .kbdb-lvfi .mt .kbdb-logo,.kbdb-lvnd .mb .kbdb-logo{width:16px;height:16px;border-radius:4px}
+        .kbdb-lvfi .mt .kbdb-logo img,.kbdb-lvnd .mb .kbdb-logo img{width:11px;height:11px}
+        .kbdb-lvlg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:11.5px;color:var(--kbdb-t3)}
+        .kbdb-lvlg span{display:inline-flex;align-items:center;gap:5px}
+        .kbdb-lvlg .note{flex-basis:100%}
+        .kbdb-lvtree{position:relative;display:grid;grid-template-columns:150px minmax(0,1fr) minmax(0,1.15fr);gap:8px 56px;align-items:center;min-height:260px;padding:6px 2px;overflow:auto}
+        .kbdb-lvlinks{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+        .kbdb-lvlinks path{fill:none;stroke:var(--kbdb-b3);stroke-width:1.4}
+        .kbdb-lvroot{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:12px 8px;border-radius:14px;background:var(--kbdb-l1);border:1px solid var(--kbdb-b2)}
+        .kbdb-lvroot .big{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--kbdb-accent);color:var(--kbdb-fg);font-weight:700;font-size:18px;box-shadow:0 0 0 6px color-mix(in srgb,var(--kbdb-accent) 16%,transparent)}
+        .kbdb-lvroot small{font-size:11px;color:var(--kbdb-t3)}
+        .kbdb-lvcol{position:relative;display:flex;flex-direction:column;gap:6px;min-width:0}
+        .kbdb-lvnd{display:flex;align-items:center;gap:8px;padding:6px 9px;border-radius:10px;background:var(--kbdb-l1);border:1px solid var(--kbdb-b2);min-width:0}
+        .kbdb-lvnd .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+        .kbdb-lvnd.ag{padding:4px 9px}.kbdb-lvnd.ag .tx{flex-direction:row;align-items:center;gap:8px}.kbdb-lvnd.ag .nm{flex:0 1 auto}
+        .kbdb-lvnd .nm{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-lvnd .mb{display:flex;gap:3px;align-items:center;font-size:11px;color:var(--kbdb-t3);white-space:nowrap;overflow:hidden}
+        .kbdb-lvnd .ct{font-size:12px;color:var(--kbdb-t2);font-variant-numeric:tabular-nums}
+        .kbdb-lvnd.tm .kbdb-av{width:26px;height:26px}
+        .kbdb-gfigs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(140px,100%),1fr));gap:8px}
+        .kbdb-gfig{padding:10px 12px;border-radius:12px;background:var(--kbdb-l2);min-width:0}
+        .kbdb-gfig.big{background:var(--kbdb-ok-t)}
+        .kbdb-gfig .lab{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--kbdb-t2)}
+        .kbdb-gfig .lab .kbdb-ic{width:22px;height:22px}
+        .kbdb-gfig .v{font-size:22px;font-weight:600;line-height:30px;margin-top:4px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-gfig .dl{font-size:11.5px;color:var(--kbdb-t3);line-height:16px}
+        .kbdb-gcmp{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;font-size:12px}
+        .kbdb-gcmp .n{font-variant-numeric:tabular-nums;color:var(--kbdb-t2);text-align:right}
+        .kbdb-ghyp{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;align-items:end;padding:10px;border-radius:12px;border:1px dashed var(--kbdb-b3)}
+        .kbdb-ghyp label{display:flex;flex-direction:column;gap:4px;font-size:11.5px;color:var(--kbdb-t2)}
+        .kbdb-ghyp input{font:inherit;font-size:13px;height:30px;padding:0 8px;border-radius:8px;border:1px solid var(--kbdb-b3);background:var(--kbdb-l1);color:var(--kbdb-t1)}
+        .kbdb-gnote{margin:0;font-size:11.5px;color:var(--kbdb-t3);line-height:16px}
+        .kbdb-gain,.kbdb-lv{overflow:auto}
+        .kbdb-lvnd.ping,.kbdb-lvroot.ping{animation:kbdb-today .8s var(--kbdb-ease)}
+        @container kbdb (max-width:640px){.kbdb-lvviz{flex:none;grid-template-rows:300px auto;grid-template-columns:minmax(0,1fr)}.kbdb-lvfeed{max-height:220px}.kbdb-lvtree{grid-template-columns:minmax(0,1fr);gap:8px}.kbdb-lvlinks{display:none}}
         @keyframes kbdb-drawer-in{from{transform:translateX(102%)}}
         @container kbdb (max-width:480px){.kbdb-jr{grid-template-columns:38px 24px minmax(0,1fr)}.kbdb-jr .kbdb-spill{display:none}.kbdb-chr{grid-template-columns:24px minmax(56px,auto) minmax(0,1fr) 32px}}
         `
@@ -2672,6 +2921,9 @@ window.__ModuleLoader__.load({
 
         /* ── icons ── */
         const ICONS = {
+          vtree: '<rect x="2" y="6" width="3.5" height="4" rx="1"/><rect x="10.5" y="2.5" width="3.5" height="3" rx="1"/><rect x="10.5" y="10.5" width="3.5" height="3" rx="1"/><path d="M5.5 8h2.5M8 4v8M8 4h2.5M8 12h2.5"/>',
+          vneural: '<circle cx="3" cy="4" r="1.4"/><circle cx="3" cy="12" r="1.4"/><circle cx="8" cy="8" r="1.6"/><circle cx="13" cy="4" r="1.4"/><circle cx="13" cy="12" r="1.4"/><path d="M4.3 4.6 6.6 7.3M4.3 11.4 6.6 8.7M9.4 7.3l2.3-2.7M9.4 8.7l2.3 2.7"/>',
+          vflow: '<path d="M2 4c5 0 6 4 12 4M2 12c5 0 6-4 12-4"/><path d="M2 8h12"/>',
           plus: '<path d="M8 3v10M3 8h10"/>', chev: '<path d="M4 6l4 4 4-4"/>', refresh: '<path d="M13 8a5 5 0 1 1-1.5-3.5M13 2.5v3h-3"/>',
           table: '<rect x="2" y="3" width="12" height="10" rx="1.5"/><path d="M2 6.5h12M6.5 6.5V13"/>', grip: '<path d="M6 4h.01M10 4h.01M6 8h.01M10 8h.01M6 12h.01M10 12h.01" stroke-width="2.4"/>',
           phone: '<path d="M5.5 2.5l1.5 3-1.5 1a7 7 0 0 0 3.5 3.5l1-1.5 3 1.5-.5 2.5A1.5 1.5 0 0 1 11 13.5 10 10 0 0 1 2.5 5a1.5 1.5 0 0 1 1.5-1.5z"/>', monitor: '<rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4M8 11v3"/>', chat: '<path d="M3 3.5h10a1 1 0 0 1 1 1V10a1 1 0 0 1-1 1H7l-3 2.5V11H3a1 1 0 0 1-1-1V4.5a1 1 0 0 1 1-1z"/>',
@@ -3216,6 +3468,463 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbdb-chart' + (stale ? ' kbdb-stale' : ''), ref, dangerouslySetInnerHTML: { __html: svg } })
         }
 
+        /* ── who does what, live (kaby.flow) and what Kaby saves you (kaby.gain) ── */
+        const LIVE_VIEW_NAME = { tree: () => kt('Arbre', 'Tree'), neural: () => kt('Neurones', 'Neurons'), stars: () => kt('Constellation', 'Constellation'), flow: () => kt('Flux', 'Flow') }
+        const LIVE_VIEW_ICON = { tree: 'vtree', neural: 'vneural', stars: 'spark', flow: 'vflow' }
+        const LIVE_CH_TONE = { chat: 's1', phone: 's3', whatsapp: 's3', telegram: 's1', automation: 's4', wake: 's5', assistant: 's6', other: 's6' }
+        const LIVE_TEAM_TONE = ['s6', 's3', 's1', 's4', 's5', 's2']
+        const readPref = (k) => { try { return window.localStorage.getItem(k) } catch (e) { return null } }
+        const writePref = (k, v) => { try { window.localStorage.setItem(k, v) } catch (e) { /* private mode: the choice lasts the visit */ } }
+        const isDarkAt = (el) => { try { return (el && el.closest('[data-ds-dark-theme]') !== null) || document.body.hasAttribute('data-ds-dark-theme') } catch (e) { return false } }
+        /** the element of a node or of a link, by its exact id (ids hold colons and spaces: no selector escaping needed) */
+        const byAttr = (root, sel, attr, id) => { if (!root) return null; for (const el of root.querySelectorAll(sel)) if (el.getAttribute(attr) === id) return el; return null }
+        const liveName = (n) => (n.kind === 'channel' ? channelName(n.label) : (n.kind === 'app' ? appName(n.app) : filterWord(n.label)))
+        /** the graph with what the page draws: each node's tone, its team's order, its children */
+        function liveGraph (table) {
+          const g = model.flowGraph(table)
+          const by = {}
+          for (const n of g.nodes) by[n.id] = Object.assign({}, n, { kids: [], parents: [], f: 0 })
+          for (const [a, b, w] of g.edges) { if (by[a] && by[b]) { by[a].kids.push(b); by[b].parents.push([a, w]) } }
+          const teams = g.nodes.filter((n) => n.kind === 'team').map((n) => n.id)
+          for (const n of Object.values(by)) {
+            const t = n.kind === 'team' ? n.id : (n.kind === 'agent' ? n.parents.map((p) => p[0])[0] : '')
+            n.tone = n.kind === 'app' ? LIVE_TEAM_TONE[(g.nodes.filter((x) => x.kind === 'app').findIndex((x) => x.id === n.id) + 2) % LIVE_TEAM_TONE.length] : n.kind === 'root' ? 'accent' : (n.kind === 'channel' ? (LIVE_CH_TONE[n.label] || 's6') : (t ? LIVE_TEAM_TONE[Math.max(0, teams.indexOf(t)) % LIVE_TEAM_TONE.length] : 's6'))
+          }
+          return { N: by, E: g.edges, ids: (kind) => g.nodes.filter((n) => n.kind === kind).map((n) => n.id), teams }
+        }
+        /** a made-up event of the sample: a member picked by its weight, one of its apps */
+        function sampleLiveEvent (G) {
+          const agents = G.ids('agent').map((id) => G.N[id]).filter((n) => n.count > 0)
+          if (agents.length === 0) return null
+          let r = Math.random() * agents.reduce((a, n) => a + n.count, 0)
+          let a = agents[0]
+          for (const n of agents) { r -= n.count; if (r <= 0) { a = n; break } }
+          const team = a.parents.length > 0 ? a.parents[0][0] : ''
+          const chans = G.ids('channel')
+          const ch = chans.length > 0 ? chans[Math.floor(Math.random() * chans.length)] : ''
+          const app = a.kids.length > 0 ? a.kids[Math.floor(Math.random() * a.kids.length)] : ''
+          const roll = Math.random()
+          const tone = roll < 0.1 ? 'wait' : (roll < 0.16 && a.state === 'failed' ? 'bad' : (app ? 'run' : 'ok'))
+          return { kind: tone === 'wait' ? 'asked' : (app ? 'call' : 'end'), tone, path: [ch, 'k', team, a.id].concat(app ? [app] : []).filter((x) => x !== ''), channel: ch ? G.N[ch].label : 'chat', app: app ? G.N[app].app : '', tool: '', title: liveName(a), at: Date.now(), who: team ? liveName(G.N[team]) : '' }
+        }
+        /** the live events: the activity journal's stream, or with the sample one made-up event every 1.7 s; nothing while paused */
+        function useLiveEvents (on, sample, G, meta, onEvent) {
+          const cb = useRef(onEvent); cb.current = onEvent
+          const cur = useRef({ G, meta }); cur.current = { G, meta }
+          useEffect(() => {
+            if (!on) return undefined
+            if (sample) {
+              const id = setInterval(() => { if (document.hidden) return; const e = sampleLiveEvent(cur.current.G); if (e) cb.current(e) }, 1700)
+              return () => clearInterval(id)
+            }
+            let es = null
+            try { es = new window.EventSource('/kybernos-log/stream') } catch (e) { return undefined }
+            es.addEventListener('record', (m) => {
+              let rec = null
+              try { rec = JSON.parse(m.data) } catch (e) { return }
+              const ev = model.liveEvent(rec, cur.current.meta, { nodes: Object.values(cur.current.G.N) })
+              if (ev) cb.current(ev)
+            })
+            return () => { try { es.close() } catch (e) { /* closed */ } }
+          }, [on, sample])
+        }
+        const liveText = (e) => {
+          if (e.kind === 'call') return (e.app ? appName(e.app) : kt('Une app', 'An app')) + (e.tool ? ' · ' + e.tool : '') + (e.title && !e.tool ? ' · ' + e.title : '')
+          if (e.kind === 'asked') return kt('Attend ton oui', 'Waits for your yes') + (e.title ? ' · ' + e.title : '')
+          if (e.kind === 'decided') return kt('Décidé', 'Decided') + (e.title ? ' · ' + e.title : '')
+          if (e.kind === 'start') return kt('Nouvelle demande', 'New request') + (e.title ? ' · ' + e.title : '')
+          return (e.tone === 'bad' ? kt('Échec', 'Failed') : kt('Demande terminée', 'Request done')) + (e.title ? ' · ' + e.title : '')
+        }
+        const liveWho = (e) => (e.who ? e.who : (e.kaby ? 'Kaby' : (e.channel === 'automation' ? kt('Automatisation', 'Automation') : kt('Un chat', 'A chat'))))
+
+        // the canvas views: where each node sits, then one frame
+        function liveLayout (view, G, W, H, rot) {
+          const N = G.N
+          const vert = W < 560
+          if (view === 'neural') {
+            const L = [G.ids('channel'), ['k'], G.ids('team'), G.ids('agent'), G.ids('app')].filter((l) => l.length > 0 && l.every((id) => N[id]))
+            L.forEach((ly, i) => ly.forEach((id, j) => {
+              const along = (j + 0.5) / ly.length
+              const step = L.length > 1 ? i / (L.length - 1) : 0.5
+              if (vert) { N[id].x = 16 + along * (W - 32); N[id].y = 30 + step * (H - 60) } else { N[id].x = 96 + step * (W - 210); N[id].y = 22 + along * (H - 44) }
+            }))
+          } else if (view === 'stars') {
+            const cx = W / 2; const cy = H / 2; const m = Math.min(W, H); const kx = Math.max(1, Math.min(1.6, (W / 2 - 90) / (0.45 * m)))
+            const P = (id, a, r) => { N[id].x = cx + Math.cos(a) * r * m * kx; N[id].y = cy + Math.sin(a) * r * m; N[id].a = a }
+            if (N.k) { N.k.x = cx; N.k.y = cy; N.k.a = 0 }
+            G.ids('channel').forEach((id, j, l) => P(id, rot * 1.6 + (j / l.length) * 6.283, 0.13))
+            const teams = G.ids('team')
+            const appAng = {}
+            teams.forEach((tid, i) => {
+              const a0 = rot + (i / Math.max(1, teams.length)) * 6.283 - 1.57
+              P(tid, a0, 0.25)
+              const kids = N[tid].kids.filter((k) => N[k].kind === 'agent')
+              kids.forEach((aid, k) => { const aa = a0 + (k - (kids.length - 1) / 2) * 0.28; P(aid, aa, 0.37); for (const ap of N[aid].kids) (appAng[ap] = appAng[ap] || []).push(aa) })
+            })
+            const apps = G.ids('app')
+            const st = 6.283 / Math.max(1, apps.length)
+            apps.map((id) => [id, (appAng[id] || [0]).reduce((s, a) => s + a, 0) / (appAng[id] || [0]).length]).sort((a, b) => a[1] - b[1]).forEach(([id], i) => P(id, rot - 1.2 + i * st, 0.46))
+          } else {
+            const cols = [G.ids('channel'), ['k'], G.ids('team'), G.ids('app')].filter((c) => c.every((id) => N[id]))
+            const xs = vert ? [18, W * 0.36, W * 0.62, W - 18] : [86, W * 0.34, W * 0.6, W - 110]
+            cols.forEach((cl, i) => {
+              const tot = cl.reduce((s, id) => s + Math.max(1, N[id].count), 0); const gap = 8
+              const sc = (H - 36 - gap * Math.max(0, cl.length - 1)) / Math.max(1, tot)
+              let y = 18
+              cl.forEach((id) => { const hh = Math.max(6, Math.max(1, N[id].count) * sc); N[id].x = xs[i]; N[id].y = y + hh / 2; N[id].h = hh; y += hh + gap })
+            })
+          }
+        }
+        const liveCurve = (view, a, b, W) => {
+          if (view === 'stars') return (u) => ({ x: a.x + (b.x - a.x) * u, y: a.y + (b.y - a.y) * u })
+          const vert = W < 560 && view === 'neural'
+          const p = vert ? [a, { x: a.x, y: (a.y + b.y) / 2 }, { x: b.x, y: (a.y + b.y) / 2 }, b] : [a, { x: (a.x + b.x) / 2, y: a.y }, { x: (a.x + b.x) / 2, y: b.y }, b]
+          return (u) => { const v = 1 - u; return { x: v * v * v * p[0].x + 3 * v * v * u * p[1].x + 3 * v * u * u * p[2].x + u * u * u * p[3].x, y: v * v * v * p[0].y + 3 * v * v * u * p[1].y + 3 * v * u * u * p[2].y + u * u * u * p[3].y } }
+        }
+        const liveStroke = (ctx, f, steps) => { ctx.beginPath(); for (let i = 0; i <= steps; i++) { const q = f(i / steps); if (i === 0) ctx.moveTo(q.x, q.y); else ctx.lineTo(q.x, q.y) } ctx.stroke() }
+        const LOGO_IMG = new Map()
+        const logoImg = (app) => {
+          if (!/^[a-z0-9_-]{1,40}$/.test(app)) return null
+          let im = LOGO_IMG.get(app)
+          if (im === undefined) { im = new window.Image(); im.src = '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(app); LOGO_IMG.set(app, im) }
+          return im.complete && im.naturalWidth > 0 ? im : null
+        }
+        function liveFrame (cv, E, view, dt, time) {
+          const W = cv.clientWidth; const H = cv.clientHeight
+          if (W < 10 || H < 10) return
+          const dpr = window.devicePixelRatio || 1
+          if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr) }
+          const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+          E.frames = (E.frames || 0) + 1
+          const dk = isDarkAt(cv)
+          if (dk !== E.dark || E.frames % 30 === 0) { E.dark = dk; E.colors = liveColors(cv) }
+          const G = E.G; const N = G.N; const C = E.colors; const D = E.dark
+          const ink = D ? '#ffffff' : '#0f1115'
+          if (view === 'stars' && E.moving && !E.hover) E.rot += dt * 0.035
+          liveLayout(view, G, W, H, E.rot)
+          ctx.clearRect(0, 0, W, H)
+          if (view === 'stars') {
+            if (!E.stars) E.stars = Array.from({ length: 120 }, () => [Math.random(), Math.random(), Math.random() * 1.2 + 0.2, Math.random() * 6])
+            ctx.fillStyle = ink
+            for (const [x, y, r, ph] of E.stars) { ctx.globalAlpha = (D ? 0.12 : 0.06) + (E.moving ? 0.2 * (1 + Math.sin(time * 1.3 + ph)) / 2 : 0.08); ctx.beginPath(); ctx.arc(x * W, y * H, r, 0, 6.283); ctx.fill() }
+            ctx.globalAlpha = 1
+          }
+          const hv = E.hover && N[E.hover] ? N[E.hover] : null
+          const col = (n) => C[n.tone] || C.accent
+          const touches = (e) => hv !== null && (e[0] === hv.id || e[1] === hv.id || (hv.kind === 'team' && (N[e[0]].parents.some((p) => p[0] === hv.id) || N[e[1]].parents.some((p) => p[0] === hv.id))))
+          ctx.lineCap = 'round'
+          if (view === 'flow') {
+            const fe = []
+            const TP = {}
+            for (const [a, b, w] of G.E) {
+              if (N[a].kind === 'agent' && N[b].kind === 'app') { const t = N[a].parents.length > 0 ? N[a].parents[0][0] : ''; if (t) TP[t + '|' + b] = (TP[t + '|' + b] || 0) + w } else if (N[b].kind !== 'agent') fe.push([a, b, w])
+            }
+            for (const k of Object.keys(TP)) { const [a, b] = k.split('|'); fe.push([a, b, TP[k]]) }
+            const tot = fe.filter((e) => e[1] === 'k').reduce((s, e) => s + e[2], 0) || 1
+            const sc = (H - 90) / tot
+            for (const e of fe) {
+              const a = N[e[0]]; const b = N[e[1]]
+              if (a.x === undefined || b.x === undefined) continue
+              const on = touches(e)
+              ctx.strokeStyle = col(b.kind === 'app' ? a : b); ctx.globalAlpha = on ? 0.55 : (hv ? 0.07 : 0.2); ctx.lineWidth = Math.max(1.5, Math.min(40, e[2] * sc)); ctx.lineCap = 'butt'
+              const f = liveCurve(view, { x: a.x + 5, y: a.y }, { x: b.x - 5, y: b.y }, W)
+              liveStroke(ctx, f, 28)
+              if (E.moving) { ctx.globalAlpha = 0.5; ctx.fillStyle = ink; const k = Math.max(1, Math.round(e[2] / 4)); for (let i = 0; i < Math.min(k, 6); i++) { const q = f((time * 0.22 + i / k + e[2] * 0.137) % 1); ctx.beginPath(); ctx.arc(q.x, q.y, 1.3, 0, 6.283); ctx.fill() } }
+            }
+            ctx.globalAlpha = 1; ctx.lineCap = 'round'
+          } else {
+            for (const e of G.E) {
+              const a = N[e[0]]; const b = N[e[1]]
+              if (a.x === undefined || b.x === undefined) continue
+              const on = touches(e)
+              ctx.strokeStyle = on ? col(b) : ink; ctx.globalAlpha = on ? 0.9 : (view === 'stars' ? 0.15 : 0.17); ctx.lineWidth = on ? 2 : 1
+              liveStroke(ctx, liveCurve(view, a, b, W), view === 'stars' ? 1 : 18)
+            }
+            ctx.globalAlpha = 1
+          }
+          // the pulses: one dot per live event, along its path, each node it reaches lights up
+          for (const p of E.pulses) {
+            p.u += dt / 0.42
+            while (p.u >= 1 && p.i < p.path.length - 1) { p.u -= 1; p.i += 1; const n = N[p.path[p.i]]; if (n) { n.f = 1; E.ripples.push({ x: n.x, y: n.y, t: 0, c: p.c }) } }
+            if (p.i >= p.path.length - 1) { p.done = true; continue }
+            const a = N[p.path[p.i]]; const b = N[p.path[p.i + 1]]
+            if (!a || !b || a.x === undefined || b.x === undefined) { p.done = true; continue }
+            const q = liveCurve(view, a, b, W)(Math.min(1, p.u))
+            p.trail.push(q); if (p.trail.length > 12) p.trail.shift()
+            ctx.fillStyle = p.c
+            p.trail.forEach((t, j) => { ctx.globalAlpha = (j / p.trail.length) * 0.5; ctx.beginPath(); ctx.arc(t.x, t.y, 1 + j / 5, 0, 6.283); ctx.fill() })
+            ctx.globalAlpha = 1; ctx.shadowBlur = 16; ctx.shadowColor = p.c; ctx.fillStyle = D ? '#ffffff' : p.c; ctx.beginPath(); ctx.arc(q.x, q.y, 3.4, 0, 6.283); ctx.fill(); ctx.shadowBlur = 0
+          }
+          E.pulses = E.pulses.filter((p) => !p.done)
+          for (const r of E.ripples) { r.t += dt; ctx.strokeStyle = r.c; ctx.globalAlpha = Math.max(0, 0.8 - r.t * 1.2); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(r.x, r.y, 8 + r.t * 40, 0, 6.283); ctx.stroke() }
+          ctx.globalAlpha = 1
+          E.ripples = E.ripples.filter((r) => r.t < 0.7)
+          // the nodes and their names
+          const vert = W < 560
+          ctx.textBaseline = 'middle'
+          for (const n of Object.values(N)) {
+            if (n.x === undefined) continue
+            n.f = Math.max(0, n.f - dt * 1.6)
+            const c = col(n)
+            const dim = hv !== null && hv.id !== n.id && n.id !== 'k' && !(hv.kind === 'team' && n.parents.some((p) => p[0] === hv.id))
+            ctx.globalAlpha = dim ? 0.45 : 1
+            if (view === 'flow') {
+              ctx.shadowBlur = 6 + n.f * 24; ctx.shadowColor = c; ctx.fillStyle = c; ctx.fillRect(n.x - 5, n.y - n.h / 2, 10, n.h); ctx.shadowBlur = 0
+            } else {
+              const r = ({ root: 19, team: 11, agent: 7, app: 11, channel: 6 }[n.kind] || 7) * (1 + n.f * 0.35)
+              ctx.shadowBlur = 10 + n.f * 26; ctx.shadowColor = c
+              ctx.fillStyle = n.kind === 'app' ? '#ffffff' : c
+              ctx.beginPath()
+              if (n.kind === 'app') { if (typeof ctx.roundRect === 'function') ctx.roundRect(n.x - r, n.y - r, r * 2, r * 2, 5); else ctx.rect(n.x - r, n.y - r, r * 2, r * 2) } else ctx.arc(n.x, n.y, r, 0, 6.283)
+              ctx.fill(); ctx.shadowBlur = 0
+              if (n.kind === 'app') { ctx.strokeStyle = '#0000001f'; ctx.lineWidth = 1; ctx.stroke() }
+              if (n.kind === 'root') { ctx.strokeStyle = c; ctx.globalAlpha = E.moving ? 0.35 + 0.25 * Math.sin(time * 2) : 0.4; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, r + 7 + (E.moving ? 2 * Math.sin(time * 2) : 0), 0, 6.283); ctx.stroke(); ctx.globalAlpha = 1; ctx.fillStyle = '#ffffff'; ctx.font = '700 14px Figtree,-apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.fillText('K', n.x, n.y + 1) }
+              if (n.kind === 'app') {
+                const im = logoImg(n.app)
+                if (im !== null) ctx.drawImage(im, n.x - r * 0.68, n.y - r * 0.68, r * 1.36, r * 1.36)
+                else { ctx.fillStyle = '#0f1115'; ctx.font = '600 11px Figtree,-apple-system,sans-serif'; ctx.textAlign = 'center'; ctx.fillText((n.app || '?').charAt(0).toUpperCase(), n.x, n.y + 1) }
+              }
+              if (n.kind === 'agent' && n.state !== 'done') { ctx.strokeStyle = n.state === 'failed' ? C.err : C.warn; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(n.x, n.y, r + 3.5, 0, 6.283); ctx.stroke() }
+            }
+            const show = !vert || n.kind === 'root' || n.kind === 'team' || view === 'flow'
+            const star = view === 'stars' && ((n.kind === 'channel' && (hv === null || hv.id !== n.id)) || (n.kind === 'agent' && (hv === null || (hv.id !== n.id && !n.parents.some((p) => p[0] === hv.id)))))
+            if (show && !star) {
+              let label = liveName(n)
+              ctx.font = (n.kind === 'team' || n.kind === 'root' ? '600 12px ' : '500 11px ') + 'Figtree,-apple-system,sans-serif'
+              let x = n.x; let y = n.y; let al = 'center'
+              if (view === 'flow') {
+                if (n.kind === 'channel') { x -= 10; al = 'right' } else if (n.kind === 'app') { x += 10; al = 'left' } else y -= n.h / 2 + 9
+                if (vert && n.kind !== 'root' && n.kind !== 'team') { al = n.kind === 'channel' ? 'left' : 'right'; x = n.kind === 'channel' ? n.x + 9 : n.x - 9 }
+              } else if (view === 'neural') {
+                if (n.kind === 'channel' && !vert) { x -= 12; al = 'right' } else if (n.kind === 'app' && !vert) { x += 15; al = 'left' } else y += n.kind === 'root' ? 34 : (n.kind === 'team' ? 22 : 15)
+              } else if (n.kind === 'root') y += 36
+              else if (n.kind !== 'channel') { const ca = Math.cos(n.a || 0); al = ca > 0.3 ? 'left' : (ca < -0.3 ? 'right' : 'center'); x += ca * 16; y += Math.sin(n.a || 0) * 16 + (al === 'center' ? Math.sign(Math.sin(n.a || 0)) * 6 : 0) } else y += 14
+              const room = view === 'neural' && vert && n.kind === 'team' ? W / Math.max(1, G.ids('team').length) - 8 : 0
+              if (room > 0 && ctx.measureText(label).width > room) { while (label.length > 2 && ctx.measureText(label + '…').width > room) label = label.slice(0, -1); label += '…' }
+              ctx.textAlign = al; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'
+              ctx.strokeStyle = D ? '#0a0c10' : '#ffffff'; ctx.globalAlpha = dim ? 0.4 : 0.85; ctx.strokeText(label, x, y)
+              ctx.fillStyle = ink; ctx.globalAlpha = dim ? 0.4 : (n.kind === 'agent' || n.kind === 'channel' ? 0.72 : 0.92); ctx.fillText(label, x, y)
+            }
+            ctx.globalAlpha = 1
+          }
+          if (hv !== null && hv.x !== undefined) {
+            const t1 = liveName(hv)
+            const t2 = liveCount(hv) + (hv.state === 'failed' ? kt(' · un échec', ' · a failure') : (hv.state === 'queued' ? kt(' · attend ton oui', ' · waits for your yes') : ''))
+            ctx.font = '600 12px Figtree,-apple-system,sans-serif'
+            const w = Math.max(ctx.measureText(t1).width, ctx.measureText(t2).width) + 20
+            const x = Math.min(W - w - 8, Math.max(8, hv.x + 14)); const y = Math.max(8, Math.min(H - 52, hv.y - 54))
+            ctx.shadowBlur = 14; ctx.shadowColor = '#0000002e'; ctx.fillStyle = '#ffffff'; ctx.beginPath()
+            if (typeof ctx.roundRect === 'function') ctx.roundRect(x, y, w, 44, 10); else ctx.rect(x, y, w, 44)
+            ctx.fill(); ctx.shadowBlur = 0
+            ctx.textAlign = 'left'; ctx.fillStyle = '#0f1115'; ctx.fillText(t1, x + 10, y + 15); ctx.font = '500 11px Figtree,-apple-system,sans-serif'; ctx.fillStyle = '#61666b'; ctx.fillText(t2, x + 10, y + 31)
+          }
+        }
+        const liveCount = (n) => {
+          const v = model.formatNumber(n.count, 'compact')
+          if (n.kind === 'app') return n.count === 0 ? kt('prévue pour ce rôle', 'declared for this role') : v + ' ' + (n.count === 1 ? kt('action', 'action') : kt('actions', 'actions'))
+          if (n.kind === 'channel' || n.kind === 'root' || n.team === 'self') return v + ' ' + (n.count === 1 ? kt('demande', 'request') : kt('demandes', 'requests'))
+          return v + ' ' + (n.count === 1 ? kt('exécution', 'run') : kt('exécutions', 'runs'))
+        }
+        const liveColors = (el) => {
+          const cs = window.getComputedStyle(el)
+          const v = (k, d) => (cs.getPropertyValue(k) || '').trim() || d
+          return { accent: v('--kbdb-accent', '#4176e6'), s1: v('--kbdb-s1', '#2a78d6'), s2: v('--kbdb-s2', '#eb6834'), s3: v('--kbdb-s3', '#1baf7a'), s4: v('--kbdb-s4', '#eda100'), s5: v('--kbdb-s5', '#e87ba4'), s6: v('--kbdb-s6', '#4a3aa7'), ok: v('--kbdb-ok', '#22c55e'), warn: v('--kbdb-warn', '#f59e0b'), err: v('--kbdb-err', '#ec1313') }
+        }
+        function LiveCanvas ({ engine, view, moving, inView }) {
+          const ref = useRef(null)
+          useEffect(() => {
+            const cv = ref.current
+            if (!cv) return undefined
+            const E = engine.current
+            E.colors = liveColors(cv); E.dark = isDarkAt(cv); E.moving = moving
+            let raf = 0; let last = 0
+            const frame = (ts) => {
+              const dt = last === 0 ? 0 : Math.min(0.05, (ts - last) / 1000); last = ts
+              liveFrame(cv, E, view, dt, ts / 1000)
+              if (moving && inView && !document.hidden) raf = requestAnimationFrame(frame); else raf = 0
+            }
+            raf = requestAnimationFrame(frame)
+            E.redraw = () => { if (raf === 0) raf = requestAnimationFrame(frame) }
+            const ro = new window.ResizeObserver(() => { E.colors = liveColors(cv); E.dark = isDarkAt(cv); if (E.redraw) E.redraw() })
+            ro.observe(cv)
+            const vis = () => { if (!document.hidden && E.redraw) E.redraw() }
+            document.addEventListener('visibilitychange', vis)
+            return () => { cancelAnimationFrame(raf); ro.disconnect(); document.removeEventListener('visibilitychange', vis); E.redraw = null }
+          }, [view, moving, inView, engine])
+          const pick = (e) => {
+            const E = engine.current; const r = e.currentTarget.getBoundingClientRect(); const x = e.clientX - r.left; const y = e.clientY - r.top
+            let best = null; let bd = 22
+            for (const n of Object.values(E.G.N)) { if (n.x === undefined) continue; const d = Math.hypot(n.x - x, (n.y - y) * (view === 'flow' ? Math.min(1, 20 / (n.h || 20)) : 1)); if (d < bd) { bd = d; best = n.id } }
+            return best
+          }
+          return h('canvas', {
+            ref, className: 'kbdb-lvcv', role: 'img', 'aria-label': kt('Qui fait quoi : Kaby, ses canaux, ses équipes et les apps', 'Who does what: Kaby, its channels, its teams and the apps'),
+            onMouseMove: (e) => { const E = engine.current; const id = pick(e); if (id !== E.hover) { E.hover = id; if (E.redraw) E.redraw() } },
+            onMouseLeave: () => { const E = engine.current; E.hover = null; if (E.redraw) E.redraw() },
+          })
+        }
+        /** the tree: Kaby, its teams, their members (and the apps each touches), the links drawn once laid out; a live event runs its dot down */
+        function LiveTree ({ engine, moving }) {
+          const box = useRef(null)
+          const svg = useRef(null)
+          const G = engine.current.G
+          const teams = G.ids('team').map((id) => G.N[id])
+          const draw = useCallback(() => {
+            const b = box.current; const s = svg.current
+            if (!b || !s) return
+            if (b.clientWidth < 520) { s.innerHTML = ''; return }
+            const R = b.getBoundingClientRect()
+            const at = (id) => { const el = byAttr(b, '[data-node]', 'data-node', id); if (!el) return null; const r = el.getBoundingClientRect(); return { l: r.left - R.left, r: r.right - R.left, y: r.top - R.top + r.height / 2 } }
+            const curve = (a, c) => { const mx = (a.r + c.l) / 2; return 'M' + a.r + ',' + a.y + ' C' + mx + ',' + a.y + ' ' + mx + ',' + c.y + ' ' + c.l + ',' + c.y }
+            const root = at('k')
+            let html = ''
+            for (const t of teams) {
+              const tb = at(t.id); if (!root || !tb) continue
+              html += '<path data-seg="' + esc(t.id) + '" d="' + curve(root, tb) + '"/>'
+              for (const aid of t.kids) { const ab = at(aid); if (ab) html += '<path data-seg="' + esc(aid) + '" d="' + curve(tb, ab) + '"/>' }
+            }
+            s.innerHTML = html
+          }, [G])
+          useLayoutEffect(() => {
+            draw()
+            const ro = new window.ResizeObserver(() => draw())
+            if (box.current) ro.observe(box.current)
+            return () => ro.disconnect()
+          }, [draw])
+          // the dots of live events, moved along the drawn links
+          useEffect(() => {
+            const E = engine.current
+            if (!moving) { E.treeFire = null; return undefined }
+            const dots = []
+            let raf = 0; let last = 0
+            const ping = (id) => { const el = byAttr(box.current, '[data-node]', 'data-node', id); if (el) { el.classList.remove('ping'); void el.offsetWidth; el.classList.add('ping') } }
+            const step = (ts) => {
+              const dt = last === 0 ? 0 : Math.min(0.05, (ts - last) / 1000); last = ts
+              for (const d of dots) {
+                d.u += dt / 0.5
+                if (d.u >= 1) { d.u = 0; d.i += 1; ping(d.segs[d.i - 1].id) }
+                if (d.i >= d.segs.length) { d.el.remove(); d.done = true; continue }
+                const p = d.segs[d.i].el
+                try { const q = p.getPointAtLength(p.getTotalLength() * d.u); d.el.setAttribute('cx', q.x); d.el.setAttribute('cy', q.y) } catch (e) { d.done = true; d.el.remove() }
+              }
+              for (let i = dots.length - 1; i >= 0; i--) if (dots[i].done) dots.splice(i, 1)
+              raf = dots.length > 0 ? requestAnimationFrame(step) : 0
+              if (raf === 0) last = 0
+            }
+            E.treeFire = (path, color) => {
+              const s = svg.current; if (!s) return
+              ping('k')
+              const segs = path.filter((id) => { const n = E.G.N[id]; return n && (n.kind === 'team' || n.kind === 'agent') }).map((id) => ({ id, el: byAttr(s, 'path[data-seg]', 'data-seg', id) })).filter((x) => x.el !== null)
+              if (segs.length === 0) { for (const id of path) ping(id); return }
+              const el = document.createElementNS('http://www.w3.org/2000/svg', 'circle')
+              el.setAttribute('r', '4.5'); el.setAttribute('fill', color); el.setAttribute('style', 'filter:drop-shadow(0 0 6px ' + color + ')')
+              s.appendChild(el)
+              dots.push({ el, segs, i: 0, u: 0 })
+              if (raf === 0) raf = requestAnimationFrame(step)
+            }
+            return () => { cancelAnimationFrame(raf); for (const d of dots) d.el.remove(); E.treeFire = null }
+          }, [moving, engine])
+          const dot = (st) => h('i', { className: 'kbdb-lvsd ' + (st === 'failed' ? 'bad' : (st === 'queued' ? 'wait' : '')) })
+          const total = G.N.k ? G.N.k.count : 0
+          return h('div', { className: 'kbdb-lvtree', ref: box },
+            h('svg', { className: 'kbdb-lvlinks', ref: svg, 'aria-hidden': 'true' }),
+            h('div', { className: 'kbdb-lvroot', 'data-node': 'k' }, h('span', { className: 'big' }, 'K'), h('b', null, 'Kaby'),
+              h('small', null, model.formatNumber(total, 'compact') + ' ' + (total === 1 ? kt('demande', 'request') : kt('demandes', 'requests')) + ' · ' + teams.length + ' ' + (teams.length === 1 ? kt('équipe', 'team') : kt('équipes', 'teams')))),
+            h('div', { className: 'kbdb-lvcol' }, teams.map((t, i) => h('div', { key: t.id, className: 'kbdb-lvnd tm', 'data-node': t.id, style: { order: i * 10 + 1 } },
+              h('span', { className: 'kbdb-av', style: { background: 'color-mix(in srgb,var(--kbdb-' + t.tone + ') 16%,transparent)', color: 'var(--kbdb-' + t.tone + ')' } }, t.team === 'self' ? 'K' : liveName(t).charAt(0).toUpperCase()),
+              h('span', { className: 'tx' }, h('span', { className: 'nm' }, liveName(t)), h('span', { className: 'mb' }, t.kids.length + ' ' + (t.kids.length === 1 ? kt('membre', 'member') : kt('membres', 'members')))),
+              h('span', { className: 'ct' }, model.formatNumber(t.count, 'compact')), dot(t.state)))),
+            h('div', { className: 'kbdb-lvcol' }, teams.map((t, i) => t.kids.map((aid, k) => {
+              const a = G.N[aid]
+              return h('div', { key: aid, className: 'kbdb-lvnd ag', 'data-node': aid, style: { order: i * 10 + k + 2 }, title: liveCount(a) },
+                h('span', { className: 'tx' }, h('span', { className: 'nm' }, liveName(a)), a.kids.length > 0 ? h('span', { className: 'mb' }, a.kids.slice(0, 4).map((p) => h(AppLogo, { key: p, app: G.N[p].app }))) : null),
+                h('span', { className: 'ct' }, model.formatNumber(a.count, 'compact')), dot(a.state))
+            }))))
+        }
+        function LiveBody ({ wd, table, sample, inView }) {
+          const vKey = 'kybernos.dashboards.view.' + wd.id
+          const [view, setView] = useState(() => { const v = readPref(vKey); return model.LIVE_VIEWS.includes(v) ? v : (wd.view || 'tree') })
+          const [on, setOn] = useState(() => !reduceMotion())
+          const [feed, setFeed] = useState([])
+          const [count, setCount] = useState(0)
+          const G = useMemo(() => liveGraph(table), [table])
+          const engine = useRef({ G, pulses: [], ripples: [], hover: null, rot: 0, colors: {}, dark: false, moving: false })
+          engine.current.G = G
+          useEffect(() => { setFeed([]); setCount(0) }, [sample])
+          useLiveEvents(on, sample === true, G, table && table.meta, (e) => {
+            const E = engine.current
+            const tone = E.colors[e.tone === 'bad' ? 'err' : (e.tone === 'wait' ? 'warn' : '')] || (e.path.length > 2 && E.G.N[e.path[2]] ? E.colors[E.G.N[e.path[2]].tone] : E.colors.accent) || '#4176e6'
+            const path = e.path.filter((id) => E.G.N[id])
+            if (path.length > 1 && !reduceMotion()) { E.pulses.push({ path: view === 'flow' ? path.filter((id) => E.G.N[id].kind !== 'agent') : path, i: 0, u: 0, trail: [], c: tone }); if (E.G.N[path[0]]) E.G.N[path[0]].f = 1; if (E.redraw) E.redraw() }
+            if (view === 'tree' && typeof E.treeFire === 'function' && !reduceMotion()) E.treeFire(path, tone)
+            setCount((c) => c + 1)
+            setFeed((f) => [Object.assign({ key: Date.now() + ':' + Math.random() }, e)].concat(f).slice(0, 8))
+          })
+          const pickView = (v) => { setView(v); writePref(vKey, v); engine.current.pulses = []; engine.current.hover = null }
+          const moving = on && !reduceMotion()
+          const blank = G.ids('team').length === 0 && G.ids('channel').length === 0
+          const now = Date.now()
+          return h('div', { className: 'kbdb-lv' },
+            h('div', { className: 'kbdb-lvbar' },
+              h('div', { className: 'kbdb-vseg', role: 'group', 'aria-label': kt('Vue', 'View') }, model.LIVE_VIEWS.map((v) => h('button', { key: v, type: 'button', 'aria-pressed': view === v, 'aria-label': LIVE_VIEW_NAME[v](), title: LIVE_VIEW_NAME[v](), className: view === v ? 'on' : '', onClick: () => pickView(v) }, Ic(LIVE_VIEW_ICON[v], 13), h('span', { className: 'l' }, LIVE_VIEW_NAME[v]())))),
+              h('span', { className: 'kbdb-lvcount' }, count > 0 ? '+' + count + kt(' depuis l’ouverture', ' since you opened it') : ''),
+              h('button', { type: 'button', className: 'kbdb-btn sm kbdb-lvon', 'aria-pressed': on, onClick: () => setOn((x) => !x) }, on ? h('i', { className: 'kbdb-lvsd run' }) : Ic('clock', 13), on ? kt('En direct', 'Live') : kt('En pause', 'Paused'))),
+            h('div', { className: 'kbdb-lvviz' },
+              blank ? h('div', { className: 'kbdb-lvscene' }, h(Empty, null, kt('Rien sur la période : le schéma se remplit dès que Kaby travaille. Ses actions s’affichent à droite au moment où elles arrivent.', 'Nothing in this period: the map fills in once Kaby works. Its actions show on the right as they happen.'))) : view === 'tree' ? h(LiveTree, { engine, moving }) : h('div', { className: 'kbdb-lvscene' }, h(LiveCanvas, { engine, view, moving, inView: inView !== false })),
+              h('aside', { className: 'kbdb-lvfeed', 'aria-live': 'polite' },
+                h('div', { className: 'fh' }, on ? h('i', { className: 'kbdb-lvsd run' }) : null, h('b', null, kt('En direct', 'Live')), sample ? h('span', { className: 'kbdb-spill' }, kt('exemple', 'sample')) : null),
+                feed.length === 0
+                  ? h('div', { className: 'kbdb-lvwait' }, on ? kt('Les prochaines actions de Kaby apparaissent ici, au moment où elles arrivent.', 'Kaby’s next actions show up here as they happen.') : kt('Direct en pause.', 'Live is paused.'))
+                  : feed.map((e, i) => h('div', { key: e.key, className: 'kbdb-lvfi' + (i === 0 ? ' new' : '') + (e.tone === 'bad' ? ' bad' : (e.tone === 'wait' ? ' wait' : '')) },
+                    h('span', { className: 'kbdb-ic ' + (e.tone === 'bad' ? 'terr' : (e.tone === 'wait' ? 't4' : 't1')) }, Ic(e.tone === 'bad' ? 'alert' : (CHANNEL_ICON[e.channel] || 'chat'), 13)),
+                    h('span', { className: 'tx' }, h('span', { className: 'ti' }, liveText(e)),
+                      h('span', { className: 'mt' }, e.app ? h(AppLogo, { app: e.app }) : null, h('span', null, liveWho(e)), '·', h('span', null, new Date(e.at).toLocaleTimeString(langBase() === 'fr' ? 'fr-FR' : 'en-US')),
+                        e.tone === 'wait' ? h('span', { className: 'kbdb-spill wait' }, kt('à valider', 'to approve')) : null, e.tone === 'bad' ? h('span', { className: 'kbdb-spill bad' }, kt('échec', 'failed')) : null)))))),
+            h('div', { className: 'kbdb-lvlg' },
+              h('span', null, h('i', { className: 'kbdb-lvsd run' }), kt('en cours', 'running')), h('span', null, h('i', { className: 'kbdb-lvsd' }), kt('tout va bien', 'all good')),
+              h('span', null, h('i', { className: 'kbdb-lvsd wait' }), kt('attend ton oui', 'waits for your yes')), h('span', null, h('i', { className: 'kbdb-lvsd bad' }), kt('échec à corriger', 'failure to fix')),
+              h('span', null, view === 'tree' ? kt('Le chiffre = demandes ou exécutions', 'The number = requests or runs') : kt('Un point lumineux = une action de Kaby, au moment où elle arrive', 'A moving dot = an action of Kaby, as it happens')),
+              now > 0 && table && table.meta && table.meta.note ? h('span', { className: 'note' }, filterWord(table.meta.note)) : null))
+        }
+
+        /* what Kaby saves you: the measured AI cost against the person's guesses of the time it would take */
+        const hoursText = (m) => (m < 6000 ? Math.floor(m / 60) + ' h ' + String(Math.round(m % 60)).padStart(2, '0') : model.formatNumber(Math.round(m / 60), 'number') + ' h')
+        function GainBody ({ wd, table, sample }) {
+          const key = 'kybernos.dashboards.gain.' + wd.id
+          const [hyp, setHyp] = useState(() => { try { const v = JSON.parse(readPref(key) || 'null'); if (v && typeof v === 'object') return v } catch (e) { /* none saved */ } return { rate: wd.rate || 35, minutes: {} } })
+          const [scale, setScale] = useState(() => (readPref(key + '.scale') in model.GAIN_SCALES ? readPref(key + '.scale') : 'month'))
+          const [open, setOpen] = useState(false)
+          const save = (next) => { setHyp(next); if (!sample) writePref(key, JSON.stringify(next)) }
+          const f = useMemo(() => model.gainFigures(table, hyp, scale), [table, hyp, scale])
+          const meta = (table && table.meta) || {}
+          if (!table || table.rows.length === 0) return h(Empty, null, kt('Pas encore de demande sur la période : le gain se calcule dès que Kaby travaille.', 'No request in this period yet: the gain shows once Kaby works.'))
+          const costKnown = meta.costRead !== false
+          const fig = (tone, icon, label, value, sub, big) => h('div', { className: 'kbdb-gfig' + (big ? ' big' : '') }, h('div', { className: 'lab' }, h('span', { className: 'kbdb-ic ' + tone }, Ic(icon, 13)), label), h('div', { className: 'v' }, value), h('div', { className: 'dl' }, sub))
+          const kinds = table.rows.map((r) => r.kind)
+          const minOf = (k) => (hyp.minutes && typeof hyp.minutes[k] === 'number' ? hyp.minutes[k] : (table.rows.find((r) => r.kind === k) || {}).minutes)
+          const humanW = f.human > 0 ? 100 : 0
+          const aiW = f.human > 0 ? Math.max(0.8, Math.min(100, (f.ai / f.human) * 100)) : (f.ai > 0 ? 100 : 0)
+          return h('div', { className: 'kbdb-gain' },
+            h('div', { className: 'kbdb-lvbar' },
+              h('div', { className: 'kbdb-vseg', role: 'group', 'aria-label': kt('Période', 'Period') }, [['day', kt('Par jour', 'Per day')], ['month', kt('Par mois', 'Per month')], ['year', kt('Par an', 'Per year')]].map(([k, l]) => h('button', { key: k, type: 'button', 'aria-pressed': scale === k, className: scale === k ? 'on' : '', onClick: () => { setScale(k); writePref(key + '.scale', k) } }, l))),
+              h('span', { className: 'kbdb-spill wait' }, kt('Estimation', 'Estimate')),
+              h('span', { className: 'kbdb-lvcount' }, kt('rythme des ', 'at the pace of the last ') + f.days + kt(' derniers jours', ' days')),
+              h('button', { type: 'button', className: 'kbdb-btn sm', 'aria-expanded': open, onClick: () => setOpen((x) => !x) }, Ic('pencil', 13), kt('Hypothèses', 'Assumptions'))),
+            h('div', { className: 'kbdb-gfigs' },
+              fig('t4', 'money', kt('Coût IA réel', 'Real AI cost'), costKnown ? money(f.ai) : '—', costKnown ? model.formatNumber(f.tasks, 'number') + ' ' + kt('demandes', 'requests') + ' · ' + money(f.perTask) + kt(' la demande', ' each') + (f.unpriced > 0 ? kt(' · ', ' · ') + f.unpriced + kt(' modèle(s) sans prix public', ' model(s) with no public price') : '') : kt('Usage non lu', 'Usage not read')),
+              fig('t1', 'clock', kt('Temps humain évité', 'Human time saved'), hoursText(f.minutes), '≈ ' + model.formatNumber(Math.round((f.minutes / 420) * 10) / 10, 'number') + kt(' journées de 7 h', ' days of 7 h')),
+              fig('t3', 'chat', kt('Ce que ça aurait coûté', 'What it would have cost'), money(f.human), kt('à ', 'at ') + money(f.rate) + kt(' de l’heure (ton hypothèse)', ' an hour (your guess)')),
+              fig('t3', 'spark', kt('Gain estimé', 'Estimated gain'), costKnown ? money(f.gain) : '—', f.times !== null ? model.formatNumber(f.times, 'number') + kt(' fois moins cher qu’à la main', ' times cheaper than by hand') : kt('Coût IA nul ou non mesuré', 'AI cost zero or not measured'), true)),
+            h('div', { className: 'kbdb-gcmp' },
+              h('span', null, kt('Une personne', 'A person')), h('span', { className: 'kbdb-rbar' }, h('i', { style: { width: humanW + '%', background: 'var(--kbdb-s5)' } })), h('span', { className: 'n' }, money(f.human)),
+              h('span', null, 'Kaby'), h('span', { className: 'kbdb-rbar' }, h('i', { style: { width: aiW + '%', background: 'var(--kbdb-s4)' } })), h('span', { className: 'n' }, costKnown ? money(f.ai) : '—')),
+            open ? h('div', { className: 'kbdb-ghyp' },
+              h('label', null, kt('Coût d’une heure de travail ($)', 'An hour of work ($)'), h('input', { type: 'number', min: 1, max: 1000, value: f.rate, onChange: (e) => save(Object.assign({}, hyp, { rate: Math.max(0, Number(e.target.value) || 0) })) })),
+              kinds.map((k) => h('label', { key: k }, channelName(k) + kt(' (min par demande)', ' (min per request)'), h('input', { type: 'number', min: 0, max: 480, value: minOf(k), onChange: (e) => save(Object.assign({}, hyp, { minutes: Object.assign({}, hyp.minutes, { [k]: Math.max(0, Number(e.target.value) || 0) }) })) }))),
+              h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => save({ rate: wd.rate || 35, minutes: {} }) }, Ic('undo', 13), kt('Valeurs de départ', 'Starting values'))) : null,
+            h('p', { className: 'kbdb-gnote' }, kt('Le coût IA est mesuré, aux prix publics des modèles. Le temps humain vient de tes hypothèses, pas d’une mesure : change-les pour qu’elles collent à ton métier.', 'The AI cost is measured, at the models’ public prices. The human time comes from your guesses, not a measure: change them to fit your trade.')))
+        }
+
         /* ── the shell around every widget ── */
         const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
         const CARD_TONE = { check: 't3', spark: 't1', money: 't4', alert: 'terr' }
@@ -3251,6 +3960,8 @@ window.__ModuleLoader__.load({
               case 'list': body = h(ListBody, Object.assign({ onOpenRow }, common)); break
               case 'runs': body = h(RunsBody, common); break
               case 'tiles': body = h(TilesBody, common); break
+              case 'live': body = h(LiveBody, common); break
+              case 'gain': body = h(GainBody, common); break
               case 'kanban': body = h(KanbanBody, common); break
               case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
               case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
@@ -3307,6 +4018,9 @@ window.__ModuleLoader__.load({
           '{v} tools run': '{v} outils lancés', 'no refusal, no failure': 'sans refus ni échec', 'at public prices, {v} unpriced': 'aux prix publics, {v} sans prix', '{v} of them automations': 'dont {v} automatisations',
           Requests: 'Demandes', 'Tokens per model': 'Tokens par modèle', 'Automation runs': 'Exécutions des automatisations', 'Lessons per AI Agent Team': 'Leçons par équipe', 'Connector calls': 'Appels aux apps',
           runs: 'exécutions', run: 'exécution', actions: 'actions', action: 'action', tokens: 'tokens',
+          'Who does what, live': 'Qui fait quoi, en direct', 'What Kaby saves you': 'Ce que Kaby te fait gagner', 'Who does what': 'Qui fait quoi',
+          'Kaby and your chats': 'Kaby et tes chats', 'Kaby itself': 'Kaby lui-même', 'Other chats': 'Autres chats',
+          'A team member counts its runs since the team exists; its apps are the ones its role declares.': 'Un membre d’équipe compte ses exécutions depuis la création de l’équipe ; ses apps sont celles que son rôle déclare.',
           'The model and the cost of each task are not measured yet.': 'Le modèle et le coût de chaque tâche ne sont pas encore mesurés.',
           'An e-mail, a reply or a call Kaby prepared waits for your yes': 'Un e-mail, une réponse ou un appel préparé par Kaby attend ton oui',
           'A tool that asks for approval stops the chat until you answer': 'Un outil qui demande l’accord arrête le chat jusqu’à ta réponse',
