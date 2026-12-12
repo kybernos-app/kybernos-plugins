@@ -1426,7 +1426,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const publicReel = livrable === true && lectureOk === true && srv.share !== null
       let niveau = acc.access === 'team' ? 'team' : 'me'
       if (publicReel === true) niveau = 'public'
-      else if (acc.access === 'public' && livrable === true && lectureOk !== true) niveau = 'public'
+      // A link of THIS host (no cloud share) is public too: without it the sheet showed Private and « Private » did nothing (recette GAP-APP-33).
+      else if (acc.access === 'public' && livrable === true) niveau = 'public'
       const publicConfirme = publicReel === true
       // A file can always be shared by a link of THIS host (the cloud's share route is paused server-side): the token is minted by
       // /kybernos/share, kept across a change of level, and deleted when the sheet goes back to Private.
