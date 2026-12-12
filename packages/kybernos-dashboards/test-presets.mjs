@@ -54,6 +54,8 @@ for (const p of PRESETS) {
         case 'calendar': out = M.calendarData(t, w, NOW); drawn += out.some((d) => d.events.length > 0) ? 1 : 0; break
         case 'carousel': out = M.carouselData(t, w); drawn += out.length > 0 ? 1 : 0; break
         case 'sankey': out = M.sankeyData(t, w); drawn += out.empty ? 0 : 1; break
+        case 'runs': out = M.runsData(t, w); drawn += out.length > 0 ? 1 : 0; break
+        case 'tiles': out = M.tilesData(t, w); drawn += out.length > 0 ? 1 : 0; break
         default: drawn += 1
       }
     } catch (e) { ok(p.id + ': ' + w.id + ' draws without throwing', false, String(e && e.message)) }
@@ -70,6 +72,7 @@ for (const p of PRESETS) {
 {
   const p = PRESETS.find((x) => x.id === 'kaby-activity')
   const v = M.validateDashboard(p)
+  ok('kaby activity: offers its sample data', v.dashboard.sample === true)
   ok('kaby activity: its filters are valid (who, channel)', v.errors.length === 0 && v.dashboard.filters.map((f) => f.id).join() === 'who,channel', v.errors)
   for (const f of v.dashboard.filters) {
     const speaks = p.widgets.filter((w) => w.source && M.PROVIDERS[w.source.provider].columns.some((c) => c.id === f.field))

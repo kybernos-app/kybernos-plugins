@@ -272,13 +272,13 @@ export function createHost ({ fs, home, now = () => Date.now(), log = () => {}, 
       await writeIndex(idx)
     } catch (e) { log(`preset origin not kept: ${e && e.message}`) }
   }
-  const presetRaw = (p) => JSON.parse(JSON.stringify({ name: p.name, desc: p.desc, widgets: p.widgets, ...(Array.isArray(p.filters) ? { filters: p.filters } : {}) }))
+  const presetRaw = (p) => JSON.parse(JSON.stringify({ name: p.name, desc: p.desc, widgets: p.widgets, ...(Array.isArray(p.filters) ? { filters: p.filters } : {}), ...(p.sample === true ? { sample: true } : {}) }))
   /** A copy nobody changed (every revision is the preset's) follows the preset when it is improved: same id, same name, a new revision. One the person or the agent edited is theirs and stays as it is. */
   async function followPreset (id, p) {
     const r = await readDoc(id)
     if (!r.ok || !Array.isArray(r.history) || r.history.some((e) => e.by !== 'preset')) return
     const want = validateDashboard(presetRaw(p)).dashboard
-    const strip = (d) => JSON.stringify({ desc: d.desc, widgets: d.widgets, filters: d.filters || [] })
+    const strip = (d) => JSON.stringify({ desc: d.desc, widgets: d.widgets, filters: d.filters || [], sample: d.sample === true })
     if (strip(want) === strip(r.dashboard)) return
     await save({ id, raw: { ...presetRaw(p), name: r.dashboard.name }, by: 'preset', what: 'Updated from the preset "' + p.name + '"' })
   }

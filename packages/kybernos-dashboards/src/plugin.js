@@ -402,6 +402,68 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
   .kbdb *,.kbdb *::before,.kbdb *::after{animation:none!important;transition:none!important}
   .kbdb-ping{display:none}
 }
+/* the activity look (kaby-activity): icon chips, ranked channels, journal rows and drawer, run dots, tiles, rules, sample data */
+.kbdb-ic{flex:none;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:var(--kbdb-l2);color:var(--kbdb-t2)}
+.kbdb-ic.t1{background:color-mix(in srgb,var(--kbdb-s1) 16%,transparent);color:var(--kbdb-s1)}
+.kbdb-ic.t3{background:color-mix(in srgb,var(--kbdb-s3) 16%,transparent);color:var(--kbdb-s3)}
+.kbdb-ic.t4{background:color-mix(in srgb,var(--kbdb-s4) 16%,transparent);color:var(--kbdb-s4)}
+.kbdb-ic.terr{background:color-mix(in srgb,var(--kbdb-err) 14%,transparent);color:var(--kbdb-err)}
+.kbdb-wh .kbdb-ic{width:24px;height:24px}
+.kbdb-chl{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow:auto}
+.kbdb-chr{display:grid;grid-template-columns:26px minmax(64px,auto) minmax(0,1fr) 40px;gap:10px;align-items:center;padding:4px 0}
+.kbdb-chr .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-chr .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--kbdb-t2);font-size:12px}
+.kbdb-rbar{height:8px;border-radius:999px;background:var(--kbdb-bone);overflow:hidden}
+.kbdb-rbar i{display:block;height:100%;border-radius:999px;background:var(--kbdb-s1);transform-origin:left;animation:kbdb-grow .7s var(--kbdb-ease) both}
+.kbdb-qchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.kbdb-qchips .kbdb-chip{height:24px;padding-inline:10px;font-size:11.5px}
+.kbdb-qchips .kbdb-chip small{color:var(--kbdb-t3);font-size:11px}
+.kbdb-jr{display:grid;grid-template-columns:44px 26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-radius:10px;border:0;background:transparent;text-align:left;width:100%;color:inherit;animation:kbdb-slide-in .4s var(--kbdb-ease) both;animation-delay:calc(var(--i,0) * 30ms + 100ms);animation-play-state:paused}
+[data-inview] .kbdb-jr{animation-play-state:running}
+.kbdb-jr+.kbdb-jr{border-top:1px solid var(--kbdb-b1)}
+.kbdb-jr:hover{background:var(--kbdb-hover)}
+.kbdb-jr .tm{font-size:11.5px;color:var(--kbdb-t3);font-variant-numeric:tabular-nums;white-space:nowrap}
+.kbdb-jr .ti{display:block;font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-jr .su{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--kbdb-t3);margin-top:1px;white-space:nowrap;overflow:hidden}
+.kbdb-jr .su .kbdb-logo{width:18px;height:18px;border-radius:5px}
+.kbdb-jr .su .kbdb-logo img{width:12px;height:12px}
+.kbdb-spill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;line-height:18px;padding:1px 8px;border-radius:999px;background:var(--kbdb-l2);color:var(--kbdb-t2);white-space:nowrap}
+.kbdb-spill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--kbdb-t3)}
+.kbdb-spill.ok::before{background:var(--kbdb-ok)}.kbdb-spill.wait::before{background:var(--kbdb-warn)}.kbdb-spill.bad::before{background:var(--kbdb-err)}
+.kbdb-au{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0}
+.kbdb-au+.kbdb-au{border-top:1px solid var(--kbdb-b1)}
+.kbdb-au .nm{display:block;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-au .nx{display:block;font-size:11.5px;color:var(--kbdb-t3)}
+.kbdb-rdots{display:flex;gap:3px}
+.kbdb-rdots i{width:7px;height:14px;border-radius:2px;background:var(--kbdb-ok)}
+.kbdb-rdots i.f{background:var(--kbdb-err)}.kbdb-rdots i.wn{background:var(--kbdb-warn)}.kbdb-rdots i.no{background:var(--kbdb-b3)}
+.kbdb-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;overflow:auto;min-height:0;align-content:start}
+.kbdb-tile{display:flex;gap:8px;align-items:center;padding:8px;border-radius:10px;border:1px solid var(--kbdb-b2);background:var(--kbdb-l2);min-width:0;animation:kbdb-slide-in .4s var(--kbdb-ease) both;animation-delay:calc(var(--i,0) * 35ms + 100ms);animation-play-state:paused}
+[data-inview] .kbdb-tile{animation-play-state:running}
+.kbdb-tile.dim{opacity:.55}
+.kbdb-tile .tx{min-width:0;flex:1}
+.kbdb-tile .nm{display:block;font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-tile .n{display:block;font-size:11.5px;color:var(--kbdb-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-av{flex:none;width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px}
+.kbdb-rules{display:flex;flex-direction:column;overflow:auto;min-height:0}
+.kbdb-rule{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:12.5px;line-height:17px}
+.kbdb-rule+.kbdb-rule{border-top:1px solid var(--kbdb-b1)}
+.kbdb-rule svg{color:var(--kbdb-ok);flex:none;margin-top:1px}
+.kbdb-scrim{position:fixed;inset:0;background:#0003;z-index:60;animation:kbdb-fade .2s both}
+.kbdb-drawer{position:fixed;top:0;right:0;bottom:0;width:400px;max-width:92vw;background:var(--kbdb-l1);border-left:1px solid var(--kbdb-b2);z-index:61;display:flex;flex-direction:column;animation:kbdb-drawer-in .28s var(--kbdb-ease) both;box-shadow:-8px 0 24px #0002}
+.kbdb-drawer .dh{display:flex;gap:10px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--kbdb-b2)}
+.kbdb-drawer .dh h4{margin:0;font-size:14px;flex:1;line-height:19px;min-width:0;overflow-wrap:anywhere}
+.kbdb-drawer .db{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+.kbdb-kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 10px;font-size:12.5px;margin:0}
+.kbdb-kv dt{color:var(--kbdb-t3)}.kbdb-kv dd{margin:0;overflow-wrap:anywhere;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.kbdb-why{font-size:12.5px;line-height:18px;color:var(--kbdb-t2);background:var(--kbdb-l2);border-radius:10px;padding:10px 12px}
+.kbdb-sample{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:9px 12px;border-radius:12px;border:1px dashed var(--kbdb-warn);background:var(--kbdb-warn-t);font-size:12.5px;color:var(--kbdb-t1)}
+.kbdb-sample b{font-weight:600}
+.kbdb-sample span{flex:1;min-width:200px;color:var(--kbdb-t2)}
+.kbdb-filters .kbdb-samplechip{margin-inline-start:auto}
+.kbdb-samplechip[aria-pressed="true"]{background:var(--kbdb-warn-t);border-color:var(--kbdb-warn)}
+@keyframes kbdb-drawer-in{from{transform:translateX(102%)}}
+@container kbdb (max-width:480px){.kbdb-jr{grid-template-columns:38px 24px minmax(0,1fr)}.kbdb-jr .kbdb-spill{display:none}.kbdb-chr{grid-template-columns:24px minmax(56px,auto) minmax(0,1fr) 32px}}
 `
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -525,6 +587,12 @@ async function readSource (source, fresh) {
     if (j === null) partial = true; else parts[req.key] = j
   }))
   return { state: 'ok', table: model.buildTable(source, parts, now), at: now, partial }
+}
+
+/** Dollars in the person's language: « 14,67 $ », « $14.67 ». */
+function money (n) {
+  const v = Number.isFinite(n) ? n : 0
+  try { return new Intl.NumberFormat(langBase() === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(v) } catch (e) { return '$' + v.toFixed(2) }
 }
 
 /** "just now", "5 min ago", "2 h ago", "3 d ago". */
@@ -782,7 +850,14 @@ const ICONS = {
   spark: '<path d="M8 2l1.3 3.2L12.5 6.5 9.3 7.8 8 11 6.7 7.8 3.5 6.5l3.2-1.3L8 2ZM12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z"/>',
   clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>', undo: '<path d="M3.5 6.5h6a3.2 3.2 0 0 1 0 6.4H6M3.5 6.5 6 4M3.5 6.5 6 9"/>',
   ext: '<path d="M9 3h4v4M13 3 7.5 8.5M6 4H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-2"/>', menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>',
+  money: '<path d="M10.5 5.2C10 4.4 9.1 4 8 4c-1.5 0-2.5.8-2.5 1.9C5.5 8.6 10.5 7.3 10.5 10c0 1.2-1.1 2-2.5 2-1.2 0-2.2-.5-2.7-1.3M8 2.5V4M8 12v1.5"/>',
+  alert: '<path d="M8 2.5 14 13H2L8 2.5Z"/><path d="M8 6.5v3M8 11.3h.01"/>', auto: '<path d="M12.5 6A4.8 4.8 0 0 0 3.6 5.2M3.5 10a4.8 4.8 0 0 0 8.9.8"/><path d="M3.3 2.8v2.6h2.6M12.7 13.2v-2.6h-2.6"/>',
+  wa: '<path d="M3 13l.8-2.6A5.2 5.2 0 1 1 5.6 12.2L3 13Z"/><path d="M6.3 6.2c.2 1.5 1.5 2.9 3.2 3.4l.8-.8 1 .5"/>', tg: '<path d="M13.5 3 2.5 7.4l3.8 1.3M13.5 3l-2 10-5.2-4.3M13.5 3 6.3 8.7v3.3l1.8-1.7"/>',
+  sun: '<circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1"/>', cloud: '<path d="M4.5 12.5a3 3 0 0 1-.3-6 4 4 0 0 1 7.7 1A2.5 2.5 0 0 1 11.5 12.5Z"/>',
 }
+// a channel of the activity sources, as an icon and in the person's words
+const CHANNEL_ICON = { chat: 'chat', phone: 'phone', whatsapp: 'wa', telegram: 'tg', automation: 'auto', wake: 'sun', assistant: 'spark', other: 'cloud' }
+const channelName = (c) => ({ chat: kt('Chat', 'Chat'), phone: kt('Téléphone', 'Phone'), whatsapp: 'WhatsApp', telegram: 'Telegram', automation: kt('Automatisation', 'Automation'), wake: kt('Réveil de Kaby', 'Kaby wake-up'), assistant: kt('Assistant', 'Assistant'), other: kt('Ordinateur cloud', 'Cloud computer') })[c] || c
 const Ic = (name, size) => h('svg', { width: size || 16, height: size || 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: ICONS[name] || '' } })
 
 /* ── hooks ── */
@@ -841,17 +916,25 @@ function useCountUp (target, run, ms) {
   return v
 }
 
-/** What a source gives a widget: { state: 'none' | 'loading' | 'refreshing' | 'ok' | 'error', table, at, partial }. */
-function useSourceData (source, tick) {
+/** The table of a source built from the sample data (sample.mjs), never from a route: an empty table, said so, for a source with no sample. */
+function sampleTable (source) {
+  const now = Date.now()
+  const parts = sample.sampleParts(now, langBase() === 'fr')[source.provider]
+  if (parts === undefined) return Object.assign(model.buildTable(source, {}, now), { rows: [] })
+  return model.buildTable(source, parts, now)
+}
+/** What a source gives a widget: { state: 'none' | 'loading' | 'refreshing' | 'ok' | 'error', table, at, partial, sample }. With `useSample`, the sample data. */
+function useSourceData (source, tick, useSample) {
   const key = source ? JSON.stringify(source) : ''
   const [st, setSt] = useState({ state: source ? 'loading' : 'none', table: null, at: 0, partial: false })
   useEffect(() => {
     if (!source) { setSt({ state: 'none', table: null, at: 0, partial: false }); return undefined }
+    if (useSample === true) { setSt({ state: 'ok', table: sampleTable(source), at: Date.now(), partial: false, sample: true }); return undefined }
     let dead = false
     setSt((s) => ({ state: s.table !== null ? 'refreshing' : 'loading', table: s.table, at: s.at, partial: false }))
     readSource(source, false).then((r) => { if (!dead) setSt({ state: r.state, table: r.table, at: r.at, partial: r.partial }) })
     return () => { dead = true }
-  }, [key, tick])
+  }, [key, tick, useSample === true])
   return st
 }
 
@@ -885,10 +968,10 @@ const dotClass = (state) => 'kbdb-dot' + (STATE_DOT[state] ? ' ' + STATE_DOT[sta
 
 /* ── card ── */
 function CardBody ({ wd, table, stale, inView, now }) {
-  const c = useMemo(() => model.cardData(table, wd), [table, wd])
+  const c = useMemo(() => model.cardData(table, wd.sub ? Object.assign({}, wd, { sub: Object.assign({}, wd.sub, { template: filterWord(wd.sub.template) }) }) : wd), [table, wd])
   const shown = useCountUp(c.value, inView, 900)
   const v = Number.isInteger(c.value) ? Math.round(shown) : shown
-  const text = model.formatNumber(v, wd.format) + (wd.unit ? ' ' + wd.unit : '')
+  const text = (wd.format === 'money' ? money(v) : model.formatNumber(v, wd.format)) + (wd.unit ? ' ' + filterWord(wd.unit) : '')
   const sparkHtml = useMemo(() => (c.spark ? paintSpark(c.spark, 96, 34) : ''), [c.spark])
   return h('div', { className: 'kbdb-kpi' + (c.st === 'warn' ? ' warn' : '') + (stale ? ' kbdb-stale' : '') },
     h('div', { style: { minWidth: 0 } },
@@ -909,6 +992,15 @@ function ChartBody ({ wd, table, stale, asTable }) {
   const data = useMemo(() => model.chartData(table, wd), [table, wd])
   const donutInfo = wd.kind === 'donut'
   if (data.empty) return h(Empty, null, kt('Rien à afficher pour cette période.', 'Nothing to show for this period.'))
+  if (wd.kind === 'ranks') {
+    const max = Math.max(1, ...data.totals)
+    const isChannel = wd.x === 'channel'
+    return h('div', { className: 'kbdb-chl' + (stale ? ' kbdb-stale' : '') }, data.labels.map((l, i) => h('div', { key: l.key, className: 'kbdb-chr' },
+      isChannel ? h('span', { className: 'kbdb-ic' }, Ic(CHANNEL_ICON[l.key] || 'cloud', 14)) : (wd.x === 'app' ? h(AppLogo, { app: l.key }) : h('span', { className: 'kbdb-ic' }, String(l.label).charAt(0).toUpperCase())),
+      h('span', { className: 'nm', title: l.label }, isChannel ? channelName(l.key) : (wd.x === 'app' ? appName(l.key) : l.label)),
+      h('span', { className: 'kbdb-rbar' }, h('i', { style: { width: Math.max(3, Math.round((data.totals[i] / max) * 100)) + '%', background: 'var(--kbdb-s' + ((i % 6) + 1) + ')', animationDelay: (i * 60) + 'ms' } })),
+      h('span', { className: 'n' }, model.formatNumber(data.totals[i], 'compact')))))
+  }
   if (asTable) return h('div', { className: 'kbdb-tbl', dangerouslySetInnerHTML: { __html: chartTableHtml(data) } })
   const multi = (wd.kind === 'stacked' || wd.kind === 'columns' || wd.kind === 'line' || wd.kind === 'area') && data.series.length > 1
   let svg = ''
@@ -980,20 +1072,102 @@ function CalendarBody ({ wd, table, stale }) {
 }
 
 /* ── list ── */
-function ListBody ({ wd, table, stale }) {
+const STATE_PILL = { done: 'ok', queued: 'wait', failed: 'bad', upcoming: '', paused: '', none: '' }
+const stateName = (st) => ({ done: kt('Fait', 'Done'), queued: kt('En attente', 'Waiting'), failed: kt('Échec', 'Failed'), upcoming: kt('À venir', 'Upcoming'), paused: kt('En pause', 'Paused') })[st] || st
+const hhmm = (v) => { const ms = Date.parse(v); if (!Number.isFinite(ms)) return ''; const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+function ListBody ({ wd, table, stale, onOpenRow }) {
   const [chip, setChip] = useState('all')
   const rows = useMemo(() => model.listData(table, wd, chip), [table, wd, chip])
+  const counts = useMemo(() => (Array.isArray(wd.chips) ? model.listChipCounts(table, wd) : []), [table, wd])
   const now = Date.now()
-  return h(React.Fragment, null,
-    wd.failedChip ? h('div', { className: 'kbdb-fchips' },
+  const rich = wd.icon !== undefined || wd.detail === true
+  const chips = Array.isArray(wd.chips) && wd.chips.length > 0
+    ? h('div', { className: 'kbdb-qchips', role: 'group', 'aria-label': kt('Filtrer la liste', 'Filter the list') },
+      h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === 'all', onClick: () => setChip('all') }, kt('Tout', 'All'), ' ', h('small', null, String(table.rows.length))),
+      wd.chips.map((c, i) => h('button', { key: i, type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === i, onClick: () => setChip(i) }, filterWord(c.label), ' ', h('small', null, String(counts[i] || 0)))))
+    : (wd.failedChip ? h('div', { className: 'kbdb-fchips' },
       h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === 'all', onClick: () => setChip('all') }, kt('Tout', 'All')),
-      h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === 'failed', onClick: () => setChip('failed') }, kt('Échecs', 'Failed'))) : null,
-    rows.length === 0 ? h(Empty, null, kt('Aucune ligne.', 'No rows.')) : h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) =>
+      h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === 'failed', onClick: () => setChip('failed') }, kt('Échecs', 'Failed'))) : null)
+  if (rows.length === 0) return h(React.Fragment, null, chips, h(Empty, null, kt('Aucune ligne.', 'No rows.')))
+  if (!rich) {
+    return h(React.Fragment, null, chips, h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) =>
       h('div', { key: i, className: 'kbdb-lrow', style: { '--i': Math.min(i, 12) } },
         wd.state ? h('span', { className: dotClass(r.state) }) : null,
         wd.logo ? h(AppLogo, { app: r.logo }) : null,
         h('div', { className: 'tx' }, h('b', null, r.title), r.sub !== '' ? h('i', null, fmtWhen(r.sub, r.subType, now)) : null),
         r.when !== '' ? h('span', { className: 'when' }, fmtWhen(r.when, r.whenType, now)) : null))))
+  }
+  // the journal look: time, channel icon, what was asked with its channel and apps, a state pill; a row opens the side panel
+  return h(React.Fragment, null, chips, h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) => {
+    const sub = wd.sub === wd.icon && r.icon !== '' ? channelName(r.icon) : (r.sub !== '' ? fmtWhen(r.sub, r.subType, now) : '')
+    const inner = [
+      h('span', { key: 't', className: 'tm', title: r.when !== '' ? fmtWhen(r.when, r.whenType, now) : undefined }, r.whenType === 'time' ? hhmm(r.when) : fmtWhen(r.when, r.whenType, now)),
+      h('span', { key: 'c', className: 'kbdb-ic' }, Ic(CHANNEL_ICON[r.icon] || 'cloud', 14)),
+      h('span', { key: 'x', style: { minWidth: 0 } },
+        h('span', { className: 'ti', title: r.title }, r.title || '—'),
+        h('span', { className: 'su' }, sub, r.logos.length > 0 ? [h('span', { key: 'd', 'aria-hidden': 'true' }, '·')].concat(r.logos.map((a) => h(AppLogo, { key: a, app: a }))) : null)),
+      wd.state ? h('span', { key: 'p', className: 'kbdb-spill ' + (STATE_PILL[r.state] || '') }, stateName(r.state)) : h('span', { key: 'p' }),
+    ]
+    return wd.detail === true && typeof onOpenRow === 'function'
+      ? h('button', { key: i, type: 'button', className: 'kbdb-jr', style: { '--i': Math.min(i, 12) }, onClick: () => onOpenRow({ wd, table, row: r.row }) }, inner)
+      : h('div', { key: i, className: 'kbdb-jr', style: { '--i': Math.min(i, 12) } }, inner)
+  })))
+}
+
+/* ── the side panel of a row ── */
+const FIELD_FR = { at: 'Quand', day: 'Jour', hour: 'Heure', channel: 'Canal', kaby: 'Kaby', body: 'Où', asked: 'Demande', session: 'Chat', tools: 'Outils lancés', apps: 'Apps', refused: 'Refusées', state: 'État', turns: 'Demandes' }
+function RowDrawer ({ open, onClose }) {
+  useEffect(() => {
+    if (open === null) return undefined
+    const key = (e) => { if (e.key === 'Escape') onClose() }
+    document.addEventListener('keydown', key, true)
+    return () => document.removeEventListener('keydown', key, true)
+  }, [open])
+  if (open === null) return null
+  const { wd, table, row } = open
+  const now = Date.now()
+  const fields = model.rowDetail(table, row).filter((f) => !['day', 'hour', 'turns', 'session'].includes(f.id) && f.id !== wd.label)
+  const value = (f) => {
+    if (f.id === 'channel') return [h('span', { key: 'i', className: 'kbdb-ic' }, Ic(CHANNEL_ICON[f.value] || 'cloud', 14)), channelName(String(f.value))]
+    if (f.id === 'apps') return String(f.value).split(',').filter(Boolean).map((a) => h('span', { key: a, style: { display: 'inline-flex', gap: 6, alignItems: 'center' } }, h(AppLogo, { app: a }), appName(a)))
+    if (f.id === 'kaby') return f.value === 'yes' ? kt('Oui', 'Yes') : kt('Non, un autre chat', 'No, another chat')
+    if (f.id === 'body') return ({ computer: kt('Cet ordinateur', 'This computer'), cloud: kt('Ordinateur cloud', 'Cloud computer') })[f.value] || String(f.value)
+    if (f.type === 'state') return h('span', { className: 'kbdb-spill ' + (STATE_PILL[f.value] || '') }, stateName(String(f.value)))
+    if (f.type === 'time' || f.type === 'date') return fmtWhen(f.value, f.type, now)
+    if (f.type === 'number') return model.formatNumber(Number(f.value), 'number')
+    return String(f.value)
+  }
+  return h(React.Fragment, null,
+    h('div', { className: 'kbdb-scrim', onClick: onClose }),
+    h('aside', { className: 'kbdb-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': kt('Détail', 'Detail'), 'data-kb': 'dashboards-drawer' },
+      h('div', { className: 'dh' }, row.channel !== undefined ? h('span', { className: 'kbdb-ic' }, Ic(CHANNEL_ICON[row.channel] || 'cloud', 14)) : null,
+        h('h4', null, String(row[wd.label] || '—')),
+        h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Fermer', 'Close'), onClick: onClose, autoFocus: true }, Ic('x', 14))),
+      h('div', { className: 'db' },
+        h('dl', { className: 'kbdb-kv' }, fields.map((f) => [h('dt', { key: f.id + 'k' }, langBase() === 'fr' && FIELD_FR[f.id] ? FIELD_FR[f.id] : f.label), h('dd', { key: f.id + 'v' }, value(f))])),
+        wd.detailNote ? h('div', { className: 'kbdb-why' }, filterWord(wd.detailNote)) : null,
+        row.session ? h('div', null, h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { openApproval({ session: row.session }); onClose() } }, Ic('ext', 12), kt('Ouvrir le chat', 'Open the chat'))) : null)))
+}
+
+/* ── runs and tiles ── */
+const RUN_DOT = { done: '', failed: 'f', queued: 'wn', upcoming: 'no', paused: 'no', none: 'no' }
+function RunsBody ({ wd, table, stale }) {
+  const rows = useMemo(() => model.runsData(table, wd), [table, wd])
+  const now = Date.now()
+  if (rows.length === 0) return h(Empty, null, kt('Aucune exécution sur la période.', 'No run in this period.'))
+  return h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) => h('div', { key: r.label, className: 'kbdb-au' },
+    h('span', { className: 'kbdb-ic' + (r.failed > 0 ? ' terr' : '') }, Ic('auto', 14)),
+    h('span', { style: { minWidth: 0 } }, h('span', { className: 'nm', title: r.label }, r.label), h('span', { className: 'nx' }, kt('Dernière : ', 'Last: ') + fmtWhen(r.last, 'time', now))),
+    h('span', { className: 'kbdb-rdots', role: 'img', 'aria-label': r.runs.map(stateName).join(', ') }, r.runs.map((st, k) => h('i', { key: k, className: RUN_DOT[st] || '', title: stateName(st) }))))))
+}
+function TilesBody ({ wd, table, stale }) {
+  const tiles = useMemo(() => model.tilesData(table, wd), [table, wd])
+  const now = Date.now()
+  if (tiles.length === 0) return h(Empty, null, kt('Rien sur la période.', 'Nothing in this period.'))
+  return h('div', { className: 'kbdb-tiles' + (stale ? ' kbdb-stale' : '') }, tiles.map((t, i) => h('div', { key: t.label, className: 'kbdb-tile' + (t.dim ? ' dim' : ''), style: { '--i': Math.min(i, 12) }, title: t.sub !== '' ? fmtWhen(t.sub, t.subType, now) : undefined },
+    wd.logo ? h(AppLogo, { app: t.label, big: false }) : h('span', { className: 'kbdb-av', style: { background: 'color-mix(in srgb, var(--kbdb-s' + ((i % 6) + 1) + ') 16%, transparent)', color: 'var(--kbdb-s' + ((i % 6) + 1) + ')' } }, t.label.charAt(0).toUpperCase()),
+    h('span', { className: 'tx' }, h('span', { className: 'nm' }, wd.logo ? appName(t.label) : t.label),
+      h('span', { className: 'n' }, model.formatNumber(t.value, 'compact') + (wd.unit ? ' ' + filterWord(t.value === 1 ? wd.unit.replace(/s$/, '') : wd.unit) : '') + (t.sub !== '' && !wd.logo ? ' · ' + fmtWhen(t.sub, t.subType, now) : ''))))))
 }
 
 /* ── app logos and the approvals slider ── */
@@ -1035,7 +1209,7 @@ function openApproval (a) {
     else if (typeof ui.startSession === 'function') ui.startSession()
   } catch (e) { /* navigation unavailable */ }
 }
-function ApprovalsBody ({ wd, table, stale, railRef }) {
+function ApprovalsBody ({ wd, table, stale, railRef, sample: isSample }) {
   const cards = useMemo(() => model.approvalsData(table, wd).map((c) => Object.assign({ tx: approvalText(c) }, c)), [table, wd])
   const [at, setAt] = useState(0)
   const onScroll = (e) => { const el = e.currentTarget; const first = el.firstChild; if (!first) return; setAt(Math.round(el.scrollLeft / (first.getBoundingClientRect().width + 12))) }
@@ -1048,7 +1222,7 @@ function ApprovalsBody ({ wd, table, stale, railRef }) {
           h('div', { className: 'tx' }, h('b', { title: c.tx.title }, c.tx.title), h('i', null, c.tx.kind))),
         h('p', { title: c.detail }, c.kind === 'chat' ? kt('Dans le chat, la carte de l’outil attend Autoriser ou Refuser.', 'In the chat, the tool card waits for Allow or Deny.') : (c.detail || '\u00a0')),
         h('div', { className: 'act' }, h('span', null, c.at ? (c.session ? kt('Demandé ', 'Asked ') + ago(Date.parse(c.at)) : kt('Expire à ', 'Expires at ') + clock(c.at)) : ''),
-          h('button', { type: 'button', className: 'kbdb-btn sm', title: c.session ? kt('Ouvre le chat où la demande attend', 'Opens the chat where the request waits') : kt('La carte s’affiche au-dessus de la zone de message', 'The card shows above the message box'), onClick: () => openApproval(c) }, c.session ? kt('Ouvrir le chat', 'Open the chat') : kt('Décider dans un chat', 'Decide in a chat'))))))),
+          h('button', { type: 'button', className: 'kbdb-btn sm', disabled: isSample === true, title: isSample === true ? kt('Données d’exemple : rien à décider', 'Sample data: nothing to decide') : (c.session ? kt('Ouvre le chat où la demande attend', 'Opens the chat where the request waits') : kt('La carte s’affiche au-dessus de la zone de message', 'The card shows above the message box')), onClick: () => openApproval(c) }, c.session ? kt('Ouvrir le chat', 'Open the chat') : kt('Ouvrir pour décider', 'Open to decide'))))))),
     cards.length > 1 ? h('div', { className: 'kbdb-apdots' }, cards.map((c, i) => h('button', { key: i, type: 'button', 'aria-label': (i + 1) + ' / ' + cards.length, 'aria-current': at === i, onClick: () => go(i) }))) : null)
 }
 
@@ -1138,6 +1312,7 @@ const pastePlain = (oneLine) => (e) => {
 const enterLeaves = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }
 
 function NoteBody ({ wd, onPatch }) {
+  if (wd.rules === true && Array.isArray(wd.check)) return h('div', { className: 'kbdb-rules' }, wd.check.map((c, k) => h('div', { key: k, className: 'kbdb-rule' }, Ic('check', 14), h('span', null, filterWord(c[0])))))
   const has = Array.isArray(wd.check)
   const save = (patch) => { if (typeof onPatch === 'function') onPatch(patch) }
   const setCheck = (i, fn) => { const next = wd.check.map((c) => c.slice()); fn(next[i]); save({ check: next }) }
@@ -1208,11 +1383,12 @@ function SankeyBody ({ wd, table, stale }) {
 
 /* ── the shell around every widget ── */
 const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
-function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onRetry }) {
+const CARD_TONE = { check: 't3', spark: 't1', money: 't4', alert: 'terr' }
+function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onRetry, useSample, onOpenRow }) {
   const root = useRef(null)
   const railRef = useRef(null)
   const inView = useInView(root)
-  const src = useSourceData(wd.source, tick)
+  const src = useSourceData(wd.source, tick, useSample)
   // the dashboard's filters narrow the rows of a source that has their column (a filter never empties a widget it does not speak about)
   const shown = useMemo(() => (src.table && filters && filters.length > 0 ? model.filterTable(src.table, filters, pick) : src.table), [src.table, filters, pick])
   const flow = useFlowData(wd, tick)
@@ -1222,7 +1398,7 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
   const bound = wd.source !== undefined
   const hasTable = wd.type === 'chart'
   const stale = src.state === 'refreshing'
-  const label = bound && model.PROVIDERS[wd.source.provider] ? model.PROVIDERS[wd.source.provider].label : ''
+  const label = bound && model.PROVIDERS[wd.source.provider] ? filterWord(model.PROVIDERS[wd.source.provider].label) : ''
 
   let body
   if (bound && (src.state === 'loading' || src.state === 'none')) body = h(Skeleton, { type: wd.type })
@@ -1231,13 +1407,15 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
     body = h('div', { className: 'kbdb-err-note' }, h('span', null, kt('Cette source n’a pas répondu.', 'This source did not answer.')),
       h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { if (typeof onRetry === 'function') onRetry() } }, kt('Réessayer', 'Try again')))
   } else {
-    const common = { wd, table: shown, stale, inView, onPatch, edit, flowTables: flow.tables }
+    const common = { wd, table: shown, stale, inView, onPatch, edit, flowTables: flow.tables, sample: useSample === true }
     switch (wd.type) {
       case 'card': body = h(CardBody, common); break
       case 'chart': body = h(ChartBody, Object.assign({ asTable }, common)); break
       case 'calendar': body = h(CalendarBody, common); break
       case 'table': body = h(TableBody, common); break
-      case 'list': body = h(ListBody, common); break
+      case 'list': body = h(ListBody, Object.assign({ onOpenRow }, common)); break
+      case 'runs': body = h(RunsBody, common); break
+      case 'tiles': body = h(TilesBody, common); break
       case 'kanban': body = h(KanbanBody, common); break
       case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
       case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
@@ -1249,8 +1427,9 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
   }
   const isNote = wd.type === 'note'
   const head = h('div', { className: 'kbdb-wh' },
-    isNote ? null : h('h3', { title: wd.title }, wd.title),
-    isNote
+    wd.type === 'card' && wd.icon ? h('span', { className: 'kbdb-ic ' + (CARD_TONE[wd.icon] || '') }, Ic(wd.icon, 14)) : null,
+    isNote && !wd.rules ? null : h('h3', { title: filterWord(wd.title) }, filterWord(wd.title)),
+    isNote && !wd.rules
       ? h('span', { className: 'kbdb-tint kbdb-tools' }, ['', 'amber', 'green', 'blue', 'pink'].map((t, i) => h('button', { key: t, type: 'button', className: 't' + i, 'aria-label': t || kt('Sans couleur', 'No colour'), onClick: () => onPatch && onPatch({ tint: t }) })))
       : h('span', { className: 'kbdb-tools', style: { display: 'inline-flex', gap: 2 } },
         wd.type === 'carousel' || wd.type === 'approvals' ? [
@@ -1263,10 +1442,10 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
   const footLabel = liveFlow
     ? (() => { const ls = Array.from(new Set(model.flowSources(wd).map((x) => (model.PROVIDERS[x.source.provider] ? model.PROVIDERS[x.source.provider].label : x.source.provider)))); return ls.length > 2 ? ls.length + ' ' + kt('sources', 'sources') : ls.join(' + ') })()
     : label
-  const noteFoot = ((isNote || !bound) && !liveFlow) ? h('div', { className: 'kbdb-wf' }, h('span', { className: 'sp' }, Ic('pencil', 12), ' ', isNote ? kt('Écrit ici, enregistré dans ce dashboard', 'Written here, saved in this dashboard') : (wd.type === 'flow' ? kt('Dessiné ici, enregistré dans ce dashboard', 'Drawn here, saved in this dashboard') : kt('Tes cartes, enregistrées dans ce dashboard', 'Cards are yours, saved in this dashboard')))) : null
+  const noteFoot = ((isNote || !bound) && !liveFlow) ? h('div', { className: 'kbdb-wf' }, h('span', { className: 'sp' }, Ic(wd.rules ? 'check' : 'pencil', 12), ' ', wd.rules ? kt('Ce que Kybernos fait toujours', 'What Kybernos always does') : isNote ? kt('Écrit ici, enregistré dans ce dashboard', 'Written here, saved in this dashboard') : (wd.type === 'flow' ? kt('Dessiné ici, enregistré dans ce dashboard', 'Drawn here, saved in this dashboard') : kt('Tes cartes, enregistrées dans ce dashboard', 'Cards are yours, saved in this dashboard')))) : null
   const foot = noteFoot !== null ? noteFoot : h('div', { className: 'kbdb-wf' },
     h('span', { className: 'kbdb-dot' + (status.state === 'error' ? ' err' : (status.partial || status.state === 'refreshing' ? ' warn' : '')) }),
-    h('span', { className: 'sp', title: status.table && status.table.meta.note ? status.table.meta.note : '' }, footLabel + ' · ' + (status.state === 'error' ? kt('illisible', 'unreadable') : (status.at ? kt('lu ', 'read ') + ago(status.at) : kt('lecture…', 'reading…'))) + (status.table && status.table.meta.note ? ' · ⓘ' : '')))
+    h('span', { className: 'sp', title: status.table && status.table.meta.note ? status.table.meta.note : '' }, status.sample === true ? footLabel + ' · ' + kt('données d’exemple', 'sample data') : footLabel + ' · ' + (status.state === 'error' ? kt('illisible', 'unreadable') : (status.at ? kt('lu ', 'read ') + ago(status.at) : kt('lecture…', 'reading…'))) + (status.table && status.table.meta.note ? ' · ⓘ' : '')))
   const edit_ = h('div', { className: 'kbdb-we' },
     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Glisser pour déplacer', 'Drag to move'), title: kt('Glisser pour déplacer', 'Drag to move'), onMouseDown: () => { if (root.current) root.current.setAttribute('draggable', 'true') } }, Ic('grip', 14)),
     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Plus étroit', 'Narrower'), onClick: () => onWiden(-1) }, Ic('minus', 14)),
@@ -1285,18 +1464,37 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
 
 /* ── the grid: widgets, edit mode, the tooltip ── */
 // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
-const FILTER_FR = { Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram' }
+const FILTER_FR = {
+  Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram',
+  // the kaby-activity preset: its titles, lines and rules
+  'Tasks done': 'Tâches faites', 'Done without a hitch': 'Faites sans accroc', 'AI cost': 'Coût IA', Failures: 'Échecs', 'Waiting for your yes': 'À valider', 'Where people reach Kaby': 'Par où on parle à Kaby', 'Live journal': 'Journal en direct',
+  Teams: 'Équipes', Models: 'Modèles', 'Where Kaby acts': 'Là où Kaby agit', Governance: 'Gouvernance', Waiting: 'En attente',
+  '{v} tools run': '{v} outils lancés', 'no refusal, no failure': 'sans refus ni échec', 'at public prices, {v} unpriced': 'aux prix publics, {v} sans prix', '{v} of them automations': 'dont {v} automatisations',
+  Requests: 'Demandes', 'Tokens per model': 'Tokens par modèle', 'Automation runs': 'Exécutions des automatisations', 'Lessons per AI Agent Team': 'Leçons par équipe', 'Connector calls': 'Appels aux apps',
+  runs: 'exécutions', run: 'exécution', actions: 'actions', action: 'action', tokens: 'tokens',
+  'The model and the cost of each task are not measured yet.': 'Le modèle et le coût de chaque tâche ne sont pas encore mesurés.',
+  'An e-mail, a reply or a call Kaby prepared waits for your yes': 'Un e-mail, une réponse ou un appel préparé par Kaby attend ton oui',
+  'A tool that asks for approval stops the chat until you answer': 'Un outil qui demande l’accord arrête le chat jusqu’à ta réponse',
+  'This page never decides: each button opens where you decide': 'Cette page ne décide jamais : chaque bouton ouvre l’endroit où tu décides',
+  'The cloud journal keeps 30 days, the first words asked only': 'Le journal du cloud garde 30 jours, seulement les premiers mots demandés',
+}
 const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
 /** The choices made on a dashboard's filters, remembered per dashboard and per browser. */
 const filterChoices = {
   get (id) { try { const v = JSON.parse(window.localStorage.getItem('kybernos.dashboards.filters.' + id) || '{}'); return v !== null && typeof v === 'object' ? v : {} } catch (e) { return {} } },
   set (id, v) { try { window.localStorage.setItem('kybernos.dashboards.filters.' + id, JSON.stringify(v)) } catch (e) { /* private mode */ } },
 }
-function FilterBar ({ filters, pick, onPick }) {
+function FilterBar ({ filters, pick, onPick, sampleChip }) {
   return h('div', { className: 'kbdb-filters', 'data-kb': 'dashboards-filters', role: 'toolbar', 'aria-label': kt('Filtres', 'Filters') },
     filters.map((f) => h('div', { key: f.id, className: 'kbdb-filter', role: 'group', 'aria-label': filterWord(f.label), 'data-filter': f.id },
       h('span', null, filterWord(f.label)),
-      f.options.map((o) => h('button', { key: o.value, type: 'button', className: 'kbdb-chip', 'aria-pressed': pick[f.id] === o.value, 'data-value': o.value, onClick: () => onPick(f.id, o.value) }, filterWord(o.label))))))
+      f.options.map((o) => h('button', { key: o.value, type: 'button', className: 'kbdb-chip', 'aria-pressed': pick[f.id] === o.value, 'data-value': o.value, onClick: () => onPick(f.id, o.value) }, filterWord(o.label))))),
+    sampleChip || null)
+}
+/** Whether a dashboard shows its sample data, per dashboard and per browser (off unless the person turned it on). */
+const sampleChoice = {
+  get (id) { try { return window.localStorage.getItem('kybernos.dashboards.sample.' + id) === '1' } catch (e) { return false } },
+  set (id, on) { try { if (on) window.localStorage.setItem('kybernos.dashboards.sample.' + id, '1'); else window.localStorage.removeItem('kybernos.dashboards.sample.' + id) } catch (e) { /* private mode */ } },
 }
 
 function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRetry }) {
@@ -1305,6 +1503,13 @@ function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRe
   const [asked, setAsked] = useState(() => (fid ? filterChoices.get(fid) : {}))
   const pick = useMemo(() => model.filterPick(filters, asked), [filters, asked])
   const onPick = (id, value) => setAsked((a) => { const next = Object.assign({}, a, { [id]: value }); if (fid) filterChoices.set(fid, next); return next })
+  // sample data: offered by a dashboard that says so, never mixed with the real numbers (every widget switches together, and the page says it)
+  const offersSample = dash.sample === true && !edit
+  const [sampleOn, setSampleOn] = useState(() => (offersSample && fid ? sampleChoice.get(fid) : false))
+  const useSample = offersSample && sampleOn
+  const toggleSample = () => setSampleOn((v) => { const next = !v; if (fid) sampleChoice.set(fid, next); return next })
+  const [drawer, setDrawer] = useState(null)
+  const sampleChip = offersSample ? h('button', { type: 'button', className: 'kbdb-chip kbdb-samplechip', 'aria-pressed': useSample, 'data-kb': 'dashboards-sample', onClick: toggleSample, title: kt('Montre des données inventées pour voir à quoi ressemble la page', 'Shows made-up data to see what the page looks like') }, Ic('eyeoff', 12), kt('Données d’exemple', 'Sample data')) : null
   const widgets = dash.widgets
   const setW = (id, patch) => onChange(Object.assign({}, dash, { widgets: widgets.map((w) => (w.id === id ? Object.assign({}, w, patch) : w)) }), 'Edited a widget')
   const remove = (id) => onChange(Object.assign({}, dash, { widgets: widgets.filter((w) => w.id !== id) }), 'Removed a widget')
@@ -1328,14 +1533,18 @@ function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRe
   }
   const place = tip === null ? null : { left: Math.min(tip.x + 14, window.innerWidth - 250), top: Math.min(tip.y + 14, window.innerHeight - 90) }
   return h('div', { className: 'kbdb-viewwrap', onMouseMove, onMouseLeave: () => setTip(null) },
-    filters.length > 0 ? h(FilterBar, { filters, pick, onPick }) : null,
+    filters.length > 0 || offersSample ? h(FilterBar, { filters, pick, onPick, sampleChip }) : null,
+    useSample ? h('div', { className: 'kbdb-sample', role: 'status', 'data-kb': 'dashboards-sample-banner' }, h('b', null, kt('Données d’exemple', 'Sample data')),
+      h('span', null, kt('Rien de tout cela n’est réel : c’est pour voir la page avant qu’elle se remplisse.', 'None of this is real: it shows the page before it fills up.')),
+      h('button', { type: 'button', className: 'kbdb-btn sm', onClick: toggleSample }, kt('Voir mes vraies données', 'Show my real data'))) : null,
     h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
       widgets.map((w, i) => h(Widget, {
-        key: w.id + ':' + tick, wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick,
+        key: w.id + ':' + tick + (useSample ? ':s' : ''), wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick, useSample, onOpenRow: setDrawer,
         onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
       })),
       edit && onAsk ? h('button', { type: 'button', className: 'kbdb-addtile', onClick: () => onAsk('add') }, Ic('spark', 20), h('span', null, kt('Demander à l’IA d’ajouter un widget', 'Ask the AI to add a widget'))) : null),
-    tip !== null ? h('div', { className: 'kbdb-tip', style: place, dangerouslySetInnerHTML: { __html: tip.html } }) : null)
+    tip !== null ? h('div', { className: 'kbdb-tip', style: place, dangerouslySetInnerHTML: { __html: tip.html } }) : null,
+    h(RowDrawer, { open: drawer, onClose: () => setDrawer(null) }))
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -1403,6 +1612,10 @@ function miniGlyph (s) {
       return [0, 1, 2, 3].map((i) => '<rect x="' + (2 + i * 12) + '" y="5" width="10.5" height="20" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" fill-opacity=".8" x="' + (3 + i * 12) + '" y="6" width="8.5" height="9" rx="1.4"/><rect class="mi-ink" x="' + (3.5 + i * 12) + '" y="18" width="7.5" height="2" rx="1"/>').join('')
     case 'approvals':
       return [0, 1].map((i) => '<rect x="' + (3 + i * 22) + '" y="4" width="20" height="18" rx="2.4" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + (i + 1) + '" x="' + (5 + i * 22) + '" y="6" width="5" height="5" rx="1.4"/><rect class="mi-ink" x="' + (12 + i * 22) + '" y="7" width="9" height="2.4" rx="1.2"/><rect class="mi-dim" x="' + (5 + i * 22) + '" y="14" width="15" height="2" rx="1"/>').join('') + '<rect class="kbdb-s1" x="19" y="25" width="6" height="2" rx="1"/><rect class="mi-dim" x="27" y="25" width="2" height="2" rx="1"/>'
+    case 'runs':
+      return [0, 1, 2].map((i) => '<rect class="mi-ink" x="4" y="' + (5 + i * 8) + '" width="16" height="3" rx="1.5"/>' + [0, 1, 2, 3, 4, 5].map((k) => '<rect class="' + (i === 1 && k === 3 ? 'kbdb-tone-err' : 'kbdb-tone-ok') + '" x="' + (24 + k * 3.6) + '" y="' + (4 + i * 8) + '" width="2.4" height="5" rx=".8"/>').join('')).join('')
+    case 'tiles':
+      return [0, 1, 2, 3, 4, 5].map((i) => '<rect x="' + (3 + (i % 3) * 14.5) + '" y="' + (4 + Math.floor(i / 3) * 12) + '" width="13" height="10" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" x="' + (4.5 + (i % 3) * 14.5) + '" y="' + (6.5 + Math.floor(i / 3) * 12) + '" width="5" height="5" rx="1.2"/>').join('')
     case 'note':
       return '<rect class="mi-ink" x="5" y="6" width="26" height="2.6" rx="1.3"/><rect class="mi-dim" x="5" y="12" width="36" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="17" width="31" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="22" width="20" height="2.2" rx="1.1"/>'
     case 'flow':

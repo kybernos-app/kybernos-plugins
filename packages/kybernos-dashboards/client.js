@@ -65,6 +65,17 @@ window.__ModuleLoader__.load({
       const col = (id, label, type) => ({ id, label, type })
       const table = (columns, rows, meta) => ({ columns, rows, meta: Object.assign({ note: '', xDomain: null }, meta || {}) })
       const modelKey = (k) => { const i = String(k).indexOf('/'); return i < 0 ? { provider: '', model: String(k) } : { provider: String(k).slice(0, i), model: String(k).slice(i + 1) } }
+      // The price kind of a model key, as the Usage page tells it: a Kybernos model is counted by the plan (not money), a local or free offer costs nothing.
+      const FREE_ROUTES = { 'opencode-free': 1, ollama: 1, lmstudio: 1, llamacpp: 1, 'llama.cpp': 1, local: 1 }
+      const priceKind = (k) => { const p = modelKey(k).provider.toLowerCase(); return p === 'kybernos' ? 'plan' : (own(FREE_ROUTES, p) ? 'free' : 'priced') }
+      /** USD per million tokens out of a /kybernos-models/modelsdev `match`, or null (the same reading as the Usage page). */
+      const priceOf = (m) => {
+        if (!isObj(m)) return null
+        const n = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+        const i = n(m.costIn); const o = n(m.costOut)
+        if (i === null && o === null) return null
+        return { in: i === null ? 0 : i, out: o === null ? 0 : o, cr: n(m.cacheRead), cw: n(m.cacheWrite) }
+      }
 
       function runStatus (s) {
         const v = str(s).toLowerCase()
@@ -228,15 +239,23 @@ window.__ModuleLoader__.load({
           about: 'The tokens used in the period, one row per model (totals, not per day), with its share of all tokens.',
           params: { days: 'number 1..120, default 14' },
           period: true,
-          columns: [col('model', 'Model', 'string'), col('provider', 'Provider', 'string'), col('tokens', 'Tokens', 'number'), col('input', 'Input tokens', 'number'), col('output', 'Output tokens', 'number'), col('cache_read', 'Cache read tokens', 'number'), col('cache_write', 'Cache write tokens', 'number'), col('share', 'Share of all tokens (%)', 'number')],
+          columns: [col('model', 'Model', 'string'), col('provider', 'Provider', 'string'), col('tokens', 'Tokens', 'number'), col('input', 'Input tokens', 'number'), col('output', 'Output tokens', 'number'), col('cache_read', 'Cache read tokens', 'number'), col('cache_write', 'Cache write tokens', 'number'), col('share', 'Share of all tokens (%)', 'number'), col('cost', 'Cost (USD, public price)', 'number'), col('priced', 'Priced (yes, no, plan, free)', 'string')],
           routes: (p) => [{ key: 'summary', method: 'GET', path: '/kybernos-usage/summary?days=' + clampInt(p.days, 1, 120, 14) }],
+          // the public price of each model that has one, as the Usage page reads it (a model the index does not know stays unpriced: never a guessed cost)
+          next: (parts) => Object.keys(obj(obj(parts.summary).models)).filter((k) => priceKind(k) === 'priced').slice(0, LIMITS.followUp).map((k) => {
+            const m = modelKey(k)
+            return { key: 'price:' + k, method: 'GET', path: '/kybernos-models/modelsdev?route=' + encode(m.provider) + '&id=' + encode(m.model), optional: true }
+          }),
           build: (parts) => {
             const ms = obj(obj(parts.summary).models)
             const rows = Object.keys(ms).map((k) => {
               const t = obj(ms[k])
               const u = num(t.u); const o = num(t.o); const cr = num(t.cr); const cw = num(t.cw)
               const m = modelKey(k)
-              return { model: m.model, provider: m.provider, tokens: u + o + cr + cw, input: u, output: o, cache_read: cr, cache_write: cw, share: 0 }
+              const kind = priceKind(k)
+              const price = kind === 'priced' ? priceOf(obj(parts['price:' + k]).match) : null
+              const cost = price === null ? 0 : Math.round(((u * price.in + o * price.out + cr * (price.cr === null ? price.in : price.cr) + cw * (price.cw === null ? price.in : price.cw)) / 1e6) * 100) / 100
+              return { model: m.model, provider: m.provider, tokens: u + o + cr + cw, input: u, output: o, cache_read: cr, cache_write: cw, share: 0, cost, priced: kind === 'priced' ? (price === null ? 'no' : 'yes') : kind }
             }).filter((r) => r.tokens > 0)
             const all = rows.reduce((a, r) => a + r.tokens, 0)
             for (const r of rows) r.share = all > 0 ? Math.round((r.tokens / all) * 1000) / 10 : 0
@@ -399,7 +418,7 @@ window.__ModuleLoader__.load({
           about: 'One row per request answered (the last 7 days at most): Kaby\u2019s own (its chat and wake-ups on this computer, and what it answered on the person\u2019s cloud computers by phone, WhatsApp and Telegram, from Kaby\u2019s journals, with the first words asked) and every other chat and automation (from the activity journal: the chat\u2019s title, never its words). Columns: when, the channel (chat, automation, phone, whatsapp, telegram, wake, assistant), whether it was Kaby (kaby yes/no), how many tools ran, how many actions the person refused, how it ended.',
           params: { days: 'number 1..7, default 1' },
           period: true,
-          columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('session', 'Chat', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
+          columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('session', 'Chat', 'string'), col('tools', 'Tools run', 'number'), col('apps', 'Apps used', 'string'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
           routes: (p) => {
             const hours = clampInt(p.days, 1, 7, 1) * 24
             return [
@@ -419,7 +438,8 @@ window.__ModuleLoader__.load({
               if (at === null) return null
               const tools = Object.values(obj(e.tools)).reduce((a, n) => a + num(n), 0)
               const refused = num(e.refused)
-              return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', kaby: 'yes', body: cut(e.body, 20), asked: cut(e.asked, 120), session: '', tools, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
+              const apps = Array.from(new Set(Object.keys(obj(e.tools)).filter((n) => n.startsWith('mcp__')).map((n) => appOfTool(n).app).filter((a) => a !== ''))).slice(0, 6).join(',')
+              return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', kaby: 'yes', body: cut(e.body, 20), asked: cut(e.asked, 120), session: '', tools, apps, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
             }).filter((r) => r !== null)
             // Every other chat: one row per finished turn. Kaby's own chat is already in its journal (with its words), so it is left out here.
             const kabyChat = bareSession(journal.kaby)
@@ -431,7 +451,7 @@ window.__ModuleLoader__.load({
               const sid = bareSession(t.session)
               if (at === null || at < since || sid === '' || sid === kabyChat) continue
               const auto = automations.get(sid)
-              rows.push({ at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: auto !== undefined ? 'automation' : 'chat', kaby: 'no', body: 'computer', asked: cut(auto !== undefined ? auto : titles[sid], 120), session: sid, tools: num(t.tools), refused: 0, state: t.status === 'failed' ? 'failed' : 'done', turns: 1 })
+              rows.push({ at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: auto !== undefined ? 'automation' : 'chat', kaby: 'no', body: 'computer', asked: cut(auto !== undefined ? auto : titles[sid], 120), session: sid, tools: num(t.tools), apps: '', refused: 0, state: t.status === 'failed' ? 'failed' : 'done', turns: 1 })
             }
             rows.sort((a, b) => (a.at < b.at ? 1 : -1))
             return table(PROVIDERS['kaby.journal'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
@@ -615,21 +635,25 @@ window.__ModuleLoader__.load({
 
       // ── 3. the widget catalogue ──────────────────────────────────────────────────
 
-      const CHART_KINDS = ['columns', 'stacked', 'bars', 'line', 'area', 'donut', 'heatmap']
-      const AGGS = ['sum', 'count', 'distinct', 'avg', 'min', 'max', 'last', 'top']
+      const CHART_KINDS = ['columns', 'stacked', 'bars', 'line', 'area', 'donut', 'heatmap', 'ranks']
+      const AGGS = ['sum', 'count', 'distinct', 'avg', 'min', 'max', 'last', 'top', 'share']
       const TINTS = ['', 'amber', 'green', 'blue', 'pink']
       const NODE_STATES = ['ok', 'warn', 'fail', 'run', 'idle']
-      const FORMATS = ['number', 'compact', 'percent']
+      const FORMATS = ['number', 'compact', 'percent', 'money']
+      /** The icons a card can carry in its corner (drawn by the page). */
+      const CARD_ICONS = ['check', 'spark', 'money', 'alert', 'chat', 'phone', 'clock', 'auto']
 
       const WIDGETS = {
-        card: { w: 3, h: 2, bound: true, about: 'One number with a short line under it and an optional sparkline. metric:{agg,field,where,by?} (agg: sum|count|distinct|avg|min|max|last|top; top shows the value of field that weighs most, by = a numeric field, else the most frequent: "Favorite model"), per (divide the number, e.g. 22000 to say "x times a short novel"), format (number|compact|percent), unit, alertAbove (number turns the card amber), sub:{template:"{v} failed", metric:{...}, state, warnAbove}, spark:{x,y,agg}.' },
-        chart: { w: 6, h: 4, bound: true, about: 'kind: columns | stacked | bars (ranked, horizontal) | line | area | donut | heatmap (one cell per day, weeks as columns, x must be a date column). x = field to group by, y = numeric field (omit to count rows), series = field to split by, agg, where, sort, limit.' },
+        card: { w: 3, h: 2, bound: true, about: 'One number with a short line under it and an optional sparkline. metric:{agg,field,where,by?} (agg: sum|count|distinct|avg|min|max|last|top|share; top shows the value of field that weighs most, by = a numeric field, else the most frequent: "Favorite model"; share is the percent of the rows that match metric.match, a where), per (divide the number, e.g. 22000 to say "x times a short novel"), format (number|compact|percent|money), icon (check|spark|money|alert|chat|phone|clock|auto), unit, alertAbove (number turns the card amber), sub:{template:"{v} failed", metric:{...}, state, warnAbove}, spark:{x,y,agg}.' },
+        chart: { w: 6, h: 4, bound: true, about: 'kind: columns | stacked | bars (ranked, horizontal) | ranks (ranked rows with an icon: a channel\'s icon, an app\'s logo, a bar and the number) | line | area | donut | heatmap (one cell per day, weeks as columns, x must be a date column). x = field to group by, y = numeric field (omit to count rows), series = field to split by, agg, where, sort, limit.' },
         calendar: { w: 8, h: 5, bound: true, about: 'A week (Monday to Sunday) of events. at = time field, label = text field, state = state field. Best with automations.timeline.' },
-        list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; logo = a field holding an app name (gmail, slack…) drawn as that app\'s logo; sort ("-at"), limit; failedChip adds an All/Failed filter.' },
+        list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; logo = a field holding an app name (gmail, slack…) drawn as that app\'s logo; logos = a field holding app names separated by commas (drawn small at the end of the row); icon = a field holding a channel (chat, phone, whatsapp, telegram, automation…) drawn as its icon; sort ("-at"), limit; failedChip adds an All/Failed filter; chips:[{label, field, value | in:[values]}] adds quick filters (All first); detail:true opens a row in a side panel with every field of it, detailNote = one line said there (what the source does not measure).' },
+        runs: { w: 4, h: 4, bound: true, about: 'One row per name with its last runs as dots, oldest to newest (ok, failed, waiting). label = the field that names the row (automation), state = state field, at = time field; last = how many dots (default 7); limit.' },
+        tiles: { w: 6, h: 3, bound: true, about: 'A grid of tiles, one per value of label (an app, a team), with a number: value = numeric field summed (omit to count rows), sub = field whose latest value is shown under it, at = time field that orders "latest"; logo:true draws label as an app logo, else an initial; dimBelow = tiles under this number are dimmed; limit.' },
         approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
         kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
         table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar.' },
-        note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
+        note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
         carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
         flow: { w: 12, h: 5, bound: false, about: 'Nodes and links, like a pipeline. nodes:[{id,t,k,s,sub,x,y,bind?}] s = ok | warn | fail | run | idle; edges:[[from,to,"f"?]] ("f" = on failure). A node can show a live number: bind:{source:{provider,params},metric:{agg,field,where},template:"{v} runs",warnAbove?,failAbove?} (the node\'s state turns warn/fail above the threshold). x 0..780, y 0..160, a node is 180x56.' },
         sankey: { w: 8, h: 5, bound: true, about: 'Where a quantity goes, in 2 or 3 stages. stages = [field, field, field?], value = numeric field, where.' },
@@ -652,6 +676,7 @@ window.__ModuleLoader__.load({
         const m = isObj(raw) ? raw : {}
         const agg = AGGS.includes(m.agg) ? m.agg : defAgg
         const o = { agg }
+        if (agg === 'share') { const mt = cleanWhere(m.match); if (mt.length > 0) o.match = mt }
         if (str(m.field) !== '') o.field = cut(m.field, 40)
         if (agg === 'top' && str(m.by) !== '') o.by = cut(m.by, 40)
         const w = cleanWhere(m.where)
@@ -695,6 +720,7 @@ window.__ModuleLoader__.load({
             w.metric = cleanMetric(raw.metric, 'count')
             w.format = FORMATS.includes(raw.format) ? raw.format : 'number'
             if (str(raw.unit) !== '') w.unit = cut(raw.unit, 16)
+            if (CARD_ICONS.includes(raw.icon)) w.icon = raw.icon
             if (typeof raw.alertAbove === 'number' && Number.isFinite(raw.alertAbove)) w.alertAbove = raw.alertAbove
             if (typeof raw.per === 'number' && Number.isFinite(raw.per) && raw.per > 0) w.per = raw.per
             if (isObj(raw.sub)) {
@@ -733,6 +759,34 @@ window.__ModuleLoader__.load({
             if (str(raw.sort) !== '') w.sort = cut(raw.sort, 41)
             w.limit = clampInt(raw.limit, 1, 60, 12)
             w.failedChip = raw.failedChip === true
+            if (str(raw.logos) !== '') w.logos = cut(raw.logos, 40)
+            if (str(raw.icon) !== '') w.icon = cut(raw.icon, 40)
+            const chips = arr(raw.chips).filter((c) => isObj(c) && cut(c.label, 30) !== '' && str(c.field) !== '').slice(0, 6).map((c) => {
+              const list = arr(c.in).filter((v) => typeof v === 'string' || typeof v === 'number').map((v) => cut(v, 40)).slice(0, 8)
+              return list.length > 0 ? { label: cut(c.label, 30), field: cut(c.field, 40), in: list } : { label: cut(c.label, 30), field: cut(c.field, 40), value: cut(c.value, 40) }
+            })
+            if (chips.length > 0) w.chips = chips
+            if (raw.detail === true) w.detail = true
+            if (str(raw.detailNote) !== '') w.detailNote = cut(raw.detailNote, 160)
+            break
+          }
+          case 'runs': {
+            w.label = field('label', 'automation'); w.state = field('state', 'state'); w.at = field('at', 'at')
+            w.last = clampInt(raw.last, 3, 14, 7)
+            w.limit = clampInt(raw.limit, 1, 20, 6)
+            break
+          }
+          case 'tiles': {
+            w.label = field('label', '')
+            if (w.label === '') { errors.push(at + ': tiles need label (the field each tile is for)'); return null }
+            if (str(raw.value) !== '') w.value = cut(raw.value, 40)
+            if (str(raw.sub) !== '') w.sub = cut(raw.sub, 40)
+            if (str(raw.at) !== '') w.at = cut(raw.at, 40)
+            w.logo = raw.logo === true
+            if (typeof raw.dimBelow === 'number' && Number.isFinite(raw.dimBelow)) w.dimBelow = raw.dimBelow
+            if (str(raw.unit) !== '') w.unit = cut(raw.unit, 24)
+            w.limit = clampInt(raw.limit, 1, 24, 8)
+            const wh = cleanWhere(raw.where); if (wh.length > 0) w.where = wh
             break
           }
           case 'kanban': {
@@ -752,6 +806,7 @@ window.__ModuleLoader__.load({
           }
           case 'note': {
             w.tint = TINTS.includes(raw.tint) ? raw.tint : ''
+            if (raw.rules === true && Array.isArray(raw.check)) w.rules = true
             if (Array.isArray(raw.check)) w.check = raw.check.slice(0, LIMITS.items).filter((c) => Array.isArray(c) || typeof c === 'string').map((c) => (Array.isArray(c) ? [cut(c[0], 160), c[1] ? 1 : 0] : [cut(c, 160), 0]))
             else w.text = String(raw.text === undefined || raw.text === null ? '' : raw.text).slice(0, LIMITS.text)
             break
@@ -887,7 +942,7 @@ window.__ModuleLoader__.load({
         return {
           ok: true,
           errors,
-          dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets, ...(Array.isArray(raw.filters) ? ((f) => (f.length > 0 ? { filters: f } : {}))(cleanFilters(raw.filters, errors)) : {}) },
+          dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets, ...(raw.sample === true ? { sample: true } : {}), ...(Array.isArray(raw.filters) ? ((f) => (f.length > 0 ? { filters: f } : {}))(cleanFilters(raw.filters, errors)) : {}) },
         }
       }
       const emptyDashboard = () => ({ version: VERSION, name: 'Dashboard', desc: '', widgets: [] })
@@ -940,7 +995,13 @@ window.__ModuleLoader__.load({
             if (w.w < 4) out.push('widget "' + w.id + '": a table narrower than 4 columns is hard to read')
           }
           if (w.type === 'calendar') { need(w, cols, w.at, 'at', false); need(w, cols, w.label, 'label', false); need(w, cols, w.state, 'state', false) }
-          if (w.type === 'list') { need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.when, 'when', false); need(w, cols, w.state, 'state', false) }
+          if (w.type === 'list') {
+            need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.when, 'when', false); need(w, cols, w.state, 'state', false)
+            need(w, cols, w.logos, 'logos', false); need(w, cols, w.icon, 'icon', false)
+            for (const c of arr(w.chips)) need(w, cols, c.field, 'chip field', false)
+          }
+          if (w.type === 'runs') { need(w, cols, w.label, 'label', false); need(w, cols, w.state, 'state', false); need(w, cols, w.at, 'at', false) }
+          if (w.type === 'tiles') { need(w, cols, w.label, 'label', false); need(w, cols, w.value, 'value', true); need(w, cols, w.sub, 'sub', false); need(w, cols, w.at, 'at', false) }
           if (w.type === 'kanban' && w.manual !== true) { need(w, cols, w.groupBy, 'groupBy', false); need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false) }
           if (w.type === 'carousel') { need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.kindField, 'kind', false) }
           if (w.type === 'sankey') { for (const s of w.stages) need(w, cols, s, 'stage', false); need(w, cols, w.value, 'value', true); if (w.value === undefined) out.push('widget "' + w.id + '": a sankey without value counts rows') }
@@ -1046,6 +1107,7 @@ window.__ModuleLoader__.load({
       function formatNumber (v, format) {
         const n = Number.isFinite(v) ? v : 0
         if (format === 'percent') return (Math.round(n * 10) / 10) + '%'
+        if (format === 'money') return (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
         const a = Math.abs(n)
         if (format === 'compact' || a >= 1e6) {
           if (a >= 1e9) return (Math.round(n / 1e8) / 10) + 'B'
@@ -1073,6 +1135,8 @@ window.__ModuleLoader__.load({
       }
       /** One metric over rows: { v, label }. `top` answers with the value of `field` that weighs most (`by` summed, else most rows). */
       function measure (rows, m) {
+        // share: the percent of the rows that match (nothing to divide by is 0, never a made-up 100 %)
+        if (m.agg === 'share') return { v: rows.length === 0 ? 0 : Math.round((applyWhere(rows, m.match).length / rows.length) * 1000) / 10, label: null }
         if (m.agg === 'top' && m.field !== undefined && m.field !== '') {
           const w = new Map()
           for (const r of rows) {
@@ -1135,7 +1199,7 @@ window.__ModuleLoader__.load({
         const val = (rs) => aggregate(rs, yField === undefined ? 'count' : w.agg, yField)
         const empty = rows.length === 0
         const unit = w.unit || ''
-        if (w.kind === 'bars' || w.kind === 'donut') {
+        if (w.kind === 'bars' || w.kind === 'donut' || w.kind === 'ranks') {
           const by = new Map()
           for (const r of rows) { const k = String(r[w.x]); if (!by.has(k)) by.set(k, []); by.get(k).push(r) }
           let items = Array.from(by.keys()).map((k) => ({ key: k, label: k, v: val(by.get(k)) }))
@@ -1190,12 +1254,59 @@ window.__ModuleLoader__.load({
         const whenType = w.when ? colType(t, w.when) : 'string'
         let rows = applyWhere(t.rows, w.where)
         if (w.failedChip === true && chip === 'failed') rows = rows.filter((r) => r[w.state] === 'failed')
+        // a quick filter of the list: chip i of w.chips (« all » is any other value)
+        const qc = typeof chip === 'number' && Array.isArray(w.chips) ? w.chips[chip] : undefined
+        if (qc !== undefined) { const ok = new Set((qc.in || [qc.value]).map(String)); rows = rows.filter((r) => ok.has(String(r[qc.field] === undefined || r[qc.field] === null ? '' : r[qc.field]))) }
         if (w.sort) {
           const desc = w.sort.startsWith('-'); const f = desc ? w.sort.slice(1) : w.sort
           rows = rows.slice().sort((a, b) => { const x = a[f]; const y = b[f]; const c = typeof x === 'number' && typeof y === 'number' ? x - y : (String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0); return desc ? -c : c })
         }
         const subType = w.sub ? colType(t, w.sub) : 'string'
-        return rows.slice(0, w.limit || 12).map((r) => ({ title: String(r[w.label] === undefined ? '' : r[w.label]), sub: w.sub ? String(r[w.sub] === undefined ? '' : r[w.sub]) : '', subType, when: w.when ? String(r[w.when] === undefined ? '' : r[w.when]) : '', whenType, state: w.state ? String(r[w.state] === undefined ? '' : r[w.state]) : '', logo: w.logo ? String(r[w.logo] === undefined ? '' : r[w.logo]) : '' }))
+        return rows.slice(0, w.limit || 12).map((r) => ({ title: String(r[w.label] === undefined ? '' : r[w.label]), sub: w.sub ? String(r[w.sub] === undefined ? '' : r[w.sub]) : '', subType, when: w.when ? String(r[w.when] === undefined ? '' : r[w.when]) : '', whenType, state: w.state ? String(r[w.state] === undefined ? '' : r[w.state]) : '', logo: w.logo ? String(r[w.logo] === undefined ? '' : r[w.logo]) : '', logos: w.logos ? String(r[w.logos] === undefined || r[w.logos] === null ? '' : r[w.logos]).split(',').map((x) => x.trim()).filter((x) => x !== '').slice(0, 4) : [], icon: w.icon ? String(r[w.icon] === undefined ? '' : r[w.icon]) : '', row: r }))
+      }
+      /** How many rows each quick filter of a list keeps: [n per chip], for the counts on the chips. */
+      function listChipCounts (t, w) {
+        const rows = applyWhere(t.rows, w.where)
+        return arr(w.chips).map((c) => { const ok = new Set((c.in || [c.value]).map(String)); return rows.filter((r) => ok.has(String(r[c.field] === undefined || r[c.field] === null ? '' : r[c.field]))).length })
+      }
+      /** The fields of one row as a side panel says them: [{ label, value, type }], the empty ones left out (what a source does not have is not shown as zero). */
+      function rowDetail (t, row) {
+        return arr(t.columns).filter((c) => row[c.id] !== undefined && row[c.id] !== null && row[c.id] !== '').map((c) => ({ id: c.id, label: c.label, value: row[c.id], type: c.type }))
+      }
+
+      /** One row per name with its last runs, oldest to newest: [{ label, runs:[state], last, failed }], the most recently run first. */
+      function runsData (t, w) {
+        const by = new Map()
+        for (const r of t.rows) {
+          const k = String(r[w.label] === undefined || r[w.label] === null ? '' : r[w.label])
+          if (k === '') continue
+          if (!by.has(k)) by.set(k, [])
+          by.get(k).push(r)
+        }
+        const out = Array.from(by.entries()).map(([label, rs]) => {
+          const sorted = rs.slice().sort((a, b) => (String(a[w.at]) < String(b[w.at]) ? 1 : -1))
+          const recent = sorted.slice(0, w.last || 7)
+          return { label, runs: recent.map((r) => String(r[w.state] === undefined ? '' : r[w.state])).reverse(), last: String(sorted[0][w.at] === undefined ? '' : sorted[0][w.at]), failed: recent.filter((r) => r[w.state] === 'failed').length }
+        })
+        out.sort((a, b) => (a.last < b.last ? 1 : -1))
+        return out.slice(0, w.limit || 6)
+      }
+
+      /** One tile per value of label: [{ label, value, sub, dim }], the largest first. value is the sum of w.value (rows counted without it). */
+      function tilesData (t, w) {
+        const rows = applyWhere(t.rows, w.where)
+        const by = new Map()
+        for (const r of rows) {
+          const k = String(r[w.label] === undefined || r[w.label] === null ? '' : r[w.label])
+          if (k === '') continue
+          const cur = by.get(k) || { label: k, value: 0, sub: '', at: '' }
+          cur.value += w.value ? cellNum(r[w.value]) : 1
+          const at = w.at ? String(r[w.at] === undefined || r[w.at] === null ? '' : r[w.at]) : ''
+          if (w.sub && (cur.sub === '' || (at !== '' && at > cur.at))) { const sv = r[w.sub]; if (sv !== undefined && sv !== null && sv !== '') { cur.sub = String(sv); cur.at = at } }
+          by.set(k, cur)
+        }
+        const out = Array.from(by.values()).sort((a, b) => b.value - a.value || (a.label < b.label ? -1 : 1)).slice(0, w.limit || 8)
+        return out.map((x) => ({ label: x.label, value: x.value, sub: x.sub, subType: w.sub ? colType(t, w.sub) : 'string', dim: typeof w.dimBelow === 'number' && x.value < w.dimBelow }))
       }
 
       /** The cards of an approvals widget: [{ id, kind, title, detail, app, who, at, session, count }], newest first, cut at limit. */
@@ -1287,7 +1398,7 @@ window.__ModuleLoader__.load({
         const kept = out.filter((l) => remap[l[0]].has(l[1]) && remap[l[2]].has(l[3])).map((l) => [l[0], remap[l[0]].get(l[1]), l[2], remap[l[2]].get(l[3]), l[4]])
         return { cols: nodes, links: kept, total: nodes[0].reduce((a, n) => a + n.v, 0), empty: kept.length === 0 }
       }
-      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, approvalsData, tableData, kanbanData, carouselData, calendarData, sankeyData }
+      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, CARD_ICONS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, listChipCounts, rowDetail, runsData, tilesData, approvalsData, tableData, kanbanData, carouselData, calendarData, sankeyData }
       })()
       const chart = (() => {
       // kybernos-dashboards: chart geometry and motion maths. Pure: numbers in, numbers and path strings out. No DOM, no clock,
@@ -1620,7 +1731,107 @@ window.__ModuleLoader__.load({
       }
       return { clamp01, lerp, easeOutCubic, countUpAt, staggerDelay, niceTicks, roundedTopPath, roundedRightPath, columnsLayout, hbarsLayout, smoothPath, lineLayout, donutLayout, sankeyLayout, heatmapLayout, FLOW_NODE, flowEdgePath, sparkPoints }
       })()
-      return (function (model, chart) {
+      const sample = (() => {
+      // kybernos-dashboards: the « sample data » of a dashboard that offers it (`sample: true`), shown only when the person turns it on.
+      // They are the answers the routes would give on a busy day, built around `now`, so a new install can see what the page will show.
+      // Pure and self-contained (the build pastes it into the page): no import, no clock of its own, never mixed with real answers.
+
+      const HOUR = 3600000
+      const DAY = 86400000
+
+      /**
+       * The route answers of every source a sample can feed, keyed like each provider's plan: { [provider]: parts }.
+       * `isFr` picks the language of the sample words. A provider not listed here has no sample (its widget shows « no sample »).
+       */
+      function sampleParts (now, isFr) {
+        const kt = (fr, en) => (isFr ? fr : en)
+        const iso = (ms) => new Date(ms).toISOString()
+        const ago = (h) => iso(now - h * HOUR)
+
+        const journal = {
+          ok: true,
+          kaby: 'session-kaby',
+          entries: [
+            { at: ago(0.3), channel: 'phone', body: 'computer', asked: kt('Prendre RDV avec M. Durand jeudi', 'Book Mr Durand on Thursday'), tools: { mcp__composio__GOOGLECALENDAR_CREATE_EVENT: 1 }, refused: 0 },
+            { at: ago(0.9), channel: 'whatsapp', body: 'cloud', asked: kt('Où en est ma commande 4821 ?', 'Where is my order 4821?'), tools: { mcp__composio__SHOPIFY_GET_ORDER: 1, mcp__composio__GMAIL_SEND_EMAIL: 1 }, refused: 0 },
+            { at: ago(1.6), channel: 'chat', body: 'computer', asked: kt('Rembourser la commande 4790', 'Refund order 4790'), tools: { mcp__composio__STRIPE_CREATE_REFUND: 1 }, refused: 1 },
+            { at: ago(2.4), channel: 'telegram', body: 'cloud', asked: kt('Résume mes e-mails de ce matin', 'Sum up this morning’s e-mails'), tools: { mcp__composio__GMAIL_FETCH_EMAILS: 2 }, refused: 0 },
+            { at: ago(3.5), channel: 'phone', body: 'computer', asked: kt('Devis pour une fuite sous l’évier', 'Quote for a leak under the sink'), tools: { mcp__composio__GOOGLEDRIVE_CREATE_FILE: 1 }, refused: 0 },
+            { at: ago(5.2), channel: 'wake', body: 'computer', asked: kt('Relancer les factures en retard', 'Chase the late invoices'), tools: { mcp__composio__GMAIL_SEND_EMAIL: 3 }, refused: 0 },
+            { at: ago(7.8), channel: 'whatsapp', body: 'cloud', asked: kt('Horaires d’ouverture samedi ?', 'Opening hours on Saturday?'), tools: {}, refused: 0 },
+            { at: ago(26), channel: 'chat', body: 'computer', asked: kt('Prépare la newsletter de décembre', 'Draft the December newsletter'), tools: { mcp__notion__create_page: 1 }, refused: 0 },
+          ],
+        }
+        const tasks = {
+          ok: true,
+          tasks: [
+            { id: 'invoices', name: kt('Relance des factures', 'Invoice reminders'), active: true, schedule: { kind: 'daily', time: '09:00' }, history: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ at: iso(now - d * DAY - 2 * HOUR), sessionId: 'session-inv-' + d, status: d === 3 ? 'failed' : 'completed', ...(d === 3 ? { error: kt('Gmail ne répondait pas', 'Gmail did not answer') } : {}) })) },
+            { id: 'reviews', name: kt('Réponses aux avis Google', 'Replies to Google reviews'), active: true, schedule: { kind: 'daily', time: '18:00' }, history: [0, 1, 2, 3, 4, 5, 6].map((d) => ({ at: iso(now - d * DAY - 5 * HOUR), sessionId: 'session-rev-' + d, status: 'completed' })) },
+            { id: 'stock', name: kt('Point stock du lundi', 'Monday stock check'), active: true, schedule: { kind: 'weekly', day: 1, time: '08:00' }, history: [0, 7, 14].map((d) => ({ at: iso(now - d * DAY - 26 * HOUR), sessionId: 'session-stock-' + d, status: d === 0 ? 'failed' : 'completed' })) },
+          ],
+        }
+        const turns = {
+          ok: true,
+          titles: { 'chat-site': kt('Refonte de la page d’accueil', 'Home page rework'), 'chat-compta': kt('Export comptable', 'Accounting export') },
+          turns: [
+            { at: now - 1.2 * HOUR, session: 'session-chat-site', tools: 6, status: 'completed' },
+            { at: now - 4.1 * HOUR, session: 'session-chat-compta', tools: 2, status: 'failed' },
+            { at: now - 2 * HOUR, session: 'session-inv-0', tools: 3, status: 'completed' },
+            { at: now - 5 * HOUR, session: 'session-rev-0', tools: 2, status: 'completed' },
+          ],
+        }
+        const connectorEvents = {
+          ok: true,
+          titles: { 'session-kaby': 'Kaby', 'session-chat-site': kt('Refonte de la page d’accueil', 'Home page rework') },
+          events: [
+            ['session-kaby', 0.3, 'GOOGLECALENDAR_CREATE_EVENT'], ['session-kaby', 0.9, 'SHOPIFY_GET_ORDER'], ['session-kaby', 0.9, 'GMAIL_SEND_EMAIL'],
+            ['session-kaby', 1.6, 'STRIPE_CREATE_REFUND'], ['session-kaby', 2.4, 'GMAIL_FETCH_EMAILS'], ['session-kaby', 2.4, 'GMAIL_FETCH_EMAILS'],
+            ['session-kaby', 3.5, 'GOOGLEDRIVE_CREATE_FILE'], ['session-inv-0', 2, 'GMAIL_SEND_EMAIL'], ['session-inv-0', 2, 'GMAIL_SEND_EMAIL'],
+            ['session-chat-site', 1.2, 'NOTION_SEARCH'], ['session-rev-0', 5, 'SLACK_SEND_MESSAGE'],
+          ].map((e) => ({ at: now - e[1] * HOUR, session: e[0], type: 'connector', kind: 'call', tool: 'connections_execute', action: e[2] })),
+        }
+        const approvals = {
+          outbound: { ok: true, approvals: [
+            { id: 'a1', kind: 'email', to: 'client@exemple.fr', subject: kt('Devis pour la salle de bain', 'Your bathroom quote'), expiresAt: iso(now + 50 * 60000) },
+            { id: 'a2', kind: 'call', to: '+33 6 12 34 56 78', subject: kt('Rappeler pour confirmer le RDV', 'Call back to confirm the visit'), expiresAt: iso(now + 20 * 60000) },
+          ] },
+          computer: { ok: true, approvals: [{ id: 'a3', kind: 'connector', summary: kt('Rembourser 49 € sur la commande 4790', 'Refund €49 on order 4790'), expiresAt: iso(now + 8 * 60000) }] },
+          log: { ok: true, events: [], titles: {} },
+        }
+        const models = { 'anthropic/claude-sonnet-5-5': { u: 2.1e6, o: 4.2e5, cr: 5.4e6, cw: 1.2e5 }, 'deepseek-official/deepseek-v4': { u: 9e5, o: 2e5, cr: 1.1e6, cw: 0 }, 'kybernos/kaby-fast': { u: 6e5, o: 1.5e5, cr: 0, cw: 0 } }
+        const daily = []
+        for (let d = 13; d >= 0; d--) {
+          const k = new Date(now - d * DAY)
+          const day = k.getFullYear() + '-' + String(k.getMonth() + 1).padStart(2, '0') + '-' + String(k.getDate()).padStart(2, '0')
+          const f = 0.4 + ((d * 7) % 5) / 6
+          const m = {}
+          for (const key of Object.keys(models)) { const x = models[key]; m[key] = { u: Math.round(x.u * f / 7), o: Math.round(x.o * f / 7), cr: Math.round(x.cr * f / 7), cw: Math.round(x.cw * f / 7) } }
+          daily.push({ day, models: m })
+        }
+        const summary = { ok: true, period: { days: 14, from: daily[0].day, to: daily[13].day }, daily, models, sessionCount: 64, sessions: [], since: daily[0].day }
+        const price = (i, o, cr) => ({ ok: true, match: { costIn: i, costOut: o, cacheRead: cr, cacheWrite: i * 1.25 } })
+        const usage = { summary, 'price:anthropic/claude-sonnet-5-5': price(3, 15, 0.3), 'price:deepseek-official/deepseek-v4': price(0.27, 1.1, 0.07) }
+        const lessons = { ok: true, kybers: [
+          { id: kt('Accueil client', 'Front desk'), totalLecons: 4, totalRuns: 23, derniereActivite: ago(1) },
+          { id: kt('Devis et factures', 'Quotes and invoices'), totalLecons: 2, totalRuns: 11, derniereActivite: ago(3) },
+          { id: kt('Contenu et réseaux', 'Content and socials'), totalLecons: 1, totalRuns: 3, derniereActivite: ago(30) },
+        ] }
+        const kabyChat = { ok: true, kaby: 'session-kaby' }
+        return {
+          'approvals.pending': approvals,
+          'kaby.journal': { journal, turns, tasks },
+          'log.connectors': { log: connectorEvents, kabyChat, tasks },
+          'automations.runs': { tasks, kabyChat },
+          'automations.list': { tasks },
+          'teams.lessons': { state: lessons },
+          'usage.models': usage,
+          'usage.totals': { summary },
+          'usage.daily': { summary },
+        }
+      }
+      return { sampleParts }
+      })()
+      return (function (model, chart, sample) {
         // ── src/plugin.js
         // src/plugin.js: body of the browser factory (assembled by scripts/build.mjs, which pastes model.mjs and chart-core.mjs
         // in front of it as `model` and `chart`). In scope: `require` (DSH's module loader), `model`, `chart`.
@@ -2026,6 +2237,68 @@ window.__ModuleLoader__.load({
           .kbdb *,.kbdb *::before,.kbdb *::after{animation:none!important;transition:none!important}
           .kbdb-ping{display:none}
         }
+        /* the activity look (kaby-activity): icon chips, ranked channels, journal rows and drawer, run dots, tiles, rules, sample data */
+        .kbdb-ic{flex:none;width:26px;height:26px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;background:var(--kbdb-l2);color:var(--kbdb-t2)}
+        .kbdb-ic.t1{background:color-mix(in srgb,var(--kbdb-s1) 16%,transparent);color:var(--kbdb-s1)}
+        .kbdb-ic.t3{background:color-mix(in srgb,var(--kbdb-s3) 16%,transparent);color:var(--kbdb-s3)}
+        .kbdb-ic.t4{background:color-mix(in srgb,var(--kbdb-s4) 16%,transparent);color:var(--kbdb-s4)}
+        .kbdb-ic.terr{background:color-mix(in srgb,var(--kbdb-err) 14%,transparent);color:var(--kbdb-err)}
+        .kbdb-wh .kbdb-ic{width:24px;height:24px}
+        .kbdb-chl{display:flex;flex-direction:column;gap:2px;flex:1;min-height:0;overflow:auto}
+        .kbdb-chr{display:grid;grid-template-columns:26px minmax(64px,auto) minmax(0,1fr) 40px;gap:10px;align-items:center;padding:4px 0}
+        .kbdb-chr .nm{font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-chr .n{text-align:right;font-variant-numeric:tabular-nums;color:var(--kbdb-t2);font-size:12px}
+        .kbdb-rbar{height:8px;border-radius:999px;background:var(--kbdb-bone);overflow:hidden}
+        .kbdb-rbar i{display:block;height:100%;border-radius:999px;background:var(--kbdb-s1);transform-origin:left;animation:kbdb-grow .7s var(--kbdb-ease) both}
+        .kbdb-qchips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+        .kbdb-qchips .kbdb-chip{height:24px;padding-inline:10px;font-size:11.5px}
+        .kbdb-qchips .kbdb-chip small{color:var(--kbdb-t3);font-size:11px}
+        .kbdb-jr{display:grid;grid-template-columns:44px 26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 6px;border-radius:10px;border:0;background:transparent;text-align:left;width:100%;color:inherit;animation:kbdb-slide-in .4s var(--kbdb-ease) both;animation-delay:calc(var(--i,0) * 30ms + 100ms);animation-play-state:paused}
+        [data-inview] .kbdb-jr{animation-play-state:running}
+        .kbdb-jr+.kbdb-jr{border-top:1px solid var(--kbdb-b1)}
+        .kbdb-jr:hover{background:var(--kbdb-hover)}
+        .kbdb-jr .tm{font-size:11.5px;color:var(--kbdb-t3);font-variant-numeric:tabular-nums;white-space:nowrap}
+        .kbdb-jr .ti{display:block;font-size:13px;line-height:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-jr .su{display:flex;gap:6px;align-items:center;font-size:11.5px;color:var(--kbdb-t3);margin-top:1px;white-space:nowrap;overflow:hidden}
+        .kbdb-jr .su .kbdb-logo{width:18px;height:18px;border-radius:5px}
+        .kbdb-jr .su .kbdb-logo img{width:12px;height:12px}
+        .kbdb-spill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;line-height:18px;padding:1px 8px;border-radius:999px;background:var(--kbdb-l2);color:var(--kbdb-t2);white-space:nowrap}
+        .kbdb-spill::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--kbdb-t3)}
+        .kbdb-spill.ok::before{background:var(--kbdb-ok)}.kbdb-spill.wait::before{background:var(--kbdb-warn)}.kbdb-spill.bad::before{background:var(--kbdb-err)}
+        .kbdb-au{display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;padding:7px 0}
+        .kbdb-au+.kbdb-au{border-top:1px solid var(--kbdb-b1)}
+        .kbdb-au .nm{display:block;font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-au .nx{display:block;font-size:11.5px;color:var(--kbdb-t3)}
+        .kbdb-rdots{display:flex;gap:3px}
+        .kbdb-rdots i{width:7px;height:14px;border-radius:2px;background:var(--kbdb-ok)}
+        .kbdb-rdots i.f{background:var(--kbdb-err)}.kbdb-rdots i.wn{background:var(--kbdb-warn)}.kbdb-rdots i.no{background:var(--kbdb-b3)}
+        .kbdb-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;overflow:auto;min-height:0;align-content:start}
+        .kbdb-tile{display:flex;gap:8px;align-items:center;padding:8px;border-radius:10px;border:1px solid var(--kbdb-b2);background:var(--kbdb-l2);min-width:0;animation:kbdb-slide-in .4s var(--kbdb-ease) both;animation-delay:calc(var(--i,0) * 35ms + 100ms);animation-play-state:paused}
+        [data-inview] .kbdb-tile{animation-play-state:running}
+        .kbdb-tile.dim{opacity:.55}
+        .kbdb-tile .tx{min-width:0;flex:1}
+        .kbdb-tile .nm{display:block;font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-tile .n{display:block;font-size:11.5px;color:var(--kbdb-t3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-av{flex:none;width:28px;height:28px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;font-weight:600;font-size:13px}
+        .kbdb-rules{display:flex;flex-direction:column;overflow:auto;min-height:0}
+        .kbdb-rule{display:flex;gap:10px;align-items:flex-start;padding:7px 0;font-size:12.5px;line-height:17px}
+        .kbdb-rule+.kbdb-rule{border-top:1px solid var(--kbdb-b1)}
+        .kbdb-rule svg{color:var(--kbdb-ok);flex:none;margin-top:1px}
+        .kbdb-scrim{position:fixed;inset:0;background:#0003;z-index:60;animation:kbdb-fade .2s both}
+        .kbdb-drawer{position:fixed;top:0;right:0;bottom:0;width:400px;max-width:92vw;background:var(--kbdb-l1);border-left:1px solid var(--kbdb-b2);z-index:61;display:flex;flex-direction:column;animation:kbdb-drawer-in .28s var(--kbdb-ease) both;box-shadow:-8px 0 24px #0002}
+        .kbdb-drawer .dh{display:flex;gap:10px;align-items:center;padding:16px 18px;border-bottom:1px solid var(--kbdb-b2)}
+        .kbdb-drawer .dh h4{margin:0;font-size:14px;flex:1;line-height:19px;min-width:0;overflow-wrap:anywhere}
+        .kbdb-drawer .db{padding:16px 18px;overflow:auto;display:flex;flex-direction:column;gap:14px}
+        .kbdb-kv{display:grid;grid-template-columns:120px minmax(0,1fr);gap:6px 10px;font-size:12.5px;margin:0}
+        .kbdb-kv dt{color:var(--kbdb-t3)}.kbdb-kv dd{margin:0;overflow-wrap:anywhere;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+        .kbdb-why{font-size:12.5px;line-height:18px;color:var(--kbdb-t2);background:var(--kbdb-l2);border-radius:10px;padding:10px 12px}
+        .kbdb-sample{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:9px 12px;border-radius:12px;border:1px dashed var(--kbdb-warn);background:var(--kbdb-warn-t);font-size:12.5px;color:var(--kbdb-t1)}
+        .kbdb-sample b{font-weight:600}
+        .kbdb-sample span{flex:1;min-width:200px;color:var(--kbdb-t2)}
+        .kbdb-filters .kbdb-samplechip{margin-inline-start:auto}
+        .kbdb-samplechip[aria-pressed="true"]{background:var(--kbdb-warn-t);border-color:var(--kbdb-warn)}
+        @keyframes kbdb-drawer-in{from{transform:translateX(102%)}}
+        @container kbdb (max-width:480px){.kbdb-jr{grid-template-columns:38px 24px minmax(0,1fr)}.kbdb-jr .kbdb-spill{display:none}.kbdb-chr{grid-template-columns:24px minmax(56px,auto) minmax(0,1fr) 32px}}
         `
 
         // ════════════════════════════════════════════════════════════════════════════
@@ -2149,6 +2422,12 @@ window.__ModuleLoader__.load({
             if (j === null) partial = true; else parts[req.key] = j
           }))
           return { state: 'ok', table: model.buildTable(source, parts, now), at: now, partial }
+        }
+
+        /** Dollars in the person's language: « 14,67 $ », « $14.67 ». */
+        function money (n) {
+          const v = Number.isFinite(n) ? n : 0
+          try { return new Intl.NumberFormat(langBase() === 'fr' ? 'fr-FR' : 'en-US', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(v) } catch (e) { return '$' + v.toFixed(2) }
         }
 
         /** "just now", "5 min ago", "2 h ago", "3 d ago". */
@@ -2406,7 +2685,14 @@ window.__ModuleLoader__.load({
           spark: '<path d="M8 2l1.3 3.2L12.5 6.5 9.3 7.8 8 11 6.7 7.8 3.5 6.5l3.2-1.3L8 2ZM12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z"/>',
           clock: '<circle cx="8" cy="8" r="6"/><path d="M8 4.5V8l2.5 1.5"/>', undo: '<path d="M3.5 6.5h6a3.2 3.2 0 0 1 0 6.4H6M3.5 6.5 6 4M3.5 6.5 6 9"/>',
           ext: '<path d="M9 3h4v4M13 3 7.5 8.5M6 4H4a1 1 0 0 0-1 1v7a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1v-2"/>', menu: '<path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/>',
+          money: '<path d="M10.5 5.2C10 4.4 9.1 4 8 4c-1.5 0-2.5.8-2.5 1.9C5.5 8.6 10.5 7.3 10.5 10c0 1.2-1.1 2-2.5 2-1.2 0-2.2-.5-2.7-1.3M8 2.5V4M8 12v1.5"/>',
+          alert: '<path d="M8 2.5 14 13H2L8 2.5Z"/><path d="M8 6.5v3M8 11.3h.01"/>', auto: '<path d="M12.5 6A4.8 4.8 0 0 0 3.6 5.2M3.5 10a4.8 4.8 0 0 0 8.9.8"/><path d="M3.3 2.8v2.6h2.6M12.7 13.2v-2.6h-2.6"/>',
+          wa: '<path d="M3 13l.8-2.6A5.2 5.2 0 1 1 5.6 12.2L3 13Z"/><path d="M6.3 6.2c.2 1.5 1.5 2.9 3.2 3.4l.8-.8 1 .5"/>', tg: '<path d="M13.5 3 2.5 7.4l3.8 1.3M13.5 3l-2 10-5.2-4.3M13.5 3 6.3 8.7v3.3l1.8-1.7"/>',
+          sun: '<circle cx="8" cy="8" r="2.6"/><path d="M8 1.8v1.5M8 12.7v1.5M1.8 8h1.5M12.7 8h1.5M3.6 3.6l1 1M11.4 11.4l1 1M3.6 12.4l1-1M11.4 4.6l1-1"/>', cloud: '<path d="M4.5 12.5a3 3 0 0 1-.3-6 4 4 0 0 1 7.7 1A2.5 2.5 0 0 1 11.5 12.5Z"/>',
         }
+        // a channel of the activity sources, as an icon and in the person's words
+        const CHANNEL_ICON = { chat: 'chat', phone: 'phone', whatsapp: 'wa', telegram: 'tg', automation: 'auto', wake: 'sun', assistant: 'spark', other: 'cloud' }
+        const channelName = (c) => ({ chat: kt('Chat', 'Chat'), phone: kt('Téléphone', 'Phone'), whatsapp: 'WhatsApp', telegram: 'Telegram', automation: kt('Automatisation', 'Automation'), wake: kt('Réveil de Kaby', 'Kaby wake-up'), assistant: kt('Assistant', 'Assistant'), other: kt('Ordinateur cloud', 'Cloud computer') })[c] || c
         const Ic = (name, size) => h('svg', { width: size || 16, height: size || 16, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.4, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', dangerouslySetInnerHTML: { __html: ICONS[name] || '' } })
 
         /* ── hooks ── */
@@ -2465,17 +2751,25 @@ window.__ModuleLoader__.load({
           return v
         }
 
-        /** What a source gives a widget: { state: 'none' | 'loading' | 'refreshing' | 'ok' | 'error', table, at, partial }. */
-        function useSourceData (source, tick) {
+        /** The table of a source built from the sample data (sample.mjs), never from a route: an empty table, said so, for a source with no sample. */
+        function sampleTable (source) {
+          const now = Date.now()
+          const parts = sample.sampleParts(now, langBase() === 'fr')[source.provider]
+          if (parts === undefined) return Object.assign(model.buildTable(source, {}, now), { rows: [] })
+          return model.buildTable(source, parts, now)
+        }
+        /** What a source gives a widget: { state: 'none' | 'loading' | 'refreshing' | 'ok' | 'error', table, at, partial, sample }. With `useSample`, the sample data. */
+        function useSourceData (source, tick, useSample) {
           const key = source ? JSON.stringify(source) : ''
           const [st, setSt] = useState({ state: source ? 'loading' : 'none', table: null, at: 0, partial: false })
           useEffect(() => {
             if (!source) { setSt({ state: 'none', table: null, at: 0, partial: false }); return undefined }
+            if (useSample === true) { setSt({ state: 'ok', table: sampleTable(source), at: Date.now(), partial: false, sample: true }); return undefined }
             let dead = false
             setSt((s) => ({ state: s.table !== null ? 'refreshing' : 'loading', table: s.table, at: s.at, partial: false }))
             readSource(source, false).then((r) => { if (!dead) setSt({ state: r.state, table: r.table, at: r.at, partial: r.partial }) })
             return () => { dead = true }
-          }, [key, tick])
+          }, [key, tick, useSample === true])
           return st
         }
 
@@ -2509,10 +2803,10 @@ window.__ModuleLoader__.load({
 
         /* ── card ── */
         function CardBody ({ wd, table, stale, inView, now }) {
-          const c = useMemo(() => model.cardData(table, wd), [table, wd])
+          const c = useMemo(() => model.cardData(table, wd.sub ? Object.assign({}, wd, { sub: Object.assign({}, wd.sub, { template: filterWord(wd.sub.template) }) }) : wd), [table, wd])
           const shown = useCountUp(c.value, inView, 900)
           const v = Number.isInteger(c.value) ? Math.round(shown) : shown
-          const text = model.formatNumber(v, wd.format) + (wd.unit ? ' ' + wd.unit : '')
+          const text = (wd.format === 'money' ? money(v) : model.formatNumber(v, wd.format)) + (wd.unit ? ' ' + filterWord(wd.unit) : '')
           const sparkHtml = useMemo(() => (c.spark ? paintSpark(c.spark, 96, 34) : ''), [c.spark])
           return h('div', { className: 'kbdb-kpi' + (c.st === 'warn' ? ' warn' : '') + (stale ? ' kbdb-stale' : '') },
             h('div', { style: { minWidth: 0 } },
@@ -2533,6 +2827,15 @@ window.__ModuleLoader__.load({
           const data = useMemo(() => model.chartData(table, wd), [table, wd])
           const donutInfo = wd.kind === 'donut'
           if (data.empty) return h(Empty, null, kt('Rien à afficher pour cette période.', 'Nothing to show for this period.'))
+          if (wd.kind === 'ranks') {
+            const max = Math.max(1, ...data.totals)
+            const isChannel = wd.x === 'channel'
+            return h('div', { className: 'kbdb-chl' + (stale ? ' kbdb-stale' : '') }, data.labels.map((l, i) => h('div', { key: l.key, className: 'kbdb-chr' },
+              isChannel ? h('span', { className: 'kbdb-ic' }, Ic(CHANNEL_ICON[l.key] || 'cloud', 14)) : (wd.x === 'app' ? h(AppLogo, { app: l.key }) : h('span', { className: 'kbdb-ic' }, String(l.label).charAt(0).toUpperCase())),
+              h('span', { className: 'nm', title: l.label }, isChannel ? channelName(l.key) : (wd.x === 'app' ? appName(l.key) : l.label)),
+              h('span', { className: 'kbdb-rbar' }, h('i', { style: { width: Math.max(3, Math.round((data.totals[i] / max) * 100)) + '%', background: 'var(--kbdb-s' + ((i % 6) + 1) + ')', animationDelay: (i * 60) + 'ms' } })),
+              h('span', { className: 'n' }, model.formatNumber(data.totals[i], 'compact')))))
+          }
           if (asTable) return h('div', { className: 'kbdb-tbl', dangerouslySetInnerHTML: { __html: chartTableHtml(data) } })
           const multi = (wd.kind === 'stacked' || wd.kind === 'columns' || wd.kind === 'line' || wd.kind === 'area') && data.series.length > 1
           let svg = ''
@@ -2604,20 +2907,102 @@ window.__ModuleLoader__.load({
         }
 
         /* ── list ── */
-        function ListBody ({ wd, table, stale }) {
+        const STATE_PILL = { done: 'ok', queued: 'wait', failed: 'bad', upcoming: '', paused: '', none: '' }
+        const stateName = (st) => ({ done: kt('Fait', 'Done'), queued: kt('En attente', 'Waiting'), failed: kt('Échec', 'Failed'), upcoming: kt('À venir', 'Upcoming'), paused: kt('En pause', 'Paused') })[st] || st
+        const hhmm = (v) => { const ms = Date.parse(v); if (!Number.isFinite(ms)) return ''; const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+        function ListBody ({ wd, table, stale, onOpenRow }) {
           const [chip, setChip] = useState('all')
           const rows = useMemo(() => model.listData(table, wd, chip), [table, wd, chip])
+          const counts = useMemo(() => (Array.isArray(wd.chips) ? model.listChipCounts(table, wd) : []), [table, wd])
           const now = Date.now()
-          return h(React.Fragment, null,
-            wd.failedChip ? h('div', { className: 'kbdb-fchips' },
+          const rich = wd.icon !== undefined || wd.detail === true
+          const chips = Array.isArray(wd.chips) && wd.chips.length > 0
+            ? h('div', { className: 'kbdb-qchips', role: 'group', 'aria-label': kt('Filtrer la liste', 'Filter the list') },
+              h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === 'all', onClick: () => setChip('all') }, kt('Tout', 'All'), ' ', h('small', null, String(table.rows.length))),
+              wd.chips.map((c, i) => h('button', { key: i, type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === i, onClick: () => setChip(i) }, filterWord(c.label), ' ', h('small', null, String(counts[i] || 0)))))
+            : (wd.failedChip ? h('div', { className: 'kbdb-fchips' },
               h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === 'all', onClick: () => setChip('all') }, kt('Tout', 'All')),
-              h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === 'failed', onClick: () => setChip('failed') }, kt('Échecs', 'Failed'))) : null,
-            rows.length === 0 ? h(Empty, null, kt('Aucune ligne.', 'No rows.')) : h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) =>
+              h('button', { type: 'button', className: 'kbdb-chip', 'aria-pressed': chip === 'failed', onClick: () => setChip('failed') }, kt('Échecs', 'Failed'))) : null)
+          if (rows.length === 0) return h(React.Fragment, null, chips, h(Empty, null, kt('Aucune ligne.', 'No rows.')))
+          if (!rich) {
+            return h(React.Fragment, null, chips, h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) =>
               h('div', { key: i, className: 'kbdb-lrow', style: { '--i': Math.min(i, 12) } },
                 wd.state ? h('span', { className: dotClass(r.state) }) : null,
                 wd.logo ? h(AppLogo, { app: r.logo }) : null,
                 h('div', { className: 'tx' }, h('b', null, r.title), r.sub !== '' ? h('i', null, fmtWhen(r.sub, r.subType, now)) : null),
                 r.when !== '' ? h('span', { className: 'when' }, fmtWhen(r.when, r.whenType, now)) : null))))
+          }
+          // the journal look: time, channel icon, what was asked with its channel and apps, a state pill; a row opens the side panel
+          return h(React.Fragment, null, chips, h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) => {
+            const sub = wd.sub === wd.icon && r.icon !== '' ? channelName(r.icon) : (r.sub !== '' ? fmtWhen(r.sub, r.subType, now) : '')
+            const inner = [
+              h('span', { key: 't', className: 'tm', title: r.when !== '' ? fmtWhen(r.when, r.whenType, now) : undefined }, r.whenType === 'time' ? hhmm(r.when) : fmtWhen(r.when, r.whenType, now)),
+              h('span', { key: 'c', className: 'kbdb-ic' }, Ic(CHANNEL_ICON[r.icon] || 'cloud', 14)),
+              h('span', { key: 'x', style: { minWidth: 0 } },
+                h('span', { className: 'ti', title: r.title }, r.title || '—'),
+                h('span', { className: 'su' }, sub, r.logos.length > 0 ? [h('span', { key: 'd', 'aria-hidden': 'true' }, '·')].concat(r.logos.map((a) => h(AppLogo, { key: a, app: a }))) : null)),
+              wd.state ? h('span', { key: 'p', className: 'kbdb-spill ' + (STATE_PILL[r.state] || '') }, stateName(r.state)) : h('span', { key: 'p' }),
+            ]
+            return wd.detail === true && typeof onOpenRow === 'function'
+              ? h('button', { key: i, type: 'button', className: 'kbdb-jr', style: { '--i': Math.min(i, 12) }, onClick: () => onOpenRow({ wd, table, row: r.row }) }, inner)
+              : h('div', { key: i, className: 'kbdb-jr', style: { '--i': Math.min(i, 12) } }, inner)
+          })))
+        }
+
+        /* ── the side panel of a row ── */
+        const FIELD_FR = { at: 'Quand', day: 'Jour', hour: 'Heure', channel: 'Canal', kaby: 'Kaby', body: 'Où', asked: 'Demande', session: 'Chat', tools: 'Outils lancés', apps: 'Apps', refused: 'Refusées', state: 'État', turns: 'Demandes' }
+        function RowDrawer ({ open, onClose }) {
+          useEffect(() => {
+            if (open === null) return undefined
+            const key = (e) => { if (e.key === 'Escape') onClose() }
+            document.addEventListener('keydown', key, true)
+            return () => document.removeEventListener('keydown', key, true)
+          }, [open])
+          if (open === null) return null
+          const { wd, table, row } = open
+          const now = Date.now()
+          const fields = model.rowDetail(table, row).filter((f) => !['day', 'hour', 'turns', 'session'].includes(f.id) && f.id !== wd.label)
+          const value = (f) => {
+            if (f.id === 'channel') return [h('span', { key: 'i', className: 'kbdb-ic' }, Ic(CHANNEL_ICON[f.value] || 'cloud', 14)), channelName(String(f.value))]
+            if (f.id === 'apps') return String(f.value).split(',').filter(Boolean).map((a) => h('span', { key: a, style: { display: 'inline-flex', gap: 6, alignItems: 'center' } }, h(AppLogo, { app: a }), appName(a)))
+            if (f.id === 'kaby') return f.value === 'yes' ? kt('Oui', 'Yes') : kt('Non, un autre chat', 'No, another chat')
+            if (f.id === 'body') return ({ computer: kt('Cet ordinateur', 'This computer'), cloud: kt('Ordinateur cloud', 'Cloud computer') })[f.value] || String(f.value)
+            if (f.type === 'state') return h('span', { className: 'kbdb-spill ' + (STATE_PILL[f.value] || '') }, stateName(String(f.value)))
+            if (f.type === 'time' || f.type === 'date') return fmtWhen(f.value, f.type, now)
+            if (f.type === 'number') return model.formatNumber(Number(f.value), 'number')
+            return String(f.value)
+          }
+          return h(React.Fragment, null,
+            h('div', { className: 'kbdb-scrim', onClick: onClose }),
+            h('aside', { className: 'kbdb-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': kt('Détail', 'Detail'), 'data-kb': 'dashboards-drawer' },
+              h('div', { className: 'dh' }, row.channel !== undefined ? h('span', { className: 'kbdb-ic' }, Ic(CHANNEL_ICON[row.channel] || 'cloud', 14)) : null,
+                h('h4', null, String(row[wd.label] || '—')),
+                h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Fermer', 'Close'), onClick: onClose, autoFocus: true }, Ic('x', 14))),
+              h('div', { className: 'db' },
+                h('dl', { className: 'kbdb-kv' }, fields.map((f) => [h('dt', { key: f.id + 'k' }, langBase() === 'fr' && FIELD_FR[f.id] ? FIELD_FR[f.id] : f.label), h('dd', { key: f.id + 'v' }, value(f))])),
+                wd.detailNote ? h('div', { className: 'kbdb-why' }, filterWord(wd.detailNote)) : null,
+                row.session ? h('div', null, h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { openApproval({ session: row.session }); onClose() } }, Ic('ext', 12), kt('Ouvrir le chat', 'Open the chat'))) : null)))
+        }
+
+        /* ── runs and tiles ── */
+        const RUN_DOT = { done: '', failed: 'f', queued: 'wn', upcoming: 'no', paused: 'no', none: 'no' }
+        function RunsBody ({ wd, table, stale }) {
+          const rows = useMemo(() => model.runsData(table, wd), [table, wd])
+          const now = Date.now()
+          if (rows.length === 0) return h(Empty, null, kt('Aucune exécution sur la période.', 'No run in this period.'))
+          return h('div', { className: 'kbdb-rows' + (stale ? ' kbdb-stale' : '') }, rows.map((r, i) => h('div', { key: r.label, className: 'kbdb-au' },
+            h('span', { className: 'kbdb-ic' + (r.failed > 0 ? ' terr' : '') }, Ic('auto', 14)),
+            h('span', { style: { minWidth: 0 } }, h('span', { className: 'nm', title: r.label }, r.label), h('span', { className: 'nx' }, kt('Dernière : ', 'Last: ') + fmtWhen(r.last, 'time', now))),
+            h('span', { className: 'kbdb-rdots', role: 'img', 'aria-label': r.runs.map(stateName).join(', ') }, r.runs.map((st, k) => h('i', { key: k, className: RUN_DOT[st] || '', title: stateName(st) }))))))
+        }
+        function TilesBody ({ wd, table, stale }) {
+          const tiles = useMemo(() => model.tilesData(table, wd), [table, wd])
+          const now = Date.now()
+          if (tiles.length === 0) return h(Empty, null, kt('Rien sur la période.', 'Nothing in this period.'))
+          return h('div', { className: 'kbdb-tiles' + (stale ? ' kbdb-stale' : '') }, tiles.map((t, i) => h('div', { key: t.label, className: 'kbdb-tile' + (t.dim ? ' dim' : ''), style: { '--i': Math.min(i, 12) }, title: t.sub !== '' ? fmtWhen(t.sub, t.subType, now) : undefined },
+            wd.logo ? h(AppLogo, { app: t.label, big: false }) : h('span', { className: 'kbdb-av', style: { background: 'color-mix(in srgb, var(--kbdb-s' + ((i % 6) + 1) + ') 16%, transparent)', color: 'var(--kbdb-s' + ((i % 6) + 1) + ')' } }, t.label.charAt(0).toUpperCase()),
+            h('span', { className: 'tx' }, h('span', { className: 'nm' }, wd.logo ? appName(t.label) : t.label),
+              h('span', { className: 'n' }, model.formatNumber(t.value, 'compact') + (wd.unit ? ' ' + filterWord(t.value === 1 ? wd.unit.replace(/s$/, '') : wd.unit) : '') + (t.sub !== '' && !wd.logo ? ' · ' + fmtWhen(t.sub, t.subType, now) : ''))))))
         }
 
         /* ── app logos and the approvals slider ── */
@@ -2659,7 +3044,7 @@ window.__ModuleLoader__.load({
             else if (typeof ui.startSession === 'function') ui.startSession()
           } catch (e) { /* navigation unavailable */ }
         }
-        function ApprovalsBody ({ wd, table, stale, railRef }) {
+        function ApprovalsBody ({ wd, table, stale, railRef, sample: isSample }) {
           const cards = useMemo(() => model.approvalsData(table, wd).map((c) => Object.assign({ tx: approvalText(c) }, c)), [table, wd])
           const [at, setAt] = useState(0)
           const onScroll = (e) => { const el = e.currentTarget; const first = el.firstChild; if (!first) return; setAt(Math.round(el.scrollLeft / (first.getBoundingClientRect().width + 12))) }
@@ -2672,7 +3057,7 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'tx' }, h('b', { title: c.tx.title }, c.tx.title), h('i', null, c.tx.kind))),
                 h('p', { title: c.detail }, c.kind === 'chat' ? kt('Dans le chat, la carte de l’outil attend Autoriser ou Refuser.', 'In the chat, the tool card waits for Allow or Deny.') : (c.detail || '\u00a0')),
                 h('div', { className: 'act' }, h('span', null, c.at ? (c.session ? kt('Demandé ', 'Asked ') + ago(Date.parse(c.at)) : kt('Expire à ', 'Expires at ') + clock(c.at)) : ''),
-                  h('button', { type: 'button', className: 'kbdb-btn sm', title: c.session ? kt('Ouvre le chat où la demande attend', 'Opens the chat where the request waits') : kt('La carte s’affiche au-dessus de la zone de message', 'The card shows above the message box'), onClick: () => openApproval(c) }, c.session ? kt('Ouvrir le chat', 'Open the chat') : kt('Décider dans un chat', 'Decide in a chat'))))))),
+                  h('button', { type: 'button', className: 'kbdb-btn sm', disabled: isSample === true, title: isSample === true ? kt('Données d’exemple : rien à décider', 'Sample data: nothing to decide') : (c.session ? kt('Ouvre le chat où la demande attend', 'Opens the chat where the request waits') : kt('La carte s’affiche au-dessus de la zone de message', 'The card shows above the message box')), onClick: () => openApproval(c) }, c.session ? kt('Ouvrir le chat', 'Open the chat') : kt('Ouvrir pour décider', 'Open to decide'))))))),
             cards.length > 1 ? h('div', { className: 'kbdb-apdots' }, cards.map((c, i) => h('button', { key: i, type: 'button', 'aria-label': (i + 1) + ' / ' + cards.length, 'aria-current': at === i, onClick: () => go(i) }))) : null)
         }
 
@@ -2762,6 +3147,7 @@ window.__ModuleLoader__.load({
         const enterLeaves = (e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }
 
         function NoteBody ({ wd, onPatch }) {
+          if (wd.rules === true && Array.isArray(wd.check)) return h('div', { className: 'kbdb-rules' }, wd.check.map((c, k) => h('div', { key: k, className: 'kbdb-rule' }, Ic('check', 14), h('span', null, filterWord(c[0])))))
           const has = Array.isArray(wd.check)
           const save = (patch) => { if (typeof onPatch === 'function') onPatch(patch) }
           const setCheck = (i, fn) => { const next = wd.check.map((c) => c.slice()); fn(next[i]); save({ check: next }) }
@@ -2832,11 +3218,12 @@ window.__ModuleLoader__.load({
 
         /* ── the shell around every widget ── */
         const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
-        function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onRetry }) {
+        const CARD_TONE = { check: 't3', spark: 't1', money: 't4', alert: 'terr' }
+        function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onRetry, useSample, onOpenRow }) {
           const root = useRef(null)
           const railRef = useRef(null)
           const inView = useInView(root)
-          const src = useSourceData(wd.source, tick)
+          const src = useSourceData(wd.source, tick, useSample)
           // the dashboard's filters narrow the rows of a source that has their column (a filter never empties a widget it does not speak about)
           const shown = useMemo(() => (src.table && filters && filters.length > 0 ? model.filterTable(src.table, filters, pick) : src.table), [src.table, filters, pick])
           const flow = useFlowData(wd, tick)
@@ -2846,7 +3233,7 @@ window.__ModuleLoader__.load({
           const bound = wd.source !== undefined
           const hasTable = wd.type === 'chart'
           const stale = src.state === 'refreshing'
-          const label = bound && model.PROVIDERS[wd.source.provider] ? model.PROVIDERS[wd.source.provider].label : ''
+          const label = bound && model.PROVIDERS[wd.source.provider] ? filterWord(model.PROVIDERS[wd.source.provider].label) : ''
 
           let body
           if (bound && (src.state === 'loading' || src.state === 'none')) body = h(Skeleton, { type: wd.type })
@@ -2855,13 +3242,15 @@ window.__ModuleLoader__.load({
             body = h('div', { className: 'kbdb-err-note' }, h('span', null, kt('Cette source n’a pas répondu.', 'This source did not answer.')),
               h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { if (typeof onRetry === 'function') onRetry() } }, kt('Réessayer', 'Try again')))
           } else {
-            const common = { wd, table: shown, stale, inView, onPatch, edit, flowTables: flow.tables }
+            const common = { wd, table: shown, stale, inView, onPatch, edit, flowTables: flow.tables, sample: useSample === true }
             switch (wd.type) {
               case 'card': body = h(CardBody, common); break
               case 'chart': body = h(ChartBody, Object.assign({ asTable }, common)); break
               case 'calendar': body = h(CalendarBody, common); break
               case 'table': body = h(TableBody, common); break
-              case 'list': body = h(ListBody, common); break
+              case 'list': body = h(ListBody, Object.assign({ onOpenRow }, common)); break
+              case 'runs': body = h(RunsBody, common); break
+              case 'tiles': body = h(TilesBody, common); break
               case 'kanban': body = h(KanbanBody, common); break
               case 'carousel': body = h(CarouselBody, Object.assign({ railRef }, common)); break
               case 'approvals': body = h(ApprovalsBody, Object.assign({ railRef }, common)); break
@@ -2873,8 +3262,9 @@ window.__ModuleLoader__.load({
           }
           const isNote = wd.type === 'note'
           const head = h('div', { className: 'kbdb-wh' },
-            isNote ? null : h('h3', { title: wd.title }, wd.title),
-            isNote
+            wd.type === 'card' && wd.icon ? h('span', { className: 'kbdb-ic ' + (CARD_TONE[wd.icon] || '') }, Ic(wd.icon, 14)) : null,
+            isNote && !wd.rules ? null : h('h3', { title: filterWord(wd.title) }, filterWord(wd.title)),
+            isNote && !wd.rules
               ? h('span', { className: 'kbdb-tint kbdb-tools' }, ['', 'amber', 'green', 'blue', 'pink'].map((t, i) => h('button', { key: t, type: 'button', className: 't' + i, 'aria-label': t || kt('Sans couleur', 'No colour'), onClick: () => onPatch && onPatch({ tint: t }) })))
               : h('span', { className: 'kbdb-tools', style: { display: 'inline-flex', gap: 2 } },
                 wd.type === 'carousel' || wd.type === 'approvals' ? [
@@ -2887,10 +3277,10 @@ window.__ModuleLoader__.load({
           const footLabel = liveFlow
             ? (() => { const ls = Array.from(new Set(model.flowSources(wd).map((x) => (model.PROVIDERS[x.source.provider] ? model.PROVIDERS[x.source.provider].label : x.source.provider)))); return ls.length > 2 ? ls.length + ' ' + kt('sources', 'sources') : ls.join(' + ') })()
             : label
-          const noteFoot = ((isNote || !bound) && !liveFlow) ? h('div', { className: 'kbdb-wf' }, h('span', { className: 'sp' }, Ic('pencil', 12), ' ', isNote ? kt('Écrit ici, enregistré dans ce dashboard', 'Written here, saved in this dashboard') : (wd.type === 'flow' ? kt('Dessiné ici, enregistré dans ce dashboard', 'Drawn here, saved in this dashboard') : kt('Tes cartes, enregistrées dans ce dashboard', 'Cards are yours, saved in this dashboard')))) : null
+          const noteFoot = ((isNote || !bound) && !liveFlow) ? h('div', { className: 'kbdb-wf' }, h('span', { className: 'sp' }, Ic(wd.rules ? 'check' : 'pencil', 12), ' ', wd.rules ? kt('Ce que Kybernos fait toujours', 'What Kybernos always does') : isNote ? kt('Écrit ici, enregistré dans ce dashboard', 'Written here, saved in this dashboard') : (wd.type === 'flow' ? kt('Dessiné ici, enregistré dans ce dashboard', 'Drawn here, saved in this dashboard') : kt('Tes cartes, enregistrées dans ce dashboard', 'Cards are yours, saved in this dashboard')))) : null
           const foot = noteFoot !== null ? noteFoot : h('div', { className: 'kbdb-wf' },
             h('span', { className: 'kbdb-dot' + (status.state === 'error' ? ' err' : (status.partial || status.state === 'refreshing' ? ' warn' : '')) }),
-            h('span', { className: 'sp', title: status.table && status.table.meta.note ? status.table.meta.note : '' }, footLabel + ' · ' + (status.state === 'error' ? kt('illisible', 'unreadable') : (status.at ? kt('lu ', 'read ') + ago(status.at) : kt('lecture…', 'reading…'))) + (status.table && status.table.meta.note ? ' · ⓘ' : '')))
+            h('span', { className: 'sp', title: status.table && status.table.meta.note ? status.table.meta.note : '' }, status.sample === true ? footLabel + ' · ' + kt('données d’exemple', 'sample data') : footLabel + ' · ' + (status.state === 'error' ? kt('illisible', 'unreadable') : (status.at ? kt('lu ', 'read ') + ago(status.at) : kt('lecture…', 'reading…'))) + (status.table && status.table.meta.note ? ' · ⓘ' : '')))
           const edit_ = h('div', { className: 'kbdb-we' },
             h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Glisser pour déplacer', 'Drag to move'), title: kt('Glisser pour déplacer', 'Drag to move'), onMouseDown: () => { if (root.current) root.current.setAttribute('draggable', 'true') } }, Ic('grip', 14)),
             h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Plus étroit', 'Narrower'), onClick: () => onWiden(-1) }, Ic('minus', 14)),
@@ -2909,18 +3299,37 @@ window.__ModuleLoader__.load({
 
         /* ── the grid: widgets, edit mode, the tooltip ── */
         // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
-        const FILTER_FR = { Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram' }
+        const FILTER_FR = {
+          Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram',
+          // the kaby-activity preset: its titles, lines and rules
+          'Tasks done': 'Tâches faites', 'Done without a hitch': 'Faites sans accroc', 'AI cost': 'Coût IA', Failures: 'Échecs', 'Waiting for your yes': 'À valider', 'Where people reach Kaby': 'Par où on parle à Kaby', 'Live journal': 'Journal en direct',
+          Teams: 'Équipes', Models: 'Modèles', 'Where Kaby acts': 'Là où Kaby agit', Governance: 'Gouvernance', Waiting: 'En attente',
+          '{v} tools run': '{v} outils lancés', 'no refusal, no failure': 'sans refus ni échec', 'at public prices, {v} unpriced': 'aux prix publics, {v} sans prix', '{v} of them automations': 'dont {v} automatisations',
+          Requests: 'Demandes', 'Tokens per model': 'Tokens par modèle', 'Automation runs': 'Exécutions des automatisations', 'Lessons per AI Agent Team': 'Leçons par équipe', 'Connector calls': 'Appels aux apps',
+          runs: 'exécutions', run: 'exécution', actions: 'actions', action: 'action', tokens: 'tokens',
+          'The model and the cost of each task are not measured yet.': 'Le modèle et le coût de chaque tâche ne sont pas encore mesurés.',
+          'An e-mail, a reply or a call Kaby prepared waits for your yes': 'Un e-mail, une réponse ou un appel préparé par Kaby attend ton oui',
+          'A tool that asks for approval stops the chat until you answer': 'Un outil qui demande l’accord arrête le chat jusqu’à ta réponse',
+          'This page never decides: each button opens where you decide': 'Cette page ne décide jamais : chaque bouton ouvre l’endroit où tu décides',
+          'The cloud journal keeps 30 days, the first words asked only': 'Le journal du cloud garde 30 jours, seulement les premiers mots demandés',
+        }
         const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
         /** The choices made on a dashboard's filters, remembered per dashboard and per browser. */
         const filterChoices = {
           get (id) { try { const v = JSON.parse(window.localStorage.getItem('kybernos.dashboards.filters.' + id) || '{}'); return v !== null && typeof v === 'object' ? v : {} } catch (e) { return {} } },
           set (id, v) { try { window.localStorage.setItem('kybernos.dashboards.filters.' + id, JSON.stringify(v)) } catch (e) { /* private mode */ } },
         }
-        function FilterBar ({ filters, pick, onPick }) {
+        function FilterBar ({ filters, pick, onPick, sampleChip }) {
           return h('div', { className: 'kbdb-filters', 'data-kb': 'dashboards-filters', role: 'toolbar', 'aria-label': kt('Filtres', 'Filters') },
             filters.map((f) => h('div', { key: f.id, className: 'kbdb-filter', role: 'group', 'aria-label': filterWord(f.label), 'data-filter': f.id },
               h('span', null, filterWord(f.label)),
-              f.options.map((o) => h('button', { key: o.value, type: 'button', className: 'kbdb-chip', 'aria-pressed': pick[f.id] === o.value, 'data-value': o.value, onClick: () => onPick(f.id, o.value) }, filterWord(o.label))))))
+              f.options.map((o) => h('button', { key: o.value, type: 'button', className: 'kbdb-chip', 'aria-pressed': pick[f.id] === o.value, 'data-value': o.value, onClick: () => onPick(f.id, o.value) }, filterWord(o.label))))),
+            sampleChip || null)
+        }
+        /** Whether a dashboard shows its sample data, per dashboard and per browser (off unless the person turned it on). */
+        const sampleChoice = {
+          get (id) { try { return window.localStorage.getItem('kybernos.dashboards.sample.' + id) === '1' } catch (e) { return false } },
+          set (id, on) { try { if (on) window.localStorage.setItem('kybernos.dashboards.sample.' + id, '1'); else window.localStorage.removeItem('kybernos.dashboards.sample.' + id) } catch (e) { /* private mode */ } },
         }
 
         function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRetry }) {
@@ -2929,6 +3338,13 @@ window.__ModuleLoader__.load({
           const [asked, setAsked] = useState(() => (fid ? filterChoices.get(fid) : {}))
           const pick = useMemo(() => model.filterPick(filters, asked), [filters, asked])
           const onPick = (id, value) => setAsked((a) => { const next = Object.assign({}, a, { [id]: value }); if (fid) filterChoices.set(fid, next); return next })
+          // sample data: offered by a dashboard that says so, never mixed with the real numbers (every widget switches together, and the page says it)
+          const offersSample = dash.sample === true && !edit
+          const [sampleOn, setSampleOn] = useState(() => (offersSample && fid ? sampleChoice.get(fid) : false))
+          const useSample = offersSample && sampleOn
+          const toggleSample = () => setSampleOn((v) => { const next = !v; if (fid) sampleChoice.set(fid, next); return next })
+          const [drawer, setDrawer] = useState(null)
+          const sampleChip = offersSample ? h('button', { type: 'button', className: 'kbdb-chip kbdb-samplechip', 'aria-pressed': useSample, 'data-kb': 'dashboards-sample', onClick: toggleSample, title: kt('Montre des données inventées pour voir à quoi ressemble la page', 'Shows made-up data to see what the page looks like') }, Ic('eyeoff', 12), kt('Données d’exemple', 'Sample data')) : null
           const widgets = dash.widgets
           const setW = (id, patch) => onChange(Object.assign({}, dash, { widgets: widgets.map((w) => (w.id === id ? Object.assign({}, w, patch) : w)) }), 'Edited a widget')
           const remove = (id) => onChange(Object.assign({}, dash, { widgets: widgets.filter((w) => w.id !== id) }), 'Removed a widget')
@@ -2952,14 +3368,18 @@ window.__ModuleLoader__.load({
           }
           const place = tip === null ? null : { left: Math.min(tip.x + 14, window.innerWidth - 250), top: Math.min(tip.y + 14, window.innerHeight - 90) }
           return h('div', { className: 'kbdb-viewwrap', onMouseMove, onMouseLeave: () => setTip(null) },
-            filters.length > 0 ? h(FilterBar, { filters, pick, onPick }) : null,
+            filters.length > 0 || offersSample ? h(FilterBar, { filters, pick, onPick, sampleChip }) : null,
+            useSample ? h('div', { className: 'kbdb-sample', role: 'status', 'data-kb': 'dashboards-sample-banner' }, h('b', null, kt('Données d’exemple', 'Sample data')),
+              h('span', null, kt('Rien de tout cela n’est réel : c’est pour voir la page avant qu’elle se remplisse.', 'None of this is real: it shows the page before it fills up.')),
+              h('button', { type: 'button', className: 'kbdb-btn sm', onClick: toggleSample }, kt('Voir mes vraies données', 'Show my real data'))) : null,
             h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
               widgets.map((w, i) => h(Widget, {
-                key: w.id + ':' + tick, wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick,
+                key: w.id + ':' + tick + (useSample ? ':s' : ''), wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick, useSample, onOpenRow: setDrawer,
                 onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
               })),
               edit && onAsk ? h('button', { type: 'button', className: 'kbdb-addtile', onClick: () => onAsk('add') }, Ic('spark', 20), h('span', null, kt('Demander à l’IA d’ajouter un widget', 'Ask the AI to add a widget'))) : null),
-            tip !== null ? h('div', { className: 'kbdb-tip', style: place, dangerouslySetInnerHTML: { __html: tip.html } }) : null)
+            tip !== null ? h('div', { className: 'kbdb-tip', style: place, dangerouslySetInnerHTML: { __html: tip.html } }) : null,
+            h(RowDrawer, { open: drawer, onClose: () => setDrawer(null) }))
         }
 
         // ════════════════════════════════════════════════════════════════════════════
@@ -3027,6 +3447,10 @@ window.__ModuleLoader__.load({
               return [0, 1, 2, 3].map((i) => '<rect x="' + (2 + i * 12) + '" y="5" width="10.5" height="20" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" fill-opacity=".8" x="' + (3 + i * 12) + '" y="6" width="8.5" height="9" rx="1.4"/><rect class="mi-ink" x="' + (3.5 + i * 12) + '" y="18" width="7.5" height="2" rx="1"/>').join('')
             case 'approvals':
               return [0, 1].map((i) => '<rect x="' + (3 + i * 22) + '" y="4" width="20" height="18" rx="2.4" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + (i + 1) + '" x="' + (5 + i * 22) + '" y="6" width="5" height="5" rx="1.4"/><rect class="mi-ink" x="' + (12 + i * 22) + '" y="7" width="9" height="2.4" rx="1.2"/><rect class="mi-dim" x="' + (5 + i * 22) + '" y="14" width="15" height="2" rx="1"/>').join('') + '<rect class="kbdb-s1" x="19" y="25" width="6" height="2" rx="1"/><rect class="mi-dim" x="27" y="25" width="2" height="2" rx="1"/>'
+            case 'runs':
+              return [0, 1, 2].map((i) => '<rect class="mi-ink" x="4" y="' + (5 + i * 8) + '" width="16" height="3" rx="1.5"/>' + [0, 1, 2, 3, 4, 5].map((k) => '<rect class="' + (i === 1 && k === 3 ? 'kbdb-tone-err' : 'kbdb-tone-ok') + '" x="' + (24 + k * 3.6) + '" y="' + (4 + i * 8) + '" width="2.4" height="5" rx=".8"/>').join('')).join('')
+            case 'tiles':
+              return [0, 1, 2, 3, 4, 5].map((i) => '<rect x="' + (3 + (i % 3) * 14.5) + '" y="' + (4 + Math.floor(i / 3) * 12) + '" width="13" height="10" rx="2" style="fill:var(--kbdb-l2)"/><rect class="kbdb-s' + ((i % 5) + 1) + '" x="' + (4.5 + (i % 3) * 14.5) + '" y="' + (6.5 + Math.floor(i / 3) * 12) + '" width="5" height="5" rx="1.2"/>').join('')
             case 'note':
               return '<rect class="mi-ink" x="5" y="6" width="26" height="2.6" rx="1.3"/><rect class="mi-dim" x="5" y="12" width="36" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="17" width="31" height="2.2" rx="1.1"/><rect class="mi-dim" x="5" y="22" width="20" height="2.2" rx="1.1"/>'
             case 'flow':
@@ -3756,7 +4180,7 @@ window.__ModuleLoader__.load({
           apply,
           __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS },
         }
-      })(model, chart)
+      })(model, chart, sample)
     } catch (error) {
       // An exception here would break the whole entry: degrade, this plugin off.
       console.error('[kybernos-dashboards] cannot evaluate, plugin disabled', error)
