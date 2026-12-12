@@ -215,6 +215,32 @@ Groq / ElevenLabs / LiveKit when the user clicks a Test button. The voice itself
 (`127.0.0.1`), which sends the text to Microsoft only if the engine chosen is Edge. Nothing at all happens until a call starts or a
 button is clicked.
 
+## Meeting assistant (`meeting.mjs`, `meeting-bot.mjs`, `meeting-helper/`)
+
+The chat's « More actions » menu has « Meeting assistant… ». It listens to a meeting, writes it down, answers the owner's questions
+privately (never in the meeting) and, at the end, files a summary in Documents › Meetings (`<date> <time> <title>.md`: summary,
+decisions, tasks, open questions, then the transcript). Only text is kept: each audio piece is deleted once transcribed.
+
+Two ways to listen, same transcript and summary:
+
+- **On this Mac.** `meeting-helper/` is a small Swift app (« Kybernos Listen », macOS 14.4+) built on first use into
+  `$DSH_HOME/kybernos/listen-app` and started with `open -n -g` so macOS asks for the microphone and system-audio permissions in its
+  own name. It records the microphone and the computer's sound (a Core Audio process tap), cuts pieces at pauses (6–25 s, 16 kHz mono
+  WAV) and talks to the host through files only: `chunks/`, `status.json`, a `stop` file, and an `alive` file it checks (it stops by
+  itself when the host is gone for 30 s).
+- **A bot joins the meeting.** `meeting-bot.mjs` opens the link (Meet, Teams, Zoom web) in a headless Chrome under the name
+  « Kaby – notes », asks to be admitted, records the other participants' WebRTC tracks inside the page and writes the same files. Its
+  Chrome is always started with `--mute-audio`: nothing plays out loud. Someone in the meeting must admit it.
+
+Listening is Groq `whisper-large-v3-turbo` with the owner's `GROQ_API_KEY` (about $0.04 an hour). The questions and the summary are quiet
+turns of the chat's own session (`call-tool.mjs` with `quiet: true`); while a meeting runs, the session's system prompt carries the
+transcript's tail (`kybernos:meeting`). Route: `POST /kybernos-call/meeting` (same origin **and** the signed session cookie),
+`{ action: 'start' | 'stop' | 'ask' | 'dismiss' | 'privacy' | 'status', … }`. Files: `$DSH_HOME/kybernos/meetings/<id>/`.
+
+Proved live on the development install (2026-12-12, `scripts/live-meeting-check.mjs`): the Mac path with system sound, a private
+question, the filed summary; the bot against a stand-in WebRTC page. Not proved: the microphone permission prompt, a real Meet, Teams
+or Zoom meeting, a run on the cloud computer.
+
 ## Known limits
 
 - **Run once with real speech, not replayed since.** A first real call (2026-10-08: speech-to-text, a model's answer, the voice) found and

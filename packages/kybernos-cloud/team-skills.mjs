@@ -3,6 +3,7 @@
 // local skill, checking and installing one) are kybernos-skills' business, this side only carries them to and from the server.
 
 import { hiddenIn } from './team-automations.mjs'
+import { asShareCheck } from './sharing.mjs'
 
 /**
  * The first place a skill holds a character a person cannot see (`hiddenIn`: the tags block, the direction controls, zero-width spaces, a BOM, control characters; DL-09): `'<description>'`,
@@ -54,6 +55,8 @@ export const teamSkillsFailure = (status, body) => {
   if (status === 400) {
     // A refusal for an invisible character names the file (`<description>`, `<note>` or a path): the person needs to know where.
     if (c === 'invalid_skill') return { error: 'invalid_skill', reason: typeof body.reason === 'string' ? body.reason : undefined, ...(body.reason === 'hidden' && typeof body.file === 'string' ? { file: body.file.slice(0, 200) } : {}) }
+    // The prompt-injection check refused it (lot 8): nothing was saved, and the check says which passage.
+    if (c === 'share_refused') return { error: 'share_refused', check: asShareCheck(body.check) }
     if (c === 'scan_rejected') return { error: 'scan_rejected', file: typeof body.file === 'string' ? body.file : undefined }
     return { error: 'bad_request' }
   }
@@ -88,5 +91,7 @@ export const asTeamSkill = (r) => {
     replaces: r.replaces === undefined ? null : r.replaces,
     supersededBy: r.superseded_by === undefined ? null : r.superseded_by,
     mine: r.mine === true,
+    // The prompt-injection check made when it was proposed (lot 8), shown to its proposer and the admins; null for the others or before checks existed.
+    check: asShareCheck(r.check),
   }
 }

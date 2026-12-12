@@ -59,6 +59,17 @@ const dateDayNo = (s) => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(str(s)); r
 const col = (id, label, type) => ({ id, label, type })
 const table = (columns, rows, meta) => ({ columns, rows, meta: Object.assign({ note: '', xDomain: null }, meta || {}) })
 const modelKey = (k) => { const i = String(k).indexOf('/'); return i < 0 ? { provider: '', model: String(k) } : { provider: String(k).slice(0, i), model: String(k).slice(i + 1) } }
+// The price kind of a model key, as the Usage page tells it: a Kybernos model is counted by the plan (not money), a local or free offer costs nothing.
+const FREE_ROUTES = { 'opencode-free': 1, ollama: 1, lmstudio: 1, llamacpp: 1, 'llama.cpp': 1, local: 1 }
+const priceKind = (k) => { const p = modelKey(k).provider.toLowerCase(); return p === 'kybernos' ? 'plan' : (own(FREE_ROUTES, p) ? 'free' : 'priced') }
+/** USD per million tokens out of a /kybernos-models/modelsdev `match`, or null (the same reading as the Usage page). */
+const priceOf = (m) => {
+  if (!isObj(m)) return null
+  const n = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null)
+  const i = n(m.costIn); const o = n(m.costOut)
+  if (i === null && o === null) return null
+  return { in: i === null ? 0 : i, out: o === null ? 0 : o, cr: n(m.cacheRead), cw: n(m.cacheWrite) }
+}
 
 function runStatus (s) {
   const v = str(s).toLowerCase()
@@ -175,6 +186,72 @@ const automationSessions = (tasks) => {
   return out
 }
 
+// ── composed sources (kaby.flow, kaby.gain): one widget reads several providers, each route key prefixed by the provider's letter ──
+const subRoutes = (pre, id, p, now) => arr(PROVIDERS[id].routes(p, now)).map((r) => ({ ...r, key: pre + '/' + r.key }))
+const subParts = (parts, pre) => { const o = {}; for (const k of Object.keys(obj(parts))) if (k.startsWith(pre + '/')) o[k.slice(pre.length + 1)] = parts[k]; return o }
+const subNext = (pre, id, parts, p, now) => (typeof PROVIDERS[id].next === 'function' ? arr(PROVIDERS[id].next(subParts(parts, pre), p, now)).map((r) => ({ ...r, key: pre + '/' + r.key })) : [])
+const subBuild = (pre, id, parts, p, now, extra) => { try { return PROVIDERS[id].build(Object.assign(subParts(parts, pre), extra || {}), p, now) } catch (e) { return table(PROVIDERS[id].columns, []) } }
+/** The minutes a person would take for one request of each kind: the gain widget's starting guess, which the person changes. */
+export const GAIN_MINUTES = { chat: 8, phone: 6, whatsapp: 4, telegram: 4, automation: 10, wake: 15, assistant: 5, other: 5 }
+const FLOW_LIMITS = { channels: 8, teams: 5, agents: 4, apps: 10 }
+const worstState = (states) => (states.includes('failed') ? 'failed' : (states.includes('queued') ? 'queued' : 'done'))
+/** The rows of kaby.flow: one per node, measured where the journals measure, declared where only the team's definition knows. */
+function flowRows (parts, days, now) {
+  const j = subBuild('j', 'kaby.journal', parts, { days }, now).rows
+  const c = subBuild('c', 'log.connectors', parts, { days }, now, { tasks: parts['j/tasks'] }).rows
+  const rows = []
+  const node = (o) => { const r = Object.assign({ parents: '', count: 0, state: 'done', app: '', team: '' }, o); rows.push(r); return r }
+  // the channels, then Kaby
+  const ch = new Map()
+  for (const r of j) { const k = r.channel || 'other'; const v = ch.get(k) || { n: 0, st: [] }; v.n += 1; v.st.push(r.state); ch.set(k, v) }
+  const chans = Array.from(ch.entries()).sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1)).slice(0, FLOW_LIMITS.channels)
+  for (const [k, v] of chans) node({ node: 'ch:' + k, kind: 'channel', label: k, count: v.n, state: worstState(v.st) })
+  node({ node: 'k', kind: 'root', label: 'Kaby', parents: chans.map(([k]) => 'ch:' + k).join(','), count: j.length, state: worstState(j.map((r) => r.state)) })
+  // Kaby itself, as a team: its own requests, the other chats, the automations
+  const selfOf = (r) => (r.kaby === 'yes' ? 'self:kaby' : (r.channel === 'automation' ? 'self:auto' : 'self:chats'))
+  const self = new Map([['self:kaby', { label: 'Kaby itself', n: 0, st: [] }], ['self:chats', { label: 'Other chats', n: 0, st: [] }], ['self:auto', { label: 'Automations', n: 0, st: [] }]])
+  for (const r of j) { const v = self.get(selfOf(r)); v.n += 1; v.st.push(r.state) }
+  const apps = new Map()
+  const addApp = (app, parent, n) => { if (app === '' || app === 'connected app') return; const v = apps.get(app) || { n: 0, from: new Set() }; v.n += n; v.from.add(parent); apps.set(app, v) }
+  for (const r of c) { const a = selfOf(r); if (self.get(a).n === 0) self.get(a).touched = true; addApp(r.app, a, 1) }
+  const selfAgents = Array.from(self.entries()).filter(([, v]) => v.n > 0 || v.touched === true)
+  if (selfAgents.length > 0) {
+    node({ node: 't:self', kind: 'team', label: 'Kaby and your chats', parents: 'k', count: selfAgents.reduce((a, [, v]) => a + v.n, 0), state: worstState(selfAgents.flatMap(([, v]) => v.st)), team: 'self' })
+    for (const [id, v] of selfAgents) node({ node: id, kind: 'agent', label: v.label, parents: 't:self', count: v.n, state: worstState(v.st), team: 'self' })
+  }
+  // the AI Agent Teams: their members' runs (the team's ledger), the apps their roles declare
+  const names = new Map(subBuild('t', 'teams.list', parts, {}, now).rows.map((r) => [r.id, r.team]))
+  const roles = new Map()
+  for (const root of arr(obj(subParts(parts, 't').load).roots)) for (const k of arr(obj(root).kybers)) { const id = str(obj(k).id).toLowerCase(); if (id !== '' && !roles.has(id)) roles.set(id, arr(k.roles).filter(isObj)) }
+  const ledgers = new Map(arr(obj(subParts(parts, 'l').state).kybers).filter((k) => isObj(k) && typeof k.id === 'string').map((k) => [k.id.toLowerCase(), k]))
+  const teamIds = Array.from(new Set(Array.from(names.keys()).concat(Array.from(ledgers.keys()))))
+  const runsOf = (id) => num(obj(ledgers.get(id)).totalRuns)
+  teamIds.sort((a, b) => runsOf(b) - runsOf(a) || (a < b ? -1 : 1))
+  for (const id of teamIds.slice(0, FLOW_LIMITS.teams)) {
+    const led = obj(ledgers.get(id))
+    const decl = roles.get(id) || []
+    let members = arr(led.membres).filter(isObj).map((m) => ({ role: cut(m.role, 40), runs: num(m.runs), bad: /fail|error|échec|echec|\bko\b/i.test(str(m.outcome)) }))
+    if (members.length === 0) members = decl.map((r) => ({ role: cut(r.id, 40), runs: 0, bad: false }))
+    members = members.filter((m) => m.role !== '' && m.role !== '?').slice(0, FLOW_LIMITS.agents)
+    const tid = 't:' + id
+    node({ node: tid, kind: 'team', label: names.get(id) || id, parents: 'k', count: num(led.totalRuns) || members.reduce((a, m) => a + m.runs, 0), state: members.some((m) => m.bad) ? 'failed' : 'done', team: id })
+    for (const m of members) {
+      const aid = 'a:' + id + ':' + m.role
+      node({ node: aid, kind: 'agent', label: m.role, parents: tid, count: m.runs, state: m.bad ? 'failed' : 'done', team: id })
+      const r = decl.find((x) => str(x.id) === m.role)
+      for (const t of arr(r && r.tools)) if (str(t).startsWith('mcp__')) addApp(appOfTool(t).app, aid, 0)
+    }
+  }
+  for (const [app, v] of Array.from(apps.entries()).sort((a, b) => b[1].n - a[1].n || (a[0] < b[0] ? -1 : 1)).slice(0, FLOW_LIMITS.apps)) node({ node: 'app:' + app, kind: 'app', label: app, parents: Array.from(v.from).join(','), count: v.n, app })
+  if (rows.every((r) => r.kind === 'root')) rows.length = 0
+  // who a live event belongs to: the chat of each request (its channel, and whether it is Kaby's), its title
+  const sessions = {}
+  const titles = {}
+  for (const r of j) if (r.session !== '') { sessions[r.session] = r.channel; if (r.asked !== '') titles[r.session] = r.asked }
+  for (const r of c) if (r.session !== '' && sessions[bareSession(r.session)] === undefined) sessions[bareSession(r.session)] = r.channel
+  return table(PROVIDERS['kaby.flow'].columns, rows, { kabyChat: bareSession(obj(parts['j/journal']).kaby), sessions, titles, note: rows.some((r) => r.kind === 'team' && r.node !== 't:self') ? 'A team member counts its runs since the team exists; its apps are the ones its role declares.' : '' })
+}
+
 export const PROVIDERS = {
   'usage.daily': {
     label: 'Tokens per day and model',
@@ -222,15 +299,23 @@ export const PROVIDERS = {
     about: 'The tokens used in the period, one row per model (totals, not per day), with its share of all tokens.',
     params: { days: 'number 1..120, default 14' },
     period: true,
-    columns: [col('model', 'Model', 'string'), col('provider', 'Provider', 'string'), col('tokens', 'Tokens', 'number'), col('input', 'Input tokens', 'number'), col('output', 'Output tokens', 'number'), col('cache_read', 'Cache read tokens', 'number'), col('cache_write', 'Cache write tokens', 'number'), col('share', 'Share of all tokens (%)', 'number')],
+    columns: [col('model', 'Model', 'string'), col('provider', 'Provider', 'string'), col('tokens', 'Tokens', 'number'), col('input', 'Input tokens', 'number'), col('output', 'Output tokens', 'number'), col('cache_read', 'Cache read tokens', 'number'), col('cache_write', 'Cache write tokens', 'number'), col('share', 'Share of all tokens (%)', 'number'), col('cost', 'Cost (USD, public price)', 'number'), col('priced', 'Priced (yes, no, plan, free)', 'string')],
     routes: (p) => [{ key: 'summary', method: 'GET', path: '/kybernos-usage/summary?days=' + clampInt(p.days, 1, 120, 14) }],
+    // the public price of each model that has one, as the Usage page reads it (a model the index does not know stays unpriced: never a guessed cost)
+    next: (parts) => Object.keys(obj(obj(parts.summary).models)).filter((k) => priceKind(k) === 'priced').slice(0, LIMITS.followUp).map((k) => {
+      const m = modelKey(k)
+      return { key: 'price:' + k, method: 'GET', path: '/kybernos-models/modelsdev?route=' + encode(m.provider) + '&id=' + encode(m.model), optional: true }
+    }),
     build: (parts) => {
       const ms = obj(obj(parts.summary).models)
       const rows = Object.keys(ms).map((k) => {
         const t = obj(ms[k])
         const u = num(t.u); const o = num(t.o); const cr = num(t.cr); const cw = num(t.cw)
         const m = modelKey(k)
-        return { model: m.model, provider: m.provider, tokens: u + o + cr + cw, input: u, output: o, cache_read: cr, cache_write: cw, share: 0 }
+        const kind = priceKind(k)
+        const price = kind === 'priced' ? priceOf(obj(parts['price:' + k]).match) : null
+        const cost = price === null ? 0 : Math.round(((u * price.in + o * price.out + cr * (price.cr === null ? price.in : price.cr) + cw * (price.cw === null ? price.in : price.cw)) / 1e6) * 100) / 100
+        return { model: m.model, provider: m.provider, tokens: u + o + cr + cw, input: u, output: o, cache_read: cr, cache_write: cw, share: 0, cost, priced: kind === 'priced' ? (price === null ? 'no' : 'yes') : kind }
       }).filter((r) => r.tokens > 0)
       const all = rows.reduce((a, r) => a + r.tokens, 0)
       for (const r of rows) r.share = all > 0 ? Math.round((r.tokens / all) * 1000) / 10 : 0
@@ -393,7 +478,7 @@ export const PROVIDERS = {
     about: 'One row per request answered (the last 7 days at most): Kaby\u2019s own (its chat and wake-ups on this computer, and what it answered on the person\u2019s cloud computers by phone, WhatsApp and Telegram, from Kaby\u2019s journals, with the first words asked) and every other chat and automation (from the activity journal: the chat\u2019s title, never its words). Columns: when, the channel (chat, automation, phone, whatsapp, telegram, wake, assistant), whether it was Kaby (kaby yes/no), how many tools ran, how many actions the person refused, how it ended.',
     params: { days: 'number 1..7, default 1' },
     period: true,
-    columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('session', 'Chat', 'string'), col('tools', 'Tools run', 'number'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
+    columns: [col('at', 'At', 'time'), col('day', 'Day', 'date'), col('hour', 'Hour', 'number'), col('channel', 'Channel', 'string'), col('kaby', 'Kaby', 'string'), col('body', 'Where', 'string'), col('asked', 'Asked', 'string'), col('session', 'Chat', 'string'), col('tools', 'Tools run', 'number'), col('apps', 'Apps used', 'string'), col('refused', 'Refused', 'number'), col('state', 'State', 'state'), col('turns', 'Requests', 'number')],
     routes: (p) => {
       const hours = clampInt(p.days, 1, 7, 1) * 24
       return [
@@ -413,7 +498,8 @@ export const PROVIDERS = {
         if (at === null) return null
         const tools = Object.values(obj(e.tools)).reduce((a, n) => a + num(n), 0)
         const refused = num(e.refused)
-        return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', kaby: 'yes', body: cut(e.body, 20), asked: cut(e.asked, 120), session: '', tools, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
+        const apps = Array.from(new Set(Object.keys(obj(e.tools)).filter((n) => n.startsWith('mcp__')).map((n) => appOfTool(n).app).filter((a) => a !== ''))).slice(0, 6).join(',')
+        return { at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: cut(e.channel, 20) || 'other', kaby: 'yes', body: cut(e.body, 20), asked: cut(e.asked, 120), session: '', tools, apps, refused, state: refused > 0 ? 'queued' : 'done', turns: 1 }
       }).filter((r) => r !== null)
       // Every other chat: one row per finished turn. Kaby's own chat is already in its journal (with its words), so it is left out here.
       const kabyChat = bareSession(journal.kaby)
@@ -425,7 +511,7 @@ export const PROVIDERS = {
         const sid = bareSession(t.session)
         if (at === null || at < since || sid === '' || sid === kabyChat) continue
         const auto = automations.get(sid)
-        rows.push({ at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: auto !== undefined ? 'automation' : 'chat', kaby: 'no', body: 'computer', asked: cut(auto !== undefined ? auto : titles[sid], 120), session: sid, tools: num(t.tools), refused: 0, state: t.status === 'failed' ? 'failed' : 'done', turns: 1 })
+        rows.push({ at: new Date(at).toISOString(), day: dayKey(at), hour: new Date(at).getHours(), channel: auto !== undefined ? 'automation' : 'chat', kaby: 'no', body: 'computer', asked: cut(auto !== undefined ? auto : titles[sid], 120), session: sid, tools: num(t.tools), apps: '', refused: 0, state: t.status === 'failed' ? 'failed' : 'done', turns: 1 })
       }
       rows.sort((a, b) => (a.at < b.at ? 1 : -1))
       return table(PROVIDERS['kaby.journal'].columns, rows, { xDomain: { field: 'day', values: lastDays(days, now) } })
@@ -580,6 +666,35 @@ export const PROVIDERS = {
       return table(columns, bizComplete(rows, columns), { xDomain: order === undefined ? null : { field: order.key, values: arr(order.options).filter(isObj).map((x) => cut(x.label, 60)) }, note })
     },
   },
+  'kaby.flow': {
+    label: 'Who does what',
+    about: 'The graph of who did what in the period: the channels requests came by, Kaby, the AI Agent Teams and their members, and the apps they touched. One row per node (kind root | channel | team | agent | app) with the nodes it comes from (parents, comma-separated) and a count. Kaby itself is a team (« self ») whose members are its own chat, the other chats and the automations; the apps hang off the member that called them. A team member\'s count is its runs since the team exists (its ledger is not dated by period), and its apps are the ones its role declares. Draw it with a live widget, which adds what happens next as it happens.',
+    params: { days: 'number 1..7, default 1' },
+    period: true,
+    columns: [col('node', 'Node', 'string'), col('kind', 'Kind', 'string'), col('label', 'Name', 'string'), col('parents', 'Comes from', 'string'), col('count', 'Count', 'number'), col('state', 'State', 'state'), col('app', 'App', 'string'), col('team', 'Team', 'string')],
+    routes: (p, now) => [].concat(subRoutes('j', 'kaby.journal', { days: clampInt(p.days, 1, 7, 1) }, now), subRoutes('c', 'log.connectors', { days: clampInt(p.days, 1, 7, 1) }, now).filter((r) => r.key !== 'c/tasks').map((r) => ({ ...r, optional: true })), subRoutes('t', 'teams.list', {}, now).map((r) => ({ ...r, optional: true })), subRoutes('l', 'teams.lessons', {}, now).map((r) => ({ ...r, optional: true }))),
+    build: (parts, p, now) => flowRows(parts, clampInt(p.days, 1, 7, 1), now),
+  },
+  'kaby.gain': {
+    label: 'What Kaby saves you',
+    about: 'The requests of the period by kind (chat, phone, WhatsApp, Telegram, automation, wake-up), one row per kind with how many there were and the minutes a person would take for one (an editable guess, not a measure), and in its meta the real AI cost of the same period at public prices. Draw it with a gain widget, which compares the two by day, month or year.',
+    params: { days: 'number 1..7, default 7' },
+    period: true,
+    columns: [col('kind', 'Kind', 'string'), col('tasks', 'Requests', 'number'), col('minutes', 'Minutes a person would take (guess)', 'number')],
+    routes: (p, now) => [].concat(subRoutes('j', 'kaby.journal', { days: clampInt(p.days, 1, 7, 7) }, now), subRoutes('u', 'usage.models', { days: clampInt(p.days, 1, 7, 7) }, now).map((r) => ({ ...r, optional: true }))),
+    next: (parts, p, now) => subNext('u', 'usage.models', parts, { days: clampInt(p.days, 1, 7, 7) }, now),
+    build: (parts, p, now) => {
+      const days = clampInt(p.days, 1, 7, 7)
+      const j = subBuild('j', 'kaby.journal', parts, { days }, now)
+      const u = subBuild('u', 'usage.models', parts, { days }, now)
+      const by = new Map()
+      for (const r of j.rows) { const k = GAIN_MINUTES[r.channel] === undefined ? 'other' : r.channel; by.set(k, (by.get(k) || 0) + 1) }
+      const rows = Object.keys(GAIN_MINUTES).filter((k) => by.has(k)).map((k) => ({ kind: k, tasks: by.get(k), minutes: GAIN_MINUTES[k] }))
+      const cost = Math.round(u.rows.reduce((a, r) => a + num(r.cost), 0) * 100) / 100
+      const unpriced = u.rows.filter((r) => r.priced === 'no').length
+      return table(PROVIDERS['kaby.gain'].columns, rows, { days, cost, unpriced, costRead: subParts(parts, 'u').summary !== undefined, note: 'The minutes are a guess you can change; the AI cost is measured at public prices.' })
+    },
+  },
 }
 export const PROVIDER_IDS = Object.keys(PROVIDERS)
 
@@ -609,21 +724,27 @@ export const supportsPeriod = (id) => (PROVIDERS[id] ? PROVIDERS[id].period === 
 
 // ── 3. the widget catalogue ──────────────────────────────────────────────────
 
-export const CHART_KINDS = ['columns', 'stacked', 'bars', 'line', 'area', 'donut', 'heatmap']
-export const AGGS = ['sum', 'count', 'distinct', 'avg', 'min', 'max', 'last', 'top']
+export const CHART_KINDS = ['columns', 'stacked', 'bars', 'line', 'area', 'donut', 'heatmap', 'ranks']
+export const AGGS = ['sum', 'count', 'distinct', 'avg', 'min', 'max', 'last', 'top', 'share']
 export const TINTS = ['', 'amber', 'green', 'blue', 'pink']
 export const NODE_STATES = ['ok', 'warn', 'fail', 'run', 'idle']
-export const FORMATS = ['number', 'compact', 'percent']
+export const FORMATS = ['number', 'compact', 'percent', 'money']
+/** The icons a card can carry in its corner (drawn by the page). */
+export const CARD_ICONS = ['check', 'spark', 'money', 'alert', 'chat', 'phone', 'clock', 'auto']
 
 export const WIDGETS = {
-  card: { w: 3, h: 2, bound: true, about: 'One number with a short line under it and an optional sparkline. metric:{agg,field,where,by?} (agg: sum|count|distinct|avg|min|max|last|top; top shows the value of field that weighs most, by = a numeric field, else the most frequent: "Favorite model"), per (divide the number, e.g. 22000 to say "x times a short novel"), format (number|compact|percent), unit, alertAbove (number turns the card amber), sub:{template:"{v} failed", metric:{...}, state, warnAbove}, spark:{x,y,agg}.' },
-  chart: { w: 6, h: 4, bound: true, about: 'kind: columns | stacked | bars (ranked, horizontal) | line | area | donut | heatmap (one cell per day, weeks as columns, x must be a date column). x = field to group by, y = numeric field (omit to count rows), series = field to split by, agg, where, sort, limit.' },
+  card: { w: 3, h: 2, bound: true, about: 'One number with a short line under it and an optional sparkline. metric:{agg,field,where,by?} (agg: sum|count|distinct|avg|min|max|last|top|share; top shows the value of field that weighs most, by = a numeric field, else the most frequent: "Favorite model"; share is the percent of the rows that match metric.match, a where), per (divide the number, e.g. 22000 to say "x times a short novel"), format (number|compact|percent|money), icon (check|spark|money|alert|chat|phone|clock|auto), unit, alertAbove (number turns the card amber), sub:{template:"{v} failed", metric:{...}, state, warnAbove}, spark:{x,y,agg}.' },
+  chart: { w: 6, h: 4, bound: true, about: 'kind: columns | stacked | bars (ranked, horizontal) | ranks (ranked rows with an icon: a channel\'s icon, an app\'s logo, a bar and the number) | line | area | donut | heatmap (one cell per day, weeks as columns, x must be a date column). x = field to group by, y = numeric field (omit to count rows), series = field to split by, agg, where, sort, limit.' },
   calendar: { w: 8, h: 5, bound: true, about: 'A week (Monday to Sunday) of events. at = time field, label = text field, state = state field. Best with automations.timeline.' },
-  list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; logo = a field holding an app name (gmail, slack…) drawn as that app\'s logo; sort ("-at"), limit; failedChip adds an All/Failed filter.' },
+  list: { w: 4, h: 5, bound: true, about: 'Rows with a state dot. label (main text), sub, when = fields; state = state field; logo = a field holding an app name (gmail, slack…) drawn as that app\'s logo; logos = a field holding app names separated by commas (drawn small at the end of the row); icon = a field holding a channel (chat, phone, whatsapp, telegram, automation…) drawn as its icon; sort ("-at"), limit; failedChip adds an All/Failed filter; chips:[{label, field, value | in:[values]}] adds quick filters (All first); detail:true opens a row in a side panel with every field of it, detailNote = one line said there (what the source does not measure).' },
+  runs: { w: 4, h: 4, bound: true, about: 'One row per name with its last runs as dots, oldest to newest (ok, failed, waiting). label = the field that names the row (automation), state = state field, at = time field; last = how many dots (default 7); limit.' },
+  tiles: { w: 6, h: 3, bound: true, about: 'A grid of tiles, one per value of label (an app, a team), with a number: value = numeric field summed (omit to count rows), sub = field whose latest value is shown under it, at = time field that orders "latest"; logo:true draws label as an app logo, else an initial; dimBelow = tiles under this number are dimmed; limit.' },
+  live: { w: 12, h: 6, bound: true, about: 'Who does what, live (source kaby.flow): Kaby, the channels, the AI Agent Teams and their members, the apps, drawn as a tree, neurons, a constellation or a flow (view, the person can switch), with the next actions of Kaby lighting their path as they happen and a feed beside it (failures and approvals stand out). Read only.' },
+  gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
   approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
   kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
   table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar.' },
-  note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
+  note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
   carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
   flow: { w: 12, h: 5, bound: false, about: 'Nodes and links, like a pipeline. nodes:[{id,t,k,s,sub,x,y,bind?}] s = ok | warn | fail | run | idle; edges:[[from,to,"f"?]] ("f" = on failure). A node can show a live number: bind:{source:{provider,params},metric:{agg,field,where},template:"{v} runs",warnAbove?,failAbove?} (the node\'s state turns warn/fail above the threshold). x 0..780, y 0..160, a node is 180x56.' },
   sankey: { w: 8, h: 5, bound: true, about: 'Where a quantity goes, in 2 or 3 stages. stages = [field, field, field?], value = numeric field, where.' },
@@ -646,6 +767,7 @@ const cleanMetric = (raw, defAgg) => {
   const m = isObj(raw) ? raw : {}
   const agg = AGGS.includes(m.agg) ? m.agg : defAgg
   const o = { agg }
+  if (agg === 'share') { const mt = cleanWhere(m.match); if (mt.length > 0) o.match = mt }
   if (str(m.field) !== '') o.field = cut(m.field, 40)
   if (agg === 'top' && str(m.by) !== '') o.by = cut(m.by, 40)
   const w = cleanWhere(m.where)
@@ -689,6 +811,7 @@ function cleanWidget (raw, i, errors, usedIds) {
       w.metric = cleanMetric(raw.metric, 'count')
       w.format = FORMATS.includes(raw.format) ? raw.format : 'number'
       if (str(raw.unit) !== '') w.unit = cut(raw.unit, 16)
+      if (CARD_ICONS.includes(raw.icon)) w.icon = raw.icon
       if (typeof raw.alertAbove === 'number' && Number.isFinite(raw.alertAbove)) w.alertAbove = raw.alertAbove
       if (typeof raw.per === 'number' && Number.isFinite(raw.per) && raw.per > 0) w.per = raw.per
       if (isObj(raw.sub)) {
@@ -727,6 +850,42 @@ function cleanWidget (raw, i, errors, usedIds) {
       if (str(raw.sort) !== '') w.sort = cut(raw.sort, 41)
       w.limit = clampInt(raw.limit, 1, 60, 12)
       w.failedChip = raw.failedChip === true
+      if (str(raw.logos) !== '') w.logos = cut(raw.logos, 40)
+      if (str(raw.icon) !== '') w.icon = cut(raw.icon, 40)
+      const chips = arr(raw.chips).filter((c) => isObj(c) && cut(c.label, 30) !== '' && str(c.field) !== '').slice(0, 6).map((c) => {
+        const list = arr(c.in).filter((v) => typeof v === 'string' || typeof v === 'number').map((v) => cut(v, 40)).slice(0, 8)
+        return list.length > 0 ? { label: cut(c.label, 30), field: cut(c.field, 40), in: list } : { label: cut(c.label, 30), field: cut(c.field, 40), value: cut(c.value, 40) }
+      })
+      if (chips.length > 0) w.chips = chips
+      if (raw.detail === true) w.detail = true
+      if (str(raw.detailNote) !== '') w.detailNote = cut(raw.detailNote, 160)
+      break
+    }
+    case 'live': {
+      w.view = LIVE_VIEWS.includes(raw.view) ? raw.view : 'tree'
+      break
+    }
+    case 'gain': {
+      w.rate = typeof raw.rate === 'number' && Number.isFinite(raw.rate) && raw.rate > 0 ? Math.min(1000, raw.rate) : 35
+      break
+    }
+    case 'runs': {
+      w.label = field('label', 'automation'); w.state = field('state', 'state'); w.at = field('at', 'at')
+      w.last = clampInt(raw.last, 3, 14, 7)
+      w.limit = clampInt(raw.limit, 1, 20, 6)
+      break
+    }
+    case 'tiles': {
+      w.label = field('label', '')
+      if (w.label === '') { errors.push(at + ': tiles need label (the field each tile is for)'); return null }
+      if (str(raw.value) !== '') w.value = cut(raw.value, 40)
+      if (str(raw.sub) !== '') w.sub = cut(raw.sub, 40)
+      if (str(raw.at) !== '') w.at = cut(raw.at, 40)
+      w.logo = raw.logo === true
+      if (typeof raw.dimBelow === 'number' && Number.isFinite(raw.dimBelow)) w.dimBelow = raw.dimBelow
+      if (str(raw.unit) !== '') w.unit = cut(raw.unit, 24)
+      w.limit = clampInt(raw.limit, 1, 24, 8)
+      const wh = cleanWhere(raw.where); if (wh.length > 0) w.where = wh
       break
     }
     case 'kanban': {
@@ -746,6 +905,7 @@ function cleanWidget (raw, i, errors, usedIds) {
     }
     case 'note': {
       w.tint = TINTS.includes(raw.tint) ? raw.tint : ''
+      if (raw.rules === true && Array.isArray(raw.check)) w.rules = true
       if (Array.isArray(raw.check)) w.check = raw.check.slice(0, LIMITS.items).filter((c) => Array.isArray(c) || typeof c === 'string').map((c) => (Array.isArray(c) ? [cut(c[0], 160), c[1] ? 1 : 0] : [cut(c, 160), 0]))
       else w.text = String(raw.text === undefined || raw.text === null ? '' : raw.text).slice(0, LIMITS.text)
       break
@@ -881,7 +1041,7 @@ export function validateDashboard (raw) {
   return {
     ok: true,
     errors,
-    dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets, ...(Array.isArray(raw.filters) ? ((f) => (f.length > 0 ? { filters: f } : {}))(cleanFilters(raw.filters, errors)) : {}) },
+    dashboard: { version: VERSION, name: cut(raw.name, LIMITS.title) || 'Dashboard', desc: cut(raw.desc, LIMITS.desc), widgets, ...(raw.sample === true ? { sample: true } : {}), ...(Array.isArray(raw.filters) ? ((f) => (f.length > 0 ? { filters: f } : {}))(cleanFilters(raw.filters, errors)) : {}) },
   }
 }
 export const emptyDashboard = () => ({ version: VERSION, name: 'Dashboard', desc: '', widgets: [] })
@@ -934,7 +1094,15 @@ export function inspectDashboard (d) {
       if (w.w < 4) out.push('widget "' + w.id + '": a table narrower than 4 columns is hard to read')
     }
     if (w.type === 'calendar') { need(w, cols, w.at, 'at', false); need(w, cols, w.label, 'label', false); need(w, cols, w.state, 'state', false) }
-    if (w.type === 'list') { need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.when, 'when', false); need(w, cols, w.state, 'state', false) }
+    if (w.type === 'list') {
+      need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.when, 'when', false); need(w, cols, w.state, 'state', false)
+      need(w, cols, w.logos, 'logos', false); need(w, cols, w.icon, 'icon', false)
+      for (const c of arr(w.chips)) need(w, cols, c.field, 'chip field', false)
+    }
+    if (w.type === 'runs') { need(w, cols, w.label, 'label', false); need(w, cols, w.state, 'state', false); need(w, cols, w.at, 'at', false) }
+    if (w.type === 'live' && w.source && w.source.provider !== 'kaby.flow') out.push('widget "' + w.id + '": a live widget draws the source kaby.flow')
+    if (w.type === 'gain' && w.source && w.source.provider !== 'kaby.gain') out.push('widget "' + w.id + '": a gain widget reads the source kaby.gain')
+    if (w.type === 'tiles') { need(w, cols, w.label, 'label', false); need(w, cols, w.value, 'value', true); need(w, cols, w.sub, 'sub', false); need(w, cols, w.at, 'at', false) }
     if (w.type === 'kanban' && w.manual !== true) { need(w, cols, w.groupBy, 'groupBy', false); need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false) }
     if (w.type === 'carousel') { need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.kindField, 'kind', false) }
     if (w.type === 'sankey') { for (const s of w.stages) need(w, cols, s, 'stage', false); need(w, cols, w.value, 'value', true); if (w.value === undefined) out.push('widget "' + w.id + '": a sankey without value counts rows') }
@@ -1040,6 +1208,7 @@ export function aggregate (rows, agg, field) {
 export function formatNumber (v, format) {
   const n = Number.isFinite(v) ? v : 0
   if (format === 'percent') return (Math.round(n * 10) / 10) + '%'
+  if (format === 'money') return (n < 0 ? '-$' : '$') + Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
   const a = Math.abs(n)
   if (format === 'compact' || a >= 1e6) {
     if (a >= 1e9) return (Math.round(n / 1e8) / 10) + 'B'
@@ -1067,6 +1236,8 @@ export function flowSources (w) {
 }
 /** One metric over rows: { v, label }. `top` answers with the value of `field` that weighs most (`by` summed, else most rows). */
 export function measure (rows, m) {
+  // share: the percent of the rows that match (nothing to divide by is 0, never a made-up 100 %)
+  if (m.agg === 'share') return { v: rows.length === 0 ? 0 : Math.round((applyWhere(rows, m.match).length / rows.length) * 1000) / 10, label: null }
   if (m.agg === 'top' && m.field !== undefined && m.field !== '') {
     const w = new Map()
     for (const r of rows) {
@@ -1129,7 +1300,7 @@ export function chartData (t, w, opts) {
   const val = (rs) => aggregate(rs, yField === undefined ? 'count' : w.agg, yField)
   const empty = rows.length === 0
   const unit = w.unit || ''
-  if (w.kind === 'bars' || w.kind === 'donut') {
+  if (w.kind === 'bars' || w.kind === 'donut' || w.kind === 'ranks') {
     const by = new Map()
     for (const r of rows) { const k = String(r[w.x]); if (!by.has(k)) by.set(k, []); by.get(k).push(r) }
     let items = Array.from(by.keys()).map((k) => ({ key: k, label: k, v: val(by.get(k)) }))
@@ -1184,17 +1355,128 @@ export function listData (t, w, chip) {
   const whenType = w.when ? colType(t, w.when) : 'string'
   let rows = applyWhere(t.rows, w.where)
   if (w.failedChip === true && chip === 'failed') rows = rows.filter((r) => r[w.state] === 'failed')
+  // a quick filter of the list: chip i of w.chips (« all » is any other value)
+  const qc = typeof chip === 'number' && Array.isArray(w.chips) ? w.chips[chip] : undefined
+  if (qc !== undefined) { const ok = new Set((qc.in || [qc.value]).map(String)); rows = rows.filter((r) => ok.has(String(r[qc.field] === undefined || r[qc.field] === null ? '' : r[qc.field]))) }
   if (w.sort) {
     const desc = w.sort.startsWith('-'); const f = desc ? w.sort.slice(1) : w.sort
     rows = rows.slice().sort((a, b) => { const x = a[f]; const y = b[f]; const c = typeof x === 'number' && typeof y === 'number' ? x - y : (String(x) < String(y) ? -1 : String(x) > String(y) ? 1 : 0); return desc ? -c : c })
   }
   const subType = w.sub ? colType(t, w.sub) : 'string'
-  return rows.slice(0, w.limit || 12).map((r) => ({ title: String(r[w.label] === undefined ? '' : r[w.label]), sub: w.sub ? String(r[w.sub] === undefined ? '' : r[w.sub]) : '', subType, when: w.when ? String(r[w.when] === undefined ? '' : r[w.when]) : '', whenType, state: w.state ? String(r[w.state] === undefined ? '' : r[w.state]) : '', logo: w.logo ? String(r[w.logo] === undefined ? '' : r[w.logo]) : '' }))
+  return rows.slice(0, w.limit || 12).map((r) => ({ title: String(r[w.label] === undefined ? '' : r[w.label]), sub: w.sub ? String(r[w.sub] === undefined ? '' : r[w.sub]) : '', subType, when: w.when ? String(r[w.when] === undefined ? '' : r[w.when]) : '', whenType, state: w.state ? String(r[w.state] === undefined ? '' : r[w.state]) : '', logo: w.logo ? String(r[w.logo] === undefined ? '' : r[w.logo]) : '', logos: w.logos ? String(r[w.logos] === undefined || r[w.logos] === null ? '' : r[w.logos]).split(',').map((x) => x.trim()).filter((x) => x !== '').slice(0, 4) : [], icon: w.icon ? String(r[w.icon] === undefined ? '' : r[w.icon]) : '', row: r }))
+}
+/** How many rows each quick filter of a list keeps: [n per chip], for the counts on the chips. */
+export function listChipCounts (t, w) {
+  const rows = applyWhere(t.rows, w.where)
+  return arr(w.chips).map((c) => { const ok = new Set((c.in || [c.value]).map(String)); return rows.filter((r) => ok.has(String(r[c.field] === undefined || r[c.field] === null ? '' : r[c.field]))).length })
+}
+/** The fields of one row as a side panel says them: [{ label, value, type }], the empty ones left out (what a source does not have is not shown as zero). */
+export function rowDetail (t, row) {
+  return arr(t.columns).filter((c) => row[c.id] !== undefined && row[c.id] !== null && row[c.id] !== '').map((c) => ({ id: c.id, label: c.label, value: row[c.id], type: c.type }))
+}
+
+/** One row per name with its last runs, oldest to newest: [{ label, runs:[state], last, failed }], the most recently run first. */
+export function runsData (t, w) {
+  const by = new Map()
+  for (const r of t.rows) {
+    const k = String(r[w.label] === undefined || r[w.label] === null ? '' : r[w.label])
+    if (k === '') continue
+    if (!by.has(k)) by.set(k, [])
+    by.get(k).push(r)
+  }
+  const out = Array.from(by.entries()).map(([label, rs]) => {
+    const sorted = rs.slice().sort((a, b) => (String(a[w.at]) < String(b[w.at]) ? 1 : -1))
+    const recent = sorted.slice(0, w.last || 7)
+    return { label, runs: recent.map((r) => String(r[w.state] === undefined ? '' : r[w.state])).reverse(), last: String(sorted[0][w.at] === undefined ? '' : sorted[0][w.at]), failed: recent.filter((r) => r[w.state] === 'failed').length }
+  })
+  out.sort((a, b) => (a.last < b.last ? 1 : -1))
+  return out.slice(0, w.limit || 6)
+}
+
+/** One tile per value of label: [{ label, value, sub, dim }], the largest first. value is the sum of w.value (rows counted without it). */
+export function tilesData (t, w) {
+  const rows = applyWhere(t.rows, w.where)
+  const by = new Map()
+  for (const r of rows) {
+    const k = String(r[w.label] === undefined || r[w.label] === null ? '' : r[w.label])
+    if (k === '') continue
+    const cur = by.get(k) || { label: k, value: 0, sub: '', at: '' }
+    cur.value += w.value ? cellNum(r[w.value]) : 1
+    const at = w.at ? String(r[w.at] === undefined || r[w.at] === null ? '' : r[w.at]) : ''
+    if (w.sub && (cur.sub === '' || (at !== '' && at > cur.at))) { const sv = r[w.sub]; if (sv !== undefined && sv !== null && sv !== '') { cur.sub = String(sv); cur.at = at } }
+    by.set(k, cur)
+  }
+  const out = Array.from(by.values()).sort((a, b) => b.value - a.value || (a.label < b.label ? -1 : 1)).slice(0, w.limit || 8)
+  return out.map((x) => ({ label: x.label, value: x.value, sub: x.sub, subType: w.sub ? colType(t, w.sub) : 'string', dim: typeof w.dimBelow === 'number' && x.value < w.dimBelow }))
 }
 
 /** The cards of an approvals widget: [{ id, kind, title, detail, app, who, at, session, count }], newest first, cut at limit. */
 export function approvalsData (t, w) {
   return t.rows.slice(0, w.limit || 12).map((r) => ({ id: str(r.id), kind: str(r.kind), title: str(r.title), detail: str(r.detail), app: str(r.app), who: str(r.who), at: str(r.at), session: str(r.session), count: num(r.count) || 1 }))
+}
+
+/**
+ * The graph a live widget draws from a kaby.flow table: { nodes: [{ id, kind, label, count, state, app, team }], edges: [[from, to, weight]] }.
+ * An edge goes from each parent to its node; its weight is the node's count shared between its parents (at least 1, so a declared link shows).
+ */
+export const LIVE_VIEWS = ['tree', 'neural', 'stars', 'flow']
+export function flowGraph (t) {
+  const rows = arr(t && t.rows).filter((r) => isObj(r) && str(r.node) !== '')
+  const ids = new Set(rows.map((r) => r.node))
+  const nodes = rows.map((r) => ({ id: r.node, kind: str(r.kind), label: str(r.label), count: num(r.count), state: str(r.state) || 'done', app: str(r.app), team: str(r.team) }))
+  const edges = []
+  for (const r of rows) {
+    const from = str(r.parents).split(',').filter((p) => p !== '' && ids.has(p))
+    for (const p of from) edges.push([p, r.node, Math.max(1, num(r.count) / from.length)])
+  }
+  return { nodes, edges }
+}
+/**
+ * One record of the activity journal's live stream → what the live widget shows for it, or null when it says nothing worth a line:
+ * { kind: 'start' | 'end' | 'call' | 'asked' | 'decided', tone: 'run' | 'ok' | 'bad' | 'wait', path: [node ids, existing ones only], channel, app, tool, title, at }.
+ * `meta` is the kaby.flow table's meta (which chat is Kaby's, the channel of each chat, their titles).
+ */
+export function liveEvent (rec, meta, graph) {
+  if (!isObj(rec)) return null
+  const m = obj(meta)
+  const sid = bareSession(rec.session)
+  const kaby = sid !== '' && sid === str(m.kabyChat)
+  const channel = kaby ? 'chat' : (str(obj(m.sessions)[sid]) || 'chat')
+  const agent = kaby ? 'self:kaby' : (channel === 'automation' ? 'self:auto' : 'self:chats')
+  let kind = ''; let tone = 'run'; let app = ''; let tool = ''
+  if (rec.type === 'session' && rec.kind === 'turn-start') kind = 'start'
+  else if (rec.type === 'session' && rec.kind === 'turn-end') { kind = 'end'; tone = rec.status === 'failed' ? 'bad' : 'ok' } else if (rec.type === 'connector' && rec.kind === 'call') { kind = 'call'; const a = appOfCall(rec); app = a.app === 'connected app' ? '' : a.app; tool = a.tool } else if (rec.type === 'approval') { kind = rec.kind === 'asked' ? 'asked' : 'decided'; tone = rec.kind === 'asked' ? 'wait' : 'ok' } else return null
+  const have = new Set(arr(graph && graph.nodes).map((n) => n.id))
+  const want = ['ch:' + channel, 'k', 't:self', agent].concat(app !== '' ? ['app:' + app] : [])
+  const path = []
+  for (const id of want) { if (!have.has(id)) { if (id === 'ch:' + channel) continue; break } path.push(id) }
+  const at = typeof rec.at === 'number' ? rec.at : Date.now()
+  return { kind, tone, path, channel, kaby, app, tool, title: cut(obj(m.titles)[sid], 80), at }
+}
+/**
+ * The gain of a period, from a kaby.gain table and the person's guesses: { tasks, minutes, ai, human, gain, times, perTask, days, unpriced }.
+ * `hyp` = { rate (an hour of a person, in dollars), minutes: { [kind]: minutes } }; `scale` = 'day' | 'month' | 'year' (the period's daily average
+ * times 1, 30 or 365). `times` is how many times cheaper Kaby is, null when the AI cost is 0 (nothing to divide by).
+ */
+export const GAIN_SCALES = { day: 1, month: 30, year: 365 }
+export function gainFigures (t, hyp, scale) {
+  const meta = obj(t && t.meta)
+  const days = clampInt(meta.days, 1, 365, 1)
+  const k = (GAIN_SCALES[scale] || 1) / days
+  const h = obj(hyp)
+  const rate = typeof h.rate === 'number' && Number.isFinite(h.rate) && h.rate >= 0 ? h.rate : 35
+  const mins = obj(h.minutes)
+  let tasks = 0; let minutes = 0
+  for (const r of arr(t && t.rows)) {
+    if (!isObj(r)) continue
+    const n = num(r.tasks)
+    const m = typeof mins[r.kind] === 'number' && Number.isFinite(mins[r.kind]) && mins[r.kind] >= 0 ? mins[r.kind] : num(r.minutes)
+    tasks += n; minutes += n * m
+  }
+  const ai = num(meta.cost) * k
+  const human = (minutes / 60) * rate * k
+  const round2 = (x) => Math.round(x * 100) / 100
+  return { tasks: Math.round(tasks * k * 10) / 10, minutes: Math.round(minutes * k), ai: round2(ai), human: round2(human), gain: round2(human - ai), times: ai > 0 ? Math.round(human / ai) : null, perTask: tasks > 0 ? round2(num(meta.cost) / tasks) : 0, days, unpriced: num(meta.unpriced), rate }
 }
 
 /**

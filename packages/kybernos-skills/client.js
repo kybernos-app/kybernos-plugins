@@ -351,7 +351,6 @@ window.__ModuleLoader__.load({
         'ln2.s.btn': { fr: 'Proposer à ton équipe…', en: 'Propose to your team…' },
         'ln2.s.done': { fr: 'Proposée à ton équipe. Un admin doit l’approuver avant que les autres la voient.', en: 'Proposed to your team. An admin has to approve it before the others see it.' },
         'ln2.s.priv': { fr: 'Reste sur cet ordinateur : le partage avec une équipe est coupé dans ce domaine.', en: 'Stays on this computer: sharing with a team is off in this field.' },
-        'ln2.s.noteam': { fr: 'Pas d’équipe sur ce compte : connecte-toi à une équipe pour la proposer.', en: 'No team on this account: sign in to a team to propose it.' },
         'ln.j.act.shared': { fr: 'Proposée à l’équipe', en: 'Proposed to the team' },
         'ln.j.note.kept_unused': { fr: 'gardée alors qu’elle n’avait pas servi depuis un mois', en: 'kept although it had not been used for a month' },
         'he.bad_answer': { fr: 'Cette réponse n’est pas valide.', en: 'That answer is not valid.' },
@@ -1008,6 +1007,27 @@ window.__ModuleLoader__.load({
         'tm.det.retireYes': { fr: 'Retirer', en: 'Retire' },
         'tm.script': { fr: 'contient un script', en: 'contains a script' },
         'tm.p.title': { fr: 'Proposer un skill à {ws}', en: 'Propose a skill to {ws}' },
+        'sh.title': { fr: 'Partager un skill', en: 'Share a skill' },
+        'sh.dest': { fr: 'Avec qui', en: 'With whom' },
+        'sh.team': { fr: 'Mon équipe · {ws}', en: 'My team · {ws}' },
+        'sh.kyb': { fr: 'Kybernos · tout le monde', en: 'Kybernos · everyone' },
+        'sh.kyb.sub': { fr: 'Kybernos le contrôle d’abord (instructions cachées), puis le relit avant de le publier dans le catalogue de la communauté. Accepté, il peut te rapporter du budget et le badge Créateur.', en: 'Kybernos checks it first (hidden instructions), then reviews it before publishing it in the community catalogue. Accepted, it can earn you budget and the Creator badge.' },
+        'sh.kyb.submit': { fr: 'Envoyer à Kybernos', en: 'Send to Kybernos' },
+        'sh.kyb.done': { fr: '« {name} » est envoyé à Kybernos : il attend la validation.', en: '« {name} » was sent to Kybernos: it waits for review.' },
+        'sh.mine': { fr: 'Tes partages : {p} en attente · {a} acceptés · {i} installations', en: 'Your shares: {p} waiting · {a} accepted · {i} installs' },
+        'sh.creator': { fr: 'Créateur', en: 'Creator' },
+        'sh.btn': { fr: 'Partager…', en: 'Share…' },
+        'sh.v.clean': { fr: 'Contrôle anti-injection : rien de suspect', en: 'Injection check: nothing suspicious' },
+        'sh.v.doubtful': { fr: 'Contrôle anti-injection : un passage est à relire', en: 'Injection check: a passage needs a read' },
+        'sh.v.refused': { fr: 'Contrôle anti-injection : refusé', en: 'Injection check: refused' },
+        'sh.v.unchecked': { fr: 'Contrôle anti-injection : règles fixes seulement (pas d’IA)', en: 'Injection check: fixed rules only (no AI)' },
+        'sh.by.rule': { fr: 'règle fixe', en: 'fixed rule' },
+        'sh.by.model': { fr: 'IA', en: 'AI' },
+        'tm.e.share_refused': { fr: 'Refusé par le contrôle : un passage cherche à détourner l’agent de ceux qui l’installeraient. Rien n’a été envoyé.', en: 'Refused by the check: a passage tries to turn the agent against the people who would install it. Nothing was sent.' },
+        'tm.e.too_many_shares': { fr: 'Tu as déjà 10 partages en attente de validation.', en: 'You already have 10 shares waiting for review.' },
+        'tm.e.rate_limited': { fr: 'Trop d’envois en peu de temps : réessaie dans une heure.', en: 'Too many shares in a short time: try again in an hour.' },
+        'tm.e.invalid_share': { fr: 'Ce partage n’est pas valide ({reason}).', en: 'This share is not valid ({reason}).' },
+        'tm.e.share_not_found': { fr: 'Ce partage n’existe plus.', en: 'This share no longer exists.' },
         'tm.p.titleAdmin': { fr: 'Ajouter un skill à {ws}', en: 'Add a skill to {ws}' },
         'tm.p.sub': { fr: 'Un admin le relit avant que quiconque puisse l’installer. Ta copie reste exactement telle quelle.', en: 'An admin reviews it before anyone can install it. Your own copy stays exactly as it is.' },
         'tm.p.subAdmin': { fr: 'En tant qu’admin, ton skill est disponible pour tous les membres tout de suite. Ta copie reste exactement telle quelle.', en: 'As an admin, your skill is available to every member right away. Your own copy stays exactly as it is.' },
@@ -2180,7 +2200,6 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
 
         // « Propose to your team »: the existing Team sheet, opened on that skill. The hint of the weekly card waits for the team summary to answer.
         const openShare = (name) => {
-          if (tsum.phase !== 'ready') { setNotice({ kind: 'err', text: t('ln2.s.noteam') }); return }
           setShareName(name); setTeamSheet(true)
         }
         React.useEffect(() => {
@@ -3642,10 +3661,16 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
 
         const renderModal = () => {
           if (srcOpen === true) return h(SourceModal, { source: src, busy: srcBusy, error: srcErr, onClose: () => setSrcOpen(false), onSubmit: saveSource })
-          if (teamSheet === true && tsum.phase === 'ready') return h(ProposeSheet, {
-            local: skills, ws: tsum.workspaceName || '', admin: teamRoleAdmin(tsum.role), preselect: shareName, onClose: () => { setTeamSheet(false); setShareName(null) },
-            onDone: (name) => {
-              setTeamSheet(false); setShareName(null); setTeamView(teamRoleAdmin(tsum.role) ? 'approved' : 'mine'); setTeamVer((n) => n + 1); loadTeam()
+          if (teamSheet === true && tsum.phase !== 'loading') return h(ProposeSheet, {
+            local: skills, ws: tsum.workspaceName || '', admin: teamRoleAdmin(tsum.role), canTeam: tsum.phase === 'ready', preselect: shareName, onClose: () => { setTeamSheet(false); setShareName(null) },
+            onDone: (name, dest, made) => {
+              setTeamSheet(false); setShareName(null)
+              if (dest === 'kybernos') {
+                const check = made !== null && typeof made === 'object' ? made.check : null
+                setNotice({ kind: check !== null && check !== undefined && check.verdict === 'doubtful' ? 'err' : 'ok', text: t('sh.kyb.done', { name }) + (check !== null && check !== undefined ? ' ' + t('sh.v.' + check.verdict) + '.' : '') })
+                return
+              }
+              setTeamView(teamRoleAdmin(tsum.role) ? 'approved' : 'mine'); setTeamVer((n) => n + 1); loadTeam()
               postJson('/kybernos-skills/learned/shared', { name }).then(() => loadLearned()).catch(() => null)
               setNotice({ kind: 'ok', text: t(teamRoleAdmin(tsum.role) ? 'tm.n.added' : 'tm.n.proposed', { name }) })
             }
@@ -4546,6 +4571,10 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
             act('reveal', h('span', null, t('act.reveal')), t('act.reveal.tip'), 'kb8-primary'),
             act('edit', h('span', null, t('act.edit')), t('act.edit.tip'), 'kb8-ghost'),
             act('duplicate', h('span', null, t('act.duplicate')), t('act.duplicate.tip'), 'kb8-ghost'),
+            // « Share… » (lot 8): the team or Kybernos, for a skill of the person's own folders that is switched on.
+            s.writable === true && on && props.shareLocked !== true && typeof props.onShare === 'function'
+              ? h('button', { key: 'share', type: 'button', className: 'kb8-ghost', 'data-kb': 'act-share', disabled: busy, onClick: props.onShare }, t('sh.btn'))
+              : null,
             act('delete', h('span', null, t('act.delete')), t('act.delete.tip'), 'kb8-ghost warn')
           ]
         })
@@ -4880,6 +4909,17 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         return h('pre', { className: 'kbt-code' }, d.map((l, k) => h('span', { key: k, className: l[0] === '+' ? 'add' : (l[0] === '-' ? 'del' : (l[0] === '@' ? 'gap' : null)), style: l[0] === ' ' ? { display: 'block' } : null }, (l[0] === '@' ? '' : l[0] + ' ') + l[1])))
       }
       const banner = (kind, ic, text) => h('div', { className: 'kbt-banner' + (kind === '' ? '' : ' ' + kind) }, icon(ic, 16), h('span', null, text))
+      // The prompt-injection check of a share (lot 8): its verdict, then each passage it quoted, word for word, with why.
+      const shareCheckBox = (check) => {
+        if (check === null || check === undefined) return null
+        const kind = check.verdict === 'clean' ? 'ok' : (check.verdict === 'refused' ? 'err' : (check.verdict === 'doubtful' ? 'warn' : ''))
+        return h('div', { className: 'kbt-stack', 'data-kb': 'share-check', 'data-verdict': check.verdict },
+          banner(kind, check.verdict === 'clean' ? 'check' : 'alert', t('sh.v.' + check.verdict)),
+          (check.findings || []).map((f, i) => h('div', { key: i, className: 'kbt-kv', style: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: '4px' } },
+            h('span', { className: 'kbt-cap' }, f.file + ' · ' + t(f.by === 'model' ? 'sh.by.model' : 'sh.by.rule') + ' · ' + f.severity),
+            h('pre', { className: 'kb-local-body', style: { margin: '0', whiteSpace: 'pre-wrap' } }, f.quote),
+            f.why !== '' ? h('span', { className: 'kbt-cap' }, f.why) : null)))
+      }
       const filesList = (files, sel, onPick, statuses) => h('div', { className: 'kbt-files' }, files.map((f) => {
         const st = statuses !== undefined && statuses !== null ? statuses[f.path] : undefined
         return h('button', {
@@ -4983,6 +5023,17 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
 
       function ProposeSheet(props) {
         const cands = proposable(props.local)
+        // Where it goes (lot 8): the person's team (an admin approves) or Kybernos (checked, then the platform owner decides). No team: Kybernos only.
+        const [dest, setDest] = React.useState(props.canTeam === true ? 'team' : 'kybernos')
+        const [refusal, setRefusal] = React.useState(null)
+        const [standing, setStanding] = React.useState(null)
+        React.useEffect(() => {
+          if (dest !== 'kybernos') return undefined
+          let stop = false
+          getJson('/kybernos-cloud/sharing').then((j) => { if (!stop && j !== null && j.ok === true) setStanding(j) }).catch(() => null)
+          return () => { stop = true }
+        }, [dest])
+        const toKybernos = dest === 'kybernos'
         const [pick, setPick] = React.useState(() => { const c = typeof props.preselect === 'string' ? cands.filter((s) => s.name === props.preselect)[0] : undefined; return c !== undefined ? skillKey(c) : '' })
         const [pack, setPack] = React.useState({ phase: 'idle' })
         const [note, setNote] = React.useState('')
@@ -5004,20 +5055,30 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
         }, [pick])
         const submit = () => {
           if (pack.phase !== 'ready' || sending) return
-          setSending(true); setErr('')
-          postJson('/kybernos-cloud/team/skills/add', { name: pack.data.name, description: pack.data.description, files: pack.data.files, note: note.trim() }).then((j) => {
+          setSending(true); setErr(''); setRefusal(null)
+          const call = toKybernos
+            ? postJson('/kybernos-cloud/sharing/send', { kind: 'skill', name: pack.data.name, description: pack.data.description, files: pack.data.files })
+            : postJson('/kybernos-cloud/team/skills/add', { name: pack.data.name, description: pack.data.description, files: pack.data.files, note: note.trim() })
+          call.then((j) => {
             if (alive.current !== true) return
             setSending(false)
-            if (j !== null && typeof j === 'object' && j.ok === true) props.onDone(pack.data.name)
-            else setErr(teamWord(j))
+            if (j !== null && typeof j === 'object' && j.ok === true) props.onDone(pack.data.name, toKybernos ? 'kybernos' : 'team', toKybernos ? j.submission : j.skill)
+            else { setErr(teamWord(j)); if (j !== null && typeof j === 'object' && j.check) setRefusal(j.check) }
           }).catch(() => { if (alive.current === true) { setSending(false); setErr(t('tm.e.network')) } })
         }
         const d = pack.phase === 'ready' ? pack.data : null
         return h('div', { className: 'kb-overlay', onClick: props.onClose },
           h('div', { className: 'kb-modal kbt-sheet', onClick: (e) => e.stopPropagation() },
-            h('div', { className: 'kb-row' }, h('span', { className: 'kb8-h2' }, props.admin ? t('tm.p.titleAdmin', { ws: props.ws }) : t('tm.p.title', { ws: props.ws })), h('span', { style: { flex: '1' } }),
+            h('div', { className: 'kb-row' }, h('span', { className: 'kb8-h2' }, t('sh.title')), h('span', { style: { flex: '1' } }),
               h('button', { type: 'button', className: 'kb-tool', onClick: props.onClose, 'aria-label': t('m.cancel') }, '✕')),
-            h('p', { className: 'kb8-sub', style: { margin: '0' } }, props.admin ? t('tm.p.subAdmin') : t('tm.p.sub')),
+            h('div', { className: 'kbs-fields' }, h('span', { className: 'kbs-label' }, t('sh.dest')),
+              h('div', { className: 'kb-row', role: 'radiogroup', 'aria-label': t('sh.dest') },
+                props.canTeam === true ? h('button', { type: 'button', role: 'radio', 'aria-checked': dest === 'team' ? 'true' : 'false', 'data-kb': 'share-dest-team', className: dest === 'team' ? 'kb8-primary' : 'kb8-ghost', onClick: () => { setDest('team'); setErr(''); setRefusal(null) } }, t('sh.team', { ws: props.ws })) : null,
+                h('button', { type: 'button', role: 'radio', 'aria-checked': dest === 'kybernos' ? 'true' : 'false', 'data-kb': 'share-dest-kybernos', className: dest === 'kybernos' ? 'kb8-primary' : 'kb8-ghost', onClick: () => { setDest('kybernos'); setErr(''); setRefusal(null) } }, t('sh.kyb')))),
+            h('p', { className: 'kb8-sub', style: { margin: '0' } }, toKybernos ? t('sh.kyb.sub') : (props.admin ? t('tm.p.subAdmin') : t('tm.p.sub'))),
+            toKybernos && standing !== null && standing.submissions.length > 0
+              ? h('span', { className: 'kbt-cap', 'data-kb': 'share-standing' }, standing.creator === true ? h('span', { className: 'kb8-pill ok', style: { marginRight: '6px' } }, t('sh.creator')) : null, t('sh.mine', { p: standing.pending, a: standing.accepted, i: standing.installs }))
+              : null,
             cands.length === 0
               ? banner('', 'info', t('tm.p.none'))
               : h('div', { className: 'kbs-fields' }, h('span', { className: 'kbs-label' }, t('tm.p.pick')),
@@ -5036,13 +5097,14 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
                 h('span', { className: 'kb8-pill ok' }, t('tm.p.ck.secret')),
                 h('span', { className: 'kb8-pill ok' }, t('tm.p.ck.size', { n: d.count, kb: kbOf(d.bytes) })))) : null,
             d !== null && d.scripts.length > 0 ? banner('warn', 'alert', t('tm.script') + sep() + d.scripts.join(', ')) : null,
-            h('div', { className: 'kbs-fields' }, h('span', { className: 'kbs-label' }, props.admin ? t('tm.p.noteAdmin') : t('tm.p.note')),
+            toKybernos ? null : h('div', { className: 'kbs-fields' }, h('span', { className: 'kbs-label' }, props.admin ? t('tm.p.noteAdmin') : t('tm.p.note')),
               h('textarea', { className: 'kbs-area', style: { minHeight: '70px', fontFamily: 'inherit', fontSize: '13px' }, value: note, maxLength: 280, onChange: (e) => setNote(e.target.value) })),
-            err !== '' ? h('div', { className: 'kbs-err' }, err) : null,
+            err !== '' ? h('div', { className: 'kbs-err', 'data-kb': 'share-err' }, err) : null,
+            refusal !== null ? shareCheckBox(refusal) : null,
             h('div', { className: 'kbs-actions' },
               h('button', { type: 'button', className: 'kb8-ghost', onClick: props.onClose }, t('m.cancel')),
               h('button', { type: 'button', className: 'kb8-primary', disabled: pack.phase !== 'ready' || sending, onClick: submit },
-                sending ? t('tm.p.sending') : (props.admin ? t('tm.p.submitAdmin') : t('tm.p.submit')))),
+                sending ? t('tm.p.sending') : (toKybernos ? t('sh.kyb.submit') : (props.admin ? t('tm.p.submitAdmin') : t('tm.p.submit'))))),
             h('span', { className: 'kbt-cap' }, t('tm.p.foot'))))
       }
 
@@ -5064,7 +5126,7 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
             if (a === null || a.ok !== true || !Array.isArray(a.skill.files)) { setSt({ phase: 'error', files: [], base: null, error: teamWord(a) }); return }
             const files = a.skill.files
             const base = b !== null && b.ok === true && Array.isArray(b.skill.files) ? b.skill.files : null
-            setSt({ phase: 'ready', files, base, hidden: a.skill.hidden === true })
+            setSt({ phase: 'ready', files, base, hidden: a.skill.hidden === true, check: a.skill.check || null })
             const changed = base === null ? null : files.filter((f) => { const o = base.filter((x) => x.path === f.path)[0]; return o === undefined || o.content !== f.content })[0]
             setSel(changed !== undefined && changed !== null ? changed.path : (files.some((f) => f.path === 'SKILL.md') ? 'SKILL.md' : (files[0] !== undefined ? files[0].path : '')))
           }).catch(() => { if (!stop && alive.current === true) setSt({ phase: 'error', files: [], base: null, error: t('tm.e.network') }) })
@@ -5115,6 +5177,8 @@ body:not([data-ds-dark-theme]) .kbss-page .kbl-jwrap .kb8-pill.ok{color:var(--ky
           st.phase === 'loading' ? h('span', { className: 'kb8-mono' }, t('tm.det.loading')) : null,
           st.phase === 'error' ? h('div', { className: 'kbs-err' }, st.error) : null,
           st.phase === 'ready' ? h('div', { className: 'kbt-stack' },
+            // The injection check first: the admin reads its verdict and the quoted passage before the files.
+            shareCheckBox(st.check),
             filesList(shown, sel, setSel, st.base !== null ? statuses : null),
             cur === undefined ? null : codeBox(cur.content, statuses[cur.path] === 'changed' && baseOf !== undefined ? baseOf.content : null),
             // « Checked by the server: no secret » only over files that can be read in full: with an invisible or direction-changing character in one of them the sheet says so instead.

@@ -16176,8 +16176,39 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         charger()
         return () => { vivant = false }
       }, [])
+      // « Share with Kybernos » (lot 8): the team file is checked by the server for hidden instructions, then waits for the platform owner's yes.
+      const sharePair = React.useState({ phase: 'idle', check: null, text: '' })
+      // The name of the team file, as the server's check expects it (the entry file of an agent team).
+      const KB_TEAM_FILE = 'kyber.yml'
+      const shareSt = sharePair[0]
+      const setShareSt = sharePair[1]
       if (kyber === null) return h('div', { className: 'kb9-empty' }, kbt('kbui.kyber.notfound'))
       if (draft === null) return null
+      const shareTeam = async () => {
+        if (shareSt.phase === 'sending' || typeof s.detailPath !== 'string' || s.detailPath === '') return
+        setShareSt({ phase: 'sending', check: null, text: '' })
+        let yml = null
+        try { yml = await host.call('kybers/yaml', { path: s.detailPath }) } catch (e) { yml = null }
+        if (yml === null || yml === undefined || yml.ok !== true || typeof yml.text !== 'string') { setShareSt({ phase: 'err', check: null, text: kbt('kbui.share.e.read') }); return }
+        let res = null
+        try {
+          const r = await fetch('/kybernos-cloud/sharing/send', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ kind: 'team', name: String(draft.name || kyber.id).slice(0, 80), description: String(kyber.mission || '').slice(0, 500), files: [{ path: KB_TEAM_FILE, content: yml.text }] }) })
+          res = await r.json()
+        } catch (e) { res = null }
+        if (res !== null && res.ok === true) { setShareSt({ phase: 'sent', check: res.submission !== undefined && res.submission !== null ? res.submission.check : null, text: '' }); return }
+        const code = res !== null && typeof res.error === 'string' ? res.error : 'network'
+        const known = ['share_refused', 'duplicate', 'too_many_shares', 'rate_limited', 'scan_rejected', 'reconnect_required', 'network'].indexOf(code) >= 0
+        setShareSt({ phase: 'err', check: res !== null && res.check !== undefined ? res.check : null, text: kbt(known ? 'kbui.share.e.' + code : 'kbui.share.e.other') })
+      }
+      const shareCheckView = (check) => {
+        if (check === null || check === undefined || typeof check.verdict !== 'string') return null
+        return h('div', { 'data-kb': 'share-check', 'data-verdict': check.verdict, style: { display: 'flex', flexDirection: 'column', gap: '6px' } },
+          h('span', { className: 'kb8-sub' }, kbt('kbui.share.v.' + check.verdict)),
+          (Array.isArray(check.findings) ? check.findings : []).map((f, i) => h('div', { key: i, style: { display: 'flex', flexDirection: 'column', gap: '2px' } },
+            h('span', { className: 'kb8-sub' }, String(f.file || '') + ' · ' + String(f.severity || '')),
+            h('code', { style: { whiteSpace: 'pre-wrap', fontSize: '12px' } }, String(f.quote || '')),
+            f.why ? h('span', { className: 'kb8-sub' }, String(f.why)) : null)))
+      }
       // Mockup v9: the sheet's twenty pages (KB_V9_MENU) and the tab of this sheet that draws each one.
       const v9Tab = { overview: 'Overview', conversations: 'Conversations', identity: 'Identity', instructions: 'Instructions', members: 'Roles', workflows: 'Workflow', vface: 'VoiceFace', calls: 'Calls', connect: 'Messaging', widget: KBW_PUBLIC_RUNTIME === true ? kbt('kbw.tab') : 'WidgetSoon', model: 'Model', skills: kbt('kbui.skills'), connectors: kbt('kbui.connecteurs'), vault: 'Vault', where: 'Where', permissions: 'Permissions', wake: 'Wake', insight: kbt('kbui.insight'), quality: kbt('kbui.quality'), settings: 'Settings', danger: 'Danger Zone' }
       const v9Cur = tab === 'ModelSettings' ? 'model' : (Object.keys(v9Tab).find((k) => v9Tab[k] === tab) || 'overview')
@@ -16669,7 +16700,15 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             kyberId: (kyber !== null && kyber !== undefined) ? kyber.id : '',
             sessionId: (typeof s.sessionId === 'string') ? s.sessionId : '',
             onChange: (next) => update({ starters: next }),
-          })))
+          })),
+          h('div', { style: card, 'data-kb': 'team-share' },
+            h('div', { className: 'kb8-idt-h' }, h('strong', null, kbt('kbui.share.h'))),
+            h('span', { className: 'kb8-sub' }, kbt('kbui.share.b')),
+            shareSt.phase === 'sent'
+              ? h('span', { className: 'kb8-sub', role: 'status', 'data-kb': 'team-share-sent' }, kbt('kbui.share.sent'))
+              : h('div', null, h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'team-share-btn', disabled: shareSt.phase === 'sending' || typeof s.detailPath !== 'string' || s.detailPath === '', onClick: shareTeam }, shareSt.phase === 'sending' ? kbt('kbui.share.sending') : kbt('kbui.share.btn'))),
+            shareSt.phase === 'err' ? h('span', { className: 'kb8-sub', role: 'alert', 'data-kb': 'team-share-error', style: { color: 'var(--dsw-alias-state-error-primary)' } }, shareSt.text) : null,
+            shareCheckView(shareSt.check)))
         return h('div', { className: 'kb8-danger', style: card },
           h('span', { className: 'kb8-danger-ic', 'aria-hidden': 'true' }, Icon('trash', 16)),
           h('div', { className: 'kb8-danger-tx' },
@@ -24412,8 +24451,28 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         mine: o.mine === true,
         // The relay's verdict on the text: it holds a character a person cannot see (the server refuses these now; a text approved before may still have them).
         hidden: o.hidden === true,
+        // The server's prompt-injection check (lot 8), shown to the proposer and the admins: { verdict, findings: [{ by, severity, file, quote, why }] }, or null.
+        check: o.check !== null && typeof o.check === 'object' && typeof o.check.verdict === 'string' ? o.check : null,
       }
     }
+    const KBTA_VERDICT_KEY = { clean: 'kbta.v.clean', doubtful: 'kbta.v.doubtful', refused: 'kbta.v.refused', unchecked: 'kbta.v.unchecked' }
+    /** The prompt-injection check of a share (lot 8): the verdict, then each passage it quoted, word for word, with why. null when there is none. */
+    const kbtaCheckCard = (check, key) => {
+      if (check === null || check === undefined) return null
+      const tone = check.verdict === 'clean' ? 'ok' : (check.verdict === 'unchecked' ? 'warn' : 'err')
+      return h('div', { key: key || 'inj', className: 'kbwr-card' + (check.verdict === 'clean' || check.verdict === 'unchecked' ? '' : ' kbwr-err'), 'data-kb': 'share-check', 'data-verdict': check.verdict },
+        h('div', { className: 'kbta-grow' },
+          h('div', { className: 'kbta-foundhead' }, kbtaChip(tone, kbt(KBTA_VERDICT_KEY[check.verdict] || 'kbta.v.unchecked'))),
+          (Array.isArray(check.findings) ? check.findings : []).map((f, i) => h('div', { key: i },
+            h('div', { className: 'kbwr-d' }, kbtaStr(f.file) + ' · ' + kbt(f.by === 'model' ? 'kbta.v.model' : 'kbta.v.rule') + ' · ' + kbtaStr(f.severity)),
+            h('div', { className: 'kbta-mono kbta-excerpt' }, kbtaStr(f.quote)),
+            kbtaStr(f.why) !== '' ? h('div', { className: 'kbwr-d' }, kbtaStr(f.why)) : null))))
+    }
+    /** An automation as the files a share to Kybernos carries: its definition and its prompt (packages/kybernos-cloud/sharing.mjs, automationShareFiles). */
+    const kbtaShareFiles = (body) => [
+      { path: 'automation.json', content: JSON.stringify({ name: body.name, description: body.description, schedule: body.schedule, needs: body.needs }, null, 2) + '\n' },
+      { path: 'prompt.md', content: body.prompt },
+    ]
     /** The version of a definition as the page names it: « v4 » when the row carries its number, else the first characters of its hash (the contract has no number). */
     const kbtaVer = (row) => {
       if (row === null || typeof row !== 'object') return ''
@@ -24780,6 +24839,10 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const [sending, setSending] = React.useState(false)
       const [err, setErr] = React.useState('')
       const [sent, setSent] = React.useState(false)
+      // Where it goes (lot 8): the team (an admin approves) or Kybernos (checked, then the platform owner decides).
+      const [dest, setDest] = React.useState('team')
+      const [refusal, setRefusal] = React.useState(null)
+      const toKyb = dest === 'kybernos'
       const alive = React.useRef(true)
       // The description is the host's sentence until the person writes their own; reading the automation again keeps what they wrote.
       const touched = React.useRef(false)
@@ -24818,11 +24881,15 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       }, [pack, desc, note, recheck])
       const send = async () => {
         if (sending === true || check.phase !== 'ok' || pack.phase !== 'ready') return
-        setSending(true); setErr('')
+        setSending(true); setErr(''); setRefusal(null)
         try {
-          const j = await kbtaCall('POST', KBTA_ROUTE + '/add', kbtaProposalBody(pack.proposal, desc, note))
+          const body = kbtaProposalBody(pack.proposal, desc, note)
+          const j = toKyb
+            ? await kbtaCall('POST', '/kybernos-cloud/sharing/send', { kind: 'automation', name: body.name, description: body.description, files: kbtaShareFiles(body) })
+            : await kbtaCall('POST', KBTA_ROUTE + '/add', body)
           if (alive.current !== true) return
-          if (j.ok === true) { setSent(true); props.onSent() } else {
+          if (j.error === 'share_refused') { setRefusal(j.check !== undefined ? j.check : null); setErr(kbt('kbta.e.share_refused')); return }
+          if (j.ok === true) { setSent(true); if (toKyb !== true) props.onSent() } else {
             const hit = kbtaScanHit(j)
             if (hit !== null) setCheck({ phase: 'found', hit })
             else setErr(kbtaSay(j))
@@ -24831,7 +24898,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         } finally { if (alive.current === true) setSending(false) }
       }
       const team = props.team
-      const title = admin ? kbtaT('kbta.p.title.admin', { team }) : kbtaT('kbta.p.title', { team })
+      const title = toKyb ? kbt('kbta.p.title.kyb') : (admin ? kbtaT('kbta.p.title.admin', { team }) : kbtaT('kbta.p.title', { team }))
+      if (sent === true && toKyb) {
+        return h(KbTaSheet, { kind: 'propose', title, sub: pack.phase === 'ready' ? kbtaStr(pack.proposal.name) : '', onClose: props.onClose, busy: false,
+          footer: { cancel: false, label: kbt('kbta.sent.btn'), go: props.onClose } },
+        h('div', { className: 'kbta-done', 'data-kb': 'kyb-sent' }, kbtaIcon('check', 30), h('div', { className: 'kbta-done-t' }, kbt('kbta.sent.kyb.t')), h('div', { className: 'kbta-done-b' }, kbt('kbta.sent.kyb.b'))))
+      }
       if (sent === true) {
         return h(KbTaSheet, { kind: 'propose', title, sub: pack.phase === 'ready' ? kbtaStr(pack.proposal.name) : '', onClose: props.onClose, busy: false,
           footer: { cancel: false, label: kbt(admin ? 'kbta.added.btn' : 'kbta.sent.btn'), go: props.onSeen } },
@@ -24869,8 +24941,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           h('button', { type: 'button', className: 'kba-btn', 'data-kb': 'tp-recheck', onClick: () => setRepack((n) => n + 1) }, kbt('kbta.ck.again')))
       }
       const canSend = pack.phase === 'ready' && check.phase === 'ok' && sending !== true
-      return h(KbTaSheet, { kind: 'propose', title, sub: kbt(admin ? 'kbta.p.sub.admin' : 'kbta.p.sub'), onClose: props.onClose, busy: sending,
-        footer: { cancel: true, label: sending ? kbt('kbta.p.sending') : kbt(admin ? 'kbta.p.send.admin' : 'kbta.p.send'), disabled: canSend !== true, go: send } },
+      return h(KbTaSheet, { kind: 'propose', title, sub: kbt(toKyb ? 'kbta.p.sub.kyb' : (admin ? 'kbta.p.sub.admin' : 'kbta.p.sub')), onClose: props.onClose, busy: sending,
+        footer: { cancel: true, label: sending ? kbt('kbta.p.sending') : kbt(toKyb ? 'kbta.p.send.kyb' : (admin ? 'kbta.p.send.admin' : 'kbta.p.send')), disabled: canSend !== true, go: send } },
+      kbtaLab(kbt('kbta.dest')),
+      h('div', { className: 'kbwr-opts', role: 'radiogroup', 'aria-label': kbt('kbta.dest') },
+        kbtaOpt({ key: 'team', 'data-kb': 'share-dest-team', onClick: () => { setDest('team'); setErr(''); setRefusal(null) } }, dest === 'team', [h('span', { key: 't', className: 'kbwr-optt' }, h('span', { className: 'kbwr-optn' }, kbtaT('kbta.dest.team', { team })))]),
+        kbtaOpt({ key: 'kyb', 'data-kb': 'share-dest-kybernos', onClick: () => { setDest('kybernos'); setErr(''); setRefusal(null) } }, dest === 'kybernos', [h('span', { key: 't', className: 'kbwr-optt' }, h('span', { className: 'kbwr-optn' }, kbt('kbta.dest.kyb')))])),
       kbtaLab(kbt('kbta.p.s1')),
       tasks.length === 0
         ? h('div', { className: 'kbwr-card', 'data-kb': 'tp-none' }, kbt('kbta.p.none'))
@@ -24897,7 +24973,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           h('label', { htmlFor: 'kbta-note', className: 'kbta-lab2' }, kbt(admin ? 'kbta.p.note.admin' : 'kbta.p.note')),
           h('textarea', { id: 'kbta-note', className: 'kbta-input', rows: 3, value: note, placeholder: kbt('kbta.p.note.ph'), 'data-kb': 'tp-note', onChange: (e) => setNote(e.target.value) }),
           noteLen > 0 ? h('div', { className: 'kbta-fieldfoot' }, h('span', null), h('span', { className: 'kbta-count' + (noteLen > KBTA_LIMITS.note ? ' over' : ''), 'data-kb': 'tp-note-count' }, kbtaT('kbta.p.note.count', { n: noteLen, max: KBTA_LIMITS.note }))) : null)],
-      err !== '' ? h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'tp-error' }, err) : null)
+      err !== '' ? h('div', { className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'tp-error' }, err) : null,
+      refusal !== null ? kbtaCheckCard(refusal, 'refusal') : null)
     }
 
     // ── Review (owners and admins): what is proposed, what changed, approve or refuse with a reason ──
@@ -24967,7 +25044,8 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           // « Checked » only over text that can be read in full: with an invisible or direction-changing character in it the sheet says so instead (same card as a secret found).
           cur.hidden === true || row.hidden === true
             ? h('div', { key: 'c2', className: 'kbwr-card kbwr-err', role: 'alert', 'data-kb': 'tr-hidden' }, kbtaChip('err', kbt('kbta.r.hidden')), h('span', null, kbt('kbta.r.hidden.t')))
-            : h('div', { key: 'c2', className: 'kbwr-card' }, kbtaChip('ok', kbt('kbta.ck.ok')), h('span', null, kbt('kbta.r.checked.t')))
+            : h('div', { key: 'c2', className: 'kbwr-card' }, kbtaChip('ok', kbt('kbta.ck.ok')), h('span', null, kbt('kbta.r.checked.t'))),
+          kbtaCheckCard(cur.check || row.check, 'c3')
         ] : [
           kbtaLab(kbt('kbta.r.diff'), { key: 'l1' }),
           cur.prompt !== null && changes.prompt ? h('div', { key: 'd' }, kbtaDiffBox(changes.diff)) : h('div', { key: 'd', className: 'kbta-dimline' }, kbtaT('kbta.r.nopromptchange', { v: prevV })),

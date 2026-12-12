@@ -21,7 +21,8 @@ for (const p of PRESETS) {
   ok(p.id + ': every widget is accepted as written', v.errors.length === 0 && v.dashboard.widgets.length === p.widgets.length, v.errors)
   ok(p.id + ': no warning', M.inspectDashboard(v.dashboard).length === 0, M.inspectDashboard(v.dashboard))
   ok(p.id + ': a name and a one-line description', p.name.length > 0 && p.name.length <= 40 && p.desc.length > 10 && p.desc.length <= M.LIMITS.desc)
-  ok(p.id + ': room on the page, 6 to 12 widgets', v.dashboard.widgets.length >= 6 && v.dashboard.widgets.length <= 12, v.dashboard.widgets.length)
+  // 14 at most: the Kaby activity board, drawn after its validated mock-up, has fourteen blocks
+  ok(p.id + ': room on the page, 6 to 14 widgets', v.dashboard.widgets.length >= 6 && v.dashboard.widgets.length <= 14, v.dashboard.widgets.length)
   ok(p.id + ': titles are filled and unique', v.dashboard.widgets.filter((w) => w.type !== 'note').every((w) => w.title !== '') && new Set(v.dashboard.widgets.map((w) => w.title)).size === v.dashboard.widgets.length)
   // numbers first, as the builder skill says: the first widgets of a preset are cards
   ok(p.id + ': leads with the numbers', ['card'].includes(v.dashboard.widgets[0].type))
@@ -54,6 +55,8 @@ for (const p of PRESETS) {
         case 'calendar': out = M.calendarData(t, w, NOW); drawn += out.some((d) => d.events.length > 0) ? 1 : 0; break
         case 'carousel': out = M.carouselData(t, w); drawn += out.length > 0 ? 1 : 0; break
         case 'sankey': out = M.sankeyData(t, w); drawn += out.empty ? 0 : 1; break
+        case 'runs': out = M.runsData(t, w); drawn += out.length > 0 ? 1 : 0; break
+        case 'tiles': out = M.tilesData(t, w); drawn += out.length > 0 ? 1 : 0; break
         default: drawn += 1
       }
     } catch (e) { ok(p.id + ': ' + w.id + ' draws without throwing', false, String(e && e.message)) }
@@ -70,6 +73,7 @@ for (const p of PRESETS) {
 {
   const p = PRESETS.find((x) => x.id === 'kaby-activity')
   const v = M.validateDashboard(p)
+  ok('kaby activity: offers its sample data', v.dashboard.sample === true)
   ok('kaby activity: its filters are valid (who, channel)', v.errors.length === 0 && v.dashboard.filters.map((f) => f.id).join() === 'who,channel', v.errors)
   for (const f of v.dashboard.filters) {
     const speaks = p.widgets.filter((w) => w.source && M.PROVIDERS[w.source.provider].columns.some((c) => c.id === f.field))
