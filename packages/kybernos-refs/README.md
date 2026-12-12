@@ -9,8 +9,8 @@ The bundle is **browser-only**: the host half (`index.js`) is an empty `apply()`
 ## What the user sees
 
 - Each block (`p`, `li`, `h1`–`h5`, `blockquote`, `dd`, `dt`, `td`, `th`) that holds `http(s)` links gets **one chip**,
-  appended as its last element (before a nested list inside an `li`). The original links are hidden (CSS,
-  `[data-kyb-replaced]`).
+  appended as its last element (before a nested list inside an `li`). A link that is only its address is hidden (CSS,
+  `[data-kyb-replaced="1"]`); a link with words keeps them in the sentence as plain text (`[data-kyb-replaced="words"]`).
 - The chip shows a coloured initial (its hue comes from the site's name, so a site always has the same colour), the first
   source's name and « +N » when the block cites N more distinct addresses. `https://www.llm-stats.com/x` is `llm-stats`,
   `https://www.bbc.co.uk/x` is `bbc`. The same address twice is one source.

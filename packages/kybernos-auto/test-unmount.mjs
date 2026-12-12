@@ -111,7 +111,7 @@ if (JSDOM === undefined) {
     window: { __ModuleLoader__: { load: (def) => { loaded2 = def } }, __KB_LANG_RESOLVE__: () => 'en' },
     document: doc,
     location: { hash: '' },
-    fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, sessionOn: true, global: false }) }),
+    fetch: () => Promise.resolve({ json: () => Promise.resolve({ ok: true, auto: true, sessionOn: true, global: false }) }),
   }
   vm.runInNewContext(source, sandbox2, { filename: 'kybernos-auto/client.js' })
   const mod2 = loaded2.factory(() => React)
@@ -121,7 +121,8 @@ if (JSDOM === undefined) {
   tick.fn()
   await new Promise((resolve) => setTimeout(resolve, 50))
   const rows = Array.from(menu.querySelectorAll('[role="menuitem"]'))
-  ok('Auto on, menu open: the panel is in the menu and Model / Effort are greyed out', menu.querySelector('[data-kb="auto-popover"]') !== null && rows.every((r) => r.style.opacity === '0.4' && r.style.pointerEvents === 'none'), rows.map((r) => r.style.opacity + '/' + r.style.pointerEvents).join(' '))
+  // The rows are no longer greyed while Auto is on: picking a model in the menu is how a person turns Auto off for the chat (the client's own rule).
+  ok('Auto on, menu open: the panel is the menu\'s first line and Model / Effort stay usable', menu.firstChild !== null && menu.firstChild.getAttribute('data-kb') === 'auto-popover' && rows.every((r) => r.style.opacity === '' && r.style.pointerEvents === ''), rows.map((r) => r.style.opacity + '/' + r.style.pointerEvents).join(' '))
   for (const e of effects2.slice().reverse()) if (typeof e.dispose === 'function') e.dispose()
   ok('unmounted with the menu open: the panel is gone', menu.querySelector('[data-kb="auto-popover"]') === null)
   ok('...and Model / Effort are usable again (no opacity, no pointer-events lock)', rows.every((r) => r.style.opacity === '' && r.style.pointerEvents === ''), rows.map((r) => r.style.opacity + '/' + r.style.pointerEvents).join(' '))

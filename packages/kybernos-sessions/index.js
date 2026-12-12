@@ -259,6 +259,17 @@ const commitsOf = (n) => ({ count: n, commits: countOf(n, 'commit', 'commits') }
 const ignoredOf = (liste) => ({ count: liste.length, things: countOf(liste.length, 'ignored entry', 'ignored entries'), entries: liste.slice(0, 3).join(', ') })
 // The words of a refusal, cut to a length a card can show.
 const said = (r, n = 200) => String((r && r.err) || '').trim().slice(0, n)
+// GAP-PLUG-3b (recette 2026-12-12): a merge git refuses on a conflict leaves the MAIN folder half merged (MERGE_HEAD, markers in the files),
+// and the next commit or close there meets that tree. A merge WE started and that failed is aborted, so the main folder is as it was; a merge
+// that was already in progress before ours (somebody's own) is never touched.
+const mergeOrAbort = async (run, cmd, dir) => {
+  const avant = await run(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], dir)
+  const m = await run(cmd, dir)
+  if (m.ok || avant.ok) return m
+  const apres = await run(['rev-parse', '-q', '--verify', 'MERGE_HEAD'], dir)
+  if (apres.ok) await run(['merge', '--abort'], dir)
+  return m
+}
 
 // The paths of a `git status --porcelain`: « M file », « ?? folder/ »,
 // « R  old -> new ». An untracked folder is rendered THAT way, with its trailing
@@ -1009,7 +1020,7 @@ export async function cloturer ({ chemin, exec = false, run = gitRun, forceIgnor
     return { ok: true, dry: true, branche,
       commandes: ['cd ' + principal + ' && git ' + commandes[0].join(' '), 'git ' + commandes[1].join(' ')] }
   }
-  const m = await run(commandes[0], principal)
+  const m = await mergeOrAbort(run, commandes[0], principal)
   if (!m.ok) return gitFail('merge-refused', { detail: said(m) })
   const w = await run(commandes[1], principal)
   if (!w.ok) return gitFail('copy-not-removed', { detail: said(w) })
@@ -1048,7 +1059,7 @@ export async function commiter ({ chemin, message, exec = false, run = gitRun, c
         return { ok: true, dry: true, local: true, mergeSeul: true, worktree: true, branche: g.branche,
           message: 'local merge of ' + g.branche, commandes: ['git ' + commandes[0].join(' ')] }
       }
-      const m = await run(commandes[0], principal)
+      const m = await mergeOrAbort(run, commandes[0], principal)
       if (!m.ok) return gitFail('merge-refused', { detail: said(m) })
       return gitDone('merged-local', {}, { local: true, mergeSeul: true, worktree: true, branche: g.branche })
     }
@@ -1112,7 +1123,7 @@ export async function commiter ({ chemin, message, exec = false, run = gitRun, c
   let pushRate = null
   for (const c of commandes) {
     if (c[0] === 'merge') {
-      const m = await run(c, principal)
+      const m = await mergeOrAbort(run, c, principal)
       if (!m.ok) return gitFail('merge-refused', { detail: said(m) })
     } else {
       const r = await run(c, chemin)

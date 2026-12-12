@@ -28,7 +28,8 @@ window.__ModuleLoader__.load({
       // of kbm-pill is white-on-white in light); the hover wash is a background-image so it ADDS to the grey (in the
       // `background` shorthand it replaces it and disappears).
       const css = `
-[data-kyb-replaced] { display: none !important; }
+[data-kyb-replaced="1"] { display: none !important; }
+[data-kyb-replaced="words"] { color: inherit !important; text-decoration: none !important; pointer-events: none; }
 .kyb-refs-cite { display: inline-flex; white-space: nowrap; position: relative; vertical-align: baseline; margin-left: 6px; }
 .kyb-refs-chip {
   position: relative; display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 9px 0 4px;
@@ -251,6 +252,13 @@ window.__ModuleLoader__.load({
       // space or by `_`. `[class*="_markdown"]` alone would also take `…_markdownCode`-like neighbours.
       var MESSAGES = 'div[class$="_markdown"], div[class*="_markdown "], div[class*="_markdown_"]'
 
+      // K.39 (recette 2026-12-12): a link whose text is words (« nos tarifs ») is part of the sentence: hiding it left « Découvrez nos tarifs sur . ».
+      // Only a link that IS its address (or has no text) is hidden; one with words keeps them, as plain text, and the chip carries the address.
+      function bareUrl(link) {
+        var t = (link.textContent || '').trim()
+        return t === '' || /^(https?:\/\/|www\.)\S+$/i.test(t) || t === link.getAttribute('href')
+      }
+
       function blockOf(link) {
         return link.closest(BLOCKS) || link.parentElement
       }
@@ -274,7 +282,7 @@ window.__ModuleLoader__.load({
           })
           perBlock.forEach(function (links, block) {
             var uniq = distinct(links)
-            links.forEach(function (l) { if (!l.hasAttribute('data-kyb-replaced')) l.setAttribute('data-kyb-replaced', '1') })
+            links.forEach(function (l) { if (!l.hasAttribute('data-kyb-replaced')) l.setAttribute('data-kyb-replaced', bareUrl(l) ? '1' : 'words') })
             var sig = signature(uniq)
             var group = ownChild(block)
             if (group !== null && group.getAttribute('data-kyb-sig') === sig) { place(block, group); return }

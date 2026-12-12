@@ -82,6 +82,7 @@ if (JSDOM === null) {
     '<div class="_markdown_x">' +
     '<ul><li id="a">Claim one. <a href="https://arxiv.org/abs/1">Paper A</a> <a href="https://arxiv.org/abs/2">Paper B</a></li>' +
     '<li id="b">Claim two. <a href="https://www.semanticscholar.org/p">Semantic</a></li>' +
+    '<li id="w">See our <a href="https://kybernos.app/pricing">pricing</a> today. Or <a href="https://kybernos.app/x">https://kybernos.app/x</a></li>' +
     '<li id="n">Parent <ul><li>child</li></ul><a href="https://example.com/p">Ex</a></li></ul>' +
     '<p id="c">Same twice <a href="https://x.com/1">x</a> <a href="https://x.com/1">x again</a></p>' +
     '<pre id="code"><a href="https://code.example/1">in code</a></pre>' +
@@ -117,6 +118,11 @@ if (JSDOM === null) {
   const nested = cites('#n')[0]
   assert.ok(nested !== undefined && nested.nextElementSibling !== null && nested.nextElementSibling.tagName === 'UL', 'in an item with a nested list the chip ends the item\'s own text, before the nested list')
   ok('one chip per block, in order, deduplicated, code and outside links untouched, nested lists respected')
+  const [words, bare] = Array.from(doc.querySelectorAll('#w > a'))
+  assert.equal(words.getAttribute('data-kyb-replaced'), 'words', 'a link with words keeps them in the sentence (K.39)')
+  assert.equal(bare.getAttribute('data-kyb-replaced'), '1', 'a link that is its own address is hidden behind the chip')
+  assert.ok(src.includes('[data-kyb-replaced="1"] { display: none'), 'only the bare address is hidden by the style')
+  ok('a link made of words stays readable in its sentence; a bare address goes to the chip (K.39)')
   assert.equal(cites('#h').length, 1, 'a message whose hashed class ends with « _markdown » gets its chip (K.39)')
   assert.equal($('#t a').hasAttribute('data-kyb-replaced'), false, 'a « …_markdownToolbar » neighbour is not a message')
   ok('the message is found whatever the hash of the CSS-module class (`_markdown_x` and `G5Nw3G_markdown`)')
