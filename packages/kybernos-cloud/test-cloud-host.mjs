@@ -804,6 +804,9 @@ try {
     '/kybernos-cloud/gpu/v1/chat/completions', '/kybernos-cloud/gpu/v1/models',
     // What Kaby did on the person's cloud computers, read back from the platform for the Kaby activity dashboard (kyby-journal-sync.mjs, 2026-12-11).
     '/kybernos-cloud/kaby-journal/cloud',
+    // Sharing with Kybernos (lot 8): the person's shares, sending one (checked by the server first), withdrawing it, the community catalogue and its install counter.
+    '/kybernos-cloud/sharing', '/kybernos-cloud/sharing/send', '/kybernos-cloud/sharing/withdraw',
+    '/kybernos-cloud/sharing/community', '/kybernos-cloud/sharing/community/item', '/kybernos-cloud/sharing/community/installed',
   ]
   for (const path of expectedPaths) assert.ok(routes.has(path), 'route attendue absente: ' + path)
   assert.equal(routes.size, expectedPaths.length)

@@ -42,6 +42,7 @@ import { appendFileSync, chmodSync, closeSync, copyFileSync, existsSync, fsyncSy
 import { homedir, hostname, platform } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { lireCatalogue, resoudreItem, slugSur, ymlDuKyber, verdictInstallation } from './marketplace-kyber.mjs'
+import { sharingFailure, asSharingPage, asSubmission, asCommunityItem, shareBody, isShareId, SHARE_KINDS } from './sharing.mjs'
 import { rank as rankByRelevance, tokens as relevanceTokens } from './relevance.mjs'
 import { teamDeny } from './team-tools.mjs'
 import { findDuplicateGroups, unclearPairs, likeness, negates, numbersOf } from './dedupe.mjs'
@@ -4463,6 +4464,77 @@ const teamSkillsAddRoute = async (req, body) => {
   return { ok: true, skill: asTeamSkill(made.body) }
 }
 
+// ── Sharing with Kybernos (lot 8): send a skill, an automation or an agent team to the community catalogue ──
+// The server checks the share first (fixed rules, then the owner's judge model) and keeps it for the platform owner's yes. These routes are
+// the person's own (no team needed): a personal account shares too.
+const sharingCall = async (state, method, path, body) => {
+  const res = await apiCall(path, { method, token: state.token, ...(body === undefined ? {} : { body }) })
+  const failure = sharingFailure(res.status, res.body)
+  if (failure !== null) return { ok: false, ...failure }
+  return { ok: true, body: res.body }
+}
+
+const sharingMineRoute = async () => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
+  const made = await sharingCall(state, 'GET', '/v1/sharing/submissions')
+  if (made.ok !== true) return made
+  return { ok: true, ...asSharingPage(made.body) }
+}
+
+const sharingSendRoute = async (req, body) => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
+  const b = shareBody(body)
+  if (b.ok !== true) return b
+  const hiddenAt = hiddenPlaceOf({ description: b.value.description, files: b.value.files })
+  if (hiddenAt !== null) return { ok: false, error: 'invalid_share', reason: 'hidden', file: hiddenAt }
+  const made = await sharingCall(state, 'POST', '/v1/sharing/submissions', b.value)
+  if (made.ok !== true) return made
+  return { ok: true, submission: asSubmission(made.body) }
+}
+
+const sharingWithdrawRoute = async (req, body) => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
+  const id = body !== null && typeof body === 'object' ? body.id : undefined
+  if (!isShareId(id)) return { ok: false, error: 'share_not_found' }
+  const made = await sharingCall(state, 'DELETE', '/v1/sharing/submissions/' + id)
+  if (made.ok !== true) return made
+  return { ok: true, submission: asSubmission(made.body) }
+}
+
+const sharingCommunityRoute = async (req) => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
+  const kind = paramsOf(req).get('kind')
+  const made = await sharingCall(state, 'GET', '/v1/sharing/community' + (SHARE_KINDS.indexOf(kind) >= 0 ? '?kind=' + kind : ''))
+  if (made.ok !== true) return made
+  const items = made.body !== null && typeof made.body === 'object' && Array.isArray(made.body.items) ? made.body.items : []
+  return { ok: true, items: items.filter((r) => r !== null && typeof r === 'object').map(asCommunityItem) }
+}
+
+const sharingCommunityItemRoute = async (req) => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
+  const id = paramsOf(req).get('id')
+  if (!isShareId(id)) return { ok: false, error: 'share_not_found' }
+  const made = await sharingCall(state, 'GET', '/v1/sharing/community/' + id)
+  if (made.ok !== true) return made
+  return { ok: true, item: asCommunityItem(made.body !== null && typeof made.body === 'object' ? made.body : {}) }
+}
+
+/** Counts an install of a community item (once per person; the author's own does not count). The files themselves are written by the page's own installer. */
+const sharingCommunityInstalledRoute = async (req, body) => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
+  const id = body !== null && typeof body === 'object' ? body.id : undefined
+  if (!isShareId(id)) return { ok: false, error: 'share_not_found' }
+  const made = await sharingCall(state, 'POST', '/v1/sharing/community/' + id + '/install', {})
+  if (made.ok !== true) return made
+  return { ok: true, installs: made.body !== null && typeof made.body === 'object' && Number.isFinite(made.body.installs) ? made.body.installs : 0 }
+}
+
 const teamSkillsReviewRoute = async (req, body) => {
   const state = readState()
   if (isConnected(state) !== true) return { ok: false, connected: false, error: 'non connecte' }
@@ -7280,6 +7352,12 @@ const ROUTES = [
   { path: '/kybernos-cloud/team/lessons/retire', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: teamRetireRoute },
   { path: '/kybernos-cloud/team/lessons/delete', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: teamDeleteRoute },
   // Team skills: the server half only (files are read and written by kybernos-skills). A proposal carries up to 1 MiB of files.
+  { path: '/kybernos-cloud/sharing', method: 'GET', guarded: true, run: sharingMineRoute },
+  { path: '/kybernos-cloud/sharing/send', method: 'POST', guarded: true, session: true, body: true, cap: 1024 * 1024, run: sharingSendRoute },
+  { path: '/kybernos-cloud/sharing/withdraw', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: sharingWithdrawRoute },
+  { path: '/kybernos-cloud/sharing/community', method: 'GET', guarded: true, run: sharingCommunityRoute },
+  { path: '/kybernos-cloud/sharing/community/item', method: 'GET', guarded: true, run: sharingCommunityItemRoute },
+  { path: '/kybernos-cloud/sharing/community/installed', method: 'POST', guarded: true, session: true, body: true, cap: 4096, run: sharingCommunityInstalledRoute },
   { path: '/kybernos-cloud/team/skills', method: 'GET', guarded: true, run: teamSkillsListRoute },
   { path: '/kybernos-cloud/team/skills/item', method: 'GET', guarded: true, run: teamSkillsItemRoute },
   { path: '/kybernos-cloud/team/skills/add', method: 'POST', guarded: true, session: true, body: true, cap: 4 * 1024 * 1024, run: teamSkillsAddRoute },
