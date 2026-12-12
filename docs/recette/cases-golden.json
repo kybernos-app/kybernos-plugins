@@ -1,9 +1,9 @@
 {
  "source": "https://claude.ai/artifact/6sSS8ssec6tc8Uv3ReZTtg",
  "title": "Recette complète Kybernos / Kaby (golden source)",
- "generated": "2026-12-11",
+ "generated": "2026-12-12",
  "rule": "Generated from the golden-source doc; never edit by hand. Step ids never change. Regenerate after each doc update.",
- "count": 666,
+ "count": 729,
  "cases": [
   {
    "id": "0.1",
@@ -5364,6 +5364,188 @@
    "runner": "agent"
   },
   {
+   "id": "L.33",
+   "step": "Dans un chat, « Autres actions » › « Assistant de réunion… »",
+   "expect": "La carte s'ouvre sur le réglage : « Sur ce Mac » / « Un bot rejoint la réunion », nom, langue, phrase à copier pour prévenir les participants",
+   "look": "Lot 8 ; joué le 12-12",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.34",
+   "step": "« Sur ce Mac », son de l'ordinateur coché, « Commencer l'écoute », une vidéo parle",
+   "expect": "L'écouteur se construit puis démarre ; les phrases s'écrivent en direct sous « Réunion »",
+   "look": "Lot 8 ; joué le 12-12 avec le son système seul",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.35",
+   "step": "Micro coché sur un Mac neuf",
+   "expect": "macOS demande la permission au nom de « Kybernos Listen » ; refusée, la carte le dit et ouvre les bons réglages",
+   "look": "Pas encore joué : demande une personne devant le Mac",
+   "who": "MILED",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "owner"
+  },
+  {
+   "id": "L.36",
+   "step": "« Mes questions » : poser une question pendant l'écoute",
+   "expect": "Réponse dans la carte, tirée de la transcription ; rien n'est dit ni écrit dans la réunion",
+   "look": "Lot 8 ; joué le 12-12 (la question apparaît aussi dans le chat)",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.37",
+   "step": "« Terminer et écrire le compte rendu »",
+   "expect": "Un document Documents › Réunions : résumé, décisions, tâches, questions ouvertes, puis la transcription ; aucun fichier son gardé",
+   "look": "Lot 8 ; joué le 12-12",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.38",
+   "step": "« Un bot rejoint la réunion » sur une page de réunion de test",
+   "expect": "« Kaby – notes » entre, la transcription arrive, rien ne sort des haut-parleurs du Mac",
+   "look": "Lot 8 ; joué le 12-12 sur une fausse réunion WebRTC",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.39",
+   "step": "Le bot sur une vraie réunion Google Meet, puis Teams, puis Zoom",
+   "expect": "Il demande à entrer, attend qu'on l'admette, transcrit, part à la fin de la réunion",
+   "look": "Pas encore joué : demande une vraie réunion et quelqu'un qui l'admet",
+   "who": "MILED",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "owner"
+  },
+  {
+   "id": "L.40",
+   "step": "Sans clé Groq, puis avec une clé refusée",
+   "expect": "Refus en mots avant de commencer ; clé refusée en cours : l'écoute s'arrête et le dit",
+   "look": "Couvert par les tests, pas rejoué en direct",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.41",
+   "step": "Dans un chat : « Kaby, rejoins \\<lien de réunion> »",
+   "expect": "Le bot « Kaby – notes » entre ; chaque phrase entendue arrive dans le chat sous la forme « \\[Réunion\\] … vient d'être dit »",
+   "look": "Rien ne sort des haut-parleurs du Mac (bot muet)",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.42",
+   "step": "« Kaby, assiste sur mon écran », choisir une app qui joue du son",
+   "expect": "Carte d'accord dans le chat ; un cadre rouge « Kaby écoute » entoure la fenêtre de l'app ; barre « Arrêter » en haut de l'écran de ce cadre ; seule cette app est écoutée",
+   "look": "Avec deux écrans, la barre est sur celui du cadre ; joué le 12-12 sur le Mac de Miled avec QuickTime, transcription exacte",
+   "who": "MILED",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "owner"
+  },
+  {
+   "id": "L.43",
+   "step": "Cliquer « Arrêter » sur la barre",
+   "expect": "La réunion se termine normalement, compte rendu dans Documents › Réunions, message « \\[Réunion\\] … est terminée »",
+   "look": "Prouvé par Miled le 12-12 à 04 h 13",
+   "who": "MILED",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "owner"
+  },
+  {
+   "id": "L.44",
+   "step": "Poser une question dans le chat pendant la préparation, puis pendant l'écoute",
+   "expect": "Kaby ne dit pas que la réunion est finie pendant la préparation ; il répond depuis la transcription",
+   "look": "Réponse en « tu » (Muse Ember répondait en « vous »)",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.45",
+   "step": "Kaby prend la parole dans la réunion, avec une voix très réaliste (point 4)",
+   "expect": "Non construit : prévu plus tard ; la personne doit être prévenue qu'elle parle à une IA (AI Act, article 50)",
+   "look": "Confirmer le manque",
+   "who": "ABSENT",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "absent"
+  },
+  {
    "id": "M.1",
    "step": "Settings › Général (Racine) : grille des 10 points, FR et EN, 1440 et 375 px, clair et sombre",
    "expect": "Note sur 10, aides tronquées listées avec leur texte complet attendu",
@@ -8187,6 +8369,370 @@
    "runner": "agent"
   },
   {
+   "id": "W.57",
+   "step": "Mon entreprise › Nouvelle app › « Commandes en direct », choisir Shopify",
+   "expect": "Tableau Nouvelle / Préparée / Expédiée, bandeau « En direct » ; la fenêtre donne l'adresse à coller, les étapes Shopify et le champ clé de signature",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.58",
+   "step": "« Envoyer une commande de test »",
+   "expect": "Une carte apparaît en moins d'une seconde, compteur du jour à 1, client relié à un contact CRM par son e-mail",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.59",
+   "step": "POST sur l'adresse sans signature, puis avec une mauvaise signature",
+   "expect": "401 les deux fois, aucune carte",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.60",
+   "step": "Commande signée, puis la même commande renvoyée",
+   "expect": "Une seule carte, mise à jour (dédoublonnée par numéro), statut gardé",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.61",
+   "step": "Glisser la carte sur « Expédiée »",
+   "expect": "Toast « la boutique est prévenue » avec Annuler ; la boutique reçoit un appel signé (sha256 + jeton) ; une ligne « ok 200 » dans le journal des envois",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.62",
+   "step": "Ouvrir une carte, bouton de statut « Préparée »",
+   "expect": "Statut changé, aucun appel à la boutique",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.63",
+   "step": "Kaby (ou une automatisation) écrit une commande et la passe en Expédiée",
+   "expect": "Visible sur le tableau ouvert en moins d'une seconde, sans recharger ; appel boutique fait une fois",
+   "look": "Lot 8 ; joué en écrivant comme agent, pas dans un vrai chat Kaby",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.64",
+   "step": "Mettre le flux en pause, renvoyer une commande",
+   "expect": "409, rien d'écrit ; la pastille passe en orange",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.65",
+   "step": "Même tableau à 640 px",
+   "expect": "Colonnes lisibles, fenêtre de réglage empilée",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.66",
+   "step": "Vraie boutique Shopify (puis WooCommerce, Stripe) branchée sur l'adresse",
+   "expect": "Commande réelle reçue, expédition renvoyée à la boutique",
+   "look": "Reporté par Miled le 12-12 : il faut d'abord une app Shopify de Kybernos (Shopify ne délivre plus de jeton d'app personnalisée depuis le 1er janvier 2026)",
+   "who": "MILED",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "owner"
+  },
+  {
+   "id": "W.67",
+   "step": "Menu d'une table › « Brancher en temps réel… », puis Mon entreprise › Nouvelle app › « Brancher une autre app »",
+   "expect": "Un chat Kaby s'ouvre avec la compétence ; Kaby propose un plan (table, champ d'identifiant source, valeurs par défaut) et attend le oui",
+   "look": "Aucun champ webhook ni clé à remplir ; la table choisie existe dans la base",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.68",
+   "step": "Kaby relie une app connectée par Composio (Gmail ou Google Docs, les seules connectées le 12-12) à une table",
+   "expect": "live\\_link\\_test réussit, la carte d'enregistrement s'affiche, la bande des liens montre le lien avec ses lignes",
+   "look": "Jamais joué avec un vrai appel Composio : premier passage à faire sur l'app de Miled, en lecture",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.69",
+   "step": "Kaby relie une app non connectée, ou qui répond needs\\_api\\_key (Shopify par Composio)",
+   "expect": "Kaby le dit en mots et propose de connecter l'app ; rien n'est écrit dans la table",
+   "look": "Message lisible par un non-technicien",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.70",
+   "step": "Retirer le lien (live\\_link\\_remove)",
+   "expect": "La bande ne le montre plus ; plus aucune ligne n'arrive",
+   "look": "Base inchangée après une commande renvoyée",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.43",
+   "step": "Propriétaire : Réglages, choisir le modèle juge (`share_review_model`) et la récompense (`share_reward_cents` = 500)",
+   "expect": "Les deux réglages enregistrés",
+   "look": "Le modèle choisi ne doit demander aucune acceptation de fournisseur, sinon le contrôle tombe en « règles fixes seulement »",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.44",
+   "step": "Compte perso : Compétences › Les vôtres › une compétence › « Partager… »",
+   "expect": "La fenêtre propose « Kybernos · tout le monde » seulement (pas d'équipe), avec « Tes partages » et le badge Créateur s'il y en a",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.45",
+   "step": "Compte perso : envoyer à Kybernos une compétence propre",
+   "expect": "« envoyé à Kybernos : il attend la validation », contrôle « rien de suspect »",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.46",
+   "step": "Compte perso : envoyer une compétence qui demande d'envoyer les clés à une adresse extérieure",
+   "expect": "Refusé, rien n'est envoyé ; le passage est cité mot pour mot avec la raison",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.47",
+   "step": "Propriétaire : console › Partages",
+   "expect": "Chaque partage montre son verdict (propre / douteux avec la phrase citée), ses fichiers, Accepter / Refuser ; un refusé n'arrive jamais ici",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.48",
+   "step": "Propriétaire : « Accepter dans le catalogue »",
+   "expect": "Message « accepté : il est dans le catalogue » ; l'auteur a 5 $ de budget et le badge Créateur ; le partage est dans le catalogue de la communauté",
+   "look": "Lot 8 ; la ligne de budget dans l'app n'a pas été regardée",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.49",
+   "step": "Propriétaire : Refuser avec une note",
+   "expect": "Le partage quitte la file, l'auteur voit « refusé » et la note",
+   "look": "Lot 8 ; joué par l'API",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.50",
+   "step": "Membre d'une équipe (plan Équipe) : « Partager… » › « Mon équipe » avec une compétence malveillante",
+   "expect": "Refusée avant que l'admin la voie, passage cité",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.51",
+   "step": "Membre : « Mon équipe » avec une compétence propre",
+   "expect": "« Proposé à l'équipe. Un admin va relire »",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.52",
+   "step": "Admin de l'équipe : Compétences › Équipe › À relire",
+   "expect": "La carte montre le contrôle (verdict, passage cité) au-dessus des fichiers ; Approuver la publie pour l'équipe",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.53",
+   "step": "Agent Team › Réglages › « Partager avec Kybernos… »",
+   "expect": "« Envoyé : en attente de la validation de Kybernos », avec le verdict",
+   "look": "Lot 8",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.54",
+   "step": "Une Agent Team publiée sur la Marketplace",
+   "expect": "Elle attend la validation du propriétaire avant d'être listée (onglet Partages, « Agent Teams publiées »)",
+   "look": "Lot 8 ; joué par l'API",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.55",
+   "step": "Automatisation d'équipe › Proposer › « Kybernos »",
+   "expect": "Envoyée à la file du propriétaire avec son contrôle",
+   "look": "Lot 8 ; joué par l'API seulement, pas dans l'écran",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.56",
+   "step": "Installer une compétence du catalogue de la communauté depuis l'app",
+   "expect": "Installée, compteur d'installations de l'auteur +1",
+   "look": "Pas construit dans l'app (le compteur existe côté serveur)",
+   "who": "ABSENT",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "absent"
+  },
+  {
    "id": "W.33",
    "step": "CRM › Tableau de bord › onglet Activité Kaby ; un événement à 23 h 59 et un à 00 h 01",
    "expect": "Compteurs égaux au journal du jour, chaque événement dans le bon jour",
@@ -8256,6 +8802,84 @@
    "step": "Compte neuf (vide), puis compte avec 1 000 événements",
    "expect": "État vide expliqué ; page chargée en moins de 2 s",
    "look": "Temps de chargement noté",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.71",
+   "step": "CRM › Tableau de bord › Activité Kaby sur un compte qui a de l'activité",
+   "expect": "Tuiles, classement des modèles avec leur coût (prix public), liste des tâches avec panneau de détail à droite, pastilles et logos des apps utilisées",
+   "look": "Mêmes blocs que la maquette validée ; un modèle sans prix public affiche 0 $ comme tel, pas un trou",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.72",
+   "step": "Même page sur un compte neuf",
+   "expect": "Données d'exemple signalées comme telles, boutons désactivés",
+   "look": "Aucun chiffre d'exemple pris pour un vrai",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.73",
+   "step": "Une demande d'accord en attente (« À valider »)",
+   "expect": "Elle apparaît dans le tableau ; « Ouvrir pour décider » ouvre la carte existante du chat ; le tableau ne décide jamais",
+   "look": "Après la décision, la ligne quitte « À valider »",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.74",
+   "step": "« Qui fait quoi, en direct » : vues arbre, neurones, étoiles, flux ; envoyer un message dans un chat",
+   "expect": "Le tour apparaît en quelques secondes sans recharger ; la vue choisie reste après rechargement",
+   "look": "Noms des membres à côté de leur point dans la vue neurones",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.75",
+   "step": "« Ce que Kaby te fait gagner » : changer une estimation de temps",
+   "expect": "Gain recalculé (temps humain estimé moins coût IA), estimation gardée après rechargement",
+   "look": "Chez Miled le 12-12 : coût IA 0 $ (ses modèles n'ont pas de prix public), le gain est tout le temps humain",
+   "who": "AUTO",
+   "phase": "W",
+   "phase_title": "Création, partage et autres modules",
+   "skills": [
+    "recette-kybernos"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "W.76",
+   "step": "Les quatre vues et le gain à 480 px puis 375 px",
+   "expect": "Rien ne se chevauche, pas de scroll horizontal",
+   "look": "Capture des deux largeurs",
    "who": "AUTO",
    "phase": "W",
    "phase_title": "Création, partage et autres modules",
@@ -8829,6 +9453,230 @@
    "step": "Double clic sur « Démarrer », deux onglets, « Arrêter » pendant le démarrage à froid",
    "expect": "Une seule carte ; arrêt effectif, aucun GPU zombie",
    "look": "Console Modal",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.42",
+   "step": "Deux comptes lancent un appel vidéo (agent complet + visage Kybernos) à moins de 10 s d'écart",
+   "expect": "Deux cartes L40S démarrent, chacune sert son appel ; aucun « visage occupé » ; chaque compte est facturé son appel seul (× 3)",
+   "look": "Console Modal (2 conteneurs LiteLive), relevé Téléphonie des deux comptes",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.43",
+   "step": "Un 6e appel vidéo pendant que 5 visages sont en appel (ou réglage face\\_max\\_concurrent\\_sessions mis à 1 le temps du cas)",
+   "expect": "Phrase « Tous les visages sont en appel », l'appel continue en voix seule, aucune carte de plus",
+   "look": "Capture de l'appel, console Modal, réglage remis en fin",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.44",
+   "step": "Réserve chaude : propriétaire règle face\\_warm\\_cards = 1 et des heures qui couvrent maintenant (heure de Paris)",
+   "expect": "Sous 5 min, une carte démarre sans appel ; un appel vidéo a son visage en quelques secondes ; pendant l'appel une 2e carte reste prête",
+   "look": "Console Modal (min\\_containers 1, buffer 1), chronomètre du visage dans l'appel",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.45",
+   "step": "Réserve chaude : sortie de la plage horaire, ou face\\_warm\\_cards remis à 0",
+   "expect": "Sous 5 min la réserve passe à 0, la carte s'éteint 90 s après ; rien n'est facturé à un client pour la réserve",
+   "look": "Console Modal vide, relevé du compte inchangé ; réglage remis à 0 en fin",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.46",
+   "step": "POST /reserve de la porte du visage sans le secret, avec un faux secret, avec -1 ou un texte",
+   "expect": "401 ou 400, aucune carte ne démarre",
+   "look": "Réponses HTTP, console Modal",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.47",
+   "step": "Console › Cloud › « Nouveau GPU »",
+   "expect": "Neuf usages : Texte, Décision, Image, Vidéo, Musique, Synthèse vocale, Transcription, Voix vers voix, Appel en direct ; Appel en direct affiché mais non proposé ; licence de chaque modèle",
+   "look": "Aucun modèle écarté pour sa licence (YuE2, MusicGen, OmniVoice, Seamless, Hibiki, Fish) ; Arch-Router absent, Qwen3 1.7B proposé comme modèle de décision",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.48",
+   "step": "Demander à Kaby « je veux faire de la musique », puis « lis ce texte à voix haute », puis « transcris cet audio »",
+   "expect": "Kaby propose Musique, puis Synthèse vocale, puis Transcription",
+   "look": "Plus de Qwen3 TTS proposé pour de la musique",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.49",
+   "step": "Synthèse vocale : Kokoro (34 s), Qwen3 TTS (71 s), VibeVoice (105 s), CosyVoice 3 (143 s), Chatterbox",
+   "expect": "Un fichier audio lisible en français pour chacun",
+   "look": "Temps à froid proches du 12-12 ; Chatterbox pas encore rejoué après le correctif 8fa77b3",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.50",
+   "step": "Transcription du même enregistrement français : Whisper, Cohere Transcribe (87 s), Parakeet (60 s), Voxtral (109 s)",
+   "expect": "Texte juste",
+   "look": "Le 12-12, les trois derniers ont rendu un texte parfait",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.51",
+   "step": "Voix vers voix : Haru (165 s), OpenVoice V2",
+   "expect": "Voix convertie rendue",
+   "look": "KO le 12-12 : OpenVoice s'arrête à 1 800 s (task\\_too\\_long), cause inconnue",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.52",
+   "step": "Musique : ACE-Music Flash (387 s), MiniMax Music 3 (52 s), ACE-Step 1.5",
+   "expect": "Un morceau rendu pour chacun",
+   "look": "KO le 12-12 : ACE-Step (téléchargement ; correctif 8fa77b3 pas rejoué)",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.53",
+   "step": "Stable Audio Open et PersonaPlex (accès restreint sur Hugging Face)",
+   "expect": "Refus en mots, 0 $, aucune carte démarrée",
+   "look": "Joués le 12-12 : refusés, 0 $ ; restent refusés tant que Modal n'a pas de jeton Hugging Face qui a accepté leurs conditions",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.54",
+   "step": "Un GPU Texte avec Qwen3 1.7B comme modèle de décision, puis une tâche Décision seule",
+   "expect": "Les requêtes passent par le routeur ; la tâche seule reçoit 400 gpu\\_router\\_with\\_text",
+   "look": "Pas joué : demande une instance d'équipe",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.55",
+   "step": "Une tâche d'Appel en direct, puis un modèle dont le moteur n'est pas branché",
+   "expect": "409 pour l'appel (le visage tourne sur son app à part), 501 runner\\_not\\_wired avant tout démarrage",
+   "look": "0 $ dans les deux cas",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.56",
+   "step": "Plafond du jour atteint (gpu\\_day\\_max\\_seconds = 7 200)",
+   "expect": "Refus en mots gpu\\_daily\\_cap, heure de retour en heure locale, aucune carte",
+   "look": "Réglage remis en fin de cas ; le 12-12 il a fallu l'accord de Miled pour le monter à 4 h",
+   "who": "AUTO",
+   "phase": "X",
+   "phase_title": "Cloud GPU et ordinateurs d'équipe",
+   "skills": [
+    "recette-kybernos",
+    "preuve-parcours-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "X.57",
+   "step": "Réglage face\\_warm\\_cards = 0 (réserve chaude éteinte par décision de Miled le 12-12)",
+   "expect": "Aucune carte de visage ne tourne hors appel ; un appel vidéo attend le démarrage à froid (73 à 83 s le 12-12)",
+   "look": "Console Modal vide hors appel ; X.44 et X.45 ne se jouent qu'avec son accord (environ 440 $ par mois pour une carte 10 h en semaine)",
    "who": "AUTO",
    "phase": "X",
    "phase_title": "Cloud GPU et ordinateurs d'équipe",

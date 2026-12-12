@@ -4,7 +4,7 @@ Dec 9, 2026 · @Miled
 
 ## Mode d'emploi
 
-Ce plan couvre tout le parcours d'un client, de sa première visite sur kybernos.app jusqu'aux factures, en 27 phases : environ 610 étapes, plus les 58 plugins de la Suite et la revue de 20 pages Settings. Chaque étape se joue dans un vrai navigateur ou une vraie app, avec une capture d'écran regardée à l'œil. Rien n'est exécuté tant que Miled n'a pas dit go.
+Ce plan couvre tout le parcours d'un client, de sa première visite sur kybernos.app jusqu'aux factures, en 27 phases : 729 étapes, plus les 58 plugins de la Suite et la revue de 20 pages Settings. Chaque étape se joue dans un vrai navigateur ou une vraie app, avec une capture d'écran regardée à l'œil. Rien n'est exécuté tant que Miled n'a pas dit go.
 
 **Qui joue l'étape** (colonne « Qui ») :
 
@@ -92,6 +92,7 @@ Une campagne se joue en 9 vagues, sur une version verrouillée, avec 14 comptes 
 | Où ça tourne | Session Remote Control sur le Mac de Miled : le conteneur cloud n'atteint ni Fly dev ni la CLI fly. |
 | Permissions | Mode de permission réglé avant le départ, puis test à blanc de 10 minutes (0.16) : une écriture dans l'archive, un bash, une capture. Le 11 décembre, tout s'est arrêté à 06:11 sur une approbation sans réponse. |
 | Exécutants | Une instance de recette isolée par exécutant parallèle (thème, langue et modules ne sont pas partagés), jamais :3080 de Miled. |
+| Cible au 12 décembre | Fly dev v444 = serveur claude/fly-dev-share-facewarm 3e855db9 (GPU neuf usages 253d0274 + réserve chaude c3173c3c + partage) ; plugins dev db64eefa, installé chez Miled ; visage Modal 92b3680 ; passerelle GPU Modal 8fa77b3. Ces branches serveur ne sont pas encore poussées : la campagne se joue sur ce sha, vérifié par /healthz. |
 
 ### Comptes et rôles
 
@@ -214,6 +215,10 @@ Les cas qui en dépendent jouent la proposition ci-dessous tant qu'il n'a pas tr
 | D18 | Appels vidéo enregistrés ou transcrits, et pendant combien de temps | Transcription gardée 30 jours, pas de vidéo gardée ; suppression par l'utilisateur |
 | D19 | Deux admins changent le même champ en même temps | Le dernier gagne, avec un bandeau « modifié par \<nom> à \<heure> » chez l'autre |
 | D20 | Avec sa propre clé Modal ou Vast, que paie Enterprise à Kybernos sur le GPU ? | Rien de plus : le contrat Enterprise le couvre, le coût GPU va sur sa clé |
+| D21 | Réserve chaude des visages (face\_warm\_cards) pendant la campagne | Décidé par Miled le 12-12 : éteinte (0). X.44 et X.45 attendent son accord et un plafond de dépense |
+| D22 | Vraie boutique Shopify pour W.66 et W.68 | Décidé par Miled le 12-12 : reporté ; il faut d'abord une app Shopify de Kybernos pour que le client n'ait qu'un bouton à cliquer |
+| D23 | Kaby qui parle dans une réunion (L.45) | Décidé par Miled le 12-12 : plus tard, avec une voix très réaliste ; reste ABSENT dans cette campagne |
+| D24 | Cas GPU payants (X.49 à X.52) : plafond de temps du compte de test | 4 h par jour le temps des cas, comme accordé le 12-12, remis à 7 200 s à la fin ; budget Modal compté dans D17 |
 
 ## Phase 0 · Préparation
 
@@ -769,6 +774,29 @@ Un client final, qui n'a pas de compte Kybernos, parle à l'agent public d'une b
 | L.31 | Appels de 0 s (refusé à la connexion), 59 s, 61 s et 3 min 01 ; appel par B dans l'équipe puis en perso | Arrondi D5 égal au prix annoncé ; appel d'équipe facturé à l'équipe et compté dans le plafond de B | Mise en route de la carte au coût réel (D5) | AUTO |
 | L.32 | Appel de 60 min : avertissement à 59:00, coupure à 60:00, rappel tout de suite après | Coupure propre ; le rappel est un nouvel appel facturé à part | Ligne d'appel = coût × 3 | AUTO |
 
+**Lot 8 : assistant de réunion** (12 décembre ; `scripts/live-meeting-check.mjs` sur l'installation de développement, `--bot` pour le bot)
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| L.33 | Dans un chat, « Autres actions » › « Assistant de réunion… » | La carte s'ouvre sur le réglage : « Sur ce Mac » / « Un bot rejoint la réunion », nom, langue, phrase à copier pour prévenir les participants | Lot 8 ; joué le 12-12 | AUTO |
+| L.34 | « Sur ce Mac », son de l'ordinateur coché, « Commencer l'écoute », une vidéo parle | L'écouteur se construit puis démarre ; les phrases s'écrivent en direct sous « Réunion » | Lot 8 ; joué le 12-12 avec le son système seul | AUTO |
+| L.35 | Micro coché sur un Mac neuf | macOS demande la permission au nom de « Kybernos Listen » ; refusée, la carte le dit et ouvre les bons réglages | Pas encore joué : demande une personne devant le Mac | MILED |
+| L.36 | « Mes questions » : poser une question pendant l'écoute | Réponse dans la carte, tirée de la transcription ; rien n'est dit ni écrit dans la réunion | Lot 8 ; joué le 12-12 (la question apparaît aussi dans le chat) | AUTO |
+| L.37 | « Terminer et écrire le compte rendu » | Un document Documents › Réunions : résumé, décisions, tâches, questions ouvertes, puis la transcription ; aucun fichier son gardé | Lot 8 ; joué le 12-12 | AUTO |
+| L.38 | « Un bot rejoint la réunion » sur une page de réunion de test | « Kaby – notes » entre, la transcription arrive, rien ne sort des haut-parleurs du Mac | Lot 8 ; joué le 12-12 sur une fausse réunion WebRTC | AUTO |
+| L.39 | Le bot sur une vraie réunion Google Meet, puis Teams, puis Zoom | Il demande à entrer, attend qu'on l'admette, transcrit, part à la fin de la réunion | Pas encore joué : demande une vraie réunion et quelqu'un qui l'admet | MILED |
+| L.40 | Sans clé Groq, puis avec une clé refusée | Refus en mots avant de commencer ; clé refusée en cours : l'écoute s'arrête et le dit | Couvert par les tests, pas rejoué en direct | AUTO |
+
+**Assistant de réunion depuis le chat** (12 décembre ; outil meeting\_assistant, dev db64eefa installé chez Miled ; `scripts/live-meeting-chat-check.mjs` 10/10 sur l'installation de développement ; aucun essai son sur le Mac de Miled sans son accord)
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| L.41 | Dans un chat : « Kaby, rejoins \<lien de réunion> » | Le bot « Kaby – notes » entre ; chaque phrase entendue arrive dans le chat sous la forme « \[Réunion\] … vient d'être dit » | Rien ne sort des haut-parleurs du Mac (bot muet) | AUTO |
+| L.42 | « Kaby, assiste sur mon écran », choisir une app qui joue du son | Carte d'accord dans le chat ; un cadre rouge « Kaby écoute » entoure la fenêtre de l'app ; barre « Arrêter » en haut de l'écran de ce cadre ; seule cette app est écoutée | Avec deux écrans, la barre est sur celui du cadre ; joué le 12-12 sur le Mac de Miled avec QuickTime, transcription exacte | MILED |
+| L.43 | Cliquer « Arrêter » sur la barre | La réunion se termine normalement, compte rendu dans Documents › Réunions, message « \[Réunion\] … est terminée » | Prouvé par Miled le 12-12 à 04 h 13 | MILED |
+| L.44 | Poser une question dans le chat pendant la préparation, puis pendant l'écoute | Kaby ne dit pas que la réunion est finie pendant la préparation ; il répond depuis la transcription | Réponse en « tu » (Muse Ember répondait en « vous ») | AUTO |
+| L.45 | Kaby prend la parole dans la réunion, avec une voix très réaliste (point 4) | Non construit : prévu plus tard ; la personne doit être prévenue qu'elle parle à une IA (AI Act, article 50) | Confirmer le manque | ABSENT |
+
 ## Phase M · Revue d'usabilité de chaque page Settings
 
 Chaque page de Settings est ouverte une par une, en FR puis en EN, à 1440 px puis 375 px, en clair puis en sombre. Le but premier est de trouver les textes d'aide tronqués signalés par Miled, et tout ce qui rend une page difficile à comprendre.
@@ -1110,6 +1138,49 @@ Modules du serveur et cas du 7 décembre qui n'apparaissent dans aucune autre ph
 | W.31 | Même flow à 375 px, clair et sombre | Disposé de haut en bas, lisible sans défilement horizontal, inspecteur empilé | Lot 8 | AUTO |
 | W.32 | loopBack réglé à la main vers une étape suivante dans kyber.yml, puis enregistrer depuis la page | Erreur « ne peut revenir qu'à une étape d'avant », rien d'écrit | Lot 8 | AUTO |
 
+**Lot 8 : Commandes en direct** (12 décembre, conception 3 ; script `scripts/check-live-orders-live.mjs` sur bac à sable, avec une boutique de test locale)
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| W.57 | Mon entreprise › Nouvelle app › « Commandes en direct », choisir Shopify | Tableau Nouvelle / Préparée / Expédiée, bandeau « En direct » ; la fenêtre donne l'adresse à coller, les étapes Shopify et le champ clé de signature | Lot 8 | AUTO |
+| W.58 | « Envoyer une commande de test » | Une carte apparaît en moins d'une seconde, compteur du jour à 1, client relié à un contact CRM par son e-mail | Lot 8 | AUTO |
+| W.59 | POST sur l'adresse sans signature, puis avec une mauvaise signature | 401 les deux fois, aucune carte | Lot 8 | AUTO |
+| W.60 | Commande signée, puis la même commande renvoyée | Une seule carte, mise à jour (dédoublonnée par numéro), statut gardé | Lot 8 | AUTO |
+| W.61 | Glisser la carte sur « Expédiée » | Toast « la boutique est prévenue » avec Annuler ; la boutique reçoit un appel signé (sha256 + jeton) ; une ligne « ok 200 » dans le journal des envois | Lot 8 | AUTO |
+| W.62 | Ouvrir une carte, bouton de statut « Préparée » | Statut changé, aucun appel à la boutique | Lot 8 | AUTO |
+| W.63 | Kaby (ou une automatisation) écrit une commande et la passe en Expédiée | Visible sur le tableau ouvert en moins d'une seconde, sans recharger ; appel boutique fait une fois | Lot 8 ; joué en écrivant comme agent, pas dans un vrai chat Kaby | AUTO |
+| W.64 | Mettre le flux en pause, renvoyer une commande | 409, rien d'écrit ; la pastille passe en orange | Lot 8 | AUTO |
+| W.65 | Même tableau à 640 px | Colonnes lisibles, fenêtre de réglage empilée | Lot 8 | AUTO |
+| W.66 | Vraie boutique Shopify (puis WooCommerce, Stripe) branchée sur l'adresse | Commande réelle reçue, expédition renvoyée à la boutique | Reporté par Miled le 12-12 : il faut d'abord une app Shopify de Kybernos (Shopify ne délivre plus de jeton d'app personnalisée depuis le 1er janvier 2026) | MILED |
+
+**Lot 8 : brancher une app en temps réel, par Kaby** (12 décembre ; un bouton générique ouvre un chat avec Kaby et la compétence live-link, Kaby fait le lien par Composio ; jamais de webhook ni de clé demandés à la personne. Ces cas s'appelaient W.33 à W.42 le matin du 12 décembre, en doublon avec l'Activité Kaby : renumérotés une seule fois en W.57 à W.66 avant toute campagne)
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| W.67 | Menu d'une table › « Brancher en temps réel… », puis Mon entreprise › Nouvelle app › « Brancher une autre app » | Un chat Kaby s'ouvre avec la compétence ; Kaby propose un plan (table, champ d'identifiant source, valeurs par défaut) et attend le oui | Aucun champ webhook ni clé à remplir ; la table choisie existe dans la base | AUTO |
+| W.68 | Kaby relie une app connectée par Composio (Gmail ou Google Docs, les seules connectées le 12-12) à une table | live\_link\_test réussit, la carte d'enregistrement s'affiche, la bande des liens montre le lien avec ses lignes | Jamais joué avec un vrai appel Composio : premier passage à faire sur l'app de Miled, en lecture | AUTO |
+| W.69 | Kaby relie une app non connectée, ou qui répond needs\_api\_key (Shopify par Composio) | Kaby le dit en mots et propose de connecter l'app ; rien n'est écrit dans la table | Message lisible par un non-technicien | AUTO |
+| W.70 | Retirer le lien (live\_link\_remove) | La bande ne le montre plus ; plus aucune ligne n'arrive | Base inchangée après une commande renvoyée | AUTO |
+
+**Lot 8 : partager (compétences, automatisations, Agent Teams)** (12 décembre ; joué sur un serveur local de la branche `claude/share-review` avec un juge de remplacement, et sur le bac à sable branché dessus ; script `~/kybernos-archive/lot-8-share-e2e/api-e2e.mjs`, 30/30)
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| W.43 | Propriétaire : Réglages, choisir le modèle juge (`share_review_model`) et la récompense (`share_reward_cents` = 500) | Les deux réglages enregistrés | Le modèle choisi ne doit demander aucune acceptation de fournisseur, sinon le contrôle tombe en « règles fixes seulement » | AUTO |
+| W.44 | Compte perso : Compétences › Les vôtres › une compétence › « Partager… » | La fenêtre propose « Kybernos · tout le monde » seulement (pas d'équipe), avec « Tes partages » et le badge Créateur s'il y en a | Lot 8 | AUTO |
+| W.45 | Compte perso : envoyer à Kybernos une compétence propre | « envoyé à Kybernos : il attend la validation », contrôle « rien de suspect » | Lot 8 | AUTO |
+| W.46 | Compte perso : envoyer une compétence qui demande d'envoyer les clés à une adresse extérieure | Refusé, rien n'est envoyé ; le passage est cité mot pour mot avec la raison | Lot 8 | AUTO |
+| W.47 | Propriétaire : console › Partages | Chaque partage montre son verdict (propre / douteux avec la phrase citée), ses fichiers, Accepter / Refuser ; un refusé n'arrive jamais ici | Lot 8 | AUTO |
+| W.48 | Propriétaire : « Accepter dans le catalogue » | Message « accepté : il est dans le catalogue » ; l'auteur a 5 $ de budget et le badge Créateur ; le partage est dans le catalogue de la communauté | Lot 8 ; la ligne de budget dans l'app n'a pas été regardée | AUTO |
+| W.49 | Propriétaire : Refuser avec une note | Le partage quitte la file, l'auteur voit « refusé » et la note | Lot 8 ; joué par l'API | AUTO |
+| W.50 | Membre d'une équipe (plan Équipe) : « Partager… » › « Mon équipe » avec une compétence malveillante | Refusée avant que l'admin la voie, passage cité | Lot 8 | AUTO |
+| W.51 | Membre : « Mon équipe » avec une compétence propre | « Proposé à l'équipe. Un admin va relire » | Lot 8 | AUTO |
+| W.52 | Admin de l'équipe : Compétences › Équipe › À relire | La carte montre le contrôle (verdict, passage cité) au-dessus des fichiers ; Approuver la publie pour l'équipe | Lot 8 | AUTO |
+| W.53 | Agent Team › Réglages › « Partager avec Kybernos… » | « Envoyé : en attente de la validation de Kybernos », avec le verdict | Lot 8 | AUTO |
+| W.54 | Une Agent Team publiée sur la Marketplace | Elle attend la validation du propriétaire avant d'être listée (onglet Partages, « Agent Teams publiées ») | Lot 8 ; joué par l'API | AUTO |
+| W.55 | Automatisation d'équipe › Proposer › « Kybernos » | Envoyée à la file du propriétaire avec son contrôle | Lot 8 ; joué par l'API seulement, pas dans l'écran | AUTO |
+| W.56 | Installer une compétence du catalogue de la communauté depuis l'app | Installée, compteur d'installations de l'auteur +1 | Pas construit dans l'app (le compteur existe côté serveur) | ABSENT |
+
 **Ajouts du 11 décembre** (Activité Kaby dans le Tableau de bord du CRM) :
 
 | # | Étape | Résultat attendu | À regarder | Qui |
@@ -1120,6 +1191,17 @@ Modules du serveur et cas du 7 décembre qui n'apparaissent dans aucune autre ph
 | W.36 | Ouvrir une conversation depuis le journal (page Journal et onglet Activité Kaby) | Bonne conversation ouverte | Préfixe session- (bug connu côté Journal) | AUTO |
 | W.37 | Tours faits sur l'ordinateur cloud (Telegram, WhatsApp) | Listés sur le Mac avec leur canal | ABSENT tant que la route serveur du journal cloud n'est pas déployée | AUTO |
 | W.38 | Compte neuf (vide), puis compte avec 1 000 événements | État vide expliqué ; page chargée en moins de 2 s | Temps de chargement noté | AUTO |
+
+**Activité Kaby comme la maquette, lots 1 à 3** (12 décembre ; dev 9f4676fa, installé chez Miled ; scripts `~/kybernos-archive/kaby-mockup-lot1/e2e.mjs` et `kaby-mockup-lot2/e2e.mjs`, 20/20 en français et en anglais)
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| W.71 | CRM › Tableau de bord › Activité Kaby sur un compte qui a de l'activité | Tuiles, classement des modèles avec leur coût (prix public), liste des tâches avec panneau de détail à droite, pastilles et logos des apps utilisées | Mêmes blocs que la maquette validée ; un modèle sans prix public affiche 0 $ comme tel, pas un trou | AUTO |
+| W.72 | Même page sur un compte neuf | Données d'exemple signalées comme telles, boutons désactivés | Aucun chiffre d'exemple pris pour un vrai | AUTO |
+| W.73 | Une demande d'accord en attente (« À valider ») | Elle apparaît dans le tableau ; « Ouvrir pour décider » ouvre la carte existante du chat ; le tableau ne décide jamais | Après la décision, la ligne quitte « À valider » | AUTO |
+| W.74 | « Qui fait quoi, en direct » : vues arbre, neurones, étoiles, flux ; envoyer un message dans un chat | Le tour apparaît en quelques secondes sans recharger ; la vue choisie reste après rechargement | Noms des membres à côté de leur point dans la vue neurones | AUTO |
+| W.75 | « Ce que Kaby te fait gagner » : changer une estimation de temps | Gain recalculé (temps humain estimé moins coût IA), estimation gardée après rechargement | Chez Miled le 12-12 : coût IA 0 $ (ses modèles n'ont pas de prix public), le gain est tout le temps humain | AUTO |
+| W.76 | Les quatre vues et le gain à 480 px puis 375 px | Rien ne se chevauche, pas de scroll horizontal | Capture des deux largeurs | AUTO |
 
 ## Phase X · Cloud GPU et ordinateurs d'équipe
 
@@ -1168,6 +1250,27 @@ Une équipe allume le GPU Kybernos, crée les ordinateurs de ses membres et suit
 | X.39 | Compte dont les 40 $ ne sont que des crédits offerts (parrainage, essai) : activer, démarrer, payer un travail | Selon D1 (offerts comptés) ; débit sur la ligne « offert » | B.21 teste la dépense, ce cas l'activation | AUTO |
 | X.40 | Alerte de dépense à 10 $ : dépense à 9,99 $ puis 10,00 $ ; puis seuil abaissé sous la dépense du moment | Rien à 9,99 ; à 10,00 un e-mail aux admins seulement, une fois ; seuil abaissé : règle D7 | Boîtes de B et C vides | AUTO |
 | X.41 | Double clic sur « Démarrer », deux onglets, « Arrêter » pendant le démarrage à froid | Une seule carte ; arrêt effectif, aucun GPU zombie | Console Modal | AUTO |
+| X.42 | Deux comptes lancent un appel vidéo (agent complet + visage Kybernos) à moins de 10 s d'écart | Deux cartes L40S démarrent, chacune sert son appel ; aucun « visage occupé » ; chaque compte est facturé son appel seul (× 3) | Console Modal (2 conteneurs LiteLive), relevé Téléphonie des deux comptes | AUTO |
+| X.43 | Un 6e appel vidéo pendant que 5 visages sont en appel (ou réglage face\_max\_concurrent\_sessions mis à 1 le temps du cas) | Phrase « Tous les visages sont en appel », l'appel continue en voix seule, aucune carte de plus | Capture de l'appel, console Modal, réglage remis en fin | AUTO |
+| X.44 | Réserve chaude : propriétaire règle face\_warm\_cards = 1 et des heures qui couvrent maintenant (heure de Paris) | Sous 5 min, une carte démarre sans appel ; un appel vidéo a son visage en quelques secondes ; pendant l'appel une 2e carte reste prête | Console Modal (min\_containers 1, buffer 1), chronomètre du visage dans l'appel | AUTO |
+| X.45 | Réserve chaude : sortie de la plage horaire, ou face\_warm\_cards remis à 0 | Sous 5 min la réserve passe à 0, la carte s'éteint 90 s après ; rien n'est facturé à un client pour la réserve | Console Modal vide, relevé du compte inchangé ; réglage remis à 0 en fin | AUTO |
+| X.46 | POST /reserve de la porte du visage sans le secret, avec un faux secret, avec -1 ou un texte | 401 ou 400, aucune carte ne démarre | Réponses HTTP, console Modal | AUTO |
+
+**GPU : les neuf usages et le premier essai réel des modèles** (12 décembre ; serveur claude/gpu-capabilities 253d0274 dans Fly dev v444, passerelle Modal pro 8fa77b3 ; essai du 12-12 de 00:00 à 01:35 UTC, compte gpu2, environ 2 $ chez Modal ; temps à froid relevés ce jour-là entre parenthèses)
+
+| # | Étape | Résultat attendu | À regarder | Qui |
+| --- | --- | --- | --- | --- |
+| X.47 | Console › Cloud › « Nouveau GPU » | Neuf usages : Texte, Décision, Image, Vidéo, Musique, Synthèse vocale, Transcription, Voix vers voix, Appel en direct ; Appel en direct affiché mais non proposé ; licence de chaque modèle | Aucun modèle écarté pour sa licence (YuE2, MusicGen, OmniVoice, Seamless, Hibiki, Fish) ; Arch-Router absent, Qwen3 1.7B proposé comme modèle de décision | AUTO |
+| X.48 | Demander à Kaby « je veux faire de la musique », puis « lis ce texte à voix haute », puis « transcris cet audio » | Kaby propose Musique, puis Synthèse vocale, puis Transcription | Plus de Qwen3 TTS proposé pour de la musique | AUTO |
+| X.49 | Synthèse vocale : Kokoro (34 s), Qwen3 TTS (71 s), VibeVoice (105 s), CosyVoice 3 (143 s), Chatterbox | Un fichier audio lisible en français pour chacun | Temps à froid proches du 12-12 ; Chatterbox pas encore rejoué après le correctif 8fa77b3 | AUTO |
+| X.50 | Transcription du même enregistrement français : Whisper, Cohere Transcribe (87 s), Parakeet (60 s), Voxtral (109 s) | Texte juste | Le 12-12, les trois derniers ont rendu un texte parfait | AUTO |
+| X.51 | Voix vers voix : Haru (165 s), OpenVoice V2 | Voix convertie rendue | KO le 12-12 : OpenVoice s'arrête à 1 800 s (task\_too\_long), cause inconnue | AUTO |
+| X.52 | Musique : ACE-Music Flash (387 s), MiniMax Music 3 (52 s), ACE-Step 1.5 | Un morceau rendu pour chacun | KO le 12-12 : ACE-Step (téléchargement ; correctif 8fa77b3 pas rejoué) | AUTO |
+| X.53 | Stable Audio Open et PersonaPlex (accès restreint sur Hugging Face) | Refus en mots, 0 $, aucune carte démarrée | Joués le 12-12 : refusés, 0 $ ; restent refusés tant que Modal n'a pas de jeton Hugging Face qui a accepté leurs conditions | AUTO |
+| X.54 | Un GPU Texte avec Qwen3 1.7B comme modèle de décision, puis une tâche Décision seule | Les requêtes passent par le routeur ; la tâche seule reçoit 400 gpu\_router\_with\_text | Pas joué : demande une instance d'équipe | AUTO |
+| X.55 | Une tâche d'Appel en direct, puis un modèle dont le moteur n'est pas branché | 409 pour l'appel (le visage tourne sur son app à part), 501 runner\_not\_wired avant tout démarrage | 0 $ dans les deux cas | AUTO |
+| X.56 | Plafond du jour atteint (gpu\_day\_max\_seconds = 7 200) | Refus en mots gpu\_daily\_cap, heure de retour en heure locale, aucune carte | Réglage remis en fin de cas ; le 12-12 il a fallu l'accord de Miled pour le monter à 4 h | AUTO |
+| X.57 | Réglage face\_warm\_cards = 0 (réserve chaude éteinte par décision de Miled le 12-12) | Aucune carte de visage ne tourne hors appel ; un appel vidéo attend le démarrage à froid (73 à 83 s le 12-12) | Console Modal vide hors appel ; X.44 et X.45 ne se jouent qu'avec son accord (environ 440 $ par mois pour une carte 10 h en semaine) | AUTO |
 
 ## Phase Y · Rôles et multi-utilisateur
 
@@ -1274,3 +1377,4 @@ Vérifié le 9 décembre : chaque cas des campagnes précédentes a une place da
 | 11 décembre 2026 | Plugins claude/vault-lot2 (sur dev 8a2876ea), serveur claude/vault-cloud-relay 4f457620 sur a732a563 | 12 étapes ajoutées pour le coffre, lot 2 : G.25h à G.25s (pages « Coffre » d'une équipe, de Kaby et d'un espace, « Autorisé pour » compact, relais de l'ordinateur cloud vers le Mac : fait, refusé, expiré, non ouvert, notification, outils refusés, garde, export) | Pas de campagne |
 | 11 décembre 2026 (lot 8) | Plugins fix/lot-8 (sur dev 5090fac2) | 27 étapes ajoutées pour le lot 8 : G.25t (coffre « Autorisé pour »), H.48 à H.54 (jauges dans Chat metrics, pastille du modèle image/vidéo, pastilles de liens, Mermaid, polish et icônes, sombre dans documents et apps), I.25 à I.27 (renouvellement de l'usage, page Usage), J.19 et J.20 (pause par canal), V.15 à V.22 (Échap, langue des Réglages, aides), W.27 à W.32 (flow d'équipe) ; H.1 réécrite (voulu) ; H.43 retirée au lot 8 | Recette du 11 décembre : recette-campagne-2026-12-11/rapport.html ; livraison : \~/kybernos-projects/lot-8-livraison/ |
 | 11 décembre 2026 (soir) | Serveur Fly dev v434 cfe04114 (Cloud GPU lot 2, Whisper), plugins dev f0f8bbd5 (lot 8, Activité Kaby dans le CRM, coffre lot 2) | Nouvelle section « Stratégie de campagne » (principes, verrou de version, 14 comptes, matrice des rôles, 9 vagues, qui joue quoi, budget, critères de sortie, décisions D1 à D20), écrite puis challengée par Fable 5.2. 154 étapes ajoutées : 0.14 à 0.18, B.18 à B.24, E.16 à E.24, G.32 à G.37, I.28 à I.31, J.21 à J.27, L.27 à L.32, N.12 à N.14, O.15 à O.27, Q.21 à Q.25, S.11 à S.14, T.17 à T.23, V.23 à V.26, W.33 à W.38, nouvelles phases X (Cloud GPU, X.1 à X.41, dont X.1 à X.30 du fil GPU), Y (rôles et multi-utilisateur, Y.1 à Y.13) et Z (mobile web, Z.1 à Z.14) ; E.14 et E.15 retirées (Cloud GPU construit) | Pas de campagne ; critique de Fable : /mnt/project-files/recette/challenge-fable-2026-12-11.md |
+| 12 décembre 2026 | Fly dev v444 = serveur 3e855db9, plugins dev db64eefa (installé chez Miled), visage Modal 92b3680, passerelle GPU 8fa77b3 | Tout ce qui a été livré depuis la V2 : modèles par membre d'équipe (déjà en H, table « chaque membre ») ; X.42 à X.46 (un GPU par appel vidéo, réserve chaude) et X.47 à X.57 (neuf usages du GPU, résultats de l'essai réel du 12-12, réserve éteinte) ; L.33 à L.40 puis L.41 à L.45 (assistant de réunion : lien, écoute sur le Mac, cadre rouge, Arrêter, voix plus tard) ; W.43 à W.56 (partage avec contrôle d'injection) ; Commandes en direct renumérotées W.57 à W.66 (doublon avec W.33 à W.38) et liens en temps réel par Kaby W.67 à W.70 ; Activité Kaby lots 1 à 3 W.71 à W.76 ; décisions D21 à D24 ; cible de version au 12 décembre | Pas de campagne ; essai GPU : \~/kybernos-archive/recette-2026-12/gpu-e2e-2026-12-11/ ; deux appels : face-two-calls/ |
