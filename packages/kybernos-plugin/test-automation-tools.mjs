@@ -113,7 +113,10 @@ eq('the prompt says a suggestion is off and never to send alone', PROMPT.include
   eq('without the owner instruction no chat flag is passed', seen[2], [{ action: 'toggle', id: 'st-1', active: true }, {}])
   await gate.execute({ id: 'st-1', action: 'toggle', owner_approved_in_chat: true, active: false })
   eq('toggle off carries active false', seen[3], [{ action: 'toggle', id: 'st-1', active: false }, { chatApproved: true }])
+  await gate.execute({ id: 'st-1', action: 'trial-report', owner_approved_in_chat: true })
+  eq('trial-report passes through with no extra body fields (the route seals the proof from the journal)', seen[4], [{ action: 'trial-report', id: 'st-1' }, { chatApproved: true }])
   eq('a gate answer says the status and the next rung', gate.output.render({}, { ok: true, gate: { status: 'static-passed', rev: 2 } })[0].text, 'Gate status: static-passed (rev 2). Next: trial-start.')
+  eq('an open trial says trial-report is next, not a fresh trial or a check', gate.output.render({}, { ok: true, gate: { status: 'static-passed', rev: 4, trial: { outcome: { state: 'open' } } } })[0].text, 'Gate status: static-passed (rev 4). Next: trial-report once the trial session has ended.')
   eq('a refusal by the route is said in words the agent can act on', gate.output.render({}, { ok: false, error: 'not a human request' })[0].text.includes('explicit owner instruction in the chat'), true)
   eq('the prompt names automation_gate and its one condition', PROMPT.includes('automation_gate') && PROMPT.includes('owner_approved_in_chat: true ONLY'), true)
 }

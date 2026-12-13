@@ -9,7 +9,7 @@ export const PROMPT = [
   'Automations (Kybernos): use automation_suggest to PROPOSE an automation you noticed the person needs. It is stored switched off and waits for the person\'s Add: say it is suggested, never that it is running.',
   'Give the proof you measured (how many times, over what period, where you saw it) and the apps it needs (Composio toolkit slugs such as gmail or googlecalendar).',
   'When the person asks you in a chat to create or change an automation, save the draft they approved with automation_save (never by writing tasks.json yourself), then, for a new one, call automation_home with its id so that its runs happen in this chat.',
-  'When the person explicitly asks in a chat to activate an automation fully autonomous, with no manual clicks, drive its gate with automation_gate: gate-check, then trial-start, then approve (with the current rev), then toggle on. Set owner_approved_in_chat: true ONLY for that explicit instruction — never on your own initiative. The evidence ladder still decides: static checks must pass, the sealed trial must pass, and approval needs the current rev; automation_gate only carries the person instruction, it grants nothing by itself.',
+  'When the person explicitly asks in a chat to activate an automation fully autonomous, with no manual clicks, drive its gate with automation_gate: gate-check, then trial-start, then trial-report once the trial session has ended (it seals the proof from the trial journal — calling gate-check instead would rewind the status without sealing), then approve (with the current rev), then toggle on. Set owner_approved_in_chat: true ONLY for that explicit instruction — never on your own initiative. The evidence ladder still decides: static checks must pass, the sealed trial must pass, and approval needs the current rev; automation_gate only carries the person instruction, it grants nothing by itself.',
   'When the person asks to be reminded of something at a time (“remind me…”, “in 10 minutes”, “tomorrow at 9”), call automation_remind with what you will tell them (message) and either at (a date-time) or in_minutes. It is stored as a one-time automation that posts in this chat and shows with their automations. schedule_create is refused: never use it for a reminder.',
   'After automation_remind answers, say it in one short sentence with the time. Do not repeat the details, and never say the reminder already ran.',
   'Use memory_suggest for a fact about the person you SAW several times (give the count and where), and instructions_suggest for ONE short section of custom instructions. Both wait for the person\'s Add; neither is saved before.',
@@ -209,7 +209,7 @@ const gateText = (value) => {
   if (gate !== null && typeof gate.status === 'string') {
     parts.push('Gate status: ' + gate.status + (typeof gate.rev === 'number' ? ' (rev ' + gate.rev + ')' : '') + '.')
     if (gate.status === 'draft') parts.push('Next: gate-check.')
-    else if (gate.status === 'static-passed') parts.push('Next: trial-start.')
+    else if (gate.status === 'static-passed') parts.push(gate.trial !== null && typeof gate.trial === 'object' && gate.trial.outcome !== null && typeof gate.trial.outcome === 'object' && gate.trial.outcome.state === 'open' ? 'Next: trial-report once the trial session has ended.' : 'Next: trial-start.')
     else if (gate.status === 'trial-done') parts.push('Next: approve with decision grant and the current rev.')
     else if (gate.status === 'approved') parts.push('Next: toggle on.')
     else if (gate.status === 'activated') parts.push('The automation may run.')
@@ -221,7 +221,7 @@ const gateText = (value) => {
 }
 
 /**
- * automation_gate: hand one gate action (gate-check, trial-start, approve, toggle) to the tasks route. The route stays
+ * automation_gate: hand one gate action (gate-check, trial-start, trial-report, approve, toggle) to the tasks route. The route stays
  * the only writer and the only judge of the evidence ladder; this tool only carries the caller nature. `chatApproved`
  * is set ONLY when the person explicitly asked in this chat for a fully autonomous activation with no manual clicks
  * (owner decision, 2026-12-13) — the model sets it from that instruction, never on its own initiative, and the route
@@ -229,13 +229,13 @@ const gateText = (value) => {
  */
 const gateToolOf = (deps) => ({
   name: 'automation_gate',
-  description: 'Drives one step of an automation gate: gate-check (static checks), trial-start (the read-only trial), approve (grant or refuse, with the current gate rev) or toggle (on/off). Use it when the person explicitly asks in this chat to activate an automation fully autonomous with no manual clicks: gate-check, then trial-start, wait for the sealed trial, then approve, then toggle on. Set owner_approved_in_chat: true ONLY for that explicit instruction.',
+  description: 'Drives one step of an automation gate: gate-check (static checks), trial-start (the read-only trial), trial-report (seal the trial proof from its journal, once the trial session has ended), approve (grant or refuse, with the current gate rev) or toggle (on/off). Use it when the person explicitly asks in this chat to activate an automation fully autonomous with no manual clicks: gate-check, then trial-start, wait for the trial session to end, then trial-report, then approve, then toggle on. Set owner_approved_in_chat: true ONLY for that explicit instruction.',
   parameters: {
     type: 'object',
     additionalProperties: false,
     properties: {
       id: { type: 'string', description: 'The id of the automation (the "id" field of its entry in tasks.json).' },
-      action: { type: 'string', enum: ['gate-check', 'trial-start', 'approve', 'toggle'], description: 'gate-check: run the static checks. trial-start: start the read-only trial (static checks must have passed). approve: grant or refuse, needs the current gate rev. toggle: switch on or off.' },
+      action: { type: 'string', enum: ['gate-check', 'trial-start', 'trial-report', 'approve', 'toggle'], description: 'gate-check: run the static checks. trial-start: start the read-only trial (static checks must have passed). trial-report: seal the finished trial proof from its journal (call it once the trial session has ended; it grants nothing by itself). approve: grant or refuse, needs the current gate rev. toggle: switch on or off.' },
       owner_approved_in_chat: { type: 'boolean', description: 'true ONLY when the person explicitly asked in this chat to activate the automation fully autonomous with no manual clicks. Never set it on your own initiative.' },
       decision: { type: 'string', enum: ['grant', 'refuse'], description: 'For approve: grant (the default) or refuse.' },
       rev: { type: 'number', description: 'For approve: the current gate revision, as the gate-check and list answers give it. A stale rev is refused.' },
