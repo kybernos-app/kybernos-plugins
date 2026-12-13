@@ -600,6 +600,7 @@ window.__ModuleLoader__.load({
         if (code === 'throttled') return say('Ton offre limite les appels pour le moment. Réessaie dans un instant.', 'Your plan limits calls for the moment. Try again in a moment.', { retry: true })
         if (code === 'call-in-progress') return say('Un appel est déjà ouvert sur ton compte (peut-être sur un autre appareil, ou un appel précédent qui se ferme). Réessaie' + waitFr(r, ' dans un instant') + '.', 'A call is already open on your account (maybe on another device, or an earlier call that is still closing). Try again' + waitEn(r, ' in a moment') + '.', { retry: true })
         if (code === 'agent-unavailable') return say('Le service de voix ne répond pas pour le moment. Rien n’est facturé : réessaie dans un instant.', 'The voice service is not answering right now. Nothing is billed: try again in a moment.', { retry: true })
+        if (code === 'face-busy') return say('Tous les visages sont en appel en ce moment. Réessaie dans un instant.', 'Every face is in a call right now. Try again in a moment.', { retry: true })
         if (code === 'not-configured') return say('Le service d’appel n’est pas encore réglé sur le serveur Kybernos.', 'The call service is not set up on the Kybernos server yet.', {})
         return { note: (r !== null && r !== undefined && typeof r.error === 'string' && r.error !== '') ? r.error : kt('pas de session d’appel', 'no call session'), retry: code === 'server-error' || code === 'bad-session' }
       }
@@ -792,8 +793,16 @@ window.__ModuleLoader__.load({
       // Why the face could not be had, in the person's language. None of them stops the call: it goes on as voice only.
       const faceRefusal = (r) => {
         const code = (r !== null && r !== undefined && typeof r.code === 'string') ? r.code : ''
+        // The server's own refusal code, when the host passed a well-shaped one: shown as the real reason instead of a guessed one.
+        const serverCode = (r !== null && r !== undefined && typeof r.serverCode === 'string' && /^[a-z0-9_.-]{1,64}$/.test(r.serverCode)) ? r.serverCode : null
+        const serverRefusal = () => serverCode === null
+          ? kt('Le serveur Kybernos a refusé le visage : appel en voix seule.', 'The Kybernos server refused the face: voice only call.')
+          : kt('Le serveur Kybernos a refusé le visage (' + serverCode + ') : appel en voix seule.', 'The Kybernos server refused the face (' + serverCode + '): voice only call.')
         if (code === 'no-budget') return kt('Le budget d’appels de ton compte est épuisé : appel en voix seule.', 'The call budget of your account is used up: voice only call.')
-        if (code === 'not-in-plan') return kt('Ton offre ne comprend pas le visage : appel en voix seule.', 'Your plan does not include the face: voice only call.')
+        // The plan sentence belongs only to the server's own plan refusal (`call_not_in_plan`); a `not-in-plan` carrying any
+        // other server code shows that real code instead. Without a server code (an older host) the sentence stands as before.
+        if (code === 'not-in-plan') return (serverCode !== null && serverCode !== 'call_not_in_plan') ? serverRefusal() : kt('Ton offre ne comprend pas le visage : appel en voix seule.', 'Your plan does not include the face: voice only call.')
+        if (code === 'server-refused') return serverRefusal()
         if (code === 'too-many') return kt('Tu as atteint le nombre de visages du jour : appel en voix seule.', 'You have reached today’s number of faces: voice only call.')
         if (code === 'throttled') return kt('Ton offre limite les visages pour le moment : appel en voix seule.', 'Your plan limits faces for the moment: voice only call.')
         if (code === 'call-in-progress') return kt('Un visage est déjà ouvert sur ton compte : appel en voix seule.', 'A face is already open on your account: voice only call.')

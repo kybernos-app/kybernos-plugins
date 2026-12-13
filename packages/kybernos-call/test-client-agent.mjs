@@ -142,6 +142,7 @@ console.log('kybernos-call client (full agent): the session')
     ['throttled', { retry: true }, /plan limits calls for the moment\. Try again in a moment/],
     ['call-in-progress', { retry: true }, /A call is already open on your account .* Try again in a moment\./],
     ['agent-unavailable', { retry: true }, /voice service is not answering right now\. Nothing is billed/],
+    ['face-busy', { retry: true }, /Every face is in a call right now\. Try again in a moment\./],
     ['workspace-refused', {}, /not in the team chosen to pay for the call/],
     ['not-configured', {}, /not set up on the Kybernos server yet/]
   ]) {
@@ -195,6 +196,25 @@ console.log('kybernos-call client (full agent): the session')
     assert.doesNotMatch(s.note, notExpect, label)
   }
   ok('the plan sentence (« Ton offre… » / « Your plan does not include… ») appears only for `call_not_in_plan`: `workspace_not_allowed` and any other server code show the real reason, in English and in French')
+
+  // L0-4: `face-busy` (503 `face_busy`) hits its dedicated `agentRefusal` branch in FR and EN with retry enabled
+  // (never falling through to the untranslated host error without a retry button).
+  for (const [opts, expect, label] of [
+    [{}, /Every face is in a call right now\. Try again in a moment\./, '`face-busy` shows retry wording (EN)'],
+    [{ lang: 'fr' }, /Tous les visages sont en appel en ce moment\. Réessaie dans un instant\./, '`face-busy` shows retry wording (FR)']
+  ]) {
+    const e = makeEnv(opts)
+    const t = e.run().__test
+    e.responses.push(STATUS, { ok: false, code: 'face-busy', serverCode: 'face_busy', error: 'every face is in a call right now' })
+    await t.open(OPEN)
+    const s = t.getState()
+    assert.equal(s.phase, 'error', label)
+    assert.match(s.note, expect, label)
+    assert.equal(s.retry, true, label + ': retry affordance is enabled')
+    assert.equal(s.fix === true, false, label + ': no settings button')
+    assert.equal(e.stream.stopped, 1, label + ': microphone released')
+  }
+  ok('`face-busy` hits its dedicated `agentRefusal` branch with retry affordance, in English and in French')
 
   const down = makeEnv()
   const td = down.run().__test

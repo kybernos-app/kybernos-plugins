@@ -157,17 +157,55 @@ console.log('kybernos-call face: asking the server')
   } finally { rmSync(home, { recursive: true, force: true }); await server.close() }
 
   // Refusals: each status has a stable code; none of them throws.
-  const cases = [[401, 'not-signed-in'], [402, 'no-budget'], [403, 'not-in-plan'], [404, 'server-too-old'], [429, 'too-many'], [503, 'not-configured'], [500, 'server-error'], [418, 'server-error']]
+  const cases = [[401, 'not-signed-in'], [402, 'no-budget'], [403, 'server-refused'], [404, 'server-too-old'], [429, 'too-many'], [503, 'not-configured'], [500, 'server-error'], [418, 'server-error']]
   for (const [status, code] of cases) {
     const srv = await startServer(() => [status, { error: 'whatever_it_says' }])
     try {
       const faces = createFaceSessions({ cloud: () => seamFor(srv.api), store: null })
       const r = await faces.session({})
       assert.deepEqual([r.ok, r.code], [false, code], String(status))
+      if (status !== 404) assert.equal(r.serverCode, 'whatever_it_says', String(status) + ': carries serverCode')
       const w = await faces.wake()
       assert.deepEqual([w.ok, w.code], [false, code], 'wake ' + String(status))
     } finally { await srv.close() }
   }
+  // A 403 is `not-in-plan` only for the server's own plan code (`call_not_in_plan`); `workspace_not_allowed` keeps
+  // `workspace-refused`, and any other 403 becomes `server-refused` carrying the real `serverCode`.
+  for (const [status, error, code] of [
+    [403, 'call_not_in_plan', 'not-in-plan'],
+    [403, 'workspace_not_allowed', 'workspace-refused'],
+    [403, 'some_other_refusal', 'server-refused'],
+    [403, 'call_quota_exceeded', 'server-refused'],
+    [409, 'call_in_progress', 'call-in-progress'],
+    [429, 'call_throttled', 'throttled'],
+    [503, 'face_busy', 'face-busy'],
+    [503, 'agent_unavailable', 'agent-unavailable']
+  ]) {
+    const srv = await startServer(() => [status, { error }])
+    try {
+      const faces = createFaceSessions({ cloud: () => seamFor(srv.api), store: null })
+      const r = await faces.session({})
+      assert.deepEqual([r.ok, r.code, r.serverCode], [false, code, error], `${status} ${error}`)
+      const w = await faces.wake()
+      assert.deepEqual([w.ok, w.code, w.serverCode], [false, code, error], `wake ${status} ${error}`)
+    } finally { await srv.close() }
+  }
+  assert.equal(faceRefusal({ status: 403, body: { error: 'call_not_in_plan' } }).code, 'not-in-plan')
+  assert.equal(faceRefusal({ status: 403, body: { error: 'workspace_not_allowed' } }).code, 'workspace-refused')
+  for (const other of ['some_other_refusal', 'call_quota_exceeded']) {
+    const out = faceRefusal({ status: 403, body: { error: other } })
+    assert.equal(out.code, 'server-refused', other)
+    assert.notEqual(out.code, 'not-in-plan', other)
+    assert.equal(out.serverCode, other, other + ': the real server code is carried, not flattened')
+    assert.match(out.error, new RegExp(other), other)
+  }
+  const noCode = faceRefusal({ status: 403, body: null })
+  assert.equal(noCode.code, 'server-refused')
+  assert.equal(noCode.serverCode, undefined)
+  const badCode = faceRefusal({ status: 403, body: { error: 'Weird Code!' } })
+  assert.equal(badCode.code, 'server-refused')
+  assert.equal(badCode.serverCode, undefined)
+  ok('face 403 is « not in plan » only for `call_not_in_plan`: `workspace_not_allowed` keeps its own code, and any other 403 is `server-refused` carrying the real `serverCode` (never flattened to the plan)')
   assert.equal(faceRefusal({ status: 0, error: 'not_connected' }).code, 'not-signed-in')
   assert.equal(faceRefusal({ status: 0, error: 'path_refused' }).code, 'cloud-too-old')
   assert.equal(faceRefusal({ status: 0, error: 'unreachable' }).code, 'server-unreachable')

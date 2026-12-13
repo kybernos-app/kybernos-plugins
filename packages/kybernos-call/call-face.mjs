@@ -66,7 +66,13 @@ export const faceRefusal = (r) => {
   if (r.error === 'path_refused' || r.error === 'method_refused') return code('cloud-too-old', 'the Kybernos cloud plugin of this computer is too old for the face')
   if (r.status === 0) return code('server-unreachable', 'the Kybernos server cannot be reached' + (typeof r.error === 'string' ? ' (' + r.error.slice(0, 60) + ')' : ''))
   if (r.status === 402) return code('no-budget', 'the call budget of this account is used up', extra)
-  if (r.status === 403) return said === 'workspace_not_allowed' ? code('workspace-refused', 'this account is not in the team workspace the call was billed to', extra) : code('not-in-plan', 'the face is not part of this account’s plan', extra)
+  if (r.status === 403) {
+    // Only the server's own plan refusal (`call_not_in_plan`, kybernos-server calls/service.ts) is `not-in-plan`:
+    // every other 403 keeps the real server code (`serverCode`, in `extra`) instead of being flattened to the plan.
+    if (said === 'call_not_in_plan') return code('not-in-plan', 'the face is not part of this account’s plan', extra)
+    if (said === 'workspace_not_allowed') return code('workspace-refused', 'this account is not in the team workspace the call was billed to', extra)
+    return code('server-refused', 'the Kybernos server refused the face (403' + (said === null ? '' : ': ' + said) + ')', extra)
+  }
   if (r.status === 404) return code('server-too-old', 'this Kybernos server does not offer the face yet')
   if (r.status === 409) return code('call-in-progress', 'a face is already open on this account', extra)
   if (r.status === 429) return code(said === 'call_throttled' ? 'throttled' : 'too-many', said === 'call_throttled' ? 'a limit of the plan is reached for the moment' : 'too many faces today, try again later', extra)
@@ -113,7 +119,7 @@ export function createFaceSessions (deps = {}) {
     return Object.assign({ ok: true, asked: q }, session)
   }
 
-  /** Asks the server for the address of the face and a short token. Two asks at once share one answer. Never throws: `{ ok: false, code, error }`. */
+  /** Asks the server for the address of the face and a short token. Two asks at once share one answer. Never throws: `{ ok: false, code, error }` (with `serverCode` when the server gave a well-shaped refusal code). */
   const session = (asked) => {
     const a = (asked !== null && typeof asked === 'object') ? asked : {}
     const key = typeof a.agent === 'string' ? a.agent : ''
