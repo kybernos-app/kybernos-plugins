@@ -597,6 +597,8 @@ ok('...but the webhook answers 403 approval required', hooked.status === 403 && 
 eq('...and records nothing', taskOnDisk(idB).history.length, historyBeforeWebhook)
 eq('none of those five fire paths started a session', main.sessions.length, sessionsBefore)
 ok('the toggle refusal came before the human check failed: a code-issued toggle is a refusal too', block.kbHumanOnly('toggle', { active: true }, false) === 'not a human request')
+eq('chat approval opens trial-start, approve and toggle-on (owner decision, 2026-12-13)', [block.kbHumanOnly('trial-start', {}, false, true), block.kbHumanOnly('approve', {}, false, true), block.kbHumanOnly('toggle', { active: true }, false, true)], [null, null, null])
+eq('chat approval never opens queue act, and without it everything stays human-only', [block.kbHumanOnly('queue act', {}, false, true), block.kbHumanOnly('trial-start', {}, false), block.kbHumanOnly('approve', {}, false, false)], ['not a human request', 'not a human request', 'not a human request'])
 note('toggle-project', block.kbHumanOnly('toggle', { active: true }, false))
 
 // the scheduler's own fire: the due, gated, unapproved automation

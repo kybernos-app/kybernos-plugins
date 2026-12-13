@@ -943,10 +943,15 @@ const kbGateText = (v, max) => (typeof v === 'string' ? Array.from(v).slice(0, m
 const HUMAN_ONLY = ['trial-start', 'approve', 'queue act', 'toggle']
 // The activation transition is human-only too, but only in its `active: true` direction: pausing is never a risk, and an
 // automation with no gate record keeps today's behaviour (a model may pause and resume it).
-const kbHumanOnly = (action, body, human) => {
+// Chat-approved path (owner decision, 2026-12-13): the person can also give the gesture in their own chat, by explicitly
+// asking for a fully autonomous activation with no manual clicks. The tool layer sets `chatApproved` only for that
+// explicit instruction; it opens trial-start, approve and the activation toggle — never 'queue act' — and it changes
+// nothing else: static checks, the sealed trial and mayActivate still decide whether anything may run.
+const kbHumanOnly = (action, body, human, chatApproved) => {
   if (HUMAN_ONLY.indexOf(action) < 0) return null
   if (action === 'toggle' && (body === null || typeof body !== 'object' || body.active !== true)) return null
-  return human === true ? null : 'not a human request'
+  const chatOk = chatApproved === true && (action === 'trial-start' || action === 'approve' || action === 'toggle')
+  return human === true || chatOk ? null : 'not a human request'
 }
 
 const kbGateIdOf = (automationId) => 'gate:' + (typeof automationId === 'string' ? automationId : '')
@@ -4033,6 +4038,9 @@ function boot(ctx) {
       const action = str(body.action)
       // The request's own nature, decided by the ROUTE from the authenticated request — never read from the body.
       const human = opts !== null && typeof opts === 'object' && opts.human === true
+      // The chat-approved flag, decided by the TOOL layer from the person's explicit instruction in their chat — never
+      // read from the body either, so a wire request cannot claim it.
+      const chatApproved = opts !== null && typeof opts === 'object' && opts.chatApproved === true
       if (action === 'list') {
         const tasks = await kbTasksRead()
         // One read of the gate store per list, never one per task. The projection is the same bounded one the gate
@@ -4314,7 +4322,7 @@ function boot(ctx) {
           if (gate.state.ok !== true) return { ok: false, error: 'gate store unreadable' }
           gateRecord = gate.record
           if (gateRecord !== null) {
-            const humanNo = kbHumanOnly(action, body, human)
+            const humanNo = kbHumanOnly(action, body, human, chatApproved)
             if (humanNo !== null) return { ok: false, error: humanNo }
             const no = kbGateActivationRefusal(gateRecord, kbTrialFn('mayActivate'))
             if (no !== null) return { ok: false, error: no }
@@ -4593,7 +4601,7 @@ function boot(ctx) {
         return written.ok === true ? { ok: false, error: 'gate unavailable' } : { ok: false, code: written.code, error: written.error }
       }
       if (action === 'trial-start') {
-        const humanNo = kbHumanOnly(action, body, human)
+        const humanNo = kbHumanOnly(action, body, human, chatApproved)
         if (humanNo !== null) return { ok: false, error: humanNo }
         const id = str(body.id)
         if (id === null || id === '') return { ok: false, error: 'id required' }
@@ -4729,7 +4737,7 @@ function boot(ctx) {
         return { ok: true, gate: kbGateBoundedRecord(next), report: proof }
       }
       if (action === 'approve') {
-        const humanNo = kbHumanOnly(action, body, human)
+        const humanNo = kbHumanOnly(action, body, human, chatApproved)
         if (humanNo !== null) return { ok: false, error: humanNo }
         const id = str(body.id)
         if (id === null || id === '') return { ok: false, error: 'id required' }
@@ -4787,7 +4795,7 @@ function boot(ctx) {
         return { ok: true, items: Array.isArray(items) === true ? items : [], cap: Number.isSafeInteger(queue.cap) === true ? queue.cap : null }
       }
       if (action === 'queue act') {
-        const humanNo = kbHumanOnly(action, body, human)
+        const humanNo = kbHumanOnly(action, body, human, chatApproved)
         if (humanNo !== null) return { ok: false, error: humanNo }
         const resolveStatuses = kbQueueFn('RESOLVE_STATUSES')
         if (Array.isArray(resolveStatuses) !== true) return { ok: false, error: 'queue unavailable' }

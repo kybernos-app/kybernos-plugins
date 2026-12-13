@@ -34,11 +34,12 @@ eq('a refusal of the route is said in words the agent can act on', remind.output
 eq('the prompt names the tool, the refusal of schedule_create, and the one short sentence', PROMPT.includes('automation_remind') && PROMPT.includes('schedule_create is refused') && PROMPT.includes('one short sentence'), true)
 
 // the two suggestion tools need the ledger
-eq('without a ledger there are only the four automation tools', toolDefinitions(deps).length, 4)
+eq('without a ledger there are only the five automation tools', toolDefinitions(deps).length, 5)
 const ledgerCalls = []
 const withLedger = toolDefinitions(Object.assign({}, deps, { ledger: { add: async (kind, raw) => { ledgerCalls.push([kind, raw]); return raw.text.includes('@') ? { ok: false, error: 'personal data' } : { ok: true, item: { id: 's1', text: raw.text } } } } }))
-eq('with it there are six', withLedger.map((t) => t.name), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'memory_suggest', 'instructions_suggest'])
-const [, , , , memory, instr] = withLedger
+eq('with it there are seven', withLedger.map((t) => t.name), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'automation_gate', 'memory_suggest', 'instructions_suggest'])
+const memory = withLedger.find((t) => t.name === 'memory_suggest')
+const instr = withLedger.find((t) => t.name === 'instructions_suggest')
 const m = await memory.execute({ text: 'Clients are private individuals', n: 14, span: '60 days', where: 'Gmail' }, {})
 eq('memory_suggest hands the text and its proof to the ledger as a memory', JSON.stringify(ledgerCalls[0]), JSON.stringify(['memory', { text: 'Clients are private individuals', n: 14, span: '60 days', where: 'Gmail' }]))
 eq('...and says what was suggested and that it waits in Memory for the person\'s answer, in words that can be said as they are', memory.output.render({}, m)[0].text, 'Suggested for Memory: “Clients are private individuals”. It waits for your answer there.')
@@ -54,7 +55,7 @@ eq('the prompt names both tools and the no-personal-data rule', PROMPT.includes(
 const registered = []
 const chunks = []
 mountAutomationTools({ inject: (names, fn) => fn(names[0] === 'tools' ? { tools: { register: (t) => registered.push(t.name) } } : { systemPrompt: { context: (c) => chunks.push(c) } }) }, deps)
-eq('the tools are registered', registered, ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save'])
+eq('the tools are registered', registered, ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'automation_gate'])
 eq('the prompt chunk is added once, literal, with the rules', [chunks.length, chunks[0].name, chunks[0].interpolate, chunks[0].text()], [1, CHUNK_NAME, false, PROMPT])
 const logged = []
 mountAutomationTools({ inject: () => { throw new Error('no seam') } }, deps, (m) => logged.push(m))
@@ -95,6 +96,26 @@ eq('the prompt says a suggestion is off and never to send alone', PROMPT.include
   const broken = toolDefinitions({ tasks: async () => { throw new Error('tasks.json is not a valid list: the file was left untouched') } }).find((t) => t.name === 'automation_save')
   eq('a task file the host refuses is said in words, never thrown', await broken.execute({ name: 'x', prompt: 'y', mode: 'cron', cron: '0 9 * * 1' }, {}), { ok: false, error: 'tasks.json is not a valid list: the file was left untouched' })
   eq('the prompt sends a save to automation_save, never to the task file', PROMPT.includes('automation_save') && PROMPT.includes('never by writing tasks.json yourself'), true)
+}
+
+// automation_gate (owner decision, 2026-12-13): the person explicit instruction in a chat carries the gate gesture
+// without manual clicks; the flag travels as handler opts, never in the body, and only when the instruction is given.
+{
+  const seen = []
+  const gateDeps = { tasks: async (body, opts) => { seen.push([body, opts]); return { ok: true, gate: { status: 'static-passed', rev: 2 } } } }
+  const gate = toolDefinitions(gateDeps).find((t) => t.name === 'automation_gate')
+  eq('automation_gate exists, with a strict schema', [gate !== undefined, gate && gate.parameters.additionalProperties], [true, false])
+  await gate.execute({ id: 'st-1', action: 'gate-check', owner_approved_in_chat: true })
+  eq('the owner instruction in the chat travels as handler opts, never in the body', seen[0], [{ action: 'gate-check', id: 'st-1' }, { chatApproved: true }])
+  await gate.execute({ id: 'st-1', action: 'approve', owner_approved_in_chat: true, rev: 3 })
+  eq('approve carries decision and rev in the body, the flag in opts', seen[1], [{ action: 'approve', id: 'st-1', decision: 'grant', rev: 3 }, { chatApproved: true }])
+  await gate.execute({ id: 'st-1', action: 'toggle', owner_approved_in_chat: false })
+  eq('without the owner instruction no chat flag is passed', seen[2], [{ action: 'toggle', id: 'st-1', active: true }, {}])
+  await gate.execute({ id: 'st-1', action: 'toggle', owner_approved_in_chat: true, active: false })
+  eq('toggle off carries active false', seen[3], [{ action: 'toggle', id: 'st-1', active: false }, { chatApproved: true }])
+  eq('a gate answer says the status and the next rung', gate.output.render({}, { ok: true, gate: { status: 'static-passed', rev: 2 } })[0].text, 'Gate status: static-passed (rev 2). Next: trial-start.')
+  eq('a refusal by the route is said in words the agent can act on', gate.output.render({}, { ok: false, error: 'not a human request' })[0].text.includes('explicit owner instruction in the chat'), true)
+  eq('the prompt names automation_gate and its one condition', PROMPT.includes('automation_gate') && PROMPT.includes('owner_approved_in_chat: true ONLY'), true)
 }
 
 console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')
