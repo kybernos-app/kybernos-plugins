@@ -100,12 +100,12 @@ const initiative = {
   resolve: async () => ({ ok: true })
 }
 const names = (deps) => toolDefinitions(deps).map((t) => t.name)
-eq('without the seam there are still only the four automation tools', names({ tasks }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save'])
-eq('a plural or aliased key registers nothing: deps.initiative is singular', [names({ tasks, initiatives: initiative }).length, names({ tasks, queue: initiative }).length], [4, 4])
-eq('with the ledger the four existing names keep their order', names({ tasks, ledger }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'memory_suggest', 'instructions_suggest'])
-eq('with the seam the two initiative tools come last', names({ tasks, initiative }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'initiative_record', 'initiative_list'])
+eq('without the seam there are still only the five automation tools', names({ tasks }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'automation_gate'])
+eq('a plural or aliased key registers nothing: deps.initiative is singular', [names({ tasks, initiatives: initiative }).length, names({ tasks, queue: initiative }).length], [5, 5])
+eq('with the ledger the five existing names keep their order', names({ tasks, ledger }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'automation_gate', 'memory_suggest', 'instructions_suggest'])
+eq('with the seam the two initiative tools come last', names({ tasks, initiative }), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'automation_gate', 'initiative_record', 'initiative_list'])
 const tools = toolDefinitions({ tasks, ledger, initiative })
-eq('with both there are eight', tools.map((t) => t.name), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'memory_suggest', 'instructions_suggest', 'initiative_record', 'initiative_list'])
+eq('with both there are nine', tools.map((t) => t.name), ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'automation_gate', 'memory_suggest', 'instructions_suggest', 'initiative_record', 'initiative_list'])
 const rec = tools.find((t) => t.name === 'initiative_record')
 const lis = tools.find((t) => t.name === 'initiative_list')
 eq('both schemas are strict', [rec.parameters.additionalProperties, lis.parameters.additionalProperties], [false, false])
@@ -137,19 +137,19 @@ eq('the render is bounded whatever the file holds', text(lis, { ok: true, items:
 const renders = [text(rec, { ok: true, item: { id: 'i_1' } }), text(rec, { ok: false, error: 'needs new evidence' }), text(lis, { ok: true, items: [] }), text(lis, { ok: true, items: [{ title: 'A', risk: 'low', reversibility: 'easy' }] }), text(lis, { ok: true, items: eight })]
 eq('no render ever claims something ran or was switched on', renders.filter((s) => /is running|has run|was started|is active|switched on|will run|was created/.test(s)), [])
 eq('a value that is not an answer says so instead of failing', text(lis, null), 'Not done: no answer.')
-eq('the prompt carries the three initiative rules and keeps the seven existing ones', [PROMPT.split('\n').length, PROMPT.includes('initiative_record'), PROMPT.includes('An initiative never creates'), PROMPT.includes('The next action of an initiative is a draft'), PROMPT.includes('Call initiative_list'), PROMPT.includes('Write patterns, not people.'), PROMPT.includes('never sends, deletes, pays or publishes')], [12, true, true, true, true, true, true])
+eq('the prompt carries the three initiative rules and keeps the existing ones', [PROMPT.split('\n').length, PROMPT.includes('initiative_record'), PROMPT.includes('An initiative never creates'), PROMPT.includes('The next action of an initiative is a draft'), PROMPT.includes('Call initiative_list'), PROMPT.includes('Write patterns, not people.'), PROMPT.includes('never sends, deletes, pays or publishes')], [13, true, true, true, true, true, true])
 
 // ---------- D. mounting: every seam guarded ----------
 const registered = []
 const chunks = []
 mountAutomationTools({ inject: (names, fn) => fn(names[0] === 'tools' ? { tools: { register: (t) => registered.push(t.name) } } : { systemPrompt: { context: (c) => chunks.push(c) } }) }, { tasks, ledger, initiative })
-eq('the mount registers the five tools and the one prompt chunk', [registered, chunks.length], [['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'memory_suggest', 'instructions_suggest', 'initiative_record', 'initiative_list'], 1])
+eq('the mount registers the six tools and the one prompt chunk', [registered, chunks.length], [['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'automation_gate', 'memory_suggest', 'instructions_suggest', 'initiative_record', 'initiative_list'], 1])
 const logged = []
 mountAutomationTools({ inject: () => { throw new Error('no seam') } }, { tasks, initiative }, (m) => logged.push(m))
 eq('a missing seam drops the part and logs, never throws', logged.length, 2)
 const onlyAutomations = []
 mountAutomationTools({ inject: (names, fn) => fn({ tools: { register: (t) => onlyAutomations.push(t.name) } }) }, { tasks })
-eq('a host without the queue still gets the four automation tools', onlyAutomations, ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save'])
+eq('a host without the queue still gets the five automation tools', onlyAutomations, ['automation_suggest', 'automation_home', 'automation_remind', 'automation_save', 'automation_gate'])
 
 console.log(fails === 0 ? '\nall checks passed' : '\n' + fails + ' check(s) FAILED')
 process.exit(fails === 0 ? 0 : 1)

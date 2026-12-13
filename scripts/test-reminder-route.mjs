@@ -105,7 +105,7 @@ const inChat = (id) => ({ agent: { session: { id } } })
 const remind = registered.automation_remind
 const text = (res) => remind.output.render({}, res)[0].text
 
-eq('the plugin registers automation_remind with the other automation tools', [typeof remind, Object.keys(registered).filter((n) => n.indexOf('automation_') === 0).sort()], ['object', ['automation_home', 'automation_remind', 'automation_save', 'automation_suggest']])
+eq('the plugin registers automation_remind with the other automation tools', [typeof remind, Object.keys(registered).filter((n) => n.indexOf('automation_') === 0).sort()], ['object', ['automation_gate', 'automation_home', 'automation_remind', 'automation_save', 'automation_suggest']])
 eq('the prompt tells the model to use it and not schedule_create', contexts.some((c) => typeof c.text === 'function' && c.text().includes('automation_remind') && c.text().includes('schedule_create')), true)
 
 // ── Making a reminder ─────────────────────────────────────────────────────────────────────────────────────────────
