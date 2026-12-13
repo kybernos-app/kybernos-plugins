@@ -1,0 +1,1740 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+KYBERNOS DSH MOCKUP — 02 · COMPOSER MODEL SELECTOR (PRIVATE GPU MODELS)
+File: mockups/composer-private-gpu-antigravity.html
+================================================================================
+
+PROPOSAL
+  Direction: "Precision Command Menu" — tight, scannable, keyboard-first
+  extension of DSH's native .kbmsl-menu composer model selector
+  (packages/kybernos-plugin/model-seat.css). Adds a dedicated "Mes GPU prives"
+  ("Private GPU Models") group immediately after "Worker", aligning model name,
+  GPU hardware spec, context window, lock icon, and "prive" badge on a strict
+  tabular row grid so dense metadata stays effortless to scan at 32-34px row
+  height.
+
+DECISIONS TAKEN
+  1. Single-column dense group flow over multi-pane drift: places Kybernos
+     Cloud -> Worker -> Mes GPU prives in one vertical keyboard-navigable menu
+     (Up/Down + Cmd+1..9) so private GPUs are never buried behind a secondary
+     rail click.
+  2. Tabular metadata alignment: GPU hardware ("L40S 48G", "H100 80G") and
+     context window ("128k", "64k", "32k") sit in compact monospace columns
+     before the quiet emerald-tinted "prive" badge, keeping every row to one
+     clean line without horizontal jitter.
+  3. First-class empty-state action row: "Aucun GPU prive · Creer un GPU ->"
+     is a real focusable <a> inside the Up/Down sequence, using a subtle dashed
+     hairline container so it feels actionable rather than broken.
+  4. Calm privacy signaling in the composer bar: when a private GPU model is
+     active, the trigger adds a crisp lock icon + compact "prive" pill + GPU
+     shorthand without hijacking the composer's visual weight or turning the
+     whole bar green.
+
+OPEN QUESTIONS
+  1. Cold-start / idle status indicator: should each private GPU row display a
+     subtle warm vs. asleep status dot (e.g. "chaud" vs. "veille ~3 min"), or
+     keep the row free of transient telemetry until a message is sent?
+  2. Team GPU vs. personal GPU naming: when the active workspace is a team
+     (packages/kybernos-cloud/gpu-route.mjs ROUTE_NAME.team), should the group
+     title adapt to "GPU prives de l'equipe" or stay "Mes GPU prives" with a
+     per-row scope tag?
+  3. Trigger truncation at narrow widths: on narrow viewports (< 480px), should
+     the composer trigger drop the GPU/context micro-spec first while always
+     keeping the lock icon + "prive" badge visible?
+================================================================================
+-->
+<html lang="fr" data-theme="dark" data-en="show" data-ann="show">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kybernos DSH — Composer · Mes GPU privés (Proposition)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --font-sans: 'Figtree', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+    /* DSH Kybernos Default Dark (packages/kybernos-theme/client.js TK.dark & model-seat.css) */
+    --bg-studio: #191917;
+    --bg-canvas: #262624;
+    --bg-sidebar: #1F1E1D;
+    --bg-layer-1: #2B2B29;
+    --bg-layer-2: #30302E;
+    --bg-layer-3: #3A3A37;
+    --bg-platform: #3A3A37;
+
+    --ink-1: #F2F1EC;
+    --ink-2: #CFCDC4;
+    --ink-3: #A9A79E;
+    --ink-4: #8E8C83;
+
+    --line-1: rgba(255, 255, 255, 0.07);
+    --line-2: rgba(255, 255, 255, 0.13);
+    --line-3: rgba(255, 255, 255, 0.21);
+
+    --hover: rgba(255, 255, 255, 0.08);
+    --active: rgba(255, 255, 255, 0.13);
+
+    /* Brand accent & semantic tokens */
+    --accent: #FF7A1A;
+    --accent-ink: #0F1115;
+    --accent-soft: rgba(255, 122, 26, 0.14);
+
+    /* Private GPU subtle security tone (restrained emerald, high AA contrast) */
+    --priv-ink: #57D68B;
+    --priv-bg: rgba(34, 197, 94, 0.13);
+    --priv-border: rgba(87, 214, 139, 0.28);
+
+    /* Focus ring & annotation callouts */
+    --focus-ring: #FF7A1A;
+    --ann-bg: #222220;
+    --ann-border: rgba(255, 122, 26, 0.45);
+    --ann-ink: #FFB074;
+    --ann-blue-border: rgba(122, 170, 255, 0.45);
+    --ann-blue-ink: #9AC0FF;
+
+    --shadow-pop: 0 18px 46px rgba(0, 0, 0, 0.48), 0 0 0 1px var(--line-2);
+    --shadow-card: 0 10px 28px rgba(0, 0, 0, 0.28);
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-pop: 14px;
+    --radius-composer: 16px;
+    --radius-pill: 999px;
+  }
+
+  html[data-theme="light"] {
+    /* DSH Kybernos Light (packages/kybernos-theme/client.js TK.light) */
+    --bg-studio: #EFEFED;
+    --bg-canvas: #FFFFFF;
+    --bg-sidebar: #F7F7F5;
+    --bg-layer-1: #FFFFFF;
+    --bg-layer-2: #FFFFFF;
+    --bg-layer-3: #F3F4F6;
+    --bg-platform: #F3F4F6;
+
+    --ink-1: #0F1115;
+    --ink-2: #4B5058;
+    --ink-3: #686D75;
+    --ink-4: #81858C;
+
+    --line-1: rgba(15, 17, 21, 0.07);
+    --line-2: rgba(15, 17, 21, 0.12);
+    --line-3: rgba(15, 17, 21, 0.22);
+
+    --hover: rgba(38, 49, 72, 0.06);
+    --active: rgba(38, 49, 72, 0.10);
+
+    --accent: #C95306;
+    --accent-ink: #FFFFFF;
+    --accent-soft: rgba(201, 83, 6, 0.09);
+
+    --priv-ink: #156936;
+    --priv-bg: #E7F7ED;
+    --priv-border: rgba(21, 105, 54, 0.24);
+
+    --focus-ring: #C95306;
+    --ann-bg: #FFF9F3;
+    --ann-border: rgba(201, 83, 6, 0.36);
+    --ann-ink: #9E3E02;
+    --ann-blue-border: rgba(53, 102, 217, 0.36);
+    --ann-blue-ink: #244FB3;
+
+    --shadow-pop: 0 16px 40px rgba(15, 17, 21, 0.12), 0 0 0 1px var(--line-2);
+    --shadow-card: 0 8px 24px rgba(15, 17, 21, 0.07);
+  }
+
+  html[data-en="hide"] .en { display: none; }
+  html[data-ann="hide"] .ann-tag,
+  html[data-ann="hide"] .ann-callout-row { display: none; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg-studio);
+    color: var(--ink-1);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  :is(a, button, input, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .en {
+    font-weight: 400;
+    color: var(--ink-4);
+  }
+
+  .en-inline::before {
+    content: ' · ';
+    opacity: 0.55;
+  }
+
+  /* ---------- Studio Top Bar ---------- */
+  .studio-bar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: color-mix(in srgb, var(--bg-studio) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line-1);
+    padding: 10px 24px;
+  }
+
+  .studio-inner {
+    max-width: 1240px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .studio-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .studio-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex: none;
+  }
+
+  .studio-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-1);
+    letter-spacing: -0.01em;
+  }
+
+  .studio-sub {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  .studio-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-pill);
+    background: var(--bg-layer-1);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .ctrl-btn:hover {
+    background: var(--hover);
+    color: var(--ink-1);
+    border-color: var(--line-3);
+  }
+
+  .ctrl-btn[aria-pressed="true"] {
+    background: var(--active);
+    color: var(--ink-1);
+    border-color: var(--line-3);
+  }
+
+  /* ---------- Board Layout ---------- */
+  .board {
+    max-width: 1240px;
+    margin: 26px auto 56px;
+    padding: 0 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+  }
+
+  .board-intro {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 16px;
+    border-bottom: 1px solid var(--line-1);
+  }
+
+  .board-intro h1 {
+    margin: 0;
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink-1);
+  }
+
+  .board-intro p {
+    margin: 4px 0 0;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  .legend-pills {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .legend-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-2);
+    background: var(--bg-layer-1);
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-2);
+  }
+
+  .legend-swatch {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+  }
+
+  .panels-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 22px;
+    align-items: start;
+  }
+
+  .panel-full {
+    grid-column: 1 / -1;
+  }
+
+  /* ---------- Framed Panel Chrome ---------- */
+  .frame {
+    background: var(--bg-canvas);
+    border: 1px solid var(--line-2);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+  }
+
+  .frame-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 13px 18px;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--line-1);
+    flex-wrap: wrap;
+  }
+
+  .frame-title-wrap {
+    display: flex;
+    align-items: baseline;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+
+  .frame-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent);
+  }
+
+  .frame-title {
+    margin: 0;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-1);
+  }
+
+  .frame-caption {
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+
+  .frame-body {
+    padding: 22px 20px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+    background: var(--bg-canvas);
+  }
+
+  /* ---------- Popover Component (.kbmsl-menu native anatomy) ---------- */
+  .popover {
+    width: 100%;
+    max-width: 500px;
+    border-radius: var(--radius-pop);
+    background: var(--bg-layer-2);
+    box-shadow: var(--shadow-pop);
+    color: var(--ink-1);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .pop-search {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--line-1);
+    color: var(--ink-4);
+  }
+
+  .pop-search input {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    background: transparent;
+    color: var(--ink-1);
+    font: inherit;
+    font-size: 12.5px;
+    padding: 2px 0;
+  }
+
+  .pop-search input::placeholder {
+    color: var(--ink-4);
+  }
+
+  .pop-search input:focus-visible {
+    outline: none;
+  }
+
+  .pop-search:focus-within {
+    box-shadow: inset 0 -1.5px 0 var(--focus-ring);
+  }
+
+  .kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    line-height: 1;
+    padding: 3px 5px;
+    border-radius: 5px;
+    border: 1px solid var(--line-2);
+    color: var(--ink-4);
+    background: var(--bg-layer-1);
+    flex: none;
+  }
+
+  .pop-groups {
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .pop-group {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .pop-group + .pop-group {
+    padding-top: 6px;
+    border-top: 1px solid var(--line-1);
+  }
+
+  .pop-group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 3px 8px 4px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--ink-3);
+  }
+
+  .pop-group-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pop-group-tag {
+    font-size: 10px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-platform);
+    color: var(--ink-3);
+  }
+
+  .pop-group.is-private .pop-group-head {
+    color: var(--ink-2);
+  }
+
+  .pop-group.is-private .pop-group-label svg {
+    color: var(--priv-ink);
+  }
+
+  /* Model Row */
+  .model-row-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+    border-radius: var(--radius-sm);
+    transition: background-color 0.12s ease;
+  }
+
+  .model-row-wrap:hover {
+    background: var(--hover);
+  }
+
+  .model-row-wrap.is-selected {
+    background: var(--active);
+  }
+
+  /* Simulated Hover State (visibly annotated in Panel 01) */
+  .model-row-wrap.is-hover-demo {
+    background: var(--hover);
+    box-shadow: inset 0 0 0 1px var(--ann-blue-border);
+  }
+
+  .model-row-wrap.is-hover-demo .row-fav {
+    opacity: 1;
+    color: var(--ink-2);
+  }
+
+  /* Simulated Focus-Visible State (visibly annotated in Panel 01) */
+  .model-row-wrap.is-focus-demo .model-row {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+    background: var(--hover);
+  }
+
+  .model-row {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto auto auto;
+    align-items: center;
+    gap: 7px;
+    min-height: 34px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-1);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .model-row:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .row-lead {
+    width: 16px;
+    height: 16px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    flex: none;
+  }
+
+  .is-selected .row-lead {
+    color: var(--accent);
+  }
+
+  .is-private-row .row-lead {
+    color: var(--priv-ink);
+  }
+
+  .row-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 500;
+  }
+
+  .is-selected .row-name {
+    font-weight: 600;
+  }
+
+  .row-sub {
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--ink-3);
+    margin-left: 5px;
+  }
+
+  .row-spec {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .row-ctx {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink-4);
+    min-width: 32px;
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .badge-private {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 1.5px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--priv-bg);
+    border: 1px solid var(--priv-border);
+    color: var(--priv-ink);
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.01em;
+    white-space: nowrap;
+  }
+
+  .badge-muted {
+    display: inline-flex;
+    align-items: center;
+    padding: 1.5px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-platform);
+    color: var(--ink-3);
+    font-size: 10px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  .row-right {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding-right: 6px;
+    flex: none;
+  }
+
+  .row-fav {
+    width: 22px;
+    height: 22px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink-4);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.12s ease, color 0.12s ease, background-color 0.12s ease;
+  }
+
+  .model-row-wrap:hover .row-fav,
+  .model-row-wrap:focus-within .row-fav,
+  .row-fav[aria-pressed="true"] {
+    opacity: 1;
+  }
+
+  .row-fav:hover {
+    background: var(--active);
+    color: var(--ink-1);
+  }
+
+  .row-fav[aria-pressed="true"] {
+    color: var(--accent);
+  }
+
+  /* Inline Visible Annotation Strip (Hover / Focus Callouts) */
+  .ann-callout-row {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    margin: 2px 6px 4px 26px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--ann-bg);
+    border: 1px dashed var(--ann-border);
+    color: var(--ann-ink);
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+
+  .ann-callout-row.is-hover-ann {
+    border-color: var(--ann-blue-border);
+    color: var(--ann-blue-ink);
+  }
+
+  .ann-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: var(--ann-bg);
+    border: 1px dashed var(--ann-border);
+    color: var(--ann-ink);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .ann-tag.is-blue {
+    border-color: var(--ann-blue-border);
+    color: var(--ann-blue-ink);
+  }
+
+  /* Empty State Row inside Mes GPU prives */
+  .empty-gpu-link {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 3px 2px 4px;
+    padding: 10px 11px;
+    border-radius: 10px;
+    border: 1px dashed var(--line-3);
+    background: color-mix(in srgb, var(--bg-layer-1) 60%, transparent);
+    color: var(--ink-1);
+    text-decoration: none;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .empty-gpu-link:hover {
+    background: var(--hover);
+    border-color: var(--accent);
+  }
+
+  .empty-gpu-link:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .empty-gpu-left {
+    display: flex;
+    align-items: flex-start;
+    gap: 9px;
+    min-width: 0;
+  }
+
+  .empty-gpu-icon {
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: var(--bg-platform);
+    color: var(--ink-3);
+    display: grid;
+    place-items: center;
+    flex: none;
+    margin-top: 1px;
+  }
+
+  .empty-gpu-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .empty-gpu-main {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--ink-1);
+  }
+
+  .empty-gpu-cta-text {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .empty-gpu-sub {
+    font-size: 11.5px;
+    color: var(--ink-3);
+    line-height: 1.4;
+  }
+
+  .empty-gpu-arrow {
+    color: var(--accent);
+    flex: none;
+  }
+
+  /* Popover Footer (Keyboard Hints) */
+  .pop-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 7px 12px;
+    border-top: 1px solid var(--line-1);
+    background: var(--bg-sidebar);
+    font-size: 11px;
+    color: var(--ink-4);
+    flex-wrap: wrap;
+  }
+
+  .pop-keys {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .pop-key-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .pop-manage {
+    color: var(--ink-2);
+    font-weight: 600;
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    border-radius: 5px;
+    padding: 1px 4px;
+  }
+
+  .pop-manage:hover {
+    color: var(--accent);
+    background: var(--hover);
+  }
+
+  /* Mini Anchor Trigger below Popover in Panels 01 & 02 */
+  .anchor-strip {
+    width: 100%;
+    max-width: 500px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line-1);
+    background: var(--bg-layer-1);
+  }
+
+  .anchor-hint {
+    font-size: 11.5px;
+    color: var(--ink-4);
+  }
+
+  /* ---------- Panel 03 · Composer Bar with Selected Private GPU ---------- */
+  .composer-stage {
+    width: 100%;
+    max-width: 780px;
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+
+  .composer-cue {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 6px;
+    font-size: 12px;
+    color: var(--ink-3);
+    flex-wrap: wrap;
+  }
+
+  .cue-private {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--priv-ink);
+    font-weight: 500;
+  }
+
+  .composer-box {
+    background: var(--bg-layer-2);
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-composer);
+    padding: 14px 14px 10px;
+    box-shadow: var(--shadow-card);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .composer-attachments {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .file-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--radius-sm);
+    background: var(--bg-layer-1);
+    border: 1px solid var(--line-2);
+    font-size: 12px;
+    color: var(--ink-2);
+  }
+
+  .file-chip span.file-size {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-4);
+  }
+
+  .composer-input-mock {
+    font-size: 14.5px;
+    line-height: 1.5;
+    color: var(--ink-1);
+    padding: 0 2px;
+  }
+
+  .composer-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding-top: 6px;
+    border-top: 1px solid var(--line-1);
+    flex-wrap: wrap;
+  }
+
+  .toolbar-left,
+  .toolbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .icon-btn {
+    width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-3);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--hover);
+    color: var(--ink-1);
+  }
+
+  /* Model Seat Trigger (.kbmsl-trigger native anatomy + private GPU badge) */
+  .model-trigger {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    max-width: 100%;
+    padding: 0 8px 0 9px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-1);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    min-width: 0;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .model-trigger:hover,
+  .model-trigger.is-hover-demo {
+    background: var(--hover);
+    border-color: var(--line-2);
+  }
+
+  .model-trigger.is-focus-demo {
+    background: var(--hover);
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .model-trigger.is-private-selected {
+    background: color-mix(in srgb, var(--priv-bg) 55%, var(--bg-layer-1));
+    border-color: var(--priv-border);
+  }
+
+  .model-trigger.is-private-selected:hover,
+  .model-trigger.is-private-selected.is-hover-demo {
+    background: var(--priv-bg);
+    border-color: color-mix(in srgb, var(--priv-ink) 45%, transparent);
+  }
+
+  .trig-lock {
+    color: var(--priv-ink);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+
+  .trig-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-weight: 600;
+  }
+
+  .trig-meta {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-3);
+    white-space: nowrap;
+  }
+
+  .trig-chev {
+    color: var(--ink-4);
+    display: grid;
+    place-items: center;
+    flex: none;
+  }
+
+  .send-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border: 0;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--accent-ink);
+    cursor: pointer;
+    transition: opacity 0.14s ease, transform 0.12s ease;
+  }
+
+  .send-btn:hover {
+    opacity: 0.92;
+  }
+
+  .send-btn:active {
+    transform: translateY(1px);
+  }
+
+  /* Trigger States Reference Strip */
+  .states-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--line-1);
+  }
+
+  .state-cell {
+    padding: 12px;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--line-1);
+    background: var(--bg-layer-1);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .state-label {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    color: var(--ink-3);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    gap: 6px;
+  }
+
+  .state-note {
+    font-size: 11.5px;
+    color: var(--ink-4);
+    line-height: 1.4;
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 980px) {
+    .panels-grid {
+      grid-template-columns: 1fr;
+    }
+    .states-strip {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 520px) {
+    .model-row {
+      grid-template-columns: 18px minmax(0, 1fr) auto auto;
+    }
+    .row-ctx {
+      display: none;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Mockup Review Controls -->
+  <header class="studio-bar" aria-label="Contrôles de la maquette">
+    <div class="studio-inner">
+      <div class="studio-meta">
+        <span class="studio-dot" aria-hidden="true"></span>
+        <span class="studio-title">Maquette 02 · Composer › Sélecteur de modèle (Mes GPU privés)</span>
+        <span class="studio-sub">Direction commande dense <span class="en en-inline">Tight Scannable Popover</span></span>
+      </div>
+      <div class="studio-controls">
+        <button type="button" class="ctrl-btn" id="toggle-ann" aria-pressed="true">
+          Annotations états : oui
+        </button>
+        <button type="button" class="ctrl-btn" id="toggle-en" aria-pressed="true">
+          Légende EN : oui
+        </button>
+        <button type="button" class="ctrl-btn" id="toggle-theme" aria-pressed="false" aria-label="Basculer entre thème sombre et thème clair">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span id="theme-label">Mode clair</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="board">
+    <div class="board-intro">
+      <div>
+        <h1>Sélecteur de modèle du composer · Groupe « Mes GPU privés »</h1>
+        <p>
+          Placé immédiatement après <strong>Worker</strong> · Navigation clavier ↑↓ / ⌘1–9 · Utilise la recherche ou Tab dans le panneau 01 pour tester l'interaction réelle.
+          <span class="en en-inline">New "Private GPU Models" group directly after "Worker" · 3 framed states</span>
+        </p>
+      </div>
+      <div class="legend-pills" aria-label="Légende visuelle des états annotés">
+        <span class="legend-pill">
+          <span class="legend-swatch" style="background: var(--ann-blue-ink);" aria-hidden="true"></span>
+          Survol simulé (:hover)
+        </span>
+        <span class="legend-pill">
+          <span class="legend-swatch" style="background: var(--focus-ring);" aria-hidden="true"></span>
+          Focus clavier (:focus-visible)
+        </span>
+        <span class="legend-pill">
+          <span class="legend-swatch" style="background: var(--priv-ink);" aria-hidden="true"></span>
+          Route privée locale
+        </span>
+      </div>
+    </div>
+
+    <div class="panels-grid">
+
+      <!-- ================================================================ -->
+      <!-- PANEL 01 · EXPANDED NORMAL STATE                                 -->
+      <!-- ================================================================ -->
+      <section class="frame" aria-labelledby="panel-01-title">
+        <header class="frame-head">
+          <div class="frame-title-wrap">
+            <span class="frame-num">01</span>
+            <h2 class="frame-title" id="panel-01-title">État déplié normal <span class="en en-inline">Expanded normal state</span></h2>
+          </div>
+          <span class="frame-caption">Ordre : Cloud → Worker → Mes GPU privés</span>
+        </header>
+
+        <div class="frame-body">
+          <div class="popover" role="menu" aria-label="Sélecteur de modèles" id="interactive-popover">
+            <div class="pop-search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="search" id="pop-filter" placeholder="Rechercher un modèle, un worker ou un GPU…" aria-label="Rechercher un modèle">
+              <span class="kbd" aria-hidden="true">⌘K</span>
+            </div>
+
+            <div class="pop-groups" id="pop-groups-list">
+
+              <!-- Group 1: Kybernos Cloud -->
+              <div class="pop-group" data-group="cloud">
+                <div class="pop-group-head">
+                  <span class="pop-group-label">Kybernos Cloud <span class="en en-inline">Cloud models</span></span>
+                  <span class="pop-group-tag">Cloud</span>
+                </div>
+
+                <div class="model-row-wrap" data-search="claude sonnet 4.6 kybernos cloud">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="false" data-row>
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 14.2 8.8 20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2Z"/></svg>
+                    </span>
+                    <span class="row-name">Claude Sonnet 4.6</span>
+                    <span class="row-spec">API</span>
+                    <span class="row-ctx">200k</span>
+                    <span class="badge-muted">Cloud</span>
+                  </button>
+                  <div class="row-right">
+                    <button type="button" class="row-fav" aria-label="Ajouter Claude Sonnet 4.6 aux favoris" aria-pressed="false">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    </button>
+                    <span class="kbd">⌘1</span>
+                  </div>
+                </div>
+
+                <div class="model-row-wrap" data-search="deepseek v3.2 kybernos cloud">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="false" data-row>
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 14.2 8.8 20 11l-5.8 2.2L12 19l-2.2-5.8L4 11l5.8-2.2Z"/></svg>
+                    </span>
+                    <span class="row-name">DeepSeek V3.2</span>
+                    <span class="row-spec">API</span>
+                    <span class="row-ctx">128k</span>
+                    <span class="badge-muted">Cloud</span>
+                  </button>
+                  <div class="row-right">
+                    <button type="button" class="row-fav" aria-label="Ajouter DeepSeek V3.2 aux favoris" aria-pressed="false">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    </button>
+                    <span class="kbd">⌘2</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Group 2: Worker -->
+              <div class="pop-group" data-group="worker">
+                <div class="pop-group-head">
+                  <span class="pop-group-label">Worker <span class="en en-inline">External workers</span></span>
+                  <span class="pop-group-tag">CLI</span>
+                </div>
+
+                <div class="model-row-wrap" data-search="claude code worker cli">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="false" data-row>
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                    </span>
+                    <span class="row-name">Claude Code <span class="row-sub">Sonnet 4.6</span></span>
+                    <span class="row-spec">Local CLI</span>
+                    <span class="row-ctx">200k</span>
+                    <span class="badge-muted">Worker</span>
+                  </button>
+                  <div class="row-right">
+                    <button type="button" class="row-fav" aria-label="Ajouter Claude Code aux favoris" aria-pressed="false">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    </button>
+                    <span class="kbd">⌘3</span>
+                  </div>
+                </div>
+
+                <div class="model-row-wrap" data-search="codex gpt-5.2 worker cli">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="false" data-row>
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                    </span>
+                    <span class="row-name">Codex <span class="row-sub">GPT-5.2</span></span>
+                    <span class="row-spec">Local CLI</span>
+                    <span class="row-ctx">200k</span>
+                    <span class="badge-muted">Worker</span>
+                  </button>
+                  <div class="row-right">
+                    <button type="button" class="row-fav" aria-label="Ajouter Codex aux favoris" aria-pressed="false">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    </button>
+                    <span class="kbd">⌘4</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Group 3: Private GPU Models (IMMEDIATELY AFTER Worker) -->
+              <div class="pop-group is-private" data-group="private-gpu">
+                <div class="pop-group-head">
+                  <span class="pop-group-label">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span>Mes GPU privés</span>
+                    <span class="en en-inline">Private GPU Models</span>
+                  </span>
+                  <span class="pop-group-tag">3 actifs</span>
+                </div>
+
+                <!-- Row 1: Selected -->
+                <div class="model-row-wrap is-selected is-private-row" data-search="qwen3.5 35b-a3b l40s 128k gpu prive">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="true" data-row>
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+                    </span>
+                    <span class="row-name">Qwen3.5 35B-A3B</span>
+                    <span class="row-spec">L40S 48G</span>
+                    <span class="row-ctx">128k</span>
+                    <span class="badge-private">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                      privé
+                    </span>
+                  </button>
+                  <div class="row-right">
+                    <button type="button" class="row-fav" aria-label="Retirer Qwen3.5 35B-A3B des favoris" aria-pressed="true">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    </button>
+                    <span class="kbd">⌘5</span>
+                  </div>
+                </div>
+
+                <!-- Row 2: Visibly annotated HOVER state -->
+                <div class="model-row-wrap is-hover-demo is-private-row" data-search="llama 3.3 70b h100 64k gpu prive">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="false" data-row>
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                    <span class="row-name">Llama 3.3 70B</span>
+                    <span class="row-spec">H100 80G</span>
+                    <span class="row-ctx">64k</span>
+                    <span class="badge-private">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                      privé
+                    </span>
+                  </button>
+                  <div class="row-right">
+                    <button type="button" class="row-fav" aria-label="Ajouter Llama 3.3 70B aux favoris" aria-pressed="false">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    </button>
+                    <span class="kbd">⌘6</span>
+                  </div>
+                </div>
+                <div class="ann-callout-row is-hover-ann" aria-hidden="true">
+                  <span>↑ État :hover annoté · fond --hover + icône favori révélée</span>
+                  <span class="en en-inline">Hover state preview</span>
+                </div>
+
+                <!-- Row 3: Visibly annotated KEYBOARD FOCUS state -->
+                <div class="model-row-wrap is-focus-demo is-private-row" data-search="mistral small 24b rtx 4090 32k gpu prive">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="false" data-row>
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                    <span class="row-name">Mistral Small 24B</span>
+                    <span class="row-spec">RTX 4090</span>
+                    <span class="row-ctx">32k</span>
+                    <span class="badge-private">
+                      <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+                      privé
+                    </span>
+                  </button>
+                  <div class="row-right">
+                    <button type="button" class="row-fav" aria-label="Ajouter Mistral Small 24B aux favoris" aria-pressed="false">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/></svg>
+                    </button>
+                    <span class="kbd">⌘7</span>
+                  </div>
+                </div>
+                <div class="ann-callout-row" aria-hidden="true">
+                  <span>↑ État :focus-visible annoté · anneau 2 px --focus-ring + ↵ sélectionne</span>
+                  <span class="en en-inline">Keyboard focus ring</span>
+                </div>
+
+              </div>
+            </div>
+
+            <div class="pop-foot">
+              <div class="pop-keys">
+                <span class="pop-key-item"><span class="kbd">↑↓</span> naviguer</span>
+                <span class="pop-key-item"><span class="kbd">↵</span> choisir</span>
+                <span class="pop-key-item"><span class="kbd">Esc</span> fermer</span>
+              </div>
+              <a class="pop-manage" href="https://cloud.kybernos.app/gpu" target="_blank" rel="noopener noreferrer">
+                <span>Gérer mes GPU</span>
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </a>
+            </div>
+          </div>
+
+          <div class="anchor-strip" aria-hidden="true">
+            <span class="anchor-hint">Ancre du composer · modèle actif : <strong style="color: var(--ink-1);">Qwen3.5 35B-A3B</strong></span>
+            <span class="badge-private">privé · L40S</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- PANEL 02 · EMPTY STATE                                           -->
+      <!-- ================================================================ -->
+      <section class="frame" aria-labelledby="panel-02-title">
+        <header class="frame-head">
+          <div class="frame-title-wrap">
+            <span class="frame-num">02</span>
+            <h2 class="frame-title" id="panel-02-title">État vide <span class="en en-inline">Empty state</span></h2>
+          </div>
+          <span class="frame-caption">Action directe vers le serveur dans le groupe</span>
+        </header>
+
+        <div class="frame-body">
+          <div class="popover" role="menu" aria-label="Sélecteur de modèles (aucun GPU privé)">
+            <div class="pop-search">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input type="search" placeholder="Rechercher un modèle, un worker ou un GPU…" aria-label="Rechercher un modèle (aperçu état vide)">
+              <span class="kbd" aria-hidden="true">⌘K</span>
+            </div>
+
+            <div class="pop-groups">
+              <!-- Cloud -->
+              <div class="pop-group">
+                <div class="pop-group-head">
+                  <span class="pop-group-label">Kybernos Cloud <span class="en en-inline">Cloud models</span></span>
+                  <span class="pop-group-tag">Cloud</span>
+                </div>
+
+                <div class="model-row-wrap is-selected">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="true">
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5L20 7"/></svg>
+                    </span>
+                    <span class="row-name">Claude Sonnet 4.6</span>
+                    <span class="row-spec">API</span>
+                    <span class="row-ctx">200k</span>
+                    <span class="badge-muted">Cloud</span>
+                  </button>
+                  <div class="row-right">
+                    <span class="kbd">⌘1</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Worker -->
+              <div class="pop-group">
+                <div class="pop-group-head">
+                  <span class="pop-group-label">Worker <span class="en en-inline">External workers</span></span>
+                  <span class="pop-group-tag">CLI</span>
+                </div>
+
+                <div class="model-row-wrap">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="false">
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                    </span>
+                    <span class="row-name">Claude Code <span class="row-sub">Sonnet 4.6</span></span>
+                    <span class="row-spec">Local CLI</span>
+                    <span class="row-ctx">200k</span>
+                    <span class="badge-muted">Worker</span>
+                  </button>
+                  <div class="row-right">
+                    <span class="kbd">⌘2</span>
+                  </div>
+                </div>
+
+                <div class="model-row-wrap">
+                  <button type="button" class="model-row" role="menuitemradio" aria-checked="false">
+                    <span class="row-lead" aria-hidden="true">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+                    </span>
+                    <span class="row-name">Codex <span class="row-sub">GPT-5.2</span></span>
+                    <span class="row-spec">Local CLI</span>
+                    <span class="row-ctx">200k</span>
+                    <span class="badge-muted">Worker</span>
+                  </button>
+                  <div class="row-right">
+                    <span class="kbd">⌘3</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Empty Private GPU Models Group -->
+              <div class="pop-group is-private">
+                <div class="pop-group-head">
+                  <span class="pop-group-label">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <span>Mes GPU privés</span>
+                    <span class="en en-inline">Private GPU Models</span>
+                  </span>
+                  <span class="pop-group-tag">0 actif</span>
+                </div>
+
+                <a class="empty-gpu-link" href="https://cloud.kybernos.app/gpu" target="_blank" rel="noopener noreferrer" role="menuitem">
+                  <div class="empty-gpu-left">
+                    <span class="empty-gpu-icon" aria-hidden="true">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg>
+                    </span>
+                    <div class="empty-gpu-copy">
+                      <span class="empty-gpu-main">
+                        Aucun GPU privé · <span class="empty-gpu-cta-text">Créer un GPU →</span>
+                      </span>
+                      <span class="empty-gpu-sub">
+                        Déploie un modèle privé sur le serveur : il apparaît ici automatiquement.
+                        <span class="en en-inline">No private GPU · Create a GPU →</span>
+                      </span>
+                    </div>
+                  </div>
+                  <span class="empty-gpu-arrow" aria-hidden="true">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+                  </span>
+                </a>
+
+                <div class="ann-callout-row" aria-hidden="true" style="margin-left: 4px;">
+                  <span>↑ Lien focusable dans la boucle ↑↓ · ouvre cloud.kybernos.app/gpu (nouvel onglet)</span>
+                  <span class="en en-inline">Keyboard-reachable CTA row</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="pop-foot">
+              <div class="pop-keys">
+                <span class="pop-key-item"><span class="kbd">↑↓</span> naviguer</span>
+                <span class="pop-key-item"><span class="kbd">↵</span> ouvrir</span>
+                <span class="pop-key-item"><span class="kbd">Esc</span> fermer</span>
+              </div>
+              <span style="color: var(--ink-4);">Facturé à la seconde · 0 € en veille</span>
+            </div>
+          </div>
+
+          <div class="anchor-strip" aria-hidden="true">
+            <span class="anchor-hint">Ancre du composer · modèle actif : <strong style="color: var(--ink-1);">Claude Sonnet 4.6</strong></span>
+            <span class="badge-muted">Cloud</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================ -->
+      <!-- PANEL 03 · COMPOSER BAR WITH PRIVATE GPU SELECTED                -->
+      <!-- ================================================================ -->
+      <section class="frame panel-full" aria-labelledby="panel-03-title">
+        <header class="frame-head">
+          <div class="frame-title-wrap">
+            <span class="frame-num">03</span>
+            <h2 class="frame-title" id="panel-03-title">Barre du composer avec modèle GPU privé sélectionné <span class="en en-inline">Composer bar with private GPU model selected</span></h2>
+          </div>
+          <span class="frame-caption">Déclencheur compact, badge privé lisible, zéro bruit visuel</span>
+        </header>
+
+        <div class="frame-body">
+          <div class="composer-stage">
+
+            <!-- Subtle privacy context line above composer -->
+            <div class="composer-cue">
+              <span class="cue-private">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                Route privée active · envoi direct vers ton GPU L40S, facturé à la seconde
+                <span class="en en-inline">Private GPU route active · billed by the second</span>
+              </span>
+              <span class="ann-tag">Badge discret · pas de bandeau bloquant</span>
+            </div>
+
+            <!-- Realistic DSH Composer Card -->
+            <div class="composer-box">
+              <div class="composer-attachments">
+                <span class="file-chip">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                  <span>contrat-fournisseur-2026.pdf</span>
+                  <span class="file-size">412 Ko</span>
+                </span>
+              </div>
+
+              <div class="composer-input-mock">
+                Résume les clauses de confidentialité et les pénalités de résiliation de ce contrat sans envoyer le document vers un modèle externe.
+              </div>
+
+              <div class="composer-toolbar">
+                <div class="toolbar-left">
+                  <button type="button" class="icon-btn" aria-label="Joindre un fichier" title="Joindre un fichier">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                  </button>
+
+                  <!-- Selected Private GPU Model Seat Trigger -->
+                  <button type="button" class="model-trigger is-private-selected" aria-haspopup="menu" aria-expanded="false" aria-label="Modèle actif : Qwen3.5 35B-A3B, GPU privé L40S, contexte 128k">
+                    <span class="trig-lock" aria-hidden="true">
+                      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    </span>
+                    <span class="trig-name">Qwen3.5 35B-A3B</span>
+                    <span class="badge-private">privé</span>
+                    <span class="trig-meta">L40S · 128k</span>
+                    <span class="trig-chev" aria-hidden="true">
+                      <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="toolbar-right">
+                  <button type="button" class="icon-btn" aria-label="Dictée vocale" title="Dictée vocale">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="22"/></svg>
+                  </button>
+                  <button type="button" class="send-btn" aria-label="Envoyer le message" title="Envoyer">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5"/><path d="m5 12 7-7 7 7"/></svg>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Annotated Trigger Micro-States -->
+            <div class="states-strip" aria-label="États interactifs du déclencheur">
+              <div class="state-cell">
+                <div class="state-label">
+                  <span>Repos <span class="en en-inline">Default</span></span>
+                  <span class="ann-tag is-blue" style="border-style: solid;">Actif</span>
+                </div>
+                <button type="button" class="model-trigger is-private-selected">
+                  <span class="trig-lock" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
+                  <span class="trig-name">Qwen3.5 35B-A3B</span>
+                  <span class="badge-private">privé</span>
+                  <span class="trig-chev" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                  </span>
+                </button>
+                <span class="state-note">Teinte émeraude très douce + cadenas 1,75 px : lisible sans saturer la barre.</span>
+              </div>
+
+              <div class="state-cell">
+                <div class="state-label">
+                  <span>Survol <span class="en en-inline">Hover</span></span>
+                  <span class="ann-tag is-blue">:hover</span>
+                </div>
+                <button type="button" class="model-trigger is-private-selected is-hover-demo">
+                  <span class="trig-lock" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
+                  <span class="trig-name">Qwen3.5 35B-A3B</span>
+                  <span class="badge-private">privé</span>
+                  <span class="trig-chev" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                  </span>
+                </button>
+                <span class="state-note">Bordure renforcée et fond privé plein, curseur pointeur immédiat.</span>
+              </div>
+
+              <div class="state-cell">
+                <div class="state-label">
+                  <span>Focus clavier <span class="en en-inline">Focus-visible</span></span>
+                  <span class="ann-tag">:focus-visible</span>
+                </div>
+                <button type="button" class="model-trigger is-private-selected is-focus-demo">
+                  <span class="trig-lock" aria-hidden="true">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  </span>
+                  <span class="trig-name">Qwen3.5 35B-A3B</span>
+                  <span class="badge-private">privé</span>
+                  <span class="trig-chev" aria-hidden="true">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>
+                  </span>
+                </button>
+                <span class="state-note">Anneau 2 px accent + décalage 2 px, conforme WCAG AA en sombre et en clair.</span>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+<script>
+  (function () {
+    const root = document.documentElement;
+    const themeBtn = document.getElementById('toggle-theme');
+    const themeLabel = document.getElementById('theme-label');
+    const enBtn = document.getElementById('toggle-en');
+    const annBtn = document.getElementById('toggle-ann');
+    const filterInput = document.getElementById('pop-filter');
+    const popover = document.getElementById('interactive-popover');
+
+    themeBtn.addEventListener('click', function () {
+      const isLight = root.getAttribute('data-theme') === 'light';
+      root.setAttribute('data-theme', isLight ? 'dark' : 'light');
+      themeBtn.setAttribute('aria-pressed', String(!isLight));
+      themeLabel.textContent = isLight ? 'Mode clair' : 'Mode sombre';
+    });
+
+    enBtn.addEventListener('click', function () {
+      const showing = root.getAttribute('data-en') !== 'hide';
+      root.setAttribute('data-en', showing ? 'hide' : 'show');
+      enBtn.setAttribute('aria-pressed', String(!showing));
+      enBtn.textContent = showing ? 'Légende EN : non' : 'Légende EN : oui';
+    });
+
+    annBtn.addEventListener('click', function () {
+      const showing = root.getAttribute('data-ann') !== 'hide';
+      root.setAttribute('data-ann', showing ? 'hide' : 'show');
+      annBtn.setAttribute('aria-pressed', String(!showing));
+      annBtn.textContent = showing ? 'Annotations états : non' : 'Annotations états : oui';
+    });
+
+    /* Live search filtering in Panel 01 */
+    if (filterInput && popover) {
+      filterInput.addEventListener('input', function () {
+        const q = filterInput.value.trim().toLowerCase();
+        popover.querySelectorAll('.model-row-wrap[data-search]').forEach(function (wrap) {
+          const hay = wrap.getAttribute('data-search') || '';
+          wrap.hidden = q !== '' && hay.indexOf(q) < 0;
+        });
+      });
+
+      /* Live Up/Down keyboard navigation in Panel 01 */
+      popover.addEventListener('keydown', function (ev) {
+        if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return;
+        const rows = Array.prototype.slice.call(popover.querySelectorAll('[data-row]')).filter(function (el) {
+          return !el.closest('[hidden]');
+        });
+        if (rows.length === 0) return;
+        ev.preventDefault();
+        const i = rows.indexOf(document.activeElement);
+        const next = ev.key === 'ArrowDown'
+          ? (i < 0 ? 0 : (i + 1) % rows.length)
+          : (i < 0 ? rows.length - 1 : (i - 1 + rows.length) % rows.length);
+        rows[next].focus();
+      });
+
+      /* Interactive selection click in Panel 01 */
+      popover.querySelectorAll('[data-row]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          popover.querySelectorAll('[data-row]').forEach(function (b) {
+            b.setAttribute('aria-checked', 'false');
+            b.closest('.model-row-wrap').classList.remove('is-selected');
+          });
+          btn.setAttribute('aria-checked', 'true');
+          btn.closest('.model-row-wrap').classList.add('is-selected');
+        });
+      });
+
+      /* Interactive favorite star toggle */
+      popover.querySelectorAll('.row-fav').forEach(function (fav) {
+        fav.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          const on = fav.getAttribute('aria-pressed') === 'true';
+          fav.setAttribute('aria-pressed', String(!on));
+          const svg = fav.querySelector('svg');
+          if (svg) svg.setAttribute('fill', on ? 'none' : 'currentColor');
+        });
+      });
+    }
+  })();
+</script>
+</body>
+</html>

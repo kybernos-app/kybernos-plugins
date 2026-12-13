@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="fr" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mock-up — Compositeur : groupe « Mes GPU privés »</title>
+<!--
+  PROPOSES
+    A new group « Mes GPU privés » (EN: Private GPU Models) in the chat composer's model-selector popover, placed
+    AFTER the Worker group. Each row = lock icon + model name + « GPU <name> · <context> » + a « privé » badge.
+    Three panels side by side: (a) normal, group expanded; (b) empty state, one-line invite
+    « Aucun GPU privé · Créer un GPU → » that leads to the Settings › Cloud GPU page (the marketing page of the
+    sibling mock-up cloud-gpu-marketing-opus.html); (c) the composer bar once a private model is chosen
+    (chip with lock + name + chevron), plus a narrow variant. Clicking a row in (a) really updates the chip in (c).
+
+  DECIDED (from the brief)
+    - Group name « Mes GPU privés » / « Private GPU Models », after Worker; text models only.
+    - Row anatomy and the three states above. Dark first, light via CSS custom properties.
+    - Same tokens as the app (warm dark base, accent #ff7a1a with #0f1115 on it, Figtree, radius 10-14, pills 999).
+    - Bilingual strings in one object written with the app's helper signature kbe(en, fr)
+      (packages/kybernos-plugin/client.js, `const kbe = (en, fr)`; NOT kbe(fr, en)).
+
+  OPEN
+    1. The group stays visible when empty (shows the invite). Alternative: hide it until a GPU exists.
+       Whether the other groups collapse like drawn here is illustrative: not read from the real picker.
+    2. A sleeping GPU (≈3 min cold start) is NOT shown on the row. Option: a « en veille » hint on the row + the
+       chip, so a message is not sent into a 3-minute wait without warning.
+    3. The invite opens Settings › Cloud GPU (in-app), not the server directly; the server hop is the CTA of that page.
+       The group has no « Gérer sur le serveur » footer link; it could be added.
+-->
+<style>
+  @font-face{font-family:'Figtree';font-style:normal;font-weight:300 900;font-display:swap;
+    src:url('../packages/kybernos-theme/vendor/figtree/figtree-latin-wght-normal.woff2') format('woff2'),
+        url('../packages/kybernos-theme/vendor/figtree/figtree-latin-ext-wght-normal.woff2') format('woff2')}
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --font:'Figtree',system-ui,-apple-system,'Segoe UI',sans-serif;
+    --page:#1b1a17; --base:#262624; --layer:#2e2d2a; --pop:#2c2b28;
+    --label1:#f3f4f6; --label2:#b6bcc4; --label3:#9aa0a6;
+    --l1:#ffffff0f; --l2:#ffffff1f; --l3:#ffffff29; --l4:#ffffff3d;
+    --hover:#ffffff14;
+    --accent:#ff7a1a; --on-accent:#0f1115; --accent-ink:#ff9a4d; --accent-soft:#ff7a1a1f;
+    --priv:#7fd6a8; --priv-soft:#4ed17e1f;
+    --shadow:0 1px 2px #0006,0 12px 32px #0006;
+  }
+  html[data-theme="light"]{
+    --page:#f6f1e7; --base:#ffffff; --layer:#faf7f0; --pop:#ffffff;
+    --label1:#1a1c1f; --label2:#3f3f46; --label3:#5b6068;
+    --l1:#0000000a; --l2:#0000001a; --l3:#0000001f; --l4:#00000033;
+    --hover:#2631480f;
+    --accent:#db6916; --on-accent:#0f1115; --accent-ink:#a94300; --accent-soft:#db69161a;
+    --priv:#116b36; --priv-soft:#15803d1a;
+    --shadow:0 1px 2px #0000000f,0 12px 32px #00000018;
+  }
+  html,body{margin:0}
+  body{font-family:var(--font);background:var(--page);color:var(--label1);font-size:14px;line-height:1.5;
+    -webkit-font-smoothing:antialiased;transition:background-color .2s,color .2s}
+  [hidden]{display:none!important}
+  button{font:inherit;color:inherit;cursor:pointer}
+  :focus-visible{outline:2px solid var(--accent-ink);outline-offset:2px;border-radius:8px}
+  .ic{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .ic.lg{width:18px;height:18px}.ic.xs{width:14px;height:14px}
+
+  .mk{position:sticky;top:0;z-index:10;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    padding:8px 20px;min-height:48px;border-bottom:1px solid var(--l2);background:var(--page)}
+  .mk b{font-size:13px;font-weight:600}.mk small{color:var(--label3);margin-left:8px;font-size:12px}
+  .mk .grp{display:flex;gap:10px;align-items:center}
+  .seg{display:inline-flex;border:1px solid var(--l3);border-radius:999px;padding:2px;gap:2px;background:var(--base)}
+  .seg button{border:0;background:none;border-radius:999px;padding:4px 12px;font-size:12px;font-weight:600;color:var(--label2);
+    display:inline-flex;align-items:center;gap:6px}
+  .seg button[aria-pressed="true"]{background:var(--label1);color:var(--page)}
+
+  .wrap{max-width:1360px;margin:0 auto;padding:28px 24px 64px}
+  h1{font-size:24px;letter-spacing:-.02em;margin:0 0 4px}
+  .lead{margin:0 0 24px;color:var(--label2);max-width:80ch}
+  .panels{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px;align-items:start}
+  @media (max-width:1180px){.panels{grid-template-columns:1fr;max-width:520px}}
+
+  figure{margin:0}
+  .frame{border:1px solid var(--l3);border-radius:16px;background:var(--base);overflow:hidden;box-shadow:var(--shadow)}
+  .fhead{display:flex;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid var(--l2);font-weight:600;font-size:13px}
+  .fhead .tag{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:var(--label1);color:var(--page);font-size:12px}
+  .fhead span.en{margin-left:auto;font-weight:500;font-size:12px;color:var(--label3)}
+  .stage{position:relative;background:var(--page);padding:16px 14px 14px;min-height:560px;display:flex;flex-direction:column;justify-content:flex-end;gap:10px}
+  .ghost{flex:1;display:flex;flex-direction:column;gap:8px;opacity:.5;padding:4px 2px;min-height:12px}
+  .ghost i{display:block;height:8px;border-radius:4px;background:var(--l3)}
+
+  /* popover */
+  .pop{position:relative;border:1px solid var(--l3);border-radius:14px;background:var(--pop);box-shadow:var(--shadow);padding:6px}
+  .gh{width:100%;display:flex;align-items:center;gap:8px;border:0;background:none;padding:7px 8px;border-radius:8px;
+    font-size:12px;font-weight:600;color:var(--label3);text-align:left;letter-spacing:.01em}
+  .gh:hover{background:var(--hover);color:var(--label1)}
+  .gh .cnt{margin-left:auto;font-weight:500;font-size:12px;color:var(--label3)}
+  .gh .chev{transition:transform .15s}
+  .gh[aria-expanded="false"] .chev{transform:rotate(-90deg)}
+  .gh.priv{color:var(--label2)}
+  .gh.priv .lk{color:var(--priv)}
+  .list{list-style:none;margin:0 0 4px;padding:0}
+  .row{width:100%;display:flex;align-items:center;gap:10px;border:0;background:none;text-align:left;padding:8px 10px;border-radius:10px;min-width:0}
+  .row:hover,.row.hov{background:var(--hover)}
+  .row[aria-pressed="true"]{background:var(--accent-soft)}
+  .row .lk{color:var(--priv)}
+  .row .txt{display:flex;flex-direction:column;min-width:0;flex:1}
+  .row .nm{font-weight:600;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row .sb{font-size:12px;color:var(--label3)}
+  .row .ck{color:var(--accent-ink);width:16px;height:16px}
+  .badge{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 8px;font-size:11.5px;font-weight:600;
+    color:var(--priv);background:var(--priv-soft);border:1px solid transparent;white-space:nowrap}
+  .sep{height:1px;background:var(--l2);margin:4px 6px}
+  .invite{width:100%;display:flex;align-items:center;gap:10px;border:1px dashed var(--l4);background:none;border-radius:10px;
+    padding:10px 10px;text-align:left;color:var(--label2);margin:2px 0 4px}
+  .invite:hover{background:var(--hover);color:var(--label1)}
+  .invite .lk{color:var(--label3)}
+  .invite .t{flex:1;font-size:13px}
+  .invite .go{display:inline-flex;align-items:center;gap:4px;font-weight:600;color:var(--accent-ink);white-space:nowrap}
+
+  /* composer bar */
+  .bar{position:relative;border:1px solid var(--l3);border-radius:16px;background:var(--base);padding:10px 10px 8px;box-shadow:var(--shadow)}
+  .bar .inp{padding:4px 6px 10px;color:var(--label3);font-size:14px}
+  .bar .tools{display:flex;align-items:center;gap:6px;min-width:0}
+  .ibtn{display:grid;place-items:center;width:32px;height:32px;border:0;border-radius:8px;background:none;color:var(--label2)}
+  .ibtn:hover{background:var(--hover);color:var(--label1)}
+  .chip{display:inline-flex;align-items:center;gap:6px;min-width:0;max-width:100%;border:1px solid var(--l3);background:var(--layer);
+    border-radius:999px;padding:4px 8px 4px 10px;font-weight:600;font-size:13px}
+  .chip:hover{border-color:var(--l4)}
+  .chip .lk{color:var(--priv)}
+  .chip .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .chip .badge{padding:0 6px;font-size:11px}
+  .chip .chev{color:var(--label3)}
+  .send{margin-left:auto;display:grid;place-items:center;width:34px;height:34px;border:0;border-radius:10px;background:var(--accent);color:var(--on-accent)}
+  .send:hover{filter:brightness(1.07)}
+  .cap{font-size:12px;color:var(--label3);margin:2px 2px 0}
+  .tip{align-self:flex-start;margin-left:34px;border:1px solid var(--l3);background:var(--pop);border-radius:8px;padding:6px 10px;font-size:12px;color:var(--label2);box-shadow:var(--shadow)}
+  .tip b{color:var(--label1)}
+  .narrow{width:236px}
+  .narrow .chip{flex:1 1 auto}
+
+  /* annotations */
+  .n{position:absolute;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);
+    font-size:11.5px;font-weight:700;box-shadow:0 0 0 2px var(--page);pointer-events:none}
+  figcaption{margin-top:12px}
+  figcaption ol{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+  figcaption li{display:flex;gap:10px;color:var(--label2);font-size:13px}
+  figcaption li i{font-style:normal;flex:none;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--accent);color:var(--on-accent);font-size:11.5px;font-weight:700;margin-top:1px}
+  figcaption li small{display:block;color:var(--label3);font-size:12px}
+
+  .legend{margin-top:44px;border-top:1px solid var(--l2);padding-top:20px}
+  .legend h2{font-size:14px;margin:0 0 6px}.legend p{color:var(--label3);font-size:12.5px;margin:0 0 10px}
+  .legend table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .legend th,.legend td{text-align:left;vertical-align:top;padding:6px 10px 6px 0;border-bottom:1px solid var(--l1);color:var(--label2)}
+  .legend th{color:var(--label3);font-weight:600}
+  .legend td:first-child{font-family:ui-monospace,Menlo,monospace;color:var(--label3);white-space:nowrap}
+  .legend code{font-family:ui-monospace,Menlo,monospace}
+  @media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<div class="mk" role="toolbar" aria-label="Contrôles du mock-up">
+  <div><b>Mock-up</b><small data-k="mk_sub">Compositeur · sélecteur de modèle</small></div>
+  <div class="grp">
+    <div class="seg" role="group" aria-label="Langue">
+      <button type="button" data-lang="fr" aria-pressed="true">FR</button>
+      <button type="button" data-lang="en" aria-pressed="false">EN</button>
+    </div>
+    <div class="seg" role="group" aria-label="Thème">
+      <button type="button" data-theme-btn="dark" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z"/></svg><span data-k="t_dark">Sombre</span></button>
+      <button type="button" data-theme-btn="light" aria-pressed="false"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span data-k="t_light">Clair</span></button>
+    </div>
+  </div>
+</div>
+
+<!-- SVG sprite: stroke 1.6, 16px in use -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m20 11-8.5 8.5a5 5 0 0 1-7-7L13 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L14 7"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+</svg>
+
+<div class="wrap">
+  <h1 data-k="title">Sélecteur de modèle : nouveau groupe « Mes GPU privés »</h1>
+  <p class="lead" data-k="lead">Le groupe vient après « Worker ». Trois états : normal, vide, et le compositeur une fois le modèle choisi. Cliquez une ligne dans le panneau A : la pastille du panneau C change.</p>
+
+  <div class="panels">
+
+    <!-- A -->
+    <figure>
+      <div class="frame">
+        <div class="fhead"><span class="tag">A</span><span data-k="a_title">État normal, groupe ouvert</span><span class="en" data-k="a_en">Normal, group expanded</span></div>
+        <div class="stage">
+          <div class="ghost" aria-hidden="true"><i style="width:60%"></i><i style="width:82%"></i><i style="width:46%"></i></div>
+          <div class="pop" id="popA" role="group" aria-label="Modèles">
+            <span class="n" style="right:-6px;top:116px" aria-hidden="true">1</span>
+            <span class="n" style="left:-6px;top:196px" aria-hidden="true">2</span>
+            <span class="n" style="right:-6px;top:232px" aria-hidden="true">3</span>
+            <button type="button" class="gh" aria-expanded="false"><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg><span data-k="g_cloud">Kybernos Cloud</span><span class="cnt">12</span></button>
+            <button type="button" class="gh" aria-expanded="false"><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg><span data-k="g_local">Cet ordinateur (Ollama)</span><span class="cnt">3</span></button>
+            <button type="button" class="gh" aria-expanded="false"><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg><span>Worker</span><span class="cnt">4</span></button>
+            <div class="sep" aria-hidden="true"></div>
+            <button type="button" class="gh priv" aria-expanded="true" data-toggle="listA"><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg><svg class="ic lk" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg><span data-k="g_priv">Mes GPU privés</span><span class="cnt" id="cntA">2</span></button>
+            <ul class="list" id="listA"></ul>
+          </div>
+        </div>
+      </div>
+      <figcaption><ol>
+        <li><i>1</i><span data-k="a_n1">Nouveau groupe, placé après Worker (et séparé d'un filet).<small data-k="a_n1s">Les autres groupes sont repliés ici seulement pour la lisibilité.</small></span></li>
+        <li><i>2</i><span data-k="a_n2">Ligne : cadenas, nom du modèle, « GPU … · contexte ».</span></li>
+        <li><i>3</i><span data-k="a_n3">Pastille « privé » : le même mot partout (ligne et pastille du compositeur).</span></li>
+      </ol></figcaption>
+    </figure>
+
+    <!-- B -->
+    <figure>
+      <div class="frame">
+        <div class="fhead"><span class="tag">B</span><span data-k="b_title">État vide, aucun GPU</span><span class="en" data-k="b_en">Empty, no GPU yet</span></div>
+        <div class="stage">
+          <div class="ghost" aria-hidden="true"><i style="width:52%"></i><i style="width:74%"></i><i style="width:40%"></i></div>
+          <div class="pop" role="group" aria-label="Modèles">
+            <span class="n" style="right:-6px;top:134px" aria-hidden="true">1</span>
+            <button type="button" class="gh" aria-expanded="false"><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg><span data-k="g_cloud">Kybernos Cloud</span><span class="cnt">12</span></button>
+            <button type="button" class="gh" aria-expanded="false"><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg><span data-k="g_local">Cet ordinateur (Ollama)</span><span class="cnt">3</span></button>
+            <button type="button" class="gh" aria-expanded="false"><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg><span>Worker</span><span class="cnt">4</span></button>
+            <div class="sep" aria-hidden="true"></div>
+            <button type="button" class="gh priv" aria-expanded="true" data-toggle="listB"><svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg><svg class="ic lk" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg><span data-k="g_priv">Mes GPU privés</span><span class="cnt">0</span></button>
+            <div id="listB">
+              <button type="button" class="invite" id="invite">
+                <svg class="ic lk lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg>
+                <span class="t"><span data-k="inv_a">Aucun GPU privé</span> · <span class="go"><span data-k="inv_b">Créer un GPU</span><svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-arrow"/></svg></span></span>
+              </button>
+            </div>
+          </div>
+          <p class="cap" id="inviteNote" role="status" aria-live="polite"></p>
+        </div>
+      </div>
+      <figcaption><ol>
+        <li><i>1</i><span data-k="b_n1">Une seule ligne d'invitation, pas de bouton de création.<small data-k="b_n1s">Elle ouvre Réglages › Cloud GPU (la page d'information). Le saut vers le serveur se fait depuis cette page.</small></span></li>
+      </ol></figcaption>
+    </figure>
+
+    <!-- C -->
+    <figure>
+      <div class="frame">
+        <div class="fhead"><span class="tag">C</span><span data-k="c_title">Compositeur, modèle choisi</span><span class="en" data-k="c_en">Composer, model chosen</span></div>
+        <div class="stage">
+          <div class="ghost" aria-hidden="true"><i style="width:70%"></i><i style="width:88%"></i><i style="width:55%"></i><i style="width:34%"></i></div>
+          <div class="bar">
+            <span class="n" style="left:36px;top:34px" aria-hidden="true">1</span>
+            <div class="inp" data-k="c_ph">Écrire un message…</div>
+            <div class="tools">
+              <button type="button" class="ibtn" aria-label="Joindre un fichier" data-ka="c_attach"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clip"/></svg></button>
+              <button type="button" class="chip" id="chipC" aria-haspopup="true" aria-label="Modèle : llama-3.3-70b, privé">
+                <svg class="ic lk" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg>
+                <span class="nm" id="chipName">llama-3.3-70b</span>
+                <span class="badge" data-k="priv">privé</span>
+                <svg class="ic chev xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg>
+              </button>
+              <button type="button" class="send" aria-label="Envoyer" data-ka="c_send"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div>
+          </div>
+          <div class="tip" id="tipC" role="note"><b id="tipName">llama-3.3-70b</b> · <span id="tipSub">GPU A10 · 32k</span> · <span data-k="priv">privé</span></div>
+          <p class="cap" data-k="c_narrow">Version étroite (fenêtre réduite) :</p>
+          <div class="bar narrow">
+            <div class="tools">
+              <button type="button" class="ibtn" aria-label="Joindre un fichier" data-ka="c_attach"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clip"/></svg></button>
+              <button type="button" class="chip" aria-haspopup="true" aria-label="Modèle : llama-3.3-70b, privé" id="chipN">
+                <svg class="ic lk" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg>
+                <span class="nm" id="chipNameN">llama-3.3-70b</span>
+                <svg class="ic chev xs" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-chev"/></svg>
+              </button>
+              <button type="button" class="send" aria-label="Envoyer" data-ka="c_send"><svg class="ic lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-send"/></svg></button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption><ol>
+        <li><i>1</i><span data-k="c_n1">Pastille : cadenas, nom, « privé », chevron. Au survol : GPU et contexte.</span></li>
+        <li><i>·</i><span data-k="c_n2">Étroit : la pastille « privé » disparaît, le cadenas reste (et le nom du modèle se tronque, jamais le cadenas).</span></li>
+      </ol></figcaption>
+    </figure>
+  </div>
+
+  <aside class="legend" aria-labelledby="h-legend">
+    <h2 id="h-legend">Légende — textes FR / EN</h2>
+    <p>Écrits avec la signature de l'application : <code>kbe(en, fr)</code>. Données d'exemple des GPU : <code>llama-3.3-70b</code> (A10 · 32k), <code>qwen3-32b</code> (RTX 4090 · 32k).</p>
+    <table><thead><tr><th>clé</th><th>FR</th><th>EN</th></tr></thead><tbody id="legendBody"></tbody></table>
+  </aside>
+</div>
+
+<script>
+/* Same helper shape as the app (packages/kybernos-plugin/client.js): kbe(en, fr). Here it returns the pair. */
+const kbe = (en, fr) => ({ en, fr });
+const S = {
+  mk_sub: kbe('Composer · model selector', 'Compositeur · sélecteur de modèle'),
+  t_dark: kbe('Dark', 'Sombre'), t_light: kbe('Light', 'Clair'),
+  title: kbe('Model selector: new group "Private GPU Models"', 'Sélecteur de modèle : nouveau groupe « Mes GPU privés »'),
+  lead: kbe('The group comes after "Worker". Three states: normal, empty, and the composer once the model is chosen. Click a row in panel A: the chip in panel C changes.', "Le groupe vient après « Worker ». Trois états : normal, vide, et le compositeur une fois le modèle choisi. Cliquez une ligne dans le panneau A : la pastille du panneau C change."),
+  a_title: kbe('Normal, group expanded', 'État normal, groupe ouvert'), a_en: kbe('Normal, group expanded', 'Normal, group expanded'),
+  b_title: kbe('Empty, no GPU yet', 'État vide, aucun GPU'), b_en: kbe('Empty, no GPU yet', 'Empty, no GPU yet'),
+  c_title: kbe('Composer, model chosen', 'Compositeur, modèle choisi'), c_en: kbe('Composer, model chosen', 'Composer, model chosen'),
+  g_cloud: kbe('Kybernos Cloud', 'Kybernos Cloud'), g_local: kbe('This computer (Ollama)', 'Cet ordinateur (Ollama)'),
+  g_priv: kbe('Private GPU Models', 'Mes GPU privés'),
+  priv: kbe('private', 'privé'),
+  gpu: kbe('GPU', 'GPU'),
+  inv_a: kbe('No private GPU', 'Aucun GPU privé'), inv_b: kbe('Create a GPU', 'Créer un GPU'),
+  inv_go: kbe('Would open Settings › Cloud GPU (the information page).', 'Ouvrirait Réglages › Cloud GPU (la page d’information).'),
+  a_n1: kbe('New group, placed after Worker (and set apart by a rule).', "Nouveau groupe, placé après Worker (et séparé d'un filet)."),
+  a_n1s: kbe('The other groups are collapsed here only for readability.', 'Les autres groupes sont repliés ici seulement pour la lisibilité.'),
+  a_n2: kbe('Row: lock, model name, "GPU … · context".', 'Ligne : cadenas, nom du modèle, « GPU … · contexte ».'),
+  a_n3: kbe('"private" badge: the same word everywhere (row and composer chip).', 'Pastille « privé » : le même mot partout (ligne et pastille du compositeur).'),
+  b_n1: kbe('One invite line, no create button.', "Une seule ligne d'invitation, pas de bouton de création."),
+  b_n1s: kbe('It opens Settings › Cloud GPU (the information page). The hop to the server happens from that page.', "Elle ouvre Réglages › Cloud GPU (la page d'information). Le saut vers le serveur se fait depuis cette page."),
+  c_ph: kbe('Write a message…', 'Écrire un message…'),
+  c_attach: kbe('Attach a file', 'Joindre un fichier'), c_send: kbe('Send', 'Envoyer'),
+  c_narrow: kbe('Narrow version (small window):', 'Version étroite (fenêtre réduite) :'),
+  c_n1: kbe('Chip: lock, name, "private", chevron. On hover: GPU and context.', 'Pastille : cadenas, nom, « privé », chevron. Au survol : GPU et contexte.'),
+  c_n2: kbe('Narrow: the "private" badge goes away, the lock stays (the model name is truncated, never the lock).', 'Étroit : la pastille « privé » disparaît, le cadenas reste (et le nom du modèle se tronque, jamais le cadenas).')
+};
+/* Example data: the person's own GPU text models */
+const GPU_MODELS = [
+  { id: 'llama-3.3-70b', gpu: 'A10', ctx: '32k' },
+  { id: 'qwen3-32b', gpu: 'RTX 4090', ctx: '32k' }
+];
+let lang = 'fr', selected = 'llama-3.3-70b';
+const root = document.documentElement;
+const $ = (s) => document.querySelector(s);
+function renderRows() {
+  const ul = $('#listA'); ul.innerHTML = '';
+  GPU_MODELS.forEach((m, i) => {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'row' + (i === 0 ? ' hov' : ''); b.setAttribute('aria-pressed', String(m.id === selected));
+    b.innerHTML = '<svg class="ic lk lg" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-lock"/></svg>' +
+      '<span class="txt"><span class="nm"></span><span class="sb"></span></span>' +
+      '<span class="badge"></span>' +
+      (m.id === selected ? '<svg class="ic ck" viewBox="0 0 24 24" aria-hidden="true"><use href="#i-check"/></svg>' : '');
+    b.querySelector('.nm').textContent = m.id;
+    b.querySelector('.sb').textContent = S.gpu[lang] + ' ' + m.gpu + ' · ' + m.ctx;
+    b.querySelector('.badge').textContent = S.priv[lang];
+    b.addEventListener('click', () => { selected = m.id; renderRows(); renderChip(); });
+    li.append(b); ul.append(li);
+  });
+}
+function renderChip() {
+  const m = GPU_MODELS.find(x => x.id === selected);
+  $('#chipName').textContent = m.id; $('#chipNameN').textContent = m.id; $('#tipName').textContent = m.id;
+  $('#tipSub').textContent = S.gpu[lang] + ' ' + m.gpu + ' · ' + m.ctx;
+  const label = (lang === 'fr' ? 'Modèle : ' : 'Model: ') + m.id + ', ' + S.priv[lang];
+  $('#chipC').setAttribute('aria-label', label); $('#chipN').setAttribute('aria-label', label);
+}
+function paint() {
+  root.lang = lang;
+  document.querySelectorAll('[data-k]').forEach(el => { el.textContent = S[el.dataset.k][lang]; });
+  document.querySelectorAll('[data-ka]').forEach(el => el.setAttribute('aria-label', S[el.dataset.ka][lang]));
+  document.querySelectorAll('[data-lang]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.lang === lang)));
+  renderRows(); renderChip();
+}
+document.querySelectorAll('[data-lang]').forEach(b => b.addEventListener('click', () => { lang = b.dataset.lang; paint(); }));
+document.querySelectorAll('[data-theme-btn]').forEach(b => b.addEventListener('click', () => {
+  root.dataset.theme = b.dataset.themeBtn;
+  document.querySelectorAll('[data-theme-btn]').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+}));
+document.querySelectorAll('[data-toggle]').forEach(h => h.addEventListener('click', () => {
+  const open = h.getAttribute('aria-expanded') === 'true';
+  h.setAttribute('aria-expanded', String(!open));
+  document.getElementById(h.dataset.toggle).hidden = open;
+}));
+$('#invite').addEventListener('click', () => { $('#inviteNote').textContent = S.inv_go[lang]; });
+const body = $('#legendBody');
+Object.entries(S).forEach(([k, v]) => {
+  const tr = body.insertRow(); tr.insertCell().textContent = k; tr.insertCell().textContent = v.fr; tr.insertCell().textContent = v.en;
+});
+paint();
+</script>
+</body>
+</html>

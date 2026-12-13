@@ -1,0 +1,1380 @@
+<!DOCTYPE html>
+<!--
+================================================================================
+KYBERNOS DSH MOCKUP — 01 · CLOUD GPU SETTINGS (MARKETING / REDIRECT SURFACE)
+File: mockups/cloud-gpu-marketing-antigravity.html
+================================================================================
+
+PROPOSAL
+  Direction: "Editorial Instrument" — calm, spacious, typographic, strictly native
+  to Kybernos DSH's warm graphite dark palette (#262624 / #1F1E1D / #30302E,
+  ink #F2F1EC, Figtree) and its crisp paper light counterpart. Instead of heavy
+  SaaS feature boxes or decorative gradients, the page uses generous vertical
+  rhythm, hairline horizontal rules, oversized display type, numbered indices
+  (01-04), and a single brand accent (--kybernos-accent: #FF7A1A in dark,
+  #D65F0E in light) reserved strictly for the primary CTA, active nav marker,
+  and keyboard focus rings.
+
+DECISIONS TAKEN
+  1. Native Settings shell framing: rendered inside a realistic DSH Settings
+     sidebar (General, Models, Workers, Cloud GPU, AI Routing, Servers, Theme)
+     so reviewers judge the page at its true reading column width (~740px)
+     rather than as a full-bleed landing page.
+  2. Dismissible "demenage" notice at the top of the settings column: uses a
+     quiet warm-amber hairline strip with a real dismiss <button> (plus a
+     restore action in the mockup bar for testing) rather than a loud modal.
+  3. Honest, transparent pricing ledger: credits/price strip shows indicative
+     per-second billing alongside idle sleep (0 credit/s) and cold-start timing
+     (~3 min first wake, < 1 s warm) matching packages/kybernos-cloud/gpu-route.mjs.
+  4. Bilingual review affordance: French is primary throughout, with restrained
+     English secondary legends visible by default (toggleable in the top bar
+     to preview pure French density).
+
+OPEN QUESTIONS
+  1. Server destination URL & auth handoff: should the primary CTA deep-link
+     directly to a signed-in workspace GPU wizard (e.g. /gpu/new?ws=<id>) or
+     the server GPU overview page?
+  2. Live workspace credits readout: should the settings page fetch and display
+     the user's current credit balance inline in the strip, or stay static and
+     show only indicative per-second rates to avoid extra host calls?
+  3. Existing GPU shortcut: when a workspace already has active private GPUs on
+     the server, should this page keep the marketing hero or surface a compact
+     "Mes GPU actifs sur le serveur" status strip above the fold?
+================================================================================
+-->
+<html lang="fr" data-theme="dark" data-en="show">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kybernos DSH — Réglages › Cloud GPU (Proposition éditoriale)</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+
+  :root {
+    --font-sans: 'Figtree', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
+
+    /* DSH Kybernos Default Dark (warm graphite, packages/kybernos-theme/client.js TK.dark) */
+    --bg-canvas: #262624;
+    --bg-sidebar: #1F1E1D;
+    --bg-layer-1: #2B2B29;
+    --bg-layer-2: #30302E;
+    --bg-layer-3: #3A3A37;
+    --bg-studio: #191917;
+
+    --ink-1: #F2F1EC;
+    --ink-2: #CFCDC4;
+    --ink-3: #A9A79E;
+    --ink-4: #8F8D84;
+
+    --line-1: rgba(255, 255, 255, 0.07);
+    --line-2: rgba(255, 255, 255, 0.13);
+    --line-3: rgba(255, 255, 255, 0.20);
+
+    --hover: rgba(255, 255, 255, 0.06);
+    --active: rgba(255, 255, 255, 0.11);
+
+    /* Single Brand Accent — used sparingly */
+    --accent: #FF7A1A;
+    --accent-hover: #FF8C38;
+    --accent-ink: #0F1115;
+    --accent-soft: rgba(255, 122, 26, 0.12);
+    --accent-border: rgba(255, 122, 26, 0.34);
+
+    /* Semantic neutrals & quiet status */
+    --notice-bg: #2A261F;
+    --notice-border: rgba(245, 158, 11, 0.28);
+    --notice-ink: #F2C97D;
+
+    --ok-ink: #4ED17E;
+    --ok-soft: rgba(34, 197, 94, 0.12);
+
+    --focus-ring: #FF7A1A;
+    --radius-sm: 8px;
+    --radius-md: 12px;
+    --radius-lg: 16px;
+    --radius-pill: 999px;
+    --shadow-shell: 0 24px 64px rgba(0, 0, 0, 0.42);
+  }
+
+  html[data-theme="light"] {
+    /* DSH Kybernos Light (packages/kybernos-theme/client.js TK.light) */
+    --bg-canvas: #FFFFFF;
+    --bg-sidebar: #F7F7F5;
+    --bg-layer-1: #FFFFFF;
+    --bg-layer-2: #F5F6F7;
+    --bg-layer-3: #ECEEF0;
+    --bg-studio: #EFEFED;
+
+    --ink-1: #0F1115;
+    --ink-2: #4A4E54;
+    --ink-3: #686D75;
+    --ink-4: #81858C;
+
+    --line-1: rgba(15, 17, 21, 0.07);
+    --line-2: rgba(15, 17, 21, 0.12);
+    --line-3: rgba(15, 17, 21, 0.20);
+
+    --hover: rgba(15, 17, 21, 0.045);
+    --active: rgba(15, 17, 21, 0.085);
+
+    /* AA-compliant dark orange on light surfaces (packages/kybernos-plugin/client.js) */
+    --accent: #C95306;
+    --accent-hover: #B24804;
+    --accent-ink: #FFFFFF;
+    --accent-soft: rgba(201, 83, 6, 0.08);
+    --accent-border: rgba(201, 83, 6, 0.28);
+
+    --notice-bg: #FDF7EC;
+    --notice-border: rgba(180, 83, 9, 0.24);
+    --notice-ink: #8C4705;
+
+    --ok-ink: #166534;
+    --ok-soft: rgba(22, 101, 52, 0.09);
+
+    --focus-ring: #C95306;
+    --shadow-shell: 0 20px 54px rgba(15, 17, 21, 0.09);
+  }
+
+  html[data-en="hide"] .en {
+    display: none;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100%;
+    background: var(--bg-studio);
+    color: var(--ink-1);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  /* Universal accessible focus ring */
+  :is(a, button, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* ---------- Mockup Studio Bar ---------- */
+  .studio-bar {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    background: color-mix(in srgb, var(--bg-studio) 88%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line-1);
+    padding: 10px 24px;
+  }
+
+  .studio-inner {
+    max-width: 1120px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+  }
+
+  .studio-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .studio-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    flex: none;
+  }
+
+  .studio-label {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-1);
+    letter-spacing: -0.01em;
+  }
+
+  .studio-sub {
+    font-size: 12px;
+    color: var(--ink-3);
+  }
+
+  .studio-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .ctrl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 11px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-pill);
+    background: var(--bg-layer-1);
+    color: var(--ink-2);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .ctrl-btn:hover {
+    background: var(--hover);
+    color: var(--ink-1);
+    border-color: var(--line-3);
+  }
+
+  .ctrl-btn[aria-pressed="true"] {
+    color: var(--ink-1);
+    border-color: var(--line-3);
+    background: var(--active);
+  }
+
+  .ctrl-btn[hidden] {
+    display: none;
+  }
+
+  /* ---------- DSH Settings App Frame ---------- */
+  .stage {
+    max-width: 1120px;
+    margin: 24px auto 48px;
+    padding: 0 20px;
+  }
+
+  .app-shell {
+    display: grid;
+    grid-template-columns: 228px minmax(0, 1fr);
+    min-height: 820px;
+    background: var(--bg-canvas);
+    border: 1px solid var(--line-2);
+    border-radius: 18px;
+    box-shadow: var(--shadow-shell);
+    overflow: hidden;
+  }
+
+  /* Left Settings Rail */
+  .settings-nav {
+    background: var(--bg-sidebar);
+    border-right: 1px solid var(--line-1);
+    padding: 20px 12px 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+  }
+
+  .nav-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 2px 10px;
+  }
+
+  .nav-brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink-1);
+    letter-spacing: -0.01em;
+  }
+
+  .nav-brand-mark {
+    width: 20px;
+    height: 20px;
+    border-radius: 6px;
+    background: var(--bg-layer-3);
+    border: 1px solid var(--line-2);
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+  }
+
+  .nav-group {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .nav-group-title {
+    padding: 0 10px 6px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--ink-4);
+  }
+
+  .nav-item {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: 34px;
+    padding: 0 10px;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-3);
+    font: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    text-align: left;
+    text-decoration: none;
+    cursor: pointer;
+    position: relative;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .nav-item:hover {
+    background: var(--hover);
+    color: var(--ink-1);
+  }
+
+  .nav-item[aria-current="page"] {
+    background: var(--active);
+    color: var(--ink-1);
+    font-weight: 600;
+  }
+
+  .nav-item[aria-current="page"]::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 2.5px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  .nav-item svg {
+    flex: none;
+    opacity: 0.85;
+  }
+
+  .nav-item[aria-current="page"] svg {
+    color: var(--ink-1);
+    opacity: 1;
+  }
+
+  .nav-pill {
+    margin-left: auto;
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 1px 6px;
+    border-radius: var(--radius-pill);
+    background: var(--bg-layer-3);
+    color: var(--ink-3);
+  }
+
+  .nav-footer {
+    margin-top: auto;
+    padding: 12px 10px 0;
+    border-top: 1px solid var(--line-1);
+    font-size: 11.5px;
+    color: var(--ink-4);
+    line-height: 1.45;
+  }
+
+  .nav-footer strong {
+    display: block;
+    color: var(--ink-2);
+    font-weight: 600;
+    margin-bottom: 2px;
+  }
+
+  /* ---------- Main Settings Editorial Surface ---------- */
+  .settings-main {
+    padding: 36px clamp(24px, 5vw, 60px) 64px;
+    min-width: 0;
+  }
+
+  .editorial-column {
+    max-width: 720px;
+    margin: 0 auto;
+  }
+
+  /* English Secondary Legend Styling */
+  .en {
+    font-weight: 400;
+    color: var(--ink-4);
+    letter-spacing: 0;
+  }
+
+  .en-block {
+    display: block;
+    font-size: 12px;
+    line-height: 1.45;
+    margin-top: 3px;
+  }
+
+  .en-inline::before {
+    content: ' · ';
+    opacity: 0.55;
+  }
+
+  /* ---------- Dismissible "Demenage" Notice ---------- */
+  .moved-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px 14px;
+    margin-bottom: 40px;
+    border: 1px solid var(--notice-border);
+    border-radius: var(--radius-md);
+    background: var(--notice-bg);
+    color: var(--ink-2);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  .moved-notice[hidden] {
+    display: none;
+  }
+
+  .moved-icon {
+    flex: none;
+    margin-top: 1px;
+    color: var(--notice-ink);
+  }
+
+  .moved-body {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .moved-body strong {
+    color: var(--notice-ink);
+    font-weight: 600;
+  }
+
+  .moved-dismiss {
+    flex: none;
+    width: 28px;
+    height: 28px;
+    margin: -3px -4px -3px 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--ink-3);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition: background-color 0.14s ease, color 0.14s ease;
+  }
+
+  .moved-dismiss:hover {
+    background: var(--hover);
+    color: var(--ink-1);
+  }
+
+  /* ---------- Hero ---------- */
+  .hero {
+    padding-bottom: 48px;
+    border-bottom: 1px solid var(--line-2);
+  }
+
+  .kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 500;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  .kicker-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+
+  .hero h1 {
+    margin: 0;
+    font-size: clamp(2.1rem, 4.1vw, 3.05rem);
+    font-weight: 600;
+    line-height: 1.07;
+    letter-spacing: -0.032em;
+    color: var(--ink-1);
+    max-width: 17ch;
+  }
+
+  .hero-en-title {
+    margin: 10px 0 0;
+    font-size: 13.5px;
+    color: var(--ink-4);
+    letter-spacing: -0.005em;
+  }
+
+  .hero-promise {
+    margin: 22px 0 0;
+    font-size: 17.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+    max-width: 52ch;
+    letter-spacing: -0.01em;
+  }
+
+  .hero-actions {
+    margin-top: 30px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .cta-primary {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    height: 44px;
+    padding: 0 22px;
+    border-radius: var(--radius-pill);
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 14.5px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-decoration: none;
+    transition: background-color 0.15s ease, transform 0.12s ease;
+  }
+
+  .cta-primary:hover {
+    background: var(--accent-hover);
+  }
+
+  .cta-primary:active {
+    transform: translateY(1px);
+  }
+
+  .cta-secondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-2);
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 13.5px;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+  }
+
+  .cta-secondary:hover {
+    background: var(--hover);
+    color: var(--ink-1);
+    border-color: var(--line-3);
+  }
+
+  .hero-footnote {
+    margin: 14px 0 0;
+    font-size: 12.5px;
+    color: var(--ink-4);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .hero-footnote code {
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    color: var(--ink-3);
+  }
+
+  /* ---------- Section Rhythm ---------- */
+  .section {
+    padding: 44px 0;
+    border-bottom: 1px solid var(--line-1);
+  }
+
+  .section:last-child {
+    border-bottom: 0;
+    padding-bottom: 0;
+  }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+  }
+
+  .section-title {
+    margin: 0;
+    font-size: 12px;
+    font-family: var(--font-mono);
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--ink-3);
+  }
+
+  .section-en {
+    font-size: 12px;
+    color: var(--ink-4);
+  }
+
+  /* ---------- Compact "What you get" Band ---------- */
+  .value-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 28px 36px;
+  }
+
+  .value-item {
+    padding-top: 16px;
+    border-top: 1px solid var(--line-2);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .value-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    color: var(--ink-3);
+  }
+
+  .value-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-4);
+  }
+
+  .value-item h3 {
+    margin: 4px 0 0;
+    font-size: 15.5px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--ink-1);
+  }
+
+  .value-item p {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+
+  /* ---------- 3-Step "How it works" ---------- */
+  .steps-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 24px;
+  }
+
+  .step-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 18px 0 0;
+    border-top: 1px solid var(--line-2);
+    position: relative;
+  }
+
+  .step-index {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-3);
+  }
+
+  .step-card:first-child .step-index {
+    color: var(--accent);
+  }
+
+  .step-card h3 {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--ink-1);
+  }
+
+  .step-card p {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.55;
+    color: var(--ink-2);
+  }
+
+  .step-meta {
+    margin-top: auto;
+    padding-top: 6px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--ink-4);
+  }
+
+  /* ---------- Credits / Price Strip ---------- */
+  .credits-strip {
+    border: 1px solid var(--line-2);
+    border-radius: var(--radius-lg);
+    background: var(--bg-layer-1);
+    overflow: hidden;
+  }
+
+  .credits-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 22px;
+    border-bottom: 1px solid var(--line-1);
+    flex-wrap: wrap;
+  }
+
+  .credits-lead {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .credits-lead strong {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--ink-1);
+    letter-spacing: -0.01em;
+  }
+
+  .credits-lead span {
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  .credits-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 13px;
+    border-radius: var(--radius-pill);
+    border: 1px solid var(--line-2);
+    color: var(--ink-1);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  .credits-link:hover {
+    background: var(--hover);
+    border-color: var(--line-3);
+  }
+
+  .rates-row {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .rate-cell {
+    padding: 18px 22px;
+    border-right: 1px solid var(--line-1);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .rate-cell:last-child {
+    border-right: 0;
+  }
+
+  .rate-gpu {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+
+  .rate-price {
+    font-family: var(--font-mono);
+    font-size: 19px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+    color: var(--ink-1);
+  }
+
+  .rate-price small {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-3);
+  }
+
+  .rate-note {
+    font-size: 11.5px;
+    color: var(--ink-4);
+  }
+
+  .rate-cell.is-idle .rate-price {
+    color: var(--ok-ink);
+  }
+
+  /* ---------- 3-Item FAQ ---------- */
+  .faq-list {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--line-2);
+  }
+
+  .faq-item {
+    border-bottom: 1px solid var(--line-1);
+  }
+
+  .faq-trigger {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 18px 2px;
+    border: 0;
+    background: transparent;
+    color: var(--ink-1);
+    font: inherit;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    text-align: left;
+    cursor: pointer;
+    transition: color 0.14s ease;
+  }
+
+  .faq-trigger:hover {
+    color: var(--ink-1);
+  }
+
+  .faq-q-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .faq-plus {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    display: grid;
+    place-items: center;
+    color: var(--ink-3);
+    transition: transform 0.18s ease, color 0.14s ease;
+  }
+
+  .faq-trigger[aria-expanded="true"] .faq-plus {
+    transform: rotate(45deg);
+    color: var(--ink-1);
+  }
+
+  .faq-panel {
+    padding: 0 32px 20px 2px;
+    font-size: 13.5px;
+    line-height: 1.6;
+    color: var(--ink-2);
+  }
+
+  .faq-panel[hidden] {
+    display: none;
+  }
+
+  .faq-panel p {
+    margin: 0;
+  }
+
+  /* ---------- Closing Quiet Redirect ---------- */
+  .closing-bar {
+    margin-top: 40px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line-1);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    font-size: 13px;
+    color: var(--ink-3);
+  }
+
+  .closing-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-1);
+    font-weight: 600;
+    text-decoration: none;
+    border-bottom: 1px solid var(--line-3);
+    padding-bottom: 1px;
+  }
+
+  .closing-link:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  /* ---------- Responsive ---------- */
+  @media (max-width: 860px) {
+    .app-shell {
+      grid-template-columns: 1fr;
+    }
+    .settings-nav {
+      border-right: 0;
+      border-bottom: 1px solid var(--line-1);
+      padding: 14px 16px;
+    }
+    .nav-group {
+      flex-direction: row;
+      flex-wrap: wrap;
+    }
+    .nav-item {
+      width: auto;
+    }
+    .nav-footer {
+      display: none;
+    }
+    .steps-list,
+    .rates-row {
+      grid-template-columns: 1fr;
+    }
+    .rate-cell {
+      border-right: 0;
+      border-bottom: 1px solid var(--line-1);
+    }
+    .rate-cell:last-child {
+      border-bottom: 0;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .value-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+</head>
+<body>
+
+  <!-- Mockup Review Controls -->
+  <header class="studio-bar" aria-label="Contrôles de la maquette">
+    <div class="studio-inner">
+      <div class="studio-meta">
+        <span class="studio-dot" aria-hidden="true"></span>
+        <span class="studio-label">Maquette 01 · Réglages › Cloud GPU</span>
+        <span class="studio-sub">Direction éditoriale sobre <span class="en en-inline">Quiet Editorial Proposal</span></span>
+      </div>
+      <div class="studio-controls">
+        <button type="button" class="ctrl-btn" id="restore-notice" hidden>
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>
+          Réafficher l'avis « déménagé »
+        </button>
+        <button type="button" class="ctrl-btn" id="toggle-en" aria-pressed="true">
+          Légende EN : oui
+        </button>
+        <button type="button" class="ctrl-btn" id="toggle-theme" aria-pressed="false" aria-label="Basculer entre thème sombre et thème clair">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+          <span id="theme-label">Mode clair</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="stage">
+    <div class="app-shell">
+
+      <!-- Native DSH Settings Sidebar -->
+      <aside class="settings-nav" aria-label="Sections des réglages">
+        <div class="nav-header">
+          <span class="nav-brand">
+            <span class="nav-brand-mark" aria-hidden="true">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 5v14M17 5l-7 7 7 7"/></svg>
+            </span>
+            Réglages <span class="en">· Settings</span>
+          </span>
+        </div>
+
+        <nav class="nav-group" aria-label="Modèles et calcul">
+          <span class="nav-group-title">IA &amp; Calcul <span class="en">· AI &amp; Compute</span></span>
+
+          <a href="#general" class="nav-item" onclick="return false;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>
+            Général
+          </a>
+
+          <a href="#models" class="nav-item" onclick="return false;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3 2 8l10 5 10-5-10-5Z"/><path d="m2 13 10 5 10-5"/><path d="m2 18 10 5 10-5"/></svg>
+            Modèles
+          </a>
+
+          <a href="#workers" class="nav-item" onclick="return false;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            Workers
+          </a>
+
+          <a href="#cloud-gpu" class="nav-item" aria-current="page">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg>
+            Cloud GPU
+            <span class="nav-pill">Serveur</span>
+          </a>
+
+          <a href="#routing" class="nav-item" onclick="return false;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="3"/><circle cx="18" cy="18" r="3"/><path d="M13 6h3a2 2 0 0 1 2 2v7"/><path d="M6 9v12"/></svg>
+            Routage IA
+          </a>
+
+          <a href="#servers" class="nav-item" onclick="return false;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><line x1="6" y1="7" x2="6.01" y2="7"/><line x1="6" y1="17" x2="6.01" y2="17"/></svg>
+            Serveurs
+          </a>
+
+          <a href="#theme" class="nav-item" onclick="return false;">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 3v18"/></svg>
+            Thème
+          </a>
+        </nav>
+
+        <div class="nav-footer">
+          <strong>Espace actif · Atelier</strong>
+          Synchronisé avec cloud.kybernos.app
+          <span class="en en-block">Synced with Kybernos server</span>
+        </div>
+      </aside>
+
+      <!-- Editorial Marketing & Redirect Column -->
+      <section class="settings-main" aria-labelledby="gpu-hero-title">
+        <div class="editorial-column">
+
+          <!-- Dismissible "Demenage" Notice -->
+          <div class="moved-notice" id="moved-notice" role="status">
+            <span class="moved-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+            </span>
+            <div class="moved-body">
+              <strong>La gestion des GPU a déménagé sur le serveur Kybernos.</strong>
+              Cette page ne crée plus de GPU en local : déploie et pilote tes cartes sur le serveur, puis utilise-les ici dès qu'elles sont prêtes.
+              <span class="en en-block">Moved notice — GPU creation moved to the Kybernos server. Provision there; models sync straight into this app.</span>
+            </div>
+            <button type="button" class="moved-dismiss" id="dismiss-notice" aria-label="Masquer cet avis" title="Masquer">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+
+          <!-- Editorial Hero -->
+          <header class="hero">
+            <div class="kicker">
+              <span class="kicker-dot" aria-hidden="true"></span>
+              <span>Cloud GPU · Calcul privé</span>
+              <span class="en en-inline">Private GPU Compute</span>
+            </div>
+
+            <h1 id="gpu-hero-title">Tes modèles privés, sur tes propres GPU.</h1>
+            <p class="hero-en-title en">Your private models, running on dedicated GPUs.</p>
+
+            <p class="hero-promise">
+              Déploie un modèle open-weight en deux minutes sur le serveur Kybernos : aucune donnée ne quitte tes machines, et le modèle apparaît aussitôt dans ton composer.
+              <span class="en en-block">One-line promise — Deploy an open-weight model on the Kybernos server; nothing leaves your machines and it lands straight in your composer.</span>
+            </p>
+
+            <div class="hero-actions">
+              <a class="cta-primary" href="https://cloud.kybernos.app/gpu" target="_blank" rel="noopener noreferrer">
+                <span>Créer mon GPU sur le serveur</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+              </a>
+              <a class="cta-secondary" href="https://cloud.kybernos.app/billing/credits" target="_blank" rel="noopener noreferrer">
+                <span>Gérer mes crédits</span>
+                <span class="en en-inline">Manage credits</span>
+              </a>
+            </div>
+
+            <p class="hero-footnote">
+              <span>Ouvre</span>
+              <code>cloud.kybernos.app/gpu</code>
+              <span>dans un nouvel onglet · Synchronisation automatique avec DSH.</span>
+              <span class="en en-inline">Opens server in a new tab · Auto-syncs to DSH</span>
+            </p>
+          </header>
+
+          <!-- Compact "What you get" Band -->
+          <section class="section" aria-labelledby="sec-what">
+            <div class="section-head">
+              <h2 class="section-title" id="sec-what">Ce que tu obtiens</h2>
+              <span class="section-en en">What you get</span>
+            </div>
+
+            <div class="value-grid">
+              <article class="value-item">
+                <div class="value-top">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 15h3M1 9h3M1 15h3"/></svg>
+                  <span class="value-num">01</span>
+                </div>
+                <h3>Modèles privés <span class="en en-inline">Private models</span></h3>
+                <p>Choisis parmi les modèles open-weight (Qwen, Llama, Mistral, DeepSeek) sur des GPU réservés à ton compte ou ton équipe.</p>
+              </article>
+
+              <article class="value-item">
+                <div class="value-top">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                  <span class="value-num">02</span>
+                </div>
+                <h3>Rien ne sort de tes machines <span class="en en-inline">Nothing leaves your machines</span></h3>
+                <p>Le texte part directement de ton poste vers ton GPU avec un jeton signé à usage unique. Compatible mode 100 % privé.</p>
+              </article>
+
+              <article class="value-item">
+                <div class="value-top">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 1.5"/><path d="M9 2h6"/></svg>
+                  <span class="value-num">03</span>
+                </div>
+                <h3>Facturé à la seconde <span class="en en-inline">Billed by the second from credits</span></h3>
+                <p>Débité sur tes crédits existants uniquement pendant le calcul actif. Aucun forfait GPU mensuel ni surprise en veille.</p>
+              </article>
+
+              <article class="value-item">
+                <div class="value-top">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/><path d="M8 10h8M8 14h5"/></svg>
+                  <span class="value-num">04</span>
+                </div>
+                <h3>Directement dans le composer <span class="en en-inline">Models land in the composer</span></h3>
+                <p>Chaque modèle créé apparaît sans configuration dans le sélecteur du chat, sous le groupe « Mes GPU privés ».</p>
+              </article>
+            </div>
+          </section>
+
+          <!-- 3-Step "How it works" -->
+          <section class="section" aria-labelledby="sec-how">
+            <div class="section-head">
+              <h2 class="section-title" id="sec-how">Comment ça marche</h2>
+              <span class="section-en en">How it works · 3 steps</span>
+            </div>
+
+            <ol class="steps-list">
+              <li class="step-card">
+                <span class="step-index">01 · Serveur</span>
+                <h3>Crée ton GPU sur le serveur</h3>
+                <p>Sélectionne un modèle, une carte GPU et la taille de contexte depuis ton espace serveur Kybernos.</p>
+                <span class="en en-block">Pick model, GPU card &amp; context on the server.</span>
+                <span class="step-meta">cloud.kybernos.app/gpu</span>
+              </li>
+
+              <li class="step-card">
+                <span class="step-index">02 · Route locale</span>
+                <h3>DSH synchronise la route privée</h3>
+                <p>Ton application récupère la liste autorisée et protège l'accès par une clé locale sur cet ordinateur.</p>
+                <span class="en en-block">DSH registers the local guarded GPU route automatically.</span>
+                <span class="step-meta">kybernos-gpu · 0 config</span>
+              </li>
+
+              <li class="step-card">
+                <span class="step-index">03 · Composer</span>
+                <h3>Discute depuis le composer</h3>
+                <p>Choisis le modèle dans « Mes GPU privés ». Il répond en 1 s à chaud et se met en veille tout seul après usage.</p>
+                <span class="en en-block">Select under "Private GPU Models" and start chatting.</span>
+                <span class="step-meta">&lt; 1 s à chaud · ≈ 3 min au 1er réveil</span>
+              </li>
+            </ol>
+          </section>
+
+          <!-- Credits / Price Strip -->
+          <section class="section" aria-labelledby="sec-credits">
+            <div class="section-head">
+              <h2 class="section-title" id="sec-credits">Crédits et tarification à la seconde</h2>
+              <span class="section-en en">Credits &amp; per-second pricing strip</span>
+            </div>
+
+            <div class="credits-strip">
+              <div class="credits-top">
+                <div class="credits-lead">
+                  <strong>Payé sur le solde de crédits de l'espace actif</strong>
+                  <span>
+                    Facturation exacte à la seconde d'exécution — jamais au jeton, jamais à l'arrêt.
+                    <span class="en en-inline">Drawn from workspace credits · Exact active seconds only</span>
+                  </span>
+                </div>
+                <a class="credits-link" href="https://cloud.kybernos.app/gpu#tarifs" target="_blank" rel="noopener noreferrer">
+                  <span>Grille complète</span>
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 17 17 7"/><path d="M8 7h9v9"/></svg>
+                </a>
+              </div>
+
+              <div class="rates-row" role="list" aria-label="Tarifs indicatifs GPU">
+                <div class="rate-cell" role="listitem">
+                  <span class="rate-gpu">NVIDIA L40S · 48 Go</span>
+                  <span class="rate-price">0,0004 € <small>/ sec</small></span>
+                  <span class="rate-note">≈ 1,44 € / heure active · Qwen 35B, Mistral 24B</span>
+                  <span class="en en-block">Indicative rate · Mid-size private models</span>
+                </div>
+
+                <div class="rate-cell" role="listitem">
+                  <span class="rate-gpu">NVIDIA H100 · 80 Go</span>
+                  <span class="rate-price">0,0011 € <small>/ sec</small></span>
+                  <span class="rate-note">≈ 3,96 € / heure active · Llama 70B, contexte 128k</span>
+                  <span class="en en-block">Indicative rate · Large models &amp; long context</span>
+                </div>
+
+                <div class="rate-cell is-idle" role="listitem">
+                  <span class="rate-gpu">GPU en veille · À l'arrêt</span>
+                  <span class="rate-price">0 € <small>/ sec</small></span>
+                  <span class="rate-note">Mise en veille auto après inactivité · 0 crédit consommé</span>
+                  <span class="en en-block">Idle sleep · Zero credits spent while paused</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <!-- 3-Item FAQ -->
+          <section class="section" aria-labelledby="sec-faq">
+            <div class="section-head">
+              <h2 class="section-title" id="sec-faq">Questions fréquentes</h2>
+              <span class="section-en en">FAQ · 3 items</span>
+            </div>
+
+            <div class="faq-list">
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="true" aria-controls="faq-p1" id="faq-q1">
+                  <span class="faq-q-wrap">
+                    <span>Pourquoi créer mes GPU sur le serveur plutôt qu'ici ?</span>
+                    <span class="en en-block">Why did GPU creation move to the server?</span>
+                  </span>
+                  <span class="faq-plus" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                  </span>
+                </button>
+                <div class="faq-panel" id="faq-p1" role="region" aria-labelledby="faq-q1">
+                  <p>
+                    Les GPU appartiennent à ton espace (personnel ou équipe), partagent ses règles d'accès et ses plafonds de crédits. Les centraliser sur le serveur évite toute désynchronisation entre appareils : un GPU créé une fois devient utilisable sur tous tes postes DSH autorisés.
+                  </p>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-p2" id="faq-q2">
+                  <span class="faq-q-wrap">
+                    <span>Mes conversations passent-elles par Kybernos Cloud ?</span>
+                    <span class="en en-block">Do my prompts go through Kybernos Cloud?</span>
+                  </span>
+                  <span class="faq-plus" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                  </span>
+                </button>
+                <div class="faq-panel" id="faq-p2" role="region" aria-labelledby="faq-q2" hidden>
+                  <p>
+                    Non. Le serveur ouvre uniquement la tâche et délivre un jeton signé éphémère. Le prompt, les pièces jointes et la réponse circulent directement entre cet ordinateur et ton GPU, qui ne conserve rien après la réponse.
+                  </p>
+                </div>
+              </div>
+
+              <div class="faq-item">
+                <button type="button" class="faq-trigger" aria-expanded="false" aria-controls="faq-p3" id="faq-q3">
+                  <span class="faq-q-wrap">
+                    <span>Combien de temps prend le démarrage d'un GPU en veille ?</span>
+                    <span class="en en-block">How long does cold start take from idle sleep?</span>
+                  </span>
+                  <span class="faq-plus" aria-hidden="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>
+                  </span>
+                </button>
+                <div class="faq-panel" id="faq-p3" role="region" aria-labelledby="faq-q3" hidden>
+                  <p>
+                    Un GPU déjà chaud répond en environ une seconde. Au premier réveil depuis zéro, compte environ 3 minutes le temps de charger le modèle : le chat t'indique l'avancement du réveil, et la facturation ne commence qu'au traitement effectif.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <div class="closing-bar">
+              <span>
+                Besoin de configurer le mode 100 % privé ?
+                <span class="en en-inline">Need 100% private routing?</span>
+              </span>
+              <a class="closing-link" href="#routing" onclick="return false;">
+                <span>Ouvrir Réglages › Routage IA</span>
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14"/><path d="m13 6 6 6-6 6"/></svg>
+              </a>
+            </div>
+          </section>
+
+        </div>
+      </section>
+
+    </div>
+  </main>
+
+<script>
+  (function () {
+    const root = document.documentElement;
+    const themeBtn = document.getElementById('toggle-theme');
+    const themeLabel = document.getElementById('theme-label');
+    const enBtn = document.getElementById('toggle-en');
+    const notice = document.getElementById('moved-notice');
+    const dismissBtn = document.getElementById('dismiss-notice');
+    const restoreBtn = document.getElementById('restore-notice');
+
+    themeBtn.addEventListener('click', function () {
+      const isLight = root.getAttribute('data-theme') === 'light';
+      root.setAttribute('data-theme', isLight ? 'dark' : 'light');
+      themeBtn.setAttribute('aria-pressed', String(!isLight));
+      themeLabel.textContent = isLight ? 'Mode clair' : 'Mode sombre';
+    });
+
+    enBtn.addEventListener('click', function () {
+      const showing = root.getAttribute('data-en') !== 'hide';
+      root.setAttribute('data-en', showing ? 'hide' : 'show');
+      enBtn.setAttribute('aria-pressed', String(!showing));
+      enBtn.textContent = showing ? 'Légende EN : non' : 'Légende EN : oui';
+    });
+
+    dismissBtn.addEventListener('click', function () {
+      notice.hidden = true;
+      restoreBtn.hidden = false;
+      restoreBtn.focus();
+    });
+
+    restoreBtn.addEventListener('click', function () {
+      notice.hidden = false;
+      restoreBtn.hidden = true;
+      dismissBtn.focus();
+    });
+
+    document.querySelectorAll('.faq-trigger').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const expanded = btn.getAttribute('aria-expanded') === 'true';
+        const panel = document.getElementById(btn.getAttribute('aria-controls'));
+        btn.setAttribute('aria-expanded', String(!expanded));
+        if (panel) panel.hidden = expanded;
+      });
+    });
+  })();
+</script>
+</body>
+</html>
