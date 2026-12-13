@@ -3,7 +3,7 @@
  "title": "Recette complète Kybernos / Kaby (golden source)",
  "generated": "2026-12-12",
  "rule": "Generated from the golden-source doc; never edit by hand. Step ids never change. Regenerate after each doc update.",
- "count": 729,
+ "count": 746,
  "cases": [
   {
    "id": "0.1",
@@ -5544,6 +5544,244 @@
     "chasse-bugs-ui"
    ],
    "runner": "absent"
+  },
+  {
+   "id": "L.46",
+   "step": "Refus d’appel agent complet, code `not-signed-in` : se déconnecter de Kybernos (ou session expirée), puis lancer un appel avec l’agent complet",
+   "expect": "Carte « Assistant — erreur » : « Connecte-toi à Kybernos pour appeler avec l’agent complet, ou choisis « Par étages » dans Réglages › Appels audio et vidéo. » (401 du serveur, ou `not_connected`) ; bouton vers Réglages ; aucun appel facturé",
+   "look": "Le repli « Par étages » est proposé, pas imposé",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.47",
+   "step": "Refus d’appel agent complet, code `no-cloud` : arrêter le module Kybernos Cloud, puis lancer un appel avec l’agent complet",
+   "expect": "Carte erreur : « Le module Kybernos Cloud ne tourne pas : l’agent complet en a besoin pour se connecter. » ; bouton vers Réglages",
+   "look": "Pas d’erreur technique brute (pas de pile, pas de code seam)",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.48",
+   "step": "Refus d’appel agent complet, code `cloud-too-old` : seam cloud qui refuse le chemin ou la méthode (`path_refused` / `method_refused`), puis lancer l’appel",
+   "expect": "Carte erreur : « Mets Kybernos à jour : cette version ne sait pas encore demander l’agent complet. » ; bouton vers Réglages",
+   "look": "La mise à jour est proposée avant tout autre réglage",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.49",
+   "step": "Refus d’appel agent complet, code `server-unreachable` : couper le réseau (ou serveur injoignable), puis lancer l’appel",
+   "expect": "Carte erreur : « Le serveur Kybernos ne répond pas. Vérifie ta connexion internet, puis réessaie. » ; bouton « Réessayer », qui relance une demande de session",
+   "look": "Réessayer ne crée pas de doublon facturé",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.50",
+   "step": "Refus d’appel agent complet, code `no-budget` : budget d’appels du compte épuisé (réponse 402 du serveur), puis lancer l’appel",
+   "expect": "Carte erreur : « Le budget d’appels de ton compte est épuisé. » ; pas de bouton « Réessayer »",
+   "look": "Aucun solde débité au-delà du refus",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.51",
+   "step": "Refus d’appel agent complet, code `not-in-plan` : compte dont l’offre ne contient pas les appels agent (réponse 403 `call_not_in_plan` du serveur portillon), puis lancer l’appel",
+   "expect": "Carte erreur : « Ton offre ne comprend pas l’agent complet. » ; cette phrase n’apparaît que pour ce code",
+   "look": "Chercher la phrase exacte dans la carte",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.52",
+   "step": "Refus d’appel agent complet, code `server-too-old` : serveur Kybernos sans l’endpoint des sessions agent (réponse 404), puis lancer l’appel",
+   "expect": "Carte erreur : « Ce serveur Kybernos ne propose pas encore l’agent complet. » ; bouton vers Réglages",
+   "look": "Distinct du 404 « appel inconnu » côté raccroché",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.53",
+   "step": "Refus d’appel agent complet, code `workspace-refused` : lancer l’appel avec un compte hors de l’équipe choisie pour payer (403 `workspace_not_allowed`), puis changer d’équipe et réessayer",
+   "expect": "Avant changement : « Tu n’es pas dans l’équipe choisie pour payer l’appel. Change d’équipe dans Kybernos, puis réessaie. » ; après changement d’équipe, l’appel passe le portillon",
+   "look": "Jamais la phrase « Ton offre… » pour ce refus",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.54",
+   "step": "Refus d’appel agent complet, code `too-many` : plafond quotidien d’appels atteint (429 `call_daily_cap` avec `retry_after`), puis lancer l’appel",
+   "expect": "Carte erreur : « Tu as atteint le nombre d’appels du jour. Réessaie dans … » avec le délai rendu par le serveur (secondes, minutes ou heures) ; sans `retry_after`, « demain »",
+   "look": "Le délai affiché suit `retry_after`, pas un texte fixe",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.55",
+   "step": "Refus d’appel agent complet, code `throttled` : limite courte de l’offre atteinte (429 `call_throttled`), puis lancer l’appel",
+   "expect": "Carte erreur : « Ton offre limite les appels pour le moment. Réessaie dans un instant. » ; bouton « Réessayer »",
+   "look": "Distinct du plafond du jour (`too-many`)",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.56",
+   "step": "Refus d’appel agent complet, code `call-in-progress` : un appel agent déjà ouvert sur le compte (autre appareil ou appel qui se ferme, réponse 409 avec `retry_after`), puis lancer un second appel",
+   "expect": "Carte erreur : « Un appel est déjà ouvert sur ton compte (peut-être sur un autre appareil, ou un appel précédent qui se ferme). Réessaie dans … » (délai du serveur, sinon « dans un instant ») ; bouton « Réessayer » ; le premier appel n’est pas tué",
+   "look": "Un second lancement tué par le premier = défaut",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.57",
+   "step": "Refus d’appel agent complet, code `agent-unavailable` : service de voix injoignable à la demande de session (503 `agent_unavailable`), puis lancer l’appel",
+   "expect": "Carte erreur : « Le service de voix ne répond pas pour le moment. Rien n’est facturé : réessaie dans un instant. » ; bouton « Réessayer » ; aucune ligne de facturation",
+   "look": "Vérifier l’absence de facturation côté compte",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.58",
+   "step": "Refus d’appel agent complet, code `not-configured` : service d’appel non réglé côté serveur (503 autre que `agent_unavailable` / `face_busy`), puis lancer l’appel",
+   "expect": "Carte erreur : « Le service d’appel n’est pas encore réglé sur le serveur Kybernos. » ; pas de bouton « Réessayer »",
+   "look": "Distinct de `agent-unavailable` (503 voix)",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.59",
+   "step": "Refus d’appel agent complet, codes `server-error` / `bad-session` (repli générique) : le serveur répond un statut inattendu (ex. 500), puis dans un second essai une réponse 200 avec une session inutilisable",
+   "expect": "Dans les deux cas, la note est le texte d’erreur de l’hôte (ex. « the Kybernos server answered HTTP 500 », « the Kybernos server gave a session this computer will not use ») et un bouton « Réessayer » est proposé ; jamais la phrase « Ton offre… »",
+   "look": "Écart constaté : la note générique est en anglais dans l’UI française",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.60",
+   "step": "Refus d’appel agent complet, code `face-busy` (trou du mapping) : tous les visages en appel au moment de la session (503 `face_busy` sur l’endpoint agent), puis lancer l’appel en vidéo avec visage Kybernos",
+   "expect": "État actuel étudié dans le code : `agentRefusal()` n’a pas de branche `face-busy`, la carte montre la note générique de l’hôte (« every face is in a call right now », en anglais) sans bouton « Réessayer » ; à constater comme écart, pas comme comportement cible",
+   "look": "Aucune phrase dédiée en français pour ce code",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.61",
+   "step": "Abonnement Solo Plus épinglé sur une version de plan sans `calls.agent` : compte Solo Plus créé avant l’ajout de la fonctionnalité au catalogue, puis lancer un appel avec l’agent complet",
+   "expect": "Le portillon du serveur répond 403 `call_not_in_plan` ; la carte affiche « Ton offre ne comprend pas l’agent complet. » — et seulement pour ce code ; aucun appel ne démarre, rien n’est facturé",
+   "look": "Vérifier la version de plan épinglée sur l’abonnement, pas le catalogue courant",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
+  },
+  {
+   "id": "L.62",
+   "step": "Cible post-correctif client du lot 0 (correctif mené en parallèle, pas encore en place) : réponse 403 du serveur d’une autre nature que `call_not_in_plan` et `workspace_not_allowed`, puis lancer l’appel",
+   "expect": "Le motif serveur réel s’affiche (code ou texte renvoyé par le serveur), jamais « Ton offre ne comprend pas l’agent complet » ; avant le correctif, ce cas tombe dans le tort : le 403 est aplati en `not-in-plan`",
+   "look": "Marquer échec tant que la phrase offre s’affiche pour ce 403",
+   "who": "AUTO",
+   "phase": "L",
+   "phase_title": "Widget, chat sur site web, chats externes et appels",
+   "skills": [
+    "recette-kybernos",
+    "chasse-bugs-ui"
+   ],
+   "runner": "agent"
   },
   {
    "id": "M.1",
