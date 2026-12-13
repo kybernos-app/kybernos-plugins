@@ -143,7 +143,7 @@ export function mountRoutes (webServer, host, { editorScript, comments = null, v
     return r.ok ? send(res, 200, r) : refusal(res, r)
   })
 
-  if (comments !== null) mountCommentRoutes({ read: signedRead, json, comments, host, log })
+  if (comments !== null) mountCommentRoutes({ read: signedRead, json, comments, versions, host, log })
 
   // A picture for the maquette: the bytes as the body, the name and the token in the query.
   write('/upload', 0, async (req, res) => {
@@ -163,7 +163,7 @@ export function mountRoutes (webServer, host, { editorScript, comments = null, v
 }
 
 /** The comment routes (comments-host.mjs). Every one takes the signed session; the folder is named by its id, never by a path. */
-function mountCommentRoutes ({ read, json, comments, log }) {
+function mountCommentRoutes ({ read, json, comments, versions, log }) {
   const id = (v) => (typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(v) ? v : null)
   const answer = (res, r) => (r.ok ? send(res, 200, r) : refusal(res, r))
   read('/comments', async (q, req, res) => {
@@ -197,6 +197,27 @@ function mountCommentRoutes ({ read, json, comments, log }) {
     return answer(res, await comments.reply(folder, b.id, b.text))
   })
   json('/comments/link', 4000, async (b, req, res) => answer(res, await comments.linkPage(b.sessionId, b.path)))
+  if (versions !== null && versions !== undefined) {
+    const n = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 && Number(v) < 1e6 ? Number(v) : null)
+    // A version in the frame: a read-only token (no Edit, every write refuses it).
+    json('/versions/open', 4000, async (b, req, res) => {
+      const folder = id(b.folder)
+      if (folder === null || n(b.n) === null) return send(res, 400, { ok: false, error: 'bad-version' })
+      const r = await versions.open(folder, n(b.n), typeof b.page === 'string' ? b.page : undefined, b.lang)
+      if (!r.ok) return refusal(res, r)
+      return send(res, 200, { ok: true, token: r.token, id: r.id, name: r.name, page: r.page, pages: r.pages, version: r.version, url: `${ROUTE}/v/${r.token}/${r.page}` })
+    })
+    read('/versions/diff', async (q, req, res) => {
+      const folder = id(q.get('folder'))
+      if (folder === null || n(q.get('n')) === null) return send(res, 400, { ok: false, error: 'bad-version' })
+      return answer(res, await versions.diff(folder, n(q.get('n')), q.get('page') || 'index.html', q.get('from') ? n(q.get('from')) : null))
+    })
+    json('/versions/restore', 4000, async (b, req, res) => {
+      const folder = id(b.folder)
+      if (folder === null || n(b.n) === null) return send(res, 400, { ok: false, error: 'bad-version' })
+      return answer(res, await versions.restore(folder, n(b.n)))
+    })
+  }
   log('comment routes mounted')
 }
 

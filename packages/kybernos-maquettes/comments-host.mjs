@@ -150,7 +150,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     if (!info) return fail(404, 'unknown', 'This folder is not registered.')
     const data = await load(folderId)
     const sessionId = await sessionOf(folderId)
-    return { ok: true, folder: folderId, sessionId, threads: data.threads, versions: versions ? await versions.list(folderId) : [] }
+    return { ok: true, folder: folderId, sessionId, threads: versions ? await versions.live(folderId, data.threads) : data.threads, versions: versions ? await versions.list(folderId) : [] }
   }
 
   function add (folderId, { page, anchor, text }) {
@@ -164,7 +164,9 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       if (body.length < 1 || body.length > TEXT_MAX) return fail(400, 'bad-text', `A comment is 1 to ${TEXT_MAX} characters.`)
       const data = await load(folderId)
       if (data.threads.length >= MAX_THREADS) return fail(409, 'too-many', `At most ${MAX_THREADS} comments on one mockup; resolve some first.`)
-      const v = versions ? await versions.baseline(folderId) : null
+      // The element was picked on the page as it is now: that state is a version (the first one, or a new one if the page changed since).
+      if (versions) await versions.baseline(folderId)
+      const v = versions ? await versions.snapshot(folderId, 'me', { data }) : null
       const n = Number(data.next) || data.threads.length + 1
       const t = { id: 'c' + n, page, anchor: { ...a, version: v ? v.n : 0 }, status: 'draft', createdOn: v ? v.n : 0, appliedIn: null, sentIn: [], messages: [{ who: 'me', text: body, at: now() }], updatedAt: now() }
       data.next = n + 1
@@ -228,7 +230,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       const picked = data.threads.filter((t) => t.status === 'draft' && (want === null || want.has(t.id))).slice(0, MAX_SEND)
       if (picked.length === 0) return fail(400, 'nothing', 'No comment waits to be sent.')
       // A change made by hand since Kaby's last pass becomes a version first: it is what Kaby receives.
-      const v = versions ? await versions.snapshot(folderId, 'me') : null
+      const v = versions ? await versions.snapshot(folderId, 'me', { data }) : null
       const version = v ? v.n : 0
       const r = await deliver(folderId, info, picked.map((t) => ({ id: t.id, anchor: { ...t.anchor, page: t.page }, text: t.messages[0].text })), version)
       if (!r.ok) return r
@@ -249,7 +251,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       const t = data.threads.find((x) => x.id === id)
       if (!t) return fail(404, 'no-comment', 'This comment is not there any more.')
       if (t.status === 'draft') return fail(409, 'draft', 'This comment is not sent yet: change it, then send it.')
-      const v = versions ? await versions.snapshot(folderId, 'me') : null
+      const v = versions ? await versions.snapshot(folderId, 'me', { data }) : null
       const version = v ? v.n : 0
       const r = await deliver(folderId, info, [{ id: t.id, anchor: { ...t.anchor, page: t.page }, text: body, history: t.messages }], version)
       if (!r.ok) return r

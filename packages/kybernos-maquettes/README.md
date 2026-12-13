@@ -30,6 +30,7 @@ Several pages in the folder show as tabs; links between the pages keep the edito
 | `client.js` | The DSH page: the folders, the frame, the bridge, the list of comments; in the chat, the card of the comments sent. |
 | `comments-lib.mjs` | Comments, pure: the message to Kaby, the reply line, the selector grammar, the element diff and re-anchoring, the brief. |
 | `comments-host.mjs` | Comments on disk, the link folder → chat, sending, Kaby's tool, the session events. |
+| `versions-host.mjs` | Versions: the copies, a version per pass, comments moved after each, the changes, « go back », read-only tokens. |
 | `vendor/` | parse5 and postcss as single ES modules, with licences and the rebuild recipe (`NOTICES.md`). |
 
 ### Safety
@@ -81,6 +82,19 @@ Store: `<DSH home>/kybernos/kybernos-maquettes/comments/<folderId>.json` (thread
 tools wrote, per turn, 300 turns at most). Every write is a temp file then a rename. Every comment route, the reads included (they hand out the person's own
 words), takes a strict same-origin request and the signed session cookie.
 
+### Versions
+
+Once a folder has comments (or is linked to a chat), each state worth keeping is copied under
+`<DSH home>/kybernos/kybernos-maquettes/versions/<folderId>/v<n>/` (top-level text files: pages, styles, scripts, data; pictures stay in the folder) with
+`versions.json`: the first state, the end of each of Kaby's turns that changed a file, each save of the editor, and the page changed by hand before a
+send (that in-between state is the version Kaby is told about). The comments Kaby marked `applied` in a turn get `appliedIn` = the version that turn made.
+
+After every new version each open comment is moved to its element on the new page: the same element (elements matched by tag, attributes and own text, in
+order), else its selector or its text excerpt; else it is **lost** (an element Kaby removed while answering « applied » stays applied, with no place).
+Beside the page: a version picker (an older one opens read-only: no Edit, every write refuses its token), **See the changes** (the elements that version
+changed, outlined in green on the page) and **Go back to this version**, which copies it over the folder and records it as a NEW version: nothing is deleted.
+At most 60 copies are kept (the first always): an older copy is removed and its line marked pruned.
+
 ### Three questions settled before building (DSH 0.3.0-rc.1, 2026-12-14)
 
 - **A panel beside the chat?** The engine has a session side panel (`conversation.session.panel.section`, used by the core for the chat's metrics and
@@ -102,5 +116,5 @@ cd packages/kybernos-maquettes && npm test
 
 `test-lib.mjs` (114 checks of the patch rules), `test-disk.mjs` (the disk: tokens, apply, rollback, undo, pictures), `test-host.mjs` (the routes over a real HTTP
 listener), `test-write-guard.mjs` (every write refused without the signed session), `test-editor.mjs` (the editor script: no way out but the bridge, the French of every
-sentence), `test-client.mjs` (the DSH page, the bridge, the sandbox), `test-comments.mjs` (the comments: the message and its card, the reply line, the threads, the send, the tool's scope, the brief, the routes' guard). The page in a real browser: `node scripts/check-kybernos-maquettes-live.mjs` against the sandbox
+sentence), `test-client.mjs` (the DSH page, the bridge, the sandbox), `test-comments.mjs` (the comments: the message and its card, the reply line, the threads, the send, the tool's scope, the brief, the routes' guard), `test-versions.mjs` (versions per pass, appliedIn, comments that follow or are lost, the changes, « go back », read-only tokens). The page in a real browser: `node scripts/check-kybernos-maquettes-live.mjs` against the sandbox
 (`docs/dev/live-testing.md`).

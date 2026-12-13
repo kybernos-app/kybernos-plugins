@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url'
 import { existsSync } from 'node:fs'
 import { createHost } from './maquette-host.mjs'
 import { createComments, toolDefinition } from './comments-host.mjs'
+import { createVersions } from './versions-host.mjs'
 import { mountRoutes, ROUTE, serveView } from './routes.mjs'
 
 export const name = 'kybernos-maquettes'
@@ -125,12 +126,15 @@ export function apply (ctx) {
     if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => kbRetirerRoutes, 'kybernos-maquettes: routes')
     const host = createHost({ fs: fsp, home: DSH_HOME, userHome: homedir(), log: dire })
     let comments = null
+    let versions = null
     try {
-      comments = createComments({ fs: fsp, home: DSH_HOME, host, controller: () => service(ctx, 'sessionController') || null, log: dire })
+      versions = createVersions({ fs: fsp, home: DSH_HOME, host, log: dire })
+      comments = createComments({ fs: fsp, home: DSH_HOME, host, versions, controller: () => service(ctx, 'sessionController') || null, log: dire })
+      versions.attach(comments)
       mountComments(ctx, comments)
-    } catch (e) { comments = null; dire(`comments off: ${e?.message ?? e}`) }
+    } catch (e) { comments = null; versions = null; dire(`comments off: ${e?.message ?? e}`) }
     const start = (webServer) => {
-      try { mountRoutes(kbSuivi(webServer), host, { editorScript, comments, log: dire }) } catch (e) { dire(`routes not mounted: ${e?.message ?? e}`) }
+      try { mountRoutes(kbSuivi(webServer), host, { editorScript, comments, versions, log: dire }) } catch (e) { dire(`routes not mounted: ${e?.message ?? e}`) }
     }
     const direct = ctx.get('webServer')
     if (direct !== undefined) start(direct)

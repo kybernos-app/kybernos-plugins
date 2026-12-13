@@ -215,14 +215,33 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'resolve', disabled: busy, onClick: () => run('/comments/update', { action: 'resolve' }) }, kt('Résolu', 'Resolved')))) : null,
             t.status === 'resolved' ? h('div', { className: 'kbmq-tacts' }, h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'reopen', disabled: busy, onClick: () => run('/comments/update', { action: 'reopen' }) }, kt('Rouvrir', 'Reopen'))) : null)
         }
-        const Rail = ({ threads, linked, cmode, focus, sending, note, toggleMode, sendDrafts, act, setFocus }) => {
+        const byLabel = (by) => ({ init: kt('départ', 'start'), kaby: 'Kaby', me: kt('toi', 'you'), restore: kt('retour', 'back') })[by] || by
+        const clockOf = (at) => { try { const d = new Date(at); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') } catch (e) { return '' } }
+        const Versions = ({ versions, viewing, latest, seen, showVersion, showDiff, restore }) => {
+          if (versions.length === 0) return null
+          const current = viewing || latest
+          const fresh = versions.filter((v) => v.n > seen && v.n === latest)[0]
+          return h('div', { className: 'kbmq-versions', 'data-kb': 'maquettes-versions' },
+            fresh && viewing === null ? h('div', { className: 'kbmq-note kbmq-fresh', 'data-kb': 'maquettes-new-version' }, kt('Nouvelle version v' + fresh.n + ' (' + byLabel(fresh.by) + ').', 'New version v' + fresh.n + ' (' + byLabel(fresh.by) + ').'), ' ',
+              h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'show-latest', onClick: () => showVersion(null) }, kt('Afficher', 'Show')), ' · ',
+              h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'diff-latest', onClick: async () => { await showVersion(null); showDiff(fresh.n) } }, kt('Voir les changements', 'See the changes'))) : null,
+            h('div', { className: 'kbmq-vrow' },
+              h('select', { className: 'kbmq-select', 'data-kb': 'maquettes-version', 'aria-label': kt('Version affichée', 'Version shown'), value: String(current), onChange: (e) => showVersion(Number(e.target.value) === latest ? null : Number(e.target.value)) },
+                versions.slice().reverse().map((v) => h('option', { key: v.n, value: String(v.n), disabled: v.pruned === true }, 'v' + v.n + ' · ' + byLabel(v.by) + (v.label ? ' ' + v.label : '') + ' · ' + clockOf(v.at) + (v.n === latest ? kt(' (actuelle)', ' (current)') : '')))),
+              h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'diff', disabled: current <= 1, title: kt('Ce que cette version a changé par rapport à la précédente', 'What this version changed from the one before'), onClick: () => showDiff(current) }, kt('Voir les changements', 'See the changes'))),
+            viewing !== null ? h('div', { className: 'kbmq-note', 'data-kb': 'maquettes-readonly' }, kt('Tu regardes la v' + viewing + ' (lecture seule).', 'You are looking at v' + viewing + ' (read-only).'), ' ',
+              h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'restore', onClick: () => restore(viewing) }, kt('Revenir à cette version', 'Go back to this version')), ' · ',
+              h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'show-latest', onClick: () => showVersion(null) }, kt('Version actuelle', 'Current version'))) : null)
+        }
+        const Rail = ({ threads, linked, cmode, focus, sending, note, toggleMode, sendDrafts, act, setFocus, versions = [], viewing = null, latest = 0, seen = 0, showVersion, showDiff, restore }) => {
           const drafts = threads.filter((t) => t.status === 'draft')
           const others = threads.filter((t) => t.status !== 'draft' && t.status !== 'resolved')
           const done = threads.filter((t) => t.status === 'resolved')
           const card = (t) => h(Thread, { key: t.id, t, focused: focus === t.id, act, setFocus })
           return h('aside', { className: 'kbmq-rail', 'data-kb': 'maquettes-rail', 'aria-label': kt('Commentaires', 'Comments') },
             h('div', { className: 'kbmq-railhead' }, h('h2', null, kt('Commentaires', 'Comments')),
-              h('button', { type: 'button', className: 'kbmq-btn sm' + (cmode ? ' primary' : ''), 'data-act': 'comment-mode', 'aria-pressed': cmode, onClick: toggleMode }, cmode ? kt('Terminer', 'Done') : kt('Commenter', 'Comment'))),
+              viewing === null ? h('button', { type: 'button', className: 'kbmq-btn sm' + (cmode ? ' primary' : ''), 'data-act': 'comment-mode', 'aria-pressed': cmode, onClick: toggleMode }, cmode ? kt('Terminer', 'Done') : kt('Commenter', 'Comment')) : null),
+            h(Versions, { versions, viewing, latest, seen, showVersion, showDiff, restore }),
             linked === null ? h('p', { className: 'kbmq-note', 'data-kb': 'maquettes-unlinked' }, kt('Cette maquette n’est reliée à aucune conversation : ouvre-la depuis la carte sous la réponse de Kaby pour lui envoyer tes commentaires.', 'This mockup is linked to no chat: open it from the card under Kaby’s answer to send her your comments.')) : null,
             note !== '' ? h('p', { className: 'kbmq-note', role: 'status', 'data-kb': 'maquettes-note' }, note) : null,
             threads.length === 0 ? h('p', { className: 'kbmq-muted', 'data-kb': 'maquettes-nocomment' }, kt('Clique sur « Commenter », puis sur un élément de la page, et écris ta remarque pour Kaby.', 'Click “Comment”, then an element of the page, and write your remark for Kaby.')) : null,
@@ -246,7 +265,10 @@ window.__ModuleLoader__.load({
           const [focus, setFocus] = useState('')
           const [sending, setSending] = useState(false)
           const [note, setNote] = useState('')
+          const [versions, setVersions] = useState([])
+          const [seen, setSeen] = useState(0) // the last version the person was shown (a newer one is announced)
           const alive = useRef(true)
+          const pendingDiff = useRef(null)
           const frame = useRef(null)
           const live = useRef(null)
           const hooks = useRef(null)
@@ -261,7 +283,13 @@ window.__ModuleLoader__.load({
               const s0 = live.current
               if (s0 === null || s0.id !== folderId) return r
               setThreads(r.threads); setLinked(typeof r.sessionId === 'string' ? r.sessionId : null)
-              push({ type: 'comments', threads: r.threads })
+              if (Array.isArray(r.versions)) {
+                setVersions(r.versions)
+                const last = r.versions.length ? r.versions[r.versions.length - 1].n : 0
+                setSeen((x) => (x === 0 ? last : x))
+              }
+              push({ type: 'comments', threads: s0.version ? [] : r.threads })
+              if (pendingDiff.current !== null) { const d = pendingDiff.current; pendingDiff.current = null; setTimeout(() => push({ type: 'diff', ids: d }), 60) }
             }
             return r
           }, [])
@@ -279,10 +307,10 @@ window.__ModuleLoader__.load({
           }
           // While a comment waits for Kaby, the threads are read again every few seconds: her answers appear beside the page.
           useEffect(() => {
-            if (session === null || !threads.some((t) => t.status === 'sent')) return undefined
-            const timer = setInterval(() => { loadThreads(session.id) }, POLL_MS)
+            if (session === null || linked === null) return undefined
+            const timer = setInterval(() => { loadThreads(session.id) }, threads.some((t) => t.status === 'sent') ? POLL_MS : POLL_MS * 3)
             return () => clearInterval(timer)
-          }, [session, threads, loadThreads])
+          }, [session, threads, linked, loadThreads])
 
           const refresh = useCallback(async () => {
             const r = await getJson('/folders')
@@ -336,7 +364,8 @@ window.__ModuleLoader__.load({
             if (!r.ok) { setError(errorText(r)); return }
             setError('')
             if (live.current === null || live.current.id !== f.id) { setThreads([]); setLinked(null); setCmode(false); setFocus('') }
-            setSession({ id: f.id, name: r.name || f.name, dir: f.dir, token: r.token, page: r.page, pages: Array.isArray(r.pages) ? r.pages : [r.page], url: r.url })
+            if (live.current === null || live.current.id !== f.id) { setVersions([]); setSeen(0) }
+            setSession({ id: f.id, name: r.name || f.name, dir: f.dir, token: r.token, page: r.page, pages: Array.isArray(r.pages) ? r.pages : [r.page], url: r.url, version: null })
             loadThreads(f.id)
             return true
           }
@@ -366,6 +395,46 @@ window.__ModuleLoader__.load({
             if (alive.current) { setSending(false); if (r.ok) setNote(kt('Envoyé à Kaby : ses réponses arrivent ici, à côté de chaque commentaire.', 'Sent to Kaby: her answers arrive here, beside each comment.')) }
           }
           const toggleMode = () => { const v = !cmode; setCmode(v); push({ type: 'comment-mode', on: v }) }
+          const latest = versions.length ? versions[versions.length - 1].n : 0
+          /** The frame on a version (read-only), or on the live page when `n` is the latest or null. */
+          const showVersion = async (n) => {
+            const s0 = live.current
+            if (s0 === null) return
+            if (n === null || n === latest) {
+              setSeen(latest)
+              const okOpen = await open({ id: s0.id, name: s0.name, dir: s0.dir }, s0.page)
+              return okOpen
+            }
+            const r = await postJson('/versions/open', { folder: s0.id, n, page: s0.page, lang: lang() })
+            if (!alive.current) return
+            if (!r.ok) { setNote(commentError(r)); return }
+            setCmode(false)
+            setSession(Object.assign({}, s0, { token: r.token, url: r.url, page: r.page, pages: Array.isArray(r.pages) ? r.pages : s0.pages, version: r.version }))
+          }
+          /** « See the changes » of version `n`: its page in the frame, the elements it changed outlined. */
+          const showDiff = async (n) => {
+            const s0 = live.current
+            if (s0 === null || !n) return
+            const r = await getJson('/versions/diff?folder=' + encodeURIComponent(s0.id) + '&n=' + n + '&page=' + encodeURIComponent(s0.page))
+            if (!alive.current) return
+            if (!r.ok) { setNote(commentError(r)); return }
+            if (r.first) { setNote(kt('La v' + n + ' est la première version : rien à comparer.', 'v' + n + ' is the first version: nothing to compare.')); return }
+            setNote(r.changed.length === 0 && r.removed === 0 ? kt('Aucun élément de cette page n’a changé entre la v' + r.from + ' et la v' + n + '.', 'No element of this page changed between v' + r.from + ' and v' + n + '.')
+              : kt(r.changed.length + ' élément(s) changé(s) ou ajouté(s) en v' + n + ' (en vert)' + (r.removed ? ', ' + r.removed + ' retiré(s)' : '') + '.', r.changed.length + ' element(s) changed or added in v' + n + ' (in green)' + (r.removed ? ', ' + r.removed + ' removed' : '') + '.'))
+            pendingDiff.current = r.changed
+            if ((s0.version || latest) === n) { push({ type: 'diff', ids: r.changed }); pendingDiff.current = null } else await showVersion(n)
+          }
+          const restore = async (n) => {
+            const s0 = live.current
+            if (s0 === null) return
+            const r = await postJson('/versions/restore', { folder: s0.id, n })
+            if (!alive.current) return
+            if (!r.ok) { setNote(commentError(r)); return }
+            setNote(kt('La v' + n + ' est revenue : c’est la v' + r.n + '. Rien n’a été effacé.', 'v' + n + ' is back: it is v' + r.n + '. Nothing was deleted.'))
+            await loadThreads(s0.id)
+            setSeen(r.n)
+            await open({ id: s0.id, name: s0.name, dir: s0.dir }, s0.page)
+          }
 
           const title = h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-titlerow kbmq-titlerow' },
             session !== null ? h('button', { type: 'button', className: 'kbmq-ib', 'data-kb': 'maquettes-back', title: kt('Retour à la liste', 'Back to the list'), 'aria-label': kt('Retour à la liste', 'Back to the list'), onClick: () => { setSession(null); refresh() } }, h(Icon, { d: ICON.back, size: 18 })) : null,
@@ -380,7 +449,8 @@ window.__ModuleLoader__.load({
               error !== '' ? h('div', { className: 'kbmq-banner', role: 'alert', 'data-kb': 'maquettes-error' }, error) : null,
               h('div', { className: 'kbmq-split' },
                 h('iframe', { key: session.token, ref: frame, className: 'kbmq-frame', 'data-kb': 'maquettes-frame', src: session.url, sandbox: SANDBOX, title: kt('Maquette : ', 'Mockup: ') + session.name + ' — ' + session.page }),
-                h(Rail, { threads, linked, cmode, focus, sending, note, toggleMode, sendDrafts, act, setFocus: (id) => { setFocus(id); push({ type: 'comment-focus', id }) } })))
+                h(Rail, { threads, linked, cmode, focus, sending, note, toggleMode, sendDrafts, act, setFocus: (id) => { setFocus(id); push({ type: 'comment-focus', id }) },
+                  versions, viewing: session.version || null, latest, seen, showVersion, showDiff, restore })))
           }
 
           const body = folders === null
@@ -476,6 +546,11 @@ window.__ModuleLoader__.load({
         .kbmq-reply{display:flex;flex-direction:column;gap:6px}
         .kbmq-ta{height:auto;min-height:52px;padding:8px 10px;resize:vertical;font:inherit}
         .kbmq-send{width:100%}
+        .kbmq-versions{display:flex;flex-direction:column;gap:6px}
+        .kbmq-vrow{display:flex;gap:6px;align-items:center}
+        .kbmq-select{flex:1 1 auto;min-width:0;height:30px;padding:0 8px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary);font:inherit;font-size:12px}
+        .kbmq-link{border:none;background:none;padding:0;color:var(--dsw-alias-brand-primary);font:inherit;font-size:12px;font-weight:550;cursor:pointer;text-decoration:underline}
+        .kbmq-fresh{border:1px solid var(--dsw-alias-state-success-primary)}
         @media (max-width:860px){.kbmq-split{grid-template-columns:1fr;grid-template-rows:minmax(320px,1fr) auto}}
         @media (prefers-reduced-motion:reduce){.kbmq-btn,.kbmq-ib{transition:none}}
       `
