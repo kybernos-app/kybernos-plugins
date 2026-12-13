@@ -159,6 +159,43 @@ console.log('kybernos-call client (full agent): the session')
   }
   ok('every reason the server gives for no session is a sentence in the person\'s language, with a settings button, a retry or neither as fits; the microphone is let go')
 
+  // The plan sentence belongs only to the real plan refusal: `call_not_in_plan` (the server's own code). Any other
+  // server code is shown as the real reason, never as « your plan does not include the full agent ».
+  for (const [answer, expect, label] of [
+    [{ ok: false, code: 'not-in-plan', serverCode: 'call_not_in_plan', error: 'x' }, /does not include the full agent/, 'the true plan refusal (`call_not_in_plan`) keeps the plan sentence'],
+    [{ ok: false, code: 'not-in-plan', serverCode: 'some_other_refusal', error: 'x' }, /refused the call \(some_other_refusal\)/, 'a `not-in-plan` carrying another server code shows that code, not the plan sentence'],
+    [{ ok: false, code: 'server-refused', serverCode: 'workspace_not_allowed', error: 'x' }, /refused the call \(workspace_not_allowed\)/, '`workspace_not_allowed` as a server refusal shows its real code'],
+    [{ ok: false, code: 'server-refused', serverCode: 'some_other_refusal', error: 'x' }, /refused the call \(some_other_refusal\)/, 'an unknown server code is shown as the real reason'],
+    [{ ok: false, code: 'server-refused', error: 'x' }, /The Kybernos server refused the call\./, 'a server refusal without a code still refuses plainly']
+  ]) {
+    const e = makeEnv()
+    const t = e.run().__test
+    e.responses.push(STATUS, answer)
+    await t.open(OPEN)
+    const s = t.getState()
+    assert.equal(s.phase, 'error', label)
+    assert.match(s.note, expect, label)
+    if (answer.serverCode !== 'call_not_in_plan') assert.doesNotMatch(s.note, /does not include the full agent/, label + ': never the plan sentence')
+    if (answer.serverCode === 'call_not_in_plan') assert.doesNotMatch(s.note, /refused the call/, label)
+  }
+  // `workspace_not_allowed` through its own code keeps the team sentence, and never the plan sentence (covered above
+  // for plain 'workspace-refused'; here the French wording is checked too).
+  for (const [opts, answer, expect, notExpect, label] of [
+    [{}, { ok: false, code: 'workspace-refused', serverCode: 'workspace_not_allowed', error: 'x' }, /not in the team chosen to pay for the call/, /does not include the full agent/, '`workspace_not_allowed` keeps its team sentence (EN)'],
+    [{ lang: 'fr' }, { ok: false, code: 'server-refused', serverCode: 'workspace_not_allowed', error: 'x' }, /a refusé l’appel \(workspace_not_allowed\)/, /Ton offre ne comprend pas/, 'a server refusal shows its real code in French (FR)'],
+    [{ lang: 'fr' }, { ok: false, code: 'not-in-plan', serverCode: 'call_not_in_plan', error: 'x' }, /Ton offre ne comprend pas l’agent complet/, /refusé l’appel/, 'the true plan refusal keeps the plan sentence in French (FR)']
+  ]) {
+    const e = makeEnv(opts)
+    const t = e.run().__test
+    e.responses.push(STATUS, answer)
+    await t.open(OPEN)
+    const s = t.getState()
+    assert.equal(s.phase, 'error', label)
+    assert.match(s.note, expect, label)
+    assert.doesNotMatch(s.note, notExpect, label)
+  }
+  ok('the plan sentence (« Ton offre… » / « Your plan does not include… ») appears only for `call_not_in_plan`: `workspace_not_allowed` and any other server code show the real reason, in English and in French')
+
   const down = makeEnv()
   const td = down.run().__test
   down.responses.push(STATUS, new Error('network'))

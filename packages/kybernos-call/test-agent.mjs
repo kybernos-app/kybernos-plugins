@@ -120,7 +120,7 @@ console.log('kybernos-call agent: when it cannot be had')
       if (status !== 404 && status !== 500 && status !== 401) assert.equal(out.serverCode, error)
     } finally { await server.close() }
   }
-  for (const [status, error, code, serverCode] of [[409, 'call_in_progress', 'call-in-progress'], [429, 'call_throttled', 'throttled'], [429, 'call_daily_cap', 'too-many'], [503, 'agent_unavailable', 'agent-unavailable'], [503, 'face_busy', 'face-busy'], [503, 'not_configured', 'not-configured'], [403, 'workspace_not_allowed', 'workspace-refused'], [403, 'call_not_in_plan', 'not-in-plan']]) {
+  for (const [status, error, code, serverCode] of [[409, 'call_in_progress', 'call-in-progress'], [429, 'call_throttled', 'throttled'], [429, 'call_daily_cap', 'too-many'], [503, 'agent_unavailable', 'agent-unavailable'], [503, 'face_busy', 'face-busy'], [503, 'not_configured', 'not-configured'], [403, 'workspace_not_allowed', 'workspace-refused'], [403, 'call_not_in_plan', 'not-in-plan'], [403, 'some_other_refusal', 'server-refused'], [403, 'call_quota_exceeded', 'server-refused']]) {
     const server = await startFakeSessionServer({ status, error, retryAfter: status === 409 || error === 'call_daily_cap' ? 120 : undefined })
     try {
       const out = await createAgentSessions({ cloud: () => seamFor(server.api) }).mint({})
@@ -140,6 +140,20 @@ console.log('kybernos-call agent: when it cannot be had')
     ok('a session that points anywhere but the speech service (or has no usable token) is refused: the page is never sent to an address the server made up')
   } finally { await evil.close(); await bare.close() }
 
+  // A 403 is `not-in-plan` only for the server's own plan code (`call_not_in_plan`); any other 403 keeps its real code.
+  assert.equal(refusal({ status: 403, body: { error: 'call_not_in_plan' } }).code, 'not-in-plan')
+  assert.equal(refusal({ status: 403, body: { error: 'workspace_not_allowed' } }).code, 'workspace-refused')
+  for (const other of ['some_other_refusal', 'call_quota_exceeded']) {
+    const out = refusal({ status: 403, body: { error: other } })
+    assert.equal(out.code, 'server-refused', other)
+    assert.notEqual(out.code, 'not-in-plan', other)
+    assert.equal(out.serverCode, other, other + ': the real server code is carried, not flattened')
+    assert.match(out.error, new RegExp(other), other)
+  }
+  const noCode = refusal({ status: 403, body: null })
+  assert.equal(noCode.code, 'server-refused')
+  assert.equal(noCode.serverCode, undefined)
+  ok('a 403 is « not in plan » only for `call_not_in_plan`: `workspace_not_allowed` keeps its own code, and any other 403 is `server-refused` carrying the real `serverCode` (never flattened to the plan)')
   assert.equal(refusal({ status: 418, body: { error: 'Weird Code!' } }).code, 'server-error')
   assert.equal(refusal({ status: 418, body: { error: 'Weird Code!' } }).serverCode, undefined)
   assert.equal(createAgentSessions({ cloud: () => { throw new Error('x') } }).signedIn(), false)
