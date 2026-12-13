@@ -477,6 +477,41 @@ console.log('kybernos-call client (Kybernos face): the face is late, busy, lost,
   await net.t.hangUp()
   ok('every reason the server gives for no face is a sentence; the call is live, as voice only, and no socket to the face is opened')
 
+  // The face plan sentence belongs only to the real plan refusal (`call_not_in_plan`). Any other server code is shown
+  // as the real reason, never as « your plan does not include the face », in English and in French.
+  for (const [answer, expect, label] of [
+    [{ ok: false, code: 'not-in-plan', serverCode: 'call_not_in_plan', error: 'x' }, /does not include the face: voice only call/, 'the true plan refusal (`call_not_in_plan`) keeps the face plan sentence'],
+    [{ ok: false, code: 'not-in-plan', serverCode: 'some_other_refusal', error: 'x' }, /refused the face \(some_other_refusal\): voice only call/, 'a `not-in-plan` carrying another server code shows that code, not the plan sentence'],
+    [{ ok: false, code: 'server-refused', serverCode: 'workspace_not_allowed', error: 'x' }, /refused the face \(workspace_not_allowed\): voice only call/, '`workspace_not_allowed` as a server refusal shows its real code'],
+    [{ ok: false, code: 'server-refused', serverCode: 'some_other_refusal', error: 'x' }, /refused the face \(some_other_refusal\): voice only call/, 'an unknown server code is shown as the real reason'],
+    [{ ok: false, code: 'server-refused', error: 'x' }, /The Kybernos server refused the face: voice only call\./, 'a server refusal without a code still refuses plainly'],
+    [{ ok: false, code: 'server-refused', serverCode: 'Bad Code!', error: 'x' }, /The Kybernos server refused the face: voice only call\./, 'a malformed serverCode is ignored and refuses plainly']
+  ]) {
+    const h = await startCall({ face: answer })
+    assert.match(h.state().faceNote, expect, label)
+    assert.equal(h.state().mode, 'voice', label)
+    assert.equal(h.state().phase, 'live', label)
+    assert.equal(h.face(), undefined, label + ': no socket to the face')
+    if (answer.serverCode !== 'call_not_in_plan') assert.doesNotMatch(h.state().faceNote, /does not include the face/, label + ': never the plan sentence')
+    if (answer.serverCode === 'call_not_in_plan') assert.doesNotMatch(h.state().faceNote, /refused the face/, label)
+    await h.t.hangUp()
+  }
+  for (const [opts, answer, expect, notExpect, label] of [
+    [{}, { ok: false, code: 'workspace-refused', serverCode: 'workspace_not_allowed', error: 'x' }, /not in the team chosen to pay for the face: voice only call/, /does not include the face/, '`workspace_not_allowed` keeps its team sentence (EN)'],
+    [{ lang: 'fr' }, { ok: false, code: 'server-refused', serverCode: 'some_other_refusal', error: 'x' }, /a refusé le visage \(some_other_refusal\) : appel en voix seule/, /Ton offre ne comprend pas/, 'a face server refusal shows its real code in French (FR)'],
+    [{ lang: 'fr' }, { ok: false, code: 'server-refused', error: 'x' }, /Le serveur Kybernos a refusé le visage : appel en voix seule\./, /Ton offre ne comprend pas/, 'a face server refusal without code refuses plainly in French (FR)'],
+    [{ lang: 'fr' }, { ok: false, code: 'not-in-plan', serverCode: 'some_other_refusal', error: 'x' }, /a refusé le visage \(some_other_refusal\) : appel en voix seule/, /Ton offre ne comprend pas/, 'a `not-in-plan` with another serverCode never shows the plan sentence in French (FR)'],
+    [{ lang: 'fr' }, { ok: false, code: 'not-in-plan', serverCode: 'call_not_in_plan', error: 'x' }, /Ton offre ne comprend pas le visage : appel en voix seule/, /refusé le visage/, 'the true plan refusal keeps the face plan sentence in French (FR)']
+  ]) {
+    const h = await startCall({ face: answer }, {}, opts)
+    assert.match(h.state().faceNote, expect, label)
+    assert.doesNotMatch(h.state().faceNote, notExpect, label)
+    assert.equal(h.state().mode, 'voice', label)
+    assert.equal(h.state().phase, 'live', label)
+    await h.t.hangUp()
+  }
+  ok('the face plan sentence (« Ton offre… » / « Your plan does not include the face ») appears only for `call_not_in_plan`: any other server code shows the real reason, in English and in French')
+
   // No usable portrait.
   const p = await startCall({}, { portrait: undefined })
   assert.equal(p.state().faceNote, 'This member has no portrait yet: voice only call. Add one on its Persona page (the face is drawn from that picture).', 'a member with no picture: said plainly, with where to add one')
