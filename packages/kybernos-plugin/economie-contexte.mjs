@@ -12,9 +12,10 @@
 // The same boot seam as activerSubagentClaude: at boot, in every definition of the LIVE registry, in memory. No file
 // is written, so it survives a DSH upgrade, and the source definitions of the engine are never edited on disk.
 //
-// What this file deliberately does NOT do: pin summarizationProvider/summarizationModel. The retired
-// kybernos-compact alias did, and it cost the provider's prefix cache and an extra key. Here the summary keeps the
-// session's own routed model, so the warm prefix stays warm.
+// What this file used to refuse, and now does (2026-12-13): pin summarizationProvider/summarizationModel. For a while
+// the summary kept the session's own routed model, so the warm prefix stayed warm — until session d701b2f3 died on
+// 2026-12-12 with 413 payload_too_large three times, and every one of the three was the SUMMARIZATION call. See
+// poserFiletResume below for the measurement and the trade.
 //
 // 2026-11-25 - the tool-result pruner, everywhere.
 //
@@ -46,6 +47,26 @@ export const RATIO_ECONOMIE = 0.2
 /** Tool-result pruner row: a sibling of the compaction row, inside the same isolate group. */
 export const ID_PRUNEUR = 'tool-result-pruner'
 export const NOM_PRUNEUR = '@deepseek-ai/dsh-compaction-tool-result-pruner'
+
+/**
+ * Where the summarization call goes when it is pinned (2026-12-13).
+ *
+ * Measured on 2026-12-12, session d701b2f3: three compaction attempts, three 413 payload_too_large, and each one was
+ * the summarization call. That session held ~182 K tokens in a route declaring a 1 048 576 window — nowhere near the
+ * window — so the ceiling that killed it was the SIZE OF THE HTTP BODY, not a token count. A 413 is a payload error:
+ * lowering the threshold ratio cannot prevent it, because the summary request carries the whole history and is always
+ * the biggest request of the session.
+ *
+ * So the summary is pinned to a route that can carry it: opencode-go/deepseek-v4.1-flash (1 000 000 tokens of window,
+ * 384 000 of output, retryPolicy normal with 10 attempts and backoff). It is the route that resumed the very session
+ * above, after the switch.
+ *
+ * The cost, stated plainly: the summary leaves the session's warm prefix cache and may need its own key. The retired
+ * kybernos-compact alias refused that trade. It is accepted here because the alternative, measured twice, is a dead
+ * session. Opt out with KB_RESUME_PIN=0; aim elsewhere with KB_RESUME_PROVIDER / KB_RESUME_MODEL.
+ */
+export const PROVIDER_RESUME = process.env.KB_RESUME_PROVIDER || 'opencode-go'
+export const MODELE_RESUME = process.env.KB_RESUME_MODEL || 'deepseek-v4.1-flash'
 
 /**
  * Trimming budget written into a preset that has no pruner. thresholdChars is a code-point budget per tool result:
@@ -125,6 +146,27 @@ export function appliquerRatio(definition, ratio = RATIO_ECONOMIE) {
 }
 
 /**
+ * Pins the summarization target on every compaction row of one definition, in place — the field pair the engine reads
+ * at lib/index.js (`summarizationProvider` / `summarizationModel`, both defaulting to '' = the session's own route,
+ * which is the route that just overflowed). Idempotent: a row already pointing there is left untouched.
+ * @param {object} definition preset definition
+ * @param {string} [provider] provider id to summarize on
+ * @param {string} [modele] model id to summarize with
+ * @returns {number} how many rows were pinned
+ */
+export function poserFiletResume(definition, provider = PROVIDER_RESUME, modele = MODELE_RESUME) {
+  if (typeof provider !== 'string' || provider === '' || typeof modele !== 'string' || modele === '') return 0
+  let pinned = 0
+  for (const row of rangerCompaction(definition)) {
+    const config = row.config !== null && typeof row.config === 'object' && !Array.isArray(row.config) ? row.config : {}
+    if (config.summarizationProvider === provider && config.summarizationModel === modele) continue
+    row.config = { ...config, summarizationProvider: provider, summarizationModel: modele }
+    pinned += 1
+  }
+  return pinned
+}
+
+/**
  * Mounts the tool-result pruner in every compaction group that has none, keeping the group's isolate list coherent. A
  * preset that already carries a pruner keeps its own budget: the author's choice wins, we only fill the gap.
  * @param {object} definition preset definition
@@ -156,15 +198,19 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
   const definitions = ctx?.agentPresets?.definitions
   if (definitions === undefined || definitions === null || typeof definitions.keys !== 'function') {
     return {
-      rows: 0, presets: [], ratio, pruneurs: 0, presetsPruneur: [], raison: 'unreadable registry (definitions)',
+      rows: 0, presets: [], ratio, pruneurs: 0, presetsPruneur: [], resumes: 0, presetsResume: [],
+      raison: 'unreadable registry (definitions)',
     }
   }
   let ids = []
   try { ids = Array.from(definitions.keys()) } catch { ids = [] }
   let rows = 0
   let pruneurs = 0
+  let resumes = 0
   const touched = []
   const equipped = []
+  const pinned = []
+  const filetActif = process.env.KB_RESUME_PIN !== '0'
   for (const id of ids) {
     let registration = null
     try { registration = definitions.get(id) } catch { continue }
@@ -179,7 +225,18 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
         pruneurs += mounted
         equipped.push(id)
       }
+      // The call that dies when it overflows is the summary: pin it on a route that can carry the whole history.
+      if (filetActif === true) {
+        const pin = poserFiletResume(registration?.config)
+        if (pin > 0) {
+          resumes += pin
+          pinned.push(id)
+        }
+      }
     } catch { continue }
   }
-  return { rows, presets: touched, ratio, pruneurs, presetsPruneur: equipped }
+  return {
+    rows, presets: touched, ratio, pruneurs, presetsPruneur: equipped,
+    resumes, presetsResume: pinned, providerResume: PROVIDER_RESUME, modeleResume: MODELE_RESUME, filetActif,
+  }
 }

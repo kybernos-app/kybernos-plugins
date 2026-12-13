@@ -2956,17 +2956,22 @@ function boot(ctx) {
           if (repli.ecrit === true) console.log('[kybers] default preset put back on ' + repli.id + ' (' + repli.ns + ')')
           else console.log('[kybers] default preset left as it is — ' + repli.raison)
           // Compaction economy (27/10/2026): the native trigger is 80 % of the window, so a 262K route grows to ~188K
-          // before it condenses. Lower it in every preset, in memory, at boot — no file, survives upgrades, and the
-          // summary keeps the session model (no pin, so the provider's warm prefix cache is kept). Rollback: delete
-          // this call (or set RATIO_ECONOMIE to 0.8).
+          // before it condenses. Lower it in every preset, in memory, at boot — no file, survives upgrades. Rollback:
+          // delete this call (or set RATIO_ECONOMIE to 0.8).
+          // Since 13/12/2026 it also pins the SUMMARIZATION target on a big-payload route: a 413 payload_too_large is
+          // a body-size error, so a lower threshold cannot prevent it, and the summary request (the whole history) is
+          // the first thing to hit the ceiling. KB_RESUME_PIN=0 opts out.
           try {
             const economie = await poserEconomieContexte({ agentPresets: service })
             if (economie.rows > 0) console.log('[kybers] compaction economy: ratio ' + economie.ratio + ' on ' + economie.rows + ' row(s) (' + economie.presets.join(', ') + ')')
             // The model-free half: a preset without a tool-result pruner sends its whole history to the summarizer, and
             // that call is the one that dies on a quota or a payload limit. Mounted before any session reads it.
             if (economie.pruneurs > 0) console.log('[kybers] compaction pruner: mounted in ' + economie.pruneurs + ' preset(s) (' + economie.presetsPruneur.join(', ') + ')')
+            // The summary leaves the session's route: the one call that must not fail gets the biggest window there is.
+            if (economie.resumes > 0) console.log('[kybers] summarization pinned to ' + economie.providerResume + '/' + economie.modeleResume + ' in ' + economie.resumes + ' preset(s) (' + economie.presetsResume.join(', ') + ')')
+            else if (economie.filetActif === false) console.log('[kybers] summarization pin skipped (KB_RESUME_PIN=0)')
             if (economie.raison !== undefined) console.log('[kybers] compaction economy — ' + economie.raison)
-            else if (economie.rows === 0 && economie.pruneurs === 0) console.log('[kybers] compaction economy already in place')
+            else if (economie.rows === 0 && economie.pruneurs === 0 && economie.resumes === 0) console.log('[kybers] compaction economy already in place')
           } catch (e) { console.log('[kybers] compaction economy: failed — ' + errText(e)) }
         })
         .catch((e) => console.log('[kybers] legacy preset: failed — ' + errText(e)))

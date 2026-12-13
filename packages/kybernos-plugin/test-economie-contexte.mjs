@@ -2,7 +2,8 @@
 //   node packages/kybernos-plugin/test-economie-contexte.mjs
 import {
   BUDGET_PRUNEUR, ID_PRUNEUR, ID_RANGEE_COMPACTION, NOM_PRUNEUR, RATIO_ECONOMIE, appliquerRatio,
-  poserEconomieContexte, poserPruneur, rangerCompaction, rangerGroupesCompaction,
+  MODELE_RESUME, PROVIDER_RESUME, poserEconomieContexte, poserFiletResume, poserPruneur, rangerCompaction,
+  rangerGroupesCompaction,
 } from './economie-contexte.mjs'
 
 let failed = 0
@@ -49,9 +50,26 @@ console.log('the ratio is written, nothing else is touched')
   check('one row changed', changed === 1)
   check('ratio is the economy default', row.config.thresholdRatio === RATIO_ECONOMIE && RATIO_ECONOMIE === 0.2)
   check('the other settings of the row survive', row.config.headroomTokens === 65536 && row.config.retainRatio === 0.16)
-  check('no summary model is pinned (that would cost the prefix cache)', !/summarizationProvider|summarizationModel/.test(JSON.stringify(row.config)))
+  check('the ratio alone pins no summary model (that is the other function\'s job)', !/summarizationProvider|summarizationModel/.test(JSON.stringify(row.config)))
   check('the neighbour row is untouched', def.plugins[0].config[1].config.thresholdChars === 8192)
   check('applying twice changes nothing more', appliquerRatio(def) === 0)
+}
+
+// 2026-12-13: session d701b2f3 died on three 413 payload_too_large, each one the SUMMARIZATION call, at ~182 K tokens
+// in a route declaring 1 M: a body-size ceiling, which no threshold can avoid. The summary is pinned to a big route.
+console.log('the summary is pinned away from the session route')
+{
+  const def = preset()
+  const pin = poserFiletResume(def)
+  const row = rangerCompaction(def)[0]
+  check('one row pinned', pin === 1)
+  check('provider and model written where the engine reads them', row.config.summarizationProvider === PROVIDER_RESUME && row.config.summarizationModel === MODELE_RESUME)
+  check('the target is the big-payload route measured on 2026-12-13', PROVIDER_RESUME === 'opencode-go' && MODELE_RESUME === 'deepseek-v4.1-flash')
+  check('the row\'s own settings survive the pin', row.config.headroomTokens === 65536 && row.config.retainRatio === 0.16)
+  check('pinning twice changes nothing', poserFiletResume(def) === 0)
+  check('an empty target is refused, never written', poserFiletResume(preset(), '', 'x') === 0 && poserFiletResume(preset(), 'p', '') === 0)
+  check('a preset without compaction yields nothing', poserFiletResume({ plugins: [{ id: 'tools' }] }) === 0)
+  check('a definition full of holes does not throw', poserFiletResume({ plugins: [null, { config: [null, 3] }] }) === 0)
 }
 
 console.log('a custom ratio overrides the policy')
@@ -68,6 +86,24 @@ console.log('every definition of the live registry is covered')
   check('two presets touched, two rows', r.rows === 2 && r.presets.length === 2, JSON.stringify(r))
   check('the ratio came back in the tally', r.ratio === RATIO_ECONOMIE)
   check('the preset without compaction is left alone', !r.presets.includes('minimal'))
+  check('the summary target is reported too', r.resumes === 2 && r.presetsResume.length === 2, JSON.stringify(r))
+  check('the reported target is the pinned one', r.providerResume === PROVIDER_RESUME && r.modeleResume === MODELE_RESUME)
+}
+
+console.log('the pin can be switched off without touching the code')
+{
+  const previous = process.env.KB_RESUME_PIN
+  process.env.KB_RESUME_PIN = '0'
+  try {
+    const r = await poserEconomieContexte(registry({ standard: preset() }))
+    const row = rangerCompaction(registry({ standard: preset() }).agentPresets.definitions.get('standard').config)[0]
+    check('KB_RESUME_PIN=0 leaves the summary on the session route', r.resumes === 0 && r.filetActif === false)
+    check('the ratio is still applied when the pin is off', r.rows === 1)
+    void row
+  } finally {
+    if (previous === undefined) delete process.env.KB_RESUME_PIN
+    else process.env.KB_RESUME_PIN = previous
+  }
 }
 
 console.log('the seam never takes the boot down')
