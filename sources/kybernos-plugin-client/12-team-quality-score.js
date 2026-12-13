@@ -781,7 +781,6 @@
       // Onglet Team — édition du Crew : brouillon par rôle + statut de sauvegarde.
       // Hook en tête de composant : le rendu de l'onglet est conditionnel.
       const crewDraftPair = React.useState({})
-      const crewDraft = crewDraftPair[0]
       const setCrewDraft = crewDraftPair[1]
       const crewStatePair = React.useState(null)
       const crewState = crewStatePair[0]
@@ -794,7 +793,6 @@
       const wfData = wfDataPair[0]
       const setWfData = wfDataPair[1]
       const wfEditPair = React.useState(false)
-      const wfEditing = wfEditPair[0]
       const setWfEditing = wfEditPair[1]
       const wfPickPair = React.useState(null)
       const wfPick = wfPickPair[0]
@@ -966,38 +964,19 @@
       // Un SEUL appel image remplit la scène d'équipe ET un portrait par rôle.
       // Le casting (une phrase par rôle) est modifiable avant de générer ; les
       // états vivent ici parce que l'onglet, lui, est conditionnel.
-      const visagesEtatPair = React.useState('')
-      const visagesEtat = visagesEtatPair[0]
-      const setVisagesEtat = visagesEtatPair[1]
       const visagesCastPair = React.useState({})
       const visagesCast = visagesCastPair[0]
-      const setVisagesCast = visagesCastPair[1]
-      const visagesMsgPair = React.useState('')
-      const visagesMsg = visagesMsgPair[0]
-      const setVisagesMsg = visagesMsgPair[1]
       const visagesRevPair = React.useState(0)
       const visagesRev = visagesRevPair[0]
-      const setVisagesRev = visagesRevPair[1]
       // Mode (« groupe + découpe » ou « un portrait par rôle »), modèle image
       // choisi, liste réelle des modèles image, dernière mesure, portrait en
       // cours. Tous déclarés ICI, inconditionnellement : un hook posé après le
       // retour anticipé `kyber === null` change l'ordre des hooks d'un rendu à
       // l'autre et casse la fiche.
-      const visagesModePair = React.useState('group')
-      const visagesMode = visagesModePair[0]
-      const setVisagesMode = visagesModePair[1]
       const visagesModelPair = React.useState('')
-      const visagesModel = visagesModelPair[0]
       const setVisagesModel = visagesModelPair[1]
       const visagesImgsPair = React.useState([])
-      const visagesImgs = visagesImgsPair[0]
       const setVisagesImgs = visagesImgsPair[1]
-      const visagesDernPair = React.useState('')
-      const visagesDern = visagesDernPair[0]
-      const setVisagesDern = visagesDernPair[1]
-      const visagesPortraitPair = React.useState('')
-      const visagesPortrait = visagesPortraitPair[0]
-      const setVisagesPortrait = visagesPortraitPair[1]
       React.useEffect(() => {
         let vivant = true
         const charger = async () => {
@@ -1383,7 +1362,6 @@
           // Elle décrit le casting (une phrase par rôle), lance l'appel unique et
           // montre les visages déjà en place. La re-découpe ne coûte rien : elle
           // rejoue la découpe locale sur la planche mémorisée par le host.
-          const rolesVisages = (Array.isArray(kyber.roles) === true ? kyber.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string').slice(0, 9)
           const membresUi = (kyber.ui !== null && kyber.ui !== undefined && typeof kyber.ui.members === 'object' && kyber.ui.members !== null) ? kyber.ui.members : {}
           const plancheUi = (kyber.ui !== null && kyber.ui !== undefined && kyber.ui.portraitSheet !== null && kyber.ui.portraitSheet !== undefined) ? kyber.ui.portraitSheet : null
           // Le persona d'un rôle : ce que l'utilisateur a saisi, sinon celui de la

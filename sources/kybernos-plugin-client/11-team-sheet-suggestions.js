@@ -1043,7 +1043,6 @@
       const ratioTxt = ratio === null ? '—' : (ratio >= 1 ? String(Math.round(ratio)) : String(Math.round(ratio * 100) / 100))
       const caption = kbt('kbui.ins.sim.caption').split('{p}').join(ratioTxt)
       const lastAt = kbiWhen(key.lastRunAt)
-      const runSource = key.runsSource === 'ledger' ? kbt('kbui.ins.runs.sub') : (key.runsSource === 'journal' ? kbe('workflow runs traced') : kbt('kbui.ins.runs.sub'))
       const usersSeries = Array.isArray(charts.users) === true ? charts.users : []
       const msgSeries = Array.isArray(charts.messages) === true ? charts.messages : []
       const usersTotal = usersSeries.reduce((a, x) => a + (typeof x.n === 'number' ? x.n : 0), 0)
@@ -1111,13 +1110,10 @@
       const kbgt = (kyber !== null && kyber.budget !== null && kyber.budget !== undefined && typeof kyber.budget === 'object') ? kyber.budget : null
       const bgAbsent = kbgt === null
       const bgMontant = (bgAbsent === false && typeof kbgt.montant === 'number') ? kbiMoney(kbgt.montant, f.currency) : ((bgAbsent === false && typeof kbgt.amount === 'number') ? kbiMoney(kbgt.amount, f.currency) : '—')
-      const bgMontantSub = bgAbsent === true ? kbt('kbui.team.budget.none') : ((bgMontant === '—' ? kbt('kbui.team.budget.undeclared') : kbt('kbui.team.budget.declared')))
       const bgAppels = (llm !== null && typeof llm.calls === 'number') ? llm.calls : 0
-      const bgConsomme = bgAppels === 0 ? kbiMoney(0, f.currency) : '—'
       const bgConsommeSub = kbiNum(bgAppels) + (bgAppels > 1 ? kbe(' LLM calls over the period') : kbe(' LLM call over the period'))
       const bgFx = (llm !== null && typeof llm.usdEur === 'number') ? kbFmtNum(llm.usdEur, { maximumFractionDigits: 4 }) : '—'
       const bgEcheance = (bgAbsent === false && typeof kbgt.echeance === 'string') ? kbgt.echeance : ((bgAbsent === false && typeof kbgt.deadline === 'string') ? kbgt.deadline : '—')
-      const bgEcheanceSub = bgEcheance === '—' ? kbe('no deadline declared') : kbe('declared in the team file')
       // Lectures (skill insight-principe) : une par vue, ancrée aux chiffres
       // affichés. Aucune valeur inventée.
       const kbiLectures = {

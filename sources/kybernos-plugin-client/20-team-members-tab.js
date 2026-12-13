@@ -3047,8 +3047,6 @@
       const stages = Array.isArray(team.stages) ? team.stages : []
       const skills = Array.isArray(team.skillsDeclared) ? team.skillsDeclared : (Array.isArray(team.skills) ? team.skills : [])
       const card ={ background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }
-      const selStyle = { height: '38px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '10px', background: 'var(--dsw-alias-bg-layer-1)', padding: '0 10px', fontSize: '13px', color: 'var(--dsw-alias-label-primary)', outline: 'none', minWidth: 0, flex: 1, fontFamily: 'inherit' }
-      const labStyle = { display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }
       const labTxt = { fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' }
       const patchDraft = (r, patch) => {
         if (setRolesDraft === null) return

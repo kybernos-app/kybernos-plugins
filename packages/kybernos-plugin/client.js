@@ -1508,7 +1508,6 @@ const KB_FR_EN = {
   "Cette page est en ligne : voir ses options": "This page is online: see its options",
   "Mettre cette page en ligne sur internet": "Put this page online on the internet",
   'aperçu tronqué': 'preview truncated',
-  'Session + Lead': 'Session + Lead',
   // ── Onglet « Outils » (02/10) : entrées manquantes de l'en-tête, des filtres et du tableau ──
   'Actif': 'Active',
   'À installer': 'To install',
@@ -1540,22 +1539,16 @@ const KB_FR_EN = {
   // CARACTÈRE PRÈS, sinon `kbf` rend le français sous locale `en`.
   'Aperçu': 'Dry run',
   'Aperçu à blanc — rien n’a été écrit.': 'Dry run — nothing was written.',
-  'Aucun outil monté dans ce profil pour l’instant.': 'No tool is mounted in this profile yet.',
   'Capacité du moteur (le modèle courant relit son travail) : aucun paquet à monter depuis ce plugin.': 'An engine capability (the current model reviews its own work): no package to mount from this plugin.',
   'Capacités expérimentales': 'Experimental capabilities',
   'Cua Driver natif': 'Cua native driver',
-  'Ce que ça change dans la session': 'What it changes in the session',
   'Commande copiée.': 'Command copied.',
-  'Connexion officielle : sous-agent Claude Code via le SDK natif. Exige une authentification CLI — l’app Desktop ne suffit pas.': 'Official connection: Claude Code subagent through the native SDK. Requires a CLI login — the desktop app is not enough.',
-  'Connexion officielle : sous-agent Codex par le protocole app-server.': 'Official connection: Codex subagent through the app-server protocol.',
   'Copier la commande': 'Copy the command',
   'Déjà monté dans ce profil — rien à faire.': 'Already mounted in this profile — nothing to do.',
-  'Demande : ': 'Requires: ',
   'Enregistrement de l’écran + Accessibilité (Réglages système > Confidentialité).': 'Screen Recording + Accessibility (System Settings > Privacy).',
   'Le navigateur dédié du Coffre (Réglages > Coffre > Navigateur) quand il y est allumé, protégé par kybernos-guard.': 'The Vault\'s dedicated browser (Settings > Vault > Browser) when switched on there, guarded by kybernos-guard.',
   'Installé, non monté': 'Installed, not mounted',
   'Installer & configurer': 'Install & configure',
-  'Le paquet est absent de ce profil : écrire le patch sans le paquet casserait le démarrage.': 'The package is missing from this profile: writing the patch without it would break startup.',
   'Lecture de l’état réel…': 'Reading the real state…',
   'Monté': 'Mounted',
   'Non installé': 'Not installed',
@@ -1563,23 +1556,14 @@ const KB_FR_EN = {
   'Outils externes': 'External tools',
   'Pas de paquet connu': 'No known package',
   'Pilote': 'Driver',
-  'Pilote actif': 'Active driver',
   'Plugin communautaire : aucun paquet vérifié de notre côté, donc aucune installation proposée ici.': 'Community plugin: no package verified on our side, so no installation is offered here.',
-  'Preset recommandé': 'Recommended preset',
-  'Profil détecté': 'Detected profile',
-  'Profil lu : ': 'Profile read: ',
-  'Registre à place unique': 'Single-slot registry',
   'Retirer (restaurer la sauvegarde)': 'Remove (restore the backup)',
   'Retrait…': 'Removing…',
-  'Rien côté système — le navigateur est lancé par le pilote, dans un profil temporaire.': 'Nothing at the system level — the browser is launched by the driver, in a temporary profile.',
   'outils': 'tools',
   'outils exposés': 'tools exposed',
   'paquet absent': 'package missing',
   'à la demande': 'on request',
-  'par DSH_PROFILE': 'from DSH_PROFILE',
   'Cette session': 'This session',
-  'à la ligne de commande': 'from the command line',
-  'au défaut du profil': 'from the profile default',
   'par repli': 'as a fallback',
   'écriture refusée': 'write refused',
   ' (dernier état connu)': ' (last known state)',
@@ -1604,8 +1588,6 @@ const KB_FR_EN = {
   ' · déclaré, non connecté': ' · declared, not connected',
   '\n\n— Rendu générique : ajoute artifact_miniapp.renderer dans la skill pour un rendu dédié.': '\n\n— Generic render: add artifact_miniapp.renderer in the skill for a dedicated render.',
   'Accès micro refusé — autorise le micro pour cette page': 'Microphone access denied — allow the mic for this page',
-  'Afficher le détail': 'Show the detail',
-  'Afficher les points': 'Show the points',
   'Aucune section budget dans les fichiers d’équipe du projet.': 'No budget section in the project’s team files.',
   'Aucun budget déclaré pour y rapporter cette dépense.': 'No declared budget to report this spend against.',
   'Aucune équipe d’agents IA n’a encore tourné dans les threads de ce projet.': 'No AI agent team has run in this project’s threads yet.',
@@ -1613,7 +1595,6 @@ const KB_FR_EN = {
   'Aucune compétence détectée dans l’environnement — installe une équipe d’agents IA qui en déclare, ou importe-en une depuis le dépôt.': 'No skill detected in the environment — install an AI agent team that declares one, or import one from the repository.',
   'Détacher ': 'Detach ',
   'Rattacher ': 'Attach ',
-  'Chercher une compétence…': 'Search for a skill…',
   'Lecture de l’équipe…': 'Reading the team…',
   'Objectif': 'Objective',
   'Tour': 'Round',
@@ -1643,8 +1624,6 @@ const KB_FR_EN = {
   'Aucun son capté pendant ': 'No sound captured for ',
   'Aucune clé Composio configurée sur cette machine : aucune connexion réelle ne peut être listée.': 'No Composio key configured on this machine: no real connection can be listed.',
   'Aucune session': 'No session',
-  'Aucune session courante — ouvre une conversation puis reviens ici.': 'No current session — open a conversation and come back here.',
-  'Aucune session ne correspond.': 'No session matches.',
   'Aucune échéance déclarée.': 'No declared deadline.',
   'Bonne réponse : ': 'Correct answer: ',
   'Budget déclaré par les équipes d’agents IA du projet': 'Budget declared by the project AI agent teams',
@@ -1652,7 +1631,6 @@ const KB_FR_EN = {
   'Budgets you can trust': 'Budgets you can trust', // donnée de démo, pas un libellé
   'Ce que l’équipe d’agents IA doit faire à chaque déclenchement…': 'What the AI Agent Team must do on every trigger…',
   'Cet item ne déclare pas de bonne réponse — artefact à corriger.': 'This item declares no correct answer — artifact to fix.',
-  'Composants chargés par ce déploiement. Le panneau natif gère l’activation.': 'Components loaded by this deployment. The native panel handles activation.',
   'Composio injoignable : seuls les outils déclarés sont affichés.': 'Composio unreachable: only declared tools are listed.',
   'Composio · aucun compte connecté': 'Composio · no connected account',
   'Connexions réelles Composio — ': 'Real Composio connections — ',
@@ -1687,17 +1665,14 @@ const KB_FR_EN = {
   'Aucun chat ne mentionne ce fichier': 'No chat mentions this file',
   'Recherche impossible': 'Search unavailable',
   'Fichier non trouvé': 'File not found',
-  'Fichier trop volumineux pour l’aperçu (max 1,2 Mo)': 'File too large to preview (max 1.2 MB)',
   'Équipes d’agents IA · budget & équipe': 'AI Agent Teams · budget & crew',
   'Le navigateur a suspendu l audio : reclique le micro (un clic sur la page suffit à l autoriser)': 'The browser suspended audio: click the mic again (a click on the page is enough to allow it)',
-  'Lecture de l’inventaire…': 'Reading the inventory…',
   'Lecture des connexions Composio…': 'Reading the Composio connections…',
   'Lecture des fichiers d’équipe…': 'Reading the team files…',
   'Les équipes d’agents IA de ce projet ne déclarent aucun outil (connector).': 'This project’s AI agent teams declare no tool (connector).',
   'Lien copié (Hosted only)': 'Link copied (Hosted only)',
   'Micro ': 'Mic ',
   'Micro déjà utilisé par une autre application': 'Microphone already used by another application',
-  'Mode révision': 'Review mode',
   'Modifier les paramètres': 'Change the settings',
   'Modifier les paramètres et régénérer': 'Change the settings and regenerate',
   'modèle': 'model',
@@ -1707,21 +1682,13 @@ const KB_FR_EN = {
   'Nouvelle session introuvable : équipe non liée': 'New session not found: team not linked',
   'Objectifs': 'Goals',
   'Outils': 'Tools',
-  'Ouvrir dans un popup — la page reste derrière': 'Open in a popup — the page stays behind',
   'Ouvrir dans un popup, sans quitter la page': 'Open in a popup without leaving the page',
   'Ouvrir la sidebar': 'Open the sidebar',
-  'Ouvrir le gestionnaire de plugins': 'Open the plugin manager',
-  'Bundles Kybernos du profil — activer, désactiver et paramétrer sans quitter les Réglages.': 'Kybernos bundles of the profile — enable, disable and configure without leaving Settings.',
-  'Lecture des bundles…': 'Reading bundles…',
-  'Gestionnaire indisponible sur cet hôte — la liste reste en lecture seule.': 'Manager unavailable on this host — the list stays read-only.',
-  'Lecture des bundles impossible.': 'Could not read bundles.',
-  'Bascule impossible (bundle protégé ou manager absent).': 'Cannot toggle (protected bundle or no manager).',
   'Composio n’est pas chargé (relance Kybernos une fois) : seuls les outils déclarés sont affichés.': 'Composio is not loaded (restart Kybernos once): only declared tools are listed.',
   'Renommé': 'Renamed',
   'Réponds à toutes les questions avant de corriger': 'Answer every question before grading',
   'réponse inattendue du serveur': 'unexpected server response',
   'Résumé': 'Summary',
-  'Résumé illisible : aucune section exploitable dans ': 'Unreadable summary: no usable section in ',
   'Sans clé': 'No key',
   'Goal atteint': 'Goal achieved',
   'Scène ': 'Scene ',
@@ -1732,17 +1699,11 @@ const KB_FR_EN = {
   'Tout révéler': 'Reveal all',
   'Transcription refusée (HTTP ': 'Transcription refused (HTTP ',
   'Tâche planifiée enregistrée.': 'Scheduled task saved.',
-  'écart de modèle': 'model mismatch',
   'échec de l enregistrement': 'recording failed',
   'Échéance la plus proche : ': 'Closest deadline: ',
   'Épingler en tête': 'Pin to top',
   'équipe': 'team',
   'étape sans identifiant kebab-case : ': 'stage needs a kebab-case id: ',
-  ' » : au moins un rôle requis': ' ”: at least one role required',
-  ' » : rôle « ': ' ”: role “',
-  ' » absent des rôles de l’équipe d’agents IA': '” missing from the AI agent team roles',
-  ' » ne peut pas se lire lui-même en entrée': ' ” cannot read itself as input',
-  ' » est une réfutation : il faut une étape cible en entrée': ' ” is a refutation: it needs a target stage as input',
   ' » réfute « ': ' ” refutes “',
   ' » mais vient AVANT elle — une réfutation suit toujours sa cible': ' ” but comes BEFORE it — a refutation follows its target',
   ' » : forEach avec ': ' ”: forEach with ',
@@ -1760,7 +1721,6 @@ const KB_FR_EN = {
   'un agent PAR élément reçu': 'one agent PER received item',
   'recommencé jusqu’à validation, {max} tours au plus': 'repeated until validated, {max} rounds at most',
   'réponse illisible': 'unreadable reply',
-  'réponse illisible (HTTP ': 'unreadable response (HTTP ',
   'Coût': 'Cost',
   'Qualité': 'Quality',
   'Budget': 'Budget',
@@ -1774,7 +1734,6 @@ const KB_FR_EN = {
   'Documents du projet : ': 'Project documents: ',
   'Synthèse de l\u2019espace : ': 'Workspace overview: ',
   ' — rien de plus n\u2019est inventé.': ' — nothing else is invented.',
-  'les lignes sans tag « ex. » sont des données réelles.': 'the lines without the “ex.” tag are real data.',
   'les lignes sans tag « ex. » viennent de la charge project-data.': 'lines without the “ex.” tag come from the project-data payload.',
   'project-data et runs-index n’ont pas de filtre de période — les blocs montrent l’état courant.': 'project-data and runs-index have no period filter — blocks show the current state.',
   'Aucun budget n’est déclaré pour ce projet : le bloc montre un exemple rempli (tag ex.), jamais un budget inventé. ': 'No budget declared for this project: the block shows a filled example (tag ex.), never an invented budget. ',
@@ -1801,9 +1760,7 @@ const KB_FR_EN = {
   'une entrée = une session': 'one entry = one session',
   'Vues sélectionnables': 'Selectable views',
   'Vues cachées': 'Hidden views',
-  'Vues cachées — choisir celle à remettre': 'Hidden views — pick one to restore',
   'Rétablir': 'Restore',
-  'Les deux blocs n\u2019ont pas de filtre de période : ils montrent l\u2019état courant.': 'Neither block has a period filter: both show the current state.',
   'Créer un Dashboard avec l’IA': 'Create a dashboard with AI',
   'Améliorer avec l’IA': 'Improve with AI',
   'Lecture — skill insight-principe': 'Reading — insight-principe skill',
@@ -1817,8 +1774,6 @@ const KB_FR_EN = {
   'Copie créée : ': 'Copy created: ',
   ' rétablie.': ' restored.',
   'Nouveau chat ouvert avec le pré-message.': 'New chat opened with the pre-message.',
-  'Vue par défaut': 'Default view',
-  'sélectionner une carte rafraîchit le dashboard': 'picking a card refreshes the dashboard',
   ' appels LLM sur la période': ' LLM calls over the period',
   ' appel LLM sur la période': ' LLM call over the period',
   ' d’économie sur ': ' saved over ',
@@ -1829,22 +1784,11 @@ const KB_FR_EN = {
   'Partager ce projet': 'Share this project',
   'Privé': 'Private',
   'Lien public': 'Public link',
-  'Partager cette création': 'Share this creation',
-  'Partager cette équipe d’agents IA': 'Share this AI agent team',
   'Création': 'Creation',
-  'Visible uniquement par toi': 'Only you can see it',
   'Espace ': 'Space ',
-  'Visible par tous les membres de l’espace': 'Visible to every member of the space',
   'Peut voir': 'Can view',
   'Peut modifier': 'Can edit',
   'Espace personnel': 'Personal space',
-  'Ton espace n’a qu’un membre : toi — l’accès équipe s’affiche sur un espace partagé': 'Your space has a single member: you — team access shows up on a shared space',
-  'Toute personne avec le lien peut voir': 'Anyone with the link can view',
-  'Branche Kybernos Cloud pour partager par lien': 'Connect Kybernos Cloud to share by link',
-  'Lien public : ': 'Public link: ',
-  'Lien copié — ': 'Link copied — ',
-  'Enregistrement refusé : ': 'Save refused: ',
-  'Lien public créé': 'Public link created',
   'Téléchargement impossible': 'Download failed',
   'hébergement refusé : ': 'hosting refused: ',
   'partage refusé : ': 'sharing refused: ',
@@ -1932,18 +1876,9 @@ const KB_FR_EN = {
   'Natif Kybernos': 'Kybernos native',
   // ── Onglet « Quality Score » (pose kbf du 25/09, après rendu de la main) ──
   'Budget déclaré': 'Declared budget',
-  'Consommé (models.dev)': 'Consumed (models.dev)',
   'Taux USD → EUR': 'USD → EUR rate',
   'Échéance': 'Deadline',
-  'budget déclaré par l’équipe d’agents IA « ': 'budget declared by AI agent team "',
-  ' » (section budget du fichier de l’équipe)': '" (budget section of the team file)',
-  'consommés sur la période (tarifs models.dev)': 'consumed over the period (models.dev pricing)',
-  'taux du payload (llm.usdEur)': 'rate from the payload (llm.usdEur)',
-  'Aucun budget déclaré par cette équipe d’agents IA (section budget du fichier de l’équipe) — l’affichage reste une absence, jamais un zéro maquillé.': 'No budget declared by this AI agent team (budget section of the team file) — the display stays an absence, never a dressed-up zero.',
-  'Bonne réponse (Quality Score)': 'Good answer (Quality Score)',
   'Bonne réponse': 'Good answer',
-  'Réponse à améliorer (Quality Score)': 'Answer to improve (Quality Score)',
-  'Réponse à améliorer': 'Answer to improve',
   'cette équipe': 'this team',
   'Fenêtre': 'Window',
   ' tours': ' turns',
@@ -1951,81 +1886,13 @@ const KB_FR_EN = {
   ' appels': ' calls',
   'aucun échantillon': 'no sample',
   'médiane ': 'median ',
-  'composite pondéré : approbation 30 · complétion 25 · équipe 20 · skills 15 · réactivité 10': 'weighted composite: approval 30 · completion 25 · team 20 · skills 15 · responsiveness 10',
   'Hôte indisponible : aucun chiffre réel ne peut être montré.': 'Host unavailable: no real numbers can be shown.',
   'Rejeté par le Checker': 'Rejected by the Checker',
   'En file — bloqué': 'Queued — blocked',
   'Terminé': 'Done',
   'Détail étape': 'Step detail',
-  'Session active · 1 action humaine requise': 'Live session · 1 human action required',
-  'Relance paiement échoué': 'Failed payment follow-up',
-  'stripe-webhook (HMAC vérifié)': 'stripe-webhook (HMAC verified)',
-  'Réception webhook': 'Webhook received',
-  'run_01 créé · clé d idempotence OK': 'run_01 created · idempotency key OK',
-  'Événement + politique « relance-impayés v3 »': 'Event + “dunning v3” policy',
-  'Plan 5 étapes · 1 gate humaine (montant > 500 €)': 'Plan: 5 steps · 1 human gate (amount > €500)',
-  'Lecture client': 'Read customer',
-  'Clé restreinte · lecture seule': 'Restricted key · read-only',
-  'Atlas SARL · impayé 1 240 € · 2e échec': 'Atlas SARL · unpaid €1,240 · 2nd failure',
-  'Rédaction de la relance': 'Draft the follow-up',
-  'Contrôle conformité': 'Compliance check',
-  'Mistral · hébergé UE': 'Mistral · EU-hosted',
-  'Brouillon + règles RGPD et charte de ton': 'Draft + GDPR rules and tone charter',
-  'Conforme → transmis à la gate humaine': 'Compliant → sent to the human gate',
-  'Aucune donnée sensible exposée · IBAN masqué · ton conforme à la charte': 'No sensitive data exposed · IBAN masked · tone matches the charter',
-  'Synthèse des tickets P1': 'P1 tickets digest',
-  'Chat · « Résume les tickets P1 de la semaine »': 'Chat · “Summarize this week’s P1 tickets”',
-  'Requête reçue': 'Request received',
-  'SSO · rôle admin': 'SSO · admin role',
-  '« Résume les tickets P1 de la semaine »': '“Summarize this week’s P1 tickets”',
-  'run_02 créé': 'run_02 created',
-  'Requête + outils autorisés': 'Request + authorized tools',
-  'Plan 4 étapes · boucle Doer/Checker, 2 essais max': 'Plan: 4 steps · Doer/Checker loop, 2 tries max',
-  'Requête JQL': 'JQL query',
-  'Synthèse v1': 'Digest v1',
-  '23 tickets (texte intégral)': '23 tickets (full text)',
-  'Synthèse 420 mots · 6 thèmes': '420-word digest · 6 themes',
-  'Vérification factuelle': 'Fact-check',
-  'Synthèse v1 + 23 tickets sources': 'Digest v1 + 23 source tickets',
-  'Rejeté → renvoyé au Doer avec motif': 'Rejected → sent back to the Doer with a reason',
-  '2 références inexistantes citées : PRJ-4412, PRJ-4419': '2 nonexistent references cited: PRJ-4412, PRJ-4419',
-  'Synthèse v2 (retry 1/2)': 'Digest v2 (retry 1/2)',
-  'Synthèse v1 + motif de rejet': 'Digest v1 + rejection reason',
-  'Synthèse 398 mots · références corrigées': '398-word digest · references fixed',
-  'Synthèse v2 + 23 tickets sources': 'Digest v2 + 23 source tickets',
   'Validé': 'Validated',
-  '23 références sur 23 vérifiées': '23 of 23 references verified',
-  'Publication du résumé': 'Publish the digest',
-  'Synthèse validée · 398 mots': 'Validated digest · 398 words',
-  'Message posté · 5 réactions': 'Message posted · 5 reactions',
-  'Délégation des tickets': 'Ticket delegation',
-  'run_04 créé': 'run_04 created',
-  'Déclenchement cron': 'Cron trigger',
-  'run_03 créé': 'run_03 created',
-  'Lecture des métriques': 'Read metrics',
-  'Requête métriques du jour': 'Query today’s metrics',
   'Rédaction du rapport': 'Write the report',
-  'Métriques + gabarit du rapport': 'Metrics + report template',
-  'Modèle local : coût d inférence non imputé (infra)': 'Local model: inference cost not billed (infra)',
-  'Contrôle du format': 'Format check',
-  'Rapport + schéma attendu': 'Report + expected schema',
-  'Dépôt du rapport': 'File the report',
-  'Échec après 3 tentatives': 'Failed after 3 attempts',
-  'Timeout 10 s × 3 tentatives · backoff exponentiel · escaladé à l astreinte': '10s timeout × 3 attempts · exponential backoff · escalated to on-call',
-  'Échec connecteur Google Drive': 'Google Drive connector failure',
-  'Accusé de réception à 23:00:54': 'Acknowledged at 23:00:54',
-  'Parent : run_02 · étape 09': 'Parent: run_02 · step 09',
-  'Orchestrateur (délégation)': 'Orchestrator (delegation)',
-  'Plan 4 étapes': 'Plan: 4 steps',
-  'Rédaction des tickets': 'Write the tickets',
-  'Synthèse run_02 + composants': 'run_02 digest + components',
-  '5 tickets · assignés par composant': '5 tickets · assigned per component',
-  'Contrôle des doublons': 'Duplicate check',
-  '0 doublon détecté sur 5 tickets': '0 duplicates found across 5 tickets',
-  'Création des tickets': 'Create the tickets',
-  'OAuth · écriture': 'OAuth · write',
-  'Liens des 5 tickets': 'Links to the 5 tickets',
-  'Fil de discussion mis à jour': 'Thread updated',
   'Membre ': 'Member ',
   'Run sans membre observé': 'Run with no member observed',
   'Journal d exécution': 'Execution journal',
@@ -2056,8 +1923,6 @@ const KB_FR_EN = {
   ' événements': ' events',
   ' adresse e-mail': ' email address',
   ' adresses e-mail': ' email addresses',
-  ' siège supplémentaire à ': ' extra seat at ',
-  ' sièges supplémentaires à ': ' extra seats at ',
   ' chacun.': ' each.',
   ' exception': ' exception',
   ' exceptions': ' exceptions',
@@ -2069,14 +1934,10 @@ const KB_FR_EN = {
   ' sections': ' sections',
   ' point': ' point',
   ' points': ' points',
-  ' point à retrouver': ' point to find',
-  ' points à retrouver': ' points to find',
   ' notion': ' notion',
   ' notions': ' notions',
   ' exécutions hors de la période': ' executions outside the period',
   ' exécution hors de la période': ' execution outside the period',
-  'Cela dépasse les sièges inclus : ': 'That exceeds the included seats: ',
-  ' · démo': ' · demo',
   'Rejets contrôle': 'Check rejections',
   'corrigé au 1er retry': 'fixed on the 1st retry',
   'Toute la session': 'Whole session',
@@ -2259,7 +2120,6 @@ const KB_FR_EN = {
   'À comparer': 'To compare',
   '4 variantes': '4 variants',
   'Large choix': 'Wide choice',
-  'Une seule version.': 'A single version.',
   '5 questions': '5 questions',
   '10 questions': '10 questions',
   '15 questions': '15 questions',
@@ -2287,8 +2147,6 @@ const KB_FR_EN = {
   ' · défaut': ' · default',
   'lecture impossible : ': 'cannot read: ',
   'Rechercher une équipe d’agents IA…': 'Search an AI Agent Team…',
-  '(lecture impossible)': '(cannot read)',
-  'Équipe d’agents IA introuvable.': 'AI Agent Team not found.',
   'le Projet': 'the project',
   'nom du projet': 'project name',
   'l\'espace de travail': 'the workspace',
@@ -2312,20 +2170,12 @@ const KB_FR_EN = {
   'Les exécutions réellement enregistrées par Kybernos. Les lignes marquées « ex. » sont un jeu d’exemple qui meuble l’écran et ne sont pas des données réelles.': 'The runs Kybernos really recorded. Lines marked “ex.” are an example set that fills the screen and is not real data.',
   'en utilisant le skill \'insight-principe\', créer un dashboard pour l’équipe d’agents IA \'': 'using the skill \'insight-principe\', create a dashboard for the AI Agent Team \'',
   '\' pour l’équipe d’agents IA \'': '\' for the AI Agent Team \'',
-  'Cacher la vue': 'Hide the view',
-  'Archiver la vue': 'Archive the view',
-  'Cloner la vue': 'Clone the view',
-  'Actions de la vue ': 'Actions of the view ',
   'déclarée dans le fichier de l’équipe': 'declared in the team file',
   ' jours, le simulateur annonce ': ' days, the simulator reports ',
   ' car.) mais topologie non reconnue': ' char.) but topology not recognised',
   'yml illisible par le lecteur local': 'yml unreadable by the local reader',
-  'Rechercher une session…': 'Search a session…',
-  'Recharger les runs': 'Reload the runs',
   'depuis ': 'since ',
   'Demande': 'Request',
-  ' absente du store': ' missing from the store',
-  'le membre ne porte pas de sessionId': 'the member carries no sessionId',
   '(objectif sans intitulé)': '(untitled goal)',
   'Consommation de cette session': 'Usage of this session',
   'Le host ne remonte pas encore de consommation pour cette session.': 'The host does not report any usage for this session yet.',
@@ -2339,7 +2189,6 @@ const KB_FR_EN = {
   'Jeu de cartes illisible : aucun item exploitable dans ': 'Unreadable card deck: no usable item in ',
   'verso': 'back',
   'recto — cliquer pour retourner': 'front — click to flip',
-  'Fiche illisible : aucune notion exploitable dans ': 'Unreadable sheet: no usable notion in ',
   'Slides illisibles : aucun item dans ': 'Unreadable slides: no item in ',
   'Renderer places indisponible : ': 'Places renderer unavailable: ',
   'Relire': 'Replay',
@@ -2428,7 +2277,6 @@ const KB_FR_EN = {
   'contexte ': 'context ',
   'tour ': 'turn ',
   'objectif Kybernos': 'Kybernos goal',
-  '(sans phase)': '(no phase)',
   'membres': 'members',
   ' composants': ' components',
   'Composants': 'Components',
@@ -2481,7 +2329,6 @@ const KB_FR_EN = {
   '820 Ko': '820 KB',
   '63 Ko': '63 KB',
   '14,2 Mo': '14.2 MB',
-  'Aucune exécution dans cette session pour l’instant.': 'No runs in this session yet.',
   'la commande say est muette': 'the say command is silent',
   'réservé à macOS': 'macOS only',
   'aucun modèle .onnx dans le dossier Piper': 'no .onnx model in the Piper folder',
@@ -2647,7 +2494,6 @@ const KB_FR_EN = {
   'Message de la conversation': 'Chat message',
   'Choisis une équipe ci-dessus pour mettre ses étapes en avant.': 'Pick a crew above to highlight its steps.',
   'Validateur': 'Approver',
-  'Détails sur les blocs': 'Details on nodes',
   'Ajuster à la fenêtre': 'Fit to the window',
   'Appels dans cette étape': 'Calls in this step',
   'Choisis une étape': 'Pick a step',
@@ -13318,7 +13164,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const q = tbTeams[0].query
       const setQ = (v) => tbTeams[1]({ query: v })
       const cat = (Array.isArray(tbTeams[0].types) && tbTeams[0].types.length > 0) ? tbTeams[0].types[0] : 'All'
-      const setCat = (c) => tbTeams[1]({ types: c === 'All' ? [] : [c] })
       // Tri de la galerie. « A → Z » est le defaut : c'est le seul ordre qui ne
       // bouge pas quand on installe ou quand un agent demarre, donc celui qu'on
       // peut chercher des yeux.
@@ -13343,9 +13188,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       const tbMarket = useToolbarState('marketplace', { sort: 'name', viewMode: 'cards' })
       const marketSort = tbMarket[0].sort
-      const setMarketSort = (v) => tbMarket[1]({ sort: v, dir: v === 'name' ? 'asc' : 'desc' })
       const marketQ = tbMarket[0].query
-      const setMarketQ = (v) => tbMarket[1]({ query: v })
       // Sens EFFECTIF du Marketplace : tbMarket[0].dir etait ignore par le
       // comparateur, donc « Ascending » / « Descending » ne changeaient rien a
       // l'ecran pendant que le resume annoncait « Name Z -> A ». Meme regle que
@@ -14991,7 +14834,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const ratioTxt = ratio === null ? '—' : (ratio >= 1 ? String(Math.round(ratio)) : String(Math.round(ratio * 100) / 100))
       const caption = kbt('kbui.ins.sim.caption').split('{p}').join(ratioTxt)
       const lastAt = kbiWhen(key.lastRunAt)
-      const runSource = key.runsSource === 'ledger' ? kbt('kbui.ins.runs.sub') : (key.runsSource === 'journal' ? kbe('workflow runs traced') : kbt('kbui.ins.runs.sub'))
       const usersSeries = Array.isArray(charts.users) === true ? charts.users : []
       const msgSeries = Array.isArray(charts.messages) === true ? charts.messages : []
       const usersTotal = usersSeries.reduce((a, x) => a + (typeof x.n === 'number' ? x.n : 0), 0)
@@ -15059,13 +14901,10 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const kbgt = (kyber !== null && kyber.budget !== null && kyber.budget !== undefined && typeof kyber.budget === 'object') ? kyber.budget : null
       const bgAbsent = kbgt === null
       const bgMontant = (bgAbsent === false && typeof kbgt.montant === 'number') ? kbiMoney(kbgt.montant, f.currency) : ((bgAbsent === false && typeof kbgt.amount === 'number') ? kbiMoney(kbgt.amount, f.currency) : '—')
-      const bgMontantSub = bgAbsent === true ? kbt('kbui.team.budget.none') : ((bgMontant === '—' ? kbt('kbui.team.budget.undeclared') : kbt('kbui.team.budget.declared')))
       const bgAppels = (llm !== null && typeof llm.calls === 'number') ? llm.calls : 0
-      const bgConsomme = bgAppels === 0 ? kbiMoney(0, f.currency) : '—'
       const bgConsommeSub = kbiNum(bgAppels) + (bgAppels > 1 ? kbe(' LLM calls over the period') : kbe(' LLM call over the period'))
       const bgFx = (llm !== null && typeof llm.usdEur === 'number') ? kbFmtNum(llm.usdEur, { maximumFractionDigits: 4 }) : '—'
       const bgEcheance = (bgAbsent === false && typeof kbgt.echeance === 'string') ? kbgt.echeance : ((bgAbsent === false && typeof kbgt.deadline === 'string') ? kbgt.deadline : '—')
-      const bgEcheanceSub = bgEcheance === '—' ? kbe('no deadline declared') : kbe('declared in the team file')
       // Lectures (skill insight-principe) : une par vue, ancrée aux chiffres
       // affichés. Aucune valeur inventée.
       const kbiLectures = {
@@ -15965,7 +15804,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // Onglet Team — édition du Crew : brouillon par rôle + statut de sauvegarde.
       // Hook en tête de composant : le rendu de l'onglet est conditionnel.
       const crewDraftPair = React.useState({})
-      const crewDraft = crewDraftPair[0]
       const setCrewDraft = crewDraftPair[1]
       const crewStatePair = React.useState(null)
       const crewState = crewStatePair[0]
@@ -15978,7 +15816,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const wfData = wfDataPair[0]
       const setWfData = wfDataPair[1]
       const wfEditPair = React.useState(false)
-      const wfEditing = wfEditPair[0]
       const setWfEditing = wfEditPair[1]
       const wfPickPair = React.useState(null)
       const wfPick = wfPickPair[0]
@@ -16150,38 +15987,19 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // Un SEUL appel image remplit la scène d'équipe ET un portrait par rôle.
       // Le casting (une phrase par rôle) est modifiable avant de générer ; les
       // états vivent ici parce que l'onglet, lui, est conditionnel.
-      const visagesEtatPair = React.useState('')
-      const visagesEtat = visagesEtatPair[0]
-      const setVisagesEtat = visagesEtatPair[1]
       const visagesCastPair = React.useState({})
       const visagesCast = visagesCastPair[0]
-      const setVisagesCast = visagesCastPair[1]
-      const visagesMsgPair = React.useState('')
-      const visagesMsg = visagesMsgPair[0]
-      const setVisagesMsg = visagesMsgPair[1]
       const visagesRevPair = React.useState(0)
       const visagesRev = visagesRevPair[0]
-      const setVisagesRev = visagesRevPair[1]
       // Mode (« groupe + découpe » ou « un portrait par rôle »), modèle image
       // choisi, liste réelle des modèles image, dernière mesure, portrait en
       // cours. Tous déclarés ICI, inconditionnellement : un hook posé après le
       // retour anticipé `kyber === null` change l'ordre des hooks d'un rendu à
       // l'autre et casse la fiche.
-      const visagesModePair = React.useState('group')
-      const visagesMode = visagesModePair[0]
-      const setVisagesMode = visagesModePair[1]
       const visagesModelPair = React.useState('')
-      const visagesModel = visagesModelPair[0]
       const setVisagesModel = visagesModelPair[1]
       const visagesImgsPair = React.useState([])
-      const visagesImgs = visagesImgsPair[0]
       const setVisagesImgs = visagesImgsPair[1]
-      const visagesDernPair = React.useState('')
-      const visagesDern = visagesDernPair[0]
-      const setVisagesDern = visagesDernPair[1]
-      const visagesPortraitPair = React.useState('')
-      const visagesPortrait = visagesPortraitPair[0]
-      const setVisagesPortrait = visagesPortraitPair[1]
       React.useEffect(() => {
         let vivant = true
         const charger = async () => {
@@ -16567,7 +16385,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           // Elle décrit le casting (une phrase par rôle), lance l'appel unique et
           // montre les visages déjà en place. La re-découpe ne coûte rien : elle
           // rejoue la découpe locale sur la planche mémorisée par le host.
-          const rolesVisages = (Array.isArray(kyber.roles) === true ? kyber.roles : []).filter((r) => r !== null && r !== undefined && typeof r.id === 'string').slice(0, 9)
           const membresUi = (kyber.ui !== null && kyber.ui !== undefined && typeof kyber.ui.members === 'object' && kyber.ui.members !== null) ? kyber.ui.members : {}
           const plancheUi = (kyber.ui !== null && kyber.ui !== undefined && kyber.ui.portraitSheet !== null && kyber.ui.portraitSheet !== undefined) ? kyber.ui.portraitSheet : null
           // Le persona d'un rôle : ce que l'utilisateur a saisi, sinon celui de la
@@ -17974,9 +17791,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       // Barre unifiee Projects : recherche et tri persistes via useToolbarState.
       const tbProjects = useToolbarState('projects', { sort: 'name', viewMode: 'cards' })
       const pq = tbProjects[0].query
-      const setPq = (v) => tbProjects[1]({ query: v })
       const pSort = tbProjects[0].sort
-      const setPSort = (v) => tbProjects[1]({ sort: v, dir: v === 'name' ? 'asc' : 'desc' })
       // Recherche plein texte : dès que la pilule porte ≥ 3 caractères, on
       // interroge le contenu de TOUS les chats en plus des titres de projets.
       // Debounce 350 ms — la première requête décompresse les journaux côté
@@ -22201,7 +22016,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // Mono-compat : la description et « Créer avec l'IA » parlent du type
       // choisi quand la sélection n'en compte qu'un, générique sinon.
       const filter = selTypes.length === 1 ? selTypes[0] : 'all'
-      const setFilter = (v) => tbArts[1]({ types: v === 'all' ? [] : [v] })
       const toggleSel = (id) => tbArts[1]({ types: selTypes.indexOf(id) >= 0 ? selTypes.filter((x) => x !== id) : selTypes.concat([id]) })
       const openPair = React.useState(null)
       const openPath = openPair[0]
@@ -30139,8 +29953,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const stages = Array.isArray(team.stages) ? team.stages : []
       const skills = Array.isArray(team.skillsDeclared) ? team.skillsDeclared : (Array.isArray(team.skills) ? team.skills : [])
       const card ={ background: 'var(--dsw-alias-bg-layer-1)', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '16px', padding: '16px', display: 'flex', flexDirection: 'column', gap: '12px' }
-      const selStyle = { height: '38px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '10px', background: 'var(--dsw-alias-bg-layer-1)', padding: '0 10px', fontSize: '13px', color: 'var(--dsw-alias-label-primary)', outline: 'none', minWidth: 0, flex: 1, fontFamily: 'inherit' }
-      const labStyle = { display: 'flex', flexDirection: 'column', gap: '4px', flex: 1, minWidth: '140px' }
       const labTxt = { fontSize: '11px', color: 'var(--dsw-alias-label-secondary)' }
       const patchDraft = (r, patch) => {
         if (setRolesDraft === null) return

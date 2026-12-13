@@ -44,9 +44,7 @@
       // Barre unifiee Projects : recherche et tri persistes via useToolbarState.
       const tbProjects = useToolbarState('projects', { sort: 'name', viewMode: 'cards' })
       const pq = tbProjects[0].query
-      const setPq = (v) => tbProjects[1]({ query: v })
       const pSort = tbProjects[0].sort
-      const setPSort = (v) => tbProjects[1]({ sort: v, dir: v === 'name' ? 'asc' : 'desc' })
       // Recherche plein texte : dès que la pilule porte ≥ 3 caractères, on
       // interroge le contenu de TOUS les chats en plus des titres de projets.
       // Debounce 350 ms — la première requête décompresse les journaux côté

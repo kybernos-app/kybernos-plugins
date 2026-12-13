@@ -411,7 +411,6 @@
       // Mono-compat : la description et « Créer avec l'IA » parlent du type
       // choisi quand la sélection n'en compte qu'un, générique sinon.
       const filter = selTypes.length === 1 ? selTypes[0] : 'all'
-      const setFilter = (v) => tbArts[1]({ types: v === 'all' ? [] : [v] })
       const toggleSel = (id) => tbArts[1]({ types: selTypes.indexOf(id) >= 0 ? selTypes.filter((x) => x !== id) : selTypes.concat([id]) })
       const openPair = React.useState(null)
       const openPath = openPair[0]

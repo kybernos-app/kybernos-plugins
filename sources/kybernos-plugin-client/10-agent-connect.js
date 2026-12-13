@@ -947,7 +947,6 @@
       const q = tbTeams[0].query
       const setQ = (v) => tbTeams[1]({ query: v })
       const cat = (Array.isArray(tbTeams[0].types) && tbTeams[0].types.length > 0) ? tbTeams[0].types[0] : 'All'
-      const setCat = (c) => tbTeams[1]({ types: c === 'All' ? [] : [c] })
       // Tri de la galerie. « A → Z » est le defaut : c'est le seul ordre qui ne
       // bouge pas quand on installe ou quand un agent demarre, donc celui qu'on
       // peut chercher des yeux.
@@ -972,9 +971,7 @@
       }
       const tbMarket = useToolbarState('marketplace', { sort: 'name', viewMode: 'cards' })
       const marketSort = tbMarket[0].sort
-      const setMarketSort = (v) => tbMarket[1]({ sort: v, dir: v === 'name' ? 'asc' : 'desc' })
       const marketQ = tbMarket[0].query
-      const setMarketQ = (v) => tbMarket[1]({ query: v })
       // Sens EFFECTIF du Marketplace : tbMarket[0].dir etait ignore par le
       // comparateur, donc « Ascending » / « Descending » ne changeaient rien a
       // l'ecran pendant que le resume annoncait « Name Z -> A ». Meme regle que
