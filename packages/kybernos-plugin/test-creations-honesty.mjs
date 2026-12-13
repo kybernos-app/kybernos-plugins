@@ -268,4 +268,16 @@ const rules = mk('en')
   ok('UJ-29/30/31: « nothing matches » is told apart from « no creations yet », the Fiche type reads in English, one clear cross in the search field')
 }
 
+// ── Lot 2026-12-13 / 1a : zero-count types are hidden, selected ones and « All » stay ─────────────────────────────
+{
+  assert.match(src, /const isTileShown = \(d\) => isTileVisible\(d\.id\) === true && \(d\.kind === 'source' \|\| d\.count > 0 \|\| selTypes\.indexOf\(d\.id\) >= 0\)/, 'a tile is shown when its saved preference allows it and (source, or a non-zero count, or already selected)')
+  assert.match(src, /const tilesShown = tileDefs\.filter\(\(d\) => isTileShown\(d\) === true\)/, 'the row (and through it the toolbar facets) draws only the shown tiles')
+  const allTile = src.indexOf("kbt('deliverables.all')")
+  const tilesRow = src.indexOf('tilesShown.map(tuile)')
+  assert.ok(allTile > 0 && tilesRow > allTile, 'the « All » tile is drawn outside tilesShown, before the type tiles, so it stays visible at any counts')
+  assert.match(src, /visible: \(id\) => \{ const d = tileDefs\.find\(\(x\) => x\.id === id\); return d === undefined \? isTileVisible\(id\) : isTileShown\(d\) \}/, 'the Customize panel checks the effective visibility, zero-count included')
+  assert.doesNotMatch(src, /Famille toujours visible à compteur 0/, 'the old always-visible-at-zero rule is gone')
+  ok('Lot 1a: a zero-count family or type is hidden unless selected, sources and « All » stay, the panel reflects what the row shows')
+}
+
 console.log('\n' + pass + ' checks passed')

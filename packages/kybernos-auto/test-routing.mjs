@@ -5,7 +5,7 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { FIELDS, LEVELS, STYLES, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
+import { FIELDS, LEVELS, STYLES, bullesParModele, decider, donneesPrivees, jsonDansTexte, lectureDecision, lectureSure, lireDemande, lireParRegles, questionsDecision, vueDecision } from './routing.mjs'
 import { catalogue, calibrer, maxima, scoresTexte, scoreImage } from './scores.mjs'
 import { catalogueAutorise, politiqueSure, chaineAvecChoix, createChatRouting, decideursDecision, demanderTexte, effortDuStyle, decideursNuage, lireEquipes, lireReglagesRoutage, membreDuNom, recommandes, texteDesMessages, triangleOk } from './chat.mjs'
 import { lecteurEquipes, lireRoles, nomDuMembre } from './equipes.mjs'
@@ -83,6 +83,18 @@ console.log('the pick')
   check('an unknown price is never taken for free', unknown.pick.m.cle === 'a/known')
   const v = vueDecision({ field: 'coding', level: 'normal' }, n)
   check('the view carries keys, not model objects', v.pick === 'kybernos/haiku' && typeof v.list[0].cle === 'string' && v.list[0].m === undefined && v.chain.length === n.chain.length)
+  // Lot 2026-12-13 (1b): one bubble per model on the score × price map; the full offer list is untouched.
+  const dupPool = [
+    M('kybernos/claude-opus-5-5', 15, { generic: 90 }),
+    M('openrouter/anthropic/claude-opus-5-5', 5, { generic: 90 }),
+    M('anthropic/claude-opus-5-5', 9, { generic: 80 }),
+    M('x/other-model', 1, { generic: 70 })
+  ]
+  const dup = vueDecision({ field: 'generic', level: 'normal' }, decider({ field: 'generic', level: 'normal' }, dupPool))
+  check('one bubble per model: the cheapest offer at the best score represents it, the other offers stay in the list', dup.list.length === 4 && dup.bulles.length === 2 && dup.bulles.filter((x) => x.nom.split('/').pop() === 'claude-opus-5-5').length === 1 && dup.bulles[0].cle === 'openrouter/anthropic/claude-opus-5-5', dup.bulles.map((x) => x.cle))
+  check('an unknown price never wins a bubble at equal score', bullesParModele([{ cle: 'a/m', nom: 'm', fournisseur: 'a', prix: null, score: 90 }, { cle: 'b/m', nom: 'm', fournisseur: 'b', prix: 3, score: 90 }]).map((x) => x.cle).join() === 'b/m')
+  const dupPin = vueDecision({ field: 'generic', level: 'normal' }, decider({ field: 'generic', level: 'normal' }, dupPool, { epingles: { 'generic/normal': 'kybernos/claude-opus-5-5' } }))
+  check('the pick always represents its model, even when a cheaper offer of the same model exists', dupPin.pick === 'kybernos/claude-opus-5-5' && dupPin.bulles.some((x) => x.cle === dupPin.pick) && dupPin.bulles.filter((x) => x.nom.split('/').pop() === 'claude-opus-5-5').length === 1, dupPin.bulles.map((x) => x.cle))
 }
 
 console.log('scores by field')

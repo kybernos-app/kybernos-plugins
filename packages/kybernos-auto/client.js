@@ -743,6 +743,9 @@ window.__ModuleLoader__.load({
       const W = 440, H = 300, L = 40, B = 34, T = 14
       const media = d.field === 'image' || d.field === 'video'
       const lo = media ? 0.002 : 0.1, hi = media ? 1 : 40
+      // One bubble per model (lot 2026-12-13, 1b): `d.bulles` keeps, per model, the best score then the cheapest offer
+      // (the pick always represents its model); a decision kept before that field draws its whole list as before.
+      const bulles = (Array.isArray(d.bulles) === true && d.bulles.length > 0 ? d.bulles : d.list)
       const smin = Math.max(0, Math.min(...d.list.map((x) => x.score), d.bar) - 6)
       // Zoom (wheel, the + and − buttons) and move (drag) (owner, 2026-12-08): the view is a window on log price × score.
       const base = { a: Math.log10(lo), b: Math.log10(hi), c: smin, e: 100 }
@@ -796,15 +799,17 @@ window.__ModuleLoader__.load({
       // Drawn from the back to the front (owner, 2026-12-08: the pick was hidden under the crowd): the other models small and faint, then
       // the fallbacks numbered, then the pick on top. Only the pick is named, inside the frame, on a backing so no dot crosses its words.
       const rang = (x) => (x.cle === d.pick ? 2 : (d.chain.indexOf(x.cle) > 0 ? 1 : 0))
-      const ordre = d.list.map((x, i) => ({ x, i })).sort((a, b) => rang(a.x) - rang(b.x))
+      const ordre = bulles.map((x, i) => ({ x, i })).sort((a, b) => rang(a.x) - rang(b.x))
       let etiquette = null
       ordre.forEach(({ x, i }) => {
         const me = x.cle === d.pick
         const ci = d.chain.indexOf(x.cle)
         const cx = X(x.prix), cy = Y(x.score)
         const sel = vu === x.cle
-        points.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') + (sel ? ' sel' : ''), tabIndex: 0, role: 'button', 'aria-label': x.nom + ' · ' + Math.round(x.score) + ' · ' + prixTxt(x), onMouseEnter: () => setVu(x.cle), onFocus: () => setVu(x.cle), onClick: () => setVu(x.cle) },
-          h('title', null, x.nom + ' · ' + x.score + ' · ' + prixTxt(x)),
+        // The provider is named on hover (the native title, the aria label and the detail line under the map).
+        const survol = [x.nom, x.fournisseur, Math.round(x.score), prixTxt(x)].filter((v) => v !== '' && v !== undefined && v !== null).join(' · ')
+        points.push(h('g', { key: 'd' + i, className: 'kar-dot' + (me ? ' me' : '') + (ci > 0 ? ' fb' : (me ? '' : ' bg')) + (x.auDessus ? '' : ' below') + (sel ? ' sel' : ''), tabIndex: 0, role: 'button', 'aria-label': survol, onMouseEnter: () => setVu(x.cle), onFocus: () => setVu(x.cle), onClick: () => setVu(x.cle) },
+          h('title', null, survol),
           // A wider invisible target: the small dots are hard to point at.
           h('circle', { className: 'kar-hit', cx, cy, r: 9 }),
           h('circle', { cx, cy, r: me ? 10 : (ci > 0 ? 8 : (sel ? 6 : 3.5)) })))
@@ -819,7 +824,7 @@ window.__ModuleLoader__.load({
       })
       kids.push(h('g', { key: 'pts', clipPath: 'url(#kar-clip)' }, points, etiquette))
       const cle = vu !== null ? vu : d.pick
-      const x = d.list.find((m) => m.cle === cle) || null
+      const x = bulles.find((m) => m.cle === cle) || d.list.find((m) => m.cle === cle) || null
       const ci = x === null ? -1 : d.chain.indexOf(x.cle)
       const src = sources !== null && typeof sources === 'object' ? sources : {}
       const lien = (k, nom) => src[k] && typeof src[k].url === 'string' && /^https:\/\//.test(src[k].url) ? h('a', { href: src[k].url, target: '_blank', rel: 'noopener noreferrer' }, nom) : nom

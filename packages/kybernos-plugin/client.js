@@ -22322,7 +22322,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const isTileVisible = (id) => (masques !== null)
         ? masques.indexOf(id) < 0
         : (KB_ART_FAMILIES.some((f) => f.id === id) || fineTiles.some((t) => t.id === id) || srcIds.indexOf(id) >= 0)
-      const tilesShown = tileDefs.filter((d) => isTileVisible(d.id) === true)
+      // Lot 2026-12-13 (1a): a family or type with a zero count is not offered as a filter, unless it is already
+      // selected (else there would be no way to uncheck it). Sources keep their tile at zero: they are gateways to
+      // their own page, not types. The « All » tile is drawn outside this list, always. `isTileVisible` stays the
+      // saved preference the Customize panel and its migration read; `isTileShown` is what the row and the facets draw.
+      const isTileShown = (d) => isTileVisible(d.id) === true && (d.kind === 'source' || d.count > 0 || selTypes.indexOf(d.id) >= 0)
+      const tilesShown = tileDefs.filter((d) => isTileShown(d) === true)
       const setTileVisible = (id, on) => {
         const cur = (masques !== null) ? masques.slice() : tileDefs.filter((d) => isTileVisible(d.id) === false).map((d) => d.id)
         const nx = (on === true) ? cur.filter((x) => x !== id) : (cur.indexOf(id) >= 0 ? cur : cur.concat([id]))
@@ -22562,7 +22567,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                     Icon('sliders-horizontal', 13), h('span', null, kbt('deliv.customize'))),
                   (custOpen === true ? h(KbTypePanel, {
                     defs: tileDefs,
-                    visible: isTileVisible,
+                    visible: (id) => { const d = tileDefs.find((x) => x.id === id); return d === undefined ? isTileVisible(id) : isTileShown(d) },
                     onToggle: setTileVisible,
                     onReset: resetTiles,
                     onClose: () => setCustOpen(false),
@@ -22579,9 +22584,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
                     h('span', { className: 'kb-type-lab' }, kbt('deliverables.all')),
                     h('span', { className: 'kb-type-cnt' }, kbArtCountLabel(typed.length, artsCut)))),
                 // Familles d'abord (26/09), puis types fins — l'ordre du KB.
-                // Famille toujours visible à compteur 0 ; types fins masqués
-                // quand aucun fichier ne les porte, sauf s'ils sont réactivés
-                // par le panneau Personnaliser.
+                // Zero-count families and types stay out of the row (lot 1a, `isTileShown`), except a selected one.
                 tilesShown.map(tuile))))
         })(),
         h('div', { className: 'kb-crea-main' },
@@ -22644,7 +22647,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_KY = (() => { try { const b = ((window.__DSH_BOOT__ || {}).entries) || []; return b.some((e) => e !== null && e !== undefined && e.id === '@local/kybernos-kyber') } catch (e) { return false } })()
     const kbComposio = (() => { try { return require('@local/kybernos-composio/client').composio } catch (e) { return null } })()
     const ComposioPage = (kbComposio !== null && kbComposio !== undefined && kbComposio.page !== undefined) ? kbComposio.page : () => h('div', { className: 'kbg-empty' }, kbt('kbui.composio.absent'))
-
     // ── Page Tâches planifiées
     // Créer / modifier / déclencher. Le host tourne le tick (30 s) et ouvre la
     // session via sessionController ; sans ce service il marque pendingFire et
