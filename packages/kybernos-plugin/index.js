@@ -8423,6 +8423,14 @@ function boot(ctx) {
         next.icon = icon === '' ? null : icon
         next.color = color === '' ? null : color
         next.desc = desc === '' ? null : desc
+        // Lot 4: the archive flag. `archived: true` archives the workspace,
+        // `archived: false` restores it; absent from the body, the previous
+        // value is preserved (like `skills` below). The DSH registry has no
+        // workspace archive operation, so the flag lives only here: archiving
+        // hides the workspace from the projects list and touches no session,
+        // folder or log, which is what makes restoring lossless.
+        if (req.archived === true) next.archived = true
+        else if (req.archived === false) next.archived = null
         // `skills` and `connectors` (the selections of the project's Skills and Connectors tabs) belong to saveWorkspaceSkills and
         // saveWorkspaceConnectors: here they are only PRESERVED — saving the details (name/icon/color/desc) never erases a selection,
         // nor drops the entry while one exists.

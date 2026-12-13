@@ -139,7 +139,18 @@
       const setWsFavs = wsFavPair[1]
       const wsFavToggle = (id) => { setWsFavs(kbFavToggle('workspaces', id)) }
       const wsFavOf = (w) => kbFavOn(wsFavs, 'workspaces', w.workspaceId) === true
+      // Archived workspaces (lot 4): the flag lives in the workspace UI store
+      // (`archived` in `.kyber-workspaces.json`) — the DSH registry exposes no
+      // workspace archive, and deleting the registration is not reversible.
+      // An archived workspace leaves the default list; the toggle beside the
+      // create button shows only the archived ones, from where the project
+      // page offers Restore (Danger zone tab).
+      const wsArchPair = React.useState(false)
+      const showArchived = wsArchPair[0] === true
+      const archivedOf = (w) => { const u = (wsUi[w.workspaceId] !== null && wsUi[w.workspaceId] !== undefined && typeof wsUi[w.workspaceId] === 'object') ? wsUi[w.workspaceId] : {}; return u.archived === true }
+      const nArchived = items.filter(archivedOf).length
       const projectsVisible = items.filter((w) => {
+        if (archivedOf(w) !== showArchived) return false
         // L’étoile de la barre (showFav désormais actif) filtre le MÊME magasin
         // que les étoiles de cartes : scope `workspaces` de
         // kybernos.favorites.v1. Le tri « favoris d’abord » reste en place.
@@ -187,6 +198,7 @@
       }
       // The badge a card or a row wears when the host said its folder is gone (bêta 93953fad, 28/10).
       const kbWsMissingTag = () => h('span', { className: 'kb8-wsmiss', 'data-kb': 'project-missing', title: kbt('kbui.wspace.missing.hint'), style: { display: 'inline-flex', alignItems: 'center', flex: 'none', gap: '4px', fontSize: '11px', lineHeight: '16px', padding: '1px 8px', borderRadius: '999px', background: 'var(--dsw-alias-state-warn-tertiary)', color: 'var(--dsw-alias-state-warn-label)', whiteSpace: 'nowrap' } }, kbt('kbui.wspace.missing.tag'))
+      const archTag = () => h('span', { className: 'kb8-wsmiss', 'data-kb': 'project-archived-tag', style: { display: 'inline-flex', alignItems: 'center', flex: 'none', gap: '4px', fontSize: '11px', lineHeight: '16px', padding: '1px 8px', borderRadius: '999px', background: 'var(--dsw-alias-bg-layer-2)', color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' } }, kbe('Archived', 'Archivé'))
       const projectCard = (w, i) => {
         const u = wUiOf(w)
         const label = (typeof u.name === 'string' && u.name.length > 0) ? u.name : (w.title || w.workspaceId)
@@ -203,6 +215,7 @@
           h('div', { className: 'kb8-cf-top' }, kbCfIcon(co, ic), h('span', { className: 'kb8-cf-txt' }, h('span', { className: 'kb8-name' }, label), d === '' ? null : h('p', { className: 'kb8-desc' }, d))),
           h('div', { className: 'kb8-cf-foot' },
             (kbWsMissing(w.workspaceId) === true ? kbWsMissingTag() : null),
+            (archivedOf(w) === true ? archTag() : null),
             // The foot: two quiet figures, both checkable from the payload (the project's threads and its deliverables; the « docs » and
             // « goals » counters were invented: they live in their own tab, from the host's data). The word shows on hover.
             h('span', { className: 'kb8-cf-stats', 'data-kb': 'project-counts' },
@@ -230,6 +243,7 @@
         return h('div', { className: 'kb8-row kb8-rf' + kbIn(i), key: w.workspaceId, 'data-kb': 'project-row', style: kbCfVars(co) === null ? undefined : kbCfVars(co), onClick: () => openProject(w) },
           kbCfIcon(co, ic, undefined, false, 34),
           (kbWsMissing(w.workspaceId) === true ? kbWsMissingTag() : null),
+          (archivedOf(w) === true ? archTag() : null),
           h('span', { className: 'kb8-rf-txt' }, h('span', { className: 'kb8-name' }, label), d === '' ? null : h('span', { className: 'kb8-rf-sub' }, d)),
           h('span', { className: 'kb8-rf-figs', 'data-kb': 'project-row-counts' },
             kbCfFig(Icon('messageSquare', 13), String(nThreads), wordT, nThreads + ' ' + wordT, { className: 'kb8-rf-c1' }),
@@ -319,14 +333,17 @@
       },
         Icon('plus', 16),
         kbt(projCreate === 'creating' ? 'kbui.new.project.creating' : (projCreate === 'picking' ? 'kbui.new.project.picking' : 'kbui.create')))
+      const archToggleBtn = (nArchived > 0 || showArchived === true)
+        ? h('button', { type: 'button', className: 'kb8-chip', 'data-kb': 'projects-archived-toggle', 'aria-pressed': showArchived, title: kbe('Show archived workspaces only', 'Afficher uniquement les espaces archivés'), onClick: () => wsArchPair[1](showArchived !== true) }, kbe('Archived', 'Archivés') + ' (' + nArchived + ')')
+        : null
       return h('div', { className: 'kb8-page' },
         h('div', { className: 'kb6-headrow' },
           h('div', { className: 'kb6-headcol' },
             h('div', { className: 'kb6-titlerow' }, h('h1', { className: 'kb6-title' }, kbDomainTitle('projects', kbt('kbui.projects'))), kbPagePill('workspaces', kbt('kbui.project.holds'), kbDomainTitle('projects', kbt('kbui.projects')))),
             kbSubFallback('kb8-sub', kbt('kbui.project.holds'))),
           (items.length > 0
-            ? h(KbToolbar, { state: tbProjectsView, onUpdate: onProjectsUpdate, searchPlaceholder: kbt('kbui.search.project'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'threads', label: kbt('kbui.sort.mostthreads') }, { id: 'deliverables', label: kbt('kbui.sort.mostdeliverables') }], total: items.length, shown: projectsVisible.length, trailing: projCreateBtn })
-            : h('div', { className: 'kb6-headacts' }, projCreateBtn))),
+            ? h(KbToolbar, { state: tbProjectsView, onUpdate: onProjectsUpdate, searchPlaceholder: kbt('kbui.search.project'), sortOptions: [{ id: 'name', label: kbt('kbui.sort.az') }, { id: 'threads', label: kbt('kbui.sort.mostthreads') }, { id: 'deliverables', label: kbt('kbui.sort.mostdeliverables') }], total: items.length, shown: projectsVisible.length, trailing: h('div', { style: { display: 'flex', gap: '8px', alignItems: 'center' } }, archToggleBtn, projCreateBtn) })
+            : h('div', { className: 'kb6-headacts' }, archToggleBtn, projCreateBtn))),
         (projCreateErr !== null
           ? h('div', { role: 'alert', className: 'kb8-sub', 'data-kb': 'project-create-error', style: { color: 'var(--dsw-alias-state-error-primary)' } }, kbt('kbui.error') + projCreateErr)
           : null),
@@ -818,7 +835,7 @@
       const setConnArm = connArmPair[1]
       const connAgir = async (c) => kbConnActionOf(c, connArm, setConnArm, setConnAction)
       const connsVp = usePagedView(connRows.length, 9)
-      // Suppression du workspace (onglet Details, écart E1 de la recette
+      // Suppression du workspace (onglet Danger zone depuis le lot 4, écart E1 de la recette
       // 20/10) : deux clics — le premier ARME le bouton, le second confirme.
       // Le registre conserve le dossier et les journaux : rien n'est détruit
       // sur le disque, l'espace quitte juste la liste.
@@ -828,6 +845,11 @@
       const wsDelBusyPair = React.useState(false)
       const wsDelBusy = wsDelBusyPair[0]
       const setWsDelBusy = wsDelBusyPair[1]
+      // Archive / restore (lot 4, Danger zone tab): one flag in the UI store.
+      const wsArchBusyPair = React.useState(false)
+      const wsArchBusy = wsArchBusyPair[0]
+      const setWsArchBusy = wsArchBusyPair[1]
+      const wsArchivedNow = wsUi.archived === true
       // Catégories des sessions du projet (vignettes de l'onglet Threads) :
       // une lecture, un cache — revalider quand le workspace change.
       const wsCatsPair = React.useState({})
@@ -851,6 +873,25 @@
           setWsDelArm(false)
         } catch (e) { setWsDelArm(false) }
         setWsDelBusy(false)
+      }
+      // Archive / restore writes only the `archived` flag, through
+      // workspace-ui-save with the saved details restated (that route rewrites
+      // name/icon/color/desc from the body, so omitting them would erase them).
+      // No session is archived, moved or deleted: archiving hides the
+      // workspace from the projects list, restoring brings it back as it was.
+      const wsSetArchived = async (arch) => {
+        if (wsArchBusy === true) return
+        setWsArchBusy(true)
+        try {
+          const res = await host.call('kybers/workspace-ui-save', { workspaceId: ws.workspaceId, name: typeof wsUi.name === 'string' ? wsUi.name : '', icon: typeof wsUi.icon === 'string' ? wsUi.icon : '', color: typeof wsUi.color === 'string' ? wsUi.color : '', desc: typeof wsUi.desc === 'string' ? wsUi.desc : '', archived: arch === true })
+          if (res !== null && res !== undefined && res.ok === true) {
+            try { load() } catch (e) { /* reload */ }
+            if (arch === true) set({ view: 'projects' })
+            else setWsArchBusy(false)
+            return
+          }
+        } catch (e) { /* the button comes back below */ }
+        setWsArchBusy(false)
       }
       // Livrables : le host en sert jusqu'a 24, et l'onglet les affichait tous
       // d'un bloc — seul onglet sans pagination. `mine` est donc calcule AVANT
@@ -918,7 +959,7 @@
       // Meme liste que celle des hooks : les livrables du projet, filtre de
       // recherche compris.
       const mine = delivMine
-      const TABS = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), kbe('Vault', 'Coffre'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight')].filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
+      const TABS = ['Threads', kbt('kbui.details'), kbt('kbui.instructions'), kbt('kbui.documents'), kbt('kbui.objectifs'), 'Deliverables', kbt('kbui.skills'), kbt('kbui.connecteurs'), kbe('Vault', 'Coffre'), kbt('kbui.devices'), kbt('kbui.budget'), kbt('kbui.insight'), kbt('kbui.dangerzone')].filter((t) => kbProjectTabHidden(t) === false && (t !== kbt('kbui.devices') || kbMdExtras('devices', ws) !== null))
       const rowStyle = { display: 'flex', alignItems: 'center', gap: '13px', padding: '14px 16px', borderBottom: '1px solid var(--dsw-alias-border-l1)' }
       const pillStyle = { fontFamily: 'ui-monospace,monospace', fontSize: '10px', letterSpacing: '.06em', borderRadius: '999px', padding: '4px 10px', border: '1px solid var(--dsw-alias-border-l1)', color: 'var(--dsw-alias-label-secondary)', whiteSpace: 'nowrap' }
       const editing = saveState === 'pending' || saveState === 'saving'
@@ -927,6 +968,27 @@
       const pane = (() => {
         if (tab === kbt('kbui.insight')) return h(KbiProjetWsInsight, { variante: 'projet', sessionIds: (Array.isArray(ws.sessionIds) === true ? ws.sessionIds : []), kyberId: null, rootId: null, sessionId: currentSid })
         if (tab === kbt('kbui.instructions')) return h(KbWsInstructions, { ws: ws })
+        if (tab === kbt('kbui.dangerzone')) {
+          // Danger zone (lot 4): Archive and Delete, separated in one visually
+          // distinct place. Archive needs no confirmation — it only hides the
+          // workspace and restores losslessly. Delete keeps its two-click
+          // armed confirmation naming the workspace (moved here from Details).
+          return h('div', { style: { display: 'flex', flexDirection: 'column', gap: '14px' } },
+            h('div', { className: 'kbpd-danger', 'data-kb': 'ws-archive-zone' },
+              h('span', { className: 'kb8-sub', style: { flex: 1, minWidth: '220px', maxWidth: 'none' } },
+                h('b', { style: { fontWeight: 600 } }, wsArchivedNow === true ? kbe('Restore workspace', 'Restaurer l’espace') : kbe('Archive workspace', 'Archiver l’espace')),
+                ' — ' + (wsArchivedNow === true
+                  ? kbe('this workspace is archived: hidden from the projects list, its chats and files kept. Restoring brings it back exactly as it was.', 'cet espace est archivé : masqué dans la liste des projets, ses chats et fichiers sont conservés. La restauration le ramène exactement comme avant.')
+                  : kbe('hides it from the projects list. Its chats, files and logs are kept; nothing is moved or deleted, and restoring brings it back exactly as it was.', 'le masque dans la liste des projets. Ses chats, fichiers et journaux sont conservés ; rien n’est déplacé ni supprimé, et la restauration le ramène exactement comme avant.'))),
+              h('button', { type: 'button', className: 'kb8-chip', 'data-kb': wsArchivedNow === true ? 'ws-restore-btn' : 'ws-archive-btn', disabled: wsArchBusy === true, onClick: () => wsSetArchived(wsArchivedNow !== true) }, wsArchBusy === true ? kbe('Saving…', 'Enregistrement…') : (wsArchivedNow === true ? kbe('Restore workspace', 'Restaurer l’espace') : kbe('Archive workspace', 'Archiver l’espace')))),
+            h('div', { className: 'kbpd-danger', 'data-kb': 'ws-danger-zone' },
+              h('span', { className: 'kb8-sub', style: { flex: 1, minWidth: '220px', maxWidth: 'none' } },
+                h('b', { style: { color: 'var(--dsw-alias-state-error-primary)', fontWeight: 600 } }, kbe('Delete workspace', 'Supprimer l’espace')),
+                ' — ' + kbe('removes it from the list. The folder on disk and the session logs are kept; nothing is destroyed.', 'le retire de la liste. Le dossier sur disque et les journaux de sessions sont conservés ; rien n’est détruit.')),
+              h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } },
+                h('button', { type: 'button', className: 'kb8-chip', disabled: wsDelBusy === true, style: (wsDelArm === true ? { borderColor: 'var(--dsw-alias-state-error-primary)', color: 'var(--dsw-alias-state-error-primary)' } : null), onClick: () => (wsDelArm === true ? wsDelete() : setWsDelArm(true)) }, wsDelBusy === true ? kbe('Deleting…', 'Suppression…') : (wsDelArm === true ? kbe('Delete « ' + nomDuProjet + ' »?', 'Supprimer « ' + nomDuProjet + ' » ?') : kbe('Delete workspace…', 'Supprimer l’espace…'))),
+                (wsDelArm === true && wsDelBusy !== true ? h('button', { type: 'button', className: 'kb8-chip', onClick: () => setWsDelArm(false) }, kbe('Cancel', 'Annuler')) : null))))
+        }
         if (tab === kbt('kbui.details')) {
           // Laid out like the Identity tab of an Agent Team: one card, the save controls in the page header, the project's icon only once (up there).
           const field = { height: '44px', border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', background: 'var(--dsw-alias-bg-base, var(--dsw-alias-bg-layer-1))', padding: '0 14px', fontSize: '14px', color: 'var(--dsw-alias-label-primary)', outline: 'none', width: '100%', boxSizing: 'border-box' }
@@ -947,14 +1009,8 @@
               }),
               // The context of the multi-device satellite: the folders (nothing when it is off).
               kbMdExtras('folder', ws)),
-            // Danger zone: one line. Deleting takes two clicks; the folder on disk and the session logs are kept (see wsDelete above).
-            h('div', { className: 'kbpd-danger', 'data-kb': 'ws-danger-zone' },
-              h('span', { className: 'kb8-sub', style: { flex: 1, minWidth: '220px', maxWidth: 'none' } },
-                h('b', { style: { color: 'var(--dsw-alias-state-error-primary)', fontWeight: 600 } }, kbe('Delete workspace', 'Supprimer l’espace')),
-                ' — ' + kbe('removes it from the list. The folder on disk and the session logs are kept; nothing is destroyed.', 'le retire de la liste. Le dossier sur disque et les journaux de sessions sont conservés ; rien n’est détruit.')),
-              h('div', { style: { display: 'flex', gap: '10px', alignItems: 'center' } },
-                h('button', { type: 'button', className: 'kb8-chip', disabled: wsDelBusy === true, style: (wsDelArm === true ? { borderColor: 'var(--dsw-alias-state-error-primary)', color: 'var(--dsw-alias-state-error-primary)' } : null), onClick: () => (wsDelArm === true ? wsDelete() : setWsDelArm(true)) }, wsDelBusy === true ? kbe('Deleting…', 'Suppression…') : (wsDelArm === true ? kbe('Delete « ' + nomDuProjet + ' »?', 'Supprimer « ' + nomDuProjet + ' » ?') : kbe('Delete workspace…', 'Supprimer l’espace…'))),
-                (wsDelArm === true && wsDelBusy !== true ? h('button', { type: 'button', className: 'kb8-chip', onClick: () => setWsDelArm(false) }, kbe('Cancel', 'Annuler')) : null))))
+            // Archive and Delete live in the Danger zone tab (lot 4): Details only edits identity.
+            null)
         }
         // The body of the Devices tab comes from the multi-device satellite (the tab is only listed when it is there).
         if (tab === kbt('kbui.devices')) return kbMdExtras('devices', ws)
@@ -1428,7 +1484,7 @@
               h('button', { type: 'button', className: 'kb8-chip', onClick: () => saveDetails() }, kbt('kbui.save.now')))
             : null)),
         h('div', { className: 'kb8-tabs' }, TABS.map((t) => h('button', { type: 'button', key: t, className: 'kb8-tab' + (tab === t ? ' on' : ''), 'data-kb': 'project-tab-' + t.toLowerCase(), onClick: () => { setTab(t); try { set({ projectTab: t }) } catch (e) { /* store unavailable */ } } }, t === 'Deliverables' ? kbt('menu.deliverables') : t))),
-        ((tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
+        ((tab === kbt('kbui.budget') || tab === kbt('kbui.details') || tab === kbt('kbui.devices') || tab === kbt('kbui.dangerzone') || tab === kbe('Vault', 'Coffre')) ? null : h('div', { className: 'kb8-search' }, Icon('search', 15), h('input', { value: q, onChange: (e) => setQ(e.target.value), placeholder: kbt('kbui.search') + tab.toLowerCase() + kbt('kbui.frag.inproject') }))),
         pane)
     }
     // La langue est resolue a l'APPEL, jamais a la definition : `kbCtx` n'est
