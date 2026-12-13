@@ -243,15 +243,56 @@ export const decider = (sig, modeles, opts = {}) => {
   return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, ecarte }
 }
 
+/** The model a decision row names, as its last segment (`anthropic/claude-opus-5-5` and `claude-opus-5-5` are one model), tag and GPU instance stripped. */
+const cleModele = (x) => {
+  const brut = String((x !== null && typeof x === 'object' && x.nom) || (x !== null && typeof x === 'object' && x.cle) || '')
+    .replace(/@[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i, '')
+  const dernier = brut.split('/').filter((s) => s !== '').pop() || brut
+  return norm(dernier.replace(/:[A-Za-z0-9._-]+$/, '')).replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+}
+
+/**
+ * One bubble per model for the score × price map (lot 2026-12-13, 1b): the same model served by several providers drew
+ * several bubbles. Per model, the best score wins, then the cheapest offer at equal score (an unknown price sorts last);
+ * the order of first appearance is kept. A protected key — the pick, then the chain, in that order — always represents
+ * its model, so the bubble the map labels as the pick never becomes a different provider's offer. The full list stays
+ * the decision's `list` (ranking, fallbacks); this only changes what the map draws.
+ */
+export const bullesParModele = (list, protegees = []) => {
+  const garde = new Map()
+  const ordre = []
+  const prixDe = (x) => (typeof x.prix === 'number' && Number.isFinite(x.prix) ? x.prix : Number.POSITIVE_INFINITY)
+  const scoreDe = (x) => (typeof x.score === 'number' && Number.isFinite(x.score) ? x.score : Number.NEGATIVE_INFINITY)
+  const mieux = (a, b) => {
+    if (scoreDe(a) !== scoreDe(b)) return scoreDe(a) > scoreDe(b)
+    if (prixDe(a) !== prixDe(b)) return prixDe(a) < prixDe(b)
+    return String(a.cle || '') < String(b.cle || '')
+  }
+  const rangProtege = (x) => protegees.indexOf(x.cle)
+  ;(Array.isArray(list) ? list : []).forEach((x, i) => {
+    if (x === null || typeof x !== 'object') return
+    const k = cleModele(x) || ('#' + i)
+    const cur = garde.get(k)
+    if (cur === undefined) { garde.set(k, x); ordre.push(k); return }
+    const rpCur = rangProtege(cur)
+    const rpNouveau = rangProtege(x)
+    if (rpNouveau >= 0 && (rpCur < 0 || rpNouveau < rpCur)) garde.set(k, x)
+    else if (rpCur < 0 && rpNouveau < 0 && mieux(x, cur)) garde.set(k, x)
+  })
+  return ordre.map((k) => garde.get(k))
+}
+
 /** The decision as the page and the files carry it (no model object, only what is shown). */
 export const vueDecision = (sig, r) => {
   const ligne = (x) => ({ cle: x.m.cle, nom: x.m.nom || x.m.cle, fournisseur: x.m.fournisseur || '', prix: x.m.prix, unite: x.m.unite || 'M', local: x.m.local === true, abonnement: x.m.abonnement === true, zdr: x.m.zdr === true, europe: x.m.europe === true, score: Math.round(x.sc * 10) / 10, estime: x.m.estimes !== undefined && x.m.estimes !== null && x.m.estimes[sig.field] === true, prixEstime: x.m.prixEstime === true, tarif: x.m.tarif || null, vitesse: Number.isFinite(x.m.vitesse) ? x.m.vitesse : null, sources: x.m.sources || null, auDessus: r.ok.indexOf(x) >= 0 })
+  const lignes = r.list.map(ligne)
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
     bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0, ecarte: r.ecarte || null,
     pick: r.pick ? r.pick.m.cle : null,
     chain: r.chain.map((x) => x.m.cle),
-    list: r.list.map(ligne)
+    list: lignes,
+    bulles: bullesParModele(lignes, [r.pick ? r.pick.m.cle : null].concat(r.chain.map((x) => x.m.cle)))
   }
 }
 

@@ -580,12 +580,20 @@ window.__ModuleLoader__.load({
       const agentRefusal = (r) => {
         const code = (r !== null && r !== undefined && typeof r.code === 'string') ? r.code : ''
         const say = (fr, en, flags) => Object.assign({ note: kt(fr, en) }, flags)
+        // The server's own refusal code, when the host passed a well-shaped one: shown as the real reason instead of a guessed one.
+        const serverCode = (r !== null && r !== undefined && typeof r.serverCode === 'string' && /^[a-z0-9_.-]{1,64}$/.test(r.serverCode)) ? r.serverCode : null
+        const serverRefusal = () => serverCode === null
+          ? say('Le serveur Kybernos a refusé l’appel.', 'The Kybernos server refused the call.', {})
+          : say('Le serveur Kybernos a refusé l’appel (' + serverCode + ').', 'The Kybernos server refused the call (' + serverCode + ').', {})
         if (code === 'not-signed-in') return say('Connecte-toi à Kybernos pour appeler avec l’agent complet, ou choisis « Par étages » dans Réglages › Appels audio et vidéo.', 'Sign in to Kybernos to call with the full agent, or choose “By stages” in Settings › Audio & Video Calls.', { fix: true })
         if (code === 'no-cloud') return say('Le module Kybernos Cloud ne tourne pas : l’agent complet en a besoin pour se connecter.', 'The Kybernos Cloud plugin is not running: the full agent needs it to sign in.', { fix: true })
         if (code === 'cloud-too-old') return say('Mets Kybernos à jour : cette version ne sait pas encore demander l’agent complet.', 'Update Kybernos: this version cannot ask for the full agent yet.', { fix: true })
         if (code === 'server-unreachable') return say('Le serveur Kybernos ne répond pas. Vérifie ta connexion internet, puis réessaie.', 'The Kybernos server is not answering. Check your internet connection, then try again.', { retry: true })
         if (code === 'no-budget') return say('Le budget d’appels de ton compte est épuisé.', 'The call budget of your account is used up.', {})
-        if (code === 'not-in-plan') return say('Ton offre ne comprend pas l’agent complet.', 'Your plan does not include the full agent.', {})
+        // The plan sentence belongs only to the server's own plan refusal (`call_not_in_plan`); a `not-in-plan` carrying any
+        // other server code shows that real code instead. Without a server code (an older host) the sentence stands as before.
+        if (code === 'not-in-plan') return (serverCode !== null && serverCode !== 'call_not_in_plan') ? serverRefusal() : say('Ton offre ne comprend pas l’agent complet.', 'Your plan does not include the full agent.', {})
+        if (code === 'server-refused') return serverRefusal()
         if (code === 'server-too-old') return say('Ce serveur Kybernos ne propose pas encore l’agent complet.', 'This Kybernos server does not offer the full agent yet.', { fix: true })
         if (code === 'workspace-refused') return say('Tu n’es pas dans l’équipe choisie pour payer l’appel. Change d’équipe dans Kybernos, puis réessaie.', 'You are not in the team chosen to pay for the call. Switch team in Kybernos, then try again.', {})
         if (code === 'too-many') return say('Tu as atteint le nombre d’appels du jour. Réessaie' + waitFr(r) + '.', 'You have reached today’s number of calls. Try again' + waitEn(r) + '.', {})

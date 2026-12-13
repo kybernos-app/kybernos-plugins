@@ -69,7 +69,13 @@ export const refusal = (r) => {
   if (r.error === 'path_refused' || r.error === 'method_refused') return code('cloud-too-old', 'the Kybernos cloud plugin of this computer is too old for agent calls')
   if (r.status === 0) return code('server-unreachable', 'the Kybernos server cannot be reached' + (typeof r.error === 'string' ? ' (' + r.error.slice(0, 60) + ')' : ''))
   if (r.status === 402) return code('no-budget', 'the call budget of this account is used up', extra)
-  if (r.status === 403) return said === 'workspace_not_allowed' ? code('workspace-refused', 'this account is not in the team workspace the call was billed to', extra) : code('not-in-plan', 'agent calls are not part of this account’s plan', extra)
+  if (r.status === 403) {
+    // Only the server's own plan refusal (`call_not_in_plan`, kybernos-server calls/service.ts) is `not-in-plan`:
+    // every other 403 keeps the real server code (`serverCode`, in `extra`) instead of being flattened to the plan.
+    if (said === 'call_not_in_plan') return code('not-in-plan', 'agent calls are not part of this account’s plan', extra)
+    if (said === 'workspace_not_allowed') return code('workspace-refused', 'this account is not in the team workspace the call was billed to', extra)
+    return code('server-refused', 'the Kybernos server refused the call (403' + (said === null ? '' : ': ' + said) + ')', extra)
+  }
   if (r.status === 404) return code('server-too-old', 'this Kybernos server does not offer agent calls yet')
   if (r.status === 409) {
     const wait = (r.body !== null && typeof r.body === 'object' && Number.isInteger(r.body.retry_after)) ? r.body.retry_after : null
@@ -196,7 +202,8 @@ export function createAgentSessions (deps = {}) {
   /**
    * Asks the server for ONE session. Two clicks at once share one answer (one session, one bill). Never throws: `{ ok: false, code, error }` says why,
    * with a `code` the page words in the person's language (not-signed-in, no-cloud, cloud-too-old, server-unreachable, no-budget, not-in-plan,
-   * server-too-old, too-many, not-configured, server-error, bad-session).
+   * workspace-refused, server-refused, server-too-old, too-many, not-configured, server-error, bad-session). A refusal also carries the
+   * server's own code as `serverCode` when it gave a well-shaped one, so the page can show the real reason for a 403.
    */
   const mint = (asked) => {
     const a = (asked !== null && typeof asked === 'object') ? asked : {}

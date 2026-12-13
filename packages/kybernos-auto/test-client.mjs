@@ -159,5 +159,11 @@ ok('the page title has no style of its own: it comes through the shared head, wi
 // Found by the dead-click probe (2026-10-23): « Add » of the allowed list did nothing, in silence, with an empty field.
 ok('Add is greyed with its reason while the field is empty (it used to look pressable and do nothing)', /className: 'kaa-ajout-btn', 'data-kb': 'auto-whitelist-add-btn', onClick: ajouterModele, disabled: ajouter\.trim\(\) === '',\s*title: ajouter\.trim\(\) === '' \? kt\('Choisis ou tape un modèle d’abord', 'Pick or type a model first'\) : undefined/.test(src) && src.indexOf("'.kaa-ajout-btn:disabled{opacity:.5;cursor:default}'") !== -1)
 
+// Lot 2026-12-13 (1b): the score × price map draws one bubble per model (d.bulles, decided host-side in routing.mjs),
+// and the provider is named on hover. A decision without `bulles` falls back to its whole list.
+ok('the map draws d.bulles when present (one bubble per model), the detail reads the bubble then the list', src.indexOf("const bulles = (Array.isArray(d.bulles) === true && d.bulles.length > 0 ? d.bulles : d.list)") !== -1 && src.indexOf("const ordre = bulles.map((x, i) => ({ x, i }))") !== -1 && src.indexOf("bulles.find((m) => m.cle === cle) || d.list.find((m) => m.cle === cle)") !== -1)
+ok('the provider is named on hover: the bubble title and aria label carry the model, its provider, its score and its price', src.indexOf("const survol = [x.nom, x.fournisseur, Math.round(x.score), prixTxt(x)]") !== -1 && src.indexOf("h('title', null, survol)") !== -1 && src.indexOf("'aria-label': survol") !== -1)
+ok('the ranking still lists every offer (d.list), not the deduplicated bubbles', src.indexOf("essais.concat(d.list.filter((x) => essais.indexOf(x) < 0))") !== -1)
+
 console.log('\n' + (ko === 0 ? 'HARNAIS CLIENT VERT — ' + ok0 + ' contrôles ✓' : ko + ' échec(s)'))
 process.exit(ko === 0 ? 0 : 1)
