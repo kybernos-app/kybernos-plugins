@@ -308,6 +308,17 @@ const passingGate = m.applyTrial(gate(), { trial: clean.trial, proof: clean.proo
   ok('applyTrial: rev rises by exactly 1, and applying the same proof again changes nothing')
 }
 
+// ── 21b. re-applying a passing proof on a granted record never rewinds it to awaiting-approval ────────────────
+{
+  const granted = gate({ status: 'approved', trial: clean.proof, approval: { state: 'granted', at } })
+  const again = m.applyTrial(granted, { trial: clean.trial, proof: clean.proof, at })
+  assert.equal(again.status, 'approved', 'a granted record stays approved when its proof is re-applied')
+  assert.equal(m.mayActivate(again), true)
+  const activated = gate({ status: 'activated', trial: clean.proof, approval: { state: 'granted', at } })
+  assert.equal(m.applyTrial(activated, { trial: clean.trial, proof: clean.proof, at }).status, 'activated', 'an activated record stays activated')
+  ok('applyTrial: granted/activated records are not rewound by a re-applied passing proof')
+}
+
 // ── 22. the writer shape (row 26) ─────────────────────────────────────────────────────────────────────────────────
 {
   const stored = m.toStoredGate(passingGate)

@@ -720,10 +720,14 @@ export const applyTrial = (gate, change) => {
     const passing = trialPassed(trial)
     const ceiling = trialCeiling(base.staticChecks, trial, passing, base.approval, base.status === 'activated', at)
     const candidate = gateStatusAfterTrial(null, trial)
+    // A record already granted (or already activated) on a passing proof must not be rewound to
+    // awaiting-approval by a re-applied proof: the ceiling already carries the granted evidence, and
+    // rewinding would keep approval 'granted' under a status no action can approve or activate from.
+    const status = base.approval.state === 'granted' && passing === true ? ceiling : TRIAL_LADDER[Math.min(trialRank(candidate), trialRank(ceiling))]
     const next = {
       id: base.id,
       automationId: base.automationId,
-      status: TRIAL_LADDER[Math.min(trialRank(candidate), trialRank(ceiling))],
+      status,
       staticChecks: base.staticChecks,
       trial,
       approval: base.approval,
