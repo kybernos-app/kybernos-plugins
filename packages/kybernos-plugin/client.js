@@ -48825,6 +48825,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
     // The seat's pure rules: the group order, the search, the Kybernos band and the effort levels. Self-contained
     // (no ctx, no React, no client helper) so `test-model-seat.mjs` runs this block as written.
     const KB_SEL_KYBERNOS = 'kybernos'
+    /** The provider route of « Mon GPU » (gpu-route.mjs `GPU_ROUTE` in kybernos-cloud): the person's own GPU models. */
+    const KB_SEL_GPU = 'kybernos-gpu'
     const kbSelSay = (row, lang) => Array.isArray(row) ? (typeof row[lang === 'fr' ? 0 : 1] === 'string' ? row[lang === 'fr' ? 0 : 1] : '') : (typeof row === 'string' ? row : '')
     /** Le groupe Kybernos d'abord, tous les autres dans l'ordre du catalogue. Pure. */
     const kbSelOrder = (groups) => {
@@ -48875,7 +48877,28 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       return r !== null && Array.isArray(r.efforts) ? r.efforts.filter((e) => e !== null && typeof e === 'object' && typeof e.id === 'string') : []
     }
     /** Le nom d'un groupe tel qu'il se lit (`Kybernos Cloud` pour la route). Pure. */
-    const kbSelGroupName = (group, lang) => group.id === KB_SEL_KYBERNOS ? kbSelSay(['Kybernos Cloud', 'Kybernos Cloud'], lang) : String(group.name || group.id)
+    const kbSelGroupName = (group, lang) => group.id === KB_SEL_KYBERNOS ? kbSelSay(['Kybernos Cloud', 'Kybernos Cloud'], lang)
+      : (group.id === KB_SEL_GPU ? kbSelSay(['Mes GPU privés', 'My private GPUs'], lang) : String(group.name || group.id))
+    /** A private GPU model's line under its name: where it runs and its context (« GPU A10 · 32k »), read from the route's own
+     *  naming (`<model> · <place>`, gpu-route.mjs `routeEntries`) and its declared context window. '' when nothing reads. Pure. */
+    const kbSelGpuMeta = (model) => {
+      if (model === null || typeof model !== 'object') return ''
+      const parts = []
+      const name = typeof model.name === 'string' ? model.name : ''
+      const cut = name.lastIndexOf(' · ')
+      if (cut > 0) parts.push(name.slice(cut + 3))
+      const ctx = typeof model.ctx === 'string' && model.ctx !== '' ? model.ctx
+        : (typeof model.contextWindow === 'number' && model.contextWindow > 0
+          ? (model.contextWindow >= 1048576 ? String(Math.round(model.contextWindow / 1048576 * 10) / 10).replace(/\.0$/, '') + 'M' : String(Math.round(model.contextWindow / 1024)) + 'k')
+          : '')
+      if (ctx !== '') parts.push(ctx)
+      return parts.join(' · ')
+    }
+    /** The models of the private GPU group, or [] when the route wrote nothing (no GPU yet). Pure. */
+    const kbSelGpuModels = (groups) => {
+      const g = (Array.isArray(groups) ? groups : []).find((x) => x !== null && typeof x === 'object' && x.id === KB_SEL_GPU)
+      return g !== undefined && Array.isArray(g.models) ? g.models : []
+    }
     /** « $0.80 / $4 »: what a Cloud model costs per million tokens, read then written, from the server's own two figures; '' unless both read. Pure. */
     const kbSelPrice = (pair) => {
       if (!Array.isArray(pair) || pair.length !== 2) return ''
@@ -49565,7 +49588,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const recommended = typeof catalogue.cheapest === 'string' ? catalogue.cheapest : ''
       const priced = shown.some((g) => g.id === KB_SEL_KYBERNOS && g.models.some((m) => kbSelPrice(prices[m.id]) !== ''))
       const railGroups = open !== true ? [] : (
-        rail === 'kybernos' ? kbSelSplitFree(query.trim() === '' ? kbSelPinned(shown, current, recommended) : shown, prices)
+        rail === 'gpu' ? shown.filter((g) => g.id === KB_SEL_GPU)
+          : rail === 'kybernos' ? kbSelSplitFree(query.trim() === '' ? kbSelPinned(shown, current, recommended) : shown, prices)
           : (rail === 'fav'
             ? shown.map((g) => Object.assign({}, g, { models: g.models.filter((m) => isFav('llm', g.id, m.id)) })).filter((g) => g.models.length > 0)
             : [])
@@ -49655,6 +49679,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         },
         h('span', { className: 'kbmsl-ic', 'aria-hidden': 'true' }, workerSel !== null ? wkSvg(workerSel.driverId) : h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z' }))),
         h('span', { className: 'kbmsl-label', ref: labelRef }, currentName !== '' ? currentName : say(['Choisir un modèle', 'Select model'])),
+        workerSel === null && current !== null && current.provider === KB_SEL_GPU ? h('svg', { width: '12', height: '12', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', 'data-kb': 'model-seat-gpu-chip-lock' }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' })) : null,
+        workerSel === null && current !== null && current.provider === KB_SEL_GPU ? h('span', { className: 'kbmsl-badge kbmsl-gpu-badge', 'data-kb': 'model-seat-gpu-chip-private' }, say(['Privé', 'Private'])) : null,
         displayEffortName !== '' ? h('span', { className: 'kbmsl-effort' }, displayEffortName) : null,
         h('span', { className: 'kbmsl-chev', 'aria-hidden': 'true' }, h('svg', { width: '12', height: '12', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M6 9l6 6 6-6' })))),
         open !== true ? null : h('div', {
@@ -49705,6 +49731,19 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                 ? h('span', { className: 'kbmsl-rbar', style: { background: wi.accent || '#3b82f6' } })
                 : h('span', { className: 'kbmsl-rdot', style: { background: wi.accent || '#3b82f6' } }))
             }),
+            // « Mes GPU privés » after the workers (lot 5, 2026-12-13): the person's own GPU models (provider `kybernos-gpu`),
+            // with a lock, so the row says the request never leaves their machines before it is picked.
+            h('span', { className: 'kbmsl-rdiv' }),
+            h('button', {
+              type: 'button', className: 'kbmsl-rbtn' + (rail === 'gpu' ? ' on' : ''), 'data-rail': 'gpu',
+              'aria-label': kbSelGroupName({ id: KB_SEL_GPU }, lang),
+              onMouseEnter: (ev) => showRailTip(kbSelGroupName({ id: KB_SEL_GPU }, lang), say(['Tes GPU : la demande ne sort pas de tes machines', 'Your GPUs: the request never leaves your machines']), ev),
+              onFocus: (ev) => showRailTip(kbSelGroupName({ id: KB_SEL_GPU }, lang), say(['Tes GPU : la demande ne sort pas de tes machines', 'Your GPUs: the request never leaves your machines']), ev),
+              onClick: () => selectRail('gpu')
+            },
+            h('svg', { width: '16', height: '16', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' })),
+            h('span', { className: 'kbmsl-rlabel' }, kbSelGroupName({ id: KB_SEL_GPU }, lang)),
+            rail === 'gpu' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--dsw-alias-state-success-primary,#22c55e)' } }) : null),
             h('span', { className: 'kbmsl-rdiv', style: { marginTop: 'auto' } }),
             h('button', {
               type: 'button', className: 'kbmsl-rbtn', 'data-rail': 'add-worker',
@@ -49758,7 +49797,14 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                   h('button', { type: 'button', className: 'kbmsl-wklink', 'data-kb': 'model-seat-configure-wk', onClick: () => { setOpen(false); try { kbOpenSettingsPage(['kybernos-workers', 'workers']) } catch (e) { /* optional */ } } }, say(['Configurer →', 'Configure →']))))
               : h(React.Fragment, null,
                 railGroups.length === 0 && favWorkerRows.length === 0 && snap !== null && snap.status !== 'loading'
-                  ? h('div', { className: 'kbmsl-note' }, rail === 'fav' ? say(['Aucun favori. Clique ☆ sur un modèle pour l’épingler ici.', 'No favorites yet. Click ☆ on any model to pin it here.']) : say(['Aucun modèle', 'No models']))
+                  ? (rail === 'gpu'
+                    ? h('button', {
+                      type: 'button', className: 'kbmsl-gpu-invite', 'data-kb': 'model-seat-gpu-invite',
+                      onClick: () => { setOpen(false); try { kbOpenSettingsPage(['kybernos-gpu', 'gpu', 'cloud-gpu']) } catch (e) { /* no panel */ } }
+                    },
+                    h('svg', { width: '13', height: '13', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', 'aria-hidden': 'true' }, h('path', { d: 'M12 5v14M5 12h14' })),
+                    h('span', null, say(['Aucun GPU privé · Créer un GPU', 'No private GPU · Create a GPU'])))
+                    : h('div', { className: 'kbmsl-note' }, rail === 'fav' ? say(['Aucun favori. Clique ☆ sur un modèle pour l’épingler ici.', 'No favorites yet. Click ☆ on any model to pin it here.']) : say(['Aucun modèle', 'No models'])))
                   : null,
                 h('div', { className: 'kbmsl-groups' },
                   favWorkerRows.length > 0 ? h('div', { className: 'kbmsl-group', key: '__fav_workers__' },
@@ -49783,8 +49829,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                   priced && rail === 'kybernos' ? h('div', { className: 'kbmsl-unit', 'data-kb': 'model-seat-unit' }, say(['Prix par million de jetons : lecture / écriture', 'Price per million tokens: reading / writing'])) : null,
                   railGroups.map((group, gi) => h('div', { className: 'kbmsl-group' + (group.pinned === true ? ' is-pinned' : ''), key: group.pinned === true ? 'pin:' + gi : group.id + (typeof group.tier === 'string' ? ':' + group.tier : ''), 'data-group': group.id, 'data-tier': typeof group.tier === 'string' ? group.tier : undefined },
                     group.pinned === true ? null : h('div', { className: 'kbmsl-g' + (group.tier === 'free' ? ' is-free' : '') },
+                      group.id === KB_SEL_GPU ? h('svg', { width: '11', height: '11', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', 'data-kb': 'model-seat-gpu-lock' }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' })) : null,
                       h('span', null, kbSelTierName(group, lang) !== '' ? kbSelTierName(group, lang) : kbSelGroupName(group, lang)),
-                      group.id === KB_SEL_KYBERNOS ? h('span', { className: 'kbmsl-badge' }, 'Cloud') : null),
+                      group.id === KB_SEL_KYBERNOS ? h('span', { className: 'kbmsl-badge' }, 'Cloud') : null,
+                      group.id === KB_SEL_GPU ? h('span', { className: 'kbmsl-badge kbmsl-gpu-badge', 'data-kb': 'model-seat-gpu-private' }, say(['Privé', 'Private'])) : null,
+                      group.id === KB_SEL_GPU ? h('span', { className: 'kbmsl-gpu-count' }, (Array.isArray(group.models) ? group.models : []).length + ' ' + (((Array.isArray(group.models) ? group.models : []).length) > 1 ? say(['modèles', 'models']) : say(['modèle', 'model']))) : null),
                     (Array.isArray(group.models) ? group.models : []).map((model) => {
                       const isCurrent = current !== null && current.provider === group.id && current.model === model.id
                       const fav = isFav('llm', group.id, model.id)
@@ -49802,8 +49851,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
                       },
                       h('span', { className: 'kbmsl-tick', 'aria-hidden': 'true' }, isCurrent ? h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2.4', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M5 12l5 5L20 7' })) : null),
                       // under the name, not beside it: a tag and a price on one line left « Clau… » of the recommended model on a phone
-                      h('span', { className: 'kbmsl-name' }, typeof model.name === 'string' && model.name !== '' ? model.name : model.id,
-                        group.id === KB_SEL_KYBERNOS && model.id === recommended ? h('span', { className: 'kbmsl-sub', 'data-kb': 'model-seat-recommended' }, say(['Conseillé', 'Recommended'])) : null),
+                      h('span', { className: 'kbmsl-name' }, group.id === KB_SEL_GPU && typeof model.name === 'string' && model.name.lastIndexOf(' · ') > 0 ? model.name.slice(0, model.name.lastIndexOf(' · ')) : (typeof model.name === 'string' && model.name !== '' ? model.name : model.id),
+                        group.id === KB_SEL_KYBERNOS && model.id === recommended ? h('span', { className: 'kbmsl-sub', 'data-kb': 'model-seat-recommended' }, say(['Conseillé', 'Recommended'])) : null,
+                        group.id === KB_SEL_GPU && kbSelGpuMeta(model) !== '' ? h('span', { className: 'kbmsl-sub kbmsl-gpu-meta', 'data-kb': 'model-seat-gpu-meta' }, kbSelGpuMeta(model)) : null),
+                      group.id === KB_SEL_GPU ? h('span', { className: 'kbmsl-badge kbmsl-gpu-badge', 'data-kb': 'model-seat-gpu-row-private' }, say(['Privé', 'Private'])) : null,
                       group.id === KB_SEL_KYBERNOS && kbSelFree(prices[model.id]) ? h('span', { className: 'kbmsl-price kbmsl-free', 'data-kb': 'model-seat-free' }, say(['Gratuit', 'Free']))
                         : (group.id === KB_SEL_KYBERNOS && kbSelPrice(prices[model.id]) !== '' ? h('span', { className: 'kbmsl-price', 'data-kb': 'model-seat-price' }, kbSelPrice(prices[model.id])) : null)),
                       h('button', {

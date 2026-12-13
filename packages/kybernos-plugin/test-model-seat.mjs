@@ -27,9 +27,9 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null }')()
+const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null }')()
 const { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept } = rules
-const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
+const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
 const group = (id, name, models) => ({ id, name, models })
 const model = (id, name, extra) => Object.assign({ id, name }, extra || {})
@@ -118,6 +118,20 @@ console.log('the names')
   check('the Kybernos route reads as its product name', kbSelGroupName({ id: 'kybernos', name: '' }, 'fr') === 'Kybernos Cloud' && kbSelGroupName({ id: 'kybernos', name: '' }, 'en') === 'Kybernos Cloud')
   check('any other group keeps the catalogue\'s name', kbSelGroupName({ id: 'opencode-go', name: 'OpenCode Go' }, 'fr') === 'OpenCode Go')
   check('a group with no name falls back to its id', kbSelGroupName({ id: 'kimi' }, 'en') === 'kimi')
+  check('the private GPU route reads « Mes GPU privés » / « My private GPUs » (lot 5)', rules.KB_SEL_GPU === 'kybernos-gpu' && kbSelGroupName({ id: 'kybernos-gpu', name: 'Mon GPU' }, 'fr') === 'Mes GPU privés' && kbSelGroupName({ id: 'kybernos-gpu', name: 'My GPU' }, 'en') === 'My private GPUs')
+}
+
+console.log('the private GPU group (lot 5): meta, models, invite wiring')
+{
+  check('meta reads the place and the context (« GPU A10 · 32k »)', kbSelGpuMeta({ name: 'llama-3.3-70b · GPU A10', contextWindow: 32768 }) === 'GPU A10 · 32k', kbSelGpuMeta({ name: 'llama-3.3-70b · GPU A10', contextWindow: 32768 }))
+  check('meta reads a 1M context and a ctx string', kbSelGpuMeta({ name: 'qwen3-32b · Mon NAS', ctx: '128k' }) === 'Mon NAS · 128k' && kbSelGpuMeta({ contextWindow: 1048576 }) === '1M')
+  check('nothing reads → no invented meta, never a throw', kbSelGpuMeta(null) === '' && kbSelGpuMeta({}) === '' && kbSelGpuMeta({ name: 'plain' }) === '')
+  const gpuGroup = group('kybernos-gpu', 'Mon GPU', [model('llama-3.3-70b', 'llama-3.3-70b · GPU A10', { contextWindow: 32768 })])
+  check('the group\'s models are the rail\'s models', kbSelGpuModels([KYBERNOS, gpuGroup]).length === 1 && kbSelGpuModels([KYBERNOS, gpuGroup])[0].id === 'llama-3.3-70b')
+  check('no GPU group (no route written) → empty, the invite shows instead', kbSelGpuModels([KYBERNOS, DEEPSEEK]).length === 0 && kbSelGpuModels(undefined).length === 0 && kbSelGpuModels([{ id: 'kybernos-gpu' }]).length === 0)
+  const seat = source.slice(source.indexOf('const KbModelSeat = '))
+  check('the seat wires the GPU rail after the workers, the lock, the badges and the no-GPU invite to the Cloud GPU page', /'data-rail': 'gpu'/.test(seat) && /model-seat-gpu-invite/.test(seat) && /kbOpenSettingsPage\(\['kybernos-gpu', 'gpu', 'cloud-gpu'\]\)/.test(seat) && /model-seat-gpu-chip-lock/.test(seat) && /kbSelGpuMeta\(model\)/.test(seat))
+  check('the seat stylesheet carries the GPU badge, meta and invite', /\.kbmsl-gpu-badge\{/.test(seatCss) && /\.kbmsl-gpu-meta\{/.test(seatCss) && /\.kbmsl-gpu-invite\{/.test(seatCss))
 }
 
 console.log('the wiring (read from the shipped source)')

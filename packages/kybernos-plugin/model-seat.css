@@ -90,6 +90,12 @@
 .kbmsl-price{flex:none;font-size:11px;font-weight:400;font-variant-numeric:tabular-nums;color:var(--dsw-alias-label-tertiary);direction:ltr}
 .kbmsl-unit{padding:6px 8px 0;font-size:11px;color:var(--dsw-alias-label-tertiary)}
 .kbmsl-sub{display:block;font-size:11px;font-weight:400;line-height:1.3;color:var(--dsw-alias-label-secondary)}
+/* Private GPUs (lot 5, 2026-12-13): lock + « Privé » badge, card · context under the name, and the no-GPU invite. */
+.kbmsl-gpu-badge{background:var(--dsw-alias-state-success-tertiary,rgba(34,197,94,.14));color:var(--dsw-alias-state-success-primary,#22c55e);flex:none}
+.kbmsl-gpu-meta{color:var(--dsw-alias-label-tertiary)}
+.kbmsl-gpu-count{font-weight:400;color:var(--dsw-alias-label-tertiary)}
+.kbmsl-gpu-invite{display:flex;align-items:center;gap:8px;margin:8px 6px;padding:9px 10px;border:1px dashed var(--dsw-alias-border-l2);border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary);font-size:12px;cursor:pointer;text-align:left}
+.kbmsl-gpu-invite:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
 .kbmsl-group.is-pinned:has(+ .kbmsl-group:not(.is-pinned)){border-bottom:.5px solid var(--dsw-alias-border-l2);padding-bottom:4px;margin-bottom:2px}
 .kbmsl-row:not([data-kbmsl-row^="wk:"]) .kbmsl-tick{order:2}
 .kbmsl-efforts{display:flex;flex-direction:column;gap:2px;padding:0 0 4px}
