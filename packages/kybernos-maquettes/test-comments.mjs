@@ -283,5 +283,33 @@ await ok('in the chat the message is one card (marker, framing and blocks claime
   assert.equal(inline.props['data-kb'], 'maquettes-chat-inline')
 })
 
+// ── the card under the answer that wrote a page (lot 3) ───────────────────────────────────────────────────────────────
+await ok('under the turn whose closing sequence the host recorded, a card names the page with Open and Comment; any other turn has none', async () => {
+  const R = { createElement: (type, props, ...kids) => ({ type, props: props || {}, kids }), useState: (v) => [typeof v === 'function' ? v() : v, () => {}], useEffect: () => {} }
+  const { PagesCard } = T.buildChat(R)
+  T.chatPages.data.set('session-kaby', { turns: [{ endSeq: 14, turn: 2, files: [{ path: '/u/shop/index.html', page: 'index.html', dir: '/u/shop', name: 'shop', folderId: null, linked: false }] }] })
+  const card = PagesCard({ sessionId: 'session-kaby', seq: 14, turn: { turn: 2 } })
+  assert.equal(card.props['data-kb'], 'maquettes-chat-pages')
+  const flat = JSON.stringify(card)
+  assert.ok(flat.includes('shop / index.html') && flat.includes('Ouvrir') && flat.includes('Commenter') && flat.includes('Maquette dessinée par Kaby'))
+  assert.equal(PagesCard({ sessionId: 'session-kaby', seq: 30 }), null)
+  assert.equal(PagesCard({ sessionId: '', seq: 14 }), null)
+  assert.equal(PagesCard({ sessionId: 'session-unknown', seq: 14 }), null)
+})
+await ok('« Comment » on the card links the page first (the person\'s click), then opens the Maquettes page on it in Comment mode', async () => {
+  const R = { createElement: (type, props, ...kids) => ({ type, props: props || {}, kids }), useState: (v) => [typeof v === 'function' ? v() : v, () => {}], useEffect: () => {} }
+  const posted = []
+  const opened = []
+  globalThis.fetch = async (url, init) => { posted.push([String(url), init && init.body ? JSON.parse(init.body) : null]); return { status: 200, json: async () => (String(url).includes('/comments/link') ? { ok: true, id: 'shop-ab12cd' } : { ok: true, turns: [] }) } }
+  window.__KB_OPEN__ = (arg) => opened.push(arg)
+  const { PagesCard } = T.buildChat(R)
+  const card = PagesCard({ sessionId: 'session-kaby', seq: 14 })
+  const find = (n, act) => { if (!n || typeof n !== 'object') return null; if (n.props && n.props['data-act'] === act) return n; for (const k of n.kids || []) { const f = Array.isArray(k) ? k.map((x) => find(x, act)).find(Boolean) : find(k, act); if (f) return f } return null }
+  await find(card, 'comment').props.onClick()
+  assert.deepEqual(posted[0], ['/kybernos-maquettes/comments/link', { sessionId: 'session-kaby', path: '/u/shop/index.html' }])
+  assert.deepEqual(T.pendingOpen.value, { folderId: 'shop-ab12cd', page: 'index.html', name: 'shop', dir: '/u/shop', comment: true })
+  assert.deepEqual(opened, [{ view: 'maquettes' }])
+})
+
 console.log(failed === 0 ? `\nCOMMENTS — ${pass} passed` : `\nCOMMENTS — ${failed} failed, ${pass} passed`)
 process.exit(failed === 0 ? 0 : 1)

@@ -606,7 +606,74 @@ window.__ModuleLoader__.load({
             h('ol', { className: 'kbmq-chat-list' }, data.items.slice(0, 12).map((it) => h('li', { key: it.id }, h('span', { className: 'kbmq-chat-pin' }, it.id.replace(/^c/, '')), h('span', null, it.label ? h('i', null, it.label + ' — ') : null, it.text.length > 160 ? it.text.slice(0, 160) + '…' : it.text)))),
             h('button', { type: 'button', className: 'kbmq-chat-btn', 'data-act': 'open-mockup', onClick: () => openFromChat({ folderId: data.folder, page: data.items[0] && data.items[0].page ? data.items[0].page : undefined }) }, kt('Ouvrir la maquette', 'Open the mockup')))
         }
-        return { SentCard }
+        /**
+         * Under the answer of a turn in which Kaby's tools wrote a `.html` page: a card with the page, and « Open » / « Comment ». The props are the
+         * flow slot's (`{ turn, seq, sessionId }`: `seq` is the turn's closing sequence number, the one the host recorded at `turn/end`). The click is the
+         * person's consent: it registers the folder (if it is not yet) and links it to this chat, then opens the Maquettes page on it.
+         */
+        const PagesCard = (props) => {
+          const sessionId = props && typeof props.sessionId === 'string' ? props.sessionId : ''
+          const seq = props && typeof props.seq === 'number' ? props.seq : null
+          const turnNo = props && props.turn && typeof props.turn === 'object' && typeof props.turn.turn === 'number' ? props.turn.turn : (props && typeof props.turn === 'number' ? props.turn : null)
+          const [data, setData] = React.useState(() => chatPages.get(sessionId))
+          const [busy, setBusy] = React.useState('')
+          const [err, setErr] = React.useState('')
+          React.useEffect(() => {
+            if (sessionId === '') return undefined
+            const stop = chatPages.subscribe(sessionId, () => setData(chatPages.get(sessionId)))
+            chatPages.load(sessionId, seq)
+            // The host records a turn when its end event arrives, which can come just after this card is drawn: ask again shortly.
+            const timers = [1500, 5000].map((ms) => setTimeout(() => { chatPages.load(sessionId, seq) }, ms))
+            return () => { stop(); for (const t of timers) clearTimeout(t) }
+          }, [sessionId, seq])
+          if (sessionId === '' || data === null || !Array.isArray(data.turns)) return null
+          const turn = data.turns.find((t) => (seq !== null && t.endSeq === seq)) || (seq === null && turnNo !== null ? data.turns.find((t) => t.turn === turnNo) : null)
+          if (!turn || !Array.isArray(turn.files) || turn.files.length === 0) return null
+          const go = async (f, comment) => {
+            if (busy !== '') return
+            setBusy(f.path); setErr('')
+            let folderId = f.folderId
+            if (!f.linked) {
+              const r = await postJson('/comments/link', { sessionId, path: f.path })
+              if (!r.ok) { setBusy(''); setErr(errorText(r)); return }
+              folderId = r.id
+              chatPages.load(sessionId, null, true)
+            }
+            setBusy('')
+            openFromChat({ folderId, page: f.page, name: f.name, dir: f.dir, comment })
+          }
+          return h('div', { className: 'kbmq-chat kbmq-pages-card', 'data-kb': 'maquettes-chat-pages' },
+            h('style', { 'data-plugin': '@local/kybernos-maquettes' }, CHAT_CSS),
+            turn.files.slice(0, 6).map((f) => h('div', { key: f.path, className: 'kbmq-pc-row', 'data-path': f.path },
+              h('span', { className: 'kbmq-pc-tile', 'aria-hidden': true }, h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 9h16M8 13h8M8 17h5' }))),
+              h('div', { className: 'kbmq-pc-name' }, h('b', { title: f.path }, f.name + ' / ' + f.page),
+                h('span', null, f.linked
+                  ? [f.versions ? 'v' + f.versions : '', f.open ? (f.open === 1 ? kt('1 commentaire ouvert', '1 open comment') : kt(f.open + ' commentaires ouverts', f.open + ' open comments')) : kt('aucun commentaire', 'no comment')].filter(Boolean).join(' · ')
+                  : kt('Maquette dessinée par Kaby', 'Mockup drawn by Kaby'))),
+              h('div', { className: 'kbmq-pc-acts' },
+                h('button', { type: 'button', className: 'kbmq-chat-btn', 'data-act': 'open', disabled: busy !== '', onClick: () => go(f, false) }, kt('Ouvrir', 'Open')),
+                h('button', { type: 'button', className: 'kbmq-chat-btn primary', 'data-act': 'comment', disabled: busy !== '', onClick: () => go(f, true) }, kt('Commenter', 'Comment'))))),
+            err !== '' ? h('p', { className: 'kbmq-pc-err', role: 'alert' }, err) : null)
+        }
+        return { SentCard, PagesCard }
+      }
+      // The pages Kaby wrote, per chat: one read for all the cards of a chat, again when a turn the list does not know yet shows up.
+      const chatPages = {
+        data: new Map(), listeners: new Map(), inflight: new Map(),
+        get (sid) { return this.data.has(sid) ? this.data.get(sid) : null },
+        subscribe (sid, fn) { if (!this.listeners.has(sid)) this.listeners.set(sid, new Set()); this.listeners.get(sid).add(fn); return () => { const set = this.listeners.get(sid); if (set) set.delete(fn) } },
+        async load (sid, seq, force) {
+          const known = this.get(sid)
+          const has = known !== null && (seq === null || seq === undefined || known.turns.some((t) => t.endSeq === seq) || known.turns.some((t) => t.endSeq > seq))
+          if (has && force !== true) return
+          if (this.inflight.has(sid)) return this.inflight.get(sid)
+          const run = (async () => {
+            const r = await getJson('/chat-pages?sessionId=' + encodeURIComponent(sid))
+            if (r.ok && Array.isArray(r.turns)) { this.data.set(sid, { turns: r.turns }); for (const fn of Array.from(this.listeners.get(sid) || [])) { try { fn() } catch (e) { /* one bad listener */ } } }
+          })()
+          this.inflight.set(sid, run)
+          try { await run } finally { this.inflight.delete(sid) }
+        },
       }
       const CHAT_CSS = `
         .kbmq-chat{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;max-width:560px}
@@ -617,6 +684,15 @@ window.__ModuleLoader__.load({
         .kbmq-chat-btn{align-self:flex-start;height:30px;padding:0 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:550;cursor:pointer}
         .kbmq-chat-btn:hover{background:var(--dsw-alias-bg-layer-2)}
         .kbmq-chat-inline{color:var(--dsw-alias-label-secondary)}
+        .kbmq-pages-card{margin-top:8px;gap:6px}
+        .kbmq-pc-row{display:flex;align-items:center;gap:10px;min-width:0}
+        .kbmq-pc-tile{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}
+        .kbmq-pc-name{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
+        .kbmq-pc-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kbmq-pc-name span{color:var(--dsw-alias-label-tertiary);font-size:12px}
+        .kbmq-pc-acts{flex:none;display:flex;gap:6px}
+        .kbmq-chat-btn.primary{background:var(--dsw-alias-brand-primary);border-color:transparent;color:var(--dsw-alias-label-primary-foreground)}
+        .kbmq-chat-btn[disabled]{opacity:.5;cursor:not-allowed}
+        .kbmq-pc-err{margin:0;font-size:12px;color:var(--dsw-alias-state-error-primary)}
       `
 
       // ── the plugin ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -701,13 +777,16 @@ window.__ModuleLoader__.load({
         try {
           ctx.effect(() => ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register({ name: 'conversation.user.text.node', key: 'kb-maq', priority: 200 }, chat.SentCard)), 'kybernos-maquettes: comments card')
         } catch (e) { /* no slot */ }
+        try {
+          ctx.effect(() => ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({ name: 'conversation.chat.turnTail', id: 'kybernos-maquettes-pages', order: 55 }, chat.PagesCard)), 'kybernos-maquettes: card of the pages Kaby wrote')
+        } catch (e) { /* no flow slot: no card, nothing breaks */ }
       }
 
       return {
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { parseComments, commentsRule, buildChat, openFromChat, pendingOpen, commentError, handleBridge, askSentence, errorText, creationSource, kvOf, kvKey, KV, lang, kt, build, CSS, ROW_ID, SLOT, SANDBOX, API_OPS, MAX_IMAGE },
+        __test: { parseComments, commentsRule, buildChat, chatPages, openFromChat, pendingOpen, commentError, handleBridge, askSentence, errorText, creationSource, kvOf, kvKey, KV, lang, kt, build, CSS, ROW_ID, SLOT, SANDBOX, API_OPS, MAX_IMAGE },
       }
     } catch (e) {
       console.warn('[kybernos-maquettes] disabled:', e)
