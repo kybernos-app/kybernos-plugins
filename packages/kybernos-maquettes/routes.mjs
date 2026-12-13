@@ -70,7 +70,7 @@ async function readJson (req, limit) {
 const isJson = (req) => String((req.headers && req.headers['content-type']) || '').toLowerCase().startsWith('application/json')
 const str = (v) => (typeof v === 'string' && v !== '' ? v : null)
 
-export function mountRoutes (webServer, host, { editorScript, log = () => {} }) {
+export function mountRoutes (webServer, host, { editorScript, comments = null, versions = null, log = () => {} }) {
   const read = (suffix, run) => webServer.register({ kind: 'exact', path: ROUTE + suffix, handler: async (req, res) => {
     try {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
@@ -86,6 +86,16 @@ export function mountRoutes (webServer, host, { editorScript, log = () => {} }) 
       const refus = writeGuard(req)
       if (refus !== null) return send(res, refus.status, { ok: false, error: refus.error })
       return await run(req, res, limit)
+    } catch (e) { log(`${suffix}: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
+  } })
+  // A read that hands out the person's own words (their comments, the pages Kaby wrote): the signed session, like a write.
+  const signedRead = (suffix, run) => webServer.register({ kind: 'exact', path: ROUTE + suffix, handler: async (req, res) => {
+    try {
+      if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
+      const refus = writeGuard(req)
+      if (refus !== null) return send(res, refus.status, { ok: false, error: refus.error })
+      return await run(new URL(req.url, 'http://127.0.0.1').searchParams, req, res)
     } catch (e) { log(`${suffix}: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
   } })
   const json = (suffix, limit, run) => write(suffix, limit, async (req, res) => {
@@ -121,13 +131,19 @@ export function mountRoutes (webServer, host, { editorScript, log = () => {} }) 
     let r
     if (op === 'hash') r = await host.hash(token, b.file)
     else if (op === 'find') r = await host.find(token, b.file, b.text)
-    else if (op === 'apply') r = await host.apply(token, b.file, b.body)
+    else if (op === 'apply') {
+      r = await host.apply(token, b.file, b.body)
+      // A save by the editor is a version too, once the folder has versions (comments started on it).
+      if (r.ok && r.written && r.written.length && versions) { const v = host.who(token); if (v) await versions.snapshot(v.id, 'me', { onlyIfStarted: true }).catch((e) => log(`version after save: ${e?.message ?? e}`)) }
+    }
     else if (op === 'undo') r = await host.undo(token)
     else if (op === 'reset') r = await host.resetOriginal(token, { force: b.force === true })
     else if (op === 'unupload') r = await host.unupload(token, b.srcs)
     else r = host.blocks(b.lang)
     return r.ok ? send(res, 200, r) : refusal(res, r)
   })
+
+  if (comments !== null) mountCommentRoutes({ read: signedRead, json, comments, host, log })
 
   // A picture for the maquette: the bytes as the body, the name and the token in the query.
   write('/upload', 0, async (req, res) => {
@@ -144,6 +160,44 @@ export function mountRoutes (webServer, host, { editorScript, log = () => {} }) 
   // editor without its files. The registration stays for engines that have no seam.
   webServer.register({ kind: 'prefix', path: ROUTE + '/v', handler: serveView(host, editorScript, log) })
   log('routes mounted')
+}
+
+/** The comment routes (comments-host.mjs). Every one takes the signed session; the folder is named by its id, never by a path. */
+function mountCommentRoutes ({ read, json, comments, log }) {
+  const id = (v) => (typeof v === 'string' && /^[a-z0-9-]{1,60}$/.test(v) ? v : null)
+  const answer = (res, r) => (r.ok ? send(res, 200, r) : refusal(res, r))
+  read('/comments', async (q, req, res) => {
+    const folder = id(q.get('folder'))
+    if (folder === null) return send(res, 400, { ok: false, error: 'bad-folder' })
+    return answer(res, await comments.list(folder))
+  })
+  read('/chat-pages', async (q, req, res) => {
+    const sid = q.get('sessionId') || ''
+    if (sid === '' || sid.length > 200) return send(res, 400, { ok: false, error: 'bad-session' })
+    return answer(res, await comments.chatPages(sid))
+  })
+  json('/comments/add', 20000, async (b, req, res) => {
+    const folder = id(b.folder)
+    if (folder === null) return send(res, 400, { ok: false, error: 'bad-folder' })
+    return answer(res, await comments.add(folder, { page: b.page, anchor: b.anchor, text: b.text }))
+  })
+  json('/comments/update', 20000, async (b, req, res) => {
+    const folder = id(b.folder)
+    if (folder === null || typeof b.id !== 'string') return send(res, 400, { ok: false, error: 'bad-folder' })
+    return answer(res, await comments.update(folder, b.id, { action: b.action, text: b.text }))
+  })
+  json('/comments/send', 8000, async (b, req, res) => {
+    const folder = id(b.folder)
+    if (folder === null) return send(res, 400, { ok: false, error: 'bad-folder' })
+    return answer(res, await comments.send(folder, Array.isArray(b.ids) ? b.ids.slice(0, 100).filter((x) => typeof x === 'string') : null))
+  })
+  json('/comments/reply', 20000, async (b, req, res) => {
+    const folder = id(b.folder)
+    if (folder === null || typeof b.id !== 'string') return send(res, 400, { ok: false, error: 'bad-folder' })
+    return answer(res, await comments.reply(folder, b.id, b.text))
+  })
+  json('/comments/link', 4000, async (b, req, res) => answer(res, await comments.linkPage(b.sessionId, b.path)))
+  log('comment routes mounted')
 }
 
 /**

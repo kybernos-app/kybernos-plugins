@@ -1,0 +1,419 @@
+// Comments on a maquette, host part: the threads of each folder, which chat a folder belongs to, sending the comments to that
+// chat, Kaby's answers (the tool, or the reply line of comments-lib.mjs), and what Kaby wrote in each turn (the chat card).
+//
+// Store, under <DSH home>/kybernos/kybernos-maquettes/:
+//   comments/<folderId>.json   { folder, next, threads: [{ id, page, anchor, status, createdOn, appliedIn, sentIn, messages: [{ who, text, at }] }] }
+//   links.json                 { links: [{ folderId, sessionId, at }] }  one chat per folder: the one Kaby drew it in (or the person linked)
+//   chat-pages.json            { turns: [{ sessionId, endSeq, turn, at, files: [abs] }] }  the .html files Kaby's tools wrote, per turn
+// Every write is a temp file then a rename. Nothing here touches the person's folder: the versions (versions-host.mjs) and the
+// editor do.
+//
+// Sending is what kybernos-session-msg does: `sessionController.prompt` in queue mode, the host writes the marker and the framing,
+// acceptance only (the answer is never awaited). Kaby answers each comment with `maquette_comment_reply`, which can only write a
+// thread of a folder linked to the chat that calls it; a model without tools writes the reply line instead, read from the session's
+// events.
+import { join, dirname, basename, isAbsolute, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { STATUSES, REPLY_STATUSES, OPEN, TEXT_MAX, EXCERPT_MAX, SELECTOR_MAX, TOOL, clean, compose, parseReplies, brief } from './comments-lib.mjs'
+
+export const MAX_THREADS = 300
+export const MAX_SEND = 40
+export const MAX_TURNS = 300
+const PAGE = /^[A-Za-z0-9_][\w.-]{0,99}\.html?$/
+const WRITE_TOOLS = /^(write|edit|multi_?edit|str_replace(_editor)?|create_file|write_file|apply_patch|kaby_file)$/i
+
+const fail = (status, code, why) => ({ ok: false, status, code, why })
+const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : null }
+const pct = (v) => num(v, -50, 150)
+
+/** The anchor the editor sent, kept to what the host understands (never a path, never HTML). */
+export function cleanAnchor (a) {
+  if (a === null || typeof a !== 'object') return null
+  const kyId = Number(a.kyId)
+  const out = {
+    kyId: Number.isInteger(kyId) && kyId > 0 && kyId < 1e6 ? kyId : null,
+    selector: typeof a.selector === 'string' ? clean(a.selector).slice(0, SELECTOR_MAX) : '',
+    excerpt: typeof a.excerpt === 'string' ? clean(a.excerpt).replace(/\s+/g, ' ').trim().slice(0, EXCERPT_MAX) : '',
+    label: typeof a.label === 'string' ? clean(a.label).replace(/\s+/g, ' ').trim().slice(0, 80) : '',
+  }
+  if (a.rect && typeof a.rect === 'object') {
+    const r = { x: pct(a.rect.x), y: pct(a.rect.y), w: pct(a.rect.w), h: pct(a.rect.h) }
+    if (Object.values(r).every((v) => v !== null)) out.rect = r
+  }
+  if (out.kyId === null && out.selector === '') return null
+  return out
+}
+
+/** The row a session list gives for a session, its working folder. */
+const cwdOf = (row) => {
+  if (!row) return ''
+  if (typeof row.cwd === 'string') return row.cwd
+  const v = row.projections && row.projections.values
+  return v && typeof v.workingDirectory === 'string' ? v.workingDirectory : ''
+}
+/** The file a write-like tool call names, from its JSON arguments. */
+export function writtenPath (event) {
+  const d = event && event.data
+  if (!d || typeof d.name !== 'string' || !WRITE_TOOLS.test(d.name)) return null
+  let args = d.arguments
+  if (typeof args === 'string') { try { args = JSON.parse(args) } catch (e) { return null } }
+  if (!args || typeof args !== 'object') return null
+  for (const k of ['file_path', 'path', 'filePath', 'filename', 'target_file']) if (typeof args[k] === 'string' && args[k] !== '') return args[k]
+  return null
+}
+
+export function createComments ({ fs, home, host, controller = () => null, versions = null, log = () => {}, now = Date.now, newId = () => randomUUID() }) {
+  const state = join(home, 'kybernos', 'kybernos-maquettes')
+  const fileOf = (id) => join(state, 'comments', id + '.json')
+  const linksFile = join(state, 'links.json')
+  const turnsFile = join(state, 'chat-pages.json')
+  const locks = new Map()
+  const locked = (key, run) => {
+    const prev = locks.get(key) || Promise.resolve()
+    const next = prev.catch(() => {}).then(run)
+    locks.set(key, next.catch(() => {}))
+    return next
+  }
+  const readJson = async (file, fallback) => { try { return JSON.parse(await fs.readFile(file, 'utf8')) } catch (e) { return fallback } }
+  const writeAtomic = async (file, data) => {
+    await fs.mkdir(dirname(file), { recursive: true })
+    const tmp = file + '.' + newId().slice(0, 8) + '.ky-tmp'
+    await fs.writeFile(tmp, data)
+    await fs.rename(tmp, file)
+  }
+  const SAFE_ID = /^[a-z0-9-]{1,60}$/
+
+  // ── what the brief reads at once (it cannot wait for the disk) ──
+  const cache = { links: null, waiting: new Map(), folders: new Map(), ready: null }
+  const readLinks = async () => { if (cache.links === null) { const j = await readJson(linksFile, {}); cache.links = Array.isArray(j.links) ? j.links.filter((l) => l && SAFE_ID.test(l.folderId) && typeof l.sessionId === 'string') : [] } return cache.links }
+  const remember = (id, data, info) => {
+    const waiting = (data.threads || []).filter((t) => t.status === 'sent').map((t) => t.id)
+    if (info) cache.folders.set(id, { id, name: info.name, dir: info.dir })
+    if (waiting.length) cache.waiting.set(id, waiting); else cache.waiting.delete(id)
+  }
+  /** Reads every comment file once, so the brief is right from the first turn after a restart. */
+  const init = () => {
+    if (cache.ready === null) {
+      cache.ready = (async () => {
+        await readLinks()
+        let names = []
+        try { names = await fs.readdir(join(state, 'comments')) } catch (e) { names = [] }
+        for (const n of names) {
+          if (!n.endsWith('.json')) continue
+          const id = n.slice(0, -5)
+          if (!SAFE_ID.test(id)) continue
+          const data = await readJson(fileOf(id), null)
+          if (data) remember(id, data, await host.folder(id))
+        }
+      })().catch((e) => log(`comments not read: ${e?.message ?? e}`))
+    }
+    return cache.ready
+  }
+
+  const load = async (id) => {
+    const j = await readJson(fileOf(id), null)
+    return j && Array.isArray(j.threads) ? j : { folder: id, next: 1, threads: [] }
+  }
+  const save = async (id, data, info) => { await writeAtomic(fileOf(id), JSON.stringify(data, null, 1)); remember(id, data, info) }
+
+  // ── links: a folder and the chat it belongs to ──
+  async function sessionOf (folderId) { const l = (await readLinks()).find((x) => x.folderId === folderId); return l ? l.sessionId : null }
+  async function foldersOf (sessionId) { return (await readLinks()).filter((x) => x.sessionId === String(sessionId)).map((x) => x.folderId) }
+  function link (folderId, sessionId) {
+    return locked('links', async () => {
+      const links = (await readLinks()).filter((x) => x.folderId !== folderId)
+      links.push({ folderId, sessionId: String(sessionId), at: now() })
+      cache.links = links
+      await writeAtomic(linksFile, JSON.stringify({ links }, null, 1))
+      return { ok: true }
+    })
+  }
+
+  /** The person's click on the chat card: register the folder of a page Kaby wrote (if it is not yet) and link it to that chat. */
+  async function linkPage (sessionId, path) {
+    if (typeof sessionId !== 'string' || sessionId === '' || sessionId.length > 200) return fail(400, 'bad-session', 'Which chat is missing.')
+    if (typeof path !== 'string' || !isAbsolute(path) || !PAGE.test(basename(path))) return fail(400, 'bad-path', 'This is not the path of a page.')
+    const turns = await readTurns()
+    if (!turns.some((t) => t.sessionId === sessionId && t.files.includes(path))) return fail(404, 'not-written', 'Kaby did not write this page in this chat.')
+    const r = await host.add(dirname(path))
+    if (!r.ok) return r
+    await link(r.id, sessionId)
+    if (versions) await versions.baseline(r.id).catch((e) => log(`baseline ${r.id}: ${e?.message ?? e}`))
+    const data = await load(r.id)
+    remember(r.id, data, await host.folder(r.id))
+    return { ok: true, id: r.id, name: r.name, page: basename(path), existed: r.existed === true }
+  }
+
+  // ── threads ──
+  async function list (folderId) {
+    const info = await host.folder(folderId)
+    if (!info) return fail(404, 'unknown', 'This folder is not registered.')
+    const data = await load(folderId)
+    const sessionId = await sessionOf(folderId)
+    return { ok: true, folder: folderId, sessionId, threads: data.threads, versions: versions ? await versions.list(folderId) : [] }
+  }
+
+  function add (folderId, { page, anchor, text }) {
+    return locked(folderId, async () => {
+      const info = await host.folder(folderId)
+      if (!info) return fail(404, 'unknown', 'This folder is not registered.')
+      if (typeof page !== 'string' || !PAGE.test(page)) return fail(400, 'bad-page', 'Which page is missing.')
+      const a = cleanAnchor(anchor)
+      if (a === null) return fail(400, 'bad-anchor', 'Which element the comment is on is missing.')
+      const body = clean(text).trim()
+      if (body.length < 1 || body.length > TEXT_MAX) return fail(400, 'bad-text', `A comment is 1 to ${TEXT_MAX} characters.`)
+      const data = await load(folderId)
+      if (data.threads.length >= MAX_THREADS) return fail(409, 'too-many', `At most ${MAX_THREADS} comments on one mockup; resolve some first.`)
+      const v = versions ? await versions.baseline(folderId) : null
+      const n = Number(data.next) || data.threads.length + 1
+      const t = { id: 'c' + n, page, anchor: { ...a, version: v ? v.n : 0 }, status: 'draft', createdOn: v ? v.n : 0, appliedIn: null, sentIn: [], messages: [{ who: 'me', text: body, at: now() }], updatedAt: now() }
+      data.next = n + 1
+      data.threads.push(t)
+      await save(folderId, data, info)
+      return { ok: true, thread: t }
+    })
+  }
+
+  /** The person changes a draft, deletes it, resolves a thread or opens it again. */
+  function update (folderId, id, { text, action }) {
+    return locked(folderId, async () => {
+      const info = await host.folder(folderId)
+      if (!info) return fail(404, 'unknown', 'This folder is not registered.')
+      const data = await load(folderId)
+      const t = data.threads.find((x) => x.id === id)
+      if (!t) return fail(404, 'no-comment', 'This comment is not there any more.')
+      if (action === 'delete') {
+        if (t.status !== 'draft') return fail(409, 'not-draft', 'Only a comment not sent yet can be deleted; resolve it instead.')
+        data.threads = data.threads.filter((x) => x !== t)
+      } else if (action === 'resolve') t.status = 'resolved'
+      else if (action === 'reopen') t.status = t.sentIn.length ? 'question' : 'draft'
+      else if (action === 'edit') {
+        if (t.status !== 'draft') return fail(409, 'not-draft', 'A comment already sent cannot be changed; answer in its thread.')
+        const body = clean(text).trim()
+        if (body.length < 1 || body.length > TEXT_MAX) return fail(400, 'bad-text', `A comment is 1 to ${TEXT_MAX} characters.`)
+        t.messages[0].text = body
+      } else return fail(400, 'bad-action', 'Unknown action.')
+      t.updatedAt = now()
+      await save(folderId, data, info)
+      return { ok: true, thread: action === 'delete' ? null : t }
+    })
+  }
+
+  /** Hands one composed text to the chat the folder belongs to. */
+  async function deliver (folderId, info, items, version) {
+    const sessionId = await sessionOf(folderId)
+    if (sessionId === null) return fail(409, 'not-linked', 'This mockup is not linked to a chat with Kaby. Open it from the card under Kaby\'s answer in the chat.')
+    const sc = controller()
+    if (!sc || typeof sc.prompt !== 'function') return fail(503, 'no-sessions', 'The chats cannot be reached right now.')
+    if (typeof sc.list === 'function') {
+      let rows = []
+      try { const r = await sc.list({}); rows = Array.isArray(r && r.items) ? r.items : [] } catch (e) { rows = null }
+      if (rows !== null && !rows.some((r) => String(r.sessionId) === sessionId)) return fail(404, 'session-gone', 'The chat this mockup belongs to is not there any more.')
+    }
+    const text = compose({ folder: folderId, name: info.name, dir: info.dir, version, items })
+    const requestId = 'kb-maq-' + now().toString(36) + '-' + newId().slice(0, 8)
+    let ack
+    try { ack = await sc.prompt({ requestId, sessionId, mode: 'queue', content: [{ type: 'text', text }] }, AbortSignal.timeout(15_000)) } catch (e) { return fail(502, 'refused', 'The chat refused the comments: ' + String(e?.message ?? e).slice(0, 160)) }
+    if (ack && typeof ack === 'object' && ack.ok === false) return fail(502, 'refused', 'The chat refused the comments.')
+    return { ok: true, sessionId, requestId }
+  }
+
+  /** « Send N comments to Kaby »: every draft (or the ids given), in one message. */
+  function send (folderId, ids) {
+    return locked(folderId, async () => {
+      const info = await host.folder(folderId)
+      if (!info) return fail(404, 'unknown', 'This folder is not registered.')
+      const data = await load(folderId)
+      const want = Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null
+      const picked = data.threads.filter((t) => t.status === 'draft' && (want === null || want.has(t.id))).slice(0, MAX_SEND)
+      if (picked.length === 0) return fail(400, 'nothing', 'No comment waits to be sent.')
+      // A change made by hand since Kaby's last pass becomes a version first: it is what Kaby receives.
+      const v = versions ? await versions.snapshot(folderId, 'me') : null
+      const version = v ? v.n : 0
+      const r = await deliver(folderId, info, picked.map((t) => ({ id: t.id, anchor: { ...t.anchor, page: t.page }, text: t.messages[0].text })), version)
+      if (!r.ok) return r
+      for (const t of picked) { t.status = 'sent'; t.sentIn.push(version); t.updatedAt = now() }
+      await save(folderId, data, info)
+      return { ok: true, sent: picked.map((t) => t.id), version, sessionId: r.sessionId }
+    })
+  }
+
+  /** The person answers in a thread: that one comment goes to Kaby again, with what was said before. */
+  function reply (folderId, id, text) {
+    return locked(folderId, async () => {
+      const info = await host.folder(folderId)
+      if (!info) return fail(404, 'unknown', 'This folder is not registered.')
+      const body = clean(text).trim()
+      if (body.length < 1 || body.length > TEXT_MAX) return fail(400, 'bad-text', `An answer is 1 to ${TEXT_MAX} characters.`)
+      const data = await load(folderId)
+      const t = data.threads.find((x) => x.id === id)
+      if (!t) return fail(404, 'no-comment', 'This comment is not there any more.')
+      if (t.status === 'draft') return fail(409, 'draft', 'This comment is not sent yet: change it, then send it.')
+      const v = versions ? await versions.snapshot(folderId, 'me') : null
+      const version = v ? v.n : 0
+      const r = await deliver(folderId, info, [{ id: t.id, anchor: { ...t.anchor, page: t.page }, text: body, history: t.messages }], version)
+      if (!r.ok) return r
+      t.messages.push({ who: 'me', text: body, at: now() })
+      t.status = 'sent'; t.sentIn.push(version); t.updatedAt = now()
+      await save(folderId, data, info)
+      return { ok: true, thread: t, version }
+    })
+  }
+
+  /** Kaby's answer to one comment (the tool, or a reply line of her message). Only a folder linked to the chat that answers. */
+  function kabyReply (sessionId, { folderId, commentId, text, status }) {
+    const folder = String(folderId || '')
+    if (!SAFE_ID.test(folder)) return Promise.resolve(fail(400, 'bad-folder', 'folderId is the id given in the comments message.'))
+    return locked(folder, async () => {
+      if ((await sessionOf(folder)) !== String(sessionId)) return fail(403, 'not-this-chat', 'This mockup is not linked to this chat: you can only answer the comments sent here.')
+      if (REPLY_STATUSES.indexOf(status) < 0) return fail(400, 'bad-status', 'status is applied, question or declined.')
+      const body = clean(text).trim()
+      if (body.length < 1 || body.length > TEXT_MAX) return fail(400, 'bad-text', `text is 1 to ${TEXT_MAX} characters.`)
+      const info = await host.folder(folder)
+      if (!info) return fail(404, 'unknown', 'This folder is not registered any more.')
+      const data = await load(folder)
+      const t = data.threads.find((x) => x.id === String(commentId))
+      if (!t) return fail(404, 'no-comment', 'No comment with this id on this mockup.')
+      const last = t.messages[t.messages.length - 1]
+      if (last && last.who === 'kaby' && last.text === body && t.status === status) return { ok: true, thread: t, same: true }
+      t.messages.push({ who: 'kaby', text: body, at: now() })
+      t.status = status
+      if (status === 'applied') { t.appliedIn = null; t.pendingApply = String(sessionId) }
+      t.updatedAt = now()
+      await save(folder, data, info)
+      return { ok: true, thread: t }
+    })
+  }
+
+  // ── what Kaby's tools wrote, turn by turn (the chat card) ──
+  let turnsCache = null
+  const readTurns = async () => { if (turnsCache === null) { const j = await readJson(turnsFile, {}); turnsCache = Array.isArray(j.turns) ? j.turns.filter((t) => t && typeof t.sessionId === 'string' && Array.isArray(t.files)) : [] } return turnsCache }
+  const written = new Map() // sessionId -> Set of paths written in the turn that runs
+  async function endTurn (sessionId, event) {
+    const paths = [...(written.get(sessionId) || [])]
+    written.delete(sessionId)
+    let cwd = ''
+    if (paths.some((p) => !isAbsolute(p))) {
+      try { const sc = controller(); const r = sc && typeof sc.list === 'function' ? await sc.list({}) : null; cwd = cwdOf((r && Array.isArray(r.items) ? r.items : []).find((x) => String(x.sessionId) === sessionId)) } catch (e) { cwd = '' }
+    }
+    const files = [...new Set(paths.map((p) => (isAbsolute(p) ? resolve(p) : (cwd ? resolve(cwd, p) : null))).filter((p) => p !== null && PAGE.test(basename(p))))].slice(0, 20)
+    if (files.length) {
+      await locked('turns', async () => {
+        const turns = await readTurns()
+        turns.push({ sessionId, endSeq: Number(event && event.seq) || 0, turn: Number(event && event.data && event.data.turn) || 0, at: now(), files })
+        turnsCache = turns.slice(-MAX_TURNS)
+        await writeAtomic(turnsFile, JSON.stringify({ turns: turnsCache }))
+      })
+      // A page Kaby wrote into a folder already registered and linked to no chat: that folder is hers (nothing new is registered).
+      for (const f of files) {
+        const known = await host.folderOfFile(f).catch(() => null)
+        if (known && (await sessionOf(known.id)) === null) await link(known.id, sessionId)
+      }
+    }
+    // Kaby's pass is over: a folder of this chat whose files changed gets its next version.
+    if (versions) {
+      for (const folderId of await foldersOf(sessionId)) {
+        try { await versions.afterTurn(folderId, sessionId) } catch (e) { log(`version of ${folderId}: ${e?.message ?? e}`) }
+      }
+    }
+  }
+
+  /** Every session event (`ctx.on('session/event')`). Never throws: a listener must not break a session. */
+  async function ingest (sessionId, event) {
+    try {
+      const sid = String(sessionId || '')
+      if (sid === '' || !event || typeof event !== 'object') return
+      if (event.type === 'tool/call') {
+        const p = writtenPath(event)
+        if (p !== null) { if (!written.has(sid)) written.set(sid, new Set()); written.get(sid).add(p) }
+      } else if (event.type === 'assistant/message') {
+        const content = event.data && event.data.message && Array.isArray(event.data.message.content) ? event.data.message.content : []
+        const text = content.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n')
+        if (text.includes('[[kb-maq-reply')) {
+          const mine = await foldersOf(sid)
+          for (const r of parseReplies(text)) {
+            let folder = r.folder
+            if (folder === '' || !mine.includes(folder)) {
+              const hits = []
+              for (const f of mine) { const d = await load(f); if (d.threads.some((t) => t.id === r.id && t.status === 'sent')) hits.push(f) }
+              folder = hits.length === 1 ? hits[0] : (mine.length === 1 ? mine[0] : '')
+            }
+            if (folder !== '') { const out = await kabyReply(sid, { folderId: folder, commentId: r.id, text: r.text, status: r.status }); if (!out.ok) log(`reply line refused: ${out.code}`) }
+          }
+        }
+      } else if (event.type === 'turn/end') await endTurn(sid, event)
+    } catch (e) { log(`session event: ${e?.message ?? e}`) }
+  }
+
+  /** The pages Kaby wrote in a chat, per turn, with what is known of their folder. */
+  async function chatPages (sessionId) {
+    const sid = String(sessionId || '')
+    const turns = (await readTurns()).filter((t) => t.sessionId === sid).slice(-50)
+    const out = []
+    for (const t of turns) {
+      const files = []
+      for (const f of t.files) {
+        const known = await host.folderOfFile(f).catch(() => null)
+        let info = null
+        if (known) {
+          const data = await load(known.id)
+          const linked = (await sessionOf(known.id)) === sid
+          info = { folderId: known.id, linked, open: data.threads.filter((x) => OPEN.includes(x.status)).length, versions: versions ? (await versions.list(known.id)).length : 0 }
+        }
+        files.push({ path: f, page: basename(f), dir: dirname(f), name: basename(dirname(f)), ...(info || { folderId: null, linked: false }) })
+      }
+      out.push({ endSeq: t.endSeq, turn: t.turn, at: t.at, files })
+    }
+    return { ok: true, turns: out }
+  }
+
+  /** The brief for one chat: the comments that wait for Kaby there (empty when none). Synchronous: read from memory. */
+  function briefFor (sessionId) {
+    try {
+      const sid = String(sessionId || '')
+      if (cache.links === null) return ''
+      const folders = cache.links.filter((l) => l.sessionId === sid).map((l) => ({ ...(cache.folders.get(l.folderId) || { id: l.folderId, name: l.folderId, dir: '' }), waiting: cache.waiting.get(l.folderId) || [] }))
+      return brief(folders)
+    } catch (e) { return '' }
+  }
+
+  /** After a new version: what versions-host.mjs changed in the threads (anchors moved, appliedIn set). */
+  function rewrite (folderId, fn) {
+    return locked(folderId, async () => {
+      const info = await host.folder(folderId)
+      const data = await load(folderId)
+      const changed = await fn(data)
+      if (changed) await save(folderId, data, info)
+      return data
+    })
+  }
+
+  return { init, list, add, update, send, reply, kabyReply, link, linkPage, sessionOf, foldersOf, ingest, chatPages, briefFor, rewrite, load, STATUSES }
+}
+
+// ── the agent's tool ─────────────────────────────────────────────────────────────────────────────────────────────────────
+export function toolDefinition (comments) {
+  const arg = (args, k) => (args && typeof args[k] === 'string' ? args[k] : '')
+  return {
+    name: TOOL,
+    description:
+      'Answer one comment the user left on a mockup (an HTML page you drew) and say what you did with it. ' +
+      'Use it once per comment of a « Comments from the user on the mockup » message, after editing the files with your usual tools: ' +
+      'status "applied" when you changed the page as asked, "question" when you need the user\'s choice (ask it in text), "declined" when you will not do it (say why). ' +
+      'text is one or two short sentences, shown in the comment\'s thread beside the page. Only comments sent in this chat can be answered.',
+    parameters: {
+      folderId: { type: 'string', description: 'The folder id given in the comments message (folder="…").' },
+      commentId: { type: 'string', description: 'The comment id, e.g. "c3".' },
+      text: { type: 'string', description: 'Your short answer, plain text.' },
+      status: { type: 'string', description: '"applied", "question" or "declined".' },
+    },
+    render: (_args, value) => [{ type: 'text', text: typeof value === 'string' ? value : JSON.stringify(value, null, 2) }],
+    execute: async (args, exec) => {
+      const sessionId = exec && exec.agent ? String(exec.agent.id || '') : ''
+      if (sessionId === '') return { ok: false, error: 'cannot identify the current chat (called outside a turn?)' }
+      const r = await comments.kabyReply(sessionId, { folderId: arg(args, 'folderId'), commentId: arg(args, 'commentId'), text: arg(args, 'text'), status: arg(args, 'status') })
+      if (!r.ok) return { ok: false, error: r.why || r.code }
+      return { ok: true, comment: r.thread.id, status: r.thread.status, note: 'The answer is shown in the comment\'s thread beside the page.' }
+    },
+  }
+}

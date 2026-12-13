@@ -27,7 +27,9 @@ Several pages in the folder show as tabs; links between the pages keep the edito
 | `maquette-host.mjs` | The disk: the registry of folders, the tokens, numbering a served copy, applying a patch (hash check, snapshot, temp file + rename, rollback), undo, reset, pictures. |
 | `routes.mjs` | The routes under `/kybernos-maquettes`; `session-guard.mjs` is the terminal's guard, copied (`test-session-guard.mjs` keeps the copies identical). |
 | `editor/ky-edit.js` | The editor, injected by the host into each served page. |
-| `client.js` | The DSH page: the folders, the frame, the bridge. |
+| `client.js` | The DSH page: the folders, the frame, the bridge, the list of comments; in the chat, the card of the comments sent. |
+| `comments-lib.mjs` | Comments, pure: the message to Kaby, the reply line, the selector grammar, the element diff and re-anchoring, the brief. |
+| `comments-host.mjs` | Comments on disk, the link folder → chat, sending, Kaby's tool, the session events. |
 | `vendor/` | parse5 and postcss as single ES modules, with licences and the rebuild recipe (`NOTICES.md`). |
 
 ### Safety
@@ -35,7 +37,7 @@ Several pages in the folder show as tabs; links between the pages keep the edito
 - The page of a maquette is untrusted code. It runs in an `<iframe sandbox>` **without `allow-same-origin`** and the host adds `Content-Security-Policy: sandbox`:
   it has no cookie, no storage, no way into DSH. The address of a page holds an unguessable token (128 random bits, kept in memory, minted by `POST /open`).
 - The editor reaches the host only by `postMessage` to the DSH page, which forwards a short allowlist of calls (`hash`, `find`, `apply`, `undo`, `reset`,
-  `unupload`, `blocks`, plus `upload` and the pending-changes store) with the session cookie and **its own token**. Only the iframe it opened is answered.
+  `unupload`, `blocks`, plus `upload`, the pending-changes store and the four comment calls) with the session cookie and **its own token**. Only the iframe it opened is answered.
 - DSH before 0.2.3 serves plugin routes before its own login, so every route that writes takes a strict same-origin request **and** the signed session cookie
   (`docs/dev/route-origin-rule.md`); the reads and the file view keep the Host fence.
 - Nothing is written outside the folder you registered: the host resolves every name, refuses `..`, absolute paths and links that leave the folder, and refuses a
@@ -57,6 +59,41 @@ Several pages in the folder show as tabs; links between the pages keep the edito
 - There is no folder picker: the full path is typed.
 - A few messages from the host (a refusal's reason) are English in every language.
 
+## Comments for Kaby
+
+A mockup Kaby drew in a chat can be commented on, element by element, and the comments go back to that chat.
+
+1. Under Kaby's answer that wrote a `.html` page, a card names the page with **Open** and **Comment**. The click registers the folder (if it is not yet)
+   and links it to that chat: that is the person's consent, nothing is registered by itself. A page Kaby writes into a folder already registered and linked
+   to no chat links it to that chat.
+2. **Comment** (on the page, or in the list beside it): hovering outlines an element, a click opens a small bubble « Ta remarque pour Kaby ». The comment
+   becomes a numbered pin on the page and a draft in the list.
+3. **Send N comments to Kaby** sends ONE message to the chat (queue mode, exactly as kybernos-session-msg does): a machine line
+   `[[kb-maq-comments folder=… version=vN ids=…]]`, a framing line (information from the person about this mockup), then each comment with its number,
+   element, selector, text excerpt and words. In the chat it shows as one card, not as raw text.
+4. Kaby edits the files with her usual tools and answers each comment with the tool `maquette_comment_reply` (`applied`, `question` or `declined`); the
+   answers appear in each thread beside the page. Answering in a thread sends that one comment again, with what was said before. **Resolved** closes a thread.
+
+The tool writes only threads of a folder linked to the chat that calls it. While comments wait for Kaby in a chat, and only then, a short brief
+(`systemPrompt.context`) tells her what to do; every other chat gets nothing.
+
+Store: `<DSH home>/kybernos/kybernos-maquettes/comments/<folderId>.json` (threads), `links.json` (folder → chat), `chat-pages.json` (the `.html` files Kaby's
+tools wrote, per turn, 300 turns at most). Every write is a temp file then a rename. Every comment route, the reads included (they hand out the person's own
+words), takes a strict same-origin request and the signed session cookie.
+
+### Three questions settled before building (DSH 0.3.0-rc.1, 2026-12-14)
+
+- **A panel beside the chat?** The engine has a session side panel (`conversation.session.panel.section`, used by the core for the chat's metrics and
+  sub-agents), but it is a narrow column of labelled sections, made for a list, not for a page in a frame with its comments. The review view stays the
+  Maquettes page (the frame and, beside it, the list of comments); the chat card opens it on the right folder and page.
+- **Is the tool seen by every model?** `tools.register` adds to the engine's one tool list, offered to every model the DSH agent loop drives (Kybernos Cloud,
+  a local Ollama model through dsh-llm). It is NOT seen by a model that cannot call tools (some small local models), nor by a worker CLI (Claude Code,
+  Codex through `dsh-subagent-*`), which brings its own tools. Hence the fallback: Kaby writes `[[kb-maq-reply folder="…" id="…" status="…"]] answer` in her
+  message, and the host reads it from the session's events (an answer read twice is kept once). The comments message and the brief both say so.
+- **Can the host see what Kaby's tools wrote?** Yes: `ctx.on('session/event')` carries `tool/call` (the tool's name and its JSON arguments, so the
+  `file_path` of `write` and `edit`) and `turn/end` (its sequence number). A file written by `bash` is not named, which is why the versions compare the files'
+  hashes at the end of every turn instead of trusting the list. A folder is never registered without the person's click on the card.
+
 ## Tests
 
 ```bash
@@ -65,5 +102,5 @@ cd packages/kybernos-maquettes && npm test
 
 `test-lib.mjs` (114 checks of the patch rules), `test-disk.mjs` (the disk: tokens, apply, rollback, undo, pictures), `test-host.mjs` (the routes over a real HTTP
 listener), `test-write-guard.mjs` (every write refused without the signed session), `test-editor.mjs` (the editor script: no way out but the bridge, the French of every
-sentence), `test-client.mjs` (the DSH page, the bridge, the sandbox). The page in a real browser: `node scripts/check-kybernos-maquettes-live.mjs` against the sandbox
+sentence), `test-client.mjs` (the DSH page, the bridge, the sandbox), `test-comments.mjs` (the comments: the message and its card, the reply line, the threads, the send, the tool's scope, the brief, the routes' guard). The page in a real browser: `node scripts/check-kybernos-maquettes-live.mjs` against the sandbox
 (`docs/dev/live-testing.md`).

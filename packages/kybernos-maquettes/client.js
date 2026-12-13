@@ -29,6 +29,14 @@ window.__ModuleLoader__.load({
       const MAX_IMAGE = 8 * 1024 * 1024
       const KV_MAX = 1024 * 1024
       const ASK_MAX = 40
+      const COMMENT_MAX = 4000
+      const POLL_MS = 4000
+      // What the chat card asks the page to open (a folder, a page, in Comment mode); the page reads it when it mounts or when it is told.
+      const pendingOpen = { value: null, listeners: new Set(), set (v) { this.value = v; for (const fn of Array.from(this.listeners)) { try { fn() } catch (e) { /* one bad listener */ } } } }
+      const openFromChat = (target) => {
+        pendingOpen.set(target)
+        try { if (typeof window.__KB_OPEN__ === 'function') window.__KB_OPEN__({ view: ROW_ID }) } catch (e) { /* the page cannot be reached */ }
+      }
 
       const lang = () => {
         try {
@@ -75,6 +83,17 @@ window.__ModuleLoader__.load({
         }
         if (typeof code === 'string' && known[code] !== undefined) return known[code]
         return typeof (r && r.why) === 'string' && r.why !== '' ? r.why : kt('Ça n’a pas marché.', 'That did not work.')
+      }
+
+      /** One sentence for a refusal of the comment routes. */
+      const commentError = (r) => {
+        const known = {
+          'not-linked': kt('Cette maquette n’est reliée à aucune conversation : ouvre-la depuis la carte sous la réponse de Kaby.', 'This mockup is linked to no chat: open it from the card under Kaby’s answer.'),
+          'session-gone': kt('La conversation de cette maquette n’existe plus.', 'The chat of this mockup is not there any more.'),
+          'no-sessions': kt('Les conversations ne répondent pas pour l’instant. Réessaie dans un instant.', 'The chats do not answer right now. Try again in a moment.'),
+          nothing: kt('Aucun commentaire à envoyer.', 'No comment to send.'),
+        }
+        return typeof (r && r.error) === 'string' && known[r.error] !== undefined ? known[r.error] : errorText(r)
       }
 
       // ── what the editor in the page may ask ─────────────────────────────────────────────────────────────────────────────
@@ -135,6 +154,16 @@ window.__ModuleLoader__.load({
           }
           return { ok: true }
         }
+        // The comments (comments-host.mjs): the editor reads the threads of its folder, adds one on an element, shows one, says its mode.
+        if (msg.type === 'comments-get' || msg.type === 'comment-add' || msg.type === 'comment-focus' || msg.type === 'comment-mode') {
+          const c = ctx.comments
+          if (!c) return bad
+          if (msg.type === 'comments-get') return await c.get()
+          if (msg.type === 'comment-focus') { c.focus(typeof msg.id === 'string' ? msg.id.slice(0, 20) : ''); return { ok: true } }
+          if (msg.type === 'comment-mode') { c.mode(msg.on === true); return { ok: true } }
+          if (!plain(msg.anchor) || typeof msg.text !== 'string' || msg.text.trim() === '') return bad
+          return await c.add(file, msg.anchor, msg.text.slice(0, COMMENT_MAX))
+        }
         if (msg.type === 'ask') {
           const items = Array.isArray(msg.items) ? msg.items.slice(0, ASK_MAX).filter((it) => plain(it) && typeof it.text === 'string' && it.text.trim() !== '').map((it) => ({ tag: typeof it.tag === 'string' ? it.tag.slice(0, 40) : '', text: it.text.slice(0, 2000), locked: it.locked === true })) : []
           if (items.length === 0) return bad
@@ -160,6 +189,50 @@ window.__ModuleLoader__.load({
           folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
         }
 
+        // ── the comments beside the page ──────────────────────────────────────────────────────────────────────────────
+        const STATUS = {
+          draft: ['Brouillon', 'Draft'], sent: ['Envoyé à Kaby', 'Sent to Kaby'], applied: ['Appliqué', 'Applied'], question: ['Kaby demande', 'Kaby asks'],
+          declined: ['Pas fait', 'Not done'], resolved: ['Résolu', 'Resolved'], lost: ['Élément introuvable', 'Element not found'],
+        }
+        const statusLabel = (st) => { const p = STATUS[st] || STATUS.draft; return kt(p[0], p[1]) }
+        const Thread = ({ t, focused, act, setFocus }) => {
+          const [text, setText] = useState('')
+          const [busy, setBusy] = useState(false)
+          const run = async (path, body) => { if (busy) return; setBusy(true); const r = await act(path, Object.assign({ id: t.id }, body)); setBusy(false); if (r && r.ok) setText('') }
+          const canReply = t.status === 'applied' || t.status === 'question' || t.status === 'declined' || t.status === 'lost'
+          return h('div', { className: 'kbmq-thread' + (focused ? ' focused' : ''), 'data-kb': 'maquettes-thread', 'data-id': t.id, 'data-status': t.status },
+            h('div', { className: 'kbmq-thead' },
+              h('button', { type: 'button', className: 'kbmq-pin s-' + t.status, title: kt('Montrer sur la page', 'Show on the page'), onClick: () => setFocus(t.id) }, String(t.id).replace(/^c/, '')),
+              h('span', { className: 'kbmq-tlabel', title: (t.anchor && t.anchor.selector) || '' }, (t.anchor && t.anchor.label) || t.page),
+              h('span', { className: 'kbmq-chip s-' + t.status }, statusLabel(t.status) + (t.status === 'applied' && t.appliedIn ? ' · v' + t.appliedIn : ''))),
+            h('div', { className: 'kbmq-msgs' }, (Array.isArray(t.messages) ? t.messages : []).map((m, i) => h('p', { key: i, className: 'kbmq-msg ' + (m.who === 'kaby' ? 'kaby' : 'me') }, h('b', null, m.who === 'kaby' ? 'Kaby' : kt('Toi', 'You')), ' ', m.text))),
+            t.status === 'sent' ? h('p', { className: 'kbmq-muted kbmq-wait' }, kt('Kaby lit ton commentaire…', 'Kaby is reading your comment…')) : null,
+            t.status === 'draft' ? h('div', { className: 'kbmq-tacts' }, h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'delete', disabled: busy, onClick: () => run('/comments/update', { action: 'delete' }) }, kt('Supprimer', 'Delete'))) : null,
+            canReply ? h('form', { className: 'kbmq-reply', onSubmit: (e) => { e.preventDefault(); if (text.trim() !== '') run('/comments/reply', { text }) } },
+              h('textarea', { className: 'kbmq-input kbmq-ta', 'data-kb': 'maquettes-reply', rows: 2, value: text, placeholder: kt('Répondre à Kaby…', 'Answer Kaby…'), 'aria-label': kt('Ta réponse à Kaby', 'Your answer to Kaby'), onChange: (e) => setText(e.target.value) }),
+              h('div', { className: 'kbmq-tacts' },
+                h('button', { type: 'submit', className: 'kbmq-btn sm primary', 'data-act': 'reply', disabled: busy || text.trim() === '' }, kt('Envoyer', 'Send')),
+                h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'resolve', disabled: busy, onClick: () => run('/comments/update', { action: 'resolve' }) }, kt('Résolu', 'Resolved')))) : null,
+            t.status === 'resolved' ? h('div', { className: 'kbmq-tacts' }, h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'reopen', disabled: busy, onClick: () => run('/comments/update', { action: 'reopen' }) }, kt('Rouvrir', 'Reopen'))) : null)
+        }
+        const Rail = ({ threads, linked, cmode, focus, sending, note, toggleMode, sendDrafts, act, setFocus }) => {
+          const drafts = threads.filter((t) => t.status === 'draft')
+          const others = threads.filter((t) => t.status !== 'draft' && t.status !== 'resolved')
+          const done = threads.filter((t) => t.status === 'resolved')
+          const card = (t) => h(Thread, { key: t.id, t, focused: focus === t.id, act, setFocus })
+          return h('aside', { className: 'kbmq-rail', 'data-kb': 'maquettes-rail', 'aria-label': kt('Commentaires', 'Comments') },
+            h('div', { className: 'kbmq-railhead' }, h('h2', null, kt('Commentaires', 'Comments')),
+              h('button', { type: 'button', className: 'kbmq-btn sm' + (cmode ? ' primary' : ''), 'data-act': 'comment-mode', 'aria-pressed': cmode, onClick: toggleMode }, cmode ? kt('Terminer', 'Done') : kt('Commenter', 'Comment'))),
+            linked === null ? h('p', { className: 'kbmq-note', 'data-kb': 'maquettes-unlinked' }, kt('Cette maquette n’est reliée à aucune conversation : ouvre-la depuis la carte sous la réponse de Kaby pour lui envoyer tes commentaires.', 'This mockup is linked to no chat: open it from the card under Kaby’s answer to send her your comments.')) : null,
+            note !== '' ? h('p', { className: 'kbmq-note', role: 'status', 'data-kb': 'maquettes-note' }, note) : null,
+            threads.length === 0 ? h('p', { className: 'kbmq-muted', 'data-kb': 'maquettes-nocomment' }, kt('Clique sur « Commenter », puis sur un élément de la page, et écris ta remarque pour Kaby.', 'Click “Comment”, then an element of the page, and write your remark for Kaby.')) : null,
+            drafts.length ? h('div', { className: 'kbmq-group', 'data-kb': 'maquettes-drafts' }, drafts.map(card),
+              h('button', { type: 'button', className: 'kbmq-btn primary kbmq-send', 'data-act': 'send', disabled: sending || linked === null, onClick: sendDrafts },
+                drafts.length === 1 ? kt('Envoyer 1 commentaire à Kaby', 'Send 1 comment to Kaby') : kt('Envoyer ' + drafts.length + ' commentaires à Kaby', 'Send ' + drafts.length + ' comments to Kaby'))) : null,
+            others.length ? h('div', { className: 'kbmq-group' }, others.map(card)) : null,
+            done.length ? h('details', { className: 'kbmq-group kbmq-done' }, h('summary', null, kt('Résolus', 'Resolved') + ' (' + done.length + ')'), done.map(card)) : null)
+        }
+
         const Page = () => {
           const [folders, setFolders] = useState(null)
           const [error, setError] = useState('')
@@ -167,10 +240,49 @@ window.__ModuleLoader__.load({
           const [busy, setBusy] = useState(false)
           const [session, setSession] = useState(null) // { id, name, dir, token, page, pages, url }
           const [confirm, setConfirm] = useState('')
+          const [threads, setThreads] = useState([])
+          const [linked, setLinked] = useState(null) // the chat this folder belongs to, or null
+          const [cmode, setCmode] = useState(false)
+          const [focus, setFocus] = useState('')
+          const [sending, setSending] = useState(false)
+          const [note, setNote] = useState('')
           const alive = useRef(true)
           const frame = useRef(null)
           const live = useRef(null)
+          const hooks = useRef(null)
           live.current = session
+
+          /** Tells the editor in the frame something it did not ask (the threads, a thread to show, the mode). */
+          const push = (msg) => { try { if (frame.current && frame.current.contentWindow) frame.current.contentWindow.postMessage(Object.assign({ kyEdit: 1, push: true }, msg), '*') } catch (e) { /* the frame is gone */ } }
+          const loadThreads = useCallback(async (folderId) => {
+            const r = await getJson('/comments?folder=' + encodeURIComponent(folderId))
+            if (!alive.current) return r
+            if (r.ok && Array.isArray(r.threads)) {
+              const s0 = live.current
+              if (s0 === null || s0.id !== folderId) return r
+              setThreads(r.threads); setLinked(typeof r.sessionId === 'string' ? r.sessionId : null)
+              push({ type: 'comments', threads: r.threads })
+            }
+            return r
+          }, [])
+          hooks.current = {
+            get: async () => { const s0 = live.current; if (s0 === null) return { ok: false, error: 'closed' }; return loadThreads(s0.id) },
+            add: async (file, anchor, text) => {
+              const s0 = live.current
+              if (s0 === null) return { ok: false, error: 'closed' }
+              const r = await postJson('/comments/add', { folder: s0.id, page: file, anchor, text })
+              if (r.ok) await loadThreads(s0.id)
+              return r
+            },
+            focus: (id) => { setFocus(id); setTimeout(() => { try { const el = document.querySelector('[data-kb="maquettes-thread"][data-id="' + String(id).replace(/[^\w-]/g, '') + '"]'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) } catch (e) { /* no DOM */ } }, 30) },
+            mode: (on) => setCmode(on),
+          }
+          // While a comment waits for Kaby, the threads are read again every few seconds: her answers appear beside the page.
+          useEffect(() => {
+            if (session === null || !threads.some((t) => t.status === 'sent')) return undefined
+            const timer = setInterval(() => { loadThreads(session.id) }, POLL_MS)
+            return () => clearInterval(timer)
+          }, [session, threads, loadThreads])
 
           const refresh = useCallback(async () => {
             const r = await getJson('/folders')
@@ -191,6 +303,7 @@ window.__ModuleLoader__.load({
                 call: (body) => postJson('/api', body),
                 upload: (filename, bytes) => postBytes('/upload?token=' + encodeURIComponent(s.token) + '&filename=' + encodeURIComponent(filename), bytes),
                 ask,
+                comments: hooks.current,
               }
               handleBridge(m, ctx).then((reply) => { try { e.source.postMessage({ kyEdit: 1, id: m.id, reply }, '*') } catch (x) { /* the page is gone */ } })
             }
@@ -222,8 +335,37 @@ window.__ModuleLoader__.load({
             setBusy(false)
             if (!r.ok) { setError(errorText(r)); return }
             setError('')
+            if (live.current === null || live.current.id !== f.id) { setThreads([]); setLinked(null); setCmode(false); setFocus('') }
             setSession({ id: f.id, name: r.name || f.name, dir: f.dir, token: r.token, page: r.page, pages: Array.isArray(r.pages) ? r.pages : [r.page], url: r.url })
+            loadThreads(f.id)
+            return true
           }
+          // The chat card asked for a folder: open it (in Comment mode when asked) once the list is there.
+          const takeOpen = useCallback(async () => {
+            const want = pendingOpen.value
+            if (want === null || !plain(want) || typeof want.folderId !== 'string') return
+            pendingOpen.value = null
+            await open({ id: want.folderId, name: want.name || want.folderId, dir: want.dir || '' }, want.page)
+            if (want.comment === true && alive.current) { setCmode(true); setTimeout(() => push({ type: 'comment-mode', on: true }), 900) }
+          }, [])
+          useEffect(() => { takeOpen(); pendingOpen.listeners.add(takeOpen); return () => { pendingOpen.listeners.delete(takeOpen) } }, [takeOpen])
+
+          const act = async (path, body) => {
+            const s0 = live.current
+            if (s0 === null) return { ok: false }
+            const r = await postJson(path, Object.assign({ folder: s0.id }, body))
+            if (!alive.current) return r
+            if (!r.ok) setNote(commentError(r)); else setNote('')
+            await loadThreads(s0.id)
+            return r
+          }
+          const sendDrafts = async () => {
+            if (sending) return
+            setSending(true)
+            const r = await act('/comments/send', {})
+            if (alive.current) { setSending(false); if (r.ok) setNote(kt('Envoyé à Kaby : ses réponses arrivent ici, à côté de chaque commentaire.', 'Sent to Kaby: her answers arrive here, beside each comment.')) }
+          }
+          const toggleMode = () => { const v = !cmode; setCmode(v); push({ type: 'comment-mode', on: v }) }
 
           const title = h('header', { className: 'kb6-headrow' }, h('div', { className: 'kb6-titlerow kbmq-titlerow' },
             session !== null ? h('button', { type: 'button', className: 'kbmq-ib', 'data-kb': 'maquettes-back', title: kt('Retour à la liste', 'Back to the list'), 'aria-label': kt('Retour à la liste', 'Back to the list'), onClick: () => { setSession(null); refresh() } }, h(Icon, { d: ICON.back, size: 18 })) : null,
@@ -236,7 +378,9 @@ window.__ModuleLoader__.load({
               title,
               session.pages.length > 1 ? h('div', { className: 'kbmq-pages', role: 'tablist', 'data-kb': 'maquettes-pages' }, session.pages.map((p) => h('button', { key: p, type: 'button', role: 'tab', 'aria-selected': p === session.page, className: 'kbmq-tab', 'data-page': p, onClick: () => { if (p !== session.page) open({ id: session.id, name: session.name, dir: session.dir }, p) } }, p))) : null,
               error !== '' ? h('div', { className: 'kbmq-banner', role: 'alert', 'data-kb': 'maquettes-error' }, error) : null,
-              h('iframe', { key: session.token, ref: frame, className: 'kbmq-frame', 'data-kb': 'maquettes-frame', src: session.url, sandbox: SANDBOX, title: kt('Maquette : ', 'Mockup: ') + session.name + ' — ' + session.page }))
+              h('div', { className: 'kbmq-split' },
+                h('iframe', { key: session.token, ref: frame, className: 'kbmq-frame', 'data-kb': 'maquettes-frame', src: session.url, sandbox: SANDBOX, title: kt('Maquette : ', 'Mockup: ') + session.name + ' — ' + session.page }),
+                h(Rail, { threads, linked, cmode, focus, sending, note, toggleMode, sendDrafts, act, setFocus: (id) => { setFocus(id); push({ type: 'comment-focus', id }) } })))
           }
 
           const body = folders === null
@@ -272,7 +416,7 @@ window.__ModuleLoader__.load({
       const CSS = `
         .kbmq{display:flex;flex-direction:column;gap:14px;min-width:0;color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45}
         .kbmq *{box-sizing:border-box}
-        .kbmq button,.kbmq input{font:inherit}
+        .kbmq button,.kbmq input,.kbmq textarea{font:inherit}
         .kbmq :focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:2px}
         .kbmq-edit{height:calc(100vh - 120px);min-height:420px}
         .kbmq-titlerow{display:flex;align-items:center;gap:8px}
@@ -307,7 +451,97 @@ window.__ModuleLoader__.load({
         .kbmq-tab:hover{color:var(--dsw-alias-label-primary);background:var(--dsw-alias-bg-layer-2)}
         .kbmq-tab[aria-selected="true"]{background:var(--dsw-alias-label-primary);border-color:transparent;color:var(--dsw-alias-bg-layer-1,#fff)}
         .kbmq-frame{flex:1 1 auto;min-height:0;width:100%;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:#fff}
+        .kbmq-split{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:12px;flex:1 1 auto;min-height:0}
+        .kbmq-split .kbmq-frame{height:100%}
+        .kbmq-rail{display:flex;flex-direction:column;gap:10px;min-height:0;overflow-y:auto;padding:12px;border:1px solid var(--dsw-alias-border-l2);border-radius:12px;background:var(--dsw-alias-bg-layer-1,transparent)}
+        .kbmq-railhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+        .kbmq-railhead h2{margin:0;font-size:14px}
+        .kbmq-note{margin:0;padding:8px 10px;border-radius:10px;background:var(--dsw-alias-bg-layer-2);color:var(--dsw-alias-label-secondary);font-size:12px}
+        .kbmq-group{display:flex;flex-direction:column;gap:8px}
+        .kbmq-done summary{cursor:pointer;color:var(--dsw-alias-label-tertiary);font-size:12px}
+        .kbmq-thread{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,transparent)}
+        .kbmq-thread.focused{border-color:var(--dsw-alias-brand-primary);box-shadow:0 0 0 1px var(--dsw-alias-brand-primary)}
+        .kbmq-thead{display:flex;align-items:center;gap:8px;min-width:0}
+        .kbmq-pin{flex:none;width:22px;height:22px;border-radius:11px 11px 11px 3px;border:none;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-foreground);font-size:11px;font-weight:650;cursor:pointer}
+        .kbmq-pin.s-sent{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
+        .kbmq-pin.s-applied{background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary-foreground)}.kbmq-pin.s-question{background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary-foreground)}.kbmq-pin.s-declined,.kbmq-pin.s-lost,.kbmq-pin.s-resolved{background:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary-foreground)}
+        .kbmq-tlabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
+        .kbmq-chip{flex:none;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}
+        .kbmq-chip.s-applied{color:var(--dsw-alias-state-success-primary)}.kbmq-chip.s-question{color:var(--dsw-alias-state-business-primary)}
+        .kbmq-msgs{display:flex;flex-direction:column;gap:4px}
+        .kbmq-msg{margin:0;font-size:12.5px;overflow-wrap:anywhere;white-space:pre-wrap}
+        .kbmq-msg b{font-weight:650}.kbmq-msg.kaby b{color:var(--dsw-alias-brand-primary)}
+        .kbmq-wait{margin:0;font-size:12px}
+        .kbmq-tacts{display:flex;gap:6px;flex-wrap:wrap}
+        .kbmq-reply{display:flex;flex-direction:column;gap:6px}
+        .kbmq-ta{height:auto;min-height:52px;padding:8px 10px;resize:vertical;font:inherit}
+        .kbmq-send{width:100%}
+        @media (max-width:860px){.kbmq-split{grid-template-columns:1fr;grid-template-rows:minmax(320px,1fr) auto}}
         @media (prefers-reduced-motion:reduce){.kbmq-btn,.kbmq-ib{transition:none}}
+      `
+
+
+      // ── in the chat: the comments the host sent, as one card ─────────────────────────────────────────────────────────
+      // The host writes `[[kb-maq-comments folder=… version=vN ids=…]]`, a framing line, then one block per comment (comments-lib.mjs `compose`).
+      // The rule claims the whole message so the chat shows a card and no machine line; a message without the marker keeps its plain rendering.
+      const MAQ_RE = /^\[\[kb-maq-comments\s+([^\]]*)\]\][ \t]*\r?\n?/
+      const parseComments = (text) => {
+        const raw = String(text)
+        const m = MAQ_RE.exec(raw)
+        if (m === null) return null
+        const attrs = {}
+        for (const p of m[1].matchAll(/([a-z-]+)="([^"]*)"/g)) attrs[p[1]] = p[2]
+        if (!attrs.folder) return null
+        const rest = raw.slice(m[0].length).split('\n')
+        const name = (/« (.*?) »/.exec(rest[0] || '') || [])[1] || ''
+        const items = []
+        for (let i = 1; i < rest.length; i++) {
+          const head = /^(\d+)\. \[([^\]]+)\] (.*)$/.exec(rest[i])
+          if (head === null) continue
+          let body = ''
+          for (let j = i + 1; j < rest.length && rest[j].startsWith('   '); j++) if (!/^ {3}(You answered|The user wrote): /.test(rest[j])) body += (body ? '\n' : '') + rest[j].slice(3)
+          const where = (/(?:^|· )((?:page [^·]+))/.exec(head[3]) || [])[1] || ''
+          const label = head[3].split(' · ').filter((x) => !/^(page |selector |text « )/.test(x))[0] || ''
+          items.push({ id: head[2], label, page: where.replace(/^page /, '').trim(), text: body })
+        }
+        return { folder: attrs.folder, version: String(attrs.version || ''), name, items }
+      }
+      const commentsRule = {
+        id: 'kb-maq',
+        order: 1,
+        match (text, from) {
+          if (from !== 0) return undefined
+          const data = parseComments(text)
+          if (data === null || data.items.length === 0) return undefined
+          return { id: 'kb-maq', start: 0, end: String(text).length, data }
+        },
+      }
+      const buildChat = (React) => {
+        const h = React.createElement
+        const SentCard = (props) => {
+          const node = props !== null && props !== undefined ? props.node : null
+          const data = node !== null && node !== undefined && plain(node.data) ? node.data : null
+          if (data === null) return null
+          const n = data.items.length
+          const title = n === 1 ? kt('1 commentaire envoyé à Kaby', '1 comment sent to Kaby') : kt(n + ' commentaires envoyés à Kaby', n + ' comments sent to Kaby')
+          if (props.ellipsis === true || props.interactive === false) return h('span', { className: 'kbmq-chat-inline', 'data-kb': 'maquettes-chat-inline' }, title + (data.name ? ' · ' + data.name : ''))
+          return h('div', { className: 'kbmq-chat', 'data-kb': 'maquettes-chat-sent', 'data-folder': data.folder },
+            h('style', { 'data-plugin': '@local/kybernos-maquettes' }, CHAT_CSS),
+            h('div', { className: 'kbmq-chat-top' }, h('b', null, title), h('span', null, (data.name ? '« ' + data.name + ' » · ' : '') + data.version)),
+            h('ol', { className: 'kbmq-chat-list' }, data.items.slice(0, 12).map((it) => h('li', { key: it.id }, h('span', { className: 'kbmq-chat-pin' }, it.id.replace(/^c/, '')), h('span', null, it.label ? h('i', null, it.label + ' — ') : null, it.text.length > 160 ? it.text.slice(0, 160) + '…' : it.text)))),
+            h('button', { type: 'button', className: 'kbmq-chat-btn', 'data-act': 'open-mockup', onClick: () => openFromChat({ folderId: data.folder, page: data.items[0] && data.items[0].page ? data.items[0].page : undefined }) }, kt('Ouvrir la maquette', 'Open the mockup')))
+        }
+        return { SentCard }
+      }
+      const CHAT_CSS = `
+        .kbmq-chat{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;max-width:560px}
+        .kbmq-chat-top{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline}.kbmq-chat-top span{color:var(--dsw-alias-label-tertiary);font-size:12px}
+        .kbmq-chat-list{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:5px}
+        .kbmq-chat-list li{display:flex;gap:8px;align-items:flex-start;overflow-wrap:anywhere}.kbmq-chat-list i{font-style:normal;color:var(--dsw-alias-label-secondary)}
+        .kbmq-chat-pin{flex:none;display:inline-grid;place-items:center;width:20px;height:20px;border-radius:10px 10px 10px 3px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-size:11px;font-weight:650}
+        .kbmq-chat-btn{align-self:flex-start;height:30px;padding:0 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:550;cursor:pointer}
+        .kbmq-chat-btn:hover{background:var(--dsw-alias-bg-layer-2)}
+        .kbmq-chat-inline{color:var(--dsw-alias-label-secondary)}
       `
 
       // ── the plugin ──────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -370,14 +604,35 @@ window.__ModuleLoader__.load({
           declareWhenReady(ctx, 'kybernos-maquettes: menu row', '__KB_MENU__', () => ({ id: ROW_ID, group: 'business', icon: 'folder', label: { en: 'Mockups', fr: 'Maquettes' }, order: 50 }))
           ctx.effect(() => slots.inject(SLOT, () => slots.register({ name: SLOT, key: ROW_ID }, Page)), 'kybernos-maquettes: page')
           declareWhenReady(ctx, 'kybernos-maquettes: Creations source', '__KB_CREATIONS__', creationSource)
+          mountChat(ctx, React)
         } catch (e) { console.warn('[kybernos-maquettes] page not mounted:', e) }
+      }
+
+      /** The chat side: the card of the comments sent to Kaby. Each seam is optional: a build without it keeps the plain rendering. */
+      const mountChat = (ctx, React) => {
+        const chat = buildChat(React)
+        try {
+          const registerRule = (c) => {
+            try {
+              const ui = c !== null && c !== undefined && typeof c.get === 'function' ? c.get('uiConversation') : null
+              if (ui && ui.userText && typeof ui.userText.register === 'function') ctx.effect(() => ui.userText.register(commentsRule), 'kybernos-maquettes: user-text rule kb-maq')
+            } catch (e) { /* no registry: plain rendering */ }
+          }
+          let direct = null
+          try { direct = typeof ctx.get === 'function' ? ctx.get('uiConversation') : null } catch (e) { direct = null }
+          if (direct !== null && direct !== undefined) registerRule(ctx)
+          else if (typeof ctx.inject === 'function') ctx.inject(['uiConversation'], registerRule)
+        } catch (e) { /* rule unavailable */ }
+        try {
+          ctx.effect(() => ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register({ name: 'conversation.user.text.node', key: 'kb-maq', priority: 200 }, chat.SentCard)), 'kybernos-maquettes: comments card')
+        } catch (e) { /* no slot */ }
       }
 
       return {
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { handleBridge, askSentence, errorText, creationSource, kvOf, kvKey, KV, lang, kt, build, CSS, ROW_ID, SLOT, SANDBOX, API_OPS, MAX_IMAGE },
+        __test: { parseComments, commentsRule, buildChat, openFromChat, pendingOpen, commentError, handleBridge, askSentence, errorText, creationSource, kvOf, kvKey, KV, lang, kt, build, CSS, ROW_ID, SLOT, SANDBOX, API_OPS, MAX_IMAGE },
       }
     } catch (e) {
       console.warn('[kybernos-maquettes] disabled:', e)

@@ -43,12 +43,13 @@ const bridgeTypes = [...editor.matchAll(/bridge\('([a-z-]+)'/g)].map((m) => m[1]
 const ops = [...editor.matchAll(/\bapi\('([a-z]+)'/g)].map((m) => m[1]).concat([...editor.matchAll(/bridge\('api', \{ op: '([a-z]+)'/g)].map((m) => m[1]))
 ok('every message type it sends is one the DSH page handles', () => {
   const handled = ['api', 'upload', 'kv-get', 'kv-set', 'ask']
+  const comments = ['comments-get', 'comment-add', 'comment-focus', 'comment-mode']
   must(bridgeTypes.length > 0, 'no bridge call found')
   for (const t of new Set(bridgeTypes)) {
-    must(handled.includes(t), 'unhandled type ' + t)
+    must(handled.includes(t) || comments.includes(t), 'unhandled type ' + t)
     must(client.includes("'" + t + "'") || t === 'api', 'the client does not mention ' + t)
   }
-  for (const t of handled) must(client.includes("msg.type === '" + t + "'"), 'the client does not handle ' + t)
+  for (const t of handled.concat(comments)) must(client.includes("msg.type === '" + t + "'"), 'the client does not handle ' + t)
 })
 ok('every operation it asks of the host is on the host\'s list, and the DSH page forwards the same list', () => {
   must(ops.length >= 6, 'operations found: ' + ops.join())

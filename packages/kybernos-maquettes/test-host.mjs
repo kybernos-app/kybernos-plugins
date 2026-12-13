@@ -33,10 +33,10 @@ try {
     const effects = []
     apply({ get: (k) => (k === 'webServer' ? a : undefined), effect: (fn, label) => effects.push([fn, label]), inject: () => { throw new Error('should not wait') } })
     const paths = a.routes.map((r) => r.path).sort()
-    assert.deepEqual(paths, ['/kybernos-maquettes/api', '/kybernos-maquettes/folders', '/kybernos-maquettes/folders/add', '/kybernos-maquettes/folders/remove', '/kybernos-maquettes/open', '/kybernos-maquettes/stats', '/kybernos-maquettes/upload', '/kybernos-maquettes/v'])
+    assert.deepEqual(paths, ['/kybernos-maquettes/api', '/kybernos-maquettes/chat-pages', '/kybernos-maquettes/comments', '/kybernos-maquettes/comments/add', '/kybernos-maquettes/comments/link', '/kybernos-maquettes/comments/reply', '/kybernos-maquettes/comments/send', '/kybernos-maquettes/comments/update', '/kybernos-maquettes/folders', '/kybernos-maquettes/folders/add', '/kybernos-maquettes/folders/remove', '/kybernos-maquettes/open', '/kybernos-maquettes/stats', '/kybernos-maquettes/upload', '/kybernos-maquettes/v'])
     assert.equal(a.routes.find((r) => r.path === '/kybernos-maquettes/v').kind, 'prefix')
-    assert.equal(a.routes.filter((r) => r.kind === 'exact').length, 7)
-    ok('apply mounts seven exact routes and one prefix route when the web server is there')
+    assert.equal(a.routes.filter((r) => r.kind === 'exact').length, 14)
+    ok('apply mounts fourteen exact routes (seven of them the comments) and one prefix route when the web server is there')
     assert.equal(effects.length, 1)
     effects[0][0]()()
     assert.ok(a.routes.every((r) => r.gone === true))
@@ -47,7 +47,7 @@ try {
     assert.deepEqual(waited[0], ['webServer'])
     const b = fakeServer()
     waited[1]({ webServer: b })
-    assert.equal(b.routes.length, 8)
+    assert.equal(b.routes.length, 15)
     ok('without the web server yet, apply waits for it and mounts when it comes')
 
     assert.doesNotThrow(() => apply({}))
