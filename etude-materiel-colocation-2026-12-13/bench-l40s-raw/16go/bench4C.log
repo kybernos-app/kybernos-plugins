@@ -1,0 +1,31 @@
+2026-12-13 19:46:05.790 +00:00 | INFO     | flash_head.inference:get_pipeline:17 - ulysses_degree: 1, ring_degree: 1, device: cuda
+There are modules in CausalVideoAutoencoder that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in WanModelAudioProject that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+Traceback (most recent call last):
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 223, in <module>
+    generate(args)
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 110, in generate
+    pipeline = get_pipeline(world_size=world_size, ckpt_dir=args.ckpt_dir, wav2vec_dir=args.wav2vec_dir, model_type=args.model_type)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/inference.py", line 19, in get_pipeline
+    pipeline = FlashHeadPipeline(
+               ^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/src/pipeline/flash_head_pipeline.py", line 120, in __init__
+    self.model.to(device=self.device, dtype=self.param_dtype)
+  File "/opt/conda/lib/python3.11/site-packages/diffusers/models/modeling_utils.py", line 1562, in to
+    return super().to(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1355, in to
+    return self._apply(convert)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 942, in _apply
+    param_applied = fn(param)
+                    ^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1341, in convert
+    return t.to(
+           ^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 108.00 MiB. GPU 0 has a total capacity of 15.58 GiB of which 39.12 MiB is free. Process 3033 has 3.88 GiB memory in use. Including non-PyTorch memory, this process has 3.88 GiB memory in use. Process 3035 has 3.88 GiB memory in use. Process 3032 has 3.88 GiB memory in use. Of the allocated memory 3.49 GiB is allocated by PyTorch, and 254.94 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)

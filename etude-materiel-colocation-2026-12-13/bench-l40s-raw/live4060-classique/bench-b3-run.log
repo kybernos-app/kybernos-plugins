@@ -1,0 +1,5 @@
+=== B3 : 2 flux, 8 coeurs partages, threads 4+4 ===
+[B3] retours=0/0 wall=110s
+SUMMARY {"label": "cap2A-b3", "load_s": 86.2, "wall_s": 20.9, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 0.601, "steady_min_realtime_x": 0.597, "cpu_total_s": 23.6, "cuda_max_gb": 5.21, "rss_gb": 10.12, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
+SUMMARY {"label": "cap2B-b3", "load_s": 85.5, "wall_s": 21.2, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 0.603, "steady_min_realtime_x": 0.596, "cpu_total_s": 23.9, "cuda_max_gb": 5.21, "rss_gb": 10.14, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
+[B3] termine

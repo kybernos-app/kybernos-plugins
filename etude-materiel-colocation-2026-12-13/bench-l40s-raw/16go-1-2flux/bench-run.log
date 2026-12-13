@@ -1,0 +1,91 @@
+=== machine ===
+NVIDIA GeForce RTX 4060 Ti, 16380 MiB, 620.73.04
+cpu: 72 coeurs |  Intel(R) Xeon(R) CPU E5-2686 v4 @ 2.30GHz
+               total        used        free      shared  buff/cache   available
+Mem:             125          11          20           0          92         112
+=== dépendances (première fois seulement) ===
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+Fetching 18 files:   0%|          | 0/18 [00:00<?, ?it/s]Fetching 18 files:   6%|▌         | 1/18 [00:00<00:14,  1.18it/s]Fetching 18 files:  17%|█▋        | 3/18 [02:17<12:41, 50.79s/it]Fetching 18 files: 100%|██████████| 18/18 [02:17<00:00,  7.63s/it]
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]Fetching 11 files:   9%|▉         | 1/11 [00:00<00:05,  1.87it/s]Fetching 11 files:  45%|████▌     | 5/11 [00:11<00:13,  2.33s/it]Fetching 11 files:  82%|████████▏ | 9/11 [00:11<00:02,  1.13s/it]Fetching 11 files: 100%|██████████| 11/11 [00:11<00:00,  1.06s/it]
+poids téléchargés
+[bench] audio 11.92s
+=== BENCH 1 flux ===
+[bench] code retour 1 flux=0 ; GPU/CPU 1 flux :
+--- 20:03:05
+0 %, 2 MiB, 11.29 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3034 root      20   0 2649204  22820  11060 R 550.0   0.0   0:01.70 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+    381 root      20   0   15444   5416   3792 S   0.0   0.0   0:00.01 sshd
+    387 root      20   0   11560   8532   6544 S   0.0   0.0   0:00.17 ssh
+--- 20:03:08
+0 %, 2 MiB, 11.29 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3034 root      20   0 6938356 480252 223892 R 100.0   0.4   0:03.87 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+    381 root      20   0   15444   5416   3792 S   0.0   0.0   0:00.01 sshd
+    387 root      20   0   11560   8532   6544 S   0.0   0.0   0:00.17 ssh
+--- 20:03:10
+0 %, 2 MiB, 11.29 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3034 root      20   0 6990144 526612 228648 R 100.0   0.4   0:06.09 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+    381 root      20   0   15444   5416   3792 S   0.0   0.0   0:00.01 sshd
+    387 root      20   0   11560   8532   6544 S   0.0   0.0   0:00.17 ssh
+--- 20:03:12
+0 %, 4 MiB, 11.29 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3034 root      20   0   14.5g 697552 315496 R 100.0   0.5   0:09.83 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+BENCH_1 {"wall_s": 387.0, "audio_s": 11.92, "nb_chunks": 13, "chunk_times_s": [269.886, 0.808, 0.791, 0.791, 0.792, 0.791, 0.792, 0.793, 0.792, 0.792, 0.792, 0.792, 0.793], "speed_x": 1.158, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": false}
+=== BENCH 2 flux simultanés (même carte) ===
+[bench] codes retour A=0 B=0 wall_total=438s
+BENCH_2A {"wall_s": 438.0, "audio_s": 11.92, "nb_chunks": 13, "chunk_times_s": [313.541, 0.78, 0.767, 0.766, 0.766, 0.765, 0.765, 0.768, 0.766, 0.765, 0.766, 0.766, 0.766], "speed_x": 1.197, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": false}
+BENCH_2B {"wall_s": 438.0, "audio_s": 11.92, "nb_chunks": 13, "chunk_times_s": [277.317, 0.814, 0.795, 0.792, 0.792, 0.794, 0.796, 0.795, 0.798, 0.794, 0.794, 0.795, 0.793], "speed_x": 1.154, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": false}
+[bench] échantillons GPU (2 flux) :
+--- 20:09:32
+0 %, 2 MiB, 33.12 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  10416 root      20   0 2666056  37040  17688 R  81.8   0.0   0:00.96 python3
+  10417 root      20   0 6704676 108912  77648 R  68.2   0.1   0:01.00 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+    381 root      20   0   15444   5416   3792 S   0.0   0.0   0:00.04 sshd
+--- 20:09:35
+0 %, 2 MiB, 12.62 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  10416 root      20   0 6927436 469184 223816 R 100.0   0.4   0:03.17 python3
+  10417 root      20   0 6960524 497392 227064 R 100.0   0.4   0:03.21 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+    381 root      20   0   15444   5416   3792 S   0.0   0.0   0:00.04 sshd
+--- 20:09:37
+0 %, 2 MiB, 11.68 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  10417 root      20   0 7014636 551960 229628 R 106.7   0.4   0:05.42 python3
+  10416 root      20   0 6979624 515380 228576 R 100.0   0.4   0:05.38 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+    381 root      20   0   15444   5416   3792 S   0.0   0.0   0:00.04 sshd
+--- 20:09:39
+0 %, 4 MiB, 11.64 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  10416 root      20   0   14.5g 679120 296340 R 106.7   0.5   0:08.98 python3
+  10417 root      20   0   14.5g 698504 315816 R 100.0   0.5   0:09.05 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+    381 root      20   0   15444   5416   3792 S   0.0   0.0   0:00.04 sshd
+--- 20:09:41
+0 %, 4 MiB, 11.59 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+  10416 root      20   0   15.0g 841572 355512 R 106.7   0.6   0:11.18 python3
+  10417 root      20   0   14.8g 787304 349892 R 106.7   0.6   0:11.26 python3
+      1 root      20   0    2896   1756   1648 S   0.0   0.0   0:00.14 sh
+     57 root      20   0    4368   3508   3196 S   0.0   0.0   0:00.01 bash
+    381 root      20   0   15444   5416   3792 S   0.0   0.0   0:00.04 sshd
+[bench] terminé. Logs : /workspace/bench1.log bench2a.log bench2b.log gpu-1flux.log gpu-2flux.log

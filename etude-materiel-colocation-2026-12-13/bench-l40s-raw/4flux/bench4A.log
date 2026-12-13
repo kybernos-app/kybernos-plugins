@@ -1,0 +1,127 @@
+2026-12-13 19:28:25.720 +00:00 | INFO     | flash_head.inference:get_pipeline:17 - ulysses_degree: 1, ring_degree: 1, device: cuda
+There are modules in CausalVideoAutoencoder that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in WanModelAudioProject that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+Some weights of Wav2Vec2Model were not initialized from the model checkpoint at /workspace/models/wav2vec2-base-960h and are newly initialized: ['masked_spec_embed']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+2026-12-13 19:30:06.960 +00:00 | INFO     | __main__:generate:126 - Data preparation done. Start to generate video...
+/opt/conda/lib/python3.11/site-packages/torch/_inductor/lowering.py:1917: UserWarning: Torchinductor does not support code generation for complex operators. Performance may be worse than eager.
+  warnings.warn(
+2026-12-13 19:33:19.988 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-0 done, cost time: 193.026s
+2026-12-13 19:33:20.787 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-1 done, cost time: 0.754s
+2026-12-13 19:33:21.522 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-2 done, cost time: 0.677s
+2026-12-13 19:33:22.119 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-3 done, cost time: 0.554s
+2026-12-13 19:33:22.702 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-4 done, cost time: 0.539s
+2026-12-13 19:33:23.288 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-5 done, cost time: 0.539s
+2026-12-13 19:33:23.880 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-6 done, cost time: 0.547s
+2026-12-13 19:33:24.471 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-7 done, cost time: 0.547s
+2026-12-13 19:33:25.055 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-8 done, cost time: 0.540s
+2026-12-13 19:33:25.506 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-9 done, cost time: 0.407s
+2026-12-13 19:33:25.744 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-10 done, cost time: 0.194s
+2026-12-13 19:33:25.981 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-11 done, cost time: 0.192s
+2026-12-13 19:33:26.218 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-12 done, cost time: 0.193s
+[generate] model denoise per step: 47.30524802207947s
+[generate] model denoise per step: 44.62081980705261s
+[generate] model denoise per step: 0.02407383918762207s
+[generate] model denoise per step: 0.024537324905395508s
+[generate] decode video frames: 45.286895990371704s
+[generate] color correction: 0.07660460472106934s
+[generate] encode motion frames: 55.47847938537598s
+[generate] model denoise per step: 0.10550045967102051s
+[generate] model denoise per step: 0.0996551513671875s
+[generate] model denoise per step: 0.0783989429473877s
+[generate] model denoise per step: 0.08445262908935547s
+[generate] decode video frames: 0.22076845169067383s
+[generate] color correction: 0.052127838134765625s
+[generate] encode motion frames: 0.06647324562072754s
+[generate] model denoise per step: 0.10036683082580566s
+[generate] model denoise per step: 0.10120534896850586s
+[generate] model denoise per step: 0.07489228248596191s
+[generate] model denoise per step: 0.08169054985046387s
+[generate] decode video frames: 0.1898047924041748s
+[generate] color correction: 0.03764963150024414s
+[generate] encode motion frames: 0.04885077476501465s
+[generate] model denoise per step: 0.07336592674255371s
+[generate] model denoise per step: 0.07565093040466309s
+[generate] model denoise per step: 0.04476666450500488s
+[generate] model denoise per step: 0.05440950393676758s
+[generate] decode video frames: 0.1818249225616455s
+[generate] color correction: 0.03772854804992676s
+[generate] encode motion frames: 0.04980325698852539s
+[generate] model denoise per step: 0.07628226280212402s
+[generate] model denoise per step: 0.07324528694152832s
+[generate] model denoise per step: 0.04633951187133789s
+[generate] model denoise per step: 0.04842066764831543s
+[generate] decode video frames: 0.17366290092468262s
+[generate] color correction: 0.03662919998168945s
+[generate] encode motion frames: 0.05208730697631836s
+[generate] model denoise per step: 0.08047342300415039s
+[generate] model denoise per step: 0.07031464576721191s
+[generate] model denoise per step: 0.05464792251586914s
+[generate] model denoise per step: 0.04791426658630371s
+[generate] decode video frames: 0.16611170768737793s
+[generate] color correction: 0.03799748420715332s
+[generate] encode motion frames: 0.05150890350341797s
+[generate] model denoise per step: 0.07827520370483398s
+[generate] model denoise per step: 0.07090282440185547s
+[generate] model denoise per step: 0.0639657974243164s
+[generate] model denoise per step: 0.04621434211730957s
+[generate] decode video frames: 0.16110563278198242s
+[generate] color correction: 0.03798484802246094s
+[generate] encode motion frames: 0.051729440689086914s
+[generate] model denoise per step: 0.07799005508422852s
+[generate] model denoise per step: 0.07386159896850586s
+[generate] model denoise per step: 0.06843233108520508s
+[generate] model denoise per step: 0.048235416412353516s
+[generate] decode video frames: 0.15209460258483887s
+[generate] color correction: 0.03747105598449707s
+[generate] encode motion frames: 0.05233907699584961s
+[generate] model denoise per step: 0.07697224617004395s
+[generate] model denoise per step: 0.07955670356750488s
+[generate] model denoise per step: 0.06856822967529297s
+[generate] model denoise per step: 0.05278515815734863s
+[generate] decode video frames: 0.13925385475158691s
+[generate] color correction: 0.03589367866516113s
+[generate] encode motion frames: 0.05213522911071777s
+[generate] model denoise per step: 0.0772242546081543s
+[generate] model denoise per step: 0.08083367347717285s
+[generate] model denoise per step: 0.0695042610168457s
+[generate] model denoise per step: 0.05938553810119629s
+[generate] decode video frames: 0.06810808181762695s
+[generate] color correction: 0.00679469108581543s
+[generate] encode motion frames: 0.016009807586669922s
+[generate] model denoise per step: 0.02416253089904785s
+[generate] model denoise per step: 0.023989200592041016s
+[generate] model denoise per step: 0.02518177032470703s
+[generate] model denoise per step: 0.02529740333557129s
+[generate] decode video frames: 0.05805253982543945s
+[generate] color correction: 0.006714582443237305s
+[generate] encode motion frames: 0.01601409912109375s
+[generate] model denoise per step: 0.023670196533203125s
+[generate] model denoise per step: 0.023726940155029297s
+[generate] model denoise per step: 0.024737119674682617s
+[generate] model denoise per step: 0.025458574295043945s
+[generate] decode video frames: 0.05823850631713867s
+[generate] color correction: 0.00672459602355957s
+[generate] encode motion frames: 0.016167163848876953s
+[generate] model denoise per step: 0.024149179458618164s
+[generate] model denoise per step: 0.024042606353759766s
+[generate] model denoise per step: 0.024328231811523438s
+[generate] model denoise per step: 0.02534317970275879s
+[generate] decode video frames: 0.0580897331237793s
+[generate] color correction: 0.006676912307739258s
+[generate] encode motion frames: 0.016194581985473633s
+Traceback (most recent call last):
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 223, in <module>
+    generate(args)
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 208, in generate
+    save_video(generated_list, args.save_file, args.audio_path, fps=tgt_fps)
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 102, in save_video
+    subprocess.run(cmd)
+  File "/opt/conda/lib/python3.11/subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/opt/conda/lib/python3.11/subprocess.py", line 1955, in _execute_child
+    raise child_exception_type(errno_num, err_msg, err_filename)
+FileNotFoundError: [Errno 2] No such file or directory: 'ffmpeg'

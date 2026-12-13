@@ -1,0 +1,60 @@
+=== machine ===
+NVIDIA L40S, 46068 MiB, 610.57.04
+cpu: 128 coeurs |  Intel(R) Xeon(R) Gold 6430
+               total        used        free      shared  buff/cache   available
+Mem:             503          20         268           0         214         478
+=== dépendances (première fois seulement) ===
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+Fetching 18 files:   0%|          | 0/18 [00:00<?, ?it/s]Fetching 18 files:   6%|▌         | 1/18 [00:00<00:08,  2.04it/s]Fetching 18 files:  17%|█▋        | 3/18 [08:09<45:19, 181.29s/it]Fetching 18 files:  28%|██▊       | 5/18 [08:26<20:01, 92.39s/it] Fetching 18 files: 100%|██████████| 18/18 [08:26<00:00, 28.13s/it]
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]Fetching 11 files:   9%|▉         | 1/11 [00:00<00:02,  3.45it/s]Fetching 11 files:  18%|█▊        | 2/11 [00:01<00:06,  1.34it/s]Fetching 11 files:  36%|███▋      | 4/11 [00:01<00:02,  3.21it/s]Fetching 11 files:  45%|████▌     | 5/11 [01:26<02:39, 26.65s/it]Fetching 11 files:  64%|██████▎   | 7/11 [01:27<00:57, 14.40s/it]Fetching 11 files: 100%|██████████| 11/11 [01:27<00:00,  8.00s/it]
+poids téléchargés
+[bench] audio 11.92s
+=== BENCH 4 flux simultanes (meme carte) ===
+[bench] codes retour 1 1 1 1 wall_total=319s
+BENCH_4A {"wall_s": 319.0, "audio_s": 11.92, "nb_chunks": 13, "chunk_times_s": [193.026, 0.754, 0.677, 0.554, 0.539, 0.539, 0.547, 0.547, 0.54, 0.407, 0.194, 0.192, 0.193], "speed_x": 2.046, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": false}
+BENCH_4B {"wall_s": 319.0, "audio_s": 11.92, "nb_chunks": 13, "chunk_times_s": [184.743, 0.784, 0.772, 0.775, 0.768, 0.771, 0.766, 0.729, 0.741, 0.735, 0.739, 0.744, 0.743], "speed_x": 1.218, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": false}
+BENCH_4C {"wall_s": 319.0, "audio_s": 11.92, "nb_chunks": 13, "chunk_times_s": [190.202, 0.756, 0.754, 0.753, 0.748, 0.755, 0.606, 0.562, 0.562, 0.566, 0.562, 0.565, 0.564], "speed_x": 1.441, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": false}
+BENCH_4D {"wall_s": 319.0, "audio_s": 11.92, "nb_chunks": 13, "chunk_times_s": [190.334, 0.751, 0.753, 0.745, 0.742, 0.75, 0.558, 0.555, 0.559, 0.561, 0.563, 0.561, 0.562], "speed_x": 1.46, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": false}
+[bench] echantillons GPU (4 flux) :
+--- 19:28:18
+0 %, 0 MiB, 35.36 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   2469 root      20   0 2665864  37188  18080 R 653.3   0.0   0:02.65 python3
+   2471 root      20   0 2664540  36136  18040 R 573.3   0.0   0:01.81 python3
+   2470 root      20   0 2664540  36092  18008 R 533.3   0.0   0:01.72 python3
+   2472 root      20   0 2664540  35784  17676 R 526.7   0.0   0:01.62 python3
+      1 root      20   0    2896    964    860 S   0.0   0.0   0:00.08 sh
+--- 19:28:20
+0 %, 0 MiB, 35.37 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   2469 root      20   0 6985068 508776 226868 R 100.0   0.1   0:04.76 python3
+   2470 root      20   0 6984812 503632 221760 R 100.0   0.1   0:03.81 python3
+   2471 root      20   0 6984952 504144 222352 R 100.0   0.1   0:03.90 python3
+   2472 root      20   0 6985080 502820 220952 R 100.0   0.1   0:03.71 python3
+      1 root      20   0    2896    964    860 S   0.0   0.0   0:00.08 sh
+--- 19:28:22
+0 %, 3 MiB, 37.54 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   2471 root      20   0   14.5g 660168 282748 R 660.0   0.1   0:06.60 python3
+   2470 root      20   0   14.5g 659728 282220 R 326.7   0.1   0:06.08 python3
+   2469 root      20   0   14.5g 667696 290212 R 300.0   0.1   0:06.95 python3
+   2472 root      20   0   14.5g 658288 280768 R  73.3   0.1   0:05.54 python3
+      1 root      20   0    2896    964    860 S   0.0   0.0   0:00.08 sh
+--- 19:28:25
+0 %, 3 MiB, 35.52 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   2469 root      20   0   15.1g 882968 364320 R 100.0   0.2   0:10.19 python3
+   2470 root      20   0   15.1g 874860 355948 R 100.0   0.2   0:09.30 python3
+   2471 root      20   0   15.1g 878484 357080 R 100.0   0.2   0:10.01 python3
+   2472 root      20   0   15.1g 864932 355188 R  66.7   0.2   0:08.85 python3
+      1 root      20   0    2896    964    860 S   0.0   0.0   0:00.08 sh
+--- 19:28:27
+0 %, 3 MiB, 35.43 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   2471 root      20   0   17.9g   2.0g 364248 R 106.7   0.4   0:12.17 python3
+   2469 root      20   0   18.9g   2.0g 371412 R 100.0   0.4   0:12.34 python3
+   2470 root      20   0   18.9g   2.0g 363152 R 100.0   0.4   0:11.45 python3
+   2472 root      20   0   18.9g   2.0g 362420 R 100.0   0.4   0:11.00 python3
+      1 root      20   0    2896    964    860 S   0.0   0.0   0:00.08 sh
+[bench] termine. Logs : bench4A.log bench4B.log bench4C.log bench4D.log gpu-4flux.log

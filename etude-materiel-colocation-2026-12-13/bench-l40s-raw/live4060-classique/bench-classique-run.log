@@ -1,0 +1,24 @@
+=== machine ===
+NVIDIA GeForce RTX 4060 Ti, 16380 MiB, 620.73.04
+cpu nproc: 72 |  Intel(R) Xeon(R) CPU E5-2686 v4 @ 2.30GHz
+               total        used        free      shared  buff/cache   available
+Mem:              94           6           7           0          81          86
+=== dependances (premiere fois) ===
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+Fetching 18 files:   0%|          | 0/18 [00:00<?, ?it/s]Fetching 18 files:   6%|▌         | 1/18 [00:00<00:15,  1.10it/s]Fetching 18 files:  17%|█▋        | 3/18 [06:41<37:07, 148.51s/it]Fetching 18 files:  28%|██▊       | 5/18 [07:11<17:18, 79.92s/it] Fetching 18 files:  44%|████▍     | 8/18 [08:22<08:23, 50.36s/it]Fetching 18 files: 100%|██████████| 18/18 [08:22<00:00, 27.89s/it]
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]Fetching 11 files:   9%|▉         | 1/11 [00:00<00:08,  1.22it/s]Fetching 11 files:  45%|████▌     | 5/11 [00:14<00:17,  2.96s/it]Fetching 11 files:  64%|██████▎   | 7/11 [00:14<00:07,  1.86s/it]Fetching 11 files:  82%|████████▏ | 9/11 [00:15<00:02,  1.39s/it]Fetching 11 files: 100%|██████████| 11/11 [00:15<00:00,  1.39s/it]
+poids telecharges
+=== A1 : 1 flux, 8 coeurs, 16 Go ===
+[A1] cgroup KO -> repli taskset 8 coeurs, RAM non plafonnee
+[A1] CAP_MODE=taskset (pas de stats cgroup)
+[A1] retour=0 wall=269s min_x=1.119
+SUMMARY {"label": "cap1-16G", "load_s": 248.4, "wall_s": 11.2, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 1.128, "steady_min_realtime_x": 1.119, "cpu_total_s": 14.2, "cuda_max_gb": 5.26, "rss_gb": 10.13, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
+[A] 16 Go OK : pas de run 24 Go.
+=== B : 2 flux simultanes, 8 coeurs, 32 Go ===
+[B] cgroup KO -> repli taskset
+[B] CAP_MODE=taskset (pas de stats cgroup)
+[B] retours=0/0 wall=331s
+SUMMARY {"label": "cap2A-32G", "load_s": 298.9, "wall_s": 21.4, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 0.6, "steady_min_realtime_x": 0.584, "cpu_total_s": 24.2, "cuda_max_gb": 5.21, "rss_gb": 10.12, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
+SUMMARY {"label": "cap2B-32G", "load_s": 302.8, "wall_s": 19.5, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 0.601, "steady_min_realtime_x": 0.596, "cpu_total_s": 22.4, "cuda_max_gb": 5.21, "rss_gb": 10.14, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
+[classique] termine. Logs : cap1-16g.log cap1-24g.log cap2a-32g.log cap2b-32g.log gpu-cap*.log

@@ -1,0 +1,180 @@
+=== machine ===
+NVIDIA GeForce RTX 4060 Ti, 16380 MiB, 595.91.07
+cpu: 32 coeurs |  Intel(R) Xeon(R) CPU E5-2682 v4 @ 2.50GHz
+               total        used        free      shared  buff/cache   available
+Mem:              94          20          26           4          47          69
+=== dépendances (première fois seulement) ===
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+Fetching 18 files:   0%|          | 0/18 [00:00<?, ?it/s]Fetching 18 files:   6%|▌         | 1/18 [00:00<00:07,  2.21it/s]Fetching 18 files:  17%|█▋        | 3/18 [01:44<09:38, 38.56s/it]Fetching 18 files:  28%|██▊       | 5/18 [01:58<04:50, 22.37s/it]Fetching 18 files: 100%|██████████| 18/18 [01:58<00:00,  6.58s/it]
+Fetching 11 files:   0%|          | 0/11 [00:00<?, ?it/s]Fetching 11 files:   9%|▉         | 1/11 [00:00<00:03,  2.58it/s]Fetching 11 files:  45%|████▌     | 5/11 [00:06<00:08,  1.42s/it]Fetching 11 files:  64%|██████▎   | 7/11 [00:07<00:04,  1.07s/it]Fetching 11 files:  82%|████████▏ | 9/11 [00:08<00:01,  1.24it/s]Fetching 11 files: 100%|██████████| 11/11 [00:08<00:00,  1.31it/s]
+poids téléchargés
+[bench] audio 11.92s
+=== BENCH 4 flux simultanes (meme carte) ===
+[bench] codes retour 1 1 1 1 wall_total=34s
+BENCH_4A {"wall_s": 34.0, "audio_s": 11.92, "nb_chunks": 0, "chunk_times_s": [], "speed_x": 0, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": true}
+Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+Traceback (most recent call last):
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 223, in <module>
+    generate(args)
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 110, in generate
+    pipeline = get_pipeline(world_size=world_size, ckpt_dir=args.ckpt_dir, wav2vec_dir=args.wav2vec_dir, model_type=args.model_type)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/inference.py", line 19, in get_pipeline
+    pipeline = FlashHeadPipeline(
+               ^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/src/pipeline/flash_head_pipeline.py", line 120, in __init__
+    self.model.to(device=self.device, dtype=self.param_dtype)
+  File "/opt/conda/lib/python3.11/site-packages/diffusers/models/modeling_utils.py", line 1562, in to
+    return super().to(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1355, in to
+    return self._apply(convert)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 942, in _apply
+    param_applied = fn(param)
+                    ^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1341, in convert
+    return t.to(
+           ^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 108.00 MiB. GPU 0 has a total capacity of 15.58 GiB of which 39.12 MiB is free. Process 3033 has 3.88 GiB memory in use. Process 3034 has 3.88 GiB memory in use. Process 3035 has 3.88 GiB memory in use. Including non-PyTorch memory, this process has 3.88 GiB memory in use. Of the allocated memory 3.49 GiB is allocated by PyTorch, and 254.94 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+
+BENCH_4B {"wall_s": 34.0, "audio_s": 11.92, "nb_chunks": 0, "chunk_times_s": [], "speed_x": 0, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": true}
+Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+Traceback (most recent call last):
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 223, in <module>
+    generate(args)
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 110, in generate
+    pipeline = get_pipeline(world_size=world_size, ckpt_dir=args.ckpt_dir, wav2vec_dir=args.wav2vec_dir, model_type=args.model_type)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/inference.py", line 19, in get_pipeline
+    pipeline = FlashHeadPipeline(
+               ^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/src/pipeline/flash_head_pipeline.py", line 120, in __init__
+    self.model.to(device=self.device, dtype=self.param_dtype)
+  File "/opt/conda/lib/python3.11/site-packages/diffusers/models/modeling_utils.py", line 1562, in to
+    return super().to(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1355, in to
+    return self._apply(convert)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 942, in _apply
+    param_applied = fn(param)
+                    ^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1341, in convert
+    return t.to(
+           ^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 108.00 MiB. GPU 0 has a total capacity of 15.58 GiB of which 39.12 MiB is free. Including non-PyTorch memory, this process has 3.88 GiB memory in use. Process 3034 has 3.88 GiB memory in use. Process 3035 has 3.88 GiB memory in use. Process 3032 has 3.88 GiB memory in use. Of the allocated memory 3.49 GiB is allocated by PyTorch, and 260.11 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+
+BENCH_4C {"wall_s": 34.0, "audio_s": 11.92, "nb_chunks": 0, "chunk_times_s": [], "speed_x": 0, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": true}
+Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+Traceback (most recent call last):
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 223, in <module>
+    generate(args)
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 110, in generate
+    pipeline = get_pipeline(world_size=world_size, ckpt_dir=args.ckpt_dir, wav2vec_dir=args.wav2vec_dir, model_type=args.model_type)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/inference.py", line 19, in get_pipeline
+    pipeline = FlashHeadPipeline(
+               ^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/src/pipeline/flash_head_pipeline.py", line 120, in __init__
+    self.model.to(device=self.device, dtype=self.param_dtype)
+  File "/opt/conda/lib/python3.11/site-packages/diffusers/models/modeling_utils.py", line 1562, in to
+    return super().to(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1355, in to
+    return self._apply(convert)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 942, in _apply
+    param_applied = fn(param)
+                    ^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1341, in convert
+    return t.to(
+           ^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 108.00 MiB. GPU 0 has a total capacity of 15.58 GiB of which 39.12 MiB is free. Process 3033 has 3.88 GiB memory in use. Including non-PyTorch memory, this process has 3.88 GiB memory in use. Process 3035 has 3.88 GiB memory in use. Process 3032 has 3.88 GiB memory in use. Of the allocated memory 3.49 GiB is allocated by PyTorch, and 254.94 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+
+BENCH_4D {"wall_s": 34.0, "audio_s": 11.92, "nb_chunks": 0, "chunk_times_s": [], "speed_x": 0, "cpu_pct_of_one_core_or_more": "?", "rss_Go": "?", "erreur": true}
+Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+Traceback (most recent call last):
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 223, in <module>
+    generate(args)
+  File "/workspace/SoulX-FlashHead/generate_video.py", line 110, in generate
+    pipeline = get_pipeline(world_size=world_size, ckpt_dir=args.ckpt_dir, wav2vec_dir=args.wav2vec_dir, model_type=args.model_type)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/inference.py", line 19, in get_pipeline
+    pipeline = FlashHeadPipeline(
+               ^^^^^^^^^^^^^^^^^^
+  File "/workspace/SoulX-FlashHead/flash_head/src/pipeline/flash_head_pipeline.py", line 120, in __init__
+    self.model.to(device=self.device, dtype=self.param_dtype)
+  File "/opt/conda/lib/python3.11/site-packages/diffusers/models/modeling_utils.py", line 1562, in to
+    return super().to(*args, **kwargs)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1355, in to
+    return self._apply(convert)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 915, in _apply
+    module._apply(fn)
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 942, in _apply
+    param_applied = fn(param)
+                    ^^^^^^^^^
+  File "/opt/conda/lib/python3.11/site-packages/torch/nn/modules/module.py", line 1341, in convert
+    return t.to(
+           ^^^^^
+torch.OutOfMemoryError: CUDA out of memory. Tried to allocate 108.00 MiB. GPU 0 has a total capacity of 15.58 GiB of which 39.12 MiB is free. Process 3033 has 3.88 GiB memory in use. Process 3034 has 3.88 GiB memory in use. Including non-PyTorch memory, this process has 3.88 GiB memory in use. Process 3032 has 3.88 GiB memory in use. Of the allocated memory 3.49 GiB is allocated by PyTorch, and 254.94 MiB is reserved by PyTorch but unallocated. If reserved but unallocated memory is large try setting PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True to avoid fragmentation.  See documentation for Memory Management  (https://pytorch.org/docs/stable/notes/cuda.html#environment-variables)
+
+[bench] echantillons GPU (4 flux) :
+--- 19:45:56
+0 %, 2 MiB, 11.12 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3032 root      20   0 1333768  16892   9608 R 243.8   0.0   0:00.42 python3
+   3034 root      20   0 1335628  18544   9840 R 231.2   0.0   0:00.39 python3
+   3033 root      20   0 1333860  17024   9500 R 200.0   0.0   0:00.34 python3
+   3035 root      20   0 1333768  16512   9228 R 181.2   0.0   0:00.31 python3
+      1 root      20   0    2904   1820   1712 S   0.0   0.0   0:00.08 sh
+--- 19:45:58
+0 %, 2 MiB, 11.15 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3034 root      20   0 5642584 483128 211188 R 100.0   0.5   0:02.48 python3
+   3032 root      20   0 5642712 483576 211608 R  93.3   0.5   0:02.51 python3
+   3033 root      20   0 5642584 482880 210932 R  93.3   0.5   0:02.42 python3
+   3035 root      20   0 5642624 483168 211232 R  93.3   0.5   0:02.41 python3
+      1 root      20   0    2904   1820   1712 S   0.0   0.0   0:00.08 sh
+--- 19:46:00
+0 %, 2 MiB, 10.97 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3033 root      20   0 5824496 575140 245776 R  93.8   0.6   0:04.34 python3
+   3035 root      20   0 5824556 575344 245964 R  87.5   0.6   0:04.36 python3
+   3032 root      20   0 5824688 575832 246372 R  81.2   0.6   0:04.49 python3
+   3034 root      20   0 5824552 575196 245784 R  81.2   0.6   0:04.47 python3
+    387 root      20   0   11528   8412   6460 S   6.2   0.0   0:00.15 ssh
+--- 19:46:02
+0 %, 4 MiB, 11.09 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3032 root      20   0   12.0g 681124 276968 D  93.3   0.7   0:06.90 python3
+   3033 root      20   0   12.0g 680132 275964 R  93.3   0.7   0:06.60 python3
+   3034 root      20   0   12.0g 680068 275892 R  93.3   0.7   0:06.70 python3
+   3035 root      20   0   12.0g 679896 275716 R  93.3   0.7   0:06.58 python3
+      1 root      20   0    2904   1820   1712 S   0.0   0.0   0:00.08 sh
+--- 19:46:05
+0 %, 4 MiB, 11.08 W
+    PID USER      PR  NI    VIRT    RES    SHR S  %CPU  %MEM     TIME+ COMMAND
+   3033 root      20   0   12.6g 832104 326892 R 106.7   0.8   0:08.54 python3
+   3032 root      20   0   12.6g 833712 328528 R 100.0   0.8   0:08.93 python3
+   3034 root      20   0   12.6g 833908 327312 R  93.3   0.8   0:08.66 python3
+   3035 root      20   0   12.6g 828556 326476 R  46.7   0.8   0:08.44 python3
+      1 root      20   0    2904   1820   1712 S   0.0   0.0   0:00.08 sh
+[bench] termine. Logs : bench4A.log bench4B.log bench4C.log bench4D.log gpu-4flux.log

@@ -1,0 +1,163 @@
+2026-12-13 20:09:43.447 +00:00 | INFO     | flash_head.inference:get_pipeline:17 - ulysses_degree: 1, ring_degree: 1, device: cuda
+There are modules in CausalVideoAutoencoder that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in WanModelAudioProject that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+Some weights of Wav2Vec2Model were not initialized from the model checkpoint at /workspace/models/wav2vec2-base-960h and are newly initialized: ['masked_spec_embed']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+W1213 20:10:18.121000 10416 site-packages/torch/_inductor/utils.py:1250] [1/0] Not enough SMs to use max_autotune_gemm mode
+2026-12-13 20:10:56.777 +00:00 | INFO     | __main__:generate:126 - Data preparation done. Start to generate video...
+/opt/conda/lib/python3.11/site-packages/torch/_inductor/lowering.py:1917: UserWarning: Torchinductor does not support code generation for complex operators. Performance may be worse than eager.
+  warnings.warn(
+2026-12-13 20:15:34.100 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-0 done, cost time: 277.317s
+2026-12-13 20:15:35.002 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-1 done, cost time: 0.814s
+2026-12-13 20:15:35.897 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-2 done, cost time: 0.795s
+2026-12-13 20:15:36.773 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-3 done, cost time: 0.792s
+2026-12-13 20:15:37.647 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-4 done, cost time: 0.792s
+2026-12-13 20:15:38.540 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-5 done, cost time: 0.794s
+2026-12-13 20:15:39.418 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-6 done, cost time: 0.796s
+2026-12-13 20:15:40.294 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-7 done, cost time: 0.795s
+2026-12-13 20:15:41.190 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-8 done, cost time: 0.798s
+2026-12-13 20:15:42.066 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-9 done, cost time: 0.794s
+2026-12-13 20:15:42.942 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-10 done, cost time: 0.794s
+2026-12-13 20:15:43.834 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-11 done, cost time: 0.795s
+2026-12-13 20:15:44.717 +00:00 | INFO     | __main__:generate:193 - Generate video chunk-12 done, cost time: 0.793s
+ffmpeg version 4.4.2-0ubuntu0.22.04.1 Copyright (c) 2000-2021 the FFmpeg developers
+  built with gcc 11 (Ubuntu 11.2.0-19ubuntu1)
+  configuration: --prefix=/usr --extra-version=0ubuntu0.22.04.1 --toolchain=hardened --libdir=/usr/lib/x86_64-linux-gnu --incdir=/usr/include/x86_64-linux-gnu --arch=amd64 --enable-gpl --disable-stripping --enable-gnutls --enable-ladspa --enable-libaom --enable-libass --enable-libbluray --enable-libbs2b --enable-libcaca --enable-libcdio --enable-libcodec2 --enable-libdav1d --enable-libflite --enable-libfontconfig --enable-libfreetype --enable-libfribidi --enable-libgme --enable-libgsm --enable-libjack --enable-libmp3lame --enable-libmysofa --enable-libopenjpeg --enable-libopenmpt --enable-libopus --enable-libpulse --enable-librabbitmq --enable-librubberband --enable-libshine --enable-libsnappy --enable-libsoxr --enable-libspeex --enable-libsrt --enable-libssh --enable-libtheora --enable-libtwolame --enable-libvidstab --enable-libvorbis --enable-libvpx --enable-libwebp --enable-libx265 --enable-libxml2 --enable-libxvid --enable-libzimg --enable-libzmq --enable-libzvbi --enable-lv2 --enable-omx --enable-openal --enable-opencl --enable-opengl --enable-sdl2 --enable-pocketsphinx --enable-librsvg --enable-libmfx --enable-libdc1394 --enable-libdrm --enable-libiec61883 --enable-chromaprint --enable-frei0r --enable-libx264 --enable-shared
+  libavutil      56. 70.100 / 56. 70.100
+  libavcodec     58.134.100 / 58.134.100
+  libavformat    58. 76.100 / 58. 76.100
+  libavdevice    58. 13.100 / 58. 13.100
+  libavfilter     7.110.100 /  7.110.100
+  libswscale      5.  9.100 /  5.  9.100
+  libswresample   3.  9.100 /  3.  9.100
+  libpostproc    55.  9.100 / 55.  9.100
+Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/workspace/out-2flux-b_tmp.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf63.1.102
+  Duration: 00:00:12.48, start: 0.000000, bitrate: 274 kb/s
+  Stream #0:0(und): Video: h264 (High) (avc1 / 0x31637661), yuv420p, 512x512, 273 kb/s, 25 fps, 25 tbr, 12800 tbn, 50 tbc (default)
+    Metadata:
+      handler_name    : VideoHandler
+      vendor_id       : [0][0][0][0]
+      encoder         : Lavc63.1.102 libx264
+Guessed Channel Layout for Input Stream #1.0 : mono
+Input #1, wav, from '/workspace/inputs/fr.wav':
+  Duration: 00:00:11.92, bitrate: 258 kb/s
+  Stream #1:0: Audio: pcm_s16le ([1][0][0][0] / 0x0001), 16000 Hz, mono, s16, 256 kb/s
+Stream mapping:
+  Stream #0:0 -> #0:0 (copy)
+  Stream #1:0 -> #0:1 (pcm_s16le (native) -> aac (native))
+Press [q] to stop, [?] for help
+Output #0, mp4, to '/workspace/out-2flux-b.mp4':
+  Metadata:
+    major_brand     : isom
+    minor_version   : 512
+    compatible_brands: isomiso2avc1mp41
+    encoder         : Lavf58.76.100
+  Stream #0:0(und): Video: h264 (High) (avc1 / 0x31637661), yuv420p, 512x512, q=2-31, 273 kb/s, 25 fps, 25 tbr, 12800 tbn, 12800 tbc (default)
+    Metadata:
+      handler_name    : VideoHandler
+      vendor_id       : [0][0][0][0]
+      encoder         : Lavc63.1.102 libx264
+  Stream #0:1: Audio: aac (LC) (mp4a / 0x6134706D), 16000 Hz, mono, fltp, 69 kb/s
+    Metadata:
+      encoder         : Lavc58.134.100 aac
+frame=    0 fps=0.0 q=-1.0 size=       0kB time=00:00:00.00 bitrate=N/A speed=   0x    frame=  299 fps=0.0 q=-1.0 Lsize=     530kB time=00:00:11.92 bitrate= 364.3kbits/s speed= 178x    
+video:406kB audio:118kB subtitle:0kB other streams:0kB global headers:0kB muxing overhead: 1.237370%
+[aac @ 0x5b24d3fef900] Qavg: 18225.201
+2026-12-13 20:15:46.815 +00:00 | INFO     | __main__:generate:209 - Saving generated video to /workspace/out-2flux-b.mp4
+2026-12-13 20:15:46.815 +00:00 | INFO     | __main__:generate:210 - Finished.
+[generate] model denoise per step: 86.49189114570618s
+[generate] model denoise per step: 83.50675415992737s
+[generate] model denoise per step: 0.10241484642028809s
+[generate] model denoise per step: 0.10224723815917969s
+[generate] decode video frames: 37.12367391586304s
+[generate] color correction: 0.11454415321350098s
+[generate] encode motion frames: 69.53241515159607s
+[generate] model denoise per step: 0.11431360244750977s
+[generate] model denoise per step: 0.10483193397521973s
+[generate] model denoise per step: 0.1047661304473877s
+[generate] model denoise per step: 0.10471105575561523s
+[generate] decode video frames: 0.23238611221313477s
+[generate] color correction: 0.03010702133178711s
+[generate] encode motion frames: 0.06828022003173828s
+[generate] model denoise per step: 0.10534977912902832s
+[generate] model denoise per step: 0.10449838638305664s
+[generate] model denoise per step: 0.10445904731750488s
+[generate] model denoise per step: 0.10447883605957031s
+[generate] decode video frames: 0.23049116134643555s
+[generate] color correction: 0.02991485595703125s
+[generate] encode motion frames: 0.06685256958007812s
+[generate] model denoise per step: 0.10455012321472168s
+[generate] model denoise per step: 0.10472273826599121s
+[generate] model denoise per step: 0.10466217994689941s
+[generate] model denoise per step: 0.1046299934387207s
+[generate] decode video frames: 0.23049259185791016s
+[generate] color correction: 0.029901742935180664s
+[generate] encode motion frames: 0.06668782234191895s
+[generate] model denoise per step: 0.10433745384216309s
+[generate] model denoise per step: 0.10439348220825195s
+[generate] model denoise per step: 0.10451269149780273s
+[generate] model denoise per step: 0.10454344749450684s
+[generate] decode video frames: 0.2304401397705078s
+[generate] color correction: 0.029805660247802734s
+[generate] encode motion frames: 0.06671428680419922s
+[generate] model denoise per step: 0.1044914722442627s
+[generate] model denoise per step: 0.10463356971740723s
+[generate] model denoise per step: 0.10457491874694824s
+[generate] model denoise per step: 0.10458040237426758s
+[generate] decode video frames: 0.23098206520080566s
+[generate] color correction: 0.029891490936279297s
+[generate] encode motion frames: 0.06681251525878906s
+[generate] model denoise per step: 0.10453462600708008s
+[generate] model denoise per step: 0.10483551025390625s
+[generate] model denoise per step: 0.10469746589660645s
+[generate] model denoise per step: 0.10468697547912598s
+[generate] decode video frames: 0.2317044734954834s
+[generate] color correction: 0.029918670654296875s
+[generate] encode motion frames: 0.0669260025024414s
+[generate] model denoise per step: 0.10513806343078613s
+[generate] model denoise per step: 0.10450935363769531s
+[generate] model denoise per step: 0.10489296913146973s
+[generate] model denoise per step: 0.10494780540466309s
+[generate] decode video frames: 0.23144197463989258s
+[generate] color correction: 0.029915571212768555s
+[generate] encode motion frames: 0.06698799133300781s
+[generate] model denoise per step: 0.10568952560424805s
+[generate] model denoise per step: 0.10452055931091309s
+[generate] model denoise per step: 0.10447454452514648s
+[generate] model denoise per step: 0.10441374778747559s
+[generate] decode video frames: 0.2304248809814453s
+[generate] color correction: 0.02984166145324707s
+[generate] encode motion frames: 0.0667257308959961s
+[generate] model denoise per step: 0.10446286201477051s
+[generate] model denoise per step: 0.1048421859741211s
+[generate] model denoise per step: 0.10486221313476562s
+[generate] model denoise per step: 0.10490298271179199s
+[generate] decode video frames: 0.23106169700622559s
+[generate] color correction: 0.029836177825927734s
+[generate] encode motion frames: 0.06681227684020996s
+[generate] model denoise per step: 0.10424995422363281s
+[generate] model denoise per step: 0.10478377342224121s
+[generate] model denoise per step: 0.10469985008239746s
+[generate] model denoise per step: 0.10489630699157715s
+[generate] decode video frames: 0.23106622695922852s
+[generate] color correction: 0.029889822006225586s
+[generate] encode motion frames: 0.06690549850463867s
+[generate] model denoise per step: 0.10447955131530762s
+[generate] model denoise per step: 0.1049489974975586s
+[generate] model denoise per step: 0.10491728782653809s
+[generate] model denoise per step: 0.10493326187133789s
+[generate] decode video frames: 0.2311239242553711s
+[generate] color correction: 0.029781579971313477s
+[generate] encode motion frames: 0.06687068939208984s
+[generate] model denoise per step: 0.10427188873291016s
+[generate] model denoise per step: 0.10447454452514648s
+[generate] model denoise per step: 0.10441136360168457s
+[generate] model denoise per step: 0.10441780090332031s
+[generate] decode video frames: 0.2303323745727539s
+[generate] color correction: 0.029756784439086914s
+[generate] encode motion frames: 0.06670808792114258s

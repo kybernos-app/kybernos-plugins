@@ -1,0 +1,16 @@
+=== machine ===
+NVIDIA GeForce RTX 4060 Ti, 16380 MiB, 620.73.04
+cpu nproc: 72 |  Intel(R) Xeon(R) CPU E5-2686 v4 @ 2.30GHz
+               total        used        free      shared  buff/cache   available
+Mem:             125          11          17           0          96         112
+=== dependances (premiere fois) ===
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager, possibly rendering your system unusable. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv. Use the --root-user-action option if you know what you are doing and want to suppress this warning.
+=== LIVE phase 1 : 1 flux ===
+[live] phase1 retour=0 wall=382s
+SUMMARY {"label": "live1", "load_s": 359.1, "wall_s": 11.5, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 1.109, "steady_min_realtime_x": 1.07, "cpu_total_s": 15.1, "cuda_max_gb": 5.21, "rss_gb": 10.09, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
+=== LIVE phase 2 : 2 flux simultanes ===
+[live] phase2 retours=0/0 wall=443s
+SUMMARY {"label": "live2A", "load_s": 348.3, "wall_s": 11.7, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 1.081, "steady_min_realtime_x": 1.058, "cpu_total_s": 15.6, "cuda_max_gb": 5.21, "rss_gb": 9.08, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
+SUMMARY {"label": "live2B", "load_s": 415.5, "wall_s": 11.5, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 1.108, "steady_min_realtime_x": 1.01, "cpu_total_s": 15.2, "cuda_max_gb": 5.21, "rss_gb": 10.0, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
+[live] termine. Logs : live1.log live2a.log live2b.log gpu-live1.log gpu-live2.log

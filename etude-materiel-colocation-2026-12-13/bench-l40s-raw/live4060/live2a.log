@@ -1,0 +1,135 @@
+2026-12-13 20:40:49.058 +00:00 | INFO     | flash_head.inference:get_pipeline:17 - ulysses_degree: 1, ring_degree: 1, device: cuda
+There are modules in CausalVideoAutoencoder that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+There are modules in WanModelAudioProject that should be kept in float32: []. Casting directly with `to()` can lead to inconsistent results; set `torch_dtype` in `from_pretrained()` instead to keep these modules in float32.
+Some weights of Wav2Vec2Model were not initialized from the model checkpoint at /workspace/models-p2a/wav2vec2-base-960h and are newly initialized: ['masked_spec_embed']
+You should probably TRAIN this model on a down-stream task to be able to use it for predictions and inference.
+W1213 20:41:16.920000 10253 site-packages/torch/_inductor/utils.py:1250] [1/0] Not enough SMs to use max_autotune_gemm mode
+/opt/conda/lib/python3.11/site-packages/torch/_inductor/lowering.py:1917: UserWarning: Torchinductor does not support code generation for complex operators. Performance may be worse than eager.
+  warnings.warn(
+[generate] model denoise per step: 85.73122310638428s
+[generate] model denoise per step: 80.97559785842896s
+[generate] model denoise per step: 0.10230803489685059s
+[generate] model denoise per step: 0.10215902328491211s
+[generate] decode video frames: 36.72398233413696s
+[generate] color correction: 0.09023118019104004s
+[generate] encode motion frames: 69.78843069076538s
+[generate] model denoise per step: 0.1119832992553711s
+[generate] model denoise per step: 0.10477995872497559s
+[generate] model denoise per step: 0.10466599464416504s
+[generate] model denoise per step: 0.10628247261047363s
+[generate] decode video frames: 0.23214316368103027s
+[generate] color correction: 0.03022170066833496s
+[generate] encode motion frames: 0.0682830810546875s
+[generate] model denoise per step: 0.1048743724822998s
+[generate] model denoise per step: 0.10470104217529297s
+[generate] model denoise per step: 0.10460209846496582s
+[generate] model denoise per step: 0.10555624961853027s
+[generate] decode video frames: 0.2308046817779541s
+[generate] color correction: 0.03001713752746582s
+[generate] encode motion frames: 0.06737542152404785s
+[live] lite ready in 338s
+[generate] model denoise per step: 0.10546660423278809s
+[generate] model denoise per step: 0.10463500022888184s
+[generate] model denoise per step: 0.10465431213378906s
+[generate] model denoise per step: 0.10468602180480957s
+[generate] decode video frames: 0.2307446002960205s
+[generate] color correction: 0.029900789260864258s
+[generate] encode motion frames: 0.06691408157348633s
+CHUNK {"k": 0, "gen_s": 0.961, "enc_s": 0.106, "total_s": 1.066, "chunk_audio_s": 0.96, "realtime_x": 0.9, "cpu_gen_s": 0.962, "cpu_enc_s": 0.452, "frames_out": 24}
+[generate] model denoise per step: 0.10551166534423828s
+[generate] model denoise per step: 0.10474514961242676s
+[generate] model denoise per step: 0.10483860969543457s
+[generate] model denoise per step: 0.10486650466918945s
+[generate] decode video frames: 0.23037266731262207s
+[generate] color correction: 0.030077695846557617s
+[generate] encode motion frames: 0.06690073013305664s
+CHUNK {"k": 1, "gen_s": 0.807, "enc_s": 0.097, "total_s": 0.903, "chunk_audio_s": 0.96, "realtime_x": 1.063, "cpu_gen_s": 0.808, "cpu_enc_s": 0.452, "frames_out": 24}
+[generate] model denoise per step: 0.10479521751403809s
+[generate] model denoise per step: 0.10477447509765625s
+[generate] model denoise per step: 0.10480022430419922s
+[generate] model denoise per step: 0.10484743118286133s
+[generate] decode video frames: 0.23044109344482422s
+[generate] color correction: 0.03002309799194336s
+[generate] encode motion frames: 0.06673312187194824s
+CHUNK {"k": 2, "gen_s": 0.806, "enc_s": 0.094, "total_s": 0.9, "chunk_audio_s": 0.96, "realtime_x": 1.066, "cpu_gen_s": 0.807, "cpu_enc_s": 0.435, "frames_out": 24}
+[generate] model denoise per step: 0.10571122169494629s
+[generate] model denoise per step: 0.10487961769104004s
+[generate] model denoise per step: 0.10485053062438965s
+[generate] model denoise per step: 0.10474896430969238s
+[generate] decode video frames: 0.23061895370483398s
+[generate] color correction: 0.030077219009399414s
+[generate] encode motion frames: 0.06707119941711426s
+CHUNK {"k": 3, "gen_s": 0.809, "enc_s": 0.098, "total_s": 0.908, "chunk_audio_s": 0.96, "realtime_x": 1.058, "cpu_gen_s": 0.81, "cpu_enc_s": 0.456, "frames_out": 24}
+[generate] model denoise per step: 0.10512614250183105s
+[generate] model denoise per step: 0.10481381416320801s
+[generate] model denoise per step: 0.10480856895446777s
+[generate] model denoise per step: 0.10476231575012207s
+[generate] decode video frames: 0.23057293891906738s
+[generate] color correction: 0.030014753341674805s
+[generate] encode motion frames: 0.06711411476135254s
+CHUNK {"k": 4, "gen_s": 0.799, "enc_s": 0.075, "total_s": 0.874, "chunk_audio_s": 0.96, "realtime_x": 1.098, "cpu_gen_s": 0.8, "cpu_enc_s": 0.338, "frames_out": 24}
+[generate] model denoise per step: 0.10494208335876465s
+[generate] model denoise per step: 0.10493278503417969s
+[generate] model denoise per step: 0.10499715805053711s
+[generate] model denoise per step: 0.10492682456970215s
+[generate] decode video frames: 0.23102593421936035s
+[generate] color correction: 0.030124664306640625s
+[generate] encode motion frames: 0.06780314445495605s
+CHUNK {"k": 5, "gen_s": 0.802, "enc_s": 0.07, "total_s": 0.872, "chunk_audio_s": 0.96, "realtime_x": 1.101, "cpu_gen_s": 0.803, "cpu_enc_s": 0.332, "frames_out": 24}
+[generate] model denoise per step: 0.10598540306091309s
+[generate] model denoise per step: 0.10498905181884766s
+[generate] model denoise per step: 0.10489082336425781s
+[generate] model denoise per step: 0.10491085052490234s
+[generate] decode video frames: 0.2311842441558838s
+[generate] color correction: 0.03029608726501465s
+[generate] encode motion frames: 0.06710433959960938s
+CHUNK {"k": 6, "gen_s": 0.803, "enc_s": 0.071, "total_s": 0.874, "chunk_audio_s": 0.96, "realtime_x": 1.099, "cpu_gen_s": 0.804, "cpu_enc_s": 0.331, "frames_out": 24}
+[generate] model denoise per step: 0.10478830337524414s
+[generate] model denoise per step: 0.1046607494354248s
+[generate] model denoise per step: 0.10464882850646973s
+[generate] model denoise per step: 0.10459351539611816s
+[generate] decode video frames: 0.2302718162536621s
+[generate] color correction: 0.029870986938476562s
+[generate] encode motion frames: 0.06678342819213867s
+CHUNK {"k": 7, "gen_s": 0.797, "enc_s": 0.071, "total_s": 0.868, "chunk_audio_s": 0.96, "realtime_x": 1.106, "cpu_gen_s": 0.798, "cpu_enc_s": 0.338, "frames_out": 24}
+[generate] model denoise per step: 0.10452985763549805s
+[generate] model denoise per step: 0.10463714599609375s
+[generate] model denoise per step: 0.10459089279174805s
+[generate] model denoise per step: 0.10456657409667969s
+[generate] decode video frames: 0.23038840293884277s
+[generate] color correction: 0.030152320861816406s
+[generate] encode motion frames: 0.06722140312194824s
+CHUNK {"k": 8, "gen_s": 0.798, "enc_s": 0.076, "total_s": 0.873, "chunk_audio_s": 0.96, "realtime_x": 1.099, "cpu_gen_s": 0.798, "cpu_enc_s": 0.36, "frames_out": 24}
+[generate] model denoise per step: 0.10508131980895996s
+[generate] model denoise per step: 0.10461139678955078s
+[generate] model denoise per step: 0.10463881492614746s
+[generate] model denoise per step: 0.10456967353820801s
+[generate] decode video frames: 0.23037409782409668s
+[generate] color correction: 0.029941082000732422s
+[generate] encode motion frames: 0.0667414665222168s
+CHUNK {"k": 9, "gen_s": 0.799, "enc_s": 0.089, "total_s": 0.888, "chunk_audio_s": 0.96, "realtime_x": 1.081, "cpu_gen_s": 0.8, "cpu_enc_s": 0.393, "frames_out": 24}
+[generate] model denoise per step: 0.10455608367919922s
+[generate] model denoise per step: 0.1048741340637207s
+[generate] model denoise per step: 0.10492110252380371s
+[generate] model denoise per step: 0.10489296913146973s
+[generate] decode video frames: 0.23095703125s
+[generate] color correction: 0.029977083206176758s
+[generate] encode motion frames: 0.06692981719970703s
+CHUNK {"k": 10, "gen_s": 0.801, "enc_s": 0.091, "total_s": 0.892, "chunk_audio_s": 0.96, "realtime_x": 1.077, "cpu_gen_s": 0.802, "cpu_enc_s": 0.396, "frames_out": 24}
+[generate] model denoise per step: 0.1045386791229248s
+[generate] model denoise per step: 0.1048736572265625s
+[generate] model denoise per step: 0.10487556457519531s
+[generate] model denoise per step: 0.10494661331176758s
+[generate] decode video frames: 0.23095035552978516s
+[generate] color correction: 0.029924392700195312s
+[generate] encode motion frames: 0.06694889068603516s
+CHUNK {"k": 11, "gen_s": 0.799, "enc_s": 0.091, "total_s": 0.89, "chunk_audio_s": 0.96, "realtime_x": 1.079, "cpu_gen_s": 0.8, "cpu_enc_s": 0.388, "frames_out": 24}
+[generate] model denoise per step: 0.10449361801147461s
+[generate] model denoise per step: 0.10486936569213867s
+[generate] model denoise per step: 0.1048746109008789s
+[generate] model denoise per step: 0.10496973991394043s
+[generate] decode video frames: 0.23099255561828613s
+[generate] color correction: 0.02999591827392578s
+[generate] encode motion frames: 0.06697630882263184s
+CHUNK {"k": 12, "gen_s": 0.8, "enc_s": 0.09, "total_s": 0.89, "chunk_audio_s": 0.96, "realtime_x": 1.078, "cpu_gen_s": 0.801, "cpu_enc_s": 0.372, "frames_out": 24}
+SUMMARY {"label": "live2A", "load_s": 348.3, "wall_s": 11.7, "n_chunks": 13, "chunk_audio_s": 0.96, "slice_frames": 24, "steady_median_realtime_x": 1.081, "steady_min_realtime_x": 1.058, "cpu_total_s": 15.6, "cuda_max_gb": 5.21, "rss_gb": 9.08, "params": {"h": 512, "w": 512, "tgt_fps": 25}}
