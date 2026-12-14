@@ -1,10 +1,9 @@
 // Comments on a maquette, host part: the threads of each folder, which chat a folder belongs to, sending the comments to that
-// chat, Kaby's answers (the tool, or the reply line of comments-lib.mjs), and what Kaby wrote in each turn (the chat card).
+// chat, and Kaby's answers (the tool, or the reply line of comments-lib.mjs).
 //
 // Store, under <DSH home>/kybernos/kybernos-maquettes/:
 //   comments/<folderId>.json   { folder, next, threads: [{ id, page, anchor, status, createdOn, appliedIn, sentIn, messages: [{ who, text, at }] }] }
 //   links.json                 { links: [{ folderId, sessionId, at }] }  one chat per folder: the one Kaby drew it in (or the person linked)
-//   chat-pages.json            { turns: [{ sessionId, endSeq, turn, at, files: [abs] }] }  the .html files Kaby's tools wrote, per turn
 // Every write is a temp file then a rename. Nothing here touches the person's folder: the versions (versions-host.mjs) and the
 // editor do.
 //
@@ -18,7 +17,6 @@ import { STATUSES, REPLY_STATUSES, OPEN, TEXT_MAX, EXCERPT_MAX, SELECTOR_MAX, TO
 
 export const MAX_THREADS = 300
 export const MAX_SEND = 40
-export const MAX_TURNS = 300
 const PAGE = /^[A-Za-z0-9_][\w.-]{0,99}\.html?$/
 const WRITE_TOOLS = /^(write|edit|multi_?edit|str_replace(_editor)?|create_file|write_file|apply_patch|kaby_file)$/i
 
@@ -66,7 +64,6 @@ export function createComments ({ fs, home, host, controller = () => null, versi
   const state = join(home, 'kybernos', 'kybernos-maquettes')
   const fileOf = (id) => join(state, 'comments', id + '.json')
   const linksFile = join(state, 'links.json')
-  const turnsFile = join(state, 'chat-pages.json')
   const locks = new Map()
   const locked = (key, run) => {
     const prev = locks.get(key) || Promise.resolve()
@@ -129,12 +126,14 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     })
   }
 
-  /** The person's click on the chat card: register the folder of a page Kaby wrote (if it is not yet) and link it to that chat. */
-  async function linkPage (sessionId, path) {
+  /**
+   * The person's click on « Comment » (or « Edit ») in the preview of a chat: that is the consent. The folder of the page is registered
+   * (if it is not yet) and linked to that chat, so the comments go there and Kaby may answer them.
+   */
+  async function attachPage (sessionId, path) {
     if (typeof sessionId !== 'string' || sessionId === '' || sessionId.length > 200) return fail(400, 'bad-session', 'Which chat is missing.')
     if (typeof path !== 'string' || !isAbsolute(path) || !PAGE.test(basename(path))) return fail(400, 'bad-path', 'This is not the path of a page.')
-    const turns = await readTurns()
-    if (!turns.some((t) => t.sessionId === sessionId && t.files.includes(path))) return fail(404, 'not-written', 'Kaby did not write this page in this chat.')
+    try { if (!(await fs.stat(path)).isFile()) return fail(404, 'not-found', 'This page is not on the disk.') } catch (e) { return fail(404, 'not-found', 'This page is not on the disk.') }
     const r = await host.add(dirname(path))
     if (!r.ok) return r
     await link(r.id, sessionId)
@@ -204,7 +203,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
   /** Hands one composed text to the chat the folder belongs to. */
   async function deliver (folderId, info, items, version) {
     const sessionId = await sessionOf(folderId)
-    if (sessionId === null) return fail(409, 'not-linked', 'This mockup is not linked to a chat with Kaby. Open it from the card under Kaby\'s answer in the chat.')
+    if (sessionId === null) return fail(409, 'not-linked', 'This mockup is not linked to a chat with Kaby. In the chat, open its page in the preview on the right and click Comment.')
     const sc = controller()
     if (!sc || typeof sc.prompt !== 'function') return fail(503, 'no-sessions', 'The chats cannot be reached right now.')
     if (typeof sc.list === 'function') {
@@ -287,11 +286,9 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     })
   }
 
-  // ── what Kaby's tools wrote, turn by turn (the chat card) ──
-  let turnsCache = null
-  const readTurns = async () => { if (turnsCache === null) { const j = await readJson(turnsFile, {}); turnsCache = Array.isArray(j.turns) ? j.turns.filter((t) => t && typeof t.sessionId === 'string' && Array.isArray(t.files)) : [] } return turnsCache }
+  // ── what Kaby's tools wrote in the turn that runs ──
   const written = new Map() // sessionId -> Set of paths written in the turn that runs
-  async function endTurn (sessionId, event) {
+  async function endTurn (sessionId) {
     const paths = [...(written.get(sessionId) || [])]
     written.delete(sessionId)
     let cwd = ''
@@ -303,12 +300,6 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     const files = []
     for (const f of named) { try { await fs.readFile(f, 'utf8'); files.push(f) } catch (e) { /* not written */ } }
     if (files.length) {
-      await locked('turns', async () => {
-        const turns = await readTurns()
-        turns.push({ sessionId, endSeq: Number(event && event.seq) || 0, turn: Number(event && event.data && event.data.turn) || 0, at: now(), files })
-        turnsCache = turns.slice(-MAX_TURNS)
-        await writeAtomic(turnsFile, JSON.stringify({ turns: turnsCache }))
-      })
       // A page Kaby wrote into a folder already registered and linked to no chat: that folder is hers (nothing new is registered).
       for (const f of files) {
         const known = await host.folderOfFile(f).catch(() => null)
@@ -346,30 +337,8 @@ export function createComments ({ fs, home, host, controller = () => null, versi
             if (folder !== '') { const out = await kabyReply(sid, { folderId: folder, commentId: r.id, text: r.text, status: r.status }); if (!out.ok) log(`reply line refused: ${out.code}`) }
           }
         }
-      } else if (event.type === 'turn/end') await endTurn(sid, event)
+      } else if (event.type === 'turn/end') await endTurn(sid)
     } catch (e) { log(`session event: ${e?.message ?? e}`) }
-  }
-
-  /** The pages Kaby wrote in a chat, per turn, with what is known of their folder. */
-  async function chatPages (sessionId) {
-    const sid = String(sessionId || '')
-    const turns = (await readTurns()).filter((t) => t.sessionId === sid).slice(-50)
-    const out = []
-    for (const t of turns) {
-      const files = []
-      for (const f of t.files) {
-        const known = await host.folderOfFile(f).catch(() => null)
-        let info = null
-        if (known) {
-          const data = await load(known.id)
-          const linked = (await sessionOf(known.id)) === sid
-          info = { folderId: known.id, linked, open: data.threads.filter((x) => OPEN.includes(x.status)).length, versions: versions ? (await versions.list(known.id)).length : 0 }
-        }
-        files.push({ path: f, page: basename(f), dir: dirname(f), name: basename(dirname(f)), ...(info || { folderId: null, linked: false }) })
-      }
-      out.push({ endSeq: t.endSeq, turn: t.turn, at: t.at, files })
-    }
-    return { ok: true, turns: out }
   }
 
   /** The brief for one chat: the comments that wait for Kaby there (empty when none). Synchronous: read from memory. */
@@ -393,7 +362,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     })
   }
 
-  return { init, list, add, update, send, reply, kabyReply, link, linkPage, sessionOf, foldersOf, ingest, chatPages, briefFor, rewrite, load, STATUSES }
+  return { init, list, add, update, send, reply, kabyReply, link, attachPage, sessionOf, foldersOf, ingest, briefFor, rewrite, load, STATUSES }
 }
 
 // ── the agent's tool ─────────────────────────────────────────────────────────────────────────────────────────────────────

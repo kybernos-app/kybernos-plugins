@@ -88,7 +88,7 @@ export function mountRoutes (webServer, host, { editorScript, comments = null, v
       return await run(req, res, limit)
     } catch (e) { log(`${suffix}: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
   } })
-  // A read that hands out the person's own words (their comments, the pages Kaby wrote): the signed session, like a write.
+  // A read that hands out the person's own words (their comments): the signed session, like a write.
   const signedRead = (suffix, run) => webServer.register({ kind: 'exact', path: ROUTE + suffix, handler: async (req, res) => {
     try {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
@@ -171,11 +171,6 @@ function mountCommentRoutes ({ read, json, comments, versions, log }) {
     if (folder === null) return send(res, 400, { ok: false, error: 'bad-folder' })
     return answer(res, await comments.list(folder))
   })
-  read('/chat-pages', async (q, req, res) => {
-    const sid = q.get('sessionId') || ''
-    if (sid === '' || sid.length > 200) return send(res, 400, { ok: false, error: 'bad-session' })
-    return answer(res, await comments.chatPages(sid))
-  })
   json('/comments/add', 20000, async (b, req, res) => {
     const folder = id(b.folder)
     if (folder === null) return send(res, 400, { ok: false, error: 'bad-folder' })
@@ -196,7 +191,8 @@ function mountCommentRoutes ({ read, json, comments, versions, log }) {
     if (folder === null || typeof b.id !== 'string') return send(res, 400, { ok: false, error: 'bad-folder' })
     return answer(res, await comments.reply(folder, b.id, b.text))
   })
-  json('/comments/link', 4000, async (b, req, res) => answer(res, await comments.linkPage(b.sessionId, b.path)))
+  // The consent click in a chat's preview: the page's folder registered and linked to that chat.
+  json('/preview/attach', 4000, async (b, req, res) => answer(res, await comments.attachPage(b.sessionId, b.path)))
   if (versions !== null && versions !== undefined) {
     const n = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 && Number(v) < 1e6 ? Number(v) : null)
     // A version in the frame: a read-only token (no Edit, every write refuses it).

@@ -64,9 +64,10 @@ Several pages in the folder show as tabs; links between the pages keep the edito
 
 A mockup Kaby drew in a chat can be commented on, element by element, and the comments go back to that chat.
 
-1. Under Kaby's answer that wrote a `.html` page, a card names the page with **Open** and **Comment**. The click registers the folder (if it is not yet)
-   and links it to that chat: that is the person's consent, nothing is registered by itself. A page Kaby writes into a folder already registered and linked
-   to no chat links it to that chat.
+1. In the chat, the page Kaby wrote opens in DSH's preview on the right (its file card, « Preview in sidebar »). **Comment** there registers the folder
+   (if it is not yet) and links it to that chat: that click is the person's consent, nothing is registered by itself. A page Kaby writes into a folder
+   already registered and linked to no chat links it to that chat. (Until 2026-12-14 a card under Kaby's answer listed the pages with Open and
+   Comment; it duplicated DSH's own file cards and was removed.)
 2. **Comment** (on the page, or in the list beside it): hovering outlines an element, a click opens a small bubble « Ta remarque pour Kaby ». The comment
    becomes a numbered pin on the page and a draft in the list.
 3. **Send N comments to Kaby** sends ONE message to the chat (queue mode, exactly as kybernos-session-msg does): a machine line
@@ -78,8 +79,7 @@ A mockup Kaby drew in a chat can be commented on, element by element, and the co
 The tool writes only threads of a folder linked to the chat that calls it. While comments wait for Kaby in a chat, and only then, a short brief
 (`systemPrompt.context`) tells her what to do; every other chat gets nothing.
 
-Store: `<DSH home>/kybernos/kybernos-maquettes/comments/<folderId>.json` (threads), `links.json` (folder → chat), `chat-pages.json` (the `.html` files Kaby's
-tools wrote, per turn, 300 turns at most). Every write is a temp file then a rename. Every comment route, the reads included (they hand out the person's own
+Store: `<DSH home>/kybernos/kybernos-maquettes/comments/<folderId>.json` (threads), `links.json` (folder → chat). Every write is a temp file then a rename. Every comment route, the reads included (they hand out the person's own
 words), takes a strict same-origin request and the signed session cookie.
 
 ### Versions
@@ -99,7 +99,7 @@ At most 60 copies are kept (the first always): an older copy is removed and its 
 
 - **A panel beside the chat?** The engine has a session side panel (`conversation.session.panel.section`, used by the core for the chat's metrics and
   sub-agents), but it is a narrow column of labelled sections, made for a list, not for a page in a frame with its comments. The review view stays the
-  Maquettes page (the frame and, beside it, the list of comments); the chat card opens it on the right folder and page.
+  Maquettes page (the frame and, beside it, the list of comments); (2026-12-14: superseded, the comments now happen in DSH's own file preview, see above).
 - **Is the tool seen by every model?** `tools.register` adds to the engine's one tool list, offered to every model the DSH agent loop drives (Kybernos Cloud,
   a local Ollama model through dsh-llm). It is NOT seen by a model that cannot call tools (some small local models), nor by a worker CLI (Claude Code,
   Codex through `dsh-subagent-*`), which brings its own tools. Hence the fallback: Kaby writes `[[kb-maq-reply folder="…" id="…" status="…"]] answer` in her
@@ -108,7 +108,7 @@ At most 60 copies are kept (the first always): an older copy is removed and its 
   the comments card), none for an answer's text, and rule 1 forbids an engine patch. With the tool (the normal way) nothing shows in the chat.
 - **Can the host see what Kaby's tools wrote?** Yes: `ctx.on('session/event')` carries `tool/call` (the tool's name and its JSON arguments, so the
   `file_path` of `write` and `edit`) and `turn/end` (its sequence number). A file written by `bash` is not named, which is why the versions compare the files'
-  hashes at the end of every turn instead of trusting the list. A folder is never registered without the person's click on the card.
+  hashes at the end of every turn instead of trusting the list. A folder is never registered without the person's click on « Comment » in the preview.
 
 ## Tests
 

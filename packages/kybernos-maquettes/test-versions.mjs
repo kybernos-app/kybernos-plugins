@@ -67,10 +67,10 @@ const vroot = join(home, 'kybernos', 'kybernos-maquettes', 'versions')
 let id = null
 const thread = async (cid) => (await comments.list(id)).threads.find((t) => t.id === cid)
 
-await ok('linking a page Kaby wrote starts the versions: v1 is the folder as it was', async () => {
+await ok('linking a page from the preview starts the versions: v1 is the folder as it was', async () => {
   await comments.ingest('session-kaby', { type: 'tool/call', seq: 3, data: { name: 'write', arguments: JSON.stringify({ file_path: 'index.html' }) } })
   await comments.ingest('session-kaby', { type: 'turn/end', seq: 5, data: { turn: 1 } })
-  id = (await comments.linkPage('session-kaby', join(dir, 'index.html'))).id
+  id = (await comments.attachPage('session-kaby', join(dir, 'index.html'))).id
   const list = await versions.list(id)
   assert.deepEqual(list.map((v) => [v.n, v.by]), [[1, 'init']])
   assert.equal(readFileSync(join(vroot, id, 'v1', 'index.html'), 'utf8'), V1)

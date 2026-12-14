@@ -92,26 +92,18 @@ const comments = createComments({ fs: fsp, home, host, controller: () => control
 await comments.init()
 let folderId = null
 
-await ok('a page Kaby writes in a turn is recorded under the closing sequence of that turn, relative paths from the chat\'s folder; a write that left no file is not', async () => {
+await ok('a page Kaby writes registers nothing by itself; the person\'s click in the preview registers its folder and links it to that chat', async () => {
   await comments.ingest('session-kaby', { type: 'tool/call', seq: 10, data: { name: 'write', arguments: JSON.stringify({ file_path: 'shop/index.html', content: '…' }) } })
-  await comments.ingest('session-kaby', { type: 'tool/call', seq: 11, data: { name: 'write', arguments: JSON.stringify({ file_path: join(dir, 'notes.md') }) } })
-  await comments.ingest('session-kaby', { type: 'tool/call', seq: 12, data: { name: 'write', arguments: JSON.stringify({ file_path: 'refused/index.html', content: '…' }) } })
   await comments.ingest('session-kaby', { type: 'turn/end', seq: 14, data: { turn: 2, reason: { kind: 'completed' } } })
-  const r = await comments.chatPages('session-kaby')
-  assert.equal(r.turns.length, 1)
-  assert.equal(r.turns[0].endSeq, 14); assert.equal(r.turns[0].turn, 2)
-  assert.deepEqual(r.turns[0].files.map((f) => [f.path, f.page, f.folderId, f.linked]), [[join(dir, 'index.html'), 'index.html', null, false]])
-  assert.deepEqual((await comments.chatPages('session-other')).turns, [])
   assert.deepEqual((await host.list()).folders, [], 'nothing is registered by itself')
-})
-await ok('the person\'s click registers that folder and links it to the chat; a page Kaby did not write in that chat is refused', async () => {
-  assert.equal((await comments.linkPage('session-other', join(dir, 'index.html'))).code, 'not-written')
-  assert.equal((await comments.linkPage('session-kaby', '/etc/passwd')).code, 'bad-path')
-  const r = await comments.linkPage('session-kaby', join(dir, 'index.html'))
+  assert.equal((await comments.attachPage('session-kaby', '/etc/passwd')).code, 'bad-path')
+  assert.equal((await comments.attachPage('', join(dir, 'index.html'))).code, 'bad-session')
+  assert.equal((await comments.attachPage('session-kaby', join(dir, 'gone.html'))).code, 'not-found')
+  const r = await comments.attachPage('session-kaby', join(dir, 'index.html'))
   assert.equal(r.ok, true); folderId = r.id
+  assert.equal(r.page, 'index.html')
   assert.equal(await comments.sessionOf(folderId), 'session-kaby')
-  const card = (await comments.chatPages('session-kaby')).turns[0].files[0]
-  assert.equal(card.folderId, folderId); assert.equal(card.linked, true)
+  assert.ok(!existsSync(join(home, 'kybernos', 'kybernos-maquettes', 'chat-pages.json')), 'no record of the pages Kaby wrote any more')
 })
 await ok('a comment is a numbered draft; a bad page, anchor or text is refused', async () => {
   const a = await comments.add(folderId, { page: 'index.html', anchor: { kyId: 5, selector: 'body > h1:nth-of-type(1)', excerpt: 'Welcome', label: 'Title' }, text: 'Bigger' })
@@ -225,13 +217,13 @@ const call = async (path, { method = 'POST', headers = {}, body } = {}) => {
 }
 await ok('every comment route refuses a request without the signed session, and a foreign Origin; nothing is written', async () => {
   const before = readFileSync(join(home, 'kybernos', 'kybernos-maquettes', 'comments', folderId + '.json'), 'utf8')
-  const posts = [['/kybernos-maquettes/comments/add', { folder: folderId, page: 'index.html', anchor: { selector: '#cta' }, text: 'evil' }], ['/kybernos-maquettes/comments/update', { folder: folderId, id: 'c1', action: 'resolve' }], ['/kybernos-maquettes/comments/send', { folder: folderId }], ['/kybernos-maquettes/comments/reply', { folder: folderId, id: 'c1', text: 'x' }], ['/kybernos-maquettes/comments/link', { sessionId: 'session-kaby', path: join(dir, 'index.html') }]]
+  const posts = [['/kybernos-maquettes/comments/add', { folder: folderId, page: 'index.html', anchor: { selector: '#cta' }, text: 'evil' }], ['/kybernos-maquettes/comments/update', { folder: folderId, id: 'c1', action: 'resolve' }], ['/kybernos-maquettes/comments/send', { folder: folderId }], ['/kybernos-maquettes/comments/reply', { folder: folderId, id: 'c1', text: 'x' }], ['/kybernos-maquettes/preview/attach', { sessionId: 'session-kaby', path: join(dir, 'index.html') }]]
   for (const [path, body] of posts) {
     assert.equal((await call(path, { body })).status, 403, path + ' no header')
     assert.equal((await call(path, { body, headers: { origin: 'http://evil.example' } })).status, 403, path + ' foreign')
     assert.equal((await call(path, { body, headers: { origin: base } })).status, 401, path + ' no cookie')
   }
-  for (const path of ['/kybernos-maquettes/comments?folder=' + folderId, '/kybernos-maquettes/chat-pages?sessionId=session-kaby']) {
+  for (const path of ['/kybernos-maquettes/comments?folder=' + folderId]) {
     assert.equal((await call(path, { method: 'GET' })).status, 401, path + ' read without the session')
     assert.equal((await call(path, { method: 'GET', headers: { origin: 'http://evil.example', cookie: signed.cookie } })).status, 403, path + ' foreign')
   }
@@ -246,8 +238,7 @@ await ok('with the signed session the routes add, list and send; a folder is nam
   const n = prompts.length
   const s = await call('/kybernos-maquettes/comments/send', { headers: signed, body: { folder: folderId } })
   assert.equal(s.status, 200); assert.equal(prompts.length, n + 1)
-  const c = await call('/kybernos-maquettes/chat-pages?sessionId=session-kaby', { method: 'GET', headers: signed })
-  assert.equal(c.status, 200); assert.equal(c.json.turns[0].files[0].folderId, folderId)
+  assert.equal((await call('/kybernos-maquettes/chat-pages?sessionId=session-kaby', { method: 'GET', headers: signed })).status, 404, 'the record of the pages Kaby wrote is gone')
 })
 server.close()
 
@@ -282,34 +273,6 @@ await ok('in the chat the message is one card (marker, framing and blocks claime
   assert.ok(flat.includes('2 commentaires envoyés à Kaby') && flat.includes('Ouvrir la maquette'))
   const inline = SentCard({ node: { data: m.data }, ellipsis: true })
   assert.equal(inline.props['data-kb'], 'maquettes-chat-inline')
-})
-
-// ── the card under the answer that wrote a page (lot 3) ───────────────────────────────────────────────────────────────
-await ok('under the turn whose closing sequence the host recorded, a card names the page with Open and Comment; any other turn has none', async () => {
-  const R = { createElement: (type, props, ...kids) => ({ type, props: props || {}, kids }), useState: (v) => [typeof v === 'function' ? v() : v, () => {}], useEffect: () => {} }
-  const { PagesCard } = T.buildChat(R)
-  T.chatPages.data.set('session-kaby', { turns: [{ endSeq: 14, turn: 2, files: [{ path: '/u/shop/index.html', page: 'index.html', dir: '/u/shop', name: 'shop', folderId: null, linked: false }] }] })
-  const card = PagesCard({ sessionId: 'session-kaby', seq: 14, turn: { turn: 2 } })
-  assert.equal(card.props['data-kb'], 'maquettes-chat-pages')
-  const flat = JSON.stringify(card)
-  assert.ok(flat.includes('shop / index.html') && flat.includes('Ouvrir') && flat.includes('Commenter') && flat.includes('Maquette dessinée par Kaby'))
-  assert.equal(PagesCard({ sessionId: 'session-kaby', seq: 30 }), null)
-  assert.equal(PagesCard({ sessionId: '', seq: 14 }), null)
-  assert.equal(PagesCard({ sessionId: 'session-unknown', seq: 14 }), null)
-})
-await ok('« Comment » on the card links the page first (the person\'s click), then opens the Maquettes page on it in Comment mode', async () => {
-  const R = { createElement: (type, props, ...kids) => ({ type, props: props || {}, kids }), useState: (v) => [typeof v === 'function' ? v() : v, () => {}], useEffect: () => {} }
-  const posted = []
-  const opened = []
-  globalThis.fetch = async (url, init) => { posted.push([String(url), init && init.body ? JSON.parse(init.body) : null]); return { status: 200, json: async () => (String(url).includes('/comments/link') ? { ok: true, id: 'shop-ab12cd' } : { ok: true, turns: [] }) } }
-  window.__KB_OPEN__ = (arg) => opened.push(arg)
-  const { PagesCard } = T.buildChat(R)
-  const card = PagesCard({ sessionId: 'session-kaby', seq: 14 })
-  const find = (n, act) => { if (!n || typeof n !== 'object') return null; if (n.props && n.props['data-act'] === act) return n; for (const k of n.kids || []) { const f = Array.isArray(k) ? k.map((x) => find(x, act)).find(Boolean) : find(k, act); if (f) return f } return null }
-  await find(card, 'comment').props.onClick()
-  assert.deepEqual(posted[0], ['/kybernos-maquettes/comments/link', { sessionId: 'session-kaby', path: '/u/shop/index.html' }])
-  assert.deepEqual(T.pendingOpen.value, { folderId: 'shop-ab12cd', page: 'index.html', name: 'shop', dir: '/u/shop', comment: true })
-  assert.deepEqual(opened, [{ view: 'maquettes' }])
 })
 
 console.log(failed === 0 ? `\nCOMMENTS — ${pass} passed` : `\nCOMMENTS — ${failed} failed, ${pass} passed`)
