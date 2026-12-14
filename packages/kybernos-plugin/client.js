@@ -36523,20 +36523,21 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbeq-glyph[data-st="running"]{color:var(--b)}
 .kbeq-glyph[data-st="idle"],.kbeq-glyph[data-st="external"]{color:var(--t)}
 /* Panel v3: tinted live card, folded Completed, team tiles (short var aliases on .eq-root). */
+.eq-root *{box-sizing:border-box}
 .eq-root{--t:var(--dsw-alias-label-tertiary);--b:var(--dsw-alias-brand-primary);--s:var(--dsw-alias-label-secondary);--p:var(--dsw-alias-label-primary);--l:var(--dsw-alias-border-l2);--bg:var(--dsw-alias-bg-layer-2);--hv:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary));display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--p);font-variant-numeric:tabular-nums}
-.eq-meta{text-align:end;padding:2px 6px 6px}
+.eq-meta{text-align:end;padding:0 6px 4px}
 .eq-mu{font-size:11.5px}
 .eq-mu,.eq-sl{color:var(--t)}
-.eq-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--s);font-size:11.5px;font-weight:500;white-space:nowrap}
+.eq-tag{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:var(--bg);color:var(--s);font-size:11.5px;font-weight:500;white-space:nowrap}
 .eq-tag[data-tone="success"]{color:var(--ok)}
 .eq-tag[data-tone="info"]{background:color-mix(in srgb,var(--b) 11%,transparent);color:var(--b)}
-.eq-sl{font-size:12px;font-weight:500;padding:2px 8px 5px}
-.eq-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 8px}
+.eq-sl{font-size:12px;font-weight:500;padding:1px 8px 4px}
+.eq-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 4px}
 .eq-pw{display:inline-flex;flex:none;color:var(--b)}
 .eq-pw svg{display:block;fill:currentColor;animation:eq-sp 1.35s linear infinite}
 @keyframes eq-sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.eq-pw svg{animation:none}}
-.eq-rw{display:flex;align-items:center;gap:8px;min-height:34px;padding:6px 8px}
+.eq-rw{display:flex;align-items:center;gap:8px;min-height:30px;padding:4px 8px}
 .eq-fb{display:inline-flex;flex:none;padding:0;border:0;background:none;color:var(--t);cursor:pointer}
 .eq-fl{display:inline-flex;flex:none;width:16px}
 .eq-lb{display:inline-flex;align-items:baseline;flex:1 1 auto;min-width:0;padding:1px 2px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
@@ -36545,13 +36546,13 @@ button.eq-lb:hover{background:var(--hv)}
 .eq-nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eq-sn{font-size:12.5px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .eq-rt{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;flex:none;padding-inline-start:8px}
-.eq-lv{border:1px solid color-mix(in srgb,var(--b) 26%,var(--l));background:color-mix(in srgb,var(--b) 5%,transparent);border-radius:12px;margin:2px 0 4px}
-.eq-kd{margin:2px 0 4px 30px;padding:2px 0 2px 10px;border-inline-start:1px solid var(--l)}
-.eq-lv .eq-kd{margin:2px 10px 10px 40px}
-.eq-ct{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;margin-top:6px;padding:5px 8px;border:0;border-radius:9px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--s);text-align:start;cursor:pointer}
+.eq-lv{border:1px solid color-mix(in srgb,var(--b) 26%,var(--l));background:color-mix(in srgb,var(--b) 5%,transparent);border-radius:12px;margin:2px 0}
+.eq-kd{margin:0 0 0 24px;padding:0 0 0 8px;border-inline-start:1px solid var(--l)}
+.eq-lv .eq-kd{margin:2px 8px 8px 32px}
+.eq-ct{display:flex;align-items:center;gap:8px;width:100%;min-height:26px;margin-top:2px;padding:3px 8px;border:0;border-radius:9px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--s);text-align:start;cursor:pointer}
 .eq-ct:hover{background:var(--hv);color:var(--p)}
 .eq-ct .eq-mu{margin-inline-start:auto}
-.eq-tl{width:24px;height:24px;border-radius:7px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--b) 13%,transparent);color:var(--b)}
+.eq-tl{width:22px;height:22px;border-radius:7px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--b) 13%,transparent);color:var(--b)}
 /* Lot 3 merge: hide the native Subagents section only in a panel where this merged tree renders. */
 [data-session-panel]:has([data-session-panel-section="kybernos-equipe"] [data-kb="equipe"]) > [data-session-panel-section="subagents"]{display:none!important}
 /* Declutter composer footer (keep interactive cards). */

@@ -79,6 +79,7 @@ const pluginDir = dirname(fileURLToPath(import.meta.url))
 // le modèle de session — c'est là que le compactage meurt.)
 import { poserPresetLegacy, replierSurStandard, activerSubagentClaude } from './preset-legacy.mjs'
 import { poserEconomieContexte } from './economie-contexte.mjs'
+import { installerSecoursContexte } from './secours-contexte.mjs'
 import { mountShellCompressor } from './shell-compress.mjs'
 import { mountToolProfiles, mountWorkerExecutionGuard, readHarnessWorkerPolicy } from './tool-profiles.mjs'
 import { setSwitch as toolsSetSwitch, switchOf as toolsSwitchOf } from './tools-patch.mjs'
@@ -15363,6 +15364,15 @@ export function apply(ctx) {
         }
     } catch (e) {
         try { console.log('[kybers] app identity: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
+    }
+    // Context emergency (14/12/2026): a compaction summary that dies on 413 payload_too_large is shrunk
+    // durably and retried through the engine's compaction/summary-error seam — no engine patch.
+    try {
+        const secours = installerSecoursContexte(ctx)
+        if (secours.installed === true) console.log('[kybers] context overflow recovery: armed (compaction/summary-error)')
+        else console.log('[kybers] context overflow recovery — ' + (secours.reason || 'not installed'))
+    } catch (e) {
+        try { console.log('[kybers] context overflow recovery: failed — ' + errText(e)) } catch (e2) { /* console indisponible */ }
     }
     // Meme filet que cote client : une erreur au demarrage ne doit pas faire
     // echouer l'entree du plugin (ce qui coupe la GUI) mais seulement laisser
