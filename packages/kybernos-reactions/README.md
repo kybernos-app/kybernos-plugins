@@ -10,17 +10,21 @@ Emoji reactions and replies in the chat, as in a messaging app.
   small line (« 🇫🇷 Reaction to « … » »), not a bubble.
 - **The agent reacts too**: tool `react` (`emoji`, optional `quote` of the person's words). Reactions show in the same WhatsApp-style capsule
   straddling the bottom-left edge of the person's bubble (hidden when empty).
-- **Reply & quote blocks**: the row's Reply button (kybernos-plugin's former Cite) puts the answer in the message box as a quote (`> …`).
-  Sent messages that start with a quote render an embedded WhatsApp-style quote block at the top of the bubble (`kb-quote` rule on
-  `conversation.user.text.node`), and assistant replies starting with a quote of an earlier message render the same block: tinted card,
-  3 px coloured left bar (blue for Kaby, green for You), author name and one-line truncated excerpt. Clicking scrolls to and highlights the
-  original message. The agent is told, in one sentence of context, to answer a specific earlier message by starting with a quote line of it.
+- **Reply & quote blocks**: clicking Reply (kybernos-plugin's former Cite) opens a compact **« Replying to … »** banner above the composer
+  (`conversation.input.dock`, 1-line truncated quote, × button and Escape to cancel) and keeps the text box clean instead of dumping raw
+  `> …` Markdown into it; on send (Enter or Send click), the `> …` context prefix is re-attached synchronously so DSH and the model keep full
+  quote context. Sent user messages (both `kb-quote` on `conversation.user.text.node` and DSH's native `[data-quote-preview]`) and assistant
+  replies starting with a quote of an earlier message render the same embedded WhatsApp-style quote card at the head of the bubble/reply on
+  its own line: tinted 10 px card, 3 px coloured left bar (blue for Kaby, green for You), author name and one-line truncated excerpt, with the
+  reply text below. Clicking scrolls to and highlights the original message. The agent is told, in one sentence of context, to answer a
+  specific earlier message by starting with a quote line of it.
 - **The row, tidied** (computer only, CSS plus one « … » entry): React, Reply, Copy, Read aloud and the person's actions; the rating as one star
   that opens the five on hover; « Add an action » and « Branch » in « … »; the time last and quieter. Nothing is removed: « … » clicks the
   engine's and kybernos-slash's own buttons. The phone's tap row keeps its own layout.
 
-Where: in a chat, under each answer. Stored: `$DSH_HOME/kybernos/kybernos-reactions/reactions.json` (emoji, author, message id, a short excerpt;
-300 per chat at most). Slots: `conversation.chat.assistant-actions`, `conversation.chat.user-actions`, `conversation.user.text.node`. No engine patch.
+Where: in a chat, under each answer and above the composer when replying. Stored: `$DSH_HOME/kybernos/kybernos-reactions/reactions.json`
+(emoji, author, message id, a short excerpt; 300 per chat at most). Slots: `conversation.chat.assistant-actions`,
+`conversation.chat.user-actions`, `conversation.input.dock`, `conversation.user.text.node`. No engine patch.
 
 The emoji names come from Emojibase (French data, MIT), reduced to `emojis.json` (emoji, group, name, keywords).
 

@@ -9,8 +9,19 @@ const ok = (name, cond, detail = '') => { if (cond) console.log('ok   ' + name);
 
 let LANG = 'fr'
 let captured = null
+const docListeners = []
 globalThis.window = { __ModuleLoader__: { load: (m) => { captured = m } }, __KB_LANG_RESOLVE__: () => LANG, innerWidth: 1200, innerHeight: 800 }
-globalThis.document = { documentElement: { lang: 'fr' }, head: { appendChild () {} }, body: {}, visibilityState: 'visible', createElement: () => ({ setAttribute () {}, remove () {} }), addEventListener () {}, removeEventListener () {} }
+globalThis.document = {
+  documentElement: { lang: 'fr' }, head: { appendChild () {} }, body: {}, visibilityState: 'visible',
+  createElement: () => ({ setAttribute () {}, remove () {} }),
+  querySelector: () => null,
+  addEventListener: (type, fn, capture = false) => { docListeners.push({ type, fn, capture: Boolean(capture) }) },
+  removeEventListener: (type, fn, capture = false) => {
+    const i = docListeners.findIndex((l) => l.type === type && l.fn === fn && l.capture === Boolean(capture))
+    if (i >= 0) docListeners.splice(i, 1)
+  },
+}
+const dispatchDoc = (type, ev) => { for (const l of docListeners.slice()) if (l.type === type) l.fn(ev) }
 const posts = []
 globalThis.fetch = async (url, opts = {}) => {
   if (opts.method === 'POST') { posts.push({ url, body: JSON.parse(opts.body) }); return { ok: true, status: 200, json: async () => ({ ok: true, reaction: {}, delivered: true }) } }
@@ -116,7 +127,9 @@ ok('search finds by name and keyword, accents ignored', X.searchEmojis(list, 'fu
     X.parseLeadingQuote('>\n\nbonjour') === null &&
     X.parseLeadingQuote(line) === null)
   const rMatch = X.quoteRule.match('> Salut\n\nMerci', 0)
-  ok('quoteRule matches only at offset 0 and emits a kb-quote node', rMatch !== undefined && rMatch.id === 'kb-quote' && rMatch.start === 0 && rMatch.data.quote === 'Salut' && X.quoteRule.match('> Salut\n\nMerci', 2) === undefined)
+  ok('quoteRule matches only at offset 0, emits a kb-quote node, and runs before DSH native quote (-10)',
+    rMatch !== undefined && rMatch.id === 'kb-quote' && rMatch.start === 0 && rMatch.data.quote === 'Salut' &&
+    X.quoteRule.match('> Salut\n\nMerci', 2) === undefined && X.quoteRule.order < -10)
 
   // Target matching (pure)
   const cands = [
@@ -165,15 +178,24 @@ ok('search finds by name and keyword, accents ignored', X.searchEmojis(list, 'fu
         return null
       },
       querySelector (sel) {
-        if (sel === '[data-message-bubble]') return this.kids.find((k) => k.getAttribute('data-message-bubble') !== null) || null
-        return null
+        const findOne = (n) => {
+          for (const k of n.kids) {
+            if (sel === '[data-message-bubble]' && k.getAttribute('data-message-bubble') !== null) return k
+            if (sel === '[data-quote-preview-text]' && k.getAttribute('data-quote-preview-text') !== null) return k
+            const sub = findOne(k)
+            if (sub !== null) return sub
+          }
+          return null
+        }
+        return findOne(this)
       },
       querySelectorAll (sel) {
         const out = []
         const go = (n) => {
           for (const k of n.kids) {
-            if (sel.includes('blockquote') && k.tag === 'blockquote' && k.closest('[data-chat-flow-kind="assistant-step"]') !== null) out.push(k)
-            else if (sel.includes('data-chat-flow-kind') && k.getAttribute('data-chat-flow-kind') !== null) out.push(k)
+            if (sel.includes('data-quote-preview') && k.getAttribute('data-quote-preview') !== null && k.closest('[data-message-bubble]') !== null) out.push(k)
+            else if (sel.includes('blockquote') && k.tag === 'blockquote' && k.closest('[data-chat-flow-kind="assistant-step"]') !== null) out.push(k)
+            else if (sel.includes('data-chat-flow-kind') && !sel.includes('data-quote-preview') && !sel.includes('blockquote') && k.getAttribute('data-chat-flow-kind') !== null) out.push(k)
             go(k)
           }
         }
@@ -214,6 +236,166 @@ ok('search finds by name and keyword, accents ignored', X.searchEmojis(list, 'fu
     /\.kbrx-quote\.from-user\{--kbrx-rq:var\(--dsw-alias-state-success-primary/.test(X.CSS) &&
     /blockquote\[data-kb-quote="user"\]\{--kbrx-rq:var\(--dsw-alias-state-success-primary/.test(X.CSS) &&
     /\.kbrx-flash\{outline:2px solid/.test(X.CSS))
+
+  // Native DSH data-quote-preview inside user bubbles (matching assistant, matching user, fallback without data-quote-preview-text, skipping composer removable)
+  const kabyReply = makeFakeEl('div', { 'data-chat-flow-kind': 'assistant-step' }, [makeFakeEl('p', {}, [], 'Es-tu d’accord pour continuer ?')])
+  kabyReply._ord = 4
+  const nativeMarker = makeFakeEl('span', { 'aria-hidden': 'true' }, [makeFakeEl('svg')])
+  const nativeSrc = makeFakeEl('span', { 'data-quote-preview-text': '' }, [], 'Es-tu d’accord pour continuer ?')
+  const nativeQuote = makeFakeEl('span', { 'data-quote-preview': '' }, [nativeMarker, nativeSrc])
+  const nativeWrap = makeFakeEl('span', {}, [nativeQuote])
+  const nativeBubble = makeFakeEl('div', { 'data-message-bubble': '' }, [nativeWrap], ' je test juste')
+  const nativeUserRow = makeFakeEl('div', { 'data-chat-flow-kind': 'user' }, [nativeBubble])
+  nativeUserRow._ord = 5
+
+  const selfSrc = makeFakeEl('span', { 'data-quote-preview-text': '' }, [], 'et le champ Capture, c’est à moi de le créer ?')
+  const selfQuote = makeFakeEl('span', { 'data-quote-preview': '' }, [makeFakeEl('span', { 'aria-hidden': 'true' }), selfSrc])
+  const selfUserRow = makeFakeEl('div', { 'data-chat-flow-kind': 'user' }, [makeFakeEl('div', { 'data-message-bubble': '' }, [makeFakeEl('span', {}, [selfQuote])], ' finalement oui')])
+  selfUserRow._ord = 6
+
+  const fallbackQuote = makeFakeEl('span', { 'data-quote-preview': '' }, [], 'Citation repli sans span interne')
+  const fallbackRow = makeFakeEl('div', { 'data-chat-flow-kind': 'user' }, [makeFakeEl('div', { 'data-message-bubble': '' }, [fallbackQuote], ' suite')])
+  fallbackRow._ord = 7
+
+  const removableQuote = makeFakeEl('span', { 'data-quote-preview': '', 'data-removable': '' }, [makeFakeEl('span', { 'data-quote-preview-text': '' }, [], 'Dans le composeur')])
+  const removableRow = makeFakeEl('div', { 'data-chat-flow-kind': 'user' }, [makeFakeEl('div', { 'data-message-bubble': '' }, [removableQuote])])
+  removableRow._ord = 8
+
+  const flowNative = makeFakeEl('div', { 'data-slot': 'conversation.chat.flow' }, [uRow, kabyReply, nativeUserRow, selfUserRow, fallbackRow, removableRow])
+  const upgradedUser = X.scanUserQuotes(flowNative)
+  ok('upgrades native DSH data-quote-preview in user bubbles (Kaby quote -> blue/Kaby, own quote -> green/Toi, fallback without preview-text, skips data-removable)',
+    upgradedUser === 3 &&
+    nativeQuote.getAttribute('data-kb-quote') === 'assistant' &&
+    nativeQuote.getAttribute('data-kb-quote-author') === 'Kaby' &&
+    nativeQuote.getAttribute('role') === 'button' &&
+    selfQuote.getAttribute('data-kb-quote') === 'user' &&
+    selfQuote.getAttribute('data-kb-quote-author') === 'Toi' &&
+    fallbackQuote.getAttribute('data-kb-quote') === 'assistant' &&
+    fallbackQuote.getAttribute('data-kb-quote-author') === 'Kaby' &&
+    removableQuote.getAttribute('data-kb-quote') === null)
+  ok('CSS turns native data-quote-preview in user bubbles into a full-width top quote block (hides marker, own line, 3px bar, 1-line ellipsis, fallback)',
+    /:has\(> \[data-quote-preview\]:not\(\[data-removable\]\)\)[^{]*\{display:block;width:100%/.test(X.CSS) &&
+    /\[data-quote-preview\]:not\(\[data-removable\]\)[^{]*\{[^}]*border-radius:10px;background:color-mix\(in srgb,var\(--dsw-alias-label-primary/.test(X.CSS) &&
+    /\[data-quote-preview\]:not\(\[data-removable\]\) > \[aria-hidden="true"\]:not\(\[data-quote-preview-text\]\)[^{]*\{display:none\}/.test(X.CSS) &&
+    /\[data-quote-preview\]:not\(\[data-removable\]\) \[data-quote-preview-text\][^{]*\{[^}]*white-space:nowrap;overflow:hidden;text-overflow:ellipsis\}/.test(X.CSS) &&
+    /\[data-quote-preview\]:not\(\[data-removable\]\):not\(:has\(\[data-quote-preview-text\]\)\)[^{]*\{[^}]*text-overflow:ellipsis\}/.test(X.CSS) &&
+    /\[data-quote-preview\]\[data-kb-quote="user"\][^{]*\{--kbrx-rq:var\(--dsw-alias-state-success-primary/.test(X.CSS))
+}
+
+// ── composer reply banner (extract, show, cancel ×/Esc, re-attach on send) ──
+{
+  const d1 = X.extractDraftQuote('> Es-tu d’accord pour continuer ?\n\n')
+  ok('extractDraftQuote lifts a leading Reply quote with empty body', d1 !== null && d1.position === 'leading' && d1.quote === 'Es-tu d’accord pour continuer ?' && d1.body === '' && d1.rawPrefix === '> Es-tu d’accord pour continuer ?\n\n')
+  const d2 = X.extractDraftQuote('> Ligne 1\n>\n> Ligne 2\n\nMa réponse')
+  ok('extractDraftQuote lifts a multi-line leading quote and preserves the body', d2 !== null && d2.quote === 'Ligne 1 Ligne 2' && d2.body === 'Ma réponse')
+  const d3 = X.extractDraftQuote('Mon début\n\n> Es-tu d’accord ?\n\n')
+  ok('extractDraftQuote lifts a trailing Reply quote appended to an existing draft', d3 !== null && d3.position === 'trailing' && d3.quote === 'Es-tu d’accord ?' && d3.body === 'Mon début' && d3.rawPrefix === '> Es-tu d’accord ?\n\n')
+  ok('extractDraftQuote ignores plain text, incomplete « > 50 € », single-newline quotes, empty quotes and reactions',
+    X.extractDraftQuote('bonjour') === null &&
+    X.extractDraftQuote('> 50 €') === null &&
+    X.extractDraftQuote('> a\nb') === null &&
+    X.extractDraftQuote('>\n\n') === null &&
+    X.extractDraftQuote(line) === null)
+  ok('composePendingSend re-attaches rawPrefix before the reply body',
+    X.composePendingSend('> Question ?\n\n', 'Oui !') === '> Question ?\n\nOui !' &&
+    X.composePendingSend('> Question ?\n\n', '') === '> Question ?')
+
+  // Helper to run ReplyBanner effects cleanly
+  const cleanups = []
+  const flushEffects = () => {
+    const fns = hooks.effects.splice(0)
+    for (const fn of fns) {
+      const stop = fn()
+      if (typeof stop === 'function') cleanups.push(stop)
+    }
+  }
+  const resetBanner = () => {
+    while (cleanups.length > 0) cleanups.pop()()
+    hooks.cells = []
+    hooks.effects = []
+    X.clearReply('s-reply')
+  }
+
+  // 1. No quote -> renders null (no empty banner)
+  resetBanner()
+  const drafts = []
+  const inputActions = { setDraft: (v) => { drafts.push(v) } }
+  let banner = render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: '', phase: 'plain' }, inputActions })
+  flushEffects()
+  ok('ReplyBanner renders nothing when no quote is active (no empty banner)', banner === null && drafts.length === 0)
+
+  // 2. Reply inserts `> …\n\n` -> banner lifts it, clears editor draft, shows « Réponse à Kaby » + 1-line quote + ×
+  banner = render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: '> Tu hésites sur quoi ?\n\n', phase: 'plain' }, inputActions })
+  flushEffects()
+  ok('ReplyBanner clears the raw > quote out of the editor via setDraft', drafts.length === 1 && drafts[0] === '' && X.getReply('s-reply') !== null)
+  banner = render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: '', phase: 'plain' }, inputActions })
+  flushEffects()
+  const bNodes = walk(banner)
+  const cancelBtn = bNodes.find((n) => n.props['data-kb'] === 'reply-cancel')
+  ok('ReplyBanner renders « Réponse à Kaby », truncated quote text and cancel × button',
+    banner !== null && banner.props['data-kb'] === 'reply-banner' &&
+    bNodes.some((n) => n.props.className === 'kbrx-rq-name' && n.kids.join('') === 'Réponse à Kaby') &&
+    bNodes.some((n) => n.props.className === 'kbrx-rq-text' && n.kids.join('') === 'Tu hésites sur quoi ?') &&
+    cancelBtn !== undefined && cancelBtn.props['aria-label'] === 'Annuler la réponse')
+
+  // 3. Clicking × cancels the quote without erasing typed text
+  const draftsBeforeCancel = drafts.length
+  cancelBtn.props.onClick({ stopPropagation () {} })
+  banner = render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: 'mon texte', phase: 'plain' }, inputActions })
+  ok('clicking × cancels the banner and leaves typed text intact', banner === null && X.getReply('s-reply') === null && drafts.length === draftsBeforeCancel)
+
+  // 4. Escape cancels the banner without erasing typed text
+  resetBanner()
+  drafts.length = 0
+  render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: '> Question initiale\n\n', phase: 'plain' }, inputActions })
+  flushEffects()
+  render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: 'en cours', phase: 'plain' }, inputActions })
+  flushEffects()
+  let escPrevented = false
+  dispatchDoc('keydown', { key: 'Escape', preventDefault: () => { escPrevented = true } })
+  ok('pressing Escape cancels the reply banner without clearing typed text', escPrevented === true && X.getReply('s-reply') === null && drafts.length === 1)
+
+  // 5. Pressing Enter in the composer re-attaches `> …\n\n` before submit and clears banner; Shift+Enter and empty draft do not
+  resetBanner()
+  drafts.length = 0
+  render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: '> Es-tu d’accord ?\n\n', phase: 'plain' }, inputActions })
+  flushEffects()
+  render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: '', phase: 'plain' }, inputActions })
+  flushEffects()
+  const editorTarget = { closest: (sel) => (sel.includes('contenteditable') ? {} : null) }
+  dispatchDoc('keydown', { key: 'Enter', target: editorTarget })
+  ok('Enter on an empty reply does not inject the quote or dismiss the banner', drafts.length === 1 && X.getReply('s-reply') !== null)
+  render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: 'je test juste', phase: 'plain' }, inputActions })
+  dispatchDoc('keydown', { key: 'Enter', shiftKey: true, target: editorTarget })
+  ok('Shift+Enter keeps normal line breaks without dismissing the banner', drafts.length === 1 && X.getReply('s-reply') !== null)
+  dispatchDoc('keydown', { key: 'Enter', target: editorTarget })
+  ok('Enter with reply text synchronously re-attaches the > quote prefix and clears the banner',
+    drafts.length === 2 && drafts[1] === '> Es-tu d’accord ?\n\nje test juste' && X.getReply('s-reply') === null)
+
+  // 6. Clicking the Send button re-attaches `> …\n\n`, while clicking Stop (rect icon) does not
+  resetBanner()
+  drafts.length = 0
+  render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: '> Question ?\n\n', phase: 'plain' }, inputActions })
+  flushEffects()
+  render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: 'oui', phase: 'plain' }, inputActions })
+  flushEffects()
+  const stopBtn = { disabled: false, getAttribute: (a) => (a === 'aria-busy' ? 'false' : null), querySelector: (s) => (s === 'rect' ? {} : null), closest (s) { return s.includes('aria-busy') ? this : null } }
+  const sendBtn = { disabled: false, getAttribute: (a) => (a === 'aria-busy' ? 'false' : null), querySelector: () => null, closest (s) { return s.includes('aria-busy') ? this : null } }
+  ok('isSendButton accepts the composer Send button and rejects Stop', X.isSendButton(sendBtn) === true && X.isSendButton(stopBtn) === false)
+  dispatchDoc('click', { target: stopBtn })
+  ok('clicking Stop does not consume the pending reply', drafts.length === 1 && X.getReply('s-reply') !== null)
+  dispatchDoc('click', { target: sendBtn })
+  ok('clicking Send re-attaches the > quote prefix and clears the banner', drafts.length === 2 && drafts[1] === '> Question ?\n\noui' && X.getReply('s-reply') === null)
+
+  // 7. Trailing quote appended onto existing draft preserves the existing text
+  resetBanner()
+  drafts.length = 0
+  render(X.ReplyBanner, { sessionId: 's-reply', input: { draft: 'mon brouillon\n\n> Message cité\n\n', phase: 'plain' }, inputActions })
+  flushEffects()
+  ok('appended trailing quote keeps existing typed text in the editor and shows the banner',
+    drafts.length === 1 && drafts[0] === 'mon brouillon' && X.getReply('s-reply')?.quote === 'Message cité')
+
+  resetBanner()
 }
 
 // ── the React button ────────────────────────────────────────────────────────
@@ -253,7 +435,10 @@ const ctx = {
   inject: () => {},
 }
 plugin.apply(ctx)
-ok('it registers React, « … », the agent\'s chips, the reaction line and the reply quote block', ['kybernos-reactions-react', 'kybernos-reactions-more', 'kybernos-reactions-mine'].every((id) => registered.some((r) => r.id === id)) && registered.some((r) => r.key === 'kb-react') && registered.some((r) => r.key === 'kb-quote'))
+ok('it registers React, « … », the agent\'s chips, the composer reply banner, the reaction line and the reply quote block',
+  ['kybernos-reactions-react', 'kybernos-reactions-more', 'kybernos-reactions-mine', 'kybernos-reactions-reply'].every((id) => registered.some((r) => r.id === id)) &&
+  registered.some((r) => r.name === 'conversation.input.dock' && r.id === 'kybernos-reactions-reply') &&
+  registered.some((r) => r.key === 'kb-react') && registered.some((r) => r.key === 'kb-quote'))
 ok('React comes first among the bundle entries', registered.find((r) => r.id === 'kybernos-reactions-react').order === 1)
 let threw = false
 try { plugin.apply({ effect: (fn) => fn(), slots: { inject: () => { throw new Error('no slot') } }, get: () => { throw new Error('x') }, inject: () => { throw new Error('y') } }) } catch (e) { threw = true }

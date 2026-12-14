@@ -7,10 +7,12 @@
 // 2. The agent's reactions (`conversation.chat.user-actions`): what the agent put on the person's messages (tool `react`) shows in the same
 //    capsule straddling the bottom-left edge of the user bubble (nothing shown when a message has zero reactions).
 // 3. The reaction line (`conversation.user.text.node`, rule `kb-react`): the message the agent receives is drawn as one small line, not a bubble.
-// 4. Reply quotes (`conversation.user.text.node`, rule `kb-quote`, plus leading blockquotes in assistant answers): a tinted quote card at the top
-//    of the bubble/reply with a 3px coloured left bar (blue for Kaby, green for You), author name and one-line truncated excerpt; clicking scrolls
-//    to and briefly highlights the original message.
-// 5. The row, tidied (desktop only, CSS + one « … » entry): React and Reply first, then Copy, Read aloud and the person's actions, the rating
+// 4. Reply quotes (`conversation.user.text.node` rule `kb-quote`, native `[data-quote-preview]` in user bubbles, plus leading blockquotes in
+//    assistant answers): a tinted quote card at the top of the bubble/reply with a 3px coloured left bar (blue for Kaby, green for You), author
+//    name and one-line truncated excerpt; clicking scrolls to and briefly highlights the original message.
+// 5. Composer reply banner (`conversation.input.dock`): when replying, lifts the raw `> …` quote out of the editor into a compact « Replying to … »
+//    banner above the box (with × and Escape to cancel) and re-attaches the `> …` prefix synchronously on send (Enter or Send click).
+// 6. The row, tidied (desktop only, CSS + one « … » entry): React and Reply first, then Copy, Read aloud and the person's actions, the rating
 //    as one star that opens the five, « Add an action » and « Branch » in « … », the time last and quieter. Nothing is removed: the hidden
 //    buttons are the engine's and the other bundles' own, and « … » clicks them.
 // Every registration is guarded: a slot this build lacks never calls us, a missing route leaves the chat as it was.
@@ -46,6 +48,8 @@ window.__ModuleLoader__.load({
         remove: ['Retirer ta réaction', 'Remove your reaction'],
         reactedTo: ['Réaction à', 'Reaction to'],
         seeOriginal: ['Voir le message d’origine', 'See original message'],
+        replyingTo: ['Réponse à {author}', 'Replying to {author}'],
+        cancelReply: ['Annuler la réponse', 'Cancel reply'],
         more: ['Plus', 'More'],
         addAction: ['Ajouter une action', 'Add an action'],
         branch: ['Brancher la conversation ici', 'Branch the conversation here'],
@@ -125,7 +129,7 @@ window.__ModuleLoader__.load({
       }
 
       // ── text of a message, as seen ──────────────────────────────────────────
-      const ACTIONS = '[data-clock],[data-kb^="reactions"],[data-kb="reply-quote"],.kbrx-chips,.kbrx-quote,blockquote[data-kb-quote],[data-turn-process-inline]'
+      const ACTIONS = '[data-clock],[data-kb^="reactions"],[data-kb="reply-quote"],[data-quote-preview],.kbrx-chips,.kbrx-quote,blockquote[data-kb-quote],[data-turn-process-inline]'
       const textOf = (el) => {
         try { const c = el.cloneNode(true); for (const x of Array.from(c.querySelectorAll(ACTIONS))) x.remove(); return String(c.innerText || c.textContent || '').replace(/ /g, ' ').trim() } catch (e) { return '' }
       }
@@ -384,7 +388,7 @@ window.__ModuleLoader__.load({
       }
       const quoteRule = {
         id: 'kb-quote',
-        order: 5,
+        order: -20,
         match (text, from) {
           if (from !== 0) return undefined
           const parsed = parseLeadingQuote(text)
@@ -506,10 +510,15 @@ window.__ModuleLoader__.load({
             h('span', { className: 'kbrx-rq-name' }, author),
             h('span', { className: 'kbrx-rq-text' }, quote)))
       }
-      const clearAssistantQuote = (bq) => {
+      const clearQuoteAttrs = (el) => {
         for (const a of ['data-kb-quote', 'data-kb-quote-author', 'data-kb-quote-sig', 'role', 'tabindex', 'title', 'aria-label']) {
-          try { bq.removeAttribute(a) } catch (e) { /* gone */ }
+          try { el.removeAttribute(a) } catch (e) { /* gone */ }
         }
+      }
+      const quoteTextOfEl = (el) => {
+        if (el === null || el === undefined) return ''
+        const src = typeof el.querySelector === 'function' ? el.querySelector('[data-quote-preview-text]') : null
+        return String((src !== null ? src.textContent : el.textContent) || '').replace(/\s+/g, ' ').trim()
       }
       /** Upgrade leading blockquotes in assistant answers when they quote an earlier message of the chat. Zero DOM mutation inside React children. */
       const scanAssistantQuotes = (root) => {
@@ -518,17 +527,17 @@ window.__ModuleLoader__.load({
         const curLang = lang()
         for (const bq of Array.from(root.querySelectorAll('[data-chat-flow-kind="assistant-step"] blockquote'))) {
           try {
-            if (bq.parentElement === null || bq.parentElement.firstElementChild !== bq) { if (bq.getAttribute('data-kb-quote') !== null) clearAssistantQuote(bq); continue }
-            if (bq.nextElementSibling === null) { if (bq.getAttribute('data-kb-quote') !== null) clearAssistantQuote(bq); continue }
+            if (bq.parentElement === null || bq.parentElement.firstElementChild !== bq) { if (bq.getAttribute('data-kb-quote') !== null) clearQuoteAttrs(bq); continue }
+            if (bq.nextElementSibling === null) { if (bq.getAttribute('data-kb-quote') !== null) clearQuoteAttrs(bq); continue }
             if (typeof bq.closest === 'function' && bq.closest('[data-streaming="true"],li,td,th,pre,[data-turn-process-inline],[data-disclosure-row]') !== null) continue
             if (typeof bq.parentElement.closest === 'function' && bq.parentElement.closest('blockquote') !== null) continue
             const bqText = String(bq.textContent || '').replace(/\s+/g, ' ').trim()
-            if (bqText === '') { if (bq.getAttribute('data-kb-quote') !== null) clearAssistantQuote(bq); continue }
+            if (bqText === '') { if (bq.getAttribute('data-kb-quote') !== null) clearQuoteAttrs(bq); continue }
             const sig = curLang + '|' + bqText
             if (bq.getAttribute('data-kb-quote-sig') === sig) { count += 1; continue }
             const row = typeof bq.closest === 'function' ? bq.closest('[data-chat-flow-kind="assistant-step"]') : null
             const hit = row !== null ? findSourceRow(bqText, row) : null
-            if (hit === null) { if (bq.getAttribute('data-kb-quote') !== null) clearAssistantQuote(bq); continue }
+            if (hit === null) { if (bq.getAttribute('data-kb-quote') !== null) clearQuoteAttrs(bq); continue }
             const isUser = hit.kind === 'user'
             const author = isUser ? T('you') : T('agent')
             bq.setAttribute('data-kb-quote', isUser ? 'user' : 'assistant')
@@ -542,6 +551,257 @@ window.__ModuleLoader__.load({
           } catch (e) { /* one node */ }
         }
         return count
+      }
+      const USER_QUOTE_SEL = '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview],[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview]'
+      /** Upgrade DSH native `[data-quote-preview]` nodes inside user bubbles (same WhatsApp card as assistant quotes; zero mutation of React children). */
+      const scanUserQuotes = (root) => {
+        if (root === null || root === undefined || typeof root.querySelectorAll !== 'function') return 0
+        let count = 0
+        const curLang = lang()
+        for (const qp of Array.from(root.querySelectorAll(USER_QUOTE_SEL))) {
+          try {
+            if (qp.getAttribute('data-removable') !== null) continue
+            const qText = quoteTextOfEl(qp)
+            if (qText === '') { if (qp.getAttribute('data-kb-quote') !== null) clearQuoteAttrs(qp); continue }
+            const matchedSig = curLang + '|m|' + qText
+            if (qp.getAttribute('data-kb-quote-sig') === matchedSig) { count += 1; continue }
+            const row = typeof qp.closest === 'function' ? qp.closest('[data-chat-flow-kind="user"],[data-chat-flow-kind="steering"]') : null
+            const hit = row !== null ? findSourceRow(qText, row) : null
+            const isUser = hit !== null && hit.kind === 'user'
+            const author = isUser ? T('you') : T('agent')
+            qp.setAttribute('data-kb-quote', isUser ? 'user' : 'assistant')
+            qp.setAttribute('data-kb-quote-author', author)
+            qp.setAttribute('data-kb-quote-sig', hit !== null ? matchedSig : curLang + '|u|' + qText)
+            qp.setAttribute('role', 'button')
+            qp.setAttribute('tabindex', '0')
+            qp.setAttribute('title', T('seeOriginal'))
+            qp.setAttribute('aria-label', author + ' : ' + qText)
+            count += 1
+          } catch (e) { /* one node */ }
+        }
+        return count
+      }
+
+      // ── 3c. Composer reply banner (lifts `> …` quotes out of the editor, restores on send) ──
+      const collapseQuoteLines = (block) => {
+        const lines = String(block || '').split(/\r?\n/).map((l) => l.replace(/^[ \t]{0,3}>+/, '').replace(/^[ \t]/, '').trim())
+        return lines.filter((l) => l !== '').join(' ').replace(/\s+/g, ' ').trim()
+      }
+      /** Pure: extract a reply blockquote (`> …\n\n`) from a composer draft — either leading or appended at the end by Reply. */
+      const extractDraftQuote = (draft) => {
+        const raw = String(draft === undefined || draft === null ? '' : draft)
+        if (raw === '' || MARKER_RE.test(raw)) return null
+        // 1. Leading quote block followed by a blank line (e.g. `> line\n\n` or `> line\n\nreply`)
+        const lead = /^([ \t]{0,3}>[^\r\n]*(?:\r?\n[ \t]{0,3}>[^\r\n]*)*)\r?\n[ \t]*\r?\n([\s\S]*)$/.exec(raw)
+        if (lead !== null) {
+          const quote = collapseQuoteLines(lead[1])
+          if (quote !== '') {
+            const rawPrefix = lead[1].replace(/\r\n?/g, '\n') + '\n\n'
+            return { rawPrefix, quote, body: lead[2], position: 'leading' }
+          }
+        }
+        // 2. Trailing quote block appended after existing draft text (e.g. `existing\n\n> line\n\n`)
+        const trail = /^([\s\S]+?)\r?\n[ \t]*\r?\n([ \t]{0,3}>[^\r\n]*(?:\r?\n[ \t]{0,3}>[^\r\n]*)*)\r?\n[ \t]*\r?\n$/.exec(raw)
+        if (trail !== null) {
+          const quote = collapseQuoteLines(trail[2])
+          if (quote !== '' && trail[1].trim() !== '') {
+            const rawPrefix = trail[2].replace(/\r\n?/g, '\n') + '\n\n'
+            return { rawPrefix, quote, body: trail[1], position: 'trailing' }
+          }
+        }
+        return null
+      }
+      /** Pure: combine the stored blockquote prefix and the user's reply text right before sending. */
+      const composePendingSend = (rawPrefix, body) => {
+        const prefix = String(rawPrefix || '')
+        const text = String(body === undefined || body === null ? '' : body)
+        if (prefix === '') return text
+        if (text.trim() === '') return prefix.trimEnd()
+        return prefix + text
+      }
+      const pendingReplies = new Map()
+      const replyListeners = new Map()
+      const getReply = (sid) => (sid !== '' ? (pendingReplies.get(sid) || null) : null)
+      const notifyReply = (sid) => {
+        const set = replyListeners.get(sid)
+        if (set === undefined) return
+        for (const fn of Array.from(set)) { try { fn() } catch (e) { /* one bad listener */ } }
+      }
+      const setReply = (sid, item) => {
+        if (sid === '') return
+        if (item === null || item === undefined) pendingReplies.delete(sid)
+        else pendingReplies.set(sid, item)
+        notifyReply(sid)
+      }
+      const clearReply = (sid) => { setReply(sid, null) }
+      const subscribeReply = (sid, fn) => {
+        if (sid === '') return () => {}
+        let set = replyListeners.get(sid)
+        if (set === undefined) { set = new Set(); replyListeners.set(sid, set) }
+        set.add(fn)
+        return () => { set.delete(fn); if (set.size === 0) replyListeners.delete(sid) }
+      }
+      let lastCite = null
+      const findLatestQuoteSource = (quote, seatEl) => {
+        if (quote === '' || typeof document === 'undefined') return null
+        const content = seatEl !== null && seatEl !== undefined && typeof seatEl.closest === 'function'
+          ? seatEl.closest('[data-conversation-content]')
+          : null
+        const scope = (content !== null && typeof content.querySelector === 'function' && content.querySelector('[data-slot="conversation.chat.flow"]'))
+          || (typeof document.querySelector === 'function' ? document.querySelector('[data-slot="conversation.chat.flow"]') : null)
+        if (scope === null || scope === undefined || typeof scope.querySelectorAll !== 'function') return null
+        const candidates = []
+        for (const el of Array.from(scope.querySelectorAll(FLOW_ROW_SEL))) {
+          if (typeof el.getAttribute === 'function') {
+            if (el.getAttribute('data-turn-process-hidden') !== null) continue
+            if (el.getAttribute('data-chat-group-part') === 'reasoning') continue
+          }
+          if (typeof el.querySelector === 'function' && el.querySelector('[data-kb="reactions-line"]') !== null) continue
+          const kind = typeof el.getAttribute === 'function' && el.getAttribute('data-chat-flow-kind') === 'assistant-step' ? 'assistant' : 'user'
+          const text = textOf(el)
+          if (text !== '') candidates.push({ kind, text, el })
+        }
+        return matchQuoteTarget(quote, candidates)
+      }
+      const isSendButton = (el) => {
+        if (el === null || el === undefined || typeof el.closest !== 'function') return false
+        const btn = el.closest('[data-composer-card] button[aria-busy]')
+        if (btn === null) return false
+        if (btn.disabled === true || btn.getAttribute('aria-busy') === 'true') return false
+        // Stop icon renders a <rect>; Send renders an arrow <path>.
+        if (typeof btn.querySelector === 'function' && btn.querySelector('rect') !== null) return false
+        return true
+      }
+      const hasOpenOverlay = () => {
+        if (typeof document === 'undefined' || typeof document.querySelector !== 'function') return false
+        return document.querySelector('[data-kb="reactions-picker"],[data-composer-overlay] [role="listbox"],[data-composer-overlay] [role="menu"]') !== null
+      }
+      const ReplyBanner = (props) => {
+        const p = props !== null && props !== undefined ? props : {}
+        const sid = typeof p.sessionId === 'string' ? p.sessionId : ''
+        const input = p.input !== null && p.input !== undefined ? p.input : null
+        const draft = input !== null && typeof input.draft === 'string' ? input.draft : ''
+        const phase = input !== null && typeof input.phase === 'string' ? input.phase : 'plain'
+        const hasAttachments = input !== null && Array.isArray(input.attachmentIds) && input.attachmentIds.length > 0
+        const inputActions = p.inputActions !== null && p.inputActions !== undefined ? p.inputActions : null
+        const [, force] = React.useState(0)
+        const rootRef = React.useRef(null)
+        const sendingUntilRef = React.useRef(0)
+        const liveRef = React.useRef({ sid, draft, phase, hasAttachments, inputActions })
+        liveRef.current = { sid, draft, phase, hasAttachments, inputActions }
+        React.useEffect(() => subscribeReply(sid, () => force((n) => n + 1)), [sid])
+        const pending = getReply(sid)
+        React.useEffect(() => {
+          if (sid === '' || inputActions === null || typeof inputActions.setDraft !== 'function') return undefined
+          if (draft === '') { sendingUntilRef.current = 0; return undefined }
+          if (Date.now() < sendingUntilRef.current) return undefined
+          const parsed = extractDraftQuote(draft)
+          if (parsed === null) return undefined
+          const seat = rootRef.current !== null && typeof rootRef.current.closest === 'function' ? rootRef.current.closest('[data-composer-seat]') : null
+          const card = seat !== null && typeof seat.querySelector === 'function'
+            ? seat.querySelector('[data-composer-card]')
+            : (typeof document !== 'undefined' && typeof document.querySelector === 'function' ? document.querySelector('[data-composer-card]') : null)
+          if (card !== null && typeof card.querySelector === 'function' && card.querySelector('[data-composer-quote]') !== null) return undefined
+          const recentCite = lastCite !== null && Date.now() - lastCite.ts < 3000 ? lastCite : null
+          const hit = findLatestQuoteSource(parsed.quote, seat)
+          if (recentCite === null && parsed.position === 'leading' && parsed.body.trim() !== '' && hit === null) return undefined
+          const authorKind = recentCite !== null ? recentCite.kind : (hit !== null ? hit.kind : 'assistant')
+          const sourceEl = recentCite !== null && recentCite.sourceEl ? recentCite.sourceEl : (hit !== null ? hit.el : null)
+          lastCite = null
+          setReply(sid, { rawPrefix: parsed.rawPrefix, quote: parsed.quote, authorKind, sourceEl })
+          try { inputActions.setDraft(parsed.body) } catch (e) { /* keep draft */ }
+          try {
+            const ed = card !== null && typeof card.querySelector === 'function' ? card.querySelector('[contenteditable="true"]') : null
+            if (ed !== null && typeof ed.focus === 'function') ed.focus({ preventScroll: true })
+          } catch (e) { /* focus best effort */ }
+          return undefined
+        }, [sid, draft])
+        React.useEffect(() => {
+          if (sid === '' || pending === null || typeof document === 'undefined') return undefined
+          const inSameSeat = (target) => {
+            const seat = rootRef.current !== null && typeof rootRef.current.closest === 'function' ? rootRef.current.closest('[data-composer-seat]') : null
+            if (seat === null) return true
+            return typeof seat.contains === 'function' ? seat.contains(target) : true
+          }
+          const commitPending = () => {
+            const live = liveRef.current
+            const cur = getReply(live.sid)
+            if (cur === null || live.inputActions === null || typeof live.inputActions.setDraft !== 'function') return false
+            if (live.phase !== 'plain') return false
+            if (live.draft.trim() === '' && !live.hasAttachments) return false
+            sendingUntilRef.current = Date.now() + 800
+            clearReply(live.sid)
+            try { live.inputActions.setDraft(composePendingSend(cur.rawPrefix, live.draft)) } catch (e) { /* keep */ }
+            return true
+          }
+          const onKeyDown = (ev) => {
+            if (ev === null || ev === undefined) return
+            if (ev.isComposing === true || ev.keyCode === 229) return
+            if (ev.key === 'Escape') {
+              if (ev.altKey || ev.ctrlKey || ev.metaKey || ev.shiftKey) return
+              if (hasOpenOverlay()) return
+              if (getReply(liveRef.current.sid) === null) return
+              if (typeof ev.preventDefault === 'function') ev.preventDefault()
+              clearReply(liveRef.current.sid)
+              return
+            }
+            if (ev.key !== 'Enter' || ev.shiftKey || ev.altKey || ev.repeat) return
+            if ((ev.ctrlKey && ev.metaKey) || (ev.shiftKey && (ev.ctrlKey || ev.metaKey))) return
+            const target = ev.target
+            if (target === null || target === undefined || typeof target.closest !== 'function') return
+            if (target.closest('[data-composer-card] [contenteditable="true"]') === null) return
+            if (!inSameSeat(target)) return
+            if (hasOpenOverlay()) return
+            commitPending()
+          }
+          const onClick = (ev) => {
+            const target = ev && ev.target
+            if (target === null || target === undefined || !isSendButton(target)) return
+            if (!inSameSeat(target)) return
+            commitPending()
+          }
+          document.addEventListener('keydown', onKeyDown, true)
+          document.addEventListener('click', onClick, true)
+          return () => {
+            document.removeEventListener('keydown', onKeyDown, true)
+            document.removeEventListener('click', onClick, true)
+          }
+        }, [sid, pending !== null])
+        if (sid === '' || pending === null) return null
+        const isUser = pending.authorKind === 'user'
+        const author = isUser ? T('you') : T('agent')
+        const onJump = () => {
+          const seat = rootRef.current !== null && typeof rootRef.current.closest === 'function' ? rootRef.current.closest('[data-composer-seat]') : null
+          const src = pending.sourceEl && pending.sourceEl.isConnected !== false ? pending.sourceEl : null
+          if (src !== null) { flashTarget(src); return }
+          const hit = findLatestQuoteSource(pending.quote, seat)
+          if (hit !== null) flashTarget(hit.el)
+        }
+        const onCancel = (ev) => {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation()
+          clearReply(sid)
+        }
+        return h('div', {
+          ref: rootRef,
+          className: 'kbrx-reply-bar' + (isUser ? ' from-user' : ''),
+          'data-kb': 'reply-banner',
+          'data-quote-from': isUser ? 'user' : 'assistant',
+        },
+          h('span', { className: 'kbrx-rq-bar', 'aria-hidden': 'true' }),
+          h('button', {
+            type: 'button', className: 'kbrx-reply-body',
+            title: T('seeOriginal'), 'aria-label': T('replyingTo', { author }) + ' : ' + pending.quote,
+            onClick: onJump,
+          },
+            h('span', { className: 'kbrx-rq-name' }, T('replyingTo', { author })),
+            h('span', { className: 'kbrx-rq-text' }, pending.quote)),
+          h('button', {
+            type: 'button', className: 'kbrx-reply-close',
+            'data-kb': 'reply-cancel', title: T('cancelReply'), 'aria-label': T('cancelReply'),
+            onClick: onCancel,
+          },
+            h('svg', { width: 14, height: 14, viewBox: '0 0 16 16', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', 'aria-hidden': 'true' },
+              h('path', { d: 'M4 4l8 8M12 4l-8 8' }))))
       }
 
       // ── 4. « … »: the row's rarer actions, still there ──────────────────────
@@ -592,7 +852,7 @@ window.__ModuleLoader__.load({
         '.kbrx-em{font-size:16px;line-height:1}',
         '.kbrx-pill .kbrx-em{font-size:13px;line-height:1}',
         '.kbrx-total{margin-left:4px;font-size:11.5px;font-weight:500;color:var(--dsw-alias-label-tertiary,#81858c);font-variant-numeric:tabular-nums}',
-        '[data-chat-flow-kind="user"] [data-message-bubble]:has(.kbrx-quote){box-sizing:border-box;min-width:0}',
+        '[data-chat-flow-kind="user"] [data-message-bubble]:has(.kbrx-quote,[data-quote-preview]),[data-chat-flow-kind="steering"] [data-message-bubble]:has(.kbrx-quote,[data-quote-preview]){box-sizing:border-box;min-width:0}',
         '.kbrx-quote{display:flex;align-items:stretch;gap:8px;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:0 0 6px;padding:6px 10px 6px 8px;border:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 9%,transparent);font:inherit;color:inherit;text-align:left;cursor:pointer;white-space:normal;transition:background-color .1s ease}',
         '.kbrx-quote:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 14%,transparent)}',
         '.kbrx-quote:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}',
@@ -601,6 +861,25 @@ window.__ModuleLoader__.load({
         '.kbrx-rq-name{font-size:12px;font-weight:600;line-height:16px;color:var(--kbrx-rq,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6))}',
         '.kbrx-rq-text{display:block;font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary,#61666b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
         '.kbrx-quote.from-user{--kbrx-rq:var(--dsw-alias-state-success-primary,#22c55e)}',
+        '.kbrx-reply-bar.from-user{--kbrx-rq:var(--dsw-alias-state-success-primary,#22c55e)}',
+        '[data-slot="conversation.input.dock"] .kbrx-quote{display:inline-flex;width:auto;max-width:240px;margin:0 6px 0 0;padding:1px 8px 1px 6px;vertical-align:middle}',
+        '[data-slot="conversation.input.dock"] .kbrx-quote .kbrx-rq-name{display:none}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] :has(> [data-quote-preview]:not([data-removable])),[data-chat-flow-kind="steering"] [data-message-bubble] :has(> [data-quote-preview]:not([data-removable])){display:block;width:100%;min-width:0;margin:0}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview]:not([data-removable]),[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview]:not([data-removable]){position:relative;display:flex;flex-direction:column;align-items:stretch;gap:0;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:0 0 6px;padding:6px 10px 6px 19px;border:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 9%,transparent);color:var(--dsw-alias-label-secondary,#61666b);font-size:13px;line-height:18px;text-align:left;cursor:pointer;white-space:normal;transition:background-color .1s ease}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview]:not([data-removable]):hover,[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview]:not([data-removable]):hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 14%,transparent)}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview]:not([data-removable]):focus-visible,[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview]:not([data-removable]):focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview]:not([data-removable])::after,[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview]:not([data-removable])::after{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--kbrx-rq,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6))}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview][data-kb-quote-author]:not([data-removable])::before,[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview][data-kb-quote-author]:not([data-removable])::before{content:attr(data-kb-quote-author);display:block;font-size:12px;font-weight:600;line-height:16px;color:var(--kbrx-rq,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6))}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview][data-kb-quote="user"],[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview][data-kb-quote="user"]{--kbrx-rq:var(--dsw-alias-state-success-primary,#22c55e)}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview]:not([data-removable]) > [aria-hidden="true"]:not([data-quote-preview-text]),[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview]:not([data-removable]) > [aria-hidden="true"]:not([data-quote-preview-text]){display:none}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview]:not([data-removable]) [data-quote-preview-text],[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview]:not([data-removable]) [data-quote-preview-text]{display:block;min-width:0;max-width:100%;font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary,#61666b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] [data-quote-preview]:not([data-removable]):not(:has([data-quote-preview-text])),[data-chat-flow-kind="steering"] [data-message-bubble] [data-quote-preview]:not([data-removable]):not(:has([data-quote-preview-text])){display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.kbrx-reply-bar{display:flex;align-items:center;gap:8px;box-sizing:border-box;width:100%;min-width:0;margin:0 0 6px;padding:7px 8px 7px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.2));border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 7%,var(--dsw-alias-bg-base,#ffffff));color:var(--dsw-alias-label-primary,inherit)}',
+        '.kbrx-reply-bar > .kbrx-rq-bar{align-self:stretch}',
+        '.kbrx-reply-body{display:flex;flex-direction:column;gap:1px;flex:1;min-width:0;padding:0;border:0;background:transparent;font:inherit;color:inherit;text-align:left;cursor:pointer}',
+        '.kbrx-reply-body:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px;border-radius:6px}',
+        '.kbrx-reply-close{flex:none;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:0;border-radius:999px;background:transparent;color:var(--dsw-alias-label-tertiary,#8a8a93);cursor:pointer}',
+        '.kbrx-reply-close:hover,.kbrx-reply-close:focus-visible{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));color:var(--dsw-alias-label-primary,inherit);outline:none}',
         '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]{position:relative;display:flex;flex-direction:column;gap:0;box-sizing:border-box;max-width:520px;margin:4px 0 8px!important;padding:6px 10px 6px 19px!important;border:0!important;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 9%,transparent);cursor:pointer;transition:background-color .1s ease}',
         '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 14%,transparent)}',
         '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}',
@@ -686,29 +965,50 @@ window.__ModuleLoader__.load({
             { name: 'conversation.user.text.node', key: 'kb-quote', priority: 200 }, QuoteBlock)), 'kybernos-reactions: reply quote block')
         } catch (e) { /* plain rendering */ }
         try {
+          ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register(
+            { name: 'conversation.input.dock', id: 'kybernos-reactions-reply', order: 95 }, ReplyBanner)), 'kybernos-reactions: composer reply banner')
+        } catch (e) { /* no input dock */ }
+        try {
           ctx.effect(() => {
             if (typeof document === 'undefined' || document.body === null) return undefined
             let timer = null
-            const run = () => { timer = null; scanAssistantQuotes(document) }
+            const run = () => { timer = null; scanAssistantQuotes(document); scanUserQuotes(document) }
             const schedule = () => {
               if (timer !== null) return
               timer = setTimeout(run, 80)
               if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
             }
+            const onCiteTrack = (ev) => {
+              const target = ev && ev.target
+              if (target === null || target === undefined || typeof target.closest !== 'function') return
+              const citeBtn = target.closest('[data-kb="msg-cite"]')
+              if (citeBtn === null) return
+              const tail = citeBtn.closest('[data-chat-flow-kind="turn-tail"]')
+              let srcEl = null
+              if (tail !== null) {
+                const tour = tail.getAttribute('data-chat-turn')
+                for (let n = tail.previousElementSibling; n !== null && n.getAttribute('data-chat-turn') === tour; n = n.previousElementSibling) {
+                  if (n.getAttribute('data-chat-flow-kind') === 'assistant-step') { srcEl = n; break }
+                }
+              }
+              lastCite = { ts: Date.now(), kind: 'assistant', sourceEl: srcEl }
+            }
             const onActivate = (ev) => {
               const target = ev && ev.target
               if (target === null || target === undefined || typeof target.closest !== 'function') return
-              const bq = target.closest('blockquote[data-kb-quote]')
-              if (bq === null) return
+              const qEl = target.closest('blockquote[data-kb-quote],[data-quote-preview][data-kb-quote]')
+              if (qEl === null) return
               if (ev.type === 'keydown') {
                 if (ev.key !== 'Enter' && ev.key !== ' ') return
                 ev.preventDefault()
               }
-              const row = bq.closest('[data-chat-flow-kind="assistant-step"]')
-              const bqText = String(bq.textContent || '').replace(/\s+/g, ' ').trim()
-              const hit = row !== null ? findSourceRow(bqText, row) : null
+              const isNative = qEl.getAttribute('data-quote-preview') !== null
+              const row = qEl.closest(isNative ? '[data-chat-flow-kind="user"],[data-chat-flow-kind="steering"]' : '[data-chat-flow-kind="assistant-step"]')
+              const qText = isNative ? quoteTextOfEl(qEl) : String(qEl.textContent || '').replace(/\s+/g, ' ').trim()
+              const hit = row !== null ? findSourceRow(qText, row) : null
               if (hit !== null) flashTarget(hit.el)
             }
+            document.addEventListener('click', onCiteTrack, true)
             document.addEventListener('click', onActivate)
             document.addEventListener('keydown', onActivate)
             let observer = null
@@ -717,18 +1017,20 @@ window.__ModuleLoader__.load({
               try { observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-streaming'] }) } catch (e) { observer = null }
             }
             scanAssistantQuotes(document)
+            scanUserQuotes(document)
             return () => {
               if (timer !== null) clearTimeout(timer)
               if (observer !== null) { try { observer.disconnect() } catch (e) { /* gone */ } }
+              document.removeEventListener('click', onCiteTrack, true)
               document.removeEventListener('click', onActivate)
               document.removeEventListener('keydown', onActivate)
             }
-          }, 'kybernos-reactions: assistant reply quotes')
+          }, 'kybernos-reactions: reply quotes')
         } catch (e) { /* plain blockquotes */ }
       }
 
       const plugin = { name: 'kybernos-reactions', inject: ['slots'], apply }
-      plugin.__test = { S, T, CSS, GROUPS, parseReaction, reactionRule, parseLeadingQuote, quoteRule, matchQuoteTarget, findSourceRow, flashTarget, scanAssistantQuotes, findUserBubble, targetFor, groupChips, Chips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, QuoteBlock, Picker }
+      plugin.__test = { S, T, CSS, GROUPS, parseReaction, reactionRule, parseLeadingQuote, quoteRule, matchQuoteTarget, findSourceRow, flashTarget, scanAssistantQuotes, scanUserQuotes, quoteTextOfEl, extractDraftQuote, composePendingSend, getReply, setReply, clearReply, isSendButton, ReplyBanner, findUserBubble, targetFor, groupChips, Chips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, QuoteBlock, Picker }
       return plugin
     } catch (e) {
       try { console.error('[kybernos-reactions] client disabled:', e) } catch (e2) { /* console gone */ }

@@ -31,6 +31,7 @@
   "permissions": [
     "ui.slot:conversation.chat.assistant-actions",
     "ui.slot:conversation.chat.user-actions",
+    "ui.slot:conversation.input.dock",
     "ui.slot:conversation.user.text.node",
     "ui.dom",
     "host.routes:/kybernos-reactions:write",
