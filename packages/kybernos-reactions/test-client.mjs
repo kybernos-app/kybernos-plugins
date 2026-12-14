@@ -62,6 +62,160 @@ ok('chips are grouped by emoji, mine marked', g.length === 2 && g[0].count === 2
 const list = [['😀', 0, 'visage rieur', 'sourire'], ['🇫🇷', 9, 'drapeau : France', 'FR drapeau'], ['🚀', 5, 'fusée', 'espace']]
 ok('search finds by name and keyword, accents ignored', X.searchEmojis(list, 'fusee')[0][0] === '🚀' && X.searchEmojis(list, 'france')[0][0] === '🇫🇷' && X.searchEmojis(list, 'espace').length === 1 && X.searchEmojis(list, '').length === 0)
 
+// ── WhatsApp reaction capsule (Chips) & bubble anchoring ───────────────────
+{
+  ok('Chips renders nothing when empty (no empty capsule)', X.Chips({ groups: [], onToggle: () => {} }) === null && X.Chips({ groups: [{ emoji: '👍', count: 0, mine: false, byAgent: false }], onToggle: () => {} }) === null)
+  const toggled = []
+  const pill = X.Chips({
+    groups: [
+      { emoji: '👍', count: 2, mine: true, byAgent: true },
+      { emoji: '🎉', count: 1, mine: false, byAgent: true },
+    ],
+    onToggle: (em) => toggled.push(em),
+  })
+  const nodes = walk(pill)
+  const btns = nodes.filter((n) => n.type === 'button' && String(n.props.className || '').includes('kbrx-chip'))
+  const totalEl = nodes.find((n) => n.props['data-kb'] === 'reactions-total')
+  ok('Chips renders one capsule with distinct emojis and one total (no per-emoji counter)', pill !== null && pill.props.className === 'kbrx-pill' && btns.length === 2 && totalEl !== undefined && totalEl.kids.join('') === '3' && nodes.every((n) => n.type !== 'small'))
+  btns[0].props.onClick()
+  btns[1].props.onClick()
+  ok('clicking an emoji in the capsule toggles it (add or remove)', toggled.join(',') === '👍,🎉')
+  const agentOnly = X.Chips({ groups: [{ emoji: '👍', count: 1, mine: false, byAgent: true }], onToggle: null })
+  const agentBtn = walk(agentOnly).find((n) => n.type === 'button')
+  const agentTotal = walk(agentOnly).find((n) => n.props['data-kb'] === 'reactions-total')
+  ok('agent-only reactions on a user bubble show the same capsule + total, non-interactive', agentOnly.props.className === 'kbrx-pill' && agentBtn.props.disabled === true && agentTotal.kids.join('') === '1')
+
+  // Bubble anchoring: prefers [data-message-bubble], falls back to [data-message-attachments], then the user row itself.
+  const bubble = { tag: 'bubble' }
+  const attach = { tag: 'attach' }
+  const userRowWithBubble = { querySelector: (sel) => (sel === '[data-message-bubble]' ? bubble : null) }
+  const userRowWithAttach = { querySelector: (sel) => (sel === '[data-message-attachments]' ? attach : null) }
+  const userRowBare = { querySelector: () => null }
+  ok('user reaction capsule anchors on the user bubble so it straddles its bottom-left edge',
+    X.findUserBubble({ closest: () => userRowWithBubble }) === bubble &&
+    X.findUserBubble({ closest: () => userRowWithAttach }) === attach &&
+    X.findUserBubble({ closest: () => userRowBare }) === userRowBare &&
+    X.findUserBubble(null) === null)
+  ok('CSS straddles the capsule 12px below the user bubble left edge and places it on the left under answers',
+    /\[data-message-bubble\] > \.kbrx-under-mine[^{]*\{[^}]*position:absolute;left:0;bottom:-12px/.test(X.CSS) &&
+    /\.kbrx-under-answer\{[^}]*order:-1;[^}]*align-items:flex-start/.test(X.CSS) &&
+    /\.kbrx-pill\{[^}]*border-radius:999px;background:var\(--dsw-alias-bg-base/.test(X.CSS))
+}
+
+// ── WhatsApp reply quote blocks (user + assistant + jump/flash) ────────────
+{
+  const q1 = X.parseLeadingQuote('> Oui, les deux chantiers sont finis.\n> Dashboard recette corrigé.\n\nok, passe le board en h5')
+  ok('parses a leading multi-line Markdown quote followed by reply text', q1 !== null && q1.start === 0 && q1.quote === 'Oui, les deux chantiers sont finis. Dashboard recette corrigé.' && '> Oui, les deux chantiers sont finis.\n> Dashboard recette corrigé.\n\nok, passe le board en h5'.slice(q1.end) === 'ok, passe le board en h5')
+  const q2 = X.parseLeadingQuote('> Line one\n>\n> Line two\n\nRéponse')
+  ok('parses kbMsgQuote output with empty quoted line', q2 !== null && q2.quote === 'Line one Line two' && '> Line one\n>\n> Line two\n\nRéponse'.slice(q2.end) === 'Réponse')
+  const q3 = X.parseLeadingQuote('> Une seule ligne\nRéponse directe')
+  ok('parses a quote with a single newline before the reply', q3 !== null && q3.quote === 'Une seule ligne' && '> Une seule ligne\nRéponse directe'.slice(q3.end) === 'Réponse directe')
+  ok('ignores non-quotes, lone « > 50 € », empty quotes and reaction markers',
+    X.parseLeadingQuote('bonjour') === null &&
+    X.parseLeadingQuote('> 50 €') === null &&
+    X.parseLeadingQuote('>\n\nbonjour') === null &&
+    X.parseLeadingQuote(line) === null)
+  const rMatch = X.quoteRule.match('> Salut\n\nMerci', 0)
+  ok('quoteRule matches only at offset 0 and emits a kb-quote node', rMatch !== undefined && rMatch.id === 'kb-quote' && rMatch.start === 0 && rMatch.data.quote === 'Salut' && X.quoteRule.match('> Salut\n\nMerci', 2) === undefined)
+
+  // Target matching (pure)
+  const cands = [
+    { id: 'u1', kind: 'user', text: 'tu as tout fini ? tu fais un audit des worktrees ?' },
+    { id: 'a1', kind: 'assistant', text: 'Oui, les deux chantiers sont finis. Dashboard recette corrigé, audit des worktrees en cours.' },
+    { id: 'u2', kind: 'user', text: 'et le champ Capture, c’est à moi de le créer ?' },
+  ]
+  ok('matches an exact/truncated assistant quote back to the assistant turn', X.matchQuoteTarget('Oui, les deux chantiers sont finis. Dashboard recette corrigé…', cands)?.id === 'a1')
+  ok('matches a user quote back to the user turn (accent/case/typographic apostrophe agnostic)', X.matchQuoteTarget("et le champ capture, c'est a moi de le creer ?", cands)?.id === 'u2')
+  ok('returns null when nothing in the chat matches', X.matchQuoteTarget('une phrase qui n existe pas du tout', cands) === null)
+
+  // QuoteBlock rendering
+  hooks.cells = []
+  const qb = render(X.QuoteBlock, { node: { data: { quote: 'Oui, les deux chantiers sont finis.' } } })
+  const qbNodes = walk(qb)
+  ok('QuoteBlock renders a clickable button with bar, author name (Kaby) and one-line quote text',
+    qb !== null && qb.type === 'button' && qb.props['data-kb'] === 'reply-quote' &&
+    qbNodes.some((n) => n.props.className === 'kbrx-rq-bar') &&
+    qbNodes.some((n) => n.props.className === 'kbrx-rq-name' && n.kids.join('') === 'Kaby') &&
+    qbNodes.some((n) => n.props.className === 'kbrx-rq-text' && n.kids.join('') === 'Oui, les deux chantiers sont finis.'))
+  ok('QuoteBlock returns null when quote is empty', render(X.QuoteBlock, { node: { data: { quote: '' } } }) === null)
+
+  // Assistant leading blockquote upgrade + flashTarget
+  const makeFakeEl = (tag, attrs = {}, kids = [], text = '') => {
+    const cls = new Set()
+    const map = new Map(Object.entries(attrs))
+    const e = {
+      tag, kids: [], parentElement: null, own: text, scrolled: 0,
+      classList: { add: (c) => cls.add(c), remove: (c) => cls.delete(c), contains: (c) => cls.has(c) },
+      getAttribute: (k) => (map.has(k) ? map.get(k) : null),
+      setAttribute: (k, v) => map.set(k, String(v)),
+      removeAttribute: (k) => map.delete(k),
+      get firstElementChild () { return this.kids[0] || null },
+      get nextElementSibling () { if (!this.parentElement) return null; const i = this.parentElement.kids.indexOf(this); return this.parentElement.kids[i + 1] || null },
+      get textContent () { return this.own + this.kids.map((k) => k.textContent).join('') },
+      scrollIntoView () { this.scrolled += 1 },
+      closest (sel) {
+        const parts = sel.split(',').map((s) => s.trim())
+        for (let n = this; n !== null; n = n.parentElement) {
+          for (const p of parts) {
+            if (p === n.tag) return n
+            const m = /^\[([a-z-]+)(?:="([^"]*)")?\]$/.exec(p)
+            if (m && n.getAttribute(m[1]) !== null && (m[2] === undefined || n.getAttribute(m[1]) === m[2])) return n
+          }
+        }
+        return null
+      },
+      querySelector (sel) {
+        if (sel === '[data-message-bubble]') return this.kids.find((k) => k.getAttribute('data-message-bubble') !== null) || null
+        return null
+      },
+      querySelectorAll (sel) {
+        const out = []
+        const go = (n) => {
+          for (const k of n.kids) {
+            if (sel.includes('blockquote') && k.tag === 'blockquote' && k.closest('[data-chat-flow-kind="assistant-step"]') !== null) out.push(k)
+            else if (sel.includes('data-chat-flow-kind') && k.getAttribute('data-chat-flow-kind') !== null) out.push(k)
+            go(k)
+          }
+        }
+        go(this)
+        return out
+      },
+      cloneNode () { const c = makeFakeEl(this.tag, Object.fromEntries(map), [], this.own); c.kids = this.kids.map((k) => k.cloneNode()); return c },
+      compareDocumentPosition (other) {
+        // Flow order helper for fake DOM
+        return this._ord < other._ord ? 4 : 2
+      },
+    }
+    for (const k of kids) { k.parentElement = e; e.kids.push(k) }
+    return e
+  }
+  const uBubble = makeFakeEl('div', { 'data-message-bubble': '' }, [], 'et le champ Capture, c’est à moi de le créer ?')
+  const uRow = makeFakeEl('div', { 'data-chat-flow-kind': 'user' }, [uBubble])
+  uRow._ord = 1
+  const bq = makeFakeEl('blockquote', {}, [makeFakeEl('p', {}, [], 'et le champ Capture, c’est à moi de le créer ?')])
+  const replyP = makeFakeEl('p', {}, [], 'Oui — deux clics dans Tables.')
+  const md = makeFakeEl('div', {}, [bq, replyP])
+  const aRow = makeFakeEl('div', { 'data-chat-flow-kind': 'assistant-step' }, [md])
+  aRow._ord = 2
+  const bqUnmatched = makeFakeEl('blockquote', {}, [makeFakeEl('p', {}, [], 'Citation littéraire sans lien.')])
+  const md2 = makeFakeEl('div', {}, [bqUnmatched, makeFakeEl('p', {}, [], 'Explication.')])
+  const aRow2 = makeFakeEl('div', { 'data-chat-flow-kind': 'assistant-step' }, [md2])
+  aRow2._ord = 3
+  const flow = makeFakeEl('div', { 'data-slot': 'conversation.chat.flow' }, [uRow, aRow, aRow2])
+  const upgraded = X.scanAssistantQuotes(flow)
+  ok('upgrades a leading assistant blockquote that matches an earlier user message (green/Toi, clickable)',
+    upgraded === 1 && bq.getAttribute('data-kb-quote') === 'user' && bq.getAttribute('data-kb-quote-author') === 'Toi' && bq.getAttribute('role') === 'button')
+  ok('leaves an unrelated literary blockquote untouched', bqUnmatched.getAttribute('data-kb-quote') === null)
+  X.flashTarget(uRow)
+  ok('flashTarget scrolls to and outlines the user bubble with kbrx-flash', uBubble.scrolled === 1 && uBubble.classList.contains('kbrx-flash'))
+  ok('CSS styles both user quote blocks and assistant quote blocks with DSH tokens (blue Kaby, green user, 3px bar, 10px radius, 1-line ellipsis)',
+    /\.kbrx-quote\{[^}]*border-radius:10px;background:color-mix\(in srgb,var\(--dsw-alias-label-primary/.test(X.CSS) &&
+    /\.kbrx-rq-bar\{[^}]*width:3px/.test(X.CSS) &&
+    /\.kbrx-quote\.from-user\{--kbrx-rq:var\(--dsw-alias-state-success-primary/.test(X.CSS) &&
+    /blockquote\[data-kb-quote="user"\]\{--kbrx-rq:var\(--dsw-alias-state-success-primary/.test(X.CSS) &&
+    /\.kbrx-flash\{outline:2px solid/.test(X.CSS))
+}
+
 // ── the React button ────────────────────────────────────────────────────────
 hooks.cells = []
 let tree = render(X.ReactButton, { sessionId: 's1', messageId: 'm1' })
@@ -99,7 +253,7 @@ const ctx = {
   inject: () => {},
 }
 plugin.apply(ctx)
-ok('it registers React, « … », the agent\'s chips and the reaction line', ['kybernos-reactions-react', 'kybernos-reactions-more', 'kybernos-reactions-mine'].every((id) => registered.some((r) => r.id === id)) && registered.some((r) => r.key === 'kb-react'))
+ok('it registers React, « … », the agent\'s chips, the reaction line and the reply quote block', ['kybernos-reactions-react', 'kybernos-reactions-more', 'kybernos-reactions-mine'].every((id) => registered.some((r) => r.id === id)) && registered.some((r) => r.key === 'kb-react') && registered.some((r) => r.key === 'kb-quote'))
 ok('React comes first among the bundle entries', registered.find((r) => r.id === 'kybernos-reactions-react').order === 1)
 let threw = false
 try { plugin.apply({ effect: (fn) => fn(), slots: { inject: () => { throw new Error('no slot') } }, get: () => { throw new Error('x') }, inject: () => { throw new Error('y') } }) } catch (e) { threw = true }

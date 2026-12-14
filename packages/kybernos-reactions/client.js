@@ -2,11 +2,15 @@
 // kybernos-reactions — client half.
 //
 // 1. React (`conversation.chat.assistant-actions`): a button in the row under each answer opens the full emoji picker (search, recent,
-//    categories, the whole Unicode list). The chosen emoji shows under the answer and the agent receives it as a short answer to that
-//    message (host route /kybernos-reactions/react). The same emoji again takes it off.
-// 2. The agent's reactions (`conversation.chat.user-actions`): what the agent put on the person's messages (tool `react`) shows under them.
+//    categories, the whole Unicode list). Reactions show in one WhatsApp-style capsule (distinct emojis + total) under the answer on the left
+//    and the agent receives each reaction as a short answer to that message (host route /kybernos-reactions/react). Clicking an emoji toggles it.
+// 2. The agent's reactions (`conversation.chat.user-actions`): what the agent put on the person's messages (tool `react`) shows in the same
+//    capsule straddling the bottom-left edge of the user bubble (nothing shown when a message has zero reactions).
 // 3. The reaction line (`conversation.user.text.node`, rule `kb-react`): the message the agent receives is drawn as one small line, not a bubble.
-// 4. The row, tidied (desktop only, CSS + one « … » entry): React and Reply first, then Copy, Read aloud and the person's actions, the rating
+// 4. Reply quotes (`conversation.user.text.node`, rule `kb-quote`, plus leading blockquotes in assistant answers): a tinted quote card at the top
+//    of the bubble/reply with a 3px coloured left bar (blue for Kaby, green for You), author name and one-line truncated excerpt; clicking scrolls
+//    to and briefly highlights the original message.
+// 5. The row, tidied (desktop only, CSS + one « … » entry): React and Reply first, then Copy, Read aloud and the person's actions, the rating
 //    as one star that opens the five, « Add an action » and « Branch » in « … », the time last and quieter. Nothing is removed: the hidden
 //    buttons are the engine's and the other bundles' own, and « … » clicks them.
 // Every registration is guarded: a slot this build lacks never calls us, a missing route leaves the chat as it was.
@@ -30,6 +34,7 @@ window.__ModuleLoader__.load({
       }
       const S = {
         react: ['Réagir', 'React'],
+        reactions: ['Réactions', 'Reactions'],
         search: ['Chercher un emoji', 'Search emoji'],
         recent: ['Récents', 'Recent'],
         loading: ['Chargement des emojis…', 'Loading emojis…'],
@@ -40,6 +45,7 @@ window.__ModuleLoader__.load({
         agent: ['Kaby', 'Kaby'],
         remove: ['Retirer ta réaction', 'Remove your reaction'],
         reactedTo: ['Réaction à', 'Reaction to'],
+        seeOriginal: ['Voir le message d’origine', 'See original message'],
         more: ['Plus', 'More'],
         addAction: ['Ajouter une action', 'Add an action'],
         branch: ['Brancher la conversation ici', 'Branch the conversation here'],
@@ -119,7 +125,7 @@ window.__ModuleLoader__.load({
       }
 
       // ── text of a message, as seen ──────────────────────────────────────────
-      const ACTIONS = '[data-clock],[data-kb^="reactions"],.kbrx-chips'
+      const ACTIONS = '[data-clock],[data-kb^="reactions"],[data-kb="reply-quote"],.kbrx-chips,.kbrx-quote,blockquote[data-kb-quote],[data-turn-process-inline]'
       const textOf = (el) => {
         try { const c = el.cloneNode(true); for (const x of Array.from(c.querySelectorAll(ACTIONS))) x.remove(); return String(c.innerText || c.textContent || '').replace(/ /g, ' ').trim() } catch (e) { return '' }
       }
@@ -164,12 +170,19 @@ window.__ModuleLoader__.load({
       }
 
       // ── a small container of ours, appended at the end of a block React owns (never inside its children) ──
-      const useAnchor = (ref, selector, cls) => {
+      const findUserBubble = (el) => {
+        const row = el !== null && typeof el.closest === 'function' ? el.closest('[data-chat-flow-kind="user"]') : null
+        if (row === null) return null
+        return (typeof row.querySelector === 'function' && (row.querySelector('[data-message-bubble]') || row.querySelector('[data-message-attachments]'))) || row
+      }
+      const useAnchor = (ref, hostOf, cls) => {
         const [box, setBox] = React.useState(null)
         React.useEffect(() => {
           const el = ref.current
-          const host = el !== null && typeof el.closest === 'function' ? el.closest(selector) : null
-          if (host === null) return undefined
+          const host = typeof hostOf === 'function'
+            ? hostOf(el)
+            : (el !== null && typeof el.closest === 'function' ? el.closest(hostOf) : null)
+          if (host === null || host === undefined) return undefined
           const d = document.createElement('div')
           d.className = 'kbrx-chips ' + cls
           host.appendChild(d)
@@ -193,12 +206,21 @@ window.__ModuleLoader__.load({
         }
         return out
       }
-      const Chips = ({ groups, onToggle }) => (groups.length === 0 ? null : h('div', { className: 'kbrx-row', 'data-kb': 'reactions-chips' },
-        groups.map((g) => h('button', {
-          key: g.emoji, type: 'button', className: 'kbrx-chip' + (g.mine ? ' mine' : ''), disabled: !g.mine || onToggle === null,
-          title: g.mine ? T('remove') : T('agent'), 'aria-label': g.emoji + ' ' + (g.mine ? T('you') : T('agent')),
-          onClick: g.mine && onToggle !== null ? () => onToggle(g.emoji) : undefined,
-        }, h('span', { className: 'kbrx-em' }, g.emoji), g.byAgent && !g.mine ? h('small', null, T('agent')) : (g.count > 1 ? h('small', null, String(g.count)) : null)))))
+      /** WhatsApp-style single capsule: distinct emojis + total count; renders nothing when empty. */
+      const Chips = ({ groups, onToggle }) => {
+        const list = Array.isArray(groups) ? groups.filter((g) => g && g.count > 0) : []
+        const total = list.reduce((sum, g) => sum + g.count, 0)
+        if (list.length === 0 || total === 0) return null
+        return h('div', { className: 'kbrx-pill', role: 'group', 'aria-label': T('reactions'), 'data-kb': 'reactions-chips' },
+          list.map((g) => h('button', {
+            key: g.emoji, type: 'button', className: 'kbrx-chip' + (g.mine ? ' mine' : ''), disabled: onToggle === null,
+            'aria-pressed': g.mine ? 'true' : 'false',
+            title: g.mine ? T('remove') : (onToggle !== null ? T('react') : T('agent')),
+            'aria-label': g.emoji + ' ' + (g.mine ? T('you') : T('agent')),
+            onClick: onToggle !== null ? () => onToggle(g.emoji) : undefined,
+          }, h('span', { className: 'kbrx-em' }, g.emoji))),
+          h('span', { className: 'kbrx-total', 'data-kb': 'reactions-total' }, String(total)))
+      }
 
       // ── the picker ─────────────────────────────────────────────────────────
       const Picker = ({ anchor, onPick, onClose }) => {
@@ -293,7 +315,7 @@ window.__ModuleLoader__.load({
         const mid = String(p.messageId || '')
         const s = useRows(sid)
         const probe = React.useRef(null)
-        const box = useAnchor(probe, '[data-chat-flow-kind="user"]', 'kbrx-under-mine')
+        const box = useAnchor(probe, findUserBubble, 'kbrx-under-mine')
         React.useEffect(() => {
           const row = probe.current !== null ? probe.current.closest('[data-chat-flow-kind="user"]') : null
           if (row === null || mid === '') return undefined
@@ -334,6 +356,194 @@ window.__ModuleLoader__.load({
           h('span', { className: 'kbrx-line-txt' }, T('reactedTo') + (ex !== '' ? ' « ' + (ex.length > 90 ? ex.slice(0, 90) + '…' : ex) + ' »' : '')))
       }
 
+      // ── 3b. Reply quote blocks (WhatsApp style, inside user bubbles and assistant replies) ──
+      /** Pure: extract a leading Markdown blockquote (`> …`) when followed by non-empty reply text. */
+      const parseLeadingQuote = (text) => {
+        const raw = String(text === undefined || text === null ? '' : text)
+        if (!raw.startsWith('>')) return null
+        const lineRe = /^>([^\r\n]*)(?:\r?\n|$)/
+        let pos = 0
+        const lines = []
+        while (pos < raw.length) {
+          const m = lineRe.exec(raw.slice(pos))
+          if (m === null) break
+          lines.push(m[1].replace(/^>*/, '').replace(/^[ \t]/, '').trim())
+          pos += m[0].length
+        }
+        if (lines.length === 0) return null
+        let bodyStart = pos
+        while (bodyStart < raw.length) {
+          const blank = /^[ \t]*\r?\n/.exec(raw.slice(bodyStart))
+          if (blank === null) break
+          bodyStart += blank[0].length
+        }
+        if (bodyStart >= raw.length || raw.slice(bodyStart).trim() === '') return null
+        const quote = lines.filter((l) => l !== '').join(' ').replace(/\s+/g, ' ').trim()
+        if (quote === '') return null
+        return { start: 0, end: bodyStart, quote }
+      }
+      const quoteRule = {
+        id: 'kb-quote',
+        order: 5,
+        match (text, from) {
+          if (from !== 0) return undefined
+          const parsed = parseLeadingQuote(text)
+          if (parsed === null) return undefined
+          return { id: 'kb-quote', start: parsed.start, end: parsed.end, data: { quote: parsed.quote } }
+        },
+      }
+      const normQuote = (t) => norm(t).replace(/[«»""''`*_#>]/g, ' ').replace(/\s+/g, ' ').trim()
+      /** Pure: find the latest preceding message matching `quote`. `candidates` = `[{ kind: 'user'|'assistant', text, el? }]` in chat order. */
+      const matchQuoteTarget = (quote, candidates) => {
+        const list = (Array.isArray(candidates) ? candidates : []).filter((c) => c && typeof c.text === 'string' && c.text.trim() !== '')
+        const q = normQuote(quote).replace(/(?:\u2026|\.{3})$/, '').trim()
+        if (q === '' || list.length === 0) return null
+        const normed = list.map((c) => ({ c, n: normQuote(c.text) }))
+        for (let i = normed.length - 1; i >= 0; i--) {
+          if (normed[i].n !== '' && normed[i].n.includes(q)) return normed[i].c
+        }
+        if (q.length >= 16) {
+          const head = q.slice(0, Math.min(q.length, 48)).trim()
+          for (let i = normed.length - 1; i >= 0; i--) {
+            if (normed[i].n === '') continue
+            if (head.length >= 12 && normed[i].n.includes(head)) return normed[i].c
+            if (normed[i].n.length >= 8 && q.includes(normed[i].n)) return normed[i].c
+          }
+        }
+        const words = [...new Set(q.split(' ').filter((w) => w.length >= 3))]
+        if (words.length >= 3) {
+          let best = null
+          let bestScore = 0
+          for (let i = normed.length - 1; i >= 0; i--) {
+            if (normed[i].n === '') continue
+            const hits = words.filter((w) => normed[i].n.includes(w)).length
+            const score = hits / words.length
+            if (hits >= 3 && score >= 0.75 && score > bestScore) { bestScore = score; best = normed[i].c }
+          }
+          if (best !== null) return best
+        }
+        return null
+      }
+      const FLOW_ROW_SEL = '[data-chat-flow-kind="user"],[data-chat-flow-kind="steering"],[data-chat-flow-kind="assistant-step"]'
+      const findSourceRow = (quote, fromRow) => {
+        if (fromRow === null || fromRow === undefined || quote === '') return null
+        const scope = (typeof fromRow.closest === 'function' && fromRow.closest('[data-slot="conversation.chat.flow"]')) || fromRow.parentElement
+        if (scope === null || scope === undefined || typeof scope.querySelectorAll !== 'function') return null
+        const candidates = []
+        for (const el of Array.from(scope.querySelectorAll(FLOW_ROW_SEL))) {
+          if (el === fromRow) break
+          if (typeof el.compareDocumentPosition === 'function' && (el.compareDocumentPosition(fromRow) & 4) === 0) continue
+          if (typeof el.getAttribute === 'function') {
+            if (el.getAttribute('data-turn-process-hidden') !== null) continue
+            if (el.getAttribute('data-chat-group-part') === 'reasoning') continue
+          }
+          if (typeof el.querySelector === 'function' && el.querySelector('[data-kb="reactions-line"]') !== null) continue
+          const kind = typeof el.getAttribute === 'function' && el.getAttribute('data-chat-flow-kind') === 'assistant-step' ? 'assistant' : 'user'
+          const text = textOf(el)
+          if (text !== '') candidates.push({ kind, text, el })
+        }
+        return matchQuoteTarget(quote, candidates)
+      }
+      const flashTimers = new WeakMap()
+      const flashTarget = (el) => {
+        if (el === null || el === undefined) return
+        const kind = typeof el.getAttribute === 'function' ? el.getAttribute('data-chat-flow-kind') : null
+        const target = (kind === 'user' || kind === 'steering') && typeof el.querySelector === 'function'
+          ? (el.querySelector('[data-message-bubble]') || el)
+          : el
+        try {
+          const reduced = Boolean(typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+          if (typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: reduced ? 'auto' : 'smooth', block: 'center' })
+        } catch (e) { /* detached */ }
+        try {
+          if (target.classList && typeof target.classList.add === 'function') {
+            const prev = flashTimers.get(target)
+            if (prev !== undefined) clearTimeout(prev)
+            target.classList.add('kbrx-flash')
+            const id = setTimeout(() => {
+              try { target.classList.remove('kbrx-flash') } catch (e) { /* gone */ }
+              flashTimers.delete(target)
+            }, 1500)
+            if (id !== null && typeof id === 'object' && typeof id.unref === 'function') id.unref()
+            flashTimers.set(target, id)
+          }
+        } catch (e) { /* no classList */ }
+      }
+      const QuoteBlock = (props) => {
+        const node = props && props.node ? props.node : null
+        const d = node && node.data && typeof node.data === 'object' ? node.data : {}
+        const quote = String(d.quote || '')
+        const btnRef = React.useRef(null)
+        const [fromKind, setFromKind] = React.useState('assistant')
+        React.useEffect(() => {
+          const el = btnRef.current
+          const row = el !== null && typeof el.closest === 'function' ? el.closest('[data-chat-flow-kind]') : null
+          if (row === null || quote === '') return undefined
+          const hit = findSourceRow(quote, row)
+          if (hit !== null && hit.kind !== fromKind) setFromKind(hit.kind)
+          return undefined
+        }, [quote])
+        if (quote === '') return null
+        const isUser = fromKind === 'user'
+        const author = isUser ? T('you') : T('agent')
+        const onJump = (ev) => {
+          if (ev && typeof ev.stopPropagation === 'function') ev.stopPropagation()
+          const el = btnRef.current
+          const row = el !== null && typeof el.closest === 'function' ? el.closest('[data-chat-flow-kind]') : null
+          if (row === null) return
+          const hit = findSourceRow(quote, row)
+          if (hit !== null) flashTarget(hit.el)
+        }
+        return h('button', {
+          ref: btnRef, type: 'button',
+          className: 'kbrx-quote' + (isUser ? ' from-user' : ''),
+          'data-kb': 'reply-quote', 'data-quote-from': isUser ? 'user' : 'assistant',
+          title: T('seeOriginal'), 'aria-label': author + ' : ' + quote,
+          onClick: onJump,
+        },
+          h('span', { className: 'kbrx-rq-bar', 'aria-hidden': 'true' }),
+          h('span', { className: 'kbrx-rq-body' },
+            h('span', { className: 'kbrx-rq-name' }, author),
+            h('span', { className: 'kbrx-rq-text' }, quote)))
+      }
+      const clearAssistantQuote = (bq) => {
+        for (const a of ['data-kb-quote', 'data-kb-quote-author', 'data-kb-quote-sig', 'role', 'tabindex', 'title', 'aria-label']) {
+          try { bq.removeAttribute(a) } catch (e) { /* gone */ }
+        }
+      }
+      /** Upgrade leading blockquotes in assistant answers when they quote an earlier message of the chat. Zero DOM mutation inside React children. */
+      const scanAssistantQuotes = (root) => {
+        if (root === null || root === undefined || typeof root.querySelectorAll !== 'function') return 0
+        let count = 0
+        const curLang = lang()
+        for (const bq of Array.from(root.querySelectorAll('[data-chat-flow-kind="assistant-step"] blockquote'))) {
+          try {
+            if (bq.parentElement === null || bq.parentElement.firstElementChild !== bq) { if (bq.getAttribute('data-kb-quote') !== null) clearAssistantQuote(bq); continue }
+            if (bq.nextElementSibling === null) { if (bq.getAttribute('data-kb-quote') !== null) clearAssistantQuote(bq); continue }
+            if (typeof bq.closest === 'function' && bq.closest('[data-streaming="true"],li,td,th,pre,[data-turn-process-inline],[data-disclosure-row]') !== null) continue
+            if (typeof bq.parentElement.closest === 'function' && bq.parentElement.closest('blockquote') !== null) continue
+            const bqText = String(bq.textContent || '').replace(/\s+/g, ' ').trim()
+            if (bqText === '') { if (bq.getAttribute('data-kb-quote') !== null) clearAssistantQuote(bq); continue }
+            const sig = curLang + '|' + bqText
+            if (bq.getAttribute('data-kb-quote-sig') === sig) { count += 1; continue }
+            const row = typeof bq.closest === 'function' ? bq.closest('[data-chat-flow-kind="assistant-step"]') : null
+            const hit = row !== null ? findSourceRow(bqText, row) : null
+            if (hit === null) { if (bq.getAttribute('data-kb-quote') !== null) clearAssistantQuote(bq); continue }
+            const isUser = hit.kind === 'user'
+            const author = isUser ? T('you') : T('agent')
+            bq.setAttribute('data-kb-quote', isUser ? 'user' : 'assistant')
+            bq.setAttribute('data-kb-quote-author', author)
+            bq.setAttribute('data-kb-quote-sig', sig)
+            bq.setAttribute('role', 'button')
+            bq.setAttribute('tabindex', '0')
+            bq.setAttribute('title', T('seeOriginal'))
+            bq.setAttribute('aria-label', author + ' : ' + bqText)
+            count += 1
+          } catch (e) { /* one node */ }
+        }
+        return count
+      }
+
       // ── 4. « … »: the row's rarer actions, still there ──────────────────────
       const BRANCH = ':scope > button:not(:first-child):not([data-kb])'
       const MoreMenu = () => {
@@ -369,12 +579,37 @@ window.__ModuleLoader__.load({
         '.kbrx-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:5px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary,#8a8a93);cursor:pointer}',
         '.kbrx-btn:hover,.kbrx-btn:focus-visible,.kbrx-btn[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));color:var(--dsw-alias-label-primary,inherit);outline:none}',
         '.kbrx-chips:empty{display:none}',
-        '.kbrx-row{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}',
-        '.kbrx-under-mine .kbrx-row{justify-content:flex-end}',
-        '.kbrx-chip{display:inline-flex;align-items:center;gap:5px;min-height:28px;padding:2px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:999px;background:var(--dsw-alias-bg-layer-2,rgba(127,127,127,.12));color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:14px;cursor:default}',
-        '.kbrx-chip.mine{cursor:pointer;border-color:var(--dsw-alias-brand-primary,#e5322d)}',
-        '.kbrx-chip small{font-size:12px;color:var(--dsw-alias-label-tertiary,#8a8a93)}',
+        '.kbrx-under-answer{order:-1;display:flex;flex-direction:column;align-items:flex-start;gap:4px;margin-top:-4px;margin-bottom:-8px}',
+        '.kbrx-under-mine{display:flex;justify-content:flex-end;margin-top:4px}',
+        '[data-chat-flow-kind="user"] [data-message-bubble]:has(> .kbrx-under-mine:not(:empty)){position:relative;padding-bottom:16px;margin-bottom:10px}',
+        '[data-chat-flow-kind="user"] [data-message-attachments]:has(> .kbrx-under-mine:not(:empty)){position:relative;margin-bottom:10px}',
+        '[data-chat-flow-kind="user"] [data-message-bubble] > .kbrx-under-mine,[data-chat-flow-kind="user"] [data-message-attachments] > .kbrx-under-mine{position:absolute;left:0;bottom:-12px;z-index:6;margin-top:0}',
+        '.kbrx-pill{display:inline-flex;align-items:center;gap:1px;height:24px;padding:0 8px 0 6px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.22));border-radius:999px;background:var(--dsw-alias-bg-base,#ffffff);box-shadow:0 1px 2px rgba(0,0,0,.1),0 4px 10px rgba(0,0,0,.1);font-size:13px;line-height:1;white-space:nowrap;user-select:none}',
+        '.kbrx-chip{display:inline-flex;align-items:center;justify-content:center;height:20px;padding:0 2px;border:0;border-radius:999px;background:transparent;color:inherit;font:inherit;font-size:13px;line-height:1;cursor:default}',
+        '.kbrx-chip:not(:disabled){cursor:pointer}',
+        '.kbrx-chip:not(:disabled):active{transform:scale(.94)}',
+        '.kbrx-chip:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:1px}',
         '.kbrx-em{font-size:16px;line-height:1}',
+        '.kbrx-pill .kbrx-em{font-size:13px;line-height:1}',
+        '.kbrx-total{margin-left:4px;font-size:11.5px;font-weight:500;color:var(--dsw-alias-label-tertiary,#81858c);font-variant-numeric:tabular-nums}',
+        '[data-chat-flow-kind="user"] [data-message-bubble]:has(.kbrx-quote){box-sizing:border-box;min-width:0}',
+        '.kbrx-quote{display:flex;align-items:stretch;gap:8px;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:0 0 6px;padding:6px 10px 6px 8px;border:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 9%,transparent);font:inherit;color:inherit;text-align:left;cursor:pointer;white-space:normal;transition:background-color .1s ease}',
+        '.kbrx-quote:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 14%,transparent)}',
+        '.kbrx-quote:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}',
+        '.kbrx-rq-bar{flex:none;width:3px;border-radius:2px;background:var(--kbrx-rq,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6))}',
+        '.kbrx-rq-body{display:flex;flex-direction:column;min-width:0;flex:1}',
+        '.kbrx-rq-name{font-size:12px;font-weight:600;line-height:16px;color:var(--kbrx-rq,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6))}',
+        '.kbrx-rq-text{display:block;font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary,#61666b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '.kbrx-quote.from-user{--kbrx-rq:var(--dsw-alias-state-success-primary,#22c55e)}',
+        '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]{position:relative;display:flex;flex-direction:column;gap:0;box-sizing:border-box;max-width:520px;margin:4px 0 8px!important;padding:6px 10px 6px 19px!important;border:0!important;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 9%,transparent);cursor:pointer;transition:background-color .1s ease}',
+        '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 14%,transparent)}',
+        '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}',
+        '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]::after{content:"";position:absolute;left:8px;top:6px;bottom:6px;width:3px;border-radius:2px;background:var(--kbrx-rq,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6))}',
+        '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote]::before{content:attr(data-kb-quote-author);display:block;font-size:12px;font-weight:600;line-height:16px;color:var(--kbrx-rq,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6))}',
+        '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote="user"]{--kbrx-rq:var(--dsw-alias-state-success-primary,#22c55e)}',
+        '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote] > :first-child{margin:0!important;font-size:13px;line-height:18px;color:var(--dsw-alias-label-secondary,#61666b);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+        '[data-chat-flow-kind="assistant-step"] blockquote[data-kb-quote] > :not(:first-child){display:none}',
+        '.kbrx-flash{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6) 65%,transparent);outline-offset:6px;border-radius:14px}',
         '.kbrx-note{display:block;margin-top:4px;font-size:12px;color:var(--dsw-alias-label-tertiary,#8a8a93)}',
         '.kbrx-probe{display:none}',
         '.kbrx-pick{position:fixed;z-index:1200;display:flex;flex-direction:column;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:14px;background:var(--dsw-alias-bg-layer-1,#1c1c1f);color:var(--dsw-alias-label-primary,inherit);box-shadow:0 14px 40px rgba(0,0,0,.35)}',
@@ -435,7 +670,10 @@ window.__ModuleLoader__.load({
           const registerRule = (c) => {
             try {
               const ui = c !== null && c !== undefined && typeof c.get === 'function' ? c.get('uiConversation') : null
-              if (ui && ui.userText && typeof ui.userText.register === 'function') ctx.effect(() => ui.userText.register(reactionRule), 'kybernos-reactions: user-text rule kb-react')
+              if (ui && ui.userText && typeof ui.userText.register === 'function') {
+                ctx.effect(() => ui.userText.register(reactionRule), 'kybernos-reactions: user-text rule kb-react')
+                ctx.effect(() => ui.userText.register(quoteRule), 'kybernos-reactions: user-text rule kb-quote')
+              }
             } catch (e) { /* plain rendering */ }
           }
           let direct = null
@@ -444,11 +682,53 @@ window.__ModuleLoader__.load({
           else if (typeof ctx.inject === 'function') ctx.inject(['uiConversation'], registerRule)
           ctx.effect(() => ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register(
             { name: 'conversation.user.text.node', key: 'kb-react', priority: 200 }, ReactionLine)), 'kybernos-reactions: reaction line')
+          ctx.effect(() => ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register(
+            { name: 'conversation.user.text.node', key: 'kb-quote', priority: 200 }, QuoteBlock)), 'kybernos-reactions: reply quote block')
         } catch (e) { /* plain rendering */ }
+        try {
+          ctx.effect(() => {
+            if (typeof document === 'undefined' || document.body === null) return undefined
+            let timer = null
+            const run = () => { timer = null; scanAssistantQuotes(document) }
+            const schedule = () => {
+              if (timer !== null) return
+              timer = setTimeout(run, 80)
+              if (timer !== null && typeof timer === 'object' && typeof timer.unref === 'function') timer.unref()
+            }
+            const onActivate = (ev) => {
+              const target = ev && ev.target
+              if (target === null || target === undefined || typeof target.closest !== 'function') return
+              const bq = target.closest('blockquote[data-kb-quote]')
+              if (bq === null) return
+              if (ev.type === 'keydown') {
+                if (ev.key !== 'Enter' && ev.key !== ' ') return
+                ev.preventDefault()
+              }
+              const row = bq.closest('[data-chat-flow-kind="assistant-step"]')
+              const bqText = String(bq.textContent || '').replace(/\s+/g, ' ').trim()
+              const hit = row !== null ? findSourceRow(bqText, row) : null
+              if (hit !== null) flashTarget(hit.el)
+            }
+            document.addEventListener('click', onActivate)
+            document.addEventListener('keydown', onActivate)
+            let observer = null
+            if (typeof MutationObserver === 'function') {
+              observer = new MutationObserver(schedule)
+              try { observer.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-streaming'] }) } catch (e) { observer = null }
+            }
+            scanAssistantQuotes(document)
+            return () => {
+              if (timer !== null) clearTimeout(timer)
+              if (observer !== null) { try { observer.disconnect() } catch (e) { /* gone */ } }
+              document.removeEventListener('click', onActivate)
+              document.removeEventListener('keydown', onActivate)
+            }
+          }, 'kybernos-reactions: assistant reply quotes')
+        } catch (e) { /* plain blockquotes */ }
       }
 
       const plugin = { name: 'kybernos-reactions', inject: ['slots'], apply }
-      plugin.__test = { S, T, CSS, GROUPS, parseReaction, reactionRule, targetFor, groupChips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, Picker }
+      plugin.__test = { S, T, CSS, GROUPS, parseReaction, reactionRule, parseLeadingQuote, quoteRule, matchQuoteTarget, findSourceRow, flashTarget, scanAssistantQuotes, findUserBubble, targetFor, groupChips, Chips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, QuoteBlock, Picker }
       return plugin
     } catch (e) {
       try { console.error('[kybernos-reactions] client disabled:', e) } catch (e2) { /* console gone */ }
