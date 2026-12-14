@@ -1,0 +1,148 @@
+// Context emergency: a compaction summary that dies on 413 payload_too_large is recovered by durably shrinking
+// the interior of the selected span, then the engine retries the summary.
+//   node packages/kybernos-plugin/test-secours-contexte.mjs
+import {
+  PLANCHER, couperContenu, estDepassement, installerSecoursContexte, raboterSelection,
+} from './secours-contexte.mjs'
+
+let failed = 0
+const check = (name, ok, detail) => {
+  console.log((ok ? '  ✓ ' : '  ✗ ') + name + (ok || detail === undefined ? '' : '  — ' + detail))
+  if (!ok) failed += 1
+}
+
+const text = (n) => 'x'.repeat(n)
+
+/** A session stub that honours the engine's append + surfaceOp replace protocol. */
+function fakeSession(entries) {
+  let seq = 0
+  const events = new Map()
+  const nodes = []
+  const appends = []
+  const session = {
+    get surface() { return { nodes: [...nodes], replaceGeneration: 0 } },
+    eventAt(s) { return events.get(s) },
+    deriveEventMessage(event) {
+      if (!event) return null
+      if (event.type === 'tool/result') return event.data.message
+      if (event.type === 'user/message') return event.data
+      return null
+    },
+    append(type, data, opts) {
+      const s = seq
+      seq += 1
+      const event = { type, seq: s, data }
+      events.set(s, event)
+      appends.push({ type, data, opts })
+      if (opts && opts.surfaceOp && opts.surfaceOp.op === 'replace') {
+        const from = nodes.indexOf(opts.surfaceOp.startSeq)
+        const to = nodes.indexOf(opts.surfaceOp.endSeq)
+        if (from >= 0 && to >= from) nodes.splice(from, to - from + 1, s)
+        else nodes.push(s)
+      } else if (opts && opts.surfaceOp === 'append') {
+        nodes.push(s)
+      } else if (opts === undefined && (type === 'user/message' || type === 'tool/result' || type === 'assistant/message')) {
+        nodes.push(s)
+      }
+      return event
+    },
+  }
+  for (const entry of entries) {
+    if (entry.kind === 'tool') {
+      session.append('tool/result', {
+        turn: 1, step: 1,
+        message: { role: 'tool', content: [{ type: 'text', text: entry.size === undefined ? text(4000) : text(entry.size) }], toolCallId: 'c' + seq, source: { kind: 'tool', callId: 'c' + seq } },
+      })
+    } else if (entry.kind === 'user') {
+      session.append('user/message', { role: 'user', content: [{ type: 'text', text: text(entry.size === undefined ? 4000 : entry.size) }], source: { kind: 'user' } })
+    } else {
+      session.append('assistant/message', { turn: 1, step: 1, message: { role: 'assistant', content: [] }, stream: [] })
+    }
+  }
+  return { session, nodes, appends, events }
+}
+
+console.log('the 413 family is recognised, other failures are not')
+{
+  check('the canonical code', estDepassement({ code: 'CONTEXT_WINDOW_EXCEEDED' }) === true)
+  check('the provider text alone', estDepassement({ message: '413 "payload_too_large"' }) === true)
+  check('a wrapped failure code', estDepassement({ failure: { code: 'CONTEXT_WINDOW_EXCEEDED' } }) === true)
+  check('another failure is left to the engine', estDepassement({ code: 'RATE_LIMIT', message: '429' }) === false)
+  check('nothing at all', estDepassement(null) === false)
+}
+
+console.log('the cut keeps each block head and says what it removed')
+{
+  const content = [{ type: 'text', text: text(1000) }, { type: 'text', text: 'short' }]
+  const cut = couperContenu(content, 300)
+  const first = cut[0].text
+  check('the first block is shorter than before', first.length < 1000)
+  check('it still starts with the original head', first.startsWith('x'.repeat(60)))
+  check('it carries the removal marker', /characters removed/.test(first))
+  check('a block under its share is untouched', cut[1].text === 'short')
+  check('a content already within budget is returned as is', couperContenu([{ type: 'text', text: 'ok' }], 100)[0].text === 'ok')
+}
+
+console.log('a real span is shrunk in place, boundaries untouched')
+{
+  const f = fakeSession([{ kind: 'user' }, { kind: 'tool', size: 20000 }, { kind: 'tool', size: 30000 }, { kind: 'user' }])
+  const before = [...f.nodes]
+  const seqs = [...before]
+  const n = raboterSelection(f.session, seqs)
+  check('two interior messages were replaced', n === 2, String(n))
+  check('the surface keeps its length', f.session.surface.nodes.length === before.length)
+  check('the first boundary seq is still there', f.session.surface.nodes[0] === before[0])
+  check('the last boundary seq is still there', f.session.surface.nodes[before.length - 1] === before[before.length - 1])
+  const prunes = f.appends.filter((a) => a.type === 'compaction/prune')
+  check('every replacement is preceded by its shadow price', prunes.length === 2)
+  check('the shadow price names the exact replaced seq', prunes[0].data.shadowedRange.start === before[1] && prunes[0].data.shadowedRange.end === before[1])
+  check('the shadow price is a positive token count', prunes[0].data.shadowedTokenCount > 0)
+  const repl = f.appends.filter((a) => a.opts && a.opts.surfaceOp && a.opts.surfaceOp.op === 'replace')
+  check('the replacement cites its source event', repl[0].opts.sourceEventSeqs[0] === before[1])
+  const shrunk = f.session.deriveEventMessage(f.events.get(f.session.surface.nodes[1]))
+  check('the replacement content is about half the original', shrunk.content[0].text.length < 20000 && shrunk.content[0].text.length > 50)
+}
+
+console.log('no progress is reported as no progress (the seam must never loop)')
+{
+  const f = fakeSession([{ kind: 'user' }, { kind: 'tool', size: PLANCHER - 1 }, { kind: 'user' }])
+  check('a span under the floor is left alone', raboterSelection(f.session, [...f.nodes]) === 0)
+  const g = fakeSession([{ kind: 'user' }, { kind: 'tool' }])
+  check('a span too short to keep its boundaries is left alone', raboterSelection(g.session, [...g.nodes]) === 0)
+}
+
+console.log('the listener recovers a 413 summary and delegates anything else')
+{
+  let listener = null
+  const ctx = { on: (name, fn) => { if (name === 'compaction/summary-error') listener = fn } }
+  const armed = installerSecoursContexte(ctx)
+  check('the listener is armed', armed.installed === true && typeof listener === 'function')
+  const f = fakeSession([{ kind: 'user' }, { kind: 'tool', size: 20000 }, { kind: 'user' }])
+  const payload = { session: f.session, sourceEventSeqs: [...f.nodes], error: { code: 'CONTEXT_WINDOW_EXCEEDED' } }
+  let nextCalled = 0
+  const got = listener(payload, () => { nextCalled += 1; return 'next' })
+  check('a 413 is answered with a durable change and a retry', got === true && nextCalled === 0)
+  let next2 = 0
+  const other = listener({ session: f.session, sourceEventSeqs: [...f.nodes], error: { code: 'RATE_LIMIT' } }, () => { next2 += 1; return 'next' })
+  check('another failure goes to the engine unchanged', other === 'next' && next2 === 1)
+  let next3 = 0
+  const tiny = fakeSession([{ kind: 'user' }, { kind: 'user' }])
+  const none = listener({ session: tiny.session, sourceEventSeqs: [...tiny.nodes], error: { code: 'CONTEXT_WINDOW_EXCEEDED' } }, () => { next3 += 1; return 'next' })
+  check('nothing left to cut goes to the engine unchanged', none === 'next' && next3 === 1)
+  const aborted = listener({ session: f.session, sourceEventSeqs: [...f.nodes], error: { code: 'CONTEXT_WINDOW_EXCEEDED' }, signal: { aborted: true } }, () => 'next')
+  check('a cancelled compaction is never touched', aborted === 'next')
+}
+
+console.log('a context without the event API does not break the boot')
+{
+  const none = installerSecoursContexte({})
+  check('absent ctx.on is reported, not thrown', none.installed === false && typeof none.reason === 'string')
+  const thrown = installerSecoursContexte({ on: () => { throw new Error('nope') } })
+  check('a throwing registration is caught', thrown.installed === false)
+}
+
+if (failed > 0) {
+  console.log('\n' + failed + ' check(s) failed')
+  process.exit(1)
+}
+console.log('\nall checks passed')
