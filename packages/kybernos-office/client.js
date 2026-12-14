@@ -182,6 +182,7 @@ window.__ModuleLoader__.load({
 .kyo-pane-box{flex:1;min-height:0;display:flex;flex-direction:column}
 .kyo-pane-box>.kyo-wrap.kyo-embed{flex:1;height:auto;min-height:240px}
 .kyo-pane-wait{padding:16px;font-size:12px;color:var(--dsw-alias-label-secondary,#666)}
+.kyo-pane-bar{flex:none;display:flex;justify-content:flex-end;padding:4px 8px;border-bottom:1px solid var(--dsw-alias-border-l2,rgba(0,0,0,.08))}
 .kyo-q{width:32px;padding:0;font-weight:600}
 .kyo-help{position:absolute;z-index:2;top:12px;right:12px;max-width:420px;max-height:calc(100% - 24px);overflow:auto;padding:16px 18px;border:1px solid var(--dsw-alias-border-l2,#ddd);border-radius:12px;background:var(--dsw-alias-bg-layer-2,#f8f8f8);box-shadow:0 8px 24px var(--dsw-alias-shadow-l3,rgba(0,0,0,.18))}
 .kyo-help[hidden]{display:none}
@@ -553,6 +554,9 @@ window.__ModuleLoader__.load({
       const baseName = (p) => String(p || '').split(/[\\/]/).pop()
       const paneTitle = (address) => { const n = baseName(String(address || '').replace(/[?#].*$/, '')); try { return decodeURIComponent(n) } catch (e) { return n } }
 
+      /** The bar component another plugin offers for a file shown in the right-hand pane, or null. */
+      const fileBar = () => { try { const b = window.__KB_FILE_BAR__; return plain(b) && b.v === 1 && typeof b.Bar === 'function' ? b.Bar : null } catch (e) { return null } }
+
       /** The tab body, built with the host's React the first time it is needed. Props are the slot's: `useTabInfo` (the tab's address and navigation) and `useResource` (the file's absolute path and version). */
       const makePaneBody = (React) => {
         const h = React.createElement
@@ -592,7 +596,18 @@ window.__ModuleLoader__.load({
             l.handle = l.open()
           }, [revision, version])
 
+          // The bar « Edit ▾ · Comment ▾ · Share » of DSH's file preview, offered by kybernos-maquettes when it is on (`window.__KB_FILE_BAR__`): this tab
+          // replaces that preview for its files, so the bar is drawn here too, with the same chat (the slot is session-scoped: `props.sessionId`).
+          const [Bar, setBar] = React.useState(() => fileBar())
+          React.useEffect(() => {
+            if (Bar !== null) return undefined
+            let tries = 0
+            const timer = setInterval(() => { tries += 1; const b = fileBar(); if (b !== null) { setBar(() => b); clearInterval(timer) } else if (tries > 20) clearInterval(timer) }, 500)
+            return () => clearInterval(timer)
+          }, [Bar])
+          const sid = typeof props.sessionId === 'string' ? props.sessionId : ''
           return h('div', { className: 'kyo-pane', 'data-kb': 'office-pane' },
+            Bar !== null && path !== null && sid !== '' ? h('div', { className: 'kyo-pane-bar', 'data-kb': 'office-pane-bar' }, h(Bar, { absolutePath: path, sessionId: sid })) : null,
             path === null ? h('div', { className: 'kyo-pane-wait' }, kt('Ouverture…', 'Opening…')) : null,
             h('div', { className: 'kyo-pane-box', ref: boxRef }))
         }

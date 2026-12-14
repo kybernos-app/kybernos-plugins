@@ -31,7 +31,7 @@
   ],
   "scripts": {
     "check": "node --check index.js && node --check client.js && node --check editor/ky-edit.js",
-    "test": "node test-lib.mjs && node test-disk.mjs && node test-host.mjs && node test-write-guard.mjs && node test-editor.mjs && node test-client.mjs && node test-comments.mjs && node test-versions.mjs"
+    "test": "node test-lib.mjs && node test-disk.mjs && node test-host.mjs && node test-write-guard.mjs && node test-editor.mjs && node test-client.mjs && node test-comments.mjs && node test-versions.mjs && node test-preview.mjs"
   },
   "dsh": {
     "bundle": {

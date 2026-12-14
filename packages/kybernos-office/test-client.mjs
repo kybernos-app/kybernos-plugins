@@ -501,6 +501,7 @@ await okAsync('the right-hand tab: a tab type for the installed suffixes only, k
   const fakeReact = {
     createElement: (type, props, ...kids) => ({ type, props: props || {}, kids }),
     useRef: (v) => { const i = hookAt++; if (hooks[i] === undefined) hooks[i] = { ref: { current: v } }; return hooks[i].ref },
+    useState: (v) => { const i = hookAt++; if (hooks[i] === undefined) hooks[i] = { state: typeof v === 'function' ? v() : v }; const hk = hooks[i]; return [hk.state, (nv) => { hk.state = typeof nv === 'function' ? nv(hk.state) : nv }] },
     useEffect: (fn, deps) => { const i = hookAt++; const prev = hooks[i]; const changed = prev === undefined || deps === undefined || deps.length !== prev.deps.length || deps.some((d, k) => d !== prev.deps[k]); hooks[i] = { deps, cleanup: prev ? prev.cleanup : undefined, run: changed ? fn : null, prev } },
   }
   const p2 = definition.factory(() => fakeReact)
@@ -594,6 +595,18 @@ await okAsync('the right-hand tab: a tab type for the installed suffixes only, k
   must(tree.kids.some((k) => k && k.props && /kyo-pane-wait/.test(k.props.class || k.props.className || '')) && calls.length === n0, 'no path yet: it waits and asks nothing')
   tree = render({}); flush()
   must(tree.props['data-kb'] === 'office-pane' && calls.length === n0, 'no tab information at all: still a pane, nothing asked')
+  // the bar of the file preview (kybernos-maquettes), when it is offered: above the file, for this chat
+  const barOf = (t) => t.kids.find((k) => k && k.props && k.props['data-kb'] === 'office-pane-bar')
+  must(barOf(render({ useTabInfo: info(1), useResource: resource('v4'), sessionId: 's1' })) === undefined, 'no bar offered: none drawn')
+  const Bar = () => null
+  window.__KB_FILE_BAR__ = { v: 1, Bar }
+  hooks = []; hookAt = 0
+  const withBar = barOf(render({ useTabInfo: info(1), useResource: resource('v4'), sessionId: 's1' }))
+  must(withBar && withBar.kids[0].type === Bar && withBar.kids[0].props.absolutePath === '/home/x/budget.xlsx' && withBar.kids[0].props.sessionId === 's1', 'the bar names the file and the chat')
+  hooks = []; hookAt = 0
+  must(barOf(render({ useTabInfo: info(1), useResource: resource('v4') })) === undefined, 'no chat known: no bar')
+  delete window.__KB_FILE_BAR__
+  for (const hk of hooks) if (hk && hk.run) hk.run = null
   closeAll()
   find(body, 'office-embed').forEach((n) => n.remove()); box.remove()
   for (const hk of hooks) if (hk && typeof hk.cleanup === 'function') hk.cleanup()

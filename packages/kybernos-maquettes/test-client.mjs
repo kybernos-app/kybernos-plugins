@@ -281,13 +281,17 @@ ok('the iframe is never given allow-same-origin (it would hand the maquette\'s s
 })
 ok('the page asks its own host only, with the session cookie and no other origin', () => {
   const fetches = [...source.matchAll(/fetch\(([^,)]*)/g)].map((m) => m[1].trim())
-  must(fetches.length === 1 && fetches[0] === 'BASE + path', 'fetch calls: ' + fetches.join(' | '))
+  // Two: this plugin's routes, and « Share » (after the person's confirmation) to the cloud plugin's routes of this same DSH, nothing else.
+  must(fetches.length === 2 && fetches[0] === 'BASE + path' && fetches[1] === 'route', 'fetch calls: ' + fetches.join(' | '))
+  const cloudRoutes = [...source.matchAll(/cloud\('([^']+)'/g)].map((m) => m[1])
+  must(cloudRoutes.length === 3 && cloudRoutes.every((r) => r.startsWith('/kybernos-cloud/')), 'share routes: ' + cloudRoutes.join(' | '))
   must(/const BASE = '\/kybernos-maquettes'/.test(source), 'BASE')
   for (const bad of ['XMLHttpRequest', 'sendBeacon', 'WebSocket', 'eval(', 'localStorage', 'sessionStorage', 'document.cookie']) must(!source.includes(bad), bad)
   must(/credentials: 'same-origin'/.test(source), 'credentials')
 })
 ok('only the iframe this page opened is answered', () => {
   must(/e\.source !== frame\.current\.contentWindow/.test(source) && /m\.kyEdit !== 1/.test(source), 'the sender is not checked')
+  must(/ev\.source !== frame\.current\.contentWindow/.test(source), 'the preview\'s frame sender is not checked')
 })
 ok('DSH\'s tokens only: no colour of its own in the styles (white behind the maquette itself and as a fallback excepted)', () => {
   const css = T.CSS.replace(/#fff\b/g, '')
