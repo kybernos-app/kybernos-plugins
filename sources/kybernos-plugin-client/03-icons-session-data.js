@@ -328,7 +328,8 @@ try {
       const d = name === null ? null : KB_ICONS_CLASSIC[name]
       if (d === null || d === undefined) return null
       const px = typeof size === 'number' ? size : 16
-      return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d.map((q) => '<path d="' + q + '"/>').join('') + '</svg>'
+      // Duotone soft-fill paths start with `~` (same convention as Icon()): strip `~` and draw a translucent fill so `<path d>` stays valid SVG (V2-B7).
+      return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d.map((q) => (q.charCodeAt(0) === 126 ? '<path d="' + q.slice(1) + '" fill="currentColor" fill-opacity="0.14" stroke="none"/>' : '<path d="' + q + '"/>')).join('') + '</svg>'
     }
   }
 } catch (e) { /* outside a browser */ }

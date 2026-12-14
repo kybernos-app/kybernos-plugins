@@ -2889,7 +2889,8 @@ try {
       const d = name === null ? null : KB_ICONS_CLASSIC[name]
       if (d === null || d === undefined) return null
       const px = typeof size === 'number' ? size : 16
-      return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d.map((q) => '<path d="' + q + '"/>').join('') + '</svg>'
+      // Duotone soft-fill paths start with `~` (same convention as Icon()): strip `~` and draw a translucent fill so `<path d>` stays valid SVG (V2-B7).
+      return '<svg width="' + px + '" height="' + px + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d.map((q) => (q.charCodeAt(0) === 126 ? '<path d="' + q.slice(1) + '" fill="currentColor" fill-opacity="0.14" stroke="none"/>' : '<path d="' + q + '"/>')).join('') + '</svg>'
     }
   }
 } catch (e) { /* outside a browser */ }
@@ -8384,7 +8385,10 @@ const kbPinsIcon = (name, size) => {
     for (const d of own.stroke) path(d, { stroke: 'currentColor', 'stroke-width': '1', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
     for (const d of own.fill) path(d, { fill: 'currentColor' })
   } else if (Array.isArray(lucide) === true) {
-    for (const d of lucide) path(d, { stroke: 'currentColor', 'stroke-width': name === 'more' ? '2.6' : '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+    for (const d of lucide) {
+      if (d.charCodeAt(0) === 126) path(d.slice(1), { fill: 'currentColor', 'fill-opacity': '0.14', stroke: 'none' })
+      else path(d, { stroke: 'currentColor', 'stroke-width': name === 'more' ? '2.6' : '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+    }
   }
   return svg
 }
@@ -23376,7 +23380,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         h('circle', { cx: x1, cy: 118, r: r1, fill: cat.color, style: { mixBlendMode: 'multiply' } }),
         h('rect', { x: x1 - 150, y: 42, width: 250, height: 150, rx: 26, fill: inkB, transform: 'rotate(' + rot + ' ' + x1 + ' 118)', style: { mixBlendMode: 'multiply' } }),
         h('circle', { cx: x1 + 70, cy: 150, r: 70, fill: 'url(#' + pid + ')', opacity: 0.55 }),
-        h('g', { transform: 'translate(' + (x1 - 52) + ' 66) scale(4.4)', color: '#241f1a', opacity: 0.9 }, tpl.icon !== undefined && LUCIDE[tpl.icon] !== undefined ? LUCIDE[tpl.icon].map((d, i) => h('path', { key: i, d: d, fill: 'none', stroke: '#241f1a', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' })) : null))
+        h('g', { transform: 'translate(' + (x1 - 52) + ' 66) scale(4.4)', color: '#241f1a', opacity: 0.9 }, tpl.icon !== undefined && LUCIDE[tpl.icon] !== undefined ? LUCIDE[tpl.icon].map((d, i) => (d.charCodeAt(0) === 126 ? h('path', { key: i, d: d.slice(1), fill: '#241f1a', fillOpacity: 0.14, stroke: 'none' }) : h('path', { key: i, d: d, fill: 'none', stroke: '#241f1a', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }))) : null))
     }
     const KbDiscover = (props) => {
       const catPair = React.useState('all')
