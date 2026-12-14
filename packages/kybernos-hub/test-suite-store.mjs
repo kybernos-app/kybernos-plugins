@@ -201,5 +201,15 @@ console.log('Kybernos Essentials: nine small modules under one card (owner decis
 
 ok('Free LLMs and Ollama open AI Providers and Models on their filter of the Providers tab (2026-12-07, 2026-12-08)', /'kybernos-free-llms': 'kybernos-models'/.test(source) && /'kybernos-modeles-locaux': 'kybernos-models'/.test(source) && /const ONGLETS = \{ 'kybernos-free-llms': \['kybernos\.models\.tab', 'kybernos-models:tab', 'free'\], 'kybernos-modeles-locaux': \['kybernos\.models\.tab', 'kybernos-models:tab', 'local'\] \}/.test(source))
 
+// V2-B1 / V8-B4: resoudreBundles prefers live RPC result, falls back to host profilBundles when RPC fails, and returns null if neither is available.
+{
+  const rpc = [{ name: '@local/kybernos', enabled: true }]
+  const host = [{ name: '@local/kybernos', enabled: true }, { name: '@local/kybernos-hub', enabled: true }]
+  ok('V2-B1/V8-B4: resoudreBundles returns live RPC list when present', T.resoudreBundles(rpc, host) === rpc)
+  ok('V2-B1/V8-B4: resoudreBundles falls back to host profilBundles when RPC failed (null)', T.resoudreBundles(null, host) === host)
+  ok('V2-B1/V8-B4: resoudreBundles returns null (never silent empty array) when both RPC and host fallback are absent', T.resoudreBundles(null, null) === null)
+  ok('V2-B1/V8-B4: listBundles calls with {} options object and banner shows when bundles are unavailable', /mgr\.listBundles\(\{\}\)/.test(source) && /\(mgr === null \|\| bundlesIndispo\)/.test(source))
+}
+
 console.log('\n' + (total - echecs) + '/' + total + ' passed')
 process.exit(echecs === 0 ? 0 : 1)

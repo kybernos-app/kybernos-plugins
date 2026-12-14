@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { execFile } from 'node:child_process'
 import { signalDe, suiteDeps } from './index.js'
-import { activationAEcrire, activesResolues, avecLesModulesDeCetteCopie, basculer, basculerFonction, charge, idsCoupes, installer, sansRangeesCoupees, lireActivation } from './suite-host.mjs'
+import { activationAEcrire, activesResolues, avecLesModulesDeCetteCopie, basculer, basculerFonction, bundlesDuProfil, charge, idsCoupes, installer, sansRangeesCoupees, lireActivation } from './suite-host.mjs'
 import { monterSuite } from './hub-host.mjs'
 import { sessionSource } from './session-guard.mjs'
 import { SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
@@ -311,6 +311,19 @@ const appeler = async (chemin, methode, corps, entetes) => { const { req, res } 
   ok('the route serves the switched-off package', JSON.stringify(g.res.body.coupes) === JSON.stringify([nomDe('dsh-mermaid')]), JSON.stringify(g.res.body).slice(0, 80))
   const a = faux('POST', { id: 'dsh-mermaid', action: 'activer' }); await r4['/kybernos-hub/module'](a.req, a.res)
   ok('POST activer lifts the profile row (K.41)', a.res.code === 200 && JSON.stringify(leves) === '["dsh-mermaid"]', a.res.code + ' ' + JSON.stringify(leves))
+}
+
+// V2-B1 / V8-B4: host fallback reads installed/enabled bundles from profiles/web/package.json.
+{
+  const pkg = {
+    dependencies: { '@local/kybernos': 'link:./a', '@local/kybernos-hub': 'link:./b', '@local/kybernos-auto': 'link:./c' },
+    dsh: { profile: { bundles: ['@local/kybernos', '@local/kybernos-hub'] } }
+  }
+  const pb = bundlesDuProfil(pkg)
+  ok('V2-B1: bundlesDuProfil marks dependencies as installed and dsh.profile.bundles as enabled', Array.isArray(pb) && pb.length === 3 && pb.find((x) => x.name === '@local/kybernos').enabled === true && pb.find((x) => x.name === '@local/kybernos-auto').enabled === false && pb.every((x) => x.installed === true), JSON.stringify(pb))
+  ok('V2-B1: bundlesDuProfil handles null/invalid input safely', bundlesDuProfil(null) === null)
+  const payload = charge({ catalogue, brut: null, etatHub: null, profilBundles: pb })
+  ok('V2-B1: GET /suite payload includes profilBundles when provided', Array.isArray(payload.profilBundles) && payload.profilBundles.length === 3)
 }
 
 console.log('\nSUITE HOST — ' + total + ' assertions, ' + echecs + ' failure(s)')

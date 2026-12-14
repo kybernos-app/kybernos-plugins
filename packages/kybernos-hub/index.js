@@ -23,7 +23,7 @@ import { existsSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { creerHub, monterRoutes, monterSuite } from './hub-host.mjs'
 import { URL_PAR_DEFAUT } from './catalogue-distant.mjs'
-import { detecterHebergement, idsCoupes, plateformeDe, sansRangeesCoupees } from './suite-host.mjs'
+import { bundlesDuProfil, detecterHebergement, idsCoupes, plateformeDe, sansRangeesCoupees } from './suite-host.mjs'
 import { balayerOrphelins, creerTelechargeurs } from './telechargement.mjs'
 import { ecrirePaire, lirePaire } from './cache-paire.mjs'
 import { fichierVerrou, lireVerrou } from './install-lock.mjs'
@@ -58,7 +58,9 @@ export function suiteDeps (dshHome, hub) {
   const telechargeurs = creerTelechargeurs()
   const catalogue = JSON.parse(readFileSync(join(ici, 'catalog.json'), 'utf8'))
   const fichier = join(dshHome, 'kybernos', FICHIER_ACTIVATION)
-  const patchProfil = join(process.env.KBLIFE_PROFIL || join(dshHome, 'profiles', 'web'), 'cordis.patch.yml')
+  const dossierProfil = process.env.KBLIFE_PROFIL || join(dshHome, 'profiles', 'web')
+  const patchProfil = join(dossierProfil, 'cordis.patch.yml')
+  const pkgProfil = join(dossierProfil, 'package.json')
   const robot = join(ici, '..', '..', 'scripts', 'dsh-lifecycle.mjs')
   // The relaunch tool: the copy under <DSH home>/tools if the person has one (an older hand-made copy keeps working), else the one the suite carries.
   const outilDeRelance = () => outilRelance(dshHome, racineDepot)
@@ -68,6 +70,8 @@ export function suiteDeps (dshHome, hub) {
     lireActivation: () => { try { return JSON.parse(readFileSync(fichier, 'utf8')) } catch { return null } },
     // What the profile's cordis.patch.yml switches off by hand (`disabled: true`): DSH's manager still calls those bundles enabled (K.41).
     lireCoupes: () => { try { return idsCoupes(readFileSync(patchProfil, 'utf8')) } catch { return [] } },
+    // Profile's installed/enabled bundles from package.json as host fallback when the browser RPC fails (V2-B1/V8-B4).
+    lireProfilBundles: () => { try { return bundlesDuProfil(JSON.parse(readFileSync(pkgProfil, 'utf8'))) } catch { return null } },
     leverCoupe: (id) => {
       const r = sansRangeesCoupees(readFileSync(patchProfil, 'utf8'), [id])
       if (r.retirees.length > 0) { const tmp = patchProfil + '.tmp-' + process.pid; writeFileSync(tmp, r.texte); renameSync(tmp, patchProfil) }

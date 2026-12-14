@@ -144,7 +144,21 @@ export function sansRangeesCoupees (texte, ids) {
   return { texte: sortie.join('\n'), ...rapport }
 }
 
-export function charge ({ catalogue, brut, etatHub, effectif, distant, coupes = [] }) {
+/**
+ * Pure. Reads installed bundles and enabled state from a profile's package.json (`dependencies` + `dsh.profile.bundles`),
+ * used as a host-side fallback when the browser's `remote.pluginManager.listBundles` RPC is unavailable or fails (V2-B1/V8-B4).
+ */
+export function bundlesDuProfil (pkg) {
+  if (pkg === null || pkg === undefined || typeof pkg !== 'object') return null
+  const deps = pkg.dependencies !== null && typeof pkg.dependencies === 'object' ? Object.keys(pkg.dependencies) : []
+  const actifs = Array.isArray(pkg.dsh?.profile?.bundles) ? pkg.dsh.profile.bundles.filter((x) => typeof x === 'string' && x !== '') : []
+  const actifSet = new Set(actifs)
+  const tous = [...new Set([...deps, ...actifs])]
+  if (tous.length === 0) return []
+  return tous.map((name) => ({ name, enabled: actifSet.has(name), installed: true }))
+}
+
+export function charge ({ catalogue, brut, etatHub, effectif, distant, coupes = [], profilBundles = null }) {
   const act = lireActivation({ catalogue, brut })
   const actifs = new Set(act.actifs)
   const vu = avecLesModulesDeCetteCopie({ catalogue, effectif: effectif ?? { ...catalogue, source: 'embarque' }, etatHub })
@@ -178,7 +192,8 @@ export function charge ({ catalogue, brut, etatHub, effectif, distant, coupes = 
     distant: distant ?? null,
     // The package names of the modules the profile switches off by a `disabled: true` row (the patch id is the catalogue id): the panel shows them
     // off whatever DSH's manager says, and switching one on goes through the manager, which lifts the row.
-    coupes: catalogue.modules.filter((m) => Array.isArray(coupes) && coupes.includes(m.id)).map((m) => m.nom)
+    coupes: catalogue.modules.filter((m) => Array.isArray(coupes) && coupes.includes(m.id)).map((m) => m.nom),
+    ...(Array.isArray(profilBundles) ? { profilBundles } : {})
   }
 }
 
