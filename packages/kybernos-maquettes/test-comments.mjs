@@ -52,7 +52,7 @@ await ok('a reply in a thread carries what was said before, and a marker cannot 
 })
 await ok('the reply lines of an answer are read; an unknown status or a missing id is skipped', () => {
   const r = parseReplies('Done.\n[[kb-maq-reply folder="f-1" id="c1" status="applied"]] Bigger and blue now.\n[[kb-maq-reply id="c2" status="question"]] Which word?\nsecond line\n\nUnrelated.\n[[kb-maq-reply id="c3" status="maybe"]] x\n[[kb-maq-reply status="applied"]] y')
-  assert.deepEqual(r, [{ folder: 'f-1', id: 'c1', status: 'applied', text: 'Bigger and blue now.' }, { folder: '', id: 'c2', status: 'question', text: 'Which word?\nsecond line' }])
+  assert.deepEqual(r, [{ folder: 'f-1', id: 'c1', status: 'applied', text: 'Bigger and blue now.' }, { folder: '', id: 'c2', status: 'question', text: 'Which word?' }])
 })
 await ok('the selector grammar is read back on the parsed page, and anything else is refused', () => {
   const html = '<html><body><div id="hero"><h1>A</h1><p>x</p><p>y</p></div><main><p>z</p></main></body></html>'

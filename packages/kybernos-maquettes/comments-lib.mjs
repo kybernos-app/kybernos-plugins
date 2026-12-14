@@ -57,7 +57,7 @@ export function compose ({ folder, name, dir, version, items }) {
     for (const m of Array.isArray(c.history) ? c.history.slice(-4) : []) lines.push(`   ${m.who === 'kaby' ? 'You answered' : 'The user wrote'}: « ${oneLine(m.text, 600).replace(/[«»]/g, ' ')} »`)
     lines.push('   ' + clean(c.text).trim().replace(/\r?\n/g, '\n   '))
   })
-  lines.push(`Edit the files of the folder with your usual tools, then answer each comment with the tool ${TOOL} (folderId "${attr(folder)}", the comment id, a short answer, status applied, question or declined). If you have no such tool, write one line per comment in your answer: [[kb-maq-reply folder="${attr(folder)}" id="<comment id>" status="applied|question|declined"]] your short answer. Then one summary line in the chat.`)
+  lines.push(`Edit the files of the folder with your usual tools, then CALL the tool ${TOOL} once per comment (folderId "${attr(folder)}", the comment id, a short answer, status applied, question or declined): it is in your tool list, and its answer is what the user sees beside the page. Only if that tool is missing from your tool list, write instead one line per comment in your answer: [[kb-maq-reply folder="${attr(folder)}" id="<comment id>" status="applied|question|declined"]] your short answer. Then one summary line in the chat.`)
   return lines.join('\n')
 }
 
@@ -83,7 +83,8 @@ export function parseDelivered (text) {
 }
 
 // ── the reply line (for a model that cannot call the tool) ───────────────────────────────────────────────────────────────
-const REPLY_RE = /\[\[kb-maq-reply\s+([^\]]*)\]\][ \t]*([^\n]*(?:\n(?!\s*\[\[kb-maq-reply)(?!\s*\n)[^\n]*)*)/g
+// One line: a real model (Flint v1.1, 2026-12-14) wrote its chat summary on the next line, which a multi-line answer swallowed into the thread.
+const REPLY_RE = /\[\[kb-maq-reply\s+([^\]]*)\]\][ \t]*([^\n]*)/g
 /** Every `[[kb-maq-reply folder=… id=… status=…]] text` of an answer. A line without a valid id or status is skipped. */
 export function parseReplies (text) {
   const out = []
@@ -228,6 +229,6 @@ export function brief (folders) {
   if (list.length === 0) return ''
   const lines = ['Mockup comments wait for your answer in this chat:']
   for (const f of list.slice(0, 5)) lines.push(`- « ${oneLine(f.name, 80)} » (folderId "${attr(f.id)}", folder ${oneLine(f.dir, 300)}): comments ${f.waiting.slice(0, 30).map(attr).join(', ')}`)
-  lines.push(`Change the files of the folder with your usual tools. Answer EVERY comment with the tool ${TOOL} (status applied when you changed the page, question when you need the user's choice, declined when you will not do it, with one short sentence). If that tool is not available to you, write for each one a line [[kb-maq-reply folder="<folderId>" id="<comment id>" status="applied|question|declined"]] your short answer. Then leave one summary line in the chat; do not repeat each answer there.`)
+  lines.push(`Change the files of the folder with your usual tools. Answer EVERY comment by CALLING the tool ${TOOL}, once per comment (status applied when you changed the page, question when you need the user's choice, declined when you will not do it, with one short sentence). Only if that tool is missing from your tool list, write for each one a line [[kb-maq-reply folder="<folderId>" id="<comment id>" status="applied|question|declined"]] your short answer. Then leave one summary line in the chat; do not repeat each answer there.`)
   return lines.join('\n')
 }

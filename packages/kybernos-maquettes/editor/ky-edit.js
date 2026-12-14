@@ -491,7 +491,7 @@
     #pill:hover:not(:disabled) { background: var(--acc); filter: brightness(1.07); }
     #cpill { right: 120px; top: 16px; height: 36px; padding: 0 16px 0 12px; border-radius: 18px; font-weight: 500; }
     #cpill.active { background: var(--ink); color: var(--card); border-color: transparent; }
-    #chint { left: 50%; transform: translateX(-50%); top: 16px; padding: 8px 14px; color: var(--mute); font-size: 12px; }
+    #chint { left: 50%; transform: translateX(-50%); top: 16px; padding: 8px 14px; color: var(--mute); font-size: 12px; pointer-events: none; }
     #chov { box-shadow: 0 0 0 1.5px #f59e0b; } #chov span { position: absolute; left: 0; top: -20px; background: #f59e0b; color: #1d2125; font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 5px; white-space: nowrap; line-height: 18px; }
     #cbub { width: 300px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
     #cbub .cb-head { color: var(--mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

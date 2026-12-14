@@ -138,6 +138,10 @@ ok('no row is dead (the English of each appears somewhere else in the script)', 
   must(dead.length === 0, dead.length + ' unused: ' + dead.slice(0, 4).map((r) => r[1]).join(' | '))
 })
 
+ok('the comment-mode hint lets clicks through: it sits over the top of the page, where a title usually is (found live 2026-12-14)', () => {
+  const rule = (editor.match(/#chint \{[^}]*\}/) || [''])[0]
+  must(/pointer-events: none/.test(rule), rule)
+})
 ok('the script stays a single reviewable file under 160 KB', () => { must(editor.length < 160 * 1024, editor.length + ' bytes') })
 
 console.log(failed === 0 ? '\nEDITOR — all passed' : '\nEDITOR — ' + failed + ' failed')
