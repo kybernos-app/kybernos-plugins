@@ -348,7 +348,7 @@
   {
    "id": "A.8",
    "step": "Changer de langue : EN, FR, AR (droite à gauche), ZH",
-   "expect": "**Corrigé le 12-12** : EN, FR et AR complets, AR en miroir ; ZH ne traduit que 619 clés sur 2 249 et montre le reste en anglais, par conception (à noter, pas KO). Langue par défaut = celle du navigateur, l'anglais sinon (décision 1 de Miled). *(avant : Toute la page change, AR passe en miroir)*",
+   "expect": "Pour EN, FR et AR sur `/`, `/pricing` et `/download` : ≥ 95 % des clés traduites (0 clé brute `site.*`), `document.documentElement.dir === 'rtl'` en AR, `scrollWidth <= clientWidth` à 390 et 1440 px, langue par défaut = navigateur (repli EN). **ZH : sous 95 % de clés traduites, la langue n'est pas proposée dans le sélecteur** (décision D4-B du 2026-12-14) et aucune URL localisée ZH n'est servie ; la langue revient quand elle dépasse 95 %.",
    "look": "Aucun mot resté en anglais, mise en page AR correcte",
    "who": "PROD-LECTURE",
    "phase": "A",
@@ -708,7 +708,7 @@
   {
    "id": "A.33",
    "step": "Lire le HTML brut (`curl`) de `/pricing`",
-   "expect": "titre et texte en anglais, pas de `hreflang` ; décider si c'est voulu",
+   "expect": "`GET https://kybernos.app/pricing` répond HTTP 200 avec `<title>` et `<meta name=\"description\">` non vides, en **HTML statique anglais assumé**, bascule de langue côté client, **sans `hreflang`** (décision D5-A du 2026-12-14) ; `GET https://kaby.app/pricing` répond une redirection 301 ou 307 vers `https://kaby.app/#pricing` — jamais un 404 nu.",
    "look": "F-WEB-76 (trou n° 12, inventaire site-aide)",
    "who": "AUTO",
    "phase": "A",
@@ -2605,7 +2605,7 @@
   {
    "id": "E.11",
    "step": "Compte Free avec ordinateur et sans crédit, laisser dormir au-delà du délai",
-   "expect": "**Corrigé le 12-12** : La suppression des ordinateurs Free endormis (`purgeFreeIdle`) se fait quel que soit le crédit et SANS avertissement ; elle est éteinte par défaut (`free_idle_delete_days` = 0). Jouer avec le réglage à 1 : suppression faite, aucun mail (défaut à décider, section 9.2). *(avant : Suppression annoncée à l'avance puis effectuée)*",
+   "expect": "Avec `free_idle_delete_days=1` sur Fly dev : **avant toute suppression effective** d'un ordinateur Free inactif, un mail d'avertissement ET un bandeau UI sont émis (0 perte silencieuse, P1). Le solde payé (top-up) **ne protège pas** l'ordinateur de la purge (décision D3-B du 2026-12-14 : le crédit paie les exécutions, pas le loyer machine — `computers/meter.ts:17`) ; l'avertissement préalable est la seule protection.",
    "look": "Mail d'avertissement reçu",
    "who": "AUTO",
    "phase": "E",
@@ -4470,7 +4470,7 @@
   {
    "id": "H.52",
    "step": "Barre latérale avec une app épinglée (CRM) et « Ajouter une app »",
-   "expect": "Toutes les lignes font 32 px, libellés alignés avec Automatisations et Apps ; icônes au trait uniforme ; `localStorage.kybernos.icons = classic` puis rechargement rend les anciennes icônes sans décalage",
+   "expect": "Bascule `localStorage.kybernos.icons = 'classic'` + rechargement restaure les anciennes icônes sans décalage ni débordement (`scrollWidth <= clientWidth`), libellés alignés avec Automatisations et Apps ; hauteur des lignes de barre latérale **desktop ≥ 30–32 px** (échelle compacte, décision D1-A du 2026-12-14) et **≥ 44 px sous pointeur grossier** (375–390 px) ; icônes au trait uniforme.",
    "look": "Clair et sombre (lot 8, polish)",
    "who": "AUTO",
    "phase": "H",
@@ -4770,7 +4770,7 @@
   {
    "id": "H.72",
    "step": "Ouvrir la liste des équipes : lire la description de chaque rôle, comparer les avatars, lire les libellés de vue Insight, viser les actions de carte au doigt",
-   "expect": "Description lisible en entier (infobulle, **corrigé** W-06) ; libellé Insight avec ellipse (**corrigé** W-07) ; actions révélées au survol visibles sur écran tactile (**corrigé** U-04). **Choix** (W-02) : les trois styles d'avatar sont voulus. **Décision ouverte** (U-20, six icônes de carte sur un rang) : ne pas noter KO",
+   "expect": "Description lisible en entier via `title`/infobulle ; libellé Insight ellipsé sans débordement (`scrollWidth <= clientWidth`) ; actions de carte accessibles sur écran tactile, sans survol ; **au plus 4 icônes visibles + menu débordement** par carte (décision D1-A du 2026-12-14).",
    "look": "`2c66dcc1`",
    "who": "H.59",
    "phase": "H",
@@ -10572,7 +10572,7 @@
   {
    "id": "V.37",
    "step": "Interface en arabe, puis en chinois, puis en hindi : accueil, tiroir, Créations, fiche d'équipe, Réglages, à 1440 et 375 px, avec la sonde de troncature",
-   "expect": "Arabe en miroir (RTL), icônes de direction retournées ; aucun texte coupé sans infobulle ; noter chaque chaîne restée en anglais (le chinois et le hindi peuvent être partiels par conception : relever le taux, ne pas noter KO une chaîne non traduite)",
+   "expect": "En arabe sur Accueil, tiroir, Créations, fiche d'équipe et Réglages (1440 et 375 px) : `dir === 'rtl'`, icônes directionnelles inversées, `scrollWidth <= clientWidth`, 0 texte coupé sans `title`, ≥ 95 % traduit. **Chinois et hindi : sous 95 % de clés traduites, l'option est absente du sélecteur de langue** (décision D4-B du 2026-12-14) ; réintroduction seulement au-delà du seuil.",
    "look": "Captures, sortie de la sonde",
    "who": "Non couvert par la batterie (4.9)",
    "phase": "V",
