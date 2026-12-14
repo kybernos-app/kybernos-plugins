@@ -1067,9 +1067,9 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
   check('the pills are shown unless switched off, each on its own', css({}) === '' && css({ wgSessions: false }) === dock + ' [data-kb="status-pill"]{display:none!important}' && css({ wgChanges: false }) === dock + ' [data-kb="changes"]{display:none!important}' && css({ wgUsage: false }) === dock + ' [data-kb="usage-chip"],[data-kb="usage-metrics"] [data-kb="usage-chip"]{display:none!important}')
   // Bars on hover (owner's call, 2026-10-22): the collapsed rail and the chat's top bar hide to a sliver and come back at the edge.
   check('bars on hover: on by default (owner\'s call), drawn only when on, checked like the other booleans, and kept out of the presets', T.DEF.autoHideBars === true && css({}) === '' && css({ autoHideBars: true }) !== '' && T.effetsCss({ ...T.DEF }) !== '' && T.valeursValides({ autoHideBars: true }).autoHideBars === true && T.valeursValides({ autoHideBars: 'yes' }).autoHideBars === undefined && !Object.values(T.PRESET_GROUPS).some((g) => g.includes('autoHideBars')))
-  check('bars on hover: only under a pointer that can hover, and never in a window narrow enough for the phone\'s layout; the rail and the top bar hide to a sliver, and come back on hover, on focus or while a popup they opened is open', (() => {
+  check('bars on hover: only under a pointer that can hover, and never under 1024 px where DSH auto-collapses the sidebar (tablet 768 px, V2-B2); the rail and the top bar hide to a sliver, and come back on hover, on focus or while a popup they opened is open', (() => {
     const x = css({ autoHideBars: true })
-    return x.startsWith('@media (hover:hover) and (pointer:fine) and (min-width:601px){') &&/_sidebarCol"\]\{[^}]*translateX\(calc\(-100% \+ 8px\)\)/.test(x) && /_headerLeading"\]\)\{[^}]*translateY\(calc\(-100% \+ 6px\)\)/.test(x)
+    return x.startsWith('@media (hover:hover) and (pointer:fine) and (min-width:1024px){') && !x.includes('min-width:601px') && /_sidebarCol"\]\{[^}]*translateX\(calc\(-100% \+ 8px\)\)/.test(x) && /_headerLeading"\]\)\{[^}]*translateY\(calc\(-100% \+ 6px\)\)/.test(x)
       && /:focus-within/.test(x) && /:has\(\[aria-haspopup\]\[aria-expanded="true"\]\)/.test(x) && /\{grid-column:1 \/ 3;grid-row:1\}/.test(x) && x.split('{').length === x.split('}').length
   })())
   check('bars on hover: the hidden top bar is no window-drag area (in the desktop app its 6 px sliver would swallow the pointer and the bar could not be hovered back)', (() => {
@@ -1098,13 +1098,13 @@ section('look studio: the agent\'s replies, shadows, glow, the pills under the m
     const x = css({ autoHideBars: true })
     const top = 'html[data-kb-electron="darwin"] [class*="_centerCol"] header[class*="_header"]:has(>[class*="_headerLeading"])'
     const i = x.indexOf(top + '{-webkit-app-region:drag;app-region:drag}')
-    return i > x.indexOf('app-region:no-drag;-webkit-app-region:no-drag}') && x.lastIndexOf('@media (hover:hover) and (pointer:fine) and (min-width:601px){', i) > 0
+    return i > x.indexOf('app-region:no-drag;-webkit-app-region:no-drag}') && x.lastIndexOf('@media (hover:hover) and (pointer:fine) and (min-width:1024px){', i) > 0
       && x.includes(top + ' :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}')
       && !css({ autoHideBars: false }).includes('app-region') && x.split('{').length === x.split('}').length
   })())
   check('bars on hover: the peek state brings the top bar down like a hover, inside the same media query', (() => {
     const x = css({ autoHideBars: true })
-    return /html\[data-kbth-peek\] \[class\*="_centerCol"\] header\[class\*="_header"\]:has\(>\[class\*="_headerLeading"\]\)\{transform:none;transition-delay:0s;/.test(x) && x.indexOf('html[data-kbth-peek]') < x.lastIndexOf('}') && x.split('{').length === x.split('}').length && x.startsWith('@media (hover:hover) and (pointer:fine) and (min-width:601px){')
+    return /html\[data-kbth-peek\] \[class\*="_centerCol"\] header\[class\*="_header"\]:has\(>\[class\*="_headerLeading"\]\)\{transform:none;transition-delay:0s;/.test(x) && x.indexOf('html[data-kbth-peek]') < x.lastIndexOf('}') && x.split('{').length === x.split('}').length && x.startsWith('@media (hover:hover) and (pointer:fine) and (min-width:1024px){')
   })())
   check('bars on hover: the top bar\'s reach is wider than its 6 px sliver (owner, 2026-11-19: « toujours dur » in the desktop app)', T.PEEK_ZONE >= 20 && T.PEEK_ZONE <= 48 && T.PEEK_LINGER >= 300 && T.PEEK_LINGER <= 1500)
   check('bars on hover: the reach follows the pointer — comes down in the top zone of the bar\'s column, stays on the bar, goes up elsewhere, waits when the pointer leaves by the top, and cleans up', (() => {

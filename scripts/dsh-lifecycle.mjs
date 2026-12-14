@@ -34,8 +34,9 @@ import { realIo as securityIo, securityDoctorCli } from './doctor-security.mjs'
 import { depsReelles as depsOuverture, ouvrir as ouvrirKybernos } from './kybernos-open.mjs'
 import {
   etatDoctor, testerCompatibilite, testerNoeud, lireCompat, comparerVersions, versionDuGlobal, versionDuPlugin,
-  photographier, restaurerPhoto, journaliser, lireJournal, alignerPins, alignerLiens, activesResolues, activationAEcrire, basculerFonction, enDeveloppement, inactifsParDefaut,
-  planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux, idsCoupes, retirerRangeesPatch
+  photographier, restaurerPhoto, photoLaPlusRecente, moteurDeLaPhoto, journaliser, lireJournal, alignerPins, alignerLiens, activesResolues, activationAEcrire, basculerFonction, enDeveloppement, inactifsParDefaut,
+  planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux, idsCoupes, retirerRangeesPatch,
+  validerOptions
 } from './lifecycle-engine.mjs'
 // Checking a received archive: the package manifest is the only
 // authority on what was delivered (see scripts/paquet.mjs).
@@ -517,6 +518,12 @@ const portGui = opts.port
 
 const quitter = (code, ...messages) => { for (const m of messages) console.log(m); process.exit(code) }
 
+// Validate every flag BEFORE any bootstrap, read or write (V9-B1: an unknown option like `--dry-run` or `--foo` used to run an installation).
+const verifOpts = validerOptions(args)
+if (!verifOpts.ok) {
+  quitter(64, '✗ ' + verifOpts.raison, '  Run with --help to see the accepted options.')
+}
+
 // `--help` / `-h` print the usage and change nothing: the installer used to ignore them, so `./kybernos-install --help` installed.
 if (args.includes('--help') || args.includes('-h')) {
   quitter(0, [
@@ -524,11 +531,19 @@ if (args.includes('--help') || args.includes('-h')) {
     '',
     '  ./kybernos-install                    checks, puts DSH in place if it is missing, grafts the plugin (a safety photo is taken first)',
     '  ./kybernos-install --dry              shows what would be done, touches nothing',
+    '  ./kybernos-install --version          prints the Kybernos suite version and exits, touches nothing',
     '  ./kybernos-install --restart --force  also restarts the DSH that is running, so the plugin\'s host code loads',
     '  ./kybernos-install --autostart        also starts Kybernos by itself at login (--no-autostart: never)',
     '',
     '  node scripts/dsh-lifecycle.mjs doctor|install|upgrade|rollback|uninstall|verify|service [--force] [--dry] [--json] [--url <url>] [--photo <folder>] [version]'
   ].join('\n'))
+}
+
+// `--version` / `-V` print the suite version and change nothing (V9-B1: `./kybernos-install --version` used to install).
+if (args.includes('--version') || args.includes('-V')) {
+  const lireVer = (d) => { try { return readFileSync(join(d, 'VERSION'), 'utf8').trim() || null } catch (e) { return null } }
+  const ver = (opts.source ? lireVer(resolve(opts.source)) : null) || lireVer(REPO) || 'unknown'
+  quitter(0, 'Kybernos ' + ver)
 }
 const journalOp = (op) => journaliser({ fs: fsReel, journal: JOURNAL, op })
 // Links left by an earlier Kybernos archive install (or pointing at a folder that is gone) are re-pointed by install/upgrade only.
@@ -1534,6 +1549,17 @@ if (ordre === 'upgrade') {
 // ── ROLLBACK: the emergency button ─────────────────────────────────────────
 if (ordre === 'rollback') {
   const avant = await versionDuGlobal({ exec: execReel })
+  if (opts.dry) {
+    const dossier = opts.photo || photoLaPlusRecente({ fs: fsReel, photosDir: PHOTOS_DIR })
+    if (dossier === null) quitter(1, '🔴 no photo to restore in ' + PHOTOS_DIR)
+    if (!existsSync(dossier)) quitter(1, '🔴 photo folder not found: ' + dossier)
+    const fichiers = ['package.json', 'pnpm-lock.yaml', 'cordis.patch.yml'].filter((f) => existsSync(join(dossier, f)))
+    const moteur = moteurDeLaPhoto({ fs: fsReel, dossier })
+    console.log('  DRY: would restore photo ' + dossier + (fichiers.length > 0 ? ' (' + fichiers.join(', ') + ')' : ''))
+    if (moteur !== null && moteur !== avant) console.log('  DRY: would switch engine link from ' + (avant ?? '?') + ' to ' + moteur)
+    console.log('  DRY: would re-run profile install (pnpm), re-apply engine patches and write journal')
+    quitter(0, '\n  (dry-run: nothing was changed)')
+  }
   const r = await restaurerPhoto({ fs: fsReel, photosDir: PHOTOS_DIR, photoDossier: opts.photo, profilDir: PROFIL_DIR })
   console.log('  📸 photo restored: ' + r.dossier + ' (' + r.recopies.join(', ') + ')')
   // The engine the photo was taken on goes back too, before pnpm: the newer engine refuses the restored pins (see moteurDeLaPhoto).
@@ -1556,6 +1582,16 @@ if (ordre === 'rollback') {
 
 // ── UNINSTALL: remove cleanly, without breaking the rest ───────────────────
 if (ordre === 'uninstall') {
+  if (opts.dry) {
+    const pkgPath = join(PROFIL_DIR, 'package.json')
+    if (!existsSync(pkgPath)) quitter(0, '  DRY: profile package.json not found (' + pkgPath + ') — nothing to remove.', '\n  (dry-run: nothing was changed)')
+    const pkg = JSON.parse(fsReel.lire(pkgPath))
+    const aRetirer = PACKAGES.map((p) => p.nom).filter((nom) => pkg.dependencies?.[nom] !== undefined || (pkg.dsh?.profile?.bundles?.includes(nom) ?? false))
+    console.log('  DRY: would take a safety photo of ' + PROFIL_DIR)
+    console.log('  DRY: would remove ' + aRetirer.length + ' package link(s)/bundle(s) from ' + pkgPath + (aRetirer.length > 0 ? ': ' + aRetirer.join(', ') : ''))
+    console.log('  DRY: would write journal')
+    quitter(0, '\n  (dry-run: nothing was changed)')
+  }
   const versions = { global: await versionDuGlobal({ exec: execReel }), plugin: await versionDuPlugin({ exec: execReel, repoDir: REPO }) }
   const photo = await photoAvantTout(versions)
   const pkg = JSON.parse(fsReel.lire(join(PROFIL_DIR, 'package.json')))

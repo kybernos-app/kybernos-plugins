@@ -769,3 +769,40 @@ export function echecsNouveaux (echecs, avant) {
     return m === null ? !avant.has(l) : Number(m[1]) > avantResume
   })
 }
+
+// ── CLI option validation (V9-B1) ───────────────────────────────────────────
+// Every flag accepted by dsh-lifecycle.mjs must appear in one of these two sets.
+// Anything else starting with `-` is rejected with exit 64 BEFORE any install or
+// bootstrap runs, so a typo (`--dry-run`, `--dry=1`) or `--foo` can never mutate a profile.
+export const OPTIONS_SANS_VALEUR = new Set([
+  '--help', '-h',
+  '--version', '-V',
+  '--force', '--dry', '--json',
+  '--restart', '--relancer',
+  '--autostart', '--no-autostart',
+  '--security',
+  '--liste', '--dev', '--tout', '--activer', '--desactiver'
+])
+export const OPTIONS_AVEC_VALEUR = new Set([
+  '--source', '--port', '--photo', '--url', '--ref', '--migrer-depuis', '--bundle'
+])
+
+/** Validates CLI flags against the strict allowlist. Returns `{ ok: true }` or `{ ok: false, option, raison }`. */
+export function validerOptions (args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i]
+    if (typeof a !== 'string' || !a.startsWith('-')) continue
+    if (OPTIONS_SANS_VALEUR.has(a)) continue
+    if (OPTIONS_AVEC_VALEUR.has(a)) {
+      const next = args[i + 1]
+      if (next === undefined || next === '' || next.startsWith('-')) {
+        return { ok: false, option: a, raison: `missing value for option: ${a}` }
+      }
+      i += 1
+      continue
+    }
+    const hint = a === '--dry-run' || a.startsWith('--dry=') ? ' (use --dry)' : ''
+    return { ok: false, option: a, raison: `unknown option: ${a}${hint}` }
+  }
+  return { ok: true }
+}
