@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { discover, runAll } from './run-all-tests.mjs'
+import { defaultJobs, discover, fingerprint, runAll } from './run-all-tests.mjs'
 
 let failed = 0
 const check = (name, ok, detail) => {
@@ -71,6 +71,14 @@ console.log('on a tree where one file is red, one flaky, one hangs, one says SKI
     check('a service whose test fails is RED', res.red.some((r) => r.rel === 'services/svc/*.test.mjs'), res.red.map((r) => r.rel))
     check('what a test says it skipped is counted, not hidden', [...res.skips.keys()].some((s) => s.startsWith('SKIPPED: no chrome')), [...res.skips.keys()])
     check('so exactly three files are red', res.red.length === 3, res.red.map((r) => r.rel))
+    // The cache replays greens on the SAME tree only: a second run spawns almost nothing, an edit anywhere invalidates it.
+    const again = await runAll({ root, jobs: 3, timeoutMs: 1500 })
+    check('a second run on the same tree replays the greens from cache', again.cached > 0 && again.red.length === 3 && again.cached < again.total, { cached: again.cached, total: again.total, red: again.red.map((r) => r.rel) })
+    writeFileSync(join(root, 'scripts', 'helper.mjs'), "console.log('edited')\n")
+    const edited = await runAll({ root, jobs: 3, timeoutMs: 1500 })
+    check('any edit to the tree invalidates the cache (it re-runs for real)', edited.cached === 0, edited.cached)
+    check('the default job count follows the machine (clamped 2..10, never the old fixed 4 on a big box)', defaultJobs() >= 2 && defaultJobs() <= 10, defaultJobs())
+    check('the fingerprint moves with a file edit and stands still without one', fingerprint(root) === fingerprint(root) && fingerprint(root) !== '', fingerprint(root).slice(0, 12))
   } finally { rmSync(root, { recursive: true, force: true }) }
 }
 

@@ -14,6 +14,7 @@ dist/
 *.bak-*
 *.kbq-bak
 __pycache__/
+.test-cache.json
 
 # Secrets and local state — never commit
 .env

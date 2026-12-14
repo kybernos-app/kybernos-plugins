@@ -1,7 +1,14 @@
 #!/usr/bin/env node
 // Every test of the repo, in one command: the gate to pass BEFORE a merge into `dev` (AGENTS.md).
 //
-//   node scripts/run-all-tests.mjs [--jobs 4] [--timeout 240] [--only <text>] [--list] [--verbose]
+//   node scripts/run-all-tests.mjs [--jobs N] [--timeout 240] [--only <text>] [--list] [--verbose] [--no-cache]
+//
+// Default jobs follow the machine (availableParallelism minus two, clamped 2..10): leaving cores idle while the owner's app also
+// runs on the machine is what made the gate take ~260 s for 887 files on a 10-core machine (measured 2026-12-14). A full run also
+// caches its green files in `.test-cache.json`, keyed by a fingerprint of the whole tree (path + size + mtime of every file under
+// scripts/, packages/, skills/, services/): the next run on the SAME tree replays the greens instead of re-spawning them, and any
+// edit anywhere invalidates everything (conservative on purpose — a cache that occasionally misses is fine, one that lies is not).
+// `--no-cache` (or `--only`) always runs for real.
 //
 // CI runs the same files (scripts/test-*.mjs from the root, packages/*/test*.mjs from their folder, the `node --test` folders, the repository skills' tests, the services'
 // `*.test.mjs`), but only on a push to main or a pull request. `dev` is merged on this machine, so until this runner existed the full suite never ran before a merge and a red
@@ -13,11 +20,50 @@
 // file the last lines of its output; every `SKIPPED:` line a test printed is counted (a skip is not a pass).
 // Exit 0 when nothing is red, 1 otherwise.
 import { spawn } from 'node:child_process'
-import { existsSync, readdirSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
+import { availableParallelism } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..')
+
+/** Jobs by default: every core but two (the owner's app lives on the same machine), clamped so a tiny box still runs 2 and a huge one does not thrash. */
+export function defaultJobs () {
+  return Math.max(2, Math.min(10, availableParallelism() - 2))
+}
+
+const CACHE_NAME = '.test-cache.json'
+const FINGERPRINT_DIRS = ['scripts', 'packages', 'skills', 'services']
+
+/** A cheap, conservative fingerprint of the tree the tests read: `rel:size:mtimeMs` for every file (the cache file itself excluded). Any edit changes it; a mere `touch` only costs a re-run. */
+export function fingerprint (root) {
+  const h = createHash('sha256')
+  const walk = (dir, rel) => {
+    let names
+    try { names = readdirSync(dir).sort() } catch { return }
+    for (const name of names) {
+      if (name === 'node_modules' || name === CACHE_NAME) continue
+      const full = join(dir, name); const r = rel + '/' + name
+      let st
+      try { st = statSync(full) } catch { continue }
+      if (st.isDirectory()) walk(full, r)
+      else if (st.isFile()) h.update(r + ':' + st.size + ':' + Math.round(st.mtimeMs) + '\n')
+    }
+  }
+  for (const d of FINGERPRINT_DIRS) walk(join(root, d), d)
+  return h.digest('hex')
+}
+
+function readCache (root, fp) {
+  try {
+    const c = JSON.parse(readFileSync(join(root, CACHE_NAME), 'utf8'))
+    return c && c.fp === fp && c.green && typeof c.green === 'object' ? c.green : null
+  } catch { return null }
+}
+function writeCache (root, fp, green) {
+  try { writeFileSync(join(root, CACHE_NAME), JSON.stringify({ fp, green })) } catch { /* a cache that cannot be written is a slower run, not an error */ }
+}
 
 /** What runs, in CI's order: `{ rel, cwd, args }` per file. `root` is the repo (a fixture tree in the test of this runner). */
 export function discover (root) {
@@ -75,16 +121,22 @@ export function runOne (job, timeoutMs) {
   })
 }
 
-/** The whole run: `{ total, red: [{ rel, code, tail }], flaky: [rel], skips: Map(line → n), seconds }`. */
-export async function runAll ({ root = REPO, jobs = 4, timeoutMs = 240000, only = '', onDone = () => {} } = {}) {
+/** The whole run: `{ total, red: [{ rel, code, tail }], flaky: [rel], skips: Map(line → n), seconds, cached }`. */
+export async function runAll ({ root = REPO, jobs = defaultJobs(), timeoutMs = 240000, only = '', cache = true, onDone = () => {} } = {}) {
   const started = Date.now()
   const list = discover(root).filter((j) => only === '' || j.rel.includes(only))
+  const useCache = cache && only === ''
+  const fp = useCache ? fingerprint(root) : null
+  const green = useCache ? (readCache(root, fp) || {}) : {}
+  let cached = 0
   const results = new Map()
   let next = 0
   const worker = async () => {
     while (next < list.length) {
       const job = list[next++]
-      const r = await runOne(job, timeoutMs)
+      const hit = green[job.rel]
+      const r = hit ? { ok: true, code: 0, ms: 0, tail: hit.tail || [], skips: hit.skips || [], cached: true } : await runOne(job, timeoutMs)
+      if (hit) cached += 1
       results.set(job.rel, r)
       onDone(job, r)
     }
@@ -103,7 +155,14 @@ export async function runAll ({ root = REPO, jobs = 4, timeoutMs = 240000, only 
   }
   const skips = new Map()
   for (const r of results.values()) for (const s of r.skips) skips.set(s, (skips.get(s) || 0) + 1)
-  return { total: list.length, red, flaky, flakyTails, skips, seconds: Math.round((Date.now() - started) / 1000) }
+  if (useCache) {
+    const fresh = { ...green }
+    for (const job of list) { const r = results.get(job.rel); if (r && r.ok && !r.cached) fresh[job.rel] = { tail: r.tail, skips: r.skips } }
+    // Keyed on the tree as the run LEAVES it: tests may drop marker/scratch files in the tree (the flaky fixture does), and the
+    // next run starts from exactly that state — keying on the pre-run tree would miss the cache every time such a file exists.
+    writeCache(root, fingerprint(root), fresh)
+  }
+  return { total: list.length, red, flaky, flakyTails, skips, seconds: Math.round((Date.now() - started) / 1000), cached }
 }
 
 const isMain = process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href
@@ -118,10 +177,10 @@ if (isMain) {
   if (!existsSync(join(REPO, 'packages'))) { console.error('not run: no packages/ folder next to scripts/'); process.exit(3) }
   const verbose = flag('verbose')
   const res = await runAll({
-    jobs: Number(arg('jobs', '4')), timeoutMs: Number(arg('timeout', '240')) * 1000, only,
+    jobs: Number(arg('jobs', String(defaultJobs()))), timeoutMs: Number(arg('timeout', '240')) * 1000, only, cache: !flag('no-cache'),
     onDone: (job, r) => { if (verbose) console.log((r.ok ? '  ✓ ' : '  ✗ ') + job.rel + '  (' + (r.ms / 1000).toFixed(1) + ' s)') }
   })
-  console.log('\n' + res.total + ' test files in ' + res.seconds + ' s: ' + (res.total - res.red.length) + ' green, ' + res.red.length + ' RED' + (res.flaky.length > 0 ? ', ' + res.flaky.length + ' flaky (red in the parallel run, green alone)' : ''))
+  console.log('\n' + res.total + ' test files in ' + res.seconds + ' s: ' + (res.total - res.red.length) + ' green, ' + res.red.length + ' RED' + (res.flaky.length > 0 ? ', ' + res.flaky.length + ' flaky (red in the parallel run, green alone)' : '') + (res.cached > 0 ? ', ' + res.cached + ' replayed from cache (same tree, --no-cache to force)' : ''))
   for (const rel of res.flaky) {
     console.log('  flaky  ' + rel)
     for (const l of (res.flakyTails[rel] || []).slice(-30)) console.log('           ' + l.slice(0, 200))
