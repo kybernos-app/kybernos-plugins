@@ -915,6 +915,10 @@ window.__ModuleLoader__.load({
           const [reload, setReload] = useState(0)
           const frame = useRef(null)
           const alive = useRef(true)
+          // The listener below is attached once, before any frame exists: a page served from the cache may speak before an effect tied to
+          // `view` would run, and its first calls (the editor's start) were lost (found live, 2026-12-14). It reads the view through this ref.
+          const viewRef = useRef(null)
+          viewRef.current = view
           const openView = async () => {
             if (path === '') return
             const r = await postJson('/preview/open', { path, lang: lang() })
@@ -931,7 +935,7 @@ window.__ModuleLoader__.load({
           // The editor's calls: only this frame is answered, with the token minted for it.
           useEffect(() => {
             const onMessage = (ev) => {
-              const v = view
+              const v = viewRef.current
               if (v === null || frame.current === null || ev.source !== frame.current.contentWindow) return
               const m = ev.data
               if (!plain(m) || m.kyEdit !== 1 || typeof m.id !== 'number') return
@@ -960,7 +964,7 @@ window.__ModuleLoader__.load({
             }
             try { window.addEventListener('message', onMessage) } catch (x) { /* no window */ }
             return () => { try { window.removeEventListener('message', onMessage) } catch (x) { /* no window */ } }
-          }, [view, e])
+          }, [e])
           if (path === '') return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))
           if (error !== '') return h('div', { className: 'kbmq-pv-wait', role: 'alert', 'data-kb': 'preview-error' }, error)
           if (view === null) return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))

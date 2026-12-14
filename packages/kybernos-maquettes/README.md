@@ -138,6 +138,7 @@ cd packages/kybernos-maquettes && npm test
 `test-lib.mjs` (114 checks of the patch rules), `test-disk.mjs` (the disk: tokens, apply, rollback, undo, pictures), `test-host.mjs` (the routes over a real HTTP
 listener), `test-write-guard.mjs` (every write refused without the signed session), `test-editor.mjs` (the editor script: no way out but the bridge, the French of every
 sentence), `test-client.mjs` (the DSH page, the bridge, the sandbox), `test-comments.mjs` (the comments: the message and its card, the reply line, the threads, the send, the tool's scope, the brief, the routes' guard), `test-versions.mjs` (versions per pass, appliedIn, comments that follow or are lost, the changes, « go back », read-only tokens), `test-preview.mjs` (the file preview: a page opened by its path, the consent click, whole-file threads, the bytes of a share, the bar's three actions, the share flow, the HTML renderer). The page in a real browser: `node scripts/check-kybernos-maquettes-live.mjs` against the sandbox
-(`docs/dev/live-testing.md`). The comments end to end (a stub model draws a page, two comments, the tool's answers, v2 and its highlights, a
-reply in a thread answered by the fallback line, the cards in the chat): `node scripts/check-maquette-comments-live.mjs --out <dir>` against the
-sandbox (it adds a stub model and puts the profile back).
+(`docs/dev/live-testing.md`). The comments end to end in DSH's file preview (the bar on a PDF, a picture, Markdown, Word and HTML, in DSH's preview and in Kybernos
+Office's tab; pins on the page, sent and answered; a whole-file comment on a PDF; Edit on the page; Share's confirmation):
+`node scripts/check-maquette-preview-live.mjs --out <dir>` against the sandbox, with a stub model (it adds it and puts the profile back), or
+`--real [--model flint-v1.1]` with `KYBERNOS_API_KEY` for Kaby on a real Kybernos Cloud model (it says whether she answered with the tool or the fallback line).

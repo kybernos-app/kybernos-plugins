@@ -3,6 +3,12 @@
 // (no paid call, nothing leaves the machine: « Share » is opened and its confirmation read, never clicked).
 //
 //   source scripts/sandbox/env.sh && node scripts/check-maquette-preview-live.mjs --out <evidence dir>
+//   source scripts/sandbox/env.sh && KYBERNOS_API_KEY=… node scripts/check-maquette-preview-live.mjs --out <dir> --real [--model flint-v1.1] [--model-name 'Flint v1.1']
+//
+// --real: Kaby on a real Kybernos Cloud model instead of the stub (a few paid calls). The page and the four files are put beside each other by
+// the script; Kaby is asked to read them, then answers the comments as she decides. The checks look at what she did, and the run says whether
+// she answered with the tool maquette_comment_reply or with the fallback line. With Kybernos Office's editors in the sandbox
+// (<sandbox DSH home>/kybernos/kybernos-office/editors), the PDF, Word and Markdown files open in its own tab: the bar is checked there too.
 //
 // What it plays, on the SANDBOX only (it refuses :3080 and any DSH home that is not a sandbox's):
 //   1  Kaby (the stub) writes a page, copies four files beside it (PDF, picture, Markdown, Word) and reads them: her turn links them.
@@ -25,7 +31,13 @@ import { connect } from './cdp-lib.mjs'
 import { docx, pdf } from '../packages/kybernos-office/lib-test-files.mjs'
 
 const args = process.argv.slice(2)
-const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : null
+const argOf = (name, dflt) => { const i = args.indexOf(name); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : dflt }
+const OUT = argOf('--out', null)
+const REAL = args.includes('--real')
+const MODEL = argOf('--model', 'flint-v1.1')
+const MODEL_NAME = argOf('--model-name', 'Flint v1.1')
+const KABY_MS = Number(argOf('--wait-min', REAL ? '8' : '1')) * 60 * 1000
+if (REAL && !process.env.KYBERNOS_API_KEY) { console.error('○ inconclusive: --real needs KYBERNOS_API_KEY (the Kybernos Cloud model).'); process.exit(3) }
 if (OUT === null) { console.error('usage: --out <evidence dir>'); process.exit(3) }
 mkdirSync(join(OUT, 'shots'), { recursive: true })
 const here = dirname(fileURLToPath(import.meta.url))
@@ -135,8 +147,8 @@ if (original.indexOf(anchor) < 0) { console.error('○ inconclusive: the sandbox
 const sandbox = (script, extraEnv) => spawnSync('bash', [join(here, 'sandbox', script)], { env: Object.assign({}, process.env, { KB_SANDBOX_TTL: '3600' }, extraEnv || {}), encoding: 'utf8', timeout: 240000 })
 const restart = (extraEnv) => { sandbox('stop.sh'); const r = sandbox('start.sh', extraEnv); if (r.status !== 0) console.log(r.stdout.slice(-800), r.stderr.slice(-800)); return r.status === 0 }
 const provider = '      kbstub:\n        api: openai-completions\n        baseURL: http://127.0.0.1:' + stubPort + '/v1\n        apiKeyEnv: KB_STUB_KEY\n        models:\n          - id: kbstub/stub-1\n            name: Stub\n'
-let patched = original.replace(anchor, anchor + provider)
-patched = patched.replace(/(- id: agent-default-model\n {2}name: [^\n]*\n {2}config:\n {4}provider: )[^\n]*\n( {4}model: )[^\n]*\n/, '$1kbstub\n$2stub-1\n')
+let patched = REAL ? original : original.replace(anchor, anchor + provider)
+patched = patched.replace(/(- id: agent-default-model\n {2}name: [^\n]*\n {2}config:\n {4}provider: )[^\n]*\n( {4}model: )[^\n]*\n/, REAL ? '$1kybernos\n$2' + MODEL + '\n' : '$1kbstub\n$2stub-1\n')
 patched = patched.replace(/defaultPreset: read-only/, 'defaultPreset: danger-full-access')
 // Auto Mode would pick a model of its own: left out for the run, put back after.
 const pkg = join(home, 'profiles', 'web', 'package.json')
@@ -156,7 +168,10 @@ const frame = async () => {
   try {
     const base = 'http://' + new URL(g.page.info.webSocketDebuggerUrl.replace(/^ws/, 'http')).host
     const list = await (await fetch(base + '/json/list')).json()
-    const t = list.filter((x) => /\/kybernos-maquettes\/v\//.test(x.url) && x.type !== 'page' && x.type !== 'service_worker').pop()
+    // The frame on screen now (a preview opened again gets a new frame; Chrome may still list the old one).
+    const src = await val(`(() => { const f = [...document.querySelectorAll('[data-kb="preview-frame"]')].find((x) => x.getBoundingClientRect().width > 0); return f ? f.src : null })()`)
+    const tok = typeof src === 'string' ? (src.match(/\/v\/([0-9a-f]+)\//) || [])[1] : null
+    const t = list.filter((x) => /\/kybernos-maquettes\/v\//.test(x.url) && x.type !== 'page' && x.type !== 'service_worker').find((x) => tok ? x.url.includes('/v/' + tok + '/') : true)
     if (!t) return null
     if (fconn === null || fid !== t.id) { try { if (fconn) fconn.close() } catch (e) { /* gone */ } fconn = await connect(t); fid = t.id }
     return fconn
@@ -186,23 +201,34 @@ const preview = async (name) => {
   }
   const link = await val(`(() => { const l = [...document.querySelectorAll('button')].find((b) => /fileLink/.test(b.className) && (b.innerText || '').trim().endsWith('/' + ${JSON.stringify(name)})); if (!l) return false; l.click(); return true })()`)
   if (link === true) return true
-  if ((await g.exists('button[aria-label="Show file tree"], button[aria-label="Hide file tree"]')) === true) return viaTree()
+  const treeToggle = async () => (await val(`[...document.querySelectorAll('button[aria-label="Show file tree"], button[aria-label="Hide file tree"]')].some((b) => b.getBoundingClientRect().width > 0)`)) === true
+  if (await treeToggle()) return viaTree()
+  // Kybernos Office's tab has no file tree: back to the page (DSH's preview), whose tree has the file.
+  if (name !== 'index.html' && (await preview('index.html')) === true) { await sleep(1500); if (await treeToggle()) return viaTree() }
   // The turn's steps are folded: unfold them, then the link.
   await val(`(() => { const b = [...document.querySelectorAll('button, [role=button]')].find((x) => /^(Read files|Wrote files)/.test((x.innerText || '').trim())); if (b) b.click(); return !!b })()`)
   await sleep(800)
   return (await val(`(() => { const l = [...document.querySelectorAll('button')].find((b) => /fileLink/.test(b.className) && (b.innerText || '').trim().endsWith('/' + ${JSON.stringify(name)})); if (!l) return false; l.click(); return true })()`)) === true
 }
+const busy = () => val(`!!document.querySelector('button[aria-label*="Stop" i], button[aria-label*="Arrêter" i]')`)
+/** Kaby's answers in the chat that used the fallback line instead of the tool. */
+const fallbackLines = () => val(`(document.body.innerText.match(/\\[\\[kb-maq-reply/g) || []).length`)
 const barShown = () => wait(() => val(`(() => { const b = [...document.querySelectorAll('[data-kb="preview-bar"]')].filter((x) => x.getBoundingClientRect().width > 0); return b.length ? b.map((x) => x.getAttribute('data-kind')).join(',') : null })()`), 15000)
-const pressBar = (which) => g.press(`[data-kb="preview-bar"] [data-kb="${which}"]`)
+/** The bar of the tab on screen: Kybernos Office keeps its tabs mounted, each with a bar, hidden while another tab shows. */
+const pressBar = async (which) => {
+  await val(`(() => { document.querySelectorAll('[data-kbt-bar]').forEach((e) => e.removeAttribute('data-kbt-bar')); const b = [...document.querySelectorAll('[data-kb="preview-bar"] [data-kb="${which}"]')].find((x) => x.getBoundingClientRect().width > 0); if (b) b.setAttribute('data-kbt-bar', '1'); return !!b })()`)
+  return g.press('[data-kbt-bar="1"]')
+}
 let absDir = ''
+const officeSeen = []
 
 try {
   writeFileSync(backup, original)
   writeFileSync(profile, patched)
   writeFileSync(pkgBackup, pkgOriginal)
   writeFileSync(pkg, pkgPatched)
-  console.log('\n── set up: the sandbox with a stub model ──')
-  check('the sandbox restarts with the stub model', restart({ KB_STUB_KEY: 'stub' }) === true)
+  console.log('\n── set up: the sandbox with ' + (REAL ? 'Kaby on Kybernos Cloud (' + MODEL + ')' : 'a stub model') + ' ──')
+  check('the sandbox restarts', restart(REAL ? { KYBERNOS_API_KEY: process.env.KYBERNOS_API_KEY } : { KB_STUB_KEY: 'stub' }) === true)
   const portFile = join(process.env.KB_SANDBOX_STATE || dirname(dirname(home)), 'sandbox.port')
   const settled = existsSync(portFile) ? readFileSync(portFile, 'utf8').trim() : ''
   if (!/^\d+$/.test(settled) || settled === '3080') throw new Error('the sandbox port is unknown: ' + settled)
@@ -210,7 +236,9 @@ try {
   console.log('  (sandbox on ' + host + ')')
   g = await openGui(host, { width: 1600, height: 950 })
   await g.reload()
-  try { await g.selectModel('Stub') } catch (e) { console.log('  (model picker: ' + e.message + ')') }
+  // Picking the model in the composer turns Auto Mode off for this chat.
+  try { await g.selectModel(REAL ? MODEL_NAME : 'Stub') } catch (e) { console.log('  (model picker: ' + e.message + ')') }
+  if (REAL) { const mb = await g.modelButton(); console.log('  (model shown in the composer: ' + (mb && (mb.current || mb.shown)) + ')') }
   for (let i = 0; i < 2; i += 1) {
     const mode = await val(`(() => { const b = [...document.querySelectorAll('button')].find((x) => /^(Read Only|Full access|Workspace write|Lecture seule|Accès complet)/i.test((x.innerText || '').trim())); return b ? b.innerText.trim() : null })()`)
     if (mode === null || /Full access|Accès complet/i.test(mode)) break
@@ -219,19 +247,36 @@ try {
     await sleep(500)
   }
 
-  console.log('\n── 1  Kaby writes a page and four files ──')
-  await g.send('[P1] Dessine-moi une page et range quatre fichiers à côté.')
-  const done = await wait(() => val(`/Voici la page et quatre fichiers/.test(document.body.innerText)`), 90000)
-  check('Kaby’s turn ends', done === true)
-  absDir = cwd !== '' ? join(cwd, DIR) : ''
+  console.log('\n── 1  ' + (REAL ? 'the page and four files beside it; Kaby reads them' : 'Kaby writes a page and four files') + ' ──')
+  if (REAL) {
+    // The sandbox's chats work in the worktree it serves: the files go there, in a folder of this run only (removed at the end).
+    cwd = process.env.KB_WORKTREE || ''
+    if (cwd === '') throw new Error('KB_WORKTREE is unknown')
+    absDir = join(cwd, DIR)
+    mkdirSync(absDir, { recursive: true })
+    writeFileSync(join(absDir, 'index.html'), PAGE)
+    for (const n of OTHERS) writeFileSync(join(absDir, n), readFileSync(join(STAGE, n)))
+    await g.send(`Lis le fichier ${DIR}/index.html et le fichier ${DIR}/notes.md avec ton outil de lecture, puis dis-moi en une phrase ce qu’ils contiennent. Ne modifie rien.`)
+    const read = await wait(() => val(`[...document.querySelectorAll('button')].some((b) => /fileLink/.test(b.className) && (b.innerText || '').trim().endsWith('/index.html'))`), KABY_MS)
+    check('Kaby read the page (its link shows in her turn)', read === true)
+    await wait(async () => (await busy()) === false, KABY_MS)
+  } else {
+    await g.send('[P1] Dessine-moi une page et range quatre fichiers à côté.')
+    const done = await wait(() => val(`/Voici la page et quatre fichiers/.test(document.body.innerText)`), 90000)
+    check('Kaby’s turn ends', done === true)
+    absDir = cwd !== '' ? join(cwd, DIR) : ''
+  }
   check('the files are on disk', absDir !== '' && OTHERS.every((n) => existsSync(join(absDir, n))) && existsSync(join(absDir, 'index.html')), { cwd })
   await shot('1-turn')
 
   console.log('\n── 2  the bar in the preview, for each type ──')
-  for (const name of ['report.pdf', 'photo.png', 'notes.md', 'lettre.docx', 'index.html']) {
+  for (const name of ['index.html', 'report.pdf', 'photo.png', 'notes.md', 'lettre.docx', 'index.html']) {
     const opened = await preview(name)
     const kinds = opened ? await barShown() : null
     check('« ' + name + ' » opens in the preview with the bar', typeof kinds === 'string', { opened, kinds })
+    const inOffice = await wait(() => val(`[...document.querySelectorAll('[data-kb="office-pane-bar"] [data-kb="preview-bar"]')].some((b) => b.getBoundingClientRect().width > 0)`), /\.(pdf|docx|md)$/.test(name) ? 4000 : 300)
+    if (inOffice === true) console.log('    (' + name + ': in Kybernos Office’s tab)')
+    officeSeen.push([name, inOffice === true])
     await sleep(800)
     await shot('2-' + name.replace(/\W/g, '-'))
   }
@@ -273,9 +318,19 @@ try {
   await shot('4-draft')
   check('« Send 1 comment to Kaby » in the panel', /1/.test(String(await g.text('[data-kb="preview-comment-panel"] [data-act="send"]'))))
   await g.press('[data-kb="preview-comment-panel"] [data-act="send"]')
-  const answered = await wait(async () => { const t = await threads(fId); return t[0] && t[0].status === 'applied' ? t : null }, 60000)
-  check('Kaby answered with the tool (applied)', !!answered && answered[0].messages.some((m) => m.who === 'kaby' && /Lumière/.test(m.text)), await threads(fId))
-  check('the page changed on disk', absDir !== '' && readFileSync(join(absDir, 'index.html'), 'utf8') === PAGE2)
+  const fb0 = REAL ? await fallbackLines() : 0
+  const answered = await wait(async () => { const t = await threads(fId); return t[0] && (REAL ? ['applied', 'question', 'declined'].includes(t[0].status) : t[0].status === 'applied') ? t : null }, REAL ? KABY_MS : 60000)
+  if (REAL) {
+    check('Kaby answered the pin (status ' + (answered ? answered[0].status : '—') + ')', !!answered && answered[0].messages.some((m) => m.who === 'kaby'), await threads(fId))
+    await wait(async () => (await busy()) === false, KABY_MS)
+    const fb = (await fallbackLines()) - fb0
+    console.log('    · she answered with ' + (fb > 0 ? 'the FALLBACK line' : 'the tool maquette_comment_reply'))
+    const now = absDir !== '' ? readFileSync(join(absDir, 'index.html'), 'utf8') : ''
+    check('the page changed on disk (the title says « Lumière »)', /<h1>[^<]*Lumière/.test(now), (now.match(/<h1>[^<]*<\/h1>/) || [''])[0])
+  } else {
+    check('Kaby answered with the tool (applied)', !!answered && answered[0].messages.some((m) => m.who === 'kaby' && /Lumière/.test(m.text)), await threads(fId))
+    check('the page changed on disk', absDir !== '' && readFileSync(join(absDir, 'index.html'), 'utf8') === PAGE2)
+  }
   if (!(await g.exists('[data-kb="preview-comment-panel"]'))) await pressBar('preview-comment')
   const shown = await wait(() => val(`[...document.querySelectorAll('[data-kb="preview-comment-panel"] .kbmq-msg.kaby')].length >= 1`), 10000)
   check('her answer shows in the Comment panel', shown === true)
@@ -295,10 +350,17 @@ try {
   check('a whole-file thread (id f-…) with one draft', !!st && /^f-[0-9a-f]{12}$/.test(st.id) && st.threads[0].anchor.whole === true, st)
   await shot('6-pdf-draft')
   await g.press('[data-kb="preview-comment-panel"] [data-act="send"]')
-  const fileAnswer = st ? await wait(async () => { const t = await threads(st.id); return t[0] && t[0].status === 'question' ? t : null }, 60000) : null
-  check('Kaby answered the PDF thread with the tool (question)', !!fileAnswer)
-  const fileMsg = seen.find((s) => s.kind === 'file')
-  check('the message names the file, the whole file', !!fileMsg && /on the file « report\.pdf »/.test(fileMsg.ask) && /the whole file/.test(fileMsg.ask), fileMsg && fileMsg.ask.slice(0, 300))
+  const fb1 = REAL ? await fallbackLines() : 0
+  const fileAnswer = st ? await wait(async () => { const t = await threads(st.id); return t[0] && (REAL ? ['applied', 'question', 'declined'].includes(t[0].status) : t[0].status === 'question') ? t : null }, REAL ? KABY_MS : 60000) : null
+  check('Kaby answered the PDF thread' + (fileAnswer ? ' (status ' + fileAnswer[0].status + ')' : ''), !!fileAnswer, st ? await threads(st.id) : null)
+  if (REAL) {
+    await wait(async () => (await busy()) === false, KABY_MS)
+    console.log('    · she answered with ' + ((await fallbackLines()) - fb1 > 0 ? 'the FALLBACK line' : 'the tool maquette_comment_reply'))
+    if (fileAnswer) console.log('    · her answer: ' + fileAnswer[0].messages.filter((m) => m.who === 'kaby').map((m) => m.text).join(' / ').slice(0, 240))
+  } else {
+    const fileMsg = seen.find((s) => s.kind === 'file')
+    check('the message names the file, the whole file', !!fileMsg && /on the file « report\.pdf »/.test(fileMsg.ask) && /the whole file/.test(fileMsg.ask), fileMsg && fileMsg.ask.slice(0, 300))
+  }
   const cardNoOpen = await wait(() => val(`(() => { const c = [...document.querySelectorAll('[data-kb="maquettes-chat-sent"]')].find((x) => /^f-/.test(x.getAttribute('data-folder') || '')); return c ? !c.querySelector('[data-act="open-mockup"]') : null })()`), 10000)
   check('the chat card of the PDF comment has no « Open the mockup »', cardNoOpen === true)
   await shot('7-pdf-answer')
@@ -311,8 +373,8 @@ try {
   await shot('8-edit-menu')
   await g.press('[data-kb="preview-edit-menu"] [data-act="edit-page"]')
   const editing = await wait(() => fval(`(() => { const b = ${inShadow('#bar')}; return b && b.style.display === 'flex' ? true : null })()`), 10000)
-  check('the editor’s Edit mode is on in the frame (its toolbar shows)', editing === true)
-  check('the bar says « Editing »', /Editing|En modification/.test(String(await g.text('[data-kb="preview-bar"] [data-kb="preview-edit"]'))))
+  check('the editor’s Edit mode is on in the frame (its toolbar shows)', editing === true, editing === true ? null : { frame: await fval(`(() => { const s = document.querySelector('script[data-bar]'); const b = ${inShadow('#bar')}; return { url: location.pathname, ro: s ? s.dataset.ro : 'no script', bar: b ? b.style.display : 'no bar', ky: !!window.__kyEdit, ui: document.querySelectorAll('[data-ky-ui]').length } })()`), probe: await fval(`new Promise((res) => { const t = setTimeout(() => res('no answer in 4 s'), 4000); addEventListener('message', (e) => { if (e.data && e.data.id === 99999) { clearTimeout(t); res(JSON.stringify(e.data.reply).slice(0, 200)) } }); parent.postMessage({ kyEdit: 1, id: 99999, type: 'api', op: 'hash', file: 'index.html' }, '*') })`), frames: await val(`[...document.querySelectorAll('[data-kb="preview-frame"]')].map((f) => f.src.slice(-60) + ' w=' + Math.round(f.getBoundingClientRect().width))`) })
+  check('the bar says « Editing »', /Editing|En modification/.test(String(await val(`([...document.querySelectorAll('[data-kb="preview-bar"] [data-kb="preview-edit"]')].find((x) => x.getBoundingClientRect().width > 0) || {}).innerText`))))
   await shot('9-editing')
   await pressBar('preview-edit')
   await g.press('[data-kb="preview-edit-menu"] [data-act="edit-page"]')
@@ -326,13 +388,19 @@ try {
   await shot('10-share')
   await g.key('Escape', 'Escape', 27)
 
+  console.log('\n── Kybernos Office’s tab ──')
+  const office = officeSeen.filter((x) => x[1]).map((x) => x[0])
+  console.log('    · the bar was drawn in Kybernos Office’s tab for: ' + (office.length ? office.join(', ') : 'none (its editors are not in this sandbox)'))
+  if (REAL) throw new Error('done')
   console.log('\n── what the model received ──')
   const draw = seen.find((s) => s.kind === 'draw')
   check('the tool maquette_comment_reply is in the model’s list', !!draw && draw.tools.includes('maquette_comment_reply'))
   check('the brief names the file while its comment waits', seen.some((s) => s.kind === 'file' && /file [^\n]*report\.pdf/.test(s.context)))
 } catch (e) {
+  if (e && e.message === 'done') { /* a real run has no stub to read */ } else {
   check('the run finished without an exception', false, e && e.stack ? e.stack.split('\n').slice(0, 4).join(' | ') : String(e))
   await shot('x-exception')
+  }
 } finally {
   try { if (fconn) fconn.close() } catch (e) { /* gone */ }
   try { if (g) await g.close() } catch (e) { /* gone */ }
