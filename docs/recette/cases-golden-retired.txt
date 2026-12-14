@@ -1,0 +1,55 @@
+# Cases retired from the acceptance suite — one per line: <id>  <reason>
+# Source: challenge-golden-2026-12-14 (adversarial review, 2026-12-14). Retired, not deleted:
+# the golden source keeps every case; scripts/recette/golden-cases.py skips the ids listed here,
+# so the generated cases-golden.json stays executable. Reinstating a case = remove its line.
+
+A.20	Qui=ABSENT : branche non publiée de kaby.app (10 décembre), jamais livrée
+B.16	Qui=ABSENT : programme d'affiliation jamais construit (seul le parrainage existe)
+C.12	Qui=ABSENT : installeurs Windows/Linux non publiés sur le site
+C.9	Bouton « réparer » volontairement retiré (copy.js:10,33) ; ancien scénario de réparation par échelons caduc
+D.17	Qui=ABSENT : comptes App Store / Google Play et produits non créés (app mobile en pause)
+E.14	Cas explicitement marqué « Retirée le 11 décembre » (remplacé par X.31–X.33) mais encore présent dans la matrice et cases-golden.json
+E.15	Cas explicitement marqué « Retirée le 11 décembre » (GPU ouvert dès 40 $, voir X.32/X.38) mais encore présent dans la matrice et cases-golden.json
+F.9	Qui=ABSENT : fonction « Reprendre ici » non construite (étape 5 feuille de route)
+G.20	Attendu non tranché (« soit local /kybernos/s/, soit cloud assumé ») : incapable d'échouer tant que la décision n'est pas prise ; collision ID G.20
+G.24	Falsifiable par scrollWidth <= clientWidth ou présence de title sur le sélecteur de modèle à 390 px + bouton envoi ≥ 44 px ; collision ID G.24
+G.25	Falsifiable par mesure DOM/title des noms de sous-agents longs à 1440 px ; collision ID G.25
+G.25k	Explicitement remplacé par G.25t (« lot 8, remplace le constat G.25k ») mais jamais retiré de la matrice
+H.25	Qui=ABSENT : app mobile native iOS/Android en pause depuis le 7 décembre
+H.31	Qui=ABSENT mais attendu dit « plus ABSENT, voir aussi W.19 » : métadonnée Qui obsolète et doublon intégral de W.19
+H.43	Cas explicitement marqué « (Retirée au lot 8, voir H.48) » mais encore compté comme actif dans la matrice et cases-golden.json
+K.18	Qui=ABSENT : plugin No-process réservé à l'app téléphone en pause
+K.30	Qui=ABSENT : plugin Phone model réservé à l'app téléphone en pause
+L.12	Qui=ABSENT : appel vocal visiteur depuis le widget non construit
+L.20	Qui=ABSENT : visage Anam désactivé dans le code, jamais lancé
+L.23	Qui=ABSENT : avatar parlant en réunion non construit (D23) ; partie bot déjà testée en L.38/L.41
+L.45	Qui=ABSENT : Kaby prenant la parole en réunion non construit (D23)
+L.51	Falsifiable (not-in-plan / 403 call_not_in_plan -> phrase exclusive à ce code) ; collision ID avec L.51 golden
+L.6	Drapeau KBW_PUBLIC_RUNTIME=false (§2.3) : widget Agent Team éteint, page « Bientôt »
+M.10	Page Settings › Kaby notée Absent au 12-12
+M.18	Groupe Appareils et cloud noté Absent au 12-12 (Widget déplacé sous Système)
+M.20	Page Settings › Kybernos app notée Absent au 12-12 (app mobile en pause)
+M.4	Page Settings › Contrôle à distance notée Absent au 12-12 (fusionnée dans Kybernos Connect)
+N.1	Qui=ABSENT : changement d'e-mail fermé côté serveur
+N.2	Qui=ABSENT : whitelist de domaine DNS pour team non construite
+P.7	Qui=ABSENT : reset d'espace hébergé non construit (« comportement à confirmer »)
+P.8	Qui=ABSENT : bouton utilisateur « Réinitialiser l'instance » absent
+Q.24	Vue admin GPU/appels en cours notée Absent au 12-12 (« ABSENT à noter si la vue n'existe pas »)
+Q.25	Attendu dit « Fonction absente » : la santé ne couvre ni GPU ni tâches de fond (§9.5)
+S.8	Attendu dit « Fonction absente (feuille de route) » : deux dates d'expiration non affichées (§9.5)
+W.15	Qui=ABSENT : fonctions démo kaby.app (vol, facture, encaissement sans contact, Inbox/Pay) non construites
+W.37	Noté Absent au 12-12 (« ABSENT tant que la route serveur du journal cloud n'est pas déployée »)
+W.56	Qui=ABSENT : installation de skill communautaire depuis l'app non construite (§9.5)
+Y.4	Attendu dit « Fonction absente (feuille de route) : pas de bandeau modifié par » (D19 non codée)
+Z.15	App mobile native (branche claude/kaby-welcome) en pause depuis le 7 décembre (§1.1, §2.1)
+Z.16	App mobile native (APK Android en pause) : produit non livré (§1.1)
+Z.17	App mobile native en pause (§1.1)
+Z.18	App mobile native en pause (§1.1)
+Z.19	App mobile native en pause (§1.1)
+Z.20	App mobile native en pause (§1.1)
+Z.21	App mobile native en pause (§1.1)
+Z.22	App mobile native en pause + OAuth Google non configuré (§1.1)
+Z.23	App mobile native Android hors-store en pause (§1.1)
+Z.24	App mobile native en pause (§1.1) + doublon de H.24
+Z.25	App mobile native (deep-link kybernos://signout) en pause (§1.1)
+Z.26	App mobile native en pause + attendu constate lui-même un « code mort, rupture » (/v1/device/token inexistant)
