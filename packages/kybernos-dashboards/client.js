@@ -3248,7 +3248,10 @@ window.__ModuleLoader__.load({
           if (typeof v === 'string' && v !== '') {
             const parts = v.split(/\s*;\s*/).filter(Boolean)
             if (parts.length <= 3 && parts.every((x) => IMG_PATH.test(x))) {
-              return h('span', { className: 'kbdb-files' }, parts.map((x, k) => h('a', { key: k, href: x, target: '_blank', rel: 'noopener', title: x, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: x, label: x }))))
+              // A relative path the GUI cannot serve stays plain text (its name), never a broken link away from the page.
+              return h('span', { className: 'kbdb-files' }, parts.map((x, k) => /^(https?:)?\/\//.test(x) || x.startsWith('/')
+                ? h('a', { key: k, href: x, target: '_blank', rel: 'noopener', title: x, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: x, label: x }))
+                : h(Thumb, { key: k, src: x, label: x })))
             }
           }
           return null
