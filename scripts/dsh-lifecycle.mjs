@@ -35,7 +35,8 @@ import { depsReelles as depsOuverture, ouvrir as ouvrirKybernos } from './kybern
 import {
   etatDoctor, testerCompatibilite, testerNoeud, lireCompat, comparerVersions, versionDuGlobal, versionDuPlugin,
   photographier, restaurerPhoto, journaliser, lireJournal, alignerPins, alignerLiens, activesResolues, activationAEcrire, basculerFonction, enDeveloppement, inactifsParDefaut,
-  planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux, idsCoupes, retirerRangeesPatch
+  planUpgrade, inspecterFraicheur, motifDeRetrait, migrerProfil, lignesEnEchec, echecsNouveaux, idsCoupes, retirerRangeesPatch,
+  validerOptions
 } from './lifecycle-engine.mjs'
 // Checking a received archive: the package manifest is the only
 // authority on what was delivered (see scripts/paquet.mjs).
@@ -517,6 +518,12 @@ const portGui = opts.port
 
 const quitter = (code, ...messages) => { for (const m of messages) console.log(m); process.exit(code) }
 
+// Validate every flag BEFORE any bootstrap, read or write (V9-B1: an unknown option like `--dry-run` or `--foo` used to run an installation).
+const verifOpts = validerOptions(args)
+if (!verifOpts.ok) {
+  quitter(64, '✗ ' + verifOpts.raison, '  Run with --help to see the accepted options.')
+}
+
 // `--help` / `-h` print the usage and change nothing: the installer used to ignore them, so `./kybernos-install --help` installed.
 if (args.includes('--help') || args.includes('-h')) {
   quitter(0, [
@@ -524,11 +531,19 @@ if (args.includes('--help') || args.includes('-h')) {
     '',
     '  ./kybernos-install                    checks, puts DSH in place if it is missing, grafts the plugin (a safety photo is taken first)',
     '  ./kybernos-install --dry              shows what would be done, touches nothing',
+    '  ./kybernos-install --version          prints the Kybernos suite version and exits, touches nothing',
     '  ./kybernos-install --restart --force  also restarts the DSH that is running, so the plugin\'s host code loads',
     '  ./kybernos-install --autostart        also starts Kybernos by itself at login (--no-autostart: never)',
     '',
     '  node scripts/dsh-lifecycle.mjs doctor|install|upgrade|rollback|uninstall|verify|service [--force] [--dry] [--json] [--url <url>] [--photo <folder>] [version]'
   ].join('\n'))
+}
+
+// `--version` / `-V` print the suite version and change nothing (V9-B1: `./kybernos-install --version` used to install).
+if (args.includes('--version') || args.includes('-V')) {
+  const lireVer = (d) => { try { return readFileSync(join(d, 'VERSION'), 'utf8').trim() || null } catch (e) { return null } }
+  const ver = (opts.source ? lireVer(resolve(opts.source)) : null) || lireVer(REPO) || 'unknown'
+  quitter(0, 'Kybernos ' + ver)
 }
 const journalOp = (op) => journaliser({ fs: fsReel, journal: JOURNAL, op })
 // Links left by an earlier Kybernos archive install (or pointing at a folder that is gone) are re-pointed by install/upgrade only.
