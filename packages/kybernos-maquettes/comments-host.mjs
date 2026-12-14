@@ -298,7 +298,10 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     if (paths.some((p) => !isAbsolute(p))) {
       try { const sc = controller(); const r = sc && typeof sc.list === 'function' ? await sc.list({}) : null; cwd = cwdOf((r && Array.isArray(r.items) ? r.items : []).find((x) => String(x.sessionId) === sessionId)) } catch (e) { cwd = '' }
     }
-    const files = [...new Set(paths.map((p) => (isAbsolute(p) ? resolve(p) : (cwd ? resolve(cwd, p) : null))).filter((p) => p !== null && PAGE.test(basename(p))))].slice(0, 20)
+    const named = [...new Set(paths.map((p) => (isAbsolute(p) ? resolve(p) : (cwd ? resolve(cwd, p) : null))).filter((p) => p !== null && PAGE.test(basename(p))))].slice(0, 20)
+    // A write the tool refused (a read-only chat, a denied approval) is still a call: only a page that is there at the end of the turn is offered.
+    const files = []
+    for (const f of named) { try { await fs.readFile(f, 'utf8'); files.push(f) } catch (e) { /* not written */ } }
     if (files.length) {
       await locked('turns', async () => {
         const turns = await readTurns()

@@ -303,5 +303,16 @@ ok('the hooks the live check reads exist', () => {
   for (const a of ['add', 'open', 'remove', 'remove-yes', 'remove-no']) must(source.includes("'data-act': '" + a + "'"), a)
 })
 
+ok('the « pages Kaby wrote » card finds its turn by the END event of the turn, not by the seq of its last node (24 against 27 on 0.3.0-rc.1)', () => {
+  const sid = 'session-test-pages'
+  T.chatPages.data.set(sid, { turns: [{ endSeq: 27, turn: 1, files: [{ path: '/w/m/index.html', page: 'index.html', dir: '/w/m', name: 'm', folderId: null, linked: false }] }] })
+  const { PagesCard } = T.buildChat(React)
+  const shown = (props) => { seed = {}; stateIdx = 0; refIdx = 0; effects = []; return kb(tree(React.createElement(PagesCard, props)), 'maquettes-chat-pages').length }
+  must(shown({ sessionId: sid, seq: 24, turn: { turn: 1, end: { type: 'turn/end', seq: 27 } } }) === 1, 'the real props of the slot: the card is not drawn')
+  must(shown({ sessionId: sid, seq: 27 }) === 1, 'a plain seq equal to the end seq')
+  must(shown({ sessionId: sid, seq: 24, turn: { turn: 2, end: { seq: 40 } } }) === 0, 'another turn draws a card')
+  T.chatPages.data.delete(sid)
+})
+
 console.log(failed === 0 ? '\nCLIENT — all passed' : '\nCLIENT — ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)

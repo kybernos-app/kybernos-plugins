@@ -104,9 +104,9 @@ export function mountComments (ctx, comments) {
   try {
     const registerTool = (c) => {
       try {
-        const tools = c !== null && c !== undefined && typeof c.get === 'function' ? c.get('tools') : (c && c.tools)
+        const tools = c !== null && c !== undefined && typeof c.get === 'function' ? c.get('tools') : undefined
         if (!tools || typeof tools.register !== 'function') return
-        makeTool(toolDefinition(comments)).then((tool) => { tools.register(tool); dire('tool maquette_comment_reply registered') }).catch((e) => dire(`tool not registered: ${e?.message ?? e}`))
+        makeTool(toolDefinition(comments)).then((tool) => { tools.register(tool); dire('comment reply tool registered') }).catch((e) => dire(`tool not registered: ${e?.message ?? e}`))
       } catch (e) { dire(`tool not registered: ${e?.message ?? e}`) }
     }
     if (service(ctx, 'tools') !== undefined) registerTool(ctx)

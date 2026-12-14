@@ -104,6 +104,8 @@ At most 60 copies are kept (the first always): an older copy is removed and its 
   a local Ollama model through dsh-llm). It is NOT seen by a model that cannot call tools (some small local models), nor by a worker CLI (Claude Code,
   Codex through `dsh-subagent-*`), which brings its own tools. Hence the fallback: Kaby writes `[[kb-maq-reply folder="…" id="…" status="…"]] answer` in her
   message, and the host reads it from the session's events (an answer read twice is kept once). The comments message and the brief both say so.
+  Known limit: that line stays visible in her answer as written. DSH has a seam to redraw a user message (`uiConversation.userText`, used for
+  the comments card), none for an answer's text, and rule 1 forbids an engine patch. With the tool (the normal way) nothing shows in the chat.
 - **Can the host see what Kaby's tools wrote?** Yes: `ctx.on('session/event')` carries `tool/call` (the tool's name and its JSON arguments, so the
   `file_path` of `write` and `edit`) and `turn/end` (its sequence number). A file written by `bash` is not named, which is why the versions compare the files'
   hashes at the end of every turn instead of trusting the list. A folder is never registered without the person's click on the card.
@@ -117,4 +119,6 @@ cd packages/kybernos-maquettes && npm test
 `test-lib.mjs` (114 checks of the patch rules), `test-disk.mjs` (the disk: tokens, apply, rollback, undo, pictures), `test-host.mjs` (the routes over a real HTTP
 listener), `test-write-guard.mjs` (every write refused without the signed session), `test-editor.mjs` (the editor script: no way out but the bridge, the French of every
 sentence), `test-client.mjs` (the DSH page, the bridge, the sandbox), `test-comments.mjs` (the comments: the message and its card, the reply line, the threads, the send, the tool's scope, the brief, the routes' guard), `test-versions.mjs` (versions per pass, appliedIn, comments that follow or are lost, the changes, « go back », read-only tokens). The page in a real browser: `node scripts/check-kybernos-maquettes-live.mjs` against the sandbox
-(`docs/dev/live-testing.md`).
+(`docs/dev/live-testing.md`). The comments end to end (a stub model draws a page, two comments, the tool's answers, v2 and its highlights, a
+reply in a thread answered by the fallback line, the cards in the chat): `node scripts/check-maquette-comments-live.mjs --out <dir>` against the
+sandbox (it adds a stub model and puts the profile back).

@@ -273,6 +273,8 @@ window.__ModuleLoader__.load({
           const live = useRef(null)
           const hooks = useRef(null)
           live.current = session
+          const modeRef = useRef(false)
+          modeRef.current = cmode
 
           /** Tells the editor in the frame something it did not ask (the threads, a thread to show, the mode). */
           const push = (msg) => { try { if (frame.current && frame.current.contentWindow) frame.current.contentWindow.postMessage(Object.assign({ kyEdit: 1, push: true }, msg), '*') } catch (e) { /* the frame is gone */ } }
@@ -289,7 +291,11 @@ window.__ModuleLoader__.load({
                 setSeen((x) => (x === 0 ? last : x))
               }
               push({ type: 'comments', threads: s0.version ? [] : r.threads })
-              if (pendingDiff.current !== null) { const d = pendingDiff.current; pendingDiff.current = null; setTimeout(() => push({ type: 'diff', ids: d }), 60) }
+              // The editor asks for the threads when it starts: a frame that was just reloaded (a new version, « Show ») gets back the comment mode
+              // and the highlights asked a moment before, which a message sent while it was loading has lost.
+              if (modeRef.current === true && !s0.version) push({ type: 'comment-mode', on: true })
+              const pd = pendingDiff.current
+              if (pd !== null) { pendingDiff.current = null; if (Date.now() - pd.at < 8000) setTimeout(() => push({ type: 'diff', ids: pd.ids }), 60) }
             }
             return r
           }, [])
@@ -421,8 +427,9 @@ window.__ModuleLoader__.load({
             if (r.first) { setNote(kt('La v' + n + ' est la première version : rien à comparer.', 'v' + n + ' is the first version: nothing to compare.')); return }
             setNote(r.changed.length === 0 && r.removed === 0 ? kt('Aucun élément de cette page n’a changé entre la v' + r.from + ' et la v' + n + '.', 'No element of this page changed between v' + r.from + ' and v' + n + '.')
               : kt(r.changed.length + ' élément(s) changé(s) ou ajouté(s) en v' + n + ' (en vert)' + (r.removed ? ', ' + r.removed + ' retiré(s)' : '') + '.', r.changed.length + ' element(s) changed or added in v' + n + ' (in green)' + (r.removed ? ', ' + r.removed + ' removed' : '') + '.'))
-            pendingDiff.current = r.changed
-            if ((s0.version || latest) === n) { push({ type: 'diff', ids: r.changed }); pendingDiff.current = null } else await showVersion(n)
+            // Kept a few seconds as well: the frame may be reloading (« See the changes » of the banner reopens the live page first).
+            pendingDiff.current = { ids: r.changed, at: Date.now() }
+            if ((s0.version || latest) === n) push({ type: 'diff', ids: r.changed }); else await showVersion(n)
           }
           const restore = async (n) => {
             const s0 = live.current
@@ -534,7 +541,7 @@ window.__ModuleLoader__.load({
         .kbmq-thead{display:flex;align-items:center;gap:8px;min-width:0}
         .kbmq-pin{flex:none;width:22px;height:22px;border-radius:11px 11px 11px 3px;border:none;background:var(--dsw-alias-state-warn-primary);color:var(--dsw-alias-label-primary-foreground);font-size:11px;font-weight:650;cursor:pointer}
         .kbmq-pin.s-sent{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
-        .kbmq-pin.s-applied{background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-label-primary-foreground)}.kbmq-pin.s-question{background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary-foreground)}.kbmq-pin.s-declined,.kbmq-pin.s-lost,.kbmq-pin.s-resolved{background:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary-foreground)}
+        .kbmq-pin.s-applied{background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-state-success-primary);box-shadow:inset 0 0 0 2px var(--dsw-alias-state-success-primary)}.kbmq-pin.s-question{background:var(--dsw-alias-state-business-primary);color:var(--dsw-alias-label-primary-foreground)}.kbmq-pin.s-declined,.kbmq-pin.s-lost,.kbmq-pin.s-resolved{background:var(--dsw-alias-label-tertiary);color:var(--dsw-alias-label-primary-foreground)}
         .kbmq-tlabel{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:550}
         .kbmq-chip{flex:none;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}
         .kbmq-chip.s-applied{color:var(--dsw-alias-state-success-primary)}.kbmq-chip.s-question{color:var(--dsw-alias-state-business-primary)}
@@ -544,7 +551,7 @@ window.__ModuleLoader__.load({
         .kbmq-wait{margin:0;font-size:12px}
         .kbmq-tacts{display:flex;gap:6px;flex-wrap:wrap}
         .kbmq-reply{display:flex;flex-direction:column;gap:6px}
-        .kbmq-ta{height:auto;min-height:52px;padding:8px 10px;resize:vertical;font:inherit}
+        .kbmq-ta{flex:none;height:auto;min-height:52px;padding:8px 10px;resize:vertical;font:inherit}
         .kbmq-send{width:100%}
         .kbmq-versions{display:flex;flex-direction:column;gap:6px}
         .kbmq-vrow{display:flex;gap:6px;align-items:center}
@@ -613,8 +620,11 @@ window.__ModuleLoader__.load({
          */
         const PagesCard = (props) => {
           const sessionId = props && typeof props.sessionId === 'string' ? props.sessionId : ''
-          const seq = props && typeof props.seq === 'number' ? props.seq : null
-          const turnNo = props && props.turn && typeof props.turn === 'object' && typeof props.turn.turn === 'number' ? props.turn.turn : (props && typeof props.turn === 'number' ? props.turn : null)
+          // The host records the seq of the turn's END event (`turn/end`); the slot's own `seq` is the seq of the turn's last node (measured on
+          // 0.3.0-rc.1: 24 against 27). The turn location carries the end event: read it first, the slot's seq only when it is not there.
+          const loc = props && props.turn && typeof props.turn === 'object' ? props.turn : null
+          const seq = loc && loc.end && typeof loc.end.seq === 'number' ? loc.end.seq : (props && typeof props.seq === 'number' ? props.seq : null)
+          const turnNo = loc && typeof loc.turn === 'number' ? loc.turn : (props && typeof props.turn === 'number' ? props.turn : null)
           const [data, setData] = React.useState(() => chatPages.get(sessionId))
           const [busy, setBusy] = React.useState('')
           const [err, setErr] = React.useState('')

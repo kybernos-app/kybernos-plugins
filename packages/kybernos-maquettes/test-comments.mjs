@@ -92,9 +92,10 @@ const comments = createComments({ fs: fsp, home, host, controller: () => control
 await comments.init()
 let folderId = null
 
-await ok('a page Kaby writes in a turn is recorded under the closing sequence of that turn, relative paths from the chat\'s folder', async () => {
+await ok('a page Kaby writes in a turn is recorded under the closing sequence of that turn, relative paths from the chat\'s folder; a write that left no file is not', async () => {
   await comments.ingest('session-kaby', { type: 'tool/call', seq: 10, data: { name: 'write', arguments: JSON.stringify({ file_path: 'shop/index.html', content: '…' }) } })
   await comments.ingest('session-kaby', { type: 'tool/call', seq: 11, data: { name: 'write', arguments: JSON.stringify({ file_path: join(dir, 'notes.md') }) } })
+  await comments.ingest('session-kaby', { type: 'tool/call', seq: 12, data: { name: 'write', arguments: JSON.stringify({ file_path: 'refused/index.html', content: '…' }) } })
   await comments.ingest('session-kaby', { type: 'turn/end', seq: 14, data: { turn: 2, reason: { kind: 'completed' } } })
   const r = await comments.chatPages('session-kaby')
   assert.equal(r.turns.length, 1)
