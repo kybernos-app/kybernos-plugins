@@ -2483,11 +2483,12 @@ window.__ModuleLoader__.load({
           .kbdb-grid .kbdb-w[data-w="12"],.kbdb-grid .kbdb-w[data-wide]{grid-column:span 12}
         }
         .kbdb-grid .kbdb-w[data-strip="1"]{grid-column:span 3}
-        .kbdb-w[data-strip="1"] .kbdb-wb{padding:8px 10px}
+        .kbdb-w[data-strip="1"] .kbdb-wb{padding:0}
         .kbdb-w[data-strip="1"] .kbdb-wf{display:none}
         .kbdb-w[data-strip="1"] .kbdb-kpi-v{font-size:24px;line-height:1.05}
         .kbdb-w[data-strip="1"] .kbdb-kpi-s{font-size:11px;margin-top:2px}
-        .kbdb-w[data-strip="1"] .kbdb-chart li{font-size:11px}
+        .kbdb-w[data-strip="1"] .kbdb-chart li{font-size:11px;line-height:1.15}
+        .kbdb-w[data-strip="1"] .kbdb-chart ul{gap:0!important}
         @container kbdb (max-width:640px){
           .kbdb-grid .kbdb-w[data-strip="1"]{grid-column:span 3}
           .kbdb-w[data-strip="1"] .kbdb-legend{display:none}
