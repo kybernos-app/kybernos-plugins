@@ -719,7 +719,7 @@ window.__ModuleLoader__.load({
       }
       const shareError = (r) => {
         const known = {
-          'not-connected': kt('Connecte-toi d’abord à ton compte Kybernos Cloud (Réglages › Compte).', 'Sign in to your Kybernos Cloud account first (Settings › Account).'),
+          'not-connected': kt('Connecte-toi d’abord à ton compte Kybernos Cloud.', 'Sign in to your Kybernos Cloud account first.'),
           'too-big': kt('Ce fichier dépasse 3 Mo : il ne peut pas être partagé par lien.', 'This file is larger than 3 MB: it cannot be shared by link.'),
           'secret-place': kt('Ce fichier est rangé là où vivent tes clés et mots de passe : il n’est pas partagé.', 'This file sits where your keys and passwords live: it is not shared.'),
           share_has_secrets: kt('Ce fichier semble contenir une clé ou un mot de passe.', 'This file seems to hold a key or a password.'),
