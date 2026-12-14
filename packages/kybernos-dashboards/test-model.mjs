@@ -430,6 +430,20 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
   ok('filters: pick fills in the defaults', JSON.stringify(M.filterPick(F, { channel: 'phone' })) === JSON.stringify({ who: '', channel: 'phone' }))
 }
 
+// ── free-text search over table rows ────────────────────────────────────────
+{
+  const rows = [
+    { ref: 'V11-B5', title: 'Top-up 3DS : paiement bloqué', severity: 'p2' },
+    { ref: 'T07/A.14', title: 'Landing sans CTA inscription', severity: 'p1' },
+    { ref: 'T09.4', title: 'Crédit top-up jamais crédité', severity: 'p2' },
+  ]
+  ok('search: an empty query keeps the rows as they are', M.searchRows(rows, '  ') === rows)
+  ok('search: a reference, any case', M.searchRows(rows, 'v11-b5').length === 1 && M.searchRows(rows, 'v11-b5')[0].ref === 'V11-B5')
+  ok('search: accents and case do not matter', M.searchRows(rows, 'PAIEMENT bloque').length === 1)
+  ok('search: every word must match, across fields', M.searchRows(rows, 'p2 top-up').length === 2 && M.searchRows(rows, 'p1 top-up').length === 0)
+  ok('search: nothing matches', M.searchRows(rows, 'inexistant').length === 0)
+}
+
 // ── the « Requests » source: Kaby's journal and every other chat ───────────────
 {
   const now = Date.parse('2026-12-11T15:00:00Z')

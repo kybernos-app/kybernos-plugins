@@ -743,7 +743,7 @@ export const WIDGETS = {
   gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
   approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
   kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
-  table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar.' },
+  table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
   note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
   carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
   flow: { w: 12, h: 5, bound: false, about: 'Nodes and links, like a pipeline. nodes:[{id,t,k,s,sub,x,y,bind?}] s = ok | warn | fail | run | idle; edges:[[from,to,"f"?]] ("f" = on failure). A node can show a live number: bind:{source:{provider,params},metric:{agg,field,where},template:"{v} runs",warnAbove?,failAbove?} (the node\'s state turns warn/fail above the threshold). x 0..780, y 0..160, a node is 180x56.' },
@@ -1022,6 +1022,17 @@ export const filterTable = (tbl, filters, pick) => {
   }
   if (tests.length === 0) return tbl
   return { ...tbl, rows: tbl.rows.filter((r) => tests.every((t) => t(r))) }
+}
+
+/** Free-text search over a table's rows: every word of the query, case- and accent-insensitive, must appear somewhere in the row. Pure; the same rows come back when the query is empty. */
+const foldText = (v) => String(v === undefined || v === null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+export const searchRows = (rows, query) => {
+  const words = foldText(query).split(/\s+/).filter(Boolean)
+  if (words.length === 0 || !Array.isArray(rows)) return rows
+  return rows.filter((r) => {
+    const hay = foldText(Object.values(isObj(r) ? r : {}).map((v) => (v === undefined || v === null ? '' : String(v))).join(' '))
+    return words.every((w) => hay.includes(w))
+  })
 }
 
 /**
@@ -1563,4 +1574,3 @@ export function sankeyData (t, w) {
   const kept = out.filter((l) => remap[l[0]].has(l[1]) && remap[l[2]].has(l[3])).map((l) => [l[0], remap[l[0]].get(l[1]), l[2], remap[l[2]].get(l[3]), l[4]])
   return { cols: nodes, links: kept, total: nodes[0].reduce((a, n) => a + n.v, 0), empty: kept.length === 0 }
 }
-

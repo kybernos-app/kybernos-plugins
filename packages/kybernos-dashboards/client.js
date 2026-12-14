@@ -749,7 +749,7 @@ window.__ModuleLoader__.load({
         gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
         approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
         kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
-        table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar.' },
+        table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
         note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
         carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
         flow: { w: 12, h: 5, bound: false, about: 'Nodes and links, like a pipeline. nodes:[{id,t,k,s,sub,x,y,bind?}] s = ok | warn | fail | run | idle; edges:[[from,to,"f"?]] ("f" = on failure). A node can show a live number: bind:{source:{provider,params},metric:{agg,field,where},template:"{v} runs",warnAbove?,failAbove?} (the node\'s state turns warn/fail above the threshold). x 0..780, y 0..160, a node is 180x56.' },
@@ -1028,6 +1028,17 @@ window.__ModuleLoader__.load({
         }
         if (tests.length === 0) return tbl
         return { ...tbl, rows: tbl.rows.filter((r) => tests.every((t) => t(r))) }
+      }
+
+      /** Free-text search over a table's rows: every word of the query, case- and accent-insensitive, must appear somewhere in the row. Pure; the same rows come back when the query is empty. */
+      const foldText = (v) => String(v === undefined || v === null ? '' : v).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+      const searchRows = (rows, query) => {
+        const words = foldText(query).split(/\s+/).filter(Boolean)
+        if (words.length === 0 || !Array.isArray(rows)) return rows
+        return rows.filter((r) => {
+          const hay = foldText(Object.values(isObj(r) ? r : {}).map((v) => (v === undefined || v === null ? '' : String(v))).join(' '))
+          return words.every((w) => hay.includes(w))
+        })
       }
 
       /**
@@ -1569,7 +1580,7 @@ window.__ModuleLoader__.load({
         const kept = out.filter((l) => remap[l[0]].has(l[1]) && remap[l[2]].has(l[3])).map((l) => [l[0], remap[l[0]].get(l[1]), l[2], remap[l[2]].get(l[3]), l[4]])
         return { cols: nodes, links: kept, total: nodes[0].reduce((a, n) => a + n.v, 0), empty: kept.length === 0 }
       }
-      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, GAIN_MINUTES, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, CARD_ICONS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, listChipCounts, rowDetail, runsData, tilesData, approvalsData, LIVE_VIEWS, flowGraph, liveEvent, GAIN_SCALES, gainFigures, tableData, kanbanData, carouselData, calendarData, sankeyData }
+      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, GAIN_MINUTES, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, CARD_ICONS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, searchRows, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, listChipCounts, rowDetail, runsData, tilesData, approvalsData, LIVE_VIEWS, flowGraph, liveEvent, GAIN_SCALES, gainFigures, tableData, kanbanData, carouselData, calendarData, sankeyData }
       })()
       const chart = (() => {
       // kybernos-dashboards: chart geometry and motion maths. Pure: numbers in, numbers and path strings out. No DOM, no clock,
@@ -2172,6 +2183,15 @@ window.__ModuleLoader__.load({
         .kbdb-dt td .lb{display:inline-flex;align-items:center;gap:8px;min-width:0}
         .kbdb-dt td .sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
         .kbdb-dt td.bar{background:linear-gradient(90deg,color-mix(in srgb,var(--kbdb-s1) 24%,transparent) var(--p,0%),transparent var(--p,0%))}
+        .kbdb-tw{display:flex;flex-direction:column;flex:1;min-height:0}
+        .kbdb-tsearch{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+        .kbdb-tsearch .kbdb-tin{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 10px;border:1px solid var(--kbdb-b2);border-radius:9px;color:var(--kbdb-t3);background:var(--kbdb-l1)}
+        .kbdb-tsearch .kbdb-tin:focus-within{border-color:var(--kbdb-s1)}
+        .kbdb-tsearch input{flex:1;min-width:0;border:0;outline:0;background:transparent;font:inherit;font-size:13px;color:inherit}
+        .kbdb-tsearch input::placeholder{color:var(--kbdb-t3)}
+        .kbdb-tsearch input::-webkit-search-cancel-button{display:none}
+        .kbdb-tcount{font-size:12px;color:var(--kbdb-t3);white-space:nowrap}
+        .kbdb-tnores{padding:14px 8px;color:var(--kbdb-t3);font-size:13px}
         .kbdb-kpi-v.t{font-size:20px;line-height:1.3;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
         /* chart motion */
@@ -2932,6 +2952,7 @@ window.__ModuleLoader__.load({
           db: '<ellipse cx="8" cy="4" rx="5" ry="2"/><path d="M3 4v4c0 1.1 2.2 2 5 2s5-.9 5-2V4M3 8v4c0 1.1 2.2 2 5 2s5-.9 5-2V8"/>',
           more: '<path d="M3.5 8h.01M8 8h.01M12.5 8h.01" stroke-width="2.4"/>', star: '<path d="M8 2l1.8 3.7 4 .6-2.9 2.8.7 4L8 11.2 4.4 13l.7-4L2.2 6.3l4-.6L8 2Z"/>',
           copy: '<rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V4A1.5 1.5 0 0 0 9 2.5H4A1.5 1.5 0 0 0 2.5 4v5A1.5 1.5 0 0 0 4 10.5h1.5"/>',
+          search: '<circle cx="7" cy="7" r="4.5"/><path d="M10.5 10.5 14 14"/>',
           archive: '<rect x="2" y="3" width="12" height="3.5" rx="1"/><path d="M3.5 6.5V12a1 1 0 0 0 1 1h7a1 1 0 0 0 1-1V6.5M6.5 9h3"/>',
           eyeoff: '<path d="M2 8s2.2-4 6-4 6 4 6 4-2.2 4-6 4-6-4-6-4Z"/><circle cx="8" cy="8" r="1.8"/><path d="M3 13L13 3"/>',
           spark: '<path d="M8 2l1.3 3.2L12.5 6.5 9.3 7.8 8 11 6.7 7.8 3.5 6.5l3.2-1.3L8 2ZM12.5 10.5l.6 1.4 1.4.6-1.4.6-.6 1.4-.6-1.4-1.4-.6 1.4-.6.6-1.4Z"/>',
@@ -3125,11 +3146,24 @@ window.__ModuleLoader__.load({
 
         /* ── table ── */
         function TableBody ({ wd, table, stale }) {
-          const d = useMemo(() => model.tableData(table, wd), [table, wd])
-          if (d.rows.length === 0) return h(Empty, null, kt('Aucune ligne.', 'No rows.'))
+          const [q, setQ] = useState('')
+          const needle = q.trim()
+          const shownTable = useMemo(() => (needle && table ? Object.assign({}, table, { rows: model.searchRows(table.rows, q) }) : table), [table, q, needle])
+          const base = useMemo(() => model.tableData(table, wd), [table, wd])
+          const d = useMemo(() => (needle ? model.tableData(shownTable, wd) : base), [shownTable, base, wd, needle])
+          if (base.rows.length === 0) return h(Empty, null, kt('Aucune ligne.', 'No rows.'))
           const now = Date.now()
           const show = (c, v) => (c.type === 'number' ? model.formatNumber(Number(v), c.format) : ((c.type === 'time' || c.type === 'date') ? fmtWhen(v, c.type, now) : String(v)))
-          return h('div', { className: 'kbdb-dt' + (stale ? ' kbdb-stale' : '') },
+          const searchable = base.rows.length > 10
+          const searchBar = searchable ? h('div', { className: 'kbdb-tsearch' },
+            h('span', { className: 'kbdb-tin' }, Ic('search', 14),
+              h('input', { type: 'search', value: q, placeholder: kt('Rechercher (réf, mot du titre…)…', 'Search (ref, word in the title…)'), 'aria-label': kt('Rechercher dans le tableau', 'Search this table'), onChange: (e) => setQ(e.target.value) }),
+              q ? h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Effacer la recherche', 'Clear the search'), onClick: () => setQ('') }, Ic('x', 13)) : null),
+            needle ? h('span', { className: 'kbdb-tcount' }, d.rows.length + ' / ' + base.rows.length) : null) : null
+          return h('div', { className: 'kbdb-tw' }, searchBar,
+            d.rows.length === 0
+              ? h('div', { className: 'kbdb-tnores' }, kt('Aucun résultat pour « ', 'No results for “') + needle + kt(' ».', '”.'))
+              : h('div', { className: 'kbdb-dt' + (stale ? ' kbdb-stale' : '') },
             h('table', null,
               h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '' }, c.label)))),
               h('tbody', null, d.rows.map((row, i) => h('tr', { key: i, style: { '--i': Math.min(i, 14) } }, row.map((cl, k) => {
@@ -3138,7 +3172,7 @@ window.__ModuleLoader__.load({
                 const inner = k === 0 && wd.swatch ? h('span', { className: 'lb' }, h('i', { className: 'sw kbdb-s' + ((i % 6) + 1) }), text) : text
                 const style = c.bar && c.max > 0 ? { '--p': Math.max(2, Math.round((Number(cl.v) / c.max) * 100)) + '%' } : undefined
                 return h('td', { key: k, className: (c.type === 'number' ? 'n' : '') + (c.bar ? ' bar' : ''), style }, inner)
-              }))))))
+              })))))))
         }
 
         /* ── calendar ── */
