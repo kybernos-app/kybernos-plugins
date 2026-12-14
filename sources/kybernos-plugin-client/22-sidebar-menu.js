@@ -916,10 +916,6 @@
         rowsShown.map((r) => r.node),
         h(KbPinnedAppsBlock, { shown, pinnedAppId: state.pinnedAppId, openPage, artifacts: arts }),
         // Runs n'est plus ici : c'est un onglet de conversation, à côté de
-        // « Kybernos Crew » (cf. slot `conversation.view` id `runs`).
-        // Le « Workspaces » du pied de barre ouvre cette page (demande du 28/10) : la rangée du haut a donc été retirée —
-        // une seule entrée, un seul endroit. Le compteur d'espaces reste dans l'état (`wsCount`) pour les autres vues.
-        // « Mon espace » retiré du menu (demande du 26/09/2026) : la page et sa
         // section Réglages restent en place, seule l'entrée de la barre disparaît.
         // ── Barre de progression des objectifs
         h(KbProgressBar, null))
@@ -1262,10 +1258,6 @@
     // valeurs) sans hôte ni réseau.
     KybersMain.__testTeamInsightTab = TeamInsightTab
     // Quality Score : montable seul avec `props.quality` figée (zéro, vide,
-    // valeurs) — le harnais vérifie la vedette, les tuiles et les boutons.
-    // Composant pas encore posé (commit e11c74f) : la référence faisait lever
-    // TOUT `apply()` — donc plus rien après cette ligne (pied de sidebar, TTS,
-    // outils). On l'expose sans jamais faire tomber le plugin.
     let kbVedetteQualite = null
     try { kbVedetteQualite = KbQualityTab } catch (e) { kbVedetteQualite = null }
     KybersMain.__testQualityTab = kbVedetteQualite
@@ -1315,13 +1307,6 @@
 
     // ── sonde d'usage : récupère les tokens côté client
     // `conversation.view` n'expose que `sessionId`, `hooks`, `bindDraftMirror` et
-    // `openView` — pas `useProjection`. En revanche le slot voisin
-    // `conversation.composer.dock` hérite du contexte de hooks de la conversation
-    // (c'est là que vit `StatsPills`, l'entrée qui affiche « 26.7M tok ») et reçoit
-    // donc `{ useChat, useProjection, t, sessionId }`. On y monte une sonde
-    // invisible qui publie la projection `tokenUsage` dans un magasin de module,
-    // que les vues Crew relisent. C'est le seul chemin vers les tokens qui ne
-    // demande ni redémarrage du host ni accès à `sessionProjectionCache`.
     const kbUsageStore = { bySid: {}, statsBySid: {}, modelBySid: {}, titleBySid: {}, subs: [], probeProps: null }
     const kbUsagePublish = (sid, usage) => {
       if (typeof sid !== 'string' || sid.length === 0) return
@@ -1389,10 +1374,6 @@
 
     // ── Suggestions de conversation dans le CHAT
     // Dans le DOCK D'ENTRÉE (`conversation.input.dock`, juste AU-DESSUS de la
-    // zone de saisie — `conversation.composer.dock` vit SOUS la barre) : sur un
-    // chat neuf lié à une équipe, ses suggestions apparaissent en cartes — la
-    // maquette de l'utilisateur (icône colorée, titre) — et le clic envoie le
-    // message. Le composant s'efface seul dès le premier échange.
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-starters', order: 30 }, KbChatStarters)), 'kybers: conversation suggestions in the chat');
     ctx.effect(() => styles.insert(`

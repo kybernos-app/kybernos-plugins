@@ -438,11 +438,6 @@ return {
   apply(ctx) {
     kbCtx = ctx
     // Shim `settingsScope` (posé le 28/09) : dsh-relay declare ce service dans
-    // son inject de niveau module alors qu'aucun hôte publie (0.1.7-rc.2 comme
-    // frontend 0.2.0-rc.1) ne le fournit — sans shim, l'entree reste « pending »
-    // et bloque tout chargement a froid de la GUI. Le shim ne fait qu'activer :
-    // la carte Relay ne rend que si le hote a une page de reglages, absente ici.
-    // Fourni seulement s'il manque, pour ne pas masquer un futur service reel.
     try {
       if (typeof ctx.provide === 'function' && ctx.get('settingsScope') === undefined) {
         const kbSettingsScopeShim = function () {
@@ -466,15 +461,6 @@ return {
     const uiWorkspaceSvc = ctx.get('uiWorkspace')
     // ── Démarrage d'une session neuve par le shell (rc.2)
     // `startSession()` SANS argument peut ne rien faire : aucune session
-    // ouverte dont dériver le workspace courant, et si le store des workspaces
-    // n'est pas prêt le repli « recent » est indéfini — le shell passe alors
-    // par clearMain() en SILENCE (constaté en GUI réelle : clic « Nouvelle
-    // automation » sans aucun effet, zéro appel réseau, aucune erreur). On
-    // calcule donc la cible ICI comme le shell le fait (workspace portant la
-    // session la plus récente, sinon le premier) et on la passe explicitement.
-    // The workspace the person is LOOKING AT: the one holding the session on screen, null when no
-    // session is open (or the shell's stores are not ready yet). Every « new session » path reads it,
-    // so that a session started from another one stays in the same folder (bêta a1e9eec2, 28/10).
     const kbCurrentWorkspaceId = () => {
       try {
         if (uiWorkspaceSvc === null || uiWorkspaceSvc === undefined) return null
@@ -589,11 +575,6 @@ return {
     } catch (e) { /* cosmetic: never blocks */ }
     try {
       // L'entrée de menu : slot NATIF `sidebar.workspaces.session.menu.item`
-      // (kind list, scope root) — inscription par `id` + `order` (les rangées
-      // natives : pin 100, rename 200, fork 300, archive 400 ; nous à 50, en
-      // tête), l'occurrence reçoit {sessionId, displayTitle} et le hook de
-      // fermeture `useMenuOpenState`. Chaque entrée rend son propre
-      // role="menuitem" (le parcours clavier du menu lit le DOM).
       const KbPinsMenuPin = (props) => {
         const sid = (props !== null && props !== undefined && typeof props.sessionId === 'string') ? props.sessionId : null
         if (sid === null) return null
@@ -773,10 +754,6 @@ return {
     }
     try { if (typeof window !== 'undefined') window.__KB_SEND__ = kbSendInNewChat } catch (e) { /* outside a browser */ }
     // « Let the agent help me create a preset » (Settings › Agent presets) opens a Creator-mode chat and nothing else: DSH
-    // calls `uiWorkspace.startSession(undefined, { clearPreviousDraft: false, agentPreset: 'cordis' })` with no `prompt`,
-    // although `startSession` takes one, so the person lands on an empty composer with no hint of what to say. That exact
-    // call shape is the button's; we hand it a brief to write in the composer (a draft, never sent) and let every other call
-    // through untouched. If DSH changes the call, the button simply opens the blank Creator chat it always did.
     try {
       const svc = uiWorkspaceSvc
       if (svc !== null && svc !== undefined && typeof svc.startSession === 'function') {

@@ -242,10 +242,6 @@
     }, 'kybers: tab title')
 
     // A Team brand adds a second line ("Powered by Kybernos") under the name, but DSH fixes the brand row at
-    // 24px and its button clips what overflows (measured on 0.2.0-rc.2: logoRow 60px, the button is
-    // 24px high with overflow:hidden and centres its text). While a Team brand is active the row may grow
-    // (there are 36px under it) and the text is left-aligned. The attribute follows the brand, so the default
-    // look is untouched.
     const KB_TEAM_BRAND_CSS = 'html[data-kb-team-brand] button:has(> [class*="brandIdentity"]){height:auto;min-height:24px;overflow:visible}' +
       'html[data-kb-team-brand] [class*="brandIdentity"],html[data-kb-team-brand] [class*="brandName"]{height:auto;min-height:24px}' +
       'html[data-kb-team-brand] [class*="brandName"]{text-align:start}'
@@ -260,10 +256,6 @@
     }, 'kybers: layout of the team brand')
 
     // Team brand from Kybernos Cloud: the active workspace's `brand` (see kbBrandFromCloud). It is asked for
-    // shortly after start (never on the boot path), again every 10 minutes and when the tab comes back after
-    // that long. The last brand is kept in localStorage so a reload shows it at once instead of flashing the
-    // Kybernos one; the answer of the next fetch confirms or clears it. A brand set by another module is
-    // never cleared from here: only what this effect set itself.
     ctx.effect(() => {
       const KEY = 'kybernos.brand.team.v1'
       const EVERY = 10 * 60 * 1000
@@ -412,10 +404,6 @@
       const [grand, setGrand] = React.useState(false)
       const bouton = React.useRef(null)
       // Le code du COMPTE lie (route hote /kybernos-cloud/referral) : la carte
-      // l'affiche sans rien demander. Le collage manuel reste le repli quand la
-      // route n'existe pas encore (plugin hote plus vieux), quand le compte
-      // n'est pas lie, ou quand il n'a pas encore de code — jamais de valeur
-      // inventee : `cloud` ne porte que ce que le serveur a rendu.
       const [cloud, setCloud] = React.useState(null)
       const [cloudMotif, setCloudMotif] = React.useState('')
       // The offer the server runs now (null: none, or not known yet): the only thing the card says about money.
@@ -485,11 +473,6 @@
             const code = typeof j.code === 'string' && j.code !== '' ? j.code : ''
             if (j.ok === true && code !== '') {
               // `share_url` n'est rendu que si le serveur a une base d'app
-              // configuree (STRIPE_APP_URL, cote Edge Function) : le proxy dev
-              // ne l'a pas et rend null. On derive alors le lien du contrat
-              // DOCUMENTE de l'Edge Function (`${APP}/r/${code}`), avec
-              // l'origine de la page de parrainage qu'on ouvre deja — jamais un
-              // hote invente, et le tier suit tout seul.
               const rendu = typeof j.share_url === 'string' && j.share_url !== '' ? j.share_url : ''
               let origine = ''
               try { origine = new URL(kbReferralPage()).origin } catch (e) { origine = '' }

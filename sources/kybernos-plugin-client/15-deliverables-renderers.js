@@ -25,11 +25,6 @@
     // genre DANS le fichier (« un kind, un titre, des items ») et se nomme donc
     // `<sujet>-quiz.json`. Or l'extension `.json` n'a pas de genre à elle : sans
     // cette table, l'artefact tombe en « Data », l'aperçu reste du JSON brut et
-    // le lecteur n'est jamais atteint. Mesuré, contenu identique :
-    //   complexite-quiz.quiz → Quiz, 18 items rendus
-    //   complexite-quiz.json → Data, aucun lecteur
-    // (docs/handoff/studencik/RAPPORT.md, 4.8.)
-    // On ne mappe que les genres qui ont un lecteur réel — les autres tombent de
     // toute façon sur <pre>, les mapper changerait le badge sans le rendu.
     const KB_KIND_SUFFIX = { quiz: 'quiz', exam: 'quiz', cards: 'cards', flashcards: 'cards', resume: 'resume', fiche: 'fiche' }
     // Panneau « Choisir les types affichés » (maquette Livrables 29/09) : une
@@ -129,10 +124,6 @@
     }
     // ── familles de livrables (demande 26/09 : « en haut de la sélection ») ─
     // Six familles GRAND PUBLIC passées en tête de la bande, devant les types
-    // fins : Slides, Sites web, Documents, Tableurs, Images, Audio & vidéo.
-    // Classement par extension — une carte appartient à UNE famille ; les
-    // miniapps gardent leur type propre. Les six tuiles restent visibles même
-    // à compteur 0 : c'est la taxonomie d'entrée de la page.
     const KB_ART_FAMILIES = [
       { id: 'slides', color: '#f0abfc', tint: 'rgba(217,70,239,0.16)' },
       { id: 'websites', color: '#fdba74', tint: 'rgba(249,115,22,0.16)' },
@@ -926,10 +917,6 @@
           const innerKind = String(parsed.kind || 'generic')
           const renderer = String(parsed.renderer || KB_MINIAPP_RENDERERS[innerKind] || 'generic')
           // Le texte part BRUT : chaque renderer lit ce qu'il connaît (`data[]`
-          // pour les briques et les diapos, `items[]` pour les quiz et les
-          // cartes — kbArtItems accepte les deux). L'ancienne enveloppe
-          // `{items: data}` faisait lire 0 lot à `kbBricksParse`, qui repliait
-          // alors sur un archétype : ouvrir le château affichait « Retro Rocket ».
           return h(KbMiniApp, { text: load.text, name: name, path: path, renderer: renderer, kind: innerKind, meta: parsed })
         } catch (e) {
           return h('pre', { className: 'kb6-pre' }, load.text + '\n\n— ' + kbe('invalid Mini-app JSON: ') + String(e.message || e))
@@ -1142,15 +1129,6 @@
     // ── Map des renderers
 // [KB-BRICKS-MINIAPP] renderer MiniApp « briques » (artifact-bricks).
 // Installé / retiré par scripts/poser-renderer-briques.mjs — ne pas éditer ici, éditer scripts/renderer-briques.inc.js.
-    // MiniApp « briques » — artifact-bricks.
-    //
-    // La géométrie est une DONNÉE : `data[]` porte une liste ordonnée de lots,
-    // le rendu les pose dans cet ordre, puis laisse rejouer. Aucun réseau,
-    // aucune dépendance, aucun CDN.
-    //
-    // Le moteur vit dans une IIFE : ce fichier fait 17 000 lignes et des noms
-    // aussi banals que `cone`, `tree`, `plan` ou `renderScene` s'y
-    // percuteraient. Rien de KB_BRICKS ne fuit hors du compartiment.
     const KB_BRICKS = (function () {
     /* ══════════════════════ MOTEUR (extrait du POC vérifié) */
 
@@ -2175,12 +2153,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // que la lecture n'est pas faite, on garde le résumé historique.
     // ── Rendu vivant des livrables html / markdown
     // « Plus représentatif » (26/09) : la carte montre le DOCUMENT RENDU —
-    // une iframe sandbox="" (aucun script, aucune navigation, aucune origine)
-    // du vrai contenu, réduite à l'échelle de la carte. Le code coloré reste
-    // en repli quand la lecture échoue. Pas de dépendance externe : le
-    // markdown est converti ici (titres, listes, code, citations, gras,
-    // italique, liens, hr) — pdf.js / marked restent une option de vendoring
-    // ultérieure si on veut aller plus loin.
     const kbEscapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
     const kbMdInline = (s) => {
       let out = kbEscapeHtml(s)

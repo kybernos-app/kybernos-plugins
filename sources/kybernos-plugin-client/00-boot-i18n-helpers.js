@@ -2,10 +2,6 @@ window.__ModuleLoader__.load({
   id: '@local/kybernos',
   factory(require) {
     // Sans ce try, une erreur d'evaluation dans le corps de la factory (helper
-    // `const` lu avant sa declaration, donc en zone morte temporelle) fait
-    // echouer TOUTE l'entree du plugin : « Failed to load plugins » et plus
-    // aucun moyen de revenir depuis la GUI. Ici on degrade : la GUI reste
-    // utilisable, le plugin est desactive et l'erreur est tracee.
     try {
     const React = require('react');
 const h = React.createElement
@@ -22,11 +18,6 @@ let kbStoreReload = null
 
 // ── mini-i18n : langue active (kybernos = fr) sinon en
 // `kbt` est declaree ICI, en tete de factory : un appel fait a la *definition*
-// (menu, onglets lateraux, guides de navigation, enregistrement de vues) reste
-// donc sur. Declaree plus bas, elle tombait dans la zone morte temporelle et
-// faisait echouer tout le chargement — « web boot: 1 entry did not activate » —
-// c'est-a-dire une session cassee sans retour possible.
-// La langue reelle est branchee par apply() via `kbLocaleRead`.
 let kbLocaleRead = () => 'en'
     // ── The texts of the pages: ./i18n/fr.json and ./i18n/en.json, served by the host route /kybernos/i18n ──
     // They used to be one 2,330-line table here. They are needed right now: `kbt` is called while this factory is still being evaluated (menus, side tabs,
@@ -74,11 +65,6 @@ let kbLocaleRead = () => 'en'
 // La page Réglages ▸ Thème ▸ Langue traduit à la demande (moteur LLM du plugin
 // thème, caché dans localStorage `kybernos.i18n.<lang>`) et expose
 // `window.__KB_I18N_ACTIVE__`. La locale hôte, elle, ne connaît que fr/en :
-// pour qu'une langue traduite (ar, es…) peigne l'interface, `kbt` consulte
-// d'abord la langue active du thème, puis son dict — mis en cache ici (UNE
-// lecture localStorage par langue et par page, pas par appel : `kbt` tourne
-// des centaines de fois par rendu). Une langue absente du dict retombe sur
-// l'anglais, comme avant — jamais de trou.
 const KB_LANG_FALLBACK = 'en'
 const KB_RTL_BASES = ['ar', 'he', 'fa', 'ur']
 const kbLangActive = () => {
@@ -88,10 +74,6 @@ const kbLangActive = () => {
       const act = String(a.lang)
       if (act !== 'kybernos') return act
       // (01/10) « kybernos » posé par le thème est le DÉFAUT, pas un choix :
-      // quand le shell parle anglais et que l'utilisateur n'a rien choisi dans
-      // la page Thème (aucune clé kybernos.theme.lang), servir la variante en —
-      // des onglets anglais sous un shell anglais. Un choix explicite
-      // « Langue source » écrit la clé et reprend la main.
       try {
         if (localStorage.getItem('kybernos.theme.lang') === null && kbLocaleRead() === 'en') return 'en'
       } catch (e2) { /* storage indisponible : défaut */ }
@@ -235,15 +217,6 @@ const kbNotifyStart = (e) => {
 // ── Language runtime: always on, in the core
 // The Language plugin (@local/kybernos-language) is OPTIONAL: it translates and
 // manages languages, and a user may switch it off. What a translated language
-// needs to KEEP WORKING must not vanish with it, so it lives here: registering
-// each translated language in DSH's own locale service (DSH's screens — and its
-// General › Language selector — then list and use it), and keeping Kybernos in
-// step with that selector. Kybernos' own dictionary is already read by kbt/kbf
-// above, straight from localStorage, with or without the plugin.
-//
-// Contract with the plugin — everything in localStorage, written by it, read here:
-//   kybernos.i18n.langs     ["es", …]            languages the user added
-//   kybernos.i18n.labels    { "es": "Español" }  their native names
 //   kybernos.i18n.<id>      { key: text }        Kybernos dictionary (kbt/kbf)
 //   kybernos.i18n.dsh.<id>  { "ns::key": text }  DSH's own dictionaries
 //   kybernos.theme.lang     the active Kybernos language (also the first-paint cache)
@@ -332,18 +305,6 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   const unregisterPack = (id) => { const d = mounted.get(id); if (d !== undefined) d() }
   const stored = () => { try { const v = store.getItem('kybernos.theme.lang'); return v !== null && v !== '' ? v : null } catch (err) { return null } }
   // What Kybernos should become to match DSH's active language, or null to leave it.
-  //  - one of our languages, or any other non-English DSH language (zh, the
-  //    « kybernos » entry): follow it;
-  //  - English: follow it away from one of OUR languages, and from one DSH ships
-  //    itself (Spanish, German… from 0.2.2-rc.5: Kybernos only got there by
-  //    following DSH, so leaving it is a choice). Away from French only once DSH
-  //    has been put on its own `fr` (`dshFrench`): on an engine with no French,
-  //    « kybernos » rides on an English DSH, so English there is no change.
-  //  - DSH's OWN French (`fr`, shipped by the engine since 0.2.2-rc.5) is the French of Kybernos
-  //    (`kybernos`): never copied as the id `fr`, which Kybernos has no table for (it would read English);
-  //    from another Kybernos language it follows to French, from French or nothing it changes nothing;
-  //  - once DSH has been put on `fr` (`dshFrench`): English while Kybernos is French is a
-  //    CHOICE (the person picked English), not the old pairing, so Kybernos follows it.
   const isFrench = (v) => v === 'kybernos' || (typeof v === 'string' && v.split(/[-_]/)[0] === 'fr')
   let frChecked = false
   let dshOnFr = false
@@ -369,11 +330,6 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
     later(reload, 300)
   }
   // Has DSH finished reading its stored language from the host? Until then it sits on
-  // a PROVISIONAL language (the browser's) that must never be taken for a choice —
-  // and on a busy machine the read can take well over the boot grace period. DSH
-  // keeps its host scope on the locale runtime, whose snapshot has a value once the
-  // read is done. That field is not public API (like the dictionaries read by the
-  // Language plugin), so "unknown" (null) is a legal answer.
   const settled = () => {
     try {
       const host = loc.host
@@ -436,18 +392,6 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
 
   // ── Disk copy
   // Translating costs minutes of model time, so the result must not depend on one
-  // browser's localStorage (cleared with the site data, absent from any other
-  // browser). The host keeps each language as a file; this browser keeps a copy
-  // because first paint reads it synchronously. At boot the two are reconciled:
-  // a language only the disk has is pulled (and registered in DSH, which then picks
-  // it up if it is the language DSH remembers), a language only this browser has is
-  // pushed (the migration of translations made before the disk copy existed), two
-  // different copies are merged. Afterwards every write the plugin makes is pushed as
-  // a delta, a removal at once (retried at the next boot when it could not reach the
-  // host). The browser's copy is never deleted because the disk lacks it: only a
-  // removal made on purpose after its last change (the host's tombstone) does that.
-  // Without the host route (DSH not restarted since the update) all of this is a no-op
-  // and the status says so.
   const HOST_PATH = '/kybernos/i18n-store'
   const OWED_KEY = 'kybernos.i18n.removing'
   const PUSH_DELAY_MS = 1500

@@ -722,10 +722,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
 
         /* ── couche source : d où viennent les données */
         // Deux sources, au choix dans le sélecteur du haut : le jeu de
-        // démonstration de la maquette, ou les VRAIES données des runs de
-        // workflow (GET /kybernos/runs, journal réel). Jamais d invention :
-        // wv2Reel ne remplit que ce que le journal contient.
-        // UB-7: no demo dataset — an empty journal is shown as empty (real runs only).
         function wv2Vide() {
           return {
             meta: { id: 'vide', workspace: '—', date: '', title: kbe('Execution journal'), status: kbe('no real run') },
@@ -1436,10 +1432,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
 
           /* ── en-tête ── */
           // Sous-tâche : l'hôte a dit la lignée (`S.lineage`). Deux
-          // conséquences visibles, aucune devinée : la ligne d'identité nomme
-          // la session PARENTE, et le titre rappelle qu'on lit le journal de
-          // l'enfant — un journal de sous-tâche ne se présente jamais comme
-          // celui de la tâche.
           const subTask = S.lineage !== null && S.lineage !== undefined
           const idLine = (subTask ? kbe('Sub-task') : 'SESSION ' + M.src.meta.id)
             + (subTask && S.lineage.parentSession ? ' · ' + kbe('parent ') + String(S.lineage.parentSession).slice(0, 8) : '')

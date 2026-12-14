@@ -2,10 +2,6 @@ window.__ModuleLoader__.load({
   id: '@local/kybernos',
   factory(require) {
     // Sans ce try, une erreur d'evaluation dans le corps de la factory (helper
-    // `const` lu avant sa declaration, donc en zone morte temporelle) fait
-    // echouer TOUTE l'entree du plugin : « Failed to load plugins » et plus
-    // aucun moyen de revenir depuis la GUI. Ici on degrade : la GUI reste
-    // utilisable, le plugin est desactive et l'erreur est tracee.
     try {
     const React = require('react');
 const h = React.createElement
@@ -22,11 +18,6 @@ let kbStoreReload = null
 
 // ── mini-i18n : langue active (kybernos = fr) sinon en
 // `kbt` est declaree ICI, en tete de factory : un appel fait a la *definition*
-// (menu, onglets lateraux, guides de navigation, enregistrement de vues) reste
-// donc sur. Declaree plus bas, elle tombait dans la zone morte temporelle et
-// faisait echouer tout le chargement — « web boot: 1 entry did not activate » —
-// c'est-a-dire une session cassee sans retour possible.
-// La langue reelle est branchee par apply() via `kbLocaleRead`.
 let kbLocaleRead = () => 'en'
     // ── The texts of the pages: ./i18n/fr.json and ./i18n/en.json, served by the host route /kybernos/i18n ──
     // They used to be one 2,330-line table here. They are needed right now: `kbt` is called while this factory is still being evaluated (menus, side tabs,
@@ -74,11 +65,6 @@ let kbLocaleRead = () => 'en'
 // La page Réglages ▸ Thème ▸ Langue traduit à la demande (moteur LLM du plugin
 // thème, caché dans localStorage `kybernos.i18n.<lang>`) et expose
 // `window.__KB_I18N_ACTIVE__`. La locale hôte, elle, ne connaît que fr/en :
-// pour qu'une langue traduite (ar, es…) peigne l'interface, `kbt` consulte
-// d'abord la langue active du thème, puis son dict — mis en cache ici (UNE
-// lecture localStorage par langue et par page, pas par appel : `kbt` tourne
-// des centaines de fois par rendu). Une langue absente du dict retombe sur
-// l'anglais, comme avant — jamais de trou.
 const KB_LANG_FALLBACK = 'en'
 const KB_RTL_BASES = ['ar', 'he', 'fa', 'ur']
 const kbLangActive = () => {
@@ -88,10 +74,6 @@ const kbLangActive = () => {
       const act = String(a.lang)
       if (act !== 'kybernos') return act
       // (01/10) « kybernos » posé par le thème est le DÉFAUT, pas un choix :
-      // quand le shell parle anglais et que l'utilisateur n'a rien choisi dans
-      // la page Thème (aucune clé kybernos.theme.lang), servir la variante en —
-      // des onglets anglais sous un shell anglais. Un choix explicite
-      // « Langue source » écrit la clé et reprend la main.
       try {
         if (localStorage.getItem('kybernos.theme.lang') === null && kbLocaleRead() === 'en') return 'en'
       } catch (e2) { /* storage indisponible : défaut */ }
@@ -235,15 +217,6 @@ const kbNotifyStart = (e) => {
 // ── Language runtime: always on, in the core
 // The Language plugin (@local/kybernos-language) is OPTIONAL: it translates and
 // manages languages, and a user may switch it off. What a translated language
-// needs to KEEP WORKING must not vanish with it, so it lives here: registering
-// each translated language in DSH's own locale service (DSH's screens — and its
-// General › Language selector — then list and use it), and keeping Kybernos in
-// step with that selector. Kybernos' own dictionary is already read by kbt/kbf
-// above, straight from localStorage, with or without the plugin.
-//
-// Contract with the plugin — everything in localStorage, written by it, read here:
-//   kybernos.i18n.langs     ["es", …]            languages the user added
-//   kybernos.i18n.labels    { "es": "Español" }  their native names
 //   kybernos.i18n.<id>      { key: text }        Kybernos dictionary (kbt/kbf)
 //   kybernos.i18n.dsh.<id>  { "ns::key": text }  DSH's own dictionaries
 //   kybernos.theme.lang     the active Kybernos language (also the first-paint cache)
@@ -332,18 +305,6 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
   const unregisterPack = (id) => { const d = mounted.get(id); if (d !== undefined) d() }
   const stored = () => { try { const v = store.getItem('kybernos.theme.lang'); return v !== null && v !== '' ? v : null } catch (err) { return null } }
   // What Kybernos should become to match DSH's active language, or null to leave it.
-  //  - one of our languages, or any other non-English DSH language (zh, the
-  //    « kybernos » entry): follow it;
-  //  - English: follow it away from one of OUR languages, and from one DSH ships
-  //    itself (Spanish, German… from 0.2.2-rc.5: Kybernos only got there by
-  //    following DSH, so leaving it is a choice). Away from French only once DSH
-  //    has been put on its own `fr` (`dshFrench`): on an engine with no French,
-  //    « kybernos » rides on an English DSH, so English there is no change.
-  //  - DSH's OWN French (`fr`, shipped by the engine since 0.2.2-rc.5) is the French of Kybernos
-  //    (`kybernos`): never copied as the id `fr`, which Kybernos has no table for (it would read English);
-  //    from another Kybernos language it follows to French, from French or nothing it changes nothing;
-  //  - once DSH has been put on `fr` (`dshFrench`): English while Kybernos is French is a
-  //    CHOICE (the person picked English), not the old pairing, so Kybernos follows it.
   const isFrench = (v) => v === 'kybernos' || (typeof v === 'string' && v.split(/[-_]/)[0] === 'fr')
   let frChecked = false
   let dshOnFr = false
@@ -369,11 +330,6 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
     later(reload, 300)
   }
   // Has DSH finished reading its stored language from the host? Until then it sits on
-  // a PROVISIONAL language (the browser's) that must never be taken for a choice —
-  // and on a busy machine the read can take well over the boot grace period. DSH
-  // keeps its host scope on the locale runtime, whose snapshot has a value once the
-  // read is done. That field is not public API (like the dictionaries read by the
-  // Language plugin), so "unknown" (null) is a legal answer.
   const settled = () => {
     try {
       const host = loc.host
@@ -436,18 +392,6 @@ const kbLangRuntimeStart = (ctx, loc, env) => {
 
   // ── Disk copy
   // Translating costs minutes of model time, so the result must not depend on one
-  // browser's localStorage (cleared with the site data, absent from any other
-  // browser). The host keeps each language as a file; this browser keeps a copy
-  // because first paint reads it synchronously. At boot the two are reconciled:
-  // a language only the disk has is pulled (and registered in DSH, which then picks
-  // it up if it is the language DSH remembers), a language only this browser has is
-  // pushed (the migration of translations made before the disk copy existed), two
-  // different copies are merged. Afterwards every write the plugin makes is pushed as
-  // a delta, a removal at once (retried at the next boot when it could not reach the
-  // host). The browser's copy is never deleted because the disk lacks it: only a
-  // removal made on purpose after its last change (the host's tombstone) does that.
-  // Without the host route (DSH not restarted since the update) all of this is a no-op
-  // and the status says so.
   const HOST_PATH = '/kybernos/i18n-store'
   const OWED_KEY = 'kybernos.i18n.removing'
   const PUSH_DELAY_MS = 1500
@@ -909,11 +853,6 @@ const kbNavTitles = (texts, keys) => texts.map((t, i) => {
 
 // ── The groups of the Settings menu: which one is open (<kb-settings-fold>) ──
 // Every group but General is a fold, and ONE is open at a time (an accordion: nine rows and one group fit a window, thirty do not). It opens
-// by itself when the person LANDS on a page inside it (a deep link, a help pointer, a search result, a click on a row of the Suite: the cell is
-// clicked while hidden, and the page changes) and that is remembered, like any choice. Staying on such a page does not fight a person who shuts
-// the group on purpose. While a search runs the groups with a match open on their own, apart from this.
-//   stored: the group the person left open (its id, '' for none, null for never chose); active: the id of the group the open page is in (null
-//   for General or an unknown page); changed: it is not the page that was open at the last look.   Returns { open, remember }.
 const kbGroupNext = (state) => {
   const landed = state.active !== null && state.changed === true && state.active !== state.stored
   return { open: landed ? state.active : (state.stored === undefined ? null : state.stored), remember: landed }
@@ -1309,12 +1248,6 @@ const kbSsSearch = (query, entries, titles) => {
 
 // ── DSH's Settings, opened from outside the sidebar (<kb-open-settings>)
 // The sidebar's settings seat renders DSH's ACCOUNT launcher (slot `settings.launcher`) whenever the account plugin is mounted, and
-// the trigger of that launcher opens an account popover (Settings / Feedback / Sign in), not the Settings dialog. Everything that
-// clicked « the trigger of the settings area » to reach Settings therefore opened that popover instead (seen on DSH 0.2.1-alpha.4).
-// The opener of the dialog is the launcher's own `openSettings` prop (contract: SettingsLauncherOwnerProps): read it from React and
-// call it. Fallbacks, in order: the dialog trigger the shell renders when NO launcher is registered, then the launcher's own popover
-// (its first entry is Settings; it is kept invisible while that entry is picked). Nothing depends on a hashed class name: slot
-// names and ARIA are DSH's contract; React's fiber fields have been stable for years and the ladder survives their loss.
 let kbOpeningSettings = false
 const kbReactSettingsOpener = () => {
   try {
@@ -1437,10 +1370,6 @@ if (typeof window !== 'undefined') window.__KB_SETTINGS_PAGE__ = kbOpenSettingsP
 
 // ── Phrase table (French source → English)
 // The inner views (Projects, the kyber editor, the quiz/cards/summary/sheet players, the Composio panel, dictation) say their sentences through
-// `kbe` instead of one `KB_T` key per sentence. This table is the French twin of those sentences: the KEY is the French
-// phrase (it is also the key under which a translated language stores its version and the source text the Language plugin translates from), the
-// VALUE is the English text the code holds. A phrase the table does not know is shown in English. Entries marked « demo data » are fixture strings,
-// not interface labels: they translate to themselves.
 const KB_FR_EN = {
   // ── Publish button of the Creations (KbPublishDialog) ──
   "Publier": "Publish",
@@ -2680,11 +2609,6 @@ const LUCIDE = {
   fileText: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M10 9H8', 'M16 13H8', 'M16 17H8'],
   sparkles: ['M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L13.664 8.5A2 2 0 0 0 15.1 9.937l6.135 1.581a.5.5 0 0 1 0 .962L15.1 13.664a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z', 'M20 3v4', 'M22 5h-4', 'M4 17v2', 'M5 18H3'],
   // Icône PAR DÉFAUT de Kybernos (menu « AI Teams » + fiche d'un Kyber sans
-  // icône choisie). `sparkles` était l'ancienne : le cliché « IA » que tout le
-  // monde utilise. `waypoints` dit la même chose sans le cliché — quatre
-  // membres reliés, c'est la topologie d'une équipe, et le glyphe se lit
-  // encore à 15 px. Les cercles de Lucide sont écrits en chemins équivalents :
-  // la table ne rend que des `path` (même conversion que `mic`/`square`).
   waypoints: ['m10.586 5.414-5.172 5.172', 'm18.586 13.414-5.172 5.172', 'M6 12h12', 'M10 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z', 'M10 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z', 'M18 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z', 'M2 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z'],
   package: ['M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z', 'M12 22V12', 'm3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7'],
   chart: ['M3 3v16a2 2 0 0 0 2 2h16', 'M18 17V9', 'M13 17V5', 'M8 17v-3'],
@@ -2815,10 +2739,6 @@ const Icon = (name, size) => {
 
 // ── Catégories de sessions, pour l'onglet Threads d'un workspace
 // Le registre vit chez kybernos-sessions (GET /kybernos-sessions/categories,
-// sessionId → { cat: slug }). On le lit une fois par page et on le cache : la
-// vignette de chaque rangée reprend la sémantique du sidebar (icône de
-// catégorie + accent de couleur), au lieu d'un « sparkles » identique pour
-// tous. Maquette validée du 20/10/2026 (~/recettes/workspaces-2026-10-20).
 let kbWsCatPromise = null
 const kbWsCats = () => {
   if (kbWsCatPromise === null) {
@@ -4496,10 +4416,6 @@ const kbDayLabel = (y, mo, d, locale, withYear) => {
   try { return new Intl.DateTimeFormat(locale || 'en', Object.assign({ weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }, withYear === true ? { year: 'numeric' } : {})).format(Date.UTC(y, mo - 1, d, 12)) } catch (e) { return String(d) + '/' + String(mo) }
 }
 // "Every Monday, 08:30", "Every 2 hours", "Every month on the 1st, 08:00": only what the label can say exactly.
-// Anything else (a month, a list, "every 5 hours" which is 0, 5, 10, 15, 20 and then 0 again, the 31st that not every
-// month has...) is shown as the cron expression itself, never as a wrong sentence. `locale` names the weekdays and the
-// day of the month; `zoneName` is added to a sentence that has a wall clock (an interval has none) when the automation
-// runs in another zone than the person's.
 const kbCronHuman = (cron, tr, locale, zoneName) => {
   const raw = String(cron || '').trim()
   const c = raw.split(/\s+/)
@@ -4753,11 +4669,6 @@ const kbTaskTriggerCode = (sc) => {
   return '  trigger: schedule({ cron: ' + JSON.stringify(String(s.cron || '')) + ', tz: ' + tz + ' }),'
 }
 // The trigger of an automation as two facts: what it runs on (schedule, date or webhook alone) and
-// whether a webhook can also start it. The list shows the second one on its own line instead of
-// cutting a long sentence in half.
-// `locale` is the page's language (weekdays, dates) and `viewerZone` the zone of the person: a schedule in ANOTHER zone
-// names it (« Every day, 08:00 (Kolkata) »), because its clock is not the one on the person's wall. `tip` is what the
-// label hides: the cron expression (and the zone when it is another one), for a tooltip.
 const kbTriggerParts = (t, tr, locale, viewerZone) => {
   const sc = t !== null && typeof t === 'object' && t.schedule !== null && typeof t.schedule === 'object' ? t.schedule : {}
   const away = typeof sc.tz === 'string' && sc.tz.length > 0 && typeof viewerZone === 'string' && viewerZone.length > 0 && sc.tz !== viewerZone
@@ -5464,15 +5375,6 @@ const kbTaskError = (message, tr) => (Object.prototype.hasOwnProperty.call(KB_TA
 // KB-TASKS-CLIENT-END
 // KB-AUTOBOARD-BEGIN
 // The Automations board (the Columns and Calendar views): its pure part, tested by test-automation-board.mjs, which
-// extracts this block. No React, no DOM, no host call, no translation: a function of the tasks of tasks.json, of the
-// future occurrences the host planned with the scheduler's own matcher (GET /kybernos/tasks/occurrences), and of
-// what the engine says about the sessions of the runs. Nothing is inferred beyond that:
-//  - a run is an entry of an automation's history (the host keeps the last 20): a day with no entry has no run
-//    here, whatever its cron says, and a past slot is never drawn as « done » by itself;
-//  - « running » and « waiting » come from the engine's own session status, and only for a session this page
-//    can see; a session it cannot see is `started`, an outcome not claimed;
-//  - a session the engine lists as done can still have ended on a failed turn: that comes from the engine's own
-//    `turn/end` reason, read by the host (GET /kybernos/tasks/outcomes), and from nothing else.
 const KB_BOARD_WINDOW_DAYS = 7
 const KB_BOARD_DONE_MAX = 20
 // The tick is 30 s: three minutes late is a scheduler that is not running, not a busy tick.
@@ -5584,10 +5486,6 @@ const kbBoardLiveOf = (listSnap, statusMap) => {
   }
 }
 // The state of one run: 'failed' (it did not start: the reason is on the entry; or its last turn ended with an error,
-// which the host read from the engine's own `turn/end` reason), 'waiting' (the engine holds a question for the
-// person), 'running', 'stopped' (the last turn was cut short, usually by the person: it did not complete), 'ended' (the engine lists the session
-// and it is neither running nor waiting, and no failed turn is known), 'started' (the run began and this page cannot see its session: the outcome is not claimed).
-// `outcome` is the host's verdict on the last turn ({ failed, message }) or null when it has none: no verdict, no claim.
 const kbBoardRunState = (status, live, outcome) => {
   if (status === 'error') return 'failed'
   if (live === null || live === undefined) return 'started'
@@ -5962,11 +5860,6 @@ const kbInitView = (items, cap) => {
 
 // KB-AUTORUNS-BEGIN
 // The runs of one automation, as the Sessions and Journal views show them. Pure: the page hands over the stored history and the
-// summaries the host read from the engine's journals (GET /kybernos/tasks/runs), and gets back what to draw. It claims nothing the
-// journal does not say: a run whose journal could not be read is « not read », never « completed ».
-//
-// `tasks.json` keeps one history line per firing (it carries the session id) AND, when a run failed, a line the run wrote about
-// itself after the fact (no session id). A run is the session; the failure line is a note on it, so it joins the run it follows.
 const KB_RUNS_NOTE_WINDOW_MS = 10 * 60 * 1000
 const KB_RUNS_GRAPH_TOOLS = 6
 
@@ -6305,12 +6198,6 @@ const kbProofOf = (rec) => {
 
 // KB-AUTOFLOW-BEGIN
 // The canvas of an automation's workflow and of one of its runs: where each card goes, how a wire runs from one card to the next, what a
-// canvas style changes, and what the person dragged. Pure: the page hands over the cards, the links and the offsets and gets back
-// positions and drawn paths.
-//   - the default layout is rows of cards that wrap left to right; a second trigger (the webhook) is stacked under the first one;
-//   - a wire leaves the right side of a card and enters the left side of the next one; when the next card is behind or below, the wire
-//     runs in the gap between two rows, so no wire goes through a card of the default layout;
-//   - a dragged card keeps an offset from its default place (not an absolute place), so a style with taller cards keeps the arrangement.
 const KB_FLOW_NW = 212
 const KB_FLOW_GX = 52
 const KB_FLOW_PADX = 70
@@ -9318,11 +9205,6 @@ return {
   apply(ctx) {
     kbCtx = ctx
     // Shim `settingsScope` (posé le 28/09) : dsh-relay declare ce service dans
-    // son inject de niveau module alors qu'aucun hôte publie (0.1.7-rc.2 comme
-    // frontend 0.2.0-rc.1) ne le fournit — sans shim, l'entree reste « pending »
-    // et bloque tout chargement a froid de la GUI. Le shim ne fait qu'activer :
-    // la carte Relay ne rend que si le hote a une page de reglages, absente ici.
-    // Fourni seulement s'il manque, pour ne pas masquer un futur service reel.
     try {
       if (typeof ctx.provide === 'function' && ctx.get('settingsScope') === undefined) {
         const kbSettingsScopeShim = function () {
@@ -9346,15 +9228,6 @@ return {
     const uiWorkspaceSvc = ctx.get('uiWorkspace')
     // ── Démarrage d'une session neuve par le shell (rc.2)
     // `startSession()` SANS argument peut ne rien faire : aucune session
-    // ouverte dont dériver le workspace courant, et si le store des workspaces
-    // n'est pas prêt le repli « recent » est indéfini — le shell passe alors
-    // par clearMain() en SILENCE (constaté en GUI réelle : clic « Nouvelle
-    // automation » sans aucun effet, zéro appel réseau, aucune erreur). On
-    // calcule donc la cible ICI comme le shell le fait (workspace portant la
-    // session la plus récente, sinon le premier) et on la passe explicitement.
-    // The workspace the person is LOOKING AT: the one holding the session on screen, null when no
-    // session is open (or the shell's stores are not ready yet). Every « new session » path reads it,
-    // so that a session started from another one stays in the same folder (bêta a1e9eec2, 28/10).
     const kbCurrentWorkspaceId = () => {
       try {
         if (uiWorkspaceSvc === null || uiWorkspaceSvc === undefined) return null
@@ -9469,11 +9342,6 @@ return {
     } catch (e) { /* cosmetic: never blocks */ }
     try {
       // L'entrée de menu : slot NATIF `sidebar.workspaces.session.menu.item`
-      // (kind list, scope root) — inscription par `id` + `order` (les rangées
-      // natives : pin 100, rename 200, fork 300, archive 400 ; nous à 50, en
-      // tête), l'occurrence reçoit {sessionId, displayTitle} et le hook de
-      // fermeture `useMenuOpenState`. Chaque entrée rend son propre
-      // role="menuitem" (le parcours clavier du menu lit le DOM).
       const KbPinsMenuPin = (props) => {
         const sid = (props !== null && props !== undefined && typeof props.sessionId === 'string') ? props.sessionId : null
         if (sid === null) return null
@@ -9653,10 +9521,6 @@ return {
     }
     try { if (typeof window !== 'undefined') window.__KB_SEND__ = kbSendInNewChat } catch (e) { /* outside a browser */ }
     // « Let the agent help me create a preset » (Settings › Agent presets) opens a Creator-mode chat and nothing else: DSH
-    // calls `uiWorkspace.startSession(undefined, { clearPreviousDraft: false, agentPreset: 'cordis' })` with no `prompt`,
-    // although `startSession` takes one, so the person lands on an empty composer with no hint of what to say. That exact
-    // call shape is the button's; we hand it a brief to write in the composer (a draft, never sent) and let every other call
-    // through untouched. If DSH changes the call, the button simply opens the blank Creator chat it always did.
     try {
       const svc = uiWorkspaceSvc
       if (svc !== null && svc !== undefined && typeof svc.startSession === 'function') {
@@ -9813,10 +9677,6 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
     let inflightSid = null
     let activeSid = null
     // Session courante, selon la convention de DSH lui-même : la session retenue
-    // par la vue principale (`retainedBy.mainView`). Le store n'expose PAS de
-    // champ `current` — le lire rendait la résolution silencieusement nulle, et
-    // le host recevait alors `/kybernos/load` sans identifiant : `team.members`
-    // revenait vide et `usage.sessionCount` restait à 0.
     const kbCurrentSessionId = () => {
       // 1) La navigation est la source autoritaire dans cette version : le store des
       //    sessions n'a que {ids, byId, phase, ...} et PAS de champ `current`
@@ -9866,10 +9726,6 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
       return String(num) + ' ' + (num === 1 ? singular : (plural !== undefined ? plural : singular + 's'))
     }
     // Description courte d'une carte : la premiere phrase de la mission, bornee.
-    // La carte n'affiche plus un pavé de six lignes (les cartes n'avaient plus la
-    // meme hauteur) et la mission entiere reste lisible dans la fiche.
-    // Montant lisible : deux decimales, devise collee. Aucun symbole invente :
-    // la devise vient du kyber.yml (EUR par defaut), comme le reste du budget.
     const kbMoney = (n, currency) => kbFmtMoney(n, currency)
     const kbShortDesc = (text, fallback) => {
       const flat = String(text === null || text === undefined ? '' : text).replace(/\s+/g, ' ').trim()
@@ -9918,10 +9774,6 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
     }
     // ── Livrables du magasin (phase A)
     // La page Livrables ne montrait que les fichiers trouvés **sur le disque**
-    // (scan host des dossiers `artifacts/` et `reports/`) : les livrables que le
-    // chat a poussés vers l'app (magasin `kybernos.artifacts`) n'y apparaissaient
-    // pas — d'où une page vide alors que les livrables existaient. On fusionne
-    // les deux. Une panne de la route locale ne casse rien : liste vide.
     const KB_STORE_EXT = {
       html: 'html', js: 'js', doc: 'md', note: 'md', page: 'html', plan: 'engine',
       engine: 'engine', quiz: 'quiz', cards: 'cards', flashcards: 'cards',
@@ -10630,10 +10482,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const hasTypeFacet = facets.type !== null && facets.type !== undefined && Array.isArray(facets.type.options) === true && facets.type.options.length > 0
       const showPeriod = facets.period === true
       // v2 de la maquette (29/09 soir) : le menu ne porte PLUS que Filtres et
-      // Tri. Favoris revient comme bouton étoile GHOST dans la rangée, la vue
-      // devient un groupe segmenté pilule dans la rangée. La pastille du
-      // bouton sliders signale les filtres de facette (types/période) — pas
-      // les favoris, qui ont leur propre état visible sur l'étoile.
       const showFilters = hasTypeFacet === true || showPeriod === true
       const filterCount = types.length + (period !== 'all' ? 1 : 0)
       const filterActive = filterCount > 0
@@ -12623,10 +12471,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
 
     // ── The calls of ONE agent: language, way of calling, test call and face (2026-12-06)
     // Settings › Audio & Video Calls used to hold all of it for the whole app. It is split: the providers, their keys, the health, the limits and the price stay
-    // there; what is one agent's own (its language, the way its calls are made, its face, its « Call me to test ») is on that agent's pages: Kaby's
-    // Voice and Face, a team role's « Calls and face », the spokesperson's Voice and Face. The values are saved per agent by the Calls plugin
-    // (`agents` of its settings); an agent that picked nothing follows the app's default, which the Calls settings still hold. Nothing here
-    // reaches a provider: the page reads and writes the Calls plugin's own routes and opens calls through its seam.
     const KB_CALLS_API = '/kybernos-call'
     const kbCallsState = { data: null }
     const kbCallsHear = new Set()
@@ -13525,12 +13369,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         setMarketBusy(null)
       }
       // Cloner un kyber (28/09, gabarit) : `kybers/create` accepte name,
-      // mission, topology, roles[{id, role, provider, model, prompt}],
-      // skills[], stages[] et ui. `cloneOf` (le chemin du kyber.yml d'origine)
-      // fait la copie depuis le fichier brut : le modèle de lecture que la page
-      // détient coupe chaque prompt à 600 caractères et n'a pas tous les champs.
-      // Limite HÔTE, dite dans le toast : la copie atterrit toujours dans la
-      // racine workspace (sur un téléphone : dans le home DSH de la personne).
       const cloneKyber = async (entry) => {
         if (marketBusy !== null) return
         const k = entry.k
@@ -13768,10 +13606,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               ((tbTeams[0].fav === true || (q !== '' && kbKabyCardName().toLowerCase().indexOf(q.toLowerCase()) < 0 && 'kaby default assistant'.indexOf(q.toLowerCase()) < 0)) ? null : h(KbKabyAgentCard, null)),
               (shown.length === 0 ? h('div', { className: 'kb9-empty' }, kbt('kbui.no.kyber')) : null),
               // L'en-tete de racine etait un ENFANT de la grille : il occupait
-              // donc une cellule, se placait dans un trou de la ligne precedente
-              // et paraissait « traine » sous une carte. Chaque racine a
-              // maintenant son en-tete puis sa propre grille.
-              // Vue liste : rangée par Kyber (rowOf), sinon la grille groupée.
               (tbTeamsView.viewMode === 'list'
                 ? h('div', { className: 'kb8-rows', 'data-kb': 'kyber-rows' }, pageShown.map(rowOf))
                 : h('div', { className: 'kb8-grid kb8-cmp', ref: vp.gridRef }, pageShown.map((entry, ci) => cardOf(entry, ci)))),
@@ -13791,11 +13625,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     // ── Suggestions de conversation (fiche AI Team ▸ onglet Settings)
     // Repris de Platon : chaque suggestion est une CARTE — icône, titre,
-    // description — dont le `prompt` part dans le chat quand on clique. Le
-    // formulaire a la même forme que Platon (Icon Type : Icon | Image, Title,
-    // Description, Prompt Message) et la liste est bornée à 10.
-    // `starters` a d'abord été un texte libre (une ligne = une suggestion) : la
-    // migration se fait à la LECTURE, on n'écrit plus jamais l'ancien format.
     const KB_STARTER_MAX = 10
     // Cible d'une équipe : QUATRE suggestions (demande utilisateur du 23/09).
     // Le Brain les produit toutes quand la liste est vide, ne complète que les
@@ -14055,11 +13884,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
               h('textarea', { value: form.prompt, placeholder: kbt('kbui.starters.fieldPromptPh'), onChange: (e) => set({ prompt: e.target.value }), style: Object.assign({}, field, { height: '92px', padding: '10px 12px', lineHeight: '1.5', resize: 'vertical' }) }),
               h('span', { className: 'kb8-sub' }, kbt('kbui.starters.promptHint')))),
           // La grille d'icônes occupe toute la largeur, SOUS les deux colonnes :
-          // dans la colonne de gauche elle étirait la modale et laissait un
-          // grand vide sous Title/Description/Prompt Message (vu le 23/09).
-          // Icônes ET couleur sur toute la largeur, SOUS les deux colonnes :
-          // mêmes contrôles que la fiche AI Team (recherche + grille, pastilles
-          // + couleur libre), donc le même geste partout (demande du 23/09).
           (mode !== 'icon' ? null : h('div', { className: 'kb8-f', style: { gridColumn: '1 / -1' } },
             kbLookIcon({ icons: allIcons, query: q, words: iconTags, onQuery: setQ, icon: form.icon, onPick: (n) => set({ icon: n }) }))),
           h('div', { className: 'kb8-f', style: { gridColumn: '1 / -1' } },
@@ -14397,11 +14221,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       budget: [[kbe('Declared budget'), '60 000 €'], [kbe('Deadline'), '2026-12-31']]
     }
     // --- Menu Insight dynamique : contextes Projet / Espace de travail -------
-    // Même principe que l'onglet Kyber (maquette-v4) : une vue = libellé +
-    // icône + couleur + blocs gardés + lecture ; la sélection repeint le
-    // dashboard, le survol prévisualise. Les vides sont meublés par un jeu
-    // d'exemple MARQUÉ (tag « ex. ») — jamais un zéro maquillé, jamais de
-    // « no data » nu.
     const KBI_CTX_CONF = {
       projet: {
         vues: KBI_VUES_PROJ,
@@ -14841,10 +14660,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const llmReady = llm !== null && (llm.calls > 0 || llm.tokensTotal > 0)
       // ── Insight dynamique : cartes de vues, actions, lectures
       // Principe validé (maquette-v4) : une carte par vue (icône + couleur), la
-      // sélection repeint le dashboard, le survol est un aperçu silencieux, les
-      // actions restent jouables (le survol d'un contrat ne l'est pas).
-      // Garde durcie : `undefined` passait le test `!== null` et faisait
-      // tomber le rendu des vues (constaté au harnais, rouge sur HEAD).
       const vE = (vEtat !== null && vEtat !== undefined) ? vEtat : { appliquee: 'initiale', defaut: 'initiale', cachees: [], archivees: [], copies: [] }
       const baseNom = (cle) => cle.replace(/-copie[0-9]+$/, '')
       const KBI_LIB_BLOCS = { cles: kbe('keys'), usage: 'usage', engagement: 'engagement', llm: 'LLM', roi: 'ROI', budget: 'budget', top: 'top', sources: 'sources' }
@@ -16454,12 +16269,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         }
         if (tab === kbt('kbui.quality')) {
           // Onglet Quality Score : 6 KPIs réels (`kybers/quality`) + 2 boutons
-          // qui ouvrent un nouveau chat (skill prompt-lab / feedback-miner).
-          // La vedette est portée par une AUTRE session de travail (commit
-          // e11c74f a posé l'onglet et son crochet sans son composant) : tant
-          // qu'elle n'est pas là, l'onglet reste vide au lieu de faire lever le
-          // rendu. Le try/catch couvre aussi le cas d'un `const` déclaré plus
-          // bas (zone morte temporelle) : un simple typeof lèverait.
           let Vedette = null
           try { Vedette = KbQualityTab } catch (e) { Vedette = null }
           return Vedette === null ? null : h(Vedette, {
@@ -16628,12 +16437,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     // ── onglet Skills de la fiche AI Team
     // Même sélecteur que la fiche projet (maquette « Skills ») : recherche,
-    // « + Browse the repository », catalogue cochable. Cocher = ajouter la
-    // skill au bloc `skills:` du kyber.yml de l'équipe (host `kybers/save`,
-    // réécriture ciblée + .bak daté), décocher = retirer. État optimiste dans
-    // le STORE (leçon harnais : l'état cliquable doit rester testable et
-    // survivre aux re-rendus), clé = chemin du fichier. Sans effet React :
-    // le harnais peut monter ce composant seul via monter().
     const TeamSkillsTab = (props) => {
       const s = useStore()
       const kyber = props.kyber
@@ -16743,12 +16546,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     // ── masquage du compositeur de chat sur les vues Crew
     // Le compositeur appartient à la coque de conversation (il reste visible sur
-    // Trajectory aussi). On le masque uniquement tant qu'une vue Crew est montée.
-    //
-    // Compact du composer — LEÇON DU PRÉCÉDENT RETOUR (commit 53685a1) : forcer
-    // `height:…!important` sur `[class*="composerStack"] button` écrasait aussi
-    // les chips tierces (kbs-chip, kbv-btn, pills d'usage) qui vivent dans le même
-    // conteneur → affichage natif cassé. Ici on ne touche QUE l'espacement vertical
     // de la carte descendante directe de _root, JAMAIS un <button>, et SANS
     // !important (la spécificité descendant-directe suffit). Validé au rendu live
     // (test-composer-candidate.mjs) : carte 98→90 px, stack 128→120 px, et les
@@ -16762,10 +16559,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       '[class*="wSkVaW_headerActions"] > div{display:flex;flex-direction:row;align-items:center;gap:inherit}'
     try { kbStyleOnce('kb-header-order', KB_HEADER_ORDER_CSS) } catch (e) { /* DOM pas prêt */ }
     // Masquage du pill « Kybernos » redondant dans le header de conversation
-    // (action à côté de « Agent Team », 🔗, Ⓝ) — cible exacte mesurée au DOM le
-    // 29/09 : span.SVAs4q_label dans wSkVaW_headerActions. Le logo de marque de
-    // la sidebar (hHd-Xa_brand) est DIFFERENT et reste visible : on ne touche
-    // qu'à ce label de header, pas au nom du produit. CSS ciblé, pas de patch moteur.
     const KB_HIDE_HEADER_BRAND_CSS = '[class*="wSkVaW_headerActions"] [class*="SVAs4q_label"]{display:none!important}'
     try { kbStyleOnce('kb-hide-header-brand', KB_HIDE_HEADER_BRAND_CSS) } catch (e) { /* DOM pas prêt */ }
     const KB_COMPOSER_CSS = '[class*="composerStack"] [class*="_root"]>[class*="_card"]{gap:7px;padding-top:5px}'
@@ -16782,19 +16575,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       '.kb2-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8E8A82;font-size:13px;padding:24px;text-align:center}'
     // ── Onglet « Kybernos Crew v2 » (suite) : composant
     // La maquette (docs/plan-cablage-crew-v2.md) : 3 colonnes — exécutions
-    // (240 px) / canevas (flex) / journal + inspecteur (340 px).
-    // Les données viennent de la route host `kybers/calls` (deriveCalls) :
-    // nœuds {id,type,x,y,label,sub,st,io,g}, fils {from,to,kind}, événements
-    // {t,who,msg,mark}. Replay : 650 ms/pas (contrat maquette).
     const KB2_POLL_MS = 3000
     // ── push natif de fraîcheur (WP5)
     // La projection host `kybernos.calls` (wire client, registre natif
-    // sessionProjections) publie {rev} à chaque événement que deriveCalls plie.
-    // La sonde du composer dock (KbUsageProbe, seul contexte qui reçoit
-    // useProjection) republie ici par session ; les vues Crew s'y abonnent :
-    // un refresh par changement au lieu d'un polling 3 s. Tant qu'aucune
-    // valeur n'est arrivée (harnais sans registre, host non redémarré), le
-    // polling 3 s reste — dès que le push est prouvé vivant, il s'auto-coupe.
     const kbRevStore = { bySid: {}, subs: [] }
     const kbRevPublish = (sid, rev) => {
       if (typeof sid !== 'string' || sid.length === 0) return
@@ -17854,12 +17637,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       }
       const threadsOfProject = (w) => (Array.isArray(w.sessionIds) === true ? w.sessionIds.length : 0)
       // Les livrables de l'espace de la session courante arrivent SANS
-      // `workspaceId` : le host ne tague que ceux des autres espaces (il ecarte
-      // `scanRoot` de sa boucle de fusion). La carte comptait donc « 0 LIVRABLES »
-      // pour le projet qui en portait 24, alors que la barre laterale en
-      // annoncait 28. On rattache ces artefacts non tagues a l'espace qui porte
-      // la session scannee — prefixe de chemin quand `scanRoot` est connu, et
-      // jamais les livrables de la boutique (ils n'appartiennent a aucun projet).
       const artTrace = (s.data !== null && s.data !== undefined && s.data.artifactTrace !== null && s.data.artifactTrace !== undefined && typeof s.data.artifactTrace === 'object') ? s.data.artifactTrace : {}
       const scanRoot = typeof artTrace.scanRoot === 'string' ? artTrace.scanRoot : null
       const loadSid = (s.data !== null && s.data !== undefined && typeof s.data.sessionId === 'string') ? s.data.sessionId : null
@@ -18006,11 +17783,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const wsShare = wsSharePair[0]
       const setWsShare = wsSharePair[1]
       // « Nouveau projet » : un projet DSH EST un espace de travail — un dossier
-      // adopté. Le bouton appelait `startSession()` : il ouvrait un chat vide et
-      // n'inscrivait jamais rien dans la liste des projets, et son `catch` vide
-      // taisait le moindre échec (« ça ne fait rien »). On reprend le parcours
-      // natif de DSH — choisir un dossier, l'adopter (`workspaces.create`),
-      // ouvrir sa fiche — avec une attente visible et une erreur dite.
       const createPair = React.useState(null)
       const projCreate = createPair[0]
       const setProjCreate = createPair[1]
@@ -18284,10 +18056,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const descDraft = descPair[0]
       const setDescDraft = descPair[1]
       // Sélection de skills rattachées au projet (onglet Skills) : elle vit
-      // DANS le store partagé (`skillsSel` = superposition par workspace par-
-      //-dessus `wsUi.skills`), pas dans un état local — un basculement doit
-      // survivre aux re-rendus et rester lisible par les tests du harnais,
-      // comme `projectTab`. `skillsErr` porte l'échec d'enregistrement éventuel.
       const savePair = React.useState(null)
       const saveState = savePair[0]
       const setSaveState = savePair[1]
@@ -19280,11 +19048,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // genre DANS le fichier (« un kind, un titre, des items ») et se nomme donc
     // `<sujet>-quiz.json`. Or l'extension `.json` n'a pas de genre à elle : sans
     // cette table, l'artefact tombe en « Data », l'aperçu reste du JSON brut et
-    // le lecteur n'est jamais atteint. Mesuré, contenu identique :
-    //   complexite-quiz.quiz → Quiz, 18 items rendus
-    //   complexite-quiz.json → Data, aucun lecteur
-    // (docs/handoff/studencik/RAPPORT.md, 4.8.)
-    // On ne mappe que les genres qui ont un lecteur réel — les autres tombent de
     // toute façon sur <pre>, les mapper changerait le badge sans le rendu.
     const KB_KIND_SUFFIX = { quiz: 'quiz', exam: 'quiz', cards: 'cards', flashcards: 'cards', resume: 'resume', fiche: 'fiche' }
     // Panneau « Choisir les types affichés » (maquette Livrables 29/09) : une
@@ -19384,10 +19147,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     }
     // ── familles de livrables (demande 26/09 : « en haut de la sélection ») ─
     // Six familles GRAND PUBLIC passées en tête de la bande, devant les types
-    // fins : Slides, Sites web, Documents, Tableurs, Images, Audio & vidéo.
-    // Classement par extension — une carte appartient à UNE famille ; les
-    // miniapps gardent leur type propre. Les six tuiles restent visibles même
-    // à compteur 0 : c'est la taxonomie d'entrée de la page.
     const KB_ART_FAMILIES = [
       { id: 'slides', color: '#f0abfc', tint: 'rgba(217,70,239,0.16)' },
       { id: 'websites', color: '#fdba74', tint: 'rgba(249,115,22,0.16)' },
@@ -20181,10 +19940,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
           const innerKind = String(parsed.kind || 'generic')
           const renderer = String(parsed.renderer || KB_MINIAPP_RENDERERS[innerKind] || 'generic')
           // Le texte part BRUT : chaque renderer lit ce qu'il connaît (`data[]`
-          // pour les briques et les diapos, `items[]` pour les quiz et les
-          // cartes — kbArtItems accepte les deux). L'ancienne enveloppe
-          // `{items: data}` faisait lire 0 lot à `kbBricksParse`, qui repliait
-          // alors sur un archétype : ouvrir le château affichait « Retro Rocket ».
           return h(KbMiniApp, { text: load.text, name: name, path: path, renderer: renderer, kind: innerKind, meta: parsed })
         } catch (e) {
           return h('pre', { className: 'kb6-pre' }, load.text + '\n\n— ' + kbe('invalid Mini-app JSON: ') + String(e.message || e))
@@ -20397,15 +20152,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // ── Map des renderers
 // [KB-BRICKS-MINIAPP] renderer MiniApp « briques » (artifact-bricks).
 // Installé / retiré par scripts/poser-renderer-briques.mjs — ne pas éditer ici, éditer scripts/renderer-briques.inc.js.
-    // MiniApp « briques » — artifact-bricks.
-    //
-    // La géométrie est une DONNÉE : `data[]` porte une liste ordonnée de lots,
-    // le rendu les pose dans cet ordre, puis laisse rejouer. Aucun réseau,
-    // aucune dépendance, aucun CDN.
-    //
-    // Le moteur vit dans une IIFE : ce fichier fait 17 000 lignes et des noms
-    // aussi banals que `cone`, `tree`, `plan` ou `renderScene` s'y
-    // percuteraient. Rien de KB_BRICKS ne fuit hors du compartiment.
     const KB_BRICKS = (function () {
     /* ══════════════════════ MOTEUR (extrait du POC vérifié) */
 
@@ -21430,12 +21176,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // que la lecture n'est pas faite, on garde le résumé historique.
     // ── Rendu vivant des livrables html / markdown
     // « Plus représentatif » (26/09) : la carte montre le DOCUMENT RENDU —
-    // une iframe sandbox="" (aucun script, aucune navigation, aucune origine)
-    // du vrai contenu, réduite à l'échelle de la carte. Le code coloré reste
-    // en repli quand la lecture échoue. Pas de dépendance externe : le
-    // markdown est converti ici (titres, listes, code, citations, gras,
-    // italique, liens, hr) — pdf.js / marked restent une option de vendoring
-    // ultérieure si on veut aller plus loin.
     const kbEscapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
     const kbMdInline = (s) => {
       let out = kbEscapeHtml(s)
@@ -22176,15 +21916,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         .concat(KB_ART_TYPES.filter((t) => t.id !== 'other' && t.id !== 'doc').map((t) => ({ kind: 'type', id: t.id, label: t.label, desc: kbt('deliv.type.' + t.id + '.desc'), count: typed.filter((a) => a.type.id === t.id && (t.id !== 'miniapp' || isRenderedMiniApp(a) === true)).length, art: kbArtDraw(KB_ART_DRAW.type[t.id]) })))
         .concat(sources.map((sx) => ({ kind: 'source', id: sx.id, label: kbSrcWord(sx.label, srcLang), desc: kbSrcWord(sx.desc, srcLang), count: (srcItems[sx.id] || []).length, art: kbArtDraw(sx.art) }))), kbObTileOrder(kbDomainPack))
       // (02/10) `vis` devient une liste de types MASQUÉS : mémoriser les
-      // affichés figeait la rangée à l'instant de la sauvegarde — un type
-      // devenu présent plus tard (ex. miniapp) n'apparaissait jamais (constaté
-      // par l'utilisateur : « plus de miniapps dans le filtre »). Migration :
-      // une ancienne liste qui contient une FAMILLE est un héritage « affichés »
-      // → on la convertit en masqués = tout sauf elle.
-      // format v2 : `visMode:'hidden'` marque une liste de MASQUÉS. Sans
-      // marqueur, c'est un héritage « affichés » : on convertit. Le marqueur
-      // évite l'ambiguïté (une liste masquée contenant une famille était lue
-      // comme un héritage et vidait la rangée).
       const visMode = (typeof tbArts[0].visMode === 'string') ? tbArts[0].visMode : null
       const masques = (visSaved === null) ? null
         : (visMode === 'hidden') ? visSaved
@@ -22408,10 +22139,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         h('div', { className: 'kb-crea-split' },
         (() => {
           // Rangée de tuiles, maquette « sélection multi-types » (29/09) : chaque
-          // tuile bascule son type, les filtres SE COMBINENT ; « Tous » ramène
-          // la liste complète. La tuile « Personnaliser » (pointillés) ouvre le
-          // panneau « Choisir les types affichés » — un type masqué reste dans
-          // « Tous » et dans la recherche, il disparaît seulement des filtres.
           const tuile = (d) => {
             const on = selTypes.indexOf(d.id) >= 0
             return h('button', { type: 'button', key: d.id, 'aria-pressed': on === true ? 'true' : 'false', className: 'kb-type' + (on === true ? ' kb-type-sel' : ''), title: d.desc, onClick: () => toggleSel(d.id) },
@@ -25400,12 +25127,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       const msg = msgPair[0]
       const setMsg = msgPair[1]
       // Barre unifiée (recherche, facettes, tri, favoris) : même hook persistant
-      // que les autres pages (kybernos.toolbar.automations). L'ancien état local
-      // `filter` (chips Toutes / Actives / Attention / Favoris) est migré : les
-      // trois premières entrées vivent dans la facette `types`, les favoris dans
-      // `fav`. `onAutoUpdate` : « Toutes » est l'état sans facette (la cocher
-      // vide la sélection au lieu d'empiler un pseudo-type inerte) et tout choix
-      // de sens marque `dirTouched`, même contrat que Kybers et Projets.
       const tbAuto = useToolbarState('automations', { sort: 'name', viewMode: 'list' })
       // Four views: Columns, Calendar, Cards and List (the old screen, still the default).
       const boardView = kbBoardView(tbAuto[0].viewMode)
@@ -26279,10 +26000,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           h(KbTabsBar, { dataKb: 'automations-sections', value: section, onChange: setSection, tabs: autoTabs, extra: [kbtaSegment(team, section, () => setSection('team'))] }),
           h(KbLoadStrip, { load: machineLoadPair[0], computers: computersPair[0].list, computersAt: computersPair[0].at })),
         // Barre unifiée (comme Projets et Kybers) : les anciens chips
-        // Toutes / Actives / Attention requise deviennent la facette `type`
-        // (compteurs sur la liste complète), Favoris devient l'étoile de la
-        // barre. Trois vues (Colonnes, Calendrier, Liste) : la Liste est l'écran d'origine, inchangé ; les deux autres
-        // sont le tableau (KbAutoBoard) et partagent la recherche, les facettes et les favoris de la barre.
         sugEl,
         initEl,
         (section === 'suggestions' ? (sug.length === 0 && initEl === null ? h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty', 'data-kb': 'suggestions-empty' }, kbt('tasks.sug.tabempty'))) : null)
@@ -26418,14 +26135,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // et modèle par rôle, alimenté par le catalogue réel du host (`data.catalog`),
     // sauvegardé via `kybers/save` (écriture chirurgicale + .bak).
     // ═══ Onglet « Widget » (fiche AI Team) — besoin validé avec l'utilisateur ═
-    // Plusieurs widgets PAR kyber (liste + « Nouveau widget », slug unique) ;
-    // CGU PORTÉES PAR LE CRÉATEUR (terms + privacy + footer : le visiteur les
-    // accepte avec son compte Kybernos AVANT de discuter) ; interface ET chat
-    // (puce /widget du composeur, mêmes réglages) ; canal CHAT SEUL en v1.
-    // Le host ne sait pas persister de widget : même parti pris que l'onglet
-    // Team, le magasin vit en localStorage par racine+kyber. L'embed porte la
-    // ligne officielle app.kybernos.ai/widget.js — le runtime public (widget.js,
-    // compte visiteur, validation des CGU) est l'étage serveur, hors client.
     const KBW_COLORS = ['#2F6B54', '#2C3E6B', '#8B6F2E', '#C25E2E', '#7C3AED', '#4B5563', '#4F46E5']
     const KBW_EMBED_BASE = 'https://app.kybernos.ai/widget.js'
     // The runtime a pasted snippet loads (KBW_EMBED_BASE, and the visitor sign-in of widget/widget.js) is the server half and is NOT
@@ -26831,11 +26540,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         if (sid === '') return undefined
         let mort = false
         // Une SEULE résolution par session : le kyber actif d'un chat ne change
-        // pas au fil des révisions, et reconsulter le host à chaque push (puis
-        // poser un NOUVEL objet dans le state) pompe des RPC en boucle — mesuré
-        // le 25/09 : le serveur montait à ~70 % CPU et les nouveaux onglets ne
-        // chargeaient plus. Les bascules d'activation passent par la puce elle-
-        // même (état local), aucun abonnement aux révisions n'est nécessaire.
         host.call('kybers/load', { sessionId: sid }).then((res) => {
           if (mort === true) return
           if (res === null || res === undefined || res.ok !== true) { setRef(null); return }
@@ -27867,10 +27571,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // One round chip: an icon and a word, filled when on (needs, filters).
     const kbmNeedChip = (x, on, onClick, extra) => h('button', { type: 'button', key: x.k, className: 'kbm-pk-chip' + (on ? ' on' : ''), style: on ? { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } : undefined, 'aria-pressed': String(on), disabled: extra !== undefined && extra.disabled === true, 'data-kb': 'model-picker-filter', 'data-filter': x.k, onClick: onClick }, kbmSvg(x.d, x.c, 13), x.label)
     // The full model picker of a role. The role's needs (type, tier, what goes in and out, what it can do) are its filters: changing
-    // them here can be kept on the role. Providers open from one button (only those that have a model for the filters), the sources are tabs,
-    // an empty answer says what to relax. Favourites are the chat's own (`kb.model.favorites.v1`).
-    // « Runs on » in the model picker (mockup v9): who runs this member (Kybernos or a worker CLI) and which workers it may hand work to.
-    // The choice is saved by the Workers plugin (harness.json, roleEngines / delegateWorkers); the runtime does not read it yet, and the popover says so.
     const KbV9RunsOn = (props) => {
       const wk = props.wk
       const pair = React.useState(false)
@@ -29604,10 +29304,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       })
 // ── adaptation : la maquette rendait ses valeurs, on les sert
       // Le balisage converti (repris au pixel depuis la maquette) résout ses
-      // liaisons sur les MÊMES noms que `renderVals` : `roles`, `group`,
-      // `imageModels`, `faceModes`, `modes`, `priorities`, `modeSummary`,
-      // `gridStyle`, `faceNote`, `panelVariant`, `vm`. Seul `vm` est renommé
-      // (`vmView`) : l'état local du composant porte déjà ce nom.
       const kbmP = (x) => ((x === undefined || x === null) ? '' : String(x))
       const kbmList = (x) => (Array.isArray(x) === true ? x : [])
       const kbmStyleCache = new Map()
@@ -30027,10 +29723,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         const changed = d !== null && (prov !== (r.provider || '') || mod !== (r.model || '') || fb !== (typeof r.fallback === 'string' ? r.fallback : '') || pr !== (r.prompt || ''))
         const provModels = catalog !== null && Array.isArray(catalog[prov]) ? catalog[prov] : null
         // Cartes de rôle façon maquette « Team members — model management » :
-      // initiale colorée, nom capitalisé, tag (kind), méta « provider · modèle »
-      // + santé inline + fallback ↩, seconde ligne tier/modality/ctx + pills ;
-      // déplié en fond teinté rouge — SYSTEM PROMPT en tête (mono), puis la
-      // liste verticale des modèles : radio + badge PRIMARY/FALLBACK, bouton ↩.
       const KB_ROLE_COLORS = ['#A3222F', '#2B5E47', '#5B4494', '#3F6B8A', '#8A4630', '#7A3F7A', '#B3402F', '#0F7B5F', '#8A6A2E']
       const roleColor = KB_ROLE_COLORS[roleIdx % KB_ROLE_COLORS.length]
       const capName = String(r.id).charAt(0).toUpperCase() + String(r.id).slice(1)
@@ -30208,10 +29900,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       return h('div', { key: r.id, style: { background: expanded === true ? 'rgba(163, 34, 47, 0.16)' : 'var(--dsw-alias-bg-layer-1)', border: expanded === true ? '1.5px solid var(--dsw-alias-state-error-primary)' : '1px solid var(--dsw-alias-border-l1)', borderRadius: '13px', padding: '12px 13px', display: 'flex', flexDirection: 'column', gap: '10px' } }, header, editor)
       })
       // Barre « Gestion des modèles » : elle DÉCLARE ce que la maquette décrit,
-      // et s'arrête où la vérité s'arrête — le routage automatique (filtrer,
-      // noter, choisir) n'est pas câblé côté hôte aujourd'hui, donc les deux
-      // modes automatiques et la priorité sont visibles mais inertes, et le
-      // budget est annoncé « bientôt » comme dans la maquette.
       const mmPill = (actif) => ({ display: 'inline-flex', alignItems: 'center', gap: '7px', height: '28px', padding: '0 11px', borderRadius: '999px', border: '1px solid ' + (actif === true ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-border-l1)'), background: actif === true ? 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent)' : 'var(--dsw-alias-bg-layer-1)', color: actif === true ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)', fontSize: '11.5px', fontWeight: actif === true ? 600 : 500, font: 'inherit', cursor: 'default' })
       const mmBar = h('div', { key: 'mm', style: { border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', padding: '12px 13px', display: 'flex', flexDirection: 'column', gap: '9px', background: 'var(--dsw-alias-bg-layer-1)' } },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
@@ -30511,12 +30199,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     }
 
     // Montage de l'onglet « Skills » sur l'emplacement enfant 'main.kybernos-skills'
-    // déclaré par l'enregistrement du slot `main` (voir plus bas). Lecture
-    // UNIQUEMENT slots.entriesOfSlot, réactivité UNIQUEMENT slots.subscribe
-    // (abonnement autorisé avant déclaration ; [] tant que non déclaré ou
-    // effondré). Aucune hypothèse d'ordre de chargement : emplacement vide
-    // (paquet absent, pas encore injecté, ou effondré par un rechargement
-    // live) ⇒ repli EXACT h(SkillsPage, null), sans nœud DOM propre.
     const SkillsMount = (props) => {
       const pair = React.useState(0)
       const setTick = pair[1]
@@ -31174,10 +30856,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       } catch (e) { return null }
     }
     // A catalogue theme's archive is NOT fetched here: `install` asks A6's route for the verified archive (the host downloads it
-    // from the address the signed entry carries, hashes it and checks the signatures with `verifyArchive`), and the path it
-    // answers is what DSH's manager installs. The page never hashes, never downloads a package and never picks an address.
-    // The two seams this page publishes (M7, frozen: `{ source: 'catalogue', id, version }`). ONE function for the life of the page
-    // — a second activation must not replace a door a caller already holds — and never a boot stopper: both stay inside try/catch.
     const kbThSeamInstall = async (input) => {
       try {
         if (!kbThPlain(input) || typeof input.id !== 'string') return { ok: false, error: 'id' }
@@ -32062,10 +31740,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     }
     kbResetStolenViews()
     // Le binding : le fichier .active est la source de vérité que l'onglet Crew
-    // relit ; on rafraîchit ensuite l'état pour que l'UI le montre.
-    // On ne touche PLUS à la vue de la conversation : l'écrire ici ouvrait
-    // l'onglet Crew à chaque entrée dans le chat, y compris des semaines après
-    // la liaison de l'équipe.
     const kbBindTeam = (sid, team) => {
       if (typeof sid !== 'string' || sid.length === 0) return
       host.call('kybers/active-set', { sessionId: sid, kyberId: team.id }).then((res) => {
@@ -32075,16 +31749,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       }, (err) => { set({ error: kbe('Team not linked to the session: ') + String((err && err.message) || err) }) })
     }
     // La session neuve n'existe pas toujours : DSH RÉUTILISE un chat vide du
-    // même dossier (`connectWorkspace` rend l'id d'une session encore vierge).
-    // On guette donc d'abord un id neuf, puis on retombe sur le chat vide
-    // courant — jamais sur une conversation déjà remplie, qu'on ne détourne pas.
-    // Le second filet est `ids` qui grandit : si une session a été créée mais
-    // que `current` n'a pas encore basculé, on attend plutôt que de réutiliser.
-    // La session courante vient de `kbCurrentSessionId` (defini plus haut) : le
-    // store des sessions de cette version n'expose PAS `current` (instantane
-    // {ids, byId, phase, ...} seulement — verifie dans la vraie GUI, ou
-    // `snap.current` vaut undefined et l'ancienne detection n'aboutissait jamais,
-    // d'ou un abandon silencieux au bout de ~5 s).
     const kbAwaitNewSession = (before, onTargetRaw, onGiveUp, plain) => {
       const seen = Array.isArray(before) === true ? before : []
       const startedAt = Date.now()
@@ -33118,10 +32782,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         rowsShown.map((r) => r.node),
         h(KbPinnedAppsBlock, { shown, pinnedAppId: state.pinnedAppId, openPage, artifacts: arts }),
         // Runs n'est plus ici : c'est un onglet de conversation, à côté de
-        // « Kybernos Crew » (cf. slot `conversation.view` id `runs`).
-        // Le « Workspaces » du pied de barre ouvre cette page (demande du 28/10) : la rangée du haut a donc été retirée —
-        // une seule entrée, un seul endroit. Le compteur d'espaces reste dans l'état (`wsCount`) pour les autres vues.
-        // « Mon espace » retiré du menu (demande du 26/09/2026) : la page et sa
         // section Réglages restent en place, seule l'entrée de la barre disparaît.
         // ── Barre de progression des objectifs
         h(KbProgressBar, null))
@@ -33464,10 +33124,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     // valeurs) sans hôte ni réseau.
     KybersMain.__testTeamInsightTab = TeamInsightTab
     // Quality Score : montable seul avec `props.quality` figée (zéro, vide,
-    // valeurs) — le harnais vérifie la vedette, les tuiles et les boutons.
-    // Composant pas encore posé (commit e11c74f) : la référence faisait lever
-    // TOUT `apply()` — donc plus rien après cette ligne (pied de sidebar, TTS,
-    // outils). On l'expose sans jamais faire tomber le plugin.
     let kbVedetteQualite = null
     try { kbVedetteQualite = KbQualityTab } catch (e) { kbVedetteQualite = null }
     KybersMain.__testQualityTab = kbVedetteQualite
@@ -33517,13 +33173,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 
     // ── sonde d'usage : récupère les tokens côté client
     // `conversation.view` n'expose que `sessionId`, `hooks`, `bindDraftMirror` et
-    // `openView` — pas `useProjection`. En revanche le slot voisin
-    // `conversation.composer.dock` hérite du contexte de hooks de la conversation
-    // (c'est là que vit `StatsPills`, l'entrée qui affiche « 26.7M tok ») et reçoit
-    // donc `{ useChat, useProjection, t, sessionId }`. On y monte une sonde
-    // invisible qui publie la projection `tokenUsage` dans un magasin de module,
-    // que les vues Crew relisent. C'est le seul chemin vers les tokens qui ne
-    // demande ni redémarrage du host ni accès à `sessionProjectionCache`.
     const kbUsageStore = { bySid: {}, statsBySid: {}, modelBySid: {}, titleBySid: {}, subs: [], probeProps: null }
     const kbUsagePublish = (sid, usage) => {
       if (typeof sid !== 'string' || sid.length === 0) return
@@ -33591,10 +33240,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 
     // ── Suggestions de conversation dans le CHAT
     // Dans le DOCK D'ENTRÉE (`conversation.input.dock`, juste AU-DESSUS de la
-    // zone de saisie — `conversation.composer.dock` vit SOUS la barre) : sur un
-    // chat neuf lié à une équipe, ses suggestions apparaissent en cartes — la
-    // maquette de l'utilisateur (icône colorée, titre) — et le clic envoie le
-    // message. Le composant s'efface seul dès le premier échange.
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-starters', order: 30 }, KbChatStarters)), 'kybers: conversation suggestions in the chat');
     ctx.effect(() => styles.insert(`
@@ -34510,11 +34155,6 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
 
     // ── Voix : dictée dans le composer
     // Le micro vit dans le DOCK DU COMPOSER — la surface de saisie native, à
-    // côté du sélecteur de modèle — et non dans l'onglet Crew, qui garde le
-    // roster et les statuts. La clé du fournisseur ne quitte jamais le host :
-    // le navigateur enregistre, convertit en WAV 16 kHz mono (le seul conteneur
-    // documenté pour le modèle ASR synchronique), poste la data URL sur
-    // /kybernos/voice/transcribe et remet le texte dans le brouillon.
     const KBV_DEV_KEY = 'kybernos.voice.inputDevice'
     const kbvErrText = (e) => {
       const name = (e !== null && e !== undefined) ? String(e.name || '') : ''
@@ -34574,11 +34214,6 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
       return bytes
     }
     // PCM capturé bloc par bloc → WAV. On n'utilise PAS MediaRecorder : son
-    // webm/opus n'est pas décodable par `decodeAudioData` dans Chrome
-    // (« Unable to decode audio data », mesuré), donc partir d'un blob obligeait
-    // à embarquer un décodeur. Le ScriptProcessor rend des Float32 bruts, sans
-    // conteneur : le seul format que le modèle documente (WAV 16 kHz mono) est
-    // construit ici, à partir de ce qu'on a réellement capté.
     const kbvWavFromChunks = (chunks, srcRate, dstRate) => {
       let total = 0
       for (const c of chunks) total += c.length
@@ -34671,12 +34306,6 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
     //
     // Tant que la lecture n'a pas répondu (`known === false`) on ne devine RIEN :
     // on garde le dispositif historique (notre barre dans `input.right`), plutôt
-    // que de faire disparaître un micro sur une supposition.
-    //
-    // Repli : si le réglage dit « kybernos » mais que notre dictée n'est pas prête
-    // (clé du fournisseur absente, quota refusé), le natif n'est PAS remplacé et
-    // notre barre reste à sa place historique : elle s'affiche désactivée et dit
-    // pourquoi, au lieu de disparaître en silence.
     const kbvSrc = { value: 'kybernos', asr: null, known: false, subs: new Set() }
     const kbvSrcPub = () => { for (const f of Array.from(kbvSrc.subs)) { try { f() } catch (e) { /* écouteur démonté */ } } }
     /** Notre dictée est-elle prête à prendre la place du natif ? */
@@ -34736,17 +34365,6 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
     const KbVoiceSeatActivity = (props) => kbvSiege('activity', props)
     // ── Prendre le siège du natif : le mécanisme, mesuré le 23/09/2026
     // `conversation.input.activity` est un slot `single` et le plugin natif y est
-    // déjà inscrit à la priorité 0 (défaut). Une SECONDE inscription à la même
-    // priorité ne cohabite pas : le registre LÈVE (« single slot … already has a
-    // registration … register at a different priority to shadow it (lowest
-    // renders) »). On s'inscrit donc à la priorité -1 : la plus basse rend, donc
-    // la nôtre prend la place de la sienne — et la sienne n'est plus rendue du
-    // tout. Conséquence utile : rien à masquer en CSS, aucune classe hachée à
-    // viser, aucun DOM natif résiduel à neutraliser.
-    //
-    // Rendre la main au natif = RETIRER notre inscription (le disposer rendu par
-    // `slots.inject`). C'est le seul geste que la bascule demande, et il est
-    // réversible à chaud dans les deux sens.
     let kbvPose = null
     const kbvPoser = () => {
       if (kbvPose !== null) return
@@ -34798,10 +34416,6 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
 
     // ── La pastille de SOURCE (mode natif seulement)
     // Choisir « Natif DSH » retire notre barre — et son caret avec elle. Sans
-    // cette pastille, il ne restait AUCUN chemin de retour dans le composer
-    // (mesuré le 23/09/2026, A5 : on ne pouvait revenir que par Paramètres, où
-    // l'écriture était de surcroît refusée par un hôte plus ancien). Ce n'est pas
-    // un micro : elle n'enregistre rien, elle rouvre le même choix à deux entrées.
     const KbVoiceSourceChip = () => {
       const [open, setOpen] = React.useState(false)
       const [, setTick] = React.useState(0)
@@ -35050,22 +34664,8 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
     }
     ctx.effect(() => styles.insert(KBV_CSS), 'kybers: voice styles (composer)');
     // `conversation.input.right` = « compact controls before the composer submit
-    // action » : DANS la rangée d'outils du composer — c'est la place de la
-    // maquette. Mesure du 21/09 (constat D4) : cette rangée native est
-    // `[input.right, input.model, envoi]`, donc nos entrées passent AVANT le
-    // sélecteur de modèle ; « entre le modèle et l'envoi » n'est pas atteignable
-    // depuis un slot de plugin. `composer.dock`, essayé d'abord, est la rangée
-    // AMBIANTE SOUS la carte (celle des pastilles de stats) : le micro y
-    // atterrissait à côté de « 13.8M tok », pas dans le composer.
-    //
-    // Depuis le 23/09/2026 le harnais apporte SA PROPRE dictée, enregistrée dans
-    // `conversation.input.activity` (mesuré : bundle
     // `@deepseek-ai/dsh-experimental-voice-input-bundle`, widget au même endroit
     // que le bouton Envoyer). Nos deux sièges sont donc posés, et le réglage
-    // décide lequel est habité : `kybernos` → la place du natif, `native` →
-    // aucune. Le siège `activity` n'est PAS inscrit ici : il est posé et retiré à
-    // chaud par `kbvPoser`/`kbvRetirer` (slot `single`, voir plus haut pourquoi la
-    // priorité -1 est la seule façon d'y prendre la place du natif).
     ctx.effect(() => slots.inject('conversation.input.right', () => slots.register(
       { name: 'conversation.input.right', id: 'kybernos-voice', order: 10 }, KbVoiceSeatRight)), 'kybers: dictation mic in the composer');
 
@@ -35541,11 +35141,6 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
         if (typeof cur === 'string' && cur.length > 0) {
           activeSid = cur
           // Le menu lateral charge au montage SANS identifiant (aucune session
-          // connue a cet instant) : le host resout alors l'equipe live a vide
-          // (`team.members: []`) et `usage.sessionCount` reste a 0. Comme
-          // `state.data` n'est plus nul, plus personne ne rechargeait. On
-          // rejoue donc le chargement des qu'une session est connue et que la
-          // charge utile en cours n'en portait pas.
           const sansSession = (state.data !== null && state.data !== undefined && (state.data.sessionId === null || state.data.sessionId === undefined))
           if ((state.data === null || sansSession === true) && state.loading === false) load(cur)
           const gotKybers = (state.data !== null && Array.isArray(state.data.roots) === true && state.data.roots.some((r) => Array.isArray(r.kybers) === true && r.kybers.length > 0))
@@ -35599,14 +35194,6 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
 
     // ── Réglages : plein écran PERMANENT + retour au workspace
     // Le popup natif fait 800 × 765 px au centre de la fenêtre. Ici il occupe
-    // toute la fenêtre, TOUJOURS : la bascule « Open full screen » et sa
-    // mémoire localStorage ont disparu — il n'y a plus rien à choisir.
-    //
-    // Le titre natif (« Settings », slot `settings.header`) est remplacé par un
-    // lien de retour en haut à gauche. Pour refermer le panneau on n'appelle pas
-    // une API privée du shell : tant qu'il est ouvert, le shell écoute `Escape`
-    // au niveau du document (chemin de fermeture documenté dans son source), et
-    // c'est le seul qui survive au hachage des classes CSS à chaque build.
     const kbSettingsFull = () => {
       try {
         const root = typeof document !== 'undefined' && document !== null ? document.documentElement : null
@@ -38269,12 +37856,6 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
     const kbttsAudio = new Map()
     // ── L'ARRET de la lecture, tenu ICI et pas seulement dans le bouton
     // Le bouton d'un message ne sert que tant qu'on le voit : la lecture
-    // automatique (« Read replies aloud ») part sur le message qui vient
-    // d'arriver et descend dans le fil — plus rien ne permettait de l'arreter.
-    // On garde donc l'arret courant (un seul a la fois : jouer un message coupe
-    // le precedent) et on publie l'etat aux abonnes. Les abonnes sont iteres en
-    // SNAPSHOT : un Set vivant qui se reabonne pendant l'iteration boucle
-    // (mesure du 22/09/2026 sur ce meme depot).
     const kbttsArret = { courant: null, abonnes: new Set() }
     const kbttsPublier = (fn) => {
       kbttsArret.courant = fn
@@ -38788,10 +38369,6 @@ body:not([data-ds-dark-theme]) .kbt2-pill.warn{color:color-mix(in srgb,var(--dsw
     const kbMiniAppSetMode = (mode) => { kbMiniAppState.mode = mode; kbMiniAppNotify() }
 
     // Charger un .miniapp.json via fetch direct.
-    // `chemin` : le chemin RÉEL de la carte (attribut `title` de la carte
-    // livrable, résolu par DSH). Il est essayé en PREMIER — sinon une miniapp
-    // hors `artifacts/quiz/` (briques, diapos, lieux…) n'était jamais trouvée,
-    // donc jamais affichée, même quand le fichier était bien là.
     const kbMiniAppLoad = (fileName, cb, chemin) => {
       const tryPaths = []
       if (typeof chemin === 'string' && chemin.length > 0) tryPaths.push(chemin)
@@ -41471,10 +41048,6 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
     }, 'kybers: tab title')
 
     // A Team brand adds a second line ("Powered by Kybernos") under the name, but DSH fixes the brand row at
-    // 24px and its button clips what overflows (measured on 0.2.0-rc.2: logoRow 60px, the button is
-    // 24px high with overflow:hidden and centres its text). While a Team brand is active the row may grow
-    // (there are 36px under it) and the text is left-aligned. The attribute follows the brand, so the default
-    // look is untouched.
     const KB_TEAM_BRAND_CSS = 'html[data-kb-team-brand] button:has(> [class*="brandIdentity"]){height:auto;min-height:24px;overflow:visible}' +
       'html[data-kb-team-brand] [class*="brandIdentity"],html[data-kb-team-brand] [class*="brandName"]{height:auto;min-height:24px}' +
       'html[data-kb-team-brand] [class*="brandName"]{text-align:start}'
@@ -41489,10 +41062,6 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
     }, 'kybers: layout of the team brand')
 
     // Team brand from Kybernos Cloud: the active workspace's `brand` (see kbBrandFromCloud). It is asked for
-    // shortly after start (never on the boot path), again every 10 minutes and when the tab comes back after
-    // that long. The last brand is kept in localStorage so a reload shows it at once instead of flashing the
-    // Kybernos one; the answer of the next fetch confirms or clears it. A brand set by another module is
-    // never cleared from here: only what this effect set itself.
     ctx.effect(() => {
       const KEY = 'kybernos.brand.team.v1'
       const EVERY = 10 * 60 * 1000
@@ -41641,10 +41210,6 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
       const [grand, setGrand] = React.useState(false)
       const bouton = React.useRef(null)
       // Le code du COMPTE lie (route hote /kybernos-cloud/referral) : la carte
-      // l'affiche sans rien demander. Le collage manuel reste le repli quand la
-      // route n'existe pas encore (plugin hote plus vieux), quand le compte
-      // n'est pas lie, ou quand il n'a pas encore de code — jamais de valeur
-      // inventee : `cloud` ne porte que ce que le serveur a rendu.
       const [cloud, setCloud] = React.useState(null)
       const [cloudMotif, setCloudMotif] = React.useState('')
       // The offer the server runs now (null: none, or not known yet): the only thing the card says about money.
@@ -41714,11 +41279,6 @@ html[data-kb-theme="dark"] .kbfc-th-mx{--cv-bg:#141A1E;--cv-dot:#27323A;--nd-bg:
             const code = typeof j.code === 'string' && j.code !== '' ? j.code : ''
             if (j.ok === true && code !== '') {
               // `share_url` n'est rendu que si le serveur a une base d'app
-              // configuree (STRIPE_APP_URL, cote Edge Function) : le proxy dev
-              // ne l'a pas et rend null. On derive alors le lien du contrat
-              // DOCUMENTE de l'Edge Function (`${APP}/r/${code}`), avec
-              // l'origine de la page de parrainage qu'on ouvre deja — jamais un
-              // hote invente, et le tier suit tout seul.
               const rendu = typeof j.share_url === 'string' && j.share_url !== '' ? j.share_url : ''
               let origine = ''
               try { origine = new URL(kbReferralPage()).origin } catch (e) { origine = '' }
@@ -43504,10 +43064,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
 
         /* ── couche source : d où viennent les données */
         // Deux sources, au choix dans le sélecteur du haut : le jeu de
-        // démonstration de la maquette, ou les VRAIES données des runs de
-        // workflow (GET /kybernos/runs, journal réel). Jamais d invention :
-        // wv2Reel ne remplit que ce que le journal contient.
-        // UB-7: no demo dataset — an empty journal is shown as empty (real runs only).
         function wv2Vide() {
           return {
             meta: { id: 'vide', workspace: '—', date: '', title: kbe('Execution journal'), status: kbe('no real run') },
@@ -44218,10 +43774,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
 
           /* ── en-tête ── */
           // Sous-tâche : l'hôte a dit la lignée (`S.lineage`). Deux
-          // conséquences visibles, aucune devinée : la ligne d'identité nomme
-          // la session PARENTE, et le titre rappelle qu'on lit le journal de
-          // l'enfant — un journal de sous-tâche ne se présente jamais comme
-          // celui de la tâche.
           const subTask = S.lineage !== null && S.lineage !== undefined
           const idLine = (subTask ? kbe('Sub-task') : 'SESSION ' + M.src.meta.id)
             + (subTask && S.lineage.parentSession ? ' · ' + kbe('parent ') + String(S.lineage.parentSession).slice(0, 8) : '')
@@ -48287,11 +47839,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
 
     // ── « This chat can't answer yet »: the moment the person needs a model
     // The engine's own sentence for a model whose key is missing (`MISSING_CREDENTIAL`) is a developer's: it stays
-    // where it is, in the failed turn. Right above the box, this card says it in a person's words and offers the
-    // shortest way out: the missing key itself, in one field (the reference is in the engine's sentence), or the
-    // ways of the first run (a Kybernos account, a model on this computer) through the wizard's own model step.
-    // It lives in `conversation.input.dock` (above the composer; its props carry `useChat` and `inputActions`) and
-    // disappears when the person sends again. Texts: the wizard's, in the language of the app (English by default).
     const kbNmLang = () => {
       let appChoice = null
       try { appChoice = window.localStorage.getItem('kybernos.theme.lang') } catch (e) { appChoice = null }
@@ -48340,10 +47887,6 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const hiddenPair = React.useState(kbNoModelAway)
       const accountPair = React.useState(false)
       // The card waits until the person does something (owner's decision Q7, 2026-11-25: « écrire, garder le brouillon, activer au moment d'envoyer »).
-      // On a home with no model it used to stand in the middle of a page it said was blank: two buttons of the same weight as the box, before a word.
-      // Now it comes when there is a message to answer (a session) or as soon as something is typed, and never before.
-      // Re-render on typing (any input anywhere): what the box holds is read at render, never stored, so a draft that survives a remount is
-      // seen too. This is the only thing the card's timing depends on.
       const [, kbNmcTick] = React.useState(0)
       React.useEffect(() => {
         if (empty !== true) return undefined

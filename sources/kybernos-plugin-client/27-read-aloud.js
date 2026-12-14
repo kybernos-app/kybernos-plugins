@@ -1,11 +1,5 @@
     // ── L'ARRET de la lecture, tenu ICI et pas seulement dans le bouton
     // Le bouton d'un message ne sert que tant qu'on le voit : la lecture
-    // automatique (« Read replies aloud ») part sur le message qui vient
-    // d'arriver et descend dans le fil — plus rien ne permettait de l'arreter.
-    // On garde donc l'arret courant (un seul a la fois : jouer un message coupe
-    // le precedent) et on publie l'etat aux abonnes. Les abonnes sont iteres en
-    // SNAPSHOT : un Set vivant qui se reabonne pendant l'iteration boucle
-    // (mesure du 22/09/2026 sur ce meme depot).
     const kbttsArret = { courant: null, abonnes: new Set() }
     const kbttsPublier = (fn) => {
       kbttsArret.courant = fn

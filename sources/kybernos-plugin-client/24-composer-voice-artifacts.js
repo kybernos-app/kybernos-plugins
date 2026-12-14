@@ -1,10 +1,5 @@
     // ── Voix : dictée dans le composer
     // Le micro vit dans le DOCK DU COMPOSER — la surface de saisie native, à
-    // côté du sélecteur de modèle — et non dans l'onglet Crew, qui garde le
-    // roster et les statuts. La clé du fournisseur ne quitte jamais le host :
-    // le navigateur enregistre, convertit en WAV 16 kHz mono (le seul conteneur
-    // documenté pour le modèle ASR synchronique), poste la data URL sur
-    // /kybernos/voice/transcribe et remet le texte dans le brouillon.
     const KBV_DEV_KEY = 'kybernos.voice.inputDevice'
     const kbvErrText = (e) => {
       const name = (e !== null && e !== undefined) ? String(e.name || '') : ''
@@ -64,11 +59,6 @@
       return bytes
     }
     // PCM capturé bloc par bloc → WAV. On n'utilise PAS MediaRecorder : son
-    // webm/opus n'est pas décodable par `decodeAudioData` dans Chrome
-    // (« Unable to decode audio data », mesuré), donc partir d'un blob obligeait
-    // à embarquer un décodeur. Le ScriptProcessor rend des Float32 bruts, sans
-    // conteneur : le seul format que le modèle documente (WAV 16 kHz mono) est
-    // construit ici, à partir de ce qu'on a réellement capté.
     const kbvWavFromChunks = (chunks, srcRate, dstRate) => {
       let total = 0
       for (const c of chunks) total += c.length
@@ -161,12 +151,6 @@
     //
     // Tant que la lecture n'a pas répondu (`known === false`) on ne devine RIEN :
     // on garde le dispositif historique (notre barre dans `input.right`), plutôt
-    // que de faire disparaître un micro sur une supposition.
-    //
-    // Repli : si le réglage dit « kybernos » mais que notre dictée n'est pas prête
-    // (clé du fournisseur absente, quota refusé), le natif n'est PAS remplacé et
-    // notre barre reste à sa place historique : elle s'affiche désactivée et dit
-    // pourquoi, au lieu de disparaître en silence.
     const kbvSrc = { value: 'kybernos', asr: null, known: false, subs: new Set() }
     const kbvSrcPub = () => { for (const f of Array.from(kbvSrc.subs)) { try { f() } catch (e) { /* écouteur démonté */ } } }
     /** Notre dictée est-elle prête à prendre la place du natif ? */
@@ -226,17 +210,6 @@
     const KbVoiceSeatActivity = (props) => kbvSiege('activity', props)
     // ── Prendre le siège du natif : le mécanisme, mesuré le 23/09/2026
     // `conversation.input.activity` est un slot `single` et le plugin natif y est
-    // déjà inscrit à la priorité 0 (défaut). Une SECONDE inscription à la même
-    // priorité ne cohabite pas : le registre LÈVE (« single slot … already has a
-    // registration … register at a different priority to shadow it (lowest
-    // renders) »). On s'inscrit donc à la priorité -1 : la plus basse rend, donc
-    // la nôtre prend la place de la sienne — et la sienne n'est plus rendue du
-    // tout. Conséquence utile : rien à masquer en CSS, aucune classe hachée à
-    // viser, aucun DOM natif résiduel à neutraliser.
-    //
-    // Rendre la main au natif = RETIRER notre inscription (le disposer rendu par
-    // `slots.inject`). C'est le seul geste que la bascule demande, et il est
-    // réversible à chaud dans les deux sens.
     let kbvPose = null
     const kbvPoser = () => {
       if (kbvPose !== null) return
@@ -288,10 +261,6 @@
 
     // ── La pastille de SOURCE (mode natif seulement)
     // Choisir « Natif DSH » retire notre barre — et son caret avec elle. Sans
-    // cette pastille, il ne restait AUCUN chemin de retour dans le composer
-    // (mesuré le 23/09/2026, A5 : on ne pouvait revenir que par Paramètres, où
-    // l'écriture était de surcroît refusée par un hôte plus ancien). Ce n'est pas
-    // un micro : elle n'enregistre rien, elle rouvre le même choix à deux entrées.
     const KbVoiceSourceChip = () => {
       const [open, setOpen] = React.useState(false)
       const [, setTick] = React.useState(0)
@@ -540,22 +509,8 @@
     }
     ctx.effect(() => styles.insert(KBV_CSS), 'kybers: voice styles (composer)');
     // `conversation.input.right` = « compact controls before the composer submit
-    // action » : DANS la rangée d'outils du composer — c'est la place de la
-    // maquette. Mesure du 21/09 (constat D4) : cette rangée native est
-    // `[input.right, input.model, envoi]`, donc nos entrées passent AVANT le
-    // sélecteur de modèle ; « entre le modèle et l'envoi » n'est pas atteignable
-    // depuis un slot de plugin. `composer.dock`, essayé d'abord, est la rangée
-    // AMBIANTE SOUS la carte (celle des pastilles de stats) : le micro y
-    // atterrissait à côté de « 13.8M tok », pas dans le composer.
-    //
-    // Depuis le 23/09/2026 le harnais apporte SA PROPRE dictée, enregistrée dans
-    // `conversation.input.activity` (mesuré : bundle
     // `@deepseek-ai/dsh-experimental-voice-input-bundle`, widget au même endroit
     // que le bouton Envoyer). Nos deux sièges sont donc posés, et le réglage
-    // décide lequel est habité : `kybernos` → la place du natif, `native` →
-    // aucune. Le siège `activity` n'est PAS inscrit ici : il est posé et retiré à
-    // chaud par `kbvPoser`/`kbvRetirer` (slot `single`, voir plus haut pourquoi la
-    // priorité -1 est la seule façon d'y prendre la place du natif).
     ctx.effect(() => slots.inject('conversation.input.right', () => slots.register(
       { name: 'conversation.input.right', id: 'kybernos-voice', order: 10 }, KbVoiceSeatRight)), 'kybers: dictation mic in the composer');
 
@@ -1031,11 +986,6 @@
         if (typeof cur === 'string' && cur.length > 0) {
           activeSid = cur
           // Le menu lateral charge au montage SANS identifiant (aucune session
-          // connue a cet instant) : le host resout alors l'equipe live a vide
-          // (`team.members: []`) et `usage.sessionCount` reste a 0. Comme
-          // `state.data` n'est plus nul, plus personne ne rechargeait. On
-          // rejoue donc le chargement des qu'une session est connue et que la
-          // charge utile en cours n'en portait pas.
           const sansSession = (state.data !== null && state.data !== undefined && (state.data.sessionId === null || state.data.sessionId === undefined))
           if ((state.data === null || sansSession === true) && state.loading === false) load(cur)
           const gotKybers = (state.data !== null && Array.isArray(state.data.roots) === true && state.data.roots.some((r) => Array.isArray(r.kybers) === true && r.kybers.length > 0))

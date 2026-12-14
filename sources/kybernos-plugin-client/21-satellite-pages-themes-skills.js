@@ -635,10 +635,6 @@
       } catch (e) { return null }
     }
     // A catalogue theme's archive is NOT fetched here: `install` asks A6's route for the verified archive (the host downloads it
-    // from the address the signed entry carries, hashes it and checks the signatures with `verifyArchive`), and the path it
-    // answers is what DSH's manager installs. The page never hashes, never downloads a package and never picks an address.
-    // The two seams this page publishes (M7, frozen: `{ source: 'catalogue', id, version }`). ONE function for the life of the page
-    // — a second activation must not replace a door a caller already holds — and never a boot stopper: both stay inside try/catch.
     const kbThSeamInstall = async (input) => {
       try {
         if (!kbThPlain(input) || typeof input.id !== 'string') return { ok: false, error: 'id' }
@@ -1523,10 +1519,6 @@
     }
     kbResetStolenViews()
     // Le binding : le fichier .active est la source de vérité que l'onglet Crew
-    // relit ; on rafraîchit ensuite l'état pour que l'UI le montre.
-    // On ne touche PLUS à la vue de la conversation : l'écrire ici ouvrait
-    // l'onglet Crew à chaque entrée dans le chat, y compris des semaines après
-    // la liaison de l'équipe.
     const kbBindTeam = (sid, team) => {
       if (typeof sid !== 'string' || sid.length === 0) return
       host.call('kybers/active-set', { sessionId: sid, kyberId: team.id }).then((res) => {
@@ -1536,16 +1528,6 @@
       }, (err) => { set({ error: kbe('Team not linked to the session: ') + String((err && err.message) || err) }) })
     }
     // La session neuve n'existe pas toujours : DSH RÉUTILISE un chat vide du
-    // même dossier (`connectWorkspace` rend l'id d'une session encore vierge).
-    // On guette donc d'abord un id neuf, puis on retombe sur le chat vide
-    // courant — jamais sur une conversation déjà remplie, qu'on ne détourne pas.
-    // Le second filet est `ids` qui grandit : si une session a été créée mais
-    // que `current` n'a pas encore basculé, on attend plutôt que de réutiliser.
-    // La session courante vient de `kbCurrentSessionId` (defini plus haut) : le
-    // store des sessions de cette version n'expose PAS `current` (instantane
-    // {ids, byId, phase, ...} seulement — verifie dans la vraie GUI, ou
-    // `snap.current` vaut undefined et l'ancienne detection n'aboutissait jamais,
-    // d'ou un abandon silencieux au bout de ~5 s).
     const kbAwaitNewSession = (before, onTargetRaw, onGiveUp, plain) => {
       const seen = Array.isArray(before) === true ? before : []
       const startedAt = Date.now()

@@ -905,10 +905,6 @@
     // One round chip: an icon and a word, filled when on (needs, filters).
     const kbmNeedChip = (x, on, onClick, extra) => h('button', { type: 'button', key: x.k, className: 'kbm-pk-chip' + (on ? ' on' : ''), style: on ? { borderColor: x.c, background: kbmTint(x.c), color: 'var(--kbm-text)' } : undefined, 'aria-pressed': String(on), disabled: extra !== undefined && extra.disabled === true, 'data-kb': 'model-picker-filter', 'data-filter': x.k, onClick: onClick }, kbmSvg(x.d, x.c, 13), x.label)
     // The full model picker of a role. The role's needs (type, tier, what goes in and out, what it can do) are its filters: changing
-    // them here can be kept on the role. Providers open from one button (only those that have a model for the filters), the sources are tabs,
-    // an empty answer says what to relax. Favourites are the chat's own (`kb.model.favorites.v1`).
-    // « Runs on » in the model picker (mockup v9): who runs this member (Kybernos or a worker CLI) and which workers it may hand work to.
-    // The choice is saved by the Workers plugin (harness.json, roleEngines / delegateWorkers); the runtime does not read it yet, and the popover says so.
     const KbV9RunsOn = (props) => {
       const wk = props.wk
       const pair = React.useState(false)
@@ -2642,10 +2638,6 @@
       })
 // ── adaptation : la maquette rendait ses valeurs, on les sert
       // Le balisage converti (repris au pixel depuis la maquette) résout ses
-      // liaisons sur les MÊMES noms que `renderVals` : `roles`, `group`,
-      // `imageModels`, `faceModes`, `modes`, `priorities`, `modeSummary`,
-      // `gridStyle`, `faceNote`, `panelVariant`, `vm`. Seul `vm` est renommé
-      // (`vmView`) : l'état local du composant porte déjà ce nom.
       const kbmP = (x) => ((x === undefined || x === null) ? '' : String(x))
       const kbmList = (x) => (Array.isArray(x) === true ? x : [])
       const kbmStyleCache = new Map()
@@ -3065,10 +3057,6 @@
         const changed = d !== null && (prov !== (r.provider || '') || mod !== (r.model || '') || fb !== (typeof r.fallback === 'string' ? r.fallback : '') || pr !== (r.prompt || ''))
         const provModels = catalog !== null && Array.isArray(catalog[prov]) ? catalog[prov] : null
         // Cartes de rôle façon maquette « Team members — model management » :
-      // initiale colorée, nom capitalisé, tag (kind), méta « provider · modèle »
-      // + santé inline + fallback ↩, seconde ligne tier/modality/ctx + pills ;
-      // déplié en fond teinté rouge — SYSTEM PROMPT en tête (mono), puis la
-      // liste verticale des modèles : radio + badge PRIMARY/FALLBACK, bouton ↩.
       const KB_ROLE_COLORS = ['#A3222F', '#2B5E47', '#5B4494', '#3F6B8A', '#8A4630', '#7A3F7A', '#B3402F', '#0F7B5F', '#8A6A2E']
       const roleColor = KB_ROLE_COLORS[roleIdx % KB_ROLE_COLORS.length]
       const capName = String(r.id).charAt(0).toUpperCase() + String(r.id).slice(1)
@@ -3246,10 +3234,6 @@
       return h('div', { key: r.id, style: { background: expanded === true ? 'rgba(163, 34, 47, 0.16)' : 'var(--dsw-alias-bg-layer-1)', border: expanded === true ? '1.5px solid var(--dsw-alias-state-error-primary)' : '1px solid var(--dsw-alias-border-l1)', borderRadius: '13px', padding: '12px 13px', display: 'flex', flexDirection: 'column', gap: '10px' } }, header, editor)
       })
       // Barre « Gestion des modèles » : elle DÉCLARE ce que la maquette décrit,
-      // et s'arrête où la vérité s'arrête — le routage automatique (filtrer,
-      // noter, choisir) n'est pas câblé côté hôte aujourd'hui, donc les deux
-      // modes automatiques et la priorité sont visibles mais inertes, et le
-      // budget est annoncé « bientôt » comme dans la maquette.
       const mmPill = (actif) => ({ display: 'inline-flex', alignItems: 'center', gap: '7px', height: '28px', padding: '0 11px', borderRadius: '999px', border: '1px solid ' + (actif === true ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-border-l1)'), background: actif === true ? 'color-mix(in srgb, var(--dsw-alias-state-error-primary) 10%, transparent)' : 'var(--dsw-alias-bg-layer-1)', color: actif === true ? 'var(--dsw-alias-state-error-primary)' : 'var(--dsw-alias-label-secondary)', fontSize: '11.5px', fontWeight: actif === true ? 600 : 500, font: 'inherit', cursor: 'default' })
       const mmBar = h('div', { key: 'mm', style: { border: '1px solid var(--dsw-alias-border-l1)', borderRadius: '12px', padding: '12px 13px', display: 'flex', flexDirection: 'column', gap: '9px', background: 'var(--dsw-alias-bg-layer-1)' } },
         h('div', { style: { display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap' } },
@@ -3549,12 +3533,6 @@
     }
 
     // Montage de l'onglet « Skills » sur l'emplacement enfant 'main.kybernos-skills'
-    // déclaré par l'enregistrement du slot `main` (voir plus bas). Lecture
-    // UNIQUEMENT slots.entriesOfSlot, réactivité UNIQUEMENT slots.subscribe
-    // (abonnement autorisé avant déclaration ; [] tant que non déclaré ou
-    // effondré). Aucune hypothèse d'ordre de chargement : emplacement vide
-    // (paquet absent, pas encore injecté, ou effondré par un rechargement
-    // live) ⇒ repli EXACT h(SkillsPage, null), sans nœud DOM propre.
     const SkillsMount = (props) => {
       const pair = React.useState(0)
       const setTick = pair[1]

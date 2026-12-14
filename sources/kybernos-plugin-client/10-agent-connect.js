@@ -406,10 +406,6 @@
 
     // ── The calls of ONE agent: language, way of calling, test call and face (2026-12-06)
     // Settings › Audio & Video Calls used to hold all of it for the whole app. It is split: the providers, their keys, the health, the limits and the price stay
-    // there; what is one agent's own (its language, the way its calls are made, its face, its « Call me to test ») is on that agent's pages: Kaby's
-    // Voice and Face, a team role's « Calls and face », the spokesperson's Voice and Face. The values are saved per agent by the Calls plugin
-    // (`agents` of its settings); an agent that picked nothing follows the app's default, which the Calls settings still hold. Nothing here
-    // reaches a provider: the page reads and writes the Calls plugin's own routes and opens calls through its seam.
     const KB_CALLS_API = '/kybernos-call'
     const kbCallsState = { data: null }
     const kbCallsHear = new Set()
@@ -1308,12 +1304,6 @@
         setMarketBusy(null)
       }
       // Cloner un kyber (28/09, gabarit) : `kybers/create` accepte name,
-      // mission, topology, roles[{id, role, provider, model, prompt}],
-      // skills[], stages[] et ui. `cloneOf` (le chemin du kyber.yml d'origine)
-      // fait la copie depuis le fichier brut : le modèle de lecture que la page
-      // détient coupe chaque prompt à 600 caractères et n'a pas tous les champs.
-      // Limite HÔTE, dite dans le toast : la copie atterrit toujours dans la
-      // racine workspace (sur un téléphone : dans le home DSH de la personne).
       const cloneKyber = async (entry) => {
         if (marketBusy !== null) return
         const k = entry.k
@@ -1551,10 +1541,6 @@
               ((tbTeams[0].fav === true || (q !== '' && kbKabyCardName().toLowerCase().indexOf(q.toLowerCase()) < 0 && 'kaby default assistant'.indexOf(q.toLowerCase()) < 0)) ? null : h(KbKabyAgentCard, null)),
               (shown.length === 0 ? h('div', { className: 'kb9-empty' }, kbt('kbui.no.kyber')) : null),
               // L'en-tete de racine etait un ENFANT de la grille : il occupait
-              // donc une cellule, se placait dans un trou de la ligne precedente
-              // et paraissait « traine » sous une carte. Chaque racine a
-              // maintenant son en-tete puis sa propre grille.
-              // Vue liste : rangée par Kyber (rowOf), sinon la grille groupée.
               (tbTeamsView.viewMode === 'list'
                 ? h('div', { className: 'kb8-rows', 'data-kb': 'kyber-rows' }, pageShown.map(rowOf))
                 : h('div', { className: 'kb8-grid kb8-cmp', ref: vp.gridRef }, pageShown.map((entry, ci) => cardOf(entry, ci)))),

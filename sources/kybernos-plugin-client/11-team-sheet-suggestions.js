@@ -1,10 +1,5 @@
     // ── Suggestions de conversation (fiche AI Team ▸ onglet Settings)
     // Repris de Platon : chaque suggestion est une CARTE — icône, titre,
-    // description — dont le `prompt` part dans le chat quand on clique. Le
-    // formulaire a la même forme que Platon (Icon Type : Icon | Image, Title,
-    // Description, Prompt Message) et la liste est bornée à 10.
-    // `starters` a d'abord été un texte libre (une ligne = une suggestion) : la
-    // migration se fait à la LECTURE, on n'écrit plus jamais l'ancien format.
     const KB_STARTER_MAX = 10
     // Cible d'une équipe : QUATRE suggestions (demande utilisateur du 23/09).
     // Le Brain les produit toutes quand la liste est vide, ne complète que les
@@ -264,11 +259,6 @@
               h('textarea', { value: form.prompt, placeholder: kbt('kbui.starters.fieldPromptPh'), onChange: (e) => set({ prompt: e.target.value }), style: Object.assign({}, field, { height: '92px', padding: '10px 12px', lineHeight: '1.5', resize: 'vertical' }) }),
               h('span', { className: 'kb8-sub' }, kbt('kbui.starters.promptHint')))),
           // La grille d'icônes occupe toute la largeur, SOUS les deux colonnes :
-          // dans la colonne de gauche elle étirait la modale et laissait un
-          // grand vide sous Title/Description/Prompt Message (vu le 23/09).
-          // Icônes ET couleur sur toute la largeur, SOUS les deux colonnes :
-          // mêmes contrôles que la fiche AI Team (recherche + grille, pastilles
-          // + couleur libre), donc le même geste partout (demande du 23/09).
           (mode !== 'icon' ? null : h('div', { className: 'kb8-f', style: { gridColumn: '1 / -1' } },
             kbLookIcon({ icons: allIcons, query: q, words: iconTags, onQuery: setQ, icon: form.icon, onPick: (n) => set({ icon: n }) }))),
           h('div', { className: 'kb8-f', style: { gridColumn: '1 / -1' } },
@@ -606,11 +596,6 @@
       budget: [[kbe('Declared budget'), '60 000 €'], [kbe('Deadline'), '2026-12-31']]
     }
     // --- Menu Insight dynamique : contextes Projet / Espace de travail -------
-    // Même principe que l'onglet Kyber (maquette-v4) : une vue = libellé +
-    // icône + couleur + blocs gardés + lecture ; la sélection repeint le
-    // dashboard, le survol prévisualise. Les vides sont meublés par un jeu
-    // d'exemple MARQUÉ (tag « ex. ») — jamais un zéro maquillé, jamais de
-    // « no data » nu.
     const KBI_CTX_CONF = {
       projet: {
         vues: KBI_VUES_PROJ,
@@ -1050,10 +1035,6 @@
       const llmReady = llm !== null && (llm.calls > 0 || llm.tokensTotal > 0)
       // ── Insight dynamique : cartes de vues, actions, lectures
       // Principe validé (maquette-v4) : une carte par vue (icône + couleur), la
-      // sélection repeint le dashboard, le survol est un aperçu silencieux, les
-      // actions restent jouables (le survol d'un contrat ne l'est pas).
-      // Garde durcie : `undefined` passait le test `!== null` et faisait
-      // tomber le rendu des vues (constaté au harnais, rouge sur HEAD).
       const vE = (vEtat !== null && vEtat !== undefined) ? vEtat : { appliquee: 'initiale', defaut: 'initiale', cachees: [], archivees: [], copies: [] }
       const baseNom = (cle) => cle.replace(/-copie[0-9]+$/, '')
       const KBI_LIB_BLOCS = { cles: kbe('keys'), usage: 'usage', engagement: 'engagement', llm: 'LLM', roi: 'ROI', budget: 'budget', top: 'top', sources: 'sources' }

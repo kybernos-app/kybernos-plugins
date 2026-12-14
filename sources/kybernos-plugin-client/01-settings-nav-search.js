@@ -49,11 +49,6 @@ const kbNavTitles = (texts, keys) => texts.map((t, i) => {
 
 // ── The groups of the Settings menu: which one is open (<kb-settings-fold>) ──
 // Every group but General is a fold, and ONE is open at a time (an accordion: nine rows and one group fit a window, thirty do not). It opens
-// by itself when the person LANDS on a page inside it (a deep link, a help pointer, a search result, a click on a row of the Suite: the cell is
-// clicked while hidden, and the page changes) and that is remembered, like any choice. Staying on such a page does not fight a person who shuts
-// the group on purpose. While a search runs the groups with a match open on their own, apart from this.
-//   stored: the group the person left open (its id, '' for none, null for never chose); active: the id of the group the open page is in (null
-//   for General or an unknown page); changed: it is not the page that was open at the last look.   Returns { open, remember }.
 const kbGroupNext = (state) => {
   const landed = state.active !== null && state.changed === true && state.active !== state.stored
   return { open: landed ? state.active : (state.stored === undefined ? null : state.stored), remember: landed }
@@ -449,12 +444,6 @@ const kbSsSearch = (query, entries, titles) => {
 
 // ── DSH's Settings, opened from outside the sidebar (<kb-open-settings>)
 // The sidebar's settings seat renders DSH's ACCOUNT launcher (slot `settings.launcher`) whenever the account plugin is mounted, and
-// the trigger of that launcher opens an account popover (Settings / Feedback / Sign in), not the Settings dialog. Everything that
-// clicked « the trigger of the settings area » to reach Settings therefore opened that popover instead (seen on DSH 0.2.1-alpha.4).
-// The opener of the dialog is the launcher's own `openSettings` prop (contract: SettingsLauncherOwnerProps): read it from React and
-// call it. Fallbacks, in order: the dialog trigger the shell renders when NO launcher is registered, then the launcher's own popover
-// (its first entry is Settings; it is kept invisible while that entry is picked). Nothing depends on a hashed class name: slot
-// names and ARIA are DSH's contract; React's fiber fields have been stable for years and the ladder survives their loss.
 let kbOpeningSettings = false
 const kbReactSettingsOpener = () => {
   try {
@@ -577,10 +566,6 @@ if (typeof window !== 'undefined') window.__KB_SETTINGS_PAGE__ = kbOpenSettingsP
 
 // ── Phrase table (French source → English)
 // The inner views (Projects, the kyber editor, the quiz/cards/summary/sheet players, the Composio panel, dictation) say their sentences through
-// `kbe` instead of one `KB_T` key per sentence. This table is the French twin of those sentences: the KEY is the French
-// phrase (it is also the key under which a translated language stores its version and the source text the Language plugin translates from), the
-// VALUE is the English text the code holds. A phrase the table does not know is shown in English. Entries marked « demo data » are fixture strings,
-// not interface labels: they translate to themselves.
 const KB_FR_EN = {
   // ── Publish button of the Creations (KbPublishDialog) ──
   "Publier": "Publish",

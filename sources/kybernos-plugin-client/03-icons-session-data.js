@@ -48,11 +48,6 @@ const LUCIDE = {
   fileText: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M10 9H8', 'M16 13H8', 'M16 17H8'],
   sparkles: ['M9.937 15.5A2 2 0 0 0 8.5 14.063l-6.135-1.582a.5.5 0 0 1 0-.962L8.5 9.936A2 2 0 0 0 9.937 8.5l1.582-6.135a.5.5 0 0 1 .963 0L13.664 8.5A2 2 0 0 0 15.1 9.937l6.135 1.581a.5.5 0 0 1 0 .962L15.1 13.664a2 2 0 0 0-1.437 1.437l-1.582 6.135a.5.5 0 0 1-.963 0z', 'M20 3v4', 'M22 5h-4', 'M4 17v2', 'M5 18H3'],
   // Icône PAR DÉFAUT de Kybernos (menu « AI Teams » + fiche d'un Kyber sans
-  // icône choisie). `sparkles` était l'ancienne : le cliché « IA » que tout le
-  // monde utilise. `waypoints` dit la même chose sans le cliché — quatre
-  // membres reliés, c'est la topologie d'une équipe, et le glyphe se lit
-  // encore à 15 px. Les cercles de Lucide sont écrits en chemins équivalents :
-  // la table ne rend que des `path` (même conversion que `mic`/`square`).
   waypoints: ['m10.586 5.414-5.172 5.172', 'm18.586 13.414-5.172 5.172', 'M6 12h12', 'M10 20a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z', 'M10 4a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z', 'M18 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z', 'M2 12a2 2 0 1 0 4 0a2 2 0 1 0 -4 0z'],
   package: ['M11 21.73a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73z', 'M12 22V12', 'm3.3 7 7.703 4.734a2 2 0 0 0 1.994 0L20.7 7'],
   chart: ['M3 3v16a2 2 0 0 0 2 2h16', 'M18 17V9', 'M13 17V5', 'M8 17v-3'],
@@ -183,10 +178,6 @@ const Icon = (name, size) => {
 
 // ── Catégories de sessions, pour l'onglet Threads d'un workspace
 // Le registre vit chez kybernos-sessions (GET /kybernos-sessions/categories,
-// sessionId → { cat: slug }). On le lit une fois par page et on le cache : la
-// vignette de chaque rangée reprend la sémantique du sidebar (icône de
-// catégorie + accent de couleur), au lieu d'un « sparkles » identique pour
-// tous. Maquette validée du 20/10/2026 (~/recettes/workspaces-2026-10-20).
 let kbWsCatPromise = null
 const kbWsCats = () => {
   if (kbWsCatPromise === null) {

@@ -107,12 +107,6 @@
       }
       const threadsOfProject = (w) => (Array.isArray(w.sessionIds) === true ? w.sessionIds.length : 0)
       // Les livrables de l'espace de la session courante arrivent SANS
-      // `workspaceId` : le host ne tague que ceux des autres espaces (il ecarte
-      // `scanRoot` de sa boucle de fusion). La carte comptait donc « 0 LIVRABLES »
-      // pour le projet qui en portait 24, alors que la barre laterale en
-      // annoncait 28. On rattache ces artefacts non tagues a l'espace qui porte
-      // la session scannee — prefixe de chemin quand `scanRoot` est connu, et
-      // jamais les livrables de la boutique (ils n'appartiennent a aucun projet).
       const artTrace = (s.data !== null && s.data !== undefined && s.data.artifactTrace !== null && s.data.artifactTrace !== undefined && typeof s.data.artifactTrace === 'object') ? s.data.artifactTrace : {}
       const scanRoot = typeof artTrace.scanRoot === 'string' ? artTrace.scanRoot : null
       const loadSid = (s.data !== null && s.data !== undefined && typeof s.data.sessionId === 'string') ? s.data.sessionId : null
@@ -259,11 +253,6 @@
       const wsShare = wsSharePair[0]
       const setWsShare = wsSharePair[1]
       // « Nouveau projet » : un projet DSH EST un espace de travail — un dossier
-      // adopté. Le bouton appelait `startSession()` : il ouvrait un chat vide et
-      // n'inscrivait jamais rien dans la liste des projets, et son `catch` vide
-      // taisait le moindre échec (« ça ne fait rien »). On reprend le parcours
-      // natif de DSH — choisir un dossier, l'adopter (`workspaces.create`),
-      // ouvrir sa fiche — avec une attente visible et une erreur dite.
       const createPair = React.useState(null)
       const projCreate = createPair[0]
       const setProjCreate = createPair[1]
@@ -537,10 +526,6 @@
       const descDraft = descPair[0]
       const setDescDraft = descPair[1]
       // Sélection de skills rattachées au projet (onglet Skills) : elle vit
-      // DANS le store partagé (`skillsSel` = superposition par workspace par-
-      //-dessus `wsUi.skills`), pas dans un état local — un basculement doit
-      // survivre aux re-rendus et rester lisible par les tests du harnais,
-      // comme `projectTab`. `skillsErr` porte l'échec d'enregistrement éventuel.
       const savePair = React.useState(null)
       const saveState = savePair[0]
       const setSaveState = savePair[1]

@@ -54,10 +54,6 @@
     const kbMiniAppSetMode = (mode) => { kbMiniAppState.mode = mode; kbMiniAppNotify() }
 
     // Charger un .miniapp.json via fetch direct.
-    // `chemin` : le chemin RÉEL de la carte (attribut `title` de la carte
-    // livrable, résolu par DSH). Il est essayé en PREMIER — sinon une miniapp
-    // hors `artifacts/quiz/` (briques, diapos, lieux…) n'était jamais trouvée,
-    // donc jamais affichée, même quand le fichier était bien là.
     const kbMiniAppLoad = (fileName, cb, chemin) => {
       const tryPaths = []
       if (typeof chemin === 'string' && chemin.length > 0) tryPaths.push(chemin)

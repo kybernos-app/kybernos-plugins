@@ -191,10 +191,6 @@ const kbDayLabel = (y, mo, d, locale, withYear) => {
   try { return new Intl.DateTimeFormat(locale || 'en', Object.assign({ weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }, withYear === true ? { year: 'numeric' } : {})).format(Date.UTC(y, mo - 1, d, 12)) } catch (e) { return String(d) + '/' + String(mo) }
 }
 // "Every Monday, 08:30", "Every 2 hours", "Every month on the 1st, 08:00": only what the label can say exactly.
-// Anything else (a month, a list, "every 5 hours" which is 0, 5, 10, 15, 20 and then 0 again, the 31st that not every
-// month has...) is shown as the cron expression itself, never as a wrong sentence. `locale` names the weekdays and the
-// day of the month; `zoneName` is added to a sentence that has a wall clock (an interval has none) when the automation
-// runs in another zone than the person's.
 const kbCronHuman = (cron, tr, locale, zoneName) => {
   const raw = String(cron || '').trim()
   const c = raw.split(/\s+/)
@@ -448,11 +444,6 @@ const kbTaskTriggerCode = (sc) => {
   return '  trigger: schedule({ cron: ' + JSON.stringify(String(s.cron || '')) + ', tz: ' + tz + ' }),'
 }
 // The trigger of an automation as two facts: what it runs on (schedule, date or webhook alone) and
-// whether a webhook can also start it. The list shows the second one on its own line instead of
-// cutting a long sentence in half.
-// `locale` is the page's language (weekdays, dates) and `viewerZone` the zone of the person: a schedule in ANOTHER zone
-// names it (« Every day, 08:00 (Kolkata) »), because its clock is not the one on the person's wall. `tip` is what the
-// label hides: the cron expression (and the zone when it is another one), for a tooltip.
 const kbTriggerParts = (t, tr, locale, viewerZone) => {
   const sc = t !== null && typeof t === 'object' && t.schedule !== null && typeof t.schedule === 'object' ? t.schedule : {}
   const away = typeof sc.tz === 'string' && sc.tz.length > 0 && typeof viewerZone === 'string' && viewerZone.length > 0 && sc.tz !== viewerZone
@@ -1159,15 +1150,6 @@ const kbTaskError = (message, tr) => (Object.prototype.hasOwnProperty.call(KB_TA
 // KB-TASKS-CLIENT-END
 // KB-AUTOBOARD-BEGIN
 // The Automations board (the Columns and Calendar views): its pure part, tested by test-automation-board.mjs, which
-// extracts this block. No React, no DOM, no host call, no translation: a function of the tasks of tasks.json, of the
-// future occurrences the host planned with the scheduler's own matcher (GET /kybernos/tasks/occurrences), and of
-// what the engine says about the sessions of the runs. Nothing is inferred beyond that:
-//  - a run is an entry of an automation's history (the host keeps the last 20): a day with no entry has no run
-//    here, whatever its cron says, and a past slot is never drawn as « done » by itself;
-//  - « running » and « waiting » come from the engine's own session status, and only for a session this page
-//    can see; a session it cannot see is `started`, an outcome not claimed;
-//  - a session the engine lists as done can still have ended on a failed turn: that comes from the engine's own
-//    `turn/end` reason, read by the host (GET /kybernos/tasks/outcomes), and from nothing else.
 const KB_BOARD_WINDOW_DAYS = 7
 const KB_BOARD_DONE_MAX = 20
 // The tick is 30 s: three minutes late is a scheduler that is not running, not a busy tick.
@@ -1279,10 +1261,6 @@ const kbBoardLiveOf = (listSnap, statusMap) => {
   }
 }
 // The state of one run: 'failed' (it did not start: the reason is on the entry; or its last turn ended with an error,
-// which the host read from the engine's own `turn/end` reason), 'waiting' (the engine holds a question for the
-// person), 'running', 'stopped' (the last turn was cut short, usually by the person: it did not complete), 'ended' (the engine lists the session
-// and it is neither running nor waiting, and no failed turn is known), 'started' (the run began and this page cannot see its session: the outcome is not claimed).
-// `outcome` is the host's verdict on the last turn ({ failed, message }) or null when it has none: no verdict, no claim.
 const kbBoardRunState = (status, live, outcome) => {
   if (status === 'error') return 'failed'
   if (live === null || live === undefined) return 'started'

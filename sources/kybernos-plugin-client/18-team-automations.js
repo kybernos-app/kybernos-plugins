@@ -1105,12 +1105,6 @@
       const msg = msgPair[0]
       const setMsg = msgPair[1]
       // Barre unifiée (recherche, facettes, tri, favoris) : même hook persistant
-      // que les autres pages (kybernos.toolbar.automations). L'ancien état local
-      // `filter` (chips Toutes / Actives / Attention / Favoris) est migré : les
-      // trois premières entrées vivent dans la facette `types`, les favoris dans
-      // `fav`. `onAutoUpdate` : « Toutes » est l'état sans facette (la cocher
-      // vide la sélection au lieu d'empiler un pseudo-type inerte) et tout choix
-      // de sens marque `dirTouched`, même contrat que Kybers et Projets.
       const tbAuto = useToolbarState('automations', { sort: 'name', viewMode: 'list' })
       // Four views: Columns, Calendar, Cards and List (the old screen, still the default).
       const boardView = kbBoardView(tbAuto[0].viewMode)
@@ -1984,10 +1978,6 @@
           h(KbTabsBar, { dataKb: 'automations-sections', value: section, onChange: setSection, tabs: autoTabs, extra: [kbtaSegment(team, section, () => setSection('team'))] }),
           h(KbLoadStrip, { load: machineLoadPair[0], computers: computersPair[0].list, computersAt: computersPair[0].at })),
         // Barre unifiée (comme Projets et Kybers) : les anciens chips
-        // Toutes / Actives / Attention requise deviennent la facette `type`
-        // (compteurs sur la liste complète), Favoris devient l'étoile de la
-        // barre. Trois vues (Colonnes, Calendrier, Liste) : la Liste est l'écran d'origine, inchangé ; les deux autres
-        // sont le tableau (KbAutoBoard) et partagent la recherche, les facettes et les favoris de la barre.
         sugEl,
         initEl,
         (section === 'suggestions' ? (sug.length === 0 && initEl === null ? h('div', { className: 'kba-card' }, h('div', { className: 'kba-empty', 'data-kb': 'suggestions-empty' }, kbt('tasks.sug.tabempty'))) : null)

@@ -515,15 +515,6 @@
         .concat(KB_ART_TYPES.filter((t) => t.id !== 'other' && t.id !== 'doc').map((t) => ({ kind: 'type', id: t.id, label: t.label, desc: kbt('deliv.type.' + t.id + '.desc'), count: typed.filter((a) => a.type.id === t.id && (t.id !== 'miniapp' || isRenderedMiniApp(a) === true)).length, art: kbArtDraw(KB_ART_DRAW.type[t.id]) })))
         .concat(sources.map((sx) => ({ kind: 'source', id: sx.id, label: kbSrcWord(sx.label, srcLang), desc: kbSrcWord(sx.desc, srcLang), count: (srcItems[sx.id] || []).length, art: kbArtDraw(sx.art) }))), kbObTileOrder(kbDomainPack))
       // (02/10) `vis` devient une liste de types MASQUÉS : mémoriser les
-      // affichés figeait la rangée à l'instant de la sauvegarde — un type
-      // devenu présent plus tard (ex. miniapp) n'apparaissait jamais (constaté
-      // par l'utilisateur : « plus de miniapps dans le filtre »). Migration :
-      // une ancienne liste qui contient une FAMILLE est un héritage « affichés »
-      // → on la convertit en masqués = tout sauf elle.
-      // format v2 : `visMode:'hidden'` marque une liste de MASQUÉS. Sans
-      // marqueur, c'est un héritage « affichés » : on convertit. Le marqueur
-      // évite l'ambiguïté (une liste masquée contenant une famille était lue
-      // comme un héritage et vidait la rangée).
       const visMode = (typeof tbArts[0].visMode === 'string') ? tbArts[0].visMode : null
       const masques = (visSaved === null) ? null
         : (visMode === 'hidden') ? visSaved
@@ -747,10 +738,6 @@
         h('div', { className: 'kb-crea-split' },
         (() => {
           // Rangée de tuiles, maquette « sélection multi-types » (29/09) : chaque
-          // tuile bascule son type, les filtres SE COMBINENT ; « Tous » ramène
-          // la liste complète. La tuile « Personnaliser » (pointillés) ouvre le
-          // panneau « Choisir les types affichés » — un type masqué reste dans
-          // « Tous » et dans la recherche, il disparaît seulement des filtres.
           const tuile = (d) => {
             const on = selTypes.indexOf(d.id) >= 0
             return h('button', { type: 'button', key: d.id, 'aria-pressed': on === true ? 'true' : 'false', className: 'kb-type' + (on === true ? ' kb-type-sel' : ''), title: d.desc, onClick: () => toggleSel(d.id) },
