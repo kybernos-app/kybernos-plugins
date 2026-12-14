@@ -168,6 +168,10 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-bsel select{border:0;outline:0;background:transparent;font:inherit;font-size:13px;color:inherit;max-width:150px}
 .kbdb-btools .kbdb-tsearch{flex:1;min-width:140px;margin-bottom:0}
 .kbdb-bdates{display:block;font-size:11px;color:var(--kbdb-t3);margin-top:3px;font-style:normal}
+.kbdb-thumb{width:46px;height:34px;object-fit:cover;border-radius:6px;display:block}
+.kbdb-thumb-lg{width:100%;height:88px;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px}
+.kbdb-files{display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap}
+.kbdb-thumb-tx{color:var(--kbdb-t3);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
 .kbdb-kpi-v.t{font-size:20px;line-height:1.3;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* chart motion */
@@ -693,7 +697,18 @@ const createMessage = () => "Using the skill 'dashboard-builder', create a dashb
 const improveMessage = (name, id) => "Using the skill 'dashboard-builder', improve the dashboard '" + name + "' (id: " + id + ')'
 const addMessage = (name, id) => "Using the skill 'dashboard-builder', add a widget to the dashboard '" + name + "' (id: " + id + '): '
 
-/** A "when" cell, in the person's language: "Today 07:30", "Yesterday 02:00", "Mon 12 Oct". */
+/** Times are read in the person's working zone: dates and times of day alike ("14 déc. 17:24"), whatever the device's own zone. */
+const PARIS_TZ = 'Europe/Paris'
+function tzDay (ms) {
+  try {
+    const parts = new Intl.DateTimeFormat('en-CA', { timeZone: PARIS_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms))
+    const g = (k) => Number((parts.find((x) => x.type === k) || {}).value)
+    if (g('year') > 0) return Date.UTC(g('year'), g('month') - 1, g('day'))
+  } catch (e) { /* fall through to the local day */ }
+  const d = new Date(ms)
+  return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+}
+/** A "when" cell, in the person's language: "Today 07:30", "Yesterday 02:00", "Mon 12 Oct 07:30" — the clock is Paris time. */
 function fmtWhen (value, type, now) {
   if (value === '' || value === undefined || value === null) return ''
   if (type !== 'time' && type !== 'date') return String(value)
@@ -701,11 +716,14 @@ function fmtWhen (value, type, now) {
   if (!Number.isFinite(ms)) return String(value)
   const d = new Date(ms); const n = new Date(now === undefined ? Date.now() : now)
   const p = (x) => String(x).padStart(2, '0')
-  const days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000)
-  const hm = type === 'time' ? ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) : ''
+  const days = Math.round((tzDay(n.getTime()) - tzDay(ms)) / 86400000)
+  let hm = ''
+  if (type === 'time') {
+    try { hm = ' ' + new Intl.DateTimeFormat(langBase() === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: PARIS_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) } catch (e) { hm = ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) }
+  }
   if (days === 0) return kt('Aujourd’hui', 'Today') + hm
   if (days === 1) return kt('Hier', 'Yesterday') + hm
-  try { return d.toLocaleDateString(langBase() === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + hm } catch (e) { return model.dayKey(ms) + hm }
+  try { return d.toLocaleDateString(langBase() === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: PARIS_TZ, weekday: 'short', day: 'numeric', month: 'short' }) + hm } catch (e) { return model.dayKey(ms) + hm }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -1123,6 +1141,30 @@ function ChartBody ({ wd, table, stale, asTable }) {
 }
 
 /* ── table ── */
+/** A picture that earns its place: drawn when it loads, the file's own name when it cannot (a path with no way to serve it stays readable text). */
+function Thumb ({ src, label, large }) {
+  const [bad, setBad] = useState(false)
+  if (!src) return null
+  if (bad) return h('span', { className: 'kbdb-thumb-tx', title: label || src }, label || src)
+  return h('img', { className: large ? 'kbdb-thumb-lg' : 'kbdb-thumb', src, alt: label || '', loading: 'lazy', onError: () => setBad(true) })
+}
+const IMG_PATH = /\.(png|jpe?g|webp|gif|avif)(\?.*)?$/i
+/** What a cell draws: files and picture paths become thumbnails (the mini screenshot, not the link), everything else stays text. */
+function cellInner (c, v) {
+  if (c.type === 'files' && Array.isArray(v)) {
+    if (v.length === 0) return ''
+    return h('span', { className: 'kbdb-files' }, v.map((f, k) => f.url
+      ? h('a', { key: k, href: f.url, target: '_blank', rel: 'noopener', title: f.name, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: f.url, label: f.name }))
+      : h('span', { key: k, className: 'kbdb-thumb-tx', title: f.name }, f.name)))
+  }
+  if (typeof v === 'string' && v !== '') {
+    const parts = v.split(/\s*;\s*/).filter(Boolean)
+    if (parts.length <= 3 && parts.every((x) => IMG_PATH.test(x))) {
+      return h('span', { className: 'kbdb-files' }, parts.map((x, k) => h('a', { key: k, href: x, target: '_blank', rel: 'noopener', title: x, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: x, label: x }))))
+    }
+  }
+  return null
+}
 function TableBody ({ wd, table, stale }) {
   const [q, setQ] = useState('')
   const needle = q.trim()
@@ -1143,10 +1185,11 @@ function TableBody ({ wd, table, stale }) {
       ? h('div', { className: 'kbdb-tnores' }, kt('Aucun résultat pour « ', 'No results for “') + needle + kt(' ».', '”.'))
       : h('div', { className: 'kbdb-dt' + (stale ? ' kbdb-stale' : '') },
     h('table', null,
-      h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '' }, c.label)))),
+      h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '' }, filterWord(c.label))))),
       h('tbody', null, d.rows.map((row, i) => h('tr', { key: i, style: { '--i': Math.min(i, 14) } }, row.map((cl, k) => {
         const c = d.columns[k]
-        const text = show(c, cl.v)
+        const pics = cellInner(c, cl.v)
+        const text = pics !== null ? pics : show(c, cl.v)
         const inner = k === 0 && wd.swatch ? h('span', { className: 'lb' }, h('i', { className: 'sw kbdb-s' + ((i % 6) + 1) }), text) : text
         const style = c.bar && c.max > 0 ? { '--p': Math.max(2, Math.round((Number(cl.v) / c.max) * 100)) + '%' } : undefined
         return h('td', { key: k, className: (c.type === 'number' ? 'n' : '') + (c.bar ? ' bar' : ''), style }, inner)
@@ -1384,7 +1427,7 @@ function BoardBody ({ wd, table, stale }) {
     return out
   }, [safeTable, wd])
   const colOf = (id) => (safeTable.columns || []).find((c) => c.id === id)
-  const colLabel = (id) => { const c = colOf(id); return c ? c.label : id }
+  const colLabel = (id) => { const c = colOf(id); return c ? filterWord(c.label) : id }
   const colTypeOf = (id) => { const c = colOf(id); return c ? c.type : 'string' }
   const segBtn = (v, icon, label) => h('button', { key: v, type: 'button', className: view === v ? 'on' : '', 'aria-pressed': view === v, onClick: () => setView(v) }, Ic(icon, 13), label)
   const toolbar = h('div', { className: 'kbdb-btools' },
@@ -1412,13 +1455,22 @@ function BoardBody ({ wd, table, stale }) {
   } else {
     const now = Date.now()
     const dateFields = Array.from(new Set([wd.at, 'created', 'updated'])).filter((f) => f && f !== wd.sub && colOf(f))
+    const thumbField = wd.thumb || ((safeTable.columns || []).find((c) => c.type === 'files') || {}).id || ''
+    const thumbOf = (r) => {
+      const v = r[thumbField]
+      if (Array.isArray(v)) { const f = v.find((x) => x.url); return f ? { src: f.url, label: f.name } : null }
+      if (typeof v === 'string' && v !== '') { const p = v.split(/\s*;\s*/).filter(Boolean); if (p.length > 0 && IMG_PATH.test(p[0])) return { src: p[0], label: p[0] } }
+      return null
+    }
     body = h('div', { className: 'kbdb-kan' + (stale ? ' kbdb-stale' : ''), style: { '--cols': wd.columns.length } }, (wd.columns || []).map((c) => {
       const mine = filteredRows.filter((r) => String(r[wd.groupBy] === undefined || r[wd.groupBy] === null ? '' : r[wd.groupBy]).toLowerCase() === String(c.value).toLowerCase())
       return h('div', { key: String(c.value), className: 'kbdb-kcol' },
         h('h4', null, c.label, h('span', { className: 'n' }, mine.length)),
         h('div', { className: 'kbdb-kcards' }, mine.slice(0, wd.limit || 20).map((r, i) => {
           const dates = dateFields.map((f) => (r[f] === undefined || r[f] === null || r[f] === '' ? '' : colLabel(f) + ': ' + fmtWhen(r[f], colTypeOf(f), now))).filter(Boolean).join(' · ')
+          const thumb = thumbField ? thumbOf(r) : null
           return h('div', { key: i, className: 'kbdb-kcard', style: { '--i': Math.min(i, 8) } },
+            thumb ? h(Thumb, { src: thumb.src, label: thumb.label, large: true }) : null,
             String(r[wd.label] === undefined || r[wd.label] === null ? '' : r[wd.label]),
             wd.sub && r[wd.sub] !== undefined && r[wd.sub] !== null && r[wd.sub] !== '' ? h('i', null, fmtWhen(r[wd.sub], colTypeOf(wd.sub), now)) : null,
             dates ? h('span', { className: 'kbdb-bdates' }, dates) : null)
@@ -2090,6 +2142,7 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
 // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
 const FILTER_FR = {
   Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram',
+  Added: 'Ajouté le', Changed: 'Modifié le', 'Added at': 'Ajouté le', 'Changed at': 'Modifié le', Title: 'Titre',
   // the kaby-activity preset: its titles, lines and rules
   'Tasks done': 'Tâches faites', 'Done without a hitch': 'Faites sans accroc', 'AI cost': 'Coût IA', Failures: 'Échecs', 'Waiting for your yes': 'À valider', 'Where people reach Kaby': 'Par où on parle à Kaby', 'Live journal': 'Journal en direct',
   Teams: 'Équipes', Models: 'Modèles', 'Where Kaby acts': 'Là où Kaby agit', Governance: 'Gouvernance', Waiting: 'En attente',
@@ -2973,5 +3026,5 @@ return {
   // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
   inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
   apply,
-  __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody },
+  __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, Thumb, cellInner },
 }

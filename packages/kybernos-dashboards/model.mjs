@@ -596,12 +596,12 @@ export const PROVIDERS = {
   // is a title, not an id. A database is named by its id or by the id of the template it came from (a shipped dashboard cannot know a generated id).
   'db.rows': {
     label: 'Table rows',
-    about: 'The rows of one table of a database made on the Tables page (contacts, properties, deals, anything the table was designed for), one row per record: its title, the days it was added and changed, and every field of the table under its key. A choice or a multi-choice gives its label (and <key>_key, its key), a checkbox yes or no, a relation the titles of the rows it links to, a date also <key>_in (days until it, negative once past) and <key>_ago (days since it). Files and the fields kept back (sensitive, secret) are left out.',
+    about: 'The rows of one table of a database made on the Tables page (contacts, properties, deals, anything the table was designed for), one row per record: its title, the days it was added and changed, and every field of the table under its key. A choice or a multi-choice gives its label (and <key>_key, its key), a checkbox yes or no, a relation the titles of the rows it links to, a date also <key>_in (days until it, negative once past) and <key>_ago (days since it). The record stamps are also created_at/updated_at (full time, type time; created/updated stay the day, for time series). A file field is a files column of {name,url} (url of a picture only). The fields kept back (sensitive, secret) are left out.',
     params: { object: 'text, the key of the table (default: the first table)', db: 'text, a database id or the id of the template it came from (default: the first database)', order: 'text, the key of a choice field: its options give the order of the bars on x, empty ones included', diff: 'text, two number field keys "a,b": adds the column a_minus_b, a minus b (stock against its reorder level)' },
     period: false,
     sparse: true,
     open: true,
-    columns: [col('title', 'Title', 'string'), col('created', 'Added', 'date'), col('updated', 'Changed', 'date')],
+    columns: [col('title', 'Title', 'string'), col('created', 'Added', 'date'), col('updated', 'Changed', 'date'), col('created_at', 'Added at', 'time'), col('updated_at', 'Changed at', 'time')],
     routes: () => [{ key: 'state', method: 'GET', path: '/kybernos-db/state' }],
     next: (parts, p) => {
       const db = dbPick(parts.state, str(p.db))
@@ -632,6 +632,15 @@ export const PROVIDERS = {
         if (f.type === 'date') { add(f.key + '_in', label + ' in (days)', 'number'); add(f.key + '_ago', label + ' ago (days)', 'number') }
         if (f.type === 'choice' || f.type === 'multichoice') add(f.key + '_key', label + ' key', 'string')
       }
+      // Files a row holds: a 'files' column of { name, url } (url only for a picture the GUI may draw in place, never an SVG).
+      const fileFields = arr(o.fields).filter((f) => isObj(f) && FIELD_KEY.test(str(f.key)) && f.type === 'attachment' && !DB_LEFT_OUT.includes(f.protection))
+      for (const f of fileFields) add(f.key, cut(f.label, 60) || f.key, 'files')
+      const dbStamp = (stamp) => { const ms = toMs(obj(stamp).at); return ms === null ? '' : new Date(ms).toISOString() }
+      const dbFileUrl = (rec, f, file) => {
+        const t = str(file.type).toLowerCase()
+        if (!t.startsWith('image/') || t === 'image/svg+xml' || typeof file.hash !== 'string' || file.hash === '' || typeof rec.id !== 'string') return ''
+        return '/kybernos-db/file?db=' + encode(db.id) + '&object=' + encode(o.key) + '&id=' + encode(rec.id) + '&field=' + encode(f.key) + '&hash=' + encode(file.hash)
+      }
       const diff = dbDiff(fields, str(p.diff))
       if (diff !== null) add(diff.id, diff.label, 'number')
       const titles = new Map()
@@ -646,7 +655,7 @@ export const PROVIDERS = {
       const rows = []
       for (const rec of arr(obj(parts.rows).records)) {
         if (!isObj(rec) || isObj(rec.deleted) || !isObj(rec.values)) continue
-        const row = { title: dbTitleOf(rec, o), created: dbDay(rec.created), updated: dbDay(rec.modified) }
+        const row = { title: dbTitleOf(rec, o), created: dbDay(rec.created), updated: dbDay(rec.modified), created_at: dbStamp(rec.created), updated_at: dbStamp(rec.modified) }
         for (const f of fields) {
           const v = rec.values[f.key]
           if (v === null || v === undefined) continue
@@ -657,6 +666,10 @@ export const PROVIDERS = {
             const day = f.type === 'date' ? dateDayNo(v) : null
             if (day !== null) { row[f.key + '_in'] = day - today; row[f.key + '_ago'] = today - day }
           }
+        }
+        for (const f of fileFields) {
+          const files = arr(rec.values[f.key]).filter(isObj).slice(0, 4).map((file) => ({ name: cut(file.name, 80), url: dbFileUrl(rec, f, file) }))
+          row[f.key] = files
         }
         if (diff !== null && typeof row[diff.a] === 'number' && typeof row[diff.b] === 'number') row[diff.id] = Math.round((row[diff.a] - row[diff.b]) * 1e6) / 1e6
         rows.push(row)
@@ -743,7 +756,7 @@ export const WIDGETS = {
   gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
   approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
   kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
-  board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format?,bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
+  board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), thumb = optional files field drawn as a picture on top of each pipeline card (defaults to the first files column), filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format?,bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
   table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
   note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
   carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
@@ -910,6 +923,7 @@ function cleanWidget (raw, i, errors, usedIds) {
     case 'board': {
       w.groupBy = field('groupBy', 'state'); w.label = field('label', ''); w.sub = field('sub', ''); w.at = field('at', 'created')
       if (str(raw.state) !== '') w.state = cut(raw.state, 40)
+      if (str(raw.thumb) !== '') w.thumb = cut(raw.thumb, 40)
       if (w.label === '') { errors.push(at + ': a board needs label (the field shown as the title of a card or row)'); return null }
       w.columns = arr(raw.columns).slice(0, LIMITS.cols).filter(isObj).map((c) => ({ value: cut(c.value, 40), label: cut(c.label, 40) || cut(c.value, 40) }))
       if (w.columns.length === 0) { errors.push(at + ': a board needs columns:[{value,label}] (the pipeline columns)'); return null }

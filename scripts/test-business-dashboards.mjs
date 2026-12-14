@@ -203,9 +203,11 @@ for (const dir of dirs) {
       assert.equal(crowded.plugin().status, 'ok')
       assert.equal(templatePresets(crowded.registry).length, 3, 'the gallery has the three dashboards')
       assert.equal(crowded.service.list().length, 3, 'the service really holds the other templates\' databases')
+      // File urls name the world they were read in (its db id, the row id): two worlds never share them, and they are not what a widget shows.
+      const norm = (s) => s.replace(/db=[^&"]+/g, 'db=X').replace(/id=[^&"]+/g, 'id=X').replace(/hash=[^&"]+/g, 'hash=X').replace(/"(created_at|updated_at)":"(\d{4}-\d{2}-\d{2})T[^"]+"/g, '"$1":"$2"')
       for (const w of dash.widgets) {
-        const alone = JSON.stringify(draw(w, tableOf(w)))
-        const together = JSON.stringify(draw(w, readTable(M, crowded, w.source, NOW)))
+        const alone = norm(JSON.stringify(draw(w, tableOf(w))))
+        const together = norm(JSON.stringify(draw(w, readTable(M, crowded, w.source, NOW))))
         assert.equal(together, alone, w.title + ' changes when the other templates\' rows are there')
       }
     } finally { crowded.close() }

@@ -602,12 +602,12 @@ window.__ModuleLoader__.load({
         // is a title, not an id. A database is named by its id or by the id of the template it came from (a shipped dashboard cannot know a generated id).
         'db.rows': {
           label: 'Table rows',
-          about: 'The rows of one table of a database made on the Tables page (contacts, properties, deals, anything the table was designed for), one row per record: its title, the days it was added and changed, and every field of the table under its key. A choice or a multi-choice gives its label (and <key>_key, its key), a checkbox yes or no, a relation the titles of the rows it links to, a date also <key>_in (days until it, negative once past) and <key>_ago (days since it). Files and the fields kept back (sensitive, secret) are left out.',
+          about: 'The rows of one table of a database made on the Tables page (contacts, properties, deals, anything the table was designed for), one row per record: its title, the days it was added and changed, and every field of the table under its key. A choice or a multi-choice gives its label (and <key>_key, its key), a checkbox yes or no, a relation the titles of the rows it links to, a date also <key>_in (days until it, negative once past) and <key>_ago (days since it). The record stamps are also created_at/updated_at (full time, type time; created/updated stay the day, for time series). A file field is a files column of {name,url} (url of a picture only). The fields kept back (sensitive, secret) are left out.',
           params: { object: 'text, the key of the table (default: the first table)', db: 'text, a database id or the id of the template it came from (default: the first database)', order: 'text, the key of a choice field: its options give the order of the bars on x, empty ones included', diff: 'text, two number field keys "a,b": adds the column a_minus_b, a minus b (stock against its reorder level)' },
           period: false,
           sparse: true,
           open: true,
-          columns: [col('title', 'Title', 'string'), col('created', 'Added', 'date'), col('updated', 'Changed', 'date')],
+          columns: [col('title', 'Title', 'string'), col('created', 'Added', 'date'), col('updated', 'Changed', 'date'), col('created_at', 'Added at', 'time'), col('updated_at', 'Changed at', 'time')],
           routes: () => [{ key: 'state', method: 'GET', path: '/kybernos-db/state' }],
           next: (parts, p) => {
             const db = dbPick(parts.state, str(p.db))
@@ -638,6 +638,15 @@ window.__ModuleLoader__.load({
               if (f.type === 'date') { add(f.key + '_in', label + ' in (days)', 'number'); add(f.key + '_ago', label + ' ago (days)', 'number') }
               if (f.type === 'choice' || f.type === 'multichoice') add(f.key + '_key', label + ' key', 'string')
             }
+            // Files a row holds: a 'files' column of { name, url } (url only for a picture the GUI may draw in place, never an SVG).
+            const fileFields = arr(o.fields).filter((f) => isObj(f) && FIELD_KEY.test(str(f.key)) && f.type === 'attachment' && !DB_LEFT_OUT.includes(f.protection))
+            for (const f of fileFields) add(f.key, cut(f.label, 60) || f.key, 'files')
+            const dbStamp = (stamp) => { const ms = toMs(obj(stamp).at); return ms === null ? '' : new Date(ms).toISOString() }
+            const dbFileUrl = (rec, f, file) => {
+              const t = str(file.type).toLowerCase()
+              if (!t.startsWith('image/') || t === 'image/svg+xml' || typeof file.hash !== 'string' || file.hash === '' || typeof rec.id !== 'string') return ''
+              return '/kybernos-db/file?db=' + encode(db.id) + '&object=' + encode(o.key) + '&id=' + encode(rec.id) + '&field=' + encode(f.key) + '&hash=' + encode(file.hash)
+            }
             const diff = dbDiff(fields, str(p.diff))
             if (diff !== null) add(diff.id, diff.label, 'number')
             const titles = new Map()
@@ -652,7 +661,7 @@ window.__ModuleLoader__.load({
             const rows = []
             for (const rec of arr(obj(parts.rows).records)) {
               if (!isObj(rec) || isObj(rec.deleted) || !isObj(rec.values)) continue
-              const row = { title: dbTitleOf(rec, o), created: dbDay(rec.created), updated: dbDay(rec.modified) }
+              const row = { title: dbTitleOf(rec, o), created: dbDay(rec.created), updated: dbDay(rec.modified), created_at: dbStamp(rec.created), updated_at: dbStamp(rec.modified) }
               for (const f of fields) {
                 const v = rec.values[f.key]
                 if (v === null || v === undefined) continue
@@ -663,6 +672,10 @@ window.__ModuleLoader__.load({
                   const day = f.type === 'date' ? dateDayNo(v) : null
                   if (day !== null) { row[f.key + '_in'] = day - today; row[f.key + '_ago'] = today - day }
                 }
+              }
+              for (const f of fileFields) {
+                const files = arr(rec.values[f.key]).filter(isObj).slice(0, 4).map((file) => ({ name: cut(file.name, 80), url: dbFileUrl(rec, f, file) }))
+                row[f.key] = files
               }
               if (diff !== null && typeof row[diff.a] === 'number' && typeof row[diff.b] === 'number') row[diff.id] = Math.round((row[diff.a] - row[diff.b]) * 1e6) / 1e6
               rows.push(row)
@@ -749,7 +762,7 @@ window.__ModuleLoader__.load({
         gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
         approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
         kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
-        board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format?,bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
+        board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), thumb = optional files field drawn as a picture on top of each pipeline card (defaults to the first files column), filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format?,bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
         table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
         note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
         carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
@@ -916,6 +929,7 @@ window.__ModuleLoader__.load({
           case 'board': {
             w.groupBy = field('groupBy', 'state'); w.label = field('label', ''); w.sub = field('sub', ''); w.at = field('at', 'created')
             if (str(raw.state) !== '') w.state = cut(raw.state, 40)
+            if (str(raw.thumb) !== '') w.thumb = cut(raw.thumb, 40)
             if (w.label === '') { errors.push(at + ': a board needs label (the field shown as the title of a card or row)'); return null }
             w.columns = arr(raw.columns).slice(0, LIMITS.cols).filter(isObj).map((c) => ({ value: cut(c.value, 40), label: cut(c.label, 40) || cut(c.value, 40) }))
             if (w.columns.length === 0) { errors.push(at + ': a board needs columns:[{value,label}] (the pipeline columns)'); return null }
@@ -2242,6 +2256,10 @@ window.__ModuleLoader__.load({
         .kbdb-bsel select{border:0;outline:0;background:transparent;font:inherit;font-size:13px;color:inherit;max-width:150px}
         .kbdb-btools .kbdb-tsearch{flex:1;min-width:140px;margin-bottom:0}
         .kbdb-bdates{display:block;font-size:11px;color:var(--kbdb-t3);margin-top:3px;font-style:normal}
+        .kbdb-thumb{width:46px;height:34px;object-fit:cover;border-radius:6px;display:block}
+        .kbdb-thumb-lg{width:100%;height:88px;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px}
+        .kbdb-files{display:inline-flex;gap:5px;align-items:center;flex-wrap:wrap}
+        .kbdb-thumb-tx{color:var(--kbdb-t3);font-size:11px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:180px}
         .kbdb-kpi-v.t{font-size:20px;line-height:1.3;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
         /* chart motion */
@@ -2767,7 +2785,18 @@ window.__ModuleLoader__.load({
         const improveMessage = (name, id) => "Using the skill 'dashboard-builder', improve the dashboard '" + name + "' (id: " + id + ')'
         const addMessage = (name, id) => "Using the skill 'dashboard-builder', add a widget to the dashboard '" + name + "' (id: " + id + '): '
 
-        /** A "when" cell, in the person's language: "Today 07:30", "Yesterday 02:00", "Mon 12 Oct". */
+        /** Times are read in the person's working zone: dates and times of day alike ("14 déc. 17:24"), whatever the device's own zone. */
+        const PARIS_TZ = 'Europe/Paris'
+        function tzDay (ms) {
+          try {
+            const parts = new Intl.DateTimeFormat('en-CA', { timeZone: PARIS_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms))
+            const g = (k) => Number((parts.find((x) => x.type === k) || {}).value)
+            if (g('year') > 0) return Date.UTC(g('year'), g('month') - 1, g('day'))
+          } catch (e) { /* fall through to the local day */ }
+          const d = new Date(ms)
+          return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
+        }
+        /** A "when" cell, in the person's language: "Today 07:30", "Yesterday 02:00", "Mon 12 Oct 07:30" — the clock is Paris time. */
         function fmtWhen (value, type, now) {
           if (value === '' || value === undefined || value === null) return ''
           if (type !== 'time' && type !== 'date') return String(value)
@@ -2775,11 +2804,14 @@ window.__ModuleLoader__.load({
           if (!Number.isFinite(ms)) return String(value)
           const d = new Date(ms); const n = new Date(now === undefined ? Date.now() : now)
           const p = (x) => String(x).padStart(2, '0')
-          const days = Math.round((new Date(n.getFullYear(), n.getMonth(), n.getDate()) - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 86400000)
-          const hm = type === 'time' ? ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) : ''
+          const days = Math.round((tzDay(n.getTime()) - tzDay(ms)) / 86400000)
+          let hm = ''
+          if (type === 'time') {
+            try { hm = ' ' + new Intl.DateTimeFormat(langBase() === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: PARIS_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) } catch (e) { hm = ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) }
+          }
           if (days === 0) return kt('Aujourd’hui', 'Today') + hm
           if (days === 1) return kt('Hier', 'Yesterday') + hm
-          try { return d.toLocaleDateString(langBase() === 'fr' ? 'fr-FR' : 'en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + hm } catch (e) { return model.dayKey(ms) + hm }
+          try { return d.toLocaleDateString(langBase() === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: PARIS_TZ, weekday: 'short', day: 'numeric', month: 'short' }) + hm } catch (e) { return model.dayKey(ms) + hm }
         }
 
         // ════════════════════════════════════════════════════════════════════════════
@@ -3197,6 +3229,30 @@ window.__ModuleLoader__.load({
         }
 
         /* ── table ── */
+        /** A picture that earns its place: drawn when it loads, the file's own name when it cannot (a path with no way to serve it stays readable text). */
+        function Thumb ({ src, label, large }) {
+          const [bad, setBad] = useState(false)
+          if (!src) return null
+          if (bad) return h('span', { className: 'kbdb-thumb-tx', title: label || src }, label || src)
+          return h('img', { className: large ? 'kbdb-thumb-lg' : 'kbdb-thumb', src, alt: label || '', loading: 'lazy', onError: () => setBad(true) })
+        }
+        const IMG_PATH = /\.(png|jpe?g|webp|gif|avif)(\?.*)?$/i
+        /** What a cell draws: files and picture paths become thumbnails (the mini screenshot, not the link), everything else stays text. */
+        function cellInner (c, v) {
+          if (c.type === 'files' && Array.isArray(v)) {
+            if (v.length === 0) return ''
+            return h('span', { className: 'kbdb-files' }, v.map((f, k) => f.url
+              ? h('a', { key: k, href: f.url, target: '_blank', rel: 'noopener', title: f.name, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: f.url, label: f.name }))
+              : h('span', { key: k, className: 'kbdb-thumb-tx', title: f.name }, f.name)))
+          }
+          if (typeof v === 'string' && v !== '') {
+            const parts = v.split(/\s*;\s*/).filter(Boolean)
+            if (parts.length <= 3 && parts.every((x) => IMG_PATH.test(x))) {
+              return h('span', { className: 'kbdb-files' }, parts.map((x, k) => h('a', { key: k, href: x, target: '_blank', rel: 'noopener', title: x, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: x, label: x }))))
+            }
+          }
+          return null
+        }
         function TableBody ({ wd, table, stale }) {
           const [q, setQ] = useState('')
           const needle = q.trim()
@@ -3217,10 +3273,11 @@ window.__ModuleLoader__.load({
               ? h('div', { className: 'kbdb-tnores' }, kt('Aucun résultat pour « ', 'No results for “') + needle + kt(' ».', '”.'))
               : h('div', { className: 'kbdb-dt' + (stale ? ' kbdb-stale' : '') },
             h('table', null,
-              h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '' }, c.label)))),
+              h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '' }, filterWord(c.label))))),
               h('tbody', null, d.rows.map((row, i) => h('tr', { key: i, style: { '--i': Math.min(i, 14) } }, row.map((cl, k) => {
                 const c = d.columns[k]
-                const text = show(c, cl.v)
+                const pics = cellInner(c, cl.v)
+                const text = pics !== null ? pics : show(c, cl.v)
                 const inner = k === 0 && wd.swatch ? h('span', { className: 'lb' }, h('i', { className: 'sw kbdb-s' + ((i % 6) + 1) }), text) : text
                 const style = c.bar && c.max > 0 ? { '--p': Math.max(2, Math.round((Number(cl.v) / c.max) * 100)) + '%' } : undefined
                 return h('td', { key: k, className: (c.type === 'number' ? 'n' : '') + (c.bar ? ' bar' : ''), style }, inner)
@@ -3458,7 +3515,7 @@ window.__ModuleLoader__.load({
             return out
           }, [safeTable, wd])
           const colOf = (id) => (safeTable.columns || []).find((c) => c.id === id)
-          const colLabel = (id) => { const c = colOf(id); return c ? c.label : id }
+          const colLabel = (id) => { const c = colOf(id); return c ? filterWord(c.label) : id }
           const colTypeOf = (id) => { const c = colOf(id); return c ? c.type : 'string' }
           const segBtn = (v, icon, label) => h('button', { key: v, type: 'button', className: view === v ? 'on' : '', 'aria-pressed': view === v, onClick: () => setView(v) }, Ic(icon, 13), label)
           const toolbar = h('div', { className: 'kbdb-btools' },
@@ -3486,13 +3543,22 @@ window.__ModuleLoader__.load({
           } else {
             const now = Date.now()
             const dateFields = Array.from(new Set([wd.at, 'created', 'updated'])).filter((f) => f && f !== wd.sub && colOf(f))
+            const thumbField = wd.thumb || ((safeTable.columns || []).find((c) => c.type === 'files') || {}).id || ''
+            const thumbOf = (r) => {
+              const v = r[thumbField]
+              if (Array.isArray(v)) { const f = v.find((x) => x.url); return f ? { src: f.url, label: f.name } : null }
+              if (typeof v === 'string' && v !== '') { const p = v.split(/\s*;\s*/).filter(Boolean); if (p.length > 0 && IMG_PATH.test(p[0])) return { src: p[0], label: p[0] } }
+              return null
+            }
             body = h('div', { className: 'kbdb-kan' + (stale ? ' kbdb-stale' : ''), style: { '--cols': wd.columns.length } }, (wd.columns || []).map((c) => {
               const mine = filteredRows.filter((r) => String(r[wd.groupBy] === undefined || r[wd.groupBy] === null ? '' : r[wd.groupBy]).toLowerCase() === String(c.value).toLowerCase())
               return h('div', { key: String(c.value), className: 'kbdb-kcol' },
                 h('h4', null, c.label, h('span', { className: 'n' }, mine.length)),
                 h('div', { className: 'kbdb-kcards' }, mine.slice(0, wd.limit || 20).map((r, i) => {
                   const dates = dateFields.map((f) => (r[f] === undefined || r[f] === null || r[f] === '' ? '' : colLabel(f) + ': ' + fmtWhen(r[f], colTypeOf(f), now))).filter(Boolean).join(' · ')
+                  const thumb = thumbField ? thumbOf(r) : null
                   return h('div', { key: i, className: 'kbdb-kcard', style: { '--i': Math.min(i, 8) } },
+                    thumb ? h(Thumb, { src: thumb.src, label: thumb.label, large: true }) : null,
                     String(r[wd.label] === undefined || r[wd.label] === null ? '' : r[wd.label]),
                     wd.sub && r[wd.sub] !== undefined && r[wd.sub] !== null && r[wd.sub] !== '' ? h('i', null, fmtWhen(r[wd.sub], colTypeOf(wd.sub), now)) : null,
                     dates ? h('span', { className: 'kbdb-bdates' }, dates) : null)
@@ -4164,6 +4230,7 @@ window.__ModuleLoader__.load({
         // The words of the shipped presets' filters, in French when the page is (a dashboard the agent writes brings its own words).
         const FILTER_FR = {
           Who: 'Qui', Channel: 'Canal', 'All chats': 'Tous les chats', 'Kaby only': 'Kaby seul', 'All channels': 'Tous les canaux', Chat: 'Chat', Automations: 'Automatisations', Phone: 'Téléphone', WhatsApp: 'WhatsApp', Telegram: 'Telegram',
+          Added: 'Ajouté le', Changed: 'Modifié le', 'Added at': 'Ajouté le', 'Changed at': 'Modifié le', Title: 'Titre',
           // the kaby-activity preset: its titles, lines and rules
           'Tasks done': 'Tâches faites', 'Done without a hitch': 'Faites sans accroc', 'AI cost': 'Coût IA', Failures: 'Échecs', 'Waiting for your yes': 'À valider', 'Where people reach Kaby': 'Par où on parle à Kaby', 'Live journal': 'Journal en direct',
           Teams: 'Équipes', Models: 'Modèles', 'Where Kaby acts': 'Là où Kaby agit', Governance: 'Gouvernance', Waiting: 'En attente',
@@ -5047,7 +5114,7 @@ window.__ModuleLoader__.load({
           // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
           inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
           apply,
-          __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody },
+          __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, Thumb, cellInner },
         }
       })(model, chart, sample)
     } catch (error) {
