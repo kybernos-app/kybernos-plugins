@@ -4,6 +4,7 @@
 // Store, under <DSH home>/kybernos/kybernos-maquettes/:
 //   comments/<folderId>.json   { folder, next, threads: [{ id, page, anchor, status, createdOn, appliedIn, sentIn, messages: [{ who, text, at }] }] }
 //   links.json                 { links: [{ folderId, sessionId, at }] }  one chat per folder: the one Kaby drew it in (or the person linked)
+//   files.json                 { files: [{ id, path, name, dir }] }  the files commented on as a whole (any type), id `f-<12 hex>`
 // Every write is a temp file then a rename. Nothing here touches the person's folder: the versions (versions-host.mjs) and the
 // editor do.
 //
@@ -12,7 +13,7 @@
 // thread of a folder linked to the chat that calls it; a model without tools writes the reply line instead, read from the session's
 // events.
 import { join, dirname, basename, isAbsolute, resolve } from 'node:path'
-import { randomUUID } from 'node:crypto'
+import { randomUUID, createHash } from 'node:crypto'
 import { STATUSES, REPLY_STATUSES, OPEN, TEXT_MAX, EXCERPT_MAX, SELECTOR_MAX, TOOL, clean, compose, parseReplies, brief } from './comments-lib.mjs'
 
 export const MAX_THREADS = 300
@@ -79,13 +80,28 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     await fs.rename(tmp, file)
   }
   const SAFE_ID = /^[a-z0-9-]{1,60}$/
+  // A whole file (a PDF, a picture, a Word file, a page the person keeps where no folder can be registered) has threads too, under an id
+  // of its own: its comments have no element, no page and no versions. Everything else below takes either kind of id.
+  const FILE_ID = /^f-[0-9a-f]{12}$/
+  const isFileId = (id) => FILE_ID.test(String(id))
+  const filesFile = join(state, 'files.json')
+  let filesCache = null
+  const readFiles = async () => { if (filesCache === null) { const j = await readJson(filesFile, {}); filesCache = Array.isArray(j.files) ? j.files.filter((f) => f && FILE_ID.test(f.id) && typeof f.path === 'string') : [] } return filesCache }
+  /** `{ id, name, dir, kind }` of a folder or a file id, or null. For a file `dir` is its full path (what Kaby is told). */
+  const infoOf = async (id) => {
+    if (isFileId(id)) { const f = (await readFiles()).find((x) => x.id === id); return f ? { id: f.id, name: f.name, dir: f.path, path: f.path, kind: 'file' } : null }
+    const f = await host.folder(id)
+    return f ? { ...f, kind: 'folder' } : null
+  }
+  /** The versions of a folder; none for a file. */
+  const vOf = (id) => (isFileId(id) ? null : versions)
 
   // ── what the brief reads at once (it cannot wait for the disk) ──
   const cache = { links: null, waiting: new Map(), folders: new Map(), ready: null }
   const readLinks = async () => { if (cache.links === null) { const j = await readJson(linksFile, {}); cache.links = Array.isArray(j.links) ? j.links.filter((l) => l && SAFE_ID.test(l.folderId) && typeof l.sessionId === 'string') : [] } return cache.links }
   const remember = (id, data, info) => {
     const waiting = (data.threads || []).filter((t) => t.status === 'sent').map((t) => t.id)
-    if (info) cache.folders.set(id, { id, name: info.name, dir: info.dir })
+    if (info) cache.folders.set(id, { id, name: info.name, dir: info.dir, kind: info.kind })
     if (waiting.length) cache.waiting.set(id, waiting); else cache.waiting.delete(id)
   }
   /** Reads every comment file once, so the brief is right from the first turn after a restart. */
@@ -100,7 +116,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
           const id = n.slice(0, -5)
           if (!SAFE_ID.test(id)) continue
           const data = await readJson(fileOf(id), null)
-          if (data) remember(id, data, await host.folder(id))
+          if (data) remember(id, data, await infoOf(id))
         }
       })().catch((e) => log(`comments not read: ${e?.message ?? e}`))
     }
@@ -127,47 +143,82 @@ export function createComments ({ fs, home, host, controller = () => null, versi
   }
 
   /**
-   * The person's click on « Comment » (or « Edit ») in the preview of a chat: that is the consent. The folder of the page is registered
-   * (if it is not yet) and linked to that chat, so the comments go there and Kaby may answer them.
+   * The person's click on « Comment » (or « Edit ») in the preview of a chat: that is the consent. A page: its folder is registered (if it is
+   * not yet) and linked to that chat, so the comments go there, with versions and elements. Any other file, or a page whose folder cannot be
+   * registered (the home folder, the disk's root): the file itself gets threads, on the whole file, linked to that chat.
    */
-  async function attachPage (sessionId, path) {
+  async function attach (sessionId, path) {
     if (typeof sessionId !== 'string' || sessionId === '' || sessionId.length > 200) return fail(400, 'bad-session', 'Which chat is missing.')
-    if (typeof path !== 'string' || !isAbsolute(path) || !PAGE.test(basename(path))) return fail(400, 'bad-path', 'This is not the path of a page.')
-    try { if (!(await fs.stat(path)).isFile()) return fail(404, 'not-found', 'This page is not on the disk.') } catch (e) { return fail(404, 'not-found', 'This page is not on the disk.') }
-    const r = await host.add(dirname(path))
-    if (!r.ok) return r
-    await link(r.id, sessionId)
-    if (versions) await versions.baseline(r.id).catch((e) => log(`baseline ${r.id}: ${e?.message ?? e}`))
-    const data = await load(r.id)
-    remember(r.id, data, await host.folder(r.id))
-    return { ok: true, id: r.id, name: r.name, page: basename(path), existed: r.existed === true }
+    if (typeof path !== 'string' || path.length > 1024 || path.includes('\0') || !isAbsolute(path)) return fail(400, 'bad-path', 'This is not the path of a file.')
+    let real
+    try { real = await fs.realpath(path); if (!(await fs.stat(real)).isFile()) return fail(404, 'not-found', 'This file is not on the disk.') } catch (e) { return fail(404, 'not-found', 'This file is not on the disk.') }
+    if (PAGE.test(basename(real))) {
+      const r = await host.add(dirname(real))
+      if (r.ok) {
+        await link(r.id, sessionId)
+        if (versions) await versions.baseline(r.id).catch((e) => log(`baseline ${r.id}: ${e?.message ?? e}`))
+        const data = await load(r.id)
+        remember(r.id, data, await infoOf(r.id))
+        return { ok: true, kind: 'page', id: r.id, name: r.name, page: basename(real), existed: r.existed === true }
+      }
+      if (r.code !== 'too-wide' && r.code !== 'too-many') return r
+    }
+    const id = 'f-' + createHash('sha1').update(real).digest('hex').slice(0, 12)
+    await locked('files', async () => {
+      const files = await readFiles()
+      if (!files.some((f) => f.id === id)) {
+        filesCache = [...files, { id, path: real, name: basename(real), dir: dirname(real), at: now() }].slice(-500)
+        await writeAtomic(filesFile, JSON.stringify({ files: filesCache }, null, 1))
+      }
+    })
+    await link(id, sessionId)
+    remember(id, await load(id), await infoOf(id))
+    return { ok: true, kind: 'file', id, name: basename(real), page: basename(real) }
+  }
+
+  /** What the preview's bar shows before any click: is this file (or its page's folder) already commented on, and in which chat. Reads only. */
+  async function stateOf (sessionId, path) {
+    if (typeof path !== 'string' || path.length > 1024 || path.includes('\0') || !isAbsolute(path)) return fail(400, 'bad-path', 'This is not the path of a file.')
+    let real = path
+    try { real = await fs.realpath(path) } catch (e) { /* gone: compare as written */ }
+    let id = null
+    let kind = null
+    if (PAGE.test(basename(real))) { const f = await host.folderOfFile(real).catch(() => null); if (f) { id = f.id; kind = 'page' } }
+    if (id === null) { const f = (await readFiles()).find((x) => x.path === real); if (f) { id = f.id; kind = 'file' } }
+    if (id === null) return { ok: true, attached: false, kind: PAGE.test(basename(real)) ? 'page' : 'file' }
+    const l = await list(id)
+    if (!l.ok) return l
+    return { ...l, attached: true, kind, id, here: l.sessionId === String(sessionId || ''), page: basename(real) }
   }
 
   // ── threads ──
   async function list (folderId) {
-    const info = await host.folder(folderId)
+    const info = await infoOf(folderId)
     if (!info) return fail(404, 'unknown', 'This folder is not registered.')
     const data = await load(folderId)
     const sessionId = await sessionOf(folderId)
-    return { ok: true, folder: folderId, sessionId, threads: versions ? await versions.live(folderId, data.threads) : data.threads, versions: versions ? await versions.list(folderId) : [] }
+    const v = vOf(folderId)
+    return { ok: true, folder: folderId, kind: info.kind, sessionId, threads: v ? await v.live(folderId, data.threads) : data.threads, versions: v ? await v.list(folderId) : [] }
   }
 
   function add (folderId, { page, anchor, text }) {
     return locked(folderId, async () => {
-      const info = await host.folder(folderId)
+      const info = await infoOf(folderId)
       if (!info) return fail(404, 'unknown', 'This folder is not registered.')
-      if (typeof page !== 'string' || !PAGE.test(page)) return fail(400, 'bad-page', 'Which page is missing.')
-      const a = cleanAnchor(anchor)
+      const whole = info.kind === 'file'
+      if (!whole && (typeof page !== 'string' || !PAGE.test(page))) return fail(400, 'bad-page', 'Which page is missing.')
+      const a = whole ? { kyId: null, selector: '', excerpt: '', label: '', whole: true } : cleanAnchor(anchor)
       if (a === null) return fail(400, 'bad-anchor', 'Which element the comment is on is missing.')
       const body = clean(text).trim()
       if (body.length < 1 || body.length > TEXT_MAX) return fail(400, 'bad-text', `A comment is 1 to ${TEXT_MAX} characters.`)
       const data = await load(folderId)
       if (data.threads.length >= MAX_THREADS) return fail(409, 'too-many', `At most ${MAX_THREADS} comments on one mockup; resolve some first.`)
       // The element was picked on the page as it is now: that state is a version (the first one, or a new one if the page changed since).
-      if (versions) await versions.baseline(folderId)
-      const v = versions ? await versions.snapshot(folderId, 'me', { data }) : null
+      const vs = vOf(folderId)
+      if (vs) await vs.baseline(folderId)
+      const v = vs ? await vs.snapshot(folderId, 'me', { data }) : null
       const n = Number(data.next) || data.threads.length + 1
-      const t = { id: 'c' + n, page, anchor: { ...a, version: v ? v.n : 0 }, status: 'draft', createdOn: v ? v.n : 0, appliedIn: null, sentIn: [], messages: [{ who: 'me', text: body, at: now() }], updatedAt: now() }
+      const t = { id: 'c' + n, page: whole ? info.name : page, anchor: { ...a, version: v ? v.n : 0 }, status: 'draft', createdOn: v ? v.n : 0, appliedIn: null, sentIn: [], messages: [{ who: 'me', text: body, at: now() }], updatedAt: now() }
       data.next = n + 1
       data.threads.push(t)
       await save(folderId, data, info)
@@ -178,7 +229,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
   /** The person changes a draft, deletes it, resolves a thread or opens it again. */
   function update (folderId, id, { text, action }) {
     return locked(folderId, async () => {
-      const info = await host.folder(folderId)
+      const info = await infoOf(folderId)
       if (!info) return fail(404, 'unknown', 'This folder is not registered.')
       const data = await load(folderId)
       const t = data.threads.find((x) => x.id === id)
@@ -211,7 +262,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       try { const r = await sc.list({}); rows = Array.isArray(r && r.items) ? r.items : [] } catch (e) { rows = null }
       if (rows !== null && !rows.some((r) => String(r.sessionId) === sessionId)) return fail(404, 'session-gone', 'The chat this mockup belongs to is not there any more.')
     }
-    const text = compose({ folder: folderId, name: info.name, dir: info.dir, version, items })
+    const text = compose({ folder: folderId, name: info.name, dir: info.dir, version, items, kind: info.kind === 'file' ? 'file' : 'folder' })
     const requestId = 'kb-maq-' + now().toString(36) + '-' + newId().slice(0, 8)
     let ack
     try { ack = await sc.prompt({ requestId, sessionId, mode: 'queue', content: [{ type: 'text', text }] }, AbortSignal.timeout(15_000)) } catch (e) { return fail(502, 'refused', 'The chat refused the comments: ' + String(e?.message ?? e).slice(0, 160)) }
@@ -222,14 +273,15 @@ export function createComments ({ fs, home, host, controller = () => null, versi
   /** « Send N comments to Kaby »: every draft (or the ids given), in one message. */
   function send (folderId, ids) {
     return locked(folderId, async () => {
-      const info = await host.folder(folderId)
+      const info = await infoOf(folderId)
       if (!info) return fail(404, 'unknown', 'This folder is not registered.')
       const data = await load(folderId)
       const want = Array.isArray(ids) && ids.length ? new Set(ids.map(String)) : null
       const picked = data.threads.filter((t) => t.status === 'draft' && (want === null || want.has(t.id))).slice(0, MAX_SEND)
       if (picked.length === 0) return fail(400, 'nothing', 'No comment waits to be sent.')
       // A change made by hand since Kaby's last pass becomes a version first: it is what Kaby receives.
-      const v = versions ? await versions.snapshot(folderId, 'me', { data }) : null
+      const vs = vOf(folderId)
+      const v = vs ? await vs.snapshot(folderId, 'me', { data }) : null
       const version = v ? v.n : 0
       const r = await deliver(folderId, info, picked.map((t) => ({ id: t.id, anchor: { ...t.anchor, page: t.page }, text: t.messages[0].text })), version)
       if (!r.ok) return r
@@ -242,7 +294,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
   /** The person answers in a thread: that one comment goes to Kaby again, with what was said before. */
   function reply (folderId, id, text) {
     return locked(folderId, async () => {
-      const info = await host.folder(folderId)
+      const info = await infoOf(folderId)
       if (!info) return fail(404, 'unknown', 'This folder is not registered.')
       const body = clean(text).trim()
       if (body.length < 1 || body.length > TEXT_MAX) return fail(400, 'bad-text', `An answer is 1 to ${TEXT_MAX} characters.`)
@@ -250,7 +302,8 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       const t = data.threads.find((x) => x.id === id)
       if (!t) return fail(404, 'no-comment', 'This comment is not there any more.')
       if (t.status === 'draft') return fail(409, 'draft', 'This comment is not sent yet: change it, then send it.')
-      const v = versions ? await versions.snapshot(folderId, 'me', { data }) : null
+      const vs = vOf(folderId)
+      const v = vs ? await vs.snapshot(folderId, 'me', { data }) : null
       const version = v ? v.n : 0
       const r = await deliver(folderId, info, [{ id: t.id, anchor: { ...t.anchor, page: t.page }, text: body, history: t.messages }], version)
       if (!r.ok) return r
@@ -270,7 +323,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       if (REPLY_STATUSES.indexOf(status) < 0) return fail(400, 'bad-status', 'status is applied, question or declined.')
       const body = clean(text).trim()
       if (body.length < 1 || body.length > TEXT_MAX) return fail(400, 'bad-text', `text is 1 to ${TEXT_MAX} characters.`)
-      const info = await host.folder(folder)
+      const info = await infoOf(folder)
       if (!info) return fail(404, 'unknown', 'This folder is not registered any more.')
       const data = await load(folder)
       const t = data.threads.find((x) => x.id === String(commentId))
@@ -309,6 +362,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     // Kaby's pass is over: a folder of this chat whose files changed gets its next version.
     if (versions) {
       for (const folderId of await foldersOf(sessionId)) {
+        if (isFileId(folderId)) continue
         try { await versions.afterTurn(folderId, sessionId) } catch (e) { log(`version of ${folderId}: ${e?.message ?? e}`) }
       }
     }
@@ -354,7 +408,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
   /** After a new version: what versions-host.mjs changed in the threads (anchors moved, appliedIn set). */
   function rewrite (folderId, fn) {
     return locked(folderId, async () => {
-      const info = await host.folder(folderId)
+      const info = await infoOf(folderId)
       const data = await load(folderId)
       const changed = await fn(data)
       if (changed) await save(folderId, data, info)
@@ -362,7 +416,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     })
   }
 
-  return { init, list, add, update, send, reply, kabyReply, link, attachPage, sessionOf, foldersOf, ingest, briefFor, rewrite, load, STATUSES }
+  return { init, list, add, update, send, reply, kabyReply, link, attach, stateOf, isFileId, sessionOf, foldersOf, ingest, briefFor, rewrite, load, STATUSES }
 }
 
 // ── the agent's tool ─────────────────────────────────────────────────────────────────────────────────────────────────────

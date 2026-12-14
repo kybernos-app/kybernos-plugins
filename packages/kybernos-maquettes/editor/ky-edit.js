@@ -702,8 +702,9 @@
   function setOn(v) {
     on = v; persist();
     if (on && cmode) setCmode(false);
-    pill.hidden = on || RO; bar.style.display = on ? 'flex' : 'none';
-    if (cpill) cpill.hidden = on || RO;
+    pill.hidden = on || RO || BAR; bar.style.display = on ? 'flex' : 'none';
+    if (cpill) cpill.hidden = on || RO || BAR;
+    if (BAR) bridge('edit-mode', { on });
     if (!on) { deselect(); hov.style.display = 'none'; closePops(); }
     refreshBar();
     pill.querySelector('span').textContent = 'Edit' + (pending.length ? ` (${pending.length})` : '');
@@ -1468,6 +1469,7 @@
   // ---- comments: in « Comment » mode a click on an element opens a small bubble; what is written becomes a numbered pin and a draft in the
   // list beside the page (the DSH page), sent to Kaby from there. Pins and the changes of a version are drawn here; the threads live on the host. ----
   const RO = !!(SCRIPT && SCRIPT.dataset.ro === '1');   // a saved version: read-only, no Edit, no Comment
+  const BAR = !!(SCRIPT && SCRIPT.dataset.bar === '1');   // in DSH's file preview: the bar above the page drives Edit and Comment, no floating buttons
   let cmode = false, cthreads = [], cdiff = [], cpill, chov, cbub, cpins, chint, cdiffEl, craf = 0;
   const cnum = (t) => String(t.id).replace(/^c/, '');
   const CDONE = ['resolved'];
@@ -1501,7 +1503,7 @@
       <div id="cbub" class="panel" hidden></div>`);
     cpill = $('#cpill'); chov = $('#chov'); cbub = $('#cbub'); cpins = $('#cpins'); chint = $('#chint'); cdiffEl = $('#cdiff');
     cpill.onclick = () => setCmode(!cmode);
-    if (RO) cpill.hidden = true;
+    if (RO || BAR) cpill.hidden = true;
     const capture = (e) => {
       if (!cmode || (e.composedPath && e.composedPath().includes(host))) return;
       if (e.type === 'mousemove') {
@@ -1525,6 +1527,7 @@
       else if (m.type === 'comment-focus') focusPin(String(m.id || ''));
       else if (m.type === 'diff' && Array.isArray(m.ids)) { cdiff = m.ids.slice(0, 500); drawDiff(); }
       else if (m.type === 'comment-mode' && !RO) setCmode(m.on === true);
+      else if (m.type === 'edit-mode' && !RO) setOn(m.on === true);
     });
   }
   function placeCpill() {
@@ -1537,7 +1540,7 @@
     cmode = v;
     if (v && on) setOn(false);
     cpill.querySelector('span').textContent = v ? kt('Terminer', 'Done') : kt('Commenter', 'Comment');
-    cpill.classList.toggle('active', v); pill.hidden = v || on; chint.hidden = !v;
+    cpill.classList.toggle('active', v); pill.hidden = v || on || BAR; cpill.hidden = RO || BAR || (on && !v); chint.hidden = !v;
     if (!v) { chov.style.display = 'none'; cbub.hidden = true; }
     placeCpill();
     bridge('comment-mode', { on: v });
@@ -1609,7 +1612,7 @@
     kv.set('toast', null);
     if (RO) on = false;
     buildUi(); buildComments(); wirePage(); replay(); setOn(on);
-    if (RO) pill.hidden = true;
+    if (RO || BAR) pill.hidden = true;
     addEventListener('resize', placePill); setTimeout(placePill, 700);   // the page may build its own top-right controls after load
     loadComments();
     if (msg) toast(msg, 6000);

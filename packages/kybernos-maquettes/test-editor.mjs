@@ -42,7 +42,7 @@ ok('it answers only the page around it (messages from anything else are ignored)
 const bridgeTypes = [...editor.matchAll(/bridge\('([a-z-]+)'/g)].map((m) => m[1])
 const ops = [...editor.matchAll(/\bapi\('([a-z]+)'/g)].map((m) => m[1]).concat([...editor.matchAll(/bridge\('api', \{ op: '([a-z]+)'/g)].map((m) => m[1]))
 ok('every message type it sends is one the DSH page handles', () => {
-  const handled = ['api', 'upload', 'kv-get', 'kv-set', 'ask']
+  const handled = ['api', 'upload', 'kv-get', 'kv-set', 'ask', 'edit-mode']
   const comments = ['comments-get', 'comment-add', 'comment-focus', 'comment-mode']
   must(bridgeTypes.length > 0, 'no bridge call found')
   for (const t of new Set(bridgeTypes)) {
