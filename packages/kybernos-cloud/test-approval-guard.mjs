@@ -32,6 +32,12 @@ console.log('Kybernos Cloud — only the card answers an approval (UC-08)')
     { name: 'bash', arguments: { command: 'curl -s -X POST https://api.kybernos.app/v1/me/vault/requests/01a2f000-0000-7000-8000-000000000001/result -d {}' } },
     { name: 'bash', arguments: { command: 'curl -s http://127.0.0.1:3080/kybernos-vault/relay' } },
     { name: 'web_fetch', arguments: { url: 'http://127.0.0.1:3080/kybernos-vault/relay/decide' } },
+    // write/edit/apply_patch targeting the token or session secret files remain refused
+    { name: 'write', arguments: { file_path: '~/.dsh/kybernos-cloud.json', content: '{}' } },
+    { name: 'edit', arguments: { file_path: '~/.dsh/.credentials.yaml', old_string: 'a', new_string: 'b' } },
+    { name: 'str_replace_editor', arguments: { command: 'str_replace', path: '~/.dsh/kybernos-cloud-dev.json', old_str: 'a', new_str: 'b' } },
+    { name: 'apply_patch', arguments: { input: '*** Begin Patch\n*** Update File: ~/.dsh/.credentials.yaml\n@@\n-a\n+b\n*** End Patch' } },
+    { name: 'write', arguments: { content: 'https://api.kybernos.app/v1/me/approvals' } },
   ]
   for (const exec of refused) assert.equal(touchesApprovalDoor(exec), true, 'must be refused: ' + JSON.stringify(exec.arguments))
   const fine = [
@@ -50,6 +56,12 @@ console.log('Kybernos Cloud — only the card answers an approval (UC-08)')
     { name: 'read', arguments: { file_path: '/repo/packages/kybernos-vault/relay-host.mjs' } },
     { name: 'bash', arguments: { command: 'node --check kybernos-vault/relay-host.mjs' } },
     { name: 'bash', arguments: { command: 'curl -s http://127.0.0.1:3080/kybernos-vault/list' } },
+    // V11-B4: writing/editing docs/code or sending inter-agent messages that mention approval routes must not trigger APPROVAL_DOOR_REFUSAL
+    { name: 'write', arguments: { file_path: '/tmp/preparation-phase10.md', content: 'file `GET /v1/me/approvals/outbound` (`:1066-1083`), `POST .../decision`' } },
+    { name: 'edit', arguments: { file_path: '/repo/docs/routes.md', old_string: '/v1/me/approvals', new_string: '/v1/me/approvals/outbound' } },
+    { name: 'str_replace_editor', arguments: { command: 'create', path: '/tmp/report.md', file_text: 'mentions /v1/me/vault/ and kybernos-cloud.json' } },
+    { name: 'apply_patch', arguments: { input: '*** Begin Patch\n*** Add File: /tmp/preparation-phase10.md\n+GET /v1/me/approvals/outbound\n*** End Patch' } },
+    { name: 'send_message', arguments: { recipient: 'parent', message: 'file GET /v1/me/approvals/outbound (:1066-1083)' } },
   ]
   for (const exec of fine) assert.equal(touchesApprovalDoor(exec), false, 'must pass: ' + JSON.stringify(exec.arguments))
   const gate = approvalDoorGate()

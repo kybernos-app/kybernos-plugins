@@ -31,16 +31,62 @@ const APPROVAL_DOORS = Object.freeze([
 export const APPROVAL_DOOR_REFUSAL = 'Refused: only the person answers an e-mail, a call or a question waiting for approval, by tapping Allow or Deny on the card in the app. ' +
   'Do not try to read the account token, the session secret or the approval routes, and do not retry: tell the person the request is waiting on their card.'
 
+// File-editing tools only touch disk at their path argument: checking their body/diff content blocks legitimate docs, reports and code that mention
+// approval routes (V11-B4). Their target paths are still checked against APPROVAL_DOORS; missing/unparseable paths fall back to full-argument inspection.
+const FILE_CONTENT_TOOLS = Object.freeze(new Set(['write', 'edit', 'str_replace_editor']))
+const FILE_PATH_KEYS = Object.freeze(['file_path', 'path', 'filePath', 'target_file'])
+const PATCH_HEADER_RE = /^\*\*\*\s+(?:(?:Add|Update|Delete)\s+File|Move\s+to):.*$/gm
+// Pure messaging/metadata tools cannot perform HTTP calls, shell commands or filesystem reads/writes.
+const NON_IO_TOOLS = Object.freeze(new Set([
+  'send_message', 'session_send_message', 'ask_user_question',
+  'timeline_tasks', 'records_create', 'records_update',
+  'lesson_write', 'lesson_update',
+  'team_task_create', 'team_task_update',
+  'create_goal', 'update_goal',
+]))
+
 const argsText = (exec) => {
   const args = exec !== null && typeof exec === 'object' ? exec.arguments : undefined
   if (typeof args === 'string') return args
   try { return JSON.stringify(args === undefined ? null : args) } catch (e) { return '' }
 }
 
+const argsObject = (exec) => {
+  const args = exec !== null && typeof exec === 'object' ? exec.arguments : undefined
+  if (args !== null && typeof args === 'object' && !Array.isArray(args)) return args
+  if (typeof args === 'string') {
+    try {
+      const parsed = JSON.parse(args)
+      return parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null
+    } catch (e) { return null }
+  }
+  return null
+}
+
+const inspectedText = (exec) => {
+  const name = exec !== null && typeof exec === 'object' && typeof exec.name === 'string' ? exec.name : ''
+  if (NON_IO_TOOLS.has(name)) return ''
+  if (FILE_CONTENT_TOOLS.has(name)) {
+    const obj = argsObject(exec)
+    if (obj !== null) {
+      const paths = FILE_PATH_KEYS.map((k) => obj[k]).filter((v) => typeof v === 'string' && v !== '')
+      if (paths.length > 0) return paths.join('\n')
+    }
+  }
+  if (name === 'apply_patch') {
+    const obj = argsObject(exec)
+    if (obj !== null && typeof obj.input === 'string') {
+      const headers = obj.input.match(PATCH_HEADER_RE)
+      if (headers !== null && headers.length > 0) return headers.join('\n')
+    }
+  }
+  return argsText(exec)
+}
+
 /** Does this tool call (`{ name, arguments }`) name a door to an approval's answer? Never throws. A percent-encoded or escaped spelling is read too. */
 export const touchesApprovalDoor = (exec) => {
   try {
-    const raw = argsText(exec)
+    const raw = inspectedText(exec)
     if (raw === '') return false
     const forms = [raw, raw.replace(/\\\//g, '/')]
     try { forms.push(decodeURIComponent(raw.replace(/%(?![0-9a-f]{2})/gi, '%25'))) } catch (e) { /* not decodable: the raw text is enough */ }
