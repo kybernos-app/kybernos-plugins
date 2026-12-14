@@ -682,7 +682,7 @@
       // The hook is called at EVERY render (a hook called only once there are runs to look at changes the hook count between two renders and React throws, which took the whole menu down):
       // with nothing to look at, the selector answers an empty string.
       const runningKey = (typeof uss === 'function')
-        ? uss((st) => (pairs.length === 0 ? '' : kbTasksRunningIds(pairs, st !== null && st !== undefined ? st.byId : null).join(',')))
+        ? uss((st) => (pairs.length === 0 ? '' : kbTasksRunningIds(pairs, st !== null && st !== undefined ? st.byId : null, (() => { try { const s = kbPinsStatusSource(); return s !== null ? s.getSnapshot() : null } catch (e) { return null } })()).join(',')))
         : ''
       React.useEffect(() => {
         const prev = KB_MENU_STATE.get('tasks')

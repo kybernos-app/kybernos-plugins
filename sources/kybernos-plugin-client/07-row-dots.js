@@ -21,6 +21,8 @@ const kbPinsSubagentsRunning = (list, statuses, id) => {
     let n = 0
     for (const child of catalog) {
       if (child === null || typeof child !== 'object' || typeof child.id !== 'string') continue
+      // External subagents are never running on this host (same rule as dsh-client-ui-subagent, V10-B1).
+      if (child.mode === 'external') continue
       const st = kbPinsPick(statuses, child.id)
       const own = kbPinsPick(list.byId, child.id)
       const run = st !== undefined && st !== null && st.running !== undefined ? st.running : (own !== undefined && own !== null ? own.running : undefined)

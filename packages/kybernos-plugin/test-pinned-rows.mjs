@@ -126,6 +126,9 @@ const rule = (sel) => {
   const list = { projectionsBySession: { 'session-p': { values: { subagentCatalog: [{ id: 'c1' }, { id: 'c2' }, { id: 'c3' }, null] } } }, byId: { c2: { running: true }, c3: { running: false } } }
   const statuses = new Map([['c1', { running: true }], ['c3', { running: true }]])
   assert.equal(kbPinsSubagentsRunning(list, statuses, 'session-p'), 3, 'c1 and c3 by the Map, c2 by the store')
+  // V10-B1: external subagents never count as running on this host.
+  const listWithExt = { projectionsBySession: { 'session-ext': { values: { subagentCatalog: [{ id: 'c1', mode: 'external' }] } } }, byId: { c1: { running: true } } }
+  assert.equal(kbPinsSubagentsRunning(listWithExt, new Map([['c1', { running: true }]]), 'session-ext'), 0, 'V10-B1: external subagent is never counted as running')
   assert.equal(kbPinsSubagentsRunning(list, statuses, 'session-none'), 0, 'no catalogue, none running')
   assert.equal(kbPinsSubagentsRunning(null, statuses, 'x'), 0, 'a missing store is zero, never a throw')
   ok('the status dot of a pinned row follows DSH\'s own order (pending, running or sub-agents, completed, idle) and finds the session under either id form')

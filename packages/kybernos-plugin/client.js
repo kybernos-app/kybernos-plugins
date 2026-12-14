@@ -4583,12 +4583,30 @@ const kbTasksLastSessions = (raw) => {
   for (const t of kbTasksList(raw)) {
     const hist = Array.isArray(t.history) === true ? t.history : []
     const last = hist.length > 0 ? hist[hist.length - 1] : null
+    // Skipped or failed ticks (e.g. gate `approval required`) never ran a live turn, so they must not drive a sidebar spinner (V10-B1).
+    if (last !== null && typeof last === 'object' && (last.status === 'skipped' || last.status === 'failed' || last.status === 'error')) continue
     if (typeof t.id === 'string' && last !== null && typeof last === 'object' && typeof last.sessionId === 'string' && last.sessionId !== '') out.push({ id: t.id, sid: last.sessionId })
   }
   return out
 }
-// The ids of the automations whose latest run is working now (`byId`: the sessions list's rows, `running: true`).
-const kbTasksRunningIds = (pairs, byId) => (byId === null || typeof byId !== 'object' ? [] : (Array.isArray(pairs) === true ? pairs : []).filter((e) => Object.prototype.hasOwnProperty.call(byId, e.sid) === true && byId[e.sid] !== null && typeof byId[e.sid] === 'object' && byId[e.sid].running === true).map((e) => e.id))
+// The ids of the automations whose latest run is working now (`statuses` from uiSession.sessionStatus beats stale `byId.running`, V10-B1).
+const kbTasksRunningIds = (pairs, byId, statuses) => {
+  if (byId === null || typeof byId !== 'object') return []
+  const statusOf = (sid) => {
+    if (statuses === null || statuses === undefined || typeof statuses !== 'object') return undefined
+    const bare = String(sid).replace(/^session-/, '')
+    for (const k of [sid, bare, 'session-' + bare]) {
+      const v = typeof statuses.get === 'function' ? statuses.get(k) : statuses[k]
+      if (v !== undefined) return v
+    }
+    return undefined
+  }
+  return (Array.isArray(pairs) === true ? pairs : []).filter((e) => {
+    const st = statusOf(e.sid)
+    if (st !== undefined && st !== null && typeof st.running === 'boolean') return st.running === true
+    return Object.prototype.hasOwnProperty.call(byId, e.sid) === true && byId[e.sid] !== null && typeof byId[e.sid] === 'object' && byId[e.sid].running === true
+  }).map((e) => e.id)
+}
 // The apps the automations ask for: { slug: [names of the automations] }, from the suggestions and from the ones that are switched on.
 const kbTasksNeeds = (raw) => {
   const out = {}
@@ -8792,6 +8810,8 @@ const kbPinsSubagentsRunning = (list, statuses, id) => {
     let n = 0
     for (const child of catalog) {
       if (child === null || typeof child !== 'object' || typeof child.id !== 'string') continue
+      // External subagents are never running on this host (same rule as dsh-client-ui-subagent, V10-B1).
+      if (child.mode === 'external') continue
       const st = kbPinsPick(statuses, child.id)
       const own = kbPinsPick(list.byId, child.id)
       const run = st !== undefined && st !== null && st.running !== undefined ? st.running : (own !== undefined && own !== null ? own.running : undefined)
@@ -32552,7 +32572,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       // The hook is called at EVERY render (a hook called only once there are runs to look at changes the hook count between two renders and React throws, which took the whole menu down):
       // with nothing to look at, the selector answers an empty string.
       const runningKey = (typeof uss === 'function')
-        ? uss((st) => (pairs.length === 0 ? '' : kbTasksRunningIds(pairs, st !== null && st !== undefined ? st.byId : null).join(',')))
+        ? uss((st) => (pairs.length === 0 ? '' : kbTasksRunningIds(pairs, st !== null && st !== undefined ? st.byId : null, (() => { try { const s = kbPinsStatusSource(); return s !== null ? s.getSnapshot() : null } catch (e) { return null } })()).join(',')))
         : ''
       React.useEffect(() => {
         const prev = KB_MENU_STATE.get('tasks')
