@@ -2484,10 +2484,14 @@ window.__ModuleLoader__.load({
         }
         .kbdb-grid .kbdb-w[data-strip="1"]{grid-column:span 3}
         .kbdb-w[data-strip="1"] .kbdb-wb{padding:8px 10px}
+        .kbdb-w[data-strip="1"] .kbdb-wf{display:none}
+        .kbdb-w[data-strip="1"] .kbdb-kpi-v{font-size:24px;line-height:1.05}
+        .kbdb-w[data-strip="1"] .kbdb-kpi-s{font-size:11px;margin-top:2px}
+        .kbdb-w[data-strip="1"] .kbdb-chart li{font-size:11px}
         @container kbdb (max-width:640px){
           .kbdb-grid .kbdb-w[data-strip="1"]{grid-column:span 3}
           .kbdb-w[data-strip="1"] .kbdb-legend{display:none}
-          .kbdb-w[data-strip="1"] .kbdb-kpi{font-size:20px}
+          .kbdb-w[data-strip="1"] .kbdb-kpi-v{font-size:20px}
           .kbdb-w[data-strip="1"] .kbdb-wt{font-size:11px}
         }
         @container kbdb (max-width:480px){
@@ -3208,12 +3212,13 @@ window.__ModuleLoader__.load({
           if (asTable) return h('div', { className: 'kbdb-tbl', dangerouslySetInnerHTML: { __html: chartTableHtml(data) } })
           const multi = (wd.kind === 'stacked' || wd.kind === 'columns' || wd.kind === 'line' || wd.kind === 'area') && data.series.length > 1
           let svg = ''
-          if (w > 40 && ht > 40) {
+          const donutSize = Math.max(56, Math.min(w * 0.5, ht))
+          if (w > 40 && ht > 24) {
             const o = { lang: langBase(), label: wd.title }
             if (wd.kind === 'stacked' || wd.kind === 'columns') svg = paintColumns(data, w, ht, o)
             else if (wd.kind === 'bars') svg = paintBars(data, w, ht, o)
             else if (wd.kind === 'line' || wd.kind === 'area') svg = paintLine(data, w, ht, wd.kind === 'area', o)
-            else if (donutInfo) svg = paintDonut(data, Math.max(80, Math.min(w * 0.5, ht)), { label: wd.title, caption: wd.unit || '' })
+            else if (donutInfo) svg = paintDonut(data, donutSize, { label: wd.title, caption: wd.unit || '' })
             else if (wd.kind === 'heatmap') svg = paintHeatmap(data, w, ht, o)
           }
           const onMove = (e) => {
@@ -3228,7 +3233,7 @@ window.__ModuleLoader__.load({
           if (donutInfo) {
             const total = data.totals.reduce((a, b) => a + b, 0)
             return h('div', { className: 'kbdb-chart' + (stale ? ' kbdb-stale' : ''), ref, style: { display: 'flex', alignItems: 'center', gap: 16 } },
-              h('div', { style: { flex: 'none', width: Math.max(80, Math.min(w * 0.5, ht)), height: Math.max(80, Math.min(w * 0.5, ht)) }, dangerouslySetInnerHTML: { __html: w > 40 ? svg : '' } }),
+              h('div', { style: { flex: 'none', width: donutSize, height: donutSize }, dangerouslySetInnerHTML: { __html: w > 40 ? svg : '' } }),
               h('ul', { style: { listStyle: 'none', margin: 0, padding: 0, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 } },
                 data.labels.map((l, i) => h('li', { key: l.key, className: 'kbdb-legend', style: { margin: 0, flexWrap: 'nowrap', gap: 8 } },
                   h('span', { style: { '--i': i, minWidth: 0, flex: 1 } }, h('i', { className: l.tone !== undefined ? 'kbdb-tone-' + l.tone : 'kbdb-s' + (l.other ? 6 : ((i % 6) + 1)) }), h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, l.label)),
@@ -4261,7 +4266,9 @@ window.__ModuleLoader__.load({
           'This page never decides: each button opens where you decide': 'Cette page ne décide jamais : chaque bouton ouvre l’endroit où tu décides',
           'The cloud journal keeps 30 days, the first words asked only': 'Le journal du cloud garde 30 jours, seulement les premiers mots demandés',
         }
-        const filterWord = (s) => (FILTER_FR[s] !== undefined ? kt(FILTER_FR[s], s) : s)
+        // Dates are always French (the recette boards read « Ajouté le : Hier 22:51 » whatever the chrome language is).
+        const FORCE_FR = new Set(['Added', 'Changed', 'Added at', 'Changed at'])
+        const filterWord = (s) => (FILTER_FR[s] !== undefined ? (FORCE_FR.has(s) ? FILTER_FR[s] : kt(FILTER_FR[s], s)) : s)
         /** The choices made on a dashboard's filters, remembered per dashboard and per browser. */
         const filterChoices = {
           get (id) { try { const v = JSON.parse(window.localStorage.getItem('kybernos.dashboards.filters.' + id) || '{}'); return v !== null && typeof v === 'object' ? v : {} } catch (e) { return {} } },
