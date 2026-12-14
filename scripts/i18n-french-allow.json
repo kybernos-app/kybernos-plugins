@@ -39,7 +39,7 @@
     "kybernos-composio": [
       "CONNECTEURS PERSONNALISÉS"
     ],
-    "kybernos-dashboards": [],
+    "kybernos-dashboards": ["Aujourd’hui", "Hier"],
     "kybernos-db": [],
     "kybernos-door": [],
     "kybernos-flow": [],

@@ -209,7 +209,7 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
 {
   const now = new Date(2026, 9, 13, 10, 0, 0).getTime()
   ok('ago: just now, minutes, hours, days', T.ago(now - 5000, now) === 'just now' && T.ago(now - 5 * 60000, now) === '5 min ago' && T.ago(now - 3 * 3600000, now) === '3 h ago' && T.ago(now - 2 * 86400000, now) === '2 d ago')
-  ok('fmtWhen: today, yesterday, a date; a plain value is left alone', T.fmtWhen(new Date(2026, 9, 13, 7, 30).toISOString(), 'time', now) === 'Today 07:30' && T.fmtWhen(new Date(2026, 9, 12, 2, 0).toISOString(), 'time', now) === 'Yesterday 02:00' && /9 Oct/.test(T.fmtWhen('2026-10-09', 'date', now)) && T.fmtWhen('x', 'string', now) === 'x' && T.fmtWhen('', 'time', now) === '')
+  ok('fmtWhen: today, yesterday, a date; a plain value is left alone', T.fmtWhen(new Date(2026, 9, 13, 7, 30).toISOString(), 'time', now) === 'Aujourd’hui 07:30' && T.fmtWhen(new Date(2026, 9, 12, 2, 0).toISOString(), 'time', now) === 'Hier 02:00' && /9 oct/.test(T.fmtWhen('2026-10-09', 'date', now)) && T.fmtWhen('x', 'string', now) === 'x' && T.fmtWhen('', 'time', now) === '')
   const before = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }]
   ok('changedIds: new and changed widgets only', [...T.changedIds(before, [{ id: 'a', n: 1 }, { id: 'b', n: 3 }, { id: 'c', n: 1 }])].sort().join() === 'b,c')
   ok('the chat messages name the skill and the dashboard', T.createMessage().includes("'dashboard-builder'") && T.improveMessage('Overview', 'overview').includes("'Overview'") && T.improveMessage('Overview', 'overview').includes('id: overview') && T.addMessage('O', 'o').includes('add a widget'))

@@ -84,7 +84,7 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-pop .src .tx i{display:block;font-style:normal;color:var(--kbdb-t3);font-size:12px}
 
 /* grid + widgets */
-.kbdb-grid{container-type:inline-size;container-name:kbdb;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:76px;grid-auto-flow:row dense;gap:12px}
+.kbdb-grid{container-type:inline-size;container-name:kbdb;display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:56px;grid-auto-flow:row dense;gap:10px}
 .kbdb-w{grid-column:span var(--w);grid-row:span var(--h);display:flex;flex-direction:column;min-width:0;min-height:0;position:relative;padding:12px 14px 10px;border:1px solid var(--kbdb-b2);border-radius:14px;background:var(--kbdb-l1);
   animation:kbdb-w-in .5s var(--kbdb-ease) both;animation-delay:calc(var(--wi,0) * 45ms);animation-play-state:paused;transition:box-shadow .2s,border-color .2s}
 .kbdb-w[data-inview]{animation-play-state:running}
@@ -391,12 +391,21 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
   .kbdb-grid .kbdb-w{grid-column:span 6}
   .kbdb-grid .kbdb-w[data-w="12"],.kbdb-grid .kbdb-w[data-wide]{grid-column:span 12}
 }
+.kbdb-grid .kbdb-w[data-strip="1"]{grid-column:span 3}
+.kbdb-w[data-strip="1"] .kbdb-wb{padding:8px 10px}
+@container kbdb (max-width:640px){
+  .kbdb-grid .kbdb-w[data-strip="1"]{grid-column:span 3}
+  .kbdb-w[data-strip="1"] .kbdb-legend{display:none}
+  .kbdb-w[data-strip="1"] .kbdb-kpi{font-size:20px}
+  .kbdb-w[data-strip="1"] .kbdb-wt{font-size:11px}
+}
 @container kbdb (max-width:480px){
   .kbdb-grid .kbdb-w,.kbdb-grid .kbdb-w[data-w="12"]{grid-column:span 12}
   .kbdb-grid .kbdb-w[data-type="card"]{grid-column:span 6}
   .kbdb-grid .kbdb-w[data-type="approvals"]{grid-row:span 4}
   .kbdb-cal{grid-template-columns:repeat(7,minmax(96px,1fr));overflow-x:auto}
   .kbdb-kan{grid-template-columns:repeat(var(--cols),minmax(150px,1fr));overflow-x:auto}
+  .kbdb-grid .kbdb-w[data-strip="1"]{grid-column:span 3}
 }
 
 @keyframes kbdb-w-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
@@ -708,7 +717,7 @@ function tzDay (ms) {
   const d = new Date(ms)
   return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())
 }
-/** A "when" cell, in the person's language: "Today 07:30", "Yesterday 02:00", "Mon 12 Oct 07:30" — the clock is Paris time. */
+/** A "when" cell: Paris time, French words ("Aujourd’hui 07:30", "Hier 02:00", "lun. 12 oct. 07:30") — the recette is run in French even when the GUI chrome is in English. */
 function fmtWhen (value, type, now) {
   if (value === '' || value === undefined || value === null) return ''
   if (type !== 'time' && type !== 'date') return String(value)
@@ -719,11 +728,11 @@ function fmtWhen (value, type, now) {
   const days = Math.round((tzDay(n.getTime()) - tzDay(ms)) / 86400000)
   let hm = ''
   if (type === 'time') {
-    try { hm = ' ' + new Intl.DateTimeFormat(langBase() === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: PARIS_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) } catch (e) { hm = ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) }
+    try { hm = ' ' + new Intl.DateTimeFormat('fr-FR', { timeZone: PARIS_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) } catch (e) { hm = ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) }
   }
-  if (days === 0) return kt('Aujourd’hui', 'Today') + hm
-  if (days === 1) return kt('Hier', 'Yesterday') + hm
-  try { return d.toLocaleDateString(langBase() === 'fr' ? 'fr-FR' : 'en-GB', { timeZone: PARIS_TZ, weekday: 'short', day: 'numeric', month: 'short' }) + hm } catch (e) { return model.dayKey(ms) + hm }
+  if (days === 0) return 'Aujourd’hui' + hm
+  if (days === 1) return 'Hier' + hm
+  try { return d.toLocaleDateString('fr-FR', { timeZone: PARIS_TZ, weekday: 'short', day: 'numeric', month: 'short' }) + hm } catch (e) { return model.dayKey(ms) + hm }
 }
 
 // ════════════════════════════════════════════════════════════════════════════
@@ -1457,7 +1466,7 @@ function BoardBody ({ wd, table, stale }) {
     body = h(CalendarBody, { wd: Object.assign({}, wd, { at: wd.at, label: wd.label, state: wd.state || wd.groupBy }), table: filteredTable, stale })
   } else {
     const now = Date.now()
-    const dateFields = Array.from(new Set([wd.at, 'created', 'updated'])).filter((f) => f && f !== wd.sub && colOf(f))
+    const dateFields = Array.from(new Set([wd.at, 'created', 'updated'])).filter((f) => f && f !== wd.sub && colOf(f) && !(f === 'created' && colOf('created_at')) && !(f === 'updated' && colOf('updated_at')))
     const thumbField = wd.thumb || ((safeTable.columns || []).find((c) => c.type === 'files') || {}).id || ''
     const thumbOf = (r) => {
       const v = r[thumbField]
@@ -2131,7 +2140,7 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Plus large', 'Wider'), onClick: () => onWiden(1) }, Ic('plus', 14)),
     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Retirer', 'Remove'), onClick: onRemove }, Ic('x', 14)))
   return h('article', {
-    ref: root, className: 'kbdb-w' + (isNote ? ' note' : '') + (flash ? ' flash' : '') + (dragging ? ' dragging' : '') + (over ? ' over' : ''), 'data-id': wd.id, 'data-type': wd.type, 'data-w': wd.w, 'data-tint': wd.tint || undefined,
+    ref: root, className: 'kbdb-w' + (isNote ? ' note' : '') + (flash ? ' flash' : '') + (dragging ? ' dragging' : '') + (over ? ' over' : ''), 'data-id': wd.id, 'data-type': wd.type, 'data-w': wd.w, 'data-h': wd.h, 'data-strip': wd.strip ? '1' : undefined, 'data-tint': wd.tint || undefined,
     style: { '--w': wd.w, '--h': wd.h, '--wi': Math.min(index, 14) },
     onDragStart: (e) => { setDragging(true); try { e.dataTransfer.setData('text/plain', wd.id); e.dataTransfer.effectAllowed = 'move' } catch (x) { /* no dataTransfer */ } },
     onDragEnd: () => { setDragging(false); if (root.current) root.current.removeAttribute('draggable') },

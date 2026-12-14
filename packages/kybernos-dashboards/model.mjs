@@ -815,6 +815,9 @@ function cleanWidget (raw, i, errors, usedIds) {
   // value overflowed onto the title/icon row instead of shrinking (seen live,
   // a h:1 "79 Bugs" card where the number sat on the title).
   const w = { id, type, title: cut(raw.title, LIMITS.title), w: clampInt(raw.w, 1, 12, spec.w), h: clampInt(raw.h, type === 'card' ? 2 : 1, 8, spec.h) }
+  // A strip widget always takes its share of ONE row (span 3 of 4), at every
+  // width: a stats strip must never wrap onto several lines (asked live).
+  if (raw.strip === true) w.strip = true
   const manualKanban = type === 'kanban' && raw.manual === true
   const needsSource = spec.bound === true || (type === 'kanban' && !manualKanban)
   if (needsSource) {
