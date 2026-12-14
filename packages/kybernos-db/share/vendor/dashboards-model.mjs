@@ -798,7 +798,10 @@ function cleanWidget (raw, i, errors, usedIds) {
   let id = slug(raw.id, type + '-' + (i + 1))
   for (let n = 2; usedIds.has(id); n++) id = slug(raw.id, type) + '-' + n
   usedIds.add(id)
-  const w = { id, type, title: cut(raw.title, LIMITS.title), w: clampInt(raw.w, 1, 12, spec.w), h: clampInt(raw.h, 1, 8, spec.h) }
+  // A card needs its header, the big value and a footer line: below 2 rows the
+  // value overflowed onto the title/icon row instead of shrinking (seen live,
+  // a h:1 "79 Bugs" card where the number sat on the title).
+  const w = { id, type, title: cut(raw.title, LIMITS.title), w: clampInt(raw.w, 1, 12, spec.w), h: clampInt(raw.h, type === 'card' ? 2 : 1, 8, spec.h) }
   const manualKanban = type === 'kanban' && raw.manual === true
   const needsSource = spec.bound === true || (type === 'kanban' && !manualKanban)
   if (needsSource) {

@@ -48,7 +48,7 @@ ok('dayKey is local YYYY-MM-DD', M.dayKey(new Date(2026, 9, 5, 23, 59).getTime()
   ok('each dropped widget explains itself', r.errors.length >= 9, r.errors)
   ok('an unknown provider names the known ones', r.errors.some((e) => e.includes('unknown source') && e.includes('usage.daily')))
   const c = d.widgets[0]
-  ok('size is clamped into the grid', c.w === 12 && c.h === 1)
+  ok('size is clamped into the grid (a card keeps at least 2 rows so its value never overlaps its title)', c.w === 12 && c.h === 2)
   ok('only declared params survive', same(c.source.params, { days: 7 }) && r.errors.some((e) => e.includes('has no parameter')))
   ok('a bad tint becomes no tint', d.widgets[1].tint === '')
   ok('a bound kanban needs columns', r.errors.some((e) => e.includes('needs columns')))
