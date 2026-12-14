@@ -920,8 +920,41 @@
         // ── Barre de progression des objectifs
         h(KbProgressBar, null))
     }
+    // V2-B5: DSH wraps sidebar.panellist items in `<button class="...panelRow">`. Portal SalesMenu into a sibling
+    // `<div class="kb4-menu-host">` inside `[class*="panelEntry"]` so no navigation `<button>` nests inside another `<button>`.
+    const SalesMenuSlot = (p0) => {
+      const anchorRef = React.useRef(null)
+      const [hostEl, setHostEl] = React.useState(null)
+      const useIso = typeof window !== 'undefined' && typeof React.useLayoutEffect === 'function' ? React.useLayoutEffect : React.useEffect
+      useIso(() => {
+        try {
+          const a = anchorRef.current
+          if (a === null || a === undefined || typeof a.closest !== 'function' || typeof document === 'undefined') return undefined
+          const row = a.closest('button[class*="panelRow"]')
+          const entry = row !== null ? row.closest('[class*="panelEntry"]') : null
+          if (row === null || entry === null) return undefined
+          let box = entry.querySelector(':scope > .kb4-menu-host')
+          let owned = false
+          if (box === null) {
+            box = document.createElement('div')
+            box.className = 'kb4-menu-host'
+            entry.insertBefore(box, row.nextSibling)
+            owned = true
+          }
+          setHostEl(box)
+          return () => { setHostEl(null); if (owned && box.parentNode !== null) box.parentNode.removeChild(box) }
+        } catch (e) { return undefined }
+      }, [])
+      if (hostEl !== null && kbPortal !== null) {
+        return h(React.Fragment, null, h('span', { className: 'kb4-menu-anchor', ref: anchorRef, 'aria-hidden': 'true' }), kbPortal(h(SalesMenu, p0), hostEl))
+      }
+      if (kbPortal !== null && typeof document !== 'undefined') {
+        return h('span', { className: 'kb4-menu-anchor', ref: anchorRef, 'aria-hidden': 'true' })
+      }
+      return h(SalesMenu, p0)
+    }
     // ── menu maquette : au-dessus des workspaces, conversations natives
-    ctx.effect(() => slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: 'kybers-menu', order: 5, label: kbt('kbui.kybernos') }, SalesMenu)), 'kybers: menu kybernos panellist');
+    ctx.effect(() => slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: 'kybers-menu', order: 5, label: kbt('kbui.kybernos') }, SalesMenuSlot)), 'kybers: menu kybernos panellist');
     // ── the native « More » row of the sidebar
     // Its menu holds two rows drawn by the native bundle @deepseek-ai/dsh-client-ui-entry-customization
     // (« Browse other plugins », « Create your plugin », 0.2.2-alpha.2, lib/client.js:78 and :149), and both lead to

@@ -1968,6 +1968,9 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 .kbg-addtitle{font-size:15.5px;font-weight:700;color:var(--dsw-alias-label-primary)}
 .kbg-adddesc{font-size:13px;line-height:1.5}
 .kbg-note{margin-top:16px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+[class*="panelRow"]:has(.kb4-menu-anchor){display:none !important}
+.kb4-menu-host{display:flex;flex-direction:column;width:100%;min-width:0}
+[class*="collapsed"] .kb4-menu-host{align-items:flex-start;justify-content:flex-start;min-height:0;height:auto;overflow:visible}
 [class*="panelRow"]:has(.kb4-menu){padding:0 !important;margin:0 !important;background:transparent !important;border:none !important;border-radius:0 !important;overflow:visible;gap:0}
 [class*="panelRow"]:has(.kb4-menu):hover{background:transparent !important}
 [class*="panelRow"]:has(.kb4-menu) > [class*="panelGlyph"]{display:contents}

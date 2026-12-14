@@ -60,6 +60,8 @@ ok('one icon column of 1.25em')
   assert.ok(/\.kb4-menu \.kb-ping\{display:none !important\}/.test(src), 'the menu draws no blue attention dot at all (owner decision), while the running spinner stays')
   assert.ok(/\[class\*="collapsed"\] \[class\*="panelRow"\]:has\(\[data-forge-glyph\]\) > \[class\*="panelTrailing"\]/.test(src), 'the native Code review trailing badge has a dedicated collapsed position')
   assert.ok(/html:not\(\[data-kb-domain="dev"\]\) \[class\*="panelRow"\]:has\(\[data-forge-glyph\]\)\{display:none !important\}/.test(src) && /document\.documentElement\.setAttribute\('data-kb-domain', kbDomainPack === null \? 'none' : String\(kbDomainPack\.id\)\)/.test(src), 'Code review follows the Development pack through a stable DOM hook')
+  // V2-B5: SalesMenuSlot portals .kb4-menu into a sibling .kb4-menu-host inside panelEntry so no <button> nests inside button.panelRow.
+  assert.ok(/const SalesMenuSlot = /.test(src) && /box\.className = 'kb4-menu-host'/.test(src) && /\[class\*="panelRow"\]:has\(\.kb4-menu-anchor\)\{display:none !important\}/.test(src) && /slots\.register\(\{ name: 'sidebar\.panellist', id: 'kybers-menu', order: 5, label: kbt\('kbui\.kybernos'\) \}, SalesMenuSlot\)/.test(src), 'V2-B5: sidebar menu portals outside panelRow button into sibling .kb4-menu-host')
 }
 ok('one end-of-row indicator slot (.kb4-end), label truncated before it, single .kb4-dot definition, hidden legacy badges')
 
