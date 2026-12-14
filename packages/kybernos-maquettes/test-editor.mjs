@@ -43,12 +43,13 @@ const bridgeTypes = [...editor.matchAll(/bridge\('([a-z-]+)'/g)].map((m) => m[1]
 const ops = [...editor.matchAll(/\bapi\('([a-z]+)'/g)].map((m) => m[1]).concat([...editor.matchAll(/bridge\('api', \{ op: '([a-z]+)'/g)].map((m) => m[1]))
 ok('every message type it sends is one the DSH page handles', () => {
   const handled = ['api', 'upload', 'kv-get', 'kv-set', 'ask']
+  const comments = ['comments-get', 'comment-add', 'comment-focus', 'comment-mode']
   must(bridgeTypes.length > 0, 'no bridge call found')
   for (const t of new Set(bridgeTypes)) {
-    must(handled.includes(t), 'unhandled type ' + t)
+    must(handled.includes(t) || comments.includes(t), 'unhandled type ' + t)
     must(client.includes("'" + t + "'") || t === 'api', 'the client does not mention ' + t)
   }
-  for (const t of handled) must(client.includes("msg.type === '" + t + "'"), 'the client does not handle ' + t)
+  for (const t of handled.concat(comments)) must(client.includes("msg.type === '" + t + "'"), 'the client does not handle ' + t)
 })
 ok('every operation it asks of the host is on the host\'s list, and the DSH page forwards the same list', () => {
   must(ops.length >= 6, 'operations found: ' + ops.join())
@@ -137,6 +138,10 @@ ok('no row is dead (the English of each appears somewhere else in the script)', 
   must(dead.length === 0, dead.length + ' unused: ' + dead.slice(0, 4).map((r) => r[1]).join(' | '))
 })
 
+ok('the comment-mode hint lets clicks through: it sits over the top of the page, where a title usually is (found live 2026-12-14)', () => {
+  const rule = (editor.match(/#chint \{[^}]*\}/) || [''])[0]
+  must(/pointer-events: none/.test(rule), rule)
+})
 ok('the script stays a single reviewable file under 160 KB', () => { must(editor.length < 160 * 1024, editor.length + ' bytes') })
 
 console.log(failed === 0 ? '\nEDITOR — all passed' : '\nEDITOR — ' + failed + ' failed')

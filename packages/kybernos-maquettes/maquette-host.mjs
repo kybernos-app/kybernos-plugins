@@ -148,12 +148,47 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
     await count('opens')
     return { ok: true, token, id, name: f.name, page, pages }
   }
+
+  /**
+   * A token on a saved version of a registered folder (`dir` is its copy under DSH_HOME, made by comments-host.mjs): served read-only,
+   * the editor shows no Edit button, every write refuses it. A file the copy does not hold (a picture) is read from the live folder.
+   */
+  async function openVersion (id, dir, version, file, lang) {
+    const f = (await readFolders()).find((x) => x.id === id)
+    if (!f) return fail(404, 'unknown', 'This folder is not registered.')
+    let real, live
+    try { real = await fs.realpath(dir); live = await fs.realpath(f.dir) } catch (e) { return fail(404, 'missing', 'This version is not on the disk any more.') }
+    const pages = await pagesOf(real)
+    if (pages.length === 0) return fail(404, 'missing', 'This version holds no page.')
+    const page = typeof file === 'string' && pages.includes(file) ? file : pages[0]
+    const t = now()
+    for (const [k, v] of tokens) if (t - v.at > TOKEN_TTL_MS) tokens.delete(k)
+    while (tokens.size >= MAX_TOKENS) tokens.delete(tokens.keys().next().value)
+    const token = newToken()
+    tokens.set(token, { id, dir: real, live, at: t, lang: lang === 'fr' ? 'fr' : 'en', readOnly: true, version: Number(version) || 0 })
+    return { ok: true, token, id, name: f.name, page, pages, version: Number(version) || 0 }
+  }
+  /** The registered folder of an id: `{ id, name, dir }`, or null. */
+  async function folder (id) {
+    const f = (await readFolders()).find((x) => x.id === id)
+    return f ? { id: f.id, name: f.name, dir: f.dir } : null
+  }
+  /** The registered folder that holds `abs` at its top level (a page Kaby wrote), or null. */
+  async function folderOfFile (abs) {
+    const d = dirname(String(abs))
+    let real = d
+    try { real = await fs.realpath(d) } catch (e) { /* gone: compare as written */ }
+    const f = (await readFolders()).find((x) => x.dir === real || x.dir === d)
+    return f ? { id: f.id, name: f.name, dir: f.dir } : null
+  }
   const who = (token) => {
     const v = typeof token === 'string' ? tokens.get(token) : undefined
     if (!v) return null
     if (now() - v.at > TOKEN_TTL_MS) { tokens.delete(token); return null }
     return v
   }
+  /** `who` for a call that writes: a read-only token (a saved version) is no token here. */
+  const writer = (token) => { const v = who(token); return v && v.readOnly === true ? null : v }
 
   // ── reading: what the page may fetch ────────────────────────────────────────────────────────────────
   /** A path inside the folder, or null: no « .. », no hidden file, no backslash, a known type, and still inside after symlinks. */
@@ -172,7 +207,8 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
     if (!v) return fail(404, 'unknown-token', 'This link has expired; open the maquette again.')
     const file = rel === '' ? (await pagesOf(v.dir))[0] : rel
     if (!file) return fail(404, 'not-found', 'Not found.')
-    const real = await safePath(v, file)
+    let real = await safePath(v, file)
+    if (real === null && v.live) real = await safePath({ dir: v.live }, file)
     if (real === null) return fail(404, 'not-found', 'Not found.')
     let st
     try { st = await fs.stat(real) } catch (e) { return fail(404, 'not-found', 'Not found.') }
@@ -182,7 +218,8 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
     if (!raw && PAGE.test(file)) {
       const text = buf.toString('utf8')
       if (!Buffer.from(text, 'utf8').equals(buf)) return fail(415, 'not-utf8', 'This page is not valid UTF-8 text; the editor will not open it.')
-      const tag = `\n<script src="${base}/__ky/edit.js" data-m="${v.id}" data-file="${file}" data-lang="${v.lang}"></script>\n`
+      const ro = v.readOnly === true ? ` data-ro="1" data-version="${Number(v.version) || 0}"` : ''
+      const tag = `\n<script src="${base}/__ky/edit.js" data-m="${v.id}" data-file="${file}" data-lang="${v.lang}"${ro}></script>\n`
       return { ok: true, type, body: Buffer.from(withShim(instrument(text)) + tag, 'utf8') }
     }
     return { ok: true, type, body: buf }
@@ -266,7 +303,7 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
 
   /** Apply the editor's waiting changes to one page of the folder (and the stylesheets / data files they name). */
   function apply (token, file, body) {
-    const v = who(token)
+    const v = writer(token)
     if (!v) return Promise.resolve(fail(404, 'unknown-token', 'This link has expired; open the maquette again.'))
     return locked(v.id, async () => {
       const abs = await pageOf(v, file)
@@ -314,7 +351,7 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
 
   /** Put back the files as they were before the last save, unless one of them changed since (then nothing moves). */
   function undo (token) {
-    const v = who(token)
+    const v = writer(token)
     if (!v) return Promise.resolve(fail(404, 'unknown-token', 'This link has expired; open the maquette again.'))
     return locked(v.id, async () => {
       const last = await lastSave(v.id)
@@ -334,7 +371,7 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
 
   /** Put every file the editor ever saved back as it was before its first save (the snapshots under DSH_HOME), and drop the pictures it added. */
   function resetOriginal (token, { force = false } = {}) {
-    const v = who(token)
+    const v = writer(token)
     if (!v) return Promise.resolve(fail(404, 'unknown-token', 'This link has expired; open the maquette again.'))
     return locked(v.id, async () => {
       const dir = snapDir(v.id)
@@ -359,7 +396,7 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
 
   // ── pictures ────────────────────────────────────────────────────────────────────────────────────────
   async function upload (token, buf, filename) {
-    const v = who(token)
+    const v = writer(token)
     if (!v) return fail(404, 'unknown-token', 'This link has expired; open the maquette again.')
     if (!Buffer.isBuffer(buf) || buf.length === 0) return fail(400, 'empty', 'The picture is empty.')
     if (buf.length > MAX_IMAGE) return fail(413, 'too-big', `The picture is larger than ${MAX_IMAGE / 1048576} MB.`)
@@ -382,7 +419,7 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
 
   /** « Cancel all »: remove the pictures the editor added that no page of the folder uses. */
   function unupload (token, srcs) {
-    const v = who(token)
+    const v = writer(token)
     if (!v) return Promise.resolve(fail(404, 'unknown-token', 'This link has expired; open the maquette again.'))
     return locked(v.id, async () => {
       const used = Object.values(await textsOf(v.dir, /\.(html?|css|js|json)$/)).join('\n')
@@ -399,5 +436,5 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
 
   const blocks = (lang) => ({ ok: true, blocks: paletteFor(lang) })
 
-  return { list, add, remove, open, serve, hash, find, apply, undo, resetOriginal, upload, unupload, blocks, stats, who }
+  return { list, add, remove, open, openVersion, folder, folderOfFile, serve, hash, find, apply, undo, resetOriginal, upload, unupload, blocks, stats, who, locked, textsOf, state }
 }

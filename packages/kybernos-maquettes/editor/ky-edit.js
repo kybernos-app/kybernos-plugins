@@ -489,6 +489,24 @@
     #bar #ins:hover:not(:disabled) { background: color-mix(in srgb, var(--acc) 18%, transparent); }
     #pill { right: 16px; top: 16px; height: 36px; padding: 0 16px 0 12px; border-radius: 18px; background: var(--acc); color: var(--on-acc); font-weight: 500; border: 0; }
     #pill:hover:not(:disabled) { background: var(--acc); filter: brightness(1.07); }
+    #cpill { right: 120px; top: 16px; height: 36px; padding: 0 16px 0 12px; border-radius: 18px; font-weight: 500; }
+    #cpill.active { background: var(--ink); color: var(--card); border-color: transparent; }
+    #chint { left: 50%; transform: translateX(-50%); top: 16px; padding: 8px 14px; color: var(--mute); font-size: 12px; pointer-events: none; }
+    #chov { box-shadow: 0 0 0 1.5px #f59e0b; } #chov span { position: absolute; left: 0; top: -20px; background: #f59e0b; color: #1d2125; font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 5px; white-space: nowrap; line-height: 18px; }
+    #cbub { width: 300px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
+    #cbub .cb-head { color: var(--mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #cbub textarea { height: auto; min-height: 64px; padding: 8px 10px; resize: vertical; }
+    #cbub .acts { display: flex; gap: 6px; align-items: center; } #cbub .acts .k { flex: 1; font-size: 11px; }
+    .cpin { position: fixed; pointer-events: auto; width: 22px; height: 22px; min-width: 0; padding: 0; justify-content: center; border-radius: 11px 11px 11px 3px; background: #f59e0b; color: #1d2125; font-size: 11px; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,.25); border: 2px solid #fff; }
+    .cpin:hover:not(:disabled) { background: #f59e0b; filter: brightness(1.08); }
+    .cpin.s-sent { background: var(--acc); color: var(--on-acc); } .cpin.s-sent:hover:not(:disabled) { background: var(--acc); }
+    .cpin.s-applied { background: #16a34a; color: #fff; } .cpin.s-applied:hover:not(:disabled) { background: #16a34a; }
+    .cpin.s-question { background: #7c3aed; color: #fff; } .cpin.s-question:hover:not(:disabled) { background: #7c3aed; }
+    .cpin.s-declined, .cpin.s-lost, .cpin.lost { background: #9ca3af; color: #fff; }
+    .cpin.flash { animation: kyflash .9s ease-out 2; }
+    @keyframes kyflash { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.7); } 100% { box-shadow: 0 0 0 14px rgba(245,158,11,0); } }
+    .cdiff { position: fixed; pointer-events: none; border-radius: 4px; box-shadow: 0 0 0 2px #16a34a; background: rgba(22,163,74,.10); }
+    @media (prefers-reduced-motion: reduce) { .cpin.flash { animation: none; } }
     #toast { left: 50%; transform: translateX(-50%); bottom: 64px; padding: 8px 14px; max-width: min(520px, 86vw); background: #23262a; color: #fff; border: 0; border-radius: 10px; }
     .root[data-theme=dark] #toast { background: #eceef1; color: #1d2125; }
     /* the inspector (« Réglages »): content, then two tabs of folding sections */
@@ -540,6 +558,7 @@
     fill: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2.5c3.4 3.9 5.8 6.9 5.8 9.8a5.8 5.8 0 0 1-11.6 0c0-2.9 2.4-5.9 5.8-9.8Z"/></svg>',
     pencil: ic('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
     close: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
+    bubble: ic('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z"/>'),
     left: ic('<path d="M4 6h16M4 12h10M4 18h14"/>'), center: ic('<path d="M4 6h16M7 12h10M5 18h14"/>'), right: ic('<path d="M4 6h16M10 12h10M6 18h14"/>'),
   };
 
@@ -662,6 +681,7 @@
       pill.style.right = Math.min(vw - w - 8, Math.max(16, vw - hit.getBoundingClientRect().left + 10)) + 'px';
     }
     pill.style.pointerEvents = '';
+    placeCpill();
   }
   function placeBelow(el, anchor, above) {
     const a = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth;
@@ -681,7 +701,9 @@
   // ---- edit mode ----
   function setOn(v) {
     on = v; persist();
-    pill.hidden = on; bar.style.display = on ? 'flex' : 'none';
+    if (on && cmode) setCmode(false);
+    pill.hidden = on || RO; bar.style.display = on ? 'flex' : 'none';
+    if (cpill) cpill.hidden = on || RO;
     if (!on) { deselect(); hov.style.display = 'none'; closePops(); }
     refreshBar();
     pill.querySelector('span').textContent = 'Edit' + (pending.length ? ` (${pending.length})` : '');
@@ -1443,6 +1465,138 @@
     pending = []; await persist(); location.reload();
   }
 
+  // ---- comments: in « Comment » mode a click on an element opens a small bubble; what is written becomes a numbered pin and a draft in the
+  // list beside the page (the DSH page), sent to Kaby from there. Pins and the changes of a version are drawn here; the threads live on the host. ----
+  const RO = !!(SCRIPT && SCRIPT.dataset.ro === '1');   // a saved version: read-only, no Edit, no Comment
+  let cmode = false, cthreads = [], cdiff = [], cpill, chov, cbub, cpins, chint, cdiffEl, craf = 0;
+  const cnum = (t) => String(t.id).replace(/^c/, '');
+  const CDONE = ['resolved'];
+  // A selector of one small grammar the host can read back (comments-lib.mjs): a unique #id, body or html, then « > tag:nth-of-type(k) » steps.
+  function selectorOf(el) {
+    const steps = []; let n = el;
+    while (n && n.nodeType === 1 && n !== document.body && n !== document.documentElement) {
+      if (n.id && /^[A-Za-z][\w-]{0,99}$/.test(n.id) && document.querySelectorAll('#' + n.id).length === 1) return ['#' + n.id, ...steps].join(' > ');
+      let k = 1; for (let s = n.previousElementSibling; s; s = s.previousElementSibling) if (s.tagName === n.tagName) k++;
+      steps.unshift(n.tagName.toLowerCase() + ':nth-of-type(' + k + ')'); n = n.parentElement;
+    }
+    return [n === document.documentElement ? 'html' : 'body', ...steps].join(' > ');
+  }
+  function anchorOf(el) {
+    const r = el.getBoundingClientRect(), W = Math.max(1, document.documentElement.scrollWidth), H = Math.max(1, document.documentElement.scrollHeight);
+    const k = own(el) ? idOf(el) : null;
+    return { kyId: typeof k === 'number' ? k : null, selector: selectorOf(el), excerpt: el.textContent.replace(/\s+/g, ' ').trim().slice(0, 80), label: desc(el),
+      rect: { x: (r.left + scrollX) / W * 100, y: (r.top + scrollY) / H * 100, w: r.width / W * 100, h: r.height / H * 100 } };
+  }
+  /** Where a thread's element is now: its id on this page (the host keeps it right across versions), else its selector. */
+  function elOf(t) {
+    const id = t.kyNow != null ? t.kyNow : t.anchor && t.anchor.kyId;
+    let el = id != null ? document.querySelector(`[data-ky-i="${id}"]`) : null;
+    if (!el && t.anchor && t.anchor.selector) { try { el = document.querySelector(t.anchor.selector); } catch (e) { el = null; } }
+    return el;
+  }
+  function buildComments() {
+    rootEl().insertAdjacentHTML('beforeend', `<div id="cpins"></div><div id="cdiff"></div><div id="chov" class="box"><span></span></div>
+      <button id="cpill" class="panel" title="${kt('Laisser une remarque à Kaby sur un élément de la page', 'Leave a remark for Kaby on an element of the page')}">${IC.bubble}<span>${kt('Commenter', 'Comment')}</span></button>
+      <div id="chint" class="panel" hidden>${kt('Clique sur un élément pour le commenter · Échap pour terminer', 'Click an element to comment on it · Esc to finish')}</div>
+      <div id="cbub" class="panel" hidden></div>`);
+    cpill = $('#cpill'); chov = $('#chov'); cbub = $('#cbub'); cpins = $('#cpins'); chint = $('#chint'); cdiffEl = $('#cdiff');
+    cpill.onclick = () => setCmode(!cmode);
+    if (RO) cpill.hidden = true;
+    const capture = (e) => {
+      if (!cmode || (e.composedPath && e.composedPath().includes(host))) return;
+      if (e.type === 'mousemove') {
+        const el = e.target && e.target.nodeType === 1 ? e.target : null;
+        if (!el || el === document.documentElement || el === document.body) { chov.style.display = 'none'; return; }
+        const r = el.getBoundingClientRect(); Object.assign(chov.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
+        chov.querySelector('span').textContent = desc(el);
+        return;
+      }
+      e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
+      if (e.type === 'click' && e.target && e.target.nodeType === 1) { const el = e.target.closest('[data-ky-i]') || e.target; if (el !== document.documentElement && el !== document.body) openBubble(el); }
+    };
+    for (const t of ['mousemove', 'mousedown', 'mouseup', 'click', 'dblclick', 'submit']) addEventListener(t, capture, true);
+    addEventListener('keydown', (e) => { if (cmode && e.key === 'Escape' && cbub.hidden) { e.preventDefault(); e.stopImmediatePropagation(); setCmode(false); } }, true);
+    const later = () => { if (!craf) craf = requestAnimationFrame(() => { craf = 0; drawPins(); }); };
+    addEventListener('scroll', later, true); addEventListener('resize', later);
+    // What the DSH page tells this one without being asked: the threads changed, a thread to show, the changes of a version, the mode.
+    addEventListener('message', (e) => {
+      const m = e.data; if (e.source !== parent || !m || m.kyEdit !== 1 || m.push !== true) return;
+      if (m.type === 'comments' && Array.isArray(m.threads)) { cthreads = m.threads.filter((t) => t && t.page === FILE); drawPins(); }
+      else if (m.type === 'comment-focus') focusPin(String(m.id || ''));
+      else if (m.type === 'diff' && Array.isArray(m.ids)) { cdiff = m.ids.slice(0, 500); drawDiff(); }
+      else if (m.type === 'comment-mode' && !RO) setCmode(m.on === true);
+    });
+  }
+  function placeCpill() {
+    if (!cpill || cpill.hidden) return;
+    const right = pill && !pill.hidden ? parseFloat(pill.style.right || '16') + pill.offsetWidth + 8 : 16;
+    cpill.style.right = (cmode ? 16 : right) + 'px';
+  }
+  function setCmode(v) {
+    if (RO) return;
+    cmode = v;
+    if (v && on) setOn(false);
+    cpill.querySelector('span').textContent = v ? kt('Terminer', 'Done') : kt('Commenter', 'Comment');
+    cpill.classList.toggle('active', v); pill.hidden = v || on; chint.hidden = !v;
+    if (!v) { chov.style.display = 'none'; cbub.hidden = true; }
+    placeCpill();
+    bridge('comment-mode', { on: v });
+  }
+  function openBubble(el) {
+    closePops(); chov.style.display = 'none';
+    const anchor = anchorOf(el);
+    cbub.innerHTML = `<div class="cb-head">${esc(desc(el))}</div><textarea id="cb-t" rows="3" placeholder="${attr(kt('Ta remarque pour Kaby…', 'Your remark for Kaby…'))}"></textarea>
+      <div class="acts"><span class="k">${kt('Brouillon : tu l’envoies à Kaby depuis la liste.', 'A draft: you send it to Kaby from the list.')}</span><button id="cb-no" class="line">${kt('Annuler', 'Cancel')}</button><button id="cb-ok" class="primary">${kt('Ajouter', 'Add')}</button></div>`;
+    cbub.hidden = false; placeBelow(cbub, el);
+    const ta = cbub.querySelector('#cb-t'); ta.focus();
+    const done = async () => {
+      const text = ta.value.trim(); if (!text) { ta.focus(); return; }
+      cbub.querySelector('#cb-ok').disabled = true;
+      const r = await bridge('comment-add', { anchor, text });
+      if (!r || !r.ok) { cbub.querySelector('#cb-ok').disabled = false; toast(kt('Commentaire non ajouté : ', 'Comment not added: ') + ((r && r.why) || '')); return; }
+      cbub.hidden = true; toast(kt('Ajouté aux brouillons. Envoie-les à Kaby depuis la liste à droite.', 'Added to the drafts. Send them to Kaby from the list on the right.'));
+    };
+    cbub.querySelector('#cb-ok').onclick = done; cbub.querySelector('#cb-no').onclick = () => { cbub.hidden = true; };
+    ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); cbub.hidden = true; } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); done(); } });
+  }
+  function drawPins() {
+    if (!cpins) return;
+    const shown = cthreads.filter((t) => !CDONE.includes(t.status));
+    cpins.innerHTML = shown.map((t) => `<button class="cpin s-${esc(t.status)}" data-id="${attr(t.id)}" title="${attr((t.messages && t.messages[0] ? t.messages[0].text : '').slice(0, 120))}">${esc(cnum(t))}</button>`).join('');
+    const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
+    cpins.querySelectorAll('.cpin').forEach((b) => {
+      const t = shown.find((x) => x.id === b.dataset.id), el = elOf(t);
+      let x, y;
+      if (el) { const r = el.getBoundingClientRect(); x = r.left; y = r.top; }
+      else if (t.anchor && t.anchor.rect) { x = t.anchor.rect.x / 100 * W - scrollX; y = t.anchor.rect.y / 100 * H - scrollY; b.classList.add('lost'); }
+      else { b.remove(); return; }
+      Object.assign(b.style, { left: Math.max(2, x - 11) + 'px', top: Math.max(2, y - 11) + 'px' });
+      b.onclick = (e) => { e.stopPropagation(); bridge('comment-focus', { id: t.id }); focusPin(t.id, true); };
+    });
+    drawDiff();
+  }
+  function focusPin(id, quiet) {
+    const t = cthreads.find((x) => x.id === id); if (!t) return;
+    const el = elOf(t);
+    if (el && !quiet) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setTimeout(() => { const b = cpins.querySelector(`.cpin[data-id="${id}"]`); if (b) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } }, quiet ? 0 : 350);
+  }
+  function drawDiff() {
+    if (!cdiffEl) return;
+    cdiffEl.innerHTML = '';
+    for (const id of cdiff) {
+      const el = document.querySelector(`[data-ky-i="${id}"]`); if (!el) continue;
+      const r = el.getBoundingClientRect(); if (r.width === 0 && r.height === 0) continue;
+      const d = document.createElement('div'); d.className = 'cdiff';
+      Object.assign(d.style, { left: r.left - 2 + 'px', top: r.top - 2 + 'px', width: r.width + 4 + 'px', height: r.height + 4 + 'px' });
+      cdiffEl.appendChild(d);
+    }
+  }
+  async function loadComments() {
+    const r = await bridge('comments-get');
+    if (r && r.ok && Array.isArray(r.threads)) { cthreads = r.threads.filter((t) => t && t.page === FILE); drawPins(); }
+  }
+
   async function init() {
     await kv.load();
     const h = await api('hash', {});
@@ -1453,8 +1607,11 @@
     if (saved && saved.hash === baseHash) { pending = saved.pending || []; on = !!saved.on; }
     else if (saved) { on = !!saved.on; if (saved.pending && saved.pending.length) msg = tx('The file changed since: your waiting changes were given up.'); }
     kv.set('toast', null);
-    buildUi(); wirePage(); replay(); setOn(on);
+    if (RO) on = false;
+    buildUi(); buildComments(); wirePage(); replay(); setOn(on);
+    if (RO) pill.hidden = true;
     addEventListener('resize', placePill); setTimeout(placePill, 700);   // the page may build its own top-right controls after load
+    loadComments();
     if (msg) toast(msg, 6000);
   }
   if (document.readyState === 'complete') init(); else addEventListener('load', init);

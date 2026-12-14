@@ -36,11 +36,16 @@
   },
   "permissions": [
     "ui.slot:main.kybernos-business",
+    "ui.slot:conversation.chat.turnTail",
+    "ui.slot:conversation.user.text.node",
     "ui.dom",
     "host.routes:/kybernos-maquettes:write",
     "fs.read:home",
     "fs.write:home",
-    "fs.write:dsh-home"
+    "fs.write:dsh-home",
+    "agent.tools",
+    "agent.prompt",
+    "sessions.read"
   ],
   "claims": {
     "routePrefixes": [
