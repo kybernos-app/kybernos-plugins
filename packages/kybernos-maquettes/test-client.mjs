@@ -281,8 +281,10 @@ ok('the iframe is never given allow-same-origin (it would hand the maquette\'s s
 })
 ok('the page asks its own host only, with the session cookie and no other origin', () => {
   const fetches = [...source.matchAll(/fetch\(([^,)]*)/g)].map((m) => m[1].trim())
-  // Two: this plugin's routes, and « Share » (after the person's confirmation) to the cloud plugin's routes of this same DSH, nothing else.
-  must(fetches.length === 2 && fetches[0] === 'BASE + path' && fetches[1] === 'route', 'fetch calls: ' + fetches.join(' | '))
+  // Three: this plugin's routes, « Share » (after the person's confirmation) to the cloud plugin's routes, and three routes of the Kybernos
+  // plugin after a click (the dictation, the actions of a Creations card, the chat that made a file), all of this same DSH, nothing else.
+  must(fetches.length === 3 && fetches[0] === 'BASE + path' && fetches[1] === "'/kybernos/' + route + (query ? '?' + query : ''" && fetches[2] === 'route', 'fetch calls: ' + fetches.join(' | '))
+  must(/const KYB_ROUTES = \['voice\/transcribe', 'art-action', 'art-origin'\]/.test(source) && /KYB_ROUTES\.indexOf\(route\) < 0\) return/.test(source), 'the Kybernos routes are a closed list')
   const cloudRoutes = [...source.matchAll(/cloud\('([^']+)'/g)].map((m) => m[1])
   must(cloudRoutes.length === 3 && cloudRoutes.every((r) => r.startsWith('/kybernos-cloud/')), 'share routes: ' + cloudRoutes.join(' | '))
   must(/const BASE = '\/kybernos-maquettes'/.test(source), 'BASE')

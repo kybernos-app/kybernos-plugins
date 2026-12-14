@@ -43,7 +43,7 @@ const bridgeTypes = [...editor.matchAll(/bridge\('([a-z-]+)'/g)].map((m) => m[1]
 const ops = [...editor.matchAll(/\bapi\('([a-z]+)'/g)].map((m) => m[1]).concat([...editor.matchAll(/bridge\('api', \{ op: '([a-z]+)'/g)].map((m) => m[1]))
 ok('every message type it sends is one the DSH page handles', () => {
   const handled = ['api', 'upload', 'kv-get', 'kv-set', 'ask', 'edit-mode']
-  const comments = ['comments-get', 'comment-add', 'comment-focus', 'comment-mode']
+  const comments = ['comments-get', 'comment-add', 'comment-focus', 'comment-mode', 'comment-move', 'voice', 'key']
   must(bridgeTypes.length > 0, 'no bridge call found')
   for (const t of new Set(bridgeTypes)) {
     must(handled.includes(t) || comments.includes(t), 'unhandled type ' + t)

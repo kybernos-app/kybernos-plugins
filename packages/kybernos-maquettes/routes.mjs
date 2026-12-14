@@ -186,12 +186,12 @@ function mountCommentRoutes ({ read, json, comments, versions, log }) {
   json('/comments/add', 20000, async (b, req, res) => {
     const folder = id(b.folder)
     if (folder === null) return send(res, 400, { ok: false, error: 'bad-folder' })
-    return answer(res, await comments.add(folder, { page: b.page, anchor: b.anchor, text: b.text }))
+    return answer(res, await comments.add(folder, { page: b.page, anchor: b.anchor, text: b.text, to: b.to, voice: b.voice }))
   })
   json('/comments/update', 20000, async (b, req, res) => {
     const folder = id(b.folder)
     if (folder === null || typeof b.id !== 'string') return send(res, 400, { ok: false, error: 'bad-folder' })
-    return answer(res, await comments.update(folder, b.id, { action: b.action, text: b.text }))
+    return answer(res, await comments.update(folder, b.id, { action: b.action, text: b.text, anchor: b.anchor }))
   })
   json('/comments/send', 8000, async (b, req, res) => {
     const folder = id(b.folder)
@@ -201,7 +201,7 @@ function mountCommentRoutes ({ read, json, comments, versions, log }) {
   json('/comments/reply', 20000, async (b, req, res) => {
     const folder = id(b.folder)
     if (folder === null || typeof b.id !== 'string') return send(res, 400, { ok: false, error: 'bad-folder' })
-    return answer(res, await comments.reply(folder, b.id, b.text))
+    return answer(res, await comments.reply(folder, b.id, b.text, b.voice))
   })
   // DSH's file preview in a chat (the right-hand pane). The consent click (« Comment », « Edit »): the page's folder, or the file itself,
   // linked to that chat. The state: whether a file already has comments, read before any click.

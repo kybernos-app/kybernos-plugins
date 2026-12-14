@@ -596,7 +596,7 @@ window.__ModuleLoader__.load({
             l.handle = l.open()
           }, [revision, version])
 
-          // The bar « Edit ▾ · Comment ▾ · Share » of DSH's file preview, offered by kybernos-maquettes when it is on (`window.__KB_FILE_BAR__`): this tab
+          // The bar « Comment · Edit · Share · ⋯ » of DSH's file preview, offered by kybernos-maquettes when it is on (`window.__KB_FILE_BAR__`): this tab
           // replaces that preview for its files, so the bar is drawn here too, with the same chat (the slot is session-scoped: `props.sessionId`).
           const [Bar, setBar] = React.useState(() => fileBar())
           React.useEffect(() => {

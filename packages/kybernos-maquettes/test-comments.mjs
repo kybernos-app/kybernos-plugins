@@ -125,6 +125,20 @@ await ok('a draft can be changed or deleted; nothing is sent until « Send »', 
   assert.equal(prompts.length, 0)
   assert.equal(comments.briefFor('session-kaby'), '', 'no brief while nothing waits for Kaby')
 })
+await ok('a note keeps who it is for and a spoken length; a word added to a note is not sent; its pin moves to another element', async () => {
+  const n = (await comments.add(folderId, { page: 'index.html', anchor: { selector: '#cta' }, text: 'Plus chaleureux', to: '  Rédactrice ', voice: { secs: 6.04 } })).thread
+  assert.equal(n.to, 'Rédactrice'); assert.deepEqual(n.messages[0].voice, { secs: 6 })
+  const plain = (await comments.add(folderId, { page: 'index.html', anchor: { selector: '#cta' }, text: 'x', to: '', voice: { secs: 'no' } })).thread
+  assert.equal(plain.to, undefined); assert.equal(plain.messages[0].voice, undefined)
+  const r = await comments.reply(folderId, n.id, 'et la photo en haut', { secs: 3 })
+  assert.equal(r.ok, true); assert.equal(r.note, true); assert.equal(r.thread.status, 'draft'); assert.equal(r.thread.messages.length, 2)
+  assert.equal(prompts.length, 0, 'a word added to a note is not sent')
+  const m = await comments.update(folderId, n.id, { action: 'move', anchor: { kyId: 9, selector: 'body > footer:nth-of-type(1)', label: 'Footer' } })
+  assert.equal(m.ok, true); assert.equal(m.thread.anchor.label, 'Footer'); assert.equal(m.thread.anchor.kyId, 9)
+  assert.equal((await comments.update(folderId, n.id, { action: 'move', anchor: {} })).code, 'bad-anchor')
+  assert.equal((await comments.update(folderId, n.id, { action: 'delete' })).ok, true)
+  assert.equal((await comments.update(folderId, plain.id, { action: 'delete' })).ok, true)
+})
 await ok('« Send » hands ONE framed message to the linked chat in queue mode and marks the drafts sent', async () => {
   const r = await comments.send(folderId)
   assert.equal(r.ok, true); assert.deepEqual(r.sent, ['c1', 'c2'])
@@ -137,7 +151,7 @@ await ok('« Send » hands ONE framed message to the linked chat in queue mode a
   assert.equal((await comments.send(folderId)).code, 'nothing')
   assert.ok(comments.briefFor('session-kaby').includes('c1, c2'), 'the brief names the waiting comments')
   assert.equal(comments.briefFor('session-other'), '', 'another chat gets no brief')
-  assert.equal((await comments.update(folderId, 'c1', { action: 'delete' })).code, 'not-draft')
+  assert.equal((await comments.update(folderId, 'c1', { action: 'delete' })).code, 'in-flight', 'a comment Kaby is reading stays')
 })
 await ok('the tool answers a comment of its own chat only, with a valid status', async () => {
   const tool = toolDefinition(comments)

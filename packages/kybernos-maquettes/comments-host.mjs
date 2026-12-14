@@ -26,6 +26,21 @@ const num = (v, lo, hi) => { const n = Number(v); return Number.isFinite(n) ? Ma
 const pct = (v) => num(v, -50, 150)
 
 /** The anchor the editor sent, kept to what the host understands (never a path, never HTML). */
+/** Who a comment is for (a @mention: Kaby, an agent, a team), kept as a short label; null for a plain note. */
+export function cleanTo (v) {
+  if (typeof v !== 'string') return null
+  const s = clean(v).replace(/\s+/g, ' ').trim().slice(0, 60)
+  return s === '' ? null : s
+}
+/** A spoken comment: its length in seconds (the words are the message's text, transcribed in the page). */
+export function cleanVoice (v) {
+  if (v === null || typeof v !== 'object') return null
+  const secs = num(v.secs, 0, 600)
+  return secs === null ? null : { secs: Math.round(secs * 10) / 10 }
+}
+/** One message of a thread: who wrote it, the words, when, and whether it was said aloud. */
+const message = (who, text, at, voice) => { const m = { who, text, at }; const vc = cleanVoice(voice); if (vc !== null) m.voice = vc; return m }
+
 export function cleanAnchor (a) {
   if (a === null || typeof a !== 'object') return null
   const kyId = Number(a.kyId)
@@ -201,7 +216,7 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     return { ok: true, folder: folderId, kind: info.kind, sessionId, threads: v ? await v.live(folderId, data.threads) : data.threads, versions: v ? await v.list(folderId) : [] }
   }
 
-  function add (folderId, { page, anchor, text }) {
+  function add (folderId, { page, anchor, text, to, voice }) {
     return locked(folderId, async () => {
       const info = await infoOf(folderId)
       if (!info) return fail(404, 'unknown', 'This folder is not registered.')
@@ -218,7 +233,9 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       if (vs) await vs.baseline(folderId)
       const v = vs ? await vs.snapshot(folderId, 'me', { data }) : null
       const n = Number(data.next) || data.threads.length + 1
-      const t = { id: 'c' + n, page: whole ? info.name : page, anchor: { ...a, version: v ? v.n : 0 }, status: 'draft', createdOn: v ? v.n : 0, appliedIn: null, sentIn: [], messages: [{ who: 'me', text: body, at: now() }], updatedAt: now() }
+      const t = { id: 'c' + n, page: whole ? info.name : page, anchor: { ...a, version: v ? v.n : 0 }, status: 'draft', createdOn: v ? v.n : 0, appliedIn: null, sentIn: [], messages: [message('me', body, now(), voice)], updatedAt: now() }
+      const dest = cleanTo(to)
+      if (dest !== null) t.to = dest
       data.next = n + 1
       data.threads.push(t)
       await save(folderId, data, info)
@@ -226,8 +243,8 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     })
   }
 
-  /** The person changes a draft, deletes it, resolves a thread or opens it again. */
-  function update (folderId, id, { text, action }) {
+  /** The person changes a note (a comment not sent), deletes a thread, resolves it, opens it again or moves its pin to another element. */
+  function update (folderId, id, { text, action, anchor }) {
     return locked(folderId, async () => {
       const info = await infoOf(folderId)
       if (!info) return fail(404, 'unknown', 'This folder is not registered.')
@@ -235,8 +252,17 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       const t = data.threads.find((x) => x.id === id)
       if (!t) return fail(404, 'no-comment', 'This comment is not there any more.')
       if (action === 'delete') {
-        if (t.status !== 'draft') return fail(409, 'not-draft', 'Only a comment not sent yet can be deleted; resolve it instead.')
+        // A comment Kaby is reading is kept until she answers: her answer would find no thread.
+        if (t.status === 'sent') return fail(409, 'in-flight', 'Kaby is reading this comment; wait for her answer, then delete it.')
         data.threads = data.threads.filter((x) => x !== t)
+      } else if (action === 'move') {
+        if (t.anchor && t.anchor.whole) return fail(400, 'whole-file', 'A comment on the whole file has no pin to move.')
+        const a = cleanAnchor(anchor)
+        if (a === null) return fail(400, 'bad-anchor', 'Which element the comment goes to is missing.')
+        const vs = vOf(folderId)
+        const v = vs ? await vs.snapshot(folderId, 'me', { data }) : null
+        t.anchor = { ...a, version: v ? v.n : (t.anchor && t.anchor.version) || 0 }
+        delete t.kyNow
       } else if (action === 'resolve') t.status = 'resolved'
       else if (action === 'reopen') t.status = t.sentIn.length ? 'question' : 'draft'
       else if (action === 'edit') {
@@ -283,7 +309,8 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       const vs = vOf(folderId)
       const v = vs ? await vs.snapshot(folderId, 'me', { data }) : null
       const version = v ? v.n : 0
-      const r = await deliver(folderId, info, picked.map((t) => ({ id: t.id, anchor: { ...t.anchor, page: t.page }, text: t.messages[0].text })), version)
+      // A note may have had words added before it was sent: they all go, in order.
+      const r = await deliver(folderId, info, picked.map((t) => ({ id: t.id, anchor: { ...t.anchor, page: t.page }, text: t.messages.filter((m) => m.who === 'me').map((m) => m.text).join('\n') })), version)
       if (!r.ok) return r
       for (const t of picked) { t.status = 'sent'; t.sentIn.push(version); t.updatedAt = now() }
       await save(folderId, data, info)
@@ -291,8 +318,8 @@ export function createComments ({ fs, home, host, controller = () => null, versi
     })
   }
 
-  /** The person answers in a thread: that one comment goes to Kaby again, with what was said before. */
-  function reply (folderId, id, text) {
+  /** The person answers in a thread: that one comment goes to Kaby again, with what was said before. On a note (never sent), the words are only added to it. */
+  function reply (folderId, id, text, voice) {
     return locked(folderId, async () => {
       const info = await infoOf(folderId)
       if (!info) return fail(404, 'unknown', 'This folder is not registered.')
@@ -301,13 +328,17 @@ export function createComments ({ fs, home, host, controller = () => null, versi
       const data = await load(folderId)
       const t = data.threads.find((x) => x.id === id)
       if (!t) return fail(404, 'no-comment', 'This comment is not there any more.')
-      if (t.status === 'draft') return fail(409, 'draft', 'This comment is not sent yet: change it, then send it.')
+      if (t.status === 'draft') {
+        t.messages.push(message('me', body, now(), voice)); t.updatedAt = now()
+        await save(folderId, data, info)
+        return { ok: true, thread: t, note: true }
+      }
       const vs = vOf(folderId)
       const v = vs ? await vs.snapshot(folderId, 'me', { data }) : null
       const version = v ? v.n : 0
       const r = await deliver(folderId, info, [{ id: t.id, anchor: { ...t.anchor, page: t.page }, text: body, history: t.messages }], version)
       if (!r.ok) return r
-      t.messages.push({ who: 'me', text: body, at: now() })
+      t.messages.push(message('me', body, now(), voice))
       t.status = 'sent'; t.sentIn.push(version); t.updatedAt = now()
       await save(folderId, data, info)
       return { ok: true, thread: t, version }
