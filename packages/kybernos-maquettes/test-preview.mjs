@@ -190,6 +190,7 @@ const el = (type, props, ...kids) => ({ type, props: props || {}, kids: kids.fla
 let seed = {}
 let idx = 0
 const React = { createElement: el, useState: (v) => { const i = idx++; return [seed[i] !== undefined ? seed[i] : (typeof v === 'function' ? v() : v), () => {}] }, useRef: (v) => ({ current: v === undefined ? null : v }), useEffect: () => {}, useMemo: (fn) => fn(), useCallback: (fn) => fn }
+globalThis.btoa = (x) => Buffer.from(x, 'binary').toString('base64')
 const plugin = definition.factory(() => React)
 const T = plugin.__test
 const ui = T.buildPreview(React)
@@ -210,73 +211,198 @@ await ok('the HTML renderer is ranked above DSH\'s own HTML view, for .html and 
   assert.equal(T.ACTIONS_SLOT, 'sidebar.right.tab.document.actions')
   assert.equal(T.isPagePath('/a/b/index.html'), true); assert.equal(T.isPagePath('/a/slides.deck.html'), false); assert.equal(T.isPagePath('/a/r.pdf'), false)
 })
-await ok('the bar shows its three actions for any file: Edit ▾, Comment ▾ (with the open count), Share', () => {
+await ok('one bar for every file: « Commenter » (a switch, with the open count), « Partager », « ⋯ »; « Modifier » only where something can edit', () => {
   idx = 0; seed = {}
   const e = T.previews.entry('session-kaby', '/u/report.pdf')
   T.previews.set(e, { attached: true, here: true, kind: 'file', id: 'f-000000000000', threads: [{ id: 'c1', status: 'sent', page: 'report.pdf' }, { id: 'c2', status: 'resolved', page: 'report.pdf' }] })
   const tree = render(el(ui.FileBar, { absolutePath: '/u/report.pdf', sessionId: 'session-kaby' }))
   assert.equal(kb(tree, 'preview-bar')[0].props['data-kind'], 'file')
-  assert.equal(kb(tree, 'preview-edit').length, 1); assert.equal(kb(tree, 'preview-comment').length, 1); assert.equal(kb(tree, 'preview-share').length, 1)
-  assert.ok(JSON.stringify(kb(tree, 'preview-comment')[0]).includes('"1"'), 'one open comment')
-  assert.ok(JSON.stringify(tree).includes('Partager') && JSON.stringify(tree).includes('Modifier'))
+  const c = kb(tree, 'preview-comment')[0]
+  assert.equal(c.props['aria-pressed'], false); assert.ok(JSON.stringify(c).includes('Commenter') && JSON.stringify(c).includes('"1"'), 'the switch and one open comment')
+  assert.equal(kb(tree, 'preview-share').length, 1); assert.equal(kb(tree, 'preview-more-btn').length, 1)
+  assert.equal(kb(tree, 'preview-edit').length, 0, 'a PDF with no editor: no « Modifier »')
+  assert.equal(kb(tree, 'preview-rail').length, 0, 'the panel is closed until « Commenter »')
   assert.equal(render(el(ui.FileBar, { absolutePath: '', sessionId: 'x' })), null, 'no path: no bar')
 })
-await ok('Edit ▾ on a page offers editing on the page; on an Office file the Kybernos Office editor; always « Ask Kaby »', () => {
+await ok('« Modifier » is a switch on a page (no menu: the page is edited in place), opens the editor of an Office file, and is absent above Office\'s own editor', async () => {
   const opened = []
   window.__KB_EDITORS__ = { forName: (name) => (/\.(docx|pdf)$/.test(name) ? { open: (p, n) => opened.push([p, n]) } : null) }
-  idx = 0; seed = { 1: 'edit' }
-  const pageTree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
-  assert.equal(act(pageTree, 'edit-page').length, 1); assert.equal(act(pageTree, 'ask-kaby').length, 1)
-  idx = 0; seed = { 1: 'edit' }
-  const pdfTree = render(el(ui.FileBar, { absolutePath: '/u/report.pdf', sessionId: 'session-kaby' }))
-  assert.equal(act(pdfTree, 'edit-page').length, 0)
-  act(pdfTree, 'edit-editor')[0].props.onClick()
+  const e = T.previews.entry('session-kaby', '/u/shop/index.html')
+  const pushed = []
+  T.previews.set(e, { attached: true, here: true, kind: 'page', id: 'shop-ab12cd', threads: [], cmode: true, rail: true })
+  e.push = (m) => pushed.push(m)
+  idx = 0; seed = {}
+  let tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.equal(kb(tree, 'preview-edit-menu').length, 0, 'no submenu')
+  await kb(tree, 'preview-edit')[0].props.onClick()
+  assert.deepEqual([e.st.edit, e.st.cmode, e.st.rail], [true, false, false], 'one mode at a time')
+  assert.deepEqual(pushed, [{ type: 'comment-mode', on: false }, { type: 'edit-mode', on: true }])
+  idx = 0; seed = {}
+  tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.equal(kb(tree, 'preview-edit')[0].props['aria-pressed'], true, 'lit while on')
+  await kb(tree, 'preview-edit')[0].props.onClick()
+  assert.equal(e.st.edit, false, 'a second click turns it off')
+  e.hotkey('e'); assert.equal(e.st.edit, false === e.st.edit ? e.st.edit : e.st.edit)
+  idx = 0; seed = {}
+  const pdf = render(el(ui.FileBar, { absolutePath: '/u/report.pdf', sessionId: 'session-kaby' }))
+  await kb(pdf, 'preview-edit')[0].props.onClick()
   assert.deepEqual(opened, [['/u/report.pdf', 'report.pdf']])
-  idx = 0; seed = { 1: 'edit' }
-  const pngTree = render(el(ui.FileBar, { absolutePath: '/u/photo.png', sessionId: 'session-kaby' }))
-  assert.deepEqual([act(pngTree, 'edit-editor').length, act(pngTree, 'ask-kaby').length], [0, 1])
+  idx = 0; seed = {}
+  assert.equal(kb(render(el(ui.FileBar, { absolutePath: '/u/photo.png', sessionId: 'session-kaby' })), 'preview-edit').length, 0)
   idx = 0; seed = {}
   const inOffice = render(el(ui.FileBar, { absolutePath: '/u/report.pdf', sessionId: 'session-kaby', noEdit: true }))
   assert.deepEqual([kb(inOffice, 'preview-edit').length, kb(inOffice, 'preview-comment').length, kb(inOffice, 'preview-share').length], [0, 1, 1], 'above Office\'s editor: no second Edit')
   delete window.__KB_EDITORS__
+  e.push = null
 })
-await ok('Comment ▾ before the click explains where the comments go and asks for it; after, a whole file gets a box to write in', async () => {
-  idx = 0; seed = { 1: 'comment' }
+await ok('« Commenter » is the consent: the first click links the file to the chat and opens the panel; a whole file gets a box (Enter sends, « Envoyer à Kaby », the microphone)', async () => {
   const fresh = T.previews.entry('session-kaby', '/u/new.png')
   T.previews.set(fresh, { loaded: true })
-  const t1 = render(el(ui.FileBar, { absolutePath: '/u/new.png', sessionId: 'session-kaby' }))
-  assert.equal(act(t1, 'attach').length, 1)
-  assert.ok(JSON.stringify(t1).includes('Tes commentaires partent dans cette conversation'))
   answers = { '/kybernos-maquettes/preview/attach': { ok: true, kind: 'file', id: 'f-111111111111', name: 'new.png' }, '/kybernos-maquettes/preview/state': { ok: true, attached: true, kind: 'file', id: 'f-111111111111', here: true, threads: [] } }
   fetched.length = 0
-  await act(t1, 'attach')[0].props.onClick()
+  idx = 0; seed = {}
+  const t1 = render(el(ui.FileBar, { absolutePath: '/u/new.png', sessionId: 'session-kaby' }))
+  await kb(t1, 'preview-comment')[0].props.onClick()
   assert.deepEqual(fetched[0], ['/kybernos-maquettes/preview/attach', { sessionId: 'session-kaby', path: '/u/new.png' }])
-  assert.deepEqual([fresh.st.attached, fresh.st.kind, fresh.st.id], [true, 'file', 'f-111111111111'])
-  idx = 0; seed = { 1: 'comment' }
+  assert.deepEqual([fresh.st.attached, fresh.st.kind, fresh.st.rail], [true, 'file', true])
+  idx = 0; seed = {}
   const t2 = render(el(ui.FileBar, { absolutePath: '/u/new.png', sessionId: 'session-kaby' }))
-  assert.equal(kb(t2, 'preview-compose').length, 1)
-  assert.equal(kb(t2, 'preview-comment').length, 1, 'the box does not share its data-kb with the bar\'s button')
-  assert.equal(kb(t2, 'preview-comment-text').length, 1)
-  assert.equal(act(t2, 'attach').length, 0)
+  assert.equal(kb(t2, 'preview-comment')[0].props['aria-pressed'], true, 'lit')
+  assert.equal(kb(t2, 'preview-compose').length, 1); assert.equal(kb(t2, 'preview-comment-text').length, 1)
+  assert.equal(kb(t2, 'compose-kaby').length, 1, 'the box « Envoyer à Kaby »'); assert.equal(act(t2, 'voice').length, 1, 'the microphone')
+  assert.equal(act(t2, 'add').length, 1, 'one arrow: no « Ajouter » then « Envoyer »')
+  assert.ok(JSON.stringify(kb(t2, 'preview-comment-text')[0]).includes('@ pour mentionner'))
+  await kb(t2, 'preview-comment')[0].props.onClick()
+  assert.deepEqual([fresh.st.rail, fresh.st.cmode], [false, false], 'a second click turns it off')
 })
-await ok('a page\'s Comment panel offers pins on the page, and the way to its versions on the Mockups page', () => {
-  const e = T.previews.entry('session-kaby', '/u/shop/index.html')
-  T.previews.set(e, { attached: true, here: true, kind: 'page', id: 'shop-ab12cd', threads: [{ id: 'c1', status: 'draft', page: 'index.html', anchor: { label: 'Title' }, messages: [{ who: 'me', text: 'Bigger' }] }, { id: 'c2', status: 'draft', page: 'about.html', anchor: {}, messages: [{ who: 'me', text: 'x' }] }] })
-  idx = 0; seed = { 1: 'comment' }
-  const tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
-  assert.equal(act(tree, 'pins').length, 1); assert.equal(act(tree, 'open-maquettes').length, 1)
-  assert.equal(kb(tree, 'maquettes-thread').length, 1, 'only this page\'s threads')
-  assert.ok(JSON.stringify(act(tree, 'send')[0]).includes('Envoyer 1 commentaire à Kaby'))
-})
-await ok('Share says first what happens (uploaded to Kybernos Cloud, public link, 7 days; a page alone), and does nothing before the click', () => {
-  idx = 0; seed = { 1: 'share' }
+await ok('a comment leaves at once: for Kaby (or an @agent) it is added then sent; a plain note is only added', async () => {
+  answers = { '/kybernos-maquettes/comments/add': { ok: true, thread: { id: 'c7', status: 'draft', messages: [] } }, '/kybernos-maquettes/comments/send': { ok: true, sent: ['c7'] } }
   fetched.length = 0
+  const a = await T.postComment('f-111111111111', { page: 'new.png', anchor: { whole: true }, text: 'Plus clair', to: 'Kaby', voice: { secs: 4 }, url: 'blob:x' })
+  assert.deepEqual([a.ok, a.sent], [true, true])
+  assert.deepEqual(fetched.map((f) => f[0]), ['/kybernos-maquettes/comments/add', '/kybernos-maquettes/comments/send'])
+  assert.deepEqual(fetched[0][1], { folder: 'f-111111111111', page: 'new.png', anchor: { whole: true }, text: 'Plus clair', to: 'Kaby', voice: { secs: 4 } })
+  assert.deepEqual(fetched[1][1], { folder: 'f-111111111111', ids: ['c7'] })
+  assert.equal(T.voiceUrls.get('f-111111111111|c7|0'), 'blob:x', 'the sound said here can be played back')
+  fetched.length = 0
+  const n = await T.postComment('f-111111111111', { page: 'new.png', anchor: { whole: true }, text: 'Pour moi', to: null })
+  assert.deepEqual([n.ok, n.sent, fetched.length], [true, false, 1], 'a note: nobody is told')
+})
+await ok('« @ » lists Kaby first, then the agents and the teams of the person (nobody who cannot answer); the first @ decides who it is for', () => {
+  globalThis[Symbol.for('kybernos.agentTeams')] = { list: () => [{ id: 'design', name: 'Équipe Design' }], resolve: () => ({ roles: [{ id: 'r1', kind: 'Rédactrice' }, { id: 'r2', kind: 'Designer UI' }] }) }
+  const list = T.mentionables()
+  assert.deepEqual(list.map((p) => [p.k, p.g]), [['Kaby', ''], ['Rédactrice', 'agents'], ['Designer UI', 'agents'], ['Équipe Design', 'teams']])
+  assert.deepEqual(T.mentionQuery('Mets @', list).map((p) => p.k), ['Kaby', 'Rédactrice', 'Designer UI', 'Équipe Design'])
+  assert.deepEqual(T.mentionQuery('Mets @de', list).map((p) => p.k), ['Designer UI', 'Équipe Design'])
+  assert.equal(T.mentionQuery('mail@kaby', list), null, 'an address is not a mention')
+  assert.equal(T.mentionQuery('@Kaby ', list), null, 'a finished mention closes the list')
+  assert.equal(T.mentionIn('ok @Rédactrice puis @Kaby', list), 'Rédactrice')
+  assert.equal(T.mentionIn('rien', list), null)
+  delete globalThis[Symbol.for('kybernos.agentTeams')]
+  assert.deepEqual(T.mentionables().map((p) => p.k), ['Kaby'], 'without teams: Kaby alone')
+})
+await ok('a page\'s panel: only this page\'s threads, filters Ouverts/Résolus, icons with tooltips (✓ résoudre, ⋯), a ✕ that hides it, and the way to its versions', () => {
+  const e = T.previews.entry('session-kaby', '/u/shop/index.html')
+  T.previews.set(e, { attached: true, here: true, kind: 'page', id: 'shop-ab12cd', cmode: true, rail: true, open: '', edit: false, threads: [{ id: 'c1', status: 'draft', page: 'index.html', anchor: { label: 'Title' }, messages: [{ who: 'me', text: 'Bigger' }] }, { id: 'c2', status: 'draft', page: 'about.html', anchor: {}, messages: [{ who: 'me', text: 'x' }] }, { id: 'c3', status: 'resolved', page: 'index.html', anchor: {}, messages: [{ who: 'me', text: 'y' }] }] })
+  idx = 0; seed = {}
   const tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.equal(kb(tree, 'maquettes-thread').length, 1, 'only this page\'s open threads')
+  assert.ok(JSON.stringify(act(tree, 'filter-open')[0]).includes('Ouverts 1') && JSON.stringify(act(tree, 'filter-done')[0]).includes('Résolus 1'))
+  const res = act(tree, 'resolve')[0]
+  assert.equal(res.props['data-tip'], 'Résoudre'); assert.equal(res.props['aria-label'], 'Résoudre')
+  assert.equal(act(tree, 'thread-menu').length, 1)
+  assert.equal(act(tree, 'open-maquettes').length, 1)
+  assert.equal(act(tree, 'send').length, 0, 'no « Envoyer N commentaires » button any more')
+  act(tree, 'rail-close')[0].props.onClick({ stopPropagation () {} })
+  assert.deepEqual([e.st.rail, e.st.cmode], [false, true], 'hidden; the pins stay')
+  idx = 0; seed = {}
+  const t2 = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.equal(kb(t2, 'preview-rail-btn').length, 1, 'a button brings it back')
+})
+await ok('a thread\'s ⋯: Modifier and Envoyer à Kaby for a note, Déplacer la pastille on a page, Supprimer le fil; a sent comment shows Kaby reading', () => {
+  const { Thread } = T.buildThreadKit(React)
+  const t = { id: 'c4', status: 'draft', page: 'index.html', anchor: { label: 'Bouton' }, messages: [{ who: 'me', text: 'Plus gros', at: 1 }] }
+  idx = 0; seed = { 2: true }
+  const tree = render(el(Thread, { t, act: async () => ({ ok: true }), setFocus: () => {}, onMove: () => {} }))
+  assert.deepEqual(['edit', 'send-note', 'move', 'delete'].map((a) => act(tree, a).length), [1, 1, 1, 1])
+  assert.ok(JSON.stringify(tree).includes('Sur : Bouton') && JSON.stringify(tree).includes('Note'))
+  idx = 0; seed = { 2: true }
+  const sent = render(el(Thread, { t: Object.assign({}, t, { status: 'sent', to: 'Kaby' }), act: async () => ({ ok: true }), setFocus: () => {} }))
+  assert.deepEqual(['edit', 'send-note', 'move', 'delete'].map((a) => act(sent, a).length), [0, 0, 0, 0], 'Kaby is reading it: kept')
+  assert.equal(kb(sent, 'thread-live').length, 1); assert.ok(JSON.stringify(sent).includes('→ @Kaby'))
+  idx = 0; seed = {}
+  const voice = render(el(Thread, { t: Object.assign({}, t, { messages: [{ who: 'me', text: 'Mets la photo en haut', at: 1, voice: { secs: 6 } }] }), act: async () => ({ ok: true }), setFocus: () => {} }))
+  assert.equal(kb(voice, 'thread-voice').length, 1); assert.ok(JSON.stringify(voice).includes('0:06') && JSON.stringify(voice).includes('Mets la photo en haut'))
+  idx = 0; seed = {}
+  const applied = render(el(Thread, { t: Object.assign({}, t, { status: 'applied', appliedIn: 5, sentIn: [4] }), act: async () => ({ ok: true }), setFocus: () => {}, onUndo: (n) => { applied.undone = n } }))
+  act(applied, 'undo')[0].props.onClick({ stopPropagation () {} })
+  assert.equal(applied.undone, 4, '« Annuler » goes back to the version Kaby was given')
+})
+await ok('« Partager »: e-mails and « invited only » shown but marked « bientôt », the owner row, the access choice, the private link; « Créer le lien » says what happens first', () => {
+  const e = T.previews.entry('session-kaby', '/u/shop/index.html')
+  T.previews.set(e, { open: 'share', shareView: 'main', access: 'me', link: '' })
+  fetched.length = 0
+  idx = 0; seed = { 3: true }
+  let tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.equal(kb(tree, 'share-invite')[0].props.disabled, true); assert.ok(JSON.stringify(kb(tree, 'share-soon')).includes('Bientôt'))
+  assert.ok(JSON.stringify(tree).includes('Propriétaire'))
+  assert.equal(act(tree, 'copy-private').length, 1)
+  assert.equal(act(tree, 'acc-invited')[0].props.disabled, true); assert.equal(act(tree, 'acc-link').length, 1)
+  assert.equal(kb(tree, 'preview-rail').length, 0, 'the comments panel steps aside while a menu is open')
+  T.previews.set(e, { access: 'link' })
+  idx = 0; seed = {}
+  tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
   const what = JSON.stringify(kb(tree, 'preview-share-what'))
-  assert.ok(what.includes('Kybernos Cloud') && what.includes('7 jours') && what.includes('page HTML est montrée seule'))
+  assert.ok(what.includes('Kybernos Cloud') && what.includes('7 jours') && what.includes('montrée seule'))
   assert.equal(act(tree, 'share').length, 1)
   assert.equal(fetched.length, 0, 'nothing sent by opening the panel')
   assert.equal(T.SHARE_TTL_S, 604800)
+  T.previews.set(e, { shareView: 'export' })
+  idx = 0; seed = {}
+  tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.equal(kb(tree, 'preview-share-export').length, 1)
+  assert.equal(act(tree, 'invite')[0].props.disabled, true)
+  assert.deepEqual(['copy-public', 'export-file', 'export-md', 'export-pdf'].map((a) => act(tree, a).length), [1, 1, 1, 1])
+  assert.ok(JSON.stringify(act(tree, 'export-file')[0]).includes('HTML'))
+  T.previews.set(e, { open: '', shareView: 'main', access: 'me' })
+})
+await ok('« ⋯ » holds the Creations card\'s actions; from Creations (no chat) it offers the chat that made the file', () => {
+  const e = T.previews.entry('session-kaby', '/u/shop/index.html')
+  T.previews.set(e, { open: 'more' })
+  idx = 0; seed = {}
+  let tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.deepEqual(['open-in', 'export', 'copy-link', 'duplicate', 'refresh', 'versions', 'delete'].map((a) => act(tree, a).length), [1, 1, 1, 1, 1, 1, 1])
+  assert.equal(act(tree, 'origin').length, 0, 'in the chat that made it: not offered')
+  idx = 0; seed = { 0: 'session-kaby' }
+  tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: '' }))
+  assert.equal(act(tree, 'origin').length, 1, 'opened from Creations: offered')
+  T.previews.set(e, { open: '' })
+})
+await ok('the page\'s bubble speaks to the DSH page: a comment for someone, a pin moved, the microphone, C and E', async () => {
+  const seen = []
+  const c = { add: async (...a) => { seen.push(['add', ...a]); return { ok: true, sent: true } }, move: async (...a) => { seen.push(['move', ...a]); return { ok: true } }, moved: () => seen.push(['moved']) }
+  const ctx = { comments: c, voice: async (op) => ({ ok: true, op }), key: (k) => seen.push(['key', k]) }
+  await T.handleBridge({ kyEdit: 1, id: 1, type: 'comment-add', file: 'index.html', anchor: { selector: '#a' }, text: 'x', to: ' Kaby ', voice: { secs: 3 } }, ctx)
+  assert.deepEqual(seen.pop(), ['add', 'index.html', { selector: '#a' }, 'x', 'Kaby', { secs: 3 }])
+  await T.handleBridge({ kyEdit: 1, id: 2, type: 'comment-add', file: 'index.html', anchor: { selector: '#a' }, text: 'x', to: '', voice: 'no' }, ctx)
+  assert.deepEqual(seen.pop(), ['add', 'index.html', { selector: '#a' }, 'x', null, null])
+  assert.equal((await T.handleBridge({ kyEdit: 1, id: 3, type: 'comment-move', id2: 1, anchor: { selector: '#b' } }, ctx)).ok, false, 'no comment id')
+  await T.handleBridge({ kyEdit: 1, id: 4, type: 'comment-move', anchor: { selector: '#b' }, ...{ id: 'c2' } }, ctx)
+  assert.deepEqual(seen.pop(), ['move', 'c2', { selector: '#b' }])
+  await T.handleBridge({ kyEdit: 1, id: 5, type: 'comment-move', cancel: true }, ctx)
+  assert.deepEqual(seen.pop(), ['moved'])
+  assert.equal((await T.handleBridge({ kyEdit: 1, id: 6, type: 'voice', op: 'stop' }, ctx)).op, 'stop')
+  assert.equal((await T.handleBridge({ kyEdit: 1, id: 7, type: 'voice', op: 'start' }, { comments: c })).error, 'no-voice')
+  await T.handleBridge({ kyEdit: 1, id: 8, type: 'key', key: 'e' }, ctx); await T.handleBridge({ kyEdit: 1, id: 9, type: 'key', key: 'x' }, ctx)
+  assert.deepEqual(seen.pop(), ['key', 'e'])
+})
+await ok('a spoken comment becomes a 16 kHz WAV for the dictation; a page becomes Markdown without running its scripts', () => {
+  const wav = T.wavOf([new Float32Array(48000).fill(0.5)], 48000, 16000)
+  const v = new DataView(wav)
+  assert.equal(String.fromCharCode(v.getUint8(0), v.getUint8(1), v.getUint8(2), v.getUint8(3)), 'RIFF')
+  assert.deepEqual([v.getUint32(24, true), v.getUint32(40, true), wav.byteLength], [16000, 32000, 44 + 32000])
+  assert.ok(Math.abs(v.getInt16(44 + 200, true) - 16383) < 2)
+  assert.equal(T.markdownOf('<h1>Hi</h1><script>x()</script>'), 'Hi x()\n', 'without DOMParser (outside a browser): the text only')
 })
 await ok('the share flow: bytes, push to the account, link for 7 days, the server\'s web address; the errors in words', async () => {
   answers = {

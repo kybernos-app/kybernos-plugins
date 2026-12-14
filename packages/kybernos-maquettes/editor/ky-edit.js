@@ -493,20 +493,51 @@
     #cpill.active { background: var(--ink); color: var(--card); border-color: transparent; }
     #chint { left: 50%; transform: translateX(-50%); top: 16px; padding: 8px 14px; color: var(--mute); font-size: 12px; pointer-events: none; }
     #chov { box-shadow: 0 0 0 1.5px #f59e0b; } #chov span { position: absolute; left: 0; top: -20px; background: #f59e0b; color: #1d2125; font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 5px; white-space: nowrap; line-height: 18px; }
-    #cbub { width: 300px; padding: 10px; display: flex; flex-direction: column; gap: 8px; }
-    #cbub .cb-head { color: var(--mute); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-    #cbub textarea { height: auto; min-height: 64px; padding: 8px 10px; resize: vertical; }
-    #cbub .acts { display: flex; gap: 6px; align-items: center; } #cbub .acts .k { flex: 1; font-size: 11px; }
-    .cpin { position: fixed; pointer-events: auto; width: 22px; height: 22px; min-width: 0; padding: 0; justify-content: center; border-radius: 11px 11px 11px 3px; background: #f59e0b; color: #1d2125; font-size: 11px; font-weight: 600; box-shadow: 0 2px 6px rgba(0,0,0,.25); border: 2px solid #fff; }
-    .cpin:hover:not(:disabled) { background: #f59e0b; filter: brightness(1.08); }
-    .cpin.s-sent { background: var(--acc); color: var(--on-acc); } .cpin.s-sent:hover:not(:disabled) { background: var(--acc); }
-    .cpin.s-applied { background: #16a34a; color: #fff; } .cpin.s-applied:hover:not(:disabled) { background: #16a34a; }
-    .cpin.s-question { background: #7c3aed; color: #fff; } .cpin.s-question:hover:not(:disabled) { background: #7c3aed; }
-    .cpin.s-declined, .cpin.s-lost, .cpin.lost { background: #9ca3af; color: #fff; }
-    .cpin.flash { animation: kyflash .9s ease-out 2; }
-    @keyframes kyflash { 0% { box-shadow: 0 0 0 0 rgba(245,158,11,.7); } 100% { box-shadow: 0 0 0 14px rgba(245,158,11,0); } }
-    .cdiff { position: fixed; pointer-events: none; border-radius: 4px; box-shadow: 0 0 0 2px #16a34a; background: rgba(22,163,74,.10); }
-    @media (prefers-reduced-motion: reduce) { .cpin.flash { animation: none; } }
+    #cbub { width: 310px; padding: 8px; display: flex; flex-direction: column; gap: 4px; overflow: visible !important; }
+    #cbub .cb-head { color: var(--mute); font-size: 11.5px; padding: 0 4px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    #cbub .cb-row { display: flex; gap: 8px; align-items: flex-end; }
+    #cbub .cb-row[hidden] { display: none; }
+    #cbub .cb-av { flex: none; width: 22px; height: 22px; margin-bottom: 7px; border-radius: 50%; display: grid; place-items: center; background: var(--bg); color: var(--ink); font-size: 10.5px; font-weight: 700; }
+    #cbub .cb-av.k { background: #FF7A1A; color: #fff; } #cbub .cb-av.t { background: #3B82F6; color: #fff; }
+    #cbub .cb-chip { flex: none; align-self: center; display: inline-flex; align-items: center; height: 24px; padding: 0 4px 0 8px; border-radius: 7px; background: rgba(59,130,246,.16); color: #3B82F6; font-size: 12.5px; font-weight: 600; }
+    #cbub .cb-chip[hidden] { display: none; }
+    #cbub .cb-chipx { height: 20px; min-width: 18px; padding: 0 3px; border: 0; background: transparent; color: inherit; font-size: 14px; opacity: .7; }
+    #cbub textarea { flex: 1; min-height: 36px; max-height: 120px; height: 36px; padding: 8px 4px; border: 0; background: transparent; resize: none; outline: none; }
+    #cbub .cb-go { flex: none; width: 28px; height: 28px; min-width: 0; padding: 0; margin-bottom: 4px; justify-content: center; border-radius: 8px; background: var(--ink); color: var(--card); }
+    #cbub .cb-go:disabled { opacity: .35; }
+    #cbub .cb-go svg { width: 14px; height: 14px; }
+    #cbub .cb-ft { display: flex; align-items: center; gap: 8px; padding: 4px 4px 0; font-size: 12px; color: var(--mute); }
+    #cbub .cb-mic { margin-left: auto; width: 28px; height: 28px; min-width: 0; padding: 0; justify-content: center; border-radius: 8px; color: var(--mute); }
+    #cbub .cb-mic.rec { background: rgba(229,72,77,.15); color: #E5484D; }
+    #cbub .cb-mic svg { width: 15px; height: 15px; }
+    #cbub .cb-rec { display: flex; align-items: center; gap: 8px; padding: 6px 4px; font-size: 12.5px; color: #E5484D; }
+    #cbub .cb-rec[hidden] { display: none; }
+    #cbub .cb-rec > i { width: 8px; height: 8px; border-radius: 50%; background: #E5484D; animation: kyblink 1s infinite; }
+    #cbub .cb-rec button { margin-left: auto; height: 26px; }
+    #cbub .cb-ml { position: absolute; left: 8px; right: 8px; top: calc(100% + 4px); padding: 4px; border-radius: 10px; background: var(--card); box-shadow: var(--shadow); border: 1px solid var(--line); max-height: 240px; overflow: auto; }
+    #cbub .cb-ml[hidden] { display: none; }
+    #cbub .cb-gh { padding: 6px 8px 2px; color: var(--mute); font-size: 10.5px; }
+    #cbub .cb-mo { display: flex; width: 100%; gap: 9px; align-items: center; justify-content: flex-start; height: 32px; padding: 0 8px; border-radius: 7px; font-size: 12.5px; }
+    #cbub .cb-mo.on { background: var(--hover); }
+    #cbub .cb-mo .cb-av { margin: 0; width: 20px; height: 20px; }
+    #cbub .cb-mo small { margin-left: auto; color: var(--mute); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    @keyframes kyblink { 50% { opacity: .25; } }
+    .cpin { position: fixed; pointer-events: auto; width: 24px; height: 24px; min-width: 0; padding: 0; justify-content: center; border-radius: 12px 12px 12px 3px; background: #FF7A1A; color: #fff; font-size: 11px; font-weight: 700; box-shadow: 0 2px 6px rgba(0,0,0,.3); border: 2px solid #fff; }
+    .cpin:hover:not(:disabled) { background: #FF7A1A; filter: brightness(1.08); }
+    .cpin.s-draft { background: #E9E8E3; color: #1F1E1D; border-style: dashed; border-color: #8A887F; } .cpin.s-draft:hover:not(:disabled) { background: #E9E8E3; }
+    .cpin.s-applied { background: #22C55E; color: #fff; } .cpin.s-applied:hover:not(:disabled) { background: #22C55E; }
+    .cpin.s-question { background: #E0912F; color: #fff; } .cpin.s-question:hover:not(:disabled) { background: #E0912F; }
+    .cpin.s-declined, .cpin.s-lost, .cpin.lost { background: #918F86; color: #fff; }
+    .cpin.act { transform: scale(1.3); z-index: 2; box-shadow: 0 0 0 4px rgba(255,122,26,.35), 0 2px 6px rgba(0,0,0,.3); }
+    .cpin.flash { animation: kyflash 1.4s ease-out 2; }
+    #cghost { pointer-events: none; z-index: 5; opacity: .9; }
+    @keyframes kyflash { 0% { box-shadow: 0 0 0 0 rgba(255,122,26,.7); } 100% { box-shadow: 0 0 0 14px rgba(255,122,26,0); } }
+    .cdiff { position: fixed; pointer-events: none; border-radius: 6px; box-shadow: 0 0 0 3px rgba(34,197,94,.75); }
+    .cdiff.fresh { animation: kyfresh 1.6s ease; }
+    @keyframes kyfresh { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.9); } 100% { box-shadow: 0 0 0 14px rgba(34,197,94,0), 0 0 0 3px rgba(34,197,94,.75); } }
+    .cwork { position: fixed; pointer-events: none; border-radius: 6px; outline: 2px solid #3B82F6; animation: kywork 1s infinite; }
+    @keyframes kywork { 50% { outline-color: rgba(59,130,246,.3); } }
+    @media (prefers-reduced-motion: reduce) { .cpin.flash, .cdiff.fresh, .cwork, #cbub .cb-rec > i { animation: none; } }
     #toast { left: 50%; transform: translateX(-50%); bottom: 64px; padding: 8px 14px; max-width: min(520px, 86vw); background: #23262a; color: #fff; border: 0; border-radius: 10px; }
     .root[data-theme=dark] #toast { background: #eceef1; color: #1d2125; }
     /* the inspector (« Réglages »): content, then two tabs of folding sections */
@@ -559,6 +590,7 @@
     pencil: ic('<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/>'),
     close: ic('<path d="M6 6l12 12M18 6 6 18"/>'),
     bubble: ic('<path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12Z"/>'),
+    mic: ic('<path d="M9 6a3 3 0 0 1 6 0v5a3 3 0 0 1-6 0zM5 11a7 7 0 0 0 14 0M12 18v3"/>'),
     left: ic('<path d="M4 6h16M4 12h10M4 18h14"/>'), center: ic('<path d="M4 6h16M7 12h10M5 18h14"/>'), right: ic('<path d="M4 6h16M10 12h10M6 18h14"/>'),
   };
 
@@ -1466,11 +1498,12 @@
     pending = []; await persist(); location.reload();
   }
 
-  // ---- comments: in « Comment » mode a click on an element opens a small bubble; what is written becomes a numbered pin and a draft in the
-  // list beside the page (the DSH page), sent to Kaby from there. Pins and the changes of a version are drawn here; the threads live on the host. ----
+  // ---- comments: in « Comment » mode a click on an element opens a small bubble; what is written there leaves at Enter, as a note, or
+  // for Kaby (the box ticked, or an @ of someone who can answer). Pins and the changes of a version are drawn here; the threads live on the host. ----
   const RO = !!(SCRIPT && SCRIPT.dataset.ro === '1');   // a saved version: read-only, no Edit, no Comment
   const BAR = !!(SCRIPT && SCRIPT.dataset.bar === '1');   // in DSH's file preview: the bar above the page drives Edit and Comment, no floating buttons
-  let cmode = false, cthreads = [], cdiff = [], cpill, chov, cbub, cpins, chint, cdiffEl, craf = 0;
+  let cmode = false, cthreads = [], cdiff = [], cpill, chov, cbub, cpins, chint, cdiffEl, cwork, cghost, craf = 0;
+  let cpeople = [{ k: 'Kaby', d: '', g: '' }], ckaby = false, cmoving = null;
   const cnum = (t) => String(t.id).replace(/^c/, '');
   const CDONE = ['resolved'];
   // A selector of one small grammar the host can read back (comments-lib.mjs): a unique #id, body or html, then « > tag:nth-of-type(k) » steps.
@@ -1496,17 +1529,20 @@
     if (!el && t.anchor && t.anchor.selector) { try { el = document.querySelector(t.anchor.selector); } catch (e) { el = null; } }
     return el;
   }
+  const typing = () => document.activeElement && (document.activeElement.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement.tagName));
   function buildComments() {
-    rootEl().insertAdjacentHTML('beforeend', `<div id="cpins"></div><div id="cdiff"></div><div id="chov" class="box"><span></span></div>
+    rootEl().insertAdjacentHTML('beforeend', `<div id="cpins"></div><div id="cdiff"></div><div id="cwork"></div><div id="chov" class="box"><span></span></div>
       <button id="cpill" class="panel" title="${kt('Laisser une remarque à Kaby sur un élément de la page', 'Leave a remark for Kaby on an element of the page')}">${IC.bubble}<span>${kt('Commenter', 'Comment')}</span></button>
       <div id="chint" class="panel" hidden>${kt('Clique sur un élément pour le commenter · Échap pour terminer', 'Click an element to comment on it · Esc to finish')}</div>
+      <div id="cghost" class="cpin s-sent" hidden></div>
       <div id="cbub" class="panel" hidden></div>`);
-    cpill = $('#cpill'); chov = $('#chov'); cbub = $('#cbub'); cpins = $('#cpins'); chint = $('#chint'); cdiffEl = $('#cdiff');
+    cpill = $('#cpill'); chov = $('#chov'); cbub = $('#cbub'); cpins = $('#cpins'); chint = $('#chint'); cdiffEl = $('#cdiff'); cwork = $('#cwork'); cghost = $('#cghost');
     cpill.onclick = () => setCmode(!cmode);
     if (RO || BAR) cpill.hidden = true;
     const capture = (e) => {
-      if (!cmode || (e.composedPath && e.composedPath().includes(host))) return;
+      if (!(cmode || cmoving) || (e.composedPath && e.composedPath().includes(host))) return;
       if (e.type === 'mousemove') {
+        if (cmoving) Object.assign(cghost.style, { left: e.clientX - 11 + 'px', top: e.clientY - 11 + 'px' });
         const el = e.target && e.target.nodeType === 1 ? e.target : null;
         if (!el || el === document.documentElement || el === document.body) { chov.style.display = 'none'; return; }
         const r = el.getBoundingClientRect(); Object.assign(chov.style, { display: 'block', left: r.left + 'px', top: r.top + 'px', width: r.width + 'px', height: r.height + 'px' });
@@ -1514,20 +1550,32 @@
         return;
       }
       e.preventDefault(); e.stopPropagation(); e.stopImmediatePropagation();
-      if (e.type === 'click' && e.target && e.target.nodeType === 1) { const el = e.target.closest('[data-ky-i]') || e.target; if (el !== document.documentElement && el !== document.body) openBubble(el); }
+      if (e.type === 'click' && e.target && e.target.nodeType === 1) {
+        const el = e.target.closest('[data-ky-i]') || e.target;
+        if (el === document.documentElement || el === document.body) return;
+        if (cmoving) dropPin(el); else openBubble(el);
+      }
     };
     for (const t of ['mousemove', 'mousedown', 'mouseup', 'click', 'dblclick', 'submit']) addEventListener(t, capture, true);
-    addEventListener('keydown', (e) => { if (cmode && e.key === 'Escape' && cbub.hidden) { e.preventDefault(); e.stopImmediatePropagation(); setCmode(false); } }, true);
+    addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && cmoving) { e.preventDefault(); e.stopImmediatePropagation(); setMoving(null); bridge('comment-move', { id: '', cancel: true }); toast(kt('Déplacement annulé', 'Move cancelled'), 1800); return; }
+      if (cmode && e.key === 'Escape' && cbub.hidden) { e.preventDefault(); e.stopImmediatePropagation(); setCmode(false); return; }
+      // C and E switch the bar's modes from inside the page too (never while typing or editing a text).
+      if (BAR && !RO && !e.metaKey && !e.ctrlKey && !e.altKey && !e.repeat && !typing() && cbub.hidden && !(on && sel && sel.editing) && /^[ce]$/i.test(e.key)) { e.preventDefault(); bridge('key', { key: e.key.toLowerCase() }); }
+    }, true);
     const later = () => { if (!craf) craf = requestAnimationFrame(() => { craf = 0; drawPins(); }); };
     addEventListener('scroll', later, true); addEventListener('resize', later);
-    // What the DSH page tells this one without being asked: the threads changed, a thread to show, the changes of a version, the mode.
+    // What the DSH page tells this one without being asked: the threads changed, a thread to show, the changes of a version, the mode,
+    // who can be mentioned, a pin to move.
     addEventListener('message', (e) => {
       const m = e.data; if (e.source !== parent || !m || m.kyEdit !== 1 || m.push !== true) return;
       if (m.type === 'comments' && Array.isArray(m.threads)) { cthreads = m.threads.filter((t) => t && t.page === FILE); drawPins(); }
       else if (m.type === 'comment-focus') focusPin(String(m.id || ''));
-      else if (m.type === 'diff' && Array.isArray(m.ids)) { cdiff = m.ids.slice(0, 500); drawDiff(); }
+      else if (m.type === 'diff' && Array.isArray(m.ids)) { cdiff = m.ids.slice(0, 500); drawDiff(true); }
       else if (m.type === 'comment-mode' && !RO) setCmode(m.on === true);
       else if (m.type === 'edit-mode' && !RO) setOn(m.on === true);
+      else if (m.type === 'people' && Array.isArray(m.list)) cpeople = m.list.filter((p) => p && typeof p.k === 'string').slice(0, 40);
+      else if (m.type === 'move-pin' && !RO) setMoving(typeof m.id === 'string' && m.id !== '' ? m.id : null);
     });
   }
   function placeCpill() {
@@ -1537,40 +1585,114 @@
   }
   function setCmode(v) {
     if (RO) return;
+    if (cmode === v && !(v && on)) return;
     cmode = v;
     if (v && on) setOn(false);
     cpill.querySelector('span').textContent = v ? kt('Terminer', 'Done') : kt('Commenter', 'Comment');
-    cpill.classList.toggle('active', v); pill.hidden = v || on || BAR; cpill.hidden = RO || BAR || (on && !v); chint.hidden = !v;
+    cpill.classList.toggle('active', v); pill.hidden = v || on || BAR; cpill.hidden = RO || BAR || (on && !v); chint.hidden = !v || !!cmoving;
     if (!v) { chov.style.display = 'none'; cbub.hidden = true; }
     placeCpill();
     bridge('comment-mode', { on: v });
   }
+  /** « Move the pin »: the pin follows the pointer, the element under it is outlined, a click puts the comment there, Esc cancels. */
+  function setMoving(id) {
+    cmoving = id;
+    cghost.hidden = !id; cghost.textContent = id ? String(id).replace(/^c/, '') : '';
+    chint.textContent = id ? kt('Clique sur le nouvel endroit · Échap pour annuler', 'Click the new place · Esc to cancel') : kt('Clique sur un élément pour le commenter · Échap pour terminer', 'Click an element to comment on it · Esc to finish');
+    chint.hidden = !(id || cmode);
+    if (!id) chov.style.display = 'none';
+    cbub.hidden = true;
+    document.documentElement.style.cursor = id ? 'none' : '';
+  }
+  async function dropPin(el) {
+    const id = cmoving; setMoving(null);
+    const r = await bridge('comment-move', { id, anchor: anchorOf(el) });
+    toast(r && r.ok ? kt('Pastille déplacée · ', 'Pin moved · ') + desc(el) : kt('Pastille non déplacée : ', 'Pin not moved: ') + ((r && r.why) || ''), 2600);
+  }
+  // The bubble: « On: <element> », the words (Enter sends, Shift+Enter goes to the line), @ lists who can answer, the box « Send to Kaby »
+  // (an @Kaby chip at the start while it is ticked) and the microphone (the DSH page records: this sandboxed page has no microphone).
   function openBubble(el) {
     closePops(); chov.style.display = 'none';
     const anchor = anchorOf(el);
-    cbub.innerHTML = `<div class="cb-head">${esc(desc(el))}</div><textarea id="cb-t" rows="3" placeholder="${attr(kt('Ta remarque pour Kaby…', 'Your remark for Kaby…'))}"></textarea>
-      <div class="acts"><span class="k">${kt('Brouillon : tu l’envoies à Kaby depuis la liste.', 'A draft: you send it to Kaby from the list.')}</span><button id="cb-no" class="line">${kt('Annuler', 'Cancel')}</button><button id="cb-ok" class="primary">${kt('Ajouter', 'Add')}</button></div>`;
+    cbub.innerHTML = `<div class="cb-head">${kt('Sur : ', 'On: ')}${esc(desc(el))}</div>
+      <div class="cb-row"><span class="cb-av">M</span><span class="cb-chip" hidden>@Kaby<button type="button" class="cb-chipx" title="${attr(kt('Retirer : simple note', 'Remove: a plain note'))}" aria-label="${attr(kt('Retirer @Kaby', 'Remove @Kaby'))}">×</button></span><textarea id="cb-t" rows="1" placeholder="${attr(kt('Ajouter un commentaire… (@ pour mentionner)', 'Add a comment… (@ to mention)'))}"></textarea><button id="cb-ok" class="cb-go" aria-label="${attr(kt('Envoyer', 'Send'))}" title="${attr(kt('Envoyer (Entrée)', 'Send (Enter)'))}">${IC.up}</button></div>
+      <div class="cb-rec" hidden><i></i><span class="cb-rect">0:00</span><span>${kt('Enregistrement…', 'Recording…')}</span><button id="cb-stop" class="line">${kt('Arrêter et envoyer', 'Stop and send')}</button></div>
+      <div class="cb-ft"><label class="chk" title="${attr(kt('Coché : Kaby lit et répond. Décoché : simple note, personne n’est prévenu.', 'Ticked: Kaby reads and answers. Unticked: a plain note, nobody is told.'))}"><input type="checkbox" id="cb-k">${kt('Envoyer à Kaby', 'Send to Kaby')}</label><button id="cb-mic" class="cb-mic" title="${attr(kt('Message vocal', 'Voice message'))}" aria-label="${attr(kt('Message vocal', 'Voice message'))}">${IC.mic}</button></div>
+      <div class="cb-ml" role="listbox" hidden></div>`;
     cbub.hidden = false; placeBelow(cbub, el);
-    const ta = cbub.querySelector('#cb-t'); ta.focus();
-    const done = async () => {
-      const text = ta.value.trim(); if (!text) { ta.focus(); return; }
-      cbub.querySelector('#cb-ok').disabled = true;
-      const r = await bridge('comment-add', { anchor, text });
-      if (!r || !r.ok) { cbub.querySelector('#cb-ok').disabled = false; toast(kt('Commentaire non ajouté : ', 'Comment not added: ') + ((r && r.why) || '')); return; }
-      cbub.hidden = true; toast(kt('Ajouté aux brouillons. Envoie-les à Kaby depuis la liste à droite.', 'Added to the drafts. Send them to Kaby from the list on the right.'));
+    const ta = cbub.querySelector('#cb-t'), box = cbub.querySelector('#cb-k'), chipEl = cbub.querySelector('.cb-chip'), ml = cbub.querySelector('.cb-ml'), go = cbub.querySelector('#cb-ok');
+    const mic = cbub.querySelector('#cb-mic'), recEl = cbub.querySelector('.cb-rec'), row = cbub.querySelector('.cb-row');
+    let hits = [], pick = 0, recT0 = 0, recTimer = 0, busy = false;
+    box.checked = ckaby;
+    const mentioned = () => { let best = null; for (const p of cpeople) { const i = ta.value.indexOf('@' + p.k); if (i >= 0 && (best === null || i < best.i)) best = { i, k: p.k }; } return best && best.k; };
+    const sync = () => { if (mentioned()) box.checked = true; ckaby = box.checked; chipEl.hidden = !box.checked || !!mentioned(); go.disabled = busy || !ta.value.trim(); ta.style.height = 'auto'; ta.style.height = Math.min(120, ta.scrollHeight) + 'px'; };
+    const drawList = () => {
+      const s = ta.value, at = s.lastIndexOf('@');
+      const q = at >= 0 && (at === 0 || /\s/.test(s.charAt(at - 1))) ? s.slice(at + 1) : null;
+      hits = q === null || /\n/.test(q) || q.length > 30 || cpeople.some((p) => p.k.toLowerCase() === q.trimEnd().toLowerCase() && /\s$/.test(q)) ? [] : cpeople.filter((p) => p.k.toLowerCase().startsWith(q.toLowerCase()) || p.k.toLowerCase().includes(' ' + q.toLowerCase()));
+      if (!hits.length) { ml.hidden = true; return; }
+      pick = Math.min(pick, hits.length - 1);
+      let last = null;
+      ml.innerHTML = hits.map((p, i) => { const g = p.g && p.g !== last ? `<div class="cb-gh">${esc(p.gl || '')}</div>` : ''; last = p.g; return g + `<button type="button" class="cb-mo${i === pick ? ' on' : ''}" data-i="${i}"><span class="cb-av ${p.g ? 't' : 'k'}">${esc(p.k.charAt(0).toUpperCase())}</span><span>${esc(p.k)}</span><small>${esc(p.d || '')}</small></button>`; }).join('');
+      ml.hidden = false;
+      ml.querySelectorAll('.cb-mo').forEach((b) => { b.onmousedown = (e) => { e.preventDefault(); choose(hits[+b.dataset.i]); }; });
     };
-    cbub.querySelector('#cb-ok').onclick = done; cbub.querySelector('#cb-no').onclick = () => { cbub.hidden = true; };
-    ta.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); cbub.hidden = true; } else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); done(); } });
+    const choose = (p) => { const s = ta.value; ta.value = s.slice(0, s.lastIndexOf('@')) + '@' + p.k + ' '; box.checked = true; ml.hidden = true; sync(); ta.focus(); };
+    const send = async (text, voice) => {
+      const words = String(text || '').trim(); if (!words || busy) return;
+      busy = true; go.disabled = true;
+      const to = mentioned() || (box.checked ? 'Kaby' : null);
+      const r = await bridge('comment-add', { anchor, text: words, to, voice: voice || null });
+      busy = false;
+      if (!r || !r.ok) { sync(); toast(kt('Commentaire non envoyé : ', 'Comment not sent: ') + ((r && r.why) || ''), 5000); return; }
+      cbub.hidden = true;
+      toast(r.sent ? kt('Envoyé à ', 'Sent to ') + (to || 'Kaby') : kt('Note ajoutée · personne n’est prévenu', 'Note added · nobody is told'), 2400);
+    };
+    const stopRec = async () => {
+      clearInterval(recTimer); recEl.hidden = true; row.hidden = false; mic.classList.remove('rec'); busy = true; go.disabled = true;
+      const v = await bridge('voice', { op: 'stop' });
+      busy = false;
+      if (v && v.ok) { await send(v.text, { secs: v.secs }); return; }
+      sync(); toast((v && v.why) || kt('Le message vocal n’a pas marché.', 'The voice message did not work.'), 4500);
+    };
+    mic.onclick = async () => {
+      if (recT0) { recT0 = 0; await stopRec(); return; }
+      const s = await bridge('voice', { op: 'start' });
+      if (!s || !s.ok) { toast((s && s.why) || kt('Le micro ne répond pas.', 'The microphone does not answer.'), 4500); return; }
+      recT0 = Date.now(); row.hidden = true; recEl.hidden = false; mic.classList.add('rec');
+      const t = recEl.querySelector('.cb-rect');
+      recTimer = setInterval(() => { const n = Math.floor((Date.now() - recT0) / 1000); t.textContent = Math.floor(n / 60) + ':' + String(n % 60).padStart(2, '0'); }, 250);
+    };
+    cbub.querySelector('#cb-stop').onclick = () => { if (recT0) { recT0 = 0; stopRec(); } };
+    cbub.querySelector('.cb-chipx').onclick = () => { box.checked = false; sync(); ta.focus(); };
+    box.onchange = () => { sync(); ta.focus(); };
+    go.onclick = () => send(ta.value);
+    ta.addEventListener('input', () => { pick = 0; sync(); drawList(); });
+    ta.addEventListener('keydown', (e) => {
+      if (!ml.hidden && hits.length) {
+        if (e.key === 'ArrowDown') { e.preventDefault(); pick = (pick + 1) % hits.length; drawList(); return; }
+        if (e.key === 'ArrowUp') { e.preventDefault(); pick = (pick + hits.length - 1) % hits.length; drawList(); return; }
+        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); choose(hits[pick]); return; }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); ml.hidden = true; return; }
+      }
+      if (e.key === 'Escape') { e.stopPropagation(); if (recT0) { recT0 = 0; clearInterval(recTimer); bridge('voice', { op: 'cancel' }); } cbub.hidden = true; return; }
+      if (e.key === 'Backspace' && !chipEl.hidden && ta.selectionStart === 0 && ta.selectionEnd === 0) { e.preventDefault(); box.checked = false; sync(); return; }
+      if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(ta.value); }
+    });
+    sync(); ta.focus();
   }
   function drawPins() {
     if (!cpins) return;
     const shown = cthreads.filter((t) => !CDONE.includes(t.status));
     cpins.innerHTML = shown.map((t) => `<button class="cpin s-${esc(t.status)}" data-id="${attr(t.id)}" title="${attr((t.messages && t.messages[0] ? t.messages[0].text : '').slice(0, 120))}">${esc(cnum(t))}</button>`).join('');
+    cwork.innerHTML = '';
     const W = document.documentElement.scrollWidth, H = document.documentElement.scrollHeight;
     cpins.querySelectorAll('.cpin').forEach((b) => {
       const t = shown.find((x) => x.id === b.dataset.id), el = elOf(t);
       let x, y;
-      if (el) { const r = el.getBoundingClientRect(); x = r.left; y = r.top; }
+      if (el) { const r = el.getBoundingClientRect(); x = r.left; y = r.top;
+        // While Kaby reads or changes it, the element she was asked about is outlined, pulsing.
+        if (t.status === 'sent' && (r.width || r.height)) { const d = document.createElement('div'); d.className = 'cwork'; Object.assign(d.style, { left: r.left - 3 + 'px', top: r.top - 3 + 'px', width: r.width + 6 + 'px', height: r.height + 6 + 'px' }); cwork.appendChild(d); } }
       else if (t.anchor && t.anchor.rect) { x = t.anchor.rect.x / 100 * W - scrollX; y = t.anchor.rect.y / 100 * H - scrollY; b.classList.add('lost'); }
       else { b.remove(); return; }
       Object.assign(b.style, { left: Math.max(2, x - 11) + 'px', top: Math.max(2, y - 11) + 'px' });
@@ -1582,15 +1704,17 @@
     const t = cthreads.find((x) => x.id === id); if (!t) return;
     const el = elOf(t);
     if (el && !quiet) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    setTimeout(() => { const b = cpins.querySelector(`.cpin[data-id="${id}"]`); if (b) { b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } }, quiet ? 0 : 350);
+    cpins.querySelectorAll('.cpin.act').forEach((b) => b.classList.remove('act'));
+    setTimeout(() => { const b = cpins.querySelector(`.cpin[data-id="${id}"]`); if (b) { b.classList.add('act'); b.classList.remove('flash'); void b.offsetWidth; b.classList.add('flash'); } }, quiet ? 0 : 350);
   }
-  function drawDiff() {
+  /** The elements a new version changed: outlined in green; `fresh` (just changed by Kaby) also flashes once. */
+  function drawDiff(fresh) {
     if (!cdiffEl) return;
     cdiffEl.innerHTML = '';
     for (const id of cdiff) {
       const el = document.querySelector(`[data-ky-i="${id}"]`); if (!el) continue;
       const r = el.getBoundingClientRect(); if (r.width === 0 && r.height === 0) continue;
-      const d = document.createElement('div'); d.className = 'cdiff';
+      const d = document.createElement('div'); d.className = 'cdiff' + (fresh ? ' fresh' : '');
       Object.assign(d.style, { left: r.left - 2 + 'px', top: r.top - 2 + 'px', width: r.width + 4 + 'px', height: r.height + 4 + 'px' });
       cdiffEl.appendChild(d);
     }
