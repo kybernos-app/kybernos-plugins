@@ -607,7 +607,7 @@ window.__ModuleLoader__.load({
           }, [Bar])
           const sid = typeof props.sessionId === 'string' ? props.sessionId : ''
           return h('div', { className: 'kyo-pane', 'data-kb': 'office-pane' },
-            Bar !== null && path !== null && sid !== '' ? h('div', { className: 'kyo-pane-bar', 'data-kb': 'office-pane-bar' }, h(Bar, { absolutePath: path, sessionId: sid })) : null,
+            Bar !== null && path !== null && sid !== '' ? h('div', { className: 'kyo-pane-bar', 'data-kb': 'office-pane-bar' }, h(Bar, { absolutePath: path, sessionId: sid, noEdit: true })) : null,
             path === null ? h('div', { className: 'kyo-pane-wait' }, kt('Ouverture…', 'Opening…')) : null,
             h('div', { className: 'kyo-pane-box', ref: boxRef }))
         }

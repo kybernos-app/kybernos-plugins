@@ -602,7 +602,7 @@ await okAsync('the right-hand tab: a tab type for the installed suffixes only, k
   window.__KB_FILE_BAR__ = { v: 1, Bar }
   hooks = []; hookAt = 0
   const withBar = barOf(render({ useTabInfo: info(1), useResource: resource('v4'), sessionId: 's1' }))
-  must(withBar && withBar.kids[0].type === Bar && withBar.kids[0].props.absolutePath === '/home/x/budget.xlsx' && withBar.kids[0].props.sessionId === 's1', 'the bar names the file and the chat')
+  must(withBar && withBar.kids[0].type === Bar && withBar.kids[0].props.absolutePath === '/home/x/budget.xlsx' && withBar.kids[0].props.sessionId === 's1' && withBar.kids[0].props.noEdit === true, 'the bar names the file and the chat, without a second Edit')
   hooks = []; hookAt = 0
   must(barOf(render({ useTabInfo: info(1), useResource: resource('v4') })) === undefined, 'no chat known: no bar')
   delete window.__KB_FILE_BAR__
