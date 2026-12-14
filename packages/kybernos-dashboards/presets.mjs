@@ -32,6 +32,7 @@ export const PRESETS = [
       { type: 'calendar', title: 'This week', source: { provider: 'automations.timeline' }, at: 'at', label: 'automation', state: 'state', w: 8, h: 5 },
       { type: 'list', title: 'Latest runs', label: 'automation', sub: 'error', when: 'at', state: 'state', source: { provider: 'automations.runs', params: { days: 14 } }, sort: '-at', limit: 10, failedChip: true, w: 4, h: 5 },
       { type: 'kanban', title: 'By last result', groupBy: 'state', label: 'name', sub: 'last', columns: [{ value: 'failed', label: 'Last run failed' }, { value: 'done', label: 'Last run done' }, { value: 'none', label: 'Never run' }, { value: 'paused', label: 'Paused' }], source: { provider: 'automations.list' }, w: 12, h: 4 },
+      { type: 'board', title: 'Automations board', groupBy: 'state', label: 'name', sub: 'schedule', at: 'last', state: 'state', columns: [{ value: 'failed', label: 'Last run failed' }, { value: 'done', label: 'Last run done' }, { value: 'none', label: 'Never run' }, { value: 'paused', label: 'Paused' }], filterFields: ['state', 'active'], source: { provider: 'automations.list' }, w: 12, h: 5 },
     ],
   },
   {

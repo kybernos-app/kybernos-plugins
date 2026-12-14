@@ -444,6 +444,34 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
   ok('search: nothing matches', M.searchRows(rows, 'inexistant').length === 0)
 }
 
+// ── the board widget: one CRM-style widget, three views ─────────────────────
+{
+  const many = (n, p) => Array.from({ length: n }, (_, i) => ({ value: p + i, label: p.toUpperCase() + i }))
+  const b = widget({ type: 'board', source: { provider: 'automations.list' }, groupBy: 'state', label: 'name', sub: 'schedule', columns: many(8, 'v'), filterFields: ['state', 'state', 'channel', 'kaby', 'runs'], listColumns: many(8, 'c').map((c) => ({ field: c.value })), view: 'bogus', limit: 999 })
+  ok('board: a valid board is kept whole', b !== undefined && b.type === 'board' && b.groupBy === 'state' && b.label === 'name' && b.sub === 'schedule', b)
+  ok('board: pipeline columns are capped at six', b.columns.length === 6, b.columns)
+  ok('board: filter fields are deduplicated and capped at three', same(b.filterFields, ['state', 'channel', 'kaby']), b.filterFields)
+  ok('board: list columns are capped at six', b.listColumns.length === 6, b.listColumns)
+  ok('board: an unknown opening view falls back to pipeline, and the limit clamps', b.view === 'pipeline' && b.limit === 60, b)
+  ok('board: at defaults to created (the small date on cards)', b.at === 'created', b.at)
+  ok('board: without label it is dropped and says why', widget({ type: 'board', source: { provider: 'automations.list' }, columns: [{ value: 'failed', label: 'Failed' }] }) === undefined)
+  ok('board: without pipeline columns it is dropped and says why', widget({ type: 'board', source: { provider: 'automations.list' }, label: 'name' }) === undefined)
+  const rows = [
+    { ref: 'V11-B5', title: 'Top-up 3DS : paiement bloqué', severity: 'p2', status: 'a-rejouer' },
+    { ref: 'T07/A.14', title: 'Landing sans CTA inscription', severity: 'p1', status: 'ouvert' },
+    { ref: 'T09.4', title: 'Crédit top-up jamais crédité', severity: 'p2', status: 'ouvert' },
+  ]
+  const t = { columns: [{ id: 'ref', label: 'Ref', type: 'string' }], rows, meta: {} }
+  const bw = widget({ type: 'board', source: { provider: 'db.rows' }, label: 'title', groupBy: 'status', columns: [{ value: 'ouvert', label: 'Ouvert' }, { value: 'a-rejouer', label: 'À rejouer' }], filterFields: ['severity', 'status'], where: { severity: 'p2' } })
+  ok('boardRows: the widget where applies first', M.boardRows(t, bw, {}, '').length === 2, M.boardRows(t, bw, {}, ''))
+  ok('boardRows: a filter pick narrows to that value, "" keeps all', M.boardRows(t, bw, { status: 'a-rejouer' }, '').length === 1 && M.boardRows(t, bw, { status: '' }, '').length === 2)
+  ok('boardRows: the free-text search composes with the picks (accents folded)', M.boardRows(t, bw, { status: 'a-rejouer' }, 'PAIEMENT bloque').length === 1 && M.boardRows(t, bw, {}, 'top-up').length === 2)
+  const bad = M.validateDashboard({ widgets: [{ type: 'board', id: 'b1', w: 3, source: { provider: 'automations.list' }, label: 'bogusfield', groupBy: 'state', columns: [{ value: 'failed', label: 'Failed' }], filterFields: ['nope'], listColumns: [{ field: 'alsobogus' }] }] }).dashboard
+  const warns = M.inspectDashboard(bad)
+  ok('board inspect: unknown label, filter and list fields are named', warns.some((s) => s.includes('"bogusfield"')) && warns.some((s) => s.includes('"nope"')) && warns.some((s) => s.includes('"alsobogus"')), warns)
+  ok('board inspect: a board narrower than 6 columns warns', warns.some((s) => s.includes('narrower than 6')), warns)
+}
+
 // ── the « Requests » source: Kaby's journal and every other chat ───────────────
 {
   const now = Date.parse('2026-12-11T15:00:00Z')

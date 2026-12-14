@@ -743,6 +743,7 @@ export const WIDGETS = {
   gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
   approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
   kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
+  board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format?,bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
   table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
   note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
   carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
@@ -903,6 +904,25 @@ function cleanWidget (raw, i, errors, usedIds) {
       }
       break
     }
+    case 'board': {
+      w.groupBy = field('groupBy', 'state'); w.label = field('label', ''); w.sub = field('sub', ''); w.at = field('at', 'created')
+      if (str(raw.state) !== '') w.state = cut(raw.state, 40)
+      if (w.label === '') { errors.push(at + ': a board needs label (the field shown as the title of a card or row)'); return null }
+      w.columns = arr(raw.columns).slice(0, LIMITS.cols).filter(isObj).map((c) => ({ value: cut(c.value, 40), label: cut(c.label, 40) || cut(c.value, 40) }))
+      if (w.columns.length === 0) { errors.push(at + ': a board needs columns:[{value,label}] (the pipeline columns)'); return null }
+      const listColumns = arr(raw.listColumns).slice(0, LIMITS.tableCols).filter((c) => isObj(c) && str(c.field) !== '').map((c) => {
+        const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: FORMATS.includes(c.format) ? c.format : 'compact' }
+        if (c.bar === true) col.bar = true
+        return col
+      })
+      if (listColumns.length > 0) w.listColumns = listColumns
+      const seen = new Set()
+      w.filterFields = arr(raw.filterFields).map((f) => cut(f, 40)).filter((f) => f !== '' && !seen.has(f) && seen.add(f)).slice(0, 3)
+      w.view = ['pipeline', 'list', 'calendar'].includes(raw.view) ? raw.view : 'pipeline'
+      w.limit = clampInt(raw.limit, 1, 60, 20)
+      const wh = cleanWhere(raw.where); if (wh.length > 0) w.where = wh
+      break
+    }
     case 'note': {
       w.tint = TINTS.includes(raw.tint) ? raw.tint : ''
       if (raw.rules === true && Array.isArray(raw.check)) w.rules = true
@@ -1035,6 +1055,18 @@ export const searchRows = (rows, query) => {
   })
 }
 
+/** The rows a board widget shows after ITS filters: the widget's `where`, then one equality per active filter select (`picks`, field → value, "" = all), then the free-text search. Pure and testable; the client passes the filtered table to the three view bodies. */
+export function boardRows (t, w, picks, query) {
+  let rows = applyWhere(t && t.rows, w.where)
+  const p = isObj(picks) ? picks : {}
+  for (const f of arr(w.filterFields)) {
+    const v = p[f]
+    if (v === undefined || v === null || v === '') continue
+    rows = rows.filter((r) => String(r[f] === undefined || r[f] === null ? '' : r[f]) === String(v))
+  }
+  return searchRows(rows, query)
+}
+
 /**
  * A dashboard from anything. Returns { ok, dashboard, errors }.
  * `ok` is false only when the input is not an object at all; a dashboard with no valid widget is still a dashboard.
@@ -1115,6 +1147,12 @@ export function inspectDashboard (d) {
     if (w.type === 'gain' && w.source && w.source.provider !== 'kaby.gain') out.push('widget "' + w.id + '": a gain widget reads the source kaby.gain')
     if (w.type === 'tiles') { need(w, cols, w.label, 'label', false); need(w, cols, w.value, 'value', true); need(w, cols, w.sub, 'sub', false); need(w, cols, w.at, 'at', false) }
     if (w.type === 'kanban' && w.manual !== true) { need(w, cols, w.groupBy, 'groupBy', false); need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false) }
+    if (w.type === 'board') {
+      need(w, cols, w.groupBy, 'groupBy', false); need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.at, 'at', false); need(w, cols, w.state, 'state', false)
+      for (const f of arr(w.filterFields)) need(w, cols, f, 'filter field', false)
+      for (const c of arr(w.listColumns)) need(w, cols, c.field, 'list column', c.bar === true)
+      if (w.w < 6) out.push('widget "' + w.id + '": a board narrower than 6 columns cramps its Pipeline/List/Calendar views')
+    }
     if (w.type === 'carousel') { need(w, cols, w.label, 'label', false); need(w, cols, w.sub, 'sub', false); need(w, cols, w.kindField, 'kind', false) }
     if (w.type === 'sankey') { for (const s of w.stages) need(w, cols, s, 'stage', false); need(w, cols, w.value, 'value', true); if (w.value === undefined) out.push('widget "' + w.id + '": a sankey without value counts rows') }
     if (w.type === 'note' && !w.text && !(w.check && w.check.length)) out.push('widget "' + w.id + '": the note is empty')
