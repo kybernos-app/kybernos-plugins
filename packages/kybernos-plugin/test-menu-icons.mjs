@@ -32,6 +32,11 @@ const lucideKeys = new Set([...SRC.slice(SRC.indexOf('const LUCIDE = {'), SRC.in
 ok('the classic preview lent to the theme page only names line icons that exist', Object.values(classic).every((n) => lucideKeys.has(n)), { classic, missing: Object.values(classic).filter((n) => !lucideKeys.has(n)) })
 ok('the classic preview answers for every icon-set entry and for no other (the Theme page\'s old `ws` entry is gone)', Object.keys(entry).every((k) => T.kbMenuClassicOf(entry[k]) !== null) && T.kbMenuClassicOf('nothing') === null && T.kbMenuClassicOf('__proto__') === null && T.kbMenuClassicOf('ws') === null)
 ok('the classic preview is lent on window', /window\.__KB_MENU_CLASSIC__ = /.test(SRC))
+{
+  // V2-B7: duotone soft-fill paths start with `~` and must be normalized into fill paths — never emitted verbatim as `d="~M..."`.
+  const block = SRC.slice(SRC.indexOf('window.__KB_MENU_CLASSIC__ = '), SRC.indexOf('} catch (e) { /* outside a browser */ }', SRC.indexOf('window.__KB_MENU_CLASSIC__ = ')))
+  ok('V2-B7: __KB_MENU_CLASSIC__ converts ~-prefixed duotone paths to fill paths instead of emitting invalid d="~..."', /charCodeAt\(0\) === 126/.test(block) && /q\.slice\(1\)/.test(block) && !/d\.map\(\(q\) => '<path d="' \+ q \+ '"\/>'\)/.test(block))
+}
 ok('the icon colour at rest is a text token, not a literal', /\.kb4-isvg\{[^}]*color:var\(--dsw-alias-label-secondary\)/.test(SRC))
 
 // Same entries as the theme plugin draws (only checked when the sibling is there: a bundle's tests may run alone).

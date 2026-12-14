@@ -328,11 +328,6 @@
 
     // ── « This chat can't answer yet »: the moment the person needs a model
     // The engine's own sentence for a model whose key is missing (`MISSING_CREDENTIAL`) is a developer's: it stays
-    // where it is, in the failed turn. Right above the box, this card says it in a person's words and offers the
-    // shortest way out: the missing key itself, in one field (the reference is in the engine's sentence), or the
-    // ways of the first run (a Kybernos account, a model on this computer) through the wizard's own model step.
-    // It lives in `conversation.input.dock` (above the composer; its props carry `useChat` and `inputActions`) and
-    // disappears when the person sends again. Texts: the wizard's, in the language of the app (English by default).
     const kbNmLang = () => {
       let appChoice = null
       try { appChoice = window.localStorage.getItem('kybernos.theme.lang') } catch (e) { appChoice = null }
@@ -381,10 +376,6 @@
       const hiddenPair = React.useState(kbNoModelAway)
       const accountPair = React.useState(false)
       // The card waits until the person does something (owner's decision Q7, 2026-11-25: « écrire, garder le brouillon, activer au moment d'envoyer »).
-      // On a home with no model it used to stand in the middle of a page it said was blank: two buttons of the same weight as the box, before a word.
-      // Now it comes when there is a message to answer (a session) or as soon as something is typed, and never before.
-      // Re-render on typing (any input anywhere): what the box holds is read at render, never stored, so a draft that survives a remount is
-      // seen too. This is the only thing the card's timing depends on.
       const [, kbNmcTick] = React.useState(0)
       React.useEffect(() => {
         if (empty !== true) return undefined

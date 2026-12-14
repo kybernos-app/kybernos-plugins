@@ -1,12 +1,4 @@
     // ═══ Onglet « Widget » (fiche AI Team) — besoin validé avec l'utilisateur ═
-    // Plusieurs widgets PAR kyber (liste + « Nouveau widget », slug unique) ;
-    // CGU PORTÉES PAR LE CRÉATEUR (terms + privacy + footer : le visiteur les
-    // accepte avec son compte Kybernos AVANT de discuter) ; interface ET chat
-    // (puce /widget du composeur, mêmes réglages) ; canal CHAT SEUL en v1.
-    // Le host ne sait pas persister de widget : même parti pris que l'onglet
-    // Team, le magasin vit en localStorage par racine+kyber. L'embed porte la
-    // ligne officielle app.kybernos.ai/widget.js — le runtime public (widget.js,
-    // compte visiteur, validation des CGU) est l'étage serveur, hors client.
     const KBW_COLORS = ['#2F6B54', '#2C3E6B', '#8B6F2E', '#C25E2E', '#7C3AED', '#4B5563', '#4F46E5']
     const KBW_EMBED_BASE = 'https://app.kybernos.ai/widget.js'
     // The runtime a pasted snippet loads (KBW_EMBED_BASE, and the visitor sign-in of widget/widget.js) is the server half and is NOT
@@ -412,11 +404,6 @@
         if (sid === '') return undefined
         let mort = false
         // Une SEULE résolution par session : le kyber actif d'un chat ne change
-        // pas au fil des révisions, et reconsulter le host à chaque push (puis
-        // poser un NOUVEL objet dans le state) pompe des RPC en boucle — mesuré
-        // le 25/09 : le serveur montait à ~70 % CPU et les nouveaux onglets ne
-        // chargeaient plus. Les bascules d'activation passent par la puce elle-
-        // même (état local), aucun abonnement aux révisions n'est nécessaire.
         host.call('kybers/load', { sessionId: sid }).then((res) => {
           if (mort === true) return
           if (res === null || res === undefined || res.ok !== true) { setRef(null); return }

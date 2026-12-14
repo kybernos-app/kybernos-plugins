@@ -1,11 +1,5 @@
     // ── onglet Skills de la fiche AI Team
     // Même sélecteur que la fiche projet (maquette « Skills ») : recherche,
-    // « + Browse the repository », catalogue cochable. Cocher = ajouter la
-    // skill au bloc `skills:` du kyber.yml de l'équipe (host `kybers/save`,
-    // réécriture ciblée + .bak daté), décocher = retirer. État optimiste dans
-    // le STORE (leçon harnais : l'état cliquable doit rester testable et
-    // survivre aux re-rendus), clé = chemin du fichier. Sans effet React :
-    // le harnais peut monter ce composant seul via monter().
     const TeamSkillsTab = (props) => {
       const s = useStore()
       const kyber = props.kyber
@@ -115,12 +109,6 @@
     }
     // ── masquage du compositeur de chat sur les vues Crew
     // Le compositeur appartient à la coque de conversation (il reste visible sur
-    // Trajectory aussi). On le masque uniquement tant qu'une vue Crew est montée.
-    //
-    // Compact du composer — LEÇON DU PRÉCÉDENT RETOUR (commit 53685a1) : forcer
-    // `height:…!important` sur `[class*="composerStack"] button` écrasait aussi
-    // les chips tierces (kbs-chip, kbv-btn, pills d'usage) qui vivent dans le même
-    // conteneur → affichage natif cassé. Ici on ne touche QUE l'espacement vertical
     // de la carte descendante directe de _root, JAMAIS un <button>, et SANS
     // !important (la spécificité descendant-directe suffit). Validé au rendu live
     // (test-composer-candidate.mjs) : carte 98→90 px, stack 128→120 px, et les
@@ -134,10 +122,6 @@
       '[class*="wSkVaW_headerActions"] > div{display:flex;flex-direction:row;align-items:center;gap:inherit}'
     try { kbStyleOnce('kb-header-order', KB_HEADER_ORDER_CSS) } catch (e) { /* DOM pas prêt */ }
     // Masquage du pill « Kybernos » redondant dans le header de conversation
-    // (action à côté de « Agent Team », 🔗, Ⓝ) — cible exacte mesurée au DOM le
-    // 29/09 : span.SVAs4q_label dans wSkVaW_headerActions. Le logo de marque de
-    // la sidebar (hHd-Xa_brand) est DIFFERENT et reste visible : on ne touche
-    // qu'à ce label de header, pas au nom du produit. CSS ciblé, pas de patch moteur.
     const KB_HIDE_HEADER_BRAND_CSS = '[class*="wSkVaW_headerActions"] [class*="SVAs4q_label"]{display:none!important}'
     try { kbStyleOnce('kb-hide-header-brand', KB_HIDE_HEADER_BRAND_CSS) } catch (e) { /* DOM pas prêt */ }
     const KB_COMPOSER_CSS = '[class*="composerStack"] [class*="_root"]>[class*="_card"]{gap:7px;padding-top:5px}'
@@ -154,19 +138,9 @@
       '.kb2-empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#8E8A82;font-size:13px;padding:24px;text-align:center}'
     // ── Onglet « Kybernos Crew v2 » (suite) : composant
     // La maquette (docs/plan-cablage-crew-v2.md) : 3 colonnes — exécutions
-    // (240 px) / canevas (flex) / journal + inspecteur (340 px).
-    // Les données viennent de la route host `kybers/calls` (deriveCalls) :
-    // nœuds {id,type,x,y,label,sub,st,io,g}, fils {from,to,kind}, événements
-    // {t,who,msg,mark}. Replay : 650 ms/pas (contrat maquette).
     const KB2_POLL_MS = 3000
     // ── push natif de fraîcheur (WP5)
     // La projection host `kybernos.calls` (wire client, registre natif
-    // sessionProjections) publie {rev} à chaque événement que deriveCalls plie.
-    // La sonde du composer dock (KbUsageProbe, seul contexte qui reçoit
-    // useProjection) republie ici par session ; les vues Crew s'y abonnent :
-    // un refresh par changement au lieu d'un polling 3 s. Tant qu'aucune
-    // valeur n'est arrivée (harnais sans registre, host non redémarré), le
-    // polling 3 s reste — dès que le push est prouvé vivant, il s'auto-coupe.
     const kbRevStore = { bySid: {}, subs: [] }
     const kbRevPublish = (sid, rev) => {
       if (typeof sid !== 'string' || sid.length === 0) return

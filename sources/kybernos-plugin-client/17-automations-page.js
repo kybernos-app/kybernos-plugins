@@ -1130,7 +1130,7 @@
         h('circle', { cx: x1, cy: 118, r: r1, fill: cat.color, style: { mixBlendMode: 'multiply' } }),
         h('rect', { x: x1 - 150, y: 42, width: 250, height: 150, rx: 26, fill: inkB, transform: 'rotate(' + rot + ' ' + x1 + ' 118)', style: { mixBlendMode: 'multiply' } }),
         h('circle', { cx: x1 + 70, cy: 150, r: 70, fill: 'url(#' + pid + ')', opacity: 0.55 }),
-        h('g', { transform: 'translate(' + (x1 - 52) + ' 66) scale(4.4)', color: '#241f1a', opacity: 0.9 }, tpl.icon !== undefined && LUCIDE[tpl.icon] !== undefined ? LUCIDE[tpl.icon].map((d, i) => h('path', { key: i, d: d, fill: 'none', stroke: '#241f1a', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' })) : null))
+        h('g', { transform: 'translate(' + (x1 - 52) + ' 66) scale(4.4)', color: '#241f1a', opacity: 0.9 }, tpl.icon !== undefined && LUCIDE[tpl.icon] !== undefined ? LUCIDE[tpl.icon].map((d, i) => (d.charCodeAt(0) === 126 ? h('path', { key: i, d: d.slice(1), fill: '#241f1a', fillOpacity: 0.14, stroke: 'none' }) : h('path', { key: i, d: d, fill: 'none', stroke: '#241f1a', strokeWidth: 1.6, strokeLinecap: 'round', strokeLinejoin: 'round' }))) : null))
     }
     const KbDiscover = (props) => {
       const catPair = React.useState('all')

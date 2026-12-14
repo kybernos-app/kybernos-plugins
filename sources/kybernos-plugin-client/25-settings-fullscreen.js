@@ -1,13 +1,5 @@
     // ── Réglages : plein écran PERMANENT + retour au workspace
     // Le popup natif fait 800 × 765 px au centre de la fenêtre. Ici il occupe
-    // toute la fenêtre, TOUJOURS : la bascule « Open full screen » et sa
-    // mémoire localStorage ont disparu — il n'y a plus rien à choisir.
-    //
-    // Le titre natif (« Settings », slot `settings.header`) est remplacé par un
-    // lien de retour en haut à gauche. Pour refermer le panneau on n'appelle pas
-    // une API privée du shell : tant qu'il est ouvert, le shell écoute `Escape`
-    // au niveau du document (chemin de fermeture documenté dans son source), et
-    // c'est le seul qui survive au hachage des classes CSS à chaque build.
     const kbSettingsFull = () => {
       try {
         const root = typeof document !== 'undefined' && document !== null ? document.documentElement : null

@@ -1431,12 +1431,6 @@
         }
         if (tab === kbt('kbui.quality')) {
           // Onglet Quality Score : 6 KPIs réels (`kybers/quality`) + 2 boutons
-          // qui ouvrent un nouveau chat (skill prompt-lab / feedback-miner).
-          // La vedette est portée par une AUTRE session de travail (commit
-          // e11c74f a posé l'onglet et son crochet sans son composant) : tant
-          // qu'elle n'est pas là, l'onglet reste vide au lieu de faire lever le
-          // rendu. Le try/catch couvre aussi le cas d'un `const` déclaré plus
-          // bas (zone morte temporelle) : un simple typeof lèverait.
           let Vedette = null
           try { Vedette = KbQualityTab } catch (e) { Vedette = null }
           return Vedette === null ? null : h(Vedette, {

@@ -424,7 +424,10 @@ const kbPinsIcon = (name, size) => {
     for (const d of own.stroke) path(d, { stroke: 'currentColor', 'stroke-width': '1', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
     for (const d of own.fill) path(d, { fill: 'currentColor' })
   } else if (Array.isArray(lucide) === true) {
-    for (const d of lucide) path(d, { stroke: 'currentColor', 'stroke-width': name === 'more' ? '2.6' : '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+    for (const d of lucide) {
+      if (d.charCodeAt(0) === 126) path(d.slice(1), { fill: 'currentColor', 'fill-opacity': '0.14', stroke: 'none' })
+      else path(d, { stroke: 'currentColor', 'stroke-width': name === 'more' ? '2.6' : '1.6', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })
+    }
   }
   return svg
 }

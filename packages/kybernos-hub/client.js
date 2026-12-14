@@ -326,6 +326,12 @@ window.__ModuleLoader__.load({
       if (reponse != null && reponse.ok === true && Array.isArray(reponse.value)) return reponse.value
       return null
     }
+    /** Pure. Prefer the live plugin-manager list; fall back to the host-read profile list when RPC failed (V2-B1/V8-B4). */
+    const resoudreBundles = (rpcBundles, profilBundles) => {
+      if (Array.isArray(rpcBundles)) return rpcBundles
+      if (Array.isArray(profilBundles)) return profilBundles
+      return null
+    }
 
     /** Pure. Is this the locked card of something in development? Locked unless a developer switched it on by command (`voulu`), or the profile still runs its bundle. */
     const verrouillee = (m, bundle) => m.experimental === true && m.voulu !== true && !(bundle != null && bundle.enabled === true)
@@ -1739,10 +1745,17 @@ window.__ModuleLoader__.load({
 
         const recharger = React.useCallback(async () => {
           const mgr = gestionnaire()
+          const lireBundles = async () => {
+            if (mgr === null) return null
+            // DSH 0.3.0-rc.1 expects an options object `{}` (same call as dsh-client-ui-plugin-manager); fall back to no-arg for older mocks/engines.
+            const premier = await Promise.resolve().then(() => mgr.listBundles({})).catch(() => null)
+            if (deballer(premier) !== null) return premier
+            return Promise.resolve().then(() => mgr.listBundles()).catch(() => null)
+          }
           const [suite, maint, rep, reg, brou] = await Promise.all([
             lireJson('/kybernos-hub/suite'),
             lireJson('/kybernos-maintenance/state'),
-            mgr !== null ? Promise.resolve().then(() => mgr.listBundles()).catch(() => null) : Promise.resolve(null),
+            lireBundles(),
             // The plugin registry may be absent (an install that predates it): the Plugins segment then simply is not there. `fresh` reads the profile again now.
             lireJson('/kybernos-registry/state?fresh=1'),
             lireJson('/kybernos-registry/drafts?fresh=1')
@@ -1756,9 +1769,16 @@ window.__ModuleLoader__.load({
 
         React.useEffect(() => {
           recharger()
-          let debrancher = null
-          try { if (ctx.remote && typeof ctx.remote.$on === 'function') debrancher = ctx.remote.$on('plugin-manager/changed', () => { recharger() }) } catch (e) { /* no listener */ }
-          return () => { if (typeof debrancher === 'function') debrancher() }
+          const offs = []
+          try { if (ctx.remote && typeof ctx.remote.$on === 'function') offs.push(ctx.remote.$on('plugin-manager/changed', () => { recharger() })) } catch (e) { /* no listener */ }
+          try { if (typeof ctx.on === 'function') offs.push(ctx.on('connection/reset', () => { recharger() })) } catch (e) { /* no listener */ }
+          try {
+            const ra = (scope && scope.remoteAccess) || (ctx && ctx.remoteAccess) || (typeof ctx.get === 'function' ? ctx.get('remoteAccess') : null)
+            if (ra !== null && ra !== undefined && typeof ra.whenAccess === 'function') {
+              offs.push(ra.whenAccess('pluginManager/listBundles', function* () { recharger() }))
+            }
+          } catch (e) { /* remoteAccess optional */ }
+          return () => { for (const off of offs) { try { if (typeof off === 'function') off() } catch (e) { /* gone */ } } }
         }, [])
 
         // An installer outlives the DSH that started it (a child process; a `kill -9` of DSH in the middle of an update leaves it running). The host knows it from the lock on
@@ -1822,7 +1842,10 @@ window.__ModuleLoader__.load({
         // A bundle the profile switches off with a `disabled: true` row never loads, but DSH's manager still reports it enabled: shown off here, and
         // switching it on goes through the manager, which lifts the row (K.41).
         const coupes = new Set(Array.isArray(suite.coupes) ? suite.coupes : [])
-        const installes = new Map((charge.bundles || []).map((b) => [String(b.name), coupes.has(String(b.name)) && b.enabled === true ? { ...b, enabled: false, coupe: true } : b]))
+        // Fall back to the host-read profile bundle list when `listBundles` failed so installed modules never flip to "Not installed" (V2-B1/V8-B4).
+        const bundlesResolus = resoudreBundles(charge.bundles, suite.profilBundles)
+        const bundlesIndispo = bundlesResolus === null
+        const installes = new Map((bundlesResolus || []).map((b) => [String(b.name), coupes.has(String(b.name)) && b.enabled === true ? { ...b, enabled: false, coupe: true } : b]))
         const hub = suite.hub || {}
         const safe = hub.safe && hub.safe.active === true
         const reco = hub.recommendation || {}
@@ -2223,7 +2246,7 @@ window.__ModuleLoader__.load({
                 : h('button', { type: 'button', className: 'kbsu-btn sm accent', onClick: () => setConfirmerRelance(true) }, kt('Relancer Kybernos', 'Restart Kybernos')),
             relance === 'busy' ? h('span', { className: 'kbsu-st bad', role: 'alert', 'data-kb': 'suite-relance-occupee' }, kt('Une installation est en cours : attends qu’elle se termine avant de relancer Kybernos.', 'An installation is running: wait until it ends before restarting Kybernos.')) : null,
             relance === 'error' ? h('span', { className: 'kbsu-st bad' }, kt('Relance impossible depuis ici : arrête « dsh web » dans ton terminal, puis relance-le.', 'Cannot restart from here: stop “dsh web” in your terminal, then start it again.')) : null) : null,
-          mgr === null ? h('div', { className: 'kbsu-banner', role: 'status' }, h('strong', null, ic('alert'), kt('Gestionnaire de plugins indisponible.', 'Plugin manager unavailable.')), h('span', null, kt('Le catalogue s’affiche, mais l’état installé et les interrupteurs ne sont pas disponibles sur cette version de Kybernos.', 'The catalogue shows, but installed state and switches are unavailable on this Kybernos version.'))) : null,
+          (mgr === null || bundlesIndispo) ? h('div', { className: 'kbsu-banner', role: 'status', 'data-kb': 'suite-mgr-unavailable' }, h('strong', null, ic('alert'), kt('Gestionnaire de plugins indisponible.', 'Plugin manager unavailable.')), h('span', null, kt('Le catalogue s’affiche, mais l’état installé et les interrupteurs ne sont pas disponibles sur cette version de Kybernos.', 'The catalogue shows, but installed state and switches are unavailable on this Kybernos version.'))) : null,
           detail !== null || groupeVu !== null ? null : h('div', { className: 'kbsu-bar' },
             h('div', { className: 'kbsu-seg', role: 'group', 'aria-label': kt('Filtre', 'Filter') },
               segment('featured', kt('À la une', 'Featured'), nbVedettes), segment('all', kt('Tous', 'All'), vus.length), segment('installed', kt('Installés', 'Installed'), nbInstalles), segment('available', kt('Disponibles', 'Available'), nbDisponibles), segment('updates', kt('Mises à jour', 'Updates'), nbMaj), registre !== null ? segment('plugins', 'Plugins', registre.plugins.length) : null),
@@ -2533,6 +2556,6 @@ window.__ModuleLoader__.load({
 
     const demarrer = (ctx) => { apply(ctx); try { appliquerSuite(ctx) } catch (e) { /* optional */ } }
 
-    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
+    return { name: NAME, inject: [], apply: demarrer, __test: { plainNativeWords, onPhone, carteAmarree, decalageDeLaCarte, hauteurDeLaCarte, leveeDeLaCarte, enFrancais, colonneDeLaPage, lang, kt, pair, messageCatalogue, raisonMiseAJour, suiviInstallation, messageMiseAJour, ROUTE, ALIVE_AFTER_MS, TICK_MS, lireEchec, comparerVersions, deballer, resoudreBundles, etatCarte, verrouillee, estInstalle, estDisponible, signe, filtrer, regrouper, estGroupe, estTechnique, modulesVus, readTechniques, writeTechniques, titreDe, etapeModule, libelleInterrupteur, verdictCompat, GLYPHES, ORDER_KEY, VIEW_KEY, parseOrder, effectiveOrder, applyOrder, isCustomOrder, storableOrder, moveTo, moveBy, browserStore, readOrder, writeOrder, readView, writeView, POINTS_PLUGIN, genrePlugin, niveauPlugin, niveauAide, etatPlugin, genresPlugins, filtrerPlugins, compterPlugins, permissionsPlugin, ajoutePlugin, texteLu, lecturePlugin, specInstall, refusInspection, issueGestionnaire, promptCreation, promptBrouillon, construirePlugins, construireAide, construireNatifs, NATIVE_SEL, nativeKeyOf, findNativeHost, findNativeHead, nativeContent, coteDeLaCarte, adresseAide, langueDuSite, introKey, introOuverte, INTRO_SEEN_MS } }
   }
 })

@@ -25,10 +25,6 @@
     let inflightSid = null
     let activeSid = null
     // Session courante, selon la convention de DSH lui-même : la session retenue
-    // par la vue principale (`retainedBy.mainView`). Le store n'expose PAS de
-    // champ `current` — le lire rendait la résolution silencieusement nulle, et
-    // le host recevait alors `/kybernos/load` sans identifiant : `team.members`
-    // revenait vide et `usage.sessionCount` restait à 0.
     const kbCurrentSessionId = () => {
       // 1) La navigation est la source autoritaire dans cette version : le store des
       //    sessions n'a que {ids, byId, phase, ...} et PAS de champ `current`
@@ -78,10 +74,6 @@
       return String(num) + ' ' + (num === 1 ? singular : (plural !== undefined ? plural : singular + 's'))
     }
     // Description courte d'une carte : la premiere phrase de la mission, bornee.
-    // La carte n'affiche plus un pavé de six lignes (les cartes n'avaient plus la
-    // meme hauteur) et la mission entiere reste lisible dans la fiche.
-    // Montant lisible : deux decimales, devise collee. Aucun symbole invente :
-    // la devise vient du kyber.yml (EUR par defaut), comme le reste du budget.
     const kbMoney = (n, currency) => kbFmtMoney(n, currency)
     const kbShortDesc = (text, fallback) => {
       const flat = String(text === null || text === undefined ? '' : text).replace(/\s+/g, ' ').trim()
@@ -130,10 +122,6 @@
     }
     // ── Livrables du magasin (phase A)
     // La page Livrables ne montrait que les fichiers trouvés **sur le disque**
-    // (scan host des dossiers `artifacts/` et `reports/`) : les livrables que le
-    // chat a poussés vers l'app (magasin `kybernos.artifacts`) n'y apparaissaient
-    // pas — d'où une page vide alors que les livrables existaient. On fusionne
-    // les deux. Une panne de la route locale ne casse rien : liste vide.
     const KB_STORE_EXT = {
       html: 'html', js: 'js', doc: 'md', note: 'md', page: 'html', plan: 'engine',
       engine: 'engine', quiz: 'quiz', cards: 'cards', flashcards: 'cards',
@@ -842,10 +830,6 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const hasTypeFacet = facets.type !== null && facets.type !== undefined && Array.isArray(facets.type.options) === true && facets.type.options.length > 0
       const showPeriod = facets.period === true
       // v2 de la maquette (29/09 soir) : le menu ne porte PLUS que Filtres et
-      // Tri. Favoris revient comme bouton étoile GHOST dans la rangée, la vue
-      // devient un groupe segmenté pilule dans la rangée. La pastille du
-      // bouton sliders signale les filtres de facette (types/période) — pas
-      // les favoris, qui ont leur propre état visible sur l'étoile.
       const showFilters = hasTypeFacet === true || showPeriod === true
       const filterCount = types.length + (period !== 'all' ? 1 : 0)
       const filterActive = filterCount > 0

@@ -217,11 +217,6 @@ const kbInitView = (items, cap) => {
 
 // KB-AUTORUNS-BEGIN
 // The runs of one automation, as the Sessions and Journal views show them. Pure: the page hands over the stored history and the
-// summaries the host read from the engine's journals (GET /kybernos/tasks/runs), and gets back what to draw. It claims nothing the
-// journal does not say: a run whose journal could not be read is « not read », never « completed ».
-//
-// `tasks.json` keeps one history line per firing (it carries the session id) AND, when a run failed, a line the run wrote about
-// itself after the fact (no session id). A run is the session; the failure line is a note on it, so it joins the run it follows.
 const KB_RUNS_NOTE_WINDOW_MS = 10 * 60 * 1000
 const KB_RUNS_GRAPH_TOOLS = 6
 
@@ -560,12 +555,6 @@ const kbProofOf = (rec) => {
 
 // KB-AUTOFLOW-BEGIN
 // The canvas of an automation's workflow and of one of its runs: where each card goes, how a wire runs from one card to the next, what a
-// canvas style changes, and what the person dragged. Pure: the page hands over the cards, the links and the offsets and gets back
-// positions and drawn paths.
-//   - the default layout is rows of cards that wrap left to right; a second trigger (the webhook) is stacked under the first one;
-//   - a wire leaves the right side of a card and enters the left side of the next one; when the next card is behind or below, the wire
-//     runs in the gap between two rows, so no wire goes through a card of the default layout;
-//   - a dragged card keeps an offset from its default place (not an absolute place), so a style with taller cards keeps the arrangement.
 const KB_FLOW_NW = 212
 const KB_FLOW_GX = 52
 const KB_FLOW_PADX = 70
@@ -1979,6 +1968,9 @@ html:not([data-windows-titlebar]) [class*="_root"]:not([class*="_collapsed"]) > 
 .kbg-addtitle{font-size:15.5px;font-weight:700;color:var(--dsw-alias-label-primary)}
 .kbg-adddesc{font-size:13px;line-height:1.5}
 .kbg-note{margin-top:16px;font-size:12px;color:var(--dsw-alias-label-secondary)}
+[class*="panelRow"]:has(.kb4-menu-anchor){display:none !important}
+.kb4-menu-host{display:flex;flex-direction:column;width:100%;min-width:0}
+[class*="collapsed"] .kb4-menu-host{align-items:flex-start;justify-content:flex-start;min-height:0;height:auto;overflow:visible}
 [class*="panelRow"]:has(.kb4-menu){padding:0 !important;margin:0 !important;background:transparent !important;border:none !important;border-radius:0 !important;overflow:visible;gap:0}
 [class*="panelRow"]:has(.kb4-menu):hover{background:transparent !important}
 [class*="panelRow"]:has(.kb4-menu) > [class*="panelGlyph"]{display:contents}

@@ -682,7 +682,7 @@
       // The hook is called at EVERY render (a hook called only once there are runs to look at changes the hook count between two renders and React throws, which took the whole menu down):
       // with nothing to look at, the selector answers an empty string.
       const runningKey = (typeof uss === 'function')
-        ? uss((st) => (pairs.length === 0 ? '' : kbTasksRunningIds(pairs, st !== null && st !== undefined ? st.byId : null).join(',')))
+        ? uss((st) => (pairs.length === 0 ? '' : kbTasksRunningIds(pairs, st !== null && st !== undefined ? st.byId : null, (() => { try { const s = kbPinsStatusSource(); return s !== null ? s.getSnapshot() : null } catch (e) { return null } })()).join(',')))
         : ''
       React.useEffect(() => {
         const prev = KB_MENU_STATE.get('tasks')
@@ -916,16 +916,45 @@
         rowsShown.map((r) => r.node),
         h(KbPinnedAppsBlock, { shown, pinnedAppId: state.pinnedAppId, openPage, artifacts: arts }),
         // Runs n'est plus ici : c'est un onglet de conversation, à côté de
-        // « Kybernos Crew » (cf. slot `conversation.view` id `runs`).
-        // Le « Workspaces » du pied de barre ouvre cette page (demande du 28/10) : la rangée du haut a donc été retirée —
-        // une seule entrée, un seul endroit. Le compteur d'espaces reste dans l'état (`wsCount`) pour les autres vues.
-        // « Mon espace » retiré du menu (demande du 26/09/2026) : la page et sa
         // section Réglages restent en place, seule l'entrée de la barre disparaît.
         // ── Barre de progression des objectifs
         h(KbProgressBar, null))
     }
+    // V2-B5: DSH wraps sidebar.panellist items in `<button class="...panelRow">`. Portal SalesMenu into a sibling
+    // `<div class="kb4-menu-host">` inside `[class*="panelEntry"]` so no navigation `<button>` nests inside another `<button>`.
+    const SalesMenuSlot = (p0) => {
+      const anchorRef = React.useRef(null)
+      const [hostEl, setHostEl] = React.useState(null)
+      const useIso = typeof window !== 'undefined' && typeof React.useLayoutEffect === 'function' ? React.useLayoutEffect : React.useEffect
+      useIso(() => {
+        try {
+          const a = anchorRef.current
+          if (a === null || a === undefined || typeof a.closest !== 'function' || typeof document === 'undefined') return undefined
+          const row = a.closest('button[class*="panelRow"]')
+          const entry = row !== null ? row.closest('[class*="panelEntry"]') : null
+          if (row === null || entry === null) return undefined
+          let box = entry.querySelector(':scope > .kb4-menu-host')
+          let owned = false
+          if (box === null) {
+            box = document.createElement('div')
+            box.className = 'kb4-menu-host'
+            entry.insertBefore(box, row.nextSibling)
+            owned = true
+          }
+          setHostEl(box)
+          return () => { setHostEl(null); if (owned && box.parentNode !== null) box.parentNode.removeChild(box) }
+        } catch (e) { return undefined }
+      }, [])
+      if (hostEl !== null && kbPortal !== null) {
+        return h(React.Fragment, null, h('span', { className: 'kb4-menu-anchor', ref: anchorRef, 'aria-hidden': 'true' }), kbPortal(h(SalesMenu, p0), hostEl))
+      }
+      if (kbPortal !== null && typeof document !== 'undefined') {
+        return h('span', { className: 'kb4-menu-anchor', ref: anchorRef, 'aria-hidden': 'true' })
+      }
+      return h(SalesMenu, p0)
+    }
     // ── menu maquette : au-dessus des workspaces, conversations natives
-    ctx.effect(() => slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: 'kybers-menu', order: 5, label: kbt('kbui.kybernos') }, SalesMenu)), 'kybers: menu kybernos panellist');
+    ctx.effect(() => slots.inject('sidebar.panellist', () => slots.register({ name: 'sidebar.panellist', id: 'kybers-menu', order: 5, label: kbt('kbui.kybernos') }, SalesMenuSlot)), 'kybers: menu kybernos panellist');
     // ── the native « More » row of the sidebar
     // Its menu holds two rows drawn by the native bundle @deepseek-ai/dsh-client-ui-entry-customization
     // (« Browse other plugins », « Create your plugin », 0.2.2-alpha.2, lib/client.js:78 and :149), and both lead to
@@ -1262,10 +1291,6 @@
     // valeurs) sans hôte ni réseau.
     KybersMain.__testTeamInsightTab = TeamInsightTab
     // Quality Score : montable seul avec `props.quality` figée (zéro, vide,
-    // valeurs) — le harnais vérifie la vedette, les tuiles et les boutons.
-    // Composant pas encore posé (commit e11c74f) : la référence faisait lever
-    // TOUT `apply()` — donc plus rien après cette ligne (pied de sidebar, TTS,
-    // outils). On l'expose sans jamais faire tomber le plugin.
     let kbVedetteQualite = null
     try { kbVedetteQualite = KbQualityTab } catch (e) { kbVedetteQualite = null }
     KybersMain.__testQualityTab = kbVedetteQualite
@@ -1315,13 +1340,6 @@
 
     // ── sonde d'usage : récupère les tokens côté client
     // `conversation.view` n'expose que `sessionId`, `hooks`, `bindDraftMirror` et
-    // `openView` — pas `useProjection`. En revanche le slot voisin
-    // `conversation.composer.dock` hérite du contexte de hooks de la conversation
-    // (c'est là que vit `StatsPills`, l'entrée qui affiche « 26.7M tok ») et reçoit
-    // donc `{ useChat, useProjection, t, sessionId }`. On y monte une sonde
-    // invisible qui publie la projection `tokenUsage` dans un magasin de module,
-    // que les vues Crew relisent. C'est le seul chemin vers les tokens qui ne
-    // demande ni redémarrage du host ni accès à `sessionProjectionCache`.
     const kbUsageStore = { bySid: {}, statsBySid: {}, modelBySid: {}, titleBySid: {}, subs: [], probeProps: null }
     const kbUsagePublish = (sid, usage) => {
       if (typeof sid !== 'string' || sid.length === 0) return
@@ -1389,10 +1407,6 @@
 
     // ── Suggestions de conversation dans le CHAT
     // Dans le DOCK D'ENTRÉE (`conversation.input.dock`, juste AU-DESSUS de la
-    // zone de saisie — `conversation.composer.dock` vit SOUS la barre) : sur un
-    // chat neuf lié à une équipe, ses suggestions apparaissent en cartes — la
-    // maquette de l'utilisateur (icône colorée, titre) — et le clic envoie le
-    // message. Le composant s'efface seul dès le premier échange.
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-starters', order: 30 }, KbChatStarters)), 'kybers: conversation suggestions in the chat');
     ctx.effect(() => styles.insert(`
