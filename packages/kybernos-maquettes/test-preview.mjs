@@ -252,6 +252,8 @@ await ok('Comment ▾ before the click explains where the comments go and asks f
   idx = 0; seed = { 1: 'comment' }
   const t2 = render(el(ui.FileBar, { absolutePath: '/u/new.png', sessionId: 'session-kaby' }))
   assert.equal(kb(t2, 'preview-compose').length, 1)
+  assert.equal(kb(t2, 'preview-comment').length, 1, 'the box does not share its data-kb with the bar\'s button')
+  assert.equal(kb(t2, 'preview-comment-text').length, 1)
   assert.equal(act(t2, 'attach').length, 0)
 })
 await ok('a page\'s Comment panel offers pins on the page, and the way to its versions on the Mockups page', () => {

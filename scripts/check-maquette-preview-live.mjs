@@ -5,7 +5,7 @@
 //   source scripts/sandbox/env.sh && node scripts/check-maquette-preview-live.mjs --out <evidence dir>
 //
 // What it plays, on the SANDBOX only (it refuses :3080 and any DSH home that is not a sandbox's):
-//   1  Kaby (the stub) writes a page and copies four files beside it (PDF, picture, Markdown, Word): DSH's changes card lists them.
+//   1  Kaby (the stub) writes a page, copies four files beside it (PDF, picture, Markdown, Word) and reads them: her turn links them.
 //   2  Each file opened in the preview on the right shows the bar; the page is drawn by this plugin, read-only, no editor before the click.
 //   3  « Comment ▾ » on the page, « Comment on the page »: the folder is registered and linked, the page opens again with the editor, pins mode on.
 //   4  A pin on the title with a real click and real typing; « Send »; Kaby answers with the tool; the answer shows in the panel.
@@ -89,6 +89,7 @@ const server = createServer((req, res) => {
     const names = tools.map((t) => t.name)
     const writer = tools.find((t) => t.parameters && t.parameters.properties && t.parameters.properties.file_path && t.parameters.properties.content)
     const shell = tools.find((t) => t.parameters && t.parameters.properties && t.parameters.properties.command && !t.parameters.properties.file_path)
+    const reader = tools.find((t) => /read/i.test(t.name) && t.parameters && t.parameters.properties && t.parameters.properties.file_path && !t.parameters.properties.content)
     const all = msgs.map(textOf).join('\n')
     const cw = /Current working directory:\s*"([^"]+)"/.exec(all) || /working directory[^\n"]*"([^"]+)"/i.exec(all)
     if (cw && cwd === '') cwd = cw[1]
@@ -105,7 +106,9 @@ const server = createServer((req, res) => {
     if (kind === 'draw') {
       if (writer === undefined || shell === undefined) { say(res, 'Missing a tool: ' + names.join(',')); return }
       if (step === 0) { call(res, [{ name: writer.name, args: { file_path: REL, content: PAGE } }]); return }
-      if (step === 1) { call(res, [{ name: shell.name, args: { command: 'cp ' + OTHERS.map((n) => JSON.stringify(join(STAGE, n))).join(' ') + ' ' + JSON.stringify(DIR + '/') } }]); return }
+      if (step === 1) { call(res, [{ name: shell.name, args: { description: 'Copy four files beside the page', command: 'cp ' + OTHERS.map((n) => JSON.stringify(join(STAGE, n))).join(' ') + ' ' + JSON.stringify(DIR + '/') } }]); return }
+      // Each file read once, so its row in the turn names it with a link that opens the preview (as a person sees a file Kaby looked at).
+      if (step === 2 && reader !== undefined) { call(res, OTHERS.map((n) => ({ name: reader.name, args: { file_path: DIR + '/' + n } }))); return }
       say(res, 'Voici la page et quatre fichiers.'); return
     }
     if (kind === 'page') {
@@ -171,12 +174,23 @@ const mouse = async (p) => { for (const type of ['mouseMoved', 'mousePressed', '
 const pressIn = async (inFrame) => { const p = await pointIn(inFrame); if (p === null) return false; await g.page.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: p.x, y: p.y }); await sleep(250); await mouse(p); return true }
 const wait = async (fn, ms = 20000) => { const end = Date.now() + ms; for (;;) { const v = await fn(); if (v && !(v && v.err)) return v; if (Date.now() > end) return null; await sleep(300) } }
 const threads = async (folder) => { const r = await api('/comments?folder=' + encodeURIComponent(folder)); return r && Array.isArray(r.threads) ? r.threads : [] }
-/** Opens a file of the changes card in the preview on the right (DSH's « Preview <name> in sidebar »). */
+/**
+ * Opens a file in the preview on the right as a person does: the link of the file in Kaby's turn (« Read … », « Write … »), else a row of the
+ * preview's file tree (« Show file tree »), which replaces the preview in place.
+ */
 const preview = async (name) => {
-  const sel = await val(`(() => { const b = [...document.querySelectorAll('button[aria-label], [role="button"][aria-label]')].filter((x) => { const a = x.getAttribute('aria-label') || ''; return /in sidebar|dans la barre/i.test(a) && a.includes(${JSON.stringify(name)}) }).pop(); if (!b) return null; b.setAttribute('data-kbt', ${JSON.stringify('open-' + name)}); b.scrollIntoView({ block: 'center' }); return true })()`)
-  if (sel !== true) return false
-  await sleep(300)
-  return g.press(`[data-kbt="open-${name}"]`)
+  const viaTree = async () => {
+    const shown = await val(`!![...document.querySelectorAll('input')].find((i) => /Search files|Rechercher/i.test(i.placeholder || '') && i.getBoundingClientRect().width > 0)`)
+    if (shown !== true) { await g.press('button[aria-label="Show file tree"]'); await sleep(1200) }
+    return g.pressText(name)
+  }
+  const link = await val(`(() => { const l = [...document.querySelectorAll('button')].find((b) => /fileLink/.test(b.className) && (b.innerText || '').trim().endsWith('/' + ${JSON.stringify(name)})); if (!l) return false; l.click(); return true })()`)
+  if (link === true) return true
+  if ((await g.exists('button[aria-label="Show file tree"], button[aria-label="Hide file tree"]')) === true) return viaTree()
+  // The turn's steps are folded: unfold them, then the link.
+  await val(`(() => { const b = [...document.querySelectorAll('button, [role=button]')].find((x) => /^(Read files|Wrote files)/.test((x.innerText || '').trim())); if (b) b.click(); return !!b })()`)
+  await sleep(800)
+  return (await val(`(() => { const l = [...document.querySelectorAll('button')].find((b) => /fileLink/.test(b.className) && (b.innerText || '').trim().endsWith('/' + ${JSON.stringify(name)})); if (!l) return false; l.click(); return true })()`)) === true
 }
 const barShown = () => wait(() => val(`(() => { const b = [...document.querySelectorAll('[data-kb="preview-bar"]')].filter((x) => x.getBoundingClientRect().width > 0); return b.length ? b.map((x) => x.getAttribute('data-kind')).join(',') : null })()`), 15000)
 const pressBar = (which) => g.press(`[data-kb="preview-bar"] [data-kb="${which}"]`)
@@ -207,11 +221,11 @@ try {
 
   console.log('\n── 1  Kaby writes a page and four files ──')
   await g.send('[P1] Dessine-moi une page et range quatre fichiers à côté.')
-  const listed = await wait(() => val(`(() => { const a = [...document.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label') || '').filter((s) => /in sidebar|dans la barre/i.test(s)); return a.some((s) => s.includes('index.html')) && a.some((s) => s.includes('report.pdf')) ? a : null })()`), 90000)
-  check('DSH’s changes card lists the page and the files', Array.isArray(listed), await val(`[...document.querySelectorAll('[aria-label]')].map((x) => x.getAttribute('aria-label')).filter((s) => /sidebar|barre/i.test(s))`))
+  const done = await wait(() => val(`/Voici la page et quatre fichiers/.test(document.body.innerText)`), 90000)
+  check('Kaby’s turn ends', done === true)
   absDir = cwd !== '' ? join(cwd, DIR) : ''
   check('the files are on disk', absDir !== '' && OTHERS.every((n) => existsSync(join(absDir, n))) && existsSync(join(absDir, 'index.html')), { cwd })
-  await shot('1-changes-card')
+  await shot('1-turn')
 
   console.log('\n── 2  the bar in the preview, for each type ──')
   for (const name of ['report.pdf', 'photo.png', 'notes.md', 'lettre.docx', 'index.html']) {
@@ -274,7 +288,7 @@ try {
   await g.press('[data-kb="preview-comment-panel"] [data-act="attach"]')
   const compose = await wait(() => g.exists('[data-kb="preview-compose"]'), 8000)
   check('after the click the PDF gets a box to write in', compose === true)
-  await val(`(() => { const ta = document.querySelector('[data-kb="preview-comment"]'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(ta, 'Mets les totaux en première page.'); ta.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
+  await val(`(() => { const ta = document.querySelector('[data-kb="preview-comment-text"]'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(ta, 'Mets les totaux en première page.'); ta.dispatchEvent(new Event('input', { bubbles: true })); return true })()`)
   await sleep(300)
   await g.press('[data-kb="preview-compose"] [data-act="add"]')
   const st = await wait(async () => { const s = await api('/preview/state?sessionId=' + encodeURIComponent(await val(`(location.pathname.match(/session-[0-9a-f-]+/) || [''])[0]`)) + '&path=' + encodeURIComponent(join(absDir, 'report.pdf'))); return s && s.attached && s.threads && s.threads.length === 1 ? s : null }, 10000)

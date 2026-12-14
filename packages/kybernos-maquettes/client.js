@@ -803,7 +803,7 @@ window.__ModuleLoader__.load({
               : null,
             st.attached && st.here && st.kind === 'file'
               ? h('form', { className: 'kbmq-reply', 'data-kb': 'preview-compose', onSubmit: (ev) => { ev.preventDefault(); if (text.trim() !== '') run(async () => { const r = await act('/comments/add', { page: name, anchor: { whole: true }, text }); if (r.ok) setText('') }) } },
-                h('textarea', { className: 'kbmq-input kbmq-ta', 'data-kb': 'preview-comment', rows: 3, value: text, placeholder: kt('Ta remarque pour Kaby sur ce fichier…', 'Your remark for Kaby on this file…'), 'aria-label': kt('Ta remarque pour Kaby', 'Your remark for Kaby'), onChange: (ev) => setText(ev.target.value) }),
+                h('textarea', { className: 'kbmq-input kbmq-ta', 'data-kb': 'preview-comment-text', rows: 3, value: text, placeholder: kt('Ta remarque pour Kaby sur ce fichier…', 'Your remark for Kaby on this file…'), 'aria-label': kt('Ta remarque pour Kaby', 'Your remark for Kaby'), onChange: (ev) => setText(ev.target.value) }),
                 h('div', { className: 'kbmq-tacts' }, h('button', { type: 'submit', className: 'kbmq-btn sm', 'data-act': 'add', disabled: busy || text.trim() === '' }, kt('Ajouter', 'Add'))))
               : null,
             st.attached && mine.length === 0 && st.here ? h('p', { className: 'kbmq-muted', 'data-kb': 'preview-nocomment' }, page ? kt('Aucun commentaire sur cette page pour l’instant.', 'No comment on this page yet.') : kt('Aucun commentaire sur ce fichier pour l’instant.', 'No comment on this file yet.')) : null,
