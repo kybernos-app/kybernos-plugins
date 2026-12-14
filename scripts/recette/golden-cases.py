@@ -4,7 +4,8 @@
 The doc is the source: https://claude.ai/artifact/6sSS8ssec6tc8Uv3ReZTtg . Never edit the JSON by hand.
   python3 -I scripts/recette/golden-cases.py <export.md> docs/recette/cases-golden.json
 """
-import json, re, sys, datetime
+import json
+import os, re, sys, datetime
 
 SKILLS = {
     '0': ['recette-kybernos'], 'A': ['chasse-bugs-ui', 'ux-bug-hunter', 'webapp-testing'], 'B': ['recette-kybernos'],
@@ -23,8 +24,18 @@ def cells(line):
     return [x.strip() for x in line.strip().strip('|').split(' | ')]
 
 
+def retired(path):
+    """Ids retired from the suite: the golden source keeps them, the generated file skips them."""
+    try:
+        lines = open(path, encoding='utf-8').read().splitlines()
+    except FileNotFoundError:
+        return set()
+    return {l.split('\t')[0].strip() for l in lines if l.strip() and not l.startswith('#')}
+
+
 def main(src, dst):
     md = open(src, encoding='utf-8').read()
+    gone = retired(os.path.join(os.path.dirname(dst), 'cases-golden-retired.txt'))
     cases, phase, title, k, m = [], None, None, 0, 0
     for line in md.splitlines():
         # The golden source writes its phases as `### Phase X · title` (H3); older copies used H2.
@@ -57,6 +68,8 @@ def main(src, dst):
         else:
             continue
         cases[-1]['phase'], cases[-1]['phase_title'] = phase, title
+    skipped = [c for c in cases if c['id'] in gone]
+    cases = [c for c in cases if c['id'] not in gone]
     for c in cases:
         c['skills'] = SKILLS.get(c['phase'], [])
         c['runner'] = RUNNER.get(c['who'], 'agent')
@@ -65,9 +78,9 @@ def main(src, dst):
     out = {'source': 'https://claude.ai/artifact/6sSS8ssec6tc8Uv3ReZTtg', 'title': 'Recette complète Kybernos / Kaby (golden source)',
            'generated': datetime.date.today().isoformat(),
            'rule': 'Generated from the golden-source doc; never edit by hand. Step ids never change. Regenerate after each doc update.',
-           'count': len(cases), 'cases': cases}
+           'count': len(cases), 'retired': len(skipped), 'cases': cases}
     json.dump(out, open(dst, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-    print(len(cases), 'cases ->', dst)
+    print(len(cases), 'cases ->', dst, '(%d retired)' % len(skipped))
 
 
 if __name__ == '__main__':
