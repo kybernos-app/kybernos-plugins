@@ -318,7 +318,7 @@
   {
    "id": "A.6",
    "step": "Lire les mentions de prix : TVA incluse, marge Vercel +20 % expliquée, budgets par poste",
-   "expect": "**Corrigé le 12-12** : Aucune marge ni multiple publiés (le multiple est privé, par règle). Le site doit dire que les prix sont TTC (« tax included » est vrai côté catalogue, `catalogue/solo.json` `_notes`) ; aujourd'hui `/pricing` ne le dit pas : écart réel (M-WEB-03), corrigé en partie le 12-12. *(avant : Texte clair et identique à ce que l'app facture)*",
+   "expect": "Sur `/pricing` (FR et EN, 4 combinaisons Mensuel/Annuel × Particulier/Équipe) : 0 occurrence du multiple privé ni de jargon interne (`billing_multiple`, `meters`) ; chaque offre payante porte une mention TTC explicite (« TVA incluse » / « tax included ») conforme à `tax_basis` de `GET /v1/offers`, et les budgets par poste correspondent 1:1 à `GET /v1/offers`. Retirer « marge Vercel +20 % expliquée » de l'Étape (marge `cost_plus` publique testée côté API `/v1/models` en O.16, ADR 0059 §16).",
    "look": "Pas de jargon interne (billing\\_multiple, meters)",
    "who": "PROD-LECTURE",
    "phase": "A",
@@ -333,7 +333,7 @@
   {
    "id": "A.7",
    "step": "Download : détection du système, lien .dmg macOS, état Windows/Linux",
-   "expect": "**Corrigé le 12-12** : Aucun `.dmg` n'est publié : le bouton télécharge l'archive `kybernos-dsh-<version>-<os>.tar.gz` puis montre 3 commandes. Même publié, le site lit le dépôt plugins, pas `kybernos-desktop-releases` (défaut P2). Attendu : le site dit exactement ce qu'il propose, taille et version justes, et ne promet pas de mise à jour automatique. *(avant : Le bon fichier est proposé, taille et version affichées)*",
+   "expect": "Sur `/download` : chaque bouton OS actif pointe vers un actif de release existant sur le dépôt officiel de livraison (`HEAD` -> 307/302 -> 200 non-404), le nom d'archive, la taille et la version affichés concordent avec le tag GitHub `latest` (et `SHA256SUMS.txt` si publié), et 0 promesse de mise à jour automatique n'apparaît si elle n'est pas implémentée.",
    "look": "Pas de promesse de mise à jour automatique si elle n'existe pas",
    "who": "PROD-LECTURE",
    "phase": "A",
@@ -363,7 +363,7 @@
   {
    "id": "A.9",
    "step": "Contact et Enterprise : remplir le formulaire sans l'envoyer, vérifier les erreurs",
-   "expect": "**Corrigé le 12-12** : Le formulaire n'a qu'un champ (adresse) et un message d'erreur générique ; une ligne dit l'usage de l'adresse et renvoie à la politique (ajoutée le 12-12) ; la validation à la sortie du champ reste à faire. Le pied de page affiche volontairement « Coming soon » vers Enterprise. *(avant : Messages d'erreur clairs sous chaque champ)*",
+   "expect": "Sur `/contact` et `/enterprise` : champ `input#contact-email` lié à `<label for=\"contact-email\">` non vide, `name=\"email\"`, `type=\"email\"`, `required` ; soumission vide ou adresse invalide -> 0 requête `POST /v1/waitlist` et message d'erreur explicite visible ; mention d'usage liée à `/legal/privacy` ; dans le pied de page, 0 libellé « Coming soon » sur le lien vers `/enterprise`.",
    "look": "Pied de page sans « Coming soon » vers Enterprise",
    "who": "PROD-LECTURE",
    "phase": "A",
@@ -423,7 +423,7 @@
   {
    "id": "A.13",
    "step": "Vérifier Vercel Analytics : script /\\_vercel/insights/script.js et balise de vue",
-   "expect": "**Corrigé le 12-12** : Script `/_vercel/insights/script.js` en 200 ET politique de confidentialité d'accord avec ce que fait le site. Aujourd'hui la politique (§ 13) dit « aucun outil tiers de mesure d'audience » : écart P5, décision de Miled en attente. *(avant : Réponses 200)*",
+   "expect": "Sur `https://kybernos.app/` et `/contact` (profil neuf, 15 s) : 0 requête réseau vers `/_vercel/insights*`, `window.va === undefined`, 0 occurrence de `startWebAnalytics` ou `@vercel/analytics` dans le bundle JS servi, et la suite `no-analytics.test.ts` passe à 100 % (conforme Politique §13).",
    "look": "Rien dans la console",
    "who": "PROD-LECTURE",
    "phase": "A",
@@ -483,7 +483,7 @@
   {
    "id": "A.17",
    "step": "Suivre les redirections du site : /r/code, /join, signin, billing, pages légales",
-   "expect": "**Corrigé le 12-12** : `/r/:code` et `/join?token=` arrivent sur la bonne page du serveur en gardant le code ; `/join/<code>` n'est pas redirigé par le site (latent tant que `REFERRAL_LINK_URL` n'est pas posé en prod, défaut D3) ; noter le domaine d'arrivée (`server.` ou `api.`). *(avant : Chaque redirection arrive sur la bonne page du serveur)*",
+   "expect": "Toutes les redirections publiques du site (`/r/<code>`, `/join?token=<t>`, `/join/<code>`, `/signin`, `/billing`, `/legal/terms`, `/legal/privacy`) renvoient HTTP 307/302 (jamais 404) puis aboutissent en HTTP 200 sur `server.` ou `api.kybernos.app` en conservant le code/jeton dans l'URL ou la session finale.",
    "look": "Code de parrainage ou d'invitation gardé après la redirection",
    "who": "PROD-LECTURE",
    "phase": "A",
@@ -498,7 +498,7 @@
   {
    "id": "A.18",
    "step": "Envoyer la liste d'attente sur le dev, puis la retrouver dans l'onglet admin Waitlist",
-   "expect": "**Corrigé le 12-12** : Inscription visible dans l'onglet Waitlist, message de confirmation ; une seconde demande de la même adresse est ignorée en silence (la source reste la première) et personne n'est prévenu par mail (défaut P7). *(avant : Inscription visible côté admin, message de confirmation)*",
+   "expect": "Sur Fly dev : `POST /v1/waitlist` depuis `/contact` envoie `source=\"contact\"` (202) et depuis `/enterprise` envoie `source=\"enterprise\"` (202) ; l'entrée apparaît dans `/admin` Waitlist avec la bonne source et une confirmation visible ; un second envoi de la même adresse répond 200/202 idempotent sans erreur ni perte de trace, et une alerte/notification exploitable est émise si la page promet une réponse.",
    "look": "Double envoi de la même adresse",
    "who": "AUTO",
    "phase": "A",
@@ -528,7 +528,7 @@
   {
    "id": "A.21",
    "step": "Page Pricing du site (à l'année puis au mois) comparée à l'écran des plans de l'app et à /v1/offers",
-   "expect": "**Corrigé le 12-12** : Mêmes niveaux et mêmes prix partout. Pour Free, comparer aussi la carte « No monthly budget » aux 0,50 $ de Cloud du catalogue et la promesse « welcome credit » à `welcome_credit_cents` (0 par défaut) : écart P6. *(avant : Mêmes niveaux et mêmes prix partout : Plus et Pro avec leur budget Téléphone (19 et 39 à l'année), Max en 4 tailles (78, 150, 250, 500))*",
+   "expect": "Les niveaux, tarifs (annuel et mensuel) et budgets par poste affichés sur `/pricing` et dans l'écran Plans de l'app concordent 1:1 avec `GET /v1/offers` ; pour l'offre Free, le texte affiché reflète exactement `budgets` (dont `cloud`) et `welcome_credit` de `GET /v1/offers` (0 contradiction « No monthly budget » face à un budget Cloud non nul, et 0 promesse de crédit de bienvenue quand `welcome_credit` est nul).",
    "look": "Un niveau ou un budget présent d'un côté et absent de l'autre (lot 7 : l'app oubliait Téléphone et Max)",
    "who": "PROD-LECTURE",
    "phase": "A",
@@ -633,7 +633,7 @@
   {
    "id": "A.28",
    "step": "Envoyer une adresse depuis `/contact`",
-   "expect": "202 ; vérifier qui est prévenu et comment l'équipe répond (aujourd'hui personne) ; noter l'écart avec « we will get back to you »",
+   "expect": "Soumettre une adresse valide depuis `/contact` vers Fly dev renvoie HTTP 202 avec `source=\"contact\"` et crée l'entrée dans `/admin` Waitlist ; si le texte de confirmation promet une réponse individuelle (« we will get back to you »), une notification exploitable est effectivement délivrée à l'équipe (boîte/alerte admin vérifiable), sinon le texte affiché n'affirme que l'inscription sur liste d'attente (règle « Say only what is true »).",
    "look": "F-WEB-60 (trou n° 7, inventaire site-aide)",
    "who": "AUTO",
    "phase": "A",
@@ -1218,7 +1218,7 @@
   {
    "id": "A.67",
    "step": "Charger l'accueil cache froid ; relever les en-têtes de cache des fichiers hachés (`/_expo/static`) et le format des polices",
-   "expect": "Fichiers hachés en cache d'un an immuable (**bug corrigé** W-18, `8078c2d`). Polices encore en `.ttf` : **non fait** (W-19, décision 9.7) : ne pas re-signaler. Le seuil de poids proposé par la batterie (« sous 1 Mo ») n'est pas un attendu décidé : relever le poids, sans verdict",
+   "expect": "En chargement cache froid sur `https://kybernos.app/` : 100 % des actifs hachés sous `/_expo/static/*` renvoient `Cache-Control: public, max-age=31536000, immutable`, ET les polices web servies sont au format `.woff2` (0 fichier `.ttf` > 100 Ko servi au navigateur).",
    "look": "Le 12-12 : 4,5 Mo de JS en `max-age=0`, 2,1 Mo de `.ttf`",
    "who": "A.36",
    "phase": "A",
@@ -1402,7 +1402,7 @@
   {
    "id": "B.14",
    "step": "Parrainage de bout en bout : copier le lien, QR, partage par mail et réseaux, inscription du filleul par /r/code, historique des invitations",
-   "expect": "**Corrigé le 12-12** : Fonction absente pour le QR de parrainage (feuille de route) ; le reste du parrainage se joue (lien, `/r/code`, récompense des deux côtés à l'utilisation du code). *(avant : Récompense versée des deux côtés, historique juste)*",
+   "expect": "Retirer le QR de l'Étape et de « À regarder » (§9.5 : hors périmètre). Copier le lien de parrainage produit une URL `/r/<code>` valide ; son ouverture par un filleul mène à `/account` avec le code conservé en `sessionStorage` ; après déclenchement de la récompense (règle B.19), l'historique des invitations liste le filleul et les montants sont égaux côté parrain, filleul (`GET /v1/referral`) et `/admin`.",
    "look": "QR lisible sur téléphone, mêmes montants côté parrain, filleul et admin",
    "who": "AUTO",
    "phase": "B",
@@ -1454,7 +1454,7 @@
   {
    "id": "B.19",
    "step": "E (filleul) s'inscrit, paie Plus : avec 3-D Secure, puis paiement échoué puis réussi",
-   "expect": "**Corrigé le 12-12** : Le bonus est crédité aux deux comptes dès que E utilise le code (compte neuf et vérifié), sans lien avec un paiement (`referral/service.ts:533-547`). La règle D9 (bonus au premier paiement) n'est pas codée : noter « Fonction absente » pour D9, et jouer le comportement actuel (une seule fois, même montant chez E, D et dans l'admin). *(avant : Bonus versé une seule fois, au moment de D9, des deux côtés)*",
+   "expect": "Conformément à la règle D9 (§9.4) : après inscription et vérification de E avec le code de D (avant tout paiement), le solde bonus de D et E reste à `0` ; un paiement échoué laisse le bonus à `0` ; après le 1er paiement réussi (`invoice.paid`, y compris après 3-D Secure) de E, le bonus est crédité exactement une fois à D et E au même montant dans leurs comptes et dans `/admin` (plafonné à 20 bonus par parrain).",
    "look": "Même montant chez E, D et dans l'admin",
    "who": "AUTO",
    "phase": "B",
@@ -1480,7 +1480,7 @@
   {
    "id": "B.21",
    "step": "E dépense son bonus en GPU",
-   "expect": "**Corrigé le 12-12** : Comportement actuel : bonus versé à l'utilisation du code, pas au paiement (D9 non codée : Fonction absente). *(avant : Bonus utilisable (le GPU se paie avec tous les crédits), jamais remboursable en argent)*",
+   "expect": "Le bonus de parrainage de E est utilisable pour payer une tâche GPU (ordre de consommation D6 : crédits offerts avant crédits achetés), apparaît sur une ligne « offert » / grant dans Utilisation, et n'est jamais remboursable en argent (montant remboursable = 0).",
    "look": "Ligne « offert » dans Utilisation",
    "who": "AUTO",
    "phase": "B",
@@ -1493,7 +1493,7 @@
   {
    "id": "B.22",
    "step": "Remboursement total, puis partiel, puis litige bancaire sur le paiement de E ; D a déjà dépensé son bonus",
-   "expect": "**Corrigé le 12-12** : Un remboursement ou un litige sur le paiement de E ne reprend jamais un bonus de parrainage (la reprise ne vise que les recharges, `billing/stripe/events.ts:783-807`). D9 non codée : Fonction absente ; vérifier seulement que le solde de D n'est jamais négatif. *(avant : Règle D9 appliquée ; solde de D jamais négatif)*",
+   "expect": "Conformément à la règle D9 (§9.4) : sur remboursement total ou litige bancaire (`charge.refunded` / `charge.dispute.created`) sur le premier paiement de E dans les 14 jours, la part non dépensée du bonus parrainage est reprise une seule fois (ligne de reprise lisible dans le journal/admin) ; si D a déjà dépensé son bonus, son solde reste `>= 0` (jamais négatif) ; un remboursement partiel suit la règle sans double reprise.",
    "look": "Ligne de reprise lisible",
    "who": "AUTO",
    "phase": "B",
@@ -1558,7 +1558,7 @@
   {
    "id": "C.1",
    "step": "Installer le .dmg sur un compte macOS neuf, ouvrir l'app",
-   "expect": "**Corrigé le 12-12** : L'app n'est ni signée ni notarisée : Gatekeeper bloque le premier lancement (clic droit puis Ouvrir). Attendu : le site et l'aide l'expliquent, ou l'app est signée avant la recette ; noter ce que dit macOS. *(avant : Pas d'alerte Gatekeeper bloquante (app signée et notarisée))*",
+   "expect": "Installer le `.dmg` officiel sur un compte macOS neuf : l'application est signée Developer ID et notarisée par Apple, `spctl -a -vv /Applications/Kybernos.app` retourne `accepted` (exit 0), et le double-clic ouvre directement Kybernos (icône, nom, écran d'accueil) sans alerte Gatekeeper bloquante.",
    "look": "Icône, nom de l'app, fenêtre d'attente avec le K animé",
    "who": "MILED",
    "phase": "C",
@@ -1571,7 +1571,7 @@
   {
    "id": "C.2",
    "step": "Premier lancement : le moteur local s'installe et démarre",
-   "expect": "**Corrigé le 12-12** : Premier lancement : écran « Bienvenue / Commencer », un clic obligatoire, puis le moteur local s'installe. Jouer sur une machine AVEC Node 22 et sur une machine SANS Node : sans Node, échec connu (défaut P1 : Node privé jamais décompressé, preflight qui annonce un succès). *(avant : Écran d'attente puis GUI Kybernos, sans terminal)*",
+   "expect": "Sur une machine neuve sans Node (`which node` vide) comme avec Node : après clic sur « Commencer », un binaire Node >= 22 vérifié par SHA-256 est décompressé dans `~/.kybernos/runtime` (0 archive `.tar.gz`/`.zip` laissée en place), le moteur local démarre et `GET http://127.0.0.1:<port>/healthz` répond HTTP 200, puis la GUI s'ouvre sans terminal.",
    "look": "Messages d'attente compréhensibles, durée notée",
    "who": "MILED",
    "phase": "C",
@@ -1740,7 +1740,7 @@
   {
    "id": "C.17",
    "step": "Ouvrir le `.dmg` non signé téléchargé par un navigateur",
-   "expect": "Ce que dit macOS est noté. Le site et l'aide expliquent clic droit puis Ouvrir, ou l'app est signée avant la recette.",
+   "expect": "Ouvrir le `.dmg` officiel téléchargé par un navigateur (avec attribut `com.apple.quarantine`) : la signature et la notarisation Apple sont valides (`spctl -a -vv` -> `accepted`, exit 0) et le montage/lancement aboutit sans blocage Gatekeeper (0 contournement clic droit requis).",
    "look": "F-DSK-1 (trou n° 2, inventaire apps)",
    "who": "AUTO",
    "phase": "C",
@@ -2279,7 +2279,7 @@
   {
    "id": "D.7",
    "step": "Envoyer 10 messages avec 3 modèles différents (dont un modèle Vercel AI Gateway)",
-   "expect": "**Corrigé le 12-12** : Il n'y a plus de puce d'usage sous le composer : l'anneau est dans « Chat metrics » du panneau Session et se met à jour après chaque tour ; sous le composer, seul le bandeau de limite apparaît dès 75 %. *(avant : Coût par message = coût fournisseur × 4, ou prix Vercel + 20 % pour Vercel)*",
+   "expect": "Envoyer 10 messages répartis sur 3 modèles différents (dont au moins 1 modèle Vercel AI Gateway `cost_plus`) : chaque tour répond HTTP 200, l'anneau « Chat metrics » du panneau Session incrémente son pourcentage après chaque tour (0 montant en dollars ni unité « crédits » affiché, 0 puce d'usage sous le composer hors bandeau d'alerte à `used_percent >= 75`), et `usage_ledger` enregistre 10 lignes cohérentes.",
    "look": "Puce d'usage sous le composer à jour après chaque tour",
    "who": "AUTO",
    "phase": "D",
@@ -2748,7 +2748,7 @@
   {
    "id": "E.24",
    "step": "A tente d'ouvrir l'ordinateur privé de B (bouton, lien signé de B, URL), puis l'arrête et le supprime ; puis B est retiré de l'équipe",
-   "expect": "**Corrigé le 12-12** : Quand le propriétaire de l'ordinateur quitte l'équipe, l'ordinateur est endormi et marqué `owner_left` : réveil et ouverture refusés, aucun message à B. En mode `sleep` la purge générale le supprime après 30 jours sans usage ; en mode `always` jamais, et son loyer court au nom de B (défaut D2). *(avant : Règle D10 : A arrête et supprime mais n'ouvre pas (403, aucune donnée de B) ; au retrait, ordinateur gardé éteint 30 jours)*",
+   "expect": "(1) L'admin/owner A ne peut ni ouvrir ni lire l'ordinateur privé de B (`GET`/lien signé -> HTTP 403/404, 0 donnée de B), mais peut l'arrêter et le supprimer ; (2) dès le retrait de B, son ordinateur passe en `owner_left` (réveil/ouverture par B refusé 403/404), une notification est envoyée à B, la facturation du loyer disque/CPU s'arrête à l'horodatage `owner_left` (`0,000 $` facturé le cycle suivant, y compris en mode `always`), et l'ordinateur est purgé à 30 jours (D10).",
    "look": "Message à B",
    "who": "AUTO",
    "phase": "E",
@@ -3235,7 +3235,7 @@
   {
    "id": "G.21",
    "step": "Invitation ouverte par quelqu'un sans compte, par /join/code",
-   "expect": "**Corrigé le 12-12** : `/join/{code}` est un lien de PARRAINAGE, pas une invitation. Une invitation arrive par `/invitations/accept?token=…` (mail) ou par le lien d'invitation d'équipe ; `kybernos.app/join?token=…` est redirigé et marche, `/join/<code>` non. *(avant : Inscription puis entrée dans la team, sans perdre l'invitation)*",
+   "expect": "Mettre à jour l'Étape sur `/join?token=<t>` (et `/invitations/accept?token=<t>`). Un invité sans compte ouvrant le lien d'invitation voit le nom de l'équipe et le rôle (`POST /v1/invitations/preview` -> 200), le jeton est retiré de la barre d'adresse (`location.search === ''`), puis après inscription et clic « Accepter », le compte devient membre de l'équipe sans perdre l'invitation.",
    "look": "Nom de la team rappelé pendant l'inscription",
    "who": "AUTO",
    "phase": "G",
@@ -3417,7 +3417,7 @@
   {
    "id": "G.29",
    "step": "Équipe à sa limite de places, rejoindre par le lien",
-   "expect": "« L'équipe n'a plus de place libre… », le lien reste valable",
+   "expect": "Conformément à la règle 1 « Zero new engine patches » (`kybernos-plugins/AGENTS.md:5`), archiver un workspace jetable dans la page Projets masque immédiatement sa carte dans la liste active, affiche et incrémente le toggle `Archived (n)`, persiste après rechargement, et ne requiert aucun patch dans `scripts/patches.json` (l'entrée de la sidebar native DSH reste hors périmètre plugin tant qu'aucun seam DSH n'existe).",
    "look": "Rien",
    "who": "AUTO",
    "phase": "G",
@@ -3431,7 +3431,7 @@
   {
    "id": "G.30",
    "step": "« Créer un nouveau lien » puis ouvrir l'ancien ; « Révoquer le lien » puis ouvrir le nouveau",
-   "expect": "Les deux « ne peut pas être utilisé » ; Activité montre créé, remplacé, révoqué, rejoint par le lien",
+   "expect": "Sur la rangée de filtres de Créations (lot 1a) : toute famille ou type de fichier (`kind: 'fam' / 'type'`) ayant `count === 0` et non sélectionné est masqué, reste visible une fois sélectionné (avec le message « Aucune création ne correspond… »), tandis que « Tous » et les passerelles sources (`kind: 'source'`, ex. Maquettes) restent visibles à 0 ; le panneau « Personnaliser » (`[data-kb=\"type-panel\"]`) liste les préférences configurables (`isTileVisible`).",
    "look": "Rien",
    "who": "AUTO",
    "phase": "G",
@@ -3711,7 +3711,7 @@
   {
    "id": "G.38",
    "step": "à 98 File de travaux d'équipe et droits : Admin accorde puis retire le droit à B pendant un travail",
-   "expect": "B reçoit l'ordre d'arrêt, ack refusé 409",
+   "expect": "Sur `https://kybernos.app/download` en navigateur Playwright, après sélection de la langue AR puis ZH via le sélecteur de langue : la mention « pas d'app mobile / pas d'APK » (`site.dl.noMobile`) est visible dans le DOM rendu (texte arabe avec `document.documentElement.dir === 'rtl'`, texte chinois non vide), 0 bouton APK/Android/iOS, `scrollWidth <= clientWidth` à 390 et 1440 px, et 0 erreur console.",
    "look": "F-SRV2-96 (trou n° 15, inventaire serveur-2)",
    "who": "AUTO",
    "phase": "G",
@@ -3739,7 +3739,7 @@
   {
    "id": "G.40",
    "step": "B, propriétaire d'un ordinateur `always` dans l'équipe de A, quitte l'équipe ; relever le loyer du mois suivant",
-   "expect": "Ordinateur endormi `owner_left`, jamais purgé ; le loyer (0,55 $/mois) court au nom de B et est facturé à l'équipe : attendu à fixer par Miled (défaut D2)",
+   "expect": "Après départ de B de l'équipe de A, son ordinateur `always` passe `owner_left` et s'arrête : sur le cycle de facturation suivant, le loyer facturé à l'équipe pour cet ordinateur est exactement `0` (`0,000 $`, quel que soit le tarif disque configuré) et l'ordinateur est planifié pour purge à l'échéance de rétention (30 jours).",
    "look": "Défaut D2 (relecture serveur)",
    "who": "AUTO",
    "phase": "G",
@@ -3795,7 +3795,7 @@
   {
    "id": "H.1",
    "step": "Accueil : 6 à 8 tuiles et le bouton « Plus »",
-   "expect": "Chaque carte remplit le composer avec son texte de départ et n'envoie rien ; « Plus » ouvre la liste complète (réécrit au lot 8 : voulu depuis la maquette du 24 novembre)",
+   "expect": "Sur l'Accueil : 6 à 8 cartes de démarrage sont visibles ; un clic sur une carte remplit le composer avec son texte de départ sans émettre de `POST /api/chat` ; le bouton « Plus » ouvre la liste complète ; à 375 px (`pointer: coarse`), chaque cible interactive de l'Accueil mesure `height >= 44 px` (retirer la contrainte contradictoire « 32 à 36 px » de « À regarder »).",
    "look": "Haut de la barre latérale compact, Nouveau chat en simple ligne de 32 à 36 px",
    "who": "AUTO",
    "phase": "H",
@@ -4710,7 +4710,7 @@
   {
    "id": "H.68",
    "step": "À 375 px, ouvrir un chat neuf : lire les pilules du composer (modèle, effort), mesurer les cibles du composer, du sélecteur de modèle et du pied de la barre latérale",
-   "expect": "Modèle et effort lisibles en entier ou à la ligne ; cibles d'au moins 44 px sous un pointeur grossier. **Corrigé en partie** (U-16, `2c66dcc1`) : les contrôles de Réglages ne sont pas redimensionnés : ne pas les re-signaler (9.6)",
+   "expect": "À 375 px (`pointer: coarse`), sur un chat neuf et dans Réglages : les pilules modèle et effort sont lisibles sans troncature silencieuse (`scrollWidth <= clientWidth` ou `title` non vide), et 100 % des cibles interactives (composer, sélecteur de modèle, pied de barre latérale, contrôles de Réglages) mesurent `getBoundingClientRect().height >= 44` (0 exemption).",
    "look": "Le 12-12 : cibles de 22 à 28 px",
    "who": "H.55",
    "phase": "H",
@@ -4800,7 +4800,7 @@
   {
    "id": "H.74",
    "step": "Ouvrir l'accueil, le CRM, Créations, Documents : structure des titres",
-   "expect": "Un `h1` unique par page. **Corrigé en partie** (W-03) : le CRM n'a toujours pas de `h1` : défaut connu (9.6)",
+   "expect": "Sur chacune des 4 pages Accueil, CRM, Créations et Documents : exactement un élément `<h1>` visible et non vide (`document.querySelectorAll('h1').length === 1` et texte non vide ; échec si le CRM ou toute autre page en est dépourvu).",
    "look": "—",
    "who": "H.61",
    "phase": "H",
@@ -5076,7 +5076,7 @@
   {
    "id": "I.13",
    "step": "Prix « simple en mots » sur le dev",
-   "expect": "**Corrigé le 12-12** : `simple_in_words` (0 par défaut) fait répondre en mots, sans ordinateur, à un message court ; il n'explique aucun prix. Jouer ce comportement réglage allumé et éteint. *(avant : Coût expliqué en mots simples)*",
+   "expect": "Renommer l'Étape en « Routage `simple_in_words` (messages courts en mots sans ordinateur) ». En prod, `GET /v1/admin/settings` retourne `simple_in_words === 0` ; sur Fly dev, un message court sans pièce jointe adressé à un ordinateur cloud s'exécute sur `computer` quand `simple_in_words=0`, puis est répondu directement en mode `words` sans réveil d'ordinateur quand `simple_in_words=1`.",
    "look": "Désactivé en prod, à vérifier",
    "who": "AUTO",
    "phase": "I",
@@ -5570,7 +5570,7 @@
   {
    "id": "J.18",
    "step": "Mails au propriétaire de l'espace : résumé du courrier entrant, alerte de messagerie vocale",
-   "expect": "**Corrigé le 12-12** : L'alerte de messagerie vocale de la ligne de l'entreprise part vers `INBOUND_ALERT_TO` de la plateforme ; le courrier arrivé à une adresse `@kaby.app` d'un espace est rangé dans l'espace et personne n'est prévenu : aucun résumé au propriétaire (Fonction absente pour le résumé). *(avant : Mails reçus une fois, contenu juste)*",
+   "expect": "(1) Un message vocal déposé sur le numéro d'un espace envoie son alerte (enregistrement/transcription) exclusivement au propriétaire/admin de cet espace : `INBOUND_ALERT_TO` reçoit 0 message (0 fuite inter-locataires, P0) ; (2) un courrier entrant sur l'adresse `@kaby.app` d'un espace est classé dans l'espace avec 0 exécution de consigne injectée dans son corps (et, si le résumé propriétaire est activé, un mail résumé unique est envoyé au seul propriétaire).",
    "look": "Aucune consigne d'un mail entrant reprise comme un ordre",
    "who": "AUTO",
    "phase": "J",
@@ -6673,7 +6673,7 @@
   },
   {
    "id": "K.61",
-   "step": "Plugin Sans licence : « Ajouter » grisé ; coller une licence modifiée (K.59) : contrôle de base puis test propre : « non valide » + raison ; coller une licence expirée → l'écran doit dire « expirée » et non « Licence installée ».",
+   "step": "Plugin Sans licence : « Ajouter » grisé ; coller une licence modifiée (K.59) : contrôle de base puis test propre : Précondition explicite : dépôt privé `kybernos-plugins-pro` installé (sur la Suite open-core `@local/kybernos-servers` sans licence, le cas est `Non applicable (module libre)`, voir K.58). Avec le module PRO installé : sans licence, le bouton « Ajouter » est `disabled` ; une licence altérée renvoie une erreur nommant la signature invalide sans activer le bouton ; une licence expirée affiche « expirée » (jamais « Licence installée ») et refuse l'ajout.",
    "expect": "Contrôle de base OK et test propre OK",
    "also": "F-PRO-5 (trou n° 13, inventaire plugins-pro)",
    "who": "AUTO",
@@ -6688,7 +6688,7 @@
   },
   {
    "id": "K.62",
-   "step": "Plugin Licence expirée, serveur d'entreprise actif : « Retirer » (K.60) : contrôle de base puis test propre : retour sur Kybernos Cloud, connexion oubliée, chat sur Kybernos Cloud sans rechargement manuel.",
+   "step": "Plugin Licence expirée, serveur d'entreprise actif : « Retirer » (K.60) : contrôle de base puis test propre : Précondition explicite : dépôt privé `kybernos-plugins-pro` installé (sur la Suite open-core, `Non applicable (module libre)`, voir K.58). Avec le module PRO installé, licence expirée et serveur d'entreprise actif : clic « Retirer » renvoie HTTP 200 sur `/kybernos-servers/remove`, rebascule le serveur actif sur `kybernos-cloud` (`GET /kybernos-servers/status`), supprime le fichier de connexion du serveur retiré, et un message de chat aboutit sans rechargement manuel.",
    "expect": "Contrôle de base OK et test propre OK",
    "also": "F-PRO-7 (trou n° 14, inventaire plugins-pro)",
    "who": "AUTO",
@@ -6823,7 +6823,7 @@
   },
   {
    "id": "K.71",
-   "step": "Plugin Profil mis à jour dont `satellites-actives.json` ne liste pas webapp-creator, front-desk, office, servers, maquettes, db (K.69) : contrôle de base puis test propre : Attendu à fixer par Miled : allumés comme sur un profil neuf. Code actuel : éteints après mise à jour (défaut, relecture plugins)",
+   "step": "Plugin Profil mis à jour dont `satellites-actives.json` ne liste pas webapp-creator, front-desk, office, servers, maquettes, db (K.69) : contrôle de base puis test propre : Sur un profil existant migré dont `satellites-actives.json` ne liste pas les nouveaux satellites par défaut (`webapp-creator`, `front-desk`, `office`, `servers`, `maquettes`, `db`, etc.), après exécution de `kybernos-update`, l'ensemble des satellites actifs coïncide 1:1 avec les satellites par défaut de `docs/beta/satellites.json` (0 satellite par défaut laissé éteint ; les désactivations explicites de l'utilisateur restent respectées).",
    "expect": "Contrôle de base OK et test propre OK",
    "also": "Combinaison plugins 1",
    "who": "AUTO",
@@ -7133,7 +7133,7 @@
   {
    "id": "L.26",
    "step": "Messagerie vocale sur le numéro de l'espace",
-   "expect": "**Corrigé le 12-12** : Un numéro d'espace sans agent vocal temps réel ni LiveKit reçoit la messagerie TeXML intégrée, dont l'alerte (enregistrement, transcription) part vers les adresses de Kybernos (`INBOUND_ALERT_TO`), PAS vers l'owner de l'espace : défaut de confidentialité D1. Attendu produit : alerte au propriétaire de l'espace seulement. *(avant : Message reçu, alerte envoyée au propriétaire)*",
+   "expect": "Sur un espace muni d'un numéro Telnyx sans agent vocal temps réel ni LiveKit : un message vocal déposé déclenche une alerte (enregistrement + transcription) délivrée exclusivement au propriétaire/admin de cet espace ; `INBOUND_ALERT_TO` de la plateforme reçoit 0 envoi (0 fuite inter-locataires, P0).",
    "look": "Demande un numéro Telnyx",
    "who": "MILED",
    "phase": "L",
@@ -7806,7 +7806,7 @@
   {
    "id": "N.6",
    "step": "Consentements : changer les choix de confidentialité",
-   "expect": "**Corrigé le 12-12** : Il n'y a pas de choix de confidentialité à régler : seulement l'acceptation de la version en cours des CGU et de la politique (`POST /v1/me/consents`), sans retrait (table en ajout seul). Exploitation : `terms_version` et `privacy_version` doivent être réglées sur Fly dev avant le cas. *(avant : Choix enregistrés et respectés)*",
+   "expect": "Renommer l'Étape en « Consentements CGU et Politique (`POST /v1/me/consents`, ajout seul ADR 0013) ». Avec `terms_version` et `privacy_version` non nuls dans `GET /v1/public/legal` : la case d'acceptation sur `/start` n'est pas précochée (`checked === false`) ; l'acceptation envoie `POST /v1/me/consents` -> HTTP 200 et enregistre une entrée datée en ajout seul pour les versions courantes sans écraser l'historique.",
    "look": "Texte clair, sans case précochée",
    "who": "AUTO",
    "phase": "N",
@@ -8363,7 +8363,7 @@
   {
    "id": "O.25",
    "step": "Recharge en euros (15, 50, 100 €) puis lecture du crédit en USD",
-   "expect": "Taux et TVA annoncés avant paiement (D12) ; on sait si 50 € suffisent pour activer le GPU",
+   "expect": "Lors d'une recharge en EUR (montant proposé par `GET /v1/offers`) : le Checkout Stripe affiche le montant TTC en EUR et la règle de parité EUR = USD publiée par `GET /v1/offers` (aucun taux de change flottant contredisant la parité au même chiffre) ; après paiement, le crédit ajouté dans `GET /v1/workspaces/{id}/billing/budgets` correspond exactement à la règle publiée, et l'UI indique clairement si le solde atteint le seuil d'activation GPU.",
    "look": "Facture, solde et seuil dans la même logique",
    "who": "AUTO",
    "phase": "O",
@@ -8706,7 +8706,7 @@
   {
    "id": "Q.16",
    "step": "Tâches de fond (environ 35) : santé du système, dernière exécution de chacune",
-   "expect": "**Corrigé le 12-12** : Environ 60 tâches planifiées ; aucune table ni écran ne garde leur dernière exécution (seules les sauvegardes ont un historique, `kybernos.backup_runs`). Exploitation : une sauvegarde de moins de 26 h doit exister. *(avant : Aucune tâche en retard ou en échec silencieux)*",
+   "expect": "`GET /v1/admin/system/health` répond HTTP 200 avec une sauvegarde `backup_runs` réussie de moins de 26 h (`backups_expected` actif) ET expose la dernière exécution et le statut de chaque tâche planifiée critique (purges de rétention, synchro Vercel, budgets, purge des sites) avec 0 tâche en échec silencieux ni en retard au-delà de 2× sa période.",
    "look": "Purges de rétention, synchro Vercel, budgets, purge des sites",
    "who": "AUTO",
    "phase": "Q",
@@ -9161,7 +9161,7 @@
   {
    "id": "R.6",
    "step": "Effacement après jours sans usage (réglage abaissé sur le dev)",
-   "expect": "**Corrigé le 12-12** : La purge générale (`computers_unused_purge_days`, 30 par défaut, tous plans) supprime sans mail ni bandeau ; jouer avec le réglage à 1 ET `last_active_at` et `created_at` reculés ; constater l'absence d'avertissement (défaut à décider, section 9.2). *(avant : Effacement fait, mail d'avertissement avant)*",
+   "expect": "Avec `computers_unused_purge_days=1` sur Fly dev et `last_active_at`/`created_at` reculés : avant la suppression effective de l'ordinateur inutilisé, un mail d'avertissement est envoyé au propriétaire ET un bandeau d'avertissement est affiché dans l'UI, puis la suppression s'exécute à l'échéance (0 suppression silencieuse, P1).",
    "look": "Pas d'attente réelle de 3 jours",
    "who": "AUTO",
    "phase": "R",
@@ -9269,7 +9269,7 @@
   {
    "id": "S.5",
    "step": "Impayé : compte bloqué, ordinateur arrêté, gardé 30 jours, mails à J-7 et J-1 avant suppression, rien ne redémarre avant paiement (décision du 7/12)",
-   "expect": "Règle appliquée, ou écart noté (aujourd'hui 48 h de grâce puis gratuit)",
+   "expect": "Sur impayé (horloge Stripe avancée au-delà de `past_due_grace_hours`) : les appels LLM sont bloqués (HTTP 402), l'ordinateur cloud est arrêté et conservé 30 jours (non supprimé avant J+30), les mails d'avertissement sont envoyés à J-7 et J-1 avant suppression, et toute tentative de redémarrage avant règlement échoue (402/409).",
    "look": "Mails reçus",
    "who": "AUTO",
    "phase": "S",
@@ -9647,7 +9647,7 @@
   {
    "id": "T.17",
    "step": "Jeton GPU court d'un membre réutilisé par un autre compte, après expiration, avec l'horloge du client décalée de 5 min",
-   "expect": "**Corrigé le 12-12** : Refusé dans les trois cas sur un même conteneur de passerelle ; noter que la mémoire « un seul usage » est par conteneur : deux envois SIMULTANÉS peuvent passer sur deux conteneurs (une seule exécution facturée). Le décalage d'horloge ne casse pas un jeton valide. *(avant : Refusé dans les deux premiers cas ; le décalage ne casse pas un jeton valide)*",
+   "expect": "(1) Un jeton GPU court réutilisé par un autre compte ou après expiration renvoie HTTP 401/403/409 sans réveil de carte ; (2) deux requêtes simultanées avec le même jeton sur plusieurs conteneurs de passerelle produisent exactement 1 HTTP 200 et 1 HTTP 409 `token_used` (état atomique partagé) et 1 seule ligne facturée ; (3) un décalage d'horloge client de 5 min n'invalide pas un jeton valide.",
    "look": "Aucun réveil de carte sur un refus",
    "who": "AUTO",
    "phase": "T",
@@ -9661,7 +9661,7 @@
   {
    "id": "T.18",
    "step": "Lien Hugging Face piégé : repo énorme, privé, licence fermée, nom trompeur",
-   "expect": "**Corrigé le 12-12** : Repo énorme ou introuvable : refusé avant la tâche, rien téléchargé ni facturé. Repo privé ou licence fermée : refusé par la passerelle APRÈS admission, facturé 1 s + traîne (défaut connu, voir X.53). *(avant : Refus en mots, rien téléchargé ni facturé)*",
+   "expect": "Pour tout lien Hugging Face piégé (dépôt trop volumineux, introuvable, privé ou à licence fermée non acceptée) : refus clair en mots (HTTP 400/403/404) avant tout démarrage de carte GPU, 0 octet de poids téléchargé, et `0,000 $` facturé au registre (`sum(cost_nano) === 0`, 0 s + 0 s de traîne).",
    "look": "Taille et licence lues avant tout démarrage",
    "who": "AUTO",
    "phase": "T",
@@ -9717,7 +9717,7 @@
   {
    "id": "T.22",
    "step": "B retiré : rejouer son cookie, sa clé API, son jeton MCP, son jeton GPU court, son lien signé d'ordinateur, son Telegram lié",
-   "expect": "**Corrigé le 12-12** : Tous refusés pour l'équipe en moins de 60 s ; pour le jeton GPU court, le refus tient après expiration mais un envoi simultané sur deux conteneurs peut passer (voir T.17). *(avant : Tous refusés pour l'équipe en moins de 60 s)*",
+   "expect": "Après retrait de B de l'équipe A, rejouer dans les 60 s ses 6 identifiants (cookie de session, clé API `kyk_`, jeton MCP `kyo_`, jeton GPU court y compris en 2 envois simultanés multi-conteneurs, lien signé d'ordinateur, Telegram lié) vers les ressources de l'équipe A : 100 % refusés (HTTP 401/403/404 ou refus canal), 0 exécution GPU et 0 donnée de A retournée.",
    "look": "Tableau jeton par jeton dans le rapport",
    "who": "AUTO",
    "phase": "T",
@@ -9773,7 +9773,7 @@
   {
    "id": "T.26",
    "step": "`curl -H 'Origin: http://127.0.0.1:<port>' -X POST …/kybernos-servers/switch -d '{\"id\":\"kybernos-cloud\"}'` sans cookie",
-   "expect": "décider si un programme local peut changer le serveur actif (aujourd'hui oui) ; aligner sur le garde du GPU.",
+   "expect": "Un `POST /kybernos-servers/switch` avec en-tête `Origin` local mais sans cookie de session DSH signé valide est refusé avec HTTP 401 (`writeGuard` / `session-guard.mjs`, aligné sur `kybernos-gpu`) et ne modifie pas le serveur actif.",
    "look": "F-PRO-13 (trou n° 12, inventaire plugins-pro)",
    "who": "AUTO",
    "phase": "T",
@@ -10544,7 +10544,7 @@
   {
    "id": "V.35",
    "step": "Thème clair (règle 3.7.3) : mesurer les aides de 11-12 px, l'effort du composer, l'ambre de la carte de parrainage, le blanc sur la couleur de marque en sombre, le focus d'une carte d'automatisation, le blanc sur les pastilles de couleur",
-   "expect": "Texte ≥ 4,5:1, focus ≥ 3:1 (**corrigé** U-42, U-44 à U-47, `2c66dcc1`). **Corrigé en partie** (U-48, `03f1e636`) : le blanc sur certaines pastilles claires reste sous le seuil : défaut connu, relever les teintes sans le re-signaler",
+   "expect": "En thèmes clair et sombre (app web `/account` et GUI locale, incluant aides 11-12 px, effort du composer, carte parrainage, focus des cartes d'automatisation et 100 % des pastilles de couleur) : `palette.test.ts` passe sans erreur ET 100 % des textes mesurés dans le DOM calculé atteignent un ratio WCAG ≥ 4,5:1 et 100 % des focus/bordures ≥ 3:1 (0 exemption « sans le re-signaler »).",
    "look": "Couleurs relevées dans le DOM calculé, ratio calculé",
    "who": "V.29",
    "phase": "V",
@@ -10599,7 +10599,7 @@
   {
    "id": "W.2",
    "step": "Lien de partage d'une conversation ou création, puis révocation",
-   "expect": "**Corrigé le 12-12** : Scinder en trois : (a) une création (artefact) se partage par `/v1/shares`, se retire par `POST /v1/shares/revoke`, lien mort après ; (b) une conversation se partage comme Journal par `/v1/snapshots` (page `/s/{id}`, suppression `DELETE`) ; (c) le bouton « Lien public » d'une conversation répond toujours « indisponible » car `/v1/chats` n'existe pas (défaut F-PLG-T1). *(avant : Page publique lisible, lien mort après révocation)*",
+   "expect": "(a) Partage d'une création via `/v1/shares` -> GET public HTTP 200 sans donnée privée excédentaire, puis HTTP 404 après `POST /v1/shares/revoke` ; (b) partage d'une conversation en Journal via `/v1/snapshots` -> `GET /s/{id}` HTTP 200 puis 404 après `DELETE` ; (c) 0 bouton « Lien public » mort appelant `/v1/chats` (soit le partage de conversation aboutit en HTTP 200 puis 404 après révocation, soit le bouton mort est retiré du DOM, règle §3.6.3 « Zéro clic mort »).",
    "look": "Aucune donnée privée en trop",
    "who": "AUTO",
    "phase": "W",
@@ -12575,7 +12575,7 @@
   {
    "id": "X.53",
    "step": "Stable Audio Open et PersonaPlex (accès restreint sur Hugging Face)",
-   "expect": "**Corrigé le 12-12** : Attendu produit : 0 $ pour un refus. Code actuel : un refus de la passerelle (licence non acceptée, dépôt protégé sans jeton HF) est facturé 1 s + la traîne de la carte (`gpu_tail_seconds`, 120 s par défaut), sauf si l'app dit `end(failed)` avant que le rapport arrive. Jouer les deux ordres ; défaut connu (section 9.2). *(avant : Refus en mots, 0 $, aucune carte démarrée)*",
+   "expect": "Sur refus de la passerelle GPU (modèle Hugging Face protégé 403 ou licence non acceptée), quel que soit l'ordre d'arrivée entre `end(failed)` et le rapport de la passerelle : refus explicite en mots, 0 carte facturée, et `sum(cost_nano)` ajoutée au registre = `0` (`0,000 $`, 0 s + 0 s de traîne).",
    "look": "Joués le 12-12 : refusés, 0 $ ; restent refusés tant que Modal n'a pas de jeton Hugging Face qui a accepté leurs conditions",
    "who": "AUTO",
    "phase": "X",
@@ -12603,7 +12603,7 @@
   {
    "id": "X.55",
    "step": "Une tâche d'Appel en direct, puis un modèle dont le moteur n'est pas branché",
-   "expect": "**Corrigé le 12-12** : Aucune carte démarrée (juste) ; mais le refus `501 runner_not_wired` est rapporté 1 s comme X.53 : défaut connu. *(avant : 409 pour l'appel (le visage tourne sur son app à part), 501 runner\\_not\\_wired avant tout démarrage)*",
+   "expect": "(1) Une tâche d'Appel en direct soumise à la passerelle GPU renvoie HTTP 409 ; (2) un modèle dont le moteur n'est pas branché renvoie HTTP 501 `runner_not_wired` avant tout démarrage ; dans les deux cas, 0 carte GPU n'est démarrée et `sum(cost_nano)` ajoutée au registre = `0` (`0,000 $`, 0 s facturée).",
    "look": "0 $ dans les deux cas",
    "who": "AUTO",
    "phase": "X",
@@ -12659,7 +12659,7 @@
   {
    "id": "X.59",
    "step": "Compte Max, coller une paire `ak-…:as-…` de test, « Créer et déployer »",
-   "expect": "soit une instance qui répond à « Tester », soit un refus en mots. Avec le code actuel on attend un échec (`modal deploy` ne trouve pas le secret `kybernos-gpu-gateway`) ou une instance dont chaque outil répond `invalid_token` : à constater et corriger avant de vendre le BYO Modal.",
+   "expect": "Précondition : dépôt `kybernos-plugins-pro` installé, compte Max avec paire `ak-…:as-…` de test. Le clic « Créer et déployer » crée le secret `kybernos-gpu-gateway` sans exposer le jeton dans les arguments de processus (`ps` propre, F-PRO-R1), déploie la passerelle Modal sans erreur, et le clic « Tester » renvoie HTTP 200 (0 `invalid_token`).",
    "look": "F-PRO-36 (trou n° 1, inventaire plugins-pro)",
    "who": "AUTO",
    "phase": "X",
@@ -12995,7 +12995,7 @@
   {
    "id": "Y.3",
    "step": "B change l'identifiant dans une URL ou une requête pour voir l'ordinateur, le GPU, l'usage, l'appel ou le coffre de C",
-   "expect": "403, aucune donnée de C",
+   "expect": "(1) Un non-membre D appelant `GET`/`POST`/`PATCH`/`DELETE /v1/workspaces/{teamA}/*` (ordinateurs, GPU, usage, appels, coffre) reçoit **HTTP 404** (jamais 403, règle anti-énumération `workspaceRoute`) avec 0 donnée de A ; (2) un membre B de l'équipe A ciblant une ressource privée de son coéquipier C reçoit **HTTP 403 ou 404** (jamais 200) avec 0 donnée de C dans le corps.",
    "look": "Même test de D vers l'équipe de A",
    "who": "AUTO",
    "phase": "Y",
@@ -13009,7 +13009,7 @@
   {
    "id": "Y.5",
    "step": "A retire B pendant que B a un tour en flux, son ordinateur ouvert, un travail GPU et un appel en cours ; puis réinvite B",
-   "expect": "**Corrigé le 12-12** : Fonction absente : l'ordinateur de B est en pause `owner_left` et ne peut être ni réveillé ni ouvert ; rien ne le rend à la personne réinvitée (D10 non codée). *(avant : Règle D11 : coupure en moins de 30 s, facturé à l'équipe jusque-là ; à la réinvitation, ordinateur retrouvé s'il est dans les 30 jours (D10))*",
+   "expect": "Lorsque A retire B pendant que B a un tour LLM en flux, son ordinateur ouvert, une tâche GPU et un appel actifs : (1) le flux LLM, la tâche GPU et l'appel sont coupés en ≤ 30 s (D11), 0 carte GPU orpheline, facturation arrêtée à la coupure ; (2) l'ordinateur passe `owner_left` avec arrêt immédiat du loyer et notification à B ; (3) si B est réinvité dans les 30 jours, l'ordinateur conservé lui est restitué (D10).",
    "look": "Aucune carte GPU orpheline ; message à B",
    "who": "AUTO",
    "phase": "Y",
@@ -13107,7 +13107,7 @@
   {
    "id": "Y.12",
    "step": "A abaisse le plafond de C sous sa dépense déjà faite, pendant que C a un tour en flux",
-   "expect": "**Corrigé le 12-12** : Fonction absente pour le message distinct « plafond membre atteint » pendant un tour en flux (D11 non codée) ; jouer : le tour suivant est refusé. *(avant : Règle D11 ; le tour suivant est refusé « plafond membre atteint »)*",
+   "expect": "Lorsque A abaisse le plafond de C (`team_caps` / `extra-caps`) sous sa dépense déjà engagée pendant un tour LLM en flux : le flux en cours est coupé en ≤ 30 s (D11) et le tour suivant renvoie HTTP 402 avec un message distinct indiquant le plafond membre atteint (distinct du message « budget d'équipe épuisé »).",
    "look": "Message distinct de « budget épuisé »",
    "who": "AUTO",
    "phase": "Y",
@@ -13180,7 +13180,7 @@
   {
    "id": "Z.4",
    "step": "Parrainage : copier le lien, QR",
-   "expect": "Lien copié, QR lisible",
+   "expect": "Retirer le QR de l'Étape (§9.5 : fonction absente). Sur mobile web (390 px), dans Parrainage : clic sur « Copier le lien » copie une URL `/r/<code>` valide (confirmation visuelle visible), l'URL ouvre la page d'inscription avec le code conservé, et 0 bouton QR mort ni zone cassée n'apparaît.",
    "look": "Partage natif : voir Z.14",
    "who": "AUTO",
    "phase": "Z",
