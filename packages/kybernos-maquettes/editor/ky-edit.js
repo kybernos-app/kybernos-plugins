@@ -491,7 +491,7 @@
     #pill:hover:not(:disabled) { background: var(--acc); filter: brightness(1.07); }
     #cpill { right: 120px; top: 16px; height: 36px; padding: 0 16px 0 12px; border-radius: 18px; font-weight: 500; }
     #cpill.active { background: var(--ink); color: var(--card); border-color: transparent; }
-    #chint { left: 50%; transform: translateX(-50%); top: 16px; padding: 8px 14px; color: var(--mute); font-size: 12px; pointer-events: none; }
+    #chint { left: 16px; top: 16px; padding: 8px 14px; color: var(--mute); font-size: 12px; pointer-events: none; }
     #chov { box-shadow: 0 0 0 1.5px #f59e0b; } #chov span { position: absolute; left: 0; top: -20px; background: #f59e0b; color: #1d2125; font-size: 11px; font-weight: 500; padding: 0 7px; border-radius: 5px; white-space: nowrap; line-height: 18px; }
     #cbub { width: 310px; padding: 8px; display: flex; flex-direction: column; gap: 4px; overflow: visible !important; }
     #cbub .cb-head { color: var(--mute); font-size: 11.5px; padding: 0 4px 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1615,7 +1615,7 @@
     closePops(); chov.style.display = 'none';
     const anchor = anchorOf(el);
     cbub.innerHTML = `<div class="cb-head">${kt('Sur : ', 'On: ')}${esc(desc(el))}</div>
-      <div class="cb-row"><span class="cb-av">M</span><span class="cb-chip" hidden>@Kaby<button type="button" class="cb-chipx" title="${attr(kt('Retirer : simple note', 'Remove: a plain note'))}" aria-label="${attr(kt('Retirer @Kaby', 'Remove @Kaby'))}">×</button></span><textarea id="cb-t" rows="1" placeholder="${attr(kt('Ajouter un commentaire… (@ pour mentionner)', 'Add a comment… (@ to mention)'))}"></textarea><button id="cb-ok" class="cb-go" aria-label="${attr(kt('Envoyer', 'Send'))}" title="${attr(kt('Envoyer (Entrée)', 'Send (Enter)'))}">${IC.up}</button></div>
+      <div class="cb-row"><span class="cb-av">${kt('T', 'Y')}</span><span class="cb-chip" hidden>@Kaby<button type="button" class="cb-chipx" title="${attr(kt('Retirer : simple note', 'Remove: a plain note'))}" aria-label="${attr(kt('Retirer @Kaby', 'Remove @Kaby'))}">×</button></span><textarea id="cb-t" rows="1" placeholder="${attr(kt('Ajouter un commentaire… (@ pour mentionner)', 'Add a comment… (@ to mention)'))}"></textarea><button id="cb-ok" class="cb-go" aria-label="${attr(kt('Envoyer', 'Send'))}" title="${attr(kt('Envoyer (Entrée)', 'Send (Enter)'))}">${IC.up}</button></div>
       <div class="cb-rec" hidden><i></i><span class="cb-rect">0:00</span><span>${kt('Enregistrement…', 'Recording…')}</span><button id="cb-stop" class="line">${kt('Arrêter et envoyer', 'Stop and send')}</button></div>
       <div class="cb-ft"><label class="chk" title="${attr(kt('Coché : Kaby lit et répond. Décoché : simple note, personne n’est prévenu.', 'Ticked: Kaby reads and answers. Unticked: a plain note, nobody is told.'))}"><input type="checkbox" id="cb-k">${kt('Envoyer à Kaby', 'Send to Kaby')}</label><button id="cb-mic" class="cb-mic" title="${attr(kt('Message vocal', 'Voice message'))}" aria-label="${attr(kt('Message vocal', 'Voice message'))}">${IC.mic}</button></div>
       <div class="cb-ml" role="listbox" hidden></div>`;

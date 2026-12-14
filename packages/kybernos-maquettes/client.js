@@ -960,7 +960,7 @@ window.__ModuleLoader__.load({
         entry (sid, path) {
           const k = String(sid) + '\n' + String(path)
           if (!this.map.has(k)) {
-            this.map.set(k, { sid: String(sid || ''), path: String(path || ''), listeners: new Set(), push: null, reopen: null, st: { loaded: false, attached: false, kind: isPagePath(path) ? 'page' : 'file', id: null, here: false, threads: [], cmode: false, edit: false, note: '', panel: 0, focus: '', rail: false, open: '', filter: 'open', moving: null, live: '', seenAt: 0, access: 'me', link: '', shareView: 'main' } })
+            this.map.set(k, { sid: String(sid || ''), path: String(path || ''), listeners: new Set(), push: null, reopen: null, st: { loaded: false, attached: false, kind: isPagePath(path) ? 'page' : 'file', id: null, here: false, threads: [], cmode: false, edit: false, note: '', panel: 0, focus: '', rail: false, open: '', filter: 'open', moving: null, live: '', seenAt: 0, access: 'me', link: '', shareView: 'main', docked: false } })
           }
           return this.map.get(k)
         },
@@ -1425,9 +1425,9 @@ window.__ModuleLoader__.load({
             h(Tg, { refEl: shareRef, icon: ICON.share, label: kt('Partager', 'Share'), on: st.open === 'share', menu: true, kb: 'preview-share', onClick: () => { previews.set(e, { shareView: 'main' }); setOpen(st.open === 'share' ? '' : 'share') } }),
             h('button', { ref: moreRef, type: 'button', className: 'kbmq-tg icon' + (st.open === 'more' ? ' on' : ''), 'data-kb': 'preview-more-btn', 'aria-haspopup': 'menu', 'aria-expanded': st.open === 'more', title: kt('Plus d’actions', 'More actions'), 'aria-label': kt('Plus d’actions', 'More actions'), onClick: () => setOpen(st.open === 'more' ? '' : 'more') }, h(I, { d: TICON.dots, size: 15 })),
             commentOn && !st.rail ? h('button', { type: 'button', className: 'kbmq-tg icon', 'data-kb': 'preview-rail-btn', title: kt('Afficher les commentaires', 'Show the comments'), 'aria-label': kt('Afficher les commentaires', 'Show the comments'), onClick: () => previews.set(e, { rail: true, seenAt: Date.now() }) }, h(Icon, { d: ICON.rail })) : null,
-            st.open === 'share' ? h(Pop, { anchor: shareRef, onClose: close, kb: 'preview-share-panel', width: 430, cls: 'flush' }, h(SharePanel, { e, view: st.shareView || 'main', setView: (v) => previews.set(e, { shareView: v }), onClose: close })) : null,
+            st.open === 'share' ? h(Pop, { anchor: shareRef, onClose: close, kb: 'preview-share-panel', width: 430, cls: 'flush share' }, h(SharePanel, { e, view: st.shareView || 'main', setView: (v) => previews.set(e, { shareView: v }), onClose: close })) : null,
             st.open === 'more' ? h(Pop, { anchor: moreRef, onClose: close, kb: 'preview-more-panel', width: 270, cls: 'flush' }, h(MoreMenu, { e, page, name, close, sidOwn: given !== '', openShare: (v) => previews.set(e, { open: 'share', shareView: v }) })) : null,
-            st.rail && st.open === '' ? h(Pop, { anchor: commentRef, onClose: () => previews.set(e, { rail: false }), kb: 'preview-rail', width: 340, persistent: true, cls: 'flush rail' }, h(CommentRail, { e, st, page, name, onClose: () => previews.set(e, { rail: false }) })) : null)
+            st.rail && st.open === '' && !(page && st.docked) ? h(Pop, { anchor: commentRef, onClose: () => previews.set(e, { rail: false }), kb: 'preview-rail', width: 340, persistent: true, cls: 'flush rail' }, h(CommentRail, { e, st, page, name, onClose: () => previews.set(e, { rail: false }) })) : null)
         }
 
         /**
@@ -1534,6 +1534,8 @@ window.__ModuleLoader__.load({
             try { window.addEventListener('message', onMessage) } catch (x) { /* no window */ }
             return () => { try { window.removeEventListener('message', onMessage) } catch (x) { /* no window */ } }
           }, [e])
+          // While the page is on screen the comments sit in a column beside it (the mock-up), not over it: the bar leaves its panel to this body.
+          useEffect(() => { if (path === '') return undefined; previews.set(e, { docked: true }); return () => previews.set(e, { docked: false }) }, [e])
           if (path === '') return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))
           if (error !== '') return h('div', { className: 'kbmq-pv-wait', role: 'alert', 'data-kb': 'preview-error' }, error)
           if (view === null) return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))
@@ -1542,7 +1544,9 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbmq-pv', 'data-kb': 'preview-page', 'data-registered': view.registered ? '1' : '0', 'data-cmode': st.cmode ? '1' : '0' },
             h('style', { 'data-plugin': '@local/kybernos-maquettes' }, BAR_CSS),
             pill !== '' ? h('div', { className: 'kbmq-livepill', 'data-kb': 'preview-live', role: 'status' }, h('span', { className: 'kbmq-typing', 'aria-hidden': true }, h('i'), h('i'), h('i')), pill) : null,
-            h('iframe', { key: view.token + ':' + reload, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }))
+            h('iframe', { key: view.token + ':' + reload, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
+            st.rail && st.open === '' ? h('aside', { className: 'kbmq kbmq-dock', 'data-kb': 'preview-rail' },
+              h(CommentRail, { e, st, page: true, name: path.split('/').pop(), onClose: () => previews.set(e, { rail: false }) })) : null)
         }
         return { FileBar, PageBody }
       }
@@ -1559,6 +1563,9 @@ window.__ModuleLoader__.load({
         .kbmq-tg.on .kbmq-fb-count{background:var(--dsw-alias-state-success-primary);color:var(--dsw-alias-bg-base)}
         .kbmq-pop{z-index:2147483000;gap:10px;overflow:auto;padding:12px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2,var(--dsw-alias-bg-layer-1,#fff));box-shadow:0 22px 60px var(--dsw-alias-bg-mask-1);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45}
         .kbmq-pop.flush{padding:6px}
+        .kbmq-pop.share{overflow:visible}
+        .kbmq-sh-acc .kbmq-btn{white-space:nowrap;flex:none}
+        .kbmq-share .kbmq-btn.primary{background:var(--dsw-alias-label-primary);color:var(--dsw-alias-bg-layer-1)}
         .kbmq-pop.rail{padding:0;background:var(--dsw-alias-bg-layer-1,#fff);display:flex;flex-direction:column}
         .kbmq-panel{display:flex;flex-direction:column;gap:10px}
         .kbmq-menu2{display:flex;flex-direction:column}
@@ -1618,7 +1625,10 @@ window.__ModuleLoader__.load({
         .kbmq-sh-card[disabled]{opacity:.55;cursor:not-allowed}
         .kbmq-sh-card small{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
         .kbmq-pv{position:relative;width:100%;height:100%;min-height:0;display:flex}
-        .kbmq-pv-frame{flex:1 1 auto;width:100%;height:100%;border:0;background:#fff}
+        .kbmq-pv-frame{flex:1 1 auto;min-width:0;width:100%;height:100%;border:0;background:#fff}
+        .kbmq-pv{container-type:inline-size}
+        .kbmq-dock{flex:none;width:320px;display:flex;flex-direction:column;overflow:auto;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family-sans,Figtree,system-ui,-apple-system,'Segoe UI',sans-serif);font-size:13px;line-height:1.45;white-space:normal}
+        @container (max-width:720px){.kbmq-dock{position:absolute;z-index:3;top:8px;right:8px;bottom:8px;width:min(320px,calc(100% - 16px));border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 22px 60px var(--dsw-alias-bg-mask-1)}}
         .kbmq-pv-wait{padding:24px;color:var(--dsw-alias-label-tertiary);font-size:13px}
         .kbmq-livepill{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--dsw-alias-label-primary,var(--dsw-alias-bg-base));color:var(--dsw-alias-bg-primary,#fff);font-size:12px;font-weight:550;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px var(--dsw-alias-bg-mask-1)}
         @media (prefers-reduced-motion:reduce){.kbmq-tg{transition:none}}
