@@ -27,11 +27,13 @@ def main(src, dst):
     md = open(src, encoding='utf-8').read()
     cases, phase, title, k, m = [], None, None, 0, 0
     for line in md.splitlines():
-        h = re.match(r'^## Phase ([0-9A-Z]+) · (.*)', line)
+        # The golden source writes its phases as `### Phase X · title` (H3); older copies used H2.
+        # Accept both, and end a phase at any heading of the same depth or shallower.
+        h = re.match(r'^#{2,3} Phase ([0-9A-Z]+) · (.*)', line)
         if h:
             phase, title = h.group(1), h.group(2)
             continue
-        if line.startswith('## '):
+        if re.match(r'^#{1,3} ', line):
             phase = None
             continue
         if not phase or not line.startswith('| ') or line.startswith('| ---'):
