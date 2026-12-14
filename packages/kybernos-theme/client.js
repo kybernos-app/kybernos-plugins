@@ -1894,7 +1894,7 @@ window.__ModuleLoader__.load({
           // Owner, 2026-12-09: « je ne peux toujours pas déplacer l'app », grabbing the chat's top bar. While the bars hide on hover that bar was no-drag (its
           // hover could not reach it in a drag area, 2026-11-18); the peek (`peekBind`, the top 28 px of the page) now brings it down without a hover, so it is
           // the window's handle again, like the sidebar's top row: only its buttons stay clickable. Same media as the hiding, desktop Mac only.
-          css.push('@media (hover:hover) and (pointer:fine) and (min-width:601px){' +
+          css.push('@media (hover:hover) and (pointer:fine) and (min-width:1024px){' +
             'html[data-kb-electron="darwin"] ' + AUTOHIDE_TOP + '{-webkit-app-region:drag;app-region:drag}' +
             'html[data-kb-electron="darwin"] ' + AUTOHIDE_TOP + ' :is(button,a,input,select,[role="button"]){-webkit-app-region:no-drag;app-region:no-drag}}')
         }
@@ -1920,7 +1920,8 @@ window.__ModuleLoader__.load({
        *    grid does not reflow); it comes back while the pointer or the keyboard is in it, or while a menu opened from it is open
        *    (an open section of the rail is aria-expanded too, so only a popup trigger counts).
        *  - The top bar of a chat (title, pin, ⋯) does the same with a 6 px sliver at the top.
-       *  Never under 601 px: a window that narrow has the phone's layout, whose header is fixed and carries the menu, new chat and « … » buttons.
+       *  Never under 1024 px: below 701 px the phone layout owns the header/drawer, and between 701 px and 1023 px (tablet portrait, e.g. 768 px)
+       *  DSH auto-collapses the sidebar by itself — auto-hiding that rail off-screen would trap the user with no visible navigation or account button (V2-B2).
        *  Found by the suffix of the shell's hashed classes, which survives a rebuild (the prefix does not). */
       const AUTOHIDE_FRAME = '[class*="_frame"]:has(>[class*="_sidebarCol"] [class*="_collapsed"])'
       const AUTOHIDE_RAIL = AUTOHIDE_FRAME + '>[class*="_sidebarCol"]'
@@ -1928,7 +1929,7 @@ window.__ModuleLoader__.load({
       // The chat column that holds the top bar. ONE `:has()`: CSS does not allow a `:has()` inside a `:has()` (the old `position:relative` rule of this
       // column was written that way and never applied), so the bar's own `:has(>_headerLeading)` is spelled as a child combinator here.
       const AUTOHIDE_COL = '[class*="_centerCol"]:has(header[class*="_header"]>[class*="_headerLeading"])'
-      const AUTOHIDE_CSS = '@media (hover:hover) and (pointer:fine) and (min-width:601px){' +
+      const AUTOHIDE_CSS = '@media (hover:hover) and (pointer:fine) and (min-width:1024px){' +
         AUTOHIDE_FRAME + '>[class*="_centerCol"]{grid-column:1 / 3;grid-row:1}' +
         AUTOHIDE_FRAME + '>[class*="_rightbarCol"]{grid-column:3;grid-row:1}' +
         AUTOHIDE_RAIL + '{grid-column:1;grid-row:1;z-index:40;transform:translateX(calc(-100% + 8px));transition:transform .18s ease .2s,box-shadow .18s ease .2s;background:var(--dsw-alias-bg-layer-1)}' +
