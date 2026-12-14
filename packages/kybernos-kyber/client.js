@@ -1877,6 +1877,42 @@ window.__ModuleLoader__.load({
             () => { try { return h(Pane) } catch (e) { return null } }
           )), 'kybernos-kyber: tab body')
 
+          // Browser-side Connect seam (V6-B1): local-connections.mjs only publishes this Symbol on the Node host, so browser sheets (Kaby / Agent Teams) read undefined without it.
+          const CONNECT_SEAM = Symbol.for('kybernos.connect')
+          const connectSeam = {
+            version: 1,
+            async list () {
+              const r = await fetch(LC_ROUTE, { credentials: 'same-origin' })
+              const j = await r.json().catch(() => null)
+              if (!r.ok || j === null || j.ok !== true || !Array.isArray(j.list)) {
+                throw new Error((j && typeof j.error === 'string' && j.error !== '') ? j.error : 'HTTP ' + r.status)
+              }
+              return j.list.map((c) => ({
+                id: c.id,
+                kind: c.kind,
+                label: c.kind === 'telegram' ? (typeof c.bot === 'string' && c.bot !== '' ? '@' + c.bot : '') : (typeof c.me === 'string' ? c.me : ''),
+                agent: typeof c.agent === 'string' && c.agent !== '' ? c.agent : 'kaby',
+              }))
+            },
+            async setAgent (id, agent) {
+              const r = await fetch(LC_ROUTE, {
+                method: 'POST',
+                credentials: 'same-origin',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify({ id: String(id), agent: String(agent) }),
+              })
+              const j = await r.json().catch(() => null)
+              if (!r.ok || j === null || j.ok !== true) {
+                return { ok: false, error: (j && typeof j.error === 'string' && j.error !== '') ? j.error : 'HTTP ' + r.status }
+              }
+              return { ok: true }
+            },
+          }
+          ctx.effect(() => {
+            try { globalThis[CONNECT_SEAM] = connectSeam } catch (e) { /* read-only global */ }
+            return () => { try { if (globalThis[CONNECT_SEAM] === connectSeam) delete globalThis[CONNECT_SEAM] } catch (e) { /* gone */ } }
+          }, 'kybernos-kyber: browser connect seam')
+
           try {
             window.__KB_KYBER__ = {
               /** What the page shows now (diagnostics, live checks). */

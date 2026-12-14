@@ -1212,4 +1212,35 @@ ok('the warning line colour only reaches the line under the name, not a chip ins
   delete globalThis.window.__KB_REMOTE_UI__
 }
 
+{
+  // Browser-side Connect seam (V6-B1): apply() publishes globalThis[Symbol.for('kybernos.connect')] backed by /kybernos-kyber/local/connections.
+  const SEAM = Symbol.for('kybernos.connect')
+  const prevSeam = globalThis[SEAM]
+  const prevFetch = globalThis.fetch
+  const calls = []
+  globalThis.fetch = async (url, init) => {
+    calls.push({ url, init })
+    if (init && init.method === 'POST') return { ok: true, status: 200, async json () { return { ok: true, list: [] } } }
+    return { ok: true, status: 200, async json () { return { ok: true, list: [{ id: 'tg-1', kind: 'telegram', bot: 'mybot', agent: 'kaby' }, { id: 'wa-1', kind: 'whatsapp', me: '+3361234', agent: 'sales' }] } } }
+  }
+  const cleanups = []
+  const fakeCtx = {
+    slots: { inject: () => () => {}, register: () => () => {} },
+    get: () => null,
+    effect: (fn) => { const off = fn(); if (typeof off === 'function') cleanups.push(off) },
+  }
+  plugin.apply(fakeCtx)
+  const seam = globalThis[SEAM]
+  ok('V6-B1: apply() publishes globalThis[Symbol.for("kybernos.connect")] with list and setAgent', seam !== undefined && seam !== null && typeof seam.list === 'function' && typeof seam.setAgent === 'function')
+  const listed = await seam.list()
+  ok('V6-B1: list() reads /kybernos-kyber/local/connections and formats telegram @bot and whatsapp labels', Array.isArray(listed) && listed.length === 2 && listed[0].label === '@mybot' && listed[0].agent === 'kaby' && listed[1].label === '+3361234' && listed[1].agent === 'sales', listed)
+  const moved = await seam.setAgent('wa-1', 'kaby')
+  const postCall = calls.find((c) => c.init && c.init.method === 'POST')
+  ok('V6-B1: setAgent() posts { id, agent } to /kybernos-kyber/local/connections', moved.ok === true && postCall !== undefined && postCall.url === '/kybernos-kyber/local/connections' && JSON.parse(postCall.init.body).id === 'wa-1' && JSON.parse(postCall.init.body).agent === 'kaby', { moved, postCall })
+  for (const off of cleanups) off()
+  ok('V6-B1: effect cleanup removes the connect seam', globalThis[SEAM] === undefined)
+  if (prevSeam !== undefined) globalThis[SEAM] = prevSeam
+  globalThis.fetch = prevFetch
+}
+
 process.exit(fail > 0 ? 1 : 0)
