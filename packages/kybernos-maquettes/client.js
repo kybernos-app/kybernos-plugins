@@ -848,8 +848,6 @@ window.__ModuleLoader__.load({
         const FileBar = (props) => {
           const path = props && typeof props.absolutePath === 'string' ? props.absolutePath : ''
           const sid = props && typeof props.sessionId === 'string' ? props.sessionId : ''
-          // Drawn above an editor that has its own Edit (Kybernos Office's tab): no second Edit (owner, 2026-12-14).
-          const noEdit = props && props.noEdit === true
           const e = previews.entry(sid, path)
           const st = useEntry(e)
           const [open, setOpen] = useState('')
@@ -889,8 +887,8 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', role: 'menuitem', className: 'kbmq-mi', 'data-act': 'ask-kaby', onClick: askKaby }, h('b', null, kt('Demander à Kaby', 'Ask Kaby')), h('span', null, page ? kt('Pointe un élément et dis ce qu’il faut changer.', 'Point at an element and say what to change.') : kt('Dis à Kaby ce qu’il faut changer dans ce fichier.', 'Tell Kaby what to change in this file.')))))
           return h('div', { className: 'kbmq-fb', 'data-kb': 'preview-bar', 'data-kind': page ? 'page' : 'file' },
             h('style', { 'data-plugin': '@local/kybernos-maquettes' }, CSS + BAR_CSS),
-            noEdit ? null : h(Btn, { refEl: editRef, icon: ICON.pen, label: st.edit ? kt('En modification', 'Editing') : kt('Modifier', 'Edit'), caret: true, pressed: open === 'edit' || st.edit, kb: 'preview-edit', onClick: () => toggle('edit') }),
-            noEdit ? null : h('span', { className: 'kbmq-fb-sep', 'aria-hidden': true }),
+            h(Btn, { refEl: editRef, icon: ICON.pen, label: st.edit ? kt('En modification', 'Editing') : kt('Modifier', 'Edit'), caret: true, pressed: open === 'edit' || st.edit, kb: 'preview-edit', onClick: () => toggle('edit') }),
+            h('span', { className: 'kbmq-fb-sep', 'aria-hidden': true }),
             h(Btn, { refEl: commentRef, icon: ICON.bubble, label: '', caret: true, pressed: open === 'comment' || st.cmode, kb: 'preview-comment', count: openCount, title: kt('Commentaires pour Kaby', 'Comments for Kaby'), onClick: () => toggle('comment') }),
             h(Btn, { refEl: shareRef, icon: ICON.share, label: kt('Partager', 'Share'), kb: 'preview-share', pressed: open === 'share', onClick: () => toggle('share') }),
             open === 'edit' ? menu : null,

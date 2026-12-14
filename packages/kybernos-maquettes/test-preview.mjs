@@ -235,9 +235,6 @@ await ok('Edit ▾ on a page offers editing on the page; on an Office file the K
   idx = 0; seed = { 1: 'edit' }
   const pngTree = render(el(ui.FileBar, { absolutePath: '/u/photo.png', sessionId: 'session-kaby' }))
   assert.deepEqual([act(pngTree, 'edit-editor').length, act(pngTree, 'ask-kaby').length], [0, 1])
-  idx = 0; seed = {}
-  const inOffice = render(el(ui.FileBar, { absolutePath: '/u/report.pdf', sessionId: 'session-kaby', noEdit: true }))
-  assert.deepEqual([kb(inOffice, 'preview-edit').length, kb(inOffice, 'preview-comment').length, kb(inOffice, 'preview-share').length], [0, 1, 1], 'above Office\'s editor: no second Edit')
   delete window.__KB_EDITORS__
 })
 await ok('Comment ▾ before the click explains where the comments go and asks for it; after, a whole file gets a box to write in', async () => {

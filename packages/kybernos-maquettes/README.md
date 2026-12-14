@@ -88,7 +88,7 @@ words), takes a strict same-origin request and the signed session cookie.
 Every file DSH previews in a chat (HTML, PDF, picture, Markdown, Word, Excel…) gets three actions in the preview's header
 (`sidebar.right.tab.document.actions`), and the same bar sits above the files Kybernos Office shows in its own tab (`window.__KB_FILE_BAR__`):
 
-- **Edit ▾** (not in Kybernos Office's tab, whose editor has its own Edit): an HTML page is edited in place (the maquette editor, after the same consent as Comment); a file Kybernos Office has an editor for opens in
+- **Edit ▾**: an HTML page is edited in place (the maquette editor, after the same consent as Comment); a file Kybernos Office has an editor for opens in
   it (`window.__KB_EDITORS__`); always « Ask Kaby » (a comment for Kaby). DSH's own « Open in app » stays beside the bar.
 - **Comment ▾**: pins on an HTML page; on any other file, threads on the **whole file** (no pin: DSH has no seam around its built-in viewers, and rule 1
   forbids an engine patch). A file's threads are stored like a folder's, under the id `f-<12 hex>` (`files.json` maps it to the path), with no versions;
