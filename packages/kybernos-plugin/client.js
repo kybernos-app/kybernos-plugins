@@ -36287,50 +36287,37 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
       { name: 'conversation.session.panel.section', id: 'kybernos-chat-metrics', order: 10, label: () => kbt('kbui.chat.metrics') }, KbChatMetrics)),
     'kybers: chat metrics section of the Session panel, after Environment')
-    // « Subagents », the same section slot right after Chat metrics (order 15, owner 2026-12-13;
-    // merged with the native list on 2026-12-13, lot 3 of docs/lot-2026-12-13/RAPPORT.md):
-    // the native « Subagents » section below is flat and truncates "[kyber] role…" labels, so a
-    // kyber's crew never read as a team, and the same agents were counted twice (once per list).
-    // This block is now the one list: one counter (total + running in the summary row), a kyber
-    // is a collapsible node — not a section — whose collapse folds its whole subtree, nested
-    // delegations (a member that itself spawned subagents) nest under their agent, and every
-    // agent opens on click, through the same uiWorkspace.openSession({parentSessionId,
-    // childSessionId, mode}) address the native list uses. While this block renders, the CSS
-    // below (.kbeq-merge) hides the native section in the same panel: no agent appears twice.
-    // Grouping is display only: execution stays isolated subagents (CONVENTION §12).
-    // Data: the usage probe's store (__sessions = byId of every session incl. sub-sessions,
-    // projectionValues.subagentCatalog on the parent and on each child, per-child
-    // modelSelection/subagentTiming). Every read is guarded: an absent catalog renders nothing.
+    // « Subagents » (order 15): the one merged list — native section hidden while this renders (CSS below); kybers are collapsible nodes, agents open natively. Absent catalog: nothing.
     // <equipe-tree:begin> the merged tree (pure: test-equipe-tree.mjs plays this block on its own)
-    /** One session's subagent catalog, normalized to entries with a string id (absent or malformed: none). */
+    /** One session's subagent catalog, entries with a string id only. */
     const kbEquipeCatalogOf = (byId, sessionId) => {
-      const s = byId !== null && byId !== undefined && typeof sessionId === 'string' ? byId[sessionId] : null
-      const pv = s !== null && s !== undefined && typeof s === 'object' && s.projectionValues && typeof s.projectionValues === 'object' ? s.projectionValues : null
+      const s = byId && typeof sessionId === 'string' ? byId[sessionId] : null
+      const pv = s && typeof s === 'object' && s.projectionValues && typeof s.projectionValues === 'object' ? s.projectionValues : null
       let catalog = pv ? pv.subagentCatalog : null
-      if (catalog !== null && catalog !== undefined && !Array.isArray(catalog) && typeof catalog === 'object') {
-        catalog = Array.isArray(catalog.entries) ? catalog.entries : (Array.isArray(catalog.values) ? catalog.values : Object.values(catalog).filter((v) => v !== null && typeof v === 'object'))
+      if (catalog && !Array.isArray(catalog) && typeof catalog === 'object') {
+        catalog = Array.isArray(catalog.entries) ? catalog.entries : (Array.isArray(catalog.values) ? catalog.values : Object.values(catalog).filter((v) => v && typeof v === 'object'))
       }
-      return Array.isArray(catalog) ? catalog.filter((e) => e !== null && typeof e === 'object' && typeof e.id === 'string') : []
+      return Array.isArray(catalog) ? catalog.filter((e) => e && typeof e === 'object' && typeof e.id === 'string') : []
     }
-    /** The kyber an entry belongs to: the « [kyber] … » label prefix our delegations carry, else the name prefix (<kyber>-<role>), else none. */
+    /** Kyber of an entry: « [kyber] » label prefix, else name prefix, else none. */
     const kbEquipeGroupOf = (e) => {
       const lab = e && typeof e.label === 'string' ? e.label : ''
       const m = lab.match(/^\[([a-z0-9][a-z0-9-]*)\]/i)
-      if (m) return { kyber: m[1], rest: lab.slice(m[0].length).trim() }
+      if (m) return { kyber: m[1], rest: lab.slice(m[0].length).trim(), labelled: true }
       const nm = e && typeof e.name === 'string' ? e.name : ''
       const idx = nm.lastIndexOf('-')
-      if (idx > 0) return { kyber: nm.slice(0, idx), rest: nm.slice(idx + 1) }
-      return { kyber: '', rest: lab !== '' ? lab : (nm !== '' ? nm : String(e && e.id ? e.id : '')) }
+      if (idx > 0) return { kyber: nm.slice(0, idx), rest: nm.slice(idx + 1), labelled: false }
+      return { kyber: '', rest: lab !== '' ? lab : (nm !== '' ? nm : String(e && e.id ? e.id : '')), labelled: false }
     }
     /** Status key of one agent: external entries are never running/done on this host. */
     const kbEquipeStatusKeyOf = (e, cpv) => {
       if (e && e.mode === 'external') return 'external'
-      const t = cpv && cpv.subagentTiming && typeof cpv.subagentTiming === 'object' ? cpv.subagentTiming : null
+      const t = cpv && typeof cpv.subagentTiming === 'object' ? cpv.subagentTiming : null
       if (t && ((t.active && t.active.since) || t.running)) return 'running'
       if (t && t.lastTurnCompleted) return 'done'
       return 'idle'
     }
-    /** Compact elapsed time, as the native list draws it: « 45s », « 3m 35s », « 1h 02m », « 2d 3h ». */
+    /** Compact elapsed: « 45s », « 3m 35s », « 1h 02m », « 2d 3h ». */
     const kbEquipeDuration = (ms) => {
       const s = Math.max(0, Math.round(ms / 1000))
       if (s < 60) return s + 's'
@@ -36340,13 +36327,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       if (hh < 48) return hh + 'h ' + String(m % 60).padStart(2, '0') + 'm'
       return Math.floor(hh / 24) + 'd ' + (hh % 24) + 'h'
     }
-    /**
-     * The merged tree under `rootId`: teams (collapsible nodes) and standalone agents, nested
-     * delegations under the agent that spawned them. Each agent id is visited once — a catalog
-     * cycle or a diamond can never draw the same agent twice. Counts (total/done/running) include
-     * nested descendants; a team's model is the first model met in its subtree.
-     * `word(key)` turns a status key into the drawn label; `nowMs` dates the running elapsed times.
-     */
+    /** Merged tree under rootId: teams + standalone agents nested under their spawner, each id once (cycle-safe). Counts include descendants. */
     const kbEquipeModel = (byId, rootId, word, nowMs) => {
       const visited = new Set([rootId])
       const buildLevel = (parentId) => {
@@ -36355,13 +36336,13 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         for (const e of kbEquipeCatalogOf(byId, parentId)) {
           if (visited.has(e.id)) continue
           visited.add(e.id)
-          const centry = byId !== null && byId !== undefined && byId[e.id] && typeof byId[e.id] === 'object' ? byId[e.id] : null
+          const centry = byId && byId[e.id] && typeof byId[e.id] === 'object' ? byId[e.id] : null
           const cpv = centry && centry.projectionValues && typeof centry.projectionValues === 'object' ? centry.projectionValues : null
-          const msel = cpv && cpv.modelSelection && typeof cpv.modelSelection === 'object' ? cpv.modelSelection : null
+          const msel = cpv && typeof cpv.modelSelection === 'object' ? cpv.modelSelection : null
           const model = msel && msel.lastUsed && typeof msel.lastUsed.model === 'string' && msel.lastUsed.model !== '' ? msel.lastUsed.model
             : (msel && typeof msel.modelId === 'string' && msel.modelId !== '' ? msel.modelId : '')
           const statusKey = kbEquipeStatusKeyOf(e, cpv)
-          const timing = cpv && cpv.subagentTiming && typeof cpv.subagentTiming === 'object' ? cpv.subagentTiming : null
+          const timing = cpv && typeof cpv.subagentTiming === 'object' ? cpv.subagentTiming : null
           const since = timing && timing.active && typeof timing.active.since === 'string' ? timing.active.since : (typeof e.createdAt === 'string' ? e.createdAt : '')
           const sinceMs = since !== '' ? Date.parse(since) : NaN
           const g = kbEquipeGroupOf(e)
@@ -36380,18 +36361,13 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
             agent.running += c.running
           }
           if (agent.model === '') {
-            const findModel = (nodes) => {
-              for (const n of nodes) {
-                if (n.kind === 'agent') { if (n.model !== '') return n.model; const f = findModel(n.children); if (f !== '') return f }
-                else { const f = findModel(n.agents); if (f !== '') return f }
-              }
-              return ''
-            }
+            const findModel = (nodes) => { for (const n of nodes) { if (n.model !== '') return n.model; const f = findModel(n.children || n.agents); if (f !== '') return f } return '' }
             agent.model = findModel(agent.children)
           }
           if (g.kyber !== '') {
             let team = teams.get(g.kyber)
-            if (team === undefined) { team = { kind: 'team', kyber: g.kyber, key: 'team:' + parentId + ':' + g.kyber, agents: [], total: 0, done: 0, running: 0, model: '' }; teams.set(g.kyber, team); items.push(team) }
+            if (team === undefined) { team = { kind: 'team', kyber: g.kyber, labelled: false, key: 'team:' + parentId + ':' + g.kyber, agents: [], total: 0, done: 0, running: 0, model: '' }; teams.set(g.kyber, team); items.push(team) }
+            if (g.labelled === true) team.labelled = true
             team.agents.push(agent)
           } else items.push(agent)
         }
@@ -36411,83 +36387,79 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     }
     // <equipe-tree:end>
     const KbEquipe = (props) => {
-      const sid = props !== undefined && props !== null && typeof props.sessionId === 'string' ? props.sessionId : ''
+      const sid = props && typeof props.sessionId === 'string' ? props.sessionId : ''
       const [, setTick] = React.useState(0)
-      const collapsedPair = React.useState(() => new Set())
-      const collapsed = collapsedPair[0]
-      const setCollapsed = collapsedPair[1]
-      React.useEffect(() => {
-        const fn = () => setTick((n) => n + 1)
-        kbUsageStore.subs.push(fn)
-        return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) }
-      }, [])
+      const [collapsed, setCollapsed] = React.useState(() => new Set())
+      const [co, setCo] = React.useState(false)
+      const [ot, setOt] = React.useState(() => new Set())
+      React.useEffect(() => { const fn = () => setTick((n) => n + 1); kbUsageStore.subs.push(fn); return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) } }, [])
       if (sid === '') return null
-      const st = kbUsageStore.__sessions !== null && kbUsageStore.__sessions !== undefined ? kbUsageStore.__sessions : null
-      const byId = st && st.byId && typeof st.byId === 'object' ? st.byId : null
+      const byId = kbUsageStore.__sessions && kbUsageStore.__sessions.byId && typeof kbUsageStore.__sessions.byId === 'object' ? kbUsageStore.__sessions.byId : null
       if (byId === null) return null
-      const word = (en, fr) => kbe(en, fr)
-      const statusWord = (key) => key === 'running' ? word('Running', 'En cours') : key === 'done' ? word('Done', 'Terminé') : key === 'external' ? word('External', 'Externe') : word('Idle', 'En attente')
-      const tree = kbEquipeModel(byId, sid, statusWord, Date.now())
+      const w = (en, fr) => kbe(en, fr)
+      const sw = (k) => k === 'running' ? w('Running', 'En cours') : k === 'done' ? w('Done', 'Terminé') : k === 'external' ? w('External', 'Externe') : w('Idle', 'En attente')
+      const tree = kbEquipeModel(byId, sid, sw, Date.now())
       if (tree.total === 0) return null
-      const toggle = (key) => setCollapsed((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next })
-      // The native list opens a subagent through this address object; the string form is the fallback for a host that only knows session ids.
-      const openAgent = (node) => {
-        try {
-          if (uiWorkspaceSvc === null || uiWorkspaceSvc === undefined || typeof uiWorkspaceSvc.openSession !== 'function') return
-          try { uiWorkspaceSvc.openSession({ parentSessionId: node.parentId, childSessionId: node.id, mode: node.mode }) }
-          catch (e) { uiWorkspaceSvc.openSession(node.id) }
-        } catch (e) { /* navigation unavailable */ }
+      // Panel v3: running pinned, rest under folded Completed, labelled kybers under Teams; real data only, nested teams flatten into their agents.
+      const tog = (set) => (k) => set((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n })
+      const tg = tog(setCollapsed); const tt = tog(setOt)
+      const openAgent = (node) => { try { if (!uiWorkspaceSvc || typeof uiWorkspaceSvc.openSession !== 'function') return; try { uiWorkspaceSvc.openSession({ parentSessionId: node.parentId, childSessionId: node.id, mode: node.mode }) } catch (e) { uiWorkspaceSvc.openSession(node.id) } } catch (e) { /* navigation unavailable */ } }
+      const BLADE = 'M12 12C9.6 9.8 9.8 4.4 13.8 2.2C15.4 4.8 14.8 9.4 12 12Z'
+      const pw = (sz) => h('span', { className: 'eq-pw', 'aria-hidden': 'true' }, h('svg', { width: sz, height: sz, viewBox: '0 0 24 24' }, [0, 90, 180, 270].map((r, i) => h('path', { key: i, d: BLADE, transform: r ? 'rotate(' + r + ' 12 12)' : undefined, fillOpacity: r % 180 ? 0.58 : undefined })), h('circle', { cx: 12, cy: 12, r: 2.1 })))
+      const dot = (node) => node.statusKey === 'running' ? pw(13) : h('span', { className: 'kbeq-glyph', 'data-st': node.statusKey, 'aria-hidden': 'true' }, node.statusKey === 'done' ? '✓' : node.statusKey === 'external' ? '●' : '○')
+      const elOf = (n) => { if (n.elapsedMs != null) return n.elapsedMs; for (const c of n.children || n.agents) { const f = elOf(c); if (f !== null) return f } return null }
+      const ini = (r) => { const q = String(r).split('-').filter(Boolean); return (q.length > 1 ? q[0][0] + q[1][0] : String(r).slice(0, 2)).toUpperCase() }
+      const tic = (k) => /(recette|test|qa|audit|correct|verif)/i.test(k) ? 'fileCheck' : /(dev|code|impl|build)/i.test(k) ? 'codeView' : /(maquette|design|mock|atelier)/i.test(k) ? 'layoutDashboard' : 'users'
+      const tag = (txt, tone) => h('span', { className: 'eq-tag', 'data-tone': tone || 'neutral' }, txt)
+      const fold = (k, op, label, onTog) => h('button', { type: 'button', className: 'eq-fb', 'aria-expanded': op, 'aria-label': label, onClick: () => onTog(k) }, Icon(op ? 'chevronDown' : 'chevronRight', 13))
+      const bl = () => h('span', { className: 'eq-fl', 'aria-hidden': 'true' })
+      const lab = (main, sub, click) => { const inn = [h('span', { key: 'n', className: 'eq-nm', title: main }, main)]; if (sub) inn.push(h('span', { key: 'u', className: 'eq-sn' }, '· ' + sub)); return click ? h('button', { type: 'button', className: 'eq-lb', title: main, onClick: click }, inn) : h('span', { className: 'eq-lb' }, inn) }
+      const row = (k, f, s, l, r) => h('div', { key: k, className: 'eq-rw' }, f, s, l, r)
+      const rr = (ms) => h('span', { className: 'eq-rt' }, pw(12), ms !== null ? tag(kbEquipeDuration(ms), 'info') : null)
+      const rt = (ch) => h('span', { className: 'eq-rt' }, ch)
+      const drawAgent = (node, mode) => {
+        const k = 'agent:' + node.id; const has = node.children.length > 0; const op = !collapsed.has(k)
+        const right = node.statusKey === 'running' ? rr(node.elapsedMs) : rt(tag(node.status, node.statusKey === 'done' ? 'success' : null))
+        const out = [row(node.id, has ? fold(k, op, node.role, tg) : bl(), mode === 'member' ? h('span', { className: 'eq-tl', 'aria-hidden': 'true', style: { fontSize: 9, fontWeight: 700 } }, ini(node.role)) : dot(node), lab(node.role, null, node.statusKey !== 'external' ? () => openAgent(node) : null), right)]
+        if (has && op) out.push(h('div', { key: k + ':k', className: 'eq-kd' }, drawLevel(node.children, 'dot')))
+        return out
       }
-      const glyphOf = (key) => key === 'done' ? '✓' : key === 'running' ? '◐' : key === 'external' ? '●' : '○'
-      const rows = []
-      const drawAgent = (node, depth, standalone) => {
-        const hasChildren = node.children.length > 0
-        const key = 'agent:' + node.id
-        const isCollapsed = collapsed.has(key)
-        const openable = node.statusKey !== 'external'
-        const right = standalone && node.elapsedMs !== null ? kbEquipeDuration(node.elapsedMs)
-          : hasChildren ? node.done + '/' + node.total + (node.model !== '' ? ' · ' + node.model : '') : node.status
-        const title = node.model !== '' ? node.status + ' · ' + node.model : node.status
-        const glyph = h('span', { className: 'kbeq-glyph', 'data-st': node.statusKey, 'aria-hidden': 'true' }, glyphOf(node.statusKey))
-        const role = h('span', { className: 'kbeq-role', title: node.role }, node.role)
-        const label = h('span', { className: 'kbeq-agentlabel' }, glyph, role)
-        const fold = hasChildren
-          ? h('button', { type: 'button', className: 'kbeq-fold', 'aria-expanded': !isCollapsed, 'aria-label': node.role, title: node.role, onClick: () => toggle(key) }, Icon(isCollapsed ? 'chevronRight' : 'chevronDown', 13))
-          : h('span', { className: 'kbeq-fold kbeq-foldblank', 'aria-hidden': 'true' })
-        rows.push(h('div', { key: node.id, className: 'kbcm-row kbeq-member', style: { paddingInlineStart: (depth * 16) + 'px' } },
-          h('dt', { className: 'kbeq-agenthead' }, fold,
-            openable
-              ? h('button', { type: 'button', className: 'kbeq-open', title: word('Open this agent', 'Ouvrir cet agent'), onClick: () => openAgent(node) }, glyph, role, h('span', { className: 'kbeq-chev', 'aria-hidden': 'true' }, '›'))
-              : label),
-          h('dd', { title }, right)))
-        if (hasChildren && !isCollapsed) drawLevel(node.children, depth + 1)
+      const drawLevel = (items, mode) => { const out = []; for (const n of items) { if (n.kind === 'team') out.push(...drawLevel(n.agents, mode)); else out.push(...drawAgent(n, mode)) } return out }
+      const drawPin = (node) => {
+        const tm = node.kind === 'team'; const sg = tm ? (node.agents.length === 1 ? node.agents[0] : null) : node
+        const k = 'pin:' + (tm ? node.key : 'agent:' + node.id); const it = tm ? node.agents : node.children; const has = it.length > 0; const op = !collapsed.has(k); const ms = elOf(node)
+        const head = row(k + ':h', has ? fold(k, op, tm ? node.kyber : node.role, tg) : bl(), pw(16), lab(tm ? node.kyber : node.role, tm && sg ? sg.role : null, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null), rt(ms !== null ? tag(kbEquipeDuration(ms), 'info') : null))
+        return has && op ? [h('div', { key: k, className: 'eq-lv' }, head, h('div', { key: k + ':b', className: 'eq-kd' }, drawLevel(it, 'dot')))] : [h('div', { key: k, className: 'eq-lv' }, head)]
       }
-      const drawTeam = (node, depth) => {
-        const isCollapsed = collapsed.has(node.key)
-        rows.push(h('div', { key: node.key, className: 'kbcm-row kbeq-group', style: { paddingInlineStart: (depth * 16) + 'px' } },
-          h('dt', null, h('button', { type: 'button', className: 'kbeq-teamhead', 'aria-expanded': !isCollapsed, onClick: () => toggle(node.key) },
-            Icon(isCollapsed ? 'chevronRight' : 'chevronDown', 13),
-            node.running > 0 ? h('span', { className: 'kbeq-dot', 'data-st': 'running', 'aria-hidden': 'true' }, '●') : null,
-            h('span', { className: 'kbeq-role', title: node.kyber }, node.kyber))),
-          h('dd', null, node.done + '/' + node.total + (node.model !== '' ? ' · ' + node.model : ''))))
-        if (!isCollapsed) for (const a of node.agents) drawAgent(a, depth + 1, false)
+      const drawTeam = (node, labelled) => {
+        const op = labelled ? ot.has(node.key) : !collapsed.has(node.key); const ms = elOf(node); const ad = node.done === node.total && node.total > 0
+        const right = node.running > 0 ? rr(ms) : rt(tag(labelled ? (ad ? w('Done', 'Terminé') : w('Idle', 'En attente')) : node.done + '/' + node.total + ' ' + w('done', 'terminés'), labelled && ad ? 'success' : null))
+        const slot = labelled ? h('span', { className: 'eq-tl', 'aria-hidden': 'true' }, Icon(tic(node.kyber), 14)) : dot({ statusKey: node.running > 0 ? 'running' : ad ? 'done' : 'idle' })
+        const out = [row(node.key, fold(node.key, op, node.kyber, labelled ? tt : tg), slot, lab(node.kyber, null, null), right)]
+        if (op) out.push(h('div', { key: node.key + ':k', className: 'eq-kd' }, drawLevel(node.agents, labelled ? 'member' : 'dot')))
+        return out
       }
-      const drawLevel = (items, depth) => {
-        for (const n of items) {
-          if (n.kind === 'team') drawTeam(n, depth)
-          else drawAgent(n, depth, depth === 0)
-        }
+      const isT = (n) => n.kind === 'team' && n.labelled === true
+      const teams = tree.items.filter(isT)
+      const subs = tree.items.filter((n) => !isT(n))
+      const runTxt = (n) => n > 0 ? n + ' ' + w('running', 'en cours') + ' · ' : ''
+      const runSubs = subs.filter((n) => n.running > 0); const doneSubs = subs.filter((n) => n.running === 0)
+      const subsDone = subs.reduce((s2, n) => s2 + n.done, 0); const runTeams = teams.filter((n) => n.running > 0).length
+      const parts = [h('div', { key: 'meta', className: 'eq-meta' }, h('span', { className: 'eq-mu' }, runTxt(tree.running) + tree.total + ' ' + w('total', 'au total')))]
+      if (runSubs.length) { parts.push(h('div', { key: 'rl', className: 'eq-sl' }, w('Running', 'En cours'))); for (const n of runSubs) parts.push(...drawPin(n)) }
+      if (doneSubs.length) {
+        parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 13)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, subsDone + ' ' + w('done', 'terminés'))))
+        if (co) for (const n of doneSubs) parts.push(...(n.kind === 'team' ? drawTeam(n, false) : drawAgent(n, 'dot')))
       }
-      drawLevel(tree.items, 0)
-      rows.unshift(h('div', { key: 'summary', className: 'kbcm-row kbeq-summary' },
-        h('dt', null, tree.total + ' ' + word('subagents', 'sous-agents')),
-        h('dd', null, tree.running > 0 ? tree.running + ' ' + word('running', 'en cours') : tree.done + ' ' + word('done', 'terminés'))))
-      return h('div', { className: 'kbcm-sec', 'data-kb': 'equipe' },
-        h('dl', { className: 'kbcm-grid kbeq-grid' }, rows))
+      if (teams.length) {
+        parts.push(h('div', { key: 'th', className: 'eq-sh' }, h('span', { key: 't', className: 'eq-nm' }, w('Teams', 'Équipes')), h('span', { key: 'm', className: 'eq-mu' }, runTxt(runTeams) + teams.length + ' ' + (teams.length === 1 ? w('team', 'équipe') : w('teams', 'équipes')))))
+        for (const t of teams) parts.push(...drawTeam(t, true))
+      }
+      return h('div', { className: 'kbcm-sec', 'data-kb': 'equipe' }, h('div', { className: 'eq-root' }, parts))
     }
     ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
       { name: 'conversation.session.panel.section', id: 'kybernos-equipe', order: 15, label: () => kbe('Subagents', 'Sous-agents') }, KbEquipe)),
-    'kybers: merged Subagents section of the Session panel, after Chat metrics — teams as collapsible nodes, the native list hidden while this one renders')
+    'kybers: merged Subagents section of the Session panel (order 15)')
     try {
       ctx.inject(['slots', 'contextMenus'], (scope) => {
         const menus = scope.contextMenus
@@ -36546,32 +36518,43 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbcm-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0}
 .kbcm-grid dt{color:var(--dsw-alias-label-secondary);margin:0;flex:none}
 .kbcm-grid dd{color:var(--dsw-alias-label-primary);font-weight:500;margin:0;text-align:right;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbeq-grid dt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kbeq-grid dd{flex:none}
-.kbeq-group dt{color:var(--dsw-alias-label-primary);font-weight:600}
-.kbeq-member dd{color:var(--dsw-alias-label-secondary);font-weight:400}
-.kbeq-summary dt{color:var(--dsw-alias-label-secondary)}
-.kbeq-summary dd{color:var(--dsw-alias-label-secondary);font-weight:400}
-.kbeq-teamhead,.kbeq-open,.kbeq-fold{display:inline-flex;align-items:center;gap:5px;border:0;background:transparent;color:inherit;font:inherit;text-align:start;cursor:pointer;padding:1px 2px;border-radius:6px;min-width:0}
-.kbeq-teamhead:hover,.kbeq-open:hover,.kbeq-fold:hover{background:var(--dsw-alias-interactive-bg-hover)}
-.kbeq-teamhead:focus-visible,.kbeq-open:focus-visible,.kbeq-fold:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
-.kbeq-open{flex:1 1 auto}
-.kbeq-agentlabel{display:inline-flex;align-items:center;gap:5px;min-width:0;flex:1 1 auto}
-.kbeq-fold{flex:none;color:var(--dsw-alias-label-secondary);padding:0}
-.kbeq-foldblank{width:13px}
-.kbeq-agenthead{display:inline-flex;align-items:center;gap:5px;flex:1 1 auto;min-width:0}
-.kbeq-role{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbeq-glyph{flex:none;width:13px;text-align:center;font-size:11px;line-height:1}
-.kbeq-glyph[data-st="done"]{color:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary))}
-.kbeq-glyph[data-st="running"]{color:var(--dsw-alias-brand-primary)}
-.kbeq-glyph[data-st="idle"],.kbeq-glyph[data-st="external"]{color:var(--dsw-alias-label-tertiary)}
-.kbeq-dot{flex:none;font-size:8px;line-height:1;color:var(--dsw-alias-brand-primary)}
-.kbeq-chev{flex:none;color:var(--dsw-alias-label-tertiary)}
-/* Lot 3 merge: while the merged section above renders its tree ([data-kb="equipe"]), the native
-   flat Subagents section of the same panel would draw the same agents a second time — hide it.
-   Scoped to the panel that contains ours; a panel without the merged tree keeps the native list. */
+.kbeq-glyph[data-st="done"]{color:var(--ok)}
+.kbeq-glyph[data-st="running"]{color:var(--b)}
+.kbeq-glyph[data-st="idle"],.kbeq-glyph[data-st="external"]{color:var(--t)}
+/* Panel v3: tinted live card, folded Completed, team tiles (short var aliases on .eq-root). */
+.eq-root{--t:var(--dsw-alias-label-tertiary);--b:var(--dsw-alias-brand-primary);--s:var(--dsw-alias-label-secondary);--p:var(--dsw-alias-label-primary);--l:var(--dsw-alias-border-l2);--bg:var(--dsw-alias-bg-layer-2);--hv:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary));display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--p);font-variant-numeric:tabular-nums}
+.eq-meta{text-align:end;padding:2px 6px 6px}
+.eq-mu{font-size:11.5px}
+.eq-mu,.eq-sl{color:var(--t)}
+.eq-tag{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:999px;background:var(--bg);color:var(--s);font-size:11.5px;font-weight:500;white-space:nowrap}
+.eq-tag[data-tone="success"]{color:var(--ok)}
+.eq-tag[data-tone="info"]{background:color-mix(in srgb,var(--b) 11%,transparent);color:var(--b)}
+.eq-sl{font-size:12px;font-weight:500;padding:2px 8px 5px}
+.eq-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 8px}
+.eq-pw{display:inline-flex;flex:none;color:var(--b)}
+.eq-pw svg{display:block;fill:currentColor;animation:eq-sp 1.35s linear infinite}
+@keyframes eq-sp{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.eq-pw svg{animation:none}}
+.eq-rw{display:flex;align-items:center;gap:8px;min-height:34px;padding:6px 8px}
+.eq-fb{display:inline-flex;flex:none;padding:0;border:0;background:none;color:var(--t);cursor:pointer}
+.eq-fl{display:inline-flex;flex:none;width:16px}
+.eq-lb{display:inline-flex;align-items:baseline;flex:1 1 auto;min-width:0;padding:1px 2px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+button.eq-lb:hover{background:var(--hv)}
+.eq-lb:focus-visible,.eq-fb:focus-visible,.eq-ct:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+.eq-nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eq-sn{font-size:12.5px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.eq-rt{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;flex:none;padding-inline-start:8px}
+.eq-lv{border:1px solid color-mix(in srgb,var(--b) 26%,var(--l));background:color-mix(in srgb,var(--b) 5%,transparent);border-radius:12px;margin:2px 0 4px}
+.eq-kd{margin:2px 0 4px 30px;padding:2px 0 2px 10px;border-inline-start:1px solid var(--l)}
+.eq-lv .eq-kd{margin:2px 10px 10px 40px}
+.eq-ct{display:flex;align-items:center;gap:8px;width:100%;min-height:30px;margin-top:6px;padding:5px 8px;border:0;border-radius:9px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--s);text-align:start;cursor:pointer}
+.eq-ct:hover{background:var(--hv);color:var(--p)}
+.eq-ct .eq-mu{margin-inline-start:auto}
+.eq-tl{width:24px;height:24px;border-radius:7px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--b) 13%,transparent);color:var(--b)}
+/* Lot 3 merge: hide the native Subagents section only in a panel where this merged tree renders. */
 [data-session-panel]:has([data-session-panel-section="kybernos-equipe"] [data-kb="equipe"]) > [data-session-panel-section="subagents"]{display:none!important}
-/* Declutter composer footer: hide Memory & Lessons pill, Changes pill, and duplicate native stats pills; keep interactive cards (the Usage ring lives in the Chat metrics now). */
+/* Declutter composer footer (keep interactive cards). */
 [data-slot="conversation.composer.dock"] [data-kb="status-pill"],
 [data-slot="conversation.composer.dock"] [data-kb="changes-chip"],
 [data-slot="conversation.composer.dock"] > :where(:not([data-slot-item])):not([data-kb="connector-ask"]):not([data-kb="limit-strip"]):not([data-kb="space-cue"]):not([data-kb="vault-pay"]),
