@@ -27,7 +27,7 @@ Several pages in the folder show as tabs; links between the pages keep the edito
 | `maquette-host.mjs` | The disk: the registry of folders, the tokens, numbering a served copy, applying a patch (hash check, snapshot, temp file + rename, rollback), undo, reset, pictures. |
 | `routes.mjs` | The routes under `/kybernos-maquettes`; `session-guard.mjs` is the terminal's guard, copied (`test-session-guard.mjs` keeps the copies identical). |
 | `editor/ky-edit.js` | The editor, injected by the host into each served page. |
-| `client.js` | The DSH page: the folders, the frame, the bridge, the list of comments; in the chat, the card of the comments sent. |
+| `client.js` | The DSH page: the folders, the frame, the bridge, the list of comments; in the chat, the card of the comments sent; in DSH's file preview, the bar « Edit ▾ · Comment ▾ · Share » and the HTML renderer. |
 | `comments-lib.mjs` | Comments, pure: the message to Kaby, the reply line, the selector grammar, the element diff and re-anchoring, the brief. |
 | `comments-host.mjs` | Comments on disk, the link folder → chat, sending, Kaby's tool, the session events. |
 | `versions-host.mjs` | Versions: the copies, a version per pass, comments moved after each, the changes, « go back », read-only tokens. |
@@ -64,11 +64,13 @@ Several pages in the folder show as tabs; links between the pages keep the edito
 
 A mockup Kaby drew in a chat can be commented on, element by element, and the comments go back to that chat.
 
-1. Under Kaby's answer that wrote a `.html` page, a card names the page with **Open** and **Comment**. The click registers the folder (if it is not yet)
-   and links it to that chat: that is the person's consent, nothing is registered by itself. A page Kaby writes into a folder already registered and linked
-   to no chat links it to that chat.
-2. **Comment** (on the page, or in the list beside it): hovering outlines an element, a click opens a small bubble « Ta remarque pour Kaby ». The comment
-   becomes a numbered pin on the page and a draft in the list.
+1. In the chat, the page Kaby wrote opens in DSH's preview on the right (its file card, « Preview in sidebar »). An HTML page is drawn there by this
+   plugin (the preview's viewer menu keeps DSH's own view): the page in the same sandbox as the Maquettes page, read-only until the person's click.
+   **Comment ▾** in the preview's header, then « Comment on the page », registers the folder (if it is not yet) and links it to that chat: that click is
+   the person's consent, nothing is registered by itself. A page Kaby writes into a folder already registered and linked to no chat links it to that chat.
+   (Until 2026-12-14 a card under Kaby's answer listed the pages with Open and Comment; it duplicated DSH's own file cards and was removed.)
+2. Comment mode on the page: hovering outlines an element, a click opens a small bubble « Ta remarque pour Kaby ». The comment becomes a numbered pin on
+   the page and a draft in the Comment panel (and on the Maquettes page, which reads the same store).
 3. **Send N comments to Kaby** sends ONE message to the chat (queue mode, exactly as kybernos-session-msg does): a machine line
    `[[kb-maq-comments folder=… version=vN ids=…]]`, a framing line (information from the person about this mockup), then each comment with its number,
    element, selector, text excerpt and words. In the chat it shows as one card, not as raw text.
@@ -78,9 +80,26 @@ A mockup Kaby drew in a chat can be commented on, element by element, and the co
 The tool writes only threads of a folder linked to the chat that calls it. While comments wait for Kaby in a chat, and only then, a short brief
 (`systemPrompt.context`) tells her what to do; every other chat gets nothing.
 
-Store: `<DSH home>/kybernos/kybernos-maquettes/comments/<folderId>.json` (threads), `links.json` (folder → chat), `chat-pages.json` (the `.html` files Kaby's
-tools wrote, per turn, 300 turns at most). Every write is a temp file then a rename. Every comment route, the reads included (they hand out the person's own
+Store: `<DSH home>/kybernos/kybernos-maquettes/comments/<folderId>.json` (threads), `links.json` (folder → chat). Every write is a temp file then a rename. Every comment route, the reads included (they hand out the person's own
 words), takes a strict same-origin request and the signed session cookie.
+
+### The bar of DSH's file preview
+
+Every file DSH previews in a chat (HTML, PDF, picture, Markdown, Word, Excel…) gets three actions in the preview's header
+(`sidebar.right.tab.document.actions`), and the same bar sits above the files Kybernos Office shows in its own tab (`window.__KB_FILE_BAR__`):
+
+- **Edit ▾** (not in Kybernos Office's tab, whose editor has its own Edit): an HTML page is edited in place (the maquette editor, after the same consent as Comment); a file Kybernos Office has an editor for opens in
+  it (`window.__KB_EDITORS__`); always « Ask Kaby » (a comment for Kaby). DSH's own « Open in app » stays beside the bar.
+- **Comment ▾**: pins on an HTML page; on any other file, threads on the **whole file** (no pin: DSH has no seam around its built-in viewers, and rule 1
+  forbids an engine patch). A file's threads are stored like a folder's, under the id `f-<12 hex>` (`files.json` maps it to the path), with no versions;
+  « Send » tells Kaby it is a whole file, with its path, and she answers with the same tool. A page in a folder that cannot be registered (the home
+  folder, a folder too large) falls back to whole-file threads.
+- **Share**: after a confirmation that says what happens (the file is uploaded to the person's Kybernos Cloud account, a public link lives
+  7 days), `POST /preview/share-bytes` reads the file (at most 3 MB, never in `.ssh`, `.aws`… nor a `.env` or a key file), then the page pushes it through
+  the kybernos-cloud plugin (`/kybernos-cloud/artifacts/push`, then `/kybernos-cloud/shares/set`, audience `link`). A key found in it is said, and shared
+  only on « Share anyway ». The public page shows an HTML page alone, sandboxed with no network: its pictures and styles beside it do not follow.
+
+The plugin is off by default in the Suite: off, the preview keeps DSH's plain header and view.
 
 ### Versions
 
@@ -99,7 +118,7 @@ At most 60 copies are kept (the first always): an older copy is removed and its 
 
 - **A panel beside the chat?** The engine has a session side panel (`conversation.session.panel.section`, used by the core for the chat's metrics and
   sub-agents), but it is a narrow column of labelled sections, made for a list, not for a page in a frame with its comments. The review view stays the
-  Maquettes page (the frame and, beside it, the list of comments); the chat card opens it on the right folder and page.
+  Maquettes page (the frame and, beside it, the list of comments); (2026-12-14: superseded, the comments now happen in DSH's own file preview, see above).
 - **Is the tool seen by every model?** `tools.register` adds to the engine's one tool list, offered to every model the DSH agent loop drives (Kybernos Cloud,
   a local Ollama model through dsh-llm). It is NOT seen by a model that cannot call tools (some small local models), nor by a worker CLI (Claude Code,
   Codex through `dsh-subagent-*`), which brings its own tools. Hence the fallback: Kaby writes `[[kb-maq-reply folder="…" id="…" status="…"]] answer` in her
@@ -108,7 +127,7 @@ At most 60 copies are kept (the first always): an older copy is removed and its 
   the comments card), none for an answer's text, and rule 1 forbids an engine patch. With the tool (the normal way) nothing shows in the chat.
 - **Can the host see what Kaby's tools wrote?** Yes: `ctx.on('session/event')` carries `tool/call` (the tool's name and its JSON arguments, so the
   `file_path` of `write` and `edit`) and `turn/end` (its sequence number). A file written by `bash` is not named, which is why the versions compare the files'
-  hashes at the end of every turn instead of trusting the list. A folder is never registered without the person's click on the card.
+  hashes at the end of every turn instead of trusting the list. A folder is never registered without the person's click on « Comment » in the preview.
 
 ## Tests
 
@@ -118,7 +137,8 @@ cd packages/kybernos-maquettes && npm test
 
 `test-lib.mjs` (114 checks of the patch rules), `test-disk.mjs` (the disk: tokens, apply, rollback, undo, pictures), `test-host.mjs` (the routes over a real HTTP
 listener), `test-write-guard.mjs` (every write refused without the signed session), `test-editor.mjs` (the editor script: no way out but the bridge, the French of every
-sentence), `test-client.mjs` (the DSH page, the bridge, the sandbox), `test-comments.mjs` (the comments: the message and its card, the reply line, the threads, the send, the tool's scope, the brief, the routes' guard), `test-versions.mjs` (versions per pass, appliedIn, comments that follow or are lost, the changes, « go back », read-only tokens). The page in a real browser: `node scripts/check-kybernos-maquettes-live.mjs` against the sandbox
-(`docs/dev/live-testing.md`). The comments end to end (a stub model draws a page, two comments, the tool's answers, v2 and its highlights, a
-reply in a thread answered by the fallback line, the cards in the chat): `node scripts/check-maquette-comments-live.mjs --out <dir>` against the
-sandbox (it adds a stub model and puts the profile back).
+sentence), `test-client.mjs` (the DSH page, the bridge, the sandbox), `test-comments.mjs` (the comments: the message and its card, the reply line, the threads, the send, the tool's scope, the brief, the routes' guard), `test-versions.mjs` (versions per pass, appliedIn, comments that follow or are lost, the changes, « go back », read-only tokens), `test-preview.mjs` (the file preview: a page opened by its path, the consent click, whole-file threads, the bytes of a share, the bar's three actions, the share flow, the HTML renderer). The page in a real browser: `node scripts/check-kybernos-maquettes-live.mjs` against the sandbox
+(`docs/dev/live-testing.md`). The comments end to end in DSH's file preview (the bar on a PDF, a picture, Markdown, Word and HTML, in DSH's preview and in Kybernos
+Office's tab; pins on the page, sent and answered; a whole-file comment on a PDF; Edit on the page; Share's confirmation):
+`node scripts/check-maquette-preview-live.mjs --out <dir>` against the sandbox, with a stub model (it adds it and puts the profile back), or
+`--real [--model flint-v1.1]` with `KYBERNOS_API_KEY` for Kaby on a real Kybernos Cloud model (it says whether she answered with the tool or the fallback line).

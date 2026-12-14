@@ -88,7 +88,7 @@ export function mountRoutes (webServer, host, { editorScript, comments = null, v
       return await run(req, res, limit)
     } catch (e) { log(`${suffix}: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
   } })
-  // A read that hands out the person's own words (their comments, the pages Kaby wrote): the signed session, like a write.
+  // A read that hands out the person's own words (their comments): the signed session, like a write.
   const signedRead = (suffix, run) => webServer.register({ kind: 'exact', path: ROUTE + suffix, handler: async (req, res) => {
     try {
       if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
@@ -143,6 +143,18 @@ export function mountRoutes (webServer, host, { editorScript, comments = null, v
     return r.ok ? send(res, 200, r) : refusal(res, r)
   })
 
+  // A page in DSH's file preview: a token on it (read-only until its folder is registered), the url for the preview's frame.
+  json('/preview/open', 4000, async (b, req, res) => {
+    const r = await host.openPath(b.path, b.lang)
+    if (!r.ok) return refusal(res, r)
+    return send(res, 200, { ok: true, token: r.token, id: r.id, name: r.name, page: r.page, pages: r.pages, registered: r.registered === true, url: `${ROUTE}/v/${r.token}/${encodeURIComponent(r.page)}` })
+  })
+  // « Share » in the preview: the bytes of the file the person named, for the push to their Kybernos Cloud account that follows in the page.
+  json('/preview/share-bytes', 4000, async (b, req, res) => {
+    const r = await host.shareBytes(b.path)
+    return r.ok ? send(res, 200, r) : refusal(res, r)
+  })
+
   if (comments !== null) mountCommentRoutes({ read: signedRead, json, comments, versions, host, log })
 
   // A picture for the maquette: the bytes as the body, the name and the token in the query.
@@ -171,11 +183,6 @@ function mountCommentRoutes ({ read, json, comments, versions, log }) {
     if (folder === null) return send(res, 400, { ok: false, error: 'bad-folder' })
     return answer(res, await comments.list(folder))
   })
-  read('/chat-pages', async (q, req, res) => {
-    const sid = q.get('sessionId') || ''
-    if (sid === '' || sid.length > 200) return send(res, 400, { ok: false, error: 'bad-session' })
-    return answer(res, await comments.chatPages(sid))
-  })
   json('/comments/add', 20000, async (b, req, res) => {
     const folder = id(b.folder)
     if (folder === null) return send(res, 400, { ok: false, error: 'bad-folder' })
@@ -196,7 +203,10 @@ function mountCommentRoutes ({ read, json, comments, versions, log }) {
     if (folder === null || typeof b.id !== 'string') return send(res, 400, { ok: false, error: 'bad-folder' })
     return answer(res, await comments.reply(folder, b.id, b.text))
   })
-  json('/comments/link', 4000, async (b, req, res) => answer(res, await comments.linkPage(b.sessionId, b.path)))
+  // DSH's file preview in a chat (the right-hand pane). The consent click (« Comment », « Edit »): the page's folder, or the file itself,
+  // linked to that chat. The state: whether a file already has comments, read before any click.
+  json('/preview/attach', 4000, async (b, req, res) => answer(res, await comments.attach(b.sessionId, b.path)))
+  read('/preview/state', async (q, req, res) => answer(res, await comments.stateOf(q.get('sessionId') || '', q.get('path') || '')))
   if (versions !== null && versions !== undefined) {
     const n = (v) => (Number.isInteger(Number(v)) && Number(v) > 0 && Number(v) < 1e6 ? Number(v) : null)
     // A version in the frame: a read-only token (no Edit, every write refuses it).

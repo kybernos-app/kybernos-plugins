@@ -36,8 +36,9 @@
   },
   "permissions": [
     "ui.slot:main.kybernos-business",
-    "ui.slot:conversation.chat.turnTail",
     "ui.slot:conversation.user.text.node",
+    "ui.slot:sidebar.right.tab.document",
+    "ui.slot:sidebar.right.tab.document.actions",
     "ui.dom",
     "host.routes:/kybernos-maquettes:write",
     "fs.read:home",

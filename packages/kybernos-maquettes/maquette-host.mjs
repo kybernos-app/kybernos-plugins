@@ -18,6 +18,17 @@ export const TOKEN_TTL_MS = 12 * 3600 * 1000
 export const MAX_IMAGE = 8 * 1024 * 1024
 export const MAX_FILE = 25 * 1024 * 1024
 export const MAX_PATCHES = 500
+/** What « Share » reads at most: the cloud takes 4 MiB of base64, so 3 MiB of file. */
+export const MAX_SHARE = 3 * 1024 * 1024
+/** Places a share never reads from, whatever the person clicked: keys and credentials. */
+const SECRET_DIRS = new Set(['.ssh', '.gnupg', '.aws', '.kube', '.docker', '.azure', '.password-store'])
+const SECRET_FILE = /^(\.env(\..*)?|\.netrc|\.npmrc|\.pypirc|\.credentials.*|credentials(\..*)?|id_[a-z0-9_]+(\.pub)?|.*\.pem|.*\.key|.*\.p12|.*\.keychain(-db)?)$/i
+const SHARE_TYPES = {
+  '.html': 'text/html', '.htm': 'text/html', '.pdf': 'application/pdf', '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif',
+  '.webp': 'image/webp', '.svg': 'image/svg+xml', '.md': 'text/markdown', '.markdown': 'text/markdown', '.txt': 'text/plain', '.csv': 'text/csv', '.tsv': 'text/tab-separated-values',
+  '.json': 'application/json', '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document', '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+}
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.htm': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
@@ -132,7 +143,7 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
   }
 
   // ── tokens: the only way a page reaches a folder ────────────────────────────────────────────────────
-  async function open (id, file, lang) {
+  async function open (id, file, lang, { bar = false } = {}) {
     const f = (await readFolders()).find((x) => x.id === id)
     if (!f) return fail(404, 'unknown', 'This folder is not registered.')
     let real
@@ -144,7 +155,7 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
     for (const [k, v] of tokens) if (t - v.at > TOKEN_TTL_MS) tokens.delete(k)
     while (tokens.size >= MAX_TOKENS) tokens.delete(tokens.keys().next().value)
     const token = newToken()
-    tokens.set(token, { id, dir: real, at: t, lang: lang === 'fr' ? 'fr' : 'en' })
+    tokens.set(token, { id, dir: real, at: t, lang: lang === 'fr' ? 'fr' : 'en', ...(bar ? { bar: true } : {}) })
     await count('opens')
     return { ok: true, token, id, name: f.name, page, pages }
   }
@@ -168,6 +179,45 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
     tokens.set(token, { id, dir: real, live, at: t, lang: lang === 'fr' ? 'fr' : 'en', readOnly: true, version: Number(version) || 0 })
     return { ok: true, token, id, name: f.name, page, pages, version: Number(version) || 0 }
   }
+  /**
+   * A page shown in DSH's preview of a chat (the right-hand pane), named by its absolute path. Its folder registered: a token of that
+   * folder, the editor driven by the preview's bar (`bar`). Not registered (the person did not click « Comment » yet): a read-only token
+   * on that page's folder, the page as it is, no editor, nothing written anywhere.
+   */
+  async function openPath (abs, lang) {
+    if (typeof abs !== 'string' || abs.length > 1024 || abs.includes('\0') || !isAbsolute(abs) || !PAGE.test(basename(abs))) return fail(400, 'bad-path', 'This is not the path of a page.')
+    let realFile
+    try { realFile = await fs.realpath(abs); if (!(await fs.stat(realFile)).isFile()) return fail(404, 'not-found', 'This page is not on the disk.') } catch (e) { return fail(404, 'not-found', 'This page is not on the disk.') }
+    const page = basename(realFile)
+    if (!PAGE.test(page)) return fail(400, 'bad-path', 'This is not the path of a page.')
+    const known = await folderOfFile(realFile)
+    if (known) {
+      const r = await open(known.id, page, lang, { bar: true })
+      return r.ok ? { ...r, page, registered: true } : r
+    }
+    const t = now()
+    for (const [k, v] of tokens) if (t - v.at > TOKEN_TTL_MS) tokens.delete(k)
+    while (tokens.size >= MAX_TOKENS) tokens.delete(tokens.keys().next().value)
+    const token = newToken()
+    tokens.set(token, { id: '', dir: dirname(realFile), at: t, lang: lang === 'fr' ? 'fr' : 'en', readOnly: true, bar: true })
+    return { ok: true, token, id: null, name: basename(dirname(realFile)), page, pages: [page], registered: false }
+  }
+
+  /** The bytes of a file the person asked to share from the preview, base64: a regular file of at most MAX_SHARE, never from a place keys live. */
+  async function shareBytes (abs) {
+    if (typeof abs !== 'string' || abs.length > 1024 || abs.includes('\0') || !isAbsolute(abs)) return fail(400, 'bad-path', 'The path of the file is missing.')
+    let real
+    try { real = await fs.realpath(abs) } catch (e) { return fail(404, 'not-found', 'This file is not on the disk.') }
+    const parts = real.split(sep)
+    if (parts.some((s) => SECRET_DIRS.has(s)) || SECRET_FILE.test(basename(real))) return fail(403, 'secret-place', 'This file sits where keys and passwords live; it is not shared.')
+    let st
+    try { st = await fs.stat(real) } catch (e) { return fail(404, 'not-found', 'This file is not on the disk.') }
+    if (!st.isFile()) return fail(400, 'not-a-file', 'This is not a file.')
+    if (st.size > MAX_SHARE) return fail(413, 'too-big', `A shared file is at most ${MAX_SHARE / 1024 / 1024} MB.`)
+    const buf = await fs.readFile(real)
+    return { ok: true, name: basename(real), mime: SHARE_TYPES[extname(real).toLowerCase()] || 'application/octet-stream', bytes: buf.length, b64: buf.toString('base64') }
+  }
+
   /** The registered folder of an id: `{ id, name, dir }`, or null. */
   async function folder (id) {
     const f = (await readFolders()).find((x) => x.id === id)
@@ -219,7 +269,9 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
       const text = buf.toString('utf8')
       if (!Buffer.from(text, 'utf8').equals(buf)) return fail(415, 'not-utf8', 'This page is not valid UTF-8 text; the editor will not open it.')
       const ro = v.readOnly === true ? ` data-ro="1" data-version="${Number(v.version) || 0}"` : ''
-      const tag = `\n<script src="${base}/__ky/edit.js" data-m="${v.id}" data-file="${file}" data-lang="${v.lang}"${ro}></script>\n`
+      // In DSH's preview the bar above the page drives the editor: no floating Edit / Comment buttons of its own.
+      const bar = v.bar === true ? ' data-bar="1"' : ''
+      const tag = `\n<script src="${base}/__ky/edit.js" data-m="${v.id}" data-file="${file}" data-lang="${v.lang}"${ro}${bar}></script>\n`
       return { ok: true, type, body: Buffer.from(withShim(instrument(text)) + tag, 'utf8') }
     }
     return { ok: true, type, body: buf }
@@ -436,5 +488,5 @@ export function createHost ({ fs, home, userHome, log = () => {}, now = Date.now
 
   const blocks = (lang) => ({ ok: true, blocks: paletteFor(lang) })
 
-  return { list, add, remove, open, openVersion, folder, folderOfFile, serve, hash, find, apply, undo, resetOriginal, upload, unupload, blocks, stats, who, locked, textsOf, state }
+  return { list, add, remove, open, openVersion, openPath, shareBytes, folder, folderOfFile, serve, hash, find, apply, undo, resetOriginal, upload, unupload, blocks, stats, who, locked, textsOf, state }
 }

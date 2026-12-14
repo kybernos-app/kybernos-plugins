@@ -31,7 +31,7 @@ window.__ModuleLoader__.load({
       const ASK_MAX = 40
       const COMMENT_MAX = 4000
       const POLL_MS = 4000
-      // What the chat card asks the page to open (a folder, a page, in Comment mode); the page reads it when it mounts or when it is told.
+      // What the card of the comments sent to Kaby asks the page to open (a folder, a page); the page reads it when it mounts or when it is told.
       const pendingOpen = { value: null, listeners: new Set(), set (v) { this.value = v; for (const fn of Array.from(this.listeners)) { try { fn() } catch (e) { /* one bad listener */ } } } }
       const openFromChat = (target) => {
         pendingOpen.set(target)
@@ -88,7 +88,7 @@ window.__ModuleLoader__.load({
       /** One sentence for a refusal of the comment routes. */
       const commentError = (r) => {
         const known = {
-          'not-linked': kt('Cette maquette n’est reliée à aucune conversation : ouvre-la depuis la carte sous la réponse de Kaby.', 'This mockup is linked to no chat: open it from the card under Kaby’s answer.'),
+          'not-linked': kt('Cette maquette n’est reliée à aucune conversation : dans la conversation, ouvre sa page dans l’aperçu à droite et clique sur « Commenter ».', 'This mockup is linked to no chat: in the chat, open its page in the preview on the right and click “Comment”.'),
           'session-gone': kt('La conversation de cette maquette n’existe plus.', 'The chat of this mockup is not there any more.'),
           'no-sessions': kt('Les conversations ne répondent pas pour l’instant. Réessaie dans un instant.', 'The chats do not answer right now. Try again in a moment.'),
           nothing: kt('Aucun commentaire à envoyer.', 'No comment to send.'),
@@ -164,6 +164,8 @@ window.__ModuleLoader__.load({
           if (!plain(msg.anchor) || typeof msg.text !== 'string' || msg.text.trim() === '') return bad
           return await c.add(file, msg.anchor, msg.text.slice(0, COMMENT_MAX))
         }
+        // In DSH's preview the editor says when its Edit mode starts or ends, so the bar above it can say so too.
+        if (msg.type === 'edit-mode') { if (typeof ctx.editMode === 'function') ctx.editMode(msg.on === true); return { ok: true } }
         if (msg.type === 'ask') {
           const items = Array.isArray(msg.items) ? msg.items.slice(0, ASK_MAX).filter((it) => plain(it) && typeof it.text === 'string' && it.text.trim() !== '').map((it) => ({ tag: typeof it.tag === 'string' ? it.tag.slice(0, 40) : '', text: it.text.slice(0, 2000), locked: it.locked === true })) : []
           if (items.length === 0) return bad
@@ -173,23 +175,10 @@ window.__ModuleLoader__.load({
         return bad
       }
 
-      // ── the page ─────────────────────────────────────────────────────────────────────────────────
-      const build = (React) => {
+      // ── one comment thread: in the list beside the page (Maquettes) and in the preview's Comment panel ─────────────────────────────
+      const buildThreadKit = (React) => {
         const h = React.createElement
-        const { useState, useEffect, useRef, useCallback } = React
-        const ask = (text) => { try { if (typeof window.__KB_ASK__ === 'function') return window.__KB_ASK__(text) !== false } catch (e) { /* the chat could not open */ } return false }
-        const help = () => (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-maquettes' }) : null)
-
-        const Icon = ({ d, size }) => h('svg', { width: size || 16, height: size || 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d }))
-        const ICON = {
-          back: 'M15 18l-6-6 6-6',
-          trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
-          plus: 'M12 5v14M5 12h14',
-          pen: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z',
-          folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
-        }
-
-        // ── the comments beside the page ──────────────────────────────────────────────────────────────────────────────
+        const { useState } = React
         const STATUS = {
           draft: ['Brouillon', 'Draft'], sent: ['Envoyé à Kaby', 'Sent to Kaby'], applied: ['Appliqué', 'Applied'], question: ['Kaby demande', 'Kaby asks'],
           declined: ['Pas fait', 'Not done'], resolved: ['Résolu', 'Resolved'], lost: ['Élément introuvable', 'Element not found'],
@@ -215,6 +204,26 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'resolve', disabled: busy, onClick: () => run('/comments/update', { action: 'resolve' }) }, kt('Résolu', 'Resolved')))) : null,
             t.status === 'resolved' ? h('div', { className: 'kbmq-tacts' }, h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'reopen', disabled: busy, onClick: () => run('/comments/update', { action: 'reopen' }) }, kt('Rouvrir', 'Reopen'))) : null)
         }
+        return { Thread, statusLabel }
+      }
+
+      // ── the page ─────────────────────────────────────────────────────────────────────────────────
+      const build = (React) => {
+        const h = React.createElement
+        const { useState, useEffect, useRef, useCallback } = React
+        const ask = (text) => { try { if (typeof window.__KB_ASK__ === 'function') return window.__KB_ASK__(text) !== false } catch (e) { /* the chat could not open */ } return false }
+        const help = () => (typeof window !== 'undefined' && window.__KB_HELP__ && window.__KB_HELP__.Help ? h(window.__KB_HELP__.Help, { id: 'kybernos-maquettes' }) : null)
+
+        const Icon = ({ d, size }) => h('svg', { width: size || 16, height: size || 16, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d }))
+        const ICON = {
+          back: 'M15 18l-6-6 6-6',
+          trash: 'M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3',
+          plus: 'M12 5v14M5 12h14',
+          pen: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z',
+          folder: 'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+        }
+
+        const { Thread } = buildThreadKit(React)
         const byLabel = (by) => ({ init: kt('départ', 'start'), kaby: 'Kaby', me: kt('toi', 'you'), restore: kt('retour', 'back') })[by] || by
         const clockOf = (at) => { try { const d = new Date(at); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') } catch (e) { return '' } }
         const Versions = ({ versions, viewing, latest, seen, showVersion, showDiff, restore }) => {
@@ -242,7 +251,7 @@ window.__ModuleLoader__.load({
             h('div', { className: 'kbmq-railhead' }, h('h2', null, kt('Commentaires', 'Comments')),
               viewing === null ? h('button', { type: 'button', className: 'kbmq-btn sm' + (cmode ? ' primary' : ''), 'data-act': 'comment-mode', 'aria-pressed': cmode, onClick: toggleMode }, cmode ? kt('Terminer', 'Done') : kt('Commenter', 'Comment')) : null),
             h(Versions, { versions, viewing, latest, seen, showVersion, showDiff, restore }),
-            linked === null ? h('p', { className: 'kbmq-note', 'data-kb': 'maquettes-unlinked' }, kt('Cette maquette n’est reliée à aucune conversation : ouvre-la depuis la carte sous la réponse de Kaby pour lui envoyer tes commentaires.', 'This mockup is linked to no chat: open it from the card under Kaby’s answer to send her your comments.')) : null,
+            linked === null ? h('p', { className: 'kbmq-note', 'data-kb': 'maquettes-unlinked' }, kt('Cette maquette n’est reliée à aucune conversation : dans la conversation, ouvre sa page dans l’aperçu à droite et clique sur « Commenter » pour envoyer tes commentaires à Kaby.', 'This mockup is linked to no chat: in the chat, open its page in the preview on the right and click “Comment” to send your comments to Kaby.')) : null,
             note !== '' ? h('p', { className: 'kbmq-note', role: 'status', 'data-kb': 'maquettes-note' }, note) : null,
             threads.length === 0 ? h('p', { className: 'kbmq-muted', 'data-kb': 'maquettes-nocomment' }, kt('Clique sur « Commenter », puis sur un élément de la page, et écris ta remarque pour Kaby.', 'Click “Comment”, then an element of the page, and write your remark for Kaby.')) : null,
             drafts.length ? h('div', { className: 'kbmq-group', 'data-kb': 'maquettes-drafts' }, drafts.map(card),
@@ -375,13 +384,12 @@ window.__ModuleLoader__.load({
             loadThreads(f.id)
             return true
           }
-          // The chat card asked for a folder: open it (in Comment mode when asked) once the list is there.
+          // The card of the comments sent to Kaby asked for a folder: open it once the list is there.
           const takeOpen = useCallback(async () => {
             const want = pendingOpen.value
             if (want === null || !plain(want) || typeof want.folderId !== 'string') return
             pendingOpen.value = null
             await open({ id: want.folderId, name: want.name || want.folderId, dir: want.dir || '' }, want.page)
-            if (want.comment === true && alive.current) { setCmode(true); setTimeout(() => push({ type: 'comment-mode', on: true }), 900) }
           }, [])
           useEffect(() => { takeOpen(); pendingOpen.listeners.add(takeOpen); return () => { pendingOpen.listeners.delete(takeOpen) } }, [takeOpen])
 
@@ -583,7 +591,7 @@ window.__ModuleLoader__.load({
           let body = ''
           for (let j = i + 1; j < rest.length && rest[j].startsWith('   '); j++) if (!/^ {3}(You answered|The user wrote): /.test(rest[j])) body += (body ? '\n' : '') + rest[j].slice(3)
           const where = (/(?:^|· )((?:page [^·]+))/.exec(head[3]) || [])[1] || ''
-          const label = head[3].split(' · ').filter((x) => !/^(page |selector |text « )/.test(x))[0] || ''
+          const label = head[3].split(' · ').filter((x) => !/^(page |selector |text « |the whole file$)/.test(x))[0] || ''
           items.push({ id: head[2], label, page: where.replace(/^page /, '').trim(), text: body })
         }
         return { folder: attrs.folder, version: String(attrs.version || ''), name, items }
@@ -605,85 +613,17 @@ window.__ModuleLoader__.load({
           const data = node !== null && node !== undefined && plain(node.data) ? node.data : null
           if (data === null) return null
           const n = data.items.length
+          // Comments on a whole file (a PDF, a picture…): no mockup to open, no version; its answers come back in the preview's Comment panel.
+          const isFile = /^f-[0-9a-f]{12}$/.test(String(data.folder || ''))
           const title = n === 1 ? kt('1 commentaire envoyé à Kaby', '1 comment sent to Kaby') : kt(n + ' commentaires envoyés à Kaby', n + ' comments sent to Kaby')
           if (props.ellipsis === true || props.interactive === false) return h('span', { className: 'kbmq-chat-inline', 'data-kb': 'maquettes-chat-inline' }, title + (data.name ? ' · ' + data.name : ''))
           return h('div', { className: 'kbmq-chat', 'data-kb': 'maquettes-chat-sent', 'data-folder': data.folder },
             h('style', { 'data-plugin': '@local/kybernos-maquettes' }, CHAT_CSS),
-            h('div', { className: 'kbmq-chat-top' }, h('b', null, title), h('span', null, (data.name ? '« ' + data.name + ' » · ' : '') + data.version)),
+            h('div', { className: 'kbmq-chat-top' }, h('b', null, title), h('span', null, isFile ? (data.name ? '« ' + data.name + ' »' : '') : (data.name ? '« ' + data.name + ' » · ' : '') + data.version)),
             h('ol', { className: 'kbmq-chat-list' }, data.items.slice(0, 12).map((it) => h('li', { key: it.id }, h('span', { className: 'kbmq-chat-pin' }, it.id.replace(/^c/, '')), h('span', null, it.label ? h('i', null, it.label + ' — ') : null, it.text.length > 160 ? it.text.slice(0, 160) + '…' : it.text)))),
-            h('button', { type: 'button', className: 'kbmq-chat-btn', 'data-act': 'open-mockup', onClick: () => openFromChat({ folderId: data.folder, page: data.items[0] && data.items[0].page ? data.items[0].page : undefined }) }, kt('Ouvrir la maquette', 'Open the mockup')))
+            isFile ? null : h('button', { type: 'button', className: 'kbmq-chat-btn', 'data-act': 'open-mockup', onClick: () => openFromChat({ folderId: data.folder, page: data.items[0] && data.items[0].page ? data.items[0].page : undefined }) }, kt('Ouvrir la maquette', 'Open the mockup')))
         }
-        /**
-         * Under the answer of a turn in which Kaby's tools wrote a `.html` page: a card with the page, and « Open » / « Comment ». The props are the
-         * flow slot's (`{ turn, seq, sessionId }`: `seq` is the turn's closing sequence number, the one the host recorded at `turn/end`). The click is the
-         * person's consent: it registers the folder (if it is not yet) and links it to this chat, then opens the Maquettes page on it.
-         */
-        const PagesCard = (props) => {
-          const sessionId = props && typeof props.sessionId === 'string' ? props.sessionId : ''
-          // The host records the seq of the turn's END event (`turn/end`); the slot's own `seq` is the seq of the turn's last node (measured on
-          // 0.3.0-rc.1: 24 against 27). The turn location carries the end event: read it first, the slot's seq only when it is not there.
-          const loc = props && props.turn && typeof props.turn === 'object' ? props.turn : null
-          const seq = loc && loc.end && typeof loc.end.seq === 'number' ? loc.end.seq : (props && typeof props.seq === 'number' ? props.seq : null)
-          const turnNo = loc && typeof loc.turn === 'number' ? loc.turn : (props && typeof props.turn === 'number' ? props.turn : null)
-          const [data, setData] = React.useState(() => chatPages.get(sessionId))
-          const [busy, setBusy] = React.useState('')
-          const [err, setErr] = React.useState('')
-          React.useEffect(() => {
-            if (sessionId === '') return undefined
-            const stop = chatPages.subscribe(sessionId, () => setData(chatPages.get(sessionId)))
-            chatPages.load(sessionId, seq)
-            // The host records a turn when its end event arrives, which can come just after this card is drawn: ask again shortly.
-            const timers = [1500, 5000].map((ms) => setTimeout(() => { chatPages.load(sessionId, seq) }, ms))
-            return () => { stop(); for (const t of timers) clearTimeout(t) }
-          }, [sessionId, seq])
-          if (sessionId === '' || data === null || !Array.isArray(data.turns)) return null
-          const turn = data.turns.find((t) => (seq !== null && t.endSeq === seq)) || (seq === null && turnNo !== null ? data.turns.find((t) => t.turn === turnNo) : null)
-          if (!turn || !Array.isArray(turn.files) || turn.files.length === 0) return null
-          const go = async (f, comment) => {
-            if (busy !== '') return
-            setBusy(f.path); setErr('')
-            let folderId = f.folderId
-            if (!f.linked) {
-              const r = await postJson('/comments/link', { sessionId, path: f.path })
-              if (!r.ok) { setBusy(''); setErr(errorText(r)); return }
-              folderId = r.id
-              chatPages.load(sessionId, null, true)
-            }
-            setBusy('')
-            openFromChat({ folderId, page: f.page, name: f.name, dir: f.dir, comment })
-          }
-          return h('div', { className: 'kbmq-chat kbmq-pages-card', 'data-kb': 'maquettes-chat-pages' },
-            h('style', { 'data-plugin': '@local/kybernos-maquettes' }, CHAT_CSS),
-            turn.files.slice(0, 6).map((f) => h('div', { key: f.path, className: 'kbmq-pc-row', 'data-path': f.path },
-              h('span', { className: 'kbmq-pc-tile', 'aria-hidden': true }, h('svg', { width: 18, height: 18, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M4 5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2zM4 9h16M8 13h8M8 17h5' }))),
-              h('div', { className: 'kbmq-pc-name' }, h('b', { title: f.path }, f.name + ' / ' + f.page),
-                h('span', null, f.linked
-                  ? [f.versions ? 'v' + f.versions : '', f.open ? (f.open === 1 ? kt('1 commentaire ouvert', '1 open comment') : kt(f.open + ' commentaires ouverts', f.open + ' open comments')) : kt('aucun commentaire', 'no comment')].filter(Boolean).join(' · ')
-                  : kt('Maquette dessinée par Kaby', 'Mockup drawn by Kaby'))),
-              h('div', { className: 'kbmq-pc-acts' },
-                h('button', { type: 'button', className: 'kbmq-chat-btn', 'data-act': 'open', disabled: busy !== '', onClick: () => go(f, false) }, kt('Ouvrir', 'Open')),
-                h('button', { type: 'button', className: 'kbmq-chat-btn primary', 'data-act': 'comment', disabled: busy !== '', onClick: () => go(f, true) }, kt('Commenter', 'Comment'))))),
-            err !== '' ? h('p', { className: 'kbmq-pc-err', role: 'alert' }, err) : null)
-        }
-        return { SentCard, PagesCard }
-      }
-      // The pages Kaby wrote, per chat: one read for all the cards of a chat, again when a turn the list does not know yet shows up.
-      const chatPages = {
-        data: new Map(), listeners: new Map(), inflight: new Map(),
-        get (sid) { return this.data.has(sid) ? this.data.get(sid) : null },
-        subscribe (sid, fn) { if (!this.listeners.has(sid)) this.listeners.set(sid, new Set()); this.listeners.get(sid).add(fn); return () => { const set = this.listeners.get(sid); if (set) set.delete(fn) } },
-        async load (sid, seq, force) {
-          const known = this.get(sid)
-          const has = known !== null && (seq === null || seq === undefined || known.turns.some((t) => t.endSeq === seq) || known.turns.some((t) => t.endSeq > seq))
-          if (has && force !== true) return
-          if (this.inflight.has(sid)) return this.inflight.get(sid)
-          const run = (async () => {
-            const r = await getJson('/chat-pages?sessionId=' + encodeURIComponent(sid))
-            if (r.ok && Array.isArray(r.turns)) { this.data.set(sid, { turns: r.turns }); for (const fn of Array.from(this.listeners.get(sid) || [])) { try { fn() } catch (e) { /* one bad listener */ } } }
-          })()
-          this.inflight.set(sid, run)
-          try { await run } finally { this.inflight.delete(sid) }
-        },
+        return { SentCard }
       }
       const CHAT_CSS = `
         .kbmq-chat{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border-radius:14px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary);font-size:13px;line-height:1.45;max-width:560px}
@@ -694,16 +634,369 @@ window.__ModuleLoader__.load({
         .kbmq-chat-btn{align-self:flex-start;height:30px;padding:0 12px;border-radius:9px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-weight:550;cursor:pointer}
         .kbmq-chat-btn:hover{background:var(--dsw-alias-bg-layer-2)}
         .kbmq-chat-inline{color:var(--dsw-alias-label-secondary)}
-        .kbmq-pages-card{margin-top:8px;gap:6px}
-        .kbmq-pc-row{display:flex;align-items:center;gap:10px;min-width:0}
-        .kbmq-pc-tile{flex:none;display:inline-grid;place-items:center;width:34px;height:34px;border-radius:9px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-secondary)}
-        .kbmq-pc-name{flex:1 1 auto;min-width:0;display:flex;flex-direction:column}
-        .kbmq-pc-name b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kbmq-pc-name span{color:var(--dsw-alias-label-tertiary);font-size:12px}
-        .kbmq-pc-acts{flex:none;display:flex;gap:6px}
-        .kbmq-chat-btn.primary{background:var(--dsw-alias-brand-primary);border-color:transparent;color:var(--dsw-alias-label-primary-foreground)}
-        .kbmq-chat-btn[disabled]{opacity:.5;cursor:not-allowed}
-        .kbmq-pc-err{margin:0;font-size:12px;color:var(--dsw-alias-state-error-primary)}
       `
+
+      // ── DSH's file preview, in a chat (the right-hand pane) ─────────────────────────────────────────────────────────────
+      // Three actions in the preview's header, for every file it shows, like the header of an artifact: « Edit ▾ », « Comment ▾ », « Share ».
+      // They sit in the slot `sidebar.right.tab.document.actions` (props: `absolutePath`, and `sessionId` as the slot is session-scoped) and, for
+      // the files Kybernos Office shows in its own tab, in that tab's header (`window.__KB_FILE_BAR__`). An HTML page is drawn by our own renderer
+      // (`documentPreviews`, ranked above DSH's): the page in the same sandbox as the Maquettes page, the editor in it driven by the bar.
+      // Nothing is written until the person clicks « Comment » or « Edit » (the consent): then the page's folder, or the file, is linked to that chat.
+      const PREVIEW_ID = '@local/kybernos-maquettes/page'
+      const DOC_SLOT = 'sidebar.right.tab.document'
+      const ACTIONS_SLOT = 'sidebar.right.tab.document.actions'
+      /** How long a public link lives, in seconds (the server takes 1 h to 90 days). One place to change it. */
+      const SHARE_TTL_S = 7 * 24 * 3600
+      const baseOf = (p) => String(p || '').split(/[\\/]/).pop()
+      const isPagePath = (p) => /\.html?$/i.test(baseOf(p)) && !/\.deck\.html$/i.test(baseOf(p))
+
+      // One shared state per (chat, file): the bar and the frame below it read and change the same one.
+      const previews = {
+        map: new Map(),
+        entry (sid, path) {
+          const k = String(sid) + '\n' + String(path)
+          if (!this.map.has(k)) {
+            this.map.set(k, { sid: String(sid || ''), path: String(path || ''), listeners: new Set(), push: null, reopen: null, st: { loaded: false, attached: false, kind: isPagePath(path) ? 'page' : 'file', id: null, here: false, threads: [], cmode: false, edit: false, note: '', panel: 0, focus: '' } })
+          }
+          return this.map.get(k)
+        },
+        set (e, patch) { e.st = Object.assign({}, e.st, patch); for (const fn of Array.from(e.listeners)) { try { fn(e.st) } catch (x) { /* one bad listener */ } } },
+      }
+      const refreshPreview = async (e) => {
+        if (e.sid === '' || e.path === '') return null
+        const r = await getJson('/preview/state?sessionId=' + encodeURIComponent(e.sid) + '&path=' + encodeURIComponent(e.path))
+        if (!r.ok) { previews.set(e, { loaded: true }); return r }
+        previews.set(e, { loaded: true, attached: r.attached === true, kind: r.kind || e.st.kind, id: r.attached ? r.id : null, here: r.here === true, threads: Array.isArray(r.threads) ? r.threads : [] })
+        if (e.push && e.st.kind === 'page') e.push({ type: 'comments', threads: e.st.threads })
+        return r
+      }
+      /** The consent click: the page's folder (or the file) linked to this chat. A page's frame opens again, now with the editor. */
+      const attachPreview = async (e) => {
+        const r = await postJson('/preview/attach', { sessionId: e.sid, path: e.path })
+        if (!r.ok) { previews.set(e, { note: commentError(r) }); return r }
+        previews.set(e, { note: '', attached: true, here: true, kind: r.kind, id: r.id })
+        await refreshPreview(e)
+        if (r.kind === 'page' && typeof e.reopen === 'function') await e.reopen()
+        return r
+      }
+      const actPreview = async (e, path, body) => {
+        const r = await postJson(path, Object.assign({ folder: e.st.id }, body))
+        previews.set(e, { note: r.ok ? '' : commentError(r) })
+        await refreshPreview(e)
+        return r
+      }
+
+      /**
+       * « Share »: the file goes to the person's Kybernos Cloud account (POST /kybernos-cloud/artifacts/push), then a public link is turned on for
+       * SHARE_TTL_S (POST /kybernos-cloud/shares/set). Only after the confirmation in the panel. `ack` is the person's « share anyway » after the
+       * server said the file looks like it holds a key. Answers `{ ok, link }` or `{ ok: false, error, kinds? }`.
+       */
+      const shareFile = async (path, sessionId, ack) => {
+        const bytes = await postJson('/preview/share-bytes', { path })
+        if (!bytes.ok) return { ok: false, error: bytes.error || 'refused', why: bytes.why }
+        const cloud = async (route, init) => {
+          try {
+            const res = await fetch(route, Object.assign({ cache: 'no-store', credentials: 'same-origin' }, init))
+            let data = null
+            try { data = await res.json() } catch (e) { data = null }
+            return plain(data) ? data : { ok: false, error: 'network' }
+          } catch (e) { return { ok: false, error: 'network' } }
+        }
+        const json = (body) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+        const pushed = await cloud('/kybernos-cloud/artifacts/push', json({ content_b64: bytes.b64, filename: bytes.name, title: bytes.name, mime: bytes.mime, session_id: sessionId || '' }))
+        if (pushed.connected === false) return { ok: false, error: 'not-connected' }
+        const id = pushed.ok && plain(pushed.artifact) && typeof pushed.artifact.id === 'string' ? pushed.artifact.id : null
+        if (id === null) return { ok: false, error: pushed.error || 'push-refused' }
+        const body = { resource_type: 'artifact', resource_id: id, audience: 'link', expires_in: String(SHARE_TTL_S) }
+        if (ack === true) body.acknowledge_secrets = true
+        const set = await cloud('/kybernos-cloud/shares/set', json(body))
+        if (!set.ok) return { ok: false, error: set.error || 'share-refused', kinds: Array.isArray(set.kinds) ? set.kinds : [] }
+        const slug = plain(set.share) && typeof set.share.slug === 'string' ? set.share.slug : null
+        if (slug === null) return { ok: false, error: 'share-refused' }
+        const server = await cloud('/kybernos-cloud/server', { method: 'GET' })
+        const web = plain(server.server) && typeof server.server.web === 'string' && server.server.web !== '' ? server.server.web : 'https://server.kybernos.app'
+        return { ok: true, link: web.replace(/\/+$/, '') + '/s/' + slug, days: Math.round(SHARE_TTL_S / 86400), warnings: Array.isArray(set.warnings) ? set.warnings : [] }
+      }
+      const shareError = (r) => {
+        const known = {
+          'not-connected': kt('Connecte-toi d’abord à ton compte Kybernos Cloud.', 'Sign in to your Kybernos Cloud account first.'),
+          'too-big': kt('Ce fichier dépasse 3 Mo : il ne peut pas être partagé par lien.', 'This file is larger than 3 MB: it cannot be shared by link.'),
+          'secret-place': kt('Ce fichier est rangé là où vivent tes clés et mots de passe : il n’est pas partagé.', 'This file sits where your keys and passwords live: it is not shared.'),
+          share_has_secrets: kt('Ce fichier semble contenir une clé ou un mot de passe.', 'This file seems to hold a key or a password.'),
+          not_on_this_server: kt('Ton serveur ne sait pas encore partager un fichier.', 'Your server cannot share a file yet.'),
+          network: kt('Le serveur ne répond pas. Réessaie dans un instant.', 'The server does not answer. Try again in a moment.'),
+        }
+        return known[r && r.error] || (typeof (r && r.why) === 'string' && r.why !== '' ? r.why : kt('Le partage n’a pas marché.', 'Sharing did not work.'))
+      }
+
+      const buildPreview = (React) => {
+        const h = React.createElement
+        const { useState, useEffect, useRef } = React
+        const { Thread } = buildThreadKit(React)
+        const ask = (text) => { try { if (typeof window.__KB_ASK__ === 'function') return window.__KB_ASK__(text) !== false } catch (e) { /* the chat could not open */ } return false }
+        const useEntry = (e) => {
+          const [, setTick] = useState(0)
+          useEffect(() => { const fn = () => setTick((n) => n + 1); e.listeners.add(fn); return () => { e.listeners.delete(fn) } }, [e])
+          return e.st
+        }
+        const Icon = ({ d, size }) => h('svg', { width: size || 15, height: size || 15, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d }))
+        const ICON = {
+          pen: 'M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16z',
+          bubble: 'M4 5h16v11H9l-5 4z',
+          share: 'M12 15V3M7 8l5-5 5 5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7',
+          down: 'M7 10l5 5 5-5',
+        }
+        const editorFor = (name) => { try { const reg = window.__KB_EDITORS__; return reg && typeof reg.forName === 'function' ? reg.forName(name) : null } catch (e) { return null } }
+
+        /** The panel under a button, fixed to the viewport (the pane's header clips what overflows it). Esc or a click outside closes it. */
+        const Pop = ({ anchor, onClose, kb, children, width }) => {
+          const box = useRef(null)
+          useEffect(() => {
+            const down = (ev) => { const b = box.current; const a = anchor && anchor.current; if (b && !b.contains(ev.target) && !(a && a.contains(ev.target))) onClose() }
+            const key = (ev) => { if (ev.key === 'Escape') onClose() }
+            try { document.addEventListener('mousedown', down, true); document.addEventListener('keydown', key, true) } catch (e) { /* no document */ }
+            return () => { try { document.removeEventListener('mousedown', down, true); document.removeEventListener('keydown', key, true) } catch (e) { /* no document */ } }
+          }, [])
+          let style = { position: 'fixed', top: 48, right: 12, width: width || 340 }
+          try {
+            const r = anchor && anchor.current ? anchor.current.getBoundingClientRect() : null
+            const vw = window.innerWidth || 1024
+            const w = Math.min(width || 340, vw - 16)
+            if (r) style = { position: 'fixed', top: Math.round(r.bottom + 6), left: Math.round(Math.max(8, Math.min(r.right - w, vw - w - 8))), width: w }
+          } catch (e) { /* no layout: the default place */ }
+          return h('div', { ref: box, className: 'kbmq kbmq-pop', 'data-kb': kb, role: 'dialog', style }, children)
+        }
+
+        const Btn = ({ refEl, icon, label, caret, pressed, onClick, kb, count, title }) => h('button', {
+          ref: refEl, type: 'button', className: 'kbmq-fb-btn' + (pressed ? ' on' : ''), 'data-kb': kb, 'aria-haspopup': caret ? 'menu' : 'dialog', 'aria-expanded': pressed === true, title: title || label, onClick,
+        }, h(Icon, { d: icon }), label ? h('span', null, label) : null, count ? h('span', { className: 'kbmq-fb-count' }, String(count)) : null, caret ? h(Icon, { d: ICON.down, size: 12 }) : null)
+
+        /** The Comment panel: the consent, then the threads of this file (or of this page's folder, the page's own first). */
+        const CommentPanel = ({ e, st, close }) => {
+          const [text, setText] = useState('')
+          const [busy, setBusy] = useState(false)
+          const page = st.kind === 'page'
+          const name = baseOf(e.path)
+          const mine = page ? st.threads.filter((t) => t.page === name) : st.threads
+          const drafts = mine.filter((t) => t.status === 'draft')
+          const open = mine.filter((t) => t.status !== 'draft' && t.status !== 'resolved')
+          const done = mine.filter((t) => t.status === 'resolved')
+          const act = (path, body) => actPreview(e, path, body)
+          const setFocus = (id) => { previews.set(e, { focus: id }); if (e.push) e.push({ type: 'comment-focus', id }) }
+          const run = async (fn) => { if (busy) return; setBusy(true); try { await fn() } finally { setBusy(false) } }
+          const card = (t) => h(Thread, { key: t.id, t, focused: st.focus === t.id, act, setFocus })
+          const pins = () => { const on = !st.cmode; previews.set(e, { cmode: on }); if (e.push) e.push({ type: 'comment-mode', on }); if (on) close() }
+          return h('div', { className: 'kbmq-panel' },
+            h('div', { className: 'kbmq-railhead' }, h('h2', null, kt('Commentaires pour Kaby', 'Comments for Kaby'))),
+            st.note !== '' ? h('p', { className: 'kbmq-note', role: 'status', 'data-kb': 'preview-note' }, st.note) : null,
+            !st.attached || !st.here
+              ? h('div', { className: 'kbmq-group' },
+                h('p', { className: 'kbmq-muted' }, st.attached
+                  ? kt('Les commentaires de ce fichier vont à une autre conversation. Les relier à celle-ci ?', 'The comments of this file go to another chat. Link them to this one?')
+                  : (page ? kt('Clique sur un élément de la page pour laisser une remarque à Kaby. Tes commentaires partent dans cette conversation.', 'Click an element of the page to leave Kaby a remark. Your comments go to this chat.')
+                    : kt('Laisse une remarque à Kaby sur ce fichier. Tes commentaires partent dans cette conversation.', 'Leave Kaby a remark on this file. Your comments go to this chat.'))),
+                h('button', { type: 'button', className: 'kbmq-btn primary sm', 'data-act': 'attach', disabled: busy, onClick: () => run(async () => { const r = await attachPreview(e); if (r.ok && r.kind === 'page') { previews.set(e, { cmode: true }); if (e.push) e.push({ type: 'comment-mode', on: true }); close() } }) },
+                  st.attached ? kt('Relier à cette conversation', 'Link to this chat') : (page ? kt('Commenter la page', 'Comment on the page') : kt('Commenter ce fichier', 'Comment on this file'))))
+              : null,
+            st.attached && st.here && st.kind === 'page'
+              ? h('button', { type: 'button', className: 'kbmq-btn sm' + (st.cmode ? ' primary' : ''), 'data-act': 'pins', 'aria-pressed': st.cmode, onClick: pins }, st.cmode ? kt('Terminer les pastilles', 'Done placing pins') : kt('Placer une pastille sur la page', 'Place a pin on the page'))
+              : null,
+            st.attached && st.here && st.kind === 'file'
+              ? h('form', { className: 'kbmq-reply', 'data-kb': 'preview-compose', onSubmit: (ev) => { ev.preventDefault(); if (text.trim() !== '') run(async () => { const r = await act('/comments/add', { page: name, anchor: { whole: true }, text }); if (r.ok) setText('') }) } },
+                h('textarea', { className: 'kbmq-input kbmq-ta', 'data-kb': 'preview-comment-text', rows: 3, value: text, placeholder: kt('Ta remarque pour Kaby sur ce fichier…', 'Your remark for Kaby on this file…'), 'aria-label': kt('Ta remarque pour Kaby', 'Your remark for Kaby'), onChange: (ev) => setText(ev.target.value) }),
+                h('div', { className: 'kbmq-tacts' }, h('button', { type: 'submit', className: 'kbmq-btn sm', 'data-act': 'add', disabled: busy || text.trim() === '' }, kt('Ajouter', 'Add'))))
+              : null,
+            st.attached && mine.length === 0 && st.here ? h('p', { className: 'kbmq-muted', 'data-kb': 'preview-nocomment' }, page ? kt('Aucun commentaire sur cette page pour l’instant.', 'No comment on this page yet.') : kt('Aucun commentaire sur ce fichier pour l’instant.', 'No comment on this file yet.')) : null,
+            drafts.length ? h('div', { className: 'kbmq-group', 'data-kb': 'preview-drafts' }, drafts.map(card),
+              h('button', { type: 'button', className: 'kbmq-btn primary kbmq-send', 'data-act': 'send', disabled: busy || !st.here, onClick: () => run(async () => { const r = await act('/comments/send', {}); if (r.ok) previews.set(e, { note: kt('Envoyé à Kaby : ses réponses arrivent ici.', 'Sent to Kaby: her answers arrive here.') }) }) },
+                drafts.length === 1 ? kt('Envoyer 1 commentaire à Kaby', 'Send 1 comment to Kaby') : kt('Envoyer ' + drafts.length + ' commentaires à Kaby', 'Send ' + drafts.length + ' comments to Kaby'))) : null,
+            open.length ? h('div', { className: 'kbmq-group' }, open.map(card)) : null,
+            done.length ? h('details', { className: 'kbmq-group kbmq-done' }, h('summary', null, kt('Résolus', 'Resolved') + ' (' + done.length + ')'), done.map(card)) : null,
+            page && st.attached ? h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'open-maquettes', onClick: () => { openFromChat({ folderId: st.id, page: name }); close() } }, kt('Versions et tous les commentaires : page Maquettes', 'Versions and every comment: Mockups page')) : null)
+        }
+
+        /** The Share panel: what happens said first, the link after. */
+        const SharePanel = ({ e }) => {
+          const [state, setState] = useState({ step: 'ask', link: '', error: '', kinds: [] })
+          const page = isPagePath(e.path)
+          const go = async (ack) => {
+            setState({ step: 'busy', link: '', error: '', kinds: [] })
+            const r = await shareFile(e.path, e.sid, ack)
+            if (r.ok) {
+              let copied = false
+              try { if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') { await navigator.clipboard.writeText(r.link); copied = true } } catch (x) { copied = false }
+              setState({ step: 'done', link: r.link, error: '', kinds: [], copied })
+            } else setState({ step: 'ask', link: '', error: shareError(r), kinds: r.error === 'share_has_secrets' ? (r.kinds || []) : [] })
+          }
+          const days = Math.round(SHARE_TTL_S / 86400)
+          return h('div', { className: 'kbmq-panel' },
+            h('div', { className: 'kbmq-railhead' }, h('h2', null, kt('Partager par lien', 'Share by link'))),
+            state.step !== 'done' ? h('p', { className: 'kbmq-muted', 'data-kb': 'preview-share-what' },
+              kt('Le fichier « ' + baseOf(e.path) + ' » est envoyé sur ton compte Kybernos Cloud, puis un lien public est créé : toute personne qui a le lien peut le voir pendant ' + days + ' jours.', 'The file “' + baseOf(e.path) + '” is uploaded to your Kybernos Cloud account, then a public link is made: anyone with the link can see it for ' + days + ' days.'),
+              page ? ' ' + kt('Une page HTML est montrée seule, sans réseau : ses images et styles rangés à côté ne suivent pas.', 'An HTML page is shown on its own, with no network: the pictures and styles beside it do not follow.') : '') : null,
+            state.error !== '' ? h('p', { className: 'kbmq-note', role: 'alert', 'data-kb': 'preview-share-error' }, state.error, state.kinds.length ? ' (' + state.kinds.join(', ') + ')' : '') : null,
+            state.step === 'done'
+              ? h('div', { className: 'kbmq-group', 'data-kb': 'preview-share-done' },
+                h('p', { className: 'kbmq-muted' }, state.copied ? kt('Lien copié. Il marche ' + days + ' jours.', 'Link copied. It works for ' + days + ' days.') : kt('Voici le lien. Il marche ' + days + ' jours.', 'Here is the link. It works for ' + days + ' days.')),
+                h('input', { className: 'kbmq-input', 'data-kb': 'preview-share-link', readOnly: true, value: state.link, onFocus: (ev) => { try { ev.target.select() } catch (x) { /* no selection */ } } }))
+              : h('div', { className: 'kbmq-tacts' },
+                h('button', { type: 'button', className: 'kbmq-btn primary sm', 'data-act': 'share', disabled: state.step === 'busy', onClick: () => go(false) }, state.step === 'busy' ? kt('Envoi…', 'Uploading…') : kt('Envoyer et créer le lien', 'Upload and make the link')),
+                state.kinds.length ? h('button', { type: 'button', className: 'kbmq-btn sm danger', 'data-act': 'share-anyway', onClick: () => go(true) }, kt('Partager quand même', 'Share anyway')) : null))
+        }
+
+        /** The three actions of the preview's header. Props: `absolutePath` (the slot's) and `sessionId` (the session scope's). */
+        const FileBar = (props) => {
+          const path = props && typeof props.absolutePath === 'string' ? props.absolutePath : ''
+          const sid = props && typeof props.sessionId === 'string' ? props.sessionId : ''
+          // Drawn above an editor that has its own Edit (Kybernos Office's tab): no second Edit (owner, 2026-12-14).
+          const noEdit = props && props.noEdit === true
+          const e = previews.entry(sid, path)
+          const st = useEntry(e)
+          const [open, setOpen] = useState('')
+          const editRef = useRef(null)
+          const commentRef = useRef(null)
+          const shareRef = useRef(null)
+          useEffect(() => { if (sid !== '' && path !== '') refreshPreview(e) }, [e])
+          // While a comment waits for Kaby, her answers are read every few seconds.
+          const waiting = st.threads.some((t) => t.status === 'sent')
+          useEffect(() => { if (!waiting) return undefined; const timer = setInterval(() => { refreshPreview(e) }, POLL_MS); return () => clearInterval(timer) }, [e, waiting])
+          // The frame asked for the panel (a pin placed, a pin clicked).
+          useEffect(() => { if (st.panel > 0) setOpen('comment') }, [st.panel])
+          if (path === '' || sid === '') return null
+          const name = baseOf(path)
+          const page = st.kind === 'page' || isPagePath(path)
+          const editor = editorFor(name)
+          const openCount = st.threads.filter((t) => (page ? t.page === name : true) && (t.status === 'draft' || t.status === 'sent' || t.status === 'question')).length
+          const toggle = (which) => setOpen((o) => (o === which ? '' : which))
+          const close = () => setOpen('')
+          const editPage = async () => {
+            close()
+            if (!st.attached || !st.here) { const r = await attachPreview(e); if (!r.ok) { setOpen('comment'); return } }
+            // The frame takes the mode now, or when its editor starts (it asks for the comments first thing: see PageBody).
+            const on = !e.st.edit
+            previews.set(e, { edit: on, cmode: false })
+            if (e.push) e.push({ type: 'edit-mode', on })
+          }
+          const askKaby = async () => {
+            close()
+            if (page) { if (!st.attached || !st.here) { const r = await attachPreview(e); if (!r.ok) { setOpen('comment'); return } } previews.set(e, { cmode: true, edit: false }); if (e.push) e.push({ type: 'comment-mode', on: true }); return }
+            setOpen('comment')
+          }
+          const menu = h(Pop, { anchor: editRef, onClose: close, kb: 'preview-edit-menu', width: 260 },
+            h('div', { className: 'kbmq-menu', role: 'menu' },
+              page ? h('button', { type: 'button', role: 'menuitem', className: 'kbmq-mi', 'data-act': 'edit-page', onClick: editPage }, h('b', null, st.edit ? kt('Terminer la modification', 'Stop editing') : kt('Modifier sur la page', 'Edit on the page')), h('span', null, kt('Clique un texte ou un bloc pour le changer.', 'Click a text or a block to change it.'))) : null,
+              editor ? h('button', { type: 'button', role: 'menuitem', className: 'kbmq-mi', 'data-act': 'edit-editor', onClick: () => { close(); try { editor.open(path, name) } catch (x) { /* the editor refused */ } } }, h('b', null, kt('Ouvrir dans l’éditeur', 'Open in the editor')), h('span', null, kt('L’éditeur de Kybernos Office.', 'The Kybernos Office editor.'))) : null,
+              h('button', { type: 'button', role: 'menuitem', className: 'kbmq-mi', 'data-act': 'ask-kaby', onClick: askKaby }, h('b', null, kt('Demander à Kaby', 'Ask Kaby')), h('span', null, page ? kt('Pointe un élément et dis ce qu’il faut changer.', 'Point at an element and say what to change.') : kt('Dis à Kaby ce qu’il faut changer dans ce fichier.', 'Tell Kaby what to change in this file.')))))
+          return h('div', { className: 'kbmq-fb', 'data-kb': 'preview-bar', 'data-kind': page ? 'page' : 'file' },
+            h('style', { 'data-plugin': '@local/kybernos-maquettes' }, CSS + BAR_CSS),
+            noEdit ? null : h(Btn, { refEl: editRef, icon: ICON.pen, label: st.edit ? kt('En modification', 'Editing') : kt('Modifier', 'Edit'), caret: true, pressed: open === 'edit' || st.edit, kb: 'preview-edit', onClick: () => toggle('edit') }),
+            noEdit ? null : h('span', { className: 'kbmq-fb-sep', 'aria-hidden': true }),
+            h(Btn, { refEl: commentRef, icon: ICON.bubble, label: '', caret: true, pressed: open === 'comment' || st.cmode, kb: 'preview-comment', count: openCount, title: kt('Commentaires pour Kaby', 'Comments for Kaby'), onClick: () => toggle('comment') }),
+            h(Btn, { refEl: shareRef, icon: ICON.share, label: kt('Partager', 'Share'), kb: 'preview-share', pressed: open === 'share', onClick: () => toggle('share') }),
+            open === 'edit' ? menu : null,
+            open === 'comment' ? h(Pop, { anchor: commentRef, onClose: close, kb: 'preview-comment-panel' }, h(CommentPanel, { e, st, close })) : null,
+            open === 'share' ? h(Pop, { anchor: shareRef, onClose: close, kb: 'preview-share-panel' }, h(SharePanel, { e })) : null)
+        }
+
+        /**
+         * The body of an HTML page in the preview: the page served by this plugin in a sandboxed frame (no access to this app), with the editor in
+         * it. Read-only until the person's click on « Comment » or « Edit »; then the same frame opens again with the editor. Props: the document
+         * slot's (`resourceAddress`, `useResource`, `content`) and `sessionId`.
+         */
+        const PageBody = (props) => {
+          const address = props && typeof props.resourceAddress === 'string' ? props.resourceAddress : ''
+          let meta = null
+          try { meta = typeof props.useResource === 'function' && address !== '' ? props.useResource(address) : null } catch (x) { meta = null }
+          const path = plain(meta) && plain(meta.value) && typeof meta.value.absolutePath === 'string' ? meta.value.absolutePath : ''
+          const version = plain(meta) && plain(meta.value) && meta.value.version !== undefined ? String(meta.value.version) : ''
+          const sid = props && typeof props.sessionId === 'string' ? props.sessionId : ''
+          const e = previews.entry(sid, path)
+          const st = useEntry(e)
+          const [view, setView] = useState(null) // { token, url, page, registered, id, name }
+          const [error, setError] = useState('')
+          const [reload, setReload] = useState(0)
+          const frame = useRef(null)
+          const alive = useRef(true)
+          // The listener below is attached once, before any frame exists: a page served from the cache may speak before an effect tied to
+          // `view` would run, and its first calls (the editor's start) were lost (found live, 2026-12-14). It reads the view through this ref.
+          const viewRef = useRef(null)
+          viewRef.current = view
+          const openView = async () => {
+            if (path === '') return
+            const r = await postJson('/preview/open', { path, lang: lang() })
+            if (!alive.current) return
+            if (!r.ok) { setError(errorText(r)); return }
+            setError(''); setView(r)
+          }
+          useEffect(() => { alive.current = true; e.reopen = openView; openView(); return () => { alive.current = false; if (e.reopen === openView) e.reopen = null } }, [e])
+          // The file changed on the disk (Kaby, a save of the editor): the same page again, with the same token.
+          const seen = useRef(version)
+          useEffect(() => { if (seen.current !== version) { seen.current = version; setReload((n) => n + 1) } }, [version])
+          const push = (msg) => { try { if (frame.current && frame.current.contentWindow) frame.current.contentWindow.postMessage(Object.assign({ kyEdit: 1, push: true }, msg), '*') } catch (x) { /* the frame is gone */ } }
+          useEffect(() => { e.push = push; return () => { if (e.push === push) e.push = null } })
+          // The editor's calls: only this frame is answered, with the token minted for it.
+          useEffect(() => {
+            const onMessage = (ev) => {
+              const v = viewRef.current
+              if (v === null || frame.current === null || ev.source !== frame.current.contentWindow) return
+              const m = ev.data
+              if (!plain(m) || m.kyEdit !== 1 || typeof m.id !== 'number') return
+              const id = e.st.attached ? e.st.id : null
+              const ctx = {
+                token: v.token, folderId: id || ('preview:' + path), name: v.name, dir: '', lang: lang(),
+                call: (body) => postJson('/api', body),
+                upload: (filename, bytes) => postBytes('/upload?token=' + encodeURIComponent(v.token) + '&filename=' + encodeURIComponent(filename), bytes),
+                ask,
+                editMode: (on) => previews.set(e, { edit: on }),
+                comments: id === null ? null : {
+                  // The editor asks for the threads when it starts: a frame that was just opened again (after the consent click, after a
+                  // change on the disk) gets back the mode the bar asked for, which a message sent while it was loading has lost.
+                  get: async () => {
+                    const r = await getJson('/comments?folder=' + encodeURIComponent(id))
+                    if (r.ok && Array.isArray(r.threads)) previews.set(e, { threads: r.threads })
+                    setTimeout(() => { if (e.st.cmode) push({ type: 'comment-mode', on: true }); else if (e.st.edit) push({ type: 'edit-mode', on: true }) }, 60)
+                    return r
+                  },
+                  add: async (file, anchor, text) => { const r = await postJson('/comments/add', { folder: id, page: file, anchor, text }); await refreshPreview(e); if (r.ok) previews.set(e, { panel: e.st.panel + 1 }); return r },
+                  focus: (cid) => previews.set(e, { focus: cid, panel: e.st.panel + 1 }),
+                  mode: (on) => previews.set(e, { cmode: on }),
+                },
+              }
+              handleBridge(m, ctx).then((reply) => { try { ev.source.postMessage({ kyEdit: 1, id: m.id, reply }, '*') } catch (x) { /* the page is gone */ } })
+            }
+            try { window.addEventListener('message', onMessage) } catch (x) { /* no window */ }
+            return () => { try { window.removeEventListener('message', onMessage) } catch (x) { /* no window */ } }
+          }, [e])
+          if (path === '') return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))
+          if (error !== '') return h('div', { className: 'kbmq-pv-wait', role: 'alert', 'data-kb': 'preview-error' }, error)
+          if (view === null) return h('div', { className: 'kbmq-pv-wait', 'data-kb': 'preview-wait' }, kt('Ouverture…', 'Opening…'))
+          return h('div', { className: 'kbmq-pv', 'data-kb': 'preview-page', 'data-registered': view.registered ? '1' : '0', 'data-cmode': st.cmode ? '1' : '0' },
+            h('style', { 'data-plugin': '@local/kybernos-maquettes' }, BAR_CSS),
+            h('iframe', { key: view.token + ':' + reload, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }))
+        }
+        return { FileBar, PageBody }
+      }
+      const BAR_CSS = `
+        .kbmq-fb{display:inline-flex;align-items:center;gap:2px;flex:none}
+        .kbmq-fb-btn{display:inline-flex;align-items:center;gap:5px;height:26px;padding:0 7px;border:none;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12.5px;font-weight:550;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
+        .kbmq-fb-btn:hover,.kbmq-fb-btn.on{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}
+        .kbmq-fb-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
+        .kbmq-fb-count{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground);font-size:10.5px;line-height:16px;text-align:center}
+        .kbmq-fb-sep{width:1px;height:16px;margin:0 4px;background:var(--dsw-alias-border-l2)}
+        .kbmq-pop{z-index:2147483000;gap:10px;max-height:min(70vh,560px);overflow:auto;padding:12px;border-radius:12px;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1,var(--dsw-alias-bg-primary,#fff));box-shadow:0 12px 32px rgba(0,0,0,.18)}
+        .kbmq-panel{display:flex;flex-direction:column;gap:10px}
+        .kbmq-menu{display:flex;flex-direction:column;gap:2px}
+        .kbmq-mi{display:flex;flex-direction:column;align-items:flex-start;gap:1px;width:100%;padding:8px 10px;border:none;border-radius:8px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer}
+        .kbmq-mi:hover,.kbmq-mi:focus-visible{background:var(--dsw-alias-bg-layer-2);outline:none}
+        .kbmq-mi b{font-weight:600}.kbmq-mi span{font-size:12px;color:var(--dsw-alias-label-tertiary)}
+        .kbmq-pv{position:relative;width:100%;height:100%;min-height:0;display:flex}
+        .kbmq-pv-frame{flex:1 1 auto;width:100%;height:100%;border:0;background:#fff}
+        .kbmq-pv-wait{padding:24px;color:var(--dsw-alias-label-tertiary);font-size:13px}
+        @media (prefers-reduced-motion:reduce){.kbmq-fb-btn{transition:none}}
+      `
+      /** The HTML renderer's entry in DSH's list of previews (ranked above DSH's own HTML view, which stays in the viewer menu). */
+      const pageDefinition = () => ({ id: PREVIEW_ID, extensions: ['html', 'htm'], priority: 'extension', title: () => kt('Maquette (commentable)', 'Mockup (commentable)'), loading: 'bytes-complete', wrap: false })
+
 
       // ── the plugin ──────────────────────────────────────────────────────────────────────────────────────────────────────
       // A source of Creations: one item per registered folder, opened on the page. While it is declared the core takes the menu row out (`foldsRow`); `home` is the way
@@ -766,7 +1059,47 @@ window.__ModuleLoader__.load({
           ctx.effect(() => slots.inject(SLOT, () => slots.register({ name: SLOT, key: ROW_ID }, Page)), 'kybernos-maquettes: page')
           declareWhenReady(ctx, 'kybernos-maquettes: Creations source', '__KB_CREATIONS__', creationSource)
           mountChat(ctx, React)
+          mountPreview(ctx, React)
         } catch (e) { console.warn('[kybernos-maquettes] page not mounted:', e) }
+      }
+
+      /**
+       * DSH's file preview: the bar in its header (every file type), the HTML renderer, and the bar offered to Kybernos Office's own tab. Each seam
+       * is optional: an engine without it keeps its plain preview.
+       */
+      const mountPreview = (ctx, React) => {
+        let ui = null
+        try { ui = buildPreview(React) } catch (e) { return }
+        try {
+          ctx.effect(() => ctx.slots.inject(ACTIONS_SLOT, () => ctx.slots.register({ name: ACTIONS_SLOT, id: 'kybernos-file-bar' }, ui.FileBar)), 'kybernos-maquettes: the bar of the file preview')
+        } catch (e) { /* no header slot */ }
+        try {
+          ctx.effect(() => {
+            const api = { v: 1, Bar: ui.FileBar }
+            try { window.__KB_FILE_BAR__ = api } catch (e) { /* outside a browser */ }
+            return () => { try { if (window.__KB_FILE_BAR__ === api) delete window.__KB_FILE_BAR__ } catch (e) { /* already gone */ } }
+          }, 'kybernos-maquettes: the bar offered to other tabs')
+        } catch (e) { /* no effect */ }
+        // The renderer of an HTML page: the registry of DSH's previews is provided by another plugin's apply, so it is waited for (as dsh-media-player does).
+        let active = false
+        const activate = (scope) => {
+          if (active) return
+          let registry = null
+          try { registry = scope.documentPreviews } catch (e) { registry = null }
+          if (registry === null || registry === undefined || typeof registry.register !== 'function') return
+          active = true
+          try {
+            scope.effect(() => registry.register(pageDefinition()), 'kybernos-maquettes: the HTML preview entry')
+            scope.effect(() => scope.slots.inject(DOC_SLOT, () => scope.slots.register({ name: DOC_SLOT, key: PREVIEW_ID }, ui.PageBody)), 'kybernos-maquettes: the HTML preview body')
+          } catch (e) { console.warn('[kybernos-maquettes] HTML preview not mounted:', e) }
+        }
+        activate(ctx)
+        if (!active && typeof ctx.inject === 'function') { try { ctx.inject(['documentPreviews'], (inner) => activate(inner)) } catch (e) { /* the polling below */ } }
+        if (!active) {
+          let tries = 0
+          const timer = setInterval(() => { tries += 1; activate(ctx); if (active || tries > 40) clearInterval(timer) }, 250)
+          ctx.effect(() => () => clearInterval(timer), 'kybernos-maquettes: waiting for the previews registry')
+        }
       }
 
       /** The chat side: the card of the comments sent to Kaby. Each seam is optional: a build without it keeps the plain rendering. */
@@ -787,16 +1120,13 @@ window.__ModuleLoader__.load({
         try {
           ctx.effect(() => ctx.slots.inject('conversation.user.text.node', () => ctx.slots.register({ name: 'conversation.user.text.node', key: 'kb-maq', priority: 200 }, chat.SentCard)), 'kybernos-maquettes: comments card')
         } catch (e) { /* no slot */ }
-        try {
-          ctx.effect(() => ctx.slots.inject('conversation.chat.turnTail', () => ctx.slots.register({ name: 'conversation.chat.turnTail', id: 'kybernos-maquettes-pages', order: 55 }, chat.PagesCard)), 'kybernos-maquettes: card of the pages Kaby wrote')
-        } catch (e) { /* no flow slot: no card, nothing breaks */ }
       }
 
       return {
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { parseComments, commentsRule, buildChat, chatPages, openFromChat, pendingOpen, commentError, handleBridge, askSentence, errorText, creationSource, kvOf, kvKey, KV, lang, kt, build, CSS, ROW_ID, SLOT, SANDBOX, API_OPS, MAX_IMAGE },
+        __test: { buildPreview, previews, refreshPreview, attachPreview, shareFile, shareError, pageDefinition, isPagePath, SHARE_TTL_S, PREVIEW_ID, ACTIONS_SLOT, parseComments, commentsRule, buildChat, openFromChat, pendingOpen, commentError, handleBridge, askSentence, errorText, creationSource, kvOf, kvKey, KV, lang, kt, build, CSS, ROW_ID, SLOT, SANDBOX, API_OPS, MAX_IMAGE },
       }
     } catch (e) {
       console.warn('[kybernos-maquettes] disabled:', e)
