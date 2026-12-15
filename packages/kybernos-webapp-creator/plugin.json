@@ -8,8 +8,8 @@
     "fr": "Webapp Creator"
   },
   "description": {
-    "en": "Create web apps with a mini SQLite base and run them locally; each app gets its own link in a later batch.",
-    "fr": "Crée des apps web avec une mini base SQLite et les fait tourner en local ; le lien de chaque app arrive dans un lot suivant."
+    "en": "Create web apps with a local database and run them on this computer; each app gets its own link in a later batch.",
+    "fr": "Crée des apps web avec une base locale et les fait tourner sur cet ordinateur ; le lien de chaque app arrive dans un lot suivant."
   },
   "icon": "cal",
   "family": "create",

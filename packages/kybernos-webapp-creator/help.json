@@ -1,7 +1,7 @@
 {
   "what": {
-    "en": "Creates small web apps from the chat, each with its own mini SQLite base, and runs them on this computer. The three bundled skills drive the whole loop: brief, build (mockup first), publish.",
-    "fr": "Crée des apps web avec une mini base SQLite et les fait tourner en local ; les skills embarquées pilotent la boucle : brief, build, publish."
+    "en": "Creates small web apps from the chat, each with its own local database, and runs them on this computer. The three bundled skills drive the whole loop: brief, build (mockup first), publish.",
+    "fr": "Crée des apps web avec une base locale et les fait tourner sur cet ordinateur ; les skills embarquées pilotent la boucle : brief, build, publish."
   },
   "steps": [
     {

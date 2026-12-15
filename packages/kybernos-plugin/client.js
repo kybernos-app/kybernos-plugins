@@ -1915,7 +1915,7 @@ const KB_FR_EN = {
   'Bêta': 'Beta',
   'Décris en mots quand l’équipe doit agir et ce qu’elle doit faire.': 'Describe in words when the team should act and what it should do.',
   'Commencer': 'Get started',
-  'L’entretien automation-creator te pose les questions, rédige le texte du workflow, puis enregistre la tâche réelle.': 'The automation-creator interview asks the questions, drafts the workflow text, then saves the real task.',
+  'L’entretien guidé te pose les questions, rédige le texte du workflow, puis enregistre la tâche réelle.': 'The guided assistant asks the questions, drafts the workflow text, then saves the real task.',
   'Portée': 'Scope',
   'Format': 'Format',
   'Prêt : ': 'Ready: ',
@@ -25964,7 +25964,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             h('span', { className: 'kba-ob-p' }, kbe('Describe in words when the team should act and what it should do.')))),
         h('div', { className: 'kba-ob-cta' },
           h('button', { type: 'button', className: 'kba-new-btn', 'data-kb': 'new-automation-onboard', onClick: debuterAutomation }, kbe('Get started')),
-          h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbe('The automation-creator interview asks the questions, drafts the workflow text, then saves the real task.'))))
+          h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbe('The guided assistant asks the questions, drafts the workflow text, then saves the real task.'))))
 
       // ── écran liste : tâches réelles uniquement
       // Action primaire du gabarit : `trailing` de la barre quand elle est là,

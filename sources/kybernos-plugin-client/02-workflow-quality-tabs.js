@@ -154,7 +154,7 @@
   'Bêta': 'Beta',
   'Décris en mots quand l’équipe doit agir et ce qu’elle doit faire.': 'Describe in words when the team should act and what it should do.',
   'Commencer': 'Get started',
-  'L’entretien automation-creator te pose les questions, rédige le texte du workflow, puis enregistre la tâche réelle.': 'The automation-creator interview asks the questions, drafts the workflow text, then saves the real task.',
+  'L’entretien guidé te pose les questions, rédige le texte du workflow, puis enregistre la tâche réelle.': 'The guided assistant asks the questions, drafts the workflow text, then saves the real task.',
   'Portée': 'Scope',
   'Format': 'Format',
   'Prêt : ': 'Ready: ',
