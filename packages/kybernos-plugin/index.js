@@ -38,6 +38,7 @@ import { loadSealKey, sealEvidence, verifyDecisions } from './journal-seal.mjs'
 import { journalDocument, journalPageHtml, pageFileName } from './journal-page.mjs'
 import { createJournalLinks } from './journal-link.mjs'
 import { childStory, findSubagentChildren, subagentRun } from './journal-subagents.mjs'
+import { subagentPulseIds, subagentPulseStates } from './subagent-pulse.mjs'
 import { sendUserFile } from './serve-user-file.mjs'
 import { kbArtKeepExt, kbArtNameOk } from './art-names.mjs'
 import { kbArtifactsCut } from './art-limit.mjs'
@@ -13049,6 +13050,47 @@ function boot(ctx) {
         const query = queryOf(req)
         sendJson(res, 200, await readRuns({ sessionId: query.get('sessionId'), limit: query.get('limit') }))
       } }), 'kybernos: route runs')
+      // Subagents pulse: the right panel's Subagents tree asks, every 60 s, whether the agents its durable catalog
+      // still shows with an open turn are really running. `subagentTiming.active` is folded from the session log and
+      // stays open when a restart kills a worker, so only the live Agent registry can tell running from interrupted.
+      // Read-only, ids bounded; answered from the host's own registry (never from the browser's idea of it).
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/subagents-pulse', handler: async (req, res) => {
+        if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })
+        const ids = subagentPulseIds(queryOf(req).get('ids'))
+        if (ids.length === 0) return sendJson(res, 400, { ok: false, error: 'ids expected (1 to 80)' })
+        const states = subagentPulseStates(ctx.get('agents'), ctx.get('sessions'), ids)
+        sendJson(res, 200, { ok: true, at: Date.now(), states })
+      } }), 'kybernos: route subagents pulse')
+      // Resume an interrupted subagent: the conversation is kept, and a continuable child accepts a new human message
+      // through the same `subagents.prompt` the native subagent composer uses (cold resume included). The child must be
+      // a direct or nested descendant of the chat; a one-shot child cannot be resumed (the panel offers no button there).
+      ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/subagent-relaunch', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
+        if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (writeRefused(req, res)) return
+        let body = null
+        try { body = await readJsonBody(req, 16384) } catch (e) { return sendJson(res, 413, { ok: false, error: 'request body too large' }) }
+        const childId = body !== null && typeof body === 'object' ? str(body.childSessionId) : null
+        const parentId = body !== null && typeof body === 'object' ? str(body.parentSessionId) : null
+        if (childId === null || parentId === null || childId === parentId) return sendJson(res, 400, { ok: false, error: 'childSessionId and parentSessionId expected' })
+        const sas = ctx.get('subagents')
+        if (sas === undefined || sas === null || typeof sas.listDescendants !== 'function' || typeof sas.prompt !== 'function') return sendJson(res, 200, { ok: false, error: 'subagents unavailable' })
+        let rows = []
+        try { rows = await sas.listDescendants(parentId) } catch (e) { return sendJson(res, 200, { ok: false, error: 'catalog unreadable' }) }
+        const row = Array.isArray(rows) === true ? rows.find((r) => r !== null && typeof r === 'object' && r.kind === 'child' && r.id === childId) : null
+        if (row === undefined || row === null) return sendJson(res, 200, { ok: false, error: 'not a subagent of this chat' })
+        if (row.mode !== 'continuable') return sendJson(res, 200, { ok: false, error: 'this subagent cannot be resumed' })
+        let running = false
+        try { const live = ctx.get('agents') !== undefined && ctx.get('agents') !== null && typeof ctx.get('agents').get === 'function' ? ctx.get('agents').get(childId) : undefined; running = live !== undefined && live !== null && live.status === 'running' } catch (e) { running = false }
+        if (running === true) return sendJson(res, 200, { ok: false, error: 'already running' })
+        const text = 'Your previous turn was interrupted before it finished (the app restarted while you were working). Continue the task you were given from where you stopped: first check what you already did, then finish the remaining work. Do not start over unless that is necessary.'
+        try {
+          const receipt = await sas.prompt({ requestId: randomUUID(), childSessionId: childId, delivery: 'queue', content: [{ type: 'text', text: text }] }, new AbortController().signal)
+          sendJson(res, 200, { ok: true, messageId: receipt !== null && receipt !== undefined ? receipt.messageId : null })
+        } catch (e) {
+          sendJson(res, 200, { ok: false, error: errText(e) || 'relaunch failed' })
+        }
+      } }), 'kybernos: route subagent relaunch')
       // The story of a chat carries tool inputs and results (commands, file paths, mails): a sensitive GET, so a foreign Origin is refused (H-01/H-02).
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/journal', handler: async (req, res) => {
         if (req.method !== 'GET') return sendJson(res, 405, { ok: false, error: 'GET expected' })

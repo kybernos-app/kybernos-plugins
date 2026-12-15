@@ -21,7 +21,7 @@ const src = readFileSync(join(here, 'client.js'), 'utf8')
 
 const m = /\/\/ <equipe-tree:begin>[^\n]*\n([\s\S]*?)\/\/ <equipe-tree:end>/.exec(src)
 assert.ok(m !== null, 'the pure equipe tree block exists')
-const { kbEquipeModel, kbEquipeDuration } = new Function(m[1] + '\nreturn { kbEquipeModel, kbEquipeDuration }')()
+const { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf } = new Function(m[1] + '\nreturn { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf }')()
 ok('the pure tree block is extracted between its markers')
 
 // ── A catalog shaped like the report's wireframe ──────────────────────────────
@@ -120,19 +120,64 @@ const tree = kbEquipeModel(byId, 'root', word, NOW)
   assert.equal(kbEquipeDuration(215000), '3m 35s')
   assert.equal(kbEquipeDuration(3720000), '1h 02m')
   assert.equal(kbEquipeDuration(2 * 86400000 + 3 * 3600000), '2d 3h')
-  assert.deepEqual(kbEquipeModel(null, 'root', word, NOW), { items: [], total: 0, running: 0, done: 0 }, 'no store: empty tree, nothing drawn')
+  assert.deepEqual(kbEquipeModel(null, 'root', word, NOW), { items: [], total: 0, running: 0, done: 0, interrupted: 0, error: 0 }, 'no store: empty tree, nothing drawn')
   assert.deepEqual(kbEquipeModel({ root: pv({ subagentCatalog: 'nope' }) }, 'root', word, NOW).total, 0, 'a malformed catalog: empty tree')
   assert.deepEqual(kbEquipeModel({ root: pv({ subagentCatalog: { entries: [] } }) }, 'root', word, NOW).total, 0, 'the object form with no entries: empty tree')
   ok('durations compact as the native list draws them; absent or malformed catalogs draw nothing')
 }
 
-// 5. source level: one section, one open address, the native list hidden only while ours renders
+// 5. the minute pulse: an open durable turn is « interrupted » only once a newer pulse says the worker is gone
+{
+  const p = (extra) => ({ projectionValues: extra })
+  const store = {
+    root: p({ subagentCatalog: [
+      { id: 'dead', label: 'worker dead', name: 'dead', mode: 'continuable' },
+      { id: 'alive', label: 'worker alive', name: 'alive', mode: 'continuable' },
+      { id: 'fresh', label: 'worker fresh', name: 'fresh', mode: 'continuable' },
+      { id: 'gone', label: 'worker gone', name: 'gone', mode: 'continuable' },
+      { id: 'rowonly', label: 'worker row only', name: 'rowonly', mode: 'continuable' },
+      { id: 'err', label: 'worker err', name: 'err', mode: 'continuable' },
+    ] }),
+    // killed by a restart: last event 50 min ago, pulse newer than it says absent
+    dead: p({ subagentTiming: { active: { since: NOW - 3600000, through: NOW - 3000000 } } }),
+    alive: p({ subagentTiming: { active: { since: NOW - 120000, through: NOW - 20000 } } }),
+    // the pulse predates the turn's last event: it cannot say the worker is gone yet
+    fresh: p({ subagentTiming: { active: { since: NOW - 5000, through: NOW - 2000 } } }),
+    gone: p({ subagentTiming: { active: { since: NOW - 60000, through: NOW - 40000 } } }),
+    rowonly: p({ subagentTiming: {} }),
+    err: p({ subagentTiming: { lastTurnCompleted: false, lastTurnEndedAt: NOW - 60000 } }),
+  }
+  store.rowonly.running = true
+  const pulse = { byId: { dead: { state: 'absent', at: NOW - 10000 }, alive: { state: 'running', at: NOW - 10000 }, fresh: { state: 'absent', at: NOW - 10000 }, err: { state: 'idle', at: NOW - 10000 } } }
+  const t = kbEquipeModel(store, 'root', (k) => k, NOW, pulse)
+  const agentOf = (id) => {
+    const find = (nodes) => { for (const n of nodes) { if (n.kind === 'team') { const f = find(n.agents); if (f !== null) return f } else { if (n.id === id) return n; const f = find(n.children); if (f !== null) return f } } return null }
+    return find(t.items)
+  }
+  assert.equal(agentOf('dead').statusKey, 'interrupted', 'open turn + newer pulse saying absent = interrupted (the restart orphan)')
+  assert.equal(agentOf('alive').statusKey, 'running', 'the pulse still sees it running')
+  assert.equal(agentOf('fresh').statusKey, 'running', 'a pulse older than the turn cannot declare it dead')
+  assert.equal(agentOf('gone').statusKey, 'running', 'no pulse answer for that id yet: old reading')
+  assert.equal(agentOf('rowonly').statusKey, 'running', 'the live session row saying running is a positive signal')
+  assert.equal(agentOf('err').statusKey, 'error', 'a last closed turn that did not complete reads error')
+  assert.equal(t.running, 4)
+  assert.equal(t.interrupted, 1)
+  assert.equal(t.error, 1)
+  assert.deepEqual(kbEquipeIdsOf(store, 'root').sort(), ['alive', 'dead', 'err', 'fresh', 'gone', 'rowonly'], 'the pulse asks about every agent in the tree, once')
+  ok('a minute pulse turns a dead open turn into interrupted; running, error and old-host readings stay honest')
+}
+
+// 6. source level: one section, one open address, the native list hidden only while ours renders
 {
   assert.match(src, /id: 'kybernos-equipe', order: 15, label: \(\) => kbe\('Subagents', 'Sous-agents'\)/, 'the merged section is labelled Subagents (id and order kept: saved panel state survives)')
   assert.match(src, /uiWorkspaceSvc\.openSession\(\{ parentSessionId: node\.parentId, childSessionId: node\.id, mode: node\.mode \}\)/, 'each agent opens through the native address object')
   assert.match(src, /catch \(e\) \{ uiWorkspaceSvc\.openSession\(node\.id\) \}/, 'the string session id is the fallback')
   assert.match(src, /\[data-session-panel\]:has\(\[data-session-panel-section="kybernos-equipe"\] \[data-kb="equipe"\]\) > \[data-session-panel-section="subagents"\]\{display:none!important\}/, 'the native section is hidden only in a panel where the merged tree renders')
   assert.match(src, /className: 'kbeq-glyph', 'data-st': node\.statusKey/, 'the status glyph carries its state for the dark-readable colors')
+  assert.match(src, /setInterval\(beat, 60000\)/, 'the panel polls its agents every 60 s')
+  assert.match(src, /fetch\('\/kybernos\/subagents-pulse\?ids='/, 'the poll asks the host live registry route')
+  assert.match(src, /fetch\('\/kybernos\/subagent-relaunch', \{ method: 'POST'/, 'an interrupted continuable agent offers a relaunch')
+  assert.match(src, /'data-kb': 'subagents-interrupted'/, 'interrupted agents get their own pinned block')
   ok('the section is « Subagents », agents open natively, the duplicate native list is hidden only while the merge renders')
 }
 
