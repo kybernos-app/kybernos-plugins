@@ -211,7 +211,7 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
     return out
   }
   const page = { origin: 'http://127.0.0.1:3080' }
-  const expected = ['state', 'list', 'kaby-journal', 'kaby-session', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'save', 'preset', 'preset-copy', 'clone', 'flags', 'discard', 'open', 'restore']
+  const expected = ['state', 'list', 'kaby-journal', 'kaby-session', 'presets', 'overview', 'overview-copy', 'dashboard', 'revisions', 'capture', 'save', 'preset', 'preset-copy', 'clone', 'flags', 'discard', 'open', 'restore']
   ok('routes: every route is mounted exactly under /kybernos-dashboards/', expected.every((e) => routes.has('/kybernos-dashboards/' + e)) && routes.size === expected.length, [...routes.keys()])
 
   ok('GET list: empty at first', same((await call('GET', 'list')).body.dashboards, []))
@@ -394,6 +394,68 @@ const webServer = { register: (r) => { routes.set(r.path, r) } }
   await host.save({ id: made.id, raw: old, by: 'user', what: 'Removed the filters' })
   await host.ensureCopy('kaby-activity')
   ok('preset copy: an edited copy is left as it is', (await host.readDoc(made.id)).dashboard.filters === undefined)
+}
+
+// ── captures: a text field's image URL, served from the folders the person allowed ──────────────────────────────
+{
+  const { captureRoots, safeCapturePath } = await import('./captures.mjs')
+  ok('capture: a relative PNG path is accepted, anything that could escape or is not a PNG is refused',
+    safeCapturePath('captures-playwright/a.png') === 'captures-playwright/a.png' &&
+    ['', '../a.png', 'a/../../b.png', '/etc/a.png', 'a\\b.png', 'a/./b.png', '.hidden/a.png', 'a/b.txt', 'a/%2e%2e/b.png', 'a//b.png', 'a/b.png\u0000'].every((x) => safeCapturePath(x) === null),
+    ['../a.png', '/etc/a.png', 'a\\b.png', 'a/./b.png', '.hidden/a.png', 'a/b.txt'].map((x) => [x, safeCapturePath(x)]))
+  const home = tmp()
+  const root = tmp()
+  const outside = tmp()
+  await fsp.mkdir(join(root, 'captures-playwright'), { recursive: true })
+  const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('fake-png-body')])
+  await fsp.writeFile(join(root, 'captures-playwright', 'a.png'), png)
+  await fsp.writeFile(join(root, 'captures-playwright', 'a.txt'), 'not a picture')
+  await fsp.writeFile(join(outside, 'out.png'), png)
+  await fsp.symlink(join(outside, 'out.png'), join(root, 'captures-playwright', 'link.png'))
+  const cfgDir = join(SANDBOX_HOME, 'kybernos', 'dashboards')
+  await fsp.mkdir(cfgDir, { recursive: true })
+  const cfg = join(cfgDir, 'capture-roots.json')
+  await fsp.writeFile(cfg, JSON.stringify({ roots: [root, 'relative/not/allowed', 12] }))
+  ok('capture: only the absolute folders of capture-roots.json are allowed', JSON.stringify(captureRoots(SANDBOX_HOME)) === JSON.stringify([root]), captureRoots(SANDBOX_HOME))
+  const routes3 = new Map()
+  Index.mountRoutes({ register: (r) => { routes3.set(r.path, r) } }, mkHost(home))
+  const r = routes3.get('/kybernos-dashboards/capture')
+  ok('capture: the route is a prefix route under the bundle', r !== undefined && r.kind === 'prefix')
+  const get = async (url, headers = { cookie: sessionCookie('127.0.0.1:3080') }, method = 'GET') => {
+    const req = Readable.from([])
+    req.method = method
+    req.url = url
+    req.headers = Object.assign({ host: '127.0.0.1:3080' }, headers)
+    req.socket = { localPort: 3080 }
+    const out = { status: 0, headers: null, body: null }
+    await r.handler(req, { writeHead: (st, h) => { out.status = st; out.headers = h }, end: (b) => { out.body = b } })
+    return out
+  }
+  const base = '/kybernos-dashboards/capture/'
+  const good = await get(base + 'captures-playwright/a.png')
+  ok('capture: a PNG under an allowed folder is served inline, typed from its bytes, with nosniff and a closed CSP',
+    good.status === 200 && good.headers['content-type'] === 'image/png' && good.headers['content-disposition'] === undefined && good.headers['x-content-type-options'] === 'nosniff' && good.headers['content-security-policy'] === "default-src 'none'; sandbox" && Buffer.isBuffer(good.body) && good.body.equals(png), [good.status, good.headers])
+  const noSession = await get(base + 'captures-playwright/a.png', {})
+  ok('capture: without DSH\'s signed session the route refuses (401)', noSession.status === 401, noSession.status)
+  const foreign = await get(base + 'captures-playwright/a.png', { cookie: sessionCookie('127.0.0.1:3080'), origin: 'http://evil.example' })
+  ok('capture: a foreign Origin is refused (403)', foreign.status === 403, foreign.status)
+  const post = await get(base + 'captures-playwright/a.png', { cookie: sessionCookie('127.0.0.1:3080') }, 'POST')
+  ok('capture: only GET is served (405)', post.status === 405, post.status)
+  const traversal = await get(base + '..%2F..%2Fetc%2Fpasswd.png')
+  const dotdot = await get(base + 'captures-playwright%2F..%2F..%2Fetc%2Fpasswd.png')
+  const absolute = await get(base + '%2Fetc%2Fpasswd.png')
+  ok('capture: percent-encoded traversal and absolute paths are 404, never a file', [traversal, dotdot, absolute].every((x) => x.status === 404), [traversal.status, dotdot.status, absolute.status])
+  const symlink = await get(base + 'captures-playwright/link.png')
+  const notPng = await get(base + 'captures-playwright/a.txt')
+  ok('capture: a symlink pointing outside the root and a non-PNG name are 404', symlink.status === 404 && notPng.status === 404, [symlink.status, notPng.status])
+  const head = await get(base + 'captures-playwright/a.png', { cookie: sessionCookie('127.0.0.1:3080') }, 'HEAD')
+  ok('capture: HEAD is not served as GET', head.status === 405, head.status)
+  await fsp.rm(cfg, { force: true })
+  const noRoots = await get(base + 'captures-playwright/a.png')
+  ok('capture: with no allowed folder configured, nothing is served (404)', noRoots.status === 404, noRoots.status)
+  await fsp.rm(home, { recursive: true, force: true })
+  await fsp.rm(root, { recursive: true, force: true })
+  await fsp.rm(outside, { recursive: true, force: true })
 }
 
 console.log(fail === 0 ? 'host: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))

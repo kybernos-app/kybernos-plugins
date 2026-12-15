@@ -748,6 +748,10 @@ window.__ModuleLoader__.load({
       const TINTS = ['', 'amber', 'green', 'blue', 'pink']
       const NODE_STATES = ['ok', 'warn', 'fail', 'run', 'idle']
       const FORMATS = ['number', 'compact', 'percent', 'money']
+      /** A table column's formats: the number formats plus `image` (a text field that holds an image URL). */
+      const COLUMN_FORMATS = FORMATS.concat('image')
+      /** Where this bundle serves the PNG captures a text field points at (index.js mounts it; the client builds relative picture paths through it). */
+      const CAPTURE_PREFIX = '/kybernos-dashboards/capture/'
       /** The icons a card can carry in its corner (drawn by the page). */
       const CARD_ICONS = ['check', 'spark', 'money', 'alert', 'chat', 'phone', 'clock', 'auto']
 
@@ -762,8 +766,8 @@ window.__ModuleLoader__.load({
         gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
         approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
         kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
-        board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), thumb = optional files field drawn as a picture on top of each pipeline card (defaults to the first files column), filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format?,bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
-        table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
+        board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), thumb = optional field drawn as a picture on top of each pipeline card: a files field or a text field whose value is an image URL (http(s), a site path, or a relative picture path served by this bundle\'s capture route). Defaults to the first files column, then to the first listColumns entry with format "image". filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format? (number|compact|percent|image),bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
+        table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent|image),bar?}] (the first is the row label). format:"image" draws a text field that holds an image URL (http(s), a site path, or a relative picture path served by this bundle\'s capture route) as a thumbnail, falling back to its text when the picture cannot be loaded. sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
         note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
         carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
         flow: { w: 12, h: 5, bound: false, about: 'Nodes and links, like a pipeline. nodes:[{id,t,k,s,sub,x,y,bind?}] s = ok | warn | fail | run | idle; edges:[[from,to,"f"?]] ("f" = on failure). A node can show a live number: bind:{source:{provider,params},metric:{agg,field,where},template:"{v} runs",warnAbove?,failAbove?} (the node\'s state turns warn/fail above the threshold). x 0..780, y 0..160, a node is 180x56.' },
@@ -937,7 +941,7 @@ window.__ModuleLoader__.load({
             w.columns = arr(raw.columns).slice(0, LIMITS.cols).filter(isObj).map((c) => ({ value: cut(c.value, 40), label: cut(c.label, 40) || cut(c.value, 40) }))
             if (w.columns.length === 0) { errors.push(at + ': a board needs columns:[{value,label}] (the pipeline columns)'); return null }
             const listColumns = arr(raw.listColumns).slice(0, LIMITS.tableCols).filter((c) => isObj(c) && str(c.field) !== '').map((c) => {
-              const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: FORMATS.includes(c.format) ? c.format : 'compact' }
+              const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: COLUMN_FORMATS.includes(c.format) ? c.format : 'compact' }
               if (c.bar === true) col.bar = true
               return col
             })
@@ -958,7 +962,7 @@ window.__ModuleLoader__.load({
           }
           case 'table': {
             w.columns = arr(raw.columns).slice(0, LIMITS.tableCols).filter((c) => isObj(c) && str(c.field) !== '').map((c) => {
-              const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: FORMATS.includes(c.format) ? c.format : 'compact' }
+              const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: COLUMN_FORMATS.includes(c.format) ? c.format : 'compact' }
               if (c.bar === true) col.bar = true
               return col
             })
@@ -1673,7 +1677,7 @@ window.__ModuleLoader__.load({
         const kept = out.filter((l) => remap[l[0]].has(l[1]) && remap[l[2]].has(l[3])).map((l) => [l[0], remap[l[0]].get(l[1]), l[2], remap[l[2]].get(l[3]), l[4]])
         return { cols: nodes, links: kept, total: nodes[0].reduce((a, n) => a + n.v, 0), empty: kept.length === 0 }
       }
-      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, GAIN_MINUTES, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, CARD_ICONS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, searchRows, boardRows, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, listChipCounts, rowDetail, runsData, tilesData, approvalsData, LIVE_VIEWS, flowGraph, liveEvent, GAIN_SCALES, gainFigures, tableData, sortTableRows, kanbanData, carouselData, calendarData, sankeyData }
+      return { KIND, VERSION, LIMITS, slug, dayKey, appOfTool, appOfCall, GAIN_MINUTES, PROVIDERS, PROVIDER_IDS, planFor, planNext, buildTable, supportsPeriod, CHART_KINDS, AGGS, TINTS, NODE_STATES, FORMATS, COLUMN_FORMATS, CAPTURE_PREFIX, CARD_ICONS, WIDGETS, WIDGET_TYPES, FILTER_LIMITS, filterPick, filterTable, searchRows, boardRows, validateDashboard, emptyDashboard, inspectDashboard, shapeOf, sourcesOf, describeCatalogue, applyWhere, aggregate, formatNumber, stateTone, flowSources, measure, liveNode, cardData, chartData, listData, listChipCounts, rowDetail, runsData, tilesData, approvalsData, LIVE_VIEWS, flowGraph, liveEvent, GAIN_SCALES, gainFigures, tableData, sortTableRows, kanbanData, carouselData, calendarData, sankeyData }
       })()
       const chart = (() => {
       // kybernos-dashboards: chart geometry and motion maths. Pure: numbers in, numbers and path strings out. No DOM, no clock,
@@ -2455,7 +2459,7 @@ window.__ModuleLoader__.load({
         .kbdb-dcard{flex:none;width:200px;scroll-snap-align:start;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:12px;border:1px solid var(--kbdb-b2);background:var(--kbdb-l2);text-align:left;animation:kbdb-slide-r .5s var(--kbdb-ease) both;animation-delay:calc(var(--i,0) * 60ms + 150ms);animation-play-state:paused;transition:transform .2s var(--kbdb-spring),border-color .15s,box-shadow .2s}
         [data-inview] .kbdb-dcard{animation-play-state:running}
         .kbdb-dcard:hover{transform:translateY(-3px) scale(1.02);border-color:var(--kbdb-b3);box-shadow:0 8px 18px #0002}
-        .kbdb-thumb{height:56px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--kbdb-t2);letter-spacing:.02em;text-transform:uppercase}
+        .kbdb-dcard .kbdb-thumb{height:56px;width:auto;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:20px;font-weight:700;color:var(--kbdb-t2);letter-spacing:.02em;text-transform:uppercase}
         .kbdb-dcard b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .kbdb-dcard i{font-style:normal;color:var(--kbdb-t3);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
         .kbdb-w.note{padding-top:10px}
@@ -2583,11 +2587,17 @@ window.__ModuleLoader__.load({
         .kbdb-pane .kbdb-grid .kbdb-w[data-type="chart"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="calendar"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="carousel"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="approvals"]{height:calc(var(--h) * 50px)}
         /* the board, the list and the table take the rest of the panel: they are the widgets one scrolls and reads through */
         .kbdb-pane .kbdb-grid .kbdb-w[data-type="board"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="list"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="table"]{flex:1 1 0;height:auto;min-height:max(260px,calc(var(--h) * 50px))}
-        .kbdb-pane .kbdb-resize{display:block;cursor:ns-resize;opacity:.4}
+        .kbdb-pane .kbdb-resize{display:block;width:24px;height:24px;cursor:ns-resize;opacity:.55}
         .kbdb-pane .kbdb-w:hover .kbdb-resize{opacity:1}
+        .kbdb-pane .kbdb-kan{grid-template-columns:repeat(var(--cols),minmax(168px,1fr));overflow-x:auto}
+        .kbdb-pane .kbdb-kcol h4{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .kbdb-pane .kbdb-kcol h4 .n{flex:none;margin-left:auto}
         .kbdb-pane .kbdb-btools{gap:6px;margin-bottom:6px}
-        .kbdb-pane .kbdb-btools .kbdb-seg button{height:28px;padding:0 8px;font-size:12px}
+        .kbdb-pane .kbdb-btools .kbdb-seg button{height:28px;padding:0 8px;font-size:12px;white-space:nowrap}
+        .kbdb-pane .kbdb-bsel{white-space:nowrap}
         .kbdb-pane .kbdb-bsel select,.kbdb-pane .kbdb-tsearch .kbdb-tin{height:28px;font-size:12px}
+        .kbdb-pane .kbdb-btools .kbdb-tsearch{min-width:120px}
+        .kbdb-pane .kbdb-chead .kbdb-sort{white-space:nowrap}
         .kbdb-pane .kbdb-dt table{table-layout:fixed;min-width:520px}
         .kbdb-pane .kbdb-dt th,.kbdb-pane .kbdb-dt td{padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
         .kbdb-pane .kbdb-dt th{height:28px}
@@ -3012,11 +3022,11 @@ window.__ModuleLoader__.load({
           const labelW = Math.max(44, Math.min(Math.round(W * 0.42), Math.round(chars * 6.2 + 14)))
           const L = chart.hbarsLayout({ values, W, H, labelW })
           let g = ''
-          // a tick label needs 26 px of its own: below that, every other one is dropped (the bar values still give the scale)
+          // a tick label needs 30 px of its own: below that, every other one is dropped (the bar values still give the scale)
           let lastTickX = -1e9
           for (const t of L.ticks) {
             g += '<line class="gl" x1="' + t.x + '" x2="' + t.x + '" y1="' + L.plot.t + '" y2="' + (L.plot.t + L.plot.h) + '"/>'
-            if (t.x - lastTickX < 26) continue
+            if (t.x - lastTickX < 30) continue
             lastTickX = t.x
             g += '<text x="' + t.x + '" y="' + (H - 3) + '" text-anchor="middle">' + esc(num(t.v, 'compact')) + '</text>'
           }
@@ -3380,6 +3390,24 @@ window.__ModuleLoader__.load({
           return h('img', { className: large ? 'kbdb-thumb-lg' : 'kbdb-thumb', src, alt: label || '', loading: 'lazy', onError: () => setBad(true) })
         }
         const IMG_PATH = /\.(png|jpe?g|webp|gif|avif)(\?.*)?$/i
+        /** The URL an <img> may load from a text field: http(s), a site path, or a relative picture path that the bundle's capture route serves. Empty when the value is not a picture URL. */
+        function imageUrlOf (raw) {
+          const s = String(raw === undefined || raw === null ? '' : raw).trim()
+          if (s === '') return ''
+          if (/^https?:\/\//i.test(s) || /^\/(?!\/)/.test(s)) return s
+          if (/^[a-z][a-z0-9+.-]*:/i.test(s)) return '' // javascript:, data:, file:… never reach an <img>
+          const rel = s.replace(/^\.\//, '')
+          if (!IMG_PATH.test(rel) || rel.split('/').some((x) => x === '' || x === '.' || x === '..')) return ''
+          return model.CAPTURE_PREFIX + rel.split('/').map(encodeURIComponent).join('/')
+        }
+        /** The pictures a text cell or a board thumbnail holds: one URL, or up to three separated by `;`. */
+        function imageUrlsOf (v) {
+          if (typeof v !== 'string' || v === '') return []
+          const parts = v.split(/\s*;\s*/).filter(Boolean)
+          if (parts.length === 0 || parts.length > 3) return []
+          const urls = parts.map(imageUrlOf)
+          return urls.every(Boolean) ? urls.map((src, k) => ({ src, label: parts[k] })) : []
+        }
         /** What a cell draws: files and picture paths become thumbnails (the mini screenshot, not the link), everything else stays text. */
         function cellInner (c, v) {
           if (c.type === 'files' && Array.isArray(v)) {
@@ -3390,11 +3418,13 @@ window.__ModuleLoader__.load({
           }
           if (typeof v === 'string' && v !== '') {
             const parts = v.split(/\s*;\s*/).filter(Boolean)
-            if (parts.length <= 3 && parts.every((x) => IMG_PATH.test(x))) {
-              // A relative path the GUI cannot serve stays plain text (its name), never a broken link away from the page.
-              return h('span', { className: 'kbdb-files' }, parts.map((x, k) => /^(https?:)?\/\//.test(x) || x.startsWith('/')
-                ? h('a', { key: k, href: x, target: '_blank', rel: 'noopener', title: x, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: x, label: x }))
-                : h(Thumb, { key: k, src: x, label: x })))
+            const pics = imageUrlsOf(v)
+            // `format: 'image'` says the text column holds a picture URL; otherwise the extension alone has to prove it (older dashboards).
+            if (pics.length > 0 && (c.format === 'image' || (parts.length <= 3 && parts.every((x) => IMG_PATH.test(x))))) {
+              // A relative path is not a link away from the page: it becomes a thumbnail, whose src is the bundle's capture route.
+              return h('span', { className: 'kbdb-files' }, pics.map((p, k) => /^https?:\/\//i.test(p.label.trim()) || p.label.trim().startsWith('/')
+                ? h('a', { key: k, href: p.src, target: '_blank', rel: 'noopener', title: p.label, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: p.src, label: p.label }))
+                : h(Thumb, { key: k, src: p.src, label: p.label })))
             }
           }
           return null
@@ -3439,7 +3469,7 @@ window.__ModuleLoader__.load({
           if (compact === true) {
             const at = new Map(d.columns.map((c, k) => [c.field, k]))
             const titleAt = at.has(wideField) ? at.get(wideField) : 0
-            const files = d.columns.filter((c) => c.type === 'files' && at.has(c.field))
+            const pics = d.columns.filter((c) => (c.type === 'files' || c.format === 'image') && at.has(c.field))
             return h('div', { className: 'kbdb-tw' }, searchBar,
               rows.length === 0
                 ? h('div', { className: 'kbdb-tnores' }, kt('Aucun résultat pour « ', 'No results for “') + needle + kt(' ».', '”.'))
@@ -3447,9 +3477,9 @@ window.__ModuleLoader__.load({
                   h('div', { className: 'kbdb-chead', role: 'row' }, d.columns.map((c) => h('span', { key: c.field, role: 'columnheader', 'aria-sort': sortState(c.field), className: 'kbdb-chead-c' }, sortButton(c)))),
                   h('div', { className: 'kbdb-clist' + (stale ? ' kbdb-stale' : '') }, rows.map((row, i) => {
                     const title = d.columns[titleAt] ? show(d.columns[titleAt], row[titleAt].v) : ''
-                    const pic = files.length > 0 ? cellInner(files[0], row[at.get(files[0].field)].v) : null
-                    const meta = d.columns.map((c, k) => (k === titleAt || c.type === 'files' ? null : show(c, row[k].v))).filter((v) => v !== null && v !== '')
-                    const labelled = d.columns.map((c, k) => (k === titleAt || c.type === 'files' ? null : filterWord(c.label) + ' ' + show(c, row[k].v))).filter((v) => v !== null && v !== '')
+                    const pic = pics.length > 0 ? cellInner(pics[0], row[at.get(pics[0].field)].v) : null
+                    const meta = d.columns.map((c, k) => (k === titleAt || c.type === 'files' || c.format === 'image' ? null : show(c, row[k].v))).filter((v) => v !== null && v !== '')
+                    const labelled = d.columns.map((c, k) => (k === titleAt || c.type === 'files' || c.format === 'image' ? null : filterWord(c.label) + ' ' + show(c, row[k].v))).filter((v) => v !== null && v !== '')
                     return h('div', { key: i, className: 'kbdb-clrow', style: { '--i': Math.min(i, 14) } },
                       h('span', { className: 'tx' }, h('b', { title }, title || '—'), meta.length > 0 ? h('span', { className: 'mt', title: labelled.join(' · ') }, meta.join(' · ')) : null),
                       pic !== null && pic !== '' ? h('span', { className: 'kbdb-clthumb' }, pic) : null)
@@ -3731,11 +3761,11 @@ window.__ModuleLoader__.load({
           } else {
             const now = Date.now()
             const dateFields = Array.from(new Set([wd.at, 'created', 'updated'])).filter((f) => f && f !== wd.sub && colOf(f) && !(f === 'created' && colOf('created_at')) && !(f === 'updated' && colOf('updated_at')))
-            const thumbField = wd.thumb || ((safeTable.columns || []).find((c) => c.type === 'files') || {}).id || ''
+            const thumbField = wd.thumb || ((safeTable.columns || []).find((c) => c.type === 'files') || {}).id || ((wd.listColumns || []).find((c) => c.format === 'image') || {}).field || ''
             const thumbOf = (r) => {
               const v = r[thumbField]
               if (Array.isArray(v)) { const f = v.find((x) => x.url); return f ? { src: f.url, label: f.name } : null }
-              if (typeof v === 'string' && v !== '') { const p = v.split(/\s*;\s*/).filter(Boolean); if (p.length > 0 && IMG_PATH.test(p[0])) return { src: p[0], label: p[0] } }
+              if (typeof v === 'string' && v !== '') { const p = v.split(/\s*;\s*/).filter(Boolean); const src = p.length > 0 ? imageUrlOf(p[0]) : ''; if (src !== '') return { src, label: p[0] } }
               return null
             }
             body = h('div', { className: 'kbdb-kan' + (stale ? ' kbdb-stale' : ''), style: { '--cols': wd.columns.length } }, (wd.columns || []).map((c) => {
@@ -3746,7 +3776,7 @@ window.__ModuleLoader__.load({
                   const dates = dateFields.map((f) => (r[f] === undefined || r[f] === null || r[f] === '' ? '' : colLabel(f) + ': ' + fmtWhen(r[f], colTypeOf(f), now))).filter(Boolean).join(' · ')
                   const thumb = thumbField ? thumbOf(r) : null
                   return h('div', { key: i, className: 'kbdb-kcard', style: { '--i': Math.min(i, 8) } },
-                    thumb ? h(Thumb, { src: thumb.src, label: thumb.label, large: true }) : null,
+                    thumb ? h('a', { href: thumb.src, target: '_blank', rel: 'noopener', title: thumb.label, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: thumb.src, label: thumb.label, large: true })) : null,
                     String(r[wd.label] === undefined || r[wd.label] === null ? '' : r[wd.label]),
                     wd.sub && r[wd.sub] !== undefined && r[wd.sub] !== null && r[wd.sub] !== '' ? h('i', null, fmtWhen(r[wd.sub], colTypeOf(wd.sub), now)) : null,
                     dates ? h('span', { className: 'kbdb-bdates' }, dates) : null)

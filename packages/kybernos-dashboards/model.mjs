@@ -742,6 +742,10 @@ export const AGGS = ['sum', 'count', 'distinct', 'avg', 'min', 'max', 'last', 't
 export const TINTS = ['', 'amber', 'green', 'blue', 'pink']
 export const NODE_STATES = ['ok', 'warn', 'fail', 'run', 'idle']
 export const FORMATS = ['number', 'compact', 'percent', 'money']
+/** A table column's formats: the number formats plus `image` (a text field that holds an image URL). */
+export const COLUMN_FORMATS = FORMATS.concat('image')
+/** Where this bundle serves the PNG captures a text field points at (index.js mounts it; the client builds relative picture paths through it). */
+export const CAPTURE_PREFIX = '/kybernos-dashboards/capture/'
 /** The icons a card can carry in its corner (drawn by the page). */
 export const CARD_ICONS = ['check', 'spark', 'money', 'alert', 'chat', 'phone', 'clock', 'auto']
 
@@ -756,8 +760,8 @@ export const WIDGETS = {
   gain: { w: 12, h: 4, bound: true, about: 'What Kaby saves you (source kaby.gain): the real AI cost of the period against the time a person would have spent on the same requests (minutes per kind and an hourly rate, guesses the person can change), by day, month or year. Always labelled an estimate. rate = the starting hourly rate in dollars (default 35).' },
   approvals: { w: 12, h: 3, bound: true, about: 'The requests that wait for the person, as cards they slide through (source approvals.pending). Each card opens where the request is decided: a dashboard never decides. limit.' },
   kanban: { w: 8, h: 5, bound: false, about: 'Bound: groupBy = field, columns = [{value,label}], label, sub (fields). Manual (manual:true): cols = [{t, c:[[title, sub]]}] that the user drags.' },
-  board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), thumb = optional files field drawn as a picture on top of each pipeline card (defaults to the first files column), filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format?,bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
-  table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent),bar?}] (the first is the row label), sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
+  board: { w: 12, h: 5, bound: true, about: 'One CRM-style widget with three views the person switches between (Pipeline kanban / List table / Calendar week), filter selects, a free-text search and a match count. groupBy = field that makes the pipeline columns, columns = [{value,label}] (the pipeline columns, max 6), label = field shown as the card/row title, sub = optional field under it, at = date field for the calendar view and for the small created/updated line on pipeline cards (default "created"; the client also shows "updated" when the source has it), state = optional state field for the calendar (defaults to groupBy), thumb = optional field drawn as a picture on top of each pipeline card: a files field or a text field whose value is an image URL (http(s), a site path, or a relative picture path served by this bundle\'s capture route). Defaults to the first files column, then to the first listColumns entry with format "image". filterFields = up to 3 fields that get a filter select ("" means all), listColumns = [{field,label?,format? (number|compact|percent|image),bar?}] for the list view (max 6; omit to let the client derive label/sub/groupBy/filters/dates), view = pipeline|list|calendar (the opening view, default pipeline), limit (rows per pipeline column, list rows are capped higher), where.' },
+  table: { w: 6, h: 4, bound: true, about: 'Rows and columns of the source. columns:[{field,label?,format? (number|compact|percent|image),bar?}] (the first is the row label). format:"image" draws a text field that holds an image URL (http(s), a site path, or a relative picture path served by this bundle\'s capture route) as a thumbnail, falling back to its text when the picture cannot be loaded. sort ("-tokens"), limit, where, swatch (a colour square before the label, the same hue as the same rank in a chart). bar:true draws a numeric column as a bar. A table of more than 10 rows carries a free-text search field over every column.' },
   note: { w: 4, h: 3, bound: false, about: 'Free text, or a checklist (check:[[text, done]]); rules:true shows the checklist as fixed rules (no ticking). tint: amber | green | blue | pink. Written in the dashboard file itself.' },
   carousel: { w: 12, h: 3, bound: true, about: 'Cards you scroll sideways. label, sub, kind = fields; limit.' },
   flow: { w: 12, h: 5, bound: false, about: 'Nodes and links, like a pipeline. nodes:[{id,t,k,s,sub,x,y,bind?}] s = ok | warn | fail | run | idle; edges:[[from,to,"f"?]] ("f" = on failure). A node can show a live number: bind:{source:{provider,params},metric:{agg,field,where},template:"{v} runs",warnAbove?,failAbove?} (the node\'s state turns warn/fail above the threshold). x 0..780, y 0..160, a node is 180x56.' },
@@ -931,7 +935,7 @@ function cleanWidget (raw, i, errors, usedIds) {
       w.columns = arr(raw.columns).slice(0, LIMITS.cols).filter(isObj).map((c) => ({ value: cut(c.value, 40), label: cut(c.label, 40) || cut(c.value, 40) }))
       if (w.columns.length === 0) { errors.push(at + ': a board needs columns:[{value,label}] (the pipeline columns)'); return null }
       const listColumns = arr(raw.listColumns).slice(0, LIMITS.tableCols).filter((c) => isObj(c) && str(c.field) !== '').map((c) => {
-        const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: FORMATS.includes(c.format) ? c.format : 'compact' }
+        const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: COLUMN_FORMATS.includes(c.format) ? c.format : 'compact' }
         if (c.bar === true) col.bar = true
         return col
       })
@@ -952,7 +956,7 @@ function cleanWidget (raw, i, errors, usedIds) {
     }
     case 'table': {
       w.columns = arr(raw.columns).slice(0, LIMITS.tableCols).filter((c) => isObj(c) && str(c.field) !== '').map((c) => {
-        const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: FORMATS.includes(c.format) ? c.format : 'compact' }
+        const col = { field: cut(c.field, 40), label: cut(c.label, 40), format: COLUMN_FORMATS.includes(c.format) ? c.format : 'compact' }
         if (c.bar === true) col.bar = true
         return col
       })

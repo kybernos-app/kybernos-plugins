@@ -17,10 +17,13 @@ dashboard shown live in the right sidebar like a mini app.
   height on the 12-column grid (w 1..12, h 1..8, cards two rows high at least); the same handle sits in the right sidebar,
   where the narrow column only lets the height change. Both save as a user edit (a revision, restorable from History).
   Notes, checklists and the cards of a manual kanban are edited in place.
-- **Widgets**: card (count-up, sparkline, or a name: the favourite model), chart (columns, stacked, bars, line, area, donut, a calendar heatmap, each with a table view), table (rows and columns, with a colour swatch and share bars; clicking a column title sorts the rows it shows—ascending, descending, then the natural order—with an arrow in the header; the board's List view sorts the same way, in the page and in the compact header of the sidebar),
+- **Widgets**: card (count-up, sparkline, or a name: the favourite model), chart (columns, stacked, bars, line, area, donut, a calendar heatmap, each with a table view), table (rows and columns, with a colour swatch and share bars; a column with `format: "image"` draws a text field holding an image URL as a thumbnail; clicking a column title sorts the rows it shows—ascending, descending, then the natural order—with an arrow in the header; the board's List view sorts the same way, in the page and in the compact header of the sidebar),
   calendar (a week), list (with an All / Failed filter, and an app logo per row with `logo`), kanban (bound to a field, or manual and draggable), notes and
   checklists (colours), carousel, approvals (the requests waiting for the person, as cards to slide through; the button opens the chat
   where the request is decided, a dashboard never decides), flow (nodes you drag; a node can carry a live number read from a source, `bind`), sankey.
+  A board's `thumb` names the field drawn on top of each pipeline card: a files field, or a text field holding an image URL (http(s), a site
+  path, or a relative picture path the capture route serves). Without `thumb` it takes the first files column, then the first
+  `listColumns` entry with `format: "image"`.
 - **Motion**: charts draw themselves when they scroll into view (bars rise with a stagger, lines draw and an end dot pings,
   donut slices sweep, ribbons flow, cards count up), with hover lifts and a crosshair on lines. Everything is off under
   `prefers-reduced-motion`.
@@ -101,6 +104,7 @@ All under `/kybernos-dashboards/`, served before DSH's own authentication by eng
 | `GET state?session=&strict=1` | the dashboard a chat is working on (`strict`: never another chat's, so a page edit never opens the tab) |
 | `GET list`, `GET presets`, `GET dashboard?id=`, `GET revisions?id=` | read (`presets`: the installed templates' first, each with `template: { id, name }`) |
 | `GET overview` | which dashboard the Overview row opens (`null`: no installed template ships one), its words, and the person's copy if there is one |
+| `GET capture/<relative path>.png` | a capture picture, shown inline as a thumbnail: only PNG files under the folders named in `<dsh home>/kybernos/dashboards/capture-roots.json` (`{ "roots": ["/absolute/folder", …] }`), under the same signed session as every read; a relative path with `..`, a symlink pointing outside, or a non-PNG name is a 404. The answer goes through `serve-user-file.mjs` (type from the bytes, `nosniff`, closed CSP) |
 | `POST save {id, dashboard, what, expectRev}` | the person's edit; a stale `expectRev` is a 409 |
 | `POST preset {preset, name?}`, `POST clone {id}`, `POST flags {id, hidden?, archived?, default?}` | gallery actions |
 | `POST overview-copy` | the person's copy of the Overview's dashboard, made the first time (its own path: the web server takes one handler per path) |
@@ -125,6 +129,8 @@ limits) are seeded into `<dsh home>/skills` on start; a copy the person edited i
 | `presets.mjs` | host | The shipped dashboards, as data: usage, automations health, Agent Teams, workspace pulse, three that show a live flow and sankeys (automation pipeline, skill to deliverable, token routes) and two that rebuild the overview and the models views of a usage page (usage overview, usage by model). |
 | `dashboard-host.mjs` | host | Files, revisions, flags, the tool. No `ctx`: everything is injected. |
 | `index.js` | host | Wires DSH services: the tool, the guarded routes, the skills. |
+| `captures.mjs` | host | The capture route's rules: allowed folders (`capture-roots.json`), safe relative PNG path, symlink-aware read. |
+| `serve-user-file.mjs` | host | The shared helper for answering a GET with a file somebody could edit (copy kept identical to the other bundles: `scripts/test-serve-user-file.mjs`). |
 | `src/plugin.js`, `client.js` | client | The page, the pane, the player, the painters and the stylesheet. `client.js` is **generated** by `scripts/build.mjs` from `src/plugin.js` and the two pure modules. |
 
 ## Tests

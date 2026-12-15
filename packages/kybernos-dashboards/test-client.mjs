@@ -420,5 +420,47 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
   ok('table sort: no arrow is drawn in the natural order', walk(tree).every((n) => !(n.p && n.p.className === 'kbdb-sarrow')))
 }
 
+{
+  // pictures from a text field: `format: 'image'` on a table column, and the board's thumb from a text URL field
+  const route = '/kybernos-dashboards/capture/captures-playwright/v2web-T07-kaby-app.png'
+  const tbl = {
+    columns: [{ id: 'ref', label: 'Ref', type: 'string' }, { id: 'screenshot', label: 'Capture', type: 'string' }, { id: 'status', label: 'Statut', type: 'string' }],
+    rows: [
+      { ref: 'A', screenshot: route, status: 'open' },
+      { ref: 'B', screenshot: 'captures-playwright/b.png', status: 'open' },
+      { ref: 'C', screenshot: 'javascript:alert(1)', status: 'open' },
+      { ref: 'D', screenshot: '', status: 'open' },
+    ],
+    meta: { note: '', xDomain: null },
+  }
+  const wd = { id: 'cap', type: 'table', title: 'C', w: 6, h: 4, columns: [{ field: 'ref', label: 'Ref' }, { field: 'screenshot', label: 'Capture', format: 'image' }, { field: 'status', label: 'Statut' }], limit: 12 }
+  const walk = (n, out = []) => { if (n === null || n === undefined) return out; if (Array.isArray(n)) { n.forEach((x) => walk(x, out)); return out } if (typeof n !== 'object') return out; if (n.t) out.push(n); if (n.c) walk(n.c, out); return out }
+  const thumbs = (tree) => walk(tree).filter((n) => n.t === T.Thumb)
+  const tableTree = T.TableBody({ wd, table: tbl, stale: false })
+  const ts = thumbs(tableTree)
+  ok('table format image: a text URL is drawn as a thumbnail, a relative path goes through the capture route',
+    ts.length === 2 && ts[0].p.src === route && ts[1].p.src === '/kybernos-dashboards/capture/captures-playwright/b.png' && ts.every((n) => n.p.large === undefined), ts.map((n) => n.p))
+  const img = T.Thumb({ src: route, label: 'Capture' })
+  ok('table format image: the thumbnail is the small picture, not the link text', img.t === 'img' && img.p.className === 'kbdb-thumb' && img.p.src === route && img.p.alt === 'Capture')
+  const links = walk(tableTree).filter((n) => n.t === 'a')
+  ok('table format image: no javascript: or other script URL reaches an <img> or a link; the value stays readable text',
+    links.every((n) => /^(https?:\/\/|\/(?!\/))/.test(n.p.href)) && ts.every((n) => !/^javascript:/i.test(n.p.src)) && JSON.stringify(tableTree).includes('javascript:alert(1)'))
+  const compactTable = walk(T.TableBody({ wd, table: tbl, stale: false, compact: true, search: false }))
+  ok('table format image (compact sidebar): the picture sits beside the row, never in its repeated text',
+    compactTable.filter((n) => n.t === T.Thumb).length === 2 && compactTable.filter((n) => n.p && n.p.className === 'mt').every((n) => JSON.stringify(n.c).indexOf('/kybernos-dashboards/capture') < 0))
+
+  const bw = { id: 'b', type: 'board', title: 'B', w: 12, h: 6, source: { provider: 'db.rows' }, groupBy: 'status', label: 'ref', columns: [{ value: 'open', label: 'Open' }], thumb: 'screenshot', listColumns: [{ field: 'ref', label: 'Ref' }, { field: 'screenshot', label: 'Capture', format: 'image' }], view: 'pipeline', limit: 20 }
+  const big = thumbs(T.BoardBody({ wd: bw, table: tbl, stale: false })).filter((n) => n.p.large === true)
+  ok('board thumb: a text URL field is drawn as the pipeline card picture (same URL or the capture route)',
+    big.length === 2 && big[0].p.src === route && big[1].p.src === '/kybernos-dashboards/capture/captures-playwright/b.png', big.map((n) => n.p))
+  const auto = Object.assign({}, bw)
+  delete auto.thumb
+  const autoBig = thumbs(T.BoardBody({ wd: auto, table: tbl, stale: false })).filter((n) => n.p.large === true)
+  ok('board thumb: without thumb, the first listColumns entry with format image is used', autoBig.length === 2 && autoBig[0].p.src === route, autoBig.map((n) => n.p))
+  const boardListNode = walk(T.BoardBody({ wd: Object.assign({}, bw, { view: 'list' }), table: tbl, stale: false, compact: true })).find((n) => n.t === T.TableBody)
+  const listThumbs = boardListNode === undefined ? [] : thumbs(T.TableBody(boardListNode.p))
+  ok('board list: a listColumns entry with format image draws the capture thumbnail', listThumbs.length === 2 && listThumbs[0].p.src === route && listThumbs[1].p.src.endsWith('/captures-playwright/b.png'), listThumbs.map((n) => n.p))
+}
+
 console.log(fail === 0 ? 'client: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))
 process.exit(fail ? 1 : 0)
