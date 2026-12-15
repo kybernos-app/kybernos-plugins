@@ -584,7 +584,7 @@ console.log('\n── Fetch available models (the engine lists what a provider s
 {
   const bl = (name) => { const i = src.indexOf('// ' + name + '-BEGIN'); const j = src.indexOf('// ' + name + '-END'); return src.slice(i, j) }
   ok('the fetch blocks are delimited', bl('KB-FETCH-PURE').length > 100 && bl('KB-FETCH-ACTIONS').length > 100)
-  const fx = new Function(bl('KB-CAP-PURE') + bl('KB-FETCH-PURE') + '\nreturn { kbFetchProbe, kbFetchAskable, kbFetchCandidates, kbFetchOutcome, kbFetchAdopt, kbFetchPreselect, kbFetchFilter, kbFetchApply, kbFetchSize, kbFetchLiveOutcome, kbFetchMerge, kbFetchWhy, kbFetchHost, kbFetchTagUndescribed }')()
+  const fx = new Function(bl('KB-CAP-PURE') + bl('KB-FETCH-PURE') + '\nreturn { kbFetchProbe, kbFetchAskable, kbFetchCandidates, kbFetchOutcome, kbFetchAdopt, kbFetchPreselect, kbFetchFilter, kbFetchApply, kbFetchSize, kbFetchLiveOutcome, kbFetchMerge, kbFetchWhy, kbFetchHost, kbFetchTagUndescribed, kbRefreshNewIds }')()
   const pv = new Function(bl('KB-PV-PURE') + '\nreturn { kbPvRows, kbPvMergeModels, kbPvEditProfile, kbPvNewProfile }')()
 
   console.log('  — the request')
@@ -609,6 +609,13 @@ console.log('\n── Fetch available models (the engine lists what a provider s
   const applied = fx.kbFetchApply(rows, cands, { 'gpt-a': true, 'claude-x': true })
   ok('adopting appends the ticked models, keeps a row already there exactly as it was, drops the empty placeholder', applied.length === 2 && applied[0].name === 'Mine' && applied[0].contextWindow === 999 && applied[1].id === 'claude-x' && applied[1].name === 'Claude X' && applied[1].input.join() === 'text,image', applied)
   ok('nothing ticked adds nothing', fx.kbFetchApply([{ id: 'x', name: '' }], cands, {}).length === 1)
+  console.log('  — the refresh')
+  const fresh = fx.kbFetchCandidates([{ id: 'gpt-a' }, { id: 'subq-savant-1.4-free' }, { id: 'retired-but-kept' }, { id: 'subq-savant-1.4-free' }, { id: 'mine' }])
+  ok('the refresh ids are the live models neither in the previous list nor already a row — subq-savant-1.4-free included, duplicates dropped', JSON.stringify(fx.kbRefreshNewIds(['gpt-a', 'retired-but-kept'], fresh, ['mine', ' '])) === JSON.stringify(['subq-savant-1.4-free']))
+  ok('a refresh that finds nothing new adds nothing (no id, no throw on junk)', JSON.stringify(fx.kbRefreshNewIds(['a'], [{ id: 'a' }], [])) === '[]' && JSON.stringify(fx.kbRefreshNewIds(null, null, undefined)) === '[]')
+  const refreshed = fx.kbFetchApply(rows, fresh, { 'subq-savant-1.4-free': true })
+  ok('adopting a refresh keeps the tuned row byte for byte and appends the new model', refreshed.length === 2 && refreshed[0].contextWindow === 999 && refreshed[1].id === 'subq-savant-1.4-free', refreshed)
+  ok('the Refresh models button sits by Restore default models in both provider sheets, in French and in English', has("'data-kbm': 'fetch-refresh'") && has("'kb.fetch.refresh'") && has('Actualiser les modèles') && has('Refresh models') && has("'kb.fetch.refresh.done'") && has("'kb.fetch.refresh.err'"))
   ok('sizes read like the Context column: K is 1000, so a label reads back as itself (A3-11)', fx.kbFetchSize(256000) === '256K' && fx.kbFetchSize(262144) === '262.1K' && fx.kbFetchSize(1048576) === '1M' && fx.kbFetchSize(131072) === '131.1K' && fx.kbFetchSize(200000) === '200K' && fx.kbFetchSize(8192) === '8.2K' && fx.kbFetchSize(1500) === '1.5K' && fx.kbFetchSize(512) === '512')
 
   console.log('  — what lands in the profile')

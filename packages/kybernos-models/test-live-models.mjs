@@ -2,7 +2,7 @@
 //
 //   node packages/kybernos-models/test-live-models.mjs
 import assert from 'node:assert/strict'
-import { endpointOk, fetchLive, keyFor, liveModels, listingUrl, pickApi, probeModel, probeProtocol, baseFor, PROBES, profileOf, readListing, freeOf, requestHeaders, resolveTarget, MAX_RESPONSE_BYTES } from './live-models.mjs'
+import { endpointOk, fetchLive, keyFor, liveModels, listingUrl, pickApi, probeModel, probeProtocol, baseFor, PROBES, profileOf, readListing, freeOf, requestHeaders, resolveTarget, mergeLiveModels, refreshProviderModels, refreshAllProviders, MAX_RESPONSE_BYTES } from './live-models.mjs'
 import { kbLiveMount } from './index.js'
 import { sessionSource } from './session-guard.mjs'
 import { SESSION_SECRET, browserHeaders } from './lib-session-test.mjs'
@@ -356,6 +356,133 @@ await ok('the probe route is a POST of the signed-in page only: foreign origin, 
   const ok1 = await call(h, { body: { route: 'opencode-go', model: 'minimax-m3.1-flash-free' } })
   assert.equal(ok1.status, 200)
   assert.equal(ok1.json.ok, true)
+})
+
+// ── the refresh: ask once, append what is new, never remove, never overwrite a tuned model ──
+const LIVE_WITH_SUBQ = { data: [
+  { id: 'hy3', name: 'Hy3', context_length: 999999 },
+  { id: 'subq-savant-1.4-free', name: 'SubQ Savant 1.4 Free', context_length: 131072, max_output_tokens: 8192 },
+  { id: 'brand-new', architecture: { input_modalities: ['text', 'image'] } },
+] }
+const refreshSettings = (providers) => ({
+  describe: async () => [{ ns: 'llm-pi-ai', revision: 7, user: { providers }, value: { providers } }],
+})
+const refreshCredentials = { resolve: async (ref) => ({ ref, value: KEY, source: 'store' }) }
+
+await ok('the merge keeps every existing entry exactly as tuned, keeps a model the live list no longer has, and appends only the new ones', () => {
+  const existing = [{ id: 'hy3', name: 'My Hy3', contextWindow: 262144, compat: { x: 1 } }, { id: 'retired-but-kept' }, 'plain-string-id']
+  const m = mergeLiveModels(existing, [
+    { id: 'hy3', name: 'Hy3', contextWindow: 999999 },
+    { id: 'subq-savant-1.4-free', name: 'SubQ Savant 1.4 Free', contextWindow: 131072, maxTokens: 8192 },
+    { id: 'bare' },
+    { id: 'subq-savant-1.4-free' },
+  ])
+  assert.deepEqual(m.added, ['subq-savant-1.4-free', 'bare'])
+  assert.deepEqual(m.models[0], { id: 'hy3', name: 'My Hy3', contextWindow: 262144, compat: { x: 1 } })
+  assert.deepEqual(m.models[1], { id: 'retired-but-kept' })
+  assert.equal(m.models[2], 'plain-string-id')
+  assert.deepEqual(m.models[3], { id: 'subq-savant-1.4-free', name: 'SubQ Savant 1.4 Free', contextWindow: 131072, maxTokens: 8192 })
+  assert.deepEqual(m.models[4], { id: 'bare' })
+  assert.deepEqual(existing.length, 3, 'the input list is not mutated')
+})
+
+await ok('one provider\'s refresh writes the merged list at the read revision, with subq-savant-1.4-free among the additions', async () => {
+  const writes = []
+  const { f } = fakeFetch(200, LIVE_WITH_SUBQ)
+  const r = await refreshProviderModels('opencode-go', {
+    settings: refreshSettings({ 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models: [{ id: 'hy3', contextWindow: 262144 }] } }),
+    credentials: refreshCredentials, entry: OPENCODE_ENTRY, fetch: f,
+    writeModels: async (route, models, revision) => { writes.push({ route, models, revision }) },
+  })
+  assert.deepEqual(r, { route: 'opencode-go', status: 'ok', added: ['subq-savant-1.4-free', 'brand-new'] })
+  assert.equal(writes.length, 1)
+  assert.deepEqual([writes[0].route, writes[0].revision], ['opencode-go', 7])
+  assert.deepEqual(writes[0].models.map((x) => x.id), ['hy3', 'subq-savant-1.4-free', 'brand-new'])
+  assert.equal(writes[0].models[0].contextWindow, 262144, 'the tuned contextWindow is not overwritten by the live one')
+  assert.deepEqual(writes[0].models[2].input, ['text', 'image'])
+  assert.ok(!JSON.stringify(r).includes(KEY))
+})
+
+await ok('a refresh with no stored key is skipped cleanly and asks nothing; a catalog route with no declared list is not materialised', async () => {
+  const { f, seen } = fakeFetch(200, LIVE_WITH_SUBQ)
+  const noKey = await refreshProviderModels('opencode-go', {
+    settings: refreshSettings({ 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models: [{ id: 'hy3' }] } }),
+    credentials: { resolve: async () => undefined }, entry: OPENCODE_ENTRY, fetch: f, writeModels: async () => {},
+  })
+  assert.deepEqual(noKey, { route: 'opencode-go', status: 'skipped', added: [], reason: 'no-key' })
+  assert.equal(seen.length, 0)
+  const noList = await refreshProviderModels('opencode-go', {
+    settings: refreshSettings({ 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY' } }),
+    credentials: refreshCredentials, entry: OPENCODE_ENTRY, fetch: f, writeModels: async () => {},
+  })
+  assert.deepEqual(noList, { route: 'opencode-go', status: 'skipped', added: [], reason: 'no-declared-list' })
+  assert.equal(seen.length, 0)
+  const absent = await refreshProviderModels('opencode-go', { settings: refreshSettings({}), credentials: refreshCredentials, entry: null, fetch: f })
+  assert.deepEqual(absent, { route: 'opencode-go', status: 'skipped', added: [], reason: 'not-configured' })
+})
+
+await ok('one provider failing (refused, then unreachable) never stops the others, and nothing is written for it', async () => {
+  const providers = {
+    'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models: [{ id: 'hy3' }] },
+    broken: { apiKeyEnv: 'BROKEN_KEY', baseURL: 'https://broken.example/v1', models: [{ id: 'b1' }] },
+    down: { apiKeyEnv: 'DOWN_KEY', baseURL: 'https://down.example/v1', models: [{ id: 'd1' }] },
+  }
+  const f = async (url) => {
+    if (String(url).startsWith('https://broken.example')) return new Response('{"error":{"message":"no"}}', { status: 401 })
+    if (String(url).startsWith('https://down.example')) throw new Error('ECONNREFUSED')
+    return new Response(JSON.stringify(LIVE_WITH_SUBQ), { status: 200 })
+  }
+  const writes = []
+  const results = await refreshAllProviders({
+    settings: refreshSettings(providers), credentials: refreshCredentials, fetch: f, concurrency: 2,
+    entryFor: (route) => (route === 'opencode-go' ? OPENCODE_ENTRY : null),
+    writeModels: async (route, models) => { writes.push(route) },
+  })
+  assert.deepEqual(results.map((r) => [r.route, r.status]), [['opencode-go', 'ok'], ['broken', 'error'], ['down', 'error']])
+  assert.deepEqual(results[1].error, 'refused')
+  assert.deepEqual(results[2].error, 'unreachable')
+  assert.deepEqual(writes, ['opencode-go'])
+})
+
+await ok('a revision conflict re-reads and re-merges once instead of losing the other write', async () => {
+  let revision = 7
+  let models = [{ id: 'hy3', contextWindow: 111 }]
+  const settings = { describe: async () => [{ ns: 'llm-pi-ai', revision, user: { providers: { 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models } } }, value: { providers: { 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models } } } }] }
+  let writes = 0
+  const r = await refreshProviderModels('opencode-go', {
+    settings, credentials: refreshCredentials, entry: OPENCODE_ENTRY, fetch: fakeFetch(200, LIVE_WITH_SUBQ).f,
+    writeModels: async (route, next, rev) => {
+      writes += 1
+      if (writes === 1) { models = [{ id: 'hy3', contextWindow: 222 }, { id: 'someone-else' }]; revision = 8; const e = new Error('conflict'); e.code = 'settings/conflict'; throw e }
+      assert.equal(rev, 8, 'the retry writes at the fresh revision')
+      assert.deepEqual(next.map((x) => x.id), ['hy3', 'someone-else', 'subq-savant-1.4-free', 'brand-new'])
+      assert.equal(next[0].contextWindow, 222, 'the concurrent tuning wins over the stale read')
+      models = next
+    },
+  })
+  assert.equal(r.status, 'ok')
+  assert.equal(writes, 2)
+})
+
+await ok('the refresh route answers one provider and all of them, signed-in only, and never carries the key', async () => {
+  const routes = new Map()
+  kbLiveMount((r) => routes.set(r.path, r.handler), () => ({
+    settings: refreshSettings({ 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models: [{ id: 'hy3' }] } }),
+    credentials: refreshCredentials,
+  }), { fetch: fakeFetch(200, LIVE_WITH_SUBQ).f, writeModels: async () => {} })
+  const h = routes.get('/kybernos-models/models/refresh')
+  assert.ok(h !== undefined)
+  assert.equal((await call(h, { origin: 'https://evil.example', body: {} })).status, 403)
+  assert.equal((await call(h, { headers: { origin: 'http://127.0.0.1:3080' }, body: {} })).status, 401)
+  assert.equal((await call(h, { method: 'GET' })).status, 405)
+  const one = await call(h, { body: { route: 'opencode-go' } })
+  assert.equal(one.status, 200)
+  assert.deepEqual(one.json.added, ['subq-savant-1.4-free', 'brand-new'])
+  assert.ok(!JSON.stringify(one.json).includes(KEY))
+  const all = await call(h, { body: {} })
+  assert.equal(all.json.ok, true)
+  assert.deepEqual(all.json.results.map((r) => r.route), ['opencode-go'])
+  assert.equal((await call(h, { body: { route: '../x' } })).status, 400)
 })
 
 console.log(n + ' checks passed')

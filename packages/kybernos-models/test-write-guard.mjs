@@ -72,6 +72,7 @@ const GUARDED = [
   ['POST', '/kybernos-models/models/live', { route: 'opencode-go' }],
   ['POST', '/kybernos-models/models/probe', { route: 'opencode-go', model: 'm-1' }],
   ['POST', '/kybernos-models/models/declared', { route: 'opencode-go' }],
+  ['POST', '/kybernos-models/models/refresh', { route: 'opencode-go' }],
   ['POST', '/kybernos-models/providers/park', { slug: 'acme', profile: PROFILE, models: ['a-1'] }],
   ['POST', '/kybernos-models/providers/take', { slug: 'acme' }],
   ['POST', '/kybernos-models/providers/forget', { slug: 'acme' }],

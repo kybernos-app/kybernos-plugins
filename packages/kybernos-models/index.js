@@ -29,7 +29,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkKey } from './key-check.mjs'
-import { checkDeclared, liveModels, probeModel } from './live-models.mjs'
+import { checkDeclared, liveModels, probeModel, refreshAllProviders, refreshProviderModels } from './live-models.mjs'
 import { healImages } from './image-heal.mjs'
 import { EPOCH_CREDIT, EPOCH_URL, loadEpoch } from './epoch-scores.mjs'
 import { origineOK, writeGuard } from './session-guard.mjs'
@@ -404,6 +404,33 @@ export const kbLiveMount = (register, services = () => ({}), options = {}) => {
     const out = await checkDeclared(body, { settings: svc.settings, credentials: svc.credentials, entry: kbCatalogEntry(typeof body.route === 'string' ? body.route : ''), ...options })
     sendJson(res, ['bad-route', 'bad-key', 'bad-endpoint'].indexOf(out.error) >= 0 ? 400 : 200, out)
   } })
+  // The refresh, one provider or all of them: ask the endpoint and append what the profile does not declare yet (live-models.mjs).
+  // It writes settings, so it is the signed-in page's own pair, with no phone exception. A per-provider failure is an answer, not a 500.
+  register({ kind: 'exact', path: '/kybernos-models/models/refresh', handler: async (req, res) => {
+    if (req.method !== 'POST') { sendJson(res, 405, { ok: false, error: 'method' }); return }
+    if (kbRefused(req, res)) return
+    const body = await readBody(req)
+    if (!isPlainObject(body)) { sendJson(res, 400, { ok: false, error: 'bad-json' }); return }
+    let svc = {}
+    try { svc = services() || {} } catch (e) { svc = {} }
+    const ctx = { settings: svc.settings, credentials: svc.credentials, timeoutMs: 8000, writeModels: kbRefreshWrite(svc.settings), ...options }
+    if (typeof body.route === 'string' && body.route !== '') {
+      const one = await refreshProviderModels(body.route, { ...ctx, entry: kbCatalogEntry(body.route) })
+      sendJson(res, one.error === 'bad-route' ? 400 : 200, { ok: one.status === 'ok', ...one, results: [one] })
+      return
+    }
+    const results = await refreshAllProviders({ ...ctx, entryFor: kbCatalogEntry })
+    sendJson(res, 200, { ok: true, results })
+  } })
+}
+
+/** The settings write of the live refresh: the route's whole declared `models` list, at the revision read. Null when the host's
+ *  settings service cannot mutate (an older host): the refresh then reports without writing. Never throws at build time. */
+export const kbRefreshWrite = (settings) => {
+  try {
+    if (settings === null || settings === undefined || typeof settings.mutate !== 'function') return null
+    return async (route, models, revision) => { await settings.mutate('llm-pi-ai', [{ op: 'set', path: ['providers', route, 'models'], value: models }], revision) }
+  } catch (e) { return null }
 }
 
 /** Mount the four parked-provider routes on a webServer-like `{ register }`. */
@@ -1202,6 +1229,29 @@ export const kbDeclaredScan = (services, { waitMs = 2500, fetch: doFetch } = {})
   } catch (e) { resolve(null) }
 })
 
+/**
+ * The live refresh at boot: every configured provider is asked once what it serves now, and the models its profile does not
+ * declare yet are appended (live-models.mjs) — a provider's new model then shows on the Models page without waiting for an
+ * engine update. Deferred past the start and never blocking: a bundle must never stop DSH from starting, so every failure is
+ * silent per provider and only an adoption is logged. `KB_MODELS_LIVE_REFRESH=0` turns it off (tests, a machine with no network).
+ */
+export const kbBootRefresh = (services, { waitMs = 4000, fetch: doFetch } = {}) => new Promise((resolve) => {
+  const run = async () => {
+    try {
+      if (process.env.KB_MODELS_LIVE_REFRESH === '0') { resolve([]); return }
+      const svc = typeof services === 'function' ? (services() || {}) : (services === undefined || services === null ? {} : services)
+      const results = await refreshAllProviders({ settings: svc.settings, credentials: svc.credentials, entryFor: kbCatalogEntry, fetch: doFetch, timeoutMs: 5000, concurrency: 3, writeModels: kbRefreshWrite(svc.settings) })
+      for (const r of results) if (r && r.status === 'ok' && r.added.length > 0) console.log(`[kybernos-models] live refresh: ${r.route} +${r.added.length} (${r.added.join(', ')})`)
+      resolve(results)
+    } catch (e) { resolve([]) }
+  }
+  try {
+    const wait = Math.max(0, Number(waitMs) || 0)
+    const t = setTimeout(run, wait)
+    if (wait > 0 && t !== null && typeof t.unref === 'function') t.unref()
+  } catch (e) { resolve([]) }
+})
+
 /** The scores refresh by themselves once a day (AI Routing ranks models with them): a first look 10 minutes after the start, then
  *  every hour; a snapshot younger than 24 h is left alone, so this costs the four page reads once a day. `KB_SCORES_AUTO=0` turns
  *  it off (tests, a machine with no network). The timers never keep the process alive. Returns the stop function. */
@@ -1235,6 +1285,10 @@ export function apply(ctx) {
       // external call, no token spent). A server that is simply off is `reachable: false`, which is never read as « not installed »:
       // a Mac whose Ollama is not running must not paint every model red.
       kbDeclaredScan(() => ({ settings: hostCtx.get('settings'), credentials: hostCtx.get('credentials') }))
+      // The live refresh: the same deferred, never-blocking shape — configured providers are asked once what they serve now
+      // and newly listed models are appended to their declared list, so a model added by the provider shows here without an
+      // engine update. Silent per provider; `KB_MODELS_LIVE_REFRESH=0` turns it off.
+      kbBootRefresh(() => ({ settings: hostCtx.get('settings'), credentials: hostCtx.get('credentials') }))
 
             // Diagnostic: proves that the host half is running and exposes the contract.
       hostCtx.effect(() => webServer.register({ kind: 'exact', path: '/kybernos-models/status', handler: async (req, res) => {

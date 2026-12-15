@@ -330,6 +330,11 @@ window.__ModuleLoader__.load({
         'kb.fetch.count': { kybernos: '{n} sur {total} cochés', en: '{n} of {total} selected' },
         'kb.fetch.adopt': { kybernos: 'Ajouter la sélection', en: 'Add selected' },
         'kb.fetch.restore': { kybernos: 'Rétablir les modèles par défaut', en: 'Restore default models' },
+        'kb.fetch.refresh': { kybernos: 'Actualiser les modèles', en: 'Refresh models' },
+        'kb.fetch.refresh.busy': { kybernos: 'Actualisation…', en: 'Refreshing…' },
+        'kb.fetch.refresh.done': { kybernos: '{n} nouveau(x) modèle(s) ajouté(s) : {ids}', en: '{n} new model(s) added: {ids}' },
+        'kb.fetch.refresh.none': { kybernos: 'Aucun nouveau modèle : la liste est à jour.', en: 'No new models: the list is up to date.' },
+        'kb.fetch.refresh.err': { kybernos: 'Actualisation impossible : {raison}', en: 'Could not refresh: {raison}' },
         'kb.fetch.restored': { kybernos: 'Les modèles par défaut reviendront quand tu appliqueras.', en: 'The built-in models come back when you apply.' },
         'kb.health.aria': { kybernos: 'Santé des modèles', en: 'Model health' },
         'kb.health.chip.one': { kybernos: '1 modèle ne répond pas', en: '1 model not answering' },
@@ -2113,6 +2118,7 @@ window.__ModuleLoader__.load({
       const PvModels = ({ d, set, custom, probe, blocked, slug, required }) => {
         const rows = d.models
         const [fp, setFp] = React.useState({ busy: false, err: null, cands: null, picked: {}, q: '', src: null })
+        const [rf, setRf] = React.useState({ busy: false, msg: null, err: null })
         const setRows = (next) => set({ models: next, touched: true, restoreModels: false })
         const upd = (i, k, v) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)))
         const askable = kbFetchAskable(probe)
@@ -2137,6 +2143,22 @@ window.__ModuleLoader__.load({
           // A model outside the engine's catalog is tagged (and not ticked on opening): it is added as a custom model of this provider.
           const cands = out.live === true ? kbFetchTagUndescribed(out.models, out.described) : out.models
           setFp({ busy: false, err: null, cands, picked: kbFetchPreselect(cands, rows), q: '', src: out.live === true ? { live: true, url: out.url } : (out.live === false ? { live: false, why: out.why } : null) })
+        }
+        // « Refresh models »: ask the provider's own endpoint again and append what the draft does not have yet — no picker,
+        // the rows already there stay exactly as they are. A non-live answer (the engine's catalog) adds nothing and says why.
+        const refresh = async () => {
+          setRf({ busy: true, msg: null, err: null })
+          const out = await kbFetchRun(kbMApi(), probe, { live: custom !== true })
+          if (out.kind !== 'found' || out.live === false) {
+            setRf({ busy: false, msg: null, err: out.live === false && out.why !== undefined ? m(out.why.key, out.why.vars) : m('kb.fetch.refresh.err', { raison: out.message !== undefined && out.message !== '' ? out.message : '—' }) })
+            return
+          }
+          const cands = kbFetchTagUndescribed(out.models, out.described)
+          const added = kbRefreshNewIds(rows.map((r) => String(r.id)), cands, [])
+          const picked = {}
+          for (const id of added) picked[id] = true
+          if (added.length > 0) setRows(kbFetchApply(rows, cands, picked))
+          setRf({ busy: false, err: null, msg: added.length > 0 ? m('kb.fetch.refresh.done', { n: added.length, ids: added.join(', ') }) : m('kb.fetch.refresh.none') })
         }
         const renderPicker = () => {
           const shown = kbFetchFilter(fp.cands, fp.q)
@@ -2182,10 +2204,14 @@ window.__ModuleLoader__.load({
         return h('div', { className: 'kbpv-fld', 'data-kbm': 'pv-models' },
           h('div', { className: 'kbpv-mhead' }, h('span', { className: 'kbpv-fl' }, m('kb.pv.models')),
             h('span', { className: 'kbpv-mact' },
+              h('button', { type: 'button', className: 'kbpv-lnk', 'data-kbm': 'fetch-refresh', disabled: rf.busy === true || fp.busy === true || blocked !== null || !askable,
+                title: blocked !== null ? blocked : (!askable ? m('kb.fetch.needsurl') : undefined), onClick: refresh }, rf.busy === true ? m('kb.fetch.refresh.busy') : m('kb.fetch.refresh')),
               canRestore ? h('button', { type: 'button', className: 'kbpv-lnk', 'data-kbm': 'fetch-restore', onClick: () => set({ models: [], touched: true, restoreModels: true }) }, m('kb.fetch.restore')) : null,
               h('button', { type: 'button', className: 'kbpv-lnk', 'data-kbm': 'fetch-open', disabled: fp.busy === true || blocked !== null || !askable,
                 title: blocked !== null ? blocked : (!askable ? m('kb.fetch.needsurl') : undefined), onClick: ask }, fp.busy === true ? m('kb.fetch.busy') : m('kb.fetch.btn')))),
           fp.err !== null ? h('span', { className: 'kbpv-err', role: 'alert', 'data-kbm': 'fetch-err' }, fp.err) : null,
+          rf.err !== null ? h('span', { className: 'kbpv-err', role: 'alert', 'data-kbm': 'refresh-err' }, rf.err) : null,
+          rf.msg !== null ? h('span', { className: 'kbpv-hint', role: 'status', 'data-kbm': 'refresh-done' }, rf.msg) : null,
           rows.length === 0
             ? h('p', { className: required === true && d.restoreModels !== true ? 'kbpv-err' : 'kbpv-hint', 'data-kbm': d.restoreModels === true ? 'fetch-restored' : (required === true ? 'pv-models-required' : undefined) }, m(d.restoreModels === true ? 'kb.fetch.restored' : (custom ? (required === true ? 'kb.pv.err.models' : 'kb.pv.models.none') : 'kb.pv.models.catalog')))
             : h('div', { className: 'kbpv-mrows' }, rows.map((r, i) => h('div', { className: 'kbpv-mrow', key: i, 'data-kbm': 'pv-model-row' },
@@ -2221,6 +2247,30 @@ window.__ModuleLoader__.load({
         }
         const checkRef = React.useRef(check)
         checkRef.current = check
+        const [rf, setRf] = React.useState({ busy: false, msg: null, err: null })
+        // « Refresh models »: ask again, tick what appeared since the sheet opened (added as custom models when the engine does
+        // not describe them), and say their ids. What was already ticked or unticked stays as the person left it.
+        const refreshSheet = async () => {
+          const cur = dRef.current
+          const mine = ++seq.current
+          setRf({ busy: true, msg: null, err: null })
+          set({ ck: 'checking', loadErr: null })
+          const res = await kbSheetCheck(kbMApi(), kbFetchProbe(route, { ...cur, key: typed }), { keyed: typed !== '' || stored })
+          if (mine !== seq.current) return
+          if (res.cands === null) {
+            set({ ck: res.ck, ckStatus: res.status, loadErr: res.err })
+            setRf({ busy: false, msg: null, err: m(res.err.key, res.err.vars) })
+            return
+          }
+          const before = (Array.isArray(cur.cands) ? cur.cands : fallback).map((c) => c.id)
+          const have = (Array.isArray(cur.models) ? cur.models : []).map((r) => String(r.id || '').trim())
+          const added = kbRefreshNewIds(before, res.cands, have)
+          const pickNowBefore = kbSheetPick(cur, served, Array.isArray(cur.cands) ? cur.cands : list)
+          const pick = { ...pickNowBefore }
+          for (const id of added) pick[id] = true
+          set({ ck: res.ck, ckStatus: res.status, cands: res.cands, src: res.src, loadErr: res.err, pick })
+          setRf({ busy: false, err: null, msg: added.length > 0 ? m('kb.fetch.refresh.done', { n: added.length, ids: added.join(', ') }) : m('kb.fetch.refresh.none') })
+        }
         // Opening: the stored key (or none, for a route that names no key) is checked and the list fetched; a missing key waits for the paste.
         React.useEffect(() => {
           if (keyState !== 'missing') checkRef.current('')
@@ -2331,8 +2381,11 @@ window.__ModuleLoader__.load({
         const modelsBlock = h('div', { className: 'kbpv-fld', 'data-kbm': 'pv-models' },
           h('div', { className: 'kbpv-mhead' }, h('span', { className: 'kbpv-fl' }, m('kb.pv.models')),
             h('span', { className: 'kbpv-mact' },
+              h('button', { type: 'button', className: 'kbpv-lnk', 'data-kbm': 'fetch-refresh', disabled: rf.busy === true || ro === true || (keyState === 'missing' && typed === ''), onClick: refreshSheet }, rf.busy === true ? m('kb.fetch.refresh.busy') : m('kb.fetch.refresh')),
               canRestore ? h('button', { type: 'button', className: 'kbpv-lnk', 'data-kbm': 'fetch-restore', onClick: () => set({ models: [], touched: true, pick: null, restoreModels: true, mst: {} }) }, m('kb.fetch.restore')) : null,
               list.length + own.length > 0 ? h('span', { className: 'kbpv-hint', 'data-kbm': 'pv-sel-count' }, m('kb.sh.m.sel', { a: nOn, b: list.length + own.length })) : null)),
+          rf.err !== null ? h('p', { className: 'kbpv-err', role: 'alert', 'data-kbm': 'refresh-err' }, rf.err) : null,
+          rf.msg !== null ? h('p', { className: 'kbpv-hint', role: 'status', 'data-kbm': 'refresh-done' }, rf.msg) : null,
           d.restoreModels === true ? h('p', { className: 'kbpv-hint', 'data-kbm': 'fetch-restored' }, m('kb.fetch.restored')) : null,
           d.src !== null && d.src !== undefined && d.src.live === true ? h('p', { className: 'kbpv-hint', role: 'status', 'data-kbm': 'fetch-source', 'data-kbm-live': '1' }, m('kb.fetch.src.live', { host: kbFetchHost(d.src.url) })) : null,
           srcNote,
@@ -5480,6 +5533,20 @@ window.__ModuleLoader__.load({
       }
       /** The host name of an address, for « Live list from opencode.ai ». Pure. */
       const kbFetchHost = (url) => { try { return new URL(String(url)).hostname } catch (e) { return String(url) } }
+      /** The ids a refresh found that the sheet did not have: not in the previous list (`before`), not already a row or a custom model (`have`).
+       *  A model already there keeps its row exactly as it is — the refresh only ever adds. Pure. */
+      const kbRefreshNewIds = (before, models, have) => {
+        const seen = new Set()
+        for (const x of Array.isArray(before) ? before : []) if (typeof x === 'string' && x.trim() !== '') seen.add(x.trim())
+        for (const x of Array.isArray(have) ? have : []) if (typeof x === 'string' && x.trim() !== '') seen.add(x.trim())
+        const out = []
+        for (const c of Array.isArray(models) ? models : []) {
+          if (c === null || typeof c !== 'object' || typeof c.id !== 'string' || c.id.trim() === '' || seen.has(c.id)) continue
+          seen.add(c.id)
+          out.push(c.id)
+        }
+        return out
+      }
       // KB-FETCH-PURE-END
       // KB-FETCH-ACTIONS-BEGIN
       /** Ask the engine. Never throws: a service this DSH lacks, a refusal and a timeout all come back as `refused`. */

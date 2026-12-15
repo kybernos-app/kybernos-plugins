@@ -371,3 +371,123 @@ export const checkDeclared = async (req, ctx = {}) => {
   }
   return { ok: true, reachable: true, url: live.url, ...declaredAgainstLive(declared, live.models) }
 }
+
+
+// ── Refresh: ask every configured provider once, and adopt what it newly serves ─────────────────────────────────────────────────
+// The engine's embedded catalog only grows when the engine is updated, so a model the provider added yesterday (measured:
+// `subq-savant-1.4-free` on OpenCode Go) is invisible until then. The refresh asks each configured provider's own endpoint (the
+// same request as `POST /kybernos-models/models/live`), and appends the models the profile does not declare yet. It never
+// removes one: a model absent from today's live answer may be on another protocol's address, or back tomorrow, and the user's
+// selection is theirs. An existing entry is kept byte for byte (its `contextWindow` and other settings are the user's), so the
+// write is a pure append of new entries to the route's declared `models` list.
+
+const ROUTE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
+
+/** The `llm-pi-ai` descriptor of the settings service, whichever way it words its answer: `{ ns, revision, user, value }`. Never throws. */
+export const descriptorOf = async (settings) => {
+  try {
+    if (settings === null || settings === undefined || typeof settings.describe !== 'function') return null
+    let shapes = await settings.describe()
+    if (isObj(shapes) && isObj(shapes.value) && Array.isArray(shapes.value.namespaces)) shapes = shapes.value.namespaces
+    if (!Array.isArray(shapes)) return null
+    const f = shapes.find((x) => isObj(x) && x.ns === 'llm-pi-ai')
+    return f === undefined ? null : f
+  } catch (e) { return null }
+}
+
+const idOf = (e) => {
+  if (typeof e === 'string') return e.trim() === '' ? null : e.trim()
+  if (!isObj(e)) return null
+  const id = typeof e.id === 'string' ? e.id : (typeof e.model === 'string' ? e.model : '')
+  return id.trim() === '' ? null : id.trim()
+}
+
+/** The declared list plus the live models it does not have yet. Existing entries are kept exactly as they stand; a new entry carries
+ *  only what the endpoint disclosed (`inputModalities` becomes the settings field `input`). Pure. */
+export const mergeLiveModels = (existing, live) => {
+  const cur = Array.isArray(existing) ? existing : []
+  const have = new Set(cur.map(idOf).filter((x) => x !== null))
+  const models = cur.map((e) => (isObj(e) ? { ...e } : e))
+  const added = []
+  for (const m of Array.isArray(live) ? live : []) {
+    if (!isObj(m) || typeof m.id !== 'string' || m.id === '' || have.has(m.id)) continue
+    have.add(m.id)
+    const one = { id: m.id }
+    if (typeof m.name === 'string' && m.name !== '' && m.name !== m.id) one.name = m.name
+    if (typeof m.contextWindow === 'number') one.contextWindow = m.contextWindow
+    if (typeof m.maxTokens === 'number') one.maxTokens = m.maxTokens
+    if (Array.isArray(m.inputModalities) && m.inputModalities.length > 0) one.input = m.inputModalities.slice()
+    models.push(one)
+    added.push(m.id)
+  }
+  return { models, added }
+}
+
+/**
+ * One provider's refresh, end to end. Never throws, never carries the key back.
+ * Skips (status 'skipped', a `reason` word) when the route is not configured in the user layer, declares no `models` list to
+ * merge into (a catalog route: writing one would replace the engine's selection wholesale), or has no usable stored key.
+ * `ctx.writeModels(route, models, revision)` is the host's settings write, injected by index.js; without it the refresh only
+ * reports what it would add. A revision conflict re-reads and re-merges once.
+ * @returns {Promise<{route:string,status:'ok'|'skipped'|'error',added:string[],reason?:string,error?:string,httpStatus?:number}>}
+ */
+export const refreshProviderModels = async (route, ctx = {}) => {
+  const done = (status, extra = {}) => ({ route, status, added: [], ...extra })
+  if (typeof route !== 'string' || ROUTE_RE.test(route) !== true) return done('error', { error: 'bad-route' })
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const desc = await descriptorOf(ctx.settings)
+    const userProviders = desc !== null && isObj(desc.user) && isObj(desc.user.providers) ? desc.user.providers : null
+    const userProfile = userProviders !== null && isObj(userProviders[route]) ? userProviders[route] : null
+    if (userProfile === null) return done('skipped', { reason: 'not-configured' })
+    if (!Array.isArray(userProfile.models)) return done('skipped', { reason: 'no-declared-list' })
+    const resolved = desc !== null && isObj(desc.value) && isObj(desc.value.providers) && isObj(desc.value.providers[route]) ? desc.value.providers[route] : userProfile
+    const target = resolveTarget({ route }, resolved, ctx.entry === undefined ? null : ctx.entry)
+    if (target.ok !== true) return done('error', { error: target.error })
+    const key = await keyFor(ctx.credentials, target.keyRef)
+    if (key === null) return done('skipped', { reason: 'no-key' })
+    const live = await fetchLive({ baseURL: target.baseURL, api: target.api, key, headers: target.headers, fetch: ctx.fetch, timeoutMs: ctx.timeoutMs })
+    if (live.ok !== true) return done('error', { error: live.error, ...(live.status !== undefined ? { httpStatus: live.status } : {}) })
+    const merged = mergeLiveModels(userProfile.models, live.models)
+    if (merged.added.length === 0) return done('ok')
+    if (typeof ctx.writeModels !== 'function') return done('skipped', { reason: 'no-write', added: merged.added })
+    try {
+      await ctx.writeModels(route, merged.models, typeof desc.revision === 'number' ? desc.revision : undefined)
+      return done('ok', { added: merged.added })
+    } catch (e) {
+      const code = e && typeof e.code === 'string' ? e.code : (e && typeof e.message === 'string' && /conflict|revision/i.test(e.message) ? 'settings/conflict' : '')
+      if (code === 'settings/conflict' && attempt === 0) continue
+      return done('error', { error: 'write-failed' })
+    }
+  }
+  return done('error', { error: 'write-failed' })
+}
+
+/**
+ * The refresh of every configured provider that can be asked (a `baseURL` in its profile, or an entry in the shipped
+ * provider catalogue), at most `concurrency` at a time. One provider's failure never stops the others. Never throws.
+ * @param {{settings?:object,credentials?:object,entryFor?:Function,fetch?:Function,timeoutMs?:number,concurrency?:number,writeModels?:Function}} ctx
+ */
+export const refreshAllProviders = async (ctx = {}) => {
+  const desc = await descriptorOf(ctx.settings)
+  const userProviders = desc !== null && isObj(desc.user) && isObj(desc.user.providers) ? desc.user.providers : {}
+  const entryFor = typeof ctx.entryFor === 'function' ? ctx.entryFor : () => null
+  const routes = Object.keys(userProviders).filter((route) => {
+    if (ROUTE_RE.test(route) !== true) return false
+    const p = userProviders[route]
+    return (isObj(p) && typeof p.baseURL === 'string' && p.baseURL !== '') || entryFor(route) !== null
+  })
+  const out = new Array(routes.length)
+  let next = 0
+  const worker = async () => {
+    while (next < routes.length) {
+      const i = next
+      next += 1
+      const route = routes[i]
+      try { out[i] = await refreshProviderModels(route, { ...ctx, entry: entryFor(route) }) }
+      catch (e) { out[i] = { route, status: 'error', added: [], error: 'exception' } }
+    }
+  }
+  const pool = Math.max(1, Math.min(Number.isInteger(ctx.concurrency) ? ctx.concurrency : 3, routes.length || 1))
+  await Promise.all(Array.from({ length: pool }, () => worker()))
+  return out
+}
