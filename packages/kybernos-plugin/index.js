@@ -11574,6 +11574,8 @@ function boot(ctx) {
         }
         if (req.method !== 'POST') return sendJsonPublic(res, 405, { ok: false, error: 'GET or POST expected' })
         if (sameOriginStrict(req) === false) return sendJsonPublic(res, 403, { ok: false, error: 'origin refused' })
+        const refused = writeGuard(req)
+        if (refused !== null) return sendJsonPublic(res, refused.status, { ok: false, error: refused.error })
         let body = null
         try { body = await readJsonBody(req) } catch (e) { return sendJsonPublic(res, 400, { ok: false, error: 'invalid JSON body' }) }
         const kyberId = body && typeof body.kyberId === 'string' ? body.kyberId : ''
@@ -11793,6 +11795,7 @@ function boot(ctx) {
       ctx.effect(() => webServerSvc.register({ kind: 'exact', path: '/kybernos/widget/api/reply', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'POST expected' })
         if (sameOriginStrict(req) === false) return sendJson(res, 403, { ok: false, error: 'origin refused' })
+        if (writeRefused(req, res)) return
         let body = null
         try { body = await readJsonBody(req) } catch (e) { return sendJson(res, 400, { ok: false, error: 'invalid JSON body' }) }
         const text = body && typeof body.text === 'string' ? body.text.trim().slice(0, 2000) : ''

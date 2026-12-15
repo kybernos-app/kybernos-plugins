@@ -147,6 +147,9 @@ const FAMILY = [
   ['/kybernos/quality-feedback', {}],
   ['/kybernos/quality-rating', {}],
   ['/kybernos/art-reveal', { path: '/no/such/workspace/file.md' }],
+  // Widget creator writes (C15-PLUG-9): config sync and the kyber's reply both write under ~/.dsh/kybernos-widget/.
+  ['/kybernos/widget/api/config', { kyberId: 'write-guard-test', items: [] }, ['kybernos-widget/configs.json']],
+  ['/kybernos/widget/api/reply', { kyberId: 'write-guard-test', conversation: 'c-write-guard', text: 'hello' }, ['kybernos-widget/conversations/write-guard-test/c-write-guard.jsonl']],
 ]
 
 // The four that spend the owner's key and are also called by something that has no cookie: the call worker. They take the signed session OR the worker's one-run secret (see the comment above
@@ -220,6 +223,11 @@ try {
   for (const path of ['/kybernos/i18n-job', '/kybernos/i18n-store', '/kybernos/i18n-packs', '/kybernos/quality-feedback', '/kybernos/quality-rating', '/kybernos/workspace-skills?workspaceId=w-write-guard', '/kybernos/workspace-connectors?workspaceId=w-write-guard']) {
     const r = await send(path, {}, {}, 'GET')
     assert.ok(r.status !== 401, path + ': a GET is not asked for the cookie: ' + r.status)
+  }
+  {
+    // The widget config GET stays the public read of the visitor's widget even after its POST is guarded.
+    const r = await send('/kybernos/widget/api/config?team=no-such-widget', {}, {}, 'GET')
+    assert.ok(r.status !== 401 && r.status !== 403, 'GET /kybernos/widget/api/config stays public: ' + r.status)
   }
   ok('the GET of i18n-job, i18n-store, i18n-packs, quality-feedback, quality-rating, workspace-skills and workspace-connectors stays a plain read (no cookie asked)')
   // The four spending routes the call worker reaches without a cookie (recette L3-03). The worker's credential is the call bundle's real one, published where the core looks for it. Each route
