@@ -369,7 +369,7 @@ const refreshSettings = (providers) => ({
 })
 const refreshCredentials = { resolve: async (ref) => ({ ref, value: KEY, source: 'store' }) }
 
-await ok('the merge keeps every existing entry exactly as tuned, keeps a model the live list no longer has, and appends only the new ones', () => {
+await ok('the merge keeps every existing entry exactly as tuned except its name, which follows the live name, keeps a model the live list no longer has, and appends only the new ones', () => {
   const existing = [{ id: 'hy3', name: 'My Hy3', contextWindow: 262144, compat: { x: 1 } }, { id: 'retired-but-kept' }, 'plain-string-id']
   const m = mergeLiveModels(existing, [
     { id: 'hy3', name: 'Hy3', contextWindow: 999999 },
@@ -378,12 +378,49 @@ await ok('the merge keeps every existing entry exactly as tuned, keeps a model t
     { id: 'subq-savant-1.4-free' },
   ])
   assert.deepEqual(m.added, ['subq-savant-1.4-free', 'bare'])
-  assert.deepEqual(m.models[0], { id: 'hy3', name: 'My Hy3', contextWindow: 262144, compat: { x: 1 } })
+  assert.deepEqual(m.renamed, ['hy3'])
+  assert.deepEqual(m.models[0], { id: 'hy3', name: 'Hy3', contextWindow: 262144, compat: { x: 1 } })
   assert.deepEqual(m.models[1], { id: 'retired-but-kept' })
   assert.equal(m.models[2], 'plain-string-id')
   assert.deepEqual(m.models[3], { id: 'subq-savant-1.4-free', name: 'SubQ Savant 1.4 Free', contextWindow: 131072, maxTokens: 8192 })
   assert.deepEqual(m.models[4], { id: 'bare' })
   assert.deepEqual(existing.length, 3, 'the input list is not mutated')
+  assert.equal(existing[0].name, 'My Hy3', 'the input entry is not mutated either')
+})
+
+await ok('a model renamed upstream (1017 → 1214) takes the live name only: its tuned contextWindow beats the live one, nothing is added', () => {
+  const m = mergeLiveModels(
+    [{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', contextWindow: 262144 }],
+    [{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1214', contextWindow: 999999 }],
+  )
+  assert.deepEqual(m.added, [])
+  assert.deepEqual(m.renamed, ['deepseek-v4.1-flash-1017'])
+  assert.deepEqual(m.models, [{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1214', contextWindow: 262144 }])
+  // a bare live id (name === id) never wipes a display name, and an empty live name renames nothing
+  const bare = mergeLiveModels([{ id: 'a', name: 'Pretty A' }], [{ id: 'a', name: 'a' }, { id: 'a', name: '' }])
+  assert.deepEqual(bare.renamed, [])
+  assert.equal(bare.models[0].name, 'Pretty A')
+})
+
+await ok('a rename-only refresh writes the list exactly once; a no-change refresh writes nothing', async () => {
+  const renamedLive = { data: [{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1214', context_length: 999999 }] }
+  const writes = []
+  const r = await refreshProviderModels('opencode-go', {
+    settings: refreshSettings({ 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models: [{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', contextWindow: 262144 }] } }),
+    credentials: refreshCredentials, entry: OPENCODE_ENTRY, fetch: fakeFetch(200, renamedLive).f,
+    writeModels: async (route, models, revision) => { writes.push({ route, models, revision }) },
+  })
+  assert.deepEqual(r, { route: 'opencode-go', status: 'ok', added: [], renamed: ['deepseek-v4.1-flash-1017'] })
+  assert.equal(writes.length, 1)
+  assert.deepEqual(writes[0].models, [{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1214', contextWindow: 262144 }])
+  const none = []
+  const same = await refreshProviderModels('opencode-go', {
+    settings: refreshSettings({ 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models: [{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1214', contextWindow: 262144 }] } }),
+    credentials: refreshCredentials, entry: OPENCODE_ENTRY, fetch: fakeFetch(200, renamedLive).f,
+    writeModels: async () => { none.push(1) },
+  })
+  assert.deepEqual(same, { route: 'opencode-go', status: 'ok', added: [], renamed: [] })
+  assert.equal(none.length, 0)
 })
 
 await ok('one provider\'s refresh writes the merged list at the read revision, with subq-savant-1.4-free among the additions', async () => {
@@ -394,7 +431,7 @@ await ok('one provider\'s refresh writes the merged list at the read revision, w
     credentials: refreshCredentials, entry: OPENCODE_ENTRY, fetch: f,
     writeModels: async (route, models, revision) => { writes.push({ route, models, revision }) },
   })
-  assert.deepEqual(r, { route: 'opencode-go', status: 'ok', added: ['subq-savant-1.4-free', 'brand-new'] })
+  assert.deepEqual(r, { route: 'opencode-go', status: 'ok', added: ['subq-savant-1.4-free', 'brand-new'], renamed: ['hy3'] })
   assert.equal(writes.length, 1)
   assert.deepEqual([writes[0].route, writes[0].revision], ['opencode-go', 7])
   assert.deepEqual(writes[0].models.map((x) => x.id), ['hy3', 'subq-savant-1.4-free', 'brand-new'])
@@ -409,16 +446,16 @@ await ok('a refresh with no stored key is skipped cleanly and asks nothing; a ca
     settings: refreshSettings({ 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY', models: [{ id: 'hy3' }] } }),
     credentials: { resolve: async () => undefined }, entry: OPENCODE_ENTRY, fetch: f, writeModels: async () => {},
   })
-  assert.deepEqual(noKey, { route: 'opencode-go', status: 'skipped', added: [], reason: 'no-key' })
+  assert.deepEqual(noKey, { route: 'opencode-go', status: 'skipped', added: [], renamed: [], reason: 'no-key' })
   assert.equal(seen.length, 0)
   const noList = await refreshProviderModels('opencode-go', {
     settings: refreshSettings({ 'opencode-go': { apiKeyEnv: 'OPENCODE_GO_API_KEY' } }),
     credentials: refreshCredentials, entry: OPENCODE_ENTRY, fetch: f, writeModels: async () => {},
   })
-  assert.deepEqual(noList, { route: 'opencode-go', status: 'skipped', added: [], reason: 'no-declared-list' })
+  assert.deepEqual(noList, { route: 'opencode-go', status: 'skipped', added: [], renamed: [], reason: 'no-declared-list' })
   assert.equal(seen.length, 0)
   const absent = await refreshProviderModels('opencode-go', { settings: refreshSettings({}), credentials: refreshCredentials, entry: null, fetch: f })
-  assert.deepEqual(absent, { route: 'opencode-go', status: 'skipped', added: [], reason: 'not-configured' })
+  assert.deepEqual(absent, { route: 'opencode-go', status: 'skipped', added: [], renamed: [], reason: 'not-configured' })
 })
 
 await ok('one provider failing (refused, then unreachable) never stops the others, and nothing is written for it', async () => {

@@ -333,6 +333,7 @@ window.__ModuleLoader__.load({
         'kb.fetch.refresh': { kybernos: 'Actualiser les modèles', en: 'Refresh models' },
         'kb.fetch.refresh.busy': { kybernos: 'Actualisation…', en: 'Refreshing…' },
         'kb.fetch.refresh.done': { kybernos: '{n} nouveau(x) modèle(s) ajouté(s) : {ids}', en: '{n} new model(s) added: {ids}' },
+        'kb.fetch.refresh.renamed': { kybernos: '{n} modèle(s) renommé(s) : {ids}', en: '{n} model(s) renamed: {ids}' },
         'kb.fetch.refresh.none': { kybernos: 'Aucun nouveau modèle : la liste est à jour.', en: 'No new models: the list is up to date.' },
         'kb.fetch.refresh.err': { kybernos: 'Actualisation impossible : {raison}', en: 'Could not refresh: {raison}' },
         'kb.fetch.restored': { kybernos: 'Les modèles par défaut reviendront quand tu appliqueras.', en: 'The built-in models come back when you apply.' },
@@ -2145,7 +2146,8 @@ window.__ModuleLoader__.load({
           setFp({ busy: false, err: null, cands, picked: kbFetchPreselect(cands, rows), q: '', src: out.live === true ? { live: true, url: out.url } : (out.live === false ? { live: false, why: out.why } : null) })
         }
         // « Refresh models »: ask the provider's own endpoint again and append what the draft does not have yet — no picker,
-        // the rows already there stay exactly as they are. A non-live answer (the engine's catalog) adds nothing and says why.
+        // the rows already there keep everything but their name, which follows the live name when the provider renamed the
+        // model (kbRefreshRenamedRows). A non-live answer (the engine's catalog) adds nothing and says why.
         const refresh = async () => {
           setRf({ busy: true, msg: null, err: null })
           const out = await kbFetchRun(kbMApi(), probe, { live: custom !== true })
@@ -2155,10 +2157,13 @@ window.__ModuleLoader__.load({
           }
           const cands = kbFetchTagUndescribed(out.models, out.described)
           const added = kbRefreshNewIds(rows.map((r) => String(r.id)), cands, [])
+          const named = kbRefreshRenamedRows(rows, cands)
           const picked = {}
           for (const id of added) picked[id] = true
-          if (added.length > 0) setRows(kbFetchApply(rows, cands, picked))
-          setRf({ busy: false, err: null, msg: added.length > 0 ? m('kb.fetch.refresh.done', { n: added.length, ids: added.join(', ') }) : m('kb.fetch.refresh.none') })
+          let next = named.rows
+          if (added.length > 0) next = kbFetchApply(next, cands, picked)
+          if (next !== rows) setRows(next)
+          setRf({ busy: false, err: null, msg: added.length > 0 ? m('kb.fetch.refresh.done', { n: added.length, ids: added.join(', ') }) : named.renamed.length > 0 ? m('kb.fetch.refresh.renamed', { n: named.renamed.length, ids: named.renamed.join(', ') }) : m('kb.fetch.refresh.none') })
         }
         const renderPicker = () => {
           const shown = kbFetchFilter(fp.cands, fp.q)
@@ -2265,11 +2270,12 @@ window.__ModuleLoader__.load({
           const before = (Array.isArray(cur.cands) ? cur.cands : fallback).map((c) => c.id)
           const have = (Array.isArray(cur.models) ? cur.models : []).map((r) => String(r.id || '').trim())
           const added = kbRefreshNewIds(before, res.cands, have)
+          const named = kbRefreshRenamedRows(cur.models, res.cands)
           const pickNowBefore = kbSheetPick(cur, served, Array.isArray(cur.cands) ? cur.cands : list)
           const pick = { ...pickNowBefore }
           for (const id of added) pick[id] = true
-          set({ ck: res.ck, ckStatus: res.status, cands: res.cands, src: res.src, loadErr: res.err, pick })
-          setRf({ busy: false, err: null, msg: added.length > 0 ? m('kb.fetch.refresh.done', { n: added.length, ids: added.join(', ') }) : m('kb.fetch.refresh.none') })
+          set({ ck: res.ck, ckStatus: res.status, cands: res.cands, src: res.src, loadErr: res.err, pick, ...(named.renamed.length > 0 ? { models: named.rows, touched: true } : {}) })
+          setRf({ busy: false, err: null, msg: added.length > 0 ? m('kb.fetch.refresh.done', { n: added.length, ids: added.join(', ') }) : named.renamed.length > 0 ? m('kb.fetch.refresh.renamed', { n: named.renamed.length, ids: named.renamed.join(', ') }) : m('kb.fetch.refresh.none') })
         }
         // Opening: the stored key (or none, for a route that names no key) is checked and the list fetched; a missing key waits for the paste.
         React.useEffect(() => {
@@ -5546,6 +5552,25 @@ window.__ModuleLoader__.load({
           out.push(c.id)
         }
         return out
+      }
+      /** The rows with their names refreshed from a live list: a row whose id the live list names differently takes the live
+       *  name, every other field untouched. Choice: always apply the live name, even over a name typed in this draft — the
+       *  provider renamed the model, the stale label serves no one, and the name input stays editable afterwards. The bare
+       *  id never overwrites a name. Returns the same array when nothing changed. Pure. */
+      const kbRefreshRenamedRows = (rows, cands) => {
+        const list = Array.isArray(rows) ? rows : []
+        const by = new Map()
+        for (const c of Array.isArray(cands) ? cands : []) if (c !== null && typeof c === 'object' && typeof c.id === 'string' && typeof c.name === 'string' && c.name !== '' && c.name !== c.id && !by.has(c.id)) by.set(c.id, c.name)
+        const renamed = []
+        const out = list.map((r) => {
+          if (r === null || typeof r !== 'object') return r
+          const id = String(r.id !== undefined ? r.id : '').trim()
+          const name = by.get(id)
+          if (name === undefined || name === r.name) return r
+          if (!renamed.includes(id)) renamed.push(id)
+          return { ...r, name }
+        })
+        return renamed.length > 0 ? { rows: out, renamed } : { rows: list, renamed }
       }
       // KB-FETCH-PURE-END
       // KB-FETCH-ACTIONS-BEGIN

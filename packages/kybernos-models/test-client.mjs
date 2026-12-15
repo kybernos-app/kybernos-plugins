@@ -584,7 +584,7 @@ console.log('\n── Fetch available models (the engine lists what a provider s
 {
   const bl = (name) => { const i = src.indexOf('// ' + name + '-BEGIN'); const j = src.indexOf('// ' + name + '-END'); return src.slice(i, j) }
   ok('the fetch blocks are delimited', bl('KB-FETCH-PURE').length > 100 && bl('KB-FETCH-ACTIONS').length > 100)
-  const fx = new Function(bl('KB-CAP-PURE') + bl('KB-FETCH-PURE') + '\nreturn { kbFetchProbe, kbFetchAskable, kbFetchCandidates, kbFetchOutcome, kbFetchAdopt, kbFetchPreselect, kbFetchFilter, kbFetchApply, kbFetchSize, kbFetchLiveOutcome, kbFetchMerge, kbFetchWhy, kbFetchHost, kbFetchTagUndescribed, kbRefreshNewIds }')()
+  const fx = new Function(bl('KB-CAP-PURE') + bl('KB-FETCH-PURE') + '\nreturn { kbFetchProbe, kbFetchAskable, kbFetchCandidates, kbFetchOutcome, kbFetchAdopt, kbFetchPreselect, kbFetchFilter, kbFetchApply, kbFetchSize, kbFetchLiveOutcome, kbFetchMerge, kbFetchWhy, kbFetchHost, kbFetchTagUndescribed, kbRefreshNewIds, kbRefreshRenamedRows }')()
   const pv = new Function(bl('KB-PV-PURE') + '\nreturn { kbPvRows, kbPvMergeModels, kbPvEditProfile, kbPvNewProfile }')()
 
   console.log('  — the request')
@@ -615,6 +615,12 @@ console.log('\n── Fetch available models (the engine lists what a provider s
   ok('a refresh that finds nothing new adds nothing (no id, no throw on junk)', JSON.stringify(fx.kbRefreshNewIds(['a'], [{ id: 'a' }], [])) === '[]' && JSON.stringify(fx.kbRefreshNewIds(null, null, undefined)) === '[]')
   const refreshed = fx.kbFetchApply(rows, fresh, { 'subq-savant-1.4-free': true })
   ok('adopting a refresh keeps the tuned row byte for byte and appends the new model', refreshed.length === 2 && refreshed[0].contextWindow === 999 && refreshed[1].id === 'subq-savant-1.4-free', refreshed)
+  const renamedRows = [{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017', contextWindow: 262144 }]
+  const renamedOut = fx.kbRefreshRenamedRows(renamedRows, fx.kbFetchCandidates([{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1214' }]))
+  ok('a refresh renames an existing row from the live name only: 1017 becomes 1214, its tuned capacity untouched', JSON.stringify(renamedOut.renamed) === JSON.stringify(['deepseek-v4.1-flash-1017']) && renamedOut.rows[0].name === 'DeepSeek V4.1 Flash 1214' && renamedOut.rows[0].contextWindow === 262144 && renamedRows[0].name === 'DeepSeek V4.1 Flash 1017', renamedOut)
+  const sameOut = fx.kbRefreshRenamedRows(renamedRows, fx.kbFetchCandidates([{ id: 'deepseek-v4.1-flash-1017', name: 'DeepSeek V4.1 Flash 1017' }, { id: 'other' }]))
+  ok('a refresh with the same live names renames nothing and returns the rows untouched (the bare id never overwrites a name either)', sameOut.renamed.length === 0 && sameOut.rows === renamedRows && fx.kbRefreshRenamedRows(renamedRows, [{ id: 'deepseek-v4.1-flash-1017' }]).renamed.length === 0, sameOut)
+  ok('both refresh flows apply the live names (draft rows and sheet companion rows), with their own message', has('kbRefreshRenamedRows(rows, cands)') && has('kbRefreshRenamedRows(cur.models, res.cands)') && has("'kb.fetch.refresh.renamed'"))
   ok('the Refresh models button sits by Restore default models in both provider sheets, in French and in English', has("'data-kbm': 'fetch-refresh'") && has("'kb.fetch.refresh'") && has('Actualiser les modèles') && has('Refresh models') && has("'kb.fetch.refresh.done'") && has("'kb.fetch.refresh.err'"))
   ok('sizes read like the Context column: K is 1000, so a label reads back as itself (A3-11)', fx.kbFetchSize(256000) === '256K' && fx.kbFetchSize(262144) === '262.1K' && fx.kbFetchSize(1048576) === '1M' && fx.kbFetchSize(131072) === '131.1K' && fx.kbFetchSize(200000) === '200K' && fx.kbFetchSize(8192) === '8.2K' && fx.kbFetchSize(1500) === '1.5K' && fx.kbFetchSize(512) === '512')
 

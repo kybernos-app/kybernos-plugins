@@ -378,8 +378,9 @@ export const checkDeclared = async (req, ctx = {}) => {
 // `subq-savant-1.4-free` on OpenCode Go) is invisible until then. The refresh asks each configured provider's own endpoint (the
 // same request as `POST /kybernos-models/models/live`), and appends the models the profile does not declare yet. It never
 // removes one: a model absent from today's live answer may be on another protocol's address, or back tomorrow, and the user's
-// selection is theirs. An existing entry is kept byte for byte (its `contextWindow` and other settings are the user's), so the
-// write is a pure append of new entries to the route's declared `models` list.
+// selection is theirs. An existing entry is kept as it stands (its `contextWindow` and other settings are the user's), except
+// its display `name`: when the provider renames a model upstream, the live name replaces the stale one, so the write is an
+// append of new entries plus those name-only updates to the route's declared `models` list.
 
 const ROUTE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/
 
@@ -402,15 +403,28 @@ const idOf = (e) => {
   return id.trim() === '' ? null : id.trim()
 }
 
-/** The declared list plus the live models it does not have yet. Existing entries are kept exactly as they stand; a new entry carries
- *  only what the endpoint disclosed (`inputModalities` becomes the settings field `input`). Pure. */
+/** The declared list plus the live models it does not have yet. An existing entry keeps every field as it stands except `name`,
+ *  which follows a non-empty live name that differs from it (never the bare id, which would wipe a display name); a new entry
+ *  carries only what the endpoint disclosed (`inputModalities` becomes the settings field `input`). Pure. */
 export const mergeLiveModels = (existing, live) => {
   const cur = Array.isArray(existing) ? existing : []
   const have = new Set(cur.map(idOf).filter((x) => x !== null))
   const models = cur.map((e) => (isObj(e) ? { ...e } : e))
+  const at = new Map()
+  models.forEach((e, i) => { const id = idOf(e); if (id !== null && !at.has(id)) at.set(id, i) })
   const added = []
+  const renamed = []
   for (const m of Array.isArray(live) ? live : []) {
-    if (!isObj(m) || typeof m.id !== 'string' || m.id === '' || have.has(m.id)) continue
+    if (!isObj(m) || typeof m.id !== 'string' || m.id === '') continue
+    if (have.has(m.id)) {
+      const i = at.get(m.id)
+      const entry = i === undefined ? null : models[i]
+      if (isObj(entry) && typeof m.name === 'string' && m.name !== '' && m.name !== m.id && m.name !== entry.name) {
+        entry.name = m.name
+        if (!renamed.includes(m.id)) renamed.push(m.id)
+      }
+      continue
+    }
     have.add(m.id)
     const one = { id: m.id }
     if (typeof m.name === 'string' && m.name !== '' && m.name !== m.id) one.name = m.name
@@ -420,7 +434,7 @@ export const mergeLiveModels = (existing, live) => {
     models.push(one)
     added.push(m.id)
   }
-  return { models, added }
+  return { models, added, renamed }
 }
 
 /**
@@ -429,10 +443,10 @@ export const mergeLiveModels = (existing, live) => {
  * merge into (a catalog route: writing one would replace the engine's selection wholesale), or has no usable stored key.
  * `ctx.writeModels(route, models, revision)` is the host's settings write, injected by index.js; without it the refresh only
  * reports what it would add. A revision conflict re-reads and re-merges once.
- * @returns {Promise<{route:string,status:'ok'|'skipped'|'error',added:string[],reason?:string,error?:string,httpStatus?:number}>}
+ * @returns {Promise<{route:string,status:'ok'|'skipped'|'error',added:string[],renamed:string[],reason?:string,error?:string,httpStatus?:number}>}
  */
 export const refreshProviderModels = async (route, ctx = {}) => {
-  const done = (status, extra = {}) => ({ route, status, added: [], ...extra })
+  const done = (status, extra = {}) => ({ route, status, added: [], renamed: [], ...extra })
   if (typeof route !== 'string' || ROUTE_RE.test(route) !== true) return done('error', { error: 'bad-route' })
   for (let attempt = 0; attempt < 2; attempt += 1) {
     const desc = await descriptorOf(ctx.settings)
@@ -448,11 +462,11 @@ export const refreshProviderModels = async (route, ctx = {}) => {
     const live = await fetchLive({ baseURL: target.baseURL, api: target.api, key, headers: target.headers, fetch: ctx.fetch, timeoutMs: ctx.timeoutMs })
     if (live.ok !== true) return done('error', { error: live.error, ...(live.status !== undefined ? { httpStatus: live.status } : {}) })
     const merged = mergeLiveModels(userProfile.models, live.models)
-    if (merged.added.length === 0) return done('ok')
-    if (typeof ctx.writeModels !== 'function') return done('skipped', { reason: 'no-write', added: merged.added })
+    if (merged.added.length === 0 && merged.renamed.length === 0) return done('ok')
+    if (typeof ctx.writeModels !== 'function') return done('skipped', { reason: 'no-write', added: merged.added, renamed: merged.renamed })
     try {
       await ctx.writeModels(route, merged.models, typeof desc.revision === 'number' ? desc.revision : undefined)
-      return done('ok', { added: merged.added })
+      return done('ok', { added: merged.added, renamed: merged.renamed })
     } catch (e) {
       const code = e && typeof e.code === 'string' ? e.code : (e && typeof e.message === 'string' && /conflict|revision/i.test(e.message) ? 'settings/conflict' : '')
       if (code === 'settings/conflict' && attempt === 0) continue
@@ -484,7 +498,7 @@ export const refreshAllProviders = async (ctx = {}) => {
       next += 1
       const route = routes[i]
       try { out[i] = await refreshProviderModels(route, { ...ctx, entry: entryFor(route) }) }
-      catch (e) { out[i] = { route, status: 'error', added: [], error: 'exception' } }
+      catch (e) { out[i] = { route, status: 'error', added: [], renamed: [], error: 'exception' } }
     }
   }
   const pool = Math.max(1, Math.min(Number.isInteger(ctx.concurrency) ? ctx.concurrency : 3, routes.length || 1))
