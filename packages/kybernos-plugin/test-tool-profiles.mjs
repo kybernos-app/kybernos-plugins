@@ -17,7 +17,7 @@ import { tmpdir } from 'node:os'
 import { fileURLToPath } from 'node:url'
 import { dirname, join } from 'node:path'
 import {
-  CORE_TOOLS, PROFILE_TOOLS, PROFILE_NAMES, TOOL_PROFILES_ENV, WORKER_TOOL_PREFIX, claimedText, filterFor,
+  CORE_TOOLS, FRESH_START_SOURCES, PROFILE_TOOLS, PROFILE_NAMES, TOOL_PROFILES_ENV, WORKER_TOOL_PREFIX, agentHasTool, claimedText, filterFor,
   isWorkerTool, looksLikeCodeWorkspace, mountToolProfiles, mountWorkerExecutionGuard, normalizeWorkerTool,
   profileFor, profileNote, readHarnessWorkerPolicy, resolveProvenAgentScope, unknownGlobalNames, withoutNames, NAMED_TOOLS, namedTools,
 } from './tool-profiles.mjs'
@@ -571,6 +571,50 @@ console.log('measure')
   assert.equal(other.sections.length, 0, 'a restriction that shrinks every session is undone')
   assert.equal(shrinking.global.size, universe.length, 'the global layer is whole again')
   ok('0.2.3-alpha.3 registry: profile applied with apply_patch, narrowed retry, unscoped leak still caught')
+}
+
+{
+  // DSH 0.3.0-rc.1: SessionStartSource is 'startup' | 'resume' | 'clear' | 'compact' (never 'fresh').
+  // Both 'startup' and 'clear' must restrict a fresh coding session (parent and subagent), while 'resume'
+  // and 'compact' must leave existing sessions untouched. Subagent messaging tools stay in CORE_TOOLS.
+  assert.ok(FRESH_START_SOURCES.has('fresh') && FRESH_START_SOURCES.has('startup') && FRESH_START_SOURCES.has('clear'))
+  assert.equal(FRESH_START_SOURCES.has('resume'), false)
+  assert.equal(FRESH_START_SOURCES.has('compact'), false)
+  assert.ok(CORE_TOOLS.indexOf('send_message') >= 0 && CORE_TOOLS.indexOf('list_agents') >= 0, 'subagent messaging tools stay in core')
+  const universe = LIVE_TOOL_UNIVERSE.filter((name) => name !== 'subagent')
+  const host = makeHost()
+  const registry = makeRegistry(universe, { own: ['subagent'], alpha3: true })
+  mountToolProfiles(host.ctx, { env: {}, exists: (p) => existsSync(p) })
+  for (const source of ['startup', 'clear']) {
+    const { agent } = makeAgent({ id: 'rc1-' + source, cwd: join(here, '..', '..'), requestHeader: () => undefined, registry })
+    host.emit('agent/created', { agent, source })
+    assert.ok(registry.scoped.has(agent), '0.3.0-rc.1 source "' + source + '" applies the code profile')
+    const allow = [...registry.scoped.get(agent)]
+    assert.ok(allow.indexOf('send_message') >= 0 && allow.indexOf('list_agents') >= 0, source + ' keeps subagent messaging')
+    assert.equal(allow.indexOf('memory_write'), -1, source + ' hides non-code tools')
+  }
+  for (const source of ['resume', 'compact']) {
+    const { agent } = makeAgent({ id: 'rc1-' + source, cwd: join(here, '..', '..'), requestHeader: () => undefined, registry })
+    host.emit('agent/created', { agent, source })
+    assert.equal(registry.scoped.has(agent), false, '0.3.0-rc.1 source "' + source + '" leaves existing session untouched')
+  }
+  ok('0.3.0-rc.1 SessionStartSource: startup/clear restrict with subagent messaging kept; resume/compact untouched')
+}
+
+{
+  // agentHasTool: hides prompt blocks when a tool is hidden by a profile, fails open for PTC or unreadable context.
+  assert.equal(agentHasTool(undefined, 'crm_list_contacts'), true, 'no agent: fail-open')
+  assert.equal(agentHasTool({ ctx: { get: () => undefined } }, 'crm_list_contacts'), true, 'no tools service: fail-open')
+  const nativeAgent = {
+    ctx: { get: () => ({ get: (name) => (name === 'bash' ? { name } : undefined) }) },
+  }
+  assert.equal(agentHasTool(nativeAgent, 'bash'), true)
+  assert.equal(agentHasTool(nativeAgent, 'crm_list_contacts'), false, 'hidden tool returns false')
+  const ptcAgent = {
+    ctx: { get: () => ({ get: (name) => (name === 'run_code' ? { name } : undefined) }) },
+  }
+  assert.equal(agentHasTool(ptcAgent, 'crm_list_contacts'), true, 'PTC root fails open')
+  ok('agentHasTool gates hidden tools on native roots and fails open on PTC or missing context')
 }
 
 console.log('\n' + pass + ' checks passed')

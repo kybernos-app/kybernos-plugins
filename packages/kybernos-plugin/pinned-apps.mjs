@@ -16,6 +16,8 @@ export const PINNED_BY = Object.freeze(['user', 'kaby', 'theme', 'system'])
 export const BUILTIN_APPS = Object.freeze([
   Object.freeze({ id: 'crm', title: 'CRM', source: 'builtin', url: '/kybernos/apps/crm', icon: 'globe', pinnedBy: 'system' })
 ])
+import { agentHasTool } from './tool-profiles.mjs'
+
 export const PINNED_APPS_CHUNK_NAME = 'kybernos:sidebar-apps'
 export const PINNED_APPS_CHUNK_ORDER = 141
 export const PINNED_APPS_PROMPT = [
@@ -445,7 +447,7 @@ export function registerPinnedAppsTools (ctx, filePath, guard) {
         name: PINNED_APPS_CHUNK_NAME,
         order: PINNED_APPS_CHUNK_ORDER,
         interpolate: false,
-        text: () => PINNED_APPS_PROMPT
+        text: (context) => (agentHasTool(context?.agent, 'pin_sidebar_app') ? PINNED_APPS_PROMPT : '')
       })
     })
   })
