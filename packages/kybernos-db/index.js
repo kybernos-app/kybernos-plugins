@@ -135,22 +135,56 @@ export const deferred = (get) => ({
   close: () => get().close(),
 })
 
+/** True when the agent can call `db_list` (or when the tool registry is unreadable / PTC, fail-open). */
+function agentCanUseDb (agent) {
+  try {
+    const tools = agent !== null && agent !== undefined && agent.ctx !== null && agent.ctx !== undefined && typeof agent.ctx.get === 'function' ? agent.ctx.get('tools') : undefined
+    if (tools === undefined || tools === null) return true
+    if (typeof tools.get === 'function') {
+      if (tools.get('run_code', agent) !== undefined) return true
+      return tools.get('db_list', agent) !== undefined
+    }
+    const list = typeof tools.schemas === 'function' ? tools.schemas(agent) : (typeof tools.getAll === 'function' ? tools.getAll(agent) : null)
+    if (Array.isArray(list) === false) return true
+    return list.some((t) => t !== null && typeof t === 'object' && (t.name === 'db_list' || t.name === 'run_code'))
+  } catch (e) { return true }
+}
+
 /** Mounts the system prompt block for every agent; returns what to undo. Same two paths as kybernos-memory: a section per agent, the durable context as the last resort. */
 function mountPrompt (ctx, service) {
   const fibers = new WeakMap()
   let fallback = null
   let installed = 0
-  const text = () => { try { return renderBlock(service.snapshot()) } catch (e) { return '' } }
+  let attached = false
+  const offs = []
+  const textFor = (agent) => () => {
+    try {
+      if (agent !== undefined && agentCanUseDb(agent) === false) return ''
+      return renderBlock(service.snapshot())
+    } catch (e) { return '' }
+  }
+  const disposeFallback = () => {
+    if (fallback === null) return
+    const f = fallback
+    fallback = null
+    try { const task = typeof f.dispose === 'function' ? f.dispose() : undefined; if (task !== undefined && typeof task.catch === 'function') task.catch(() => {}) } catch (e) { /* already gone */ }
+  }
   const installFallback = () => {
     if (fallback !== null || installed > 0) return
-    fallback = ctx.inject(['systemPrompt'], (scope) => { scope.systemPrompt.context({ name: SECTION_NAME, order: SECTION_ORDER, text }) })
+    fallback = ctx.inject(['systemPrompt'], (scope) => {
+      scope.systemPrompt.context({
+        name: SECTION_NAME,
+        order: SECTION_ORDER,
+        text: (context) => textFor(context?.agent)(),
+      })
+    })
   }
   const install = (agent) => {
     if (agent === null || typeof agent !== 'object' || fibers.has(agent)) return
     const agentCtx = agent.ctx
     if (agentCtx === null || typeof agentCtx !== 'object' || typeof agentCtx.inject !== 'function') { installFallback(); return }
     try {
-      fibers.set(agent, agentCtx.inject(['systemPrompt'], (scope) => { scope.systemPrompt.section({ name: SECTION_NAME, order: SECTION_ORDER, text }) }))
+      fibers.set(agent, agentCtx.inject(['systemPrompt'], (scope) => { scope.systemPrompt.section({ name: SECTION_NAME, order: SECTION_ORDER, text: textFor(agent) }) }))
       installed += 1
     } catch (e) {
       if (installed === 0) installFallback()
@@ -163,16 +197,36 @@ function mountPrompt (ctx, service) {
     fibers.delete(agent)
     try { const task = typeof fiber.dispose === 'function' ? fiber.dispose() : undefined; if (task !== undefined && typeof task.catch === 'function') task.catch(() => {}) } catch (e) { /* the agent is going away */ }
   }
+  const attachAgents = (agents) => {
+    if (attached === true) return false
+    if (agents === null || agents === undefined || typeof ctx.on !== 'function') return false
+    const live = typeof agents.list === 'function' ? agents.list() : (typeof agents[Symbol.iterator] === 'function' ? [...agents] : null)
+    if (Array.isArray(live) === false) return false
+    attached = true
+    disposeFallback()
+    try { for (const agent of live) install(agent) } catch (e) { /* no list of running agents: new ones are caught below */ }
+    for (const [event, fn] of [['agent/created', ({ agent }) => install(agent)], ['agent/disposed', ({ agent }) => dispose(agent)]]) {
+      try { const off = ctx.on(event, fn); if (typeof off === 'function') offs.push(off) } catch (e) { /* an engine without this event */ }
+    }
+    if (offs.length === 0 && installed === 0) installFallback()
+    return true
+  }
   let agents = null
   try { agents = ctx.get('agents') } catch (e) { agents = null }
-  if (agents === null || agents === undefined || typeof ctx.on !== 'function') { installFallback(); return () => { fallback = null } }
-  try { for (const agent of (typeof agents[Symbol.iterator] === 'function' ? agents : [])) install(agent) } catch (e) { /* no list of running agents: new ones are caught below */ }
-  const offs = []
-  for (const [event, fn] of [['agent/created', ({ agent }) => install(agent)], ['agent/disposed', ({ agent }) => dispose(agent)]]) {
-    try { const off = ctx.on(event, fn); if (typeof off === 'function') offs.push(off) } catch (e) { /* an engine without this event */ }
+  if (attachAgents(agents) !== true) {
+    installFallback()
+    if (typeof ctx.inject === 'function' && typeof ctx.on === 'function') {
+      try {
+        ctx.inject(['agents'], (scope) => {
+          if (scope !== null && typeof scope === 'object') attachAgents(scope.agents)
+        })
+      } catch (e) { /* stay on fallback */ }
+    }
   }
-  if (offs.length === 0 && installed === 0) installFallback()
-  return () => { for (const off of offs.splice(0)) { try { off() } catch (e) { /* already gone */ } } }
+  return () => {
+    disposeFallback()
+    for (const off of offs.splice(0)) { try { off() } catch (e) { /* already gone */ } }
+  }
 }
 
 /**

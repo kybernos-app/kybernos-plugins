@@ -13,9 +13,11 @@ dashboard shown live in the right sidebar like a mini app.
 - **The right sidebar › Dashboard** tab opens by itself when the agent writes a dashboard in THAT chat, and updates live: new or
   changed widgets flash. Opening or editing a dashboard yourself (the Creations page, the Dashboards page), or going to another chat,
   never opens it; a panel you closed stays closed until the agent writes again. *Open full page* goes to the Dashboards page.
-- **Edit layout** moves (grip), resizes (− / +) and removes widgets. Notes, checklists and the cards of a manual kanban
-  are edited in place. Every change is a revision (the History menu restores one).
-- **Widgets**: card (count-up, sparkline, or a name: the favourite model), chart (columns, stacked, bars, line, area, donut, a calendar heatmap, each with a table view), table (rows and columns, with a colour swatch and share bars),
+- **Edit layout** moves (grip), resizes (− / +) and removes widgets. The corner handle of a widget changes its width and
+  height on the 12-column grid (w 1..12, h 1..8, cards two rows high at least); the same handle sits in the right sidebar,
+  where the narrow column only lets the height change. Both save as a user edit (a revision, restorable from History).
+  Notes, checklists and the cards of a manual kanban are edited in place.
+- **Widgets**: card (count-up, sparkline, or a name: the favourite model), chart (columns, stacked, bars, line, area, donut, a calendar heatmap, each with a table view), table (rows and columns, with a colour swatch and share bars; clicking a column title sorts the rows it shows—ascending, descending, then the natural order—with an arrow in the header; the board's List view sorts the same way, in the page and in the compact header of the sidebar),
   calendar (a week), list (with an All / Failed filter, and an app logo per row with `logo`), kanban (bound to a field, or manual and draggable), notes and
   checklists (colours), carousel, approvals (the requests waiting for the person, as cards to slide through; the button opens the chat
   where the request is decided, a dashboard never decides), flow (nodes you drag; a node can carry a live number read from a source, `bind`), sankey.

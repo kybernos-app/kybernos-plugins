@@ -1568,6 +1568,41 @@ export function tableData (t, w) {
   return { columns, rows: rows.map((r) => columns.map((c) => ({ v: r[c.field] === undefined || r[c.field] === null ? '' : r[c.field], t: c.type }))), total }
 }
 
+/**
+ * The rows a header click re-orders: ascending, descending, or the natural order when `sort` is null. It only touches the
+ * rows it is given — the ones the widget already drew after its own where, sort, search and limit — never the raw table.
+ * Empty cells stay last, ties keep the natural order, numbers and dates compare as numbers and the rest as text.
+ * `columns` is the [{field,type,…}] list of tableData(); `sort` is {field,dir:'asc'|'desc'} or null.
+ */
+export function sortTableRows (rows, columns, sort) {
+  if (!Array.isArray(rows) || sort === null || sort === undefined || typeof sort.field !== 'string' || !Array.isArray(columns)) return rows
+  const k = columns.findIndex((c) => c.field === sort.field)
+  if (k < 0) return rows
+  const type = columns[k].type
+  const dir = sort.dir === 'desc' ? -1 : 1
+  const empty = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && v.length === 0)
+  const cell = (row) => (row[k] === undefined || row[k] === null ? '' : row[k].v)
+  const textOf = (v) => (Array.isArray(v) ? v.map((f) => (f && f.name) || '').join(' ') : String(v))
+  const cmp = (a, b) => {
+    const x = cell(a); const y = cell(b)
+    if (empty(x) && empty(y)) return 0
+    if (empty(x)) return 1
+    if (empty(y)) return -1
+    let c
+    if (type === 'number') {
+      c = Number(x) - Number(y)
+      if (Number.isNaN(c)) c = String(x).localeCompare(String(y))
+    } else if (type === 'date' || type === 'time') {
+      const mx = Date.parse(x); const my = Date.parse(y)
+      c = Number.isNaN(mx) || Number.isNaN(my) ? String(x).localeCompare(String(y)) : mx - my
+    } else {
+      c = textOf(x).localeCompare(textOf(y), undefined, { numeric: true, sensitivity: 'base' })
+    }
+    return c === 0 ? 0 : c * dir
+  }
+  return rows.map((row, i) => ({ row, i })).sort((a, b) => cmp(a.row, b.row) || a.i - b.i).map((x) => x.row)
+}
+
 export function kanbanData (t, w) {
   if (w.manual === true) return w.cols.map((c) => ({ title: c.t, cards: c.c.map((k) => ({ title: k[0], sub: k[1], subType: 'string' })), total: c.c.length }))
   const rows = applyWhere(t.rows, w.where)

@@ -373,5 +373,52 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
   ok('filters: the chips are styled', T.CSS.includes('.kbdb-filters{') && T.CSS.includes('.kbdb-filter .kbdb-chip'))
 }
 
+// ── direct table sort and widget resize: the pure rules behind the header and the corner handle ──
+{
+  const s0 = T.nextTableSort(null, 'title')
+  const s1 = T.nextTableSort(s0, 'title')
+  const s2 = T.nextTableSort(s1, 'title')
+  ok('table sort: a header click cycles ascending → descending → natural', s0.dir === 'asc' && s1.dir === 'desc' && s2 === null)
+  ok('table sort: another column starts again at ascending', T.nextTableSort({ field: 'a', dir: 'desc' }, 'b').field === 'b' && T.nextTableSort({ field: 'a', dir: 'desc' }, 'b').dir === 'asc')
+  const sz = (start, dx, dy, opts) => T.resizeSize(start, dx, dy, { w: 40, h: 50 }, opts)
+  ok('resize: whole grid steps, width 1..12 and height 1..8', sz({ w: 6, h: 4 }, 80, 100).w === 8 && sz({ w: 6, h: 4 }, 80, 100).h === 6 && sz({ w: 1, h: 1 }, -200, -200).w === 1 && sz({ w: 1, h: 1 }, -200, -200).h === 1 && sz({ w: 12, h: 8 }, 500, 500).w === 12 && sz({ w: 12, h: 8 }, 500, 500).h === 8)
+  ok('resize: a card keeps its two rows (the model minimum), a plain widget may go down to one', sz({ w: 3, h: 2 }, 0, -200, { type: 'card' }).h === 2 && sz({ w: 3, h: 2 }, 0, -200, { type: 'chart' }).h === 1)
+  ok('resize: in the narrow pane only the height moves', JSON.stringify(sz({ w: 6, h: 4 }, 120, 50, { pane: true })) === JSON.stringify({ w: 6, h: 5 }))
+  ok('resize and sort: the handle, the sort buttons and the compact header are styled', T.CSS.includes('.kbdb-resize{') && T.CSS.includes('.kbdb-sort{') && T.CSS.includes('.kbdb-chead{'))
+  const flat = (n, out = []) => { if (n === null || n === undefined || typeof n !== 'object') return out; if (Array.isArray(n)) { n.forEach((x) => flat(x, out)); return out } out.push(n); flat(n.c, out); return out }
+  const edited = []
+  const dash = { name: 'x', widgets: [{ id: 'w1', type: 'chart', kind: 'columns', x: 'day', source: { provider: 'usage.daily' }, w: 6, h: 4 }] }
+  const view = T.DashboardView({ dash, fid: 'd', tick: 0, edit: false, compact: true, onChange: (next, what) => edited.push({ next, what }) })
+  const widget = flat(view).find((n) => n.t === T.Widget)
+  ok('resize: each widget of the view gets an onResize that writes w and h as a user edit', widget !== undefined && typeof widget.p.onResize === 'function')
+  widget.p.onResize({ w: 9, h: 5 })
+  ok('resize: the change carries the new size and the "Resized a widget" reason', edited.length === 1 && edited[0].what === 'Resized a widget' && edited[0].next.widgets[0].w === 9 && edited[0].next.widgets[0].h === 5 && edited[0].next.widgets[0].type === 'chart')
+  // a strip widget is pinned to three columns on the page: a new width drops that flag so the grid follows the drag
+  const stripSeen = []
+  const stripDash = { name: 'x', widgets: [{ id: 's1', type: 'chart', kind: 'columns', x: 'day', source: { provider: 'usage.daily' }, w: 6, h: 3, strip: true }] }
+  const stripView = T.DashboardView({ dash: stripDash, fid: 'd', tick: 0, edit: true, onChange: (next) => stripSeen.push(next) })
+  const stripWidget = flat(stripView).find((n) => n.t === T.Widget)
+  stripWidget.p.onResize({ w: 8, h: 4 })
+  ok('resize: a strip widget given another width becomes a normal widget (the grid obeys the saved w)', stripSeen.length === 1 && stripSeen[0].widgets[0].strip === false && stripSeen[0].widgets[0].w === 8 && stripSeen[0].widgets[0].h === 4)
+  stripWidget.p.onResize({ w: 6, h: 4 })
+  ok('resize: a strip widget resized only in height keeps its strip flag', stripSeen.length === 2 && stripSeen[1].widgets[0].strip === true && stripSeen[1].widgets[0].h === 4)
+}
+
+{
+  // the table header itself: every column title is a button (so a click sorts), and the pane keeps that header in compact form
+  const tbl = { columns: [{ id: 'a', label: 'A', type: 'string' }, { id: 'b', label: 'B', type: 'number' }], rows: [{ a: 'x', b: 1 }, { a: 'y', b: 2 }], meta: { note: '', xDomain: null } }
+  const wd = { id: 't1', type: 'table', title: 'T', w: 6, h: 4, columns: [{ field: 'a', label: 'A' }, { field: 'b', label: 'B' }], limit: 12 }
+  const walk = (n, out = []) => { if (n === null || n === undefined) return out; if (Array.isArray(n)) { n.forEach((x) => walk(x, out)); return out } if (typeof n !== 'object') return out; if (n.t) out.push(n); if (n.c) walk(n.c, out); return out }
+  const tree = walk(T.TableBody({ wd, table: tbl, stale: false }))
+  const ths = tree.filter((n) => n.t === 'th')
+  const sortBtns = tree.filter((n) => n.t === 'button' && n.p && n.p['data-sort'] !== undefined)
+  ok('table sort: each header cell holds a sort button named after its column, with aria-sort', ths.length === 2 && sortBtns.length === 2 && sortBtns[0].p['data-sort'] === 'a' && sortBtns[1].p['data-sort'] === 'b' && ths[0].p['aria-sort'] === 'none' && ths[1].p['aria-sort'] === 'none')
+  const compactTree = walk(T.TableBody({ wd, table: tbl, stale: false, compact: true, search: false }))
+  const colHeads = compactTree.filter((n) => n.p && n.p.role === 'columnheader')
+  const compactBtns = compactTree.filter((n) => n.t === 'button' && n.p && n.p['data-sort'] !== undefined)
+  ok('table sort: the narrow pane keeps a compact header strip of the same sort buttons', colHeads.length === 2 && compactBtns.length === 2 && compactTree.some((n) => n.p && n.p.className === 'kbdb-chead'))
+  ok('table sort: no arrow is drawn in the natural order', walk(tree).every((n) => !(n.p && n.p.className === 'kbdb-sarrow')))
+}
+
 console.log(fail === 0 ? 'client: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))
 process.exit(fail ? 1 : 0)

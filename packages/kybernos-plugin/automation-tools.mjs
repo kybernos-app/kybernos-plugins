@@ -3,6 +3,8 @@
 // `remind`, `create`, `update`); these tools only hand the call to the route's
 // own code, with the chat's id taken from the engine, never from the model.
 
+import { agentHasTool } from './tool-profiles.mjs'
+
 export const CHUNK_NAME = 'kybernos:automations'
 export const CHUNK_ORDER = 139
 export const PROMPT = [
@@ -419,5 +421,5 @@ export const toolDefinitions = (deps) => {
 export function mountAutomationTools (ctx, deps, log = () => {}) {
   const guard = (label, fn) => { try { fn() } catch (e) { log('automation tools: ' + label + ' not mounted: ' + String((e && e.message) || e)) } }
   guard('tools', () => ctx.inject(['tools'], (scope) => { if (scope.tools === undefined || typeof scope.tools.register !== 'function') return; for (const t of toolDefinitions(deps)) scope.tools.register(t) }))
-  guard('prompt chunk', () => ctx.inject(['systemPrompt'], (scope) => { if (scope.systemPrompt === undefined || typeof scope.systemPrompt.context !== 'function') return; scope.systemPrompt.context({ name: CHUNK_NAME, order: CHUNK_ORDER, interpolate: false, text: () => PROMPT }) }))
+  guard('prompt chunk', () => ctx.inject(['systemPrompt'], (scope) => { if (scope.systemPrompt === undefined || typeof scope.systemPrompt.context !== 'function') return; scope.systemPrompt.context({ name: CHUNK_NAME, order: CHUNK_ORDER, interpolate: false, text: (context) => (agentHasTool(context?.agent, 'automation_suggest') ? PROMPT : '') }) }))
 }

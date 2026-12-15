@@ -229,8 +229,15 @@ export function apply (ctx) {
   } catch (e) { dir('tool disabled: ' + errText(e)) }
   try {
     if (ctx !== null && ctx !== undefined && typeof ctx.inject === 'function') {
+      const isChild = (agent) => {
+        try {
+          const h = agent?.session?.header
+          if (h !== null && h !== undefined && ((typeof h.parentSession === 'string' && h.parentSession !== '') || (typeof h.delegationDepth === 'number' && h.delegationDepth > 0))) return true
+        } catch (e) { /* unreadable header */ }
+        return false
+      }
       ctx.inject(['systemPrompt'], (scope) => {
-        try { scope.systemPrompt.context({ name: 'kybernos:reactions', order: 9100, text: () => CONTEXT_TEXT }) } catch (e) { dir('context not registered: ' + errText(e)) }
+        try { scope.systemPrompt.context({ name: 'kybernos:reactions', order: 9100, text: (context) => (isChild(context?.agent) ? '' : CONTEXT_TEXT) }) } catch (e) { dir('context not registered: ' + errText(e)) }
       })
     }
   } catch (e) { dir('context disabled: ' + errText(e)) }
