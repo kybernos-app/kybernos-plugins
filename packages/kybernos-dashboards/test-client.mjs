@@ -210,6 +210,16 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
   const now = new Date(2026, 9, 13, 10, 0, 0).getTime()
   ok('ago: just now, minutes, hours, days', T.ago(now - 5000, now) === 'just now' && T.ago(now - 5 * 60000, now) === '5 min ago' && T.ago(now - 3 * 3600000, now) === '3 h ago' && T.ago(now - 2 * 86400000, now) === '2 d ago')
   ok('fmtWhen: today, yesterday, a date; a plain value is left alone', T.fmtWhen(new Date(2026, 9, 13, 7, 30).toISOString(), 'time', now) === 'Aujourd’hui 07:30' && T.fmtWhen(new Date(2026, 9, 12, 2, 0).toISOString(), 'time', now) === 'Hier 02:00' && /9 oct/.test(T.fmtWhen('2026-10-09', 'date', now)) && T.fmtWhen('x', 'string', now) === 'x' && T.fmtWhen('', 'time', now) === '')
+  // C15-PLUG-4 / C15-PLUG-3: a date-only cell stays a calendar day and hours read Paris even on a UTC+2 device.
+  {
+    const prevTz = process.env.TZ
+    try {
+      process.env.TZ = 'Europe/Athens'
+      const day = Date.parse('2026-12-15T12:00:00Z')
+      ok('fmtWhen: a date-only cell is still its own day on a UTC+2 device (no day shift)', T.fmtWhen('2026-12-15', 'date', day) === 'Aujourd’hui' && T.fmtWhen('2026-12-14', 'date', day) === 'Hier' && /13 déc/.test(T.fmtWhen('2026-12-13', 'date', day)), [T.fmtWhen('2026-12-15', 'date', day), T.fmtWhen('2026-12-14', 'date', day), T.fmtWhen('2026-12-13', 'date', day)])
+      ok('hours read Europe/Paris on a UTC+2 device (helper, hhmm, clock)', T.parisTimeOf(Date.parse('2026-12-15T14:00:00Z')) === '15:00' && T.hhmm('2026-12-15T14:00:00Z') === '15:00' && T.clock('2026-12-15T14:00:00Z') === '15:00', [T.parisTimeOf(Date.parse('2026-12-15T14:00:00Z')), T.hhmm('2026-12-15T14:00:00Z'), T.clock('2026-12-15T14:00:00Z')])
+    } finally { process.env.TZ = prevTz }
+  }
   const before = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }]
   ok('changedIds: new and changed widgets only', [...T.changedIds(before, [{ id: 'a', n: 1 }, { id: 'b', n: 3 }, { id: 'c', n: 1 }])].sort().join() === 'b,c')
   ok('the chat messages name the skill and the dashboard', T.createMessage().includes("'dashboard-builder'") && T.improveMessage('Overview', 'overview').includes("'Overview'") && T.improveMessage('Overview', 'overview').includes('id: overview') && T.addMessage('O', 'o').includes('add a widget'))
@@ -254,6 +264,8 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
   const loose = []
   for (const sel of rules) for (const part of sel.split(',')) if (/\.[a-z]/i.test(part) && !/\.kbdb/.test(part)) loose.push(part.trim())
   ok('every selector is scoped by a kbdb class', loose.length === 0, loose.slice(0, 12))
+  // C15-GUI-1: donut legend labels wrap instead of ellipsizing at 760 px.
+  ok('donut legend labels wrap (scrollWidth stays within the cell) instead of ellipsizing', /\.kbdb-donut-key \.kbdb-donut-label\{[^}]*white-space:normal[^}]*overflow-wrap:anywhere/.test(css) && !/\.kbdb-donut-label\{[^}]*text-overflow:ellipsis/.test(css))
 }
 
 // ── the contract with the core menu (kybernos-plugin/client.js) ──────────────
@@ -460,6 +472,15 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
   const boardListNode = walk(T.BoardBody({ wd: Object.assign({}, bw, { view: 'list' }), table: tbl, stale: false, compact: true })).find((n) => n.t === T.TableBody)
   const listThumbs = boardListNode === undefined ? [] : thumbs(T.TableBody(boardListNode.p))
   ok('board list: a listColumns entry with format image draws the capture thumbnail', listThumbs.length === 2 && listThumbs[0].p.src === route && listThumbs[1].p.src.endsWith('/captures-playwright/b.png'), listThumbs.map((n) => n.p))
+}
+
+// C15-PLUG-7: row keys follow the row, and a failed thumbnail retries when its source changes.
+{
+  const a = T.rowSignatures([['alpha'], ['beta']])
+  const b = T.rowSignatures([['beta'], ['alpha']])
+  ok('row keys follow the row values across sort/filter, never the row index', a[1] === b[0] && a[0] === b[1] && a[0] !== a[1], [a, b])
+  const built = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  ok('a failed thumbnail is bound to its src and retries when the source changes', /const \[failedSrc, setFailedSrc\] = useState\(null\)/.test(built) && /if \(failedSrc === src\)/.test(built) && /onError: \(\) => setFailedSrc\(src\)/.test(built))
 }
 
 console.log(fail === 0 ? 'client: ok (' + passed + ' checks)' : fail + ' failed of ' + (passed + fail))

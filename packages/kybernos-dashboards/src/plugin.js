@@ -493,6 +493,10 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-donut.narrow{flex-direction:column;align-items:stretch;gap:8px}
 .kbdb-donut.narrow .kbdb-donut-ring{margin:0 auto}
 .kbdb-donut-key{list-style:none;margin:0;padding:0;flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.kbdb-donut-key .kbdb-legend{align-items:flex-start}
+.kbdb-donut-key .kbdb-legend>span:first-child{align-items:flex-start}
+.kbdb-donut-key .kbdb-legend i{flex:none;margin-top:2px}
+.kbdb-donut-key .kbdb-donut-label{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}
 
 @keyframes kbdb-w-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes kbdb-rise{from{transform:scaleY(0);opacity:.2}to{transform:scaleY(1);opacity:1}}
@@ -794,6 +798,16 @@ const addMessage = (name, id) => "Using the skill 'dashboard-builder', add a wid
 
 /** Times are read in the person's working zone: dates and times of day alike ("14 déc. 17:24"), whatever the device's own zone. */
 const PARIS_TZ = 'Europe/Paris'
+/** An hour in Paris: « 17:24 » (or « 17:24:05 »), whatever the device's own zone. */
+function parisTimeOf (ms, withSeconds) {
+  if (!Number.isFinite(ms)) return ''
+  try {
+    return new Intl.DateTimeFormat('fr-FR', Object.assign({ timeZone: PARIS_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, withSeconds === true ? { second: '2-digit' } : {})).format(new Date(ms))
+  } catch (e) {
+    const d = new Date(ms); const p = (x) => String(x).padStart(2, '0')
+    return p(d.getHours()) + ':' + p(d.getMinutes()) + (withSeconds === true ? ':' + p(d.getSeconds()) : '')
+  }
+}
 function tzDay (ms) {
   try {
     const parts = new Intl.DateTimeFormat('en-CA', { timeZone: PARIS_TZ, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date(ms))
@@ -807,14 +821,16 @@ function tzDay (ms) {
 function fmtWhen (value, type, now) {
   if (value === '' || value === undefined || value === null) return ''
   if (type !== 'time' && type !== 'date') return String(value)
-  const ms = Date.parse(type === 'date' ? value + 'T00:00:00' : value)
+  // A date-only value is a calendar day, not an instant: parse it at noon UTC so no device timezone (UTC+2 and east) shifts the day.
+  const raw = String(value)
+  const ms = Date.parse(type === 'date' ? (/^\d{4}-\d{2}-\d{2}$/.test(raw) ? raw + 'T12:00:00Z' : raw + 'T00:00:00') : raw)
   if (!Number.isFinite(ms)) return String(value)
   const d = new Date(ms); const n = new Date(now === undefined ? Date.now() : now)
   const p = (x) => String(x).padStart(2, '0')
   const days = Math.round((tzDay(n.getTime()) - tzDay(ms)) / 86400000)
   let hm = ''
   if (type === 'time') {
-    try { hm = ' ' + new Intl.DateTimeFormat('fr-FR', { timeZone: PARIS_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d) } catch (e) { hm = ' ' + p(d.getHours()) + ':' + p(d.getMinutes()) }
+    hm = ' ' + parisTimeOf(ms)
   }
   if (days === 0) return 'Aujourd’hui' + hm
   if (days === 1) return 'Hier' + hm
@@ -1242,7 +1258,7 @@ function ChartBody ({ wd, table, stale, asTable }) {
       h('div', { className: 'kbdb-donut-ring', style: { flex: 'none', width: donutSize, height: donutSize }, dangerouslySetInnerHTML: { __html: w > 40 ? svg : '' } }),
       h('ul', { className: 'kbdb-donut-key' },
         data.labels.map((l, i) => h('li', { key: l.key, className: 'kbdb-legend', style: { margin: 0, flexWrap: 'nowrap', gap: 8 } },
-          h('span', { style: { '--i': i, minWidth: 0, flex: 1 }, title: l.label }, h('i', { className: l.tone !== undefined ? 'kbdb-tone-' + l.tone : 'kbdb-s' + (l.other ? 6 : ((i % 6) + 1)) }), h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, l.label)),
+          h('span', { style: { '--i': i, minWidth: 0, flex: 1 }, title: l.label }, h('i', { className: l.tone !== undefined ? 'kbdb-tone-' + l.tone : 'kbdb-s' + (l.other ? 6 : ((i % 6) + 1)) }), h('span', { className: 'kbdb-donut-label' }, l.label)),
           h('span', { style: { color: 'var(--kbdb-t3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', flex: 'none' } }, total > 0 ? Math.round((data.totals[i] / total) * 100) + '%' : '')))))
   }
   return h('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } },
@@ -1254,10 +1270,22 @@ function ChartBody ({ wd, table, stale, asTable }) {
 /* ── table ── */
 /** A picture that earns its place: drawn when it loads, the file's own name when it cannot (a path with no way to serve it stays readable text). */
 function Thumb ({ src, label, large }) {
-  const [bad, setBad] = useState(false)
+  // The failure belongs to one source: a new src tries again, even if the row kept the same React key.
+  const [failedSrc, setFailedSrc] = useState(null)
   if (!src) return null
-  if (bad) return h('span', { className: 'kbdb-thumb-tx', title: label || src }, label || src)
-  return h('img', { className: large ? 'kbdb-thumb-lg' : 'kbdb-thumb', src, alt: label || '', loading: 'lazy', onError: () => setBad(true) })
+  if (failedSrc === src) return h('span', { className: 'kbdb-thumb-tx', title: label || src }, label || src)
+  return h('img', { className: large ? 'kbdb-thumb-lg' : 'kbdb-thumb', src, alt: label || '', loading: 'lazy', onError: () => setFailedSrc(src) })
+}
+/** Stable keys for rows that may be sorted or filtered: the row's own values, with an occurrence suffix for duplicates. */
+const rowSignatures = (rows) => {
+  const seen = new Map()
+  return rows.map((row) => {
+    const values = Array.isArray(row) ? row.map((cl) => (cl !== null && typeof cl === 'object' && 'v' in cl ? cl.v : cl)) : [row]
+    const sig = values.map((v) => (typeof v === 'string' ? v : (v === undefined ? '' : JSON.stringify(v)))).join('\u0001')
+    const n = (seen.get(sig) || 0) + 1
+    seen.set(sig, n)
+    return sig + '#' + n
+  })
 }
 const IMG_PATH = /\.(png|jpe?g|webp|gif|avif)(\?.*)?$/i
 /** The URL an <img> may load from a text field: http(s), a site path, or a relative picture path that the bundle's capture route serves. Empty when the value is not a picture URL. */
@@ -1315,6 +1343,7 @@ function TableBody ({ wd, table, stale, search, wide, compact }) {
   const d = useMemo(() => (needle ? model.tableData(shownTable, wd) : base), [shownTable, base, wd, needle])
   // The header click re-orders the rows this widget actually drew (after its where, search and limit), never the raw table.
   const rows = useMemo(() => (sort === null ? d.rows : model.sortTableRows(d.rows, d.columns, sort)), [d, sort])
+  const rowKeys = useMemo(() => rowSignatures(rows), [rows])
   if (base.rows.length === 0) return h(Empty, null, kt('Aucune ligne.', 'No rows.'))
   const now = Date.now()
   const show = (c, v) => (c.type === 'number' ? model.formatNumber(Number(v), c.format) : ((c.type === 'time' || c.type === 'date') ? fmtWhen(v, c.type, now) : String(v)))
@@ -1350,7 +1379,7 @@ function TableBody ({ wd, table, stale, search, wide, compact }) {
             const pic = pics.length > 0 ? cellInner(pics[0], row[at.get(pics[0].field)].v) : null
             const meta = d.columns.map((c, k) => (k === titleAt || c.type === 'files' || c.format === 'image' ? null : show(c, row[k].v))).filter((v) => v !== null && v !== '')
             const labelled = d.columns.map((c, k) => (k === titleAt || c.type === 'files' || c.format === 'image' ? null : filterWord(c.label) + ' ' + show(c, row[k].v))).filter((v) => v !== null && v !== '')
-            return h('div', { key: i, className: 'kbdb-clrow', style: { '--i': Math.min(i, 14) } },
+            return h('div', { key: rowKeys[i], className: 'kbdb-clrow', style: { '--i': Math.min(i, 14) } },
               h('span', { className: 'tx' }, h('b', { title }, title || '—'), meta.length > 0 ? h('span', { className: 'mt', title: labelled.join(' · ') }, meta.join(' · ')) : null),
               pic !== null && pic !== '' ? h('span', { className: 'kbdb-clthumb' }, pic) : null)
           }))))
@@ -1362,7 +1391,7 @@ function TableBody ({ wd, table, stale, search, wide, compact }) {
     h('table', null,
       h('colgroup', null, d.columns.map((c) => h('col', { key: c.field, className: c.field === wideField ? 'wide' : '', 'data-type': c.type }))),
       h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '', title: filterWord(c.label), 'aria-sort': sortState(c.field) }, sortButton(c))))),
-      h('tbody', null, rows.map((row, i) => h('tr', { key: i, style: { '--i': Math.min(i, 14) } }, row.map((cl, k) => {
+      h('tbody', null, rows.map((row, i) => h('tr', { key: rowKeys[i], style: { '--i': Math.min(i, 14) } }, row.map((cl, k) => {
         const c = d.columns[k]
         const pics = cellInner(c, cl.v)
         const text = pics !== null ? pics : show(c, cl.v)
@@ -1392,7 +1421,7 @@ function CalendarBody ({ wd, table, stale }) {
 /* ── list ── */
 const STATE_PILL = { done: 'ok', queued: 'wait', failed: 'bad', upcoming: '', paused: '', none: '' }
 const stateName = (st) => ({ done: kt('Fait', 'Done'), queued: kt('En attente', 'Waiting'), failed: kt('Échec', 'Failed'), upcoming: kt('À venir', 'Upcoming'), paused: kt('En pause', 'Paused') })[st] || st
-const hhmm = (v) => { const ms = Date.parse(v); if (!Number.isFinite(ms)) return ''; const d = new Date(ms); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+const hhmm = (v) => { const ms = Date.parse(v); return Number.isFinite(ms) ? parisTimeOf(ms) : '' }
 function ListBody ({ wd, table, stale, onOpenRow }) {
   const [chip, setChip] = useState('all')
   const rows = useMemo(() => model.listData(table, wd, chip), [table, wd, chip])
@@ -1544,7 +1573,7 @@ function approvalText (c) {
     default: return { title: c.title, kind: c.kind }
   }
 }
-const clock = (iso) => { const d = new Date(iso); return isNaN(d.getTime()) ? '' : String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') }
+const clock = (iso) => { const ms = Date.parse(iso); return Number.isFinite(ms) ? parisTimeOf(ms) : '' }
 /** Where a request is decided: a chat's own card, or the card every chat shows above the message box. A dashboard never decides. */
 function openApproval (a) {
   try {
@@ -1668,12 +1697,14 @@ function BoardBody ({ wd, table, stale, compact }) {
     }
     body = h('div', { className: 'kbdb-kan' + (stale ? ' kbdb-stale' : ''), style: { '--cols': wd.columns.length } }, (wd.columns || []).map((c) => {
       const mine = filteredRows.filter((r) => String(r[wd.groupBy] === undefined || r[wd.groupBy] === null ? '' : r[wd.groupBy]).toLowerCase() === String(c.value).toLowerCase())
+      const cards = mine.slice(0, wd.limit || 20)
+      const cardKeys = rowSignatures(cards)
       return h('div', { key: String(c.value), className: 'kbdb-kcol' },
         h('h4', null, c.label, h('span', { className: 'n' }, mine.length)),
-        h('div', { className: 'kbdb-kcards' }, mine.slice(0, wd.limit || 20).map((r, i) => {
+        h('div', { className: 'kbdb-kcards' }, cards.map((r, i) => {
           const dates = dateFields.map((f) => (r[f] === undefined || r[f] === null || r[f] === '' ? '' : colLabel(f) + ': ' + fmtWhen(r[f], colTypeOf(f), now))).filter(Boolean).join(' · ')
           const thumb = thumbField ? thumbOf(r) : null
-          return h('div', { key: i, className: 'kbdb-kcard', style: { '--i': Math.min(i, 8) } },
+          return h('div', { key: cardKeys[i], className: 'kbdb-kcard', style: { '--i': Math.min(i, 8) } },
             thumb ? h('a', { href: thumb.src, target: '_blank', rel: 'noopener', title: thumb.label, onClick: (e) => e.stopPropagation() }, h(Thumb, { src: thumb.src, label: thumb.label, large: true })) : null,
             String(r[wd.label] === undefined || r[wd.label] === null ? '' : r[wd.label]),
             wd.sub && r[wd.sub] !== undefined && r[wd.sub] !== null && r[wd.sub] !== '' ? h('i', null, fmtWhen(r[wd.sub], colTypeOf(wd.sub), now)) : null,
@@ -2213,7 +2244,7 @@ function LiveBody ({ wd, table, sample, inView }) {
           : feed.map((e, i) => h('div', { key: e.key, className: 'kbdb-lvfi' + (i === 0 ? ' new' : '') + (e.tone === 'bad' ? ' bad' : (e.tone === 'wait' ? ' wait' : '')) },
             h('span', { className: 'kbdb-ic ' + (e.tone === 'bad' ? 'terr' : (e.tone === 'wait' ? 't4' : 't1')) }, Ic(e.tone === 'bad' ? 'alert' : (CHANNEL_ICON[e.channel] || 'chat'), 13)),
             h('span', { className: 'tx' }, h('span', { className: 'ti' }, liveText(e)),
-              h('span', { className: 'mt' }, e.app ? h(AppLogo, { app: e.app }) : null, h('span', null, liveWho(e)), '·', h('span', null, new Date(e.at).toLocaleTimeString(langBase() === 'fr' ? 'fr-FR' : 'en-US')),
+              h('span', { className: 'mt' }, e.app ? h(AppLogo, { app: e.app }) : null, h('span', null, liveWho(e)), '·', h('span', null, parisTimeOf(Date.parse(e.at), true)),
                 e.tone === 'wait' ? h('span', { className: 'kbdb-spill wait' }, kt('à valider', 'to approve')) : null, e.tone === 'bad' ? h('span', { className: 'kbdb-spill bad' }, kt('échec', 'failed')) : null)))))),
     h('div', { className: 'kbdb-lvlg' },
       h('span', null, h('i', { className: 'kbdb-lvsd run' }), kt('en cours', 'running')), h('span', null, h('i', { className: 'kbdb-lvsd' }), kt('tout va bien', 'all good')),
@@ -3328,5 +3359,5 @@ return {
   // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
   inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
   apply,
-  __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, TableBody, Widget, Thumb, cellInner, nextTableSort, resizeSize },
+  __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, parisTimeOf, hhmm, clock, rowSignatures, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, TableBody, Widget, Thumb, cellInner, nextTableSort, resizeSize },
 }
