@@ -84,7 +84,8 @@ export function wrapperCodexEmbarque (dossierProfils) {
       try { if (existsSync(candidat)) { trouve = candidat; break } } catch { /* next */ }
     }
   } catch { trouve = null }
-  wrapperCache.set(cle, trouve)
+  // A missing wrapper is not an answer to memoize: once installed, the next check must see it.
+  if (trouve !== null) wrapperCache.set(cle, trouve)
   return trouve
 }
 

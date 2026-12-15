@@ -10,7 +10,7 @@ import {
   lireAuthJson, lireAuthCompte, lireAuthHermes, verifier, statutGlobal, monterWorkers, sansAnsi, ajouterAuJournal,
   nomsDeConnexion, paquetAChercher
 } from './workers-host.mjs'
-import { apply, envSansSecrets, trouverBinaire, worktreeJetable, workersDeps, lancerInstallation } from './index.js'
+import { apply, envSansSecrets, trouverBinaire, worktreeJetable, workersDeps, lancerInstallation, wrapperCodexEmbarque } from './index.js'
 import { sessionSource } from './session-guard.mjs'
 import { SESSION_SECRET, sessionCookie } from './lib-session-test.mjs'
 
@@ -866,6 +866,19 @@ console.log('-- profile-mounted worker sync (autoCreate) & probe fallback on emp
   ok('runtime/route probe discovers mounted profile worker even when not yet in harness.json', probeRes.statut === 200 && probeRes.json.probed === 1 && probeRes.json.quotas[0].workerId === 'codex' && probeRes.json.quotas[0].billingMode === 'subscription', JSON.stringify(probeRes))
   const snapRes = await callRoute('/kybernos-workers/runtime', 'GET')
   ok('GET /kybernos-workers/runtime returns probed profile worker quota', snapRes.statut === 200 && snapRes.json.quotas.some((q) => q.workerId === 'codex' && q.billingMode === 'subscription'), JSON.stringify(snapRes))
+}
+
+console.log('── bundled Codex wrapper: a failed lookup is not cached forever ──')
+{
+  const prof = mkdtempSync(join(tmpdir(), 'kb-workers-wrapper-'))
+  try {
+    const first = wrapperCodexEmbarque(prof)
+    const wrapper = join(prof, 'web', 'node_modules', '@openai', 'codex', 'bin', 'codex.js')
+    mkdirSync(join(prof, 'web', 'node_modules', '@openai', 'codex', 'bin'), { recursive: true })
+    writeFileSync(wrapper, '// wrapper\n')
+    const second = wrapperCodexEmbarque(prof)
+    ok('wrapper Codex is detected after installation (no permanent negative cache)', first === null && second === wrapper, { first, second })
+  } finally { rmSync(prof, { recursive: true, force: true }) }
 }
 
 console.log('\n' + (failures === 0 ? '✓ ' : '✗ ') + (total - failures) + '/' + total + ' checks')
