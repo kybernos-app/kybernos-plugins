@@ -44,6 +44,7 @@ import { kbArtifactsCut } from './art-limit.mjs'
 import { KB_OFFICE_EXTS, kbIsOfficeLock } from './art-office.mjs'
 import { defaultState as onboardingDefault, publicView as onboardingView, complete as onboardingComplete, replay as onboardingReplay, chooseDomain as onboardingChooseDomain, aboutView as onboardingAbout, ownGoalsView as onboardingOwnGoals, customFieldView as onboardingCustomField, guidanceChoice as onboardingGuidanceChoice, hasFinished as onboardingHasFinished, setGuidance as onboardingSetGuidance, setAbout as onboardingSetAbout } from './onboarding-state.mjs'
 import { suggest as onboardingSuggest, suggestInput as onboardingSuggestInput, fieldGuidance as onboardingFieldGuidance } from './onboarding-assist.mjs'
+import { ORCHESTRATION_PROMPT, UI_DELIVERY_PROMPT } from './default-prompts.mjs'
 import { lookup as onboardingLookup, lookupInput as onboardingLookupInput, makePageReader as onboardingPageReader } from './onboarding-lookup.mjs'
 import { isSuggested as autoIsSuggested, suggestedTask as autoSuggestedTask, acceptedTask as autoAcceptedTask, refusalFor as autoSuggestRefusal, HOME_ID_RE as AUTO_HOME_ID_RE, runFrame as autoRunFrame } from './automation-suggest.mjs'
 import { learnTask as autoLearnTask, isLearnName as autoIsLearnName, LEARN_ID as AUTO_LEARN_ID } from './learn-business.mjs'
@@ -12821,6 +12822,20 @@ function boot(ctx) {
         try {
           scope.systemPrompt.context({ name: 'kybernos:field-guidance', order: 140, interpolate: false, text: () => guidanceBlock.text() })
         } catch (e) { console.log('[kybernos] field guidance not injected: ' + String(e && e.message ? e.message : e)) }
+      })
+      // The orchestration protocol is FIXED for every chat (decision of 2026-12-15), not a preference: one subject per short message,
+      // one thread (subagent, Agent Team, workflow) per subject, and Kaby relays its workers' questions instead of doing everything here.
+      ctx.inject(['systemPrompt'], (scope) => {
+        try {
+          scope.systemPrompt.context({ name: 'kybernos:orchestration', order: 141, interpolate: false, text: () => ORCHESTRATION_PROMPT })
+        } catch (e) { console.log('[kybernos] orchestration prompt not injected: ' + String(e && e.message ? e.message : e)) }
+      })
+      // The UI delivery check is FIXED too (addendum of 2026-12-15): a surface is looked at (vision, UX, narrow widths, dark theme)
+      // before it is delivered, not only run through the tests.
+      ctx.inject(['systemPrompt'], (scope) => {
+        try {
+          scope.systemPrompt.context({ name: 'kybernos:ui-delivery-check', order: 142, interpolate: false, text: () => UI_DELIVERY_PROMPT })
+        } catch (e) { console.log('[kybernos] UI delivery check not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // After a way to a model is connected (the first-run wizard, the chat's card): make that model the one the next
       // message uses, when the profile's default could not answer. The rules are in default-model.mjs. The engine's
