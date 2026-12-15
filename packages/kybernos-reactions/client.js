@@ -911,10 +911,10 @@ window.__ModuleLoader__.load({
       const USER_FLOW_ROW = '[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind="user"],[data-chat-flow-kind="steering"],[data-pending-steering],[data-submission-echo])'
       const CSS = [
         // User bubbles: align flush with the composer card (16px wider than the chat text column on each side, desktop & mobile)
-        // and drop DSH's ~70% cap on the user stack so long bubbles and reply quotes can span the full composer width.
+        // and stretch the user stack and bubble to the full composer width so short, long and quoted user messages share both edges.
         USER_FLOW_ROW + '{width:auto;margin-inline:-16px}',
-        USER_FLOW_ROW + ' div:has(> [data-message-bubble],> [data-message-attachments]){max-width:100%}',
-        USER_FLOW_ROW + ' [data-message-bubble]{box-sizing:border-box;min-width:0;max-width:100%}',
+        USER_FLOW_ROW + ' div:has(> [data-message-bubble],> [data-message-attachments]){width:100%;max-width:100%}',
+        USER_FLOW_ROW + ' [data-message-bubble]{box-sizing:border-box;width:100%;min-width:0;max-width:100%}',
         '.kbrx-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:5px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary,#8a8a93);cursor:pointer}',
         '.kbrx-btn:hover,.kbrx-btn:focus-visible,.kbrx-btn[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));color:var(--dsw-alias-label-primary,inherit);outline:none}',
         '.kbrx-chips:empty{display:none}',

@@ -148,46 +148,50 @@ ok('normal user messages containing literal « [[kb-react » are never matched a
     !dockAttrs.has('data-kb-queue-mixed') && !dockStyle.has('--kbrx-q-label'))
 }
 
-// ── user bubble width & right-edge alignment with composer (desktop & mobile) ──
+// ── user bubble full-width alignment with composer (desktop & mobile) ────────
 {
   const flowSel = '[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind="user"],[data-chat-flow-kind="steering"],[data-pending-steering],[data-submission-echo])'
-  ok('CSS expands user flow rows by -16px on each side (margin-inline only, preserving margin-top flow gaps) without hashed class names',
+  ok('CSS expands user flow rows by -16px on each side and stretches user stack and bubble to width:100% without hashed class names or leaking onto assistant/actions',
     X.CSS.includes(flowSel + '{width:auto;margin-inline:-16px}') &&
-    X.CSS.includes(flowSel + ' div:has(> [data-message-bubble],> [data-message-attachments]){max-width:100%}') &&
-    X.CSS.includes(flowSel + ' [data-message-bubble]{box-sizing:border-box;min-width:0;max-width:100%}') &&
+    X.CSS.includes(flowSel + ' div:has(> [data-message-bubble],> [data-message-attachments]){width:100%;max-width:100%}') &&
+    X.CSS.includes(flowSel + ' [data-message-bubble]{box-sizing:border-box;width:100%;min-width:0;max-width:100%}') &&
+    /\.kbrx-quote\{[^}]*box-sizing:border-box;width:100%;min-width:0;max-width:100%/.test(X.CSS) &&
+    /\[data-quote-preview\]:not\(\[data-removable\]\)[^{]*\{[^}]*box-sizing:border-box;width:100%;min-width:0;max-width:100%/.test(X.CSS) &&
     !/Sixlwa_|ve6bba_/.test(X.CSS) &&
-    !/assistant-step[^{]*margin-inline/.test(X.CSS))
+    !/assistant-step[^{]*margin-inline/.test(X.CSS) &&
+    !/\[data-clock="start"\][^{]*width:100%/.test(X.CSS))
 
-  // Geometry model matching DSH ConversationRoot + ChatView + InputBar + MessageItem CSS:
-  const layout = ({ viewport, chatWidth, clearance, contentWidth }) => {
+  // Geometry model matching DSH ConversationRoot + ChatView + InputBar + MessageItem + UserMessageBubble CSS:
+  // flowItem stretches to colWidth + 32 via margin-inline:-16px; userStack and [data-message-bubble] take width:100% (border-box).
+  const layout = ({ viewport, chatWidth, clearance, originX = 0 }) => {
     const colWidth = Math.min(chatWidth, viewport - 2 * (clearance + 16))
-    const colLeft = (viewport - colWidth) / 2
+    const colLeft = originX + (viewport - colWidth) / 2
     const colRight = colLeft + colWidth
     const composerWidth = Math.min(chatWidth + 32, viewport - 2 * clearance)
-    const composerLeft = (viewport - composerWidth) / 2
+    const composerLeft = originX + (viewport - composerWidth) / 2
     const composerRight = composerLeft + composerWidth
     const userRowLeft = colLeft - 16
     const userRowRight = colRight + 16
     const userRowWidth = userRowRight - userRowLeft
-    const bubbleWidth = Math.min(contentWidth + 32, userRowWidth) // 16px horizontal padding each side, border-box, max-width: 100%
+    const userStackWidth = userRowWidth // width: 100%; max-width: 100%
+    const bubbleWidth = userStackWidth // box-sizing: border-box; width: 100%; max-width: 100%
     const bubbleRight = userRowRight
     const bubbleLeft = bubbleRight - bubbleWidth
-    return { colLeft, colRight, colWidth, composerLeft, composerRight, composerWidth, bubbleLeft, bubbleRight, bubbleWidth }
+    const quoteWidth = bubbleWidth - 32 // bubble padding-inline: 16px each side; quote width: 100% border-box
+    return { colLeft, colRight, colWidth, composerLeft, composerRight, composerWidth, bubbleLeft, bubbleRight, bubbleWidth, quoteWidth }
   }
-  // Desktop 1400px (column 717px -> composer 749px)
-  const dShort = layout({ viewport: 1400, chatWidth: 717, clearance: 16, contentWidth: 60 })
-  const dLong = layout({ viewport: 1400, chatWidth: 717, clearance: 16, contentWidth: 900 })
-  ok('desktop 1400px: short & long user bubbles align flush with composer right edge (0px offset), long bubbles expand past 503px to full composer width (749px), assistant column stays 717px',
-    dShort.bubbleRight === dShort.composerRight && dShort.bubbleWidth === 92 &&
-    dLong.bubbleRight === dLong.composerRight && dLong.bubbleLeft === dLong.composerLeft &&
-    dLong.bubbleWidth === dLong.composerWidth && dLong.bubbleWidth === 749 && dLong.colWidth === 717)
-  // Mobile 390px (clearance 16px -> composer 358px, column 326px)
-  const mShort = layout({ viewport: 390, chatWidth: 680, clearance: 16, contentWidth: 50 })
-  const mLong = layout({ viewport: 390, chatWidth: 680, clearance: 16, contentWidth: 600 })
-  ok('mobile 390px: short & long user bubbles follow composer right edge (374px) and max width (358px) with assistant column untouched (326px)',
-    mShort.bubbleRight === mShort.composerRight && mShort.bubbleWidth === 82 &&
-    mLong.bubbleRight === mLong.composerRight && mLong.bubbleLeft === mLong.composerLeft &&
-    mLong.bubbleWidth === 358 && mLong.colWidth === 326)
+  // Desktop 1400px with sidebar offset matching live viewport (col 717px at 328..1045 -> composer 749px at 312..1061)
+  const d = layout({ viewport: 1073, chatWidth: 717, clearance: 16, originX: 150 })
+  ok('desktop 1400px: every user bubble (short « go », long, quoted) matches composer left=312, right=1061, width=749; inner quote spans 717px; assistant column stays 717px',
+    d.composerLeft === 312 && d.composerRight === 1061 && d.composerWidth === 749 &&
+    d.bubbleLeft === 312 && d.bubbleRight === 1061 && d.bubbleWidth === 749 &&
+    d.quoteWidth === 717 && d.colLeft === 328 && d.colRight === 1045 && d.colWidth === 717)
+  // Mobile 390px (clearance 16px -> composer 358px at 16..374, column 326px at 32..358)
+  const m = layout({ viewport: 390, chatWidth: 680, clearance: 16 })
+  ok('mobile 390px: every user bubble matches composer left=16, right=374, width=358; inner quote spans 326px; assistant column untouched (326px)',
+    m.composerLeft === 16 && m.composerRight === 374 && m.composerWidth === 358 &&
+    m.bubbleLeft === m.composerLeft && m.bubbleRight === m.composerRight && m.bubbleWidth === 358 &&
+    m.quoteWidth === 326 && m.colWidth === 326)
 }
 const msgs = [{ messageId: 'a', text: 'Prépare les relances' }, { messageId: 'b', text: 'Ajoute Mme Laurent' }, { messageId: 'c', text: 'merci' }]
 ok('the chat picks the same message as the host would', ['', 'laurent', 'prepare', 'rien'].every((q) => X.targetFor(q, msgs) === hostTargetFor(q, msgs)))
