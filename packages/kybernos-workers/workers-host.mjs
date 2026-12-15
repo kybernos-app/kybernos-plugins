@@ -1310,7 +1310,40 @@ export function monterWorkers (webServer, deps, liens = {}) {
       }
       const wRes = ecrireHarness(resOp.harness)
       if (!wRes.ok) return envoyer(res, 500, wRes)
-      return envoyer(res, 200, { ok: true, harness: resOp.harness, instance: resOp.instance })
+      // The default visible model of an active connection is also the model of its DSH provider row (subagent_<id>):
+      // the Composer seat changes it through this route, and DSH's HMR watches the profile patch and reloads it by
+      // itself, so the chosen worker model is the one the next delegation uses (2026-12-15: the seat only set
+      // harness.json and Codex kept its native default). Best-effort: a patch that cannot be written never fails the update.
+      let patchSync = null
+      try {
+        if (resOp.instance?.active === true && resOp.instance.enabled !== false) {
+          const w = trouverWorker(resOp.instance.driverId)
+          const p = profilDe(corps.profile)
+          if (w && p.erreur === undefined && !ecrituresPatchEnCours.has(p.profil)) {
+            const defModel = Array.isArray(resOp.instance.models) ? (resOp.instance.models.find((m) => m.isDefault && m.visible)?.id ?? '') : ''
+            const cap = DRIVER_CAPABILITIES[w.id]
+            if (cap?.modelSelection === true && defModel !== '') {
+              ecrituresPatchEnCours.add(p.profil)
+              try {
+                const texte = deps.lirePatch(p.profil)
+                if (typeof texte === 'string') {
+                  const calc = calculerConfigConnexion({ worker: w, texte, model: defModel })
+                  if (calc.ok && calc.action === 'modification') {
+                    const stamp = horodatage(now)
+                    const bak = `cordis.patch.yml.bak-workers-cfg-${w.id}-${stamp}`
+                    deps.sauvegarder(p.profil, bak, texte)
+                    deps.ecrirePatch(p.profil, calc.apres)
+                    patchSync = { ok: true, action: calc.action, backup: bak }
+                  } else {
+                    patchSync = { ok: calc.ok, action: calc.action ?? null, error: calc.error ?? null }
+                  }
+                }
+              } finally { ecrituresPatchEnCours.delete(p.profil) }
+            }
+          }
+        }
+      } catch (e) { patchSync = { ok: false, error: String(e?.message ?? e) } }
+      return envoyer(res, 200, { ok: true, harness: resOp.harness, instance: resOp.instance, patchSync })
     } finally { harnessWriteBusy = false }
   }
 

@@ -881,5 +881,67 @@ console.log('── bundled Codex wrapper: a failed lookup is not cached forever
   } finally { rmSync(prof, { recursive: true, force: true }) }
 }
 
+console.log('── chosen worker model reaches the DSH provider row (the Composer seat sets harness.json default) ──')
+{
+  let patchTexte = "# profil\n- insert:\n    - id: subagent-codex\n      name: '@deepseek-ai/dsh-subagent-codex'\n"
+  const ecritures = []
+  let harnessDisk = {
+    version: 1, revision: 3, updatedAt: '2026-11-25T20:00:00.000Z',
+    instances: [{
+      id: 'codex', driverId: 'codex', label: 'Codex', enabled: true, active: true,
+      models: [
+        { id: 'gpt-6.3-astra', label: 'GPT-6.3-Astra', source: 'cli', visible: true, isDefault: true },
+        { id: 'gpt-6.2-sol', label: 'GPT-6.2-Sol', source: 'cli', visible: true, isDefault: false }
+      ]
+    }],
+    roleEngines: {}, policies: {}, favorites: []
+  }
+  const routes = new Map()
+  monterWorkers({ register: (r) => routes.set(r.path, r.handler) }, {
+    profils: () => ['web'],
+    profilParDefaut: () => 'web',
+    lirePatch: () => patchTexte,
+    cheminPatch: () => '/nowhere/web/cordis.patch.yml',
+    ecrirePatch: (p, t) => { patchTexte = t; ecritures.push(['patch', t]) },
+    sauvegarder: (p, n, t) => { ecritures.push(['bak', n]) },
+    lireHarness: () => ({ ok: true, harness: harnessDisk, exists: true }),
+    ecrireHarness: (h) => { harnessDisk = h },
+    ecrireRuns: () => {},
+    maintenant: () => new Date('2026-11-25T20:00:00.000Z'),
+    io: {
+      fichierServeur: '',
+      paquetInstalle: () => true,
+      fichierExiste: () => true,
+      trouver: async () => '/bin/x',
+      executer: async () => ({ code: 0, sortie: 'Logged in using ChatGPT' }),
+      worktreeJetable: async () => ({ ok: true }),
+      cleDansEnv: () => false,
+      plateforme: () => 'darwin'
+    }
+  })
+  const callRoute = async (path, method, body) => {
+    const r = Readable.from(body ? [Buffer.from(JSON.stringify(body))] : [])
+    r.method = method
+    r.url = path
+    r.socket = { localPort: 3080 }
+    r.headers = { origin: 'http://127.0.0.1:3080', cookie: sessionCookie('127.0.0.1:3080'), ...(method === 'POST' ? { 'content-type': 'application/json' } : {}) }
+    let statut = 0; let texte = ''
+    await routes.get(path)(r, { writeHead: (s) => { statut = s }, end: (t) => { texte = t } })
+    return { statut, json: texte ? JSON.parse(texte) : null }
+  }
+  const nextModels = harnessDisk.instances[0].models.map((m) => ({ ...m, isDefault: m.id === 'gpt-6.2-sol' }))
+  const upd = await callRoute('/kybernos-workers/harness/models', 'POST', { action: 'update', instanceId: 'codex', models: nextModels, expectedRevision: 3 })
+  const patchEcrit = ecritures.find((e) => e[0] === 'patch')
+  ok('choosing another default model writes it into the subagent-codex row of the profile patch (DSH HMR reloads it)',
+    upd.statut === 200 && upd.json.ok === true && upd.json.patchSync?.ok === true && upd.json.patchSync?.action === 'modification'
+    && patchEcrit !== undefined && /model: 'gpt-6\.2-sol'/.test(patchEcrit[1]) && ecritures.some((e) => e[0] === 'bak'), JSON.stringify({ upd, ecritures }))
+  const again = await callRoute('/kybernos-workers/harness/models', 'POST', {
+    action: 'update', instanceId: 'codex', expectedRevision: upd.json.harness.revision,
+    models: nextModels.map((m) => ({ ...m, visible: m.id !== 'gpt-6.3-astra' }))
+  })
+  ok('a model visibility toggle alone does not rewrite the patch (no-op patchSync)',
+    again.statut === 200 && again.json.ok === true && again.json.patchSync?.action === 'inchange', JSON.stringify(again.json.patchSync))
+}
+
 console.log('\n' + (failures === 0 ? '✓ ' : '✗ ') + (total - failures) + '/' + total + ' checks')
 process.exit(failures === 0 ? 0 : 1)
