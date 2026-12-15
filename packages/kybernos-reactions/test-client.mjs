@@ -161,6 +161,9 @@ ok('normal user messages containing literal « [[kb-react » are never matched a
     !/assistant-step[^{]*margin-inline/.test(X.CSS) &&
     !/\[data-clock="start"\][^{]*width:100%/.test(X.CSS))
 
+  ok('CSS aligns the reply banner on the composer card width (shared max-width variable, centered, same gutters)',
+    /\.kbrx-reply-bar\{[^}]*width:100%;max-width:var\(--dsh-composer-card-max-width,748\.8px\);min-width:0;margin:0 auto 6px;/.test(X.CSS))
+
   // Geometry model matching DSH ConversationRoot + ChatView + InputBar + MessageItem + UserMessageBubble CSS:
   // flowItem stretches to colWidth + 32 via margin-inline:-16px; userStack and [data-message-bubble] take width:100% (border-box).
   const layout = ({ viewport, chatWidth, clearance, originX = 0 }) => {
