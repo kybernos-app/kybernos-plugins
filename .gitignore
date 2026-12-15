@@ -8,6 +8,7 @@ dist/
 *.tar.gz
 
 # Local tooling
+.tmp-tests/
 .playwright-mcp/
 .worktrees/
 .expo-run/
