@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Artifacts dans la sidebar — maquette rapide</title>
+<!-- dsh.css : jetons --dsw-* + primitives DSH (kbm-*), copié depuis une maquette du dépôt
+     (docs/handoff/webapp-creator/maquette-v1/dsh.css). Fichier local, aucun réseau. -->
+<link rel="stylesheet" href="dsh.css">
+<style>
+/* mk-* : cadre de présentation (hors produit). sa-* : la sidebar et le bloc Artifacts (proposé). */
+[hidden]{display:none!important}
+*,*::before,*::after{box-sizing:border-box}
+body{margin:0;padding:20px 28px 32px;background-color:var(--dsw-alias-bg-base);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family);font-size:14px;line-height:1.45;-webkit-font-smoothing:antialiased}
+.mk-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:8px}
+.mk-head h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em;line-height:1.2}
+.mk-note{display:block;margin-top:4px;font-size:12px;color:var(--dsw-alias-label-tertiary)}
+.mk-tools{display:flex;gap:8px;align-items:center}
+.mk-explication{margin:0 0 16px;font-size:14px;line-height:1.5;color:var(--dsw-alias-label-secondary);max-width:72ch}
+.mk-explication b{color:var(--dsw-alias-label-primary);font-weight:600}
+.mk-frame{width:fit-content;max-width:100%;margin:0 auto;background:var(--dsw-alias-bg-module-platform);border-radius:24px;padding:18px;display:flex;justify-content:center}
+.mk-state{display:block;margin:10px auto 0;max-width:420px;font-size:12px;color:var(--dsw-alias-label-tertiary);text-align:center}
+
+/* ── la sidebar droite (panneau Start) ─────────────────────────────────── */
+.sa-panel{width:380px;max-width:100%;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l2);border-radius:22px;padding:16px 16px 12px;display:flex;flex-direction:column;gap:8px}
+.sa-head{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:2px 8px 6px}
+.sa-title{display:flex;align-items:center;gap:8px;font-size:18px;font-weight:600;color:var(--dsw-alias-label-primary)}
+.sa-title svg{width:18px;height:18px;color:var(--dsw-alias-label-secondary)}
+.sa-actions{display:flex;gap:10px;color:var(--dsw-alias-label-tertiary)}
+.sa-actions svg{width:18px;height:18px}
+.sa-row{display:flex;align-items:center;gap:14px;width:100%;padding:13px 14px;border-radius:16px;border:1px solid var(--dsw-alias-border-l2);background:transparent;color:var(--dsw-alias-label-primary);font:inherit;font-size:15px;text-align:left;cursor:pointer}
+.sa-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.sa-row .sa-ic{width:18px;height:18px;flex:none;color:var(--dsw-alias-label-secondary)}
+.sa-row .sa-kbd{margin-left:auto;font-size:12px;color:var(--dsw-alias-label-tertiary);letter-spacing:.02em}
+
+/* ── le bloc proposé : Artifacts ───────────────────────────────────────── */
+.sa-artifacts{border-bottom:1px solid var(--dsw-alias-border-l2);margin:0 0 6px;padding:0 0 8px}
+.sa-art-head{display:flex;align-items:center;gap:8px;width:100%;padding:4px 8px;border:0;background:transparent;color:var(--dsw-alias-label-secondary);font:inherit;font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;cursor:pointer}
+.sa-art-head:hover{color:var(--dsw-alias-label-primary)}
+.sa-art-head .sa-caret{width:14px;height:14px;margin-left:auto;transition:transform .12s}
+.sa-art-head[aria-expanded="false"] .sa-caret{transform:rotate(-90deg)}
+.sa-count{display:inline-flex;align-items:center;justify-content:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary);font-size:11px;font-weight:600;letter-spacing:0}
+.sa-art-list{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column;gap:2px}
+.sa-art-row{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;padding:7px 8px;border:1px solid transparent;border-radius:12px;background:transparent;color:var(--dsw-alias-label-primary);font:inherit;text-align:left;cursor:pointer}
+.sa-art-row:hover{background:var(--dsw-alias-interactive-bg-hover)}
+.sa-art-row[aria-current="true"]{border-color:var(--dsw-alias-border-l3);background:var(--dsw-alias-interactive-bg-active)}
+.sa-thumb{width:36px;height:36px;border-radius:8px;overflow:hidden;border:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-3);display:flex;align-items:center;justify-content:center;flex:none}
+.sa-thumb svg{width:22px;height:22px;color:var(--dsw-alias-label-tertiary)}
+/* la vignette de la maquette : mini-fenêtre sur fond sombre, comme la vraie capture */
+.sa-thumb-img{background:var(--dsw-alias-bg-base);display:block;padding:5px 5px 0}
+.sa-thumb-img .sa-mini{display:flex;flex-direction:column;gap:3px}
+.sa-thumb-img .sa-mini i{display:block;height:3px;border-radius:2px;background:var(--dsw-alias-label-tertiary);opacity:.7}
+.sa-thumb-img .sa-mini i:nth-child(1){width:70%;opacity:.95}
+.sa-thumb-img .sa-mini i:nth-child(2){width:95%}
+.sa-thumb-img .sa-mini i:nth-child(3){width:60%}
+.sa-thumb-img .sa-mini .sa-mini-cta{margin-top:4px;height:8px;width:45%;border-radius:2px;background:var(--dsw-alias-label-secondary);opacity:.9}
+.sa-art-text{min-width:0;display:flex;flex-direction:column;gap:2px}
+.sa-art-title{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:13px;line-height:1.32;font-weight:500;color:var(--dsw-alias-label-primary)}
+.sa-art-meta{font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-art-time{font-size:11px;color:var(--dsw-alias-label-tertiary);white-space:nowrap;align-self:start;padding-top:2px}
+.sa-viewall{display:inline-block;margin:4px 0 0 8px;font-size:12px;color:var(--dsw-alias-link);text-decoration:none}
+.sa-viewall:hover{text-decoration:underline}
+@media (max-width:520px){body{padding:14px 12px 22px}.mk-frame{padding:8px}.sa-panel{padding:12px 10px 10px}}
+</style>
+</head>
+<body data-ds-dark-theme>
+<header class="mk-head">
+  <div>
+    <h1>Artifacts dans la sidebar</h1>
+    <span class="mk-note">Maquette rapide · niveau simple · sidebar droite, panneau Start</span>
+  </div>
+  <div class="mk-tools">
+    <button type="button" id="theme" class="kbm-pill kbm-pill-interactive" aria-pressed="true">Thème sombre</button>
+  </div>
+</header>
+<p class="mk-explication"><b>Le geste :</b> la sidebar droite gagne une section <b>Artifacts</b> en tête du panneau Start, avant « New terminal » ; elle liste les 4 derniers artifacts (vignette, titre, type · auteur, âge) et « View all » ouvre la page Artifacts. <b>Ce qu'elle répond :</b> un clic sur l'en-tête replie la liste, un clic sur une ligne la sélectionne. <b>Refusé :</b> aucun contenu ne s'ouvre ici — la sidebar renvoie vers l'artifact.</p>
+
+<div class="mk-frame">
+  <aside class="sa-panel" aria-label="Right sidebar — Start">
+    <div class="sa-head">
+      <span class="sa-title">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m15 9-2 5-4 1 2-5z" fill="currentColor" stroke="none"/></svg>
+        Start
+      </span>
+      <span class="sa-actions" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9 4v16"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M8 4H4v4M16 4h4v4M8 20H4v-4M16 20h4v-4"/></svg>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="4" y="4" width="16" height="16" rx="3"/></svg>
+      </span>
+    </div>
+
+    <!-- ══ LE BLOC PROPOSÉ ══ -->
+    <section class="sa-artifacts" aria-labelledby="artTitle">
+      <button type="button" class="sa-art-head" id="artToggle" aria-expanded="true" aria-controls="artList">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="width:15px;height:15px"><path d="M4 7a2 2 0 0 1 2-2h4l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"/></svg>
+        <span id="artTitle">Artifacts</span>
+        <span class="sa-count" aria-label="4 artifacts">4</span>
+        <svg class="sa-caret" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      </button>
+
+      <ul class="sa-art-list" id="artList">
+        <li>
+          <button type="button" class="sa-art-row" data-art="Maquette v2 · Commenter, modifier, partager un fichier">
+            <span class="sa-thumb sa-thumb-img" aria-hidden="true"><span class="sa-mini"><i></i><i></i><i></i><span class="sa-mini-cta"></span></span></span>
+            <span class="sa-art-text"><span class="sa-art-title">Maquette v2 · Commenter, modifier, partager un fichier</span><span class="sa-art-meta">Artifact · Miled</span></span>
+            <span class="sa-art-time">6h ago</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="sa-art-row" data-art="Commentaires sur les maquettes de Kaby — proposition de conception">
+            <span class="sa-thumb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></span>
+            <span class="sa-art-text"><span class="sa-art-title">Commentaires sur les maquettes de Kaby — proposition de conception</span><span class="sa-art-meta">Docs · Miled</span></span>
+            <span class="sa-art-time">1d ago</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="sa-art-row" data-art="Recette complète Kybernos / Kaby — plan de test de bout en bout">
+            <span class="sa-thumb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></span>
+            <span class="sa-art-text"><span class="sa-art-title">Recette complète Kybernos / Kaby — plan de test de bout en bout</span><span class="sa-art-meta">Docs · Miled</span></span>
+            <span class="sa-art-time">2d ago</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="sa-art-row" data-art="Étude DSH 0.3.0-rc.1 pour Kybernos">
+            <span class="sa-thumb" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/></svg></span>
+            <span class="sa-art-text"><span class="sa-art-title">Étude DSH 0.3.0-rc.1 pour Kybernos</span><span class="sa-art-meta">Docs · Miled</span></span>
+            <span class="sa-art-time">2d ago</span>
+          </button>
+        </li>
+      </ul>
+      <a class="sa-viewall" href="#artifacts" id="viewall">View all artifacts →</a>
+    </section>
+    <!-- ══ FIN DU BLOC PROPOSÉ ══ -->
+
+    <button type="button" class="sa-row">
+      <svg class="sa-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m5 8 4 4-4 4M12 16h7"/></svg>
+      New terminal
+      <span class="sa-kbd">⌃`</span>
+    </button>
+    <button type="button" class="sa-row">
+      <svg class="sa-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="6" cy="6" r="2"/><circle cx="6" cy="12" r="2"/><circle cx="6" cy="18" r="2"/><path d="M12 6h8M12 12h8M12 18h8"/></svg>
+      Timeline
+    </button>
+    <button type="button" class="sa-row">
+      <svg class="sa-ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 6a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+      Workspace files
+      <span class="sa-kbd">⌥⌘P</span>
+    </button>
+
+    <button type="button" class="sa-row">
+      <svg class="sa-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3 3 8l9 5 9-5z"/><path d="m3 13 9 5 9-5"/></svg>
+      Session log
+    </button>
+    <button type="button" class="sa-row">
+      <svg class="sa-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="4" y="4" width="6" height="6" rx="1.5"/><rect x="14" y="4" width="6" height="6" rx="1.5"/><rect x="4" y="14" width="6" height="6" rx="1.5"/><path d="M17 14v6M14 17h6"/></svg>
+      More tools
+    </button>
+  </aside>
+</div>
+<p class="mk-state" id="state" role="status" aria-live="polite">Prêt — clique l'en-tête Artifacts pour replier, une ligne pour la sélectionner.</p>
+
+<script>
+(function () {
+  var toggle = document.getElementById('artToggle');
+  var list = document.getElementById('artList');
+  var viewall = document.getElementById('viewall');
+  var state = document.getElementById('state');
+  toggle.addEventListener('click', function () {
+    var open = toggle.getAttribute('aria-expanded') === 'true';
+    toggle.setAttribute('aria-expanded', String(!open));
+    list.hidden = open;
+    viewall.hidden = open;
+    state.textContent = open ? 'Artifacts replié.' : 'Artifacts déplié — 4 artifacts.';
+  });
+  list.addEventListener('click', function (e) {
+    var row = e.target.closest ? e.target.closest('.sa-art-row') : null;
+    if (!row) return;
+    var rows = list.querySelectorAll('.sa-art-row');
+    for (var i = 0; i < rows.length; i++) rows[i].setAttribute('aria-current', String(rows[i] === row));
+    state.textContent = 'Sélectionné : ' + row.getAttribute('data-art');
+  });
+  document.getElementById('theme').addEventListener('click', function () {
+    var dark = document.body.toggleAttribute('data-ds-dark-theme');
+    this.setAttribute('aria-pressed', String(dark));
+    this.textContent = dark ? 'Thème sombre' : 'Thème clair';
+  });
+})();
+</script>
+</body>
+</html>
