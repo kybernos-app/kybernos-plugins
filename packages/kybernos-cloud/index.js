@@ -5265,28 +5265,52 @@ const mountAgentSections = (ctx, entries) => {
       if (task !== undefined && typeof task.catch === 'function') task.catch(() => {})
     } catch (e) { /* the agent is going away anyway */ }
   }
+  let attached = false
+  const disposeFallback = () => {
+    if (fallbackFiber === null) return
+    const f = fallbackFiber
+    fallbackFiber = null
+    try {
+      const task = typeof f.dispose === 'function' ? f.dispose() : undefined
+      if (task !== undefined && typeof task.catch === 'function') task.catch(() => {})
+    } catch (e) { /* already gone */ }
+  }
+  const attachAgents = (agents) => {
+    if (attached === true) return false
+    if (agents === null || typeof agents !== 'object' || typeof agents.list !== 'function' || typeof ctx.on !== 'function') return false
+    let live = null
+    try { live = agents.list() } catch (e) { live = null }
+    if (Array.isArray(live) !== true) return false
+    attached = true
+    disposeFallback()
+    for (const agent of live) install(agent)
+    if (installed === 0 && live.length > 0) installFallback()
+    ctx.on('agent/created', ({ agent }) => { try { install(agent) } catch (e) { /* never break boot */ } })
+    ctx.on('agent/disposed', ({ agent }) => { try { dispose(agent) } catch (e) { /* never break boot */ } })
+    // The fibers live on the agents' own contexts: a plugin unload does not dispose them, so do it here.
+    if (typeof ctx.effect === 'function') {
+      ctx.effect(() => () => {
+        let current = []
+        try { current = agents.list() } catch (e) { current = [] }
+        if (Array.isArray(current)) for (const agent of current) dispose(agent)
+      }, 'kybernos-cloud: prompt sections')
+    }
+    return true
+  }
   // `get` (and not `ctx.agents`): cordis refuses a direct property read of a service this apply() did not
   // declare through `inject`, and the access must stay optional — no agent registry means the fallback path.
   let agents = null
   try { agents = ctx.get('agents') } catch (e) { agents = null }
-  if (agents === null || typeof agents !== 'object' || typeof agents.list !== 'function' || typeof ctx.on !== 'function') {
-    installFallback()
-    return
-  }
-  let live = null
-  try { live = agents.list() } catch (e) { live = null }
-  if (Array.isArray(live) !== true) { installFallback(); return }
-  for (const agent of live) install(agent)
-  if (installed === 0 && live.length > 0) installFallback()
-  ctx.on('agent/created', ({ agent }) => { try { install(agent) } catch (e) { /* never break boot */ } })
-  ctx.on('agent/disposed', ({ agent }) => { try { dispose(agent) } catch (e) { /* never break boot */ } })
-  // The fibers live on the agents' own contexts: a plugin unload does not dispose them, so do it here.
-  if (typeof ctx.effect === 'function') {
-    ctx.effect(() => () => {
-      let current = []
-      try { current = agents.list() } catch (e) { current = [] }
-      if (Array.isArray(current)) for (const agent of current) dispose(agent)
-    }, 'kybernos-cloud: prompt sections')
+  if (attachAgents(agents) === true) return
+  installFallback()
+  // Boot order (DSH 0.3+): plugins often run `apply()` before `dsh-agent` publishes `agents`.
+  // Wait through `ctx.inject(['agents'])` and upgrade from fallback context to per-agent sections once ready.
+  if (typeof ctx.inject === 'function' && typeof ctx.on === 'function') {
+    try {
+      ctx.inject(['agents'], (scope) => {
+        if (scope !== null && typeof scope === 'object') attachAgents(scope.agents)
+      })
+    } catch (e) { /* stay on fallback */ }
   }
 }
 

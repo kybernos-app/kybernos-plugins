@@ -38,6 +38,9 @@ import { fileURLToPath } from 'node:url'
 /** Environment switch: `full`/`off` disables restriction, `code`/`office`/`automation` forces one profile. */
 export const TOOL_PROFILES_ENV = 'KYBERNOS_TOOL_PROFILES'
 
+/** Session start sources that begin a clean conversation (DSH 0.2.x uses 'fresh', DSH 0.3+ uses 'startup' and 'clear'). */
+export const FRESH_START_SOURCES = new Set(['fresh', 'startup', 'clear'])
+
 /**
  * The conservative core every profile keeps. Filesystem, search, bash (diagnostics and
  * tests run through it), job management and focused delegation: without these, no
@@ -50,6 +53,7 @@ export const CORE_TOOLS = [
   'read', 'write', 'edit', 'apply_patch', 'glob', 'grep', 'bash',
   'job_list', 'job_output', 'job_kill', 'todo_write',
   'ask_user_question', 'present', 'skill', 'working_directory', 'subagent',
+  'send_message', 'list_agents',
 ]
 
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */
@@ -394,6 +398,28 @@ const listedNames = (tools, ...scope) => {
   } catch (e) { return null }
 }
 
+/**
+ * True when `toolName` is visible to `agent` (or when the tool registry is unreadable or uses PTC `run_code`,
+ * fail-open). Lets prompt context blocks stay silent when a tool profile or lean preset hides their tools.
+ * @param {unknown} agent
+ * @param {string} toolName
+ * @returns {boolean}
+ */
+export const agentHasTool = (agent, toolName) => {
+  if (agent === null || agent === undefined || typeof toolName !== 'string' || toolName === '') return true
+  try {
+    const tools = agent.ctx !== null && agent.ctx !== undefined && typeof agent.ctx.get === 'function' ? agent.ctx.get('tools') : undefined
+    if (tools === undefined || tools === null) return true
+    if (typeof tools.get === 'function') {
+      if (tools.get('run_code', agent) !== undefined) return true
+      return tools.get(toolName, agent) !== undefined
+    }
+    const list = listedNames(tools, agent)
+    if (list === null) return true
+    return list.indexOf(toolName) >= 0 || list.indexOf('run_code') >= 0
+  } catch (e) { return true }
+}
+
 const alreadyRequested = (agent) => {
   try {
     return typeof agent.session.requestHeader === 'function' && agent.session.requestHeader() !== undefined
@@ -528,7 +554,7 @@ export function mountToolProfiles(ctx, options = {}) {
     try {
       const agent = payload === null || payload === undefined ? undefined : payload.agent
       if (agent === null || agent === undefined || decided.has(agent)) return
-      if (payload.source !== undefined && payload.source !== 'fresh') { decided.add(agent); return }
+      if (payload.source !== undefined && FRESH_START_SOURCES.has(payload.source) === false) { decided.add(agent); return }
       if (alreadyRequested(agent) === true) { decided.add(agent); return }
       const profile = classify(agent, '')
       if (profile === 'full') {

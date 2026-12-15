@@ -11,6 +11,8 @@ export const CRM_STAGES = Object.freeze(['Lead', 'Qualified', 'Proposal', 'Custo
 export const CRM_ACTIVITY_TYPES = Object.freeze(['call', 'sms', 'email', 'task', 'note'])
 // An agent's id on an activity: 'kaby' or a team's id (the shape the AI Agent Teams seam lists).
 export const AGENT_ID_RE = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$/
+import { agentHasTool } from './tool-profiles.mjs'
+
 export const CRM_CHUNK_NAME = 'kybernos:crm'
 export const CRM_CHUNK_ORDER = 142
 export const CRM_PROMPT = [
@@ -1338,7 +1340,7 @@ export function registerCrmTools (ctx, filePath, guard) {
         name: CRM_CHUNK_NAME,
         order: CRM_CHUNK_ORDER,
         interpolate: false,
-        text: () => CRM_PROMPT
+        text: (context) => (agentHasTool(context?.agent, 'crm_list_contacts') ? CRM_PROMPT : '')
       })
     })
   })

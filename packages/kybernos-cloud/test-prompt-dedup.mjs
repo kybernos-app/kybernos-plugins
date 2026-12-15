@@ -273,6 +273,56 @@ try {
   assert.equal(teamEntry.text({ agent: { session: { id: SESSION } } }), '', 'the fallback team block is empty in a personal space')
   ok('fallback: without an agent registry the historical systemPrompt.context path still carries both blocks')
 
+  // ── (g2) late-boot upgrade (DSH 0.3+: plugin applies before `agents` mounts) ─
+  {
+    const lateLayers = new Map()
+    const lateHandlers = new Map()
+    const lateLive = []
+    let agentsReadyCb = null
+    const lateLayerOf = (key) => {
+      let l = lateLayers.get(key)
+      if (l === undefined) { l = { sections: new Map(), contexts: new Map() }; lateLayers.set(key, l) }
+      return l
+    }
+    const lateService = (key) => {
+      const l = lateLayerOf(key)
+      return {
+        section: (entry) => { l.sections.set(entry.name, entry); return () => l.sections.delete(entry.name) },
+        context: (entry) => { l.contexts.set(entry.name, entry); return () => l.contexts.delete(entry.name) },
+      }
+    }
+    const lateCtx = {
+      get: () => undefined,
+      inject: (deps, cb) => {
+        if (deps.includes('agents')) { agentsReadyCb = cb; return { dispose: async () => {} } }
+        if (deps.some((n) => n === 'settings' || n === 'credentials')) return { dispose: async () => {} }
+        const disposers = []
+        const sp = lateService('host')
+        const trackedSp = {
+          section: (e) => { const d = sp.section(e); disposers.push(d); return d },
+          context: (e) => { const d = sp.context(e); disposers.push(d); return d },
+        }
+        cb({ systemPrompt: trackedSp, webServer: { register: () => () => {} }, tools: { register: () => () => {} } })
+        return { dispose: async () => { for (const d of disposers) d() } }
+      },
+      effect: (fn) => { fn() },
+      on: (event, fn) => { lateHandlers.set(event, (lateHandlers.get(event) || []).concat([fn])) },
+    }
+    mod.apply(lateCtx)
+    assert.equal(lateLayerOf('host').contexts.has(MEMORY_NAME), true, 'temporary fallback is active while agents is absent')
+    assert.ok(typeof agentsReadyCb === 'function', 'registered ctx.inject([agents]) waiter')
+    const lateAgent = {
+      session: { id: 'sess-late-01' },
+      ctx: { inject: (_deps, cb) => { cb({ systemPrompt: lateService('agent:sess-late-01') }); return { dispose: async () => {} } } },
+    }
+    lateLive.push(lateAgent)
+    agentsReadyCb({ agents: { list: () => lateLive.slice() } })
+    assert.equal(lateLayerOf('host').contexts.has(MEMORY_NAME), false, 'fallback context disposed once agents mounts (no duplication)')
+    assert.equal(lateLayerOf('host').contexts.has(TEAM_NAME), false)
+    assert.equal(lateLayerOf('agent:sess-late-01').sections.has(MEMORY_NAME), true, 'live agent upgraded to per-agent section')
+    ok('late-boot agents upgrade: disposes fallback context and installs per-agent sections')
+  }
+
   // ── Measured before/after: three turns, one change between turn 2 and 3 ──
   // The engine keeps a `context` as a durable user-role snapshot: it is retained in the history and a new
   // copy is appended when its text changes (documented in @deepseek-ai/dsh-system-prompt). A `section` is
