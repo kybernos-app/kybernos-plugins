@@ -3607,7 +3607,7 @@ window.__ModuleLoader__.load({
         '.kbpv-cbody{min-width:0;flex:1;display:flex;flex-direction:column;gap:1px}',
         '.kbpv-cbody .kbmp-free{position:relative;z-index:1;align-self:flex-start;margin-top:3px}',
         '.kbpv-nm{display:flex;align-items:center;min-width:0;font-family:ui-monospace,monospace;font-size:13px;color:var(--dsw-alias-label-primary)}',
-        '.kbpv-link{all:unset;cursor:pointer;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
+        '.kbpv-link{all:unset;cursor:pointer;min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.35}',
         '.kbpv-link::after{content:"";position:absolute;inset:0;border-radius:14px}',
         '.kbpv-link:focus-visible::after{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:-2px}',
         '.kbpv-static{cursor:default}',

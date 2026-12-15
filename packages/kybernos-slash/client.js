@@ -986,6 +986,7 @@ button.kbsl-tile.lg:hover{border-color:var(--kb-accent)}
 .kbsl-page .kbsl-ltitle{gap:8px;font-size:13px}
 .kbsl-page .kbsl-slug{font-size:12px;color:var(--kb-ink2)}
 .kbsl-page .kbsl-lmain .kbsl-desc{font-size:12px}
+.kbsl-page .kbsl-lmain .kbsl-desc.kbsl-clip{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
 .kbsl-page .kbsl-meta{min-width:84px;font-size:11.5px}
 .kbsl-page .kbsl-tabs .kbsl-btn.sm{height:30px;padding:0 10px;border-radius:8px;font-size:12.5px}
 .kbsl-page .kbsl-search{height:30px;border-radius:8px}

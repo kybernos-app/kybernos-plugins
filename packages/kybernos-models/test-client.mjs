@@ -1256,5 +1256,8 @@ console.log('\n── paid providers waiting for the workspace (server ADR 0048,
 ok('the banner sends each provider\'s digest to /kybernos-cloud/llm/accept, after one tick', /'\/kybernos-cloud\/llm\/accept'[\s\S]{0,200}provider_id: p\.provider_id, digest: p\.digest/.test(src) && /'data-kbm': 'acc-go', disabled: ackPair\[0\] !== true/.test(src))
 ok('the banner sits at the top of the models page while signed in', /KBM\.live === true \? h\(KbmPendingProviders/.test(src))
 
+console.log('\n── Settings › AI Providers: provider names wrap instead of ellipsizing (C15-GUI-9) ──')
+ok('the provider card link lets long provider names wrap (Kimi For Coding (kimi.ai), ElevenLabs (cloned voices))', /\.kbpv-link\{all:unset;cursor:pointer;min-width:0;white-space:normal;overflow-wrap:anywhere;[^}]*\}/.test(src) && !/\.kbpv-link\{[^}]*text-overflow:ellipsis/.test(src))
+
 console.log('\n' + pass + ' passed, ' + fail + ' failed')
 process.exit(fail === 0 ? 0 : 1)
