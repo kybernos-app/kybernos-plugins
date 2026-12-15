@@ -456,7 +456,7 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 /* charts keep a compact row step (50 px, a phone-like density), which the resize handle changes live */
 .kbdb-pane .kbdb-grid .kbdb-w[data-type="chart"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="calendar"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="carousel"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="approvals"]{height:calc(var(--h) * 50px)}
 /* the board, the list and the table take the rest of the panel: they are the widgets one scrolls and reads through */
-.kbdb-pane .kbdb-grid .kbdb-w[data-type="board"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="list"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="table"]{flex:1 1 0;height:auto;min-height:max(260px,calc(var(--h) * 50px))}
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="board"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="list"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="table"]{flex:1 1 0;height:auto;min-height:max(360px,calc(var(--h) * 58px))}
 .kbdb-pane .kbdb-resize{display:block;width:24px;height:24px;cursor:ns-resize;opacity:.55}
 .kbdb-pane .kbdb-w:hover .kbdb-resize{opacity:1}
 .kbdb-pane .kbdb-kan{grid-template-columns:repeat(var(--cols),minmax(168px,1fr));overflow-x:auto}
@@ -1659,7 +1659,7 @@ function BoardBody ({ wd, table, stale, compact }) {
   } else {
     const now = Date.now()
     const dateFields = Array.from(new Set([wd.at, 'created', 'updated'])).filter((f) => f && f !== wd.sub && colOf(f) && !(f === 'created' && colOf('created_at')) && !(f === 'updated' && colOf('updated_at')))
-    const thumbField = wd.thumb || ((safeTable.columns || []).find((c) => c.type === 'files') || {}).id || ((wd.listColumns || []).find((c) => c.format === 'image') || {}).field || ''
+    const thumbField = wd.thumb || ((wd.listColumns || []).find((c) => c.format === 'image') || {}).field || ((safeTable.columns || []).find((c) => c.type === 'files') || {}).id || ''
     const thumbOf = (r) => {
       const v = r[thumbField]
       if (Array.isArray(v)) { const f = v.find((x) => x.url); return f ? { src: f.url, label: f.name } : null }

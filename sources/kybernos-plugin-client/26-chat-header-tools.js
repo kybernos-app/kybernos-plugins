@@ -838,9 +838,9 @@
 .eq-lb{display:inline-flex;align-items:baseline;gap:4px;flex:1 1 auto;min-width:0;padding:1px 2px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:start;overflow:hidden;cursor:pointer}
 button.eq-lb:hover{background:var(--hv)}
 .eq-lb:focus-visible,.eq-fb:focus-visible,.eq-ct:focus-visible{outline:2px solid var(--b);outline-offset:1px}
-.eq-nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.eq-nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 0 auto;max-width:100%}
 .eq-sep{color:var(--t);flex:none}
-.eq-sn{font-size:12px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.eq-sn{font-size:12px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1 1 0;min-width:0}
 .eq-rt{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;flex:none;padding-inline-start:4px}
 .eq-lv{border:1px solid color-mix(in srgb,var(--b) 28%,var(--l));background:color-mix(in srgb,var(--b) 5%,transparent);border-radius:12px;margin:2px 0 4px;overflow:hidden}
 body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--bg));border-color:color-mix(in srgb,var(--b) 36%,var(--l))}
