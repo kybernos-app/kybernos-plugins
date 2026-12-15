@@ -44,3 +44,14 @@ Le détail vivant d'un chat reste dans sa Timeline (mémoire de session) ; ici, 
 - Déployer : serveur (batch2 : V3-B1/B2, V11-B1/B2, V12-B2 ; batch3 : V3-A3, V4-A3, V5-A4, V7-A1/A3/A5/A8) — 24 commits locaux non poussés ;
   site/aide batch3 (V1-A2/A4/A8, V4-A1/A4, V6-A7) — 23 commits locaux non poussés ; plugins stables = déjà promu `025e93b8`.
 - V13-A1 Artifacts en tête de sidebar : recâbler contre la sidebar modifiée par le merge (`22-sidebar-menu.js`).
+
+## État vérifié — 15/12/2026 15:45
+
+| Sujet | Réf | Statut |
+| --- | --- | --- |
+| Promo stable 14:43 | — | `9e8d5863` chargé (DSH relancé 14:48, puis 15:28) ; gate de la promo 856/856, garde-dépôt 0 erreur |
+| Sidebar : Pinned au-dessus de Workspaces, repli, archivés | — | `56d90ebf` + `58d2a355`, live vérifié (vision) : caret ▾/▸, repli persisté, pas de débordement 1400/760/500 |
+| Workers : Codex intégré détecté | — | `5518095d` |
+| `~/.kybernos-stable/state.json` | — | **réparé** : current `9e8d5863281c`, previous `025e93b8ca16`, backup `20261215T134335` (sauvegarde `.before-repair-20261215T1533`) ; `stable.mjs status` : behind dev 0 |
+| Seam Composio (liens vivants) | — | `d56f8060` : compte actif résolu, multi-exécution synchronisée, erreurs d'outil finales, repli direct ; tests `test-connector-call.mjs` (7) + `test-links.mjs` ; **gate complet 857/857 vert (153 s)** |
+| Board recette-bugs | — | 83 bugs : 47 open, 21 awaiting-deploy, 15 verified-closed ; rev 29 (3 éditions propriétaire 14:55) |
