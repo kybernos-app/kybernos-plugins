@@ -83,3 +83,12 @@ Le détail vivant d'un chat reste dans sa Timeline (mémoire de session) ; ici, 
 - Hors base (hypothèses) : HYP-3 (quota fichiers widget public), HYP-4 (champ created).
 - Vert vague 3 : crawl sitemap 71/71 en 200, titres uniques, 1 H1, canonicals self, 58 liens internes OK, cache immutable ; ~137 routes /kybernos/* gardées ; 14 pages Réglages sans erreur ; recherche globale OK ; 22 boutons compositeur nommés ; SQL/jobs/logs sains.
 - Lot de correctifs lancé : `correcteur-plugins-1512` (fiches C15-PLUG-1/2/3/4/5/6/7/8/9, GUI-1/7/9) et `correcteur-serveur-1512` (SRV-1/2/3, SITE-12/14/18/20/21/22) — gates à passer avant toute promo/déploiement.
+
+## Lot de correctifs — 15/12/2026 21:05
+
+- Plugins (`kybernos-plugins`, dev) : 12/12 fiches C15-* corrigées — commits 5e0488b0 (PLUG-1, PLUG-2, GUI-7), be561075 + 0b33d0b8 (PLUG-9), caf136c8 (PLUG-5, PLUG-8), ba822240 (PLUG-3, PLUG-4, PLUG-7, GUI-1), f4cfa133 (PLUG-6), 2354e4a2 (GUI-9) ; gate 858/858 vert, garde-dépôt 0 erreur.
+- Serveur (`kybernos-server`, dev local) : 2a151355 (SRV-1), ac3206ca (SRV-2), 0d31f593 (SRV-3) ; 502 fichiers / 9962 tests verts.
+- Site (`kybernos-website`, main local) : 99dba76 (SITE-14), 4edbf6d (SITE-20), 79a3f3d (SITE-22) ; 948 tests verts. Aide (`kybernos-help`, dev) : f9fcdd7 (SITE-12) ; 104 tests verts.
+- Non faits : C15-SITE-18 (pas de visuel social adéquat), C15-SITE-21 (hreflang non applicable en SPA), C15-SITE-2 (DNS, décision propriétaire), C15-GUI-8 (404 hôte DSH).
+- Base : 19 fiches passées en `awaiting-deploy` → 106 bugs / 49 ouverts / 40 awaiting-deploy / 17 vérifiés.
+- Rien de poussé ni déployé : restauration des promotions/déploiements sur go propriétaire (d56f8060 + lot du 15/12 + batchs serveur/site + aide).
