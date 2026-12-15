@@ -1403,10 +1403,10 @@ const KB_FR_EN = {
   "Dernier envoi": "Last sent",
   "La page est une copie. Après avoir modifié le fichier, appuie sur Mettre à jour pour envoyer la nouvelle version.": "The page is a copy. After you edit the file, press Update to send the new version.",
   "Retirer cette page ?": "Take down this page?",
-  "L’adresse ne fonctionne plus tout de suite. Ton fichier reste où il est.": "The address stops working right away. Your file stays where it is.",
+  "L’adresse cesse de répondre d’ici quelques minutes (cache réseau). Ton fichier reste où il est.": "The address stops working within a few minutes (edge cache). Your file stays where it is.",
   "Retirer la page": "Take down",
   "Laisser en ligne": "Keep it online",
-  "La page est retirée. Son adresse ne fonctionne plus.": "The page is taken down. Its address no longer works.",
+  "La page est retirée. Son adresse cesse de répondre d’ici quelques minutes (cache réseau).": "The page is taken down. Its address stops working within a few minutes (edge cache).",
   "Retirée par Kybernos": "Taken down by Kybernos",
   "Cette page ne respectait pas les conditions d’utilisation. Si tu penses que c’est une erreur, écris à Kybernos en donnant l’adresse ci-dessus.": "This page broke the terms of use. If you think this is a mistake, contact Kybernos and give the address above.",
   "Choisir un autre nom": "Choose another name",
@@ -11582,13 +11582,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-confirm' },
           h('div', { className: 'kbsp-boxh' }, kbe('Take down this page?')),
           h('div', { className: 'kbpb-url' }, (downSlug === null ? '' : 'https://' + downSlug + '.kaby.app')),
-          fact('info', kbe('The address stops working right away. Your file stays where it is.'), 'publish-confirm-info'),
+          fact('info', kbe('The address stops working within a few minutes (edge cache). Your file stays where it is.'), 'publish-confirm-info'),
           noteBox)
         foot = h('div', { className: 'kbpb-foot' },
           h('button', { type: 'button', className: 'kb6-btn', 'data-kb': 'publish-keep', onClick: () => { setNote(null); setView(shown !== null && shown.slug === downSlug ? 'online' : 'ready') } }, kbe('Keep it online')),
           h('button', { type: 'button', className: 'kb6-btn kbpb-danger', 'data-kb': 'publish-takedown', onClick: takeDown }, Icon('trash', 14), kbe('Take down')))
       } else if (view === 'gone') {
-        body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-gone' }, h('div', { className: 'kbsp-msg kbsp-msg-ok' }, kbe('The page is taken down. Its address no longer works.')))
+        body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-gone' }, h('div', { className: 'kbsp-msg kbsp-msg-ok' }, kbe('The page is taken down. Its address stops working within a few minutes (edge cache).')))
         foot = closeFoot
       } else {
         const down = kbSites.downOf(item.path)

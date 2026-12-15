@@ -257,13 +257,13 @@
         body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-confirm' },
           h('div', { className: 'kbsp-boxh' }, kbe('Take down this page?')),
           h('div', { className: 'kbpb-url' }, (downSlug === null ? '' : 'https://' + downSlug + '.kaby.app')),
-          fact('info', kbe('The address stops working right away. Your file stays where it is.'), 'publish-confirm-info'),
+          fact('info', kbe('The address stops working within a few minutes (edge cache). Your file stays where it is.'), 'publish-confirm-info'),
           noteBox)
         foot = h('div', { className: 'kbpb-foot' },
           h('button', { type: 'button', className: 'kb6-btn', 'data-kb': 'publish-keep', onClick: () => { setNote(null); setView(shown !== null && shown.slug === downSlug ? 'online' : 'ready') } }, kbe('Keep it online')),
           h('button', { type: 'button', className: 'kb6-btn kbpb-danger', 'data-kb': 'publish-takedown', onClick: takeDown }, Icon('trash', 14), kbe('Take down')))
       } else if (view === 'gone') {
-        body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-gone' }, h('div', { className: 'kbsp-msg kbsp-msg-ok' }, kbe('The page is taken down. Its address no longer works.')))
+        body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-gone' }, h('div', { className: 'kbsp-msg kbsp-msg-ok' }, kbe('The page is taken down. Its address stops working within a few minutes (edge cache).')))
         foot = closeFoot
       } else {
         const down = kbSites.downOf(item.path)
