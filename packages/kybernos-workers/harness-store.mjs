@@ -716,14 +716,10 @@ function readClaudeLocalCatalog (baseDir) {
   } catch { return [] }
 }
 
-/** Reads Codex CLI's local model cache (`~/.codex/models_cache.json` or `<shadowHomePath>/models_cache.json`). */
-function readCodexLocalCache (baseDir) {
+/** Normalizes a raw Codex model list (local cache or `codex debug models` output) to harness entries. */
+function parseCodexModels (raw) {
   try {
-    const file = join(baseDir, 'models_cache.json')
-    if (!existsSync(file)) return []
-    const parsed = JSON.parse(readFileSync(file, 'utf8'))
-    const raw = Array.isArray(parsed?.models) ? parsed.models : []
-    if (raw.length === 0) return []
+    if (!Array.isArray(raw) || raw.length === 0) return []
     const listed = raw.filter((m) => m && m.visibility !== 'hide')
     const pool = (listed.length > 0 ? listed : raw).slice().sort((a, b) => {
       const pa = typeof a?.priority === 'number' ? a.priority : 999
@@ -749,6 +745,29 @@ function readCodexLocalCache (baseDir) {
       if (out.length >= 60) break
     }
     return out
+  } catch { return [] }
+}
+
+/** Reads Codex CLI's local model cache (`~/.codex/models_cache.json` or `<shadowHomePath>/models_cache.json`). */
+function readCodexLocalCache (baseDir) {
+  try {
+    const file = join(baseDir, 'models_cache.json')
+    if (!existsSync(file)) return []
+    const parsed = JSON.parse(readFileSync(file, 'utf8'))
+    return parseCodexModels(Array.isArray(parsed?.models) ? parsed.models : [])
+  } catch { return [] }
+}
+
+/** The bundled wrapper's own catalog (`codex debug models`, local, spends nothing). Any failure -> []. */
+async function readCodexWrapperCatalog (executer) {
+  try {
+    if (typeof executer !== 'function') return []
+    const r = await executer('codex', ['debug', 'models'], { delaiMs: 12000 })
+    if (!r || r.code !== 0 || typeof r.sortie !== 'string') return []
+    const debut = r.sortie.indexOf('{')
+    if (debut < 0) return []
+    const parsed = JSON.parse(r.sortie.slice(debut))
+    return parseCodexModels(Array.isArray(parsed?.models) ? parsed.models : [])
   } catch { return [] }
 }
 
@@ -796,12 +815,25 @@ export async function discoverModelsForDriver (driverId, io = {}) {
       return { ok: true, source: 'catalog', models: fallback }
     }
     if (driverId === 'codex') {
+      let resolved = []
       if (homeDir !== null) {
         const defaultDir = join(homeDir, '.codex')
         const local = (customDir && customDir !== defaultDir ? readCodexLocalCache(customDir) : [])
-        const resolved = local.length > 0 ? local : readCodexLocalCache(defaultDir)
-        if (resolved.length > 0) return { ok: true, source: 'cli', models: resolved }
+        resolved = local.length > 0 ? local : readCodexLocalCache(defaultDir)
       }
+      // The local cache can be months stale (a login does not regenerate it):
+      // merge in every visible model the bundled wrapper advertises that the
+      // cache does not know yet. Nothing is invented: entries come from the
+      // wrapper that would actually run the delegation.
+      const fromWrapper = await readCodexWrapperCatalog(io.executer)
+      if (fromWrapper.length > 0) {
+        const connus = new Set(resolved.map((m) => m.id))
+        for (const m of fromWrapper) {
+          if (!connus.has(m.id)) { resolved.push(m); connus.add(m.id) }
+          if (resolved.length >= 60) break
+        }
+      }
+      if (resolved.length > 0) return { ok: true, source: 'cli', models: resolved }
       return { ok: true, source: 'catalog', models: fallback }
     }
     if (driverId === 'hermes' && typeof io.executer === 'function') {

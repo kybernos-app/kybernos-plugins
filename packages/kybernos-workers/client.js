@@ -1393,7 +1393,7 @@ window.__ModuleLoader__.load({
                   cmdBox(instInfo.uninstall)) : null) : null) : null
             const fullExtra = extra !== null && cliLinks !== null ? h(React.Fragment, null, extra, cliLinks) : (extra || cliLinks)
             items.push({
-              done: binOk, t: kt('Installer le programme', 'Install the program'),
+              done: binOk, t: binOk ? kt('Programme détecté', 'Program detected') : kt('Installer le programme', 'Install the program'),
               d: binOk ? kt('Trouvé : ', 'Found: ') + (bin.detail || '') : (needInstall ? '' : kt('Kybernos le dira après la première vérification.', 'Kybernos will tell after the first check.')), extra: fullExtra
             })
             const auth = c('auth')

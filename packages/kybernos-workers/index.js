@@ -20,6 +20,7 @@ import { execFile, spawn } from 'node:child_process'
 import { accessSync, chmodSync, constants, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
 import { delimiter, dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { evaluateActiveWorker, formatActiveWorkerPrompt, monterWorkers, sanitizeActiveWorker } from './workers-host.mjs'
 import { harnessPath, readHarnessFile, writeHarnessFile } from './harness-store.mjs'
 import { readRunsFile, runsPath, writeRunsFile } from './runtime-router.mjs'
@@ -52,6 +53,50 @@ export function trouverBinaire (binaire, env = process.env, plateforme = process
     }
   }
   return null
+}
+
+// The Codex worker ships its own CLI as a dependency of the dsh-subagent-codex
+// provider (`@openai/codex`, run via node). A machine without a global `codex`
+// is therefore still fully equipped: the checks and the model discovery must
+// see that bundled program instead of reporting "to install". Resolution is by
+// relative candidate paths only (profiles dir, then this module's ancestors),
+// memoized per profiles dir, and any failure falls back to null (old behaviour).
+const wrapperCache = new Map()
+export function wrapperCodexEmbarque (dossierProfils) {
+  const cle = String(dossierProfils ?? '')
+  if (wrapperCache.has(cle)) return wrapperCache.get(cle)
+  let trouve = null
+  try {
+    const candidats = []
+    try {
+      for (const profil of readdirSync(cle)) {
+        const base = join(cle, profil, 'node_modules')
+        candidats.push(join(base, '@openai', 'codex', 'bin', 'codex.js'))
+        candidats.push(join(base, '@deepseek-ai', 'dsh-subagent-codex', 'node_modules', '@openai', 'codex', 'bin', 'codex.js'))
+      }
+    } catch { /* no profiles dir: fall through to module-relative search */ }
+    let dossier = dirname(fileURLToPath(import.meta.url))
+    for (let i = 0; i < 8 && dossier !== '' && dossier !== dirname(dossier); i++) {
+      candidats.push(join(dossier, 'node_modules', '@openai', 'codex', 'bin', 'codex.js'))
+      dossier = dirname(dossier)
+    }
+    for (const candidat of candidats) {
+      try { if (existsSync(candidat)) { trouve = candidat; break } } catch { /* next */ }
+    }
+  } catch { trouve = null }
+  wrapperCache.set(cle, trouve)
+  return trouve
+}
+
+/** argv for a `codex` call: the global CLI when present, else the bundled wrapper under node, else the plain name (ENOENT as before). */
+export function argvCodex (args, env = process.env, dossierProfils = '') {
+  try {
+    const global = trouverBinaire('codex', env)
+    if (global !== null) return { binaire: global, args }
+    const wrapper = wrapperCodexEmbarque(dossierProfils)
+    if (wrapper !== null) return { binaire: process.execPath, args: [wrapper, ...args] }
+  } catch { /* fall through to the plain name */ }
+  return { binaire: 'codex', args }
 }
 
 const executer = (binaire, args, { delaiMs = 20000, cwd, env } = {}) => new Promise((resolve) => {
@@ -214,7 +259,7 @@ export function workersDeps (dshHome, env = process.env, lireCle = null) {
         try { return existsSync(join(dossierProfils, profil, 'node_modules', paquet)) } catch { return false }
       },
       fichierExiste: (chemin) => { try { return chemin !== '' && existsSync(chemin) } catch { return false } },
-      trouver: async (binaire) => trouverBinaire(binaire, env),
+      trouver: async (binaire) => trouverBinaire(binaire, env) ?? (binaire === 'codex' ? wrapperCodexEmbarque(dossierProfils) : null),
       executer: (binaire, args, opts) => {
         const baseEnv = envSansSecrets(env)
         if (opts?.extraEnv && typeof opts.extraEnv === 'object') {
@@ -222,7 +267,8 @@ export function workersDeps (dshHome, env = process.env, lireCle = null) {
             if (!SECRET.test(k) && typeof v === 'string') baseEnv[k] = v
           }
         }
-        return executer(binaire, args, { delaiMs: opts?.delaiMs, env: baseEnv })
+        const lance = binaire === 'codex' ? argvCodex(args, env, dossierProfils) : { binaire, args }
+        return executer(lance.binaire, lance.args, { delaiMs: opts?.delaiMs, env: baseEnv })
       },
       fetchJson,
       homeDir: typeof env.HOME === 'string' && env.HOME.trim() !== '' ? env.HOME.trim() : homedir(),

@@ -216,7 +216,7 @@ export async function collectQuotaForInstance (instance, { io = {}, now = new Da
     const text = String(r?.sortie ?? '')
     const loggedIn = r?.code === 0 && !/not logged in|unauthenticated/i.test(text)
     if (!loggedIn) {
-      return { workerId, driverId, label, billingMode: 'subscription', authRequired: true, authMessage: `${label}: sign in with Codex CLI to see limits.`, windows: [] }
+      return { workerId, driverId, label, billingMode: 'subscription', authRequired: true, authMessage: `${label}: sign in with Codex to see limits.`, windows: [] }
     }
     const billingMode = /api[ _-]?key/i.test(text) ? 'api-key' : 'subscription'
     return { workerId, driverId, label, billingMode, authRequired: false, authMessage: null, windows: parseNativePercentLines(text) }
