@@ -650,7 +650,8 @@
       const rows = KB_V9_CHANNELS.map((c) => {
         const st = same ? base : (byId(own.channels[c[0]]) || base)
         const r = (st !== null && st.channels !== undefined && st.channels[c[0]] !== undefined) ? st.channels[c[0]] : { state: 'no', text: { en: 'No setup.', fr: 'Aucune chaîne.' } }
-        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state !== 'no' }
+        // Only count a channel as active when its setup is actually ready ('ok'), not unprovisioned/warning ('warn') or absent ('no') (V6-A3).
+        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state === 'ok' }
       })
       const used = []
       for (const r of rows) if (r.on && r.setup !== null && used.indexOf(r.setup) < 0) used.push(r.setup)

@@ -11975,7 +11975,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const rows = KB_V9_CHANNELS.map((c) => {
         const st = same ? base : (byId(own.channels[c[0]]) || base)
         const r = (st !== null && st.channels !== undefined && st.channels[c[0]] !== undefined) ? st.channels[c[0]] : { state: 'no', text: { en: 'No setup.', fr: 'Aucune chaîne.' } }
-        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state !== 'no' }
+        // Only count a channel as active when its setup is actually ready ('ok'), not unprovisioned/warning ('warn') or absent ('no') (V6-A3).
+        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state === 'ok' }
       })
       const used = []
       for (const r of rows) if (r.on && r.setup !== null && used.indexOf(r.setup) < 0) used.push(r.setup)
@@ -12480,7 +12481,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
             h('p', null, kbe('The slug is the door’s public identity: it appears in the link and in the line you paste on the website.', 'Le slug est l’identité publique de la porte : il apparaît dans le lien et dans la ligne à coller sur le site.')))))
       return h('div', { className: 'kb8-sp', 'data-kb': 'widget-soon' },
         h('button', { type: 'button', className: 'link', style: { alignSelf: 'flex-start' }, 'data-kb': 'widget-back', onClick: () => editPair[1](false) }, Icon('chevronLeft', 14), ' ' + kbe('All widgets', 'Tous les widgets')),
-        kbSoonBanner(kbe('A widget is a public door to ' , 'Un widget est une porte publique vers ') + who + kbe(', placed on a website: a written chat, a voice call, a face. Here is what you will set; nothing works yet.', ', posée sur un site : discussion écrite, appel vocal, visage. Voici ce que tu régleras ; rien ne fonctionne encore.')),
+        kbSoonBanner(kbe('A widget is a public door to ', 'Un widget est une porte publique vers ') + who + kbe(', placed on a website: a written chat, a voice call, a face. Per-agent widgets are in preview here; for a live website chat bubble today, use Front desk.', ', posée sur un site : discussion écrite, appel vocal, visage. Les widgets par agent sont en aperçu ici ; pour une bulle de chat active sur ton site dès aujourd’hui, utilise Accueil client.')),
         h('div', { className: 'kb8-sp-wed' },
           h('div', { className: 'c4' },
             h('div', { className: 'kb8-sp-tabs', role: 'tablist' }, TABS5.map((t) => h('button', { type: 'button', key: t[0], role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', 'data-kb': 'widget-soon-tab', 'data-tab': t[0], className: tab === t[0] ? 'on' : '', onClick: () => setTab(t[0]) }, t[1]))),
