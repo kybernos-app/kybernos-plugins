@@ -74,6 +74,12 @@ export const MODELE_RESUME = process.env.KB_RESUME_MODEL || 'deepseek-v4.1-flash
  */
 export const BUDGET_PRUNEUR = { thresholdChars: 2000, headChars: 800, tailChars: 300 }
 
+/**
+ * Ceiling applied to presets whose shipped pruner budget is overly generous (e.g. standard's 8192/4096/1024).
+ * Presets that already trim tighter (such as code-worker's 2000/800/300) are left untouched. Opt out: KB_PRUNEUR_CEILING=0.
+ */
+export const PLAFOND_PRUNEUR = { thresholdChars: 3000, headChars: 1200, tailChars: 400 }
+
 const NOM_COMPACTION = '@deepseek-ai/dsh-compaction-basic'
 const estCompaction = (row) => row.id === ID_RANGEE_COMPACTION || row.name === NOM_COMPACTION
 const estPruneur = (row) => row.id === ID_PRUNEUR || row.name === NOM_PRUNEUR
@@ -188,6 +194,28 @@ export function poserPruneur(definition, budget = BUDGET_PRUNEUR) {
 }
 
 /**
+ * Tightens any mounted tool-result-pruner row whose thresholdChars exceeds `ceiling.thresholdChars` (default 8192 in
+ * standard/cordis). Presets that already carry a tighter budget (e.g. code-worker's 2000) are untouched. Idempotent.
+ * @param {object} definition preset definition
+ * @param {{thresholdChars: number, headChars: number, tailChars: number}} [ceiling]
+ * @returns {number} how many rows were tightened
+ */
+export function resserrerPruneur(definition, ceiling = PLAFOND_PRUNEUR) {
+  let tightened = 0
+  for (const group of rangerGroupesCompaction(definition)) {
+    for (const child of group.config) {
+      if (child === null || typeof child !== 'object' || Array.isArray(child) || estPruneur(child) !== true) continue
+      const cfg = child.config !== null && typeof child.config === 'object' && !Array.isArray(child.config) ? child.config : {}
+      const current = typeof cfg.thresholdChars === 'number' && Number.isFinite(cfg.thresholdChars) ? cfg.thresholdChars : 8192
+      if (current <= ceiling.thresholdChars) continue
+      child.config = { ...cfg, ...ceiling }
+      tightened += 1
+    }
+  }
+  return tightened
+}
+
+/**
  * Applies the economy ratio and mounts the missing pruner in EVERY definition of the live registry. Never throws (the
  * boot does not depend on it); returns a tally for the log.
  * @param {{agentPresets?: object}} ctx the plugin's cordis context
@@ -198,7 +226,7 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
   const definitions = ctx?.agentPresets?.definitions
   if (definitions === undefined || definitions === null || typeof definitions.keys !== 'function') {
     return {
-      rows: 0, presets: [], ratio, pruneurs: 0, presetsPruneur: [], resumes: 0, presetsResume: [],
+      rows: 0, presets: [], ratio, pruneurs: 0, presetsPruneur: [], resserres: 0, presetsResserres: [], resumes: 0, presetsResume: [],
       raison: 'unreadable registry (definitions)',
     }
   }
@@ -206,11 +234,14 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
   try { ids = Array.from(definitions.keys()) } catch { ids = [] }
   let rows = 0
   let pruneurs = 0
+  let resserres = 0
   let resumes = 0
   const touched = []
   const equipped = []
+  const tightenedPresets = []
   const pinned = []
   const filetActif = process.env.KB_RESUME_PIN !== '0'
+  const plafondActif = process.env.KB_PRUNEUR_CEILING !== '0'
   for (const id of ids) {
     let registration = null
     try { registration = definitions.get(id) } catch { continue }
@@ -225,6 +256,13 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
         pruneurs += mounted
         equipped.push(id)
       }
+      if (plafondActif === true) {
+        const t = resserrerPruneur(registration?.config)
+        if (t > 0) {
+          resserres += t
+          tightenedPresets.push(id)
+        }
+      }
       // The call that dies when it overflows is the summary: pin it on a route that can carry the whole history.
       if (filetActif === true) {
         const pin = poserFiletResume(registration?.config)
@@ -237,6 +275,7 @@ export async function poserEconomieContexte(ctx, ratio = RATIO_ECONOMIE, budget 
   }
   return {
     rows, presets: touched, ratio, pruneurs, presetsPruneur: equipped,
+    resserres, presetsResserres: tightenedPresets,
     resumes, presetsResume: pinned, providerResume: PROVIDER_RESUME, modeleResume: MODELE_RESUME, filetActif,
   }
 }
