@@ -2928,8 +2928,16 @@ window.__ModuleLoader__.load({
 
         /** Times are read in the person's working zone: dates and times of day alike ("14 déc. 17:24"), whatever the device's own zone. */
         const PARIS_TZ = 'Europe/Paris'
-        /** An hour in Paris: « 17:24 » (or « 17:24:05 »), whatever the device's own zone. */
-        function parisTimeOf (ms, withSeconds) {
+        /** Epoch milliseconds of a number, an ISO string or a Date; NaN otherwise. */
+        function timeMsOf (value) {
+          if (typeof value === 'number') return value
+          if (value instanceof Date) return value.getTime()
+          if (typeof value === 'string' && value !== '') return Date.parse(value)
+          return NaN
+        }
+        /** An hour in Paris: « 17:24 » (or « 17:24:05 »), whatever the device's own zone; accepts epoch ms, an ISO string or a Date. */
+        function parisTimeOf (value, withSeconds) {
+          const ms = timeMsOf(value)
           if (!Number.isFinite(ms)) return ''
           try {
             return new Intl.DateTimeFormat('fr-FR', Object.assign({ timeZone: PARIS_TZ, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }, withSeconds === true ? { second: '2-digit' } : {})).format(new Date(ms))
@@ -4374,7 +4382,7 @@ window.__ModuleLoader__.load({
                   : feed.map((e, i) => h('div', { key: e.key, className: 'kbdb-lvfi' + (i === 0 ? ' new' : '') + (e.tone === 'bad' ? ' bad' : (e.tone === 'wait' ? ' wait' : '')) },
                     h('span', { className: 'kbdb-ic ' + (e.tone === 'bad' ? 'terr' : (e.tone === 'wait' ? 't4' : 't1')) }, Ic(e.tone === 'bad' ? 'alert' : (CHANNEL_ICON[e.channel] || 'chat'), 13)),
                     h('span', { className: 'tx' }, h('span', { className: 'ti' }, liveText(e)),
-                      h('span', { className: 'mt' }, e.app ? h(AppLogo, { app: e.app }) : null, h('span', null, liveWho(e)), '·', h('span', null, parisTimeOf(Date.parse(e.at), true)),
+                      h('span', { className: 'mt' }, e.app ? h(AppLogo, { app: e.app }) : null, h('span', null, liveWho(e)), '·', h('span', null, parisTimeOf(e.at, true)),
                         e.tone === 'wait' ? h('span', { className: 'kbdb-spill wait' }, kt('à valider', 'to approve')) : null, e.tone === 'bad' ? h('span', { className: 'kbdb-spill bad' }, kt('échec', 'failed')) : null)))))),
             h('div', { className: 'kbdb-lvlg' },
               h('span', null, h('i', { className: 'kbdb-lvsd run' }), kt('en cours', 'running')), h('span', null, h('i', { className: 'kbdb-lvsd' }), kt('tout va bien', 'all good')),

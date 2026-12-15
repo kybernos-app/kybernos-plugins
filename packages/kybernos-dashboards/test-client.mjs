@@ -218,7 +218,11 @@ const finite = (s) => !/NaN|Infinity|undefined/.test(s)
       const day = Date.parse('2026-12-15T12:00:00Z')
       ok('fmtWhen: a date-only cell is still its own day on a UTC+2 device (no day shift)', T.fmtWhen('2026-12-15', 'date', day) === 'Aujourd’hui' && T.fmtWhen('2026-12-14', 'date', day) === 'Hier' && /13 déc/.test(T.fmtWhen('2026-12-13', 'date', day)), [T.fmtWhen('2026-12-15', 'date', day), T.fmtWhen('2026-12-14', 'date', day), T.fmtWhen('2026-12-13', 'date', day)])
       ok('hours read Europe/Paris on a UTC+2 device (helper, hhmm, clock)', T.parisTimeOf(Date.parse('2026-12-15T14:00:00Z')) === '15:00' && T.hhmm('2026-12-15T14:00:00Z') === '15:00' && T.clock('2026-12-15T14:00:00Z') === '15:00', [T.parisTimeOf(Date.parse('2026-12-15T14:00:00Z')), T.hhmm('2026-12-15T14:00:00Z'), T.clock('2026-12-15T14:00:00Z')])
-    } finally { process.env.TZ = prevTz }
+      // C15-REV-1: the live feed events carry a numeric e.at (epoch ms), never an ISO string.
+      const liveAt = Date.parse('2026-12-15T14:00:00Z')
+      ok('parisTimeOf accepts a numeric epoch ms (the live feed e.at)', T.parisTimeOf(liveAt, true) === '15:00:00' && T.parisTimeOf('2026-12-15T14:00:00Z', true) === '15:00:00', [T.parisTimeOf(liveAt, true), T.parisTimeOf('2026-12-15T14:00:00Z', true)])
+      ok('the live feed passes e.at itself to parisTimeOf (no Date.parse of a number)', /parisTimeOf\(e\.at, true\)/.test(readFileSync(new URL('./client.js', import.meta.url), 'utf8')) && !/parisTimeOf\(Date\.parse\(e\.at\)/.test(readFileSync(new URL('./client.js', import.meta.url), 'utf8')))
+    } finally { if (prevTz === undefined) delete process.env.TZ; else process.env.TZ = prevTz }
   }
   const before = [{ id: 'a', n: 1 }, { id: 'b', n: 2 }]
   ok('changedIds: new and changed widgets only', [...T.changedIds(before, [{ id: 'a', n: 1 }, { id: 'b', n: 3 }, { id: 'c', n: 1 }])].sort().join() === 'b,c')
