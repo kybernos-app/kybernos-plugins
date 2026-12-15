@@ -73,7 +73,7 @@ const doc = {
   querySelectorAll: (sel) => (sel === '[data-sidebar-list-area]' ? [area] : []),
 }
 const win = { localStorage: { getItem: () => '1' } }
-const { kbWsCollapseEnsure } = new Function('window', 'document', 'setTimeout', code + '\nreturn { kbWsCollapseEnsure }')(win, doc, setTimeout)
+const { kbWsCollapseEnsure } = new Function('window', 'document', 'setTimeout', 'clearTimeout', code + '\nreturn { kbWsCollapseEnsure }')(win, doc, setTimeout, clearTimeout)
 
 kbWsCollapseEnsure()
 assert.equal(area.style.display, 'none', 'collapsed by default (the stored preference is 1)')
@@ -93,14 +93,29 @@ doc.activeElement = input
 header.dispatch('focusin')
 assert.equal(area.style.display, '', 'focus in the header search expands the workspace list')
 assert.equal(btn.textContent, '▾', 'the toggle shows the expanded glyph while searching')
-// ...and collapses again on blur (the listener the old scan loop used to emulate).
+// ...and collapses again on blur, after a short delay so a click on a workspace row is not swallowed
+// (focusout fires on mousedown; hiding the list before mouseup/click ate the click, C15-REV-7).
 active = { tagName: 'BODY' }
 doc.activeElement = active
 header.dispatch('focusout')
-await new Promise((resolve) => setTimeout(resolve, 15))
-assert.equal(area.style.display, 'none', 'blur of the header search applies the collapse again')
+assert.equal(area.style.display, '', 'blur waits before collapsing the list (click target still visible on mouseup)')
+await new Promise((resolve) => setTimeout(resolve, 240))
+assert.equal(area.style.display, 'none', 'blur of the header search applies the collapse again once the delay passed')
 assert.equal(btn.getAttribute('aria-expanded'), 'false', 'the toggle goes back to collapsed after blur')
-ok('focus/blur of the header search re-applies the collapse (HYP-2)')
+// Focusing again before the delay cancels the pending collapse.
+active = input
+doc.activeElement = input
+header.dispatch('focusin')
+active = { tagName: 'BODY' }
+doc.activeElement = active
+header.dispatch('focusout')
+await new Promise((resolve) => setTimeout(resolve, 40))
+active = input
+doc.activeElement = input
+header.dispatch('focusin')
+await new Promise((resolve) => setTimeout(resolve, 220))
+assert.equal(area.style.display, '', 'a focus returning within the delay cancels the deferred collapse')
+ok('focus/blur of the header search re-applies the collapse, deferred so a row click survives (HYP-2, C15-REV-7)')
 
 // A recreated header wires its own listeners, and the old header is cleaned up.
 doc.querySelector = (sel) => (sel === '[data-sidebar-workspace-header]' ? header2 : null)

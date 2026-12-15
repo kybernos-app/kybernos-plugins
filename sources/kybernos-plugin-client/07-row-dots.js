@@ -244,16 +244,22 @@ const KB_WS_COLLAPSE_KEY = 'dsh.kyber.sidebar.workspaces.collapsed.v1'
 let kbWsColCache = null
 const kbWsCollapsedRead = () => { if (kbWsColCache === null) { try { kbWsColCache = window.localStorage.getItem(KB_WS_COLLAPSE_KEY) === '1' } catch (e) { kbWsColCache = false } } return kbWsColCache }
 let kbWsCollapseWired = null
-/* Re-applies the collapse on focus/blur of the header search; one wired header at a time (React recreates it). */
+let kbWsCollapseOutTimer = null
+const kbWsCollapseClearOut = () => { if (kbWsCollapseOutTimer !== null) { clearTimeout(kbWsCollapseOutTimer); kbWsCollapseOutTimer = null } }
+/* Re-applies the collapse on focus/blur of the header search; one wired header at a time (React recreates it). A blur waits
+   before collapsing: a click on a workspace row fires focusout on mousedown, and hiding the list before mouseup swallowed it. */
 const kbWsCollapseWire = (header) => {
   if (kbWsCollapseWired !== null && kbWsCollapseWired.header === header) return
   if (kbWsCollapseWired !== null) { try { kbWsCollapseWired.off() } catch (e) { /* gone */ } kbWsCollapseWired = null }
   if (header === null) return
-  const onFocusIn = () => { kbWsCollapseApply() }
-  const onFocusOut = () => { setTimeout(() => { try { kbWsCollapseApply() } catch (e) { /* gone */ } }, 0) }
+  const onFocusIn = () => { kbWsCollapseClearOut(); kbWsCollapseApply() }
+  const onFocusOut = () => {
+    kbWsCollapseClearOut()
+    kbWsCollapseOutTimer = setTimeout(() => { kbWsCollapseOutTimer = null; try { kbWsCollapseApply() } catch (e) { /* gone */ } }, 180)
+  }
   header.addEventListener('focusin', onFocusIn)
   header.addEventListener('focusout', onFocusOut)
-  kbWsCollapseWired = { header, off: () => { header.removeEventListener('focusin', onFocusIn); header.removeEventListener('focusout', onFocusOut) } }
+  kbWsCollapseWired = { header, off: () => { kbWsCollapseClearOut(); header.removeEventListener('focusin', onFocusIn); header.removeEventListener('focusout', onFocusOut) } }
 }
 /* Applies collapse; a focused header search keeps the list open. */
 const kbWsCollapseApply = () => { try {

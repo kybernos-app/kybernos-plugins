@@ -9036,16 +9036,22 @@ const KB_WS_COLLAPSE_KEY = 'dsh.kyber.sidebar.workspaces.collapsed.v1'
 let kbWsColCache = null
 const kbWsCollapsedRead = () => { if (kbWsColCache === null) { try { kbWsColCache = window.localStorage.getItem(KB_WS_COLLAPSE_KEY) === '1' } catch (e) { kbWsColCache = false } } return kbWsColCache }
 let kbWsCollapseWired = null
-/* Re-applies the collapse on focus/blur of the header search; one wired header at a time (React recreates it). */
+let kbWsCollapseOutTimer = null
+const kbWsCollapseClearOut = () => { if (kbWsCollapseOutTimer !== null) { clearTimeout(kbWsCollapseOutTimer); kbWsCollapseOutTimer = null } }
+/* Re-applies the collapse on focus/blur of the header search; one wired header at a time (React recreates it). A blur waits
+   before collapsing: a click on a workspace row fires focusout on mousedown, and hiding the list before mouseup swallowed it. */
 const kbWsCollapseWire = (header) => {
   if (kbWsCollapseWired !== null && kbWsCollapseWired.header === header) return
   if (kbWsCollapseWired !== null) { try { kbWsCollapseWired.off() } catch (e) { /* gone */ } kbWsCollapseWired = null }
   if (header === null) return
-  const onFocusIn = () => { kbWsCollapseApply() }
-  const onFocusOut = () => { setTimeout(() => { try { kbWsCollapseApply() } catch (e) { /* gone */ } }, 0) }
+  const onFocusIn = () => { kbWsCollapseClearOut(); kbWsCollapseApply() }
+  const onFocusOut = () => {
+    kbWsCollapseClearOut()
+    kbWsCollapseOutTimer = setTimeout(() => { kbWsCollapseOutTimer = null; try { kbWsCollapseApply() } catch (e) { /* gone */ } }, 180)
+  }
   header.addEventListener('focusin', onFocusIn)
   header.addEventListener('focusout', onFocusOut)
-  kbWsCollapseWired = { header, off: () => { header.removeEventListener('focusin', onFocusIn); header.removeEventListener('focusout', onFocusOut) } }
+  kbWsCollapseWired = { header, off: () => { kbWsCollapseClearOut(); header.removeEventListener('focusin', onFocusIn); header.removeEventListener('focusout', onFocusOut) } }
 }
 /* Applies collapse; a focused header search keeps the list open. */
 const kbWsCollapseApply = () => { try {
@@ -36354,16 +36360,19 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       tally(items)
       return { items, total: visited.size - 1, running, done, interrupted, error }
     }
-    /** Standalone subagents of the panel (labeled teams excluded): live, truly completed (done only) and interrupted orphans. */
+    /** Standalone subagents of the panel (labeled teams excluded): running, completed (done only), interrupted orphans and inactive (error/idle/external/partial unlabelled teams). */
     const kbEquipeSubGroups = (items) => {
       const subs = items.filter((n) => !(n.kind === 'team' && n.labelled === true))
       const runSubs = subs.filter((n) => n.running > 0)
-      const doneSubs = subs.filter((n) => n.running === 0 && (n.kind === 'team' ? n.total > 0 && n.done === n.total : n.statusKey === 'done'))
+      const teamDone = (n) => n.kind === 'team' && n.total > 0 && n.done === n.total
+      const doneSubs = subs.filter((n) => n.running === 0 && (n.kind === 'team' ? teamDone(n) : n.statusKey === 'done'))
       const doneCount = doneSubs.reduce((s, n) => s + n.done, 0)
       const orphans = []
       const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
       collectOrphans(items)
-      return { runSubs, doneSubs, doneCount, orphans }
+      const orphanIds = orphans.map((n) => n.id)
+      const inactiveSubs = subs.filter((n) => n.running === 0 && doneSubs.indexOf(n) < 0 && !(n.kind !== 'team' && n.statusKey === 'interrupted'))
+      return { runSubs, doneSubs, doneCount, orphans, orphanIds, inactiveSubs }
     }
     // <equipe-tree:end>
     // Minute pulse of the Subagents panel: one shared request (60 s) for every mounted panel, answered by the host
@@ -36456,6 +36465,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const sw = (k) => k === 'running' ? w('Running', 'En cours') : k === 'done' ? w('Done', 'Terminé') : k === 'interrupted' ? w('Interrupted', 'Interrompu') : k === 'error' ? w('Error', 'Erreur') : k === 'external' ? w('External', 'Externe') : w('Idle', 'En attente')
       const tree = kbEquipeModel(byId, sid, sw, Date.now(), kbSubagentPulse)
       if (tree.total === 0) return null
+      const subGroups = kbEquipeSubGroups(tree.items)
+      const orphanIdSet = new Set(subGroups.orphanIds)
       // Build raw metadata map (title/label) for compact activity summary lines in Running cards.
       const metaById = {}
       const walkMeta = (pid, seen) => {
@@ -36558,7 +36569,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         if (has && op) out.push(h('div', { key: k + ':k', className: 'eq-kd' }, drawLevel(node.children, 'dot')))
         return out
       }
-      const drawLevel = (items, mode) => { const out = []; for (const n of items) { if (n.kind === 'team') out.push(...drawLevel(n.agents, mode)); else out.push(...drawAgent(n, mode)) } return out }
+      const drawLevel = (items, mode) => { const out = []; for (const n of items) { if (n.kind === 'team') out.push(...drawLevel(n.agents, mode)); else if (!orphanIdSet.has(n.id)) out.push(...drawAgent(n, mode)) } return out }
       const drawPin = (node) => {
         const tm = node.kind === 'team'
         const sg = tm ? (node.agents.length === 1 ? node.agents[0] : null) : node
@@ -36629,8 +36640,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       }
       const isT = (n) => n.kind === 'team' && n.labelled === true
       const liveTeams = tree.items.filter(isT)
-      const subGroups = kbEquipeSubGroups(tree.items)
-      const runSubs = subGroups.runSubs; const doneSubs = subGroups.doneSubs; const orphans = subGroups.orphans
+      const runSubs = subGroups.runSubs; const doneSubs = subGroups.doneSubs; const orphans = subGroups.orphans; const inactiveSubs = subGroups.inactiveSubs
       // Merge live session [kyber] teams with installed Agent Teams (kyber.yml) so the Teams section stays visible as in mockup v3.
       const teamMap = new Map()
       for (const lt of liveTeams) {
@@ -36653,6 +36663,10 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       if (orphans.length) {
         parts.push(h('div', { key: 'il', className: 'eq-sl', 'data-kb': 'subagents-interrupted' }, w('Interrupted', 'Interrompus')))
         for (const n of orphans) parts.push(...drawAgent(n, 'flat'))
+      }
+      if (inactiveSubs.length) {
+        parts.push(h('div', { key: 'ol', className: 'eq-sl', 'data-kb': 'subagents-inactive' }, w('Inactive', 'Inactifs')))
+        for (const n of inactiveSubs) parts.push(...(n.kind === 'team' ? drawDoneGroup(n) : drawAgent(n, 'comp')))
       }
       if (doneSubs.length) {
         parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, (subGroups.doneCount || doneSubs.length) + ' ' + w('done', 'terminés'))))
