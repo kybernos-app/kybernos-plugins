@@ -9035,6 +9035,18 @@ const kbPinsSectionRender = (section) => {
 const KB_WS_COLLAPSE_KEY = 'dsh.kyber.sidebar.workspaces.collapsed.v1'
 let kbWsColCache = null
 const kbWsCollapsedRead = () => { if (kbWsColCache === null) { try { kbWsColCache = window.localStorage.getItem(KB_WS_COLLAPSE_KEY) === '1' } catch (e) { kbWsColCache = false } } return kbWsColCache }
+let kbWsCollapseWired = null
+/* Re-applies the collapse on focus/blur of the header search; one wired header at a time (React recreates it). */
+const kbWsCollapseWire = (header) => {
+  if (kbWsCollapseWired !== null && kbWsCollapseWired.header === header) return
+  if (kbWsCollapseWired !== null) { try { kbWsCollapseWired.off() } catch (e) { /* gone */ } kbWsCollapseWired = null }
+  if (header === null) return
+  const onFocusIn = () => { kbWsCollapseApply() }
+  const onFocusOut = () => { setTimeout(() => { try { kbWsCollapseApply() } catch (e) { /* gone */ } }, 0) }
+  header.addEventListener('focusin', onFocusIn)
+  header.addEventListener('focusout', onFocusOut)
+  kbWsCollapseWired = { header, off: () => { header.removeEventListener('focusin', onFocusIn); header.removeEventListener('focusout', onFocusOut) } }
+}
 /* Applies collapse; a focused header search keeps the list open. */
 const kbWsCollapseApply = () => { try {
   const header = document.querySelector('[data-sidebar-workspace-header]')
@@ -9045,12 +9057,18 @@ const kbWsCollapseApply = () => { try {
   if (areas.length === 0) areas = Array.from(document.querySelectorAll('[class*="_listArea"]')).filter((n) => /(^|\s)\S+_listArea(\s|$)/.test(n.className || '') === true)
   for (const el of areas) { if (collapsed === true) el.style.setProperty('display', 'none', 'important'); else el.style.removeProperty('display') }
   const btn = header !== null ? header.querySelector('[data-kb-ws-collapse]') : null
-  if (btn !== null) { btn.setAttribute('aria-expanded', collapsed === true ? 'false' : 'true'); btn.textContent = collapsed === true ? '▸' : '▾' }
+  if (btn !== null) {
+    const expanded = collapsed === true ? 'false' : 'true'
+    const label = collapsed === true ? '▸' : '▾'
+    if (btn.getAttribute('aria-expanded') !== expanded) btn.setAttribute('aria-expanded', expanded)
+    if (btn.textContent !== label) btn.textContent = label
+  }
 } catch (e) { /* untouched */ } }
 /* Toggle in the native header; re-run each scan (React recreates it). */
 const kbWsCollapseEnsure = () => { try {
   const header = document.querySelector('[data-sidebar-workspace-header]')
-  if (header === null) return
+  if (header === null) { kbWsCollapseWire(null); return }
+  kbWsCollapseWire(header)
   if (header.querySelector('[data-kb-ws-collapse]') !== null) { kbWsCollapseApply(); return }
   const col = kbWsCollapsedRead() === true
   const btn = document.createElement('button'); btn.type = 'button'
@@ -16620,7 +16638,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
     // Masquage du pill « Kybernos » redondant dans le header de conversation
     const KB_HIDE_HEADER_BRAND_CSS = '[class*="wSkVaW_headerActions"] [class*="SVAs4q_label"]{display:none!important}'
     try { kbStyleOnce('kb-hide-header-brand', KB_HIDE_HEADER_BRAND_CSS) } catch (e) { /* DOM pas prêt */ }
-    const KB_COMPOSER_CSS = '[class*="composerStack"] [class*="_root"]>[class*="_card"]{gap:7px;padding-top:5px}'
+    const KB_COMPOSER_CSS = '[class*="composerStack"] [class*="_root"]>[class*="_card"]{gap:7px;padding-top:5px}' +
+      '[class*="composerStack"] [class*="_input"]:focus-visible{outline:2px solid var(--dsw-alias-state-business-primary,#4176e6);outline-offset:2px;border-radius:8px}'
     // Compact composer CSS, injected at startup.
     // kbStyleOnce est idempotent — un second appel avec la même clé ne fait rien.
     try { kbStyleOnce('kb-composer-css', KB_COMPOSER_CSS) } catch (e) { /* DOM pas prêt */ }
@@ -36335,6 +36354,17 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       tally(items)
       return { items, total: visited.size - 1, running, done, interrupted, error }
     }
+    /** Standalone subagents of the panel (labeled teams excluded): live, truly completed (done only) and interrupted orphans. */
+    const kbEquipeSubGroups = (items) => {
+      const subs = items.filter((n) => !(n.kind === 'team' && n.labelled === true))
+      const runSubs = subs.filter((n) => n.running > 0)
+      const doneSubs = subs.filter((n) => n.running === 0 && (n.kind === 'team' ? n.total > 0 && n.done === n.total : n.statusKey === 'done'))
+      const doneCount = doneSubs.reduce((s, n) => s + n.done, 0)
+      const orphans = []
+      const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
+      collectOrphans(items)
+      return { runSubs, doneSubs, doneCount, orphans }
+    }
     // <equipe-tree:end>
     // Minute pulse of the Subagents panel: one shared request (60 s) for every mounted panel, answered by the host
     // from its live Agent registry (running / idle / absent). It tells an open durable turn whose worker the host no
@@ -36599,12 +36629,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       }
       const isT = (n) => n.kind === 'team' && n.labelled === true
       const liveTeams = tree.items.filter(isT)
-      const subs = tree.items.filter((n) => !isT(n))
-      const runSubs = subs.filter((n) => n.running > 0); const doneSubs = subs.filter((n) => n.running === 0)
-      const subsDone = subs.reduce((s2, n) => s2 + n.done, 0)
-      const orphans = []
-      const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
-      collectOrphans(tree.items)
+      const subGroups = kbEquipeSubGroups(tree.items)
+      const runSubs = subGroups.runSubs; const doneSubs = subGroups.doneSubs; const orphans = subGroups.orphans
       // Merge live session [kyber] teams with installed Agent Teams (kyber.yml) so the Teams section stays visible as in mockup v3.
       const teamMap = new Map()
       for (const lt of liveTeams) {
@@ -36629,7 +36655,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
         for (const n of orphans) parts.push(...drawAgent(n, 'flat'))
       }
       if (doneSubs.length) {
-        parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, (subsDone || doneSubs.length) + ' ' + w('done', 'terminés'))))
+        parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, (subGroups.doneCount || doneSubs.length) + ' ' + w('done', 'terminés'))))
         if (co) parts.push(h('div', { key: 'cl', className: 'eq-comp-list' }, doneSubs.flatMap((n) => (n.kind === 'team' ? drawDoneGroup(n) : drawAgent(n, 'comp')))))
       }
       if (allTeams.length) {

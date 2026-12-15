@@ -21,7 +21,7 @@ const src = readFileSync(join(here, 'client.js'), 'utf8')
 
 const m = /\/\/ <equipe-tree:begin>[^\n]*\n([\s\S]*?)\/\/ <equipe-tree:end>/.exec(src)
 assert.ok(m !== null, 'the pure equipe tree block exists')
-const { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf } = new Function(m[1] + '\nreturn { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf }')()
+const { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf, kbEquipeSubGroups } = new Function(m[1] + '\nreturn { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf, kbEquipeSubGroups }')()
 ok('the pure tree block is extracted between its markers')
 
 // ── A catalog shaped like the report's wireframe ──────────────────────────────
@@ -178,7 +178,36 @@ const tree = kbEquipeModel(byId, 'root', word, NOW)
   assert.match(src, /fetch\('\/kybernos\/subagents-pulse\?ids='/, 'the poll asks the host live registry route')
   assert.match(src, /fetch\('\/kybernos\/subagent-relaunch', \{ method: 'POST'/, 'an interrupted continuable agent offers a relaunch')
   assert.match(src, /'data-kb': 'subagents-interrupted'/, 'interrupted agents get their own pinned block')
-  ok('the section is « Subagents », agents open natively, the duplicate native list is hidden only while the merge renders')
+ok('the section is « Subagents », agents open natively, the duplicate native list is hidden only while the merge renders')
+}
+
+// 7. standalone subagents: only truly done agents enter Completed; interrupted, error and idle stay out of its count
+{
+  const p = (extra) => ({ projectionValues: extra })
+  const store = {
+    root: p({ subagentCatalog: [
+      { id: 'dead', label: 'dead', name: 'dead', mode: 'continuable' },
+      { id: 'err', label: 'err', name: 'err', mode: 'continuable' },
+      { id: 'idle', label: 'idle', name: 'idle', mode: 'continuable' },
+      { id: 'ok', label: 'ok', name: 'ok', mode: 'continuable' },
+      { id: 'run', label: 'run', name: 'run', mode: 'continuable' },
+      { id: 'team-a', label: '[crew] work', name: 'crew-work', mode: 'continuable' },
+    ] }),
+    dead: p({ subagentTiming: { active: { since: NOW - 3600000, through: NOW - 3000000 } } }),
+    err: p({ subagentTiming: { lastTurnCompleted: false, lastTurnEndedAt: NOW - 60000 } }),
+    idle: p({ subagentTiming: {} }),
+    ok: p({ subagentTiming: { lastTurnCompleted: true } }),
+    run: p({ subagentTiming: { active: { since: NOW - 120000, through: NOW - 20000 } } }),
+    'team-a': p({ subagentTiming: { lastTurnCompleted: true } }),
+  }
+  const pulse = { byId: { dead: { state: 'absent', at: NOW - 10000 }, run: { state: 'running', at: NOW - 10000 }, err: { state: 'idle', at: NOW - 10000 }, idle: { state: 'idle', at: NOW - 10000 } } }
+  const t = kbEquipeModel(store, 'root', (k) => k, NOW, pulse)
+  const g = kbEquipeSubGroups(t.items)
+  assert.deepEqual(g.runSubs.map((n) => n.id), ['run'], 'the running standalone agent is the only live one')
+  assert.deepEqual(g.doneSubs.map((n) => n.id), ['ok'], 'only a done standalone agent enters Completed (not interrupted, error or idle)')
+  assert.equal(g.doneCount, 1, 'the displayed completed counter counts only truly completed agents')
+  assert.deepEqual(g.orphans.map((n) => n.id), ['dead'], 'the interrupted agent stays pinned as an orphan, never counted as done')
+  ok('standalone interrupted / error / idle agents never inflate Completed, and the done count is the real one')
 }
 
 console.log('\n' + pass + ' checks passed')

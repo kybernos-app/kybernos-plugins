@@ -243,6 +243,18 @@ const kbPinsSectionRender = (section) => {
 const KB_WS_COLLAPSE_KEY = 'dsh.kyber.sidebar.workspaces.collapsed.v1'
 let kbWsColCache = null
 const kbWsCollapsedRead = () => { if (kbWsColCache === null) { try { kbWsColCache = window.localStorage.getItem(KB_WS_COLLAPSE_KEY) === '1' } catch (e) { kbWsColCache = false } } return kbWsColCache }
+let kbWsCollapseWired = null
+/* Re-applies the collapse on focus/blur of the header search; one wired header at a time (React recreates it). */
+const kbWsCollapseWire = (header) => {
+  if (kbWsCollapseWired !== null && kbWsCollapseWired.header === header) return
+  if (kbWsCollapseWired !== null) { try { kbWsCollapseWired.off() } catch (e) { /* gone */ } kbWsCollapseWired = null }
+  if (header === null) return
+  const onFocusIn = () => { kbWsCollapseApply() }
+  const onFocusOut = () => { setTimeout(() => { try { kbWsCollapseApply() } catch (e) { /* gone */ } }, 0) }
+  header.addEventListener('focusin', onFocusIn)
+  header.addEventListener('focusout', onFocusOut)
+  kbWsCollapseWired = { header, off: () => { header.removeEventListener('focusin', onFocusIn); header.removeEventListener('focusout', onFocusOut) } }
+}
 /* Applies collapse; a focused header search keeps the list open. */
 const kbWsCollapseApply = () => { try {
   const header = document.querySelector('[data-sidebar-workspace-header]')
@@ -253,12 +265,18 @@ const kbWsCollapseApply = () => { try {
   if (areas.length === 0) areas = Array.from(document.querySelectorAll('[class*="_listArea"]')).filter((n) => /(^|\s)\S+_listArea(\s|$)/.test(n.className || '') === true)
   for (const el of areas) { if (collapsed === true) el.style.setProperty('display', 'none', 'important'); else el.style.removeProperty('display') }
   const btn = header !== null ? header.querySelector('[data-kb-ws-collapse]') : null
-  if (btn !== null) { btn.setAttribute('aria-expanded', collapsed === true ? 'false' : 'true'); btn.textContent = collapsed === true ? '▸' : '▾' }
+  if (btn !== null) {
+    const expanded = collapsed === true ? 'false' : 'true'
+    const label = collapsed === true ? '▸' : '▾'
+    if (btn.getAttribute('aria-expanded') !== expanded) btn.setAttribute('aria-expanded', expanded)
+    if (btn.textContent !== label) btn.textContent = label
+  }
 } catch (e) { /* untouched */ } }
 /* Toggle in the native header; re-run each scan (React recreates it). */
 const kbWsCollapseEnsure = () => { try {
   const header = document.querySelector('[data-sidebar-workspace-header]')
-  if (header === null) return
+  if (header === null) { kbWsCollapseWire(null); return }
+  kbWsCollapseWire(header)
   if (header.querySelector('[data-kb-ws-collapse]') !== null) { kbWsCollapseApply(); return }
   const col = kbWsCollapsedRead() === true
   const btn = document.createElement('button'); btn.type = 'button'

@@ -48,6 +48,7 @@ const css = read('packages/kybernos-plugin/polish.css')
 for (const t of ['--kb-r-row', '--kb-r-pop', '--kb-s-4', '--kb-fs-md', '--kb-elev-3', '--kb-border-subtle', '--kb-ease']) check('polish.css defines ' + t, css.includes(t + ':'))
 check('polish.css has its dark elevations', /body\[data-ds-dark-theme\]\{[^}]*--kb-elev-3:/.test(css))
 check('the mini-app windows moved to polish.css are no longer in client.js', css.includes('.kbma-popup{') && !read('packages/kybernos-plugin/client.js').includes("'.kbma-popup{"))
+check('the composer input gets a visible focus-visible ring (C15-GUI-7)', /\[class\*="composerStack"\] \[class\*="_input"\]:focus-visible\{outline:2px solid var\(--dsw-alias-state-business-primary,#4176e6\);outline-offset:2px;border-radius:8px\}/.test(read('sources/kybernos-plugin-client/13-team-skills.js')))
 
 // ── frames follow the theme ──
 const src = piece.slice(piece.indexOf('const kbThemeNow = '), piece.indexOf('const Icon = '))

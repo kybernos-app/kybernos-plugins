@@ -429,6 +429,17 @@
       tally(items)
       return { items, total: visited.size - 1, running, done, interrupted, error }
     }
+    /** Standalone subagents of the panel (labeled teams excluded): live, truly completed (done only) and interrupted orphans. */
+    const kbEquipeSubGroups = (items) => {
+      const subs = items.filter((n) => !(n.kind === 'team' && n.labelled === true))
+      const runSubs = subs.filter((n) => n.running > 0)
+      const doneSubs = subs.filter((n) => n.running === 0 && (n.kind === 'team' ? n.total > 0 && n.done === n.total : n.statusKey === 'done'))
+      const doneCount = doneSubs.reduce((s, n) => s + n.done, 0)
+      const orphans = []
+      const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
+      collectOrphans(items)
+      return { runSubs, doneSubs, doneCount, orphans }
+    }
     // <equipe-tree:end>
     // Minute pulse of the Subagents panel: one shared request (60 s) for every mounted panel, answered by the host
     // from its live Agent registry (running / idle / absent). It tells an open durable turn whose worker the host no
@@ -693,12 +704,8 @@
       }
       const isT = (n) => n.kind === 'team' && n.labelled === true
       const liveTeams = tree.items.filter(isT)
-      const subs = tree.items.filter((n) => !isT(n))
-      const runSubs = subs.filter((n) => n.running > 0); const doneSubs = subs.filter((n) => n.running === 0)
-      const subsDone = subs.reduce((s2, n) => s2 + n.done, 0)
-      const orphans = []
-      const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
-      collectOrphans(tree.items)
+      const subGroups = kbEquipeSubGroups(tree.items)
+      const runSubs = subGroups.runSubs; const doneSubs = subGroups.doneSubs; const orphans = subGroups.orphans
       // Merge live session [kyber] teams with installed Agent Teams (kyber.yml) so the Teams section stays visible as in mockup v3.
       const teamMap = new Map()
       for (const lt of liveTeams) {
@@ -723,7 +730,7 @@
         for (const n of orphans) parts.push(...drawAgent(n, 'flat'))
       }
       if (doneSubs.length) {
-        parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, (subsDone || doneSubs.length) + ' ' + w('done', 'terminés'))))
+        parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, (subGroups.doneCount || doneSubs.length) + ' ' + w('done', 'terminés'))))
         if (co) parts.push(h('div', { key: 'cl', className: 'eq-comp-list' }, doneSubs.flatMap((n) => (n.kind === 'team' ? drawDoneGroup(n) : drawAgent(n, 'comp')))))
       }
       if (allTeams.length) {
