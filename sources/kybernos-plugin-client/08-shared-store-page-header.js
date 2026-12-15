@@ -170,13 +170,15 @@
         })
       } catch (e) { return [] }
     }
-    const load = (sidArg) => {
+    // `force` starts a fresh read even when a request is still in flight: after a
+    // write, reusing the in-flight answer would re-apply the state from before it.
+    const load = (sidArg, force) => {
       let sid = typeof sidArg === 'string' && sidArg.length > 0 ? sidArg : null
       if (sid === null) sid = activeSid
       try {
         if (sid === null) sid = kbCurrentSessionId()
       } catch (e) { /* session courante inconnue: host en garde */ }
-      if (inflight !== null) {
+      if (inflight !== null && force !== true) {
         if (sid === null || sid === inflightSid) return inflight
       }
       set({ loading: true, error: null })

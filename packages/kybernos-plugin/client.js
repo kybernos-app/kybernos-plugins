@@ -9849,13 +9849,15 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
         })
       } catch (e) { return [] }
     }
-    const load = (sidArg) => {
+    // `force` starts a fresh read even when a request is still in flight: after a
+    // write, reusing the in-flight answer would re-apply the state from before it.
+    const load = (sidArg, force) => {
       let sid = typeof sidArg === 'string' && sidArg.length > 0 ? sidArg : null
       if (sid === null) sid = activeSid
       try {
         if (sid === null) sid = kbCurrentSessionId()
       } catch (e) { /* session courante inconnue: host en garde */ }
-      if (inflight !== null) {
+      if (inflight !== null && force !== true) {
         if (sid === null || sid === inflightSid) return inflight
       }
       set({ loading: true, error: null })
@@ -18428,7 +18430,9 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         try {
           const res = await host.call('kybers/workspace-ui-save', { workspaceId: ws.workspaceId, name: typeof wsUi.name === 'string' ? wsUi.name : '', icon: typeof wsUi.icon === 'string' ? wsUi.icon : '', color: typeof wsUi.color === 'string' ? wsUi.color : '', desc: typeof wsUi.desc === 'string' ? wsUi.desc : '', archived: arch === true })
           if (res !== null && res !== undefined && res.ok === true) {
-            try { load() } catch (e) { /* reload */ }
+            // The sidebar reads the engine registry, not this store: reflect the flag now so its row disappears (or comes back on restore) without waiting for the reload.
+            kbWorkspaceUiLocal(ws.workspaceId, arch === true)
+            try { load(undefined, true) } catch (e) { /* reload */ }
             if (arch === true) set({ view: 'projects' })
             else setWsArchBusy(false)
             return
@@ -33154,6 +33158,205 @@ function renderScene(ctx, W, H, bricks, cam, opts){
         }
       } catch (e) { return undefined }
     }, 'kybernos: hide the native « More », « Plugins », chat-import and Workspaces search entries of the sidebar; chat-import icon in the Workspaces header');
+    // ── Archived workspaces leave the native sidebar too (V14-B1) ────────────
+    // The archive flag lives in the plugin store (`.kyber-workspaces.json`), which
+    // DSH's own workspace tree does not read: archiving a workspace from its page
+    // hid it from the Projects page and left its sidebar row in place. The native
+    // rows expose stable `data-row-key` attributes (workspace:<id>, session:<id>,
+    // overflow:<id>); the archived workspace's header, its own chats and its
+    // overflow button are hidden by CSS. A section that still nests child
+    // workspaces keeps its frame so those children keep their own rows. Restoring
+    // the workspace (flag cleared) drops its rules and brings the section back.
+    // KB-WS-ARCHIVE-MENU-BEGIN
+    const KB_ARCHIVED_WS_HOST = '[data-slot="sidebar.workspaces"]'
+    const KB_WS_ID_RE = /^[A-Za-z0-9][A-Za-z0-9 ._:-]*$/
+    const KB_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/
+    const kbCssAttr = (value) => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+    /** CSS taking the archived workspaces out of the sidebar. Pure: the test imports this block. */
+    const kbArchivedWsCss = (workspaceUi, snapshot) => {
+      const ui = (workspaceUi !== null && workspaceUi !== undefined && typeof workspaceUi === 'object') ? workspaceUi : {}
+      const archived = Object.keys(ui).filter((id) => ui[id] !== null && typeof ui[id] === 'object' && ui[id].archived === true && KB_WS_ID_RE.test(id))
+      if (archived.length === 0) return ''
+      const items = (snapshot !== null && snapshot !== undefined && Array.isArray(snapshot.items) === true) ? snapshot.items : []
+      const rules = []
+      for (let i = 0; i < archived.length; i += 1) {
+        const id = archived[i]
+        const key = kbCssAttr(id)
+        // A leaf section is hidden whole (its margin included); a section with
+        // child workspaces keeps its frame and loses only its own rows.
+        rules.push(KB_ARCHIVED_WS_HOST + ' [class*="groupSection"]:has(> span > [data-row-key="workspace:' + key + '"]):not(:has(> div[role="group"])){display:none!important}')
+        rules.push(KB_ARCHIVED_WS_HOST + ' span:has(> [data-row-key="workspace:' + key + '"]){display:none!important}')
+        rules.push(KB_ARCHIVED_WS_HOST + ' [data-row-key="overflow:' + key + '"]{display:none!important}')
+        const item = items.filter((w) => w !== null && typeof w === 'object' && String(w.workspaceId) === id)[0]
+        const ids = (item !== undefined && Array.isArray(item.sessionIds) === true) ? item.sessionIds : []
+        for (let j = 0; j < ids.length; j += 1) {
+          const sid = String(ids[j])
+          if (KB_SESSION_ID_RE.test(sid) === false) continue
+          rules.push(KB_ARCHIVED_WS_HOST + ' span:has(> [data-row-key="session:' + kbCssAttr(sid) + '"]){display:none!important}')
+        }
+      }
+      return rules.join('')
+    }
+    /** The unarchived chats of one workspace in the DSH snapshot (the ones the menu action would archive). */
+    const kbWorkspaceOpenSessions = (snapshot, workspaceId) => {
+      const items = (snapshot !== null && snapshot !== undefined && Array.isArray(snapshot.items) === true) ? snapshot.items : []
+      const archived = new Set((snapshot !== null && snapshot !== undefined && Array.isArray(snapshot.archivedSessionIds) === true) ? snapshot.archivedSessionIds : [])
+      const item = items.filter((w) => w !== null && typeof w === 'object' && String(w.workspaceId) === workspaceId)[0]
+      if (item === undefined || Array.isArray(item.sessionIds) !== true) return []
+      return item.sessionIds.filter((sid) => archived.has(sid) === false)
+    }
+    // KB-WS-ARCHIVE-MENU-END
+    /** The workspace UI store as the shared store last loaded it (the same map the Projects page reads). */
+    const kbWorkspaceUiStore = () => {
+      try {
+        const d = (state !== null && state !== undefined) ? state.data : null
+        return (d !== null && d !== undefined && d.workspaceUi !== null && typeof d.workspaceUi === 'object') ? d.workspaceUi : {}
+      } catch (e) { return {} }
+    }
+    let kbArchivedWsStyle = null
+    /** Recomputes the sidebar CSS from the current UI store and workspace snapshot. Never throws. */
+    const kbArchivedWsPaint = () => {
+      try {
+        if (typeof document === 'undefined' || document.head === null) return
+        if (kbArchivedWsStyle === null || kbArchivedWsStyle.isConnected !== true) {
+          kbArchivedWsStyle = document.getElementById('kb-archived-workspaces-css')
+          if (kbArchivedWsStyle === null) {
+            kbArchivedWsStyle = document.createElement('style')
+            kbArchivedWsStyle.id = 'kb-archived-workspaces-css'
+            kbArchivedWsStyle.setAttribute('data-plugin', '@local/kybernos')
+            document.head.appendChild(kbArchivedWsStyle)
+          }
+        }
+        let snapshot = null
+        try {
+          const wss = (uiWorkspaceSvc !== null && uiWorkspaceSvc !== undefined) ? uiWorkspaceSvc.workspaces : null
+          if (wss !== null && wss !== undefined && wss.list !== undefined && typeof wss.list.getSnapshot === 'function') snapshot = wss.list.getSnapshot()
+        } catch (e) { snapshot = null }
+        kbArchivedWsStyle.textContent = kbArchivedWsCss(kbWorkspaceUiStore(), snapshot)
+      } catch (e) { /* the sidebar keeps its native rows */ }
+    }
+    /**
+     * Reflects a successful archive/restore write in the shared store at once, so
+     * every reader (Projects page, sidebar CSS) agrees before the host reload lands.
+     */
+    const kbWorkspaceUiLocal = (workspaceId, archived) => {
+      try {
+        const d = (state !== null && state !== undefined) ? state.data : null
+        if (d === null || d === undefined || typeof d !== 'object') return
+        const cur = (d.workspaceUi !== null && d.workspaceUi !== undefined && typeof d.workspaceUi === 'object') ? d.workspaceUi : {}
+        const entry = Object.assign({}, (cur[workspaceId] !== null && cur[workspaceId] !== undefined && typeof cur[workspaceId] === 'object') ? cur[workspaceId] : {})
+        if (archived === true) entry.archived = true
+        else delete entry.archived
+        const nextUi = Object.assign({}, cur)
+        nextUi[workspaceId] = entry
+        set({ data: Object.assign({}, d, { workspaceUi: nextUi }) })
+      } catch (e) { /* the reload still tells the truth */ }
+    }
+    ctx.effect(() => {
+      kbArchivedWsPaint()
+      subs.add(kbArchivedWsPaint)
+      let offList = null
+      try {
+        const wss = (uiWorkspaceSvc !== null && uiWorkspaceSvc !== undefined) ? uiWorkspaceSvc.workspaces : null
+        if (wss !== null && wss !== undefined && wss.list !== undefined && typeof wss.list.subscribe === 'function') offList = wss.list.subscribe(kbArchivedWsPaint)
+      } catch (e) { offList = null }
+      return () => {
+        subs.delete(kbArchivedWsPaint)
+        if (offList !== null) { try { offList() } catch (e) { /* gone */ } }
+        if (kbArchivedWsStyle !== null) { try { kbArchivedWsStyle.remove() } catch (e) { /* gone */ } kbArchivedWsStyle = null }
+      }
+    }, 'kybers: archived workspaces leave the native sidebar');
+    /** The confirmation row of « Archive workspace and chats »: says how many chats go with it. It stays short enough for the submenu (a long workspace name would clip the count). */
+    const kbArchiveWorkspaceConfirmLabel = (count) => {
+      const n = (typeof count === 'number' && Number.isFinite(count) && count > 0) ? Math.floor(count) : 0
+      if (n === 0) return kbe('Confirm: archive workspace (no chats)', 'Confirmer : archiver l’espace (aucun chat)')
+      return kbe('Confirm: archive workspace and ' + n + (n === 1 ? ' chat' : ' chats'), 'Confirmer : archiver l’espace et ' + n + ' chat' + (n === 1 ? '' : 's'))
+    }
+    // V13-A4: the workspace menu gains « Archive workspace and chats », with its
+    // confirmation inline (a submenu: confirm names the workspace and its chat
+    // count, cancel leaves everything as it was). Confirming archives every
+    // unarchived chat through DSH's own workspace service (which refuses while a
+    // chat is still running, archiving none of them), then writes the workspace
+    // archive flag in the plugin store. When that write fails, the chats this
+    // action archived are unarchived again so the pair stays all-or-nothing.
+    try {
+      ctx.inject(['slots', 'contextMenus'], (scope) => {
+        const menus = scope.contextMenus
+        if (menus === null || menus === undefined || typeof menus.register !== 'function') return
+        scope.effect(() => {
+          const off = menus.register({
+            id: 'kybernos.archive-workspace',
+            target: 'workspace',
+            order: 260,
+            resolve: ({ workspaceId, displayTitle }) => {
+              try {
+                if (typeof workspaceId !== 'string' || workspaceId === '' || KB_WS_ID_RE.test(workspaceId) === false) return []
+                if (uiWorkspaceSvc === null || uiWorkspaceSvc === undefined || typeof uiWorkspaceSvc.archiveAllSessions !== 'function') return []
+                // A workspace already archived from its page is out of the sidebar: never offer it twice.
+                const current = kbWorkspaceUiStore()[workspaceId]
+                if (current !== null && current !== undefined && typeof current === 'object' && current.archived === true) return []
+                // Same permission the engine asks for « Archive all sessions »: without it the chat pass is refused.
+                const access = (typeof ctx.get === 'function') ? ctx.get('remoteAccess') : null
+                if (access !== null && access !== undefined && typeof access.source === 'function') {
+                  try { if (access.source('workspace', workspaceId, 'workspace/archiveAllSessions').getSnapshot() !== true) return [] } catch (e) { return [] }
+                }
+                let snapshot = null
+                try { snapshot = uiWorkspaceSvc.workspaces.list.getSnapshot() } catch (e) { snapshot = null }
+                const chats = kbWorkspaceOpenSessions(snapshot, workspaceId).length
+                const run = async () => {
+                  let archivedIds = []
+                  try {
+                    archivedIds = Array.from(await uiWorkspaceSvc.archiveAllSessions(workspaceId))
+                  } catch (reason) {
+                    const rpc = (reason !== null && reason !== undefined && reason.name === 'WorkspaceArchiveError' && reason.rpcError !== undefined) ? reason.rpcError : null
+                    if (rpc !== null && rpc.code === 'workspace/sessions-active') {
+                      const active = (rpc.details !== null && rpc.details !== undefined && Array.isArray(rpc.details.sessions) === true) ? rpc.details.sessions.length : 0
+                      try {
+                        menus.notify(active > 0
+                          ? kbe(String(active) + ' chat' + (active === 1 ? ' is' : 's are') + ' still running: stop ' + (active === 1 ? 'it' : 'them') + ' before archiving the workspace', String(active) + ' chat' + (active === 1 ? ' est encore en cours' : 's sont encore en cours') + ' : arrête-' + (active === 1 ? 'le' : 'les') + ' avant d’archiver l’espace')
+                          : kbe('Some chats are still running: stop them before archiving the workspace', 'Des chats sont encore en cours : arrête-les avant d’archiver l’espace'), false)
+                      } catch (e) { /* the menu may be gone */ }
+                      return
+                    }
+                    throw reason
+                  }
+                  let saved = null
+                  try {
+                    if (state.data === null || state.data === undefined) { try { await load() } catch (e) { /* host down */ } }
+                    const all = kbWorkspaceUiStore()
+                    const entry = (all[workspaceId] !== null && all[workspaceId] !== undefined && typeof all[workspaceId] === 'object') ? all[workspaceId] : {}
+                    saved = await host.call('kybers/workspace-ui-save', { workspaceId, name: typeof entry.name === 'string' ? entry.name : '', icon: typeof entry.icon === 'string' ? entry.icon : '', color: typeof entry.color === 'string' ? entry.color : '', desc: typeof entry.desc === 'string' ? entry.desc : '', archived: true })
+                  } catch (e) { saved = null }
+                  if (saved === null || saved === undefined || saved.ok !== true) {
+                    // All-or-nothing: put back the chats this very action archived when the workspace could not be flagged.
+                    for (let i = 0; i < archivedIds.length; i += 1) {
+                      try { await uiWorkspaceSvc.unarchiveSession(archivedIds[i]) } catch (e) { /* best effort */ }
+                    }
+                    try { menus.notify(kbe('The workspace could not be archived: its chats were restored', 'L’espace n’a pas pu être archivé : ses chats ont été restaurés'), false) } catch (e) { /* the menu may be gone */ }
+                    return
+                  }
+                  kbWorkspaceUiLocal(workspaceId, true)
+                  // A forced read: an in-flight answer started before the write would put the old flag back.
+                  try { await load(undefined, true) } catch (e) { /* the local flag already hides it */ }
+                  try { if (state.view === 'project' && state.projectId === workspaceId) set({ view: 'projects', projectId: null }) } catch (e) { /* another page keeps its place */ }
+                  try { menus.notify(kbe('Workspace archived with its chats', 'Espace archivé avec ses chats'), true) } catch (e) { /* the menu may be gone */ }
+                }
+                return [{
+                  id: 'kbArchiveWorkspace',
+                  label: kbe('Archive workspace and chats', 'Archiver l’espace et ses chats'),
+                  icon: { key: 'workspace.archive' },
+                  children: [
+                    { id: 'kbArchiveWorkspaceConfirm', label: kbArchiveWorkspaceConfirmLabel(chats), danger: true, icon: { key: 'workspace.archive' }, run },
+                    { id: 'kbArchiveWorkspaceCancel', label: kbe('Cancel', 'Annuler') },
+                  ],
+                }]
+              } catch (e) { return [] }
+            },
+          })
+          return () => { try { off() } catch (e) { /* gone */ } }
+        }, 'kybers: « Archive workspace and chats » in the workspace menu')
+      })
+    } catch (e) { /* an engine without the context menu service keeps its own actions */ }
     ctx.effect(() => {
       try {
         const onClick = (ev) => { kbRedirectSessionFeedback(ev, window) }
@@ -33326,7 +33529,6 @@ function renderScene(ctx, W, H, bricks, cam, opts){
 .kb8-cs-plus:hover{border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary)}
 @media (max-width:720px){.kb8-cs-row{grid-template-columns:1fr}}
 `), 'kybers: styles of the chat suggestions');
-
     // ── New chat: the slider of what can be made, and the Cloud Computer line
     // Their own dock entry, BEFORE the team's starters (order 25 < 30): the starters are not touched. Shown on a blank chat
     // only, like them, and gone with the first exchange. A template prefills the composer; it never sends. On the hero the

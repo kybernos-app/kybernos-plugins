@@ -95,7 +95,13 @@ console.log('subagent preset choice wiring')
   assert.equal(spawn.config.agentPreset, undefined, 'default stays inherit-parent')
   assert.equal(fork.config.allowedAgentPresets, undefined, 'fork provider is untouched (does not support agentPreset)')
   assert.equal(enableCodeWorkerChoice(standard, 'standard'), 0, 'idempotent on second call')
-  ok('wires allowedAgentPresets on spawn row only, leaves fork and default untouched')
+  const cordis = makeStandard()
+  cordis.id = 'cordis'
+  assert.equal(enableCodeWorkerChoice(cordis, 'cordis', { defaultToWorker: true }), 1)
+  const cordisSpawn = cordis.plugins.find((r) => r.id === 'delegation').config.find((r) => r.id === 'tool-subagent')
+  assert.equal(cordisSpawn.config.agentPreset, CODE_WORKER_PRESET_ID, 'cordis defaults spawn subagents to code-worker')
+  assert.deepEqual(cordisSpawn.config.allowedAgentPresets, ['cordis', CODE_WORKER_PRESET_ID])
+  ok('wires allowedAgentPresets on spawn row only, leaves fork untouched, defaults cordis to code-worker')
 }
 
 console.log('registration')
