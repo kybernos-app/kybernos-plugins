@@ -7,11 +7,13 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { createHost, toolOptions, TOOL } from './dashboard-host.mjs'
 import { PRESETS } from './presets.mjs'
-import { shapeOf, sourcesOf, validateDashboard } from './model.mjs'
+import { CAPTURE_PREFIX, shapeOf, sourcesOf, validateDashboard } from './model.mjs'
 import { seedSkills } from './seed-skills.mjs'
 import { PRESET_POINT } from './preset-point.mjs'
 import { templatePresets } from './template-presets.mjs'
 import { writeGuard } from './session-guard.mjs'
+import { captureRoots, readCapture } from './captures.mjs'
+import { sendUserFile } from './serve-user-file.mjs'
 
 export const name = 'kybernos-dashboards'
 
@@ -199,6 +201,23 @@ export function mountRoutes (webServer, host) {
     return send(res, 200, { ok: true, id: r.id, dashboard: r.dashboard, errors: r.errors, rev: r.rev, history: r.history.slice(-12), userEdits: host.userEditsSince(r.history), isDefault: idx.default === r.id })
   })
   get('revisions', async (req, res) => { send(res, 200, { ok: true, revisions: await host.revisions(str(q(req).get('id'))) }) })
+  // The capture pictures a text field points at (a thumbnail): GET /kybernos-dashboards/capture/<relative path>.png, under the same
+  // signed session as every other read. Only PNG files under the folders the person allowed (captures.mjs), never a path outside them;
+  // the answer goes through the shared user-file helper (type from the first bytes, nosniff, closed CSP).
+  webServer.register({ kind: 'prefix', path: ROUTE + 'capture', handler: async (req, res) => {
+    try {
+      if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
+      if (originOk(req, false) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+      const denied = writeGuard(req)
+      if (denied !== null) return send(res, denied.status, { ok: false, error: denied.error })
+      let rel = ''
+      try { rel = decodeURIComponent(new URL(req.url, 'http://127.0.0.1').pathname.slice(CAPTURE_PREFIX.length)) } catch (e) { rel = '' }
+      const bytes = await readCapture(fsp, captureRoots(DSH_HOME), rel)
+      if (bytes === null) return send(res, 404, { ok: false, error: 'not-found' })
+      return sendUserFile(res, bytes)
+    } catch (e) { dire(`capture: ${e?.message ?? e}`); return send(res, 500, { ok: false, error: 'host-error' }) }
+  } })
 
   post('save', 500000, async (b, req, res) => {
     if (typeof b.id !== 'string' || b.dashboard === null || typeof b.dashboard !== 'object') return send(res, 400, { ok: false, message: 'id and dashboard are required.' })

@@ -267,7 +267,7 @@ window.__ModuleLoader__.load({
     // Now the state is kept with the chat it belongs to (`etatChip`), read again when the chat changes, and the model shown is the one Kaby
     // picked, else the chat's current model (the one that will answer).
     const appliquerChipAuto = (on, etat = etatPanneau) => {
-      const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label')
+      const seat = document.querySelector('[data-kb="model-seat"] .kbmsl-label:not([data-kb="auto-seat-label"])') || document.querySelector('[data-kb="model-seat"] .kbmsl-label')
       if (seat === null || seat.parentElement === null) return
       const eff = seat.parentElement.querySelector('.kbmsl-effort')
       let lab = seat.parentElement.querySelector('[data-kb="auto-seat-label"]')
@@ -290,24 +290,29 @@ window.__ModuleLoader__.load({
         const reflexion = effTxt === '' ? '' : (/^(off|none|aucun|désactiv)/i.test(effTxt) ? kt('sans réflexion', 'no thinking') : kt('réflexion ', 'thinking ') + effTxt.toLowerCase())
         const pourquoi = d && d.routed === true ? raisonChoixTxt(d.pourquoi) : ''
         const titre = (choisi !== null ? kt('Kaby a choisi ', 'Kaby picked ') + nomModele : kt('Mode Auto · modèle de ce chat : ', 'Auto Mode · this chat\'s model: ') + (nomModele || '—')) + (reflexion !== '' ? ' · ' + reflexion : '') + (pourquoi !== '' ? '\n' + pourquoi : '')
-        const texte = 'Auto|' + nomModele + '|' + reflexion + '|' + titre
+        const etroit = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 480
+        const fin = [nomModele, reflexion].filter((x) => x !== '').join(' · ')
+        const texte = 'Auto|' + (etroit ? nomModele : fin) + '|' + titre
         if (lab.getAttribute('data-txt') !== texte) {
           lab.setAttribute('data-txt', texte)
           lab.textContent = 'Auto'
-          const fin = [nomModele, reflexion].filter((x) => x !== '').join(' · ')
           if (fin !== '') {
             const m = document.createElement('span')
             m.setAttribute('data-kb', 'auto-seat-model')
             m.style.cssText = 'opacity:.6;font-size:12px;font-weight:400;margin-left:4px'
             m.textContent = '· ' + fin
+            if (etroit === true && nomModele !== '') m.textContent = '· ' + nomModele
             lab.appendChild(m)
           }
           lab.title = titre
         }
+        seat.parentElement.setAttribute('data-kb-auto', '1')
+        seat.parentElement.title = titre
         seat.style.display = 'none'
         if (eff !== null) eff.style.display = 'none'
       } else {
         if (lab !== null) lab.remove()
+        seat.parentElement.removeAttribute('data-kb-auto')
         seat.style.display = ''
         if (eff !== null) eff.style.display = ''
       }

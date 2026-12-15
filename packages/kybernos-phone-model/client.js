@@ -158,7 +158,15 @@ window.__ModuleLoader__.load({
       // What a live check reads (`window.__KB_PHONE_MODEL__`, read-only): what the page knows and what the last chat it drew saw. Nothing here is a key, an address or a path.
       const probe = { seen: null, decided: null, auto: null }
       const notify = () => { for (const f of Array.from(store.subs)) { try { f() } catch (e) { /* a listener died */ } } }
+      const isPhoneRuntime = () => {
+        try {
+          if (window.ReactNativeWebView !== undefined && window.ReactNativeWebView !== null) return true
+          const ua = typeof navigator !== 'undefined' && navigator !== null && typeof navigator.userAgent === 'string' ? navigator.userAgent : ''
+          return /Android|iPhone|iPad|iPod|Mobile|KybernosHost|KybernosPhone/i.test(ua)
+        } catch (e) { return false }
+      }
       const readHost = async () => {
+        if (isPhoneRuntime() !== true) { store.hostAbsent = true; return }
         try {
           const res = await fetch('/phone-model/state', { cache: 'no-store', credentials: 'same-origin' })
           // 404: the host half is inert on this engine (a computer, not a phone). The 8 s reread of an open chat then stops asking (it filled the console
@@ -427,7 +435,7 @@ window.__ModuleLoader__.load({
           }, 'kybernos-phone-model: probe for the live check')
           ctx.effect(() => {
             let alive = true
-            const refresh = () => { if (alive) { readHost(); askApp() } }
+            const refresh = () => { if (alive && isPhoneRuntime()) { readHost(); askApp() } }
             refresh()
             const onVisible = () => { try { if (document.visibilityState === 'visible') refresh() } catch (e) { /* no document */ } }
             // The app's message arrives through `window.__KB_APP__.receive`, which the Kaby-mode bundle turns into this cancelable event for messages it does not know.

@@ -870,6 +870,7 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
     }
     // `auto`: the scheduled check (launch, every 6 h, back to the tab), which the switch of the About page can turn off; the person's own
     // « Check now » is never `auto`. Switched off, the host answers `desactive` without asking anybody and nothing more is asked here.
+    let hubRefreshSkip = false
     const updFetch = async (force, auto) => {
       const r = await fetch('/kybernos-maintenance/update' + (auto === true ? '?auto=1' + (force === true ? '&force=1' : '') : (force === true ? '?force=1' : '')), { cache: 'no-store' })
       if (r.ok !== true) throw new Error('HTTP ' + String(r.status))
@@ -878,10 +879,14 @@ html[dir="rtl"] .kbmz-toggle[aria-expanded="true"] .kbmz-chev{transform:scaleX(-
       if (j.desactive === true) return null
       let info = j
       // The signed catalogue (the Suite's own check). It never blocks or breaks the host's answer.
-      try {
-        const s = await fetch('/kybernos-hub/catalogue/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', cache: 'no-store' })
-        if (s.ok === true) { const sj = await s.json(); info = fusionnerSigne(j, sj !== null && typeof sj === 'object' ? sj.distant : null) }
-      } catch (e) { /* the hub is optional here */ }
+      // A development git checkout has no signed release key and would answer 400; remember 400/404 for this page session.
+      if (hubRefreshSkip !== true && !(j.pack && j.pack.git === true)) {
+        try {
+          const s = await fetch('/kybernos-hub/catalogue/refresh', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}', cache: 'no-store' })
+          if (s.ok === true) { const sj = await s.json(); info = fusionnerSigne(j, sj !== null && typeof sj === 'object' ? sj.distant : null) }
+          else if (s.status === 400 || s.status === 404) hubRefreshSkip = true
+        } catch (e) { /* the hub is optional here */ }
+      }
       // On a cloud computer the platform's own answer replaces both (see fusionnerOrdinateur): the cloud plugin says whether this is one.
       return fusionnerPromue(fusionnerOrdinateur(info, await ordinateurFetch()), await stableFetch())
     }

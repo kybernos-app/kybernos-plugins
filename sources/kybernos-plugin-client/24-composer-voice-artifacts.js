@@ -153,9 +153,8 @@
     // on garde le dispositif historique (notre barre dans `input.right`), plutôt
     const kbvSrc = { value: 'kybernos', asr: null, known: false, subs: new Set() }
     const kbvSrcPub = () => { for (const f of Array.from(kbvSrc.subs)) { try { f() } catch (e) { /* écouteur démonté */ } } }
-    /** Notre dictée est-elle prête à prendre la place du natif ? */
-    const kbvRemplace = () => kbvSrc.known === true && kbvSrc.value === 'kybernos'
-      && kbvSrc.asr !== null && kbvSrc.asr.ready === true
+    /** Replace the native mic slot whenever Kybernos dictation is the active source (avoids two adjacent mics when ASR is not configured yet). */
+    const kbvRemplace = () => kbvSrc.value === 'kybernos'
     /** Écrit le réglage — même route que la page Paramètres — et republie. */
     const kbvSrcSet = (valeur) => {
       kbvSrc.value = valeur
@@ -200,7 +199,7 @@
         kbvSrc.subs.add(f)
         return () => { kbvSrc.subs.delete(f) }
       }, [])
-      if (kbvSrc.known !== true) return (seat === 'right') ? h(KbVoiceBar, props) : null
+      if (kbvSrc.known !== true) return (seat === 'activity') ? h(KbVoiceBar, props) : null
       if (kbvSrc.value === 'native') return (seat === 'right') ? h(KbVoiceSourceChip, {}) : null
       return (kbvRemplace() === true)
         ? ((seat === 'activity') ? h(KbVoiceBar, props) : null)
@@ -237,6 +236,7 @@
       try { window.addEventListener('kybernos:settings', onReglage) } catch (e) { /* contexte sans window */ }
       return () => { try { window.removeEventListener('kybernos:settings', onReglage) } catch (e) { /* déjà retiré */ } }
     }, 'kybers: microphone source (listens to the Kybernos setting)')
+    kbvSync()
     kbvSrcLoad()
 
     // ── Le choix des DEUX sources, écrit UNE fois

@@ -279,6 +279,10 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
   const tb = M.validateDashboard({ widgets: [{ type: 'table', title: 'Models', source: { provider: 'usage.models', params: { days: 14 } }, columns: [{ field: 'model', label: 'Model' }, { field: 'output', label: 'Out', format: 'compact', bar: true }, { field: 'share', format: 'percent' }, { field: '' }], sort: '-tokens', limit: 2, swatch: true }] })
   const tw = tb.dashboard.widgets[0]
   ok('table: columns are cleaned, an empty field dropped, defaults filled', tw.type === 'table' && tw.columns.length === 3 && tw.columns[1].bar === true && tw.columns[2].format === 'percent' && tw.columns[0].format === 'compact' && tw.swatch === true && tw.limit === 2, tw)
+  const ti = M.validateDashboard({ widgets: [{ type: 'table', title: 'Captures', source: { provider: 'db.rows' }, columns: [{ field: 'title' }, { field: 'screenshot', format: 'image' }] }] }).dashboard.widgets[0]
+  ok('table: format image is kept for a text column holding a picture URL', ti.columns.length === 2 && ti.columns[0].format === 'compact' && ti.columns[1].format === 'image', ti.columns)
+  const cardImg = M.validateDashboard({ widgets: [{ type: 'card', source: { provider: 'usage.daily' }, format: 'image' }] }).dashboard.widgets[0]
+  ok('card: image is not a number format (a card falls back to number)', cardImg.format === 'number', cardImg.format)
   const td = M.tableData(mt, tw)
   ok('table: sorted, cut, with the label of a column from the source when none is given', td.rows.length === 2 && td.total === 3 && td.columns[2].label === 'Share of all tokens (%)' && td.rows[0][0].v === mt.rows[0].model && td.columns[1].max === Math.max(...mt.rows.slice(0, 2).map((r) => r.output)), td.columns)
   ok('table: a table with no column is refused', M.validateDashboard({ widgets: [{ type: 'table', title: 'x', source: { provider: 'usage.models' }, columns: [] }] }).dashboard.widgets.length === 0)
@@ -485,6 +489,8 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
   const warns = M.inspectDashboard(bad)
   ok('board inspect: unknown label, filter and list fields are named', warns.some((s) => s.includes('"bogusfield"')) && warns.some((s) => s.includes('"nope"')) && warns.some((s) => s.includes('"alsobogus"')), warns)
   ok('board inspect: a board narrower than 6 columns warns', warns.some((s) => s.includes('narrower than 6')), warns)
+  const bimg = widget({ type: 'board', source: { provider: 'db.rows' }, label: 'title', groupBy: 'status', columns: [{ value: 'open', label: 'Open' }], thumb: 'screenshot', listColumns: [{ field: 'screenshot', label: 'Capture', format: 'image' }] })
+  ok('board: thumb keeps a text field name and listColumns keep format image', bimg.thumb === 'screenshot' && bimg.listColumns.length === 1 && bimg.listColumns[0].format === 'image', bimg)
 }
 
 // ── the « Requests » source: Kaby's journal and every other chat ───────────────
