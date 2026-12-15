@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 
 const src = readFileSync(join(dirname(fileURLToPath(import.meta.url)), 'client.js'), 'utf8')
-const start = src.indexOf('    const load = (sidArg) => {')
+const start = src.indexOf('    const load = (sidArg, force) => {')
 const end = src.indexOf('    // (01/10) Le pont host appelle ceci', start)
 if (start < 0 || end < start) { console.log('  ✗ the load() block of the shared store was not found in client.js'); process.exit(1) }
 
@@ -58,6 +58,15 @@ api.load('F'); await tick()
 check('asking again for F joins the load in flight instead of sending a second one', calls.length === before, calls.slice(before))
 take('F').resolve(answer('F')); await tick()
 check('F is drawn and the slot is free once it answered', api.peek().data.kybers[0].id === 'F' && api.peek().busy === false && api.peek().loading === false, api.peek())
+
+console.log('a forced read after a write')
+api.load('G'); await tick()
+const beforeG = calls.length
+api.load('G', true); await tick()
+check('a forced read starts a fresh request instead of joining the one in flight', calls.length === beforeG + 1, calls.slice(beforeG))
+take('G').resolve(answer('G-old')); await tick()
+take('G').resolve(answer('G-new')); await tick()
+check('the forced answer wins and the earlier one is ignored', api.peek().data.kybers[0].id === 'G-new' && api.peek().busy === false, api.peek())
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)
 process.exit(failed === 0 ? 0 : 1)
