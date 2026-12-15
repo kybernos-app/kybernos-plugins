@@ -32,5 +32,12 @@
     "cible": "@deepseek-ai/dsh-client-ui-chat",
     "retire_depuis_moteur": "0.2.0-rc.2",
     "retire_motif": "migrated into the plugin: the CSS override of the Goal bar is measured active in the real GUI on 03/10/2026 on 0.2.0-rc.2; the « Continuing goal » card is migrated but NOT measured live (it needs an active goal). Not measured on 0.1.6/0.1.7: the patch stays applied there."
+  },
+  {
+    "id": "permission-danger-ask",
+    "script": "patch-dsh-permission-danger-ask.mjs",
+    "cible": "@deepseek-ai/dsh-permission-presets",
+    "note": "The package default of danger-full-access asks instead of never (silent refusals, no approval card). Applied on every engine until retire_depuis_moteur is set (see retire_motif).",
+    "retire_motif": "Disappears when the engine ships danger-full-access with approval ask by default upstream: measured on that engine version (package default read in the installed copy), then set retire_depuis_moteur to it — until then the robot keeps applying the patch on every engine, and a copy already shipping ask is recognised as compliant."
   }
 ]
