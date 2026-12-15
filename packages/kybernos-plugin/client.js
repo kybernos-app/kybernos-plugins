@@ -12474,7 +12474,7 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('div', { className: 'row', style: { marginBottom: '10px' } },
           h('p', { className: 'hint grow', style: { margin: 0 } }, kbe('A widget is a public door to ', 'Un widget est une porte publique vers ') + who + kbe(', placed on a website.', ', posée sur un site.')),
           h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'widget-new', onClick: () => editPair[1](true) }, Icon('plus', 14), ' ' + kbe('New widget', 'Nouveau widget'))),
-        h('div', { className: 'empty', 'data-kb': 'widget-soon-empty' }, kbV9Soon(), ' ', kbe('No widget yet. New widget shows what you will set; nothing works yet.', 'Aucun widget pour l’instant. Nouveau widget montre ce que tu régleras ; rien ne fonctionne encore.')),
+        h('div', { className: 'empty', 'data-kb': 'widget-soon-empty' }, kbV9Soon(), ' ', kbe('No widget yet. Per-agent widgets are in preview here; for a live website chat bubble today, use Front desk.', 'Aucun widget pour l’instant. Les widgets par agent sont en aperçu ici ; pour une bulle de chat active sur ton site dès aujourd’hui, utilise Accueil client.')),
         h('details', { className: 'hlp' }, h('summary', null, kbe('How a widget works', 'Comment marche un widget')),
           h('div', { className: 'hb' },
             h('p', null, kbe('The visitor opens the bubble on your website, then writes or calls. Every exchange lands in Conversations, on the contact’s record.', 'Le visiteur ouvre la bulle sur ton site, puis écrit ou appelle. Chaque échange arrive dans Conversations, sur la fiche du contact.')),

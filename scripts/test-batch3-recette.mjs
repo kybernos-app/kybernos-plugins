@@ -45,7 +45,7 @@ ok('V6-A5: Kaby settings links to AI Agent Teams',
 const themeClient = read('packages/kybernos-theme/client.js')
 ok('V6-A9: kybernos-theme translates Deep diving fallback in French UI',
   themeClient.includes("frFallback = !hasWord && lang() === 'fr'") &&
-  themeClient.includes("Réflexion en cours · "))
+  themeClient.includes("kt('Réflexion en cours', 'Deep diving')"))
 
 // V8-A5 (hub) + V8-A7: hub includes @media print and syncs #suite= hash + document.title
 const hubClient = read('packages/kybernos-hub/client.js')

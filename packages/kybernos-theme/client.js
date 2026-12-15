@@ -2558,10 +2558,11 @@ window.__ModuleLoader__.load({
         if (!hasWord && !frFallback) return
         const base = hasWord ? ldBase() : 'Deep diving'
         if (hasWord && (base === '' || run.word.indexOf(base) >= 0)) return
+        const frLabel = kt('Réflexion en cours', 'Deep diving')
         const swap = (v) => {
           if (frFallback) {
-            if (v.indexOf('Deep diving for ') === 0) return 'Réflexion en cours · ' + v.slice('Deep diving for '.length)
-            if (v.indexOf('Deep diving') === 0) return 'Réflexion en cours' + v.slice('Deep diving'.length)
+            if (v.indexOf('Deep diving for ') === 0) return frLabel + ' · ' + v.slice('Deep diving for '.length)
+            if (v.indexOf('Deep diving') === 0) return frLabel + v.slice('Deep diving'.length)
             return null
           }
           const i = v.indexOf(base)
@@ -4779,7 +4780,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         // DSH's phrase, with its template and duration, of which we replace the base word.
         const label = (() => {
           const dur = ldDuration(secs)
-          let s = kt('Réflexion en cours · ' + dur + ' ···', 'Deep diving for ' + dur + ' ···')
+          const frLabel = kt('Réflexion en cours', 'Deep diving')
+          let s = lang() === 'fr' ? (frLabel + ' · ' + dur + ' ···') : ('Deep diving for ' + dur + ' ···')
           try {
             const loc = String(ctx.locale.bind('chat')('chat.deepDivingFor', { duration: dur }))
             if (!(lang() === 'fr' && /^Deep diving\b/.test(loc))) s = loc
@@ -4787,7 +4789,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
           const base = ldBase()
           const word = drawn === null ? null : drawn.word
           if (word && base !== '' && s.indexOf(base) >= 0 && word.indexOf(base) < 0) s = S.dur ? s.replace(base, () => word) : word + ' ···'
-          else if (word && lang() === 'fr' && s.indexOf('Réflexion en cours') === 0) s = S.dur ? s.replace('Réflexion en cours', () => word) : word + ' ···'
+          else if (word && lang() === 'fr' && s.indexOf(frLabel) === 0) s = S.dur ? s.replace(frLabel, () => word) : word + ' ···'
           return s
         })()
 
