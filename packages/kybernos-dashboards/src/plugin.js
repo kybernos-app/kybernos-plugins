@@ -92,12 +92,18 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-w.flash{animation:kbdb-w-in .5s var(--kbdb-ease) both,kbdb-ring 1.6s ease-out 1}
 .kbdb-w.dragging{opacity:.45}
 .kbdb-w.over{box-shadow:0 0 0 2px var(--kbdb-accent)}
+.kbdb-w.resizing{box-shadow:0 0 0 2px var(--kbdb-accent);border-color:var(--kbdb-accent)}
 .kbdb-wh{display:flex;align-items:center;gap:6px;min-height:26px;flex:none}
 .kbdb-wh h3{margin:0;font-size:13px;font-weight:600;min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbdb-wb{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:6px;min-width:0;overflow:hidden}
 .kbdb-wf{display:flex;align-items:center;gap:8px;flex:none;margin-top:8px;color:var(--kbdb-t3);font-size:11.5px;min-width:0}
 .kbdb-wf .sp{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbdb-wf .rt{border:0;background:none;padding:0;color:var(--kbdb-t2);text-decoration:underline;text-underline-offset:3px;font-size:11.5px}
+/* the resize handle: the bottom-right corner of a widget, shown while the page is being edited and in the narrow pane */
+.kbdb-resize{display:none;position:absolute;z-index:4;right:0;bottom:0;width:18px;height:18px;padding:0;border:0;border-radius:0 0 13px 0;background:transparent;color:var(--kbdb-t3);cursor:nwse-resize;touch-action:none;opacity:.7}
+.kbdb-resize::after{content:"";position:absolute;right:4px;bottom:4px;width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;border-radius:0 0 2px 0}
+.kbdb-edit .kbdb-resize,.kbdb-w.resizing .kbdb-resize{display:block}
+.kbdb-resize:hover,.kbdb-resize:focus-visible{background:var(--kbdb-l2);color:var(--kbdb-t1);opacity:1;outline:none}
 .kbdb-we{display:none;position:absolute;z-index:5;right:8px;top:8px;gap:2px;padding:2px;border-radius:14px;background:var(--kbdb-l3);border:1px solid var(--kbdb-b3);box-shadow:0 4px 12px #0002}
 .kbdb-edit .kbdb-we{display:flex}
 .kbdb-edit .kbdb-w{border-style:dashed;border-color:var(--kbdb-b3)}
@@ -111,7 +117,8 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-chart .hit{fill:transparent}
 .kbdb-chart .hit:hover{fill:var(--kbdb-hover)}
 .kbdb-legend{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--kbdb-t2);font-size:12px;margin-bottom:2px}
-.kbdb-legend span{display:inline-flex;align-items:center;gap:6px;animation:kbdb-fade .4s ease both;animation-delay:calc(var(--i,0) * 60ms + 200ms)}
+.kbdb-legend span{display:inline-flex;align-items:center;gap:6px;max-width:100%;white-space:nowrap;animation:kbdb-fade .4s ease both;animation-delay:calc(var(--i,0) * 60ms + 200ms)}
+.kbdb-legend em{font-style:normal;min-width:0;overflow:hidden;text-overflow:ellipsis}
 .kbdb-legend i{width:10px;height:10px;border-radius:3px;display:inline-block}
 .kbdb-s1{fill:var(--kbdb-s1);background:var(--kbdb-s1)}.kbdb-s2{fill:var(--kbdb-s2);background:var(--kbdb-s2)}.kbdb-s3{fill:var(--kbdb-s3);background:var(--kbdb-s3)}
 .kbdb-s4{fill:var(--kbdb-s4);background:var(--kbdb-s4)}.kbdb-s5{fill:var(--kbdb-s5);background:var(--kbdb-s5)}.kbdb-s6{fill:var(--kbdb-s6);background:var(--kbdb-s6)}
@@ -150,6 +157,18 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-dt td .lb{display:inline-flex;align-items:center;gap:8px;min-width:0}
 .kbdb-dt td .sw{width:10px;height:10px;border-radius:3px;display:inline-block;flex:none}
 .kbdb-dt td.bar{background:linear-gradient(90deg,color-mix(in srgb,var(--kbdb-s1) 24%,transparent) var(--p,0%),transparent var(--p,0%))}
+/* a table header is a sort button: natural -> ascending -> descending, with the arrow beside the column name */
+.kbdb-sort{display:inline-flex;align-items:center;gap:4px;padding:0;border:0;background:none;font:inherit;font-size:inherit;font-weight:inherit;color:inherit;white-space:nowrap;cursor:pointer}
+.kbdb-sort:hover{color:var(--kbdb-t1)}
+.kbdb-sort:focus-visible{outline:2px solid var(--kbdb-accent);outline-offset:2px;border-radius:4px}
+.kbdb-dt th.n .kbdb-sort{flex-direction:row-reverse}
+.kbdb-sarrow{font-size:9px;line-height:1;color:var(--kbdb-t2)}
+/* the compact table of the narrow pane keeps a header strip above its rows, so a click still sorts by column */
+.kbdb-chead{display:flex;gap:2px;overflow-x:auto;margin-bottom:4px;padding-bottom:2px}
+.kbdb-chead-c{flex:none}
+.kbdb-chead .kbdb-sort{height:24px;padding:0 6px;border-radius:6px;font-size:11.5px;color:var(--kbdb-t3)}
+.kbdb-chead .kbdb-sort:hover{background:var(--kbdb-hover);color:var(--kbdb-t1)}
+.kbdb-chead .kbdb-sort.on{color:var(--kbdb-t1);background:var(--kbdb-l2)}
 .kbdb-tw{display:flex;flex-direction:column;flex:1;min-height:0}
 .kbdb-tsearch{display:flex;align-items:center;gap:10px;margin-bottom:8px}
 .kbdb-tsearch .kbdb-tin{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:32px;padding:0 6px 0 10px;border:1px solid var(--kbdb-b2);border-radius:9px;color:var(--kbdb-t3);background:var(--kbdb-l1)}
@@ -382,9 +401,7 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
 .kbdb-pane-h{display:flex;align-items:center;gap:6px;padding:8px 10px;border-bottom:1px solid var(--kbdb-b1);flex:none}
 .kbdb-pane-h .nm{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbdb-pane-h .sp{flex:1}
-.kbdb-pane-b{flex:1;min-height:0;overflow:auto;padding:12px}
-.kbdb-pane .kbdb-grid .kbdb-w{grid-column:span 12}
-.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"]{grid-column:span 6}
+.kbdb-pane-b{flex:1;min-height:0;overflow:auto;padding:10px;display:flex;flex-direction:column}
 .kbdb-pane .kbdb-cal{grid-template-columns:repeat(7,minmax(92px,1fr));overflow-x:auto}
 
 @container kbdb (max-width:760px){
@@ -412,6 +429,64 @@ body[data-ds-dark-theme] .kbdb,[data-ds-dark-theme] .kbdb{--kbdb-s1:#3987e5;--kb
   .kbdb-kan{grid-template-columns:repeat(var(--cols),minmax(150px,1fr));overflow-x:auto}
   .kbdb-grid .kbdb-w[data-strip="1"]{grid-column:span 3}
 }
+
+/* while a corner drag is under way, the dragged size rules the grid, even for a strip widget normally pinned to three columns */
+.kbdb-grid .kbdb-w.resizing{grid-column:span var(--w)}
+
+/* The right pane is a narrow column: one readable column of widgets, cards at the height of what they say, charts and the
+   board with the height the person gave them (the resize handle), and a table that stays on one line per cell. These rules
+   come after the strip and container rules on purpose: a strip widget is meant for a wide page and must not shrink to a
+   quarter of a 400 px panel. */
+.kbdb-pane .kbdb-grid{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0;--kbdb-row:56px}
+.kbdb-pane .kbdb-viewwrap{display:flex;flex-direction:column;flex:1;min-height:0}
+.kbdb-pane .kbdb-grid .kbdb-w,.kbdb-pane .kbdb-grid .kbdb-w[data-w="12"],.kbdb-pane .kbdb-grid .kbdb-w[data-strip="1"]{width:100%;grid-column:auto;grid-row:auto;flex:none;padding:10px 12px 8px}
+.kbdb-pane .kbdb-w[data-strip="1"] .kbdb-wf{display:none}
+.kbdb-pane .kbdb-w[data-strip="1"] .kbdb-legend{display:flex}
+.kbdb-pane .kbdb-w[data-strip="1"] .kbdb-chart ul{gap:4px!important}
+.kbdb-pane .kbdb-w[data-strip="1"] .kbdb-chart li{font-size:12px;line-height:1.2}
+/* a card is as tall as its title, its number and its line: the pane used to hold it at two 56 px rows with a hole under the number */
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"]{height:auto;padding:8px 12px 9px}
+/* at its two-row default a card stays as tall as its text; dragged taller it follows the row like any widget */
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"]:not([data-h="2"]){min-height:calc(var(--h) * 50px)}
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-wh{min-height:22px}
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-wb{margin-top:2px}
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi{align-items:flex-start}
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi-v,.kbdb-pane .kbdb-w[data-strip="1"] .kbdb-kpi-v{font-size:26px;line-height:1.12}
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="card"] .kbdb-kpi-s,.kbdb-pane .kbdb-w[data-strip="1"] .kbdb-kpi-s{font-size:12px;margin-top:2px}
+/* charts keep a compact row step (50 px, a phone-like density), which the resize handle changes live */
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="chart"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="calendar"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="carousel"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="approvals"]{height:calc(var(--h) * 50px)}
+/* the board, the list and the table take the rest of the panel: they are the widgets one scrolls and reads through */
+.kbdb-pane .kbdb-grid .kbdb-w[data-type="board"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="list"],.kbdb-pane .kbdb-grid .kbdb-w[data-type="table"]{flex:1 1 0;height:auto;min-height:max(260px,calc(var(--h) * 50px))}
+.kbdb-pane .kbdb-resize{display:block;cursor:ns-resize;opacity:.4}
+.kbdb-pane .kbdb-w:hover .kbdb-resize{opacity:1}
+.kbdb-pane .kbdb-btools{gap:6px;margin-bottom:6px}
+.kbdb-pane .kbdb-btools .kbdb-seg button{height:28px;padding:0 8px;font-size:12px}
+.kbdb-pane .kbdb-bsel select,.kbdb-pane .kbdb-tsearch .kbdb-tin{height:28px;font-size:12px}
+.kbdb-pane .kbdb-dt table{table-layout:fixed;min-width:520px}
+.kbdb-pane .kbdb-dt th,.kbdb-pane .kbdb-dt td{padding:4px 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-pane .kbdb-dt th{height:28px}
+.kbdb-pane .kbdb-dt td{height:30px}
+.kbdb-pane .kbdb-dt col{width:84px}
+.kbdb-pane .kbdb-dt col:first-child{width:54px}
+.kbdb-pane .kbdb-dt col[data-type="number"]{width:60px}
+.kbdb-pane .kbdb-dt col[data-type="files"]{width:56px}
+.kbdb-pane .kbdb-dt col[data-type="date"],.kbdb-pane .kbdb-dt col[data-type="time"]{width:88px}
+.kbdb-pane .kbdb-dt col.wide{width:auto}
+.kbdb-clist{display:flex;flex-direction:column;min-height:0;overflow:auto;flex:1}
+.kbdb-clrow{display:flex;align-items:center;gap:8px;padding:6px 4px;border-bottom:1px solid var(--kbdb-b1);min-width:0;animation:kbdb-fade .3s ease both;animation-delay:calc(var(--i,0) * 30ms)}
+.kbdb-clrow .tx{display:flex;flex-direction:column;gap:1px;min-width:0;flex:1}
+.kbdb-clrow .tx b{font-weight:500;font-size:13px;line-height:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kbdb-clrow .tx .mt{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--kbdb-t2);font-size:11.5px;line-height:16px}
+.kbdb-clthumb{flex:none;width:40px;height:28px;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:6px;background:var(--kbdb-l2)}
+.kbdb-clthumb .kbdb-thumb{max-width:40px;max-height:28px;border-radius:5px}
+.kbdb-clthumb .kbdb-thumb-tx{display:none}
+.kbdb-pane .kbdb-donut.narrow{flex-direction:column}
+.kbdb-pane-note{margin:0 0 8px;padding:6px 9px;border-radius:9px;border:1px solid var(--kbdb-b2);background:var(--kbdb-l2);color:var(--kbdb-t2);font-size:12px}
+/* a donut with its key below, when the chart is too narrow for a ring and a column of names side by side */
+.kbdb-donut{display:flex;align-items:center;gap:16px}
+.kbdb-donut.narrow{flex-direction:column;align-items:stretch;gap:8px}
+.kbdb-donut.narrow .kbdb-donut-ring{margin:0 auto}
+.kbdb-donut-key{list-style:none;margin:0;padding:0;flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
 
 @keyframes kbdb-w-in{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes kbdb-rise{from{transform:scaleY(0);opacity:.2}to{transform:scaleY(1);opacity:1}}
@@ -765,7 +840,8 @@ const svgOpen = (W, H, label) => '<svg width="' + W + '" height="' + H + '" view
 
 function legendHtml (series) {
   if (series.length < 2) return ''
-  return '<div class="kbdb-legend">' + series.map((s, k) => '<span style="--i:' + k + '"><i class="' + fillClass(k, s.tone) + '"></i>' + esc(s.name) + '</span>').join('') + '</div>'
+  // one line per name, cut with an ellipsis when the chart is narrow: the whole name is in the tooltip (the title)
+  return '<div class="kbdb-legend">' + series.map((s, k) => '<span style="--i:' + k + '" title="' + esc(s.name) + '"><i class="' + fillClass(k, s.tone) + '"></i><em>' + esc(s.name) + '</em></span>').join('') + '</div>'
 }
 
 /** Stacked or grouped columns. `data` is model.chartData's answer. */
@@ -804,11 +880,20 @@ function paintBars (data, W, H, o) {
   const values = data.series[0].values
   // The words of the rows get the room they need, up to two fifths of the chart: « Hand-poured soy candle » is read whole, not as « Hand-poured s… » (the tooltip had it, the page did not).
   const longest = Math.max(1, ...data.labels.map((l) => String(l.label).length))
-  const chars = Math.max(14, Math.min(longest, Math.floor((W * 0.4) / 6.2)))
-  const labelW = Math.max(96, Math.round(chars * 6.2 + 14))
+  // In a narrow pane the label column takes its share of the width, not a fixed 96 px that left the bars a sliver and their
+  // ticks (0, 20, 40, 60) on top of each other.
+  const chars = Math.max(6, Math.min(longest, Math.floor((W * 0.4) / 6.2)))
+  const labelW = Math.max(44, Math.min(Math.round(W * 0.42), Math.round(chars * 6.2 + 14)))
   const L = chart.hbarsLayout({ values, W, H, labelW })
   let g = ''
-  for (const t of L.ticks) g += '<line class="gl" x1="' + t.x + '" x2="' + t.x + '" y1="' + L.plot.t + '" y2="' + (L.plot.t + L.plot.h) + '"/><text x="' + t.x + '" y="' + (H - 3) + '" text-anchor="middle">' + esc(num(t.v, 'compact')) + '</text>'
+  // a tick label needs 26 px of its own: below that, every other one is dropped (the bar values still give the scale)
+  let lastTickX = -1e9
+  for (const t of L.ticks) {
+    g += '<line class="gl" x1="' + t.x + '" x2="' + t.x + '" y1="' + L.plot.t + '" y2="' + (L.plot.t + L.plot.h) + '"/>'
+    if (t.x - lastTickX < 26) continue
+    lastTickX = t.x
+    g += '<text x="' + t.x + '" y="' + (H - 3) + '" text-anchor="middle">' + esc(num(t.v, 'compact')) + '</text>'
+  }
   L.bars.forEach((b, i) => {
     const lab = data.labels[i]
     const tip = '<b>' + esc(lab.label) + '</b><span>' + esc(num(b.v)) + (data.unit ? ' ' + esc(data.unit) : '') + '</span>'
@@ -1110,6 +1195,11 @@ function ChartBody ({ wd, table, stale, asTable }) {
   const data = useMemo(() => model.chartData(table, wd), [table, wd])
   const donutInfo = wd.kind === 'donut'
   if (data.empty) return h(Empty, null, kt('Rien à afficher pour cette période.', 'Nothing to show for this period.'))
+  // Under 300 px the ring and its key cannot stand side by side: the key goes under the ring, but only when the card is
+  // tall enough to hold both. In a short card the ring shrinks beside the key instead of the key being cut off.
+  const keyRows = donutInfo ? data.labels.length : 0
+  const keyH = data.labels ? keyRows * 18 + Math.max(0, keyRows - 1) * 4 : 0
+  const stackDonut = donutInfo && w > 0 && w < 300 && ht >= 48 + 8 + keyH
   if (wd.kind === 'ranks') {
     const max = Math.max(1, ...data.totals)
     const isChannel = wd.x === 'channel'
@@ -1122,7 +1212,7 @@ function ChartBody ({ wd, table, stale, asTable }) {
   if (asTable) return h('div', { className: 'kbdb-tbl', dangerouslySetInnerHTML: { __html: chartTableHtml(data) } })
   const multi = (wd.kind === 'stacked' || wd.kind === 'columns' || wd.kind === 'line' || wd.kind === 'area') && data.series.length > 1
   let svg = ''
-  const donutSize = Math.max(56, Math.min(w * 0.5, ht))
+  const donutSize = stackDonut ? Math.max(48, Math.min(w * 0.5, ht - 8 - keyH)) : Math.max(56, Math.min(w * 0.5, ht))
   if (w > 40 && ht > 24) {
     const o = { lang: langBase(), label: wd.title }
     if (wd.kind === 'stacked' || wd.kind === 'columns') svg = paintColumns(data, w, ht, o)
@@ -1142,12 +1232,12 @@ function ChartBody ({ wd, table, stale, asTable }) {
   }
   if (donutInfo) {
     const total = data.totals.reduce((a, b) => a + b, 0)
-    return h('div', { className: 'kbdb-chart' + (stale ? ' kbdb-stale' : ''), ref, style: { display: 'flex', alignItems: 'center', gap: 16 } },
-      h('div', { style: { flex: 'none', width: donutSize, height: donutSize }, dangerouslySetInnerHTML: { __html: w > 40 ? svg : '' } }),
-      h('ul', { style: { listStyle: 'none', margin: 0, padding: 0, flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 } },
+    return h('div', { className: 'kbdb-chart kbdb-donut' + (stackDonut ? ' narrow' : '') + (stale ? ' kbdb-stale' : ''), ref },
+      h('div', { className: 'kbdb-donut-ring', style: { flex: 'none', width: donutSize, height: donutSize }, dangerouslySetInnerHTML: { __html: w > 40 ? svg : '' } }),
+      h('ul', { className: 'kbdb-donut-key' },
         data.labels.map((l, i) => h('li', { key: l.key, className: 'kbdb-legend', style: { margin: 0, flexWrap: 'nowrap', gap: 8 } },
-          h('span', { style: { '--i': i, minWidth: 0, flex: 1 } }, h('i', { className: l.tone !== undefined ? 'kbdb-tone-' + l.tone : 'kbdb-s' + (l.other ? 6 : ((i % 6) + 1)) }), h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, l.label)),
-          h('span', { style: { color: 'var(--kbdb-t3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' } }, total > 0 ? Math.round((data.totals[i] / total) * 100) + '%' : '')))))
+          h('span', { style: { '--i': i, minWidth: 0, flex: 1 }, title: l.label }, h('i', { className: l.tone !== undefined ? 'kbdb-tone-' + l.tone : 'kbdb-s' + (l.other ? 6 : ((i % 6) + 1)) }), h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } }, l.label)),
+          h('span', { style: { color: 'var(--kbdb-t3)', fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', flex: 'none' } }, total > 0 ? Math.round((data.totals[i] / total) * 100) + '%' : '')))))
   }
   return h('div', { style: { display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0 } },
     multi ? h('div', { dangerouslySetInnerHTML: { __html: legendHtml(data.series) } }) : null,
@@ -1183,34 +1273,76 @@ function cellInner (c, v) {
   }
   return null
 }
-function TableBody ({ wd, table, stale }) {
+/** The next state of a column-header click: natural → ascending → descending → natural; another column starts at ascending. */
+function nextTableSort (cur, field) {
+  if (cur === null || cur === undefined || cur.field !== field) return { field, dir: 'asc' }
+  if (cur.dir === 'asc') return { field, dir: 'desc' }
+  return null
+}
+
+function TableBody ({ wd, table, stale, search, wide, compact }) {
   const [q, setQ] = useState('')
+  const [sort, setSort] = useState(null)
   const needle = q.trim()
   const shownTable = useMemo(() => (needle && table ? Object.assign({}, table, { rows: model.searchRows(table.rows, q) }) : table), [table, q, needle])
   const base = useMemo(() => model.tableData(table, wd), [table, wd])
   const d = useMemo(() => (needle ? model.tableData(shownTable, wd) : base), [shownTable, base, wd, needle])
+  // The header click re-orders the rows this widget actually drew (after its where, search and limit), never the raw table.
+  const rows = useMemo(() => (sort === null ? d.rows : model.sortTableRows(d.rows, d.columns, sort)), [d, sort])
   if (base.rows.length === 0) return h(Empty, null, kt('Aucune ligne.', 'No rows.'))
   const now = Date.now()
   const show = (c, v) => (c.type === 'number' ? model.formatNumber(Number(v), c.format) : ((c.type === 'time' || c.type === 'date') ? fmtWhen(v, c.type, now) : String(v)))
-  const searchable = base.rows.length > 10
+  // A board already searches its own rows above the table: its list view must not grow a second field (the person saw two).
+  const searchable = search !== false && base.rows.length > 10
+  // The column that names the row takes the room left by the narrow ones; the pane draws them in a fixed layout.
+  const wideField = wide || (d.columns[0] && d.columns[0].field)
+  const sortState = (field) => (sort !== null && sort.field === field ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none')
+  const sortButton = (c) => h('button', {
+    type: 'button', className: 'kbdb-sort' + (sort !== null && sort.field === c.field ? ' on' : ''), 'data-sort': c.field,
+    title: kt('Trier : croissant, décroissant, ordre naturel', 'Sort: ascending, descending, natural order'),
+    onClick: () => setSort((cur) => nextTableSort(cur, c.field)),
+  }, h('span', null, filterWord(c.label)), sort !== null && sort.field === c.field ? h('span', { className: 'kbdb-sarrow', 'aria-hidden': 'true' }, sort.dir === 'asc' ? '▲' : '▼') : null)
   const searchBar = searchable ? h('div', { className: 'kbdb-tsearch' },
     h('span', { className: 'kbdb-tin' }, Ic('search', 14),
       h('input', { type: 'search', value: q, placeholder: kt('Rechercher (réf, mot du titre…)…', 'Search (ref, word in the title…)'), 'aria-label': kt('Rechercher dans le tableau', 'Search this table'), onChange: (e) => setQ(e.target.value) }),
       q ? h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Effacer la recherche', 'Clear the search'), onClick: () => setQ('') }, Ic('x', 13)) : null),
-    needle ? h('span', { className: 'kbdb-tcount' }, d.rows.length + ' / ' + base.rows.length) : null) : null
+    needle ? h('span', { className: 'kbdb-tcount' }, rows.length + ' / ' + base.rows.length) : null) : null
+  // In the narrow pane the six columns of a board cannot stand side by side without a scroll: each row keeps its title, one
+  // line of its other values and its picture, so everything is read without scrolling sideways (the page keeps the table).
+  // A compact header row still names the columns: a click sorts there too (the page draws the real table header).
+  if (compact === true) {
+    const at = new Map(d.columns.map((c, k) => [c.field, k]))
+    const titleAt = at.has(wideField) ? at.get(wideField) : 0
+    const files = d.columns.filter((c) => c.type === 'files' && at.has(c.field))
+    return h('div', { className: 'kbdb-tw' }, searchBar,
+      rows.length === 0
+        ? h('div', { className: 'kbdb-tnores' }, kt('Aucun résultat pour « ', 'No results for “') + needle + kt(' ».', '”.'))
+        : h(React.Fragment, null,
+          h('div', { className: 'kbdb-chead', role: 'row' }, d.columns.map((c) => h('span', { key: c.field, role: 'columnheader', 'aria-sort': sortState(c.field), className: 'kbdb-chead-c' }, sortButton(c)))),
+          h('div', { className: 'kbdb-clist' + (stale ? ' kbdb-stale' : '') }, rows.map((row, i) => {
+            const title = d.columns[titleAt] ? show(d.columns[titleAt], row[titleAt].v) : ''
+            const pic = files.length > 0 ? cellInner(files[0], row[at.get(files[0].field)].v) : null
+            const meta = d.columns.map((c, k) => (k === titleAt || c.type === 'files' ? null : show(c, row[k].v))).filter((v) => v !== null && v !== '')
+            const labelled = d.columns.map((c, k) => (k === titleAt || c.type === 'files' ? null : filterWord(c.label) + ' ' + show(c, row[k].v))).filter((v) => v !== null && v !== '')
+            return h('div', { key: i, className: 'kbdb-clrow', style: { '--i': Math.min(i, 14) } },
+              h('span', { className: 'tx' }, h('b', { title }, title || '—'), meta.length > 0 ? h('span', { className: 'mt', title: labelled.join(' · ') }, meta.join(' · ')) : null),
+              pic !== null && pic !== '' ? h('span', { className: 'kbdb-clthumb' }, pic) : null)
+          }))))
+  }
   return h('div', { className: 'kbdb-tw' }, searchBar,
-    d.rows.length === 0
+    rows.length === 0
       ? h('div', { className: 'kbdb-tnores' }, kt('Aucun résultat pour « ', 'No results for “') + needle + kt(' ».', '”.'))
       : h('div', { className: 'kbdb-dt' + (stale ? ' kbdb-stale' : '') },
     h('table', null,
-      h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '' }, filterWord(c.label))))),
-      h('tbody', null, d.rows.map((row, i) => h('tr', { key: i, style: { '--i': Math.min(i, 14) } }, row.map((cl, k) => {
+      h('colgroup', null, d.columns.map((c) => h('col', { key: c.field, className: c.field === wideField ? 'wide' : '', 'data-type': c.type }))),
+      h('thead', null, h('tr', null, d.columns.map((c) => h('th', { key: c.field, className: c.type === 'number' ? 'n' : '', title: filterWord(c.label), 'aria-sort': sortState(c.field) }, sortButton(c))))),
+      h('tbody', null, rows.map((row, i) => h('tr', { key: i, style: { '--i': Math.min(i, 14) } }, row.map((cl, k) => {
         const c = d.columns[k]
         const pics = cellInner(c, cl.v)
         const text = pics !== null ? pics : show(c, cl.v)
         const inner = k === 0 && wd.swatch ? h('span', { className: 'lb' }, h('i', { className: 'sw kbdb-s' + ((i % 6) + 1) }), text) : text
         const style = c.bar && c.max > 0 ? { '--p': Math.max(2, Math.round((Number(cl.v) / c.max) * 100)) + '%' } : undefined
-        return h('td', { key: k, className: (c.type === 'number' ? 'n' : '') + (c.bar ? ' bar' : ''), style }, inner)
+        return h('td', { key: k, className: (c.type === 'number' ? 'n' : '') + (c.bar ? ' bar' : ''), style, title: pics === null && typeof text === 'string' ? text : undefined }, inner)
       })))))))
 }
 
@@ -1427,7 +1559,7 @@ function KanbanBody ({ wd, table, stale, onPatch }) {
 }
 
 /* ── board: one CRM-style widget — Pipeline / List / Calendar views, filter selects, search ── */
-function BoardBody ({ wd, table, stale }) {
+function BoardBody ({ wd, table, stale, compact }) {
   const [view, setView] = useState(wd.view || 'pipeline')
   const [q, setQ] = useState('')
   const [picks, setPicks] = useState({})
@@ -1467,7 +1599,7 @@ function BoardBody ({ wd, table, stale }) {
   let body
   if (view === 'list') {
     const derived = Array.from(new Set([wd.label, wd.sub, wd.groupBy].concat(wd.filterFields || [], ['created', 'updated']))).filter((f) => f && colOf(f)).slice(0, model.LIMITS.tableCols)
-    body = h(TableBody, { wd: Object.assign({}, wd, { columns: wd.listColumns && wd.listColumns.length ? wd.listColumns : derived.map((f) => ({ field: f, label: '', format: 'compact' })), limit: 40, where: undefined }), table: filteredTable, stale })
+    body = h(TableBody, { wd: Object.assign({}, wd, { columns: wd.listColumns && wd.listColumns.length ? wd.listColumns : derived.map((f) => ({ field: f, label: '', format: 'compact' })), limit: 40, where: undefined }), table: filteredTable, stale, search: false, wide: wd.label, compact: compact === true })
   } else if (view === 'calendar') {
     body = h(CalendarBody, { wd: Object.assign({}, wd, { at: wd.at, label: wd.label, state: wd.state || wd.groupBy }), table: filteredTable, stale })
   } else {
@@ -2073,9 +2205,24 @@ function GainBody ({ wd, table, sample }) {
 }
 
 /* ── the shell around every widget ── */
-const WIDTHS = [3, 4, 5, 6, 7, 8, 12]
 const CARD_TONE = { check: 't3', spark: 't1', money: 't4', alert: 'terr' }
-function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onRetry, useSample, onOpenRow }) {
+/**
+ * The size a corner drag lands on: whole grid steps, clamped to the model's bounds (w 1..12, h 1..8) and to a card's two
+ * rows. `pane` is the narrow right tab: its column is one widget wide, so a drag there only changes the height.
+ */
+function resizeSize (start, dx, dy, step, opts) {
+  const o = opts || {}
+  const sx = Number(step && step.w) > 0 ? step.w : 40
+  const sy = Number(step && step.h) > 0 ? step.h : 56
+  const w0 = Math.max(1, Math.min(12, Math.round(Number(start.w) || 1)))
+  const h0 = Math.max(1, Math.min(8, Math.round(Number(start.h) || 2)))
+  const minH = o.type === 'card' ? 2 : 1
+  const w = Math.max(1, Math.min(12, Math.round(w0 + (Number(dx) || 0) / sx)))
+  const h = Math.max(minH, Math.min(8, Math.round(h0 + (Number(dy) || 0) / sy)))
+  return o.pane ? { w: w0, h } : { w, h }
+}
+
+function Widget ({ wd, index, tick, edit, compact, flash, filters, pick, onPatch, onRemove, onMove, onWiden, onResize, onRetry, useSample, onOpenRow }) {
   const root = useRef(null)
   const railRef = useRef(null)
   const inView = useInView(root)
@@ -2086,6 +2233,9 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
   const [asTable, setAsTable] = useState(false)
   const [dragging, setDragging] = useState(false)
   const [over, setOver] = useState(false)
+  const [draft, setDraft] = useState(null)
+  const [resizing, setResizing] = useState(false)
+  const resizeFrom = useRef(null)
   const bound = wd.source !== undefined
   const hasTable = wd.type === 'chart'
   const stale = src.state === 'refreshing'
@@ -2098,7 +2248,7 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
     body = h('div', { className: 'kbdb-err-note' }, h('span', null, kt('Cette source n’a pas répondu.', 'This source did not answer.')),
       h('button', { type: 'button', className: 'kbdb-btn sm', onClick: () => { if (typeof onRetry === 'function') onRetry() } }, kt('Réessayer', 'Try again')))
   } else {
-    const common = { wd, table: shown, stale, inView, onPatch, edit, flowTables: flow.tables, sample: useSample === true }
+    const common = { wd, table: shown, stale, inView, onPatch, edit, compact: compact === true, flowTables: flow.tables, sample: useSample === true }
     switch (wd.type) {
       case 'card': body = h(CardBody, common); break
       case 'chart': body = h(ChartBody, Object.assign({ asTable }, common)); break
@@ -2145,15 +2295,57 @@ function Widget ({ wd, index, tick, edit, flash, filters, pick, onPatch, onRemov
     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Plus étroit', 'Narrower'), onClick: () => onWiden(-1) }, Ic('minus', 14)),
     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Plus large', 'Wider'), onClick: () => onWiden(1) }, Ic('plus', 14)),
     h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Retirer', 'Remove'), onClick: onRemove }, Ic('x', 14)))
+  const canResize = typeof onResize === 'function' && (edit || compact)
+  const startResize = (e) => {
+    if (!canResize) return
+    e.preventDefault(); e.stopPropagation()
+    if (root.current) root.current.removeAttribute('draggable')
+    const grid = root.current ? root.current.parentElement : null
+    const gw = grid ? grid.getBoundingClientRect().width : 0
+    const row = grid ? Number.parseFloat(getComputedStyle(grid).getPropertyValue('--kbdb-row')) || 56 : 56
+    resizeFrom.current = { x: e.clientX, y: e.clientY, w: wd.w, h: wd.h, step: { w: Math.max(12, gw / 12), h: row }, last: { w: wd.w, h: wd.h } }
+    setResizing(true)
+    try { e.currentTarget.setPointerCapture(e.pointerId) } catch (x) { /* no pointer capture */ }
+  }
+  const moveResize = (e) => {
+    const r = resizeFrom.current
+    if (r === null) return
+    e.preventDefault()
+    r.last = resizeSize(r, e.clientX - r.x, e.clientY - r.y, r.step, { type: wd.type, pane: compact === true })
+    setDraft(r.last)
+  }
+  const endResize = () => {
+    const r = resizeFrom.current
+    if (r === null) return
+    resizeFrom.current = null
+    setResizing(false)
+    setDraft(null)
+    if (r.last.w !== wd.w || r.last.h !== wd.h) onResize(r.last)
+  }
+  const keyResize = (e) => {
+    const d = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key]
+    if (d === undefined) return
+    e.preventDefault(); e.stopPropagation()
+    const next = resizeSize(wd, d[0], d[1], { w: 1, h: 1 }, { type: wd.type, pane: compact === true })
+    if (next.w !== wd.w || next.h !== wd.h) onResize(next)
+  }
+  const resizeHandle = canResize
+    ? h('button', {
+      type: 'button', className: 'kbdb-resize', tabIndex: 0,
+      'aria-label': compact === true ? kt('Changer la hauteur du widget', 'Change this widget’s height') : kt('Redimensionner le widget', 'Resize this widget'),
+      title: compact === true ? kt('Glisser vers le haut ou le bas pour la hauteur', 'Drag up or down for the height') : kt('Glisser pour la largeur et la hauteur', 'Drag for the width and the height'),
+      onPointerDown: startResize, onPointerMove: moveResize, onPointerUp: endResize, onPointerCancel: endResize, onKeyDown: keyResize,
+    })
+    : null
   return h('article', {
-    ref: root, className: 'kbdb-w' + (isNote ? ' note' : '') + (flash ? ' flash' : '') + (dragging ? ' dragging' : '') + (over ? ' over' : ''), 'data-id': wd.id, 'data-type': wd.type, 'data-w': wd.w, 'data-h': wd.h, 'data-strip': wd.strip ? '1' : undefined, 'data-tint': wd.tint || undefined,
-    style: { '--w': wd.w, '--h': wd.h, '--wi': Math.min(index, 14) },
+    ref: root, className: 'kbdb-w' + (isNote ? ' note' : '') + (flash ? ' flash' : '') + (dragging ? ' dragging' : '') + (over ? ' over' : '') + (resizing ? ' resizing' : ''), 'data-id': wd.id, 'data-type': wd.type, 'data-w': draft === null ? wd.w : draft.w, 'data-h': draft === null ? wd.h : draft.h, 'data-strip': wd.strip ? '1' : undefined, 'data-tint': wd.tint || undefined,
+    style: { '--w': draft === null ? wd.w : draft.w, '--h': draft === null ? wd.h : draft.h, '--wi': Math.min(index, 14) },
     onDragStart: (e) => { setDragging(true); try { e.dataTransfer.setData('text/plain', wd.id); e.dataTransfer.effectAllowed = 'move' } catch (x) { /* no dataTransfer */ } },
     onDragEnd: () => { setDragging(false); if (root.current) root.current.removeAttribute('draggable') },
     onDragOver: (e) => { if (edit) { e.preventDefault(); if (!over) setOver(true) } },
     onDragLeave: () => setOver(false),
     onDrop: (e) => { setOver(false); if (!edit) return; e.preventDefault(); let from = ''; try { from = e.dataTransfer.getData('text/plain') } catch (x) { from = '' } if (from !== '' && from !== wd.id) onMove(from, wd.id) },
-  }, edit_, head, h('div', { className: 'kbdb-wb' }, body), foot)
+  }, edit_, head, h('div', { className: 'kbdb-wb' }, body), foot, resizeHandle)
 }
 
 /* ── the grid: widgets, edit mode, the tooltip ── */
@@ -2197,7 +2389,7 @@ const sampleChoice = {
   set (id, on) { try { if (on) window.localStorage.setItem('kybernos.dashboards.sample.' + id, '1'); else window.localStorage.removeItem('kybernos.dashboards.sample.' + id) } catch (e) { /* private mode */ } },
 }
 
-function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRetry }) {
+function DashboardView ({ dash, fid, tick, edit, compact, flashIds, onChange, onAsk, onRetry }) {
   const [tip, setTip] = useState(null)
   const filters = Array.isArray(dash.filters) ? dash.filters : []
   const [asked, setAsked] = useState(() => (fid ? filterChoices.get(fid) : {}))
@@ -2211,14 +2403,13 @@ function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRe
   const [drawer, setDrawer] = useState(null)
   const sampleChip = offersSample ? h('button', { type: 'button', className: 'kbdb-chip kbdb-samplechip', 'aria-pressed': useSample, 'data-kb': 'dashboards-sample', onClick: toggleSample, title: kt('Montre des données inventées pour voir à quoi ressemble la page', 'Shows made-up data to see what the page looks like') }, Ic('eyeoff', 12), kt('Données d’exemple', 'Sample data')) : null
   const widgets = dash.widgets
-  const setW = (id, patch) => onChange(Object.assign({}, dash, { widgets: widgets.map((w) => (w.id === id ? Object.assign({}, w, patch) : w)) }), 'Edited a widget')
+  const setW = (id, patch, what) => onChange(Object.assign({}, dash, { widgets: widgets.map((w) => (w.id === id ? Object.assign({}, w, patch) : w)) }), what || 'Edited a widget')
   const remove = (id) => onChange(Object.assign({}, dash, { widgets: widgets.filter((w) => w.id !== id) }), 'Removed a widget')
   const widen = (id, dir) => {
     const w = widgets.find((x) => x.id === id)
     if (w === undefined) return
-    let k = WIDTHS.indexOf(w.w); if (k < 0) k = 3
-    k = Math.max(0, Math.min(WIDTHS.length - 1, k + dir))
-    setW(id, { w: WIDTHS[k] })
+    const next = Math.max(1, Math.min(12, (Number(w.w) || 6) + dir))
+    if (next !== w.w) setW(id, { w: next })
   }
   const move = (from, to) => {
     const a = widgets.findIndex((w) => w.id === from); const b = widgets.findIndex((w) => w.id === to)
@@ -2239,8 +2430,11 @@ function DashboardView ({ dash, fid, tick, edit, flashIds, onChange, onAsk, onRe
       h('button', { type: 'button', className: 'kbdb-btn sm', onClick: toggleSample }, kt('Voir mes vraies données', 'Show my real data'))) : null,
     h('div', { className: 'kbdb-grid' + (edit ? ' kbdb-edit' : ''), 'data-kb': 'dashboards-grid' },
       widgets.map((w, i) => h(Widget, {
-        key: w.id + ':' + tick + (useSample ? ':s' : ''), wd: w, index: i, tick, edit, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick, useSample, onOpenRow: setDrawer,
+        key: w.id + ':' + tick + (useSample ? ':s' : ''), wd: w, index: i, tick, edit, compact: compact === true, flash: flashIds && flashIds.has(w.id), onRetry, filters, pick, useSample, onOpenRow: setDrawer,
         onPatch: (patch) => setW(w.id, patch), onRemove: () => remove(w.id), onMove: move, onWiden: (d) => widen(w.id, d),
+        // A strip widget is pinned to three columns on the wide page: once the person gives it another width through the
+        // corner handle it becomes a normal widget, else the drag would save a width the grid ignores.
+        onResize: (size) => setW(w.id, w.strip === true && size.w !== w.w ? { w: size.w, h: size.h, strip: false } : { w: size.w, h: size.h }, 'Resized a widget'),
       })),
       edit && onAsk ? h('button', { type: 'button', className: 'kbdb-addtile', onClick: () => onAsk('add') }, Ic('spark', 20), h('span', null, kt('Demander à l’IA d’ajouter un widget', 'Ask the AI to add a widget'))) : null),
     tip !== null ? h('div', { className: 'kbdb-tip', style: place, dangerouslySetInnerHTML: { __html: tip.html } }) : null,
@@ -2627,8 +2821,17 @@ function DashboardsPane (props) {
   const [dash, setDash] = useState(null)
   const [tick, setTick] = useState(0)
   const [flash, setFlash] = useState(null)
+  const [note, setNote] = useState('')
   const dashRef = useRef(null)
   dashRef.current = dash
+  const pending = useRef(null)
+  const saveTimer = useRef(0)
+  const noteTimer = useRef(0)
+  const say = (text, ms) => {
+    setNote(text)
+    clearTimeout(noteTimer.current)
+    noteTimer.current = setTimeout(() => setNote((x) => (x === text ? '' : x)), ms || 1600)
+  }
   const curId = cur ? cur.id : null
   const loadDash = useCallback(async (id, withFlash) => {
     const r = await api('GET', 'dashboard?id=' + encodeURIComponent(id))
@@ -2637,6 +2840,26 @@ function DashboardsPane (props) {
     if (withFlash && prev !== null && prev.id === id) setFlash(changedIds(prev.dashboard.widgets, r.json.dashboard.widgets)); else setFlash(null)
     setDash({ id, dashboard: r.json.dashboard, rev: r.json.rev })
   }, [])
+  // The person resizes a widget right here: the pane writes through the same save route as the page (a user edit, with the
+  // revision it started from), so the new size survives a reload and lands in the dashboard's history.
+  const flush = useCallback(async () => {
+    const job = pending.current
+    if (job === null) return
+    pending.current = null
+    const r = await api('POST', 'save', { id: job.id, dashboard: job.dashboard, what: job.what, expectRev: job.rev })
+    if (r.ok) { setDash((d) => (d !== null && d.id === job.id ? Object.assign({}, d, { rev: r.json.rev }) : d)); say(kt('Enregistré', 'Saved')) }
+    else if (r.status === 409) { say(kt('Ce dashboard a changé ailleurs : la dernière version est affichée.', 'This dashboard changed elsewhere: the latest version is shown.'), 5000); await loadDash(job.id, false) }
+    else say(kt('L’enregistrement a échoué.', 'Saving failed.'), 3200)
+  }, [loadDash])
+  const change = (next, what) => {
+    const cur2 = dashRef.current
+    if (cur2 === null) return
+    setDash(Object.assign({}, cur2, { dashboard: next }))
+    pending.current = { id: cur2.id, dashboard: next, what, rev: cur2.rev }
+    clearTimeout(saveTimer.current)
+    saveTimer.current = setTimeout(flush, 500)
+  }
+  useEffect(() => () => { clearTimeout(saveTimer.current); clearTimeout(noteTimer.current); flush() }, [])
   useEffect(() => {
     let dead = false
     const probe = async () => {
@@ -2655,6 +2878,7 @@ function DashboardsPane (props) {
       setCur((old) => (old !== null && old.id === c.id && old.name === c.name ? old : { id: c.id, name: c.name }))
       const d = dashRef.current
       if (d === null || d.id !== c.id) { loadDash(c.id, false); return }
+      if (pending.current !== null) return // the person's own change is on its way: a poll must not undo it
       const r = await api('GET', 'dashboard?id=' + encodeURIComponent(c.id))
       if (!dead && r.ok && r.json.rev > d.rev) { setFlash(changedIds(d.dashboard.widgets, r.json.dashboard.widgets)); setDash({ id: c.id, dashboard: r.json.dashboard, rev: r.json.rev }); setTick((x) => x + 1) }
     }
@@ -2669,7 +2893,9 @@ function DashboardsPane (props) {
     h('div', { className: 'kbdb-pane-h' }, h('span', { className: 'kbdb-dot live' }), h('span', { className: 'nm' }, dash.dashboard.name), h('span', { className: 'sp' }),
       h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Actualiser', 'Refresh'), onClick: () => { clearRoutes(); setTick((x) => x + 1) } }, Ic('refresh', 14)),
       h('button', { type: 'button', className: 'kbdb-ib', 'aria-label': kt('Ouvrir en pleine page', 'Open full page'), title: kt('Ouvrir en pleine page', 'Open full page'), onClick: full }, Ic('ext', 14))),
-    h('div', { className: 'kbdb-pane-b' }, h(DashboardView, { key: dash.id, fid: dash.id, dash: dash.dashboard, tick, edit: false, flashIds: flash, onChange: () => {}, onRetry: () => { clearRoutes(); setTick((x) => x + 1) } })))
+    h('div', { className: 'kbdb-pane-b' },
+      note !== '' ? h('div', { className: 'kbdb-pane-note', role: 'status', 'data-kb': 'dashboards-pane-note' }, note) : null,
+      h(DashboardView, { key: dash.id, fid: dash.id, dash: dash.dashboard, tick, edit: false, compact: true, flashIds: flash, onChange: change, onRetry: () => { clearRoutes(); setTick((x) => x + 1) } })))
 }
 
 /* ── the player of the MiniApp door (Creations page, chat card, popup) ── */
@@ -3046,5 +3272,5 @@ return {
   // `uiWorkspace` too: an undeclared service is never handed to `ctx.get`, and the approvals card's « Open the chat » did nothing.
   inject: ['slots', 'sidebarRightTabs', 'uiWorkspace'],
   apply,
-  __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, Thumb, cellInner },
+  __test: { creationSource, DashboardsPage, DashboardEmbed, DashboardView, FilterBar, filterChoices, model, chart, fmtLabel, paintColumns, paintBars, paintLine, paintDonut, paintHeatmap, miniGlyph, paintSankey, paintFlow, paintSpark, legendHtml, fmtWhen, ago, changedIds, createMessage, improveMessage, addMessage, UnreadableNotice, CSS, BoardBody, TableBody, Widget, Thumb, cellInner, nextTableSort, resizeSize },
 }
