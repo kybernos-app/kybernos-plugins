@@ -8,8 +8,8 @@
     "fr": "Langue"
   },
   "description": {
-    "en": "Interface language: every ISO language, translation of Kybernos and DSH, reading direction.",
-    "fr": "Langue de l’interface : toutes les langues ISO, traduction de Kybernos et de DSH, sens de lecture."
+    "en": "Interface language: every ISO language, full interface translation and reading direction.",
+    "fr": "Langue de l’interface : toutes les langues ISO, traduction complète de l’interface et sens de lecture."
   },
   "icon": "lang",
   "family": "base",

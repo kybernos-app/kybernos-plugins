@@ -8,8 +8,8 @@
     "fr": "Contrôle à distance"
   },
   "description": {
-    "en": "DSH on your phone: the screen adapts, and a QR code links the phone to this computer, end-to-end encrypted.",
-    "fr": "DSH sur ton téléphone : l’écran s’adapte, et un code QR relie le téléphone à cet ordinateur, chiffré de bout en bout."
+    "en": "Kybernos on your phone: the screen adapts, and a QR code links the phone to this computer, end-to-end encrypted.",
+    "fr": "Kybernos sur ton téléphone : l’écran s’adapte, et un code QR relie le téléphone à cet ordinateur, chiffré de bout en bout."
   },
   "icon": "mobile",
   "family": "base",
@@ -27,8 +27,8 @@
       "fr": "Le lien chiffré de bout en bout entre un téléphone et cet ordinateur (QR code)."
     },
     "worksWithout": {
-      "en": "DSH is fully usable on a narrow screen: drawer menu and stacked Settings.",
-      "fr": "DSH reste pleinement utilisable sur petit écran : menu en tiroir et Réglages empilés."
+      "en": "Kybernos is fully usable on a narrow screen: drawer menu and stacked Settings.",
+      "fr": "Kybernos reste pleinement utilisable sur petit écran : menu en tiroir et Réglages empilés."
     }
   },
   "package": "@local/kybernos-mobile",

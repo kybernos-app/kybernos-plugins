@@ -1016,6 +1016,7 @@ window.__ModuleLoader__.load({
       '.kbsu-dl dt{color:var(--dsw-alias-label-tertiary)}.kbsu-dl dd{margin:0;overflow-wrap:anywhere}',
       '.kbsu-side{padding:16px;display:flex;flex-direction:column;gap:12px}',
       '@media (max-width:700px){.kbsu-cols{grid-template-columns:1fr}.kbsu-fgrid{grid-template-columns:1fr}}',
+      '@media print{.kbsu-crumb,.kbsu-hact,.kbsu-tabs,.kbsu-ov,.kbsu-bar,.kbsu-filt,.kbsu-head{display:none!important}.kbsu-cols{grid-template-columns:1fr}.kbsu-panel,.kbsu-hero{border:1px solid var(--dsw-alias-border-l2);box-shadow:none;break-inside:avoid}}',
       '.kbsu-empty{padding:24px;text-align:center;color:var(--dsw-alias-label-tertiary);border:1px dashed var(--dsw-alias-border-l2);border-radius:12px}',
       // view toggle, order line, screen-reader announcements
       '.kbsu-seg.view button{display:inline-flex;align-items:center;gap:6px}',
@@ -1698,7 +1699,43 @@ window.__ModuleLoader__.load({
         const [dlg, setDlg] = React.useState(null)
         const [filtreChoisi, setFiltre] = React.useState(pluginsPage ? 'plugins' : 'all')
         const [famille, setFamille] = React.useState('')
-        const [detail, setDetail] = React.useState(null)
+        const readSuiteHash = () => {
+          try {
+            const m = /^#suite=([A-Za-z0-9:_-]+)$/.exec(String(window.location && window.location.hash || ''))
+            return m !== null ? decodeURIComponent(m[1]) : null
+          } catch (e) { return null }
+        }
+        const [detail, setDetail] = React.useState(() => readSuiteHash())
+        const baseTitleRef = React.useRef(null)
+        React.useEffect(() => {
+          if (typeof window === 'undefined' || window === null) return
+          const onHash = () => { setDetail(readSuiteHash()) }
+          window.addEventListener('hashchange', onHash)
+          return () => { window.removeEventListener('hashchange', onHash) }
+        }, [])
+        React.useEffect(() => {
+          try {
+            if (typeof document !== 'undefined' && document !== null) {
+              if (baseTitleRef.current === null) baseTitleRef.current = document.title || 'Kybernos'
+              if (detail !== null) {
+                const mod = charge.suite && Array.isArray(charge.suite.modules) ? charge.suite.modules.find((x) => x.id === detail) : null
+                const name = mod ? titreDe(mod) : String(detail).replace(/^plugin:/, '')
+                document.title = name + ' · Kybernos Suite — Kybernos'
+              } else if (baseTitleRef.current !== null) {
+                document.title = baseTitleRef.current
+              }
+            }
+            if (typeof window !== 'undefined' && window !== null && window.history && typeof window.history.replaceState === 'function') {
+              const target = detail !== null ? '#suite=' + encodeURIComponent(detail) : ''
+              const cur = String(window.location && window.location.hash || '')
+              if (detail !== null && cur !== target) window.history.replaceState(null, '', target)
+              else if (detail === null && cur.indexOf('#suite=') === 0) window.history.replaceState(null, '', (window.location.pathname || '') + (window.location.search || ''))
+            }
+          } catch (e) { /* hash/title is progressive enhancement */ }
+        }, [detail, charge.suite])
+        React.useEffect(() => () => {
+          try { if (baseTitleRef.current !== null && typeof document !== 'undefined' && document !== null) document.title = baseTitleRef.current } catch (e) { /* restore */ }
+        }, [])
         const [ongletFiche, setOngletFiche] = React.useState('description')
         const [confirmerMaj, setConfirmerMaj] = React.useState(false)
         const [tacheMaj, setTacheMaj] = React.useState(null)

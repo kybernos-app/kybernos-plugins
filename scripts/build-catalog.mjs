@@ -211,7 +211,10 @@ export function construireCatalogue ({ lifecycle, satellites, manifests, aides, 
     }
     const version = manifests?.['kybernos-plugin']?.version
     if (typeof version !== 'string') throw new Error('catalog: no version for the core, which carries the switch "' + id + '"')
-    return { id, titre: c.titre, glyphe: c.glyphe, famille: c.famille, version, defaut: f.defaut, promesse: { fr: c.promesse.fr, en: c.promesse.en } }
+    const pageAide = aides?.['kybernos-plugin']?.pages?.[id]
+    const { title: _t, ...fiche } = pageAide ?? {}
+    const aide = pageAide !== undefined && pageAide !== null ? validerAide('kybernos-plugin:' + id, fiche) : undefined
+    return { id, titre: c.titre, glyphe: c.glyphe, famille: c.famille, version, defaut: f.defaut, promesse: { fr: c.promesse.fr, en: c.promesse.en }, ...(aide === undefined ? {} : { aide }) }
   })
   return { schema: 1, familles: FAMILLES, groupes: GROUPES, modules, ...(cartes.length > 0 ? { fonctions: cartes } : {}) }
 }
