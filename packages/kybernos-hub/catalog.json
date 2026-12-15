@@ -641,8 +641,8 @@
       "defaut": null,
       "poids_ko": 80,
       "promesse": {
-        "fr": "Langue de l’interface : toutes les langues ISO, traduction de Kybernos et de DSH, sens de lecture.",
-        "en": "Interface language: every ISO language, translation of Kybernos and DSH, reading direction."
+        "fr": "Langue de l’interface : toutes les langues ISO, traduction complète de l’interface et sens de lecture.",
+        "en": "Interface language: every ISO language, full interface translation and reading direction."
       },
       "aide": {
         "what": {
@@ -1164,8 +1164,8 @@
       "defaut": null,
       "poids_ko": 52,
       "promesse": {
-        "fr": "Relancer DSH sans couper l’agent qui travaille.",
-        "en": "Restart DSH without cutting the working agent."
+        "fr": "Relancer Kybernos sans couper l’agent qui travaille.",
+        "en": "Restart Kybernos without cutting the working agent."
       },
       "technique": true,
       "groupe": "essentials",
@@ -1507,8 +1507,8 @@
       "defaut": null,
       "poids_ko": 68,
       "promesse": {
-        "fr": "Page À propos : version, compatibilité avec DSH, journal des mises à jour.",
-        "en": "About page: version, DSH compatibility, update log."
+        "fr": "Page À propos : version, compatibilité du moteur, journal des mises à jour.",
+        "en": "About page: version, engine compatibility, update log."
       },
       "technique": true,
       "groupe": "maintenance",
@@ -1953,8 +1953,8 @@
       "defaut": "actif",
       "poids_ko": 80,
       "promesse": {
-        "fr": "DSH sur ton téléphone : l’écran s’adapte, et un code QR relie le téléphone à cet ordinateur, chiffré de bout en bout.",
-        "en": "DSH on your phone: the screen adapts, and a QR code links the phone to this computer, end-to-end encrypted."
+        "fr": "Kybernos sur ton téléphone : l’écran s’adapte, et un code QR relie le téléphone à cet ordinateur, chiffré de bout en bout.",
+        "en": "Kybernos on your phone: the screen adapts, and a QR code links the phone to this computer, end-to-end encrypted."
       },
       "aide": {
         "what": {
@@ -3016,8 +3016,8 @@
       },
       "aide": {
         "what": {
-          "fr": "Ce que cette machine envoie : appels modèle et leurs tokens, connecteurs, recherche web, outils, appels non demandés — et, dans un second onglet, ce que DSH affiche dans son terminal.",
-          "en": "Everything this machine sends out: model calls and their tokens, connectors, web search, tools, unasked calls — and, in a second tab, what DSH prints in its terminal."
+          "fr": "Ce que cette machine envoie : appels modèle et leurs tokens, connecteurs, recherche web, outils, appels non demandés — et, dans un second onglet, les journaux du terminal de Kybernos.",
+          "en": "Everything this machine sends out: model calls and their tokens, connectors, web search, tools, unasked calls — and, in a second tab, Kybernos’s terminal logs."
         },
         "steps": [
           {
@@ -3060,14 +3060,14 @@
       "defaut": null,
       "poids_ko": 24,
       "promesse": {
-        "fr": "Crée des apps web avec une mini base SQLite et les fait tourner en local ; le lien de chaque app arrive dans un lot suivant.",
-        "en": "Create web apps with a mini SQLite base and run them locally; each app gets its own link in a later batch."
+        "fr": "Crée des apps web avec une base locale et les fait tourner sur cet ordinateur ; le lien de chaque app arrive dans un lot suivant.",
+        "en": "Create web apps with a local database and run them on this computer; each app gets its own link in a later batch."
       },
       "maturite": "alpha",
       "aide": {
         "what": {
-          "fr": "Crée des apps web avec une mini base SQLite et les fait tourner en local ; les skills embarquées pilotent la boucle : brief, build, publish.",
-          "en": "Creates small web apps from the chat, each with its own mini SQLite base, and runs them on this computer. The three bundled skills drive the whole loop: brief, build (mockup first), publish."
+          "fr": "Crée des apps web avec une base locale et les fait tourner sur cet ordinateur ; les skills embarquées pilotent la boucle : brief, build, publish.",
+          "en": "Creates small web apps from the chat, each with its own local database, and runs them on this computer. The three bundled skills drive the whole loop: brief, build (mockup first), publish."
         },
         "steps": [
           {
@@ -3525,6 +3525,35 @@
       "promesse": {
         "fr": "Ajoute d’autres thèmes, avec un espace de travail prêt pour un métier : une page de réglages, une galerie et ce qu’ils proposent ailleurs dans l’application.",
         "en": "Adds more themes, each with a ready-made workspace for a trade: a Settings page, a gallery and what they offer elsewhere in the app."
+      },
+      "aide": {
+        "what": {
+          "fr": "Un thème règle l’apparence de Kybernos et le prépare pour un métier. Ici tu en ajoutes de nouveaux, depuis un dossier de cet ordinateur ou depuis un catalogue.",
+          "en": "A theme sets how Kybernos looks and gets it ready for a trade. Here you add new ones, from a folder on this computer or from a catalogue."
+        },
+        "steps": [
+          {
+            "fr": "Choisis d’où vient le thème : « Depuis un dossier » (il est sur cet ordinateur) ou « Depuis un catalogue » (il est proposé en ligne).",
+            "en": "Pick where the theme comes from: “From a folder” (it is on this computer) or “From a catalogue” (it is offered online)."
+          },
+          {
+            "fr": "Lis ce que le thème contient avant de l’ajouter : un thème refusé indique pourquoi.",
+            "en": "Read what the theme holds before adding it: a refused theme says why."
+          },
+          {
+            "fr": "Pour en choisir un pour ton travail, appuie sur « Voir les thèmes », ou crée une app depuis la page Apps.",
+            "en": "To pick one for your work, press “Browse themes”, or start an app from the Apps page."
+          }
+        ],
+        "where": {
+          "fr": "Réglages › Plus de thèmes",
+          "en": "Settings › More themes",
+          "page": true
+        },
+        "good": {
+          "fr": "Ajouter un thème ne change rien tant que tu ne l’as pas choisi.",
+          "en": "Adding a theme changes nothing until you choose it."
+        }
       }
     }
   ]

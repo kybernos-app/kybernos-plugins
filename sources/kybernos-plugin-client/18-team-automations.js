@@ -1914,7 +1914,7 @@
             h('span', { className: 'kba-ob-p' }, kbe('Describe in words when the team should act and what it should do.')))),
         h('div', { className: 'kba-ob-cta' },
           h('button', { type: 'button', className: 'kba-new-btn', 'data-kb': 'new-automation-onboard', onClick: debuterAutomation }, kbe('Get started')),
-          h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbe('The automation-creator interview asks the questions, drafts the workflow text, then saves the real task.'))))
+          h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbe('The guided assistant asks the questions, drafts the workflow text, then saves the real task.'))))
 
       // ── écran liste : tâches réelles uniquement
       // Action primaire du gabarit : `trailing` de la barre quand elle est là,

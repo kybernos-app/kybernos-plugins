@@ -8,8 +8,8 @@
     "fr": "Relance"
   },
   "description": {
-    "en": "Restart DSH without cutting the working agent.",
-    "fr": "Relancer DSH sans couper l’agent qui travaille."
+    "en": "Restart Kybernos without cutting the working agent.",
+    "fr": "Relancer Kybernos sans couper l’agent qui travaille."
   },
   "icon": "refresh",
   "family": "base",

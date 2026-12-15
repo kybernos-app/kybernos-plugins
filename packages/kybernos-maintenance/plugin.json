@@ -8,8 +8,8 @@
     "fr": "À propos"
   },
   "description": {
-    "en": "About page: version, DSH compatibility, update log.",
-    "fr": "Page À propos : version, compatibilité avec DSH, journal des mises à jour."
+    "en": "About page: version, engine compatibility, update log.",
+    "fr": "Page À propos : version, compatibilité du moteur, journal des mises à jour."
   },
   "icon": "info",
   "family": "base",

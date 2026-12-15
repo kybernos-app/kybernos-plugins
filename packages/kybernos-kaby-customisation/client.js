@@ -1406,10 +1406,13 @@ const readWake = async () => {
           }[section]
           return h('div', { className: 'kbkc kbkc-embed', 'data-kb': 'kaby-custom-embed', 'data-section': section }, h('div', { className: 'kbkc-page' }, part.concat([customWindow])))
         }
+        const canOpenTeams = typeof window !== 'undefined' && window !== null && typeof window.__KB_OPEN__ === 'function'
+        const openTeams = () => { try { if (typeof window.__KB_OPEN__ === 'function') window.__KB_OPEN__({ view: 'kybers' }) } catch (e) { /* sidebar stays */ } }
         return h('div', { className: 'kbkc', 'data-kb': 'kaby-custom-page' }, h('div', { className: 'kbkc-page' }, [
           h('div', { key: 'hd' },
             pageHead({ id: 'kybernos-kaby-customisation', page: 'kaby', lead: lead, title: 'Kaby' }),
-            helpAbsent() ? h('p', { className: 'kbkc-lead' }, lead) : null),
+            helpAbsent() ? h('p', { className: 'kbkc-lead' }, lead) : null,
+            canOpenTeams ? h('div', { className: 'kbkc-row', style: { marginTop: '8px' } }, h('button', { type: 'button', className: 'kbkc-btn', 'data-kb': 'kaby-custom-open-teams', onClick: openTeams }, kt('Ouvrir Équipes d’agents IA →', 'Open AI Agent Teams →'))) : null),
           h('div', { key: 'tabs', className: 'kbkc-tabs', role: 'tablist', 'aria-label': kt('Réglages de Kaby', 'Kaby settings'), 'data-kb': 'kaby-custom-tabs', onKeyDown: onTabKey }, TAB_IDS.map((id) => h('button', {
             key: id, id: 'kbkc-tab-' + id, type: 'button', role: 'tab', className: 'kbkc-tab', 'data-kb': 'kaby-custom-tab', 'data-tab': id, 'aria-selected': tab === id ? 'true' : 'false', 'aria-controls': 'kbkc-panel-' + id, tabIndex: tab === id ? 0 : -1, onClick: () => setTab(id)
           }, tabLabel(id)))),

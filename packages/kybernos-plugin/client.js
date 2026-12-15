@@ -1403,10 +1403,10 @@ const KB_FR_EN = {
   "Dernier envoi": "Last sent",
   "La page est une copie. Après avoir modifié le fichier, appuie sur Mettre à jour pour envoyer la nouvelle version.": "The page is a copy. After you edit the file, press Update to send the new version.",
   "Retirer cette page ?": "Take down this page?",
-  "L’adresse ne fonctionne plus tout de suite. Ton fichier reste où il est.": "The address stops working right away. Your file stays where it is.",
+  "L’adresse cesse de répondre d’ici quelques minutes (cache réseau). Ton fichier reste où il est.": "The address stops working within a few minutes (edge cache). Your file stays where it is.",
   "Retirer la page": "Take down",
   "Laisser en ligne": "Keep it online",
-  "La page est retirée. Son adresse ne fonctionne plus.": "The page is taken down. Its address no longer works.",
+  "La page est retirée. Son adresse cesse de répondre d’ici quelques minutes (cache réseau).": "The page is taken down. Its address stops working within a few minutes (edge cache).",
   "Retirée par Kybernos": "Taken down by Kybernos",
   "Cette page ne respectait pas les conditions d’utilisation. Si tu penses que c’est une erreur, écris à Kybernos en donnant l’adresse ci-dessus.": "This page broke the terms of use. If you think this is a mistake, contact Kybernos and give the address above.",
   "Choisir un autre nom": "Choose another name",
@@ -1915,7 +1915,7 @@ const KB_FR_EN = {
   'Bêta': 'Beta',
   'Décris en mots quand l’équipe doit agir et ce qu’elle doit faire.': 'Describe in words when the team should act and what it should do.',
   'Commencer': 'Get started',
-  'L’entretien automation-creator te pose les questions, rédige le texte du workflow, puis enregistre la tâche réelle.': 'The automation-creator interview asks the questions, drafts the workflow text, then saves the real task.',
+  'L’entretien guidé te pose les questions, rédige le texte du workflow, puis enregistre la tâche réelle.': 'The guided assistant asks the questions, drafts the workflow text, then saves the real task.',
   'Portée': 'Scope',
   'Format': 'Format',
   'Prêt : ': 'Ready: ',
@@ -11582,13 +11582,13 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-confirm' },
           h('div', { className: 'kbsp-boxh' }, kbe('Take down this page?')),
           h('div', { className: 'kbpb-url' }, (downSlug === null ? '' : 'https://' + downSlug + '.kaby.app')),
-          fact('info', kbe('The address stops working right away. Your file stays where it is.'), 'publish-confirm-info'),
+          fact('info', kbe('The address stops working within a few minutes (edge cache). Your file stays where it is.'), 'publish-confirm-info'),
           noteBox)
         foot = h('div', { className: 'kbpb-foot' },
           h('button', { type: 'button', className: 'kb6-btn', 'data-kb': 'publish-keep', onClick: () => { setNote(null); setView(shown !== null && shown.slug === downSlug ? 'online' : 'ready') } }, kbe('Keep it online')),
           h('button', { type: 'button', className: 'kb6-btn kbpb-danger', 'data-kb': 'publish-takedown', onClick: takeDown }, Icon('trash', 14), kbe('Take down')))
       } else if (view === 'gone') {
-        body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-gone' }, h('div', { className: 'kbsp-msg kbsp-msg-ok' }, kbe('The page is taken down. Its address no longer works.')))
+        body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-gone' }, h('div', { className: 'kbsp-msg kbsp-msg-ok' }, kbe('The page is taken down. Its address stops working within a few minutes (edge cache).')))
         foot = closeFoot
       } else {
         const down = kbSites.downOf(item.path)
@@ -11975,7 +11975,8 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
       const rows = KB_V9_CHANNELS.map((c) => {
         const st = same ? base : (byId(own.channels[c[0]]) || base)
         const r = (st !== null && st.channels !== undefined && st.channels[c[0]] !== undefined) ? st.channels[c[0]] : { state: 'no', text: { en: 'No setup.', fr: 'Aucune chaîne.' } }
-        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state !== 'no' }
+        // Only count a channel as active when its setup is actually ready ('ok'), not unprovisioned/warning ('warn') or absent ('no') (V6-A3).
+        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state === 'ok' }
       })
       const used = []
       for (const r of rows) if (r.on && r.setup !== null && used.indexOf(r.setup) < 0) used.push(r.setup)
@@ -12473,14 +12474,14 @@ html[dir="rtl"] .kb-cz-toggle[aria-expanded="true"] .kb-cz-chev{transform:scaleX
         h('div', { className: 'row', style: { marginBottom: '10px' } },
           h('p', { className: 'hint grow', style: { margin: 0 } }, kbe('A widget is a public door to ', 'Un widget est une porte publique vers ') + who + kbe(', placed on a website.', ', posée sur un site.')),
           h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-primary', 'data-kb': 'widget-new', onClick: () => editPair[1](true) }, Icon('plus', 14), ' ' + kbe('New widget', 'Nouveau widget'))),
-        h('div', { className: 'empty', 'data-kb': 'widget-soon-empty' }, kbV9Soon(), ' ', kbe('No widget yet. New widget shows what you will set; nothing works yet.', 'Aucun widget pour l’instant. Nouveau widget montre ce que tu régleras ; rien ne fonctionne encore.')),
+        h('div', { className: 'empty', 'data-kb': 'widget-soon-empty' }, kbV9Soon(), ' ', kbe('No widget yet. Per-agent widgets are in preview here; for a live website chat bubble today, use Front desk.', 'Aucun widget pour l’instant. Les widgets par agent sont en aperçu ici ; pour une bulle de chat active sur ton site dès aujourd’hui, utilise Accueil client.')),
         h('details', { className: 'hlp' }, h('summary', null, kbe('How a widget works', 'Comment marche un widget')),
           h('div', { className: 'hb' },
             h('p', null, kbe('The visitor opens the bubble on your website, then writes or calls. Every exchange lands in Conversations, on the contact’s record.', 'Le visiteur ouvre la bulle sur ton site, puis écrit ou appelle. Chaque échange arrive dans Conversations, sur la fiche du contact.')),
             h('p', null, kbe('The slug is the door’s public identity: it appears in the link and in the line you paste on the website.', 'Le slug est l’identité publique de la porte : il apparaît dans le lien et dans la ligne à coller sur le site.')))))
       return h('div', { className: 'kb8-sp', 'data-kb': 'widget-soon' },
         h('button', { type: 'button', className: 'link', style: { alignSelf: 'flex-start' }, 'data-kb': 'widget-back', onClick: () => editPair[1](false) }, Icon('chevronLeft', 14), ' ' + kbe('All widgets', 'Tous les widgets')),
-        kbSoonBanner(kbe('A widget is a public door to ' , 'Un widget est une porte publique vers ') + who + kbe(', placed on a website: a written chat, a voice call, a face. Here is what you will set; nothing works yet.', ', posée sur un site : discussion écrite, appel vocal, visage. Voici ce que tu régleras ; rien ne fonctionne encore.')),
+        kbSoonBanner(kbe('A widget is a public door to ', 'Un widget est une porte publique vers ') + who + kbe(', placed on a website: a written chat, a voice call, a face. Per-agent widgets are in preview here; for a live website chat bubble today, use Front desk.', ', posée sur un site : discussion écrite, appel vocal, visage. Les widgets par agent sont en aperçu ici ; pour une bulle de chat active sur ton site dès aujourd’hui, utilise Accueil client.')),
         h('div', { className: 'kb8-sp-wed' },
           h('div', { className: 'c4' },
             h('div', { className: 'kb8-sp-tabs', role: 'tablist' }, TABS5.map((t) => h('button', { type: 'button', key: t[0], role: 'tab', 'aria-selected': tab === t[0] ? 'true' : 'false', 'data-kb': 'widget-soon-tab', 'data-tab': t[0], className: tab === t[0] ? 'on' : '', onClick: () => setTab(t[0]) }, t[1]))),
@@ -25963,7 +25964,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
             h('span', { className: 'kba-ob-p' }, kbe('Describe in words when the team should act and what it should do.')))),
         h('div', { className: 'kba-ob-cta' },
           h('button', { type: 'button', className: 'kba-new-btn', 'data-kb': 'new-automation-onboard', onClick: debuterAutomation }, kbe('Get started')),
-          h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbe('The automation-creator interview asks the questions, drafts the workflow text, then saves the real task.'))))
+          h('span', { className: 'kba-ob-ctanote', 'data-kb': 'automation-onboard-note' }, kbe('The guided assistant asks the questions, drafts the workflow text, then saves the real task.'))))
 
       // ── écran liste : tâches réelles uniquement
       // Action primaire du gabarit : `trailing` de la barre quand elle est là,

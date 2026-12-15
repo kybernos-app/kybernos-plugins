@@ -257,13 +257,13 @@
         body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-confirm' },
           h('div', { className: 'kbsp-boxh' }, kbe('Take down this page?')),
           h('div', { className: 'kbpb-url' }, (downSlug === null ? '' : 'https://' + downSlug + '.kaby.app')),
-          fact('info', kbe('The address stops working right away. Your file stays where it is.'), 'publish-confirm-info'),
+          fact('info', kbe('The address stops working within a few minutes (edge cache). Your file stays where it is.'), 'publish-confirm-info'),
           noteBox)
         foot = h('div', { className: 'kbpb-foot' },
           h('button', { type: 'button', className: 'kb6-btn', 'data-kb': 'publish-keep', onClick: () => { setNote(null); setView(shown !== null && shown.slug === downSlug ? 'online' : 'ready') } }, kbe('Keep it online')),
           h('button', { type: 'button', className: 'kb6-btn kbpb-danger', 'data-kb': 'publish-takedown', onClick: takeDown }, Icon('trash', 14), kbe('Take down')))
       } else if (view === 'gone') {
-        body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-gone' }, h('div', { className: 'kbsp-msg kbsp-msg-ok' }, kbe('The page is taken down. Its address no longer works.')))
+        body = h('div', { className: 'kbsp-body', 'data-kb': 'publish-gone' }, h('div', { className: 'kbsp-msg kbsp-msg-ok' }, kbe('The page is taken down. Its address stops working within a few minutes (edge cache).')))
         foot = closeFoot
       } else {
         const down = kbSites.downOf(item.path)
@@ -650,7 +650,8 @@
       const rows = KB_V9_CHANNELS.map((c) => {
         const st = same ? base : (byId(own.channels[c[0]]) || base)
         const r = (st !== null && st.channels !== undefined && st.channels[c[0]] !== undefined) ? st.channels[c[0]] : { state: 'no', text: { en: 'No setup.', fr: 'Aucune chaîne.' } }
-        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state !== 'no' }
+        // Only count a channel as active when its setup is actually ready ('ok'), not unprovisioned/warning ('warn') or absent ('no') (V6-A3).
+        return { id: c[0], icon: c[1], setup: st, state: r.state, text: kbCallsTx(r.text), wanted: off.indexOf(c[0]) < 0, on: off.indexOf(c[0]) < 0 && r.state === 'ok' }
       })
       const used = []
       for (const r of rows) if (r.on && r.setup !== null && used.indexOf(r.setup) < 0) used.push(r.setup)
