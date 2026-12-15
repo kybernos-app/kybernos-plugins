@@ -598,7 +598,17 @@ console.log('measure')
     host.emit('agent/created', { agent, source })
     assert.equal(registry.scoped.has(agent), false, '0.3.0-rc.1 source "' + source + '" leaves existing session untouched')
   }
-  ok('0.3.0-rc.1 SessionStartSource: startup/clear restrict with subagent messaging kept; resume/compact untouched')
+  // A blank draft session pre-created by the Web UI and opened via `resume` (zero requests, empty surface.nodes) MUST restrict.
+  const blankDraft = makeAgent({ id: 'rc1-blank-resume', cwd: join(here, '..', '..'), requestHeader: () => undefined, registry })
+  blankDraft.agent.session.surface = { nodes: [] }
+  host.emit('agent/created', { agent: blankDraft.agent, source: 'resume' })
+  assert.ok(registry.scoped.has(blankDraft.agent), 'blank resumed draft (0 requests, empty surface) applies the code profile')
+  // A resumed session with existing surface nodes stays untouched even if requestHeader is absent.
+  const nonEmptyResume = makeAgent({ id: 'rc1-nonempty-resume', cwd: join(here, '..', '..'), requestHeader: () => undefined, registry })
+  nonEmptyResume.agent.session.surface = { nodes: [1, 2] }
+  host.emit('agent/created', { agent: nonEmptyResume.agent, source: 'resume' })
+  assert.equal(registry.scoped.has(nonEmptyResume.agent), false, 'non-empty resumed session stays untouched')
+  ok('0.3.0-rc.1 SessionStartSource: startup/clear and blank resumed drafts restrict; non-empty resume/compact untouched')
 }
 
 {

@@ -435,6 +435,19 @@ const alreadyRequested = (agent) => {
 }
 
 /**
+ * True when a `resume` event opens a pre-seeded/empty draft session that has never sent any request
+ * and has zero surface messages yet (e.g. a blank tab or pooled session opened by the Web UI).
+ * Requires an explicitly empty `session.surface.nodes` so older engines and mocks stay conservative.
+ */
+const isBlankResumedSession = (agent) => {
+  if (alreadyRequested(agent) === true) return false
+  try {
+    const nodes = agent?.session?.surface?.nodes
+    return Array.isArray(nodes) && nodes.length === 0
+  } catch (e) { return false }
+}
+
+/**
  * Mounts the profiler on a host context. Never throws: every listener body is guarded and
  * a refused restriction leaves the session on `full`.
  *
@@ -560,7 +573,7 @@ export function mountToolProfiles(ctx, options = {}) {
     try {
       const agent = payload === null || payload === undefined ? undefined : payload.agent
       if (agent === null || agent === undefined || decided.has(agent)) return
-      if (payload.source !== undefined && FRESH_START_SOURCES.has(payload.source) === false) { decided.add(agent); return }
+      if (payload.source !== undefined && FRESH_START_SOURCES.has(payload.source) === false && !(payload.source === 'resume' && isBlankResumedSession(agent))) { decided.add(agent); return }
       if (alreadyRequested(agent) === true) { decided.add(agent); return }
       const profile = classify(agent, '')
       if (profile === 'full') {
