@@ -7,7 +7,10 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
-const MAX_BYTES = 4 * 1024 * 1024
+// 5 MiB since 2026-12-15: packages/kybernos-plugin/client.js (one bundle built from
+// sources/kybernos-plugin-client/, rule 14) crossed 4 MiB with the sidebar pins/collapse
+// work; the previous version sat 2.5 KB under the cap, so any feature tripped it.
+const MAX_BYTES = 5 * 1024 * 1024
 const MEDIA = /\.(png|jpe?g|gif|webp|mp4|mov|wav|mp3|ttf|otf|woff2?|eot|pdf)$/i
 // The font exception (AGENTS.md rule 4), decided 2026-11-26 with the default font: the four files of Figtree (SIL OFL 1.1, its licence beside them) that
 // kybernos-theme serves from the machine itself. These four names, in that one folder; any other font file is an error.

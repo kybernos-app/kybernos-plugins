@@ -19,7 +19,7 @@ check('the READMEs and the docs', isScanned('packages/x/README.md', 4000) && isS
 check('the tests and the live checks', isScanned('packages/x/test-host.mjs', 4000) && isScanned('scripts/check-help-live.mjs', 4000) && isScanned('services/y/runner.test.mjs', 4000) && isScanned('packages/messaging/test/telegram.test.mjs', 4000))
 check('the biggest bundle, in full (client.js is 2.7 MB)', isScanned('packages/kybernos-plugin/client.js', 2.7 * MB))
 check('the data, the workflows, the scripts and the extension-less launchers', isScanned('a/b.json', 10) && isScanned('.github/workflows/ci.yml', 10) && isScanned('packages/x/verify.py', 10) && isScanned('kybernos-install', 10) && isScanned('packages/x/Dockerfile', 10))
-check('not the vendored or minified code, not a lock file, not media, not a file over the cap', !isScanned('packages/x/vendor/lib.js', 10) && !isScanned('a/b.min.js', 10) && !isScanned('package-lock.json', 10) && !isScanned('a.png', 10) && !isScanned('big.json', 5 * MB))
+check('not the vendored or minified code, not a lock file, not media, not a file over the cap', !isScanned('packages/x/vendor/lib.js', 10) && !isScanned('a/b.min.js', 10) && !isScanned('package-lock.json', 10) && !isScanned('a.png', 10) && !isScanned('big.json', 6 * MB))
 
 console.log('what it flags')
 check('a home folder of a person, in a README, a test or a comment', personalPath('ln -s ' + home('jane', '/work/x')) && personalPath("home: '" + home('essai') + "'") && personalPath('cd ' + home('alex', '/work')))

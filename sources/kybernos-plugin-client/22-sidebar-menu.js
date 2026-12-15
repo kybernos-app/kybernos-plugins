@@ -1274,10 +1274,7 @@
     const KB_WS_ID_RE = /^[A-Za-z0-9][A-Za-z0-9 ._:-]*$/
     const KB_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/
     const kbCssAttr = (value) => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-    /** CSS taking the archived workspaces out of the sidebar. Pure: the test imports this block.
-     *  When the native archived filter is 'show' or 'only', the native tree is
-     *  already filtering: emitting our hiding rules would empty the archived
-     *  view, so no rules at all. */
+    /** Archived-workspace hiding CSS (pure, tested). 'show'/'only': native tree filters, emit nothing. */
     const kbArchivedWsCss = (workspaceUi, snapshot, archivedFilter) => {
       if (archivedFilter === 'show' || archivedFilter === 'only') return ''
       const ui = (workspaceUi !== null && workspaceUi !== undefined && typeof workspaceUi === 'object') ? workspaceUi : {}
@@ -1312,20 +1309,13 @@
       return item.sessionIds.filter((sid) => archived.has(sid) === false)
     }
     // KB-WS-ARCHIVE-MENU-END
-    /** The native archived filter as persisted by the workspace view store (`dsh.workspace.view.v5`). Defensive: several shapes, never throws. */
-    const kbNativeArchivedFilter = () => {
-      try {
-        const raw = window.localStorage.getItem('dsh.workspace.view.v5')
-        if (typeof raw !== 'string' || raw === '') return 'default'
-        const parsed = JSON.parse(raw)
-        const candidates = [parsed, parsed?.state, parsed?.view, parsed?.data]
-        for (let i = 0; i < candidates.length; i += 1) {
-          const v = candidates[i] !== null && candidates[i] !== undefined && typeof candidates[i] === 'object' ? candidates[i].archivedFilter : null
-          if (v === 'show' || v === 'only' || v === 'default') return v
-        }
-        return 'default'
-      } catch (e) { return 'default' }
-    }
+    /* Native archived filter (persisted view store); never throws. */
+    const kbNativeArchivedFilter = () => { try {
+      const parsed = JSON.parse(window.localStorage.getItem('dsh.workspace.view.v5') || 'null')
+      const cs = [parsed, parsed?.state, parsed?.view, parsed?.data]
+      for (let i = 0; i < cs.length; i += 1) { const v = cs[i] !== null && typeof cs[i] === 'object' ? cs[i].archivedFilter : null; if (v === 'show' || v === 'only' || v === 'default') return v }
+      return 'default'
+    } catch (e) { return 'default' } }
     /** The workspace UI store as the shared store last loaded it (the same map the Projects page reads). */
     const kbWorkspaceUiStore = () => {
       try {
@@ -1375,9 +1365,7 @@
     ctx.effect(() => {
       kbArchivedWsPaint()
       subs.add(kbArchivedWsPaint)
-      // The archived filter lives in the native view store: changing it does
-      // not notify the workspace list subscription, so repaint after any
-      // click settles (the filter menu pick lands in localStorage by then).
+      // Filter changes do not notify the list subscription: repaint after clicks.
       const repaintSoon = () => { try { setTimeout(kbArchivedWsPaint, 0) } catch (e) { /* gone */ } }
       try { document.addEventListener('click', repaintSoon, true) } catch (e) { /* no repaint hook */ }
       let offList = null
