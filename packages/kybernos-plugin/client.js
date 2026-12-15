@@ -36159,11 +36159,32 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       if (idx > 0) return { kyber: nm.slice(0, idx), rest: nm.slice(idx + 1), labelled: false }
       return { kyber: '', rest: lab !== '' ? lab : (nm !== '' ? nm : String(e && e.id ? e.id : '')), labelled: false }
     }
-    /** Status key of one agent: external entries are never running/done on this host. */
-    const kbEquipeStatusKeyOf = (e, cpv) => {
+    /** Epoch milliseconds of a number or an ISO time; NaN when the value is not a time. */
+    const kbEquipeTimeOf = (v) => (typeof v === 'number' && Number.isFinite(v) === true ? v : (typeof v === 'string' && v !== '' ? Date.parse(v) : NaN))
+    /**
+     * Status key of one agent: external entries are never running/done on this host.
+     * `live` is the minute pulse of the host, kept per id: `live.byId[id] = { state: 'running' | 'idle' | 'absent', at }`.
+     * `subagentTiming.active` is folded from the durable log and keeps an open turn after a restart killed the
+     * worker, so an open turn only reads « running » while the host still sees the agent running; a pulse newer
+     * than the turn's last event that says the agent is gone makes it « interrupted ». No pulse yet: old reading.
+     */
+    const kbEquipeStatusKeyOf = (e, cpv, live, rowRunning) => {
       if (e && e.mode === 'external') return 'external'
       const t = cpv && typeof cpv.subagentTiming === 'object' ? cpv.subagentTiming : null
-      if (t && ((t.active && t.active.since) || t.running)) return 'running'
+      const open = t !== null && Boolean((t.active && t.active.since) || t.running === true)
+      const seen = live && typeof live.byId === 'object' && live.byId !== null ? live.byId[e.id] : undefined
+      const pulse = seen && typeof seen === 'object' ? seen.state : undefined
+      const pulseAt = seen && typeof seen === 'object' && typeof seen.at === 'number' && Number.isFinite(seen.at) === true ? seen.at : 0
+      if (rowRunning === true || pulse === 'running') return 'running'
+      if (open === true) {
+        if (pulse === 'absent' || pulse === 'idle') {
+          const active = t && t.active && typeof t.active === 'object' ? t.active : null
+          const through = active !== null ? kbEquipeTimeOf(active.through !== undefined ? active.through : active.since) : NaN
+          if (Number.isFinite(through) === false || pulseAt >= through) return 'interrupted'
+        }
+        return 'running'
+      }
+      if (t && t.lastTurnCompleted === false) return 'error'
       if (t && t.lastTurnCompleted) return 'done'
       return 'idle'
     }
@@ -36177,8 +36198,28 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       if (hh < 48) return hh + 'h ' + String(m % 60).padStart(2, '0') + 'm'
       return Math.floor(hh / 24) + 'd ' + (hh % 24) + 'h'
     }
+    /** Every agent id the merged tree under rootId would show (cycle-safe, bounded): the ids the minute pulse asks about. */
+    const kbEquipeIdsOf = (byId, rootId) => {
+      const visited = new Set([rootId])
+      const out = []
+      let queue = [rootId]
+      while (queue.length > 0 && out.length < 80) {
+        const next = []
+        for (const parentId of queue) {
+          for (const e of kbEquipeCatalogOf(byId, parentId)) {
+            if (visited.has(e.id)) continue
+            visited.add(e.id)
+            out.push(e.id)
+            if (out.length >= 80) break
+            if (e.mode !== 'external') next.push(e.id)
+          }
+        }
+        queue = next
+      }
+      return out
+    }
     /** Merged tree under rootId: teams + standalone agents nested under their spawner, each id once (cycle-safe). Counts include descendants. */
-    const kbEquipeModel = (byId, rootId, word, nowMs) => {
+    const kbEquipeModel = (byId, rootId, word, nowMs, live) => {
       const visited = new Set([rootId])
       const buildLevel = (parentId) => {
         const items = []
@@ -36191,10 +36232,10 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
           const msel = cpv && typeof cpv.modelSelection === 'object' ? cpv.modelSelection : null
           const model = msel && msel.lastUsed && typeof msel.lastUsed.model === 'string' && msel.lastUsed.model !== '' ? msel.lastUsed.model
             : (msel && typeof msel.modelId === 'string' && msel.modelId !== '' ? msel.modelId : '')
-          const statusKey = kbEquipeStatusKeyOf(e, cpv)
+          const statusKey = kbEquipeStatusKeyOf(e, cpv, live, centry !== null && centry.running === true)
           const timing = cpv && typeof cpv.subagentTiming === 'object' ? cpv.subagentTiming : null
-          const since = timing && timing.active && typeof timing.active.since === 'string' ? timing.active.since : (typeof e.createdAt === 'string' ? e.createdAt : '')
-          const sinceMs = since !== '' ? Date.parse(since) : NaN
+          const active = timing && timing.active && typeof timing.active === 'object' ? timing.active : null
+          const sinceMs = kbEquipeTimeOf(active !== null ? active.since : e.createdAt)
           const g = kbEquipeGroupOf(e)
           const agent = {
             kind: 'agent', id: e.id, parentId,
@@ -36203,12 +36244,15 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
             mode: typeof e.mode === 'string' && e.mode !== '' ? e.mode : 'continuable',
             elapsedMs: statusKey === 'running' && Number.isFinite(sinceMs) && sinceMs <= nowMs ? nowMs - sinceMs : null,
             children: [], total: 1, done: statusKey === 'done' ? 1 : 0, running: statusKey === 'running' ? 1 : 0,
+            interrupted: statusKey === 'interrupted' ? 1 : 0, error: statusKey === 'error' ? 1 : 0,
           }
           agent.children = e.mode === 'external' ? [] : buildLevel(e.id)
           for (const c of agent.children) {
             agent.total += c.total
             agent.done += c.done
             agent.running += c.running
+            agent.interrupted += c.interrupted
+            agent.error += c.error
           }
           if (agent.model === '') {
             const findModel = (nodes) => { for (const n of nodes) { if (n.model !== '') return n.model; const f = findModel(n.children || n.agents); if (f !== '') return f } return '' }
@@ -36216,47 +36260,97 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
           }
           if (g.kyber !== '') {
             let team = teams.get(g.kyber)
-            if (team === undefined) { team = { kind: 'team', kyber: g.kyber, labelled: false, key: 'team:' + parentId + ':' + g.kyber, agents: [], total: 0, done: 0, running: 0, model: '' }; teams.set(g.kyber, team); items.push(team) }
+            if (team === undefined) { team = { kind: 'team', kyber: g.kyber, labelled: false, key: 'team:' + parentId + ':' + g.kyber, agents: [], total: 0, done: 0, running: 0, interrupted: 0, error: 0, model: '' }; teams.set(g.kyber, team); items.push(team) }
             if (g.labelled === true) team.labelled = true
             team.agents.push(agent)
           } else items.push(agent)
         }
         for (const team of teams.values()) {
           for (const a of team.agents) {
-            team.total += a.total; team.done += a.done; team.running += a.running
+            team.total += a.total; team.done += a.done; team.running += a.running; team.interrupted += a.interrupted; team.error += a.error
             if (team.model === '' && a.model !== '') team.model = a.model
           }
         }
         return items
       }
       const items = buildLevel(rootId)
-      let running = 0; let done = 0
-      const tally = (nodes) => { for (const n of nodes) { if (n.kind === 'team') tally(n.agents); else { if (n.statusKey === 'running') running += 1; if (n.statusKey === 'done') done += 1; tally(n.children) } } }
+      let running = 0; let done = 0; let interrupted = 0; let error = 0
+      const tally = (nodes) => { for (const n of nodes) { if (n.kind === 'team') tally(n.agents); else { if (n.statusKey === 'running') running += 1; if (n.statusKey === 'done') done += 1; if (n.statusKey === 'interrupted') interrupted += 1; if (n.statusKey === 'error') error += 1; tally(n.children) } } }
       tally(items)
-      return { items, total: visited.size - 1, running, done }
+      return { items, total: visited.size - 1, running, done, interrupted, error }
     }
     // <equipe-tree:end>
+    // Minute pulse of the Subagents panel: one shared request (60 s) for every mounted panel, answered by the host
+    // from its live Agent registry (running / idle / absent). It tells an open durable turn whose worker the host no
+    // longer runs (a restart killed it) apart from a worker that is still working.
+    const kbSubagentPulse = { lastAt: 0, byId: {}, busy: false, listeners: new Set() }
+    const kbSubagentPulsePoll = (ids) => {
+      if (kbSubagentPulse.busy === true) return
+      const list = Array.from(new Set((Array.isArray(ids) ? ids : []).filter((x) => typeof x === 'string' && x.length > 0 && x.length <= 200))).slice(0, 80)
+      if (list.length === 0) return
+      kbSubagentPulse.busy = true
+      let p = null
+      try { p = fetch('/kybernos/subagents-pulse?ids=' + encodeURIComponent(list.join(',')), { credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' } }) } catch (e) { p = null }
+      Promise.resolve(p)
+        .then((r) => (r !== null && r !== undefined && r.ok === true ? r.json() : null))
+        .then((j) => {
+          if (j !== null && typeof j === 'object' && j.ok === true && j.states !== null && typeof j.states === 'object' && typeof j.at === 'number' && Number.isFinite(j.at) === true) {
+            for (const id of Object.keys(j.states)) kbSubagentPulse.byId[id] = { state: j.states[id], at: j.at }
+            if (j.at > kbSubagentPulse.lastAt) kbSubagentPulse.lastAt = j.at
+            for (const fn of Array.from(kbSubagentPulse.listeners)) { try { fn() } catch (e) { /* dead panel */ } }
+          }
+        })
+        .catch(() => null)
+        .then(() => { kbSubagentPulse.busy = false })
+    }
     const KbEquipe = (props) => {
       const sid = props && typeof props.sessionId === 'string' ? props.sessionId : ''
       const [, setTick] = React.useState(0)
       const [collapsed, setCollapsed] = React.useState(() => new Set())
       const [co, setCo] = React.useState(false)
       const [ot, setOt] = React.useState(() => new Set())
-      React.useEffect(() => { const fn = () => setTick((n) => n + 1); kbUsageStore.subs.push(fn); return () => { const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1) } }, [])
+      const [relaunch, setRelaunch] = React.useState(() => ({}))
+      React.useEffect(() => {
+        const fn = () => setTick((n) => n + 1)
+        kbUsageStore.subs.push(fn)
+        kbSubagentPulse.listeners.add(fn)
+        let alive = true
+        const beat = () => {
+          if (alive !== true) return
+          const st = kbUsageStore.__sessions
+          const b = st && st.byId && typeof st.byId === 'object' ? st.byId : null
+          if (b === null || typeof sid !== 'string' || sid === '') return
+          kbSubagentPulsePoll(kbEquipeIdsOf(b, sid))
+        }
+        beat()
+        const iv = setInterval(beat, 60000)
+        let onVis = null
+        try {
+          onVis = () => { try { if (document.visibilityState === 'visible') beat() } catch (e) { /* no document */ } }
+          document.addEventListener('visibilitychange', onVis)
+        } catch (e) { onVis = null }
+        return () => {
+          alive = false
+          clearInterval(iv)
+          if (onVis !== null) { try { document.removeEventListener('visibilitychange', onVis) } catch (e) { /* gone */ } }
+          kbSubagentPulse.listeners.delete(fn)
+          const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1)
+        }
+      }, [sid])
       if (sid === '') return null
       const byId = kbUsageStore.__sessions && kbUsageStore.__sessions.byId && typeof kbUsageStore.__sessions.byId === 'object' ? kbUsageStore.__sessions.byId : null
       if (byId === null) return null
       const w = (en, fr) => kbe(en, fr)
-      const sw = (k) => k === 'running' ? w('Running', 'En cours') : k === 'done' ? w('Done', 'Terminé') : k === 'external' ? w('External', 'Externe') : w('Idle', 'En attente')
-      const tree = kbEquipeModel(byId, sid, sw, Date.now())
+      const sw = (k) => k === 'running' ? w('Running', 'En cours') : k === 'done' ? w('Done', 'Terminé') : k === 'interrupted' ? w('Interrupted', 'Interrompu') : k === 'error' ? w('Error', 'Erreur') : k === 'external' ? w('External', 'Externe') : w('Idle', 'En attente')
+      const tree = kbEquipeModel(byId, sid, sw, Date.now(), kbSubagentPulse)
       if (tree.total === 0) return null
-      // Panel v3: running pinned, rest under folded Completed, labelled kybers under Teams; real data only, nested teams flatten into their agents.
+      // Panel v3: running pinned, orphaned workers pinned under Interrupted, rest under folded Completed, labelled kybers under Teams; real data only, nested teams flatten into their agents.
       const tog = (set) => (k) => set((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n })
       const tg = tog(setCollapsed); const tt = tog(setOt)
       const openAgent = (node) => { try { if (!uiWorkspaceSvc || typeof uiWorkspaceSvc.openSession !== 'function') return; try { uiWorkspaceSvc.openSession({ parentSessionId: node.parentId, childSessionId: node.id, mode: node.mode }) } catch (e) { uiWorkspaceSvc.openSession(node.id) } } catch (e) { /* navigation unavailable */ } }
       const BLADE = 'M12 12C9.6 9.8 9.8 4.4 13.8 2.2C15.4 4.8 14.8 9.4 12 12Z'
       const pw = (sz) => h('span', { className: 'eq-pw', 'aria-hidden': 'true' }, h('svg', { width: sz, height: sz, viewBox: '0 0 24 24' }, [0, 90, 180, 270].map((r, i) => h('path', { key: i, d: BLADE, transform: r ? 'rotate(' + r + ' 12 12)' : undefined, fillOpacity: r % 180 ? 0.58 : undefined })), h('circle', { cx: 12, cy: 12, r: 2.1 })))
-      const dot = (node) => node.statusKey === 'running' ? pw(13) : h('span', { className: 'kbeq-glyph', 'data-st': node.statusKey, 'aria-hidden': 'true' }, node.statusKey === 'done' ? '✓' : node.statusKey === 'external' ? '●' : '○')
+      const dot = (node) => node.statusKey === 'running' ? pw(13) : h('span', { className: 'kbeq-glyph', 'data-st': node.statusKey, 'aria-hidden': 'true' }, node.statusKey === 'done' ? '✓' : (node.statusKey === 'interrupted' || node.statusKey === 'error') ? '!' : node.statusKey === 'external' ? '●' : '○')
       const elOf = (n) => { if (n.elapsedMs != null) return n.elapsedMs; for (const c of n.children || n.agents) { const f = elOf(c); if (f !== null) return f } return null }
       const ini = (r) => { const q = String(r).split('-').filter(Boolean); return (q.length > 1 ? q[0][0] + q[1][0] : String(r).slice(0, 2)).toUpperCase() }
       const tic = (k) => /(recette|test|qa|audit|correct|verif)/i.test(k) ? 'fileCheck' : /(dev|code|impl|build)/i.test(k) ? 'codeView' : /(maquette|design|mock|atelier)/i.test(k) ? 'layoutDashboard' : 'users'
@@ -36267,10 +36361,34 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const row = (k, f, s, l, r) => h('div', { key: k, className: 'eq-rw' }, f, s, l, r)
       const rr = (ms) => h('span', { className: 'eq-rt' }, pw(12), ms !== null ? tag(kbEquipeDuration(ms), 'info') : null)
       const rt = (ch) => h('span', { className: 'eq-rt' }, ch)
+      const toneOf = (k) => k === 'done' ? 'success' : k === 'interrupted' ? 'warn' : k === 'error' ? 'danger' : null
+      const doRelaunch = (node) => {
+        if (relaunch[node.id] === 'sending') return
+        setRelaunch((r) => ({ ...r, [node.id]: 'sending' }))
+        fetch('/kybernos/subagent-relaunch', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify({ childSessionId: node.id, parentSessionId: node.parentId }) })
+          .then((r) => (r !== null && r !== undefined && typeof r.json === 'function' ? r.json().catch(() => null) : null))
+          .then((j) => {
+            const ok = j !== null && typeof j === 'object' && j.ok === true
+            setRelaunch((r) => ({ ...r, [node.id]: ok ? 'sent' : 'failed' }))
+            if (ok === true) {
+              kbSubagentPulsePoll([node.id])
+              setTimeout(() => { try { kbSubagentPulsePoll([node.id]); for (const fn of Array.from(kbUsageStore.subs)) { try { fn() } catch (e) { /* dead subscriber */ } } } catch (e) { /* gone */ } }, 1500)
+              // The label goes back to « Relaunch » shortly after: a worker interrupted again later must stay relaunchable.
+              setTimeout(() => setRelaunch((r) => { try { const n = { ...r }; delete n[node.id]; return n } catch (e) { return {} } }), 5000)
+            }
+          })
+          .catch(() => setRelaunch((r) => ({ ...r, [node.id]: 'failed' })))
+      }
+      const relaunchBtn = (node) => {
+        if (node.statusKey !== 'interrupted' || node.mode !== 'continuable') return null
+        const st = relaunch[node.id] || ''
+        const label = st === 'sending' ? w('Relaunching…', 'Relance…') : st === 'sent' ? w('Relaunched', 'Relancé') : st === 'failed' ? w('Retry', 'Réessayer') : w('Relaunch', 'Relancer')
+        return h('button', { type: 'button', className: 'eq-rl', 'data-kb': 'subagent-relaunch', 'data-relaunch': st || 'idle', disabled: st === 'sending' || st === 'sent', title: st === 'failed' ? w('Relaunch failed', 'Échec de la relance') : w('Resume this subagent from where it stopped', 'Reprendre ce sous-agent là où il s’est arrêté'), onClick: () => doRelaunch(node) }, label)
+      }
       const drawAgent = (node, mode) => {
-        const k = 'agent:' + node.id; const has = node.children.length > 0; const op = !collapsed.has(k)
-        const right = node.statusKey === 'running' ? rr(node.elapsedMs) : rt(tag(node.status, node.statusKey === 'done' ? 'success' : null))
-        const out = [row(node.id, has ? fold(k, op, node.role, tg) : bl(), mode === 'member' ? h('span', { className: 'eq-tl', 'aria-hidden': 'true', style: { fontSize: 9, fontWeight: 700 } }, ini(node.role)) : dot(node), lab(node.role, null, node.statusKey !== 'external' ? () => openAgent(node) : null), right)]
+        const k = 'agent:' + node.id; const flat = mode === 'flat'; const has = flat !== true && node.children.length > 0; const op = !collapsed.has(k)
+        const right = node.statusKey === 'running' ? rr(node.elapsedMs) : h('span', { className: 'eq-rt' }, flat === true ? null : tag(node.status, toneOf(node.statusKey)), relaunchBtn(node))
+        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, node.role, tg) : bl(), mode === 'member' ? h('span', { className: 'eq-tl', 'aria-hidden': 'true', style: { fontSize: 9, fontWeight: 700 } }, ini(node.role)) : dot(node), lab(node.role, null, node.statusKey !== 'external' ? () => openAgent(node) : null), right)]
         if (has && op) out.push(h('div', { key: k + ':k', className: 'eq-kd' }, drawLevel(node.children, 'dot')))
         return out
       }
@@ -36283,7 +36401,7 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       }
       const drawTeam = (node, labelled) => {
         const op = labelled ? ot.has(node.key) : !collapsed.has(node.key); const ms = elOf(node); const ad = node.done === node.total && node.total > 0
-        const right = node.running > 0 ? rr(ms) : rt(tag(labelled ? (ad ? w('Done', 'Terminé') : w('Idle', 'En attente')) : node.done + '/' + node.total + ' ' + w('done', 'terminés'), labelled && ad ? 'success' : null))
+        const right = node.running > 0 ? rr(ms) : h('span', { className: 'eq-rt' }, node.interrupted > 0 ? tag(node.interrupted + ' ' + (node.interrupted > 1 ? w('interrupted', 'interrompus') : w('interrupted', 'interrompu')), 'warn') : tag(labelled ? (ad ? w('Done', 'Terminé') : w('Idle', 'En attente')) : node.done + '/' + node.total + ' ' + w('done', 'terminés'), labelled && ad ? 'success' : null))
         const slot = labelled ? h('span', { className: 'eq-tl', 'aria-hidden': 'true' }, Icon(tic(node.kyber), 14)) : dot({ statusKey: node.running > 0 ? 'running' : ad ? 'done' : 'idle' })
         const out = [row(node.key, fold(node.key, op, node.kyber, labelled ? tt : tg), slot, lab(node.kyber, null, null), right)]
         if (op) out.push(h('div', { key: node.key + ':k', className: 'eq-kd' }, drawLevel(node.agents, labelled ? 'member' : 'dot')))
@@ -36295,8 +36413,18 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
       const runTxt = (n) => n > 0 ? n + ' ' + w('running', 'en cours') + ' · ' : ''
       const runSubs = subs.filter((n) => n.running > 0); const doneSubs = subs.filter((n) => n.running === 0)
       const subsDone = subs.reduce((s2, n) => s2 + n.done, 0); const runTeams = teams.filter((n) => n.running > 0).length
-      const parts = [h('div', { key: 'meta', className: 'eq-meta' }, h('span', { className: 'eq-mu' }, runTxt(tree.running) + tree.total + ' ' + w('total', 'au total')))]
+      const orphans = []
+      const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
+      collectOrphans(tree.items)
+      const meta = [runTxt(tree.running) + tree.total + ' ' + w('total', 'au total')]
+      if (tree.interrupted > 0) meta.push(tree.interrupted + ' ' + (tree.interrupted === 1 ? w('interrupted', 'interrompu') : w('interrupted', 'interrompus')))
+      const pulseAt = kbSubagentPulse.lastAt > 0 ? new Date(kbSubagentPulse.lastAt).toLocaleTimeString() : ''
+      const parts = [h('div', { key: 'meta', className: 'eq-meta' }, h('span', { key: 'mu', className: 'eq-mu', title: pulseAt !== '' ? w('Agent state checked at ', 'État des agents vérifié à ') + pulseAt : undefined }, meta.join(' · ')))]
       if (runSubs.length) { parts.push(h('div', { key: 'rl', className: 'eq-sl' }, w('Running', 'En cours'))); for (const n of runSubs) parts.push(...drawPin(n)) }
+      if (orphans.length) {
+        parts.push(h('div', { key: 'il', className: 'eq-sl', 'data-kb': 'subagents-interrupted' }, w('Interrupted', 'Interrompus')))
+        for (const n of orphans) parts.push(...drawAgent(n, 'flat'))
+      }
       if (doneSubs.length) {
         parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 13)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, subsDone + ' ' + w('done', 'terminés'))))
         if (co) for (const n of doneSubs) parts.push(...(n.kind === 'team' ? drawTeam(n, false) : drawAgent(n, 'dot')))
@@ -36371,6 +36499,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbeq-glyph{flex:none;width:13px;text-align:center;font-size:11px;line-height:1}
 .kbeq-glyph[data-st="done"]{color:var(--ok)}
 .kbeq-glyph[data-st="running"]{color:var(--b)}
+.kbeq-glyph[data-st="interrupted"]{color:var(--dsw-alias-state-warn-primary,#b26b00)}
+.kbeq-glyph[data-st="error"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
 .kbeq-glyph[data-st="idle"],.kbeq-glyph[data-st="external"]{color:var(--t)}
 /* Panel v3: tinted live card, folded Completed, team tiles (short var aliases on .eq-root). */
 .eq-root *{box-sizing:border-box}
@@ -36381,6 +36511,12 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .eq-tag{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:var(--bg);color:var(--s);font-size:11.5px;font-weight:500;white-space:nowrap}
 .eq-tag[data-tone="success"]{color:var(--ok)}
 .eq-tag[data-tone="info"]{background:color-mix(in srgb,var(--b) 11%,transparent);color:var(--b)}
+.eq-tag[data-tone="warn"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#b26b00) 14%,transparent);color:var(--dsw-alias-state-warn-primary,#b26b00)}
+.eq-tag[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
+.eq-rl{flex:none;margin:0;padding:1px 8px;border:1px solid var(--l);border-radius:999px;background:transparent;color:var(--p);font:inherit;font-size:11.5px;font-weight:500;line-height:1.5;white-space:nowrap;cursor:pointer}
+.eq-rl:hover{background:var(--hv)}
+.eq-rl:focus-visible{outline:2px solid var(--b);outline-offset:1px}
+.eq-rl[disabled]{opacity:.6;cursor:default}
 .eq-sl{font-size:12px;font-weight:500;padding:1px 8px 4px}
 .eq-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 4px}
 .eq-pw{display:inline-flex;flex:none;color:var(--b)}
