@@ -172,7 +172,7 @@ const rule = (sel) => {
 }
 {
   assert.ok(/kbPinsCtx\.get\('uiSession'\)/.test(plugin) && /svc\.sessionStatus/.test(plugin), 'the source is DSH\'s session-status service')
-  assert.ok(/src\.subscribe\(\(\) => kbPinsEmit\(\)\)/.test(plugin) && /kbPinsWatchStatus\(\)\n  for \(const el of/.test(plugin), 'a status change refreshes the section, subscribed on each scan until the service is there')
+  assert.ok(/src\.subscribe\(\(\) => kbPinsEmit\(\)\)/.test(plugin) && /kbPinsWatchStatus\(\)\n(?:  kbWsCollapseEnsure\(\)\n)?  for \(const el of/.test(plugin), 'a status change refreshes the section, subscribed on each scan until the service is there')
   assert.ok(/data-kbpin-sig'\) === sig\) \{ kbPinsStatusApply\(section\); return \}/.test(plugin), 'the dots are updated in place even when the rows did not change (no rebuild under the user\'s fingers)')
   assert.ok(/section\.appendChild\(rows\)\n  kbPinsStatusApply\(section\)/.test(plugin), 'and after a rebuild')
   assert.match(rule('.kbpin_state'), /position:absolute;inset-inline-start:8px;[^']*pointer-events:none/, 'the dot sits in the free 28px at the row\'s start and takes no click')
