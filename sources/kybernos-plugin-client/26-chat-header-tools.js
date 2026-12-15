@@ -460,20 +460,45 @@
       const [co, setCo] = React.useState(false)
       const [ot, setOt] = React.useState(() => new Set())
       const [relaunch, setRelaunch] = React.useState(() => ({}))
+      // Merge DSH 0.3 projectionsBySession into byId so subagentCatalog & subagentTiming are always visible.
+      const buildMergedById = (st) => {
+        if (!st || typeof st !== 'object') return null
+        const rawById = st.byId && typeof st.byId === 'object' ? st.byId : null
+        const pbs = st.projectionsBySession && typeof st.projectionsBySession === 'object' ? st.projectionsBySession : null
+        if (rawById === null && pbs === null) return null
+        if (pbs === null) return rawById
+        const merged = rawById ? Object.assign({}, rawById) : {}
+        for (const id of Object.keys(pbs)) {
+          const vals = pbs[id] && pbs[id].values && typeof pbs[id].values === 'object' ? pbs[id].values : null
+          if (vals === null) continue
+          const cur = merged[id] && typeof merged[id] === 'object' ? merged[id] : {}
+          const pv = Object.assign({}, cur.projectionValues && typeof cur.projectionValues === 'object' ? cur.projectionValues : {}, vals)
+          merged[id] = Object.assign({}, cur, { projectionValues: pv })
+        }
+        return merged
+      }
       React.useEffect(() => {
         const fn = () => setTick((n) => n + 1)
         kbUsageStore.subs.push(fn)
         kbSubagentPulse.listeners.add(fn)
+        try { if (kbAgentTeamsNow.length === 0 && typeof kbStoreReload === 'function') kbStoreReload() } catch (e) { /* best-effort */ }
         let alive = true
         const beat = () => {
           if (alive !== true) return
-          const st = kbUsageStore.__sessions
-          const b = st && st.byId && typeof st.byId === 'object' ? st.byId : null
+          const b = buildMergedById(kbUsageStore.__sessions)
           if (b === null || typeof sid !== 'string' || sid === '') return
           kbSubagentPulsePoll(kbEquipeIdsOf(b, sid))
         }
         beat()
         const iv = setInterval(beat, 60000)
+        // Live 1 s chrono tick only when at least one subagent is actively running.
+        const chronoIv = setInterval(() => {
+          if (alive !== true) return
+          const b = buildMergedById(kbUsageStore.__sessions)
+          if (b === null || sid === '') return
+          const cur = kbEquipeModel(b, sid, (k) => k, Date.now(), kbSubagentPulse)
+          if (cur.running > 0) setTick((n) => n + 1)
+        }, 1000)
         let onVis = null
         try {
           onVis = () => { try { if (document.visibilityState === 'visible') beat() } catch (e) { /* no document */ } }
@@ -482,36 +507,91 @@
         return () => {
           alive = false
           clearInterval(iv)
+          clearInterval(chronoIv)
           if (onVis !== null) { try { document.removeEventListener('visibilitychange', onVis) } catch (e) { /* gone */ } }
           kbSubagentPulse.listeners.delete(fn)
           const i = kbUsageStore.subs.indexOf(fn); if (i >= 0) kbUsageStore.subs.splice(i, 1)
         }
       }, [sid])
       if (sid === '') return null
-      const byId = kbUsageStore.__sessions && kbUsageStore.__sessions.byId && typeof kbUsageStore.__sessions.byId === 'object' ? kbUsageStore.__sessions.byId : null
+      const byId = buildMergedById(kbUsageStore.__sessions)
       if (byId === null) return null
       const w = (en, fr) => kbe(en, fr)
       const sw = (k) => k === 'running' ? w('Running', 'En cours') : k === 'done' ? w('Done', 'Terminé') : k === 'interrupted' ? w('Interrupted', 'Interrompu') : k === 'error' ? w('Error', 'Erreur') : k === 'external' ? w('External', 'Externe') : w('Idle', 'En attente')
       const tree = kbEquipeModel(byId, sid, sw, Date.now(), kbSubagentPulse)
       if (tree.total === 0) return null
-      // Panel v3: running pinned, orphaned workers pinned under Interrupted, rest under folded Completed, labelled kybers under Teams; real data only, nested teams flatten into their agents.
+      // Build raw metadata map (title/label) for compact activity summary lines in Running cards.
+      const metaById = {}
+      const walkMeta = (pid, seen) => {
+        for (const e of kbEquipeCatalogOf(byId, pid)) {
+          if (seen.has(e.id)) continue
+          seen.add(e.id)
+          const row = byId[e.id] && typeof byId[e.id] === 'object' ? byId[e.id] : null
+          const rowTitle = row && typeof row.title === 'string' ? row.title.trim() : ''
+          const rawLabel = typeof e.label === 'string' ? e.label.replace(/^\[[a-z0-9][a-z0-9-]*\]\s*/i, '').trim() : ''
+          const rawName = typeof e.name === 'string' ? e.name.trim() : ''
+          metaById[e.id] = { label: rawLabel, name: rawName, title: rowTitle }
+          if (e.mode !== 'external') walkMeta(e.id, seen)
+        }
+      }
+      walkMeta(sid, new Set([sid]))
+      // Panel v3 (mockups/panneau-subagents/antigravity-v3): blue spinning pinwheel pill + total, compact tinted live card with tabular chrono & activity line (no "default" subline), folded Completed on aligned dot rail, divider + Teams with colored SVG tiles & kyber.yml roles.
       const tog = (set) => (k) => set((p) => { const n = new Set(p); if (n.has(k)) n.delete(k); else n.add(k); return n })
       const tg = tog(setCollapsed); const tt = tog(setOt)
       const openAgent = (node) => { try { if (!uiWorkspaceSvc || typeof uiWorkspaceSvc.openSession !== 'function') return; try { uiWorkspaceSvc.openSession({ parentSessionId: node.parentId, childSessionId: node.id, mode: node.mode }) } catch (e) { uiWorkspaceSvc.openSession(node.id) } } catch (e) { /* navigation unavailable */ } }
       const BLADE = 'M12 12C9.6 9.8 9.8 4.4 13.8 2.2C15.4 4.8 14.8 9.4 12 12Z'
       const pw = (sz) => h('span', { className: 'eq-pw', 'aria-hidden': 'true' }, h('svg', { width: sz, height: sz, viewBox: '0 0 24 24' }, [0, 90, 180, 270].map((r, i) => h('path', { key: i, d: BLADE, transform: r ? 'rotate(' + r + ' 12 12)' : undefined, fillOpacity: r % 180 ? 0.58 : undefined })), h('circle', { cx: 12, cy: 12, r: 2.1 })))
-      const dot = (node) => node.statusKey === 'running' ? pw(13) : h('span', { className: 'kbeq-glyph', 'data-st': node.statusKey, 'aria-hidden': 'true' }, node.statusKey === 'done' ? '✓' : (node.statusKey === 'interrupted' || node.statusKey === 'error') ? '!' : node.statusKey === 'external' ? '●' : '○')
+      const dot = (node) => node.statusKey === 'running' ? pw(14) : h('span', { className: 'kbeq-glyph', 'data-st': node.statusKey, 'aria-hidden': 'true' }, node.statusKey === 'done' ? '✓' : (node.statusKey === 'interrupted' || node.statusKey === 'error') ? '!' : node.statusKey === 'external' ? '●' : '○')
       const elOf = (n) => { if (n.elapsedMs != null) return n.elapsedMs; for (const c of n.children || n.agents) { const f = elOf(c); if (f !== null) return f } return null }
-      const ini = (r) => { const q = String(r).split('-').filter(Boolean); return (q.length > 1 ? q[0][0] + q[1][0] : String(r).slice(0, 2)).toUpperCase() }
-      const tic = (k) => /(recette|test|qa|audit|correct|verif)/i.test(k) ? 'fileCheck' : /(dev|code|impl|build)/i.test(k) ? 'codeView' : /(maquette|design|mock|atelier)/i.test(k) ? 'layoutDashboard' : 'users'
+      const fmtChrono = (ms) => {
+        const s = Math.max(0, Math.floor(ms / 1000))
+        const hh = Math.floor(s / 3600)
+        const mm = Math.floor((s % 3600) / 60)
+        const ss = s % 60
+        return hh > 0 ? String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0') : String(mm).padStart(2, '0') + ':' + String(ss).padStart(2, '0')
+      }
+      const isFillerSub = (s) => !s || /^(default|agent|worker|subagent)$/i.test(String(s).trim())
+      const cleanSub = (main, sub) => {
+        if (isFillerSub(sub)) return ''
+        const a = String(main || '').trim().toLowerCase()
+        const b = String(sub || '').trim()
+        return b.toLowerCase() === a ? '' : b
+      }
+      const activityOf = (node, displayMain, displaySub) => {
+        if (!node || node.kind !== 'agent') return ''
+        const m = metaById[node.id]
+        if (!m) return ''
+        const cand = m.title || m.label || ''
+        if (isFillerSub(cand)) return ''
+        const lo = cand.toLowerCase()
+        if (lo === String(displayMain || '').trim().toLowerCase() || lo === String(displaySub || '').trim().toLowerCase()) return ''
+        if (lo === (String(displayMain || '') + '-' + String(displaySub || '')).toLowerCase()) return ''
+        return cand.length > 140 ? cand.slice(0, 139) + '…' : cand
+      }
+      const ini = (r) => { const q = String(r).split(/[-_\s]+/).filter(Boolean); return (q.length > 1 ? q[0][0] + q[1][0] : String(r).slice(0, 2)).toUpperCase() }
+      const teamTone = (k) => /(recette|test|qa|audit|correct|verif)/i.test(k) ? 'rc' : /(dev|code|impl|build)/i.test(k) ? 'dev' : /(maquette|design|mock|atelier)/i.test(k) ? 'mq' : 'gen'
+      const teamSvg = (tone) => {
+        const p = { width: 14, height: 14, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.1, strokeLinecap: 'round', strokeLinejoin: 'round' }
+        if (tone === 'rc') return h('svg', p, h('path', { d: 'M21 12a9 9 0 1 1-2.64-6.36' }), h('path', { d: 'M21 3v6h-6' }), h('path', { d: 'm9 12.5 2 2 4-4.5' }))
+        if (tone === 'dev') return h('svg', p, h('path', { d: 'm7 8-4 4 4 4' }), h('path', { d: 'm17 8 4 4-4 4' }), h('path', { d: 'm14 4-4 16' }))
+        if (tone === 'mq') return h('svg', p, h('rect', { x: 3, y: 3, width: 18, height: 18, rx: 3 }), h('path', { d: 'M3 9h18' }), h('path', { d: 'M9 21V9' }))
+        return Icon('users', 14)
+      }
       const tag = (txt, tone) => h('span', { className: 'eq-tag', 'data-tone': tone || 'neutral' }, txt)
-      const fold = (k, op, label, onTog) => h('button', { type: 'button', className: 'eq-fb', 'aria-expanded': op, 'aria-label': label, onClick: () => onTog(k) }, Icon(op ? 'chevronDown' : 'chevronRight', 13))
+      const chronoPill = (ms, withWheel) => h('span', { className: 'eq-chrono', 'aria-label': w('Running, elapsed time', 'En cours, temps écoulé') }, withWheel ? pw(12) : null, ms !== null ? fmtChrono(ms) : w('Running', 'En cours'))
+      const fold = (k, op, label, onTog) => h('button', { type: 'button', className: 'eq-fb', 'aria-expanded': op, 'aria-label': label, onClick: () => onTog(k) }, Icon(op ? 'chevronDown' : 'chevronRight', 12))
       const bl = () => h('span', { className: 'eq-fl', 'aria-hidden': 'true' })
-      const lab = (main, sub, click) => { const inn = [h('span', { key: 'n', className: 'eq-nm', title: main }, main)]; if (sub) inn.push(h('span', { key: 'u', className: 'eq-sn' }, '· ' + sub)); return click ? h('button', { type: 'button', className: 'eq-lb', title: main, onClick: click }, inn) : h('span', { className: 'eq-lb' }, inn) }
-      const row = (k, f, s, l, r) => h('div', { key: k, className: 'eq-rw' }, f, s, l, r)
-      const rr = (ms) => h('span', { className: 'eq-rt' }, pw(12), ms !== null ? tag(kbEquipeDuration(ms), 'info') : null)
+      const lab = (main, sub, click) => {
+        const s2 = cleanSub(main, sub)
+        const full = s2 ? main + ' · ' + s2 : main
+        const inn = [h('span', { key: 'n', className: 'eq-nm', title: full }, main)]
+        if (s2) inn.push(h('span', { key: 'dot', className: 'eq-sep', 'aria-hidden': 'true' }, '·'), h('span', { key: 'u', className: 'eq-sn', title: full }, s2))
+        return click ? h('button', { type: 'button', className: 'eq-lb', title: full, onClick: click }, inn) : h('span', { className: 'eq-lb', title: full }, inn)
+      }
+      const row = (k, f, s, l, r, extraCls) => h('div', { key: k, className: 'eq-rw' + (extraCls ? ' ' + extraCls : '') }, f, s, l, r)
+      const rr = (ms) => h('span', { className: 'eq-rt' }, chronoPill(ms, true))
       const rt = (ch) => h('span', { className: 'eq-rt' }, ch)
-      const toneOf = (k) => k === 'done' ? 'success' : k === 'interrupted' ? 'warn' : k === 'error' ? 'danger' : null
+      const toneOf = (k) => k === 'done' ? 'success' : k === 'interrupted' ? 'warn' : k === 'error' ? 'danger' : k === 'external' ? 'outline' : null
       const doRelaunch = (node) => {
         if (relaunch[node.id] === 'sending') return
         setRelaunch((r) => ({ ...r, [node.id]: 'sending' }))
@@ -523,7 +603,6 @@
             if (ok === true) {
               kbSubagentPulsePoll([node.id])
               setTimeout(() => { try { kbSubagentPulsePoll([node.id]); for (const fn of Array.from(kbUsageStore.subs)) { try { fn() } catch (e) { /* dead subscriber */ } } } catch (e) { /* gone */ } }, 1500)
-              // The label goes back to « Relaunch » shortly after: a worker interrupted again later must stay relaunchable.
               setTimeout(() => setRelaunch((r) => { try { const n = { ...r }; delete n[node.id]; return n } catch (e) { return {} } }), 5000)
             }
           })
@@ -537,51 +616,126 @@
       }
       const drawAgent = (node, mode) => {
         const k = 'agent:' + node.id; const flat = mode === 'flat'; const has = flat !== true && node.children.length > 0; const op = !collapsed.has(k)
-        const right = node.statusKey === 'running' ? rr(node.elapsedMs) : h('span', { className: 'eq-rt' }, flat === true ? null : tag(node.status, toneOf(node.statusKey)), relaunchBtn(node))
-        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, node.role, tg) : bl(), mode === 'member' ? h('span', { className: 'eq-tl', 'aria-hidden': 'true', style: { fontSize: 9, fontWeight: 700 } }, ini(node.role)) : dot(node), lab(node.role, null, node.statusKey !== 'external' ? () => openAgent(node) : null), right)]
+        const right = node.statusKey === 'running' ? rt(chronoPill(node.elapsedMs, false)) : h('span', { className: 'eq-rt' }, flat === true ? null : tag(node.status, toneOf(node.statusKey)), relaunchBtn(node))
+        const displayName = isFillerSub(node.role) && metaById[node.id] && metaById[node.id].name ? metaById[node.id].name : node.role
+        const out = [row(flat ? 'orphan:' + node.id : node.id, has ? fold(k, op, displayName, tg) : (mode === 'comp' ? null : bl()), mode === 'member' ? h('span', { className: 'eq-av', 'aria-hidden': 'true' }, ini(displayName)) : dot(node), lab(displayName, null, node.statusKey !== 'external' ? () => openAgent(node) : null), right, mode === 'comp' ? 'eq-comp-row' : '')]
         if (has && op) out.push(h('div', { key: k + ':k', className: 'eq-kd' }, drawLevel(node.children, 'dot')))
         return out
       }
       const drawLevel = (items, mode) => { const out = []; for (const n of items) { if (n.kind === 'team') out.push(...drawLevel(n.agents, mode)); else out.push(...drawAgent(n, mode)) } return out }
       const drawPin = (node) => {
-        const tm = node.kind === 'team'; const sg = tm ? (node.agents.length === 1 ? node.agents[0] : null) : node
-        const k = 'pin:' + (tm ? node.key : 'agent:' + node.id); const it = tm ? node.agents : node.children; const has = it.length > 0; const op = !collapsed.has(k); const ms = elOf(node)
-        const head = row(k + ':h', has ? fold(k, op, tm ? node.kyber : node.role, tg) : bl(), pw(16), lab(tm ? node.kyber : node.role, tm && sg ? sg.role : null, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null), rt(ms !== null ? tag(kbEquipeDuration(ms), 'info') : null))
-        return has && op ? [h('div', { key: k, className: 'eq-lv' }, head, h('div', { key: k + ':b', className: 'eq-kd' }, drawLevel(it, 'dot')))] : [h('div', { key: k, className: 'eq-lv' }, head)]
+        const tm = node.kind === 'team'
+        const sg = tm ? (node.agents.length === 1 ? node.agents[0] : null) : node
+        const k = 'pin:' + (tm ? node.key : 'agent:' + node.id)
+        const subItems = sg !== null ? sg.children : node.agents
+        const mainName = tm ? node.kyber : (isFillerSub(node.role) && metaById[node.id] && metaById[node.id].name ? metaById[node.id].name : node.role)
+        const subName = tm && sg ? cleanSub(mainName, sg.role) : ''
+        const act = sg !== null ? activityOf(sg, mainName, subName) : ''
+        const hasBody = subItems.length > 0 || act !== ''
+        const op = !collapsed.has(k)
+        const ms = elOf(node)
+        const head = row(k + ':h', hasBody ? fold(k, op, mainName, tg) : bl(), pw(15), lab(mainName, subName, sg && sg.statusKey !== 'external' ? () => openAgent(sg) : null), rt(chronoPill(ms, false)))
+        const bodyParts = []
+        if (act !== '') bodyParts.push(h('p', { key: k + ':a', className: 'eq-act' }, act))
+        if (subItems.length > 0) bodyParts.push(h('div', { key: k + ':b', className: 'eq-kd' }, drawLevel(subItems, 'dot')))
+        return [h('div', { key: k, className: 'eq-lv' }, head, hasBody && op ? h('div', { key: k + ':w', className: 'eq-body' }, bodyParts) : null)]
       }
-      const drawTeam = (node, labelled) => {
-        const op = labelled ? ot.has(node.key) : !collapsed.has(node.key); const ms = elOf(node); const ad = node.done === node.total && node.total > 0
-        const right = node.running > 0 ? rr(ms) : h('span', { className: 'eq-rt' }, node.interrupted > 0 ? tag(node.interrupted + ' ' + (node.interrupted > 1 ? w('interrupted', 'interrompus') : w('interrupted', 'interrompu')), 'warn') : tag(labelled ? (ad ? w('Done', 'Terminé') : w('Idle', 'En attente')) : node.done + '/' + node.total + ' ' + w('done', 'terminés'), labelled && ad ? 'success' : null))
-        const slot = labelled ? h('span', { className: 'eq-tl', 'aria-hidden': 'true' }, Icon(tic(node.kyber), 14)) : dot({ statusKey: node.running > 0 ? 'running' : ad ? 'done' : 'idle' })
-        const out = [row(node.key, fold(node.key, op, node.kyber, labelled ? tt : tg), slot, lab(node.kyber, null, null), right)]
-        if (op) out.push(h('div', { key: node.key + ':k', className: 'eq-kd' }, drawLevel(node.agents, labelled ? 'member' : 'dot')))
+      const drawDoneGroup = (node) => {
+        const sg = node.agents.length === 1 && node.agents[0].children.length === 0 ? node.agents[0] : null
+        if (sg !== null) {
+          const sub = cleanSub(node.kyber, sg.role)
+          return [row(node.key, null, dot(sg), lab(node.kyber, sub, sg.statusKey !== 'external' ? () => openAgent(sg) : null), rt(tag(sg.status, toneOf(sg.statusKey))), 'eq-comp-row')]
+        }
+        const op = ot.has('done:' + node.key)
+        const ad = node.done === node.total && node.total > 0
+        const right = h('span', { className: 'eq-rt' }, tag(node.done + '/' + node.total + ' ' + w('done', 'terminés'), ad ? 'success' : null), fold('done:' + node.key, op, node.kyber, tt))
+        const out = [row(node.key, null, dot({ statusKey: ad ? 'done' : 'idle' }), lab(node.kyber, null, null), right, 'eq-comp-row')]
+        if (op) out.push(h('div', { key: node.key + ':k', className: 'eq-kd eq-kd-comp' }, drawLevel(node.agents, 'dot')))
         return out
       }
+      const shortMission = (m) => {
+        if (typeof m !== 'string') return ''
+        const s = m.replace(/\s+/g, ' ').trim().split(/[.\n—–:]/)[0].trim()
+        return s.length > 36 ? s.slice(0, 35) + '…' : s
+      }
+      const drawTeamCard = (entry) => {
+        const key = entry.key
+        const op = entry.running > 0 ? !collapsed.has('tm:' + key) : ot.has(key)
+        const onToggle = entry.running > 0 ? (() => tg('tm:' + key)) : (() => tt(key))
+        const tone = teamTone(entry.id)
+        const ad = entry.live !== null && entry.live.done === entry.live.total && entry.live.total > 0
+        const right = entry.running > 0
+          ? rr(entry.elapsedMs)
+          : h('span', { className: 'eq-rt' }, entry.interrupted > 0
+            ? tag(entry.interrupted + ' ' + w('interrupted', 'interrompu'), 'warn')
+            : tag(ad ? w('Done', 'Terminé') : w('Idle', 'En attente'), ad ? 'success' : null))
+        const tile = h('span', { className: 'eq-tl', 'data-tone': tone, 'aria-hidden': 'true' }, teamSvg(tone))
+        const head = row(key + ':h', fold(key, op, entry.name, onToggle), tile, lab(entry.name, entry.sub, null), right)
+        const liveAgents = entry.live ? entry.live.agents : []
+        const defRoles = entry.def && Array.isArray(entry.def.roles) ? entry.def.roles : []
+        const stepRows = []
+        if (liveAgents.length > 0) {
+          stepRows.push(h('div', { key: key + ':k', className: 'eq-kd eq-kd-tm' }, drawLevel(liveAgents, 'member')))
+        } else if (defRoles.length > 0) {
+          stepRows.push(h('ol', { key: key + ':s', className: 'eq-steps' }, defRoles.map((r, ri) => {
+            const rid = typeof r.id === 'string' && r.id !== '' ? r.id : String(ri + 1)
+            const rdesc = shortMission(r.role || r.kind || '')
+            return h('li', { key: rid, className: 'eq-step' },
+              h('span', { className: 'eq-step-dot', 'aria-hidden': 'true' }),
+              h('span', { className: 'eq-av', 'aria-hidden': 'true' }, ini(rid)),
+              h('span', { className: 'eq-step-nm', title: rid }, rid),
+              rdesc !== '' && rdesc.toLowerCase() !== rid.toLowerCase() ? h('span', { className: 'eq-sn' }, rdesc) : null)
+          })))
+        }
+        const inner = [head]
+        if (op && stepRows.length > 0) inner.push(...stepRows)
+        return h('div', { key, className: entry.running > 0 ? 'eq-lv eq-tm' : 'eq-tm' }, inner)
+      }
       const isT = (n) => n.kind === 'team' && n.labelled === true
-      const teams = tree.items.filter(isT)
+      const liveTeams = tree.items.filter(isT)
       const subs = tree.items.filter((n) => !isT(n))
-      const runTxt = (n) => n > 0 ? n + ' ' + w('running', 'en cours') + ' · ' : ''
       const runSubs = subs.filter((n) => n.running > 0); const doneSubs = subs.filter((n) => n.running === 0)
-      const subsDone = subs.reduce((s2, n) => s2 + n.done, 0); const runTeams = teams.filter((n) => n.running > 0).length
+      const subsDone = subs.reduce((s2, n) => s2 + n.done, 0)
       const orphans = []
       const collectOrphans = (nodes) => { for (const n of nodes) { if (n.kind === 'team') collectOrphans(n.agents); else { if (n.statusKey === 'interrupted') orphans.push(n); collectOrphans(n.children) } } }
       collectOrphans(tree.items)
-      const meta = [runTxt(tree.running) + tree.total + ' ' + w('total', 'au total')]
-      if (tree.interrupted > 0) meta.push(tree.interrupted + ' ' + (tree.interrupted === 1 ? w('interrupted', 'interrompu') : w('interrupted', 'interrompus')))
+      // Merge live session [kyber] teams with installed Agent Teams (kyber.yml) so the Teams section stays visible as in mockup v3.
+      const teamMap = new Map()
+      for (const lt of liveTeams) {
+        const def = kbAgentTeamsNow.find((x) => x.id === lt.kyber) || null
+        teamMap.set(lt.kyber, { key: lt.key, id: lt.kyber, name: lt.kyber, sub: def ? shortMission(def.mission) : '', running: lt.running, interrupted: lt.interrupted, elapsedMs: elOf(lt), live: lt, def })
+      }
+      for (const k of kbAgentTeamsNow) {
+        if (teamMap.has(k.id)) continue
+        teamMap.set(k.id, { key: 'installed:' + k.id, id: k.id, name: k.id, sub: shortMission(k.mission), running: 0, interrupted: 0, elapsedMs: null, live: null, def: k })
+      }
+      const allTeams = Array.from(teamMap.values())
+      const runTeams = allTeams.filter((t) => t.running > 0).length
       const pulseAt = kbSubagentPulse.lastAt > 0 ? new Date(kbSubagentPulse.lastAt).toLocaleTimeString() : ''
-      const parts = [h('div', { key: 'meta', className: 'eq-meta' }, h('span', { key: 'mu', className: 'eq-mu', title: pulseAt !== '' ? w('Agent state checked at ', 'État des agents vérifié à ') + pulseAt : undefined }, meta.join(' · ')))]
+      const metaParts = []
+      if (tree.running > 0) metaParts.push(h('span', { key: 'rp', className: 'eq-tag', 'data-tone': 'info' }, pw(12), tree.running + ' ' + w('running', 'en cours')))
+      if (tree.interrupted > 0) metaParts.push(h('span', { key: 'ip', className: 'eq-tag', 'data-tone': 'warn' }, tree.interrupted + ' ' + w('interrupted', 'interrompu')))
+      metaParts.push(h('span', { key: 'tot', className: 'eq-mu', title: pulseAt !== '' ? w('Agent state checked at ', 'État des agents vérifié à ') + pulseAt : undefined }, tree.total + ' ' + w('total', 'au total')))
+      const parts = [h('div', { key: 'meta', className: 'eq-meta' }, metaParts)]
       if (runSubs.length) { parts.push(h('div', { key: 'rl', className: 'eq-sl' }, w('Running', 'En cours'))); for (const n of runSubs) parts.push(...drawPin(n)) }
       if (orphans.length) {
         parts.push(h('div', { key: 'il', className: 'eq-sl', 'data-kb': 'subagents-interrupted' }, w('Interrupted', 'Interrompus')))
         for (const n of orphans) parts.push(...drawAgent(n, 'flat'))
       }
       if (doneSubs.length) {
-        parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 13)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, subsDone + ' ' + w('done', 'terminés'))))
-        if (co) for (const n of doneSubs) parts.push(...(n.kind === 'team' ? drawTeam(n, false) : drawAgent(n, 'dot')))
+        parts.push(h('button', { key: 'ct', type: 'button', className: 'eq-ct', 'aria-expanded': co, onClick: () => setCo(!co) }, h('span', { key: 'i', className: 'eq-fl' }, Icon(co ? 'chevronDown' : 'chevronRight', 12)), h('span', { key: 'l' }, w('Completed', 'Terminés')), h('span', { key: 'c', className: 'eq-mu' }, (subsDone || doneSubs.length) + ' ' + w('done', 'terminés'))))
+        if (co) parts.push(h('div', { key: 'cl', className: 'eq-comp-list' }, doneSubs.flatMap((n) => (n.kind === 'team' ? drawDoneGroup(n) : drawAgent(n, 'comp')))))
       }
-      if (teams.length) {
-        parts.push(h('div', { key: 'th', className: 'eq-sh' }, h('span', { key: 't', className: 'eq-nm' }, w('Teams', 'Équipes')), h('span', { key: 'm', className: 'eq-mu' }, runTxt(runTeams) + teams.length + ' ' + (teams.length === 1 ? w('team', 'équipe') : w('teams', 'équipes')))))
-        for (const t of teams) parts.push(...drawTeam(t, true))
+      if (allTeams.length) {
+        parts.push(h('div', { key: 'div', className: 'eq-div', role: 'separator' }))
+        parts.push(h('div', { key: 'th', className: 'eq-sh' },
+          h('span', { key: 't', className: 'eq-sh-t' }, w('Teams', 'Équipes')),
+          h('span', { key: 'm', className: 'eq-meta-in' },
+            runTeams > 0
+              ? h('span', { key: 'tr', className: 'eq-tag', 'data-tone': 'info' }, pw(12), runTeams + ' ' + w('running', 'en cours'))
+              : tag('0 ' + w('running', 'en cours'), 'neutral'),
+            h('span', { key: 'tc', className: 'eq-mu' }, allTeams.length + ' ' + (allTeams.length === 1 ? w('team', 'équipe') : w('teams', 'équipes'))))))
+        for (const t of allTeams) parts.push(drawTeamCard(t))
       }
       return h('div', { className: 'kbcm-sec', 'data-kb': 'equipe' }, h('div', { className: 'eq-root' }, parts))
     }
@@ -652,43 +806,69 @@
 .kbeq-glyph[data-st="interrupted"]{color:var(--dsw-alias-state-warn-primary,#b26b00)}
 .kbeq-glyph[data-st="error"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
 .kbeq-glyph[data-st="idle"],.kbeq-glyph[data-st="external"]{color:var(--t)}
-/* Panel v3: tinted live card, folded Completed, team tiles (short var aliases on .eq-root). */
+/* Panel v3 (mockups/panneau-subagents/antigravity-v3): business-blue spinning pinwheel, compact tinted live card, folded Completed rail, Teams with colored line-icon tiles. */
 .eq-root *{box-sizing:border-box}
-.eq-root{--t:var(--dsw-alias-label-tertiary);--b:var(--dsw-alias-brand-primary);--s:var(--dsw-alias-label-secondary);--p:var(--dsw-alias-label-primary);--l:var(--dsw-alias-border-l2);--bg:var(--dsw-alias-bg-layer-2);--hv:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary));display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--p);font-variant-numeric:tabular-nums}
-.eq-meta{text-align:end;padding:0 6px 4px}
+.eq-root{--t:var(--dsw-alias-label-tertiary);--b:var(--dsw-alias-state-business-primary,var(--dsw-alias-brand-primary));--s:var(--dsw-alias-label-secondary);--p:var(--dsw-alias-label-primary);--l:var(--dsw-alias-border-l2);--bg:var(--dsw-alias-bg-layer-2);--hv:var(--dsw-alias-interactive-bg-hover);--ok:var(--dsw-alias-state-success-primary,var(--dsw-alias-brand-primary));--wn:var(--dsw-alias-state-warn-primary,#b26b00);display:flex;flex-direction:column;gap:2px;font-size:13px;color:var(--p);font-variant-numeric:tabular-nums}
+.eq-meta{display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 4px 4px;flex-wrap:wrap}
+.eq-meta-in{display:inline-flex;align-items:center;gap:6px;flex:none}
 .eq-mu{font-size:11.5px}
 .eq-mu,.eq-sl{color:var(--t)}
-.eq-tag{display:inline-flex;align-items:center;gap:5px;padding:1px 7px;border-radius:999px;background:var(--bg);color:var(--s);font-size:11.5px;font-weight:500;white-space:nowrap}
-.eq-tag[data-tone="success"]{color:var(--ok)}
-.eq-tag[data-tone="info"]{background:color-mix(in srgb,var(--b) 11%,transparent);color:var(--b)}
-.eq-tag[data-tone="warn"]{background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#b26b00) 14%,transparent);color:var(--dsw-alias-state-warn-primary,#b26b00)}
-.eq-tag[data-tone="danger"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
+.eq-tag{display:inline-flex;align-items:center;gap:4px;padding:2px 7px;border-radius:999px;background:var(--bg);color:var(--s);font-size:11.5px;font-weight:500;line-height:16px;white-space:nowrap}
+.eq-tag[data-tone="success"]{background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok)}
+.eq-tag[data-tone="info"]{background:color-mix(in srgb,var(--b) 12%,transparent);color:var(--b)}
+.eq-tag[data-tone="warn"]{background:color-mix(in srgb,var(--wn) 14%,transparent);color:var(--wn)}
+.eq-tag[data-tone="danger"]{background:color-mix(in srgb,var(--dsw-alias-state-error-primary,#c0392b) 14%,transparent);color:var(--dsw-alias-state-error-primary,#c0392b)}
+.eq-tag[data-tone="outline"]{background:transparent;border:1px solid var(--l);color:var(--t)}
+.eq-chrono{display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:999px;background:color-mix(in srgb,var(--b) 12%,transparent);color:var(--b);font-family:var(--ds-font-family-code,ui-monospace,SFMono-Regular,Menlo,monospace);font-variant-numeric:tabular-nums;font-size:11.5px;line-height:16px;font-weight:600;white-space:nowrap}
 .eq-rl{flex:none;margin:0;padding:1px 8px;border:1px solid var(--l);border-radius:999px;background:transparent;color:var(--p);font:inherit;font-size:11.5px;font-weight:500;line-height:1.5;white-space:nowrap;cursor:pointer}
 .eq-rl:hover{background:var(--hv)}
 .eq-rl:focus-visible{outline:2px solid var(--b);outline-offset:1px}
 .eq-rl[disabled]{opacity:.6;cursor:default}
-.eq-sl{font-size:12px;font-weight:500;padding:1px 8px 4px}
-.eq-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 6px 4px}
-.eq-pw{display:inline-flex;flex:none;color:var(--b)}
-.eq-pw svg{display:block;fill:currentColor;animation:eq-sp 1.35s linear infinite}
+.eq-sl{font-size:12px;font-weight:500;padding:1px 6px 4px}
+.eq-div{height:1px;background:var(--l);margin:10px 4px 8px}
+.eq-sh{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 4px 6px}
+.eq-sh-t{font-size:13px;font-weight:600;color:var(--p)}
+.eq-pw{display:inline-flex;align-items:center;justify-content:center;flex:none;color:var(--b)}
+.eq-pw svg{display:block;fill:currentColor;transform-origin:center;animation:eq-sp 1.35s linear infinite}
 @keyframes eq-sp{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.eq-pw svg{animation:none}}
-.eq-rw{display:flex;align-items:center;gap:8px;min-height:30px;padding:4px 8px}
-.eq-fb{display:inline-flex;flex:none;padding:0;border:0;background:none;color:var(--t);cursor:pointer}
-.eq-fl{display:inline-flex;flex:none;width:16px}
-.eq-lb{display:inline-flex;align-items:baseline;flex:1 1 auto;min-width:0;padding:1px 2px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:start;cursor:pointer}
+.eq-rw{display:flex;align-items:center;gap:6px;min-height:32px;padding:5px 6px;border-radius:10px}
+.eq-fb{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px;height:16px;padding:0;border:0;background:none;color:var(--t);cursor:pointer}
+.eq-fl{display:inline-flex;align-items:center;justify-content:center;flex:none;width:16px}
+.eq-lb{display:inline-flex;align-items:baseline;gap:4px;flex:1 1 auto;min-width:0;padding:1px 2px;border:0;border-radius:6px;background:none;color:inherit;font:inherit;text-align:start;overflow:hidden;cursor:pointer}
 button.eq-lb:hover{background:var(--hv)}
 .eq-lb:focus-visible,.eq-fb:focus-visible,.eq-ct:focus-visible{outline:2px solid var(--b);outline-offset:1px}
-.eq-nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eq-sn{font-size:12.5px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.eq-rt{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;flex:none;padding-inline-start:8px}
-.eq-lv{border:1px solid color-mix(in srgb,var(--b) 26%,var(--l));background:color-mix(in srgb,var(--b) 5%,transparent);border-radius:12px;margin:2px 0}
-.eq-kd{margin:0 0 0 24px;padding:0 0 0 8px;border-inline-start:1px solid var(--l)}
-.eq-lv .eq-kd{margin:2px 8px 8px 32px}
-.eq-ct{display:flex;align-items:center;gap:8px;width:100%;min-height:26px;margin-top:2px;padding:3px 8px;border:0;border-radius:9px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--s);text-align:start;cursor:pointer}
+.eq-nm{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.eq-sep{color:var(--t);flex:none}
+.eq-sn{font-size:12px;color:var(--s);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:0 1 auto;min-width:0}
+.eq-rt{margin-inline-start:auto;display:inline-flex;align-items:center;gap:5px;flex:none;padding-inline-start:4px}
+.eq-lv{border:1px solid color-mix(in srgb,var(--b) 28%,var(--l));background:color-mix(in srgb,var(--b) 5%,transparent);border-radius:12px;margin:2px 0 4px;overflow:hidden}
+body[data-ds-dark-theme] .eq-lv{background:color-mix(in srgb,var(--b) 9%,var(--bg));border-color:color-mix(in srgb,var(--b) 36%,var(--l))}
+.eq-lv>.eq-rw{padding:7px 8px;border-radius:0}
+.eq-body{padding:0 10px 8px 42px}
+.eq-act{margin:0;font-size:12px;line-height:1.42;color:var(--s);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.eq-kd{margin:0 0 0 22px;padding:0 0 0 8px;border-inline-start:1px solid var(--l)}
+.eq-lv .eq-kd{margin:2px 0 0 0;padding:0 0 0 10px}
+.eq-kd-comp{margin-inline-start:26px}
+.eq-kd-tm{margin:2px 6px 6px 32px}
+.eq-comp-list{display:flex;flex-direction:column;gap:1px;padding:2px 0}
+.eq-comp-row{padding-inline-start:24px}
+.eq-ct{display:flex;align-items:center;gap:6px;width:100%;min-height:30px;margin-top:4px;padding:4px 6px;border:0;border-radius:9px;background:none;font:inherit;font-size:12px;font-weight:500;color:var(--s);text-align:start;cursor:pointer}
 .eq-ct:hover{background:var(--hv);color:var(--p)}
 .eq-ct .eq-mu{margin-inline-start:auto}
-.eq-tl{width:22px;height:22px;border-radius:7px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--b) 13%,transparent);color:var(--b)}
+.eq-tm{border-radius:11px}
+.eq-tm+.eq-tm{margin-top:2px}
+.eq-tl{width:24px;height:24px;border-radius:7px;flex:none;display:inline-flex;align-items:center;justify-content:center;background:color-mix(in srgb,var(--b) 13%,transparent);color:var(--b)}
+.eq-tl[data-tone="dev"]{background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok)}
+.eq-tl[data-tone="mq"]{background:color-mix(in srgb,var(--wn) 15%,transparent);color:var(--wn)}
+.eq-av{width:18px;height:18px;border-radius:50%;flex:none;display:inline-flex;align-items:center;justify-content:center;font-size:9px;font-weight:700;background:var(--bg);color:var(--s);border:1px solid var(--l)}
+.eq-steps{margin:0;padding:2px 8px 8px 34px;list-style:none;display:flex;flex-direction:column;gap:4px}
+.eq-step{display:flex;align-items:center;gap:6px;min-height:24px;font-size:12px}
+.eq-step-dot{width:6px;height:6px;border-radius:50%;flex:none;background:var(--t);opacity:.6}
+.eq-step-nm{font-weight:500;color:var(--p);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* VISU-4: ensure the right panel toggle stays easy to hit when the panel collapses at <=1024 px. */
+@media (max-width:1024px){[data-session-panel-toggle]{min-width:36px;min-height:36px}}
+@media (max-width:600px){[data-session-panel-toggle]{min-width:44px;min-height:44px}}
 /* Lot 3 merge: hide the native Subagents section only in a panel where this merged tree renders. */
 [data-session-panel]:has([data-session-panel-section="kybernos-equipe"] [data-kb="equipe"]) > [data-session-panel-section="subagents"]{display:none!important}
 /* Declutter composer footer (keep interactive cards). */

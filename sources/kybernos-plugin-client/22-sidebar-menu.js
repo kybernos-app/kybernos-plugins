@@ -1565,14 +1565,29 @@
         ? props.useSessions((st) => {
           kbUsageStore.__sessions = st
           let n = 0
+          let subSig = 0
           try {
-            const ids = Object.keys(st.byId)
+            const ids = Object.keys(st.byId || {})
             for (let i = 0; i < ids.length; i++) {
-              const pv = st.byId[ids[i]].projectionValues
-              if (pv !== undefined && pv !== null && pv.tokenUsage !== undefined) n++
+              const row = st.byId[ids[i]]
+              if (row && row.running === true) subSig += 1000
+              const pv = row && row.projectionValues
+              if (pv !== undefined && pv !== null) {
+                if (pv.tokenUsage !== undefined) n++
+                if (Array.isArray(pv.subagentCatalog)) subSig += pv.subagentCatalog.length
+                if (pv.subagentTiming && pv.subagentTiming.active) subSig += 100
+              }
+            }
+            const pbs = st.projectionsBySession
+            if (pbs !== null && pbs !== undefined && typeof pbs === 'object') {
+              for (const pid of Object.keys(pbs)) {
+                const v = pbs[pid] && pbs[pid].values
+                if (v && Array.isArray(v.subagentCatalog)) subSig += v.subagentCatalog.length
+                if (v && v.subagentTiming && v.subagentTiming.active) subSig += 100
+              }
             }
           } catch (e) { /* store inattendu */ }
-          return String(n)
+          return String(n) + ':' + String(subSig)
         })
         : null
       kbUsageStore.probeProps = (props !== null && props !== undefined) ? Object.keys(props) : null
