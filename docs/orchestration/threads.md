@@ -20,11 +20,27 @@ Le détail vivant d'un chat reste dans sa Timeline (mémoire de session) ; ici, 
 | Champ pièce jointe « Capture » sur bug | — | champ `capture` créé (attachment) — vide, non utilisé |
 | Docs de session | — | commit `6fa8a38a` (ce fichier + maquette Artifacts) |
 
+## État vérifié — 15/12/2026 13:20
+
+| Sujet | Réf | Statut |
+| --- | --- | --- |
+| Promo stable 12:40 | — | faite par le propriétaire (`025e93b8`), dev = stable ; pas de rollback |
+| Vignettes par URL du board | V13-A6 | fait dans `463adde2` (branche Antigravity mergée) ; live : 13 vignettes `img` chargées sur `recette-bugs` |
+| Panneau Subagents v3 | VISU-4 | fait dans `444e8b0a` ; live : section « Subagents » (1 total, Completed, Background jobs) |
+| VISU-1..4 / V2-B14 / V2-B9 / V2-B6 | — | fait dans `03bae433` ; Creations `.kb-qa-row` 3 cartes sans débordement à 1024 |
+| Gate post-promo `025e93b8` | — | 856 fichiers, 856 verts, 0 rouge (151 s, session avec écriture /tmp) |
+| Thread gate `verif-postpromo-025e` | — | clôturé : 1er run read-only = 16 rouges EPERM environnementaux, non des assertions |
+| Worktree `kybernos-plugins-dashboard-image-url` | — | obsolète (supersédé par `463adde2`) — à clôturer |
+| Board `recette-bugs` (rev 26) | — | live : 83 bugs, 47 ouverts, 21 awaiting-deploy, 15 vérifiés, 25 avis en attente ; dates Paris avec heure ; vignettes OK |
+| Défaut visuel relevé | — | à 760 px, légende du donut « Bugs par statut » : AWAITING-DEPLOY/VERIFIED-CLOSED tronqués et qui se chevauchent |
+| `docs/orchestration` | — | ce fichier mis à jour en local (pas de push origin) |
+
 ## Reste pour la prochaine session
 
-- Promouvoir stable sur go : dev contient (depuis la dernière promo 6b2dcb59) le tri/resize dashboard,
-  l'archivage workspace, le sondage subagents.
-- Retour Antigravity attendu : prompt « vignettes URL + layout + bugs VISU » (donné le 15/12 ~04:30) ;
-  worktree `kybernos-plugins-recette-1512` (branche `recette/dashboard-ui-1512`) visible.
+- Défaut 760 px (légende donut) : à corriger en dev (chart-core / donut) puis repasser le gate.
+- Clôturer worktree/branche `dashboards-image-url` (`9b462309`).
+- Push backup `backup/dev` des commits du merge Antigravity (règle repo n°9) — accord propriétaire à demander.
 - Décisions propriétaire : GAP-WEB-16 (devises), V1-B2 (blog), V1-B4 (domaines jetables), V1-B7, V12-B3.
-- Déployer : serveur (V3-B1, V3-B2, V11-B1/B2, V12-B2), aide (V1-B6, V4-B1), plugins stables.
+- Déployer : serveur (batch2 : V3-B1/B2, V11-B1/B2, V12-B2 ; batch3 : V3-A3, V4-A3, V5-A4, V7-A1/A3/A5/A8) — 24 commits locaux non poussés ;
+  site/aide batch3 (V1-A2/A4/A8, V4-A1/A4, V6-A7) — 23 commits locaux non poussés ; plugins stables = déjà promu `025e93b8`.
+- V13-A1 Artifacts en tête de sidebar : recâbler contre la sidebar modifiée par le merge (`22-sidebar-menu.js`).
