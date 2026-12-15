@@ -65,3 +65,12 @@ Le détail vivant d'un chat reste dans sa Timeline (mémoire de session) ; ici, 
 - Constats nouveaux retenus : agent.kybernos.app NXDOMAIN ; HSTS de help sans includeSubDomains ; panneau Subagents v3 doublon d'un agent interrompu ; boucle MutationObserver du repli Workspaces ; heures locales des dashboards ; décalage d'un jour de fmtWhen ; Composio is_default ignoré ; cache négatif du wrapper Codex ; état Thumb non réinitialisé ; pending_change périmé en phase 2 ; changement d'équipe programmé non annulable dans l'UI.
 - Confirmés en live : T06 corrigé (CSP+HSTS), VISU-2/V2-B14 OK à 500 px (390 non remesuré), les 6 awaiting-deploy du site toujours absents, « Kyby » ×5 dans l'aide.
 - Reste non couvert côté serveur : webhooks Stripe, revue générale /v1, jobs/cron, SQL.
+
+## Campagne recette — vague 2 (15/12/2026 17:45)
+
+4 threads repris : plugins (hypothèses), site (scénarios JS), GUI (390 px + pages), serveur (rejeu SRV + suite).
+- Base : **100 bugs, 62 ouverts, 21 awaiting-deploy, 17 vérifiés**. Fermés : GAP-WEB-16 (pricing FR € + $US étiquetés), VISU-1 (Creations 1024/768/390). VISU-2 : sélecteur de modèle OK à 390/500 ; noms d'agents à 1440 non remesurés.
+- Nouvelles fiches : C15-PLUG-8 (seam Composio, toolkit = 1er segment du slug → 17 toolkits à underscore sans compte), C15-SITE-14 (kaby.app ?lang= pose lang/dir, contenu EN), C15-SITE-18 (aucune image sociale), C15-SITE-20 (404 kybernos.app sans H1), C15-GUI-7 (pas d'anneau de focus sur la saisie du compositeur).
+- Rejeux : C15-SRV-1 et C15-SRV-2 CONFIRMÉS par tests ciblés (vitest / jsdom). HYP-1 confirmé (PLUG-8), HYP-2 réfuté (le blur se replie ≤300 ms grâce à la boucle PLUG-2). Hypothèse restante : SRV-3 (doublons webhook simultanés), non rejouée, hors base.
+- Dashboard recette-bugs rev 31 (limite de cartes 60 → 80 pour les 62 ouverts). C15-GUI-7 sans vignette (copie des captures gui2 refusée).
+- Non couvert côté serveur : revue générale /v1, jobs/cron, SQL/concurrence, secrets/logs ; site : middleware/i18n/OG/liens approfondis.
