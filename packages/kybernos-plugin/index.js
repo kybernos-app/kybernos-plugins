@@ -32,6 +32,7 @@ import { recordFeedback, exportFeedback, relayReportOf } from './feedback-box.mj
 import { writeGuard } from './session-guard.mjs'
 import { doorVerdict } from './door-gate.mjs'
 import { ensureDoorPreset, restoreDoorPreset } from './door-preset.mjs'
+import { ensureCodeWorkerPreset } from './code-worker-preset.mjs'
 import { deriveStory } from './journal-story.mjs'
 import { createRecorder, readDecisions } from './journal-decisions.mjs'
 import { loadSealKey, sealEvidence, verifyDecisions } from './journal-seal.mjs'
@@ -2942,6 +2943,14 @@ function boot(ctx) {
           else console.log('[kybers] legacy preset not registered — ' + r.raison)
           // The door's preset, if the door has been used here: its past conversations carry the id and would not reopen without it.
           try { if (await restoreDoorPreset(service, dshHomeSync()) !== null) console.log('[kybers] door preset registered') } catch (e) { console.log('[kybers] door preset: failed — ' + errText(e)) }
+          // Lean coding subagent preset (`code-worker`): drops skills catalog, timeline and recursive delegation,
+          // and advertises itself as an optional `agent_preset` choice on `standard` spawn subagents.
+          try {
+            const cw = await ensureCodeWorkerPreset(service)
+            if (cw.registered === true) console.log('[kybers] code-worker preset registered (choices on ' + cw.choices + ' delegation row(s))')
+            else if (cw.already === true && cw.choices > 0) console.log('[kybers] code-worker preset choices wired on ' + cw.choices + ' delegation row(s)')
+            else if (cw.reason !== undefined) console.log('[kybers] code-worker preset — ' + cw.reason)
+          } catch (e) { console.log('[kybers] code-worker preset: failed — ' + errText(e)) }
           // Legacy Claude Code sub-agent boot switch (migrated from engine patch, 04/10):
           // yields automatically when an explicit user policy exists in cordis.patch.yml or harness.json.
           try {
@@ -12510,6 +12519,11 @@ function boot(ctx) {
       const agentTeamsPrompt = createAgentTeamsPrompt()
       const kbIsChildSession = (agent) => {
         try {
+          const direct = agent?.session?.header
+          if (direct !== undefined && direct !== null) {
+            if (typeof direct.parentSession === 'string' && direct.parentSession !== '') return true
+            if (typeof direct.delegationDepth === 'number' && direct.delegationDepth > 0) return true
+          }
           const store = ctx.get('sessions')
           const session = store !== undefined && store !== null && typeof store.get === 'function' ? store.get(kbAgentId(agent)) : undefined
           return session !== undefined && session !== null && session.header !== undefined && session.header !== null && typeof session.header.parentSession === 'string' && session.header.parentSession !== ''
@@ -12821,7 +12835,7 @@ function boot(ctx) {
       const guidanceBlock = onboardingFieldGuidance({ file: () => joinPath(String(dshHomeSync()), 'kybernos/onboarding.json'), packs: () => domainPacks().packs })
       ctx.inject(['systemPrompt'], (scope) => {
         try {
-          scope.systemPrompt.context({ name: 'kybernos:field-guidance', order: 140, interpolate: false, text: () => guidanceBlock.text() })
+          scope.systemPrompt.context({ name: 'kybernos:field-guidance', order: 140, interpolate: false, text: (context) => { try { return kbIsChildSession(context?.agent) ? '' : guidanceBlock.text() } catch (e) { return '' } } })
         } catch (e) { console.log('[kybernos] field guidance not injected: ' + String(e && e.message ? e.message : e)) }
       })
       // The orchestration protocol is FIXED for every chat (decision of 2026-12-15), not a preference: one subject per short message,

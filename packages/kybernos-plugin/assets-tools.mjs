@@ -6,6 +6,8 @@ import { readFileSync } from 'node:fs'
 import { mkdir, readFile, realpath, stat, writeFile } from 'node:fs/promises'
 import { basename, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
+import { agentHasTool } from './tool-profiles.mjs'
+
 export const ASSETS_CHUNK_NAME = 'kybernos:workspace-assets'
 export const ASSETS_CHUNK_ORDER = 143
 export const ASSETS_PROMPT = [
@@ -768,7 +770,7 @@ export function registerAssetsTools (ctx, givenOptions = {}, guard) {
     run('assets-prompt', () => {
       ctx.inject(['systemPrompt'], (scope) => {
         if (scope.systemPrompt === undefined || typeof scope.systemPrompt.context !== 'function') return
-        scope.systemPrompt.context({ name: ASSETS_CHUNK_NAME, order: ASSETS_CHUNK_ORDER, interpolate: false, text: () => ASSETS_COMPUTER_NOTE })
+        scope.systemPrompt.context({ name: ASSETS_CHUNK_NAME, order: ASSETS_CHUNK_ORDER, interpolate: false, text: (context) => (agentHasTool(context?.agent, 'kaby_assets_list') ? ASSETS_COMPUTER_NOTE : '') })
       })
     })
     return
@@ -790,7 +792,7 @@ export function registerAssetsTools (ctx, givenOptions = {}, guard) {
         name: ASSETS_CHUNK_NAME,
         order: ASSETS_CHUNK_ORDER,
         interpolate: false,
-        text: () => ASSETS_PROMPT
+        text: (context) => (agentHasTool(context?.agent, 'kaby_assets_list') ? ASSETS_PROMPT : '')
       })
     })
   })

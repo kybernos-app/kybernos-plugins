@@ -139,11 +139,26 @@ export const watchCall = (dsh, exec) => {
   }
 }
 
+const agentHasSkillPropose = (agent) => {
+  if (agent === null || agent === undefined) return true
+  try {
+    const tools = agent.ctx !== null && agent.ctx !== undefined && typeof agent.ctx.get === 'function' ? agent.ctx.get('tools') : undefined
+    if (tools === undefined || tools === null) return true
+    if (typeof tools.get === 'function') {
+      if (tools.get('run_code', agent) !== undefined) return true
+      return tools.get('skill_propose', agent) !== undefined
+    }
+    const list = typeof tools.schemas === 'function' ? tools.schemas(agent) : (typeof tools.getAll === 'function' ? tools.getAll(agent) : null)
+    if (Array.isArray(list) === false) return true
+    return list.some((t) => t !== null && typeof t === 'object' && (t.name === 'skill_propose' || t.name === 'run_code'))
+  } catch (e) { return true }
+}
+
 /** Mounts the tools, the prompt chunk and the two watchers. Each part is guarded: a seam that is missing drops that part only. */
 export function mountLearned (ctx, deps, log = () => {}) {
   const guard = (label, fn) => { try { fn() } catch (e) { log('learned skills: ' + label + ' not mounted: ' + String((e && e.message) || e)) } }
   guard('tools', () => ctx.inject(['tools'], (scope) => { if (scope.tools === undefined || typeof scope.tools.register !== 'function') return; for (const t of toolDefinitions(deps)) scope.tools.register(t) }))
-  guard('prompt chunk', () => ctx.inject(['systemPrompt'], (scope) => { if (scope.systemPrompt === undefined || typeof scope.systemPrompt.context !== 'function') return; scope.systemPrompt.context({ name: CHUNK_NAME, order: CHUNK_ORDER, text: () => CHUNK_TEXT }) }))
+  guard('prompt chunk', () => ctx.inject(['systemPrompt'], (scope) => { if (scope.systemPrompt === undefined || typeof scope.systemPrompt.context !== 'function') return; scope.systemPrompt.context({ name: CHUNK_NAME, order: CHUNK_ORDER, text: (context) => (agentHasSkillPropose(context?.agent) ? CHUNK_TEXT : '') }) }))
   const on = (event, fn) => { if (typeof ctx.on !== 'function') return; if (typeof ctx.effect === 'function') ctx.effect(() => ctx.on(event, fn), 'kybernos-skills: ' + event); else ctx.on(event, fn) }
   guard('tool watcher', () => on('tools/pre-execute', async (exec, next) => { try { watchCall(deps.dsh(), exec) } catch (e) { /* never break a call */ } return next() }))
   guard('turn watcher', () => on('agent/inbox/claimed', (payload) => { try { noteTurn(deps.dsh(), sessionOf(payload)) } catch (e) { /* never break a turn */ } }))
