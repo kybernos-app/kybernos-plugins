@@ -2553,10 +2553,20 @@ window.__ModuleLoader__.load({
        *  the word, a `data-shimmer-text` attribute that the CSS displays (`::after`). Without the second, the
        *  shimmer would paint “Deep diving” back over our word. */
       const ldApplyText = (run) => {
-        if (run.word === null || run.word === undefined) return
-        const base = ldBase()
-        if (base === '' || run.word.indexOf(base) >= 0) return
-        const swap = (v) => { const i = v.indexOf(base); return i < 0 ? null : (ld.S.dur ? v.slice(0, i) + run.word + v.slice(i + base.length) : run.word + ' ···') }
+        const hasWord = run.word !== null && run.word !== undefined
+        const frFallback = !hasWord && lang() === 'fr'
+        if (!hasWord && !frFallback) return
+        const base = hasWord ? ldBase() : 'Deep diving'
+        if (hasWord && (base === '' || run.word.indexOf(base) >= 0)) return
+        const swap = (v) => {
+          if (frFallback) {
+            if (v.indexOf('Deep diving for ') === 0) return 'Réflexion en cours · ' + v.slice('Deep diving for '.length)
+            if (v.indexOf('Deep diving') === 0) return 'Réflexion en cours' + v.slice('Deep diving'.length)
+            return null
+          }
+          const i = v.indexOf(base)
+          return i < 0 ? null : (ld.S.dur ? v.slice(0, i) + run.word + v.slice(i + base.length) : run.word + ' ···')
+        }
         let walker = null
         try { walker = document.createTreeWalker(run.shim, NodeFilter.SHOW_TEXT) } catch (e) { return }
         let n = walker.nextNode()
@@ -4769,11 +4779,15 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         // DSH's phrase, with its template and duration, of which we replace the base word.
         const label = (() => {
           const dur = ldDuration(secs)
-          let s = 'Deep diving for ' + dur + ' ···'
-          try { s = String(ctx.locale.bind('chat')('chat.deepDivingFor', { duration: dur })) } catch (e) { /* gabarit de repli */ }
+          let s = kt('Réflexion en cours · ' + dur + ' ···', 'Deep diving for ' + dur + ' ···')
+          try {
+            const loc = String(ctx.locale.bind('chat')('chat.deepDivingFor', { duration: dur }))
+            if (!(lang() === 'fr' && /^Deep diving\b/.test(loc))) s = loc
+          } catch (e) { /* gabarit de repli */ }
           const base = ldBase()
           const word = drawn === null ? null : drawn.word
           if (word && base !== '' && s.indexOf(base) >= 0 && word.indexOf(base) < 0) s = S.dur ? s.replace(base, () => word) : word + ' ···'
+          else if (word && lang() === 'fr' && s.indexOf('Réflexion en cours') === 0) s = S.dur ? s.replace('Réflexion en cours', () => word) : word + ' ···'
           return s
         })()
 
