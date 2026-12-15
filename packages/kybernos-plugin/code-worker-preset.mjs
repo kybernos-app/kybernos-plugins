@@ -37,7 +37,7 @@ export const WORKER_PRUNER_BUDGET = { thresholdChars: 2000, headChars: 800, tail
 /** Concise speed discipline appended to the worker persona to curb serial tool loops. */
 export const WORKER_SPEED_GUIDANCE = [
   'Speed discipline: batch independent read, grep, glob and bash calls in parallel in a single turn instead of one-by-one round-trips.',
-  'Prefer grep, glob, and mcp__lsp__lsp_symbols / lsp_definition / lsp_references to jump straight to target symbols instead of dumping full files.',
+  'Prefer mcp__repomap__code_map / mcp__repomap__code_read_symbol, mcp__lsp__* (load via mcp__lsp__load_tools when needed), grep and glob to jump straight to target symbols instead of dumping full files.',
   'Return a concise, evidence-backed summary.',
 ].join(' ')
 
@@ -86,7 +86,8 @@ export function codeWorkerDefinition (source) {
  * the given preset definition, without changing the default (omission still inherits the parent preset).
  * Returns how many rows were updated.
  */
-export function enableCodeWorkerChoice (definition, parentPresetId = SOURCE_ID) {
+export function enableCodeWorkerChoice (definition, parentPresetId = SOURCE_ID, options = {}) {
+  const defaultToWorker = options.defaultToWorker === true
   let updated = 0
   const visit = (node) => {
     if (node === null || typeof node !== 'object') return
@@ -95,10 +96,12 @@ export function enableCodeWorkerChoice (definition, parentPresetId = SOURCE_ID) 
     if (isSubagent === true) {
       const cfg = node.config !== null && typeof node.config === 'object' && !Array.isArray(node.config) ? node.config : null
       if (cfg !== null && cfg.provider === 'spawn') {
+        let changed = false
+        const next = { ...cfg }
         if (Array.isArray(cfg.allowedAgentPresets)) {
           if (cfg.allowedAgentPresets.includes(CODE_WORKER_PRESET_ID) === false) {
-            cfg.allowedAgentPresets = cfg.allowedAgentPresets.concat([CODE_WORKER_PRESET_ID])
-            updated += 1
+            next.allowedAgentPresets = cfg.allowedAgentPresets.concat([CODE_WORKER_PRESET_ID])
+            changed = true
           }
         } else {
           const base = typeof parentPresetId === 'string' && parentPresetId !== '' ? [parentPresetId] : []
@@ -106,7 +109,15 @@ export function enableCodeWorkerChoice (definition, parentPresetId = SOURCE_ID) 
           if (typeof cfg.agentPreset === 'string' && cfg.agentPreset !== '' && choices.includes(cfg.agentPreset) === false) {
             choices.unshift(cfg.agentPreset)
           }
-          node.config = { ...cfg, allowedAgentPresets: choices }
+          next.allowedAgentPresets = choices
+          changed = true
+        }
+        if (defaultToWorker === true && cfg.agentPreset === undefined) {
+          next.agentPreset = CODE_WORKER_PRESET_ID
+          changed = true
+        }
+        if (changed === true) {
+          node.config = next
           updated += 1
         }
       }
@@ -154,7 +165,7 @@ export async function ensureCodeWorkerPreset (service, env = process.env) {
     let choices = 0
     for (const id of ['standard', 'cordis']) {
       const rec = definitions.get(id)
-      if (rec !== undefined && rec !== null) choices += enableCodeWorkerChoice(rec.config, id)
+      if (rec !== undefined && rec !== null) choices += enableCodeWorkerChoice(rec.config, id, { defaultToWorker: id === 'cordis' })
     }
     return { registered: !already, already, id: CODE_WORKER_PRESET_ID, choices }
   } catch (e) {

@@ -1,9 +1,9 @@
 // Compaction economy: earlier compaction in every preset, in memory, at boot.
 //   node packages/kybernos-plugin/test-economie-contexte.mjs
 import {
-  BUDGET_PRUNEUR, ID_PRUNEUR, ID_RANGEE_COMPACTION, NOM_PRUNEUR, RATIO_ECONOMIE, appliquerRatio,
+  BUDGET_PRUNEUR, ID_PRUNEUR, ID_RANGEE_COMPACTION, NOM_PRUNEUR, PLAFOND_PRUNEUR, RATIO_ECONOMIE, appliquerRatio,
   MODELE_RESUME, PROVIDER_RESUME, poserEconomieContexte, poserFiletResume, poserPruneur, rangerCompaction,
-  rangerGroupesCompaction,
+  rangerGroupesCompaction, resserrerPruneur,
 } from './economie-contexte.mjs'
 
 let failed = 0
@@ -179,6 +179,17 @@ console.log('the boot tally reports both halves')
   check('both presets got the ratio', r.rows === 2 && r.presets.length === 2, JSON.stringify(r))
   check('only the bare preset got a pruner', r.pruneurs === 1 && r.presetsPruneur.length === 1
     && r.presetsPruneur[0] === 'minimal', JSON.stringify(r))
+  check('the 8192 pruner on standard was tightened to ceiling', r.resserres === 1 && r.presetsResserres[0] === 'standard', JSON.stringify(r))
+}
+
+console.log('oversized pruner budgets are tightened, tighter ones stay intact')
+{
+  const std = preset()
+  check('tightens 8192 to PLAFOND_PRUNEUR', resserrerPruneur(std) === 1 && std.plugins[0].config[1].config.thresholdChars === PLAFOND_PRUNEUR.thresholdChars)
+  check('idempotent on second call', resserrerPruneur(std) === 0)
+  const tight = preset()
+  tight.plugins[0].config[1].config = { thresholdChars: 2000, headChars: 800, tailChars: 300 }
+  check('leaves tighter preset (2000) untouched', resserrerPruneur(tight) === 0 && tight.plugins[0].config[1].config.thresholdChars === 2000)
 }
 
 console.log(failed === 0 ? '\nall green' : '\n' + failed + ' red')

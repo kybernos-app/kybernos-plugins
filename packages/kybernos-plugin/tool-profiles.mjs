@@ -67,9 +67,11 @@ export const BUSINESS_TOOLS = [
 /** Tool sets per profile, on top of {@link CORE_TOOLS}. `full` is the fallback: no restriction. */
 export const PROFILE_TOOLS = {
   code: [
-    // code intelligence, over the local language servers
+    // code intelligence, over local language servers (eager or on-demand) and lightweight AST/symbol repomap
+    'mcp__lsp__load_tools',
     'mcp__lsp__lsp_definition', 'mcp__lsp__lsp_diagnostics', 'mcp__lsp__lsp_hover',
     'mcp__lsp__lsp_references', 'mcp__lsp__lsp_symbols', 'mcp__lsp__lsp_format',
+    'mcp__repomap__code_map', 'mcp__repomap__code_read_symbol',
     // documentation lookups a coding task routinely needs
     'web_search', 'web_fetch', 'read_image',
     // a dev server or a REPL needs a persistent terminal
@@ -213,7 +215,11 @@ export const PROFILE_NOTE_HEAD = '[KYBERNOS TOOL PROFILE]'
  */
 export const profileNote = (profile) => {
   if (typeof profile !== 'string' || profile === '' || profile === 'full' || PROFILE_NAMES.indexOf(profile) < 0) return ''
-  return PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. If the work genuinely needs a missing capability, say which capability and which profile would cover it; widening happens in a new session (or when the user explicitly asks for it), never mid-turn. Never call or describe a tool that is not in your tool list.'
+  const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. If the work genuinely needs a missing capability, say which capability and which profile would cover it; widening happens in a new session (or when the user explicitly asks for it), never mid-turn. Never call or describe a tool that is not in your tool list.'
+  if (profile === 'code') {
+    return base + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
+  }
+  return base
 }
 
 /** Normalised text used by the classification (accents and case ignored). */
