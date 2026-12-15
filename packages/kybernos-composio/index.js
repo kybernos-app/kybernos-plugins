@@ -28,6 +28,7 @@ import { probeHttp, probeStdio, redactDeep } from './mcp-probe.mjs'
 import { readConnector } from './block-read.mjs'
 import { readProvider, writeProvider } from './provider.mjs'
 import { createOpenapi } from './openapi.mjs'
+import { UNDERSCORE_TOOLKIT_SLUGS } from './toolkit-slugs.mjs'
 import { keepCorruptCopy } from './corrupt-copy.mjs'
 import { writeGuard } from './session-guard.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
@@ -141,24 +142,33 @@ function loadCatalog() {
   return catalogCache
 }
 
-/** The catalogue app slugs (lower-case), read once from the embedded catalogue. */
-function catalogToolkitSlugs () {
+/** The embedded 100-app catalogue plus the compact underscore slugs of the full public catalogue, read once. */
+function baseToolkitSlugs () {
   if (catalogSlugsCache !== null) return catalogSlugsCache
-  let slugs = []
+  const set = new Set()
   try {
     const apps = JSON.parse(loadCatalog().body)
-    if (Array.isArray(apps)) slugs = apps.map((a) => String(a !== null && a !== undefined && a.s ? a.s : '').toLowerCase()).filter((s) => s !== '')
-  } catch (e) { slugs = [] }
-  catalogSlugsCache = slugs
-  return slugs
+    if (Array.isArray(apps)) for (const a of apps) { const s = String(a !== null && a !== undefined && a.s ? a.s : '').toLowerCase(); if (s !== '') set.add(s) }
+  } catch (e) { /* no local catalogue: the embedded underscore list still stands */ }
+  for (const s of UNDERSCORE_TOOLKIT_SLUGS) set.add(s)
+  catalogSlugsCache = Array.from(set)
+  return catalogSlugsCache
 }
 
-/** Toolkit slug of a Composio tool slug: the longest catalogue app that prefixes it on `_`, else its first segment. */
+/** All known toolkit slugs: the local base plus the full public catalogue when candidateSlugs() cached it. */
+function catalogToolkitSlugs () {
+  const base = baseToolkitSlugs()
+  const dyn = candidateCache !== null && Array.isArray(candidateCache.slugs) ? candidateCache.slugs : []
+  return dyn.length > 0 ? base.concat(dyn) : base
+}
+
+/** Toolkit slug of a Composio tool slug: the longest known toolkit that prefixes it on `_`, else its first segment. */
 export function toolkitOfTool (tool) {
   const slug = String(tool).toLowerCase()
   let best = ''
   for (const app of catalogToolkitSlugs()) {
-    if (app.length > best.length && (slug === app || slug.startsWith(app + '_'))) best = app
+    const a = String(app).toLowerCase()
+    if (a.length > best.length && (slug === a || slug.startsWith(a + '_'))) best = a
   }
   return best !== '' ? best : slug.split('_')[0]
 }
@@ -1963,7 +1973,9 @@ export function makeConnectorCall(ctx, call) {
               const isDefault = v.is_default === true || v.isDefault === true
               if (isDefault) { if (defaultId === null) defaultId = id } else if (activeId === null) activeId = id
             }
-            for (const [k, sub] of Object.entries(v)) findAccount(sub, d + 1, here, inAccounts || k === 'accounts', status)
+            // An account object is evaluated as a whole: its own sub-objects (auth_config.id, ...) are never accounts.
+            if (inAccounts) return
+            for (const [k, sub] of Object.entries(v)) findAccount(sub, d + 1, here, k === 'accounts', status)
           }
           findAccount(mg, 0)
           accountId = defaultId !== null ? defaultId : activeId

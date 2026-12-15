@@ -8,7 +8,7 @@
 //
 //   node test-connector-call.mjs
 import assert from 'node:assert/strict'
-import { makeConnectorCall } from './index.js'
+import { makeConnectorCall, toolkitOfTool } from './index.js'
 
 let count = 0
 const ok = (label, cond) => { assert.ok(cond, label); count++; console.log('ok  ', label) }
@@ -102,6 +102,38 @@ const multiOk = (key, tool, args, calls) => { calls.push({ tool, args }); return
     : multiOk(key, tool, args, calls))
   const r = await call('HUBSPOT_LIST_CONTACTS', { limit: 5 })
   ok('several active accounts without a default: the first active one stays the choice', r.ok === true && calls[0].args.tools[0].connected_account_id === 'ca_first')
+}
+
+// C15-REV-5: underscore toolkits beyond the local 100-app catalogue resolve too (full public catalogue list).
+{
+  ok('toolkitOfTool: microsoft_teams and other underscore toolkits beyond the 100-app local catalogue', toolkitOfTool('MICROSOFT_TEAMS_LIST_TEAMS') === 'microsoft_teams' && toolkitOfTool('AZURE_DEVOPS_LIST_REPOS') === 'azure_devops' && toolkitOfTool('GOOGLE_ANALYTICS_GET_REPORT') === 'google_analytics' && toolkitOfTool('BRAVE_SEARCH_WEB') === 'brave_search')
+  const calls = []
+  const manage = { successful: true, data: { results: { microsoft_teams: { toolkit: 'microsoft_teams', status: 'ACTIVE', accounts: [{ id: 'ca_teams', status: 'ACTIVE', is_default: true }] } }, summary: {} } }
+  const call = makeConnectorCall(ctx, async (key, tool, args) => {
+    if (tool === 'COMPOSIO_MANAGE_CONNECTIONS') { calls.push({ tool, args }); return mcp(manage) }
+    calls.push({ tool, args })
+    return mcp({ data: { results: [{ response: { successful: true, data: { results: [{ id: 'team_1' }] } } }] } })
+  })
+  const r = await call('MICROSOFT_TEAMS_LIST_TEAMS', {})
+  ok('microsoft_teams: manage lists microsoft_teams and passes its active account to multi-execute', r.ok === true && calls[0].args.toolkits[0].name === 'microsoft_teams' && calls[1].args.tools[0].connected_account_id === 'ca_teams')
+}
+
+// C15-REV-6: an EXPIRED account's nested auth_config.id/status is never read as the connected account id.
+{
+  const calls = []
+  const nested = { id: 'ca_expired', status: 'EXPIRED', auth_config: { id: 'auth_internal', status: 'ACTIVE' } }
+  const manage = (accounts) => ({ successful: true, data: { results: { hubspot: { toolkit: 'hubspot', status: 'ACTIVE', accounts } }, summary: {} } })
+  const call = makeConnectorCall(ctx, async (key, tool, args) => tool === 'COMPOSIO_MANAGE_CONNECTIONS'
+    ? mcp(manage([nested, { id: 'ca_default', status: 'ACTIVE', is_default: true }]))
+    : multiOk(key, tool, args, calls))
+  const r = await call('HUBSPOT_LIST_CONTACTS', { limit: 5 })
+  ok('an expired account containing an ACTIVE-looking nested object does not win over a real ACTIVE default account', r.ok === true && calls[0].args.tools[0].connected_account_id === 'ca_default', calls[0] && calls[0].args.tools[0])
+  const calls2 = []
+  const call2 = makeConnectorCall(ctx, async (key, tool, args) => tool === 'COMPOSIO_MANAGE_CONNECTIONS'
+    ? mcp(manage([nested]))
+    : multiOk(key, tool, args, calls2))
+  const r2 = await call2('HUBSPOT_LIST_CONTACTS', { limit: 5 })
+  ok('an expired account alone: its nested auth_config id never becomes the connected_account_id', r2.ok === true && !('connected_account_id' in calls2[0].args.tools[0]))
 }
 
 // C15-PLUG-8: underscore toolkits resolve from the catalogue's longest prefix (active_campaign), not the first segment (active).
