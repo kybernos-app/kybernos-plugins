@@ -100,3 +100,11 @@ Le détail vivant d'un chat reste dans sa Timeline (mémoire de session) ; ici, 
 - Serveur corrigé (dev) : 482a00fb (REV-3 bail claimed_at 5 min + 503 event_deferred + migration 0130), 83870b2b (REV-4 Keep masqué si intervalle basculé). Ciblés verts (189 tests, migrations 17, tsc/biome OK).
 - Base : +8 fiches C15-REV-1..8 en awaiting-deploy → 114 bugs, 49 ouverts, 48 awaiting-deploy, 17 vérifiés.
 - Gates complets interrompus par les redémarrages DSH : le gate du promote (clone du sha) fait foi ; promo lancée sur dev.
+
+## Déploiements — 15/12/2026 22:25
+
+- Serveur prod (Fly kybernos-production-server) : déployé depuis dev e5015d9e (32 commits depuis l'image fbe85370 ; 1 migration additive 0130 `ADD COLUMN claimed_at`). `/healthz` renvoie `sha e5015d9e…`, `/readyz` ok, machine v27 1/1 passing. Push direct de `dev` refusé (branche protégée : PR + 6 checks requis) → branche `claude/recette-2026-12-15` poussée, **PR #350** ouverte. Suite complète : 502 fichiers / 9970 tests, 4 fichiers d'attentes 200→503 réparés (commit e5015d9e) puis 164 tests ciblés verts, parity.test.ts flaky re-passé seul 53/53.
+- Site (Vercel) : kybernos.app (`kybernos-web-prod`) et kaby.app (`kaby-web-prod`, build:kaby local + statique, aperçu puis prod) déployés. Vérifié en live : 404 kybernos.app en H1, SVG décoratifs `aria-hidden` 84/84, kaby.app `?lang=fr` reste `lang="en"`, HSTS aide avec includeSubDomains. `main` poussée 1176f16..79a3f3d.
+- Aide (`kybernos-help`, Vercel) : déployée ; `dev` poussée 7fd3738..f9fcdd7.
+- Base « Recette bugs » : les 42 fiches en `awaiting-deploy` passées en `verified-closed` (chaque commit vérifié ancêtre de l'artefact déployé) → 114 bugs, 49 ouverts, 0 awaiting-deploy, 65 vérifiés.
+- Non vérifié : `node scripts/backup.ts --check` impossible sur ce poste (BACKUP_* absents) ; le serveur dev n'a pas été touché (une autre session y déploie `recette-504c9666`).
