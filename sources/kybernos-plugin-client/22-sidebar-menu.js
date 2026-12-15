@@ -1274,8 +1274,12 @@
     const KB_WS_ID_RE = /^[A-Za-z0-9][A-Za-z0-9 ._:-]*$/
     const KB_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/
     const kbCssAttr = (value) => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-    /** CSS taking the archived workspaces out of the sidebar. Pure: the test imports this block. */
-    const kbArchivedWsCss = (workspaceUi, snapshot) => {
+    /** CSS taking the archived workspaces out of the sidebar. Pure: the test imports this block.
+     *  When the native archived filter is 'show' or 'only', the native tree is
+     *  already filtering: emitting our hiding rules would empty the archived
+     *  view, so no rules at all. */
+    const kbArchivedWsCss = (workspaceUi, snapshot, archivedFilter) => {
+      if (archivedFilter === 'show' || archivedFilter === 'only') return ''
       const ui = (workspaceUi !== null && workspaceUi !== undefined && typeof workspaceUi === 'object') ? workspaceUi : {}
       const archived = Object.keys(ui).filter((id) => ui[id] !== null && typeof ui[id] === 'object' && ui[id].archived === true && KB_WS_ID_RE.test(id))
       if (archived.length === 0) return ''
@@ -1308,6 +1312,20 @@
       return item.sessionIds.filter((sid) => archived.has(sid) === false)
     }
     // KB-WS-ARCHIVE-MENU-END
+    /** The native archived filter as persisted by the workspace view store (`dsh.workspace.view.v5`). Defensive: several shapes, never throws. */
+    const kbNativeArchivedFilter = () => {
+      try {
+        const raw = window.localStorage.getItem('dsh.workspace.view.v5')
+        if (typeof raw !== 'string' || raw === '') return 'default'
+        const parsed = JSON.parse(raw)
+        const candidates = [parsed, parsed?.state, parsed?.view, parsed?.data]
+        for (let i = 0; i < candidates.length; i += 1) {
+          const v = candidates[i] !== null && candidates[i] !== undefined && typeof candidates[i] === 'object' ? candidates[i].archivedFilter : null
+          if (v === 'show' || v === 'only' || v === 'default') return v
+        }
+        return 'default'
+      } catch (e) { return 'default' }
+    }
     /** The workspace UI store as the shared store last loaded it (the same map the Projects page reads). */
     const kbWorkspaceUiStore = () => {
       try {
@@ -1334,7 +1352,7 @@
           const wss = (uiWorkspaceSvc !== null && uiWorkspaceSvc !== undefined) ? uiWorkspaceSvc.workspaces : null
           if (wss !== null && wss !== undefined && wss.list !== undefined && typeof wss.list.getSnapshot === 'function') snapshot = wss.list.getSnapshot()
         } catch (e) { snapshot = null }
-        kbArchivedWsStyle.textContent = kbArchivedWsCss(kbWorkspaceUiStore(), snapshot)
+        kbArchivedWsStyle.textContent = kbArchivedWsCss(kbWorkspaceUiStore(), snapshot, kbNativeArchivedFilter())
       } catch (e) { /* the sidebar keeps its native rows */ }
     }
     /**
@@ -1357,6 +1375,11 @@
     ctx.effect(() => {
       kbArchivedWsPaint()
       subs.add(kbArchivedWsPaint)
+      // The archived filter lives in the native view store: changing it does
+      // not notify the workspace list subscription, so repaint after any
+      // click settles (the filter menu pick lands in localStorage by then).
+      const repaintSoon = () => { try { setTimeout(kbArchivedWsPaint, 0) } catch (e) { /* gone */ } }
+      try { document.addEventListener('click', repaintSoon, true) } catch (e) { /* no repaint hook */ }
       let offList = null
       try {
         const wss = (uiWorkspaceSvc !== null && uiWorkspaceSvc !== undefined) ? uiWorkspaceSvc.workspaces : null
@@ -1364,6 +1387,7 @@
       } catch (e) { offList = null }
       return () => {
         subs.delete(kbArchivedWsPaint)
+        try { document.removeEventListener('click', repaintSoon, true) } catch (e) { /* gone */ }
         if (offList !== null) { try { offList() } catch (e) { /* gone */ } }
         if (kbArchivedWsStyle !== null) { try { kbArchivedWsStyle.remove() } catch (e) { /* gone */ } kbArchivedWsStyle = null }
       }

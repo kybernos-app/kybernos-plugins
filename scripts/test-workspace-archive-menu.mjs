@@ -48,6 +48,8 @@ ok('archived workspace: every own chat row is hidden', ['session-one', 'session-
 ok('a workspace archived:false is left visible', css.includes(WS_B) === false)
 ok('an invalid id is ignored (no selector injection)', css.includes('not a valid id') === false)
 ok('the CSS is scoped to the sidebar workspace slot', css.indexOf(B.KB_ARCHIVED_WS_HOST) === 0)
+ok('native filter show/only: no hiding rules (the native tree already filters)', B.kbArchivedWsCss(ui, snapshot, 'show') === '' && B.kbArchivedWsCss(ui, snapshot, 'only') === '')
+ok('native filter default (or absent): hiding rules as before', B.kbArchivedWsCss(ui, snapshot, 'default') === css && B.kbArchivedWsCss(ui, snapshot) === css)
 
 /* ── kbWorkspaceOpenSessions ─────────────────────────────────────────────── */
 ok('unarchived chats of one workspace only', JSON.stringify(B.kbWorkspaceOpenSessions(snapshot, WS_A)) === JSON.stringify(['session-one', 'session-three']))

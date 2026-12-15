@@ -9031,19 +9031,81 @@ const kbPinsSectionRender = (section) => {
   kbPinsStatusApply(section)
 }
 
-/** Trouve le conteneur du navigateur (classe finissant `_listArea`) et y monte
- *  la section en tête. Rescanné par MutationObserver : React peut recréer le
- *  conteneur à tout moment (navigation, recherche, re-render). */
+/** Collapse state of the native Workspaces list, persisted across reloads. */
+const KB_WS_COLLAPSE_KEY = 'dsh.kyber.sidebar.workspaces.collapsed.v1'
+let kbWsCollapsedCache = null
+const kbWsCollapsedRead = () => {
+  if (kbWsCollapsedCache !== null) return kbWsCollapsedCache
+  try { kbWsCollapsedCache = window.localStorage.getItem(KB_WS_COLLAPSE_KEY) === '1' } catch (e) { kbWsCollapsedCache = false }
+  return kbWsCollapsedCache
+}
+/** Applies the collapse state to the native list area(s); a focused search field in the header always keeps the list visible. */
+const kbWsCollapseApply = () => {
+  try {
+    const header = document.querySelector('[data-sidebar-workspace-header]')
+    const ae = document.activeElement
+    const searching = header !== null && ae !== null && ae !== undefined && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && header.contains(ae) === true
+    const collapsed = kbWsCollapsedRead() === true && searching !== true
+    let areas = Array.from(document.querySelectorAll('[data-sidebar-list-area]'))
+    if (areas.length === 0) areas = Array.from(document.querySelectorAll('[class*="_listArea"]')).filter((n) => /(^|\s)[A-Za-z0-9_-]+_listArea(\s|$)/.test(n.className || '') === true)
+    for (const el of areas) {
+      if (collapsed === true) el.style.setProperty('display', 'none', 'important')
+      else el.style.removeProperty('display')
+    }
+    if (header !== null) {
+      const btn = header.querySelector('[data-kb-ws-collapse]')
+      if (btn !== null) {
+        btn.setAttribute('aria-expanded', collapsed === true ? 'false' : 'true')
+        btn.textContent = collapsed === true ? '▸' : '▾'
+      }
+    }
+  } catch (e) { /* the native list stays as it is */ }
+}
+/** The collapse toggle lives in the native Workspaces header; React recreates the header, so this re-runs on every scan. */
+const kbWsCollapseEnsure = () => {
+  try {
+    const header = document.querySelector('[data-sidebar-workspace-header]')
+    if (header === null) return
+    if (header.querySelector('[data-kb-ws-collapse]') !== null) { kbWsCollapseApply(); return }
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.setAttribute('data-kb-ws-collapse', '')
+    btn.setAttribute('aria-label', 'Workspaces')
+    btn.setAttribute('aria-expanded', kbWsCollapsedRead() === true ? 'false' : 'true')
+    btn.textContent = kbWsCollapsedRead() === true ? '▸' : '▾'
+    btn.style.background = 'transparent'
+    btn.style.border = 'none'
+    btn.style.color = 'inherit'
+    btn.style.cursor = 'pointer'
+    btn.style.padding = '0 2px'
+    btn.style.flex = 'none'
+    btn.addEventListener('click', (ev) => {
+      try { ev.stopPropagation() } catch (e) { /* already going */ }
+      kbWsCollapsedCache = kbWsCollapsedRead() !== true
+      try { window.localStorage.setItem(KB_WS_COLLAPSE_KEY, kbWsCollapsedCache === true ? '1' : '0') } catch (e) { /* session-only state */ }
+      kbWsCollapseApply()
+    })
+    header.insertBefore(btn, header.firstChild)
+    kbWsCollapseApply()
+  } catch (e) { /* no toggle this pass */ }
+}
+
+/** Trouve le conteneur du navigateur (classe finissant `_listArea`) et monte
+ *  la section Pinned AVANT l'en-tête Workspaces (repli : en tête de la liste
+ *  si l'en-tête est introuvable). Rescanné par MutationObserver : React peut
+ *  recréer le conteneur à tout moment (navigation, recherche, re-render). */
 const kbPinsScan = () => {
   if (typeof document === 'undefined' || document.body === null) return
   kbPinsWatchNative()
   kbPinsWatchStatus()
+  kbWsCollapseEnsure()
   for (const el of Array.from(document.querySelectorAll('[class*="_listArea"]'))) {
     if (/(^|\s)[A-Za-z0-9_-]+_listArea(\s|$)/.test(el.className || '') !== true) continue
     if (el.getAttribute(KB_PINS_ATTR) === 'done') {
       // Conteneur déjà servi : rafraîchir le rendu (les titres des rangées
       // arrivent APRÈS le montage — store partiel, arbre qui se peuple).
-      const section = el.querySelector('.kbpin_section[data-kbpin-owner="kybernos-plugin"]')
+      // The section sits before the Workspaces header now, outside the list area.
+      const section = el.querySelector('.kbpin_section[data-kbpin-owner="kybernos-plugin"]') || document.querySelector('.kbpin_section[data-kbpin-owner="kybernos-plugin"]')
       if (section !== null) kbPinsSectionRender(section)
       continue
     }
@@ -9051,7 +9113,9 @@ const kbPinsScan = () => {
     const section = document.createElement('div')
     section.className = 'kbpin_section'
     section.setAttribute('data-kbpin-owner', 'kybernos-plugin')
-    el.insertBefore(section, el.firstChild)
+    const header = document.querySelector('[data-sidebar-workspace-header]')
+    if (header !== null && header.parentNode !== null && header.parentNode !== undefined) header.parentNode.insertBefore(section, header)
+    else el.insertBefore(section, el.firstChild)
     kbPinsWireDrop(section)
     kbPinsSectionRender(section)
     const fn = () => {
@@ -9676,7 +9740,6 @@ html[data-kbth-brand~="dark"] body[data-ds-dark-theme]{--kybernos-accent:color-m
     if (sidebarRight === undefined || sidebarTabs === undefined) {
       console.error('[kybers] right sidebar unavailable on this page: tab not registered')
     }
-
     // ── store partagé ──
     const subs = new Set()
     let state = { loading: false, data: null, loadedSid: null, error: null, expanded: {}, query: '', issuesOnly: false, drawer: true, nav: 'kybers', kybernosMode: true, view: 'gallery', projectId: null, skillWiz: false, crewSid: null, crewKyberId: null, newChatOpen: false, newChatBusy: false, teamId: null, skillsSel: null, skillsErr: null, skillsBusy: false, connPick: null, connPickErr: null, connPickBusy: false, teamSkillsSel: null, teamSkillsErr: null, teamSkillsBusy: false }
@@ -33172,8 +33235,12 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     const KB_WS_ID_RE = /^[A-Za-z0-9][A-Za-z0-9 ._:-]*$/
     const KB_SESSION_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]*$/
     const kbCssAttr = (value) => String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
-    /** CSS taking the archived workspaces out of the sidebar. Pure: the test imports this block. */
-    const kbArchivedWsCss = (workspaceUi, snapshot) => {
+    /** CSS taking the archived workspaces out of the sidebar. Pure: the test imports this block.
+     *  When the native archived filter is 'show' or 'only', the native tree is
+     *  already filtering: emitting our hiding rules would empty the archived
+     *  view, so no rules at all. */
+    const kbArchivedWsCss = (workspaceUi, snapshot, archivedFilter) => {
+      if (archivedFilter === 'show' || archivedFilter === 'only') return ''
       const ui = (workspaceUi !== null && workspaceUi !== undefined && typeof workspaceUi === 'object') ? workspaceUi : {}
       const archived = Object.keys(ui).filter((id) => ui[id] !== null && typeof ui[id] === 'object' && ui[id].archived === true && KB_WS_ID_RE.test(id))
       if (archived.length === 0) return ''
@@ -33206,6 +33273,20 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       return item.sessionIds.filter((sid) => archived.has(sid) === false)
     }
     // KB-WS-ARCHIVE-MENU-END
+    /** The native archived filter as persisted by the workspace view store (`dsh.workspace.view.v5`). Defensive: several shapes, never throws. */
+    const kbNativeArchivedFilter = () => {
+      try {
+        const raw = window.localStorage.getItem('dsh.workspace.view.v5')
+        if (typeof raw !== 'string' || raw === '') return 'default'
+        const parsed = JSON.parse(raw)
+        const candidates = [parsed, parsed?.state, parsed?.view, parsed?.data]
+        for (let i = 0; i < candidates.length; i += 1) {
+          const v = candidates[i] !== null && candidates[i] !== undefined && typeof candidates[i] === 'object' ? candidates[i].archivedFilter : null
+          if (v === 'show' || v === 'only' || v === 'default') return v
+        }
+        return 'default'
+      } catch (e) { return 'default' }
+    }
     /** The workspace UI store as the shared store last loaded it (the same map the Projects page reads). */
     const kbWorkspaceUiStore = () => {
       try {
@@ -33232,7 +33313,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
           const wss = (uiWorkspaceSvc !== null && uiWorkspaceSvc !== undefined) ? uiWorkspaceSvc.workspaces : null
           if (wss !== null && wss !== undefined && wss.list !== undefined && typeof wss.list.getSnapshot === 'function') snapshot = wss.list.getSnapshot()
         } catch (e) { snapshot = null }
-        kbArchivedWsStyle.textContent = kbArchivedWsCss(kbWorkspaceUiStore(), snapshot)
+        kbArchivedWsStyle.textContent = kbArchivedWsCss(kbWorkspaceUiStore(), snapshot, kbNativeArchivedFilter())
       } catch (e) { /* the sidebar keeps its native rows */ }
     }
     /**
@@ -33255,6 +33336,11 @@ function renderScene(ctx, W, H, bricks, cam, opts){
     ctx.effect(() => {
       kbArchivedWsPaint()
       subs.add(kbArchivedWsPaint)
+      // The archived filter lives in the native view store: changing it does
+      // not notify the workspace list subscription, so repaint after any
+      // click settles (the filter menu pick lands in localStorage by then).
+      const repaintSoon = () => { try { setTimeout(kbArchivedWsPaint, 0) } catch (e) { /* gone */ } }
+      try { document.addEventListener('click', repaintSoon, true) } catch (e) { /* no repaint hook */ }
       let offList = null
       try {
         const wss = (uiWorkspaceSvc !== null && uiWorkspaceSvc !== undefined) ? uiWorkspaceSvc.workspaces : null
@@ -33262,6 +33348,7 @@ function renderScene(ctx, W, H, bricks, cam, opts){
       } catch (e) { offList = null }
       return () => {
         subs.delete(kbArchivedWsPaint)
+        try { document.removeEventListener('click', repaintSoon, true) } catch (e) { /* gone */ }
         if (offList !== null) { try { offList() } catch (e) { /* gone */ } }
         if (kbArchivedWsStyle !== null) { try { kbArchivedWsStyle.remove() } catch (e) { /* gone */ } kbArchivedWsStyle = null }
       }
