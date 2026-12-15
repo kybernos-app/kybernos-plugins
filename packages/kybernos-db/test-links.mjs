@@ -203,15 +203,47 @@ await ok('Kaby\'s tools: test and list are free, save asks the person with a car
   for (const t of Object.values(tools)) assert.equal(typeof t.output.render(t.name === 'live_link_remove' ? {} : {}, { ok: false, error: 'x' })[0].text, 'string')
 })
 
+// ---------------------------------------------------------------- custom UI states (HubSpot leads)
+// The custom UI over a leads table reads only these mapped values: an empty answer is an
+// empty list (never an error), one contact lands in the right fields, and each later row
+// keeps its own lead_status/lifecycle_stage — the fields the UI counters group by.
+await ok('custom UI states: HubSpot leads empty, one contact, then several rows keep their grouping fields', () => {
+  const F = (key, type) => ({ key, type })
+  const obj = { key: 'leads_hubspot', fields: [F('first_name', 'text'), F('last_name', 'text'), F('source_id', 'text'), F('email', 'email'), F('phone', 'phone'), F('company', 'text'), F('lead_status', 'text'), F('lifecycle_stage', 'text'), F('source', 'text'), F('date_creation', 'date')] }
+  const link = {
+    key: { from: 'id', to: 'source_id' },
+    map: { first_name: 'properties.firstname', last_name: 'properties.lastname', email: 'properties.email', phone: 'properties.phone', company: 'properties.company', lead_status: 'properties.hs_lead_status', lifecycle_stage: 'properties.lifecyclestage', source: 'properties.hs_analytics_source', date_creation: 'properties.createdAt' },
+  }
+  assert.deepEqual(listOf({ results: [] }, 'results'), [], 'empty leads: the UI shows an empty state, not an error')
+  const one = rowOf({ id: '270401163151', properties: { firstname: 'Adam', lastname: 'Smith', email: 'miled@yopamil.com', createdAt: '2026-12-15T10:00:00Z' } }, link, obj)
+  assert.deepEqual(one.values, { source_id: '270401163151', first_name: 'Adam', last_name: 'Smith', email: 'miled@yopamil.com', date_creation: '2026-12-15' })
+  const rows = [
+    { id: '1', properties: { firstname: 'A', hs_lead_status: 'NEW', lifecyclestage: 'lead' } },
+    { id: '2', properties: { firstname: 'B', hs_lead_status: 'NEW', lifecyclestage: 'lead' } },
+    { id: '3', properties: { firstname: 'C', hs_lead_status: 'CONTACTED', lifecyclestage: 'salesqualifiedlead' } },
+  ].map((r) => rowOf(r, link, obj).values)
+  const byStatus = {}
+  for (const r of rows) byStatus[r.lead_status] = (byStatus[r.lead_status] || 0) + 1
+  assert.deepEqual(byStatus, { NEW: 2, CONTACTED: 1 }, 'counters by lead_status group the mapped values as saved')
+  assert.equal(rows[2].lifecycle_stage, 'salesqualifiedlead')
+})
+
 // ---------------------------------------------------------------- the Composio seam
 await ok('the Composio seam runs one tool through COMPOSIO_MULTI_EXECUTE_TOOL and answers its data, or its error', async () => {
   const seen = []
   const ctx = { get: (name) => (name === 'credentials' ? { resolve: async () => ({ value: 'ck_test_key', source: 'store' }) } : undefined) }
-  const answer = (payload) => async (key, name, args) => { seen.push({ key, name, args }); return { content: [{ type: 'text', text: JSON.stringify(payload) }] } }
+  // Name-aware fake transport: manage-connections answers for itself, multi-execute answers
+  // the payload, the direct slug call fails bare (the multi error is the one that must surface).
+  const answer = (payload) => async (key, name, args) => {
+    seen.push({ key, name, args })
+    const p = name === 'COMPOSIO_MANAGE_CONNECTIONS' ? { successful: true, data: { results: {} } } : name === 'COMPOSIO_MULTI_EXECUTE_TOOL' ? payload : { successful: false, data: null, error: null }
+    return { content: [{ type: 'text', text: JSON.stringify(p) }] }
+  }
   let c = makeConnectorCall(ctx, answer({ successful: true, data: { results: [{ index: 0, tool_slug: 'SHOPIFY_GET_ORDERS_WITH_FILTERS', response: { successful: true, data: { orders: [{ id: 1 }] } } }] } }))
   assert.deepEqual(await c('SHOPIFY_GET_ORDERS_WITH_FILTERS', { limit: 5 }), { ok: true, data: { orders: [{ id: 1 }] } })
-  assert.equal(seen[0].name, 'COMPOSIO_MULTI_EXECUTE_TOOL')
-  assert.deepEqual(seen[0].args.tools, [{ tool_slug: 'SHOPIFY_GET_ORDERS_WITH_FILTERS', arguments: { limit: 5 } }])
+  assert.equal(seen[0].name, 'COMPOSIO_MANAGE_CONNECTIONS', 'the active account is resolved first (15/12/2026)')
+  const multi = seen.find((s) => s.name === 'COMPOSIO_MULTI_EXECUTE_TOOL')
+  assert.deepEqual(multi.args.tools, [{ tool_slug: 'SHOPIFY_GET_ORDERS_WITH_FILTERS', arguments: { limit: 5 } }])
   c = makeConnectorCall(ctx, answer({ successful: false, data: { results: [{ index: 0, tool_slug: 'X_Y', error: 'No connected account for shopify' }] } }))
   assert.deepEqual(await c('X_Y', {}), { ok: false, error: 'No connected account for shopify' })
   c = makeConnectorCall(ctx, answer({ successful: true, data: { results: [{ index: 0, tool_slug: 'X_Y', response: { successful: false, error: 'Not found' } }] } }))

@@ -1891,7 +1891,8 @@ function readBody(req) {
 
 // ── the connector seam: another bundle (kybernos-db's live links) runs one Composio tool with no model ─────────────
 // globalThis[Symbol.for('kybernos.connectorCall')] is a function (toolSlug, args) => Promise<{ ok, data, error }>: one tool through the Composio MCP's
-// COMPOSIO_MULTI_EXECUTE_TOOL, with the key resolved at each call (never cached, never handed out). `data` is the tool's own `data` (its answer when it has none).
+// COMPOSIO_MULTI_EXECUTE_TOOL synced to the workbench (unsynced, its answer came back with no results for HUBSPOT_LIST_CONTACTS, 15/12/2026), with the key
+// resolved at each call (never cached, never handed out). `data` is the tool's own `data` (its answer when it has none). The direct slug call is only a fallback.
 export const CONNECTOR_SEAM = Symbol.for('kybernos.connectorCall')
 const TOOL_SLUG_RE = /^[A-Z][A-Z0-9_]{2,119}$/
 
@@ -1902,16 +1903,77 @@ export function makeConnectorCall(ctx, call) {
       if (!TOOL_SLUG_RE.test(String(tool))) return { ok: false, error: 'not a tool slug' }
       const key = await resolveComposioKey(ctx)
       if (key === null) return { ok: false, error: 'no Composio key' }
-      const result = await run(key.value, 'COMPOSIO_MULTI_EXECUTE_TOOL', { tools: [{ tool_slug: tool, arguments: args !== null && typeof args === 'object' ? args : {} }], sync_response_to_workbench: false, thought: 'Kybernos live link' })
-      if (result !== null && result !== undefined && result.isError === true) return { ok: false, error: textOf(result) || 'the tool failed' }
-      const payload = toolPayload(result)
-      if (payload === null || typeof payload !== 'object') return { ok: false, error: 'no answer' }
-      const one = payload.data !== null && typeof payload.data === 'object' && Array.isArray(payload.data.results) ? payload.data.results[0] : undefined
-      if (one === undefined) return { ok: false, error: String(payload.error || 'no result').slice(0, 300) }
-      if (one.error) return { ok: false, error: String(one.error).slice(0, 300) }
-      const r = one.response
-      if (r !== null && typeof r === 'object' && r.successful === false) return { ok: false, error: String(r.error || 'the app refused').slice(0, 300) }
-      return { ok: true, data: r !== null && typeof r === 'object' && r.data !== undefined ? r.data : r }
+      const argsObj = args !== null && typeof args === 'object' ? args : {}
+      // Multi-execute first, synced to the workbench: unsynced, its answer came back
+      // with no results for HUBSPOT_LIST_CONTACTS (« no result », 15/12/2026) although
+      // the same tool answered through the agent connector tools. The direct slug call
+      // stays as fallback (that MCP server answers « tool not found » for toolkit slugs).
+      let multiError = null
+      // mcpPost answers the whole JSON-RPC reply; the tool result is its `result`
+      // (measured 15/12/2026 in the seam journal: {jsonrpc,id,result:{content,isError}}).
+      const unwrap = (r) => r !== null && typeof r === 'object' && !Array.isArray(r) && 'result' in r && ('jsonrpc' in r || 'id' in r) ? r.result : r
+      try {
+        // Multi-execute runs in the MCP session's context: without the connected account id it
+        // answers « No active connection found for toolkit(s) … in this session » (measured
+        // 15/12/2026) although the same toolkit is connected for the agent connector tools.
+        // Resolve the active account first; on any failure, call without it (previous behaviour).
+        let accountId = null
+        try {
+          const toolkit = String(tool).split('_')[0].toLowerCase()
+          const mg = toolPayload(unwrap(await run(key.value, 'COMPOSIO_MANAGE_CONNECTIONS', { toolkits: [{ name: toolkit, action: 'list' }] })))
+          // Real manage-connections shape (measured 15/12/2026): the toolkit object carries
+          // toolkit+status and its accounts[] items carry the id — the toolkit match must be
+          // inherited down to them, and an INITIATED toolkit (the server/chat channel, never
+          // the local key's) must anchor no account at all.
+          const findAccount = (v, d, under = false, inAccounts = false, inheritedStatus = '') => {
+            if (accountId !== null || d > 7 || v === null || typeof v !== 'object') return
+            if (Array.isArray(v)) { for (const item of v) findAccount(item, d + 1, under, inAccounts, inheritedStatus); return }
+            const tk = v.toolkit !== null && typeof v.toolkit === 'object' ? v.toolkit.slug || v.toolkit.name : v.toolkit
+            const tkName = String(tk || v.toolkit_slug || '').toLowerCase()
+            const here = under || tkName === toolkit
+            const status = String(v.status || '').toUpperCase() || inheritedStatus
+            const id = v.connected_account_id || v.connectedAccountId || v.account_id || v.id || null
+            if (id && (!status || status === 'ACTIVE') && (inAccounts ? here : tkName === toolkit && status === 'ACTIVE')) { accountId = id; return }
+            for (const [k, sub] of Object.entries(v)) findAccount(sub, d + 1, here, inAccounts || k === 'accounts', status)
+          }
+          findAccount(mg, 0)
+        } catch (e) { /* no account id: the call below answers for itself */ }
+        const entry = { tool_slug: tool, arguments: argsObj }
+        if (accountId) entry.connected_account_id = accountId
+        const result = unwrap(await run(key.value, 'COMPOSIO_MULTI_EXECUTE_TOOL', { tools: [entry], sync_response_to_workbench: true, thought: 'Kybernos live link' }))
+        if (result !== null && result !== undefined && result.isError === true) multiError = textOf(result) || 'the tool failed'
+        else {
+          const payload = toolPayload(result)
+          const lists = [payload?.data?.results, Array.isArray(payload?.data) ? payload.data : undefined, payload?.results, payload?.data?.data?.results]
+          for (const L of lists) {
+            if (!Array.isArray(L) || L.length === 0) continue
+            const it = L[0]
+            if (it === null || typeof it !== 'object') continue
+            // An error the app itself gave is final: trying the direct slug call would mask it
+            // (that MCP server answers « tool not found » for toolkit slugs, 15/12/2026).
+            if (it.error) return { ok: false, error: String(it.error).slice(0, 300) }
+            if ('response' in it) {
+              const r = it.response
+              if (r !== null && typeof r === 'object' && r.successful === false) return { ok: false, error: String(r.error || 'the app refused').slice(0, 300) }
+              return { ok: true, data: r !== null && typeof r === 'object' && r.data !== undefined ? r.data : r }
+            }
+          }
+          if (multiError === null && payload !== null && typeof payload === 'object' && payload.successful !== false && payload.data !== undefined && !Array.isArray(payload.data?.results) && (payload.error == null || payload.error === '')) return { ok: true, data: payload.data }
+          if (multiError === null) multiError = payload !== null && typeof payload === 'object' && payload.error ? String(payload.error).slice(0, 300) : 'no result'
+        }
+      } catch (e) { multiError = 'call failed: ' + failureCode(e) }
+      try {
+        const direct = unwrap(await run(key.value, tool, argsObj))
+        const dp = direct !== null && direct !== undefined && direct.isError === true ? null : toolPayload(direct)
+        if (Array.isArray(dp)) return { ok: true, data: dp }
+        if (dp !== null && typeof dp === 'object') {
+          const d = dp.data !== undefined ? dp.data : dp
+          if (dp.successful !== false && (dp.data !== undefined || dp.error == null || dp.error === '')) return { ok: true, data: d }
+          return { ok: false, error: dp.error ? String(dp.error).slice(0, 300) : multiError || 'the app refused' }
+        }
+        if (direct !== null && direct !== undefined && direct.isError === true) return { ok: false, error: multiError || textOf(direct) || 'the tool failed' }
+      } catch (e) { /* the multi error below is the fresher diagnosis */ }
+      return { ok: false, error: multiError || 'no result' }
     } catch (e) { return { ok: false, error: 'call failed: ' + failureCode(e) } }
   }
 }

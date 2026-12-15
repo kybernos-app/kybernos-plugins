@@ -1,0 +1,87 @@
+// The connector seam (makeConnectorCall, used by kybernos-db live links): COMPOSIO_MULTI_EXECUTE_TOOL
+// synced to the workbench first (unsynced, HUBSPOT_LIST_CONTACTS came back « no result » on
+// 15/12/2026 while the agent connector tools read the rows), the direct slug call as fallback
+// (that MCP server answers « tool not found » for toolkit slugs). No network: transport faked.
+// The two Composio channels must never be confused (15/12/2026): a toolkit connected through
+// the chat/server link reads « initiated, 0 accounts » for the local key the live links use —
+// an INITIATED toolkit anchors no account, an ACTIVE one anchors its active account only.
+//
+//   node test-connector-call.mjs
+import assert from 'node:assert/strict'
+import { makeConnectorCall } from './index.js'
+
+let count = 0
+const ok = (label, cond) => { assert.ok(cond, label); count++; console.log('ok  ', label) }
+
+const ctx = { get: (name) => name === 'credentials' ? { resolve: async () => ({ value: 'ck_test', source: 'store' }) } : undefined }
+// mcpPost answers the whole JSON-RPC reply; the seam must unwrap `result` (measured live 15/12/2026).
+const mcp = (payload) => ({ jsonrpc: '2.0', id: 2, result: { content: [{ type: 'text', text: JSON.stringify(payload) }] } })
+
+{
+  const calls = []
+  const call = makeConnectorCall(ctx, async (key, tool, args) => {
+    calls.push({ tool, args })
+    if (tool === 'COMPOSIO_MANAGE_CONNECTIONS') return mcp({ data: [{ toolkit: { slug: 'hubspot' }, status: 'ACTIVE', connected_account_id: 'ca_123' }] })
+    return mcp({ data: { results: [{ response: { successful: true, data: { results: [{ id: '42' }] } } }] } })
+  })
+  const r = await call('HUBSPOT_LIST_CONTACTS', { limit: 5 })
+  ok('multi synced: active account resolved first, rows returned, sync asked', r.ok === true && r.data.results[0].id === '42' && calls[0].tool === 'COMPOSIO_MANAGE_CONNECTIONS' && calls[1].tool === 'COMPOSIO_MULTI_EXECUTE_TOOL' && calls[1].args.sync_response_to_workbench === true && calls[1].args.tools[0].tool_slug === 'HUBSPOT_LIST_CONTACTS' && calls[1].args.tools[0].connected_account_id === 'ca_123')
+}
+
+{
+  const call = makeConnectorCall(ctx, async (key, tool) => {
+    if (tool === 'COMPOSIO_MULTI_EXECUTE_TOOL') return mcp({ data: { results: [] } })
+    return mcp([{ id: '9' }])
+  })
+  const r = await call('SOME_TOOL_X', { limit: 5 })
+  ok('fallback: empty multi answer, the direct call supplies the rows', r.ok === true && Array.isArray(r.data) && r.data[0].id === '9')
+}
+
+{
+  const call = makeConnectorCall(ctx, async (key, tool) => tool === 'COMPOSIO_MULTI_EXECUTE_TOOL'
+    ? mcp({ data: [{ response: { successful: true, data: { results: [{ id: '7' }] } } }] })
+    : mcp({ successful: false, data: null, error: 'tool not found' }))
+  const r = await call('SOME_TOOL_Y', {})
+  ok('multi: a bare data array of result items is read too', r.ok === true && r.data.results[0].id === '7')
+}
+
+{
+  const call = makeConnectorCall(ctx, async (key, tool) => tool === 'COMPOSIO_MULTI_EXECUTE_TOOL'
+    ? mcp({ error: 'boom-multi' })
+    : mcp({ successful: false, data: null, error: 'boom-direct' }))
+  const r = await call('SOME_TOOL_Z', {})
+  ok('failure: both paths failing is an error carrying a message', r.ok === false && typeof r.error === 'string' && r.error.length > 0)
+}
+
+// Real manage-connections shape: toolkit+status on the parent, account ids in accounts[].
+const manageHub = (status, accounts) => ({ successful: true, data: { results: { hubspot: { toolkit: 'hubspot', status, accounts } }, summary: {} } })
+const multiOk = (key, tool, args, calls) => { calls.push({ tool, args }); return mcp({ data: { results: [{ response: { successful: true, data: { results: [{ id: '1' }] } } }] } }) }
+
+{
+  const calls = []
+  const call = makeConnectorCall(ctx, async (key, tool, args) => tool === 'COMPOSIO_MANAGE_CONNECTIONS'
+    ? mcp(manageHub('initiated', [{ id: 'ca_server_only', status: 'INITIATED' }]))
+    : multiOk(key, tool, args, calls))
+  const r = await call('HUBSPOT_LIST_CONTACTS', { limit: 5 })
+  ok('ux connections: initiated only (server/chat channel) sends no connected_account_id', r.ok === true && !('connected_account_id' in calls[0].args.tools[0]))
+}
+
+{
+  const calls = []
+  const call = makeConnectorCall(ctx, async (key, tool, args) => tool === 'COMPOSIO_MANAGE_CONNECTIONS'
+    ? mcp(manageHub('active', [{ id: 'ca_old', status: 'INITIATED' }, { id: 'ca_new' }]))
+    : multiOk(key, tool, args, calls))
+  const r = await call('HUBSPOT_LIST_CONTACTS', { limit: 5 })
+  ok('ux connections: the active account is chosen, never the initiated one before it', r.ok === true && calls[0].args.tools[0].connected_account_id === 'ca_new')
+}
+
+{
+  const calls = []
+  const call = makeConnectorCall(ctx, async (key, tool, args) => tool === 'COMPOSIO_MANAGE_CONNECTIONS'
+    ? mcp(manageHub('initiated', []))
+    : multiOk(key, tool, args, calls))
+  const r = await call('HUBSPOT_LIST_CONTACTS', { limit: 5 })
+  ok('ux connections: zero accounts sends no connected_account_id', r.ok === true && !('connected_account_id' in calls[0].args.tools[0]))
+}
+
+console.log(`connector-call: ${count} ok`)
