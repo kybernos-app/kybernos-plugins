@@ -6,7 +6,9 @@
 //    and the agent receives each reaction as a short answer to that message (host route /kybernos-reactions/react). Clicking an emoji toggles it.
 // 2. The agent's reactions (`conversation.chat.user-actions`): what the agent put on the person's messages (tool `react`) shows in the same
 //    capsule straddling the bottom-left edge of the user bubble (nothing shown when a message has zero reactions).
-// 3. The reaction line (`conversation.user.text.node`, rule `kb-react`): the message the agent receives is drawn as one small line, not a bubble.
+// 3. Silent reaction prompts (`conversation.user.text.node` rule `kb-react`, plus `QueueGuard` in `conversation.input.dock`): the internal
+//    `[[kb-react …]]` prompt still reaches the agent, but renders only a hidden sentinel so the chat row and the queue dock stay silent
+//    and the emoji capsule on the target message is the sole visible trace.
 // 4. Reply quotes (`conversation.user.text.node` rule `kb-quote`, native `[data-quote-preview]` in user bubbles, plus leading blockquotes in
 //    assistant answers): a tinted quote card at the top of the bubble/reply with a 3px coloured left bar (blue for Kaby, green for You), author
 //    name and one-line truncated excerpt; clicking scrolls to and briefly highlights the original message.
@@ -46,7 +48,8 @@ window.__ModuleLoader__.load({
         you: ['Toi', 'You'],
         agent: ['Kaby', 'Kaby'],
         remove: ['Retirer ta réaction', 'Remove your reaction'],
-        reactedTo: ['Réaction à', 'Reaction to'],
+        queuedOne: ['1 message en file d’attente', '1 queued message'],
+        queuedMany: ['{n} messages en file d’attente', '{n} queued messages'],
         seeOriginal: ['Voir le message d’origine', 'See original message'],
         replyingTo: ['Réponse à {author}', 'Replying to {author}'],
         cancelReply: ['Annuler la réponse', 'Cancel reply'],
@@ -331,16 +334,21 @@ window.__ModuleLoader__.load({
           portal(h(Chips, { groups: groupChips(s.rows.filter((r) => r.by === 'agent'), mid), onToggle: null }), box))
       }
 
-      // ── 3. The reaction line (the message the agent received) ───────────────
+      // ── 3. Silent reaction prompts (hidden in the chat flow and in the queue dock) ──
       const MARKER_RE = /^\[\[kb-react\s+([^\]]*)\]\]\s*\n?/
+      const REACTION_BODY_RE = /\breacted\s+\S+[\s\S]*\bto your message(?:\.|:\s*«)/
       const parseReaction = (text) => {
-        const m = MARKER_RE.exec(String(text || ''))
+        const raw = String(text === undefined || text === null ? '' : text)
+        const m = MARKER_RE.exec(raw)
         if (m === null) return null
         const a = {}
         for (const part of m[1].matchAll(/([a-z-]+)="([^"]*)"/g)) a[part[1]] = part[2]
-        const q = /« ([\s\S]*?) »/.exec(String(text).slice(m[0].length))
-        return { emoji: a.emoji || '', name: a.name || '', messageId: a.msg || '', excerpt: q === null ? '' : q[1] }
+        const rest = raw.slice(m[0].length)
+        if (!a.emoji || !REACTION_BODY_RE.test(rest)) return null
+        const q = /« ([\s\S]*?) »/.exec(rest)
+        return { emoji: a.emoji, name: a.name || '', messageId: a.msg || '', excerpt: q === null ? '' : q[1] }
       }
+      const isReactionText = (text) => parseReaction(text) !== null
       const reactionRule = {
         id: 'kb-react',
         order: 1,
@@ -351,13 +359,78 @@ window.__ModuleLoader__.load({
           return { id: 'kb-react', start: 0, end: String(text).length, data }
         },
       }
-      const ReactionLine = (props) => {
-        const node = props && props.node ? props.node : null
-        const d = node && node.data && typeof node.data === 'object' ? node.data : {}
-        const ex = String(d.excerpt || '')
-        return h('span', { className: 'kbrx-line', 'data-kb': 'reactions-line', title: d.name || '' },
-          h('span', { className: 'kbrx-em' }, String(d.emoji || '')),
-          h('span', { className: 'kbrx-line-txt' }, T('reactedTo') + (ex !== '' ? ' « ' + (ex.length > 90 ? ex.slice(0, 90) + '…' : ex) + ' »' : '')))
+      /** Hidden sentinel: keeps `[data-kb="reactions-line"]` in the DOM so CSS hides the enclosing chat row and queue item, with zero visible text. */
+      const ReactionLine = () => h('span', { className: 'kbrx-line', 'data-kb': 'reactions-line', hidden: true, 'aria-hidden': 'true' })
+      const EMPTY_ARR = []
+      const extractInboxText = (content) => {
+        if (!Array.isArray(content)) return ''
+        let out = ''
+        for (const b of content) if (b && b.type === 'text' && typeof b.text === 'string') out += b.text
+        return out
+      }
+      /** Pure: count reaction vs real user items in the composer queue (`inbox['next-turn']` + local queued `pendingSubmissions`). */
+      const classifyQueue = (inbox, pendingSubmissions) => {
+        const rawRows = inbox && Array.isArray(inbox['next-turn']) ? inbox['next-turn'] : EMPTY_ARR
+        const subs = Array.isArray(pendingSubmissions) ? pendingSubmissions : EMPTY_ARR
+        const inChat = new Set(subs.filter((it) => it && it.placement === 'transcript').map((it) => it.requestId))
+        const rows = inChat.size === 0 ? rawRows : rawRows.filter((r) => {
+          const src = r && r.source
+          return !src || src.kind !== 'user' || !('rpcId' in src) || !inChat.has(src.rpcId)
+        })
+        const admitted = new Set(rows.flatMap((r) => (r && r.source && r.source.kind === 'user' && 'rpcId' in r.source ? [r.source.rpcId] : [])))
+        const pending = subs.filter((s) => s && s.placement === 'queued' && !admitted.has(s.requestId))
+        let reactions = 0
+        let real = 0
+        for (const r of rows) {
+          if (isReactionText(extractInboxText(r && r.content))) reactions += 1
+          else real += 1
+        }
+        for (const s of pending) {
+          if (isReactionText(s && s.text)) reactions += 1
+          else real += 1
+        }
+        return { total: reactions + real, reactions, real }
+      }
+      const clearQueueDockLabel = (dock) => {
+        if (dock === null || dock === undefined) return
+        try { dock.removeAttribute('data-kb-queue-mixed') } catch (e) { /* gone */ }
+        try { if (dock.style && typeof dock.style.removeProperty === 'function') dock.style.removeProperty('--kbrx-q-label') } catch (e) { /* gone */ }
+      }
+      /**
+       * Keeps `[data-queue-dock]` silent for queued reactions even when 2+ items collapse its list (so `<ul>` has no rendered `<li>` yet),
+       * and adjusts the collapsed header count when real messages and reactions share the queue.
+       */
+      const QueueGuard = (props) => {
+        const p = props !== null && props !== undefined ? props : {}
+        const useProj = typeof p.useProjection === 'function' ? p.useProjection : null
+        const useSess = typeof p.useSession === 'function' ? p.useSession : null
+        const inbox = useProj !== null ? useProj('inbox') : undefined
+        const pending = useSess !== null ? useSess((s) => (s && Array.isArray(s.pendingSubmissions) ? s.pendingSubmissions : EMPTY_ARR)) : EMPTY_ARR
+        const stats = classifyQueue(inbox, pending)
+        const ref = React.useRef(null)
+        const mixed = stats.reactions > 0 && stats.real > 0
+        const label = mixed ? (stats.real === 1 ? T('queuedOne') : T('queuedMany', { n: stats.real })) : ''
+        React.useEffect(() => {
+          if (!mixed) return undefined
+          const el = ref.current
+          const scope = el !== null && typeof el.closest === 'function'
+            ? (el.closest('[data-slot="conversation.input.dock"]') || el.closest('[data-composer-seat]'))
+            : null
+          const dock = scope !== null && typeof scope.querySelector === 'function' ? scope.querySelector('[data-queue-dock]') : null
+          if (dock === null) return undefined
+          try { dock.setAttribute('data-kb-queue-mixed', '1') } catch (e) { /* gone */ }
+          try { if (dock.style && typeof dock.style.setProperty === 'function') dock.style.setProperty('--kbrx-q-label', JSON.stringify(label)) } catch (e) { /* gone */ }
+          return () => { clearQueueDockLabel(dock) }
+        }, [mixed, label])
+        if (stats.reactions === 0) return null
+        return h('span', {
+          ref,
+          className: 'kbrx-qguard',
+          'data-kb': 'reactions-queue-guard',
+          'data-kb-queue-all-reactions': stats.real === 0 ? '1' : undefined,
+          hidden: true,
+          'aria-hidden': 'true',
+        })
       }
 
       // ── 3b. Reply quote blocks (WhatsApp style, inside user bubbles and assistant replies) ──
@@ -835,7 +908,13 @@ window.__ModuleLoader__.load({
 
       // ── styles ─────────────────────────────────────────────────────────────
       const DESK = 'html:not([data-kb-msg-actions="tap"]) [data-clock="end"]'
+      const USER_FLOW_ROW = '[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind="user"],[data-chat-flow-kind="steering"],[data-pending-steering],[data-submission-echo])'
       const CSS = [
+        // User bubbles: align flush with the composer card (16px wider than the chat text column on each side, desktop & mobile)
+        // and drop DSH's ~70% cap on the user stack so long bubbles and reply quotes can span the full composer width.
+        USER_FLOW_ROW + '{width:auto;margin-inline:-16px}',
+        USER_FLOW_ROW + ' div:has(> [data-message-bubble],> [data-message-attachments]){max-width:100%}',
+        USER_FLOW_ROW + ' [data-message-bubble]{box-sizing:border-box;min-width:0;max-width:100%}',
         '.kbrx-btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:5px;border:0;border-radius:var(--dsw-radius-sm,6px);background:transparent;color:var(--dsw-alias-label-tertiary,#8a8a93);cursor:pointer}',
         '.kbrx-btn:hover,.kbrx-btn:focus-visible,.kbrx-btn[aria-expanded="true"]{background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));color:var(--dsw-alias-label-primary,inherit);outline:none}',
         '.kbrx-chips:empty{display:none}',
@@ -852,7 +931,6 @@ window.__ModuleLoader__.load({
         '.kbrx-em{font-size:16px;line-height:1}',
         '.kbrx-pill .kbrx-em{font-size:13px;line-height:1}',
         '.kbrx-total{margin-left:4px;font-size:11.5px;font-weight:500;color:var(--dsw-alias-label-tertiary,#81858c);font-variant-numeric:tabular-nums}',
-        '[data-chat-flow-kind="user"] [data-message-bubble]:has(.kbrx-quote,[data-quote-preview]),[data-chat-flow-kind="steering"] [data-message-bubble]:has(.kbrx-quote,[data-quote-preview]){box-sizing:border-box;min-width:0}',
         '.kbrx-quote{display:flex;align-items:stretch;gap:8px;box-sizing:border-box;width:100%;min-width:0;max-width:100%;margin:0 0 6px;padding:6px 10px 6px 8px;border:0;border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 9%,transparent);font:inherit;color:inherit;text-align:left;cursor:pointer;white-space:normal;transition:background-color .1s ease}',
         '.kbrx-quote:hover{background:color-mix(in srgb,var(--dsw-alias-label-primary,#0f1115) 14%,transparent)}',
         '.kbrx-quote:focus-visible{outline:2px solid var(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6);outline-offset:2px}',
@@ -905,8 +983,13 @@ window.__ModuleLoader__.load({
         '.kbrx-tabs{display:flex;border-top:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));padding:4px 6px}',
         '.kbrx-tabs button{flex:1;height:36px;border:0;border-radius:8px;background:transparent;font-size:17px;cursor:pointer;filter:grayscale(1);opacity:.75}',
         '.kbrx-tabs button:hover,.kbrx-tabs button:focus-visible{filter:none;opacity:1;background:var(--dsw-alias-interactive-bg-hover,rgba(127,127,127,.14));outline:none}',
-        '.kbrx-line{display:inline-flex;align-items:center;gap:8px;font-size:13px;color:var(--dsw-alias-label-secondary,#a1a1aa)}',
-        '.kbrx-line-txt{overflow:hidden;text-overflow:ellipsis}',
+        '.kbrx-line,.kbrx-qguard{display:none}',
+        ':is([data-chat-flow-kind="user"],[data-chat-flow-kind="steering"]):has([data-kb="reactions-line"]),[data-slot="conversation.chat.flow"] > :is([data-pending-steering],[data-submission-echo]):has([data-kb="reactions-line"]){display:none!important}',
+        '[data-queue-dock] li:has([data-kb="reactions-line"]){display:none!important}',
+        '[data-queue-dock]:has(li [data-kb="reactions-line"]):not(:has(li:not(:has([data-kb="reactions-line"])))){display:none!important}',
+        '[data-slot="conversation.input.dock"]:has([data-kb-queue-all-reactions="1"]) [data-queue-dock]{display:none!important}',
+        '[data-queue-dock][data-kb-queue-mixed="1"] > div > button[aria-controls] > span:nth-child(2){font-size:0}',
+        '[data-queue-dock][data-kb-queue-mixed="1"] > div > button[aria-controls] > span:nth-child(2)::after{content:var(--kbrx-q-label);font-size:13px}',
         '.kbrx-more{position:relative;display:inline-flex}',
         '.kbrx-menu{position:absolute;bottom:34px;left:0;z-index:30;display:flex;flex-direction:column;min-width:220px;padding:4px;border:1px solid var(--dsw-alias-border-l2,rgba(127,127,127,.3));border-radius:10px;background:var(--dsw-alias-bg-layer-1,#1c1c1f);box-shadow:0 8px 24px rgba(0,0,0,.25)}',
         '.kbrx-menu button{padding:8px 10px;border:0;border-radius:6px;background:transparent;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:13.5px;text-align:left;cursor:pointer}',
@@ -965,6 +1048,8 @@ window.__ModuleLoader__.load({
             { name: 'conversation.user.text.node', key: 'kb-quote', priority: 200 }, QuoteBlock)), 'kybernos-reactions: reply quote block')
         } catch (e) { /* plain rendering */ }
         try {
+          ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register(
+            { name: 'conversation.input.dock', id: 'kybernos-reactions-queue-guard', order: 19 }, QueueGuard)), 'kybernos-reactions: queue guard')
           ctx.effect(() => ctx.slots.inject('conversation.input.dock', () => ctx.slots.register(
             { name: 'conversation.input.dock', id: 'kybernos-reactions-reply', order: 95 }, ReplyBanner)), 'kybernos-reactions: composer reply banner')
         } catch (e) { /* no input dock */ }
@@ -1030,7 +1115,7 @@ window.__ModuleLoader__.load({
       }
 
       const plugin = { name: 'kybernos-reactions', inject: ['slots'], apply }
-      plugin.__test = { S, T, CSS, GROUPS, parseReaction, reactionRule, parseLeadingQuote, quoteRule, matchQuoteTarget, findSourceRow, flashTarget, scanAssistantQuotes, scanUserQuotes, quoteTextOfEl, extractDraftQuote, composePendingSend, getReply, setReply, clearReply, isSendButton, ReplyBanner, findUserBubble, targetFor, groupChips, Chips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, QuoteBlock, Picker }
+      plugin.__test = { S, T, CSS, GROUPS, parseReaction, isReactionText, reactionRule, classifyQueue, QueueGuard, parseLeadingQuote, quoteRule, matchQuoteTarget, findSourceRow, flashTarget, scanAssistantQuotes, scanUserQuotes, quoteTextOfEl, extractDraftQuote, composePendingSend, getReply, setReply, clearReply, isSendButton, ReplyBanner, findUserBubble, targetFor, groupChips, Chips, searchEmojis, ReactButton, UserChips, MoreMenu, ReactionLine, QuoteBlock, Picker }
       return plugin
     } catch (e) {
       try { console.error('[kybernos-reactions] client disabled:', e) } catch (e2) { /* console gone */ }

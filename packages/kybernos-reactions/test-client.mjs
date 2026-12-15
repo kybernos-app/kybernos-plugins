@@ -62,9 +62,133 @@ ok('no hard-coded theme colour without a token before it', !/(?<!,)#[0-9a-fA-F]{
 
 // ── pure helpers ────────────────────────────────────────────────────────────
 const line = compose({ emoji: '🇫🇷', name: 'drapeau : France', excerptText: 'Quelle langue ?', messageId: 'm1' })
+const lineBare = compose({ emoji: '👍' })
+const lineWho = compose({ emoji: '✅', who: 'Miled', excerptText: 'On valide ?' })
 const parsed = X.parseReaction(line)
 ok('the chat reads the host\'s reaction line', parsed !== null && parsed.emoji === '🇫🇷' && parsed.excerpt === 'Quelle langue ?')
-ok('the rule matches a reaction and nothing else', X.reactionRule.match(line, 0) !== undefined && X.reactionRule.match('bonjour', 0) === undefined && X.reactionRule.match(line, 3) === undefined)
+ok('the rule matches real host reactions (with or without excerpt/who) and nothing else',
+  X.reactionRule.match(line, 0) !== undefined &&
+  X.reactionRule.match(lineBare, 0) !== undefined &&
+  X.reactionRule.match(lineWho, 0) !== undefined &&
+  X.reactionRule.match('bonjour', 0) === undefined &&
+  X.reactionRule.match(line, 3) === undefined)
+ok('normal user messages containing literal « [[kb-react » are never matched as reactions',
+  X.parseReaction('[[kb-react') === null &&
+  X.parseReaction('Regarde [[kb-react emoji="👍" name="" msg="m1"]] dans le code') === null &&
+  X.parseReaction('[[kb-react emoji="👍" name="" msg="m1"]] ceci est un vrai message') === null &&
+  X.reactionRule.match('[[kb-react emoji="👍" name="" msg="m1"]] salut', 0) === undefined)
+
+// ── silent reactions in chat flow and queue dock ────────────────────────────
+{
+  const sentinel = X.ReactionLine({ node: { data: parsed } })
+  ok('ReactionLine renders an empty hidden sentinel with data-kb="reactions-line" and no visible text',
+    sentinel !== null && sentinel.type === 'span' && sentinel.props['data-kb'] === 'reactions-line' &&
+    sentinel.props.hidden === true && sentinel.props['aria-hidden'] === 'true' && sentinel.kids.length === 0)
+  ok('CSS hides reaction rows in the chat flow and reaction items/dock in [data-queue-dock] without touching normal messages',
+    /:is\(\[data-chat-flow-kind="user"\],\[data-chat-flow-kind="steering"\]\):has\(\[data-kb="reactions-line"\]\)/.test(X.CSS) &&
+    /\[data-slot="conversation\.chat\.flow"\] > :is\(\[data-pending-steering\],\[data-submission-echo\]\):has\(\[data-kb="reactions-line"\]\)\{display:none!important\}/.test(X.CSS) &&
+    /\[data-queue-dock\] li:has\(\[data-kb="reactions-line"\]\)\{display:none!important\}/.test(X.CSS) &&
+    /\[data-queue-dock\]:has\(li \[data-kb="reactions-line"\]\):not\(:has\(li:not\(:has\(\[data-kb="reactions-line"\]\)\)\)\)\{display:none!important\}/.test(X.CSS) &&
+    /\[data-slot="conversation\.input\.dock"\]:has\(\[data-kb-queue-all-reactions="1"\]\) \[data-queue-dock\]\{display:none!important\}/.test(X.CSS) &&
+    !/\.kbrx-line-txt/.test(X.CSS))
+
+  // Pure queue classification (inbox next-turn + local queued pendingSubmissions)
+  const qItem = (id, text, rpcId) => ({ id, source: rpcId ? { kind: 'user', rpcId } : { kind: 'user' }, content: [{ type: 'text', text }] })
+  const cEmpty = X.classifyQueue({ 'next-turn': [] }, [])
+  const cOneReact = X.classifyQueue({ 'next-turn': [qItem('q1', line)] }, [])
+  const cTwoReacts = X.classifyQueue({ 'next-turn': [qItem('q1', line), qItem('q2', lineBare)] }, [])
+  const cMixed = X.classifyQueue({ 'next-turn': [qItem('q1', line), qItem('q2', 'Vrai message [[kb-react')] }, [])
+  const cRealOnly = X.classifyQueue({ 'next-turn': [qItem('q1', 'Bonjour')] }, [{ requestId: 'r2', placement: 'queued', text: 'Suite' }])
+  const cDedup = X.classifyQueue({ 'next-turn': [qItem('q1', line, 'req1'), qItem('q2', 'En cours', 'req2')] }, [
+    { requestId: 'req1', placement: 'queued', text: line },
+    { requestId: 'req2', placement: 'transcript', text: 'En cours' },
+  ])
+  ok('classifyQueue separates reactions from real messages (empty, 1 reaction, 2+ collapsed reactions, mixed, literal [[kb-react, dedup)',
+    cEmpty.total === 0 && cEmpty.reactions === 0 && cEmpty.real === 0 &&
+    cOneReact.reactions === 1 && cOneReact.real === 0 &&
+    cTwoReacts.reactions === 2 && cTwoReacts.real === 0 &&
+    cMixed.reactions === 1 && cMixed.real === 1 &&
+    cRealOnly.reactions === 0 && cRealOnly.real === 2 &&
+    cDedup.reactions === 1 && cDedup.real === 0)
+
+  // QueueGuard component behavior (0 reactions, all reactions including 2+, mixed + cleanup)
+  const cleanups = []
+  const flushQ = () => { for (const fn of hooks.effects.splice(0)) { const c = fn(); if (typeof c === 'function') cleanups.push(c) } }
+  const runCleanups = () => { while (cleanups.length > 0) cleanups.pop()() }
+  const dockAttrs = new Map()
+  const dockStyle = new Map()
+  const fakeDock = {
+    setAttribute: (k, v) => dockAttrs.set(k, String(v)),
+    removeAttribute: (k) => dockAttrs.delete(k),
+    style: { setProperty: (k, v) => dockStyle.set(k, String(v)), removeProperty: (k) => dockStyle.delete(k) },
+  }
+  const fakeScope = { querySelector: (sel) => (sel === '[data-queue-dock]' ? fakeDock : null) }
+  const fakeEl = { closest: (sel) => (sel.includes('conversation.input.dock') ? fakeScope : null) }
+
+  hooks.cells = []; hooks.effects = []
+  const gNone = render(X.QueueGuard, { useProjection: () => ({ 'next-turn': [qItem('q1', 'Message normal')] }), useSession: () => [] })
+  flushQ()
+  ok('QueueGuard renders nothing when the queue holds only real user messages', gNone === null && !dockAttrs.has('data-kb-queue-mixed'))
+
+  hooks.cells = []; hooks.effects = []
+  const gAllTwo = render(X.QueueGuard, { useProjection: () => ({ 'next-turn': [qItem('q1', line), qItem('q2', lineBare)] }), useSession: () => [] })
+  flushQ()
+  ok('QueueGuard marks data-kb-queue-all-reactions="1" when 2+ reactions are queued (hiding collapsed QueueDock)',
+    gAllTwo !== null && gAllTwo.props['data-kb-queue-all-reactions'] === '1' && !dockAttrs.has('data-kb-queue-mixed'))
+
+  hooks.cells = []; hooks.effects = []
+  const gMixed = render(X.QueueGuard, { useProjection: () => ({ 'next-turn': [qItem('q1', line), qItem('q2', 'Vrai message')] }), useSession: () => [] })
+  gMixed.props.ref.current = fakeEl
+  flushQ()
+  ok('QueueGuard keeps QueueDock visible on mixed queue and updates collapsed header count to real messages only',
+    gMixed !== null && gMixed.props['data-kb-queue-all-reactions'] === undefined &&
+    dockAttrs.get('data-kb-queue-mixed') === '1' && dockStyle.get('--kbrx-q-label') === '"1 message en file d’attente"')
+  runCleanups()
+  ok('QueueGuard cleanup restores QueueDock attributes and CSS custom property',
+    !dockAttrs.has('data-kb-queue-mixed') && !dockStyle.has('--kbrx-q-label'))
+}
+
+// ── user bubble width & right-edge alignment with composer (desktop & mobile) ──
+{
+  const flowSel = '[data-slot="conversation.chat.flow"] > :is([data-chat-flow-kind="user"],[data-chat-flow-kind="steering"],[data-pending-steering],[data-submission-echo])'
+  ok('CSS expands user flow rows by -16px on each side (margin-inline only, preserving margin-top flow gaps) without hashed class names',
+    X.CSS.includes(flowSel + '{width:auto;margin-inline:-16px}') &&
+    X.CSS.includes(flowSel + ' div:has(> [data-message-bubble],> [data-message-attachments]){max-width:100%}') &&
+    X.CSS.includes(flowSel + ' [data-message-bubble]{box-sizing:border-box;min-width:0;max-width:100%}') &&
+    !/Sixlwa_|ve6bba_/.test(X.CSS) &&
+    !/assistant-step[^{]*margin-inline/.test(X.CSS))
+
+  // Geometry model matching DSH ConversationRoot + ChatView + InputBar + MessageItem CSS:
+  const layout = ({ viewport, chatWidth, clearance, contentWidth }) => {
+    const colWidth = Math.min(chatWidth, viewport - 2 * (clearance + 16))
+    const colLeft = (viewport - colWidth) / 2
+    const colRight = colLeft + colWidth
+    const composerWidth = Math.min(chatWidth + 32, viewport - 2 * clearance)
+    const composerLeft = (viewport - composerWidth) / 2
+    const composerRight = composerLeft + composerWidth
+    const userRowLeft = colLeft - 16
+    const userRowRight = colRight + 16
+    const userRowWidth = userRowRight - userRowLeft
+    const bubbleWidth = Math.min(contentWidth + 32, userRowWidth) // 16px horizontal padding each side, border-box, max-width: 100%
+    const bubbleRight = userRowRight
+    const bubbleLeft = bubbleRight - bubbleWidth
+    return { colLeft, colRight, colWidth, composerLeft, composerRight, composerWidth, bubbleLeft, bubbleRight, bubbleWidth }
+  }
+  // Desktop 1400px (column 717px -> composer 749px)
+  const dShort = layout({ viewport: 1400, chatWidth: 717, clearance: 16, contentWidth: 60 })
+  const dLong = layout({ viewport: 1400, chatWidth: 717, clearance: 16, contentWidth: 900 })
+  ok('desktop 1400px: short & long user bubbles align flush with composer right edge (0px offset), long bubbles expand past 503px to full composer width (749px), assistant column stays 717px',
+    dShort.bubbleRight === dShort.composerRight && dShort.bubbleWidth === 92 &&
+    dLong.bubbleRight === dLong.composerRight && dLong.bubbleLeft === dLong.composerLeft &&
+    dLong.bubbleWidth === dLong.composerWidth && dLong.bubbleWidth === 749 && dLong.colWidth === 717)
+  // Mobile 390px (clearance 16px -> composer 358px, column 326px)
+  const mShort = layout({ viewport: 390, chatWidth: 680, clearance: 16, contentWidth: 50 })
+  const mLong = layout({ viewport: 390, chatWidth: 680, clearance: 16, contentWidth: 600 })
+  ok('mobile 390px: short & long user bubbles follow composer right edge (374px) and max width (358px) with assistant column untouched (326px)',
+    mShort.bubbleRight === mShort.composerRight && mShort.bubbleWidth === 82 &&
+    mLong.bubbleRight === mLong.composerRight && mLong.bubbleLeft === mLong.composerLeft &&
+    mLong.bubbleWidth === 358 && mLong.colWidth === 326)
+}
 const msgs = [{ messageId: 'a', text: 'Prépare les relances' }, { messageId: 'b', text: 'Ajoute Mme Laurent' }, { messageId: 'c', text: 'merci' }]
 ok('the chat picks the same message as the host would', ['', 'laurent', 'prepare', 'rien'].every((q) => X.targetFor(q, msgs) === hostTargetFor(q, msgs)))
 const rows = [{ by: 'person', emoji: '👍', messageId: 'm' }, { by: 'agent', emoji: '👍', messageId: 'm' }, { by: 'person', emoji: '🇫🇷', messageId: 'm' }, { by: 'person', emoji: '❤️', messageId: 'x' }]
@@ -435,8 +559,9 @@ const ctx = {
   inject: () => {},
 }
 plugin.apply(ctx)
-ok('it registers React, « … », the agent\'s chips, the composer reply banner, the reaction line and the reply quote block',
-  ['kybernos-reactions-react', 'kybernos-reactions-more', 'kybernos-reactions-mine', 'kybernos-reactions-reply'].every((id) => registered.some((r) => r.id === id)) &&
+ok('it registers React, « … », the agent\'s chips, the queue guard, the composer reply banner, the reaction sentinel and the reply quote block',
+  ['kybernos-reactions-react', 'kybernos-reactions-more', 'kybernos-reactions-mine', 'kybernos-reactions-queue-guard', 'kybernos-reactions-reply'].every((id) => registered.some((r) => r.id === id)) &&
+  registered.some((r) => r.name === 'conversation.input.dock' && r.id === 'kybernos-reactions-queue-guard' && r.order === 19) &&
   registered.some((r) => r.name === 'conversation.input.dock' && r.id === 'kybernos-reactions-reply') &&
   registered.some((r) => r.key === 'kb-react') && registered.some((r) => r.key === 'kb-quote'))
 ok('React comes first among the bundle entries', registered.find((r) => r.id === 'kybernos-reactions-react').order === 1)

@@ -6,8 +6,8 @@ Emoji reactions and replies in the chat, as in a messaging app.
   categories, the whole Unicode list). Reactions show in a single WhatsApp-style capsule (distinct emojis + total, hidden when empty)
   under the answer on the left. Clicking an emoji toggles it.
 - **A reaction is an answer**: the agent receives one short queued message, « The person reacted 🇫🇷 (drapeau : France) to your message:
-  « … » », and reads it as the person's answer to that message. No emoji has a meaning fixed in code. In the chat, that message is drawn as one
-  small line (« 🇫🇷 Reaction to « … » »), not a bubble.
+  « … » », and reads it as the person's answer to that message. No emoji has a meaning fixed in code. In the chat and in the composer's
+  queue dock, that internal message stays silent (hidden) so the emoji capsule on the target message is the only visible trace.
 - **The agent reacts too**: tool `react` (`emoji`, optional `quote` of the person's words). Reactions show in the same WhatsApp-style capsule
   straddling the bottom-left edge of the person's bubble (hidden when empty).
 - **Reply & quote blocks**: clicking Reply (kybernos-plugin's former Cite) opens a compact **« Replying to … »** banner above the composer
