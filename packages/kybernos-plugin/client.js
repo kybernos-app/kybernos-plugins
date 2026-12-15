@@ -34571,9 +34571,8 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
     // on garde le dispositif historique (notre barre dans `input.right`), plutôt
     const kbvSrc = { value: 'kybernos', asr: null, known: false, subs: new Set() }
     const kbvSrcPub = () => { for (const f of Array.from(kbvSrc.subs)) { try { f() } catch (e) { /* écouteur démonté */ } } }
-    /** Notre dictée est-elle prête à prendre la place du natif ? */
-    const kbvRemplace = () => kbvSrc.known === true && kbvSrc.value === 'kybernos'
-      && kbvSrc.asr !== null && kbvSrc.asr.ready === true
+    /** Replace the native mic slot whenever Kybernos dictation is the active source (avoids two adjacent mics when ASR is not configured yet). */
+    const kbvRemplace = () => kbvSrc.value === 'kybernos'
     /** Écrit le réglage — même route que la page Paramètres — et republie. */
     const kbvSrcSet = (valeur) => {
       kbvSrc.value = valeur
@@ -34618,7 +34617,7 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
         kbvSrc.subs.add(f)
         return () => { kbvSrc.subs.delete(f) }
       }, [])
-      if (kbvSrc.known !== true) return (seat === 'right') ? h(KbVoiceBar, props) : null
+      if (kbvSrc.known !== true) return (seat === 'activity') ? h(KbVoiceBar, props) : null
       if (kbvSrc.value === 'native') return (seat === 'right') ? h(KbVoiceSourceChip, {}) : null
       return (kbvRemplace() === true)
         ? ((seat === 'activity') ? h(KbVoiceBar, props) : null)
@@ -34655,6 +34654,7 @@ body[data-ds-dark-theme] [data-phase="hero"]:has([data-kb="newchat"]){background
       try { window.addEventListener('kybernos:settings', onReglage) } catch (e) { /* contexte sans window */ }
       return () => { try { window.removeEventListener('kybernos:settings', onReglage) } catch (e) { /* déjà retiré */ } }
     }, 'kybers: microphone source (listens to the Kybernos setting)')
+    kbvSync()
     kbvSrcLoad()
 
     // ── Le choix des DEUX sources, écrit UNE fois
@@ -39394,7 +39394,7 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb8-pills{display:flex;flex-wrap:wrap;gap:6px}
 .kb8-pill{font-family:ui-monospace,monospace;font-size:10px;letter-spacing:.04em;color:var(--dsw-alias-label-secondary);background:var(--dsw-alias-bg-layer-2);border-radius:999px;padding:5px 10px}
 .kb8-chips{display:flex;flex-wrap:wrap;gap:8px}
-.kb8-chip{font-size:13px;padding:10px 16px;border-radius:999px;cursor:pointer;white-space:nowrap;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary)}
+.kb8-chip{font-size:13px;min-height:40px;padding:8px 16px;display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;border-radius:999px;cursor:pointer;white-space:nowrap;border:1px solid var(--dsw-alias-border-l1);background:transparent;color:var(--dsw-alias-label-secondary)}
 .kb8-chip.on{background:var(--dsw-alias-brand-primary);border-color:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-foreground)}
 .kb8-search{display:flex;align-items:center;gap:10px;height:50px;border:1px solid var(--dsw-alias-border-l1);border-radius:14px;background:var(--dsw-alias-bg-layer-1);padding:0 18px}
 /* Recherche + tri sur une meme ligne : la recherche prend la place, le tri
@@ -39607,8 +39607,8 @@ body[data-ds-dark-theme] .kb8-iconbtn.on.col{border-color:var(--kb8-pgd);color:v
 .kb-typepanel-lab{font-size:13px;color:var(--dsw-alias-label-primary);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .kb-typepanel-cnt{font-size:11px;font-family:ui-monospace,monospace;color:var(--dsw-alias-label-secondary);margin-inline-start:auto;flex:none}
 .kb-typepanel-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px;border-top:1px solid var(--dsw-alias-border-l1);background:var(--dsw-alias-bg-layer-2)}
-.kb-qa-row{display:flex;gap:10px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
-.kb-qa{flex:0 0 auto;display:flex;align-items:flex-start;gap:9px;max-width:250px;padding:11px 13px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);cursor:pointer;text-align:left;font:inherit;color:var(--dsw-alias-label-primary)}
+.kb-qa-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr));gap:10px;padding:2px 0 8px}
+.kb-qa{min-width:0;width:100%;box-sizing:border-box;display:flex;align-items:flex-start;gap:9px;padding:11px 13px;border:1px solid var(--dsw-alias-border-l1);border-radius:12px;background:var(--dsw-alias-bg-layer-1);cursor:pointer;text-align:left;font:inherit;color:var(--dsw-alias-label-primary)}
 .kb-qa:hover{border-color:var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-2)}
 .kb-qa-ico{display:inline-flex;color:var(--dsw-alias-brand-primary,#b0578f);margin-top:1px}
 .kb-qa-txt{font-size:12.5px;line-height:1.35;color:var(--dsw-alias-label-primary)}
@@ -49468,7 +49468,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       return h('div', { className: 'kbmsl', ref: rootRef },
         h('button', {
           type: 'button', className: 'kbmsl-trigger', 'data-kb': 'model-seat', 'aria-haspopup': 'menu',
-          'aria-expanded': open === true ? 'true' : 'false', 'aria-label': aria, disabled: p.locked === true,
+          'aria-expanded': open === true ? 'true' : 'false', 'aria-label': aria,
+          title: currentName !== '' ? currentName + (displayEffortName !== '' ? ' · ' + displayEffortName : '') : aria,
+          disabled: p.locked === true,
           onClick: () => { if (open === true) setOpen(false); else openMenu() },
         },
         h('span', { className: 'kbmsl-ic', 'aria-hidden': 'true' }, workerSel !== null ? wkSvg(workerSel.driverId) : h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z' }))),

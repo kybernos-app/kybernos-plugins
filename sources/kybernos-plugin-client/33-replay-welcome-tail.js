@@ -1558,7 +1558,9 @@
       return h('div', { className: 'kbmsl', ref: rootRef },
         h('button', {
           type: 'button', className: 'kbmsl-trigger', 'data-kb': 'model-seat', 'aria-haspopup': 'menu',
-          'aria-expanded': open === true ? 'true' : 'false', 'aria-label': aria, disabled: p.locked === true,
+          'aria-expanded': open === true ? 'true' : 'false', 'aria-label': aria,
+          title: currentName !== '' ? currentName + (displayEffortName !== '' ? ' · ' + displayEffortName : '') : aria,
+          disabled: p.locked === true,
           onClick: () => { if (open === true) setOpen(false); else openMenu() },
         },
         h('span', { className: 'kbmsl-ic', 'aria-hidden': 'true' }, workerSel !== null ? wkSvg(workerSel.driverId) : h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z' }))),

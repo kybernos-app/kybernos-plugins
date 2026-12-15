@@ -1,6 +1,9 @@
 /* The composer's model seat (.kbmsl), kept out of client.js and its 4 MB cap; served by the host at /kybernos-technique/model-seat.css. */
 .kbmsl{position:relative;min-width:0;display:flex}
-.kbmsl-trigger{display:flex;align-items:center;gap:4px;height:28px;max-width:min(360px,45cqw);padding:0 4px 0 8px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;cursor:pointer;min-width:0}
+.kbmsl-trigger{display:flex;align-items:center;gap:4px;min-height:32px;height:auto;max-width:min(360px,45cqw);padding:4px 6px 4px 8px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;cursor:pointer;min-width:0;box-sizing:border-box}
+[data-kb="model-seat"][data-kb-auto="1"] .kbmsl-label:not([data-kb="auto-seat-label"]),[data-kb="model-seat"][data-kb-auto="1"] .kbmsl-effort{display:none!important}
+[data-kb="model-seat"] [data-kb="auto-seat-label"]{display:inline-flex;align-items:baseline;min-width:0;max-width:100%;overflow:hidden;white-space:nowrap}
+[data-kb="model-seat"] [data-kb="auto-seat-model"]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbmsl-trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}
 .kbmsl-trigger:focus-visible{outline:none;box-shadow:0 0 0 2px var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary))}
 .kbmsl-trigger:disabled{color:var(--dsw-alias-label-dimmed);cursor:default}
@@ -105,5 +108,6 @@
 @media (max-width:700px){.kbmsl-row{min-height:44px}.kbmsl-band-b{height:36px}}
 /* Recette 2026-12-12 (U-04, U-16): a finger has no hover, so the favourite star is always shown, and the small targets of the menu grow to 44 px. */
 @media (hover:none){.kbmsl-fav{opacity:.72}}
-@media (pointer:coarse){.kbmsl-fav{width:44px;height:44px}.kbmsl-chip{height:44px;padding:0 14px}.kbmsl-band-b{height:44px}.kbmsl-eff{height:44px}.kbmsl-trigger{min-height:36px}}
+@media (pointer:coarse){.kbmsl-fav{width:44px;height:44px}.kbmsl-chip{height:44px;padding:0 14px}.kbmsl-band-b{height:44px}.kbmsl-eff{height:44px}.kbmsl-trigger{min-height:44px}}
+@media (max-width:480px){.kbmsl-trigger{min-height:40px;max-width:min(260px,64vw)}}
 @media (max-width:600px){.kbmsl-panes{grid-template-columns:50px minmax(0,1fr)}.kbmsl-menu :is(.kbmsl-row,.kbmsl-band-t,.kbmsl-q){font-size:var(--kbmob-t-sub,14px)!important}.kbmsl-menu :is(.kbmsl-rtip strong,.kbmsl-rtip span,.kbmsl-def,.kbmsl-wkfoot,.kbmsl-wklink,.kbmsl-rbtn,.kbmsl-rbtn *,.kbmsl-fav,.kbmsl-rsub,.kbmsl-eff,.kbmsl-sk-k,.kbmsl-sk-name,.kbmsl-sk-tip,.kbmsl-sk-tip span,.kbmsl-band-s,.kbmsl-band-b,.kbmsl-note,.kbmsl-err,.kbmsl-g,.kbmsl-badge,.kbmsl-el,.kbmsl-chip,.kbmsl-price,.kbmsl-unit,.kbmsl-sub){font-size:var(--kbmob-t-min,13px)!important}.kbmsl-menu .kbmsl-kbd{display:none}}

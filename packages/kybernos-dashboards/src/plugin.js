@@ -1492,13 +1492,41 @@ function TilesBody ({ wd, table, stale }) {
 // a connected app's logo comes from the cloud plugin (same origin, the person's own catalogue); an app it does not know shows its first letter
 const APP_NAMES = { gmail: 'Gmail', googlecalendar: 'Google Calendar', googledrive: 'Google Drive', slack: 'Slack', notion: 'Notion', hubspot: 'HubSpot', chat: 'Chat' }
 const appName = (app) => (app === 'phone' ? kt('Téléphone', 'Phone') : app === 'computer' ? kt('Ordinateur cloud', 'Cloud computer') : APP_NAMES[app] || (app ? app.charAt(0).toUpperCase() + app.slice(1) : ''))
+const KNOWN_LOGOS = { ready: false, loading: false, set: null, subs: new Set() }
+const loadKnownLogos = () => {
+  if (KNOWN_LOGOS.ready || KNOWN_LOGOS.loading) return
+  KNOWN_LOGOS.loading = true
+  try {
+    fetch('/kybernos-cloud/connections/apps', { credentials: 'same-origin' })
+      .then((r) => (r && r.ok ? r.json() : null))
+      .then((j) => {
+        const s = new Set()
+        const apps = j && Array.isArray(j.apps) ? j.apps : (j && Array.isArray(j.catalogue) ? j.catalogue : [])
+        for (const item of apps) { if (item && typeof item.slug === 'string' && item.logo === true) s.add(item.slug) }
+        KNOWN_LOGOS.set = s
+        KNOWN_LOGOS.ready = true
+        KNOWN_LOGOS.loading = false
+        for (const fn of Array.from(KNOWN_LOGOS.subs)) { try { fn() } catch (e) { /* unmounted */ } }
+      })
+      .catch(() => { KNOWN_LOGOS.set = new Set(); KNOWN_LOGOS.ready = true; KNOWN_LOGOS.loading = false })
+  } catch (e) { KNOWN_LOGOS.set = new Set(); KNOWN_LOGOS.ready = true; KNOWN_LOGOS.loading = false }
+}
 function AppLogo ({ app, big }) {
   const [failed, setFailed] = useState(false)
+  const [, setReadyTick] = useState(0)
   useEffect(() => { setFailed(false) }, [app])
   const a = String(app || '')
   const own = a === '' || a === 'phone' || a === 'computer' || a === 'chat' || !/^[a-z0-9_-]{1,40}$/.test(a)
+  useEffect(() => {
+    if (own || KNOWN_LOGOS.ready) return
+    const fn = () => setReadyTick((n) => n + 1)
+    KNOWN_LOGOS.subs.add(fn)
+    loadKnownLogos()
+    return () => { KNOWN_LOGOS.subs.delete(fn) }
+  }, [own])
+  const hasLogo = !own && !failed && KNOWN_LOGOS.ready && KNOWN_LOGOS.set !== null && KNOWN_LOGOS.set.has(a)
   return h('span', { className: 'kbdb-logo' + (big ? ' lg' : ''), title: appName(a), 'aria-hidden': 'true' },
-    own || failed
+    !hasLogo
       ? (a === 'phone' ? Ic('phone', big ? 16 : 12) : a === 'computer' ? Ic('monitor', big ? 16 : 12) : a === 'chat' || a === '' ? Ic('chat', big ? 16 : 12) : a.charAt(0).toUpperCase())
       : h('img', { src: '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(a), alt: '', loading: 'lazy', onError: () => setFailed(true) }))
 }
@@ -1888,6 +1916,8 @@ const liveStroke = (ctx, f, steps) => { ctx.beginPath(); for (let i = 0; i <= st
 const LOGO_IMG = new Map()
 const logoImg = (app) => {
   if (!/^[a-z0-9_-]{1,40}$/.test(app)) return null
+  loadKnownLogos()
+  if (!KNOWN_LOGOS.ready || KNOWN_LOGOS.set === null || !KNOWN_LOGOS.set.has(app)) return null
   let im = LOGO_IMG.get(app)
   if (im === undefined) { im = new window.Image(); im.src = '/kybernos-cloud/connections/logo?slug=' + encodeURIComponent(app); LOGO_IMG.set(app, im) }
   return im.complete && im.naturalWidth > 0 ? im : null

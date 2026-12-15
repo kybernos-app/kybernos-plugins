@@ -427,7 +427,15 @@ window.__ModuleLoader__.load({
           }, 'kybernos-phone-model: probe for the live check')
           ctx.effect(() => {
             let alive = true
-            const refresh = () => { if (alive) { readHost(); askApp() } }
+            // The phone-model host route only mounts on Android/iOS runtimes; skip probing on desktop browsers so the console stays free of 404s.
+            const isPhoneRuntime = () => {
+              try {
+                if (window.ReactNativeWebView !== undefined && window.ReactNativeWebView !== null) return true
+                const ua = typeof navigator !== 'undefined' && navigator !== null && typeof navigator.userAgent === 'string' ? navigator.userAgent : ''
+                return /Android|iPhone|iPad|iPod|Mobile|KybernosHost|KybernosPhone/i.test(ua)
+              } catch (e) { return false }
+            }
+            const refresh = () => { if (alive && isPhoneRuntime()) { readHost(); askApp() } }
             refresh()
             const onVisible = () => { try { if (document.visibilityState === 'visible') refresh() } catch (e) { /* no document */ } }
             // The app's message arrives through `window.__KB_APP__.receive`, which the Kaby-mode bundle turns into this cancelable event for messages it does not know.
