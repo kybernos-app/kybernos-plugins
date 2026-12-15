@@ -524,6 +524,16 @@ export function createChatRouting (io) {
       const reg = reglages()
       if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
       if (io.decisions()[id] !== undefined) return next()
+      // A worker picked in the Composer for this chat (Codex, Claude Code…) keeps the chat's model: routing would select a
+      // model, and that model/selection event clears the worker binding (kybernos-workers), so the lead model answered
+      // alone instead of delegating (measured 2026-12-15, session afdb6401…, "tu es quel modèle ?" by muse-ember-1.1).
+      try {
+        const w = typeof io.workerActif === 'function' ? io.workerActif() : null
+        if (w !== null && typeof w === 'object' && typeof w.workerId === 'string' && w.workerId !== '') {
+          const wSid = typeof w.sessionId === 'string' ? w.sessionId : ''
+          if (wSid === '' || wSid === id) { log('routing: ' + id + ' keeps its model: Composer worker ' + w.workerId); return next() }
+        }
+      } catch (e) { /* a missing worker state never blocks the routing */ }
       if (agent.session === null || agent.session === undefined || typeof agent.session.requestHeader !== 'function' || agent.session.requestHeader() !== undefined) return next()
       if (agent.model === null || agent.model === undefined || typeof agent.model.select !== 'function' || typeof agent.send !== 'function') return next()
       const sel = payload.modelSelection

@@ -659,6 +659,8 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     llm,
     defaut,
     sessionOff: (id) => lireSessions(sessionsFichier)[id] === false,
+    // The external worker chosen in the Composer for a chat (kybernos-workers): Auto stands down while it is bound.
+    workerActif: () => { try { return lireObjet(join(home, 'kybernos-workers', 'active-worker.json')) } catch (e) { return null } },
     decisions: () => lireObjet(decisionsFichier),
     ecrireDecisions: (d) => writeFileAtomically(decisionsFichier, JSON.stringify(d) + '\n'),
     note: (cle, issue) => { noterIssue(santeFichier, cle, issue, { rapport: true, maintenant: horloge() }) },

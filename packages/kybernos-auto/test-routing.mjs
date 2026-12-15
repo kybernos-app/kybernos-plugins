@@ -257,6 +257,15 @@ console.log('Auto Mode at the first message of a chat')
   const glob = routing({ reg: { routingAuto: false } })
   const c = fakeAgent('s4', DEFAULT)
   check('Auto Mode off in Settings: nothing happens', await glob.chat.onPreStep({ agent: c, step: 1, messages: [msg('x')], modelSelection: DEFAULT }, async () => 'next') === 'next' && c.selects.length === 0)
+  // 2026-12-15 (session afdb6401): a worker picked in the Composer keeps the chat's model; routing selected the same
+  // model with another effort, that model/selection cleared the worker binding, and the lead answered instead of delegating.
+  const wk = routing({ io: { workerActif: () => ({ workerId: 'codex', driverId: 'codex', modelId: 'gpt-6.3-astra', sessionId: 'sw' }) } })
+  const cw = fakeAgent('sw', DEFAULT)
+  check('a Composer worker bound to this chat: Auto stands down (no model/selection that would clear it)', await wk.chat.onPreStep({ agent: cw, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next' && cw.selects.length === 0 && wk.decisions.sw === undefined, { sel: cw.selects, d: wk.decisions.sw })
+  const wkOther = routing({ io: { workerActif: () => ({ workerId: 'codex', driverId: 'codex', sessionId: 'autre-chat' }) } })
+  const cw2 = fakeAgent('sw2', DEFAULT)
+  await wkOther.chat.onPreStep({ agent: cw2, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next')
+  check('a Composer worker bound to another chat does not stop this chat\'s routing', wkOther.decisions.sw2 !== undefined && wkOther.decisions.sw2.routed === true, wkOther.decisions.sw2)
   const sub = fakeAgent('s5', DEFAULT, { header: { provider: 'x' } })
   check('a delegation (its own request header) is left alone', await w.chat.onPreStep({ agent: sub, step: 1, messages: [msg('Corrige ce bug')], modelSelection: DEFAULT }, async () => 'next') === 'next' && sub.selects.length === 0)
   // 2026-12-09: five subagents spawned from a chat on a free model inherited it (= the default) and were each routed to a paid model.
