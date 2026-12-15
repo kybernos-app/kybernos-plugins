@@ -92,3 +92,11 @@ Le détail vivant d'un chat reste dans sa Timeline (mémoire de session) ; ici, 
 - Non faits : C15-SITE-18 (pas de visuel social adéquat), C15-SITE-21 (hreflang non applicable en SPA), C15-SITE-2 (DNS, décision propriétaire), C15-GUI-8 (404 hôte DSH).
 - Base : 19 fiches passées en `awaiting-deploy` → 106 bugs / 49 ouverts / 40 awaiting-deploy / 17 vérifiés.
 - Rien de poussé ni déployé : restauration des promotions/déploiements sur go propriétaire (d56f8060 + lot du 15/12 + batchs serveur/site + aide).
+
+## Revue Antigravity + correctifs — 15/12/2026 21:50
+
+- Revue Antigravity (lecture seule) sur les 14 commits du lot : 8 constats (2 p1, 5 p2, 1 p3). Le reste jugé sain.
+- Plugins corrigés (dev) : 7026fc78 (REV-1 flux live Date.parse d'un nombre ; REV-8 test TZ), 657bb47b (REV-2 standalone inactifs visibles + pas de doublon orphelin ; REV-7 repli Workspaces différé 180 ms), 90b21998 (REV-5 toolkit-slugs 809 slugs à underscore ; REV-6 findAccount ne descend plus dans un compte). Tests ciblés verts (dashboards 172, equipe-tree 8, ws-collapse 3, connector-call 14).
+- Serveur corrigé (dev) : 482a00fb (REV-3 bail claimed_at 5 min + 503 event_deferred + migration 0130), 83870b2b (REV-4 Keep masqué si intervalle basculé). Ciblés verts (189 tests, migrations 17, tsc/biome OK).
+- Base : +8 fiches C15-REV-1..8 en awaiting-deploy → 114 bugs, 49 ouverts, 48 awaiting-deploy, 17 vérifiés.
+- Gates complets interrompus par les redémarrages DSH : le gate du promote (clone du sha) fait foi ; promo lancée sur dev.
