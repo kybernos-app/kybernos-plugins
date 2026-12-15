@@ -74,3 +74,12 @@ Le détail vivant d'un chat reste dans sa Timeline (mémoire de session) ; ici, 
 - Rejeux : C15-SRV-1 et C15-SRV-2 CONFIRMÉS par tests ciblés (vitest / jsdom). HYP-1 confirmé (PLUG-8), HYP-2 réfuté (le blur se replie ≤300 ms grâce à la boucle PLUG-2). Hypothèse restante : SRV-3 (doublons webhook simultanés), non rejouée, hors base.
 - Dashboard recette-bugs rev 31 (limite de cartes 60 → 80 pour les 62 ouverts). C15-GUI-7 sans vignette (copie des captures gui2 refusée).
 - Non couvert côté serveur : revue générale /v1, jobs/cron, SQL/concurrence, secrets/logs ; site : middleware/i18n/OG/liens approfondis.
+
+## Campagne recette — vague 3 (15/12/2026 20:50) — TESTS TERMINÉS
+
+4 threads : plugins (/kybernos/* + packages), GUI (Réglages/thème/menus/a11y/404), site (sitemap/liens/SEO/cache), serveur (/v1, jobs, SQL, SRV-3).
+- Base : **106 bugs, 68 ouverts, 21 awaiting-deploy, 17 vérifiés** (dernière vérif. 15/12 ~20:50).
+- Nouvelles fiches vague 3 : C15-SRV-3 (webhooks identiques concurrents → double mail payment failed), C15-PLUG-9 (widget config/reply POST sans writeGuard), C15-GUI-8 (404 Chrome brute sur URL inconnue), C15-GUI-9 (libellés Réglages tronqués), C15-SITE-21 (hreflang absent), C15-SITE-22 (SVG inline sans nom accessible).
+- Hors base (hypothèses) : HYP-3 (quota fichiers widget public), HYP-4 (champ created).
+- Vert vague 3 : crawl sitemap 71/71 en 200, titres uniques, 1 H1, canonicals self, 58 liens internes OK, cache immutable ; ~137 routes /kybernos/* gardées ; 14 pages Réglages sans erreur ; recherche globale OK ; 22 boutons compositeur nommés ; SQL/jobs/logs sains.
+- Lot de correctifs lancé : `correcteur-plugins-1512` (fiches C15-PLUG-1/2/3/4/5/6/7/8/9, GUI-1/7/9) et `correcteur-serveur-1512` (SRV-1/2/3, SITE-12/14/18/20/21/22) — gates à passer avant toute promo/déploiement.
