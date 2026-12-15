@@ -870,7 +870,9 @@
         try {
           const res = await host.call('kybers/workspace-ui-save', { workspaceId: ws.workspaceId, name: typeof wsUi.name === 'string' ? wsUi.name : '', icon: typeof wsUi.icon === 'string' ? wsUi.icon : '', color: typeof wsUi.color === 'string' ? wsUi.color : '', desc: typeof wsUi.desc === 'string' ? wsUi.desc : '', archived: arch === true })
           if (res !== null && res !== undefined && res.ok === true) {
-            try { load() } catch (e) { /* reload */ }
+            // The sidebar reads the engine registry, not this store: reflect the flag now so its row disappears (or comes back on restore) without waiting for the reload.
+            kbWorkspaceUiLocal(ws.workspaceId, arch === true)
+            try { load(undefined, true) } catch (e) { /* reload */ }
             if (arch === true) set({ view: 'projects' })
             else setWsArchBusy(false)
             return
