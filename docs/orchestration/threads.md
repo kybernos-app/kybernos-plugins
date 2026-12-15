@@ -55,3 +55,13 @@ Le détail vivant d'un chat reste dans sa Timeline (mémoire de session) ; ici, 
 | `~/.kybernos-stable/state.json` | — | **réparé** : current `9e8d5863281c`, previous `025e93b8ca16`, backup `20261215T134335` (sauvegarde `.before-repair-20261215T1533`) ; `stable.mjs status` : behind dev 0 |
 | Seam Composio (liens vivants) | — | `d56f8060` : compte actif résolu, multi-exécution synchronisée, erreurs d'outil finales, repli direct ; tests `test-connector-call.mjs` (7) + `test-links.mjs` ; **gate complet 857/857 vert (153 s)** |
 | Board recette-bugs | — | 83 bugs : 47 open, 21 awaiting-deploy, 15 verified-closed ; rev 29 (3 éditions propriétaire 14:55) |
+
+## Campagne recette du soir — 15/12/2026 16:20
+
+4 threads (sous-agents, faute de `spawn_teammate` masqué par le profil d'outils « code ») : testeur GUI, testeur site, chasseur plugins, chasseur serveur+site ; workflows rendus execution → contradiction → rapport.
+
+- Base « Recette bugs » : **+12 fiches C15-*** (C15-GUI-1, C15-SITE-2, C15-SITE-12, C15-PLUG-1..7, C15-SRV-1/2) → **95 bugs, 59 ouverts, 21 awaiting-deploy, 15 vérifiés**, 25 avis en attente.
+- Dashboard `recette-bugs` : rev 30 (limite de cartes par colonne 20 → 60 pour montrer les 59 ouverts) ; vignette de C15-GUI-1 servie depuis `captures-campagne-2026-12-15/gui/` (racine d'archive autorisée, captures copiées).
+- Constats nouveaux retenus : agent.kybernos.app NXDOMAIN ; HSTS de help sans includeSubDomains ; panneau Subagents v3 doublon d'un agent interrompu ; boucle MutationObserver du repli Workspaces ; heures locales des dashboards ; décalage d'un jour de fmtWhen ; Composio is_default ignoré ; cache négatif du wrapper Codex ; état Thumb non réinitialisé ; pending_change périmé en phase 2 ; changement d'équipe programmé non annulable dans l'UI.
+- Confirmés en live : T06 corrigé (CSP+HSTS), VISU-2/V2-B14 OK à 500 px (390 non remesuré), les 6 awaiting-deploy du site toujours absents, « Kyby » ×5 dans l'aide.
+- Reste non couvert côté serveur : webhooks Stripe, revue générale /v1, jobs/cron, SQL.
