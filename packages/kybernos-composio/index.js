@@ -69,6 +69,7 @@ const CATALOG_ROUTE = '/kybernos/composio/catalog'
 const CATALOG_CACHE_CONTROL = 'public, max-age=3600'
 // In-memory cache: { body, etag }. catalog.js is only read on the first call.
 let catalogCache = null
+let catalogSlugsCache = null
 
 // ── real connections (read only) ────────────────────────────────────────────
 const CONNECTIONS_ROUTE = '/kybernos/composio/connections'
@@ -138,6 +139,28 @@ function loadCatalog() {
   const etag = '"' + createHash('sha256').update(body).digest('hex').slice(0, 32) + '"'
   catalogCache = { body: body, etag: etag }
   return catalogCache
+}
+
+/** The catalogue app slugs (lower-case), read once from the embedded catalogue. */
+function catalogToolkitSlugs () {
+  if (catalogSlugsCache !== null) return catalogSlugsCache
+  let slugs = []
+  try {
+    const apps = JSON.parse(loadCatalog().body)
+    if (Array.isArray(apps)) slugs = apps.map((a) => String(a !== null && a !== undefined && a.s ? a.s : '').toLowerCase()).filter((s) => s !== '')
+  } catch (e) { slugs = [] }
+  catalogSlugsCache = slugs
+  return slugs
+}
+
+/** Toolkit slug of a Composio tool slug: the longest catalogue app that prefixes it on `_`, else its first segment. */
+export function toolkitOfTool (tool) {
+  const slug = String(tool).toLowerCase()
+  let best = ''
+  for (const app of catalogToolkitSlugs()) {
+    if (app.length > best.length && (slug === app || slug.startsWith(app + '_'))) best = app
+  }
+  return best !== '' ? best : slug.split('_')[0]
 }
 
 /**
@@ -1919,24 +1942,31 @@ export function makeConnectorCall(ctx, call) {
         // Resolve the active account first; on any failure, call without it (previous behaviour).
         let accountId = null
         try {
-          const toolkit = String(tool).split('_')[0].toLowerCase()
+          const toolkit = toolkitOfTool(tool)
           const mg = toolPayload(unwrap(await run(key.value, 'COMPOSIO_MANAGE_CONNECTIONS', { toolkits: [{ name: toolkit, action: 'list' }] })))
           // Real manage-connections shape (measured 15/12/2026): the toolkit object carries
           // toolkit+status and its accounts[] items carry the id — the toolkit match must be
           // inherited down to them, and an INITIATED toolkit (the server/chat channel, never
           // the local key's) must anchor no account at all.
+          // Several ACTIVE accounts: the default one wins (is_default/isDefault), else the first ACTIVE.
+          let defaultId = null
+          let activeId = null
           const findAccount = (v, d, under = false, inAccounts = false, inheritedStatus = '') => {
-            if (accountId !== null || d > 7 || v === null || typeof v !== 'object') return
+            if (d > 7 || v === null || typeof v !== 'object') return
             if (Array.isArray(v)) { for (const item of v) findAccount(item, d + 1, under, inAccounts, inheritedStatus); return }
             const tk = v.toolkit !== null && typeof v.toolkit === 'object' ? v.toolkit.slug || v.toolkit.name : v.toolkit
             const tkName = String(tk || v.toolkit_slug || '').toLowerCase()
             const here = under || tkName === toolkit
             const status = String(v.status || '').toUpperCase() || inheritedStatus
             const id = v.connected_account_id || v.connectedAccountId || v.account_id || v.id || null
-            if (id && (!status || status === 'ACTIVE') && (inAccounts ? here : tkName === toolkit && status === 'ACTIVE')) { accountId = id; return }
+            if (id && (!status || status === 'ACTIVE') && (inAccounts ? here : tkName === toolkit && status === 'ACTIVE')) {
+              const isDefault = v.is_default === true || v.isDefault === true
+              if (isDefault) { if (defaultId === null) defaultId = id } else if (activeId === null) activeId = id
+            }
             for (const [k, sub] of Object.entries(v)) findAccount(sub, d + 1, here, inAccounts || k === 'accounts', status)
           }
           findAccount(mg, 0)
+          accountId = defaultId !== null ? defaultId : activeId
         } catch (e) { /* no account id: the call below answers for itself */ }
         const entry = { tool_slug: tool, arguments: argsObj }
         if (accountId) entry.connected_account_id = accountId

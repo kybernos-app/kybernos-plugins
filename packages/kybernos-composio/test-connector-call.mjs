@@ -84,4 +84,37 @@ const multiOk = (key, tool, args, calls) => { calls.push({ tool, args }); return
   ok('ux connections: zero accounts sends no connected_account_id', r.ok === true && !('connected_account_id' in calls[0].args.tools[0]))
 }
 
+
+// C15-PLUG-5: several ACTIVE accounts — the default one wins, else the first ACTIVE.
+{
+  const calls = []
+  const call = makeConnectorCall(ctx, async (key, tool, args) => tool === 'COMPOSIO_MANAGE_CONNECTIONS'
+    ? mcp(manageHub('active', [{ id: 'ca_personal', status: 'ACTIVE', is_default: false }, { id: 'ca_company', status: 'ACTIVE', is_default: true }]))
+    : multiOk(key, tool, args, calls))
+  const r = await call('HUBSPOT_LIST_CONTACTS', { limit: 5 })
+  ok('several active accounts: the default account is chosen, never the first non-default one', r.ok === true && calls[0].args.tools[0].connected_account_id === 'ca_company')
+}
+
+{
+  const calls = []
+  const call = makeConnectorCall(ctx, async (key, tool, args) => tool === 'COMPOSIO_MANAGE_CONNECTIONS'
+    ? mcp(manageHub('active', [{ id: 'ca_first', status: 'ACTIVE', isDefault: false }, { id: 'ca_second', status: 'ACTIVE', isDefault: false }]))
+    : multiOk(key, tool, args, calls))
+  const r = await call('HUBSPOT_LIST_CONTACTS', { limit: 5 })
+  ok('several active accounts without a default: the first active one stays the choice', r.ok === true && calls[0].args.tools[0].connected_account_id === 'ca_first')
+}
+
+// C15-PLUG-8: underscore toolkits resolve from the catalogue's longest prefix (active_campaign), not the first segment (active).
+{
+  const calls = []
+  const manage = (toolkits) => ({ successful: true, data: { results: { active_campaign: { toolkit: 'active_campaign', status: 'ACTIVE', accounts: [{ id: 'ca_ac', status: 'ACTIVE', is_default: true }] } } } })
+  const call = makeConnectorCall(ctx, async (key, tool, args) => {
+    if (tool === 'COMPOSIO_MANAGE_CONNECTIONS') { calls.push({ tool, args, manage: manage(args) }); return mcp(manage(args)) }
+    calls.push({ tool, args })
+    return mcp({ data: { results: [{ response: { successful: true, data: { results: [{ id: 'ac_1' }] } } }] } })
+  })
+  const r = await call('ACTIVE_CAMPAIGN_ADD_CONTACT_NOTE', { contactId: 7 })
+  ok('underscore toolkit: manage lists active_campaign and the active account is passed to multi-execute', r.ok === true && calls[0].args.toolkits[0].name === 'active_campaign' && calls[1].args.tools[0].connected_account_id === 'ca_ac')
+}
+
 console.log(`connector-call: ${count} ok`)
