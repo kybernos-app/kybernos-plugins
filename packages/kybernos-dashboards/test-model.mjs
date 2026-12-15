@@ -284,6 +284,19 @@ ok('describeCatalogue names every provider and widget type', M.PROVIDER_IDS.ever
   ok('table: a table with no column is refused', M.validateDashboard({ widgets: [{ type: 'table', title: 'x', source: { provider: 'usage.models' }, columns: [] }] }).dashboard.widgets.length === 0)
   ok('table: inspect names a field that is not a column', M.inspectDashboard(M.validateDashboard({ widgets: [{ type: 'table', title: 'x', source: { provider: 'usage.models' }, columns: [{ field: 'nope' }] }] }).dashboard).some((w) => w.includes('"nope"')))
 
+  // direct sort: a header click only re-orders the rows the widget actually drew (after where, search and limit)
+  const local = { columns: [{ id: 'name', type: 'string' }, { id: 'n', type: 'number' }, { id: 'when', type: 'date' }],
+    rows: [{ name: 'beta', n: 10, when: '2026-12-02' }, { name: 'Alpha', n: 2, when: '2026-12-03' }, { name: 'gamma', n: null, when: '2026-12-01' }, { name: 'Alpha 2', n: 2, when: '' }], meta: {} }
+  const lw = M.validateDashboard({ widgets: [{ type: 'table', title: 'L', source: { provider: 'db.rows' }, columns: [{ field: 'name' }, { field: 'n' }, { field: 'when' }], limit: 3 }] }).dashboard.widgets[0]
+  const ld = M.tableData(local, lw)
+  const names = (rs) => rs.map((r) => r[0].v).join(',')
+  ok('table sort: only the drawn rows (cut by the limit) are re-ordered', ld.rows.length === 3 && names(M.sortTableRows(ld.rows, ld.columns, { field: 'name', dir: 'asc' })) === 'Alpha,beta,gamma', names(M.sortTableRows(ld.rows, ld.columns, { field: 'name', dir: 'asc' })))
+  const fullRows = M.tableData(local, Object.assign({}, lw, { limit: 40 }))
+  ok('table sort: text ascending and descending, empty cells always last', names(M.sortTableRows(fullRows.rows, fullRows.columns, { field: 'name', dir: 'asc' })) === 'Alpha,Alpha 2,beta,gamma' && names(M.sortTableRows(fullRows.rows, fullRows.columns, { field: 'name', dir: 'desc' })) === 'gamma,beta,Alpha 2,Alpha')
+  ok('table sort: numbers compare as numbers, ties keep the natural order and null stays last', names(M.sortTableRows(fullRows.rows, fullRows.columns, { field: 'n', dir: 'asc' })) === 'Alpha,Alpha 2,beta,gamma' && names(M.sortTableRows(fullRows.rows, fullRows.columns, { field: 'n', dir: 'desc' })) === 'beta,Alpha,Alpha 2,gamma')
+  ok('table sort: dates compare as dates, empty stays last both ways', names(M.sortTableRows(fullRows.rows, fullRows.columns, { field: 'when', dir: 'asc' })) === 'gamma,beta,Alpha,Alpha 2' && names(M.sortTableRows(fullRows.rows, fullRows.columns, { field: 'when', dir: 'desc' })) === 'Alpha,beta,gamma,Alpha 2')
+  ok('table sort: null or an unknown column keeps the natural order, and the input rows are left untouched', M.sortTableRows(fullRows.rows, fullRows.columns, null) === fullRows.rows && M.sortTableRows(fullRows.rows, fullRows.columns, { field: 'nope', dir: 'asc' }) === fullRows.rows && names(fullRows.rows) === 'beta,Alpha,gamma,Alpha 2')
+
   const hmw = M.validateDashboard({ widgets: [{ type: 'chart', title: 'Days', kind: 'heatmap', x: 'day', y: 'tokens', agg: 'sum', source: { provider: 'usage.daily', params: { days: 14 } } }] }).dashboard
   ok('heatmap: a chart kind, no warning on a date column', hmw.widgets[0].kind === 'heatmap' && M.inspectDashboard(hmw).length === 0, M.inspectDashboard(hmw))
   ok('heatmap: inspect says a text column is not a date', M.inspectDashboard(M.validateDashboard({ widgets: [{ type: 'chart', title: 'x', kind: 'heatmap', x: 'model', y: 'tokens', source: { provider: 'usage.daily' } }] }).dashboard).some((w) => w.includes('date column')))
