@@ -731,12 +731,12 @@
   }
 
   // ---- edit mode ----
-  function setOn(v) {
+  function setOn(v, starting = false) {
     on = v; persist();
     if (on && cmode) setCmode(false);
     pill.hidden = on || RO || BAR; bar.style.display = on ? 'flex' : 'none';
     if (cpill) cpill.hidden = on || RO || BAR;
-    if (BAR) bridge('edit-mode', { on });
+    if (BAR && !starting) bridge('edit-mode', { on });
     if (!on) { deselect(); hov.style.display = 'none'; closePops(); }
     refreshBar();
     pill.querySelector('span').textContent = 'Edit' + (pending.length ? ` (${pending.length})` : '');
@@ -1735,7 +1735,8 @@
     else if (saved) { on = !!saved.on; if (saved.pending && saved.pending.length) msg = tx('The file changed since: your waiting changes were given up.'); }
     kv.set('toast', null);
     if (RO) on = false;
-    buildUi(); buildComments(); wirePage(); replay(); setOn(on);
+    buildUi(); buildComments(); wirePage(); replay(); setOn(on, BAR);
+    if (BAR && !RO) bridge('edit-mode', { ready: true });
     if (RO || BAR) pill.hidden = true;
     addEventListener('resize', placePill); setTimeout(placePill, 700);   // the page may build its own top-right controls after load
     loadComments();
