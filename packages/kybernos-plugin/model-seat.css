@@ -1,7 +1,7 @@
 /* The composer's model seat (.kbmsl), kept out of client.js and its 4 MB cap; served by the host at /kybernos-technique/model-seat.css. */
 .kbmsl{position:relative;min-width:0;display:flex}
 .kbmsl-trigger{display:flex;align-items:center;gap:4px;min-height:32px;height:auto;max-width:min(360px,45cqw);padding:4px 6px 4px 8px;border:0;border-radius:var(--dsw-radius-sm,8px);background:transparent;color:var(--dsw-alias-label-secondary);font-size:13px;line-height:20px;cursor:pointer;min-width:0;box-sizing:border-box}
-[data-kb="model-seat"][data-kb-auto="1"] .kbmsl-label:not([data-kb="auto-seat-label"]),[data-kb="model-seat"][data-kb-auto="1"] .kbmsl-effort{display:none!important}
+[data-kb="model-seat"][data-kb-auto="1"].kbmsl-trigger .kbmsl-label:not([data-kb="auto-seat-label"]),[data-kb="model-seat"][data-kb-auto="1"].kbmsl-trigger .kbmsl-effort{display:none!important}
 [data-kb="model-seat"] [data-kb="auto-seat-label"]{display:inline-flex;align-items:baseline;min-width:0;max-width:100%;overflow:hidden;white-space:nowrap}
 [data-kb="model-seat"] [data-kb="auto-seat-model"]{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .kbmsl-trigger:hover:not(:disabled){background:var(--dsw-alias-interactive-bg-hover)}

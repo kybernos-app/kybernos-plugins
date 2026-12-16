@@ -259,6 +259,31 @@ console.log('the wiring (read from the shipped source)')
     const before = seat.slice(Math.max(0, at - 420), at)
     return at > 0 && /pointer: coarse/.test(before) && /if \(touch === true\) return/.test(before)
   })())
+  {
+    const autoRule = seatCss.split('\n').find((l) => l.includes('[data-kb-auto="1"]') && l.includes('display:none!important'))
+    const selectors = autoRule === undefined ? [] : autoRule.slice(0, autoRule.indexOf('{')).split(',').map((s) => s.trim())
+    const specificity = (sel) => {
+      let cls = 0, el = 0
+      const rest = sel.replace(/:not\(([^)]*)\)/g, (_, inner) => {
+        const [, c, e] = specificity(inner)
+        cls += c; el += e
+        return ' '
+      })
+      cls += (rest.match(/\[[^\]]*\]/g) || []).length
+      const noAttr = rest.replace(/\[[^\]]*\]/g, ' ')
+      cls += (noAttr.match(/\.[\w-]+/g) || []).length
+      const noCls = noAttr.replace(/\.[\w-]+/g, ' ')
+      el += (noCls.match(/(?:^|[\s>+~])[a-zA-Z][\w-]*/g) || []).length
+      return [0, cls, el]
+    }
+    const beats = (a, b) => a[1] > b[1] || (a[1] === b[1] && a[2] > b[2])
+    const mobile = specificity('[data-composer-card] [data-slot="conversation.input.model"] button:not([role="menu"] *) > span')
+    check('C16-GUI-2: the auto rule hides the original label and the effort, keeps the injected label, with !important',
+      selectors.length === 2 && selectors[0].includes('.kbmsl-label:not([data-kb="auto-seat-label"])') && selectors[1].includes('.kbmsl-effort') && selectors.every((s) => s.includes('[data-kb="model-seat"]') && s.includes('[data-kb-auto="1"]')) && autoRule.includes('display:none!important'))
+    check('C16-GUI-2: both auto-hiding selectors outrank the phone sheet\'s button > span rule',
+      selectors.length === 2 && selectors.every((s) => beats(specificity(s), mobile)))
+    check('the manual label and the injected Auto label stay displayed', /\.kbmsl-label\{display:var\(--dsh-composer-model-text-display,block\)/.test(seatCss) && /\[data-kb="model-seat"\] \[data-kb="auto-seat-label"\]\{display:inline-flex/.test(seatCss))
+  }
   check('its styles are inserted under their own prefix', /\.kbmsl-trigger\{/.test(seatCss) && /'kybers: styles of the model seat'/.test(source) && source.indexOf("fetch('/kybernos-technique/model-seat.css'") > 0 && /'\/kybernos-technique\/model-seat\.css': \['model-seat\.css'/.test(readFileSync(join(here, 'index.js'), 'utf8')))
   check('every visible string has a French AND an English row', (() => {
     // A row is `say(['fr', 'en'])`: exactly one separator between two quoted texts (a comma INSIDE a
