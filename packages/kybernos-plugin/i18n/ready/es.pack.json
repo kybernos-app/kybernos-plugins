@@ -5099,6 +5099,8 @@
     "se libère le {date} à {time}": "se libera el {date} a las {time}",
     "Usage du plan": "Uso del plan",
     "Contexte": "Contexto",
+    "Utilisés": "Usados",
+    "Disponibles": "Disponibles",
     "Prompt système": "Prompt del sistema",
     "Définitions d’outils": "Definiciones de herramientas",
     "Messages": "Mensajes",

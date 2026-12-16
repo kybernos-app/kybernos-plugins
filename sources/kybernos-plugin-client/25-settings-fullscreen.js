@@ -448,7 +448,52 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
     ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
       { name: 'conversation.session.panel.section', id: 'kybernos-session-connectors', order: 20, label: () => kbe('Connectors', 'Connecteurs') }, KbSessionConnectors)),
     'kybers: session connectors')
+    // The pinned Environment heading stays reachable even when every body is folded.
+    // Leave the native section state and focus order intact, including on overlays.
+    const kbPanelToggles = panel => Array.from(panel.querySelectorAll(':scope > [data-session-panel-section] > div > h2 > [data-section-collapse]'))
+      .filter(button => button.getClientRects().length && !button.disabled)
+    const kbPanelActions = () => {
+      const root = React.useRef(null)
+      const [expand, setExpand] = React.useState(false)
+      const [now, setNow] = React.useState(() => new Date())
+      React.useEffect(() => {
+        const panel = root.current?.closest('[data-session-panel]')
+        if (!panel) return
+        const sync = () => setExpand(kbPanelToggles(panel).every(button => button.getAttribute('aria-expanded') === 'false'))
+        const observer = new MutationObserver(sync)
+        observer.observe(panel, { subtree: true, childList: true, attributes: true, attributeFilter: ['data-section-collapsed'] })
+        sync()
+        const timer = setInterval(() => setNow(new Date()), 15000)
+        return () => { observer.disconnect(); clearInterval(timer) }
+      }, [])
+      const toggle = () => {
+        const panel = root.current?.closest('[data-session-panel]')
+        if (!panel) return
+        for (const button of kbPanelToggles(panel)) {
+          if (button.getAttribute('aria-expanded') === String(!expand)) button.click()
+        }
+      }
+      const label = expand ? kbe('Expand sections', 'Déplier les sections') : kbe('Collapse sections', 'Replier les sections')
+      return h('span', { className: 'kb-panel-tools', ref: root },
+        h('time', { dateTime: now.toISOString() }, now.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })),
+        h('button', { type: 'button', title: label, 'aria-label': label, onClick: toggle, 'data-act': 'toggle-panel-sections' },
+          h('svg', { viewBox: '0 0 24 24', width: 16, height: 16, fill: 'none', stroke: 'currentColor', strokeWidth: 1.7, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true },
+            h('path', { d: expand ? 'M6 9l6-6 6 6M6 15l6 6 6-6' : 'M6 3l6 6 6-6M6 21l6-6 6 6' }))))
+    }
+    const KbConnectorCount = ({ useSessions, sessionId }) => {
+      const count = useSessions(st => kbConnectorRows(st, sessionId).length)
+      return count ? h('small', { className: 'kb-sc-count' }, count + kbe(' used', count === 1 ? ' utilisé' : ' utilisés')) : null
+    }
+    for (const [key, component] of [['environment', kbPanelActions], ['kybernos-session-connectors', KbConnectorCount]]) {
+      ctx.effect(() => slots.inject('conversation.session.panel.section.actions', () => slots.register(
+        { name: 'conversation.session.panel.section.actions', key }, component)), 'kybers: session heading ' + key)
+    }
     ctx.effect(() => styles.insert(`
+.kb-panel-tools,.kb-sc-count{display:inline-flex;align-items:center;gap:4px;color:var(--dsw-alias-label-secondary);font-size:11.5px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.kb-panel-tools button{display:grid;place-items:center;height:28px;width:28px;border:none;border-radius:6px;color:inherit;background:none;cursor:pointer;padding:0}
+.kb-panel-tools button:hover{background:var(--dsw-alias-interactive-bg-hover);color:var(--dsw-alias-label-primary)}
+[data-session-panel-section="environment"] > div > div:has(.kb-panel-tools){flex:none}
+@media(pointer:coarse){.kb-panel-tools button{width:36px;height:36px}}
 .kb-sc-icon,.kb-sc-badges{display:inline-flex;align-items:center;gap:2px;flex:none;font-size:10px;color:var(--dsw-alias-label-secondary)}
 .kb-sc-icon>.kb8-tile,.kb-sc-icon svg{display:inline-grid;place-items:center;width:var(--kb-sc-size,16px);height:var(--kb-sc-size,16px);min-width:0;padding:0;border-radius:4px;overflow:hidden;font-size:9px}
 .kb-sc-icon .kb8-parent{font-size:9px}.kb-sc-icon [data-slug=github]{background:#fff}

@@ -5022,6 +5022,8 @@
     "se libère le {date} à {time}": "يتحرر في {date} عند {time}",
     "Usage du plan": "استخدام الخطة",
     "Contexte": "السياق",
+    "Utilisés": "المستخدمة",
+    "Disponibles": "المتاحة",
     "Prompt système": "موجّه النظام",
     "Définitions d’outils": "تعريفات الأدوات",
     "Messages": "الرسائل",

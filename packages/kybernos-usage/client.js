@@ -66,6 +66,8 @@ window.__ModuleLoader__.load({
         underIn: ['Sous 100 % dans {time}', 'Under 100% in {time}'],
         localTokens: ['Tokens Kybernos · 30 j sur cet appareil', 'Kybernos tokens · 30 days on this device'],
         rowContext: ['Contexte', 'Context'],
+        ctxInUse: ['Utilisés', 'In use'],
+        ctxAvailable: ['Disponibles', 'Available'],
         ctxPrompt: ['Prompt système', 'System prompt'],
         ctxToolDefs: ['Définitions d’outils', 'Tool definitions'],
         ctxMessages: ['Messages', 'Messages'],
@@ -630,6 +632,10 @@ body:not([data-ds-dark-theme]) .kbus-page{--dsw-alias-label-tertiary:var(--dsw-a
 .kbus-pill.kbus-mpill{height:22px;padding:0 7px;gap:6px;font-size:12px}
 .kbus-mpill .kbus-of{color:var(--dsw-alias-label-tertiary,#8a9096);font-weight:400;font-variant-numeric:tabular-nums}
 .kbus-ctx{padding:4px 0 2px}
+.kbus-ctx .kbus-capacity{display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px;color:var(--dsw-alias-label-secondary)}
+.kbus-ctx .kbus-meter{margin-bottom:8px}
+.kbus-mpill:after{content:'';width:5px;height:5px;flex:none;border-right:1px solid;border-bottom:1px solid;transform:rotate(-45deg)}
+.kbus-mpill[aria-expanded=true]:after{transform:rotate(45deg)}
 .kbus-ctx .kbus-leg li{font-size:12px}
 /* DSH's own context gauge under the composer: the chat's metrics say the same thing now (owner, 2026-12-11). */
 [data-composer-dock]>span:has(>button[aria-haspopup="dialog"]){display:none!important}
@@ -858,10 +864,17 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         if (!history || !history.peak) return null
         const selected = index ?? history.daily.length - 1
         const label = (day) => day.day + ' · ' + fmtTok(day.tokens)
-        return h('div', { 'data-kb': 'plan-history' }, L('localTokens'),
+        return h('details', { 'data-kb': 'plan-history' }, h('summary', { style: { cursor: 'pointer' } }, L('localTokens')),
           h('div', { className: 'kbus-history' }, history.daily.map((day, i) => h('button', {
             key: day.day, type: 'button', title: label(day), 'aria-label': label(day), 'aria-pressed': selected === i,
-            onFocus: () => setIndex(i), onClick: () => setIndex(i), onMouseEnter: () => setIndex(i)
+            tabIndex: selected === i ? 0 : -1,
+            onFocus: () => setIndex(i), onClick: () => setIndex(i), onMouseEnter: () => setIndex(i),
+            onKeyDown: e => {
+              if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+              e.preventDefault()
+              const target = e.key === 'ArrowLeft' ? e.currentTarget.previousElementSibling : e.currentTarget.nextElementSibling
+              target?.focus()
+            }
           }, h('i', { style: { height: (day.tokens / history.peak * 100) + '%' } })))),
           h('div', { className: 'kbus-when' }, label(history.daily[selected])))
       }
@@ -872,6 +885,8 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const onPlan = splitKey(key).provider.toLowerCase() === 'kybernos'
         const plan = usePlan(onPlan)
         const [expanded, setExpanded] = React.useState(false)
+        const [pinned, setPinned] = React.useState(null)
+        const [hovered, setHovered] = React.useState(null)
         const [, refreshClock] = React.useState(0)
         useLangTick()
         React.useEffect(() => { placeCss() }, [])
@@ -889,14 +904,19 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const now = Date.now()
         return h('div', { className: 'kbus-inline', 'data-kb': 'kybernos-usage-card' },
           free ? h('div', { className: 'kbus-line' }, L('freeOnPlan', { model: nameOfId(splitKey(key).model) })) : null,
-          visible.map((w, i) => {
+          visible.map(w => {
+            const id = w.kind + ':' + w.seconds
             const when = panelWhen(w, now)
             const short = w.seconds === 18000 ? '5h' : (isFrench() ? '7j' : '7d')
             const name = expanded ? w.label : (w.kind === 'pool' ? L('teamPool', { w: short }) : short)
             const pct = w.pct + (isFrench() ? NB : '') + '%'
             const detail = w.empty ? L(w.cap ? 'limitNoneCap' : 'limitNone') : [L('leftPct', { pct: (100 - w.pct) + (isFrench() ? NB : '') + '%' }), when?.full].filter(Boolean).join(' · ')
-            return h('details', { key: w.kind + ':' + w.seconds + ':' + i, className: 'kbus-q ' + (w.exhausted ? 'err' : (w.pct >= LIMIT_NEAR ? 'warn' : 'ok')) },
-              h('summary', { title: detail }, h('span', { className: 'kbus-qr' }, h('span', null, name), when ? h('small', null, when.short) : null, h('b', null, w.empty ? L('noAllowance') : pct)),
+            return h('details', { key: id, open: (hovered ?? pinned) === id, className: 'kbus-q ' + (w.exhausted ? 'err' : (w.pct >= LIMIT_NEAR ? 'warn' : 'ok')),
+              onPointerEnter: e => { if (e.pointerType === 'mouse') setHovered(id) },
+              onPointerLeave: () => setHovered(null),
+              onKeyDown: e => { if (e.key === 'Escape') { setHovered(null); setPinned(null) } }
+            },
+              h('summary', { onClick: e => { e.preventDefault(); setHovered(null); setPinned(pinned === id ? null : id) } }, h('span', { className: 'kbus-qr' }, h('span', null, name), when ? h('small', null, when.short) : null, h('b', null, w.empty ? L('noAllowance') : pct)),
                 w.empty ? null : h('span', { className: 'kbus-meter', 'data-kb': 'kybernos-usage-window' }, h('i', { style: { width: w.pct + '%' } }))),
               h('div', { className: 'kbus-when' }, detail))
           }),
@@ -938,6 +958,9 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
             h('dd', null, h('button', { type: 'button', className: 'kbus-pill kbus-mpill' + (c.percent >= 90 ? ' is-err' : (c.percent >= LIMIT_NEAR ? ' is-warn' : '')), 'aria-expanded': open ? 'true' : 'false', 'data-act': 'context', 'aria-label': label, title: label, onClick: () => setOpen(!open) },
               h('span', { className: 'kbus-ico' }, h(Ring, { pct: c.percent })), h('span', { className: 'kbus-n' }, c.percent + NB + '%'), h('span', { className: 'kbus-of' }, '~' + fmtTok(c.used) + ' / ' + fmtTok(c.window))))),
           open ? h('div', { className: 'kbus-ctx', 'data-kb': 'context-detail' },
+            h('div', { className: 'kbus-capacity' }, h('span', null, L('ctxInUse')), h('strong', null, fmtTok(c.used) + ' tokens')),
+            h('div', { className: 'kbus-capacity' }, h('span', null, L('ctxAvailable')), h('strong', null, fmtTok(Math.max(0, c.window - c.used)) + ' tokens')),
+            h('div', { className: 'kbus-meter', 'aria-hidden': true }, h('i', { style: { width: c.percent + '%' } })),
             parts.length > 0 ? h('ul', { className: 'kbus-leg' }, parts.map((x, i) => h('li', { key: i }, h('span', { className: 'd', style: { background: ['var(--dsw-static-neutral-500,#8a9096)', 'var(--dsw-static-amber-500,#f59e0b)', 'var(--dsw-static-deepseek-500,#4176e6)'][i] } }), h('span', null, x[0]), h('span', { className: 't' }, fmtTok(x[1])), h('span', { className: 'c' }, fmtPct(x[1] / Math.max(1, c.window)))))) : null,
             h(ContextInsightBlock, { insight })) : null)
       }

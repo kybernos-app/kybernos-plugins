@@ -49,7 +49,30 @@ const T = plugin.__test
     T.planStore.value = { connected: true, personal: true, windows }
     const compact = JSON.stringify(T.PlanSection({ useProjection: proj }))
     ok('compact plan shows only 5h and 7d in the panel without a popup', compact.includes('21%') && compact.includes('23%') && !compact.includes('22%') && !compact.includes('24%') && !compact.includes('dialog'))
+    const state = []
+    const renderQuota = () => {
+      let n = 0
+      React.useState = initial => {
+        const i = n++
+        if (!(i in state)) state[i] = initial
+        return [state[i], next => { state[i] = next }]
+      }
+      return T.PlanSection({ useProjection: proj }).kids[1][0]
+    }
+    renderQuota().props.onPointerEnter({ pointerType: 'touch' })
+    ok('touch does not trigger a transient preview', !renderQuota().props.open)
+    renderQuota().props.onPointerEnter({ pointerType: 'mouse' })
+    ok('hover previews the quota detail', renderQuota().props.open)
+    renderQuota().kids[0].props.onClick({ preventDefault () {} })
+    renderQuota().props.onPointerLeave()
+    ok('click pins the detail after pointer leave', renderQuota().props.open)
+    renderQuota().props.onKeyDown({ key: 'Escape' })
+    ok('Escape clears the pinned detail', !renderQuota().props.open)
     React.useState = (v) => [v === false ? true : v, () => {}]
+    const detail = JSON.stringify(T.ContextRow({ sessionId: 's1', useProjection: proj }))
+    ok('expanded context reports available tokens and occupancy', detail.includes('182') && detail.includes(T.L('ctxAvailable')) && detail.includes('9%'))
+    const over = JSON.stringify(T.ContextRow({ useProjection: () => ({ pressureTokens: 210000, contextWindow: 200000 }) }))
+    ok('over-capacity context cannot show a negative available balance', over.includes('0 tokens') && over.includes('100%') && !over.includes('-10'))
     const full = JSON.stringify(T.PlanSection({ useProjection: proj }))
     ok('expanded limits include every window and the existing plan actions', ['21%', '22%', '23%', '24%', 'buy-credits', 'upgrade-plan', 'see-all'].every((k) => full.includes(k)))
     T.planStore.value.personal = false
