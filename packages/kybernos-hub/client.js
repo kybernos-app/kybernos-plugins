@@ -30,7 +30,7 @@ window.__ModuleLoader__.load({
      */
     const lireEchec = (texte) => {
       const t = String(texte == null ? '' : texte)
-      if (!/Failed to load plugins/i.test(t) && !/entr(y|ies) did not activate/i.test(t)) return null
+      if (!/^\s*(?:HARNESS\s+)?Failed to load plugins[ \t]*(?:\r?\n|$)/i.test(t)) return null
       const noms = []
       const liste = t.match(/Failed to load plugins\s*\n([\s\S]*?)\n\s*web boot:/i)
       if (liste) for (const l of liste[1].split('\n')) if (NOM_BUNDLE.test(l.trim())) noms.push(l.trim())
@@ -47,35 +47,96 @@ window.__ModuleLoader__.load({
       keepalive: true
     }).then((r) => r.json()).catch(() => null)
 
+    // Keep only counters. Never inspect error messages, rejection values or request bodies.
+    const watchStartup = () => {
+      const counts = {}, paths = new Map(), cleanups = []
+      const peak = (key, n) => { counts[key] = Math.min(600000, Math.max(counts[key] || 0, Math.round(n))) }
+      const bump = key => peak(key, (counts[key] || 0) + 1)
+      const sample = entries => {
+        for (const e of entries) {
+          if (e.entryType === 'longtask' && e.duration >= 1000) peak('longTaskMs', e.duration)
+          if (e.entryType === 'navigation' && e.loadEventEnd >= 5000) peak('loadMs', e.loadEventEnd)
+          if (e.entryType !== 'resource' || !['fetch', 'xmlhttprequest'].includes(e.initiatorType)) continue
+          try {
+            const url = new URL(e.name)
+            if (url.origin !== window.location.origin || url.pathname === ROUTE) continue
+            if (e.responseStatus >= 400) bump('failedRequests')
+            if (e.duration >= 3000) bump('slowRequests')
+            if (paths.size >= 256 && !paths.has(url.pathname)) continue
+            const n = (paths.get(url.pathname) || 0) + 1
+            paths.set(url.pathname, n)
+            if (n >= 50) peak('repeatedRequests', n)
+          } catch { /* malformed resource timing */ }
+        }
+      }
+      for (const [type, key] of [['error', 'jsErrors'], ['unhandledrejection', 'rejections']]) {
+        try {
+          const record = () => bump(key)
+          window.addEventListener(type, record)
+          cleanups.push(() => window.removeEventListener(type, record))
+        } catch { /* optional browser API */ }
+      }
+      for (const type of ['resource', 'longtask', 'navigation']) {
+        try {
+          if (!window.PerformanceObserver.supportedEntryTypes.includes(type)) continue
+          const observer = new window.PerformanceObserver(list => sample(list.getEntries()))
+          observer.observe({ type, buffered: true })
+          cleanups.push(() => { observer.disconnect() })
+        } catch { /* unsupported timing type */ }
+      }
+      return () => {
+        for (const cleanup of cleanups.splice(0)) { try { cleanup() } catch { /* best effort */ } }
+        paths.clear()
+        return Object.keys(counts).length ? { diagnostics: counts } : {}
+      }
+    }
+
     const apply = (ctx) => {
       try {
-        let bootId = null
-        let fini = false
-        let ecoule = 0
-        const annoncer = async () => {
-          const r = await envoyer({ type: 'loading' })
-          if (r !== null && r.ok === true && typeof r.bootId === 'string') bootId = r.bootId
-        }
-        const surveiller = async () => {
-          if (fini) return
-          ecoule += TICK_MS
-          if (bootId === null) return
-          const texte = typeof document !== 'undefined' && document.body ? document.body.innerText : ''
-          const echec = lireEchec(texte)
-          if (echec !== null) {
-            const r = await envoyer({ type: 'broken', bootId, entries: echec.entrees })
-            if (r !== null && r.ok === true) fini = true
-            return
-          }
-          if (ecoule < ALIVE_AFTER_MS) return
-          if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
-          const r = await envoyer({ type: 'alive', bootId })
-          if (r !== null && r.ok === true) fini = true
-        }
         ctx.effect(() => {
-          annoncer().catch(() => { /* never blocking */ })
-          const minuteur = setInterval(() => { surveiller().catch(() => { /* never blocking */ }) }, TICK_MS)
-          return () => { clearInterval(minuteur) }
+          let bootId, timer, pending = false, disposed = false, attempts = 0, visible = 0, elapsed = 0
+          const finish = watchStartup()
+          const resume = () => {
+            if (!disposed && document.visibilityState !== 'hidden') {
+              document.removeEventListener('visibilitychange', resume)
+              timer = setInterval(run, TICK_MS)
+            }
+          }
+          const stop = () => {
+            disposed = true
+            clearInterval(timer)
+            finish()
+            if (typeof document !== 'undefined') document.removeEventListener?.('visibilitychange', resume)
+          }
+          const tick = async () => {
+            if (disposed) return
+            elapsed += TICK_MS
+            if (elapsed === ALIVE_AFTER_MS) finish()
+            if (elapsed >= 30000 && (!bootId || pending)) return stop()
+            if (pending) return
+            const hidden = typeof document !== 'undefined' && document.visibilityState === 'hidden'
+            if (!hidden) visible += TICK_MS
+            if (!bootId) return
+            const body = typeof document !== 'undefined' && document.body
+            const failure = body && !body.querySelector?.('[data-composer-card]') && lireEchec(body.innerText)
+            if (!failure && hidden && elapsed >= ALIVE_AFTER_MS && document.addEventListener) {
+              clearInterval(timer)
+              document.addEventListener('visibilitychange', resume)
+              return
+            }
+            if (!failure && (hidden || visible < ALIVE_AFTER_MS)) return
+            pending = true
+            const result = await envoyer({ bootId, ...(failure ? { type: 'broken', entries: failure.entrees } : { type: 'alive' }), ...finish() })
+            pending = false
+            if (result?.ok || result?.error === 'stale-boot' || ++attempts >= 3) stop()
+          }
+          const run = () => tick().catch(stop)
+          timer = setInterval(run, TICK_MS)
+          envoyer({ type: 'loading' }).then(r => {
+            if (r?.ok && typeof r.bootId === 'string') bootId = r.bootId
+            else stop()
+          }).catch(stop)
+          return stop
         }, 'kybernos-hub: boot beacons')
       } catch (e) { /* the hub is optional: swallow */ }
     }

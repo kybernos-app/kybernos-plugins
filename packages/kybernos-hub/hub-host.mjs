@@ -56,7 +56,7 @@ export function creerHub (io) {
     },
     bootId: () => bootId,
     /** Beacon from the browser. Returns {statut, corps}. */
-    balise ({ type, bootId: recu, entries }) {
+    balise ({ type, bootId: recu, entries, diagnostics }) {
       if (bootId === null) return { statut: 503, corps: { ok: false, error: 'not-started' } }
       if (type === 'loading') {
         sauver(noterChargement(charger(), bootId))
@@ -64,12 +64,12 @@ export function creerHub (io) {
       }
       if (type === 'broken') {
         if (recu !== bootId) return { statut: 409, corps: { ok: false, error: 'stale-boot', bootId } }
-        sauver(noterCasse(charger(), bootId, entries))
+        sauver(noterCasse(charger(), bootId, entries, diagnostics))
         return { statut: 200, corps: { ok: true, bootId, entries: nomsValides(entries) } }
       }
       if (type === 'alive') {
         if (recu !== bootId) return { statut: 409, corps: { ok: false, error: 'stale-boot', bootId } }
-        sauver(noterSante(charger(), bootId))
+        sauver(noterSante(charger(), bootId, diagnostics))
         return { statut: 200, corps: { ok: true, bootId } }
       }
       return { statut: 400, corps: { ok: false, error: 'bad-type' } }
@@ -137,7 +137,7 @@ export function monterRoutes (webServer, hub, liens = {}) {
     if (!String(req.headers?.['content-type'] ?? '').toLowerCase().startsWith('application/json')) return envoyer(res, 415, { ok: false, error: 'json-required' })
     let corps
     try { corps = await lireCorps(req) } catch { return envoyer(res, 400, { ok: false, error: 'bad-body' }) }
-    const { statut, corps: charge } = hub.balise({ type: corps?.type, bootId: corps?.bootId, entries: corps?.entries })
+    const { statut, corps: charge } = hub.balise({ type: corps?.type, bootId: corps?.bootId, entries: corps?.entries, diagnostics: corps?.diagnostics })
     return envoyer(res, statut, charge)
   }
   // What `register` hands back is the way to take the route off again: the effect gives it to the host, which calls it when the plugin unloads

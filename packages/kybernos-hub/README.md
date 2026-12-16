@@ -8,6 +8,16 @@ are wrapped in try/catch; a half that fails is skipped (the host logs it).
 ## Boot guard
 
 - The host records each boot in `~/.dsh/kybernos/boot-state.json` (last 12 boots).
+- Run `node scripts/startup-report.mjs` from the repository root for a read-only local summary.
+  No output means no recorded anomalies, not proof that all browsers reported. A missing or unreadable
+  journal returns a nonzero exit code. This report never triggers a repair or uploads data.
+- During the first 8 seconds of each Hub page start, the client counts uncaught errors, unhandled
+  rejections and, where browser timing APIs support it, completed same-origin fetch/XHR responses
+  with HTTP status >=400, requests taking >=3 s, and bursts of >=50 calls to the same path.
+  It records navigation load >=5 s and the longest main-thread task >=1 s. The existing final beacon
+  carries numbers only for these warnings, never URLs, error text or stacks. The host retains the
+  maximum per field per server boot, not sums across tabs. Warnings do not change the boot verdict.
+  Errors before Hub activation, an unavailable server and abandoned loads may go unobserved.
 - The client sends beacons to `POST /kybernos-hub/beacon`: `loading` when it starts, `broken` (with the
   bundle names) if DSH's "Failed to load plugins" screen is showing, `alive` once the page has stayed
   visible for 8 s (a broken page used to look alive without the screen check).

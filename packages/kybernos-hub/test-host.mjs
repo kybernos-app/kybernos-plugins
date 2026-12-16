@@ -58,6 +58,34 @@ console.log('── hub: broken beacon ──')
   ok('state endpoint exposes the failed bundles', hub.etat().history[0].failed[0] === '@local/theme')
 }
 
+console.log('── hub: startup diagnostics beacon ──')
+{
+  const io = memoire(); const hub = creerHub(io); hub.demarrer(); hub.balise({ type: 'loading' })
+  const stale = hub.balise({ type: 'alive', bootId: 'boot-old', diagnostics: { jsErrors: 7 } })
+  ok('stale alive with diagnostics → 409 and stores nothing', stale.statut === 409 && io.voir().demarrages[0].gui === 'loading' && !('diagnostics' in io.voir().demarrages[0]))
+  let r = hub.balise({ type: 'alive', bootId: hub.bootId(), diagnostics: { jsErrors: 2, loadMs: 6000, repeatedRequests: 49, token: 'secret', password: 'hunter2' } })
+  ok('alive stores sanitized diagnostics only when anomalous', r.statut === 200 && JSON.stringify(io.voir().demarrages[0].diagnostics) === JSON.stringify({ jsErrors: 2, loadMs: 6000 }), JSON.stringify(io.voir().demarrages[0]))
+  r = hub.balise({ type: 'alive', bootId: hub.bootId(), diagnostics: { jsErrors: 5, failedRequests: 1, loadMs: 5500 } })
+  ok('a second client merges maxima instead of summing', JSON.stringify(io.voir().demarrages[0].diagnostics) === JSON.stringify({ jsErrors: 5, failedRequests: 1, loadMs: 6000 }), JSON.stringify(io.voir().demarrages[0].diagnostics))
+  r = hub.balise({ type: 'alive', bootId: hub.bootId(), diagnostics: 'jsErrors=99' })
+  ok('malformed diagnostics on alive → 200 without corrupting the boot', r.statut === 200 && io.voir().demarrages[0].gui === 'alive' && io.voir().demarrages[0].diagnostics.jsErrors === 5)
+}
+{
+  const io = memoire(); const hub = creerHub(io); hub.demarrer(); hub.balise({ type: 'loading' })
+  const r = hub.balise({ type: 'broken', bootId: hub.bootId(), entries: ['@local/x'], diagnostics: { longTaskMs: 1000, secret: 'x' } })
+  ok('broken stores diagnostics and preserves failed bundles', r.statut === 200 && io.voir().demarrages[0].gui === 'broken' && io.voir().demarrages[0].echouees[0] === '@local/x' && JSON.stringify(io.voir().demarrages[0].diagnostics) === JSON.stringify({ longTaskMs: 1000 }))
+  hub.balise({ type: 'broken', bootId: hub.bootId(), entries: [], diagnostics: { jsErrors: 2 } })
+  ok('a repeated broken with no names keeps the known culprits and merges diagnostics', JSON.stringify(io.voir().demarrages[0].echouees) === JSON.stringify(['@local/x']) && io.voir().demarrages[0].diagnostics.jsErrors === 2)
+  const stale = hub.balise({ type: 'broken', bootId: 'old', entries: ['@local/y'], diagnostics: { jsErrors: 9 } })
+  ok('stale broken with diagnostics → 409 and leaves the boot untouched', stale.statut === 409 && JSON.stringify(io.voir().demarrages[0].echouees) === JSON.stringify(['@local/x']) && io.voir().demarrages[0].diagnostics.jsErrors === 2)
+}
+{
+  const io = memoire()
+  io.ecrire({ version: 1, demarrages: [{ id: 'x', date: 'd', gui: 'alive', echouees: [], diagnostics: { jsErrors: 2, loadMs: 123, password: 'hunter2', token: 'abc' } }], safe: { actif: false, depuis: null, activesAvant: [] } })
+  const hub = creerHub(io); hub.demarrer()
+  ok('diagnostics loaded from disk are sanitized', JSON.stringify(io.voir().demarrages[0].diagnostics) === JSON.stringify({ jsErrors: 2 }) && io.voir().demarrages.length === 2, JSON.stringify(io.voir().demarrages[0]))
+}
+
 console.log('── routes ──')
 const reqFake = ({ method = 'GET', url = '/', origin, referer, host = '127.0.0.1:3080', port = 3080, type = 'application/json', corps } = {}) => {
   const r = new EventEmitter()
@@ -92,6 +120,18 @@ const resFake = () => { const r = { statut: null, corps: null, writeHead (s) { r
   ok('GET on the beacon → 405', r.statut === 405)
   ok('forged Host does not help: the socket port decides', sameOriginStrict(reqFake({ origin: 'http://127.0.0.1:9999', port: 3080 })) === false)
   ok('lax passes without headers, strict does not', sameOriginLax(reqFake()) === true && sameOriginStrict(reqFake()) === false)
+}
+
+console.log('── routes: diagnostics through the beacon ──')
+{
+  const routes = {}
+  const io = memoire()
+  const hub = creerHub(io); hub.demarrer(); hub.balise({ type: 'loading' })
+  monterRoutes({ register: ({ path, handler }) => { routes[path] = handler } }, hub)
+  const res = resFake()
+  await routes['/kybernos-hub/beacon'](reqFake({ method: 'POST', origin: 'http://127.0.0.1:3080', corps: { type: 'alive', bootId: hub.bootId(), diagnostics: { jsErrors: 3, secret: 'x' } } }), res)
+  ok('POST beacon forwards and sanitizes diagnostics', res.statut === 200 && JSON.stringify(io.voir().demarrages[0].diagnostics) === JSON.stringify({ jsErrors: 3 }), JSON.stringify(io.voir().demarrages[0]))
+  ok('no extra route was added for diagnostics', Object.keys(routes).sort().join() === '/kybernos-hub/beacon,/kybernos-hub/state')
 }
 
 console.log('── index.js: apply() never throws and never blocks DSH ──')
