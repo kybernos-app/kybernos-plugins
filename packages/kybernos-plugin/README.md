@@ -214,7 +214,10 @@ the host applies it in `index.js`.
   language while it is still the stored one. Its delete confirmation adds that it will not come back by itself.
 - **Tool profiles.** A restricted session keeps the tools of `NAMED_TOOLS` (`memory_tidy`, `skill_scout`) when its first human message names
   them (`tool-profiles.mjs`): a run must not lose the one tool it exists for. A session restricted at creation (a code workspace) is
-  widened once, before its first request.
+  widened once for those names, before its first request. At the start of a later turn, send a standalone `Enable Browser Use`
+  or `Enable Computer Use` message to expose already mounted tools in this agent's restricted profile. Use `Disable` instead
+  of `Enable` to reverse it (French: `Active` / `Désactive`). This does not install plugins, change approvals, revoke tools
+  in an unrestricted profile or persist the opt-in across agent recreation. Repeat the command after a late mount.
 - **Tests.** `scripts/test-core-automation.mjs` (end to end on the real host, temporary homes), `test-automation-templates.mjs` (the
   template, the name, the mark), `test-tool-profiles.mjs` (named tools). The route tests that count tasks start with a ledger that says the
   person deleted it.

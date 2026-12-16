@@ -15,7 +15,7 @@
 // agent's own layer is never removed by it.
 //
 // The profile is chosen ONCE, at session start, from the workspace and the first user
-// message, and never changes during the session: a mid-session tool change rewrites the
+// message. Only an explicit capability command can extend it: changing tools rewrites the
 // prompt prefix and costs the provider cache. When the classification is not clear, the
 // answer is `full` (today's behavior): a smaller surface must never cost a task.
 //
@@ -215,7 +215,7 @@ export const PROFILE_NOTE_HEAD = '[KYBERNOS TOOL PROFILE]'
  */
 export const profileNote = (profile) => {
   if (typeof profile !== 'string' || profile === '' || profile === 'full' || PROFILE_NAMES.indexOf(profile) < 0) return ''
-  const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. If the work genuinely needs a missing capability, say which capability and which profile would cover it; widening happens in a new session (or when the user explicitly asks for it), never mid-turn. Never call or describe a tool that is not in your tool list.'
+  const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. For mounted browser or desktop capabilities the user can send a standalone message: "Enable Browser Use" or "Enable Computer Use" (use Disable to reverse; translate the verb for French). This changes visibility only, not permission to act. Verify availability in the current tool list. Never call or describe a tool that is not in your tool list.'
   if (profile === 'code') {
     return base + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
   }
@@ -447,6 +447,21 @@ const isBlankResumedSession = (agent) => {
   } catch (e) { return false }
 }
 
+// Never infer consent from a keyword, a quoted example, an attachment or truncated text.
+const capabilityCommand = (message) => {
+  if (message?.source?.kind !== 'user' || !Array.isArray(message.content) || message.content.length !== 1) return null
+  const block = message.content[0]
+  if (block?.type !== 'text' || typeof block.text !== 'string') return null
+  const match = /^(active|désactive|desactive|enable|disable) +(browser|computer) +use[.!]?$/.exec(block.text.trim().toLowerCase())
+  return match && { family: match[2], enable: match[1] === 'active' || match[1] === 'enable' }
+}
+
+const capabilityOf = (name) => {
+  if (/^mcp__playwright-mcp__(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'browser'
+  if (name === 'cua_run_code' || /^(?:mcp__cua-driver-mcp__|cua_driver_native__)(?!.*__)[A-Za-z0-9_-]{1,80}$/.test(name)) return 'computer'
+  return null
+}
+
 /**
  * Mounts the profiler on a host context. Never throws: every listener body is guarded and
  * a refused restriction leaves the session on `full`.
@@ -477,6 +492,7 @@ export function mountToolProfiles(ctx, options = {}) {
   // What was installed on an agent (profile, filter, undo), so that a first message naming a NAMED_TOOLS tool can widen a
   // restriction made at creation, once, before the first request.
   const installed = new WeakMap()
+  const lastTurn = new WeakMap()
   if (mode === 'off') return { mode, profiles }
   if (ctx === null || ctx === undefined || typeof ctx.on !== 'function') return { mode: 'unavailable', profiles }
 
@@ -553,6 +569,32 @@ export function mountToolProfiles(ctx, options = {}) {
     return true
   }
 
+  // DSH intersects restrictions. Register the replacement BEFORE removing our own old
+  // layer, so a refused update never opens the registry, even for one synchronous tick.
+  const changeCapability = (agent, was, command) => {
+    if (!was || was.profile === 'full' || typeof was.undo !== 'function') return
+    const tools = serviceOf(agent, 'tools')
+    const registered = listedNames(tools)
+    if (!registered) return
+    const live = new Set(registered)
+    const allow = was.filter.allow.filter(name => live.has(name) && capabilityOf(name) !== command.family)
+    if (command.enable) {
+      const additions = registered.filter(name => capabilityOf(name) === command.family)
+      if (!additions.length) return
+      allow.push(...additions)
+    }
+    if (allow.length === was.filter.allow.length && allow.every(name => was.filter.allow.includes(name))) return
+    if (allow.length < MIN_ALLOWED) return
+    const filter = { allow }
+    const undo = tools.restrict(filter)
+    if (typeof undo !== 'function') return
+    try {
+      if (globalCount(tools) !== registered.length) { undo(); return }
+      was.undo()
+    } catch (error) { undo(); throw error }
+    installed.set(agent, { ...was, filter, undo, widened: true })
+  }
+
   const cwdOf = (agent) => {
     try {
       if (typeof agent.session.cwd === 'string') return agent.session.cwd
@@ -591,6 +633,19 @@ export function mountToolProfiles(ctx, options = {}) {
     try {
       const agent = payload === null || payload === undefined ? undefined : payload.agent
       if (agent === null || agent === undefined) return
+      const turn = payload.turn
+      if (Number.isSafeInteger(turn) && turn >= 0 && turn > (lastTurn.get(agent) ?? -1)) {
+        lastTurn.set(agent, turn)
+        const command = capabilityCommand(payload.message)
+        if (command) {
+          if (!decided.has(agent)) {
+            decided.add(agent)
+            install(agent, classify(agent, ''))
+          }
+          changeCapability(agent, installed.get(agent), command)
+          return
+        }
+      }
       if (decided.has(agent)) {
         // Restricted at creation (a code workspace) before any message: when the first human message names a tool the
         // run exists for, the restriction is made again with it, once, while no request has been sent yet.

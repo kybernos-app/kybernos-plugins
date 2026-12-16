@@ -401,7 +401,65 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   host.emit('agent/inbox/claimed', { agent, message: userMsg(memoryTidyPrompt()), turn: 1 })
   assert.equal(registry.calls.length, 1, 'a session that already sent a request is not changed')
   assert.equal([...registry.scoped.get(agent)].indexOf('memory_tidy'), -1)
-  ok('no widening once a request was sent')
+  ok('no implicit widening once a request was sent')
+}
+
+// Match the native registry: restrictions intersect and each disposer removes only its own layer.
+{
+  const browser = 'mcp__playwright-mcp__browser_navigate'
+  const computer = 'cua_run_code'
+  const host = makeHost()
+  const registry = makeRegistry([...LIVE_TOOL_UNIVERSE, computer, browser + '__spoof'], { alpha3: true })
+  const facade = registry.facadeFor
+  const layers = new Map()
+  let reject = false
+  registry.facadeFor = (scope) => ({
+    ...facade(scope),
+    restrict: ({ allow }) => {
+      if (reject) throw Error('refused')
+      const filters = layers.get(scope) ?? new Set()
+      layers.set(scope, filters)
+      const update = () => registry.scoped.set(scope, new Set([...registry.global.keys()].filter(n => [...filters].every(f => f.includes(n)))))
+      filters.add(allow)
+      update()
+      return () => { filters.delete(allow); update() }
+    },
+  })
+  mountToolProfiles(host.ctx, { env: { KYBERNOS_TOOL_PROFILES: 'code' } })
+  let sent = false
+  const open = id => {
+    const { agent } = makeAgent({ id, registry, requestHeader: () => sent ? {} : undefined })
+    host.emit('agent/created', { agent, source: 'fresh' })
+    return agent
+  }
+  const agent = open('one'), other = open('two')
+  const base = [...registry.scoped.get(agent)]
+  const send = (turn, text, message = userMsg(text)) => host.emit('agent/inbox/claimed', { agent, message, turn })
+  send(1, 'fix a bug')
+  sent = true
+  registry.global.set(browser, { name: browser })
+  send(1, 'Active Browser Use')
+  send(2, 'Explain “Active Browser Use”')
+  send(3, '', { ...userMsg('Active Browser Use'), source: { kind: 'runtime-context' } })
+  send(4, 'Active Browser Use', userMsg('Active Browser Use\n' + ' '.repeat(4000) + 'not a command'))
+  assert.deepEqual([...registry.scoped.get(agent)], base)
+  reject = true
+  send(5, 'Active Browser Use')
+  assert.deepEqual([...registry.scoped.get(agent)], base)
+  reject = false
+  send(6, 'Active Browser Use')
+  assert.deepEqual([...registry.scoped.get(agent)], [...base, browser])
+  assert.deepEqual([...registry.scoped.get(other)], base)
+  send(7, 'Enable Computer Use')
+  assert.ok(registry.scoped.get(agent).has(computer))
+  send(8, 'Désactive Browser Use')
+  assert.equal(registry.scoped.get(agent).has(browser), false)
+  assert.ok(registry.scoped.get(agent).has(computer))
+  registry.global.delete(computer)
+  send(9, 'Disable Computer Use')
+  assert.deepEqual([...registry.scoped.get(agent)], base)
+  assert.equal(layers.get(agent).size, 1)
+  ok('explicit capability changes are turn-bound, scoped, reversible and atomic')
 }
 
 console.log('Phase 0: worker policy single-pass composition, proven scopes and execution guard')
