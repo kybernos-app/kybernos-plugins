@@ -424,6 +424,15 @@ window.__ModuleLoader__.load({
         'kb.sh.ck.unreachable': { kybernos: 'Le fournisseur est injoignable. Tu peux enregistrer : la clé sera vérifiée plus tard.', en: 'The provider cannot be reached. You can save now; the key is checked later.' },
         'kb.sh.ck.unknown': { kybernos: 'La clé n’a pas pu être vérifiée. Tu peux l’enregistrer quand même.', en: 'The key could not be verified. You can still save it.' },
         'kb.sh.ck.again': { kybernos: 'Vérifier à nouveau', en: 'Check again' },
+        'kb.chat.open': { kybernos: 'Continuer sur OpenAI ↗', en: 'Continue on OpenAI ↗' },
+        'kb.chat.error': { kybernos: 'Connexion indisponible ou interrompue.', en: 'Sign-in unavailable or interrupted.' },
+        'kb.chat.saved': { kybernos: 'Autorisation enregistrée', en: 'Authorization saved' },
+        'kb.chat.reconnect': { kybernos: 'Reconnecter', en: 'Reconnect' },
+        'kb.chat.disconnect': { kybernos: 'Déconnecter', en: 'Disconnect' },
+        'kb.chat.confirm': { kybernos: 'Déconnecter ChatGPT sur cet appareil maintenant ? Les sessions Codex qui utilisent ce compte perdront leur accès.', en: 'Disconnect ChatGPT on this device now? Codex sessions using this account will lose access.' },
+        'kb.chat.login': { kybernos: 'Se connecter avec ChatGPT', en: 'Sign in with ChatGPT' },
+        'kb.chat.help': { kybernos: 'Comment ça marche ?', en: 'How does it work?' },
+        'kb.chat.note': { kybernos: 'Ouvre le lien OpenAI sur cet ordinateur et autorise Codex. Aucune clé API requise. La connexion est immédiate, même sans appliquer. La vérification contrôle l’autorisation locale, pas les quotas ni l’accès à chaque modèle du catalogue.', en: 'Open the OpenAI link on this computer and authorize Codex. No API key needed. Account changes take effect immediately, even without Apply. The check verifies local authorization, not quota or access to each catalog model.' },
         'kb.sh.m.sel': { kybernos: '{a} sur {b} sélectionnés', en: '{a} of {b} selected' },
         'kb.sh.m.all': { kybernos: 'Tous', en: 'All' },
         'kb.sh.m.none': { kybernos: 'Aucun', en: 'None' },
@@ -2009,6 +2018,8 @@ window.__ModuleLoader__.load({
       // it has arrived (or if the host is old), the short list
       // above stands. `libre` and the « free » links stay ours.
       let KB_CATALOGUE = PROV_CATALOG
+      const chatRoute = 'openai-codex'
+      const chatName = 'ChatGPT Subscription'
       let KB_CAT_CHARGE = false
       const POPULAIRES = ['openai', 'anthropic', 'google', 'deepseek', 'groq', 'mistral', 'xai', 'openrouter', 'togetherai', 'fireworks-ai',
         'cerebras', 'perplexity', 'moonshotai', 'zhipuai', 'alibaba', 'nvidia', 'deepinfra', 'huggingface', 'vercel', 'github-models']
@@ -2064,6 +2075,7 @@ window.__ModuleLoader__.load({
       }
       const LogoProv = ({ route, taille }) => {
         const t = taille || 18
+        if (route === chatRoute) return h(LogoMd, { id: 'openai', nom: chatName, taille: t })
         const ent = kbLogoEntree(route)
         if (ent !== null) return h(LogoMd, { id: ent.id, nom: route, taille: t })
         const slug = logoSlugDe(route)
@@ -2085,6 +2097,7 @@ window.__ModuleLoader__.load({
       /** A hand-declared route: what the engine's directory says (`declared`), else whatever models.dev does not carry. */
       const pvIsCustom = (route) => (kbPvIsObj(KBM.dir[route]) ? KBM.dir[route].declared === true : KB_CATALOGUE.every((p) => p.id !== route))
       const pvLabel = (route) => {
+        if (route === chatRoute) return chatName
         const d = KBM.dir[route]
         // The engine's directory often names a provider by its own id ("openrouter"): that is the id again, not a name, so it does not stop the search for one.
         const engineName = kbPvIsObj(d) && typeof d.name === 'string' && d.name.trim() !== '' ? d.name : null
@@ -2233,6 +2246,57 @@ window.__ModuleLoader__.load({
        *  once the typing stops. The answer says whether the key works and lists every model the provider serves, ticked as the route serves them today.
        *  A custom model is checked in the background. Nothing here blocks Apply: the draft (`d`) carries the answers (`ck`, `cands`, `mst`) and the
        *  footer only changes its words. Plain calls from the panel would remount on every keystroke, so this is a component with its own effects. */
+      const accountRequest = async (action, id) => {
+        const res = await fetch('/kybernos-models/chatgpt', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action, id }) })
+        const result = await res.json()
+        if (!res.ok || !result.ok) throw new Error('ChatGPT unavailable')
+        return result
+      }
+      const ChatAccount = ({ ro, recheck }) => {
+        const [state, update] = React.useState({ busy: true })
+        const current = React.useRef(null)
+        const run = async action => {
+          const task = { id: crypto.randomUUID() }
+          current.current = task
+          update(s => ({ ...s, busy: true, error: false, url: null }))
+          try {
+            if (action === 'start') {
+              task.login = true
+              let result = await accountRequest('start', task.id)
+              while (result.state === 'waiting' && current.current === task) {
+                if (result.url && new URL(result.url).origin === 'https://auth.openai.com') update(s => ({ ...s, url: result.url }))
+                await new Promise(resolve => setTimeout(resolve, 600))
+                if (current.current !== task) return
+                result = await accountRequest('poll', task.id)
+              }
+              if (result.state !== 'authorized') throw new Error('Login incomplete')
+            }
+            const result = await accountRequest(action === 'disconnect' ? action : 'status')
+            if (current.current !== task) return
+            update({ connected: result.connected, error: result.available === false })
+            if (action !== 'initial' && result.connected) recheck()
+          } catch {
+            if (current.current === task) update({ error: true })
+          } finally {
+            if (task.login) accountRequest('cancel', task.id).catch(() => {})
+            if (current.current === task) current.current = null
+          }
+        }
+        const cancel = () => {
+          const task = current.current
+          current.current = null
+          if (task?.login) accountRequest('cancel', task.id).catch(() => {})
+        }
+        React.useEffect(() => { run('initial'); return cancel }, [])
+        const link = (text, fn) => h('button', { type: 'button', className: 'kbpv-lnk', disabled: ro, onClick: fn }, text)
+        return h('div', { className: 'kbpv-fld', 'data-kbm': 'chatgpt-account' },
+          h('span', { className: 'kbpv-fl' }, 'ChatGPT · OAuth'),
+          state.busy ? h('div', { className: 'kbpv-ck', role: 'status' }, state.url ? h('a', { href: state.url, target: '_blank', rel: 'noopener noreferrer', className: 'kbpv-lnk' }, m('kb.chat.open')) : '…', current.current?.login ? link(m('kb.pv.cancel'), () => { cancel(); run('status') }) : null)
+            : state.error ? h('div', { className: 'kbpv-ck kbpv-ck-refused', role: 'alert' }, m('kb.chat.error'), link(m('kb.sh.ck.again'), () => run('status')))
+              : state.connected ? h('div', { className: 'kbpv-ck kbpv-ck-ok', role: 'status' }, m('kb.chat.saved'), link(m('kb.sh.ck.again'), () => run('status')), link(m('kb.chat.reconnect'), () => run('start')), link(m('kb.chat.disconnect'), () => { if (window.confirm(m('kb.chat.confirm'))) run('disconnect') }))
+                : h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: ro, onClick: () => run('start') }, m('kb.chat.login')),
+          h('details', { className: 'kbpv-hint' }, h('summary', { style: { cursor: 'pointer' } }, m('kb.chat.help')), m('kb.chat.note')))
+      }
       const PvSheetBody = ({ d, set, route, keyState, custom, ro, served }) => {
         const dRef = React.useRef(d)
         dRef.current = d
@@ -2403,6 +2467,7 @@ window.__ModuleLoader__.load({
               value: d.newId || '', onChange: (ev) => set({ newId: ev.target.value, newDup: false }), onKeyDown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); addOwn() } } }),
             h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline', 'data-kbm': 'pv-new-add', disabled: String(d.newId || '').trim() === '' || ro, onClick: addOwn }, Ic('plus', 13), m('kb.sh.c.add'))),
           d.newDup === true ? h('span', { className: 'kbpv-err', role: 'alert', 'data-kbm': 'pv-new-dup' }, m('kb.sh.c.dup')) : h('p', { className: 'kbpv-hint' }, m('kb.sh.c.hint')))
+        if (route === chatRoute) return h(React.Fragment, null, h(ChatAccount, { ro, recheck: () => checkRef.current('') }), modelsBlock, ownBlock)
         return h(React.Fragment, null, keyBlock, modelsBlock, ownBlock, addBlock)
       }
 
@@ -2609,6 +2674,7 @@ window.__ModuleLoader__.load({
         const ro = KBM.writable !== true
         const countOf = (route) => KBM.models.filter((mo) => kbProvOf(mo.route) === route).length
         const keyOf = (route) => {
+          if (route === chatRoute) return 'none'
           const entry = catDe(route)
           return kbPvKeyState(kbMOBJ(KBM.userProviders)[route], entry !== null ? entry.env : null, KBM.keys)
         }
@@ -2616,6 +2682,7 @@ window.__ModuleLoader__.load({
         // `addModel` puts the cursor in the custom-model field of the sheet.
         const openEdit = (route, addModel) => {
           const d = pvEditDraft(route)
+          if (route === chatRoute) d.custom = false
           if (addModel === true) d.focusAdd = true
           setDr(d); patch({ drawer: { mode: 'edit', id: route }, menu: null, err: null, note: null })
         }
@@ -2653,7 +2720,7 @@ window.__ModuleLoader__.load({
           }
         }
         const doSave = async (route) => {
-          const out = await run(() => kbPvSaveSmart(route, { ...dr, models: kbSheetModels(dr) }), 'kb.pv.save.err', route)
+          const out = await run(() => dr.newSubscription ? kbPvCreate({ ...dr, id: route, tab: 'catalog', prov: route, models: kbSheetModels(dr) }) : kbPvSaveSmart(route, { ...dr, models: kbSheetModels(dr) }), 'kb.pv.save.err', route)
           if (out === undefined) return
           const said = out.custom !== null && out.custom !== undefined ? m('kb.pv.saved.custom', { n: out.customN, slug: route }) + (out.custom.guessed > 0 ? m('kb.pv.saved.custom.guess') : '') : m(out.keyOk === false ? 'kb.pv.saved.key.ko' : 'kb.pv.saved')
           setDr(null); patch({ drawer: null, busy: false, note: said })
@@ -2768,23 +2835,24 @@ window.__ModuleLoader__.load({
           const bloc = kbMParkBlock(route, KBM.userProviders, KBM.baseProviders)
           const ks = keyOf(route)
           const urlBad = dr.url.trim() !== '' && !kbPvUrlOk(dr.url)
-          const served = new Set(KBM.models.filter((mo) => mo.route === route).map((mo) => mo.id))
+          const served = new Set((dr.newSubscription ? dr.cands || [] : KBM.models.filter((mo) => mo.route === route)).map((mo) => mo.id))
+          const emptySelection = route === chatRoute && dr.pick != null && !Object.values(dr.pick).some(Boolean)
           return h(PvDrawer, {
             label: m('kb.pv.edit', { slug: route }), onClose: closeAll,
             head: h('span', { className: 'kbpv-dh' }, h('span', { className: 'kbpv-logo' }, h(LogoProv, { route, taille: 20 })), h('span', { className: 'kbpv-dt' }, label)),
             footer: [h('button', { key: 'c', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', 'data-kbm': 'pv-cancel', onClick: closeAll }, m('kb.pv.cancel')),
-              h('button', { key: 'a', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kbm': 'pv-apply', disabled: ui.busy === true || urlBad || ro, onClick: () => doSave(route) }, m(kbSheetAnyway(dr) ? 'kb.sh.apply.anyway' : 'kb.pv.apply'))],
+              h('button', { key: 'a', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kbm': 'pv-apply', disabled: ui.busy === true || urlBad || ro || emptySelection, onClick: () => doSave(route) }, m(kbSheetAnyway(dr) ? 'kb.sh.apply.anyway' : 'kb.pv.apply'))],
           },
           ui.err ? h('div', { className: 'kbpv-fail', role: 'alert', 'data-kbm': 'pv-fail' }, ui.err) : null,
           // The key, what the provider says about it, the models (all of them, ticked as the route serves them) and the custom models.
           h(PvSheetBody, { d: dr, set: setD, route, keyState: ks, custom: dr.custom === true, ro, served }),
-          dr.custom === true ? null : renderCustomModels(route),
-          h('button', { type: 'button', className: 'kbpv-adv', 'data-kbm': 'pv-adv', 'aria-expanded': dr.adv === true ? 'true' : 'false', onClick: () => setD({ adv: dr.adv !== true }) }, Ic('chevron', 14), m('kb.pv.customized')),
+          dr.custom === true || route === chatRoute ? null : renderCustomModels(route),
+          route === chatRoute ? null : h('button', { type: 'button', className: 'kbpv-adv', 'data-kbm': 'pv-adv', 'aria-expanded': dr.adv === true ? 'true' : 'false', onClick: () => setD({ adv: dr.adv !== true }) }, Ic('chevron', 14), m('kb.pv.customized')),
           dr.adv === true ? h('div', { className: 'kbpv-advbox', 'data-kbm': 'pv-advbox' },
             dr.custom === true ? h(PvField, { id: 'pv-name', label: m('kb.pv.name') }, h('input', { id: 'pv-name', className: 'kbm-in-input kbpv-in', placeholder: route, value: dr.name, onChange: (ev) => setD({ name: ev.target.value }) })) : null,
             h(PvField, { id: 'pv-url', label: m('kb.pv.url'), err: urlBad ? m('kb.pv.err.url') : null }, h('input', { id: 'pv-url', className: 'kbm-in-input kbpv-in kbpv-mono', placeholder: m('kb.pv.url.default'), value: dr.url, onChange: (ev) => setD({ url: ev.target.value }) })),
             dr.custom === true ? h(PvField, { id: 'pv-proto', label: m('kb.pv.proto') }, h('select', { id: 'pv-proto', className: 'kbm-in-input kbpv-in', value: dr.proto, onChange: (ev) => setD({ proto: ev.target.value }) }, PV_PROTOS.map((x) => h('option', { key: x[0], value: x[0] }, m(x[1]))))) : null) : null,
-          h('div', { className: 'kbpv-zone' },
+          dr.newSubscription ? null : h('div', { className: 'kbpv-zone' },
             h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, m('kb.pv.zone.off')), h('span', null, m('kb.pv.zone.off.d'))),
               renderSwitch({ route, on: true, locked: ro || KBM.parkHost !== true || bloc !== null, why: KBM.parkHost !== true ? m('kb.pv.hostnote') : bloc === 'managed' ? m('kb.prov.off.managed') : (bloc === 'profile' ? m('kb.prov.off.locked') : m('kb.prov.off.disable', { slug: route })) })),
             h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, m('kb.pv.zone.del')), h('span', null, m('kb.pv.zone.del.d'))),
@@ -2826,7 +2894,8 @@ window.__ModuleLoader__.load({
         const renderAdd = () => {
           const catalog = dr.tab === 'catalog'
           const q = dr.q.trim().toLowerCase()
-          const filtre = KB_CATALOGUE.filter((p) => q === '' || p.nom.toLowerCase().indexOf(q) >= 0 || p.id.indexOf(q) >= 0 || String(p.env).toLowerCase().indexOf(q) >= 0)
+          const catalogRows = [{ id: chatRoute, nom: chatName, env: '', url: '' }, ...KB_CATALOGUE.filter(p => p.id !== chatRoute)]
+          const filtre = catalogRows.filter((p) => q === '' || p.nom.toLowerCase().indexOf(q) >= 0 || p.id.indexOf(q) >= 0 || String(p.env).toLowerCase().indexOf(q) >= 0)
           let sections
           if (q !== '') sections = [{ id: 'res', titre: m(filtre.length === 1 ? 'kb.prov.add.resultat1' : 'kb.prov.add.resultatsN', { n: filtre.length }), items: filtre }]
           else {
@@ -2842,6 +2911,11 @@ window.__ModuleLoader__.load({
           for (const sec of sections) for (const p of sec.items) if (taken.indexOf(p.id) < 0) ordre.push(p)
           const preset = catalog && dr.prov ? catDe(dr.prov) : null
           const choose = (p) => {
+            if (p.id === chatRoute) {
+              setDr({ ...pvEditDraft(chatRoute), custom: false, newSubscription: true })
+              patch({ drawer: { mode: 'edit', id: chatRoute }, err: null })
+              return
+            }
             setDr((d) => ({ ...d, prov: p.id, id: p.id, url: p.url, adv: d.adv === true || p.modele === true || p.url === '', liste: false, q: '', act: 0 }))
             setTimeout(() => { try { const el = document.getElementById('pv-key'); if (el) el.focus() } catch (e) { /* best-effort */ } }, 30)
           }
@@ -5114,6 +5188,10 @@ window.__ModuleLoader__.load({
       /** Add draft → the profile to create. Pure. */
       const kbPvNewProfile = (d) => {
         const slug = String(d.id || '').trim().toLowerCase()
+        if (d.newSubscription && slug === 'openai-codex') {
+          const models = kbPvMergeModels([], d.models)
+          return models.length ? { models } : {}
+        }
         const prof = { api: typeof d.proto === 'string' && d.proto !== '' ? d.proto : 'openai-completions', baseURL: String(d.url || '').trim().replace(/\/+$/, '') }
         const name = String(d.name || '').trim()
         if (name !== '') prof.displayName = name
@@ -5132,6 +5210,7 @@ window.__ModuleLoader__.load({
         if (!KB_PV_SLUG.test(slug)) return 'slug'
         if (d.tab === 'custom' && kbPvRows(d.models).length === 0) return 'models'
         if (takenSlugs.indexOf(slug) >= 0) return 'taken'
+        if (d.newSubscription && slug === 'openai-codex') return null
         if (!kbPvUrlOk(d.url)) return String(d.url || '').indexOf('${') >= 0 ? 'template' : 'url'
         return null
       }
@@ -5671,7 +5750,7 @@ window.__ModuleLoader__.load({
        *  by the list). Never throws. `o`: { keyed }. A hand-declared route is asked through the host too (its saved address and protocol): that is the
        *  answer that carries the provider's HTTP status, which the key's verdict needs. */
       const kbSheetCheck = async (api, probe, o) => {
-        const out = await kbFetchRun(api, probe, { live: true })
+        const out = probe.provider === 'openai-codex' ? await kbFetchEngine(api, { provider: probe.provider }) : await kbFetchRun(api, probe, { live: true })
         const key = kbSheetKeyOf(out)
         let ck = key.st
         if (ck === 'ok' && out.live === true && o.keyed === true) {

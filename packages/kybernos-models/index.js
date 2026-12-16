@@ -29,6 +29,7 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkKey } from './key-check.mjs'
+import { chatGPTAccount } from './chatgpt.mjs'
 import { checkDeclared, liveModels, probeModel, refreshAllProviders, refreshProviderModels } from './live-models.mjs'
 import { healImages } from './image-heal.mjs'
 import { EPOCH_CREDIT, EPOCH_URL, loadEpoch } from './epoch-scores.mjs'
@@ -1279,6 +1280,13 @@ export function apply(ctx) {
     ctx.inject(['webServer'], (hostCtx) => {
       const webServer = kbFenced(hostCtx.get('webServer'))
       const web = hostCtx.get('web')
+      const account = chatGPTAccount(name => hostCtx.get(name))
+      hostCtx.effect(() => account.stop, 'kybernos-models: cancel pending ChatGPT login')
+      hostCtx.effect(() => webServer.register({ kind: 'exact', path: '/kybernos-models/chatgpt', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method' })
+        if (kbRefused(req, res)) return
+        sendJson(res, 200, await account.handle(await readBody(req)))
+      }}), 'kybernos-models: ChatGPT subscription')
       // The check the engine does not make: a model declared in a LOCAL route that the server never pulled is accepted at
       // selection, and every turn then fails on the provider's own 404, with nothing said at boot. This reads the profile once,
       // a couple of seconds after the services are up, and asks the local servers only (loopback and private addresses: no
