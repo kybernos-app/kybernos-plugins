@@ -1383,7 +1383,7 @@ window.__ModuleLoader__.load({
       '.kaa-pop-pick:hover,.kaa-pop-pick:focus-visible{background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}',
       '.kaa-pop-pick[aria-disabled="true"]{cursor:default;opacity:.6}',
       '.kaa-pop-check{flex:none;font-size:14px;color:var(--dsw-alias-label-primary)}',
-      '[data-auto-mounted="true"] .kaa-pop:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;flex:none;gap:2px;padding:9px 13px;border-bottom:1px solid var(--line);container-type:inline-size}',
+      '[data-auto-mounted="true"] .kaa-pop:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;flex:none;gap:2px;margin-top:0;border-top:0;padding:9px 13px;border-bottom:1px solid var(--line);container-type:inline-size}',
       '[data-auto-mounted="true"] .kaa-pop[hidden],[data-auto-mounted="true"] .kaa-pop-pick:not(.on) .kaa-pop-check{display:none}',
       '[data-auto-mounted="true"] .kaa-pop button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}',
       '[data-auto-mounted="true"] .kaa-pop button:hover{background:var(--soft)}',

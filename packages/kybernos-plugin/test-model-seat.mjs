@@ -192,6 +192,14 @@ console.log('V5: catalogue, filters and reasoning defaults')
 console.log('V5: provider menu and reasoning review')
 {
   const seat = source.slice(source.indexOf('const KbModelSeat = (props) => {'), source.indexOf("'kybers: styles of the model seat'"))
+  const layout = new Function(seat.slice(seat.indexOf('const layout ='), seat.indexOf('const positionMenu =')) + '\nreturn layout')()
+  check('resize keeps the composer anchor instead of switching to the trigger', seat.includes('const resize = positionMenu') && layout({ top: 810, right: 620 }, 1100, 1440, 900).left === 232)
+  for (const [w, h, x, y] of [[1440, 600, 0, 0], [390, 844, 0, 0], [320, 320, 30, 240], [1024, 768, 48, 80]]) {
+    check(`ten pixel gutter at ${w} by ${h} even when the trigger leaves the viewport`, [-80, h / 2, h, h + 20].every(offset => {
+      const b = layout({ top: y + offset, right: x + w }, null, w, h, x, y)
+      return b.left >= x + 10 && b.top >= y + 10 && b.left + b.width <= x + w - 10 && b.top + b.height <= y + h - 10
+    }))
+  }
   const classes = [...seat.matchAll(/className:\s*'([^']+)'/g)].flatMap((m) => m[1].split(/\s+/))
   const has = (...names) => names.every((name) => classes.includes(name))
   check('two panes and a footer replace the left worker rail', has('kbmsl-menu', 'kbmsl-v5', 'kbmsl-panes', 'kbmsl-mid', 'detail', 'foot') && !/kbmsl-rail|model-seat-rail/.test(seat))

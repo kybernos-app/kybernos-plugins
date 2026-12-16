@@ -1118,18 +1118,15 @@
         try { off = store.subscribe(read) } catch (e) { off = null }
         return () => { try { if (typeof off === 'function') off() } catch (e) { /* store parti */ } }
       }, [store])
-      const layout = (rect, anchorRight) => {
-        const vv = window.visualViewport
-        const vw = vv?.width || window.innerWidth, vh = vv?.height || window.innerHeight
+      const layout = (rect, anchorRight, vw, vh, x = 0, y = 0) => {
         const width = Math.min(868, vw - 20), height = Math.min(vh - 20, Math.max(520, Math.min(650, vh * .74)) + 60)
-        const right = anchorRight || rect?.right || (vw + width) / 2
-        const left = Math.max(10, Math.min(vw - width - 10, right - width))
-        const top = rect && rect.top >= height + 18 ? rect.top - height - 8 : (vh - height) / 2
-        return { width, height, left: left + (vv?.offsetLeft || 0), top: top + (vv?.offsetTop || 0) }
+        const right = anchorRight ?? rect?.right ?? x + (vw + width) / 2
+        const left = Math.max(x + 10, Math.min(x + vw - width - 10, right - width))
+        const top = rect && rect.top >= y + height + 18 ? Math.min(rect.top - height - 8, y + vh - height - 10) : y + (vh - height) / 2
+        return { width, height, left, top }
       }
-      const openMenu = () => {
-        // Le catalogue se rafraîchit à l'ouverture (le moteur partage une lecture en vol : aucune requête de plus).
-        if (load !== null) { try { const p2 = load(); if (p2 !== null && p2 !== undefined && typeof p2.catch === 'function') p2.catch(() => {}) } catch (e) { /* statut porté par le store */ } }
+      const positionMenu = () => {
+        const vv = window.visualViewport
         let rect = null
         let anchorRight = null
         try {
@@ -1141,7 +1138,11 @@
             if (cr.width >= 320) anchorRight = Math.round(cr.right)
           }
         } catch (e) { rect = null }
-        setBox(layout(rect, anchorRight))
+        setBox(layout(rect, anchorRight, vv?.width || window.innerWidth, vv?.height || window.innerHeight, vv?.offsetLeft, vv?.offsetTop))
+      }
+      const openMenu = () => {
+        try { load?.()?.catch?.(() => {}) } catch { /* The store reports loading errors. */ }
+        positionMenu()
         setFilter('')
         setFavError(false)
         setPopup(false)
@@ -1268,7 +1269,7 @@
       }, [open])
       React.useEffect(() => {
         if (!open) return
-        const resize = () => setBox(layout(rootRef.current?.getBoundingClientRect(), null))
+        const resize = positionMenu
         const vv = window.visualViewport
         window.addEventListener('resize', resize)
         vv?.addEventListener('resize', resize)
