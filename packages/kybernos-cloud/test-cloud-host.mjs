@@ -791,7 +791,7 @@ try {
     // The Settings pages « My account » and « Referral » (account-pages.mjs; test-account-pages.mjs holds their rules).
     '/kybernos-cloud/account', '/kybernos-cloud/account/referral', '/kybernos-cloud/account/redeem',
     // The providers the workspace must accept, and the acceptance given in the Free models tab (2026-12-07).
-    '/kybernos-cloud/llm/acceptances', '/kybernos-cloud/llm/accept',
+    '/kybernos-cloud/gpu/provider', '/kybernos-cloud/llm/acceptances', '/kybernos-cloud/llm/accept',
     // The Kybernos skill catalogue (skill-catalogue.mjs; test-skill-catalogue.mjs holds its rules).
     '/kybernos-cloud/skill-catalogue', '/kybernos-cloud/skill-catalogue/fetch',
     // The « Cloud tasks » card (cloud-tasks.mjs, step 3; test-cloud-tasks.mjs holds its rules).

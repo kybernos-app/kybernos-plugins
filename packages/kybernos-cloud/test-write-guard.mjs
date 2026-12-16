@@ -113,6 +113,7 @@ const WRITES = [
   ['/kybernos-cloud/invitation/accept', { token: 'k3Zp9-Qw_7Lm2XvB0cR8sTnYh4JdUeA6oGfIiNaPqMc' }],
   // Accepting a provider that may keep prompts, for the workspace (the Free models tab, 2026-12-07): a shell must not agree in the person's name.
   ['/kybernos-cloud/llm/accept', { provider_id: 'vercel-gateway-retained', digest: 'a'.repeat(64) }],
+  ['/kybernos-cloud/gpu/provider', { scope: 'test', enabled: false, selected: [] }],
 ]
 
 try {
@@ -246,6 +247,9 @@ try {
   // The reads keep their rule.
   const get =(path, headers) => new Promise((resolve) => http.get({ host: '127.0.0.1', port, path, headers: { host: own, ...headers } }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode)) }).on('error', () => resolve(0)))
   assert.equal(await get('/kybernos-cloud/status', {}), 200, 'a read needs no header')
+  assert.equal(await get('/kybernos-cloud/gpu/provider', {}), 403)
+  assert.equal(await get('/kybernos-cloud/gpu/provider', { origin }), 401)
+  assert.equal(await get('/kybernos-cloud/gpu/provider', { referer: origin + '/', cookie: cookie() }), 200)
   assert.equal(await get('/kybernos-cloud/memory/list', { origin: 'http://evil.example' }), 403, 'a read from a foreign Origin is still refused')
   ok('the reads keep their rule: answered with no header, refused from a foreign Origin')
 } finally {

@@ -1781,6 +1781,16 @@ const removeImportedCatalog = async (state) => {
 // included) goes from here to the GPU with a token signed for that one task, never through the server and never written down. Kept in line with the server on every
 // import of the catalogue (sign-in, refresh, a switch of space), taken away on sign-out.
 const gpuMarkFile = () => join(dshHome(), 'kybernos', 'gpu-route.json')
+// Preferences outlive sign-out, but must never migrate to another account, space or server.
+const gpuScope = () => {
+  const state = readState()
+  if (!isConnected(state) || server().profile.services.llm === false) return null
+  const user = state.user?.id
+  const space = espaceActif(state)
+  if (typeof user !== 'string' || !user.trim() || !space) return null
+  return createHash('sha256').update(JSON.stringify([resolveApi(), user, space])).digest('hex')
+}
+const gpuPreferenceFile = (scope) => join(dshHome(), 'kybernos', 'gpu-provider', scope + '.json')
 const activeSpaceIsTeam = (state) => {
   const id = espaceActif(state)
   const w = (state !== null && Array.isArray(state.workspaces) ? state.workspaces : []).find((x) => x !== null && typeof x === 'object' && x.id === id)
@@ -1788,6 +1798,13 @@ const activeSpaceIsTeam = (state) => {
 }
 const gpuRoute = createGpuRoute({
   keyFile: () => join(dshHome(), 'kybernos', 'gpu-local-key'),
+  scope: gpuScope,
+  preferenceFile: gpuPreferenceFile,
+  writePreference: (scope, value) => {
+    const file = gpuPreferenceFile(scope)
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    writeAtomic(file, JSON.stringify(value) + '\n', false)
+  },
   connected: () => isConnected(readState()) === true && server().profile.services.llm !== false,
   team: () => activeSpaceIsTeam(readState()),
   port: () => (Number.isInteger(listenPort) ? listenPort : (Number.parseInt(String(process.env.DSH_WEB_PORT || ''), 10) || DEFAULT_DSH_PORT)),
@@ -7312,6 +7329,8 @@ const ROUTES = [
   { path: '/kybernos-cloud/server/apply', method: 'POST', guarded: true, strict: true, session: true, run: serverApply },
   { path: '/kybernos-cloud/models', method: 'GET', auth: localProgram, guarded: false, run: modelsRoute },
   { path: '/kybernos-cloud/models/sync', method: 'POST', guarded: true, session: true, run: modelsSyncRoute },
+  { path: '/kybernos-cloud/gpu/provider', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 65536,
+    get: (req) => queryOf(req).get('summary') === '1' ? gpuRoute.summary() : gpuRoute.provider(), run: (_req, body) => gpuRoute.provider(body) },
   // The providers the workspace must accept (their statement and digest), and the acceptance the person gives in the Free models tab (owner decision 2026-12-07).
   { path: '/kybernos-cloud/llm/acceptances', method: 'GET', guarded: true, strict: true, run: acceptancesRoute },
   { path: '/kybernos-cloud/llm/accept', method: 'POST', guarded: true, strict: true, session: true, body: true, cap: 512, run: acceptRoute },
@@ -7457,7 +7476,9 @@ const mountWebRoutes = (ctx, webServer) => {
       noteListenPort(req)
       notePersonalPort()
       lastRequestAt = Date.now()
-      if (req.method !== route.method) return sendJson(res, 405, { ok: false, error: route.method + ' attendu' })
+      // DSH registers one handler per exact path. Both verbs share all the same guards.
+      const readVariant = req.method === 'GET' && typeof route.get === 'function'
+      if (!readVariant && req.method !== route.method) return sendJson(res, 405, { ok: false, error: route.method + ' attendu' })
       // Kaby, its Telegram and WhatsApp doors and the Home computer belong to the account, not to a team: a team's own DSH does not serve them (the pages that draw them are left out of its profile too).
       if (pinnedSpace() !== '' && personalOnlyRoute(route.path) === true) return sendJson(res, 403, { ok: false, error: 'personal_only' })
       if (route.guarded === true && sameOrigin(req) === false) return sendJson(res, 403, { ok: false, error: 'origine refusee' })
@@ -7473,8 +7494,8 @@ const mountWebRoutes = (ctx, webServer) => {
       try {
         // `body: true` → JSON body read here (bounded by `cap`) and passed to the
         // handler with the request; the other handlers ignore these arguments.
-        const body = route.body === true ? await readJsonBody(req, route.cap) : null
-        const out = await route.run(req, body)
+        const body = !readVariant && route.body === true ? await readJsonBody(req, route.cap) : null
+        const out = readVariant ? await route.get(req) : await route.run(req, body)
         if (route.raw === true) return sendRaw(res, out)
         sendJson(res, 200, out)
       } catch (e) {

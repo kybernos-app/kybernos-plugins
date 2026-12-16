@@ -135,6 +135,7 @@ const WORDS = {
   key: ['Mon GPU : clé locale refusée.', 'My GPU: local key refused.'],
   body: ['Mon GPU : requête illisible.', 'My GPU: unreadable request.'],
   model: ['Mon GPU : modèle absent.', 'My GPU: no model.'],
+  disabled: ['Ce modèle GPU est désactivé ou indisponible dans cet espace.', 'This GPU model is disabled or unavailable in this workspace.'],
   gpu: ['Mon GPU : le GPU ne répond pas.', 'My GPU: the GPU does not answer.'],
 }
 const pick = (pair, fr) => pair[fr === true ? 0 : 1]
@@ -159,6 +160,9 @@ const readBody = (req, max) => new Promise((resolve, reject) => {
  * @param {object} io
  * @param {() => string} io.keyFile where this computer's route key lives
  * @param {() => boolean} io.connected signed in to a server
+ * @param {() => string|null} [io.scope] stable opaque server/account/workspace identity
+ * @param {(scope:string) => string} [io.preferenceFile] local provider settings, separate from the session
+ * @param {(scope:string, prefs:object) => void} [io.writePreference] synchronous atomic writer
  * @param {() => boolean} io.team the active space is a team's
  * @param {() => number} io.port the port this DSH answers on
  * @param {() => object|null} io.settings the engine's settings service
@@ -179,59 +183,181 @@ export function createGpuRoute (io) {
   const now = io.now || (() => Date.now())
   const log = io.log || (() => {})
   let entries = []
+  let publishedScope = null
+  let updating = false
+  // Model imports, session changes and the provider form all mutate the same engine route.
+  let pending = Promise.resolve()
+  const serialize = (task) => {
+    const result = pending.then(task)
+    pending = result.catch(() => {})
+    return result
+  }
+  const scope = () => io.connected() === true ? (io.scope ? io.scope() : 'default') : null
+  const valid = (v) => typeof v?.enabled === 'boolean' && Array.isArray(v.selected) &&
+    (!v.enabled || v.selected.length > 0) && v.selected.every((id) => typeof id === 'string' && id.length > 0 && id.length <= 157) && new Set(v.selected).size === v.selected.length
+  // Absence means legacy automatic discovery. A malformed or unreadable file never means allow all.
+  function preference (id) {
+    if (!io.preferenceFile) return null
+    let text
+    try { text = readFileSync(io.preferenceFile(id), 'utf8') } catch (e) {
+      if (e.code === 'ENOENT') return null
+      throw e
+    }
+    const value = JSON.parse(text)
+    if (!valid(value)) throw new Error('invalid GPU preference')
+    return value
+  }
+  const filtered = (all, prefs) => !prefs ? all : prefs.enabled ? all.filter((m) => prefs.selected.includes(m.id)) : []
+  function allowed (model, id) {
+    try {
+      if (!id || updating || id !== scope()) return false
+      const prefs = preference(id)
+      if (!prefs) return publishedScope === null || publishedScope === id
+      return prefs.enabled && prefs.selected.includes(model) && publishedScope === id && entries.some((m) => m.id === model)
+    } catch { return false }
+  }
 
   const key = () => localKey(io.keyFile())
 
   async function remove () {
+    entries = []
+    publishedScope = null
     const mark = io.readMark() || {}
     if (mark.written !== true) return { removed: false }
     const svc = io.settings()
     if (svc !== null && svc !== undefined && typeof svc.mutate === 'function') {
-      try { await svc.mutate('llm-pi-ai', [{ op: 'unset', path: ['providers', GPU_ROUTE] }], undefined) } catch (e) { log('gpu route: removal refused: ' + String(e && e.message ? e.message : e)) }
-    }
+      try { await svc.mutate('llm-pi-ai', [{ op: 'unset', path: ['providers', GPU_ROUTE] }], undefined) } catch { return { ok: false, removed: false, reason: 'removal_refused' } }
+    } else return { ok: false, removed: false, reason: 'settings_absent' }
     const cred = io.credentials()
     if (cred !== null && cred !== undefined && typeof cred.unset === 'function') { try { await cred.unset(GPU_KEY_REF) } catch (e) { /* left behind, with no consumer */ } }
-    entries = []
     io.writeMark({ written: false, fp: null })
     return { removed: true }
+  }
+
+  // A marker is only an optimisation, never proof that Apply succeeded. Require the live service on explicit writes.
+  function live () {
+    const forms = io.settings()?.describe?.()
+    const providers = forms?.find((f) => f?.ns === 'llm-pi-ai')?.value?.providers
+    if (!providers || typeof providers !== 'object') throw new Error('settings unavailable')
+    return providers[GPU_ROUTE]
+  }
+
+  async function publish (id, next, force = false) {
+    if (id !== scope()) throw new Error('scope changed')
+    if (!next.length) {
+      const result = await remove()
+      if (result.ok === false || (force && live() != null)) throw new Error('removal failed')
+      return { ok: true, models: 0, ...result }
+    }
+    const value = routeValue({ team: io.team() === true, port: io.port(), entries: next, fr: fr() })
+    const fp = JSON.stringify(value)
+    const mark = io.readMark() || {}
+    const current = !force && mark.written === true && mark.fp === fp
+    if (!current) {
+      const svc = io.settings()
+      const cred = io.credentials()
+      if (typeof svc?.mutate !== 'function' || typeof cred?.set !== 'function') throw new Error('route services unavailable')
+      await cred.set(GPU_KEY_REF, key())
+      if (id !== scope()) throw new Error('scope changed')
+      await svc.mutate('llm-pi-ai', [{ op: 'set', path: ['providers', GPU_ROUTE], value }], undefined)
+      if (force) {
+        const actual = live()
+        if (actual?.baseURL !== value.baseURL || actual.apiKeyEnv !== GPU_KEY_REF ||
+          JSON.stringify(actual.models?.map((m) => m.id).sort()) !== JSON.stringify(next.map((m) => m.id).sort())) throw new Error('route not applied')
+      }
+      io.writeMark({ written: true, fp })
+      log('gpu route: ' + next.length + ' model(s) in « ' + value.displayName + ' »')
+    }
+    if (id !== scope()) throw new Error('scope changed')
+    publishedScope = id
+    entries = next
+    return { ok: true, models: next.length, ...(current ? { current: true } : { wrote: true }) }
   }
 
   /** Brings the route in line with the server: the models the active space may use on its GPUs, or no route at all. Never throws. */
   async function sync () {
     try {
-      if (io.connected() !== true) return await remove()
+      const id = scope()
+      if (!id) return await remove()
+      const prefs = preference(id)
+      if (prefs?.enabled === false) return await publish(id, [])
       const r = await io.listModels()
       // A server that does not answer (or has no GPU module) changes nothing: the route already written stays as it was.
-      if (r === null || r === undefined || r.status !== 200 || r.body === null || typeof r.body !== 'object') return { ok: false, status: r ? r.status : 0 }
-      const next = routeEntries(r.body.models)
-      if (next.length === 0) { const out = await remove(); return { ok: true, models: 0, ...out } }
-      const value = routeValue({ team: io.team() === true, port: io.port(), entries: next, fr: fr() })
-      const fp = JSON.stringify(value)
-      entries = next
-      const mark = io.readMark() || {}
-      if (mark.written === true && mark.fp === fp) return { ok: true, models: next.length, current: true }
-      const svc = io.settings()
-      if (svc === null || svc === undefined || typeof svc.mutate !== 'function') return { ok: false, reason: 'settings_absent' }
-      const cred = io.credentials()
-      if (cred === null || cred === undefined || typeof cred.set !== 'function') return { ok: false, reason: 'credentials_absent' }
-      await cred.set(GPU_KEY_REF, key())
-      await svc.mutate('llm-pi-ai', [{ op: 'set', path: ['providers', GPU_ROUTE], value }], undefined)
-      io.writeMark({ written: true, fp })
-      log('gpu route: ' + next.length + ' model(s) in « ' + value.displayName + ' »')
-      return { ok: true, models: next.length, wrote: true }
+      if (r?.status !== 200 || !Array.isArray(r.body?.models)) return { ok: false, status: r?.status || 0 }
+      return await publish(id, filtered(routeEntries(r.body.models), prefs))
     } catch (e) {
       log('gpu route: sync failed: ' + String(e && e.message ? e.message : e))
       return { ok: false, reason: 'error' }
     }
   }
 
+  function summary () {
+    const id = scope()
+    try {
+      const prefs = id ? preference(id) : null
+      return { ok: true, connected: !!id, configured: prefs !== null, selected: prefs?.selected ?? [], enabled: prefs?.enabled ?? !!id, scope: id }
+    } catch { return { ok: false, error: 'settings_unavailable' } }
+  }
+
+  async function provider (body) {
+    const fail = (error) => ({ ok: false, error })
+    const save = body !== undefined
+    const id = scope()
+    if (!id) return save ? fail('not_connected') : { ok: true, connected: false, configured: false, models: [], selected: [], enabled: false, scope: null }
+    if (save && body?.scope !== id) return fail('scope_changed')
+    if (save && (!valid(body) || Object.keys(body).some((k) => !['scope', 'selected', 'enabled'].includes(k)))) return fail('invalid_selection')
+    let r
+    try { r = await io.listModels() } catch { return fail('catalog_unavailable') }
+    if (scope() !== id) return fail('scope_changed')
+    if (r?.status !== 200 || !Array.isArray(r.body?.models)) return fail('catalog_unavailable')
+    const all = routeEntries(r.body.models)
+    const models = all.map(({ id, name, contextWindow }) => ({ id, name, contextWindow }))
+    const ids = models.map((m) => m.id)
+    if (save && !body.selected.every((m) => ids.includes(m))) return fail('invalid_selection')
+    let prefs
+    try { prefs = preference(id) } catch { return fail('settings_unavailable') }
+    if (save) {
+      const requested = { selected: body.selected, enabled: body.enabled }
+      let before
+      try {
+        const previous = live()
+        if (previous && io.readMark()?.written !== true) return fail('apply_failed')
+        before = previous?.models ?? []
+      } catch { return fail('apply_failed') }
+      updating = true
+      try {
+        await publish(id, filtered(all, requested), true)
+        if (scope() !== id) return fail('scope_changed')
+        io.writePreference(id, requested)
+        prefs = preference(id)
+        if (JSON.stringify(prefs) !== JSON.stringify(requested)) throw new Error('preference not saved')
+      } catch {
+        // A failed persistence or live check must not leave the proposed route installed.
+        if (scope() === id) {
+          try { await publish(id, before, true) } catch { entries = []; publishedScope = null }
+        }
+        return fail('apply_failed')
+      } finally { updating = false }
+    }
+    return { ok: true, connected: true, configured: prefs !== null, models, selected: prefs ? prefs.selected.filter((m) => ids.includes(m)) : ids, enabled: prefs?.enabled ?? true, scope: id }
+  }
+
   /** Opens the task, waiting in line when the GPU is full. Answers the task, or `{ fail: [status, code, message] }`. */
-  async function open (want, gone) {
+  async function open (want, gone, model, id) {
     const t0 = now()
     let waitId
     for (;;) {
+      if (!allowed(model, id)) {
+        if (waitId && id === scope()) { try { await io.leaveLine(waitId) } catch { /* short server expiry */ } }
+        return { fail: [403, 'gpu_model_disabled', say(WORDS.disabled)] }
+      }
       const r = await io.openJob({ capability: 'llm', model: want.model, ...(want.instance_id ? { instance_id: want.instance_id } : {}), ...(waitId ? { wait_id: waitId } : {}) })
-      if (r.status === 200 && r.body && typeof r.body.url === 'string' && typeof r.body.token === 'string') return r.body
+      if (r.status === 200 && r.body && typeof r.body.url === 'string' && typeof r.body.token === 'string') {
+        // The user can disable a model while the job is opening. Never send the chat in that case.
+        if (allowed(model, id)) return r.body
+        if (id === scope()) { try { await io.endJob(r.body.job_id, true) } catch { /* server expiry */ } }
+        return { fail: [403, 'gpu_model_disabled', say(WORDS.disabled)] }
+      }
       if (r.status === 202 && r.body && typeof r.body.wait_id === 'string') {
         waitId = r.body.wait_id
         if (gone() || now() - t0 > WAIT_MAX_MS) {
@@ -257,17 +383,18 @@ export function createGpuRoute (io) {
     if (path === GPU_PATH + '/models') {
       if (req.method !== 'GET') return failure(res, 405, 'method', 'GET expected')
       res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' })
-      return res.end(JSON.stringify({ object: 'list', data: entries.map((e) => ({ id: e.id, object: 'model', owned_by: GPU_ROUTE })) }))
+      return res.end(JSON.stringify({ object: 'list', data: visible().map((e) => ({ id: e.id, object: 'model', owned_by: GPU_ROUTE })) }))
     }
     if (path !== GPU_PATH + '/chat/completions') return failure(res, 404, 'not_found', 'not found')
     if (req.method !== 'POST') return failure(res, 405, 'method', 'POST expected')
+    const id = scope()
     let body
     try { body = JSON.parse((await readBody(req, BODY_MAX)).toString('utf8')) } catch (e) { return failure(res, 400, 'bad_request', say(WORDS.body)) }
     if (body === null || typeof body !== 'object' || typeof body.model !== 'string') return failure(res, 400, 'bad_request', say(WORDS.model))
     const want = splitModelId(body.model)
     let gone = false
     res.on('close', () => { if (!res.writableFinished) gone = true })
-    const job = await open(want, () => gone)
+    const job = await open(want, () => gone, body.model, id)
     if (job.fail !== undefined) return gone ? undefined : failure(res, job.fail[0], job.fail[1], job.fail[2])
     const ctrl = new AbortController()
     res.on('close', () => { if (!res.writableFinished) ctrl.abort() })
@@ -345,5 +472,10 @@ export function createGpuRoute (io) {
     }
   }
 
-  return { sync, remove, handle, entries: () => entries.slice() }
+  function visible () {
+    const id = scope()
+    if (!id || id !== publishedScope || updating) return []
+    try { return filtered(entries, preference(id)).slice() } catch { return [] }
+  }
+  return { sync: () => serialize(sync), remove: () => serialize(remove), provider: (body) => serialize(() => provider(body)), summary, handle, entries: visible }
 }

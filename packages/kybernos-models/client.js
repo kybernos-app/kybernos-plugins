@@ -588,6 +588,29 @@ window.__ModuleLoader__.load({
         // The English follows the mock-up word for word; the French translates it.
         'kb.hero.badge': { kybernos: 'Recommandé', en: 'Recommended' },
         'kb.hero.connected': { kybernos: 'Connecté', en: 'Connected' },
+        'kb.gpu.subtitle': { kybernos: 'Calcul à la demande', en: 'On-demand compute' },
+        'kb.gpu.discover': { kybernos: 'Découvrir', en: 'Discover' },
+        'kb.gpu.title': { kybernos: 'Ton IA privée.', en: 'Your private AI.' },
+        'kb.gpu.control': { kybernos: 'Tu gardes la main.', en: 'You stay in control.' },
+        'kb.gpu.lead': { kybernos: 'Crée des images, des vidéos, du texte et du son sur les GPU de Kybernos, sans serveur à installer.', en: 'Create images, video, text and audio on Kybernos GPUs without setting up a server.' },
+        'kb.gpu.private': { kybernos: 'Un espace privé, même en équipe', en: 'A private space, even on a team' },
+        'kb.gpu.private.desc': { kybernos: 'Tu partages la puissance du GPU avec ton équipe, pas tes fichiers ni tes conversations.', en: 'Share GPU power with your team, not your files or conversations.' },
+        'kb.gpu.open': { kybernos: 'Le libre choix de tes modèles', en: 'Choose your models' },
+        'kb.gpu.open.desc': { kybernos: 'Choisis tes modèles ouverts sans dépendre d’un seul fournisseur.', en: 'Choose open models without depending on a single provider.' },
+        'kb.gpu.access': { kybernos: 'Dans Kaby, avec ton compte', en: 'In Kaby, with your account' },
+        'kb.gpu.access.desc': { kybernos: 'Retrouve les modèles de ton espace personnel ou de ton équipe, sans clé à saisir.', en: 'Use models from your personal or team workspace without entering a key.' },
+        'kb.gpu.manage': { kybernos: 'Gérer mes GPU', en: 'Manage my GPUs' },
+        'kb.gpu.connect': { kybernos: 'Connecter', en: 'Connect' },
+        'kb.gpu.account': { kybernos: 'Compte Kybernos', en: 'Kybernos account' },
+        'kb.gpu.login': { kybernos: 'Se connecter avec Kybernos', en: 'Sign in with Kybernos' },
+        'kb.gpu.noKey': { kybernos: 'Les clés API personnelles ne donnent pas accès aux GPU. Le partage par clé GPU n’est pas encore disponible. Utilise ton compte Kybernos.', en: 'Personal API keys do not grant GPU access. Shared GPU keys are not available yet. Use your Kybernos account.' },
+        'kb.gpu.failed': { kybernos: 'Impossible de charger le catalogue GPU. Vérifie ta connexion à Kybernos et réessaie.', en: 'Could not load the GPU catalog. Check your Kybernos connection and try again.' },
+        'kb.gpu.saveError': { kybernos: 'Modification non confirmée. Actualise les modèles de l’espace actif et réessaie.', en: 'Change not confirmed. Refresh the active workspace’s models and try again.' },
+        'kb.gpu.empty': { kybernos: 'Aucun modèle de texte disponible dans cet espace. Vérifie la configuration sur Kybernos Server.', en: 'No text models are available in this workspace. Check the configuration on Kybernos Server.' },
+        'kb.gpu.text': { kybernos: 'Modèles de texte de l’espace actif', en: 'Text models in the active workspace' },
+        'kb.gpu.enable': { kybernos: 'Activer Kybernos GPU', en: 'Enable Kybernos GPU' },
+        'kb.gpu.enable.desc': { kybernos: 'Désactive pour bloquer les appels de ce fournisseur sans perdre ta sélection.', en: 'Turn off to block calls to this provider without losing your selection.' },
+        'kb.gpu.pick': { kybernos: 'Sélectionne au moins un modèle.', en: 'Select at least one model.' },
         'kb.hero.title.free': { kybernos: 'Commence gratuitement', en: 'Start for free' },
         'kb.hero.title.in': { kybernos: '{n} modèles inclus', en: '{n} models included' },
         'kb.hero.title.in.one': { kybernos: '1 modèle inclus', en: '1 model included' },
@@ -2518,7 +2541,7 @@ window.__ModuleLoader__.load({
       // KB-TRAP-PURE-END
       const KB_TABBABLE = 'a[href],button,input,select,textarea,[tabindex]'
       const kbTabbables = (box) => Array.from(box.querySelectorAll(KB_TABBABLE)).filter((el) => el.disabled !== true && el.tabIndex >= 0 && el.type !== 'hidden' && el.getClientRects().length > 0)
-      const PvDrawer = ({ label, onClose, children, footer, head }) => {
+      const PvDrawer = ({ label, onClose, children, footer, head, variant }) => {
         const boxRef = React.useRef(null)
         React.useEffect(() => {
           // Captured first so that DSH, which also listens for Escape, does not close Settings under the panel. Tab stays
@@ -2541,12 +2564,125 @@ window.__ModuleLoader__.load({
           const opener = openerRef.current
           try { if (opener !== null && opener !== undefined && typeof opener.focus === 'function' && document.contains(opener)) opener.focus() } catch (e) { /* focus is a courtesy */ }
         }, [])
-        return h('div', { className: 'kbpv-layer', 'data-kbm': 'pv-drawer' },
+        return h('div', { className: 'kbpv-layer', 'data-kbm': 'pv-drawer', 'data-variant': variant },
           h('div', { className: 'kbpv-mask', onMouseDown: onClose }),
           h('div', { className: 'kbpv-drawer', role: 'dialog', 'aria-modal': 'true', 'aria-label': label, tabIndex: -1, ref: boxRef },
             h('header', null, head, h('button', { type: 'button', className: 'kbpv-ib', 'aria-label': m('kb.pv.close'), onClick: onClose }, Ic('x', 16))),
             h('div', { className: 'kbpv-body' }, children),
             h('footer', null, footer)))
+      }
+
+      // The cloud plugin owns the route and its credentials. Never open the generic key editor for it.
+      const gpuRequest = async (action, body, signal) => {
+        const res = await window.fetch('/kybernos-cloud/gpu/provider' + (action === 'summary' ? '?summary=1' : ''), {
+          credentials: 'same-origin', cache: 'no-store', signal, method: body ? 'POST' : 'GET',
+          headers: { accept: 'application/json', 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined,
+        })
+        const data = await res.json()
+        if (!res.ok || data?.ok !== true || typeof data.connected !== 'boolean') throw new Error('gpu_unavailable')
+        if (action !== 'summary' && data.connected && (!Array.isArray(data.models) || !Array.isArray(data.selected) || !data.scope)) throw new Error('gpu_catalog')
+        return data
+      }
+      const gpuIcon = (d = 'M5 5h14v14H5z M9 9h6v6H9z M9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3M19 9h3m-3 6h3') => h('svg', { viewBox: '0 0 24 24', width: 21, height: 21, fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('path', { d }))
+      const GpuOffer = () => h(React.Fragment, null,
+        h('div', { className: 'kbgpu-art' },
+          h('strong', null, m('kb.gpu.title'), h('br'), m('kb.gpu.control')),
+          h('p', null, m('kb.gpu.lead')),
+          h('div', { className: 'kbgpu-stack', 'aria-hidden': true }, [0, 1, 2, 3].map((n) => h('i', { key: n, style: { bottom: n * 13 + '%' } }, n === 3 ? h('b', null, 'K') : null)))),
+        [['private', 'M12 2l8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z M8 12l3 3 5-6'], ['open', 'M4 6h7m4 0h5M4 12h2m4 0h10M4 18h10m4 0h2M11 4v4m-5 2v4m8 2v4'], ['access', 'M7 7l-5 5 5 5M17 7l5 5-5 5M14 4l-4 16']].map(([key, path]) =>
+          h('div', { key, className: 'kbgpu-benefit' }, h('span', null, gpuIcon(path)), h('div', null, h('b', null, m('kb.gpu.' + key)), h('p', { className: 'kbpv-desc' }, m('kb.gpu.' + key + '.desc'))))))
+
+      const GpuProvider = ({ ro }) => {
+        const [view, setView] = React.useState('closed')
+        const [summary, setSummary] = React.useState(null)
+        const [draft, setDraft] = React.useState(null)
+        const [query, setQuery] = React.useState('')
+        const [busy, setBusy] = React.useState('')
+        const [error, setError] = React.useState('')
+        const pending = React.useRef(null)
+        const close = () => {
+          if (busy === 'save') return
+          pending.current?.abort(); setView('closed'); setDraft(null); setBusy(''); setError(''); setQuery('')
+        }
+        const request = async (action) => {
+          pending.current?.abort()
+          const ctl = new AbortController()
+          pending.current = ctl
+          const save = action === 'save'
+          if (action !== 'summary') { setBusy(action); setError('') }
+          try {
+            const result = await gpuRequest(action, save ? { scope: draft.scope, enabled: draft.enabled, selected: draft.selected } : null, ctl.signal)
+            if (ctl.signal.aborted) return
+            if (save && (!result.connected || result.scope !== draft.scope)) throw new Error('gpu_scope')
+            setSummary(result)
+            if (action === 'summary') return
+            if (save) { setView('closed'); setDraft(null); setQuery(''); kbMRefresh(); return }
+            // Refresh only the available choices. Never carry pending edits to a different workspace.
+            if (draft?.connected && result.connected && draft.scope === result.scope && !error) {
+              const ids = new Set(result.models.map((row) => row.id))
+              setDraft({ ...result, enabled: draft.enabled, selected: draft.selected.filter((id) => ids.has(id)) })
+            } else setDraft(result)
+            setQuery('')
+          } catch (e) {
+            if (ctl.signal.aborted || action === 'summary') return
+            if (!save) setDraft(null)
+            setError(m(save ? 'kb.gpu.saveError' : 'kb.gpu.failed'))
+          } finally { if (!ctl.signal.aborted && action !== 'summary') setBusy('') }
+        }
+        React.useEffect(() => {
+          if (KBM.live === true) void request('summary')
+          return () => pending.current?.abort()
+        }, [])
+        const form = () => { setView('account'); void request('load') }
+        const login = () => { close(); window.dispatchEvent(new CustomEvent('kybernos-cloud:open')) }
+        const manage = () => {
+          if (window.dispatchEvent(new CustomEvent('kybernos-cloud:account', { cancelable: true, detail: { section: 'computers' } }))) login()
+        }
+        const configured = summary?.connected && summary.configured
+        const disabled = ro || !!busy
+        const offer = view === 'offer'
+        const account = view === 'account'
+        const ready = draft?.connected === true
+        const models = ready ? draft.models : []
+        const selected = ready ? draft.selected : []
+        const shown = models.filter((r) => (r.id + ' ' + r.name).toLowerCase().includes(query.trim().toLowerCase()))
+        const change = (ids, on) => {
+          const next = new Set(selected)
+          for (const id of ids) { if (on) next.add(id); else next.delete(id) }
+          setDraft({ ...draft, selected: Array.from(next) })
+        }
+        const button = (key, fn, cls = 'kbpv-lnk', locked = false) => h('button', { type: 'button', key, className: cls, 'data-kbm': key, onClick: fn, disabled: locked || !!busy }, m(key))
+        const primary = 'kbm-btn kbm-btn-md kbm-btn-primary'
+        const ghost = 'kbm-btn kbm-btn-sm kbm-btn-ghost'
+        const empty = ready && draft.enabled && !selected.length
+        const card = h('button', { type: 'button', className: 'kbpv-card kbgpu-card', 'data-kbm': 'gpu-card', onClick: configured ? form : () => setView('offer') },
+          h('span', { className: 'kbpv-logo' }, gpuIcon()),
+          h('span', { className: 'kbpv-cbody' }, h('b', null, 'Kybernos GPU'), h('span', { className: 'kbpv-meta' }, m(configured ? (summary.enabled ? 'kb.hero.connected' : 'kb.prov.off.badge') : 'kb.gpu.subtitle'))),
+          h('span', { className: 'kbgpu-more' }, configured ? null : m('kb.gpu.discover'), ' →'))
+        if (view === 'closed') return card
+        const catalog = ready ? h(React.Fragment, null,
+          h('div', { className: 'kbpv-desc', role: 'status' }, m('kb.hero.connected'), ' · ', m('kb.gpu.text')),
+          h('div', { className: 'kbpv-fld' },
+            h('div', { className: 'kbgpu-line' }, h('b', null, m('kb.pv.models')), button('kb.fetch.refresh', form), models.length ? button('kb.fetch.restore', () => { setQuery(''); change(models.map((r) => r.id), true) }, 'kbpv-lnk', ro) : null, h('span', null, m('kb.sh.m.sel', { a: selected.length, b: models.length }))),
+            models.length ? h('div', { className: 'kbpv-fetch-bar' }, h('input', { type: 'search', className: 'kbm-in-input kbpv-in', placeholder: m('kb.fetch.search'), 'aria-label': m('kb.fetch.search'), value: query, onChange: (ev) => setQuery(ev.target.value) }),
+              button('kb.sh.m.all', () => change(shown.map((x) => x.id), true), ghost, ro || !shown.length), button('kb.sh.m.none', () => change(shown.map((x) => x.id), false), ghost, ro || !shown.length)) : null,
+            !shown.length ? h('p', { className: 'kbpv-desc' }, m(models.length ? 'kb.fetch.nomatch' : 'kb.gpu.empty')) : h('ul', { className: 'kbpv-sm-list' }, shown.map((r) => h('li', { key: r.id }, h('label', { className: 'kbpv-sm' },
+              h('input', { type: 'checkbox', className: 'kbpv-cbx', checked: selected.includes(r.id), disabled, onChange: (ev) => change([r.id], ev.target.checked) }),
+              h('span', { className: 'kbpv-sm-id', title: r.id }, r.id.split('@')[0]), h('span', { className: 'kbpv-sm-nm', title: r.name }, r.name), h('span', { className: 'kbpv-sm-meta' }, kbFetchSize(r.contextWindow)))))),
+            empty && models.length ? h('p', { className: 'kbpv-err' }, m('kb.gpu.pick')) : null),
+          h('div', { className: 'kbpv-zone' }, h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, m('kb.gpu.enable')), h('span', null, m('kb.gpu.enable.desc'))),
+            h('button', { type: 'button', role: 'switch', 'aria-label': m('kb.gpu.enable'), 'aria-checked': draft.enabled, className: 'kbpv-sw' + (draft.enabled ? ' on' : ''), disabled, onClick: () => setDraft({ ...draft, enabled: !draft.enabled }) }, h('span', { className: 'kbpv-sw-k' }))))) : null
+        return h(React.Fragment, null, card, h(PvDrawer, {
+          variant: offer ? 'gpu-offer' : 'gpu-form', label: 'Kybernos GPU', onClose: close,
+          head: h('div', { className: 'kbpv-dh' }, gpuIcon(), h('b', null, 'Kybernos GPU')),
+          footer: offer ? [button('kb.gpu.manage', manage), button('kb.gpu.connect', form, primary)] : [button('kb.gpu.discover', () => setView('offer')), button('kb.pv.cancel', close, 'kbm-btn kbm-btn-md kbm-btn-outline'), button('kb.pv.apply', () => request('save'), primary, ro || !account || !ready || empty || !!error)],
+        }, offer ? h(GpuOffer) : h(React.Fragment, null,
+          h('div', { className: 'kbpv-tabs', role: 'group', 'aria-label': 'Kybernos GPU' }, [['account', 'kb.gpu.account'], ['api', 'kb.fk.keylabel']].map(([id, key]) => h('button', { type: 'button', key: id, className: 'kbpv-tab' + (id === view ? ' kbpv-tab-on' : ''), 'aria-pressed': id === view, disabled: !!busy, onClick: () => setView(id) }, m(key)))),
+          !account ? h('p', { className: 'kbpv-desc' }, m('kb.gpu.noKey')) : h(React.Fragment, null,
+            busy ? h('p', { className: 'kbpv-desc', role: 'status' }, busy === 'save' ? '…' : m('kb.fetch.refresh.busy')) : null,
+            error ? h('div', { className: 'kbpv-fail', role: 'alert' }, error, ' ', button('kb.fetch.refresh', form)) : null,
+            ready ? catalog : !busy ? h(React.Fragment, null, h('p', { className: 'kbpv-desc' }, m('kb.gpu.access.desc')), button('kb.gpu.login', login, primary, ro)) : null,
+            button('kb.gpu.manage', manage), ro ? h('p', { className: 'kbpv-desc' }, m('kb.models.readonly')) : null))))
       }
 
       /** Read the full models.dev catalogue from the host once (logos, names); `done` redraws the caller. Returns the effect's cleanup. */
@@ -2668,8 +2804,8 @@ window.__ModuleLoader__.load({
         }, [listOpen])
         // The companion routes (a provider's custom models) are not providers of their own: the grid draws the provider, whose count includes them.
         const knownRoutes = KBM.routes.concat(KBM.parked.map((x) => x.slug))
-        const routes = kbProvRoutes()
-        const parkedShown = kbMParkedShown(KBM.parked, routes).filter((x) => kbCompanionOf(x.slug, knownRoutes) === null)
+        const routes = kbProvRoutes().filter((route) => route !== 'kybernos-gpu')
+        const parkedShown = kbMParkedShown(KBM.parked, routes).filter((x) => x.slug !== 'kybernos-gpu' && kbCompanionOf(x.slug, knownRoutes) === null)
         const taken = routes.concat(parkedShown.map((p) => p.slug))
         const ro = KBM.writable !== true
         const countOf = (route) => KBM.models.filter((mo) => kbProvOf(mo.route) === route).length
@@ -3086,6 +3222,7 @@ window.__ModuleLoader__.load({
         // result, where the Cloud card steps aside and the provider has to be findable.
         const listed = cards.filter((x) => !(x.cloud === true && KBM.cloud !== false))
         const hits = searching ? kbPvSearch(cards, UI.pq) : listed
+        const showGpu = tier !== 'free' && tier !== 'local' && (!searching || kbPvSearch([{ hay: wordsOf('kybernos-gpu') + ' Kybernos GPU' }], UI.pq).length > 0)
         const fold = kbPvFold(listed.map((x) => x.waiting))
         const ready = listed.filter((x) => !x.waiting)
         const waiting = listed.filter((x) => x.waiting)
@@ -3107,9 +3244,10 @@ window.__ModuleLoader__.load({
             // The Kybernos Cloud card is the first cell of the grid, full width, before the first provider: above the tabs it pushed them down
             // on this tab only, so they jumped 85 px between Providers and Models. A component, not a call: KybernosHero owns hooks.
             searching || tier === 'free' || tier === 'local' ? null : h(KybernosHero, { key: 'kb-hero' }),
+            showGpu ? h(GpuProvider, { key: 'kb-gpu', ro }) : null,
             // With the fold open the waiting cards are drawn once, under it: the grid above keeps only the ones that work.
             (searching ? hits : (fold.fold ? ready : listed)).map((x) => x.node)),
-          searching && hits.length === 0 ? h('p', { className: 'kbpv-hint', role: 'status', 'data-kbm': 'prov-nomatch' }, m('kb.pv.search.none')) : null,
+          searching && !showGpu && hits.length === 0 ? h('p', { className: 'kbpv-hint', role: 'status', 'data-kbm': 'prov-nomatch' }, m('kb.pv.search.none')) : null,
           fold.fold && !searching ? h('button', { type: 'button', className: 'kbpv-fold', 'data-kbm': 'prov-wait-toggle', 'aria-expanded': ui.waitOpen ? 'true' : 'false', onClick: () => patch({ waitOpen: !ui.waitOpen }) },
             h('span', { className: 'kbpv-fold-chev' + (ui.waitOpen ? ' open' : ''), 'aria-hidden': 'true' }, Ic('chevron', 13)), m('kb.pv.wait.n', { n: fold.waiting })) : null,
           fold.fold && !searching && ui.waitOpen ? h('p', { className: 'kbpv-fold-hint', 'data-kbm': 'prov-wait-hint' }, m('kb.pv.wait.hint')) : null,
@@ -3787,6 +3925,18 @@ window.__ModuleLoader__.load({
         '.kbpv-fail{padding:8px 12px;border-radius:12px;border:.5px solid var(--dsw-alias-state-error-primary);color:var(--dsw-alias-state-error-primary);font-size:13px}',
         '.kbpv-hostnote{display:flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary) 14%,transparent);font-size:12px;color:var(--dsw-alias-label-secondary)}',
         '.kbpv-layer{position:fixed;inset:0;z-index:60}',
+        '.kbgpu-card,.kbpv-layer[data-variant^="gpu-"]{--gpu-accent:color-mix(in srgb,color-mix(in srgb,var(--dsw-alias-state-success-primary),cyan 36%) 48%,var(--dsw-alias-label-primary));--gpu-tint:color-mix(in srgb,var(--gpu-accent) 9%,var(--dsw-alias-bg-base))}',
+        '.kbpv-card.kbgpu-card{width:100%;text-align:left;cursor:pointer;background:var(--gpu-tint);color:var(--gpu-accent);border-color:color-mix(in srgb,var(--gpu-accent) 30%,transparent);font-size:15px;gap:12px}',
+        '.kbpv-card.kbgpu-card:hover{border-color:var(--gpu-accent)}.kbgpu-card .kbpv-logo{background:var(--dsw-alias-bg-base)}.kbgpu-more{margin-left:auto;font-size:12px;font-weight:600;white-space:nowrap}',
+        '.kbpv-layer[data-variant="gpu-offer"] .kbpv-drawer{inset:0;margin:auto;width:min(720px,96%);height:fit-content;max-height:94%;border:.5px solid var(--dsw-alias-border-l3);border-radius:18px;overflow:hidden}',
+        '.kbpv-layer[data-variant^="gpu-"] .kbpv-body>*{flex:none}.kbpv-layer[data-variant^="gpu-"] footer{align-items:center;flex-wrap:wrap}.kbpv-layer[data-variant^="gpu-"] footer>:first-child{margin-right:auto;color:var(--gpu-accent)}',
+        '.kbgpu-art{position:relative;overflow:hidden;border-radius:14px;background:radial-gradient(ellipse at 86% 60%,#114c48,#08191f 76%);color:white;padding:26px 36% 26px 24px}',
+        '.kbgpu-art strong{font-size:30px;line-height:1.15;letter-spacing:-.03em}.kbgpu-art p{margin:12px 0 0;color:#d0e6e5;font-size:14px;line-height:1.5}',
+        '.kbgpu-stack{position:absolute;width:24%;aspect-ratio:1;right:6%;top:50%;transform:translateY(-42%);--die:color-mix(in srgb,var(--dsw-alias-state-success-primary),cyan 36%)}.kbgpu-stack i{display:grid;place-items:center;position:absolute;left:15%;width:70%;height:70%;background:#0b3738;border:1px solid color-mix(in srgb,var(--die),white 50%);box-shadow:6px 6px #09282b,7px 7px var(--die);transform:scaleY(.52) rotate(45deg)}',
+        '.kbgpu-stack b{background:linear-gradient(135deg,#d2ffea,var(--die));font:900 48px/1 system-ui;color:#093e38;width:66%;height:66%;display:grid;place-items:center;transform:translate(-9%,-9%);box-shadow:6px 6px #157260}',
+        '.kbgpu-benefit{display:flex;align-items:flex-start;gap:14px;font-size:14px}.kbgpu-benefit p{margin-top:4px}.kbgpu-benefit>span{display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:10px;background:var(--gpu-tint);color:var(--gpu-accent)}',
+        '.kbgpu-line{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13px}.kbgpu-line span{margin-left:auto}.kbpv-layer[data-variant="gpu-form"] .kbpv-tabs{width:100%;box-sizing:border-box}.kbpv-layer[data-variant="gpu-form"] .kbpv-tab{flex:1;padding:8px 4px}',
+        '@media(max-width:540px){.kbgpu-art{padding:16px}.kbgpu-art strong{display:block;max-width:70%;min-height:62px;font-size:21px}.kbgpu-art p{font-size:13px}.kbgpu-stack{top:8px;width:min(23%,74px);transform:none}.kbgpu-stack b{font-size:22px}.kbpv-layer[data-variant^="gpu-"] :is(header,footer,.kbpv-body){padding:12px}.kbgpu-benefit{gap:9px}.kbpv-card.kbgpu-card{gap:8px;padding:10px}.kbgpu-more{font-size:11px}}',
         '.kbpv-mask{position:absolute;inset:0;background:var(--dsw-alias-bg-mask-1)}',
         '.kbpv-drawer{position:absolute;top:0;right:0;bottom:0;width:min(460px,100%);display:flex;flex-direction:column;background:var(--dsw-alias-bg-base);border-left:.5px solid var(--dsw-alias-border-l3)}',
         '.kbpv-drawer header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 20px 14px;border-bottom:.5px solid var(--dsw-alias-border-l2)}',
@@ -4679,7 +4829,7 @@ window.__ModuleLoader__.load({
       // KB-PARK-PURE-BEGIN
       /** Routes another Kybernos feature writes itself (kybernos-cloud sets `providers.kybernos` on
        *  every sync): parking one would be undone by the next sync, so it is locked instead. */
-      const KB_MANAGED_ROUTES = ['kybernos']
+      const KB_MANAGED_ROUTES = ['kybernos', 'kybernos-gpu']
       /** Why a route cannot be disabled here: 'managed' (written by a Kybernos feature), 'profile'
        *  (not in the user layer, or the base layer declares it too: an `unset` on the user layer
        *  would just reveal the base copy), or null when it can be. Pure. */
