@@ -215,7 +215,7 @@ export const PROFILE_NOTE_HEAD = '[KYBERNOS TOOL PROFILE]'
  */
 export const profileNote = (profile) => {
   if (typeof profile !== 'string' || profile === '' || profile === 'full' || PROFILE_NAMES.indexOf(profile) < 0) return ''
-  const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. For mounted browser or desktop capabilities the user can send a standalone message: "Enable Browser Use" or "Enable Computer Use" (translate the verb for French). A newly attached Playwright driver becomes visible on the next step. Disable reverses inherited tools only; switch off agent-local drivers in Tools. Visibility is not permission to act. Verify availability in the current tool list. Never call or describe a tool that is not in your tool list.'
+  const base = PROFILE_NOTE_HEAD + ' This session runs the "' + profile + '" tool profile chosen at session start: tools that belong to other tasks are hidden to keep the prompt small. For mounted browser or desktop capabilities the user can send a standalone message: "Enable Browser Use" or "Enable Computer Use" (translate the verb for French). These commands do not install a driver. If browser tools are still absent, do not ask for a different language or repeat the command. Suggest checking the Playwright driver in Tools. Disable reverses inherited tools only; switch off agent-local drivers in Tools. Visibility is not permission to act. Verify availability in the current tool list. Never call or describe a tool that is not in your tool list.'
   if (profile === 'code') {
     return base + ' For coding subagents via subagent, pass agent_preset: "code-worker" and prefer a fast model; prefer mcp__repomap__code_map / code_read_symbol, mcp__lsp__*, grep/glob and batched parallel tool calls over serial reads.'
   }
@@ -465,7 +465,7 @@ const capabilityOf = (name) => {
 // The Playwright provider binds one client per agent at creation. When Tools loads
 // the provider later, only agents already live at that point missed initialization.
 // Observe the driver's own registration, never replay the general creation event.
-function watchBrowserMount(ctx) {
+function watchBrowserMount(ctx, reconcile) {
   let mount
   const requests = new WeakMap()
   ctx.on('internal/listener', function (event, initialize) {
@@ -473,7 +473,7 @@ function watchBrowserMount(ctx) {
       if (event !== 'agent/created' || this.fiber?.runtime?.name !== 'experimental-browser-use-playwright-mcp') return
       const eligible = new WeakSet(ctx.get('agents').list())
       const stop = new AbortController()
-      const current = { eligible, initialize, stop }
+      const current = { eligible, initialize, stop, busy: new WeakSet() }
       this.effect(() => () => {
         stop.abort()
         if (mount === current) mount = undefined
@@ -484,18 +484,25 @@ function watchBrowserMount(ctx) {
   ctx.on('agent/pre-step', async ({ agent, turn, signal }, next) => {
     const request = requests.get(agent)
     requests.delete(agent)
-    if (request && request.turn === turn && request.driver === mount && mount?.eligible.has(agent)) {
+    if (request && request.turn === turn && request.driver === mount && mount?.eligible.has(agent) && !mount.busy.has(agent)) {
       const driver = mount
       try {
-        const names = listedNames(agent.ctx.get('tools'), agent)
+        driver.busy.add(agent)
+        // The global tool registrations can arrive after the inbox command.
+        const names = reconcile(agent, turn) && listedNames(agent.ctx.get('tools'), agent)
         if (names && !names.some(n => capabilityOf(n) === 'browser') &&
             ctx.get('agents').get(agent.id) === agent && ctx.get('browserUse')?.providerName === 'playwright-mcp') {
           const combined = AbortSignal.any([signal, driver.stop.signal, AbortSignal.timeout(10000)])
           combined.throwIfAborted()
-          driver.eligible.delete(agent)
           await driver.initialize({ agent, signal: combined })
+          if (mount === driver && !combined.aborted && ctx.get('agents').get(agent.id) === agent && reconcile(agent, turn)) {
+            const visible = listedNames(agent.ctx.get('tools'), agent)
+            if (visible?.some(n => capabilityOf(n) === 'browser')) driver.eligible.delete(agent)
+            else console.warn('[browser-attach] driver returned without visible tools')
+          }
         }
       } catch { console.warn('[browser-attach] native initialization unavailable; no fallback driver started') }
+      finally { driver.busy.delete(agent) }
     }
     return next()
   })
@@ -538,7 +545,6 @@ export function mountToolProfiles(ctx, options = {}) {
   if (mode === 'off') return { mode, profiles }
   if (ctx === null || ctx === undefined || typeof ctx.on !== 'function') return { mode: 'unavailable', profiles }
   let requestBrowser
-  try { requestBrowser = watchBrowserMount(ctx) } catch { /* optional lifecycle */ }
 
   const serviceOf = (agent, name) => {
     try { return agent.ctx.get(name) } catch (e) { return undefined }
@@ -643,6 +649,14 @@ export function mountToolProfiles(ctx, options = {}) {
     } catch (error) { undo(); throw error }
     installed.set(agent, { ...was, filter, undo, widened: true })
   }
+
+  try {
+    requestBrowser = watchBrowserMount(ctx, (agent, turn) => {
+      if (lastTurn.get(agent) !== turn) return false
+      changeCapability(agent, installed.get(agent), { family: 'browser', enable: true })
+      return true
+    })
+  } catch { /* optional lifecycle */ }
 
   const cwdOf = (agent) => {
     try {

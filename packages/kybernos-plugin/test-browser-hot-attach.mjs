@@ -16,7 +16,10 @@ const open = id => {
   return agent
 }
 const attached = []
-const mount = (name = 'experimental-browser-use-playwright-mcp', init = async ({ agent }) => attached.push(agent.id)) => {
+const mount = (name = 'experimental-browser-use-playwright-mcp', init = async ({ agent }) => {
+  attached.push(agent.id)
+  agent.tools.push({ name: 'mcp__playwright-mcp__browser_click' })
+}) => {
   let unload
   const driver = { fiber: { runtime: { name } }, effect: fn => { unload = fn() } }
   assert.equal(listeners.get('internal/listener').call(driver, 'agent/created', init), undefined)
@@ -53,6 +56,7 @@ assert.deepEqual(attached, ['first'])
 turn++
 claim(b, 'Enable Browser Use', 'user')
 off()
+a.tools.length = 0
 await step(b)
 await send(b)
 assert.deepEqual(attached, ['first'])
@@ -68,4 +72,19 @@ await send(b)
 assert.deepEqual(attached, ['first'])
 await send(a, 'Enable Browser Use')
 assert.deepEqual(attached, ['first', 'first'])
+const c = open('retry')
+let attempts = 0
+mount(undefined, async ({ agent }) => {
+  attempts++
+  if (attempts === 1) throw Error('temporary failure')
+  if (attempts === 3) agent.tools.push({ name: 'mcp__playwright-mcp__browser_click' })
+})
+await send(c)
+await send(c, 'ordinary message')
+assert.equal(attempts, 1)
+await send(c)
+await send(c, 'Enable Browser Use')
+await send(c)
+assert.equal(attempts, 3)
+assert.equal(c.tools.length, 1)
 console.log('Playwright late mount: explicit, isolated, once per driver lifetime, disposal-safe')
