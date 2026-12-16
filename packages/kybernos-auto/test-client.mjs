@@ -18,18 +18,88 @@ const aDataKb = (id) => src.indexOf("'data-kb': '" + id + "'") !== -1 || src.ind
 
 const IDS = ['auto-popover', 'auto-chip-toggle', 'auto-mode-line', 'routing-page', 'routing-decider', 'routing-triangle', 'routing-mode', 'routing-cache', 'routing-try', 'routing-try-btn', 'routing-result', 'routing-ranking', 'routing-pick', 'routing-fallbacks', 'routing-worker', 'routing-source', 'routing-refresh', 'auto-settings', 'auto-whitelist-chips', 'auto-whitelist-add', 'auto-health', 'auto-health-recheck', 'auto-last-check', 'auto-warm-cache', 'auto-global-toggle', 'routing-map-detail']
 ok('data-kb in English on every surface (composer row, AI Routing page, Try it, delegations, health)', IDS.every(aDataKb), IDS.filter((i) => !aDataKb(i)).join(','))
-ok('aucune couleur en dur (jetons --dsw-alias uniquement)', !/#[0-9a-fA-F]{6}\b/.test(src), (src.match(/#[0-9a-fA-F]{6}\b/g) || []).slice(0, 4))
-ok('titles traduits par kt() (pas de français nu en attribut title)', !/title:\s*'[^']*[éèàêç][^']*'/.test(src) && !/\.title = '[^']*[éèàêç]/.test(src))
-ok('« Auto Mode » is the first line of the Kybernos model seat (under its search), else the FIRST child of the engine menu; never a floating overlay',
-  src.indexOf("document.querySelector('.kbmsl-menu')") !== -1 && src.indexOf("mid.insertBefore(panneau, apres)") !== -1 && src.indexOf('menu.insertBefore(panneau, menu.firstChild)') !== -1 &&
+ok('no hard-coded colors (only --dsw-alias tokens)', !/#[0-9a-fA-F]{6}\b/.test(src), (src.match(/#[0-9a-fA-F]{6}\b/g) || []).slice(0, 4))
+ok('titles translated with kt() (no untranslated French in title attributes)', !/title:\s*'[^']*[éèàêç][^']*'/.test(src) && !/\.title = '[^']*[éèàêç]/.test(src))
+ok('Auto Mode uses the model seat and its label, never a floating overlay',
+  src.indexOf("document.querySelector('.kbmsl-menu')") !== -1 &&
   src.indexOf("[data-kb=\"model-seat\"] .kbmsl-label") !== -1 && src.indexOf('z-index:1200') === -1 && src.indexOf('document.body.appendChild') === -1)
-ok('picking another model in the native menu turns Auto Mode off for this chat only (Effort and the submenu openers do not)',
-  src.indexOf('const surChoixModele') !== -1 && src.indexOf("it.getAttribute('aria-haspopup')") !== -1 && /EFFORT\.test\(t\)\) return\s*ecrireSessionAuto\(false\)/.test(src) && src.indexOf("on: on ? null : false") !== -1)
+{
+  // Run the placement code from the shipped plugin, including consecutive updates of an already open seat.
+  const panel = { parentElement: null, hidden: false }
+  const code = src.slice(src.indexOf('const estSeat ='), src.indexOf('const dansMenu ='))
+  let visibilityChange
+  let disconnected = false
+  class Observer {
+    constructor (callback) { this.callback = callback }
+    observe (node, opts) { if (node === seat && opts.attributes && opts.attributeFilter.includes('data-show-auto')) visibilityChange = this.callback }
+    disconnect () { disconnected = true }
+  }
+  const place = new Function('panneau', 'MutationObserver', code + '\nreturn placer')(panel, Observer)
+  let writes = 0
+  const search = { nextSibling: {} }
+  const mid = {
+    querySelector: (selector) => selector === '.kbmsl-search' ? search : null,
+    insertBefore (el, anchor) {
+      writes++
+      if (anchor !== search.nextSibling) return
+      el.parentElement = this
+      el.previousSibling = search
+      search.nextSibling = el
+    }
+  }
+  const seat = {
+    classList: { contains: (name) => ['kbmsl-menu', 'kbmsl-v5'].includes(name) },
+    dataset: { showAuto: 'true' },
+    querySelector: (selector) => selector === '.kbmsl-mid' ? mid : null
+  }
+  place(seat)
+  ok('V5 mounts Auto immediately below search', search.nextSibling === panel && !panel.hidden)
+  seat.dataset.showAuto = 'false'
+  visibilityChange?.()
+  ok('filtering hides Auto without mounting a second panel', panel.hidden === true && writes === 1)
+  seat.dataset.showAuto = 'true'
+  visibilityChange?.()
+  ok('clearing filters restores the same Auto panel', !panel.hidden && writes === 1)
+  place(seat)
+  ok('repeated placement leaves the DOM untouched', writes === 1)
+  const first = {}
+  const native = { classList: { contains: () => false }, firstChild: first,
+    insertBefore (el, anchor) { if (anchor === first) this.firstChild = el } }
+  place(native)
+  ok('the engine menu still receives Auto before its first item and stops watching V5', native.firstChild === panel && disconnected)
+}
+{
+  const listeners = src.slice(src.indexOf('const EFFORT ='), src.indexOf('const tictacComposer ='))
+  const writes = []
+  const { surChoixModele, modelConfirmed } = new Function('ecrireSessionAuto', `
+    const panneau = null, etatPanneau = {}, etatChip = null, sessionIdCourante = () => 'chat', autoIci = () => true
+    ${listeners}
+    return { surChoixModele, modelConfirmed }`)((on) => writes.push(on))
+  const item = { textContent: 'Test model', getAttribute: () => null, closest: () => ({}) }
+  surChoixModele({ target: { closest: () => item } })
+  ok('previewing a V5 row does not disable Auto', writes.length === 0)
+  modelConfirmed()
+  ok('a successful manual choice disables Auto once', writes.length === 1 && writes[0] === false)
+  const nativeClick = () => surChoixModele({ target: { closest: (selector) => selector.includes('.kbmsl-v5') ? null : item } })
+  item.textContent = 'High'
+  nativeClick()
+  item.textContent = 'Test model'
+  item.getAttribute = (name) => name === 'aria-haspopup' ? 'menu' : null
+  nativeClick()
+  ok('native effort and submenu clicks leave Auto on', writes.length === 1)
+  item.getAttribute = () => null
+  nativeClick()
+  ok('a native model click still disables Auto', writes.length === 2 && writes[1] === false)
+  ok('V5 confirmation and settings events are subscribed and cleaned up',
+    [['kbmsl:model-confirmed', 'modelConfirmed'], ['kbmsl:auto-settings', 'openAutoSettings']].every(([event, handler]) =>
+      ['add', 'remove'].every((verb) => src.includes(`document.${verb}EventListener?.('${event}', ${handler})`))))
+}
+ok('choosing a model opts out for this chat only; enabling Auto restores the default', src.includes('on: on ? null : false'))
 ok('Model and Effort are no longer locked: Auto Mode does not grey the native menu out', src.indexOf("it.style.pointerEvents = on ? 'none'") === -1)
-ok('le menu est remonté seulement de ce qui recouvre encore le sélecteur (mesuré, pas la hauteur de la rangée: DSH 0.2.1-rc.2 le replace seul)',
+ok('the menu is lifted only by its measured overlap with the trigger (DSH 0.2.1-rc.2 already repositions it)',
   src.indexOf("translateY(") !== -1 && src.indexOf('button[aria-label^="Select model"]') !== -1 && src.indexOf('const recouvre = m.top < b.top ? m.bottom - b.top + 8 : 0') !== -1)
-ok('id de session lu dans localStorage « dsh.sessions.current » (pas seulement l’URL)', src.indexOf("'dsh.sessions.current'") !== -1)
-ok('état PAR SESSION : POST /kybernos-auto/session avec sessionId courant', src.indexOf("'/kybernos-auto/session'") !== -1 && src.indexOf('sessionId: sessionIdCourante()') !== -1)
+ok('read the session ID from localStorage « dsh.sessions.current », not just the URL', src.indexOf("'dsh.sessions.current'") !== -1)
+ok('state per session: POST /kybernos-auto/session with the current session ID', src.indexOf("'/kybernos-auto/session'") !== -1 && src.indexOf('sessionId: sessionIdCourante()') !== -1)
 ok('the chip reads « Auto » for as long as Auto Mode is on, also after Kaby picked (owner 2026-12-08)', src.indexOf('routed === true))') === -1 && src.indexOf('appliquerChipAuto(autoIci(st), st)') !== -1)
 ok('« Auto » is a label of its own beside the seat\'s, never written into it (recette AR-14: the label showed the previous pick)', src.indexOf("lab.setAttribute('data-kb', 'auto-seat-label')") !== -1 && src.indexOf('kbAutoOriginal') === -1 && src.indexOf("seat.style.display = 'none'") !== -1)
 ok('the model Kaby picked is said small after « Auto » (AR-19)', src.indexOf("m.setAttribute('data-kb', 'auto-seat-model')") !== -1 && src.indexOf("m.textContent = '· ' + fin") !== -1 && src.indexOf('const nomSiege') !== -1)
@@ -38,13 +108,13 @@ ok('the Auto chip shows the model and the thinking mode, with the reason of the 
 ok('the chip applies only the state of the chat on screen (a stale state from another chat no longer wipes the model)', src.indexOf('etatChip') !== -1 && src.indexOf('lireChip(sessionIdCourante())') !== -1)
 ok('the composer line says what Kaby did in this chat (picked, switched after a failure, off here, off in Settings)', ['d.notice.to', "d.routed === true && d.pick", 'etat.off === true', 'etat.auto !== true'].every((x) => src.indexOf(x) !== -1))
 ok('the composer reads /kybernos-auto/routing/session', src.indexOf("'/kybernos-auto/routing/session?sessionId='") !== -1)
-ok('colonnes Model / Latency / Errors / Cache hit + badge warm cache', src.indexOf("'Cache hit'") !== -1 && src.indexOf("'warm cache'") !== -1 && src.indexOf("'Latency'") !== -1)
-ok('relecture automatique toutes les 60 s + « Check now » qui sonde pour de vrai (POST /kybernos-auto/probe)', src.indexOf('setInterval(lire, 60000)') !== -1 && src.indexOf("'Check now'") !== -1 && src.indexOf("'/kybernos-auto/probe'") !== -1)
-ok('un DSH démarré avant la route /probe (404) reçoit un message clair, pas une erreur de parse JSON', src.indexOf('r.status === 404 ? Promise.reject') !== -1)
-ok('l’état d’un modèle dit POURQUOI (cause, retour prévu, dernière erreur), dans la page et dans le composer', src.indexOf('const statutTxt') !== -1 && src.indexOf("'data-kb': 'auto-health-why'") !== -1 && (src.match(/statutTxt\(/g) || []).length >= 1)
+ok('Model / Latency / Errors / Cache hit columns and warm cache badge', src.indexOf("'Cache hit'") !== -1 && src.indexOf("'warm cache'") !== -1 && src.indexOf("'Latency'") !== -1)
+ok('automatic refresh every 60 s and a live Check now action (POST /kybernos-auto/probe)', src.indexOf('setInterval(lire, 60000)') !== -1 && src.indexOf("'Check now'") !== -1 && src.indexOf("'/kybernos-auto/probe'") !== -1)
+ok('a host missing /probe (404) gets a helpful message, not a JSON parse error', src.indexOf('r.status === 404 ? Promise.reject') !== -1)
+ok('the page and composer explain model status (cause, expected return, last error)', src.indexOf('const statutTxt') !== -1 && src.indexOf("'data-kb': 'auto-health-why'") !== -1 && (src.match(/statutTxt\(/g) || []).length >= 1)
 // V1-21: the add field of the allowed list says what it does in the room it has (the placeholder was cut at « pick from the »); the whole hint is its tooltip.
 ok('the add field: a placeholder that fits (≤ 28 characters) and the full hint as its title', (() => { const m = /placeholder: kt\('([^']*)', '([^']*)'\),\s*title: kt\('([^']*)', '([^']*)'\)/.exec(src); return m !== null && m[1].length <= 28 && m[2].length <= 28 && m[4].length > m[2].length })())
-ok('un clic dans le panneau ne ferme pas le menu natif (pointerdown arrêté)', src.indexOf("'pointerdown'") !== -1 && src.indexOf('stopPropagation') !== -1)
+ok('a click inside the panel does not close the native menu (pointerdown stopped)', src.indexOf("'pointerdown'") !== -1 && src.indexOf('stopPropagation') !== -1)
 // What a person reads on the page is a sentence (audit 2026-10-16): no HTTP route inside a paragraph, no debug « scope: session » line,
 // and one spelling of the page's name, the one of the Settings menu.
 ok('the page shows no HTTP route and no debug line (« POST /kybernos-auto/report », « scope: session »)', !/\(POST \/kybernos-auto/.test(src) && !/scope: session/.test(src) && src.indexOf('kaa-foot') === -1)
@@ -54,17 +124,17 @@ ok('« Refresh now » asks the scores route for a fresh reading', src.indexOf("f
 ok('the cache is one muted line inside the « Cache first » rule, not a stats box', src.indexOf("h('span', { className: 'kar-cmini', 'data-kb': 'routing-cache' }, cacheTxt)") !== -1 && src.indexOf('kpi') === -1)
 
 // ── the page of V-30 / A3-24: one plain switch, three scopes, the rest under one fold ─────────────────────────────────
-ok('la page ouvre sur une phrase simple, UN interrupteur « Routage automatique » et le choix des modèles : tous / gratuits / ma liste',
+ok('the page opens with a sentence, a single Auto Routing switch and the model scope: all / free / my list',
   aDataKb('auto-global-toggle') && aDataKb('auto-scope') && src.indexOf("'data-kb': 'auto-scope-' + x[0]") !== -1 && src.indexOf("['all', kt('Tous les modèles', 'All models')]") !== -1 && src.indexOf("['free', kt('Modèles gratuits', 'Free models')]") !== -1 && src.indexOf("['custom', kt('Ma liste', 'My list')]") !== -1)
-ok('le choix part en autoScope vers l\'hôte, et « tous » est la valeur par défaut tant que rien n\'est choisi', src.indexOf('ecrire({ autoScope: s })') !== -1 && src.indexOf("etat.scope === 'free' || etat.scope === 'custom' ? etat.scope : 'all'") !== -1)
-ok('la liste tapée n\'apparaît que pour « ma liste » (chips, champ, liste des modèles du profil)', src.indexOf("scope === 'custom'\n              ? h(React.Fragment, null,\n                h('div', { className: 'kaa-chips'") !== -1 && src.indexOf("h('datalist', { id: 'kaa-modeles' }") !== -1)
-ok('repli du chat, classifieur et santé des modèles sont sous UN pli (« Réglages avancés »), fermé au départ',
+ok('the host receives autoScope; the default is all', src.indexOf('ecrire({ autoScope: s })') !== -1 && src.indexOf("etat.scope === 'free' || etat.scope === 'custom' ? etat.scope : 'all'") !== -1)
+ok('only My list shows chips, a field and a list of profile models', src.indexOf("scope === 'custom'\n              ? h(React.Fragment, null,\n                h('div', { className: 'kaa-chips'") !== -1 && src.indexOf("h('datalist', { id: 'kaa-modeles' }") !== -1)
+ok('chat fallback, classifier and model health share one Advanced settings section, initially closed',
   aDataKb('auto-advanced') && aDataKb('auto-advanced-body') && src.indexOf('React.useState(false)') !== -1 && /h\('div', \{ className: 'kaa-avance', 'data-kb': 'auto-advanced-body' \}[\s\S]*auto-failover-toggle[\s\S]*auto-classifier-input[\s\S]*auto-health'/.test(src) && src.indexOf('avance ? h(KbAutoSettings, { embedded: true }) : null') !== -1)
-ok('plus de mots de développeur en tête de page : ni « scope: session », ni l\'étiquette « session »', src.indexOf("'scope: session'") === -1 && src.indexOf("h('span', { className: 'kaa-tag' }, 'session')") === -1 && src.indexOf('kaa-foot') === -1 && src.indexOf('kaa-tag') === -1)
-ok('un refus de l\'hôte est dit sous le champ, dans la langue de la personne (forme, modèle inconnu), pas dans le bandeau du bas', aDataKb('auto-whitelist-error') && src.indexOf("code === 'liste-forme'") !== -1 && src.indexOf("code === 'liste-inconnu'") !== -1 && src.indexOf('setRefus(refusTxt(j))') !== -1)
-ok('ce qui n\'est pas dans le profil est dit tout de suite, avant même d\'interroger l\'hôte', src.indexOf("modeles.every((x) => x.cle !== m)") !== -1)
-ok('le tableau de santé en montre huit lignes et propose le reste (« tous » peut en lister une centaine)', src.indexOf('const SANTE_VISIBLE = 8') !== -1 && aDataKb('auto-health-more'))
-ok('un champ de saisie a ses états ARIA (invalide, décrit par son message)', src.indexOf("'aria-invalid': refus !== '' ? 'true' : 'false'") !== -1 && src.indexOf("'aria-describedby': refus !== '' ? 'kaa-refus' : undefined") !== -1)
+ok('no technical wording at the top: neither « scope: session » nor a « session » label', src.indexOf("'scope: session'") === -1 && src.indexOf("h('span', { className: 'kaa-tag' }, 'session')") === -1 && src.indexOf('kaa-foot') === -1 && src.indexOf('kaa-tag') === -1)
+ok('the host rejection is translated and shown below the field, not in the bottom banner', aDataKb('auto-whitelist-error') && src.indexOf("code === 'liste-forme'") !== -1 && src.indexOf("code === 'liste-inconnu'") !== -1 && src.indexOf('setRefus(refusTxt(j))') !== -1)
+ok('missing profile models are reported before contacting the host', src.indexOf("modeles.every((x) => x.cle !== m)") !== -1)
+ok('the health table shows eight rows and offers to show more', src.indexOf('const SANTE_VISIBLE = 8') !== -1 && aDataKb('auto-health-more'))
+ok('the field exposes ARIA validation and message states', src.indexOf("'aria-invalid': refus !== '' ? 'true' : 'false'") !== -1 && src.indexOf("'aria-describedby': refus !== '' ? 'kaa-refus' : undefined") !== -1)
 
 // ── A3-34: the Settings page when the host half does not answer ─────────────
 // It used to stay on a bare « … » for ever. The client is run in a sandbox with a fake React whose first hooks are set.
@@ -165,5 +235,5 @@ ok('the map draws d.bulles when present (one bubble per model), the detail reads
 ok('the provider is named on hover: the bubble title and aria label carry the model, its provider, its score and its price', src.indexOf("const survol = [x.nom, x.fournisseur, Math.round(x.score), prixTxt(x)]") !== -1 && src.indexOf("h('title', null, survol)") !== -1 && src.indexOf("'aria-label': survol") !== -1)
 ok('the ranking still lists every offer (d.list), not the deduplicated bubbles', src.indexOf("essais.concat(d.list.filter((x) => essais.indexOf(x) < 0))") !== -1)
 
-console.log('\n' + (ko === 0 ? 'HARNAIS CLIENT VERT — ' + ok0 + ' contrôles ✓' : ko + ' échec(s)'))
+console.log('\n' + (ko === 0 ? 'CLIENT HARNESS PASSED — ' + ok0 + ' checks ✓' : ko + ' failure(s)'))
 process.exit(ko === 0 ? 0 : 1)

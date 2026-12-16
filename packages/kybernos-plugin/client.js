@@ -49129,6 +49129,56 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       return min + 'px'
     }
+    // Keep the catalogue identity separate from the displayed provider: two routes can serve the same model.
+    const kbSelBrand = (group, model, lang) => {
+      if (group && group.id !== KB_SEL_KYBERNOS) return kbSelGroupName(group, lang) || group.id
+      const vendor = [model.brand, model.vendor, model.providerName, model.provider].find(v => typeof v === 'string' && v && v !== KB_SEL_KYBERNOS)
+      if (vendor) return vendor
+      const label = String(model.name || model.label || model.id).toLowerCase()
+      const families = [['OpenAI', /gpt|codex|^o[134]/], ['Anthropic', /claude|sonnet|haiku|opus/], ['Google', /gemini|gemma/], ['Mistral', /mistral|ministral|codestral/], ['DeepSeek', /deepseek/], ['Alibaba', /qwen/], ['Moonshot', /kimi/], ['Z.ai', /glm/], ['Meta', /llama/], ['xAI', /grok/], ['MiniMax', /minimax/]]
+      const match = families.find(pair => pair[1].test(label))
+      return match ? match[0] : group ? 'Kybernos' : ''
+    }
+    const kbSelChoices = (groups, workers, prices, isFav, scope, filter, query, lang) => {
+      const providers = new Map(), rows = [], entries = []
+      const term = query.trim().toLowerCase()
+      const add = (group, worker, model) => {
+        const kind = worker ? 'worker' : 'llm'
+        const owner = (worker || group).id
+        const fav = isFav(kind, owner, model.id)
+        if (scope === 'fav' && !fav) return
+        const brand = kbSelBrand(group, model, lang) || worker.label || owner
+        if (!worker || scope === 'fav') providers.set(brand, (providers.get(brand) || 0) + 1)
+        if (scope !== 'fav' && scope !== (worker ? 'wk:' + owner : 'kybernos')) return
+        if (filter && brand !== filter) return
+        const name = worker ? model.label || model.id : model.name || model.id
+        if (term && ![name, model.id, brand, owner, group?.name, model.provider, worker?.label, worker?.driverId].join(' ').toLowerCase().includes(term)) return
+        const free = !worker && owner === KB_SEL_KYBERNOS && kbSelFree(prices[model.id])
+        rows.push({ kind, owner, key: JSON.stringify([kind, owner, model.id]), brand, worker, model, name, fav, free })
+      }
+      for (const group of kbSelOrder(groups)) {
+        if (group.id === KB_SEL_GPU) continue
+        for (const model of group.models) if (model && model.id && model.visible !== false) add(group, null, model)
+      }
+      for (const worker of workers) {
+        if (!worker || worker.enabled === false) continue
+        const models = kbGroupWorkerModels(worker.models).filter(m => m.visible !== false)
+        if (scope !== 'fav') entries.push({ worker, count: models.length })
+        if (scope === 'fav' || scope === 'wk:' + worker.id) for (const model of models) add(null, worker, model)
+      }
+      const tier = r => r.worker ? 2 : r.free ? 1 : 0
+      const order = new Map([...providers.keys()].map((brand, i) => [brand, i]))
+      rows.sort((a, b) => tier(a) - tier(b) || (tier(a) ? 0 : order.get(a.brand) - order.get(b.brand)))
+      return { rows, providers, workers: entries }
+    }
+    const kbSelLevels = (row) => {
+      if (!row) return []
+      const m = row.model
+      const values = row.kind === 'worker' && Array.isArray(m.efforts) ? m.efforts.map(id => ({ id })) : kbSelEfforts(m)
+      const levels = values.filter((v, i) => v.id && values.findIndex(x => x.id === v.id) === i)
+      const def = levels.find(v => v.id === (m.reasoning?.defaultEffort || m.defaultEffort)) || levels.find(v => v.default) || levels[0]
+      return levels.map(v => ({ id: v.id, name: v.name || KB_EFFORT_LABELS[v.id] || v.id, default: v === def }))
+    }
     const KbModelSeat = (props) => {
       const p = props !== null && props !== undefined ? props : {}
       const lang = kbMarketLang()
@@ -49145,9 +49195,18 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const [harness, setHarness] = React.useState(null)
       const [wkState, setWkState] = React.useState(null)
       const [rail, setRail] = React.useState('kybernos')
-      const [hovered, setHovered] = React.useState(null)
-      const [railTip, setRailTip] = React.useState(null)
-      const [skillTip, setSkillTip] = React.useState(null)
+      const [draft, setDraft] = React.useState(null)
+      const [auto, setAuto] = React.useState(false)
+      const [saving, setSaving] = React.useState(null)
+      const [favError, setFavError] = React.useState(false)
+      const returnFocus = React.useRef(null)
+      const [filter, setFilter] = React.useState('')
+      const [popup, setPopup] = React.useState(false)
+      const [skillTip, setSkillTip] = React.useState('')
+      const listRef = React.useRef(null)
+      const filterRef = React.useRef(null)
+      const effortMemory = React.useRef(new Map())
+      const resetReview = () => { setDraft(null); setSkillTip(''); setErr('') }
       const [workerSel, setWorkerSel] = React.useState(() => kbSelReadLocalWorker(typeof window !== 'undefined' ? window.localStorage : null, sessionId))
       const [favs, setFavs] = React.useState(() => {
         try {
@@ -49182,6 +49241,15 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         try { off = store.subscribe(read) } catch (e) { off = null }
         return () => { try { if (typeof off === 'function') off() } catch (e) { /* store parti */ } }
       }, [store])
+      const layout = (rect, anchorRight) => {
+        const vv = window.visualViewport
+        const vw = vv?.width || window.innerWidth, vh = vv?.height || window.innerHeight
+        const width = Math.min(868, vw - 20), height = Math.min(vh - 20, Math.max(520, Math.min(650, vh * .74)) + 60)
+        const right = anchorRight || rect?.right || (vw + width) / 2
+        const left = Math.max(10, Math.min(vw - width - 10, right - width))
+        const top = rect && rect.top >= height + 18 ? rect.top - height - 8 : (vh - height) / 2
+        return { width, height, left: left + (vv?.offsetLeft || 0), top: top + (vv?.offsetTop || 0) }
+      }
       const openMenu = () => {
         // Le catalogue se rafraîchit à l'ouverture (le moteur partage une lecture en vol : aucune requête de plus).
         if (load !== null) { try { const p2 = load(); if (p2 !== null && p2 !== undefined && typeof p2.catch === 'function') p2.catch(() => {}) } catch (e) { /* statut porté par le store */ } }
@@ -49196,16 +49264,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             if (cr.width >= 320) anchorRight = Math.round(cr.right)
           }
         } catch (e) { rect = null }
-        // Anchor the 3-pane picker squarely ABOVE the composer box (right-aligned to the composer's right edge)
-        // rather than jutting out past the send button into empty space.
-        const vw = window.innerWidth || 1200
-        const estW = Math.min(640, Math.max(300, vw - 24))
-        const targetRight = anchorRight !== null ? Math.min(vw - 16, anchorRight) : (rect !== null ? Math.min(vw - 16, Math.round(rect.right + 96)) : vw - 16)
-        const desiredLeft = Math.max(16, Math.min(Math.round(targetRight - estW), Math.round(vw - 16 - estW)))
-        const room = rect === null ? 380 : Math.max(200, Math.min(396, Math.round(rect.top - 56)))
-        setBox(rect === null ? null : { left: desiredLeft, targetRight: targetRight, bottom: Math.round((window.innerHeight || 0) - rect.top + 8), maxH: room })
-        setRailTip(null)
-        setHovered(null)
+        setBox(layout(rect, anchorRight))
+        setFilter('')
+        setFavError(false)
+        setPopup(false)
+        resetReview()
         setRail(workerSel !== null ? 'wk:' + workerSel.workerId : 'kybernos')
         setErr('')
         setQuery('')
@@ -49253,39 +49316,70 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           .catch(() => { /* optional workers plugin */ })
         return () => { gone = true }
       }, [open])
-      const toggleSeatFav = (kind, ownerId, modelId, ev) => {
-        if (ev !== null && ev !== undefined && typeof ev.stopPropagation === 'function') ev.stopPropagation()
+      const remoteFav = (kind, ownerId, modelId) => harness?.favorites?.some(f => f.kind === kind && f.ownerId === ownerId && f.modelId === modelId)
+      const toggleSeatFav = async (kind, ownerId, modelId, ev) => {
+        ev.stopPropagation()
+        if (saving) return
         const key = kind + '|' + ownerId + '|' + modelId
-        setFavs((prev) => {
-          const next = prev.indexOf(key) >= 0 ? prev.filter((x) => x !== key) : prev.concat([key])
-          try { window.localStorage.setItem('kb.model.favorites.v1', JSON.stringify(next.slice(0, 64))) } catch (e) { /* storage optional */ }
-          return next
-        })
-        if (harness !== null && typeof harness.revision === 'number') {
-          fetch('/kybernos-workers/harness/policy', {
-            method: 'POST',
-            headers: { 'content-type': 'application/json', accept: 'application/json' },
-            body: JSON.stringify({ kind: 'favorite', targetKind: kind, ownerId: ownerId, modelId: modelId, expectedRevision: harness.revision })
-          })
-            .then((r) => (r !== null && r !== undefined ? r.json() : null))
-            .then((j) => { if (j !== null && j !== undefined && j.ok === true && j.harness !== null) setHarness(j.harness) })
-            .catch(() => { /* optional */ })
+        const add = !isFav(kind, ownerId, modelId)
+        setFavError(false)
+        if (typeof harness?.revision === 'number' && !!remoteFav(kind, ownerId, modelId) !== add) {
+          setSaving({ key, add })
+          try {
+            const j = await (await fetch('/kybernos-workers/harness/policy', {
+              method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' },
+              body: JSON.stringify({ kind: 'favorite', targetKind: kind, ownerId, modelId, expectedRevision: harness.revision })
+            })).json()
+            if (j.harness) setHarness(j.harness)
+            if (!j.ok || !j.harness) { setFavError(true); return }
+          } catch { setFavError(true); return } finally { setSaving(null) }
         }
+        const next = add ? [key, ...favs].slice(0, 64) : favs.filter(x => x !== key)
+        setFavs(next)
+        try { window.localStorage.setItem('kb.model.favorites.v1', JSON.stringify(next)) } catch { /* optional */ }
       }
+      React.useEffect(() => {
+        const node = rootRef.current?.querySelector('.kbmsl-v5')
+        if (!open || !node) return
+        const sync = () => setAuto(node.dataset.autoEnabled === 'true')
+        sync()
+        const observer = new MutationObserver(sync)
+        observer.observe(node, { attributes: true, attributeFilter: ['data-auto-enabled'] })
+        return () => observer.disconnect()
+      }, [open])
+      React.useEffect(() => {
+        if (!open || draft || !returnFocus.current) return
+        const row = [...listRef.current?.querySelectorAll('[data-kbmsl-row]') || []].find(b => b.dataset.choice === returnFocus.current)
+        returnFocus.current = null
+        if (row) row.focus()
+        else searchRef.current?.focus()
+      }, [draft, open])
       React.useEffect(() => {
         if (open !== true) return undefined
         const onDown = (ev) => {
           const node = rootRef.current
           if (node !== null && ev.target instanceof Node && node.contains(ev.target) !== true) setOpen(false)
         }
-        const onKey = (ev) => { if (ev.key === 'Escape') setOpen(false) }
+        const onKey = (ev) => {
+          if (ev.key !== 'Escape' || ev.defaultPrevented || document.querySelector('dialog[open]')) return
+          ev.preventDefault()
+          ev.stopPropagation()
+          if (popup) { setPopup(false); filterRef.current?.focus() }
+          else if (skillTip) setSkillTip('')
+          else if (consent) { if (!busy) setConsent(null) }
+          else if (draft) { returnFocus.current = draft.key; resetReview() }
+          else { setOpen(false); rootRef.current?.querySelector('.kbmsl-trigger')?.focus() }
+        }
+        const autoSelected = ev => { if (rootRef.current?.contains(ev.target)) setOpen(false) }
+        document.addEventListener('kbmsl:auto-selected', autoSelected)
         document.addEventListener('mousedown', onDown, true)
         document.addEventListener('keydown', onKey, true)
         return () => {
+          document.removeEventListener('kbmsl:auto-selected', autoSelected)
           document.removeEventListener('mousedown', onDown, true)
           document.removeEventListener('keydown', onKey, true)
         }
-      }, [open])
+      }, [open, popup, skillTip, consent, draft, busy])
       // The search field takes the focus when the menu opens, except on a touch screen: the on-screen keyboard would rise at once and cover half of
       // the list (seen on a real phone, 2026-11-07). A person who wants to search taps the field.
       React.useEffect(() => {
@@ -49295,20 +49389,46 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (touch === true) return
         try { searchRef.current.focus() } catch (e) { /* not focusable */ }
       }, [open])
-      // Le menu est en `position: fixed` : une ancre près du bord droit le poussait hors de la fenêtre (mesuré à
-      // 390 px de large). Une fois la largeur réelle connue, on ramène l'arête gauche dans le viewport.
       React.useEffect(() => {
-        if (open !== true || box === null) return
-        const node = rootRef.current === null ? null : rootRef.current.querySelector('.kbmsl-menu')
-        if (node === null) return
-        const mr = node.getBoundingClientRect()
-        const vw = window.innerWidth || 0
-        const wantRight = typeof box.targetRight === 'number' ? Math.min(vw - 16, box.targetRight) : (vw - 16)
-        let nextLeft = box.left
-        if (vw > 0 && mr.right > wantRight + 2) nextLeft = box.left - Math.round(mr.right - wantRight)
-        else if (mr.left < 16) nextLeft = box.left + Math.ceil(16 - mr.left)
-        if (Math.abs(nextLeft - box.left) > 1) setBox(Object.assign({}, box, { left: nextLeft }))
-      }, [open, box])
+        if (!open) return
+        const resize = () => setBox(layout(rootRef.current?.getBoundingClientRect(), null))
+        const vv = window.visualViewport
+        window.addEventListener('resize', resize)
+        vv?.addEventListener('resize', resize)
+        vv?.addEventListener('scroll', resize)
+        return () => {
+          window.removeEventListener('resize', resize)
+          vv?.removeEventListener('resize', resize)
+          vv?.removeEventListener('scroll', resize)
+        }
+      }, [open])
+      React.useEffect(() => {
+        if (!open) return
+        const list = listRef.current
+        if (!list) return
+        list.scrollTop = 0
+        list.querySelector('.selected')?.scrollIntoView({ block: 'nearest' })
+        const size = () => {
+          const space = list.clientHeight - 36
+          if (space > 100) list.style.setProperty('--rowH', Math.max(51, space / Math.max(1, Math.floor(space / 54))) + 'px')
+        }
+        size()
+        if (typeof ResizeObserver !== 'function') return
+        const ro = new ResizeObserver(size)
+        ro.observe(list)
+        return () => ro.disconnect()
+      }, [open, rail, filter, query, consent, snap?.status])
+      React.useEffect(() => {
+        if (popup) rootRef.current?.querySelector('.popup button')?.focus({ preventScroll: true })
+      }, [popup])
+      React.useEffect(() => {
+        if (draft && !consent) {
+          const detail = rootRef.current?.querySelector('.detail')
+          if (detail) detail.scrollTop = 0
+          detail?.querySelector('input[type="range"]:not(:disabled), .primary')?.focus({ preventScroll: true })
+        }
+      }, [draft?.key, consent])
+      React.useEffect(() => { setOpen(false); setDraft(null); effortMemory.current.clear() }, [sessionId])
       const groups = snap !== null && Array.isArray(snap.groups) ? snap.groups : []
       const current = snap !== null && snap.current !== null && typeof snap.current === 'object' ? snap.current : null
       // The current model is looked up in ITS provider's group first: the same id in two groups (« qwen3-coder-30b-a3b » in the Kybernos cloud catalogue and in
@@ -49413,7 +49533,12 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           commitWorkerSel(null)
         }
       }, [snap !== null ? snap.status : '', current !== null ? current.provider : '', current !== null ? current.model : '', workerSel !== null ? workerSel.workerId : '', workerSel !== null ? workerSel.baseProvider : '', workerSel !== null ? workerSel.baseModel : ''])
-      const selectWorkerModel = (wi, wm, requestedEffort, keepOpen) => {
+      const confirmed = (kind, owner, id, effort) => {
+        if (effort) effortMemory.current.set(JSON.stringify([kind, owner, id]), effort)
+        document.dispatchEvent(new CustomEvent('kbmsl:model-confirmed', { detail: { sessionId } }))
+        setOpen(false)
+      }
+      const selectWorkerModel = (wi, wm, requestedEffort) => {
         if (wi === null || wm === null) return
         const efforts = Array.isArray(wm.efforts) ? wm.efforts : []
         const ef = requestedEffort && (efforts.length === 0 || efforts.indexOf(requestedEffort) >= 0)
@@ -49436,8 +49561,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           baseModel: current !== null && typeof current.model === 'string' ? current.model : ''
         }
         commitWorkerSel(nextSel)
-        setHovered({ kind: 'worker', worker: wi, model: wm })
-        if (keepOpen !== true) setOpen(false)
+        confirmed('worker', wi.id, wm.id, ef)
         // Best-effort sync of default model in harness.json for workers that support per-run model selection
         if (harness !== null && typeof harness.revision === 'number' && wi.fromProfile !== true && wi.driverId !== 'antigravity' && wi.driverId !== 'zcode' && wi.driverId !== 'acp' && Array.isArray(wi.models) && wi.models.some((x) => x.id === wm.id)) {
           const nextModels = wi.models.map((x) => Object.assign({}, x, { isDefault: x.id === wm.id, visible: x.id === wm.id ? true : x.visible }))
@@ -49466,7 +49590,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             setErr((code !== '' ? code + ' — ' : '') + message)
           } else {
             await commitWorkerSel(null)
-            setOpen(false)
+            confirmed('llm', provider, model, reasoningEffort)
           }
         } catch (e) {
           setErr(String(e && e.message ? e.message : e))
@@ -49474,16 +49598,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       // A free Cloud model: the workspace's agreement first, asked once with one tick (owner decision 2026-12-07). Its provider already accepted, or the
       // list not readable, it is picked at once (the server stays the judge, and its refusal shows as any other).
-      const pickCloud = async (model, isFree) => {
-        if (isFree !== true) { pick(KB_SEL_KYBERNOS, model.id); return }
+      const pickCloud = async (model, isFree, reasoningEffort) => {
+        if (isFree !== true) { pick(KB_SEL_KYBERNOS, model.id, reasoningEffort); return }
         setBusy(true)
         let body = null
         try { body = await (await fetch('/kybernos-cloud/llm/acceptances', { cache: 'no-store', headers: { accept: 'application/json' } })).json() } catch (e) { body = null }
         setBusy(false)
         const providers = kbSelToAccept(body, model.id)
-        if (providers.length === 0) { pick(KB_SEL_KYBERNOS, model.id); return }
+        if (providers.length === 0) { pick(KB_SEL_KYBERNOS, model.id, reasoningEffort); return }
         setErr('')
-        setConsent({ model, providers, ack: false })
+        setConsent({ model, providers, reasoningEffort, ack: false })
       }
       const acceptAndPick = async () => {
         if (consent === null || consent.ack !== true) return
@@ -49501,7 +49625,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         setBusy(false)
         const chosen = consent.model
         setConsent(null)
-        await pick(KB_SEL_KYBERNOS, chosen.id)
+        await pick(KB_SEL_KYBERNOS, chosen.id, consent.reasoningEffort)
       }
       // The agreement, in the list's place: what the free model costs (nothing, within a quota), what it costs in return, one tick for the workspace.
       // The server's own statement (what the digest stands for) stays one click away under « Details ».
@@ -49523,21 +49647,10 @@ html.wv2-actif [data-composer-seat]{display:none !important}
             h('button', { type: 'button', className: 'kbmsl-consent-b is-main', 'data-kb': 'model-seat-consent-use', disabled: consent.ack !== true || busy, onClick: acceptAndPick }, say(['Utiliser ce modèle', 'Use this model']))),
           h('div', { className: 'kbmsl-consent-n' }, say(['Demandé une seule fois pour cet espace de travail.', 'Asked once for this workspace.'])))
       }
-      const move = (ev) => {
-        if (ev.key !== 'ArrowDown' && ev.key !== 'ArrowUp') return
-        ev.preventDefault()
-        const rows = Array.prototype.slice.call(ev.currentTarget.querySelectorAll('[data-kbmsl-row]'), 0)
-        if (rows.length === 0) return
-        const at = rows.indexOf(document.activeElement)
-        const next = ev.key === 'ArrowDown' ? (at < 0 ? 0 : Math.min(rows.length - 1, at + 1)) : (at < 0 ? rows.length - 1 : Math.max(0, at - 1))
-        try { rows[next].focus() } catch (e) { /* pas focusable */ }
-      }
       if (store === null) return null
       const band = open === true ? kbSelBand(groups, cloud) : { kind: 'none' }
       const nativeSignin = band.kind === 'signin' && kbSelShellSignin(typeof navigator !== 'undefined' ? navigator.userAgent : '')
       const nativePlans = band.kind === 'plan' && kbSelShellCap(typeof navigator !== 'undefined' ? navigator.userAgent : '', 'plans')
-      const shown = open === true ? kbSelFilter(groups, query) : []
-      const seatEfforts = currentModel === null ? [] : kbSelEfforts(currentModel)
       const WK_ACCENTS = { 'claude-code': '#e67a2e', codex: '#3b82f6', gemini: '#a78bfa', antigravity: '#38bdf8', qwen: '#615ced', hermes: '#f59e0b', opencode: '#14b8a6', zcode: '#0f766e', acp: '#64748b' }
       const WK_FALLBACK_MODELS = {
         codex: [{ id: 'gpt-5.2-codex', label: 'GPT-5.2 Codex', ctx: '200k', visible: true, isDefault: true, efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'medium' }, { id: 'gpt-5.2', label: 'GPT-5.2', ctx: '200k', visible: true, efforts: ['low', 'medium', 'high', 'xhigh'], defaultEffort: 'medium' }, { id: 'gpt-5.1-codex-mini', label: 'GPT-5.1 Codex Mini', ctx: '200k', visible: true, efforts: ['low', 'medium', 'high'], defaultEffort: 'medium' }, { id: 'o3-pro', label: 'o3 Pro', ctx: '200k', visible: true, efforts: ['medium', 'high'], defaultEffort: 'high' }],
@@ -49564,7 +49677,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const workerInstances = (() => {
         const list = harness !== null && Array.isArray(harness.instances) ? harness.instances.filter((w) => w.enabled !== false) : []
-        const seenDrv = new Set(list.map((x) => x.driverId))
+        const seenDrv = new Set(Array.isArray(harness?.instances) ? harness.instances.map(x => x.driverId) : [])
         const stateWorkers = wkState !== null && Array.isArray(wkState.workers) ? wkState.workers : []
         const stateCurated = wkState !== null && wkState.curatedModels !== null && typeof wkState.curatedModels === 'object' ? wkState.curatedModels : {}
         const merged = list.slice()
@@ -49580,80 +49693,27 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         return merged
       })()
       const isFav = (kind, ownerId, modelId) => {
-        if (favs.indexOf(kind + '|' + ownerId + '|' + modelId) >= 0) return true
-        return harness !== null && Array.isArray(harness.favorites) && harness.favorites.some((f) => f.ownerId === ownerId && f.modelId === modelId)
+        const key = kind + '|' + ownerId + '|' + modelId
+        return saving?.key === key ? saving.add : favs.includes(key) || !!remoteFav(kind, ownerId, modelId)
       }
-      // The Cloud catalogue the host imported: what each model costs and the cheapest one, the one recommended (the first run starts a person on it).
-      // `/kybernos-cloud/status` answers the imported catalogue under `state.models` (measured on a cloud computer, 2026-12-07: no prices, no
-      // recommended model and no free group were ever shown while it was read at the top); the top is kept for an older host.
+      // Current hosts nest the catalogue under state; keep the older top-level shape.
       const catalogue = (() => {
         const top = cloud !== null && cloud.models !== null && typeof cloud.models === 'object' ? cloud.models : null
         const st = cloud !== null && cloud.state !== null && typeof cloud.state === 'object' && cloud.state.models !== null && typeof cloud.state.models === 'object' ? cloud.state.models : null
         return top !== null ? top : (st !== null ? st : {})
       })()
       const prices = catalogue.prices !== null && typeof catalogue.prices === 'object' ? catalogue.prices : {}
-      const recommended = typeof catalogue.cheapest === 'string' ? catalogue.cheapest : ''
-      const priced = shown.some((g) => g.id === KB_SEL_KYBERNOS && g.models.some((m) => kbSelPrice(prices[m.id]) !== ''))
-      const railGroups = open !== true ? [] : (
-        rail === 'gpu' ? shown.filter((g) => g.id === KB_SEL_GPU)
-          : rail === 'kybernos' ? kbSelSplitFree(query.trim() === '' ? kbSelPinned(shown, current, recommended) : shown, prices)
-          : (rail === 'fav'
-            ? shown.map((g) => Object.assign({}, g, { models: g.models.filter((m) => isFav('llm', g.id, m.id)) })).filter((g) => g.models.length > 0)
-            : [])
-      )
-      const favWorkerRows = open !== true || rail !== 'fav' ? [] : workerInstances.reduce((acc, wi) => {
-        const q = String(query || '').trim().toLowerCase()
-        const mods = kbGroupWorkerModels(wi.models).filter((m) => isFav('worker', wi.id, m.id))
-        for (const wm of mods) {
-          if (q !== '' && String(wm.label || wm.id).toLowerCase().indexOf(q) < 0 && String(wi.label).toLowerCase().indexOf(q) < 0) continue
-          acc.push({ worker: wi, model: wm })
-        }
-        return acc
-      }, [])
-      const activeWorkerRail = rail.indexOf('wk:') === 0 ? workerInstances.find((w) => 'wk:' + w.id === rail) || null : null
-      const activeWorkerModels = activeWorkerRail !== null ? kbGroupWorkerModels(activeWorkerRail.models) : []
-      const selectRail = (nextRail) => {
-        setRail(nextRail)
-        setRailTip(null)
-        if (nextRail.indexOf('wk:') === 0) {
-          const wi = workerInstances.find((w) => 'wk:' + w.id === nextRail) || null
-          const gMods = wi !== null ? kbGroupWorkerModels(wi.models) : []
-          const selM = workerSel !== null && wi !== null && workerSel.workerId === wi.id ? gMods.find((m) => m.id === workerSel.modelId) || null : null
-          const firstM = selM || gMods.find((m) => m.isDefault) || gMods[0] || null
-          setHovered(wi !== null && firstM !== null ? { kind: 'worker', worker: wi, model: firstM } : null)
-        } else {
-          setHovered(null)
-        }
-      }
-      const showRailTip = (title, sub, ev) => {
-        try {
-          const el = ev.currentTarget
-          const menu = rootRef.current !== null ? rootRef.current.querySelector('.kbmsl-menu') : null
-          const y = menu !== null && el !== null ? Math.max(8, Math.round(el.getBoundingClientRect().top - menu.getBoundingClientRect().top + 1)) : 12
-          setRailTip({ title, sub, y })
-        } catch (e) { setRailTip({ title, sub, y: 12 }) }
-      }
-      const defaultWorkerPreview = activeWorkerRail !== null && activeWorkerModels.length > 0
-        ? (() => {
-          const selM = workerSel !== null && workerSel.workerId === activeWorkerRail.id ? activeWorkerModels.find((m) => m.id === workerSel.modelId) || null : null
-          const fm = selM || activeWorkerModels.find((m) => m.isDefault) || activeWorkerModels[0] || null
-          return fm !== null ? { kind: 'worker', worker: activeWorkerRail, model: fm } : null
-        })()
-        : null
-      const skillPreview = hovered !== null ? hovered : (activeWorkerRail !== null ? defaultWorkerPreview : (currentModel !== null ? { kind: 'llm', group: current !== null ? current.provider : '', model: currentModel } : null))
-      const wkReasoningPreview = skillPreview !== null && skillPreview.kind === 'worker' && skillPreview.model !== null && Array.isArray(skillPreview.model.efforts) && skillPreview.model.efforts.length > 0 ? skillPreview : null
       const extractSkills = (preview) => {
         if (preview === null || preview.model === null || preview.model === undefined) return { badges: [], meta: '' }
         const m = preview.model
-        const idLo = String(m.id || m.name || '').toLowerCase()
         const caps = m.capabilities && typeof m.capabilities === 'object' ? m.capabilities : {}
         const mods = m.modalities && typeof m.modalities === 'object' ? m.modalities : {}
         const inp = Array.isArray(mods.input) ? mods.input : (Array.isArray(m.inputModalities) ? m.inputModalities : [])
-        const hasVision = inp.indexOf('image') >= 0 || m.vision === true || m.supportsVision === true || caps.vision === true || /(claude|gpt-5|gpt-4|gemini|kimi|qwen-vl|opus|sonnet|haiku|pixtral)/i.test(idLo)
-        const hasReason = kbSelEfforts(m).length > 0 || (Array.isArray(m.efforts) && m.efforts.length > 0) || m.reasoning === true || caps.reasoning === true || /(opus|sonnet|fable|o1|o3|r1|reason|think|pro|k3|gpt-5|gpt-6|deepseek|qwen3)/i.test(idLo)
-        const hasTools = m.toolCall !== false && caps.tools !== false
-        const hasStruct = m.structuredOutput !== false && caps.structuredOutput !== false
-        const hasCode = preview.kind === 'worker' || /(codex|coder|claude|gpt|gemini|deepseek|qwen|k3|opus|sonnet)/i.test(idLo)
+        const hasVision = caps.vision ?? m.supportsVision ?? m.vision ?? (inp.length ? inp.includes('image') : null)
+        const hasReason = kbSelLevels(preview).length ? true : caps.reasoning ?? (typeof m.reasoning === 'boolean' ? m.reasoning : null)
+        const hasTools = caps.tools ?? m.toolCall
+        const hasStruct = caps.structuredOutput ?? m.structuredOutput
+        const hasCode = caps.code ?? m.code
         const ctxRaw = m.ctx || (m.limit && m.limit.context) || m.contextWindow || m.maxInputTokens || null
         const ctxStr = typeof ctxRaw === 'number' ? (ctxRaw >= 1000 ? Math.round(ctxRaw / 1000) + 'k' : String(ctxRaw)) : (typeof ctxRaw === 'string' && ctxRaw !== '' ? ctxRaw : '')
         const badges = [
@@ -49677,7 +49737,189 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (id === 'structured') return h('svg', s, h('path', { d: 'M8 4H6a2 2 0 0 0-2 2v4a2 2 0 0 1-2 2 2 2 0 0 1 2 2v4a2 2 0 0 0 2 2h2' }), h('path', { d: 'M16 4h2a2 2 0 0 1 2 2v4a2 2 0 0 0 2 2 2 2 0 0 0-2 2v4a2 2 0 0 1-2 2h-2' }))
         return h('svg', s, h('polyline', { points: '16 18 22 12 16 6' }), h('polyline', { points: '8 6 2 12 8 18' }))
       }
+      const choices = open ? kbSelChoices(groups, workerInstances, prices, isFav, rail, filter, query, lang) : { rows: [], providers: new Map(), workers: [] }
+      const { rows, providers } = choices
+      const activeWorker = choices.workers.find(entry => 'wk:' + entry.worker.id === rail)?.worker
+      const currentKey = workerSel ? JSON.stringify(['worker', workerSel.workerId, workerSel.modelId]) : current && JSON.stringify(['llm', current.provider, current.model])
+      const selected = auto && !draft ? null : rows.find(row => row.key === (draft?.key || currentKey))
+      const review = Boolean(draft && selected && !consent)
+      const levels = kbSelLevels(selected)
+      const saved = selected && (selected.key === currentKey ? workerSel?.effort || current?.reasoningEffort : effortMemory.current.get(selected.key))
+      const level = levels.find(l => l.id === (draft?.effort || saved)) || levels.find(l => l.default)
+      const index = levels.indexOf(level)
+      const percent = levels.length > 1 ? index * 100 / (levels.length - 1) : 50
+      const focusFilter = () => { setPopup(false); filterRef.current?.focus() }
+      const browse = (scope, provider = '') => {
+        setRail(scope); setFilter(provider); resetReview(); setQuery(''); focusFilter()
+      }
+      const restore = () => browse(workerSel ? 'wk:' + workerSel.workerId : 'kybernos')
+      const manage = () => { setOpen(false); kbOpenSettingsPage(['kybernos-workers', 'workers']) }
+      const applyRow = (row, effort) => {
+        if (!row || busy || consent || p.locked) return
+        if (row.worker) return selectWorkerModel(row.worker, row.model, effort)
+        if (row.owner === KB_SEL_KYBERNOS) return pickCloud(row.model, row.free, effort)
+        return pick(row.owner, row.model.id, effort)
+      }
+      const chooseRow = (row) => {
+        if (!row || busy || consent || p.locked) return
+        setPopup(false); resetReview()
+        if (!kbSelLevels(row).length) return applyRow(row)
+        setDraft({ key: row.key })
+      }
+      const changeLevel = i => {
+        if (levels[i] && !busy) setDraft({ key: selected.key, effort: levels[i].id })
+      }
+      const move = (ev) => {
+        if (busy || consent || skillTip) return
+        const key = ev.key
+        if (ev.target.type === 'range') {
+          if (key === 'Enter') { ev.preventDefault(); applyRow(selected, level?.id) }
+          return
+        }
+        if (popup) {
+          if (key === 'ArrowDown' || key === 'ArrowUp') {
+            ev.preventDefault()
+            const options = [...ev.currentTarget.querySelectorAll('.popup button')]
+            options[(options.indexOf(document.activeElement) + (key === 'ArrowDown' ? 1 : -1) + options.length) % options.length]?.focus()
+          }
+          return
+        }
+        if ((ev.metaKey || ev.ctrlKey) && /^[1-9]$/.test(key)) {
+          if (rows[Number(key) - 1]) { ev.preventDefault(); chooseRow(rows[Number(key) - 1]) }
+        } else if (key === '/' && ev.target !== searchRef.current) {
+          ev.preventDefault(); searchRef.current?.focus()
+        } else if (key === 'Enter' && ev.target === searchRef.current) {
+          ev.preventDefault(); chooseRow(rows[0])
+        } else if ((key === 'ArrowDown' || key === 'ArrowUp') && !ev.target.closest('.detail')) {
+          const buttons = [...ev.currentTarget.querySelectorAll('[data-kbmsl-row]')]
+          const at = buttons.indexOf(document.activeElement)
+          ev.preventDefault()
+          buttons[key === 'ArrowDown' ? Math.min(at + 1, buttons.length - 1) : at < 0 ? buttons.length - 1 : Math.max(0, at - 1)]?.focus()
+        }
+      }
+      const paths = {
+        search: 'M18 10a8 8 0 1 1-16 0 8 8 0 1 1 16 0m-2 6 6 6',
+        star: 'm12 2 3 6.5 7 1-5 5 1 7-6-3.5L6 21l1-7-5-5 7-1z',
+        grid: 'M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z',
+        down: 'm6 9 6 6 6-6',
+        check: 'm4 12 5 5L20 6',
+        back: 'M20 12H4m7-7-7 7 7 7',
+        x: 'M6 6l12 12M6 18 18 6',
+        settings: 'M3 5h4m4 0h10M9 2v6m-6 4h11m4 0h3m-5-3v6M3 19h4m4 0h10M9 16v6',
+      }
+      const icon = (id, className) => h('svg', { className, 'aria-hidden': true, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 1.75, strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: paths[id] }))
+      const logo = (brand, worker) => {
+        if (worker) return h('span', { className: 'logo worker', 'aria-hidden': true, style: { color: worker.accent } }, wkSvg(worker.driverId))
+        const slug = String(brand).toLowerCase().replace(/[^a-z0-9-]/g, '')
+        const id = slug === 'moonshot' ? 'moonshotai' : slug
+        const local = /^(openai|anthropic|deepseek|google|mistral|meta|alibaba|moonshotai|minimax|xai|zai|ollama-cloud|openrouter|opencode)$/i.test(id)
+        const mask = 'url(/kybernos-models/logo?id=' + id + ') center / contain no-repeat'
+        return h('span', { className: 'logo ' + (local ? brand.replace(/[^A-Za-z]/g, '') : ''), 'aria-hidden': true }, local
+          ? h('span', { style: { width: '100%', height: '100%', mask, WebkitMask: mask, background: 'currentColor' } }) : brand.slice(0, 1).toUpperCase())
+      }
+      const title = text => ({ title: text, 'aria-label': text })
+      const name = row => h('span', { className: 'name', title: row.name + ' · ' + row.brand }, h('b', null, row.name), h('small', null, row.brand + (row.worker && row.worker.label !== row.brand ? ' · ' + row.worker.label : '')))
+      const all = say(['Tous les fournisseurs', 'All providers'])
+      const option = (brand, count, worker) => {
+        const active = worker ? activeWorker === worker : !activeWorker && filter === brand
+        const label = worker ? worker.label : brand || all
+        return h('button', { type: 'button', key: worker ? 'wk:' + worker.id : 'brand:' + brand, className: active ? 'active' : '', 'aria-pressed': active,
+          onClick: () => {
+            if (worker) browse('wk:' + worker.id)
+            else if (rail.startsWith('wk:')) browse('kybernos', brand)
+            else { setFilter(brand); resetReview(); focusFilter() }
+          } }, worker || brand ? logo(brand, worker) : h('span', { className: 'logo' }, icon('grid')), label, h('span', { className: 'dim push' }, count), active ? icon('check') : null)
+      }
+      const displayFilter = activeWorker?.label || filter || all
+      const searchLabel = say(['Rechercher modèle ou fournisseur', 'Search models or providers'])
+      const search = () => h('div', { className: 'kbmsl-search search' },
+        h('div', { className: 'query' }, h('span', null, icon('search')),
+          h('input', { ref: searchRef, type: 'search', className: 'kbmsl-q', 'data-kb': 'model-seat-search', value: query, disabled: !!consent,
+            placeholder: (box?.width < 440 ? say(['Rechercher…', 'Search models…']) : searchLabel + '…'), 'aria-label': searchLabel,
+            onChange: ev => { setQuery(ev.target.value); setPopup(false); resetReview() } }),
+          query ? h('button', { type: 'button', disabled: !!consent, ...title(say(['Effacer', 'Clear search'])), onClick: () => { setQuery(''); resetReview(); searchRef.current?.focus() } }, icon('x')) : null),
+        h('button', { type: 'button', className: 'favoriteToggle', 'aria-pressed': rail === 'fav', disabled: !!consent, ...title(rail === 'fav' ? say(['Voir tous les modèles', 'Show all models']) : say(['Favoris', 'Favorites'])), onClick: () => browse(rail === 'fav' ? 'kybernos' : 'fav') }, icon('star')),
+        h('button', { type: 'button', ref: filterRef, className: 'filter', disabled: !!consent, 'data-custom': !!(activeWorker || filter), 'aria-expanded': popup,
+          ...title(say(['Filtrer par fournisseur', 'Filter by provider']) + ' · ' + displayFilter), onClick: () => setPopup(!popup) },
+          activeWorker || filter ? logo(filter, activeWorker) : icon('grid'), h('span', { className: 'label' }, displayFilter), icon('down')))
+      const dropdown = () => !popup ? null : h('div', { className: 'popup' },
+        option('', [...providers.values()].reduce((a, b) => a + b, 0)), [...providers].map(([brand, count]) => option(brand, count)),
+        choices.workers.length ? h('div', { className: 'section' }, say(['Workers actifs', 'Active workers'])) : null,
+        choices.workers.map(({ worker, count }) => option('', count, worker)),
+        rail === 'fav' ? null : h('button', { type: 'button', className: 'manage', 'data-kb': 'model-seat-configure-wk', onClick: manage }, icon('settings'), say(['Gérer les workers', 'Manage workers'])))
       let rowNum = 0
+      const renderRow = row => {
+        const { worker, owner, model, key, free, fav } = row
+        const on = row === selected
+        const price = worker ? model.ctx || model.contextWindow || '' : owner !== KB_SEL_KYBERNOS ? '' : free ? say(['Gratuit', 'Free']) : kbSelPrice(prices[model.id])
+        const pin = (fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name
+        rowNum++
+        return h('div', { key, className: 'model' + (on ? ' selected' : '') },
+          h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': on, className: 'pick', 'data-choice': key, 'data-kbmsl-row': (worker ? 'wk:' : '') + owner + '/' + model.id, disabled: busy, onClick: () => chooseRow(row) },
+            logo(row.brand), name(row), h('span', { className: 'push price' + (free ? ' free' : ''), 'data-kb': free ? 'model-seat-free' : 'model-seat-price' }, price), on ? icon('check', 'current') : null),
+          h('button', { type: 'button', className: 'star' + (fav ? ' pinned' : ''), 'data-kb': 'model-seat-fav', disabled: !!saving, ...title(pin), 'aria-pressed': fav, onClick: ev => toggleSeatFav(row.kind, owner, model.id, ev) }, icon('star')),
+          rowNum <= 9 ? h('kbd', null, '⌘' + rowNum) : h('span', { className: 'desktop', style: { width: 28 } }))
+      }
+      const group = (label, caption, items) => !items.length ? null : h(React.Fragment, null,
+        h('div', { className: 'section' }, label, h('span', { className: 'push dim' }, caption)), items.map(renderRow))
+      const results = () => h('div', { className: 'list', ref: listRef },
+        group(say(['Modèles', 'Models']), say(['Lecture / écriture par 1 M de tokens', 'Read / write per 1M tokens']), rows.filter(r => !r.worker && !r.free)),
+        group(say(['Modèles gratuits', 'Free models']), say(['Quota Cloud applicable', 'Cloud quota applies']), rows.filter(r => r.free)),
+        group(say(['Modèles des workers', 'Worker models']), say(['Contexte', 'Context window']), rows.filter(r => r.worker)),
+        rows.length || snap?.status === 'loading' ? null : h('div', { className: 'empty' }, rail === 'fav' && !providers.size ? say(['Épingle un modèle pour le retrouver ici.', 'Star a model to see it here.']) : say(['Aucun modèle correspondant.', 'No matching models.']),
+          h('button', { type: 'button', onClick: () => browse('kybernos') }, say(['Voir tous les modèles', 'Show all models']))))
+      const reasoning = say(['Raisonnement', 'Reasoning'])
+      const thinking = say(['Niveau de réflexion', 'Thinking level'])
+      const close = () => { setOpen(false); rootRef.current?.querySelector('.kbmsl-trigger')?.focus() }
+      const back = () => { returnFocus.current = draft?.key; resetReview() }
+      const scale = () => h('section', { className: 'reason' },
+        h('div', { className: 'row' }, h('b', null, thinking), h('span', { className: 'push pill' }, level.name)),
+        h('div', { className: 'scale' },
+          h('div', { className: 'shaft' }, h('div', { className: 'meter', style: { height: percent + '%' } }),
+            levels.map((v, i) => h('i', { key: v.id, style: { top: (levels.length === 1 ? 50 : 100 - i * 100 / (levels.length - 1)) + '%' } })),
+            h('i', { className: 'thumb', style: { top: (100 - percent) + '%' } }),
+            h('input', { type: 'range', min: 0, max: levels.length - 1, step: 1, value: index, disabled: busy || levels.length === 1,
+              'aria-label': thinking, 'aria-orientation': 'vertical', 'aria-valuetext': level.name, onChange: ev => changeLevel(Number(ev.target.value)) })),
+          h('div', { className: 'levels' }, levels.map((v, i) => h('button', { type: 'button', key: v.id, className: index === i ? 'at' : '', 'aria-pressed': index === i, onClick: () => changeLevel(i) },
+            v.name, v.default ? h('span', { className: 'pill push' }, say(['Par défaut', 'Default'])) : null)))),
+        h('p', { className: 'explain' }, levels.length === 1 ? say(['Seul niveau disponible pour ce modèle.', 'Only level available for this model.'])
+          : index === 0 ? say(['Réponses plus rapides pour les tâches simples.', 'Faster responses for simple tasks.'])
+            : index === levels.length - 1 ? say(['Réflexion approfondie pour les tâches complexes.', 'Deeper thinking for complex tasks.'])
+              : say(['Équilibre entre rapidité et profondeur.', 'Balances speed and depth.'])))
+      const capabilities = () => {
+        const skills = extractSkills(selected)
+        return h('div', { className: 'skills' },
+          h('div', { className: 'section' }, say(['Capacités', 'Capabilities']), h('span', { className: 'push dim' }, skills.meta)),
+          h('div', { className: 'skillList' }, skills.badges.map(b => {
+            const label = b.label + ' · ' + (b.on === true ? say(['Pris en charge', 'Supported']) : b.on === false ? say(['Non pris en charge', 'Not supported']) : say(['Non précisé', 'Not specified']))
+            return h('button', { type: 'button', key: b.id, className: b.on ? 'yes' : '', ...title(label), onClick: () => setSkillTip(label) }, skillIconSvg(b.id))
+          })))
+      }
+      const detail = () => h('aside', { className: 'detail' },
+        h('div', { className: 'heading' },
+          h('button', { type: 'button', className: 'mobile', ...title(say(['Retour aux modèles', 'Back to models'])), onClick: back }, icon('back')),
+          h('h2', null, level || !selected ? reasoning : say(['Détails du modèle', 'Model details'])),
+          h('button', { type: 'button', className: 'push', ...title(say(['Fermer', 'Close selector'])), onClick: close }, icon('x'))),
+        auto && !draft && !consent && rail === 'kybernos' && !query.trim() && !filter ? h('div', { className: 'standby' }, skillIconSvg('reasoning'), h('b', null, 'Auto'), h('p', { className: 'dim' }, say(['Kaby choisit un modèle pour chaque demande.', 'Kaby selects a model for each request.'])))
+        : !selected || consent ? h('div', { className: 'standby' }, icon('settings'),
+          h('b', null, consent ? consent.model.name || consent.model.id : rows.length ? say(['Choisir un modèle', 'Select a model']) : say(['Aucun résultat', 'No matching models'])),
+          consent ? null : h('p', { className: 'dim' }, rows.length ? say(['Choisis un modèle pour voir ses capacités et ses niveaux de réflexion.', 'Choose a model to see its capabilities and available thinking levels.']) : say(['Essaie une autre recherche ou un autre fournisseur.', 'Try a different search or provider.'])),
+          consent ? null : h('button', { type: 'button', className: 'outline', onClick: restore }, say(['Retour au modèle actuel', 'Back to current model'])))
+          : h(React.Fragment, null,
+            h('div', { className: 'chosen' }, logo(selected.brand), name(selected)),
+            level ? scale() : h('p', { className: 'note' }, say(['Ce modèle ne propose pas de niveau réglable.', 'This model has no adjustable reasoning level.'])),
+            capabilities(),
+            err && review ? h('div', { className: 'kbmsl-err', role: 'alert' }, err) : null,
+            h('button', { type: 'button', className: 'primary', 'data-kb': 'model-seat-confirm', disabled: busy, onClick: () => applyRow(selected, level?.id) }, icon('check'), level ? say(['Confirmer', 'Confirm']) + ' · ' + level.name : say(['Utiliser ce modèle', 'Use model'])),
+            h('button', { type: 'button', className: 'cancel', onClick: close }, say(['Annuler', 'Cancel']))))
+      const active = rows.find(row => row.key === currentKey)
+      const editCurrent = () => { restore(); setDraft({ key: currentKey }) }
+      const footer = () => h('div', { className: 'foot' },
+        h('div', { className: 'row' }, h('span', { className: 'currentLabel' }, say(['Actuel :', 'Current:'])),
+          h('b', { className: 'manualName' }, currentName || '—', displayEffortName ? ' · ' + displayEffortName : ''), h('b', { className: 'autoName' }, 'Auto')),
+        h('span', { className: 'push help dim' }, say(['↑ ↓ Naviguer　 ↵ Choisir　 Échap Annuler', '↑ ↓ Navigate　 ↵ Select　 Esc Cancel'])),
+        !auto && !consent && !review && (active ? kbSelLevels(active).length : workerSel?.effort || kbSelEfforts(currentModel).length) ? h('button', { type: 'button', className: 'mobile mobileEdit', onClick: editCurrent }, reasoning) : null,
+        h('button', { type: 'button', className: 'autoPrefs', ...title(say(['Réglages Auto', 'Auto settings'])), onClick: () => document.dispatchEvent(new CustomEvent('kbmsl:auto-settings')) }, icon('settings')))
       return h('div', { className: 'kbmsl', ref: rootRef },
         h('button', {
           type: 'button', className: 'kbmsl-trigger', 'data-kb': 'model-seat', 'aria-haspopup': 'menu',
@@ -49688,84 +49930,15 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         },
         h('span', { className: 'kbmsl-ic', 'aria-hidden': 'true' }, workerSel !== null ? wkSvg(workerSel.driverId) : h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z' }))),
         h('span', { className: 'kbmsl-label', ref: labelRef }, currentName !== '' ? currentName : say(['Choisir un modèle', 'Select model'])),
-        workerSel === null && current !== null && current.provider === KB_SEL_GPU ? h('svg', { width: '12', height: '12', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', 'data-kb': 'model-seat-gpu-chip-lock' }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' })) : null,
-        workerSel === null && current !== null && current.provider === KB_SEL_GPU ? h('span', { className: 'kbmsl-badge kbmsl-gpu-badge', 'data-kb': 'model-seat-gpu-chip-private' }, say(['Privé', 'Private'])) : null,
         displayEffortName !== '' ? h('span', { className: 'kbmsl-effort' }, displayEffortName) : null,
         h('span', { className: 'kbmsl-chev', 'aria-hidden': 'true' }, h('svg', { width: '12', height: '12', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M6 9l6 6 6-6' })))),
         open !== true ? null : h('div', {
-          className: 'kbmsl-menu kbmsl-t3', role: 'menu', 'aria-label': say(['Modèles', 'Models']), onKeyDown: move,
-          style: box === null ? null : { left: box.left + 'px', bottom: box.bottom + 'px', maxHeight: String(box.maxH) + 'px' },
+          className: 'kbmsl-menu kbmsl-v5' + (review ? ' review' : ''), role: 'menu', 'aria-label': say(['Modèles', 'Models']), onKeyDown: move,
+          'data-show-auto': rail === 'kybernos' && !filter && !query.trim() && !consent ? 'true' : 'false', style: box,
+          onClick: ev => { if (popup && !ev.target.closest('.popup, .filter')) setPopup(false) },
         },
-        railTip !== null ? h('div', { className: 'kbmsl-rtip', role: 'tooltip', 'data-kb': 'model-seat-tip', style: { top: railTip.y + 'px' } },
-          h('strong', null, railTip.title),
-          railTip.sub ? h('span', null, railTip.sub) : null) : null,
         h('div', { className: 'kbmsl-panes' },
-          // Left T3 rail: strictly by WORKER — ★ Favorites | Kybernos (Built-in) | External Workers (with instant tooltips)
-          h('div', { className: 'kbmsl-rail', 'data-kb': 'model-seat-rail', onMouseLeave: () => setRailTip(null) },
-            h('button', {
-              type: 'button', className: 'kbmsl-rbtn' + (rail === 'fav' ? ' on' : ''), 'data-rail': 'fav',
-              'aria-label': say(['Favoris', 'Favorites']),
-              onMouseEnter: (ev) => showRailTip(say(['Favoris', 'Favorites']), say(['Modèles et workers épinglés', 'Pinned models & workers']), ev),
-              onFocus: (ev) => showRailTip(say(['Favoris', 'Favorites']), say(['Modèles et workers épinglés', 'Pinned models & workers']), ev),
-              onClick: () => selectRail('fav')
-            },
-            h('span', { style: { fontSize: '15px', lineHeight: 1, flex: 'none' } }, '★'),
-            h('span', { className: 'kbmsl-rlabel' }, say(['Favoris', 'Favorites'])),
-            rail === 'fav' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--dsw-alias-label-primary)' } }) : null),
-            h('span', { className: 'kbmsl-rdiv' }),
-            h('button', {
-              type: 'button', className: 'kbmsl-rbtn' + (rail === 'kybernos' ? ' on' : ''), 'data-rail': 'kybernos',
-              'aria-label': say(['Kybernos (Built-in) · Modèles LLM', 'Kybernos (Built-in) · LLM models']),
-              onMouseEnter: (ev) => showRailTip('Kybernos (Built-in)', say(['Worker interne · modèles LLM', 'Built-in worker · LLM models']), ev),
-              onFocus: (ev) => showRailTip('Kybernos (Built-in)', say(['Worker interne · modèles LLM', 'Built-in worker · LLM models']), ev),
-              onClick: () => selectRail('kybernos')
-            },
-            wkSvg('kybernos'),
-            h('span', { className: 'kbmsl-rlabel' }, 'Kybernos'),
-            rail === 'kybernos' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--kb-brand-kybernos,#e67a2e)' } }) : null),
-            workerInstances.length > 0 ? h('span', { className: 'kbmsl-rdiv' }) : null,
-            workerInstances.map((wi) => {
-              const mc = kbGroupWorkerModels(wi.models).length
-              const subTip = (mc > 0 ? mc + ' ' + (mc > 1 ? say(['modèles', 'models']) : say(['modèle', 'model'])) + ' · ' : '') + say(['Worker externe', 'External worker'])
-              return h('button', {
-                key: wi.id, type: 'button', className: 'kbmsl-rbtn' + (rail === 'wk:' + wi.id ? ' on' : ''), 'data-rail': 'wk:' + wi.id,
-                'aria-label': wi.label,
-                onMouseEnter: (ev) => showRailTip(wi.label, subTip, ev),
-                onFocus: (ev) => showRailTip(wi.label, subTip, ev),
-                onClick: () => selectRail('wk:' + wi.id)
-              },
-              wkSvg(wi.driverId),
-              h('span', { className: 'kbmsl-rlabel' }, wi.label),
-              rail === 'wk:' + wi.id
-                ? h('span', { className: 'kbmsl-rbar', style: { background: wi.accent || '#3b82f6' } })
-                : h('span', { className: 'kbmsl-rdot', style: { background: wi.accent || '#3b82f6' } }))
-            }),
-            // « Mes GPU privés » after the workers (lot 5, 2026-12-13): the person's own GPU models (provider `kybernos-gpu`),
-            // with a lock, so the row says the request never leaves their machines before it is picked.
-            h('span', { className: 'kbmsl-rdiv' }),
-            h('button', {
-              type: 'button', className: 'kbmsl-rbtn' + (rail === 'gpu' ? ' on' : ''), 'data-rail': 'gpu',
-              'aria-label': kbSelGroupName({ id: KB_SEL_GPU }, lang),
-              onMouseEnter: (ev) => showRailTip(kbSelGroupName({ id: KB_SEL_GPU }, lang), say(['Tes GPU : la demande ne sort pas de tes machines', 'Your GPUs: the request never leaves your machines']), ev),
-              onFocus: (ev) => showRailTip(kbSelGroupName({ id: KB_SEL_GPU }, lang), say(['Tes GPU : la demande ne sort pas de tes machines', 'Your GPUs: the request never leaves your machines']), ev),
-              onClick: () => selectRail('gpu')
-            },
-            h('svg', { width: '16', height: '16', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' })),
-            h('span', { className: 'kbmsl-rlabel' }, kbSelGroupName({ id: KB_SEL_GPU }, lang)),
-            rail === 'gpu' ? h('span', { className: 'kbmsl-rbar', style: { background: 'var(--dsw-alias-state-success-primary,#22c55e)' } }) : null),
-            h('span', { className: 'kbmsl-rdiv', style: { marginTop: 'auto' } }),
-            h('button', {
-              type: 'button', className: 'kbmsl-rbtn', 'data-rail': 'add-worker',
-              'aria-label': say(['Gérer les workers (Réglages › Workers)', 'Manage workers (Settings › Workers)']),
-              onMouseEnter: (ev) => showRailTip(say(['Ajouter / gérer les workers', 'Add / manage workers']), say(['Ouvre Réglages › Workers', 'Opens Settings › Workers']), ev),
-              onFocus: (ev) => showRailTip(say(['Ajouter / gérer les workers', 'Add / manage workers']), say(['Ouvre Réglages › Workers', 'Opens Settings › Workers']), ev),
-              onClick: () => { setOpen(false); try { kbOpenSettingsPage(['kybernos-workers', 'workers']) } catch (e) { /* aucun panneau */ } }
-            }, h('span', { style: { fontSize: '15px', lineHeight: 1, flex: 'none' } }, '+'), h('span', { className: 'kbmsl-rlabel' }, say(['Workers', 'Workers'])))),
-          // Middle pane: Search, Cloud band, Models list with inline ★/☆ favorite & ⌘N
-          h('div', { className: 'kbmsl-mid' },
-            h('div', { className: 'kbmsl-search' },
-              h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true' }, h('path', { d: 'M11 4a7 7 0 1 0 0 14a7 7 0 0 0 0-14zM20 20l-4-4' })),
-              h('input', { ref: searchRef, type: 'search', className: 'kbmsl-q', 'data-kb': 'model-seat-search', value: query, placeholder: say(['Rechercher modèle ou fournisseur…', 'Search models or providers…']), 'aria-label': say(['Rechercher modèle ou fournisseur', 'Search models or providers']), onChange: (ev) => setQuery(ev.target.value) })),
+          h('div', { className: 'kbmsl-mid' }, search(), dropdown(),
             rail === 'kybernos' && band.kind !== 'none' ? h('div', { className: 'kbmsl-band', 'data-kb': 'model-seat-band', 'data-kind': band.kind, 'data-door': nativeSignin ? 'shell' : undefined, role: 'note' },
               h('div', { className: 'kbmsl-band-t' }, band.kind === 'signin' ? (nativeSignin ? say(['Connecte-toi pour plus de modèles', 'Sign in for more models']) : say(['Les modèles Kybernos Cloud, avec ton abonnement', 'Kybernos Cloud models, with your membership'])) : say(['Aucun modèle Kybernos sur cette offre', 'No Kybernos model on this plan'])),
               nativeSignin ? null : h('div', { className: 'kbmsl-band-s' }, band.kind === 'signin'
@@ -49776,162 +49949,11 @@ html.wv2-actif [data-composer-seat]{display:none !important}
               h('button', { type: 'button', className: 'kbmsl-band-b', 'data-kb': 'model-seat-signin', onClick: () => { setOpen(false); if (nativeSignin) { try { window.location.assign('kybernos://signin') } catch (e) { /* the shell handles the link */ } return } if (nativePlans) { try { window.location.assign('kybernos://plans') } catch (e) { /* the shell handles the link */ } return } try { kbOpenSettingsPage(['kybernos-models', 'models']) } catch (e) { /* aucun panneau */ } } }, band.kind === 'signin' ? say(['Se connecter', 'Sign in']) : say(['Voir les offres', 'See plans']))) : null,
             snap !== null && snap.status === 'loading' ? h('div', { className: 'kbmsl-note' }, say(['Chargement du catalogue…', 'Loading the catalogue…'])) : null,
             err !== '' ? h('div', { className: 'kbmsl-err', role: 'alert' }, say(['Modèle non appliqué : ', 'Model not applied: ']) + err) : null,
-            consent !== null ? seatConsent() : activeWorkerRail !== null
-              ? h('div', { className: 'kbmsl-groups' },
-                h('div', { className: 'kbmsl-g' },
-                  h('span', { style: { display: 'inline-flex', alignItems: 'center', gap: '6px' } }, wkSvg(activeWorkerRail.driverId), activeWorkerRail.label),
-                  h('span', { className: 'kbmsl-badge' }, say(['Worker externe', 'External worker']))),
-                activeWorkerModels.filter((m) => query.trim() === '' || String(m.label || m.id).toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(m.id || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(activeWorkerRail.label || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0 || String(activeWorkerRail.driverId || '').toLowerCase().indexOf(query.trim().toLowerCase()) >= 0).map((wm) => {
-                  const fav = isFav('worker', activeWorkerRail.id, wm.id)
-                  const isSel = workerSel !== null && workerSel.workerId === activeWorkerRail.id && workerSel.modelId === wm.id
-                  rowNum += 1
-                  return h('div', {
-                    key: wm.id, className: 'kbmsl-rowwrap' + (isSel ? ' is-on' : ''),
-                    onMouseEnter: () => setHovered({ kind: 'worker', worker: activeWorkerRail, model: wm })
-                  },
-                  h('button', {
-                    type: 'button', role: 'menuitemradio', 'aria-checked': isSel ? 'true' : 'false',
-                    className: 'kbmsl-row' + (isSel ? ' is-on' : ''), 'data-kbmsl-row': 'wk:' + activeWorkerRail.id + '/' + wm.id,
-                    onFocus: () => setHovered({ kind: 'worker', worker: activeWorkerRail, model: wm }),
-                    onClick: () => selectWorkerModel(activeWorkerRail, wm)
-                  },
-                  h('span', { className: 'kbmsl-tick', 'aria-hidden': 'true' }, isSel ? h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2.4', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M5 12l5 5L20 7' })) : wkSvg(activeWorkerRail.driverId)),
-                  h('span', { className: 'kbmsl-name' }, wm.label || wm.id),
-                  wm.isDefault && !isSel ? h('span', { className: 'kbmsl-def' }, say(['Défaut', 'Default'])) : null),
-                  h('button', { type: 'button', className: 'kbmsl-fav' + (fav ? ' is-fav' : ''), 'data-kb': 'model-seat-fav', title: fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Pin to favorites']), 'aria-label': say(['Favori', 'Favorite']), onClick: (ev) => toggleSeatFav('worker', activeWorkerRail.id, wm.id, ev) }, fav ? '★' : '☆'),
-                  rowNum <= 9 ? h('span', { className: 'kbmsl-kbd', title: say(['Raccourci', 'Shortcut']) + ' ⌘' + rowNum }, '⌘' + rowNum) : null)
-                }),
-                h('div', { className: 'kbmsl-wkfoot' },
-                  h('span', null, say(['Délégué via ', 'Delegated via ']) + 'subagent_' + String(activeWorkerRail.driverId || '').replace(/-/g, '_')),
-                  h('button', { type: 'button', className: 'kbmsl-wklink', 'data-kb': 'model-seat-configure-wk', onClick: () => { setOpen(false); try { kbOpenSettingsPage(['kybernos-workers', 'workers']) } catch (e) { /* optional */ } } }, say(['Configurer →', 'Configure →']))))
-              : h(React.Fragment, null,
-                railGroups.length === 0 && favWorkerRows.length === 0 && snap !== null && snap.status !== 'loading'
-                  ? (rail === 'gpu'
-                    ? h('button', {
-                      type: 'button', className: 'kbmsl-gpu-invite', 'data-kb': 'model-seat-gpu-invite',
-                      onClick: () => { setOpen(false); try { kbOpenSettingsPage(['kybernos-gpu', 'gpu', 'cloud-gpu']) } catch (e) { /* no panel */ } }
-                    },
-                    h('svg', { width: '13', height: '13', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', 'aria-hidden': 'true' }, h('path', { d: 'M12 5v14M5 12h14' })),
-                    h('span', null, say(['Aucun GPU privé · Créer un GPU', 'No private GPU · Create a GPU'])))
-                    : h('div', { className: 'kbmsl-note' }, rail === 'fav' ? say(['Aucun favori. Clique ☆ sur un modèle pour l’épingler ici.', 'No favorites yet. Click ☆ on any model to pin it here.']) : say(['Aucun modèle', 'No models'])))
-                  : null,
-                h('div', { className: 'kbmsl-groups' },
-                  favWorkerRows.length > 0 ? h('div', { className: 'kbmsl-group', key: '__fav_workers__' },
-                    h('div', { className: 'kbmsl-g' }, h('span', null, say(['Workers favoris', 'Favorite workers']))),
-                    favWorkerRows.map((entry) => {
-                      const isSel = workerSel !== null && workerSel.workerId === entry.worker.id && workerSel.modelId === entry.model.id
-                      rowNum += 1
-                      return h('div', {
-                        key: entry.worker.id + '/' + entry.model.id, className: 'kbmsl-rowwrap' + (isSel ? ' is-on' : ''),
-                        onMouseEnter: () => setHovered({ kind: 'worker', worker: entry.worker, model: entry.model })
-                      },
-                      h('button', {
-                        type: 'button', role: 'menuitemradio', 'aria-checked': isSel ? 'true' : 'false',
-                        className: 'kbmsl-row' + (isSel ? ' is-on' : ''), 'data-kbmsl-row': 'wk:' + entry.worker.id + '/' + entry.model.id,
-                        onClick: () => selectWorkerModel(entry.worker, entry.model)
-                      },
-                      h('span', { className: 'kbmsl-tick' }, isSel ? h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2.4', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M5 12l5 5L20 7' })) : wkSvg(entry.worker.driverId)),
-                      h('span', { className: 'kbmsl-name' }, entry.model.label || entry.model.id)),
-                      h('button', { type: 'button', className: 'kbmsl-fav is-fav', 'data-kb': 'model-seat-fav', 'aria-label': say(['Favori', 'Favorite']), onClick: (ev) => toggleSeatFav('worker', entry.worker.id, entry.model.id, ev) }, '★'),
-                      rowNum <= 9 ? h('span', { className: 'kbmsl-kbd' }, '⌘' + rowNum) : null)
-                    })) : null,
-                  priced && rail === 'kybernos' ? h('div', { className: 'kbmsl-unit', 'data-kb': 'model-seat-unit' }, say(['Prix par million de jetons : lecture / écriture', 'Price per million tokens: reading / writing'])) : null,
-                  railGroups.map((group, gi) => h('div', { className: 'kbmsl-group' + (group.pinned === true ? ' is-pinned' : ''), key: group.pinned === true ? 'pin:' + gi : group.id + (typeof group.tier === 'string' ? ':' + group.tier : ''), 'data-group': group.id, 'data-tier': typeof group.tier === 'string' ? group.tier : undefined },
-                    group.pinned === true ? null : h('div', { className: 'kbmsl-g' + (group.tier === 'free' ? ' is-free' : '') },
-                      group.id === KB_SEL_GPU ? h('svg', { width: '11', height: '11', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': 'true', 'data-kb': 'model-seat-gpu-lock' }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V8a4 4 0 0 1 8 0v3' })) : null,
-                      h('span', null, kbSelTierName(group, lang) !== '' ? kbSelTierName(group, lang) : kbSelGroupName(group, lang)),
-                      group.id === KB_SEL_KYBERNOS ? h('span', { className: 'kbmsl-badge' }, 'Cloud') : null,
-                      group.id === KB_SEL_GPU ? h('span', { className: 'kbmsl-badge kbmsl-gpu-badge', 'data-kb': 'model-seat-gpu-private' }, say(['Privé', 'Private'])) : null,
-                      group.id === KB_SEL_GPU ? h('span', { className: 'kbmsl-gpu-count' }, (Array.isArray(group.models) ? group.models : []).length + ' ' + (((Array.isArray(group.models) ? group.models : []).length) > 1 ? say(['modèles', 'models']) : say(['modèle', 'model']))) : null),
-                    (Array.isArray(group.models) ? group.models : []).map((model) => {
-                      const isCurrent = current !== null && current.provider === group.id && current.model === model.id
-                      const fav = isFav('llm', group.id, model.id)
-                      rowNum += 1
-                      const idxLabel = rowNum <= 9 ? '⌘' + rowNum : ''
-                      return h('div', {
-                        key: group.id + '/' + model.id, className: 'kbmsl-rowwrap' + (isCurrent ? ' is-on' : ''),
-                        onMouseEnter: () => setHovered({ kind: 'llm', group: kbSelGroupName(group, lang), model })
-                      },
-                      h('button', {
-                        type: 'button', role: 'menuitemradio', 'aria-checked': isCurrent ? 'true' : 'false',
-                        className: 'kbmsl-row' + (isCurrent ? ' is-on' : ''), 'data-kbmsl-row': group.id + '/' + model.id, disabled: busy,
-                        onFocus: () => setHovered({ kind: 'llm', group: kbSelGroupName(group, lang), model }),
-                        onClick: () => { if (group.id === KB_SEL_KYBERNOS) pickCloud(model, kbSelFree(prices[model.id])); else pick(group.id, model.id) },
-                      },
-                      h('span', { className: 'kbmsl-tick', 'aria-hidden': 'true' }, isCurrent ? h('svg', { width: '14', height: '14', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2.4', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M5 12l5 5L20 7' })) : null),
-                      // under the name, not beside it: a tag and a price on one line left « Clau… » of the recommended model on a phone
-                      h('span', { className: 'kbmsl-name' }, group.id === KB_SEL_GPU && typeof model.name === 'string' && model.name.lastIndexOf(' · ') > 0 ? model.name.slice(0, model.name.lastIndexOf(' · ')) : (typeof model.name === 'string' && model.name !== '' ? model.name : model.id),
-                        group.id === KB_SEL_KYBERNOS && model.id === recommended ? h('span', { className: 'kbmsl-sub', 'data-kb': 'model-seat-recommended' }, say(['Conseillé', 'Recommended'])) : null,
-                        group.id === KB_SEL_GPU && kbSelGpuMeta(model) !== '' ? h('span', { className: 'kbmsl-sub kbmsl-gpu-meta', 'data-kb': 'model-seat-gpu-meta' }, kbSelGpuMeta(model)) : null),
-                      group.id === KB_SEL_GPU ? h('span', { className: 'kbmsl-badge kbmsl-gpu-badge', 'data-kb': 'model-seat-gpu-row-private' }, say(['Privé', 'Private'])) : null,
-                      group.id === KB_SEL_KYBERNOS && kbSelFree(prices[model.id]) ? h('span', { className: 'kbmsl-price kbmsl-free', 'data-kb': 'model-seat-free' }, say(['Gratuit', 'Free']))
-                        : (group.id === KB_SEL_KYBERNOS && kbSelPrice(prices[model.id]) !== '' ? h('span', { className: 'kbmsl-price', 'data-kb': 'model-seat-price' }, kbSelPrice(prices[model.id])) : null)),
-                      h('button', {
-                        type: 'button', className: 'kbmsl-fav' + (fav ? ' is-fav' : ''), 'data-kb': 'model-seat-fav',
-                        title: fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Pin to favorites']),
-                        'aria-label': say(['Favori', 'Favorite']), onClick: (ev) => toggleSeatFav('llm', group.id, model.id, ev)
-                      }, fav ? '★' : '☆'),
-                      idxLabel !== '' ? h('span', { className: 'kbmsl-kbd', title: say(['Raccourci', 'Shortcut']) + ' ' + idxLabel }, idxLabel) : null)
-                    })))))),
-          // Right pane: T3 Reasoning efforts (for Kybernos LLM OR External Worker models with efforts) + live Hover Model Skills card
-          h('div', { className: 'kbmsl-right' },
-            wkReasoningPreview !== null ? h('div', { className: 'kbmsl-efforts', 'data-kb': 'model-seat-wk-efforts' },
-              h('div', { className: 'kbmsl-rhead' },
-                h('span', { className: 'kbmsl-el' }, say(['Raisonnement', 'Reasoning'])),
-                h('span', { className: 'kbmsl-rsub', title: wkReasoningPreview.model.label || wkReasoningPreview.model.id }, wkReasoningPreview.model.label || wkReasoningPreview.model.id)),
-              wkReasoningPreview.model.efforts.map((ef) => {
-                const isCurTarget = workerSel !== null && workerSel.workerId === wkReasoningPreview.worker.id && workerSel.modelId === wkReasoningPreview.model.id
-                const isDef = wkReasoningPreview.model.defaultEffort === ef
-                const on = isCurTarget ? workerSel.effort === ef : isDef
-                const efLabel = KB_EFFORT_LABELS[ef] || ef
-                return h('button', {
-                  key: ef, type: 'button', className: 'kbmsl-eff' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false',
-                  'data-kb': 'model-seat-wk-effort', 'data-effort': ef,
-                  onClick: () => selectWorkerModel(wkReasoningPreview.worker, wkReasoningPreview.model, ef)
-                }, h('span', { className: 'kbmsl-eff-l' }, h('span', null, efLabel), isDef ? h('span', { className: 'kbmsl-def' }, say(['Défaut', 'Default'])) : null), on ? h('span', null, '✓') : null)
-              }))
-              : (activeWorkerRail === null && seatEfforts.length > 0 ? h('div', { className: 'kbmsl-efforts' },
-                h('div', { className: 'kbmsl-rhead' },
-                  h('span', { className: 'kbmsl-el' }, say(['Raisonnement', 'Reasoning'])),
-                  h('span', { className: 'kbmsl-rsub', title: currentName }, currentName)),
-                seatEfforts.map((level, idx) => {
-                  const isDef = level.default === true || (currentModel !== null && currentModel.reasoning && currentModel.reasoning.defaultEffort === level.id) || (idx === 0 && !seatEfforts.some((l) => l.default === true || (currentModel !== null && currentModel.reasoning && currentModel.reasoning.defaultEffort === l.id)))
-                  const on = workerSel === null && ((effortName !== '' && effortName === (typeof level.name === 'string' ? level.name : level.id)) || (effortName === '' && current !== null && current.reasoningEffort === level.id))
-                  return h('button', {
-                    key: level.id, type: 'button', className: 'kbmsl-eff' + (on ? ' is-on' : ''), 'aria-pressed': on ? 'true' : 'false',
-                    'data-kb': 'model-seat-effort', 'data-effort': level.id, disabled: busy,
-                    onClick: () => { if (current !== null) pick(current.provider, current.model, level.id) },
-                  }, h('span', { className: 'kbmsl-eff-l' }, h('span', null, typeof level.name === 'string' && level.name !== '' ? level.name : level.id), isDef ? h('span', { className: 'kbmsl-def' }, say(['Défaut', 'Default'])) : null), on ? h('span', null, '✓') : null)
-                })) : null),
-            skillPreview !== null && skillPreview.model !== null && skillPreview.model !== undefined ? (() => {
-              const sk = extractSkills(skillPreview)
-              const hasReasoningAbove = wkReasoningPreview !== null || (activeWorkerRail === null && seatEfforts.length > 0)
-              return h('div', { className: 'kbmsl-skills', 'data-kb': 'model-seat-skills', onMouseLeave: () => setSkillTip(null) },
-                skillTip !== null ? h('div', { className: 'kbmsl-sk-tip', role: 'tooltip', 'data-kb': 'model-seat-skill-tip' },
-                  h('span', { className: 'kbmsl-sk-dot', style: { background: skillTip.on ? skillTip.color : 'var(--dsw-alias-label-tertiary)' } }),
-                  h('strong', null, skillTip.label),
-                  h('span', null, skillTip.on ? say(['Disponible', 'Supported']) : say(['Non pris en charge', 'Not supported']))) : null,
-                h('div', { className: 'kbmsl-sk-top' },
-                  h('span', { className: 'kbmsl-sk-k' }, say(['SKILLS', 'SKILLS'])),
-                  h('span', { className: 'kbmsl-badge' }, sk.meta)),
-                !hasReasoningAbove ? h('div', { className: 'kbmsl-sk-name', title: String(skillPreview.model.name || skillPreview.model.label || skillPreview.model.id) }, String(skillPreview.model.name || skillPreview.model.label || skillPreview.model.id)) : null,
-                h('div', { className: 'kbmsl-sk-icons', role: 'list', 'aria-label': say(['Compétences du modèle', 'Model skills']) },
-                  sk.badges.map((b) => {
-                    const tipText = b.label + ' — ' + (b.on ? say(['Disponible', 'Supported']) : say(['Non pris en charge', 'Not supported']))
-                    // Recette 2026-12-12 (U-39): a skill badge says something and does nothing, so it is not a button (it was a Tab stop with no action);
-                    // its name is read by a screen reader from the list item, and the tip still follows the pointer.
-                    return h('span', {
-                      key: b.id, role: 'listitem',
-                      className: 'kbmsl-sk-ic' + (b.on ? ' on' : ' off'),
-                      'data-kb': 'model-seat-skill-' + b.id,
-                      'aria-label': tipText,
-                      style: b.on ? { color: b.color, borderColor: 'color-mix(in srgb,' + b.color + ' 34%,transparent)', background: 'color-mix(in srgb,' + b.color + ' 13%,transparent)' } : undefined,
-                      onMouseEnter: () => setSkillTip(b),
-                      onMouseLeave: () => setSkillTip(null)
-                    }, skillIconSvg(b.id))
-                  })))
-            })() : null)))
-      )
+            favError ? h('div', { className: 'kbmsl-err', role: 'alert' }, say(['Favori non enregistré. Réessaie.', 'Favorite not saved. Try again.'])) : null,
+            consent ? seatConsent() : results()), detail()),
+        footer(),
+        skillTip ? h('div', { className: 'prefs', role: 'dialog', 'aria-label': skillTip }, h('h2', null, selected?.name), h('p', null, skillTip),
+          h('button', { type: 'button', className: 'primary', autoFocus: true, onClick: () => setSkillTip('') }, say(['Fermer', 'Close']))) : null))
     }
     try {
       // Le moteur s'obtient par `ctx.inject([...])`, jamais par `ctx.get` à la pose : la fabrique du sélecteur natif

@@ -100,7 +100,29 @@ window.__ModuleLoader__.load({
 
     // Where the row goes: in the seat, first line of the model list (under its search field); in the engine's menu, first child.
     const estSeat = (menu) => menu.classList.contains('kbmsl-menu')
+    let visibilityObserver = null
+    let observedMenu = null
+    const detachMenu = () => {
+      visibilityObserver?.disconnect()
+      if (observedMenu?.classList.contains('kbmsl-v5')) {
+        delete observedMenu.dataset.autoMounted
+        delete observedMenu.dataset.autoEnabled
+      }
+      visibilityObserver = observedMenu = null
+    }
     const placer = (menu) => {
+      const compact = estSeat(menu) && menu.classList.contains('kbmsl-v5')
+      const syncVisibility = () => { panneau.hidden = compact && menu.dataset.showAuto !== 'true' }
+      if (observedMenu !== menu) {
+        detachMenu()
+        observedMenu = menu
+        if (compact) menu.dataset.autoMounted = 'true'
+        if (compact && typeof MutationObserver !== 'undefined') {
+          visibilityObserver = new MutationObserver(syncVisibility)
+          visibilityObserver.observe(menu, { attributes: true, attributeFilter: ['data-show-auto'] })
+        }
+      }
+      syncVisibility()
       if (estSeat(menu)) {
         const mid = menu.querySelector('.kbmsl-mid')
         if (mid === null) return
@@ -125,11 +147,37 @@ window.__ModuleLoader__.load({
       if (recouvre > 0) menu.style.transform = 'translateY(' + (-Math.round(recouvre)) + 'px)'
     }
 
-    const ecrireSessionAuto = (on) => fetch('/kybernos-auto/session', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
+    const ecrireSessionAuto = async (on) => {
       // null = back to the default (Auto Mode on); false = off for this chat.
-      body: JSON.stringify({ sessionId: sessionIdCourante(), on: on ? null : false })
-    }).then((r) => r.json()).catch(() => null)
+      const request = { sessionId: sessionIdCourante(), on: on ? null : false }
+      await fetch('/kybernos-auto/session', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(request)
+      }).catch(() => null)
+      const state = await lireRoutageSession(request.sessionId)
+      if (!state?.ok || request.sessionId !== sessionIdCourante()) return
+      garderEtat(state)
+      if (panneau !== null) rendrePanneau()
+      else appliquerChipAuto(autoIci(state), state)
+      if (on && autoIci(state) && observedMenu?.classList.contains('kbmsl-v5')) observedMenu.dispatchEvent(new CustomEvent('kbmsl:auto-selected', { bubbles: true }))
+    }
+
+    const openAutoSettings = () => {
+      try {
+        if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-auto', 'ai routing'])
+        else document.querySelector('[data-kb="settings-open"], [aria-label*="Settings"]')?.click()
+      } catch { /* no settings opener */ }
+    }
+
+    const autoIcon = (d) => {
+      const ns = 'http://www.w3.org/2000/svg'
+      const svg = document.createElementNS(ns, 'svg')
+      const path = document.createElementNS(ns, 'path')
+      for (const [key, value] of Object.entries({ viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', 'stroke-width': '1.7', 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'aria-hidden': 'true' })) svg.setAttribute(key, value)
+      path.setAttribute('d', d)
+      svg.append(path)
+      return svg
+    }
 
     const construirePanneau = () => {
       const el = document.createElement('div')
@@ -142,9 +190,7 @@ window.__ModuleLoader__.load({
         // « Auto » is picked like any model (owner, 2026-12-08: no switch): a click on the row turns it on for this chat; picking another model turns it off.
         const b = e.target.closest ? e.target.closest('[data-kb="auto-chip-toggle"]') : null
         if (b === null || b.getAttribute('aria-disabled') === 'true' || etatPanneau === null || autoIci(etatPanneau)) return
-        ecrireSessionAuto(true).then(() => lireRoutageSession(sessionIdCourante())).then((j) => {
-          if (j && j.ok === true) { garderEtat(j); rendrePanneau() }
-        })
+        ecrireSessionAuto(true)
       })
       return el
     }
@@ -153,6 +199,7 @@ window.__ModuleLoader__.load({
     let refs = null
     const construireRangee = () => {
       panneau.textContent = ''
+      const compact = observedMenu?.classList.contains('kbmsl-v5') === true
       // The row itself is the choice, like a model of the list: « Auto », what Kaby did in this chat, a check mark when it is the one in use.
       const ligne = document.createElement('button')
       ligne.type = 'button'
@@ -168,7 +215,10 @@ window.__ModuleLoader__.load({
       const coche = document.createElement('span')
       coche.className = 'kaa-pop-check'
       coche.setAttribute('aria-hidden', 'true')
-      coche.textContent = '✓'
+      if (compact) {
+        ligne.append(autoIcon('M3 19 15 7l3 3L6 22zM12 10l3 3M5 3v6M2 6h6M19 2v4m-2-2h4M18 15v6m-3-3h6'))
+        coche.append(autoIcon('m4 12 5 5L20 6'))
+      } else coche.textContent = '✓'
       // The row must not take the focus on a mouse press: the focus stays in the menu.
       ligne.addEventListener('mousedown', (e) => e.preventDefault())
       ligne.append(txt, coche)
@@ -192,21 +242,29 @@ window.__ModuleLoader__.load({
       helpBox.style.cssText = 'margin:0 10px 6px;padding:7px 9px;border-radius:8px;background:var(--dsw-alias-bg-module-platform,rgba(128,128,128,.12));font-size:11px;line-height:1.45;color:var(--dsw-alias-label-secondary)'
       helpBox.textContent = kt('En mode Auto, Kaby choisit à chaque message le meilleur modèle selon la tâche, le coût et tes règles de confidentialité (local, Europe, ZDR).', 'In Auto mode, Kaby picks the best model for each message based on the task, cost, and your privacy rules (local, Europe, ZDR).')
       helpBtn.addEventListener('mousedown', (e) => e.preventDefault())
-      helpBtn.addEventListener('click', (e) => { e.stopPropagation(); helpBox.hidden = !helpBox.hidden })
+      helpBtn.setAttribute('aria-expanded', 'false')
+      helpBtn.addEventListener('click', (e) => { e.stopPropagation(); helpBox.hidden = !helpBox.hidden; helpBtn.setAttribute('aria-expanded', String(!helpBox.hidden)) })
       setBtn.addEventListener('mousedown', (e) => e.preventDefault())
       setBtn.addEventListener('click', (e) => {
         e.stopPropagation()
-        try {
-          if (typeof window.__KB_SETTINGS_PAGE__ === 'function') window.__KB_SETTINGS_PAGE__(['kybernos-auto', 'ai routing'])
-          else {
-            const btn = document.querySelector('[data-kb="settings-open"], [aria-label*="Settings"]')
-            if (btn) btn.click()
-          }
-        } catch (err) { /* no settings opener */ }
+        openAutoSettings()
       })
-      links.append(helpBtn, setBtn)
-      panneau.append(ligne, links, helpBox)
-      refs = { sous, sw: ligne, coche }
+      if (compact) {
+        for (const [button, label, icon] of [
+          [helpBtn, kt('Comment fonctionne Auto', 'How Auto works'), 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v6m0-10v.5'],
+          [setBtn, kt('Réglages Auto', 'Auto settings'), 'M3 5h4m4 0h10M9 2v6m-6 4h11m4 0h3m-5-3v6M3 19h4m4 0h10M9 16v6']
+        ]) {
+          button.style.cssText = ''
+          button.title = label
+          button.setAttribute('aria-label', label)
+          button.replaceChildren(autoIcon(icon))
+        }
+        panneau.append(ligne, helpBtn, setBtn, helpBox)
+      } else {
+        links.append(helpBtn, setBtn)
+        panneau.append(ligne, links, helpBox)
+      }
+      refs = { sous, sw: ligne, coche, compact }
     }
 
     /** Why AI Routing picked the model, in one short phrase (the host keeps the facts: routing.mjs `pourquoiChoix`). '' when unknown. */
@@ -244,9 +302,11 @@ window.__ModuleLoader__.load({
 
     const rendrePanneau = () => {
       if (panneau === null || etatPanneau === null) return
-      if (refs === null || panneau.contains(refs.sw) === false) construireRangee()
+      if (refs === null || panneau.contains(refs.sw) === false || refs.compact !== observedMenu?.classList.contains('kbmsl-v5')) construireRangee()
       const on = autoIci(etatPanneau)
-      refs.sous.textContent = ligneAuto(etatPanneau)
+      if (refs.compact) observedMenu.dataset.autoEnabled = String(on)
+      refs.sw.title = ligneAuto(etatPanneau)
+      refs.sous.textContent = refs.compact && etatPanneau.auto === true ? kt('Kaby choisit pour toi', 'Kaby chooses for you') : refs.sw.title
       refs.sw.setAttribute('aria-checked', String(on))
       refs.sw.setAttribute('aria-disabled', String(etatPanneau.auto !== true))
       refs.sw.className = 'kaa-pop-row kaa-pop-pick' + (on ? ' on' : '')
@@ -345,13 +405,17 @@ window.__ModuleLoader__.load({
         if (st && st.ok === true) {
           appliquerBadgePrive(st.privateAll === true)
           etatChip = { sid, etat: st }
-          if (sid === sessionIdCourante()) appliquerChipAuto(autoIci(st), st)
+          if (sid === sessionIdCourante()) {
+            if (refs?.compact) { etatPanneau = st; rendrePanneau() }
+            else appliquerChipAuto(autoIci(st), st)
+          }
         }
       }).catch(() => { if (lectureChip === sid) lectureChip = null })
     }
     const garderEtat = (j) => { etatPanneau = j; etatChip = { sid: sessionIdCourante(), etat: j } }
 
     const retirerPanneau = () => {
+      detachMenu()
       if (panneau !== null) { panneau.remove(); panneau = null }
       etatPanneau = null
       refs = null
@@ -360,15 +424,22 @@ window.__ModuleLoader__.load({
     // Picking another model in the native menu: Auto Mode goes off for this chat (the engine keeps that model).
     // The Effort choices and the two submenu openers are not a model pick.
     const EFFORT = /^(effort|model|modèle|auto|low|medium|high|max|minimal|none|off|faible|moyen|élevé|default)\b/i
+    // V5 rows preview the model. Only the successful commit is a manual choice.
+    const modelConfirmed = (event) => {
+      if (event?.detail?.sessionId && event.detail.sessionId !== sessionIdCourante()) return
+      const state = etatChip?.sid === sessionIdCourante() ? etatChip.etat : null
+      if (state === null || autoIci(state)) ecrireSessionAuto(false)
+    }
     const surChoixModele = (e) => {
       try {
         if (etatPanneau === null || !autoIci(etatPanneau)) return
+        if (e.target?.closest?.('.kbmsl-menu.kbmsl-v5')) return
         const it = e.target && e.target.closest ? e.target.closest('[role="menuitemradio"],[role="menuitemcheckbox"],[role="option"],[role="menuitem"]') : null
         if (it === null || (panneau !== null && panneau.contains(it)) || it.getAttribute('aria-haspopup')) return
         if (it.closest('[role="menu"]') === null) return
         const t = (it.textContent || '').trim()
         if (t === '' || EFFORT.test(t)) return
-        ecrireSessionAuto(false).then(() => lireRoutageSession(sessionIdCourante())).then((j) => { if (j && j.ok === true) { garderEtat(j); rendrePanneau() } })
+        ecrireSessionAuto(false)
       } catch (err) { /* never in the way of the menu */ }
     }
 
@@ -387,7 +458,7 @@ window.__ModuleLoader__.load({
           lireRoutageSession(sessionIdCourante()).then((j) => {
             chargement = false
             const m = menuOuvert()
-            if (j === null || j.ok !== true || m === null) return
+            if (j === null || j.ok !== true || m === null || sidIci !== sessionIdCourante()) return
             garderEtat(j)
             if (panneau === null) panneau = construirePanneau()
             placer(m)
@@ -1312,6 +1383,22 @@ window.__ModuleLoader__.load({
       '.kaa-pop-pick:hover,.kaa-pop-pick:focus-visible{background:var(--dsw-alias-fill-l2,rgba(127,127,127,.12))}',
       '.kaa-pop-pick[aria-disabled="true"]{cursor:default;opacity:.6}',
       '.kaa-pop-check{flex:none;font-size:14px;color:var(--dsw-alias-label-primary)}',
+      '[data-auto-mounted="true"] .kaa-pop:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;flex:none;gap:2px;padding:9px 13px;border-bottom:1px solid var(--line);container-type:inline-size}',
+      '[data-auto-mounted="true"] .kaa-pop[hidden],[data-auto-mounted="true"] .kaa-pop-pick:not(.on) .kaa-pop-check{display:none}',
+      '[data-auto-mounted="true"] .kaa-pop button{display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px;border:0;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}',
+      '[data-auto-mounted="true"] .kaa-pop button:hover{background:var(--soft)}',
+      '[data-auto-mounted="true"] .kaa-pop button:focus-visible{outline:2px solid var(--orange);outline-offset:-2px}',
+      '[data-auto-mounted="true"] .kaa-pop svg{width:17px;height:17px;flex:none;vertical-align:middle}',
+      '[data-auto-mounted="true"] .kaa-pop .kaa-pop-pick{flex:1;min-width:0;justify-content:flex-start;padding:6px 8px;gap:10px;color:inherit}',
+      '[data-auto-mounted="true"] .kaa-pop .kaa-pop-pick.on{background:var(--tint)}',
+      '[data-auto-mounted="true"] .kaa-pop-pick svg{width:21px;height:21px;color:var(--orange)}',
+      '[data-auto-mounted="true"] .kaa-pop-pick>div{display:contents}',
+      '[data-auto-mounted="true"] .kaa-pop-pick b{font:inherit;font-weight:600}',
+      '[data-auto-mounted="true"] .kaa-pop-pick small{font-size:12px;margin:0;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+      '[data-auto-mounted="true"] [data-kb="auto-how-box"]{flex-basis:100%}',
+      '@container (max-width:400px){[data-auto-mounted="true"] .kaa-pop .kaa-pop-pick{gap:6px}[data-auto-mounted="true"] .kaa-pop-pick small{font-size:11px}}',
+      '@container (max-width:320px){[data-auto-mounted="true"] .kaa-pop-pick small{display:none}}',
+      '@media(max-width:630px){[data-auto-mounted="true"] .kaa-pop:not([hidden]){padding:6px}}',
       '.kaa-switch-btn{width:34px;height:20px;border:0;border-radius:999px;cursor:pointer;position:relative;flex:none;background:var(--dsw-alias-border-l3)}',
       '.kaa-switch-btn::before{content:"";position:absolute;inset:-2px 0}',
       '.kaa-switch-btn:disabled{cursor:default;opacity:.7}',
@@ -1557,9 +1644,13 @@ window.__ModuleLoader__.load({
         effet(() => {
           const tic = setInterval(tictacComposer, 300)
           if (typeof document.addEventListener === 'function') document.addEventListener('click', surChoixModele, true)
+          document.addEventListener?.('kbmsl:model-confirmed', modelConfirmed)
+          document.addEventListener?.('kbmsl:auto-settings', openAutoSettings)
           return () => {
             clearInterval(tic)
             if (typeof document.removeEventListener === 'function') document.removeEventListener('click', surChoixModele, true)
+            document.removeEventListener?.('kbmsl:model-confirmed', modelConfirmed)
+            document.removeEventListener?.('kbmsl:auto-settings', openAutoSettings)
             // A menu left open keeps what this instance did to it: the greyed-out rows and the lift. Give them back before the panel goes.
             try { const m = menuOuvert(); if (m !== null) m.style.transform = '' } catch (e) { /* the menu is gone with its DOM */ }
             retirerPanneau(); appliquerChipAuto(false); appliquerBadgePrive(false)

@@ -121,17 +121,89 @@ console.log('the names')
   check('the private GPU route reads « Mes GPU privés » / « My private GPUs » (lot 5)', rules.KB_SEL_GPU === 'kybernos-gpu' && kbSelGroupName({ id: 'kybernos-gpu', name: 'Mon GPU' }, 'fr') === 'Mes GPU privés' && kbSelGroupName({ id: 'kybernos-gpu', name: 'My GPU' }, 'en') === 'My private GPUs')
 }
 
-console.log('the private GPU group (lot 5): meta, models, invite wiring')
+console.log('the private GPU group: data preserved, selector entry hidden')
 {
   check('meta reads the place and the context (« GPU A10 · 32k »)', kbSelGpuMeta({ name: 'llama-3.3-70b · GPU A10', contextWindow: 32768 }) === 'GPU A10 · 32k', kbSelGpuMeta({ name: 'llama-3.3-70b · GPU A10', contextWindow: 32768 }))
   check('meta reads a 1M context and a ctx string', kbSelGpuMeta({ name: 'qwen3-32b · Mon NAS', ctx: '128k' }) === 'Mon NAS · 128k' && kbSelGpuMeta({ contextWindow: 1048576 }) === '1M')
   check('nothing reads → no invented meta, never a throw', kbSelGpuMeta(null) === '' && kbSelGpuMeta({}) === '' && kbSelGpuMeta({ name: 'plain' }) === '')
   const gpuGroup = group('kybernos-gpu', 'Mon GPU', [model('llama-3.3-70b', 'llama-3.3-70b · GPU A10', { contextWindow: 32768 })])
-  check('the group\'s models are the rail\'s models', kbSelGpuModels([KYBERNOS, gpuGroup]).length === 1 && kbSelGpuModels([KYBERNOS, gpuGroup])[0].id === 'llama-3.3-70b')
-  check('no GPU group (no route written) → empty, the invite shows instead', kbSelGpuModels([KYBERNOS, DEEPSEEK]).length === 0 && kbSelGpuModels(undefined).length === 0 && kbSelGpuModels([{ id: 'kybernos-gpu' }]).length === 0)
-  const seat = source.slice(source.indexOf('const KbModelSeat = '))
-  check('the seat wires the GPU rail after the workers, the lock, the badges and the no-GPU invite to the Cloud GPU page', /'data-rail': 'gpu'/.test(seat) && /model-seat-gpu-invite/.test(seat) && /kbOpenSettingsPage\(\['kybernos-gpu', 'gpu', 'cloud-gpu'\]\)/.test(seat) && /model-seat-gpu-chip-lock/.test(seat) && /kbSelGpuMeta\(model\)/.test(seat))
-  check('the seat stylesheet carries the GPU badge, meta and invite', /\.kbmsl-gpu-badge\{/.test(seatCss) && /\.kbmsl-gpu-meta\{/.test(seatCss) && /\.kbmsl-gpu-invite\{/.test(seatCss))
+  check('the private GPU route still exposes its own models', kbSelGpuModels([KYBERNOS, gpuGroup]).length === 1 && kbSelGpuModels([KYBERNOS, gpuGroup])[0].id === 'llama-3.3-70b')
+  check('no GPU group (no route written) → empty', kbSelGpuModels([KYBERNOS, DEEPSEEK]).length === 0 && kbSelGpuModels(undefined).length === 0 && kbSelGpuModels([{ id: 'kybernos-gpu' }]).length === 0)
+  const seat = source.slice(source.indexOf('const KbModelSeat = '), source.indexOf("'kybers: styles of the model seat'"))
+  check('V5 has no private GPU option, invite or badge', !/model-seat-gpu|kbmsl-gpu-|KB_SEL_GPU|kbSelGpuModels\(|'kybernos-gpu'/.test(seat))
+  check('V5 neither pins nor labels a Recommended row', !/kbSelPinned\(|'Recommended'|model-seat-recommended/.test(seat))
+}
+
+console.log('V5: catalogue, filters and reasoning defaults')
+{
+  const helpers = source.slice(start, source.indexOf('const KbModelSeat = ', end))
+  const { kbSelChoices, kbSelLevels } = new Function(helpers + '\nreturn { kbSelChoices, kbSelLevels }')()
+  const paid = model('anthropic/claude-haiku', 'Claude Haiku', { reasoning: {
+    efforts: [{ id: 'low', name: 'Low' }, { id: 'high', name: 'High' }], defaultEffort: 'high'
+  } })
+  const free = model('vercel/beam-free', 'Beam')
+  const groups = [group('kybernos', 'Kybernos Cloud', [free, paid]), group('kybernos-gpu', 'GPU', [model('private', 'Private')])]
+  const prices = { [free.id]: ['0', '0'], [paid.id]: ['0.8', '4'] }
+  const workers = [{ id: 'local', driverId: 'claude-code', label: 'Claude Code', models: [
+    { id: 'haiku-high' }, { id: 'haiku-low' }, { id: 'unavailable', visible: false }
+  ] }, { id: 'disabled', enabled: false, models: [{ id: 'blocked' }] }]
+  const before = JSON.stringify({ groups, workers, prices })
+  const isFav = (kind, owner, id) => kind === 'worker' ? owner === 'local' && id === 'haiku' : owner === 'kybernos-gpu' || (owner === 'kybernos' && id === paid.id)
+  const choices = (scope = 'kybernos', filter = '', query = '') => kbSelChoices(groups, workers, prices, isFav, scope, filter, query, 'en')
+  const { rows, providers, workers: available } = choices()
+  check('the default view shows paid then free models, not active workers', rows.length === 2 && rows.every((r) => r.kind === 'llm') && rows[0].model.id === paid.id && !rows[0].free && rows[1].free)
+  check('the popup counts brands and visible worker models, not effort variants', providers.get('Anthropic') === 1 && available.length === 1 && available[0].worker.id === 'local' && available[0].count === 1)
+  check('brand and case-insensitive search intersect', choices('kybernos', 'Anthropic', 'HAIKU').rows.length === 1 && choices('kybernos', 'Anthropic', 'Beam').rows.length === 0)
+  check('provider search uses the displayed brand even when absent from the model name', choices('kybernos', '', 'anthropic').rows.length === 1)
+  check('a disabled worker cannot be selected through a stale scope', choices('wk:disabled').rows.length === 0)
+  const favorites = choices('fav').rows
+  check('even a starred GPU stays out of search, favorites and the provider popup', choices('kybernos', '', 'private').rows.length === 0 && !favorites.some(r => r.owner === 'kybernos-gpu') && !choices('fav').providers.has('My private GPUs'))
+  check('favorites span cloud and workers but never include unstarred rows', favorites.length === 2 && favorites.every((r) => r.fav) && new Set(favorites.map((r) => r.kind)).size === 2)
+  const local = choices('wk:local').rows
+  check('worker scope excludes cloud models and groups variants by base model', local.length === 1 && local[0].kind === 'worker' && local[0].model.id === 'haiku' && local[0].model.effortMap.high === 'haiku-high')
+  const levels = kbSelLevels(rows.find((r) => r.model.id === paid.id))
+  check('review preserves the API default and only its available levels', levels.map((e) => e.id).join() === 'low,high' && levels.filter((e) => e.default).map((e) => e.id).join() === 'high')
+  check('worker review uses the grouped efforts in ascending order', kbSelLevels(local[0]).map((e) => e.id).join() === 'low,high')
+  check('a plain model offers no invented thinking levels', kbSelLevels(rows.find((r) => r.model.id === free.id)).length === 0)
+  const staleDefault = kbSelLevels({ kind: 'llm', model: { reasoning: { efforts: [{ id: 'low' }, { id: 'low' }, { id: 'high' }], defaultEffort: 'max' } } })
+  check('duplicate levels and a stale default still yield one usable default', staleDefault.length === 2 && staleDefault.filter((e) => e.default).length === 1)
+  check('none of the filters modifies the incoming catalogues', JSON.stringify({ groups, workers, prices }) === before)
+
+  const handlers = source.slice(source.indexOf('const applyRow = (row, effort)'), source.indexOf('const changeLevel =', source.indexOf('const applyRow = (row, effort)')))
+  const events = []
+  const { chooseRow, applyRow } = new Function('kbSelLevels', 'events', `
+    const p = {}, busy = false, consent = null, KB_SEL_KYBERNOS = 'kybernos'
+    const setPopup = () => {}, resetReview = () => {}, setDraft = draft => events.push(['preview', draft.key])
+    const pickCloud = (model, free, effort) => events.push(['cloud', model.id, free, effort])
+    const selectWorkerModel = (worker, model, effort) => events.push(['worker', worker.id, model.id, effort])
+    ${handlers}
+    return { chooseRow, applyRow }`)(kbSelLevels, events)
+  chooseRow(rows[0])
+  check('choosing a reasoning model only previews it', events.length === 1 && events[0][0] === 'preview' && events[0][1] === rows[0].key)
+  applyRow(rows[0], 'low')
+  check('confirmation sends the chosen effort to the cloud gate', events.length === 2 && events[1].join() === `cloud,${paid.id},false,low`)
+  chooseRow(rows[1])
+  check('a plain free model goes directly to the consent gate', events.length === 3 && events[2].join() === `cloud,${free.id},true,`)
+  chooseRow(local[0])
+  applyRow(local[0], 'high')
+  check('worker review commits the chosen level to the right instance', events.length === 5 && events[3][0] === 'preview' && events[4].join() === 'worker,local,haiku,high')
+}
+
+console.log('V5: provider menu and reasoning review')
+{
+  const seat = source.slice(source.indexOf('const KbModelSeat = (props) => {'), source.indexOf("'kybers: styles of the model seat'"))
+  const classes = [...seat.matchAll(/className:\s*'([^']+)'/g)].flatMap((m) => m[1].split(/\s+/))
+  const has = (...names) => names.every((name) => classes.includes(name))
+  check('two panes and a footer replace the left worker rail', has('kbmsl-menu', 'kbmsl-v5', 'kbmsl-panes', 'kbmsl-mid', 'detail', 'foot') && !/kbmsl-rail|model-seat-rail/.test(seat))
+  check('the two-column grid becomes a full detail view on small screens',
+    /\.kbmsl-panes\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+\d+px/.test(seatCss) && /\.kbmsl-v5\.review \.detail\s*\{[^}]*display:\s*flex/.test(seatCss))
+  check('the search bar includes favorites and a provider popup with worker settings',
+    has('search', 'favoriteToggle', 'filter', 'popup') && seat.includes('model-seat-search') && seat.includes('aria-expanded') && seat.includes('aria-pressed') && /kbOpenSettingsPage\(\['kybernos-workers', 'workers'\]\)/.test(seat))
+  check('the Auto plugin can attach after search and distinguish previews from confirmed picks', has('kbmsl-search') && seat.includes('data-show-auto') && seat.includes('kbmsl:model-confirmed') && seat.includes('kbmsl:auto-settings'))
+  check('model rows keep separate pick and favorite actions', has('list', 'model', 'pick') && seat.includes('data-kbmsl-row') && seat.includes('model-seat-fav') && /chooseRow\(row\)/.test(seat))
+  check('the thinking level uses an accessible vertical slider and an explicit confirmation',
+    has('scale', 'primary') && /type: 'range'/.test(seat) && /'aria-orientation': 'vertical'/.test(seat) && seat.includes('aria-valuetext') && seat.includes('model-seat-confirm'))
+  check('keyboard navigation keeps arrows, Enter, Escape and numbered shortcuts', ['ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'metaKey', 'ctrlKey'].every((key) => seat.includes(key)))
 }
 
 console.log('the wiring (read from the shipped source)')
@@ -243,7 +315,7 @@ console.log('the model name in the chip shows whole: it steps down from 15 to 12
   check('the size is set inline with !important so it beats the Theme\'s !important 15 px, and the label stays one line with an ellipsis', /setProperty\('font-size', s \+ 'px', 'important'\)/.test(fitSrc) && /\.kbmsl-label\{[^}]*overflow:hidden;text-overflow:ellipsis;white-space:nowrap/.test(seatCss))
 }
 
-console.log('free Cloud models: their own group first, a « Free » tag, and the workspace\'s agreement before the first use (owner decision 2026-12-07)')
+console.log('free Cloud models: tier classification and workspace agreement before first use')
 {
   check('$0 read and written is free; a price, a half price or one that does not read is not', kbSelFree(['0', '0']) && kbSelFree(['0.00', '0']) && !kbSelFree(['0', '0.5']) && !kbSelFree(['', '0']) && !kbSelFree(null) && !kbSelFree([0, 0]))
   const cloud = group('kybernos', 'Kybernos Cloud', [model('anthropic/claude-haiku', 'Claude Haiku'), model('vercel/beam-free', 'Beam'), model('vercel/nemo-free', 'Nemotron')])
@@ -265,7 +337,36 @@ console.log('free Cloud models: their own group first, a « Free » tag, and the
   check('the agreement is asked for the providers of that model still required, with a digest to send back', kbSelToAccept(acc, 'vercel/beam-free').map((x) => x.provider_id).join() === 'vercel-gateway-retained')
   check('a model no provider waits on, or an answer that does not read, asks nothing', kbSelToAccept(acc, 'vercel/nemo-free').length === 0 && kbSelToAccept(null, 'x').length === 0 && kbSelToAccept({ ok: false }, 'x').length === 0)
   check('the prices are read where the status answers them (`state.models`), the top kept for an older host', /cloud\.state\.models !== null/.test(source))
-  check('the seat asks before it picks a free model, and sends the agreement before the pick', /pickCloud\(model, kbSelFree\(prices\[model\.id\]\)\)/.test(source) && source.indexOf("fetch('/kybernos-cloud/llm/accept'") > 0 && /data-kb': 'model-seat-consent-ack'/.test(source))
+  const seat = source.slice(source.indexOf('const KbModelSeat = '), source.indexOf("'kybers: styles of the model seat'"))
+  check('the seat passes the free flag and chosen level to the Cloud gate and shows the agreement checkbox', /pickCloud\([^,]+,\s*row\.free,/.test(seat) && seat.includes('model-seat-consent-ack'))
+  // Play the real consent flow against a fake host. The pick must keep the original level across the prompt.
+  const gate = seat.slice(seat.indexOf('const pickCloud ='), seat.indexOf('const seatConsent ='))
+  const events = []
+  let allowed = false
+  const host = async (path, init) => {
+    events.push(path)
+    if (path === '/kybernos-cloud/llm/acceptances') return { json: async () => acc }
+    assert.equal(path, '/kybernos-cloud/llm/accept')
+    assert.equal(init.method, 'POST')
+    assert.deepEqual(JSON.parse(init.body), { provider_id: 'vercel-gateway-retained', digest: D })
+    return { json: async () => ({ ok: allowed }) }
+  }
+  // React state setters affect the next render, not the snapshot held by the running handler.
+  let state = null
+  const render = new Function('fetch', 'kbSelToAccept', 'pick', 'setConsent', `return (consent) => {
+    const KB_SEL_KYBERNOS = 'kybernos', setBusy = () => {}, setErr = () => {}, say = row => row[1]
+    ${gate}
+    return { pickCloud, acceptAndPick }
+  }`)(host, kbSelToAccept, (...args) => events.push(args), value => { state = value })
+  await render(state).pickCloud(cloud.models[1], true, 'high')
+  await render(state).acceptAndPick()
+  check('no agreement or selection until the checkbox is ticked', events.length === 1 && events[0] === '/kybernos-cloud/llm/acceptances')
+  state = { ...state, ack: true }
+  await render(state).acceptAndPick()
+  check('a rejected agreement blocks model selection', events.length === 2 && events[1] === '/kybernos-cloud/llm/accept')
+  allowed = true
+  await render(state).acceptAndPick()
+  check('only a successful agreement applies the free model and its chosen effort', events.length === 4 && events[2] === '/kybernos-cloud/llm/accept' && events[3].join() === 'kybernos,vercel/beam-free,high')
 }
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)
