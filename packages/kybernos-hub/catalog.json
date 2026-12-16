@@ -2541,22 +2541,22 @@
       "defaut": "actif",
       "poids_ko": 40,
       "promesse": {
-        "fr": "Ce que ton plan a consommé, et ce que tes propres clés coûtent : une pastille sous la saisie et une page de détail.",
-        "en": "What your plan has used, and what your own keys cost: a chip under the message box and a detail page."
+        "fr": "Utilisation du plan dans le panneau de session, avec le détail et le coût de tes clés dans les réglages.",
+        "en": "Plan usage in the Session panel, with details and personal key costs in Settings."
       },
       "aide": {
         "what": {
-          "fr": "Une pastille sous la zone de saisie montre ce que le travail consomme : la part de ton plan avec un modèle Kybernos, le coût de la session avec ta propre clé.",
-          "en": "A chip under the message box shows what the work uses: your plan's share with a Kybernos model, the session's cost with your own key."
+          "fr": "Le panneau de session indique le contexte utilisé et, avec un modèle Kybernos, la part de ton plan déjà consommée.",
+          "en": "The Session panel shows context usage and, for Kybernos models, the share of your plan used."
         },
         "steps": [
           {
-            "fr": "Lis la pastille : un pourcentage avec un modèle Kybernos, un montant avec ta clé, « gratuit » avec un modèle local.",
-            "en": "Read the chip: a percentage with a Kybernos model, an amount with your key, “free” with a local model."
+            "fr": "Dans Usage du plan, touche une jauge pour voir la prochaine échéance connue en heure locale.",
+            "en": "Under Plan usage, tap a bar for the next known release in your local time."
           },
           {
-            "fr": "Clique-la : la carte montre la fenêtre de contexte, les limites de ton plan et ton budget.",
-            "en": "Click it: the card shows the context window, your plan's limits and your budget."
+            "fr": "Ouvre Toutes les limites pour les autres périodes et le budget disponible.",
+            "en": "Open See all limits for other periods and the available budget."
           },
           {
             "fr": "Quand une limite approche (75 %), une ligne le dit sous la zone de saisie ; une fois atteinte, elle donne l'heure de retour.",
@@ -2568,8 +2568,8 @@
           }
         ],
         "where": {
-          "fr": "Sous la zone de saisie du chat, et Réglages › Usage",
-          "en": "Under the chat message box, and Settings › Usage",
+          "fr": "Panneau de session et Réglages › Usage",
+          "en": "Session panel and Settings › Usage",
           "page": true
         },
         "good": {
