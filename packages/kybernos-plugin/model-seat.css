@@ -259,7 +259,8 @@
   .kbmsl-v5 .explain{min-height:20px}
   .kbmsl-v5.review .detail{padding:10px 14px}
 }
-@media (max-height:680px){
+/* Leave room for both actions on models with a long reasoning scale. */
+@media (max-height:920px){
   .kbmsl-v5 .foot{padding-block:6px}
   .kbmsl-v5 .scale{margin:8px 0}
   .kbmsl-v5 .levels{gap:3px}

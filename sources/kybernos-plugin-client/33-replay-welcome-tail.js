@@ -1294,7 +1294,7 @@
         const ro = new ResizeObserver(size)
         ro.observe(list)
         return () => ro.disconnect()
-      }, [open, rail, filter, query, consent, snap?.status])
+      }, [open, rail, filter, query, consent, snap?.status, auto])
       React.useEffect(() => {
         if (popup) rootRef.current?.querySelector('.popup button')?.focus({ preventScroll: true })
       }, [popup])
