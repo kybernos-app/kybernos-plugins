@@ -194,6 +194,12 @@ console.log('V5: provider menu and reasoning review')
   const seat = source.slice(source.indexOf('const KbModelSeat = (props) => {'), source.indexOf("'kybers: styles of the model seat'"))
   const layout = new Function(seat.slice(seat.indexOf('const layout ='), seat.indexOf('const positionMenu =')) + '\nreturn layout')()
   check('resize keeps the composer anchor instead of switching to the trigger', seat.includes('const resize = positionMenu') && layout({ top: 810, right: 620 }, 1100, 1440, 900).left === 232)
+  const card = { left: 12, right: 1070, top: 46, bottom: 139 }
+  const panel = layout({ top: 100, right: 950 }, card.right, 1374, 810, 0, 0, card)
+  check('a top composer leaves the project pane and the footer clear', panel.left + panel.width === card.right && panel.top === 147 && panel.top + panel.height <= 800)
+  const narrow = layout(null, 860, 1440, 900, 0, 0, { left: 320, right: 860, top: 760, bottom: 880 })
+  check('a split desktop uses the actual chat width and opens above the card', narrow.left === 320 && narrow.width === 540 && narrow.top + narrow.height === 752 && seat.includes("closest('[data-composer-card]')"))
+  check('selection scrolls only the list, not the surrounding page', !seat.includes('scrollIntoView(') && seat.includes('list.scrollTop += delta'))
   for (const [w, h, x, y] of [[1440, 600, 0, 0], [390, 844, 0, 0], [320, 320, 30, 240], [1024, 768, 48, 80]]) {
     check(`ten pixel gutter at ${w} by ${h} even when the trigger leaves the viewport`, [-80, h / 2, h, h + 20].every(offset => {
       const b = layout({ top: y + offset, right: x + w }, null, w, h, x, y)

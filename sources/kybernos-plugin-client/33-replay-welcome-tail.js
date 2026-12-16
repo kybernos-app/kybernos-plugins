@@ -1118,27 +1118,27 @@
         try { off = store.subscribe(read) } catch (e) { off = null }
         return () => { try { if (typeof off === 'function') off() } catch (e) { /* store parti */ } }
       }, [store])
-      const layout = (rect, anchorRight, vw, vh, x = 0, y = 0) => {
-        const width = Math.min(868, vw - 20), height = Math.min(vh - 20, Math.max(520, Math.min(650, vh * .74)) + 60)
+      const layout = (rect, anchorRight, vw, vh, x = 0, y = 0, dock) => {
+        const start = Math.max(x + 10, dock?.left ?? x)
+        const end = Math.min(x + vw - 10, dock?.right ?? x + vw)
+        const bounded = end - start >= 280
+        const width = Math.min(868, bounded ? end - start : vw - 20)
+        const ideal = Math.min(vh - 20, Math.max(520, Math.min(650, vh * .74)) + 60)
+        const above = (dock?.top ?? rect?.top) - y - 18
+        const below = y + vh - (dock?.bottom ?? rect?.bottom) - 18
+        const height = Math.min(ideal, above >= 450 ? above : below >= 450 ? below : ideal)
         const right = anchorRight ?? rect?.right ?? x + (vw + width) / 2
-        const left = Math.max(x + 10, Math.min(x + vw - width - 10, right - width))
-        const top = rect && rect.top >= y + height + 18 ? Math.min(rect.top - height - 8, y + vh - height - 10) : y + (vh - height) / 2
+        const left = Math.max(bounded ? start : x + 10, Math.min((bounded ? end : x + vw - 10) - width, right - width))
+        const desired = above >= height ? y + above + 10 - height : below >= height ? y + vh - below - 10 : y + (vh - height) / 2
+        const top = Math.max(y + 10, Math.min(y + vh - height - 10, desired))
         return { width, height, left, top }
       }
+      const composerFrame = () => rootRef.current?.closest('[data-composer-card]') || rootRef.current?.closest('[data-composer-dock]')?.parentElement
       const positionMenu = () => {
         const vv = window.visualViewport
-        let rect = null
-        let anchorRight = null
-        try {
-          rect = rootRef.current === null ? null : rootRef.current.getBoundingClientRect()
-          const dock = rootRef.current !== null && typeof rootRef.current.closest === 'function' ? rootRef.current.closest('[data-composer-dock]') : null
-          const composerBox = dock !== null && dock.parentElement !== null ? dock.parentElement : dock
-          if (composerBox !== null) {
-            const cr = composerBox.getBoundingClientRect()
-            if (cr.width >= 320) anchorRight = Math.round(cr.right)
-          }
-        } catch (e) { rect = null }
-        setBox(layout(rect, anchorRight, vv?.width || window.innerWidth, vv?.height || window.innerHeight, vv?.offsetLeft, vv?.offsetTop))
+        const rect = rootRef.current?.getBoundingClientRect()
+        const frame = composerFrame()?.getBoundingClientRect()
+        setBox(layout(rect, frame?.right, vv?.width || window.innerWidth, vv?.height || window.innerHeight, vv?.offsetLeft, vv?.offsetTop, frame))
       }
       const openMenu = () => {
         try { load?.()?.catch?.(() => {}) } catch { /* The store reports loading errors. */ }
@@ -1267,14 +1267,24 @@
         if (touch === true) return
         try { searchRef.current.focus() } catch (e) { /* not focusable */ }
       }, [open])
-      React.useEffect(() => {
+      React.useLayoutEffect(() => {
         if (!open) return
+        // The top layer keeps fixed coordinates independent of transformed chat ancestors.
+        const menu = rootRef.current?.querySelector('.kbmsl-v5')
+        if (menu?.showPopover && !menu.matches(':popover-open')) {
+          menu.popover = 'manual'
+          try { menu.showPopover() } catch { menu.removeAttribute('popover') }
+        }
         const resize = positionMenu
+        const frame = composerFrame()
+        const observer = frame && typeof ResizeObserver === 'function' ? new ResizeObserver(resize) : null
+        observer?.observe(frame)
         const vv = window.visualViewport
         window.addEventListener('resize', resize)
         vv?.addEventListener('resize', resize)
         vv?.addEventListener('scroll', resize)
         return () => {
+          observer?.disconnect()
           window.removeEventListener('resize', resize)
           vv?.removeEventListener('resize', resize)
           vv?.removeEventListener('scroll', resize)
@@ -1285,10 +1295,15 @@
         const list = listRef.current
         if (!list) return
         list.scrollTop = 0
-        list.querySelector('.selected')?.scrollIntoView({ block: 'nearest' })
+        let last = 0
         const size = () => {
           const space = list.clientHeight - 36
           if (space > 100) list.style.setProperty('--rowH', Math.max(51, space / Math.max(1, Math.floor(space / 54))) + 'px')
+          const row = list.querySelector('.selected')
+          if (!row || Math.abs(list.scrollTop - last) > 1) return
+          const delta = row.getBoundingClientRect().top - list.getBoundingClientRect().top
+          if (delta < 0 || delta + row.offsetHeight > list.clientHeight) list.scrollTop += delta
+          last = list.scrollTop
         }
         size()
         if (typeof ResizeObserver !== 'function') return
