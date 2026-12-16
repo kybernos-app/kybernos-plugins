@@ -218,8 +218,10 @@ the host applies it in `index.js`.
   or `Enable Computer Use` message to expose already mounted tools in this agent's restricted profile. Use `Disable` instead
   of `Enable` to reverse it (French: `Active` / `Désactive`). This does not install plugins, change approvals, revoke tools
   in an unrestricted profile or persist the opt-in across agent recreation. Repeat the command after a late global mount.
-  Agent-local drivers (including DSH 0.3.0-rc.1 session Playwright) attach at agent creation, outside this inherited filter.
-  These commands cannot attach such a driver to an existing agent or hide its own tools.
+  DSH 0.3.0-rc.1 Playwright also supports a late opt-in: if Browser Use was switched on in Tools after the chat opened,
+  send `Active Browser Use` on its own. The driver initializes only that existing agent. Its tools appear on the next
+  model step, not in the command's already assembled request. Switch off the driver in Tools to remove agent-local tools.
+  This relies on Cordis reporting the Playwright registration while the plugin is running; other drivers keep their native lifecycle.
 - **Tests.** `scripts/test-core-automation.mjs` (end to end on the real host, temporary homes), `test-automation-templates.mjs` (the
   template, the name, the mark), `test-tool-profiles.mjs` (named tools). The route tests that count tasks start with a ledger that says the
   person deleted it.
