@@ -5,6 +5,12 @@
   "seq": 0,
   "label": "العربية",
   "kb": {
+    "Toutes les limites ›": "كل الحدود ›",
+    "Réduire ‹": "عرض أقل ‹",
+    "Libération dans {time}": "يتاح جزء بعد {time}",
+    "Retour dans {time}": "يُستأنف بعد {time}",
+    "Sous 100 % dans {time}": "أقل من ١٠٠٪ بعد {time}",
+    "Tokens Kybernos · 30 j sur cet appareil": "رموز Kybernos · آخر ٣٠ يومًا على هذا الجهاز",
     "\n\n— Rendu générique : ajoute artifact_miniapp.renderer dans la skill pour un rendu dédié.": "— عرض عام: أضف artifact_miniapp.renderer في الـ skill للحصول على عرض مخصص.",
     "\n\n— Rendu générique : ajoutez artifact_miniapp.renderer dans la skill pour un rendu dédié.": "— عرض عام: أضف artifact_miniapp.renderer في الـ skill للحصول على عرض مخصص.",
     " (dernier état connu)": "(آخر حالة معروفة)",

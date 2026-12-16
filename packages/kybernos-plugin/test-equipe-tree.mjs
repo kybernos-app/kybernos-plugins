@@ -21,7 +21,7 @@ const src = readFileSync(join(here, 'client.js'), 'utf8')
 
 const m = /\/\/ <equipe-tree:begin>[^\n]*\n([\s\S]*?)\/\/ <equipe-tree:end>/.exec(src)
 assert.ok(m !== null, 'the pure equipe tree block exists')
-const { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf, kbEquipeSubGroups } = new Function(m[1] + '\nreturn { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf, kbEquipeSubGroups }')()
+const { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf, kbEquipeSubGroups, kbEquipeSections } = new Function(m[1] + '\nreturn { kbEquipeModel, kbEquipeDuration, kbEquipeIdsOf, kbEquipeSubGroups, kbEquipeSections }')()
 ok('the pure tree block is extracted between its markers')
 
 // ── A catalog shaped like the report's wireframe ──────────────────────────────
@@ -156,11 +156,11 @@ const tree = kbEquipeModel(byId, 'root', word, NOW)
   }
   assert.equal(agentOf('dead').statusKey, 'interrupted', 'open turn + newer pulse saying absent = interrupted (the restart orphan)')
   assert.equal(agentOf('alive').statusKey, 'running', 'the pulse still sees it running')
-  assert.equal(agentOf('fresh').statusKey, 'running', 'a pulse older than the turn cannot declare it dead')
-  assert.equal(agentOf('gone').statusKey, 'running', 'no pulse answer for that id yet: old reading')
+  assert.equal(agentOf('fresh').statusKey, 'idle', 'an old pulse neither declares a new turn interrupted nor proves activity')
+  assert.equal(agentOf('gone').statusKey, 'idle', 'a durable open turn alone is not proof of current activity')
   assert.equal(agentOf('rowonly').statusKey, 'running', 'the live session row saying running is a positive signal')
   assert.equal(agentOf('err').statusKey, 'error', 'a last closed turn that did not complete reads error')
-  assert.equal(t.running, 4)
+  assert.equal(t.running, 2)
   assert.equal(t.interrupted, 1)
   assert.equal(t.error, 1)
   assert.deepEqual(kbEquipeIdsOf(store, 'root').sort(), ['alive', 'dead', 'err', 'fresh', 'gone', 'rowonly'], 'the pulse asks about every agent in the tree, once')
@@ -225,4 +225,20 @@ ok('the section is « Subagents », agents open natively, the duplicate native l
   ok('standalone interrupted / error / idle / external and partial unlabelled teams are all rendered once, never inflating Completed')
 }
 
+{
+  const late = { ...byId.e1.projectionValues.subagentTiming, lastTurnEndedAt: NOW - 1000 }
+  const current = kbEquipeModel({ ...byId, e1: pv({ subagentTiming: late }) }, 'root', word, NOW, { byId: {
+    e1: { state: 'running', at: NOW - 2000 }, e2: { state: 'running', at: NOW - 120000 },
+  } })
+  assert.equal(current.running, 0, 'neither stale pulses nor pulses preceding completion keep spinners alive')
+  const other = { kind: 'team', labelled: true, kyber: 'completed', running: 0, agents: [] }
+  const rows = kbEquipeSections([other, ...tree.items], ['idle', 'recette-golden-v3', 'recette-golden-v3-exc', 'completed'].map(id => ({ id })))
+  assert.deepEqual(rows.teams.map(t => t.kyber), ['recette-golden-v3', 'completed'])
+  assert.deepEqual(rows.standalone.map(n => n.id), ['e4', 'e5'])
+  assert.deepEqual(rows.unused.map(t => t.id), ['idle'])
+  assert.match(src, /id: 'kybernos-session-teams', order: 16/)
+  assert.match(src, /kbSessionConnectorBadges\(node.id, props.useSessions\)/)
+  assert.match(src, /drawFlow\(node.children\)/)
+  ok('independent section order, observed branches, badges, unused teams and stale pulse handling')
+}
 console.log('\n' + pass + ' checks passed')

@@ -391,3 +391,70 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbsb-label{white-space:nowrap}
 `), 'kybers: full-screen settings styles')
 
+    // <session-connectors:begin> Only the session's observed tool calls, not team configuration.
+    const kbConnectorValue = (st, id, key) => st?.projectionsBySession?.[id]?.values?.[key] ?? st?.byId?.[id]?.projectionValues?.[key]
+    const kbConnectorCalls = (st, id) => {
+      const rows = kbConnectorValue(st, id, 'kybernos.connectors')
+      return Array.isArray(rows) ? rows : []
+    }
+    const kbConnectorRows = (st, sid) => {
+      const sessions = new Map([[sid, '']]), grouped = new Map()
+      for (const [id, name] of sessions) {
+        const catalog = kbConnectorValue(st, id, 'subagentCatalog')
+        if (catalog) {
+          const entries = kbEquipeCatalogOf({ current: { projectionValues: { subagentCatalog: catalog } } }, 'current')
+          for (const e of entries) {
+            if (e.mode === 'external' || sessions.has(e.id)) continue
+            sessions.set(e.id, e.name || kbEquipeGroupOf(e).rest || e.id)
+          }
+        }
+        for (const { slug, count, status } of kbConnectorCalls(st, id)) {
+          if (!grouped.has(slug)) grouped.set(slug, [])
+          grouped.get(slug).push({ id, name, count, status })
+        }
+      }
+      return Array.from(grouped)
+    }
+    // <session-connectors:end>
+    const kbConnectorTile = slug => h('span', { className: 'kb-sc-icon', key: slug, title: kbAppName(slug) }, h(KbConnTile, { slug, name: kbAppName(slug) }))
+    const kbConnectorBadgeList = calls => {
+      if (!calls?.length) return null
+      return h('span', { className: 'kb-sc-badges', title: calls.map(c => kbAppName(c.slug)).join(', ') },
+        kbConnectorTile(calls[0].slug), calls.length > 1 ? '+' + (calls.length - 1) : null)
+    }
+    const KbSessionBadges = ({ id, useSessions }) => {
+      kbUseAppCatalog()
+      return kbConnectorBadgeList(useSessions(st => kbConnectorValue(st, id, 'kybernos.connectors')))
+    }
+    const kbSessionConnectorBadges = (id, useSessions) => {
+      if (typeof useSessions === 'function') return h(KbSessionBadges, { id, useSessions })
+      return kbConnectorBadgeList(kbConnectorCalls(kbUsageStore.__sessions, id))
+    }
+    const KbSessionConnectors = props => {
+      kbUseAppCatalog()
+      // Primitive selector: unrelated projection changes do not redraw the list.
+      const data = props.useSessions(st => JSON.stringify(kbConnectorRows(st, props.sessionId)))
+      const rows = React.useMemo(() => JSON.parse(data || '[]'), [data])
+      if (!rows.length) return null
+      const owner = a => a.name || kbe('Main chat', 'Chat principal')
+      const result = a => a.status === 'error' ? kbe('Tool error', 'Erreur outil') : a.status === 'returned' ? kbe('Tool responded', 'Réponse reçue') : kbe('Called', 'Appelé')
+      return h('div', { className: 'kbcm-sec', 'data-kb': 'session-connectors' }, rows.map(([slug, agents]) => {
+        const names = agents.map(owner).join(' · ')
+        return h('details', { key: slug, className: 'kb-sc-row' },
+          h('summary', null, kbConnectorTile(slug), h('b', null, kbAppName(slug)), h('span', { title: names }, names)),
+          agents.map(a => h('div', { key: a.id }, owner(a) + ' · ' + result(a) + ' · ×' + a.count)))
+      }))
+    }
+    ctx.effect(() => slots.inject('conversation.session.panel.section', () => slots.register(
+      { name: 'conversation.session.panel.section', id: 'kybernos-session-connectors', order: 20, label: () => kbe('Connectors', 'Connecteurs') }, KbSessionConnectors)),
+    'kybers: session connectors')
+    ctx.effect(() => styles.insert(`
+.kb-sc-icon,.kb-sc-badges{display:inline-flex;align-items:center;gap:2px;flex:none;font-size:10px;color:var(--dsw-alias-label-secondary)}
+.kb-sc-icon>.kb8-tile,.kb-sc-icon svg{display:inline-grid;place-items:center;width:var(--kb-sc-size,16px);height:var(--kb-sc-size,16px);min-width:0;padding:0;border-radius:4px;overflow:hidden;font-size:9px}
+.kb-sc-icon .kb8-parent{font-size:9px}.kb-sc-icon [data-slug=github]{background:#fff}
+.kb-sc-row{--kb-sc-size:18px;font-size:12.5px}.kb-sc-row summary{display:flex;align-items:center;gap:7px;min-height:32px;cursor:pointer;list-style:none}
+.kb-sc-row summary::-webkit-details-marker{display:none}.kb-sc-row summary:after{content:'';flex:none;width:5px;height:5px;border-right:1px solid;border-bottom:1px solid;transform:rotate(-45deg);color:var(--dsw-alias-label-secondary)}
+.kb-sc-row[open] summary:after{transform:rotate(45deg)}.kb-sc-row b{font-weight:550;overflow-wrap:anywhere;min-width:0}
+.kb-sc-row summary>span:last-child{margin-inline-start:auto;max-width:48%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kb-sc-row summary>span:last-child,.kb-sc-row>div{color:var(--dsw-alias-label-secondary);font-size:11.5px}.kb-sc-row>div{margin:0 0 5px 25px;overflow-wrap:anywhere}
+`), 'kybers: session connector styles')

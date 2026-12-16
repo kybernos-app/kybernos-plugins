@@ -8,8 +8,8 @@
     "fr": "Utilisation"
   },
   "description": {
-    "en": "What your plan has used, and what your own keys cost: a chip under the message box and a detail page.",
-    "fr": "Ce que ton plan a consommé, et ce que tes propres clés coûtent : une pastille sous la saisie et une page de détail."
+    "en": "Plan usage in the Session panel, with details and personal key costs in Settings.",
+    "fr": "Utilisation du plan dans le panneau de session, avec le détail et le coût de tes clés dans les réglages."
   },
   "icon": "gauge",
   "family": "base",
@@ -29,6 +29,7 @@
   },
   "permissions": [
     "ui.slot:conversation.composer.dock",
+    "ui.slot:conversation.session.panel.section",
     "ui.slot:settings.section",
     "host.routes:/kybernos-usage:write",
     "fs.write:dsh-home",

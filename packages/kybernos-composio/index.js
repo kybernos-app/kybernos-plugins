@@ -2020,11 +2020,79 @@ export function makeConnectorCall(ctx, call) {
   }
 }
 
+// Session panel: only recorded calls, never configured tools. Keep argument bodies,
+// result contents and call identifiers off the wire. A tool response does not imply
+// that an external action succeeded (it may still require an approval).
+const connectorSlug = /^(?!(?:__proto__|constructor)$)[a-z0-9_][a-z0-9_.-]{0,79}$/
+const sessionCallApps = ({ name, arguments: args }) => {
+  if (typeof name !== 'string') return []
+  const mcp = /^mcp__(.+?)__(.+)$/i.exec(name)
+  if (name !== 'connections_execute' && !(mcp && /^COMPOSIO_(MULTI_)?EXECUTE_TOOL(S)?$/i.test(mcp[2]))) {
+    if (!mcp || /^COMPOSIO_/i.test(mcp[2])) return []
+    const slug = mcp[1].toLowerCase()
+    return connectorSlug.test(slug) ? [slug] : []
+  }
+  let input = args
+  if (typeof input === 'string') { try { input = JSON.parse(input) } catch { return [] } }
+  const tools = mcp && Array.isArray(input?.tools) ? input.tools : [input]
+  const apps = new Set()
+  for (const tool of tools) {
+    const action = tool?.tool_slug
+    if (typeof action === 'string' && /^_?[a-z0-9]+_[a-z0-9_]{1,120}$/i.test(action)) {
+      const slug = toolkitOfTool(action)
+      if (connectorSlug.test(slug)) apps.add(slug)
+    }
+  }
+  return [...apps]
+}
+const connectorView = {
+  parse (rows) {
+    if (!Array.isArray(rows) || !rows.every(r => r && typeof r.slug === 'string' && connectorSlug.test(r.slug) && Number.isSafeInteger(r.count) && r.count > 0 && ['called', 'returned', 'error'].includes(r.status))) throw new Error('Invalid connector rows')
+    return rows
+  }
+}
+export const sessionConnectorProjection = {
+  key: 'kybernos.connectors', stateVersion: 1,
+  stateSchema: { parse (state) {
+    connectorView.parse(state.rows)
+    if (!Number.isSafeInteger(state.inherited) || !Array.isArray(state.last) || state.last.length !== state.rows.length) throw new Error('Invalid connector state')
+    return state
+  } },
+  init: (_, inherited = 0) => ({ inherited, rows: [], last: [] }),
+  apply (state, event) {
+    if (event.seq < state.inherited || !event.data) return state
+    const data = event.data
+    if (event.type === 'tool/call') {
+      const apps = sessionCallApps(data)
+      if (!apps.length) return state
+      const rows = state.rows.slice(), last = state.last.slice()
+      for (const slug of apps) {
+        const index = rows.findIndex(row => row.slug === slug)
+        const i = index < 0 ? rows.length : index
+        rows[i] = { slug, count: (rows[i]?.count || 0) + 1, status: 'called' }
+        last[i] = typeof data.callId === 'string' ? data.callId : null
+      }
+      return { ...state, rows, last }
+    }
+    if (event.type !== 'tool/result') return state
+    const id = data.message?.source?.callId || data.message?.toolCallId
+    if (!id || !state.last.includes(id)) return state
+    const status = data.error || data.message?.isError === true ? 'error' : 'returned'
+    return { ...state, rows: state.rows.map((r, i) => state.last[i] === id ? { ...r, status } : r), last: state.last.map(v => v === id ? null : v) }
+  },
+  wire: { viewSchema: connectorView, view: state => state.rows }
+}
+
 export function apply(ctx) {
   const log = (message) => { try { if (ctx.logger !== undefined && ctx.logger !== null) ctx.logger.info(message) } catch (e) { /* the logger is optional */ } }
   // AGENTS.md rule 2: a bundle must never stop DSH from starting. Nothing below may throw out
   // of apply(): a failure here only costs this bundle's routes.
   try { mountRoutes(ctx, log) } catch (e) { log('[composio] routes not mounted: ' + fsMessage('error', e)) }
+  try {
+    ctx.inject(['sessionProjections'], async c => {
+      try { await c.sessionProjections.register(sessionConnectorProjection) } catch { log('[composio] session connector projection unavailable') }
+    })
+  } catch { log('[composio] session connector panel unavailable') }
   try {
     const seam = makeConnectorCall(ctx)
     globalThis[CONNECTOR_SEAM] = seam

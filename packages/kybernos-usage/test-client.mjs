@@ -35,16 +35,32 @@ const T = plugin.__test
   ok('a chip in the composer dock', dock !== undefined && dock.meta.id === 'kybernos-usage-chip')
   ok('the dock id does not collide with the core usage probe', dock.meta.id !== 'kybernos-usage')
   ok('under the composer only an invisible probe is left: it draws nothing (the ring moved to the chat metrics, 2026-12-11)', dock.comp({ sessionId: 's1', useProjection: () => undefined }).type === T.Reporter && T.Reporter({ sessionId: 's1', useProjection: () => undefined }) === null)
-  ok('the ring and the context are handed to the core\'s Chat metrics through window.__KB_USAGE_METRICS__', globalThis.window.__KB_USAGE_METRICS__ === T.Metrics)
+  ok('the context is handed to the core\'s Chat metrics through window.__KB_USAGE_METRICS__', globalThis.window.__KB_USAGE_METRICS__ === T.Metrics)
   ok('DSH\'s own context gauge under the composer is hidden (the chat metrics say it)', T.CSS.includes('[data-composer-dock]>span:has(>button[aria-haspopup="dialog"]){display:none!important}'))
   {
     const proj = (k) => (k === 'contextPressure' ? { pressureTokens: 18000, contextWindow: 200000 } : (k === 'modelSelection' ? { lastUsed: { provider: 'kybernos', model: 'glm' } } : undefined))
     const m = T.Metrics({ sessionId: 's1', useProjection: proj })
-    ok('the metrics block: a context row then the plan row, in a dl of the chat metrics', m.type === 'dl' && m.props['data-kb'] === 'usage-metrics' && m.kids[0].type === T.ContextRow && m.kids[1].type === T.Chip)
+    ok('the metrics block retains context without duplicating plan usage', m.type === 'dl' && m.props['data-kb'] === 'usage-metrics' && m.kids[0].type === T.ContextRow && m.kids.length === 1)
+    const slot = regs.find((r) => r.meta.name === 'conversation.session.panel.section' && r.meta.id === 'kybernos-plan-usage')
+    ok('plan is its own native section', slot?.meta.order === 14 && slot.comp({}).type === T.PlanSection && slot.meta.label() === T.L('rowPlan'))
+    const saved = T.planStore.value
+    const useState = React.useState
+    const windows = [18000, 86400, 604800, 2592000].map((window_seconds, i) => T.windowView({ window_seconds, used_percent: i + 21 }))
+    T.planStore.value = { connected: true, personal: true, windows }
+    const compact = JSON.stringify(T.PlanSection({ useProjection: proj }))
+    ok('compact plan shows only 5h and 7d in the panel without a popup', compact.includes('21%') && compact.includes('23%') && !compact.includes('22%') && !compact.includes('24%') && !compact.includes('dialog'))
+    React.useState = (v) => [v === false ? true : v, () => {}]
+    const full = JSON.stringify(T.PlanSection({ useProjection: proj }))
+    ok('expanded limits include every window and the existing plan actions', ['21%', '22%', '23%', '24%', 'buy-credits', 'upgrade-plan', 'see-all'].every((k) => full.includes(k)))
+    T.planStore.value.personal = false
+    ok('a member cannot buy or upgrade from the session panel', !/buy-credits|upgrade-plan/.test(JSON.stringify(T.PlanSection({ useProjection: proj }))))
+    T.planStore.value = saved; React.useState = useState
+    const now = Date.now(); const w = { ...windows[0], releaseAt: now + 90 * 60000 }
+    ok('only show future, server-reported releases in local time', T.panelWhen(w, now).short.includes('1h 30m') && T.panelWhen(w, now).full === T.whenSentence(w) && T.panelWhen(w, w.releaseAt) === null && T.panelWhen(windows[0], now) === null)
     const row = T.ContextRow({ sessionId: 's1', useProjection: proj })
     ok('the context row says the share and the tokens, like DSH\'s gauge', JSON.stringify(row).includes('9') && JSON.stringify(row).includes('~18') && JSON.stringify(row).includes('200'))
     ok('no context reading, no row', T.ContextRow({ useProjection: () => undefined }) === null)
-    ok('the plan row is drawn only on a Kybernos model', T.Chip({ useProjection: (k) => (k === 'modelSelection' ? { lastUsed: { provider: 'deepseek', model: 'pro' } } : undefined) }) === null)
+    ok('the plan row is drawn only on a Kybernos model', T.PlanSection({ useProjection: (k) => (k === 'modelSelection' ? { lastUsed: { provider: 'deepseek', model: 'pro' } } : undefined) }) === null)
   }
   ok('a Settings page', sec !== undefined && sec.meta.id === 'kybernos-usage' && sec.meta.label === 'Usage')
   const strip = regs.find((r) => r.meta.id === 'kybernos-usage-limit')
@@ -85,7 +101,7 @@ const T = plugin.__test
   ok('the prefix is private', /\.kbus-/.test(T.CSS) && !/\.(kb|kbm|kbs)-/.test(T.CSS))
   ok('motion respects reduced-motion', /prefers-reduced-motion/.test(T.CSS))
 }
-ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'kybernos-usage-page', 'kybernos-usage-plan', 'kybernos-usage-budget', 'limit-strip', 'limit-plans', 'limit-hide', 'limit-upgrade', 'limit-own', 'limit-ask'].every((k) => src.includes("'" + k + "'")))
+ok('stable test hooks exist', ['kybernos-plan-usage', 'kybernos-usage-pill', 'kybernos-usage-card', 'kybernos-usage-page', 'kybernos-usage-plan', 'kybernos-usage-budget', 'limit-strip', 'limit-plans', 'limit-hide', 'limit-upgrade', 'limit-own', 'limit-ask'].every((k) => src.includes("'" + k + "'")))
 
 // ── helpers ─────────────────────────────────────────────────────────────────────────────────────────────────────
 {
@@ -484,21 +500,15 @@ ok('stable test hooks exist', ['kybernos-usage-pill', 'kybernos-usage-card', 'ky
   globalThis.window.__KB_LANG_RESOLVE__ = prevLang
 }
 
-// ── usage popover card viewport clamping at 1280px (no right/left overflow) ──
+// Inline session section: no viewport-positioned usage dialog.
 {
-  ok('usage popover uses border-box sizing and CSS variable left offset', /\.kbus-pop\{[^}]*box-sizing:border-box/.test(T.CSS) && /\.kbus-pop\{[^}]*left:var\(--kbus-pop-left,0px\)/.test(T.CSS))
+  ok('usage is inline and does not create a portal', T.CSS.includes('.kbus-inline') && !T.CSS.includes('.kbus-pop') && !src.includes('createPortal'))
   ok('usage card rows wrap cleanly instead of overflowing horizontally', /\.kbus-r\{[^}]*flex-wrap:wrap/.test(T.CSS) && /\.kbus-r\{[^}]*min-width:0/.test(T.CSS))
   // 2026-12-09: on a free Kybernos model the chip read 100 % in red and the strip said the window was used up, while the model kept answering.
   const fr = T.freeIdsOf({ ok: true, state: { models: { prices: { 'muse-ember-1.1': ['0.00', '0.00'], 'claude-sonnet-5.5': ['3.00', '15.00'], odd: ['0', 'x'] } } } })
   ok('the free Kybernos models are the ones priced 0/0 in the imported catalogue', fr.join() === 'muse-ember-1.1', fr.join())
   ok('a free model is known on the plan, a paid one is not, no plan is never free', T.isFreeOnPlan({ free: fr }, 'muse-ember-1.1') && !T.isFreeOnPlan({ free: fr }, 'claude-sonnet-5.5') && !T.isFreeOnPlan(null, 'muse-ember-1.1'))
   ok('a model id is said as a name', T.nameOfId('muse-ember-1.1') === 'Muse Ember 1.1')
-  // the plan's limits open from the chat's metrics (Session panel): a fixed card under the ring, right-aligned on it, inside the window
-  const below = T.popPlace({ left: 1300, right: 1380, top: 140, bottom: 162 }, 1400, 900)
-  ok('card under the ring, its right edge on the ring\'s, inside the window', below.top === '170px' && below.left === (1380 - 340) + 'px', JSON.stringify(below))
-  const above = T.popPlace({ left: 600, right: 680, top: 700, bottom: 722 }, 1400, 900)
-  ok('…above it when there is no room below', above.bottom === (900 - 700 + 8) + 'px' && above.top === undefined, JSON.stringify(above))
-  ok('…kept 12 px inside on the left, and left to the phone CSS on a phone', T.popPlace({ left: 10, right: 60, top: 100, bottom: 120 }, 1400, 900).left === '12px' && T.popPlace({ left: 10, right: 60, top: 100, bottom: 120 }, 375, 812) === null && T.popPlace(null, 1400, 900) === null)
   ok('context: DSH\'s own reading (projected tokens first), or nothing', T.contextOf({ projectedTokens: 18000, pressureTokens: 9000, contextWindow: 200000 }).percent === 9 && T.contextOf({ pressureTokens: 50000, contextWindow: 200000 }).percent === 25 && T.contextOf({ surfaceTokens: 3 }) === null && T.contextOf(undefined) === null)
 }
 process.exit(fail ? 1 : 0)

@@ -5,6 +5,12 @@
   "seq": 0,
   "label": "Español",
   "kb": {
+    "Toutes les limites ›": "Todos los límites ›",
+    "Réduire ‹": "Mostrar menos ‹",
+    "Libération dans {time}": "Se libera en {time}",
+    "Retour dans {time}": "Se reanuda en {time}",
+    "Sous 100 % dans {time}": "Menos del 100 % en {time}",
+    "Tokens Kybernos · 30 j sur cet appareil": "Tokens de Kybernos · 30 días en este dispositivo",
     "\n\n— Rendu générique : ajoute artifact_miniapp.renderer dans la skill pour un rendu dédié.": "— Render genérico: añade artifact_miniapp.renderer en la skill para un renderizado dedicado.",
     "\n\n— Rendu générique : ajoutez artifact_miniapp.renderer dans la skill pour un rendu dédié.": "— Renderizado genérico: añade artifact_miniapp.renderer en la skill para un renderizado dedicado.",
     " (dernier état connu)": "(último estado conocido)",

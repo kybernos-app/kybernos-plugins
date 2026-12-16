@@ -13,12 +13,11 @@ How much your work uses, in two separate columns because the data comes from two
 
 ## What the user sees
 
-- **Two rows in the chat's « Chat metrics »** (Session panel, drawn by the core's `KbChatMetrics` through
-  `window.__KB_USAGE_METRICS__`): « Context » (DSH's context gauge, moved here: percent, tokens of the window, a click opens
-  the breakdown and what fills it) and « Plan usage » (only on a Kybernos model: a ring with the busiest window, amber from
-  75 %, red once calls are turned away; a click opens the plan limits card, drawn in a portal so the panel never clips it).
-  Nothing of it stays under the composer: the dock entry `kybernos-usage-chip` only reports usage to the host, and DSH's own
-  gauge in the dock is hidden by CSS.
+- **Context** in Chat metrics retains the native gauge and interactive breakdown via `window.__KB_USAGE_METRICS__`.
+- **Plan usage** is a native, reorderable Session panel section (`kybernos-plan-usage`) on Kybernos models. It shows the
+  5-hour and 7-day windows when present. Expand for all windows, balances, settings and permitted plan actions. The chart
+  uses local Kybernos token counts by day, not percentages of the server quota; no forecast is inferred from them.
+  The dock entry `kybernos-usage-chip` only reports usage to the host, and DSH's own gauge in the dock is hidden by CSS.
 - **When it renews**, as a local date and time in the person's time zone, under every window (card, Settings › Usage):
   « Opens again Dec 12, 2:30 PM » when calls are refused, « Back under 100% … » when the credit lets them through, « Partly
   frees up … » for a window in use (from `next_release_at`, a field asked of the server: until it sends it, the line is absent).
