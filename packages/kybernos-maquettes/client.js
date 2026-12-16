@@ -197,7 +197,11 @@ window.__ModuleLoader__.load({
         // C and E pressed in the page: the bar's switches.
         if (msg.type === 'key') { if (typeof ctx.key === 'function' && (msg.key === 'c' || msg.key === 'e')) ctx.key(msg.key); return { ok: true } }
         // In DSH's preview the editor says when its Edit mode starts or ends, so the bar above it can say so too.
-        if (msg.type === 'edit-mode') { if (typeof ctx.editMode === 'function') ctx.editMode(msg.on === true); return { ok: true } }
+        if (msg.type === 'edit-mode') {
+          if (msg.ready === true && typeof ctx.editorReady === 'function') ctx.editorReady()
+          else if (typeof ctx.editMode === 'function') ctx.editMode(msg.on === true)
+          return { ok: true }
+        }
         if (msg.type === 'ask') {
           const items = Array.isArray(msg.items) ? msg.items.slice(0, ASK_MAX).filter((it) => plain(it) && typeof it.text === 'string' && it.text.trim() !== '').map((it) => ({ tag: typeof it.tag === 'string' ? it.tag.slice(0, 40) : '', text: it.text.slice(0, 2000), locked: it.locked === true })) : []
           if (items.length === 0) return bad
@@ -1354,25 +1358,30 @@ window.__ModuleLoader__.load({
          * and « ⋯ » for the rest. Props: `absolutePath`; `sessionId` (the chat; without one, the chat that made the file is looked up); `noEdit`
          * (above an editor that has its own Edit: Kybernos Office's tab).
          */
+        const usePreviewSession = (props, path) => {
+          const given = props && typeof props.sessionId === 'string' ? props.sessionId : ''
+          const [origin, setOrigin] = useState(null)
+          useEffect(() => {
+            if (given || !path) return undefined
+            let alive = true
+            artOrigin(path).then(o => {
+              if (alive && o.found === true && typeof o.sessionId === 'string') setOrigin({ path, sid: o.sessionId })
+            })
+            return () => { alive = false }
+          }, [given, path])
+          return given || (origin && origin.path === path ? origin.sid : '')
+        }
         const FileBar = (props) => {
           const path = props && typeof props.absolutePath === 'string' ? props.absolutePath : ''
           const given = props && typeof props.sessionId === 'string' ? props.sessionId : ''
+          const sid = usePreviewSession(props, path)
           const noEdit = props && props.noEdit === true
-          const [found, setFound] = useState('')
-          const sid = given || found
           const e = previews.entry(sid, path)
           const st = useEntry(e)
           const commentRef = useRef(null)
           const shareRef = useRef(null)
           const moreRef = useRef(null)
           const me = useRef({})
-          // Opened from Creations there is no chat: the one that made the file gets the comments.
-          useEffect(() => {
-            if (given !== '' || path === '') return undefined
-            let alive = true
-            artOrigin(path).then((o) => { if (alive && o.found === true && typeof o.sessionId === 'string') setFound(o.sessionId) })
-            return () => { alive = false }
-          }, [given, path])
           useEffect(() => { if (sid !== '' && path !== '') refreshPreview(e) }, [e])
           // While a comment waits for Kaby, her answers are read every few seconds.
           const waiting = st.threads.some((t) => t.status === 'sent')
@@ -1441,7 +1450,7 @@ window.__ModuleLoader__.load({
           try { meta = typeof props.useResource === 'function' && address !== '' ? props.useResource(address) : null } catch (x) { meta = null }
           const path = plain(meta) && plain(meta.value) && typeof meta.value.absolutePath === 'string' ? meta.value.absolutePath : ''
           const version = plain(meta) && plain(meta.value) && meta.value.version !== undefined ? String(meta.value.version) : ''
-          const sid = props && typeof props.sessionId === 'string' ? props.sessionId : ''
+          const sid = usePreviewSession(props, path)
           const e = previews.entry(sid, path)
           const st = useEntry(e)
           const [view, setView] = useState(null) // { token, url, page, registered, id, name }
@@ -1453,14 +1462,30 @@ window.__ModuleLoader__.load({
           // `view` would run, and its first calls (the editor's start) were lost (found live, 2026-12-14). It reads the view through this ref.
           const viewRef = useRef(null)
           viewRef.current = view
+          const request = useRef(0)
+          const [ready, setReady] = useState(null)
+          const [slow, setSlow] = useState(false)
+          const frameKey = view && view.token + ':' + reload
+          const currentFrame = useRef(frameKey)
+          currentFrame.current = frameKey
+          useEffect(() => {
+            setSlow(false)
+            if (!frameKey || ready === frameKey || !(st.edit || st.cmode)) return undefined
+            const timer = setTimeout(() => setSlow(true), 6000)
+            return () => clearTimeout(timer)
+          }, [frameKey, ready, st.edit, st.cmode])
           const openView = async () => {
             if (path === '') return
+            const seq = ++request.current
             const r = await postJson('/preview/open', { path, lang: lang() })
-            if (!alive.current) return
+            if (!alive.current || seq !== request.current) return
             if (!r.ok) { setError(errorText(r)); return }
             setError(''); setView(r)
           }
-          useEffect(() => { alive.current = true; e.reopen = openView; openView(); return () => { alive.current = false; if (e.reopen === openView) e.reopen = null } }, [e])
+          useEffect(() => { alive.current = true; e.reopen = openView; openView(); return () => { alive.current = false; request.current++; if (e.reopen === openView) e.reopen = null } }, [e])
+          useEffect(() => {
+            if (view && !view.registered && st.attached && (st.edit || st.cmode)) openView()
+          }, [e, st.attached, st.edit, st.cmode, view?.registered])
           // The file changed on the disk (Kaby, a save of the editor): the same page again, with the same token. While a comment waits for
           // Kaby it is her change: the pill says so, and the elements she changed flash once the page is back (see `get` below).
           const seen = useRef(version)
@@ -1485,6 +1510,11 @@ window.__ModuleLoader__.load({
                 call: (body) => postJson('/api', body),
                 upload: (filename, bytes) => postBytes('/upload?token=' + encodeURIComponent(v.token) + '&filename=' + encodeURIComponent(filename), bytes),
                 ask,
+                editorReady: () => {
+                  if (!v.registered) return
+                  setReady(currentFrame.current)
+                  if (e.st.attached) push({ type: e.st.cmode ? 'comment-mode' : 'edit-mode', on: e.st.cmode || e.st.edit })
+                },
                 editMode: (on) => previews.set(e, { edit: on }),
                 comments: id === null ? null : {
                   // The editor asks for the threads when it starts: a frame that was just opened again (after the consent click, after a
@@ -1493,7 +1523,6 @@ window.__ModuleLoader__.load({
                     const r = await getJson('/comments?folder=' + encodeURIComponent(id))
                     if (r.ok && Array.isArray(r.threads)) previews.set(e, { threads: r.threads })
                     push({ type: 'people', list: mentionables().map((p) => Object.assign({ gl: groupLabel(p.g) }, p)) })
-                    setTimeout(() => { if (e.st.cmode) push({ type: 'comment-mode', on: true }); else if (e.st.edit) push({ type: 'edit-mode', on: true }) }, 60)
                     // Kaby just changed the page: what she changed, outlined and flashing.
                     const at = e.wantDiff || 0
                     e.wantDiff = 0
@@ -1544,7 +1573,8 @@ window.__ModuleLoader__.load({
           return h('div', { className: 'kbmq-pv', 'data-kb': 'preview-page', 'data-registered': view.registered ? '1' : '0', 'data-cmode': st.cmode ? '1' : '0' },
             h('style', { 'data-plugin': '@local/kybernos-maquettes' }, BAR_CSS),
             pill !== '' ? h('div', { className: 'kbmq-livepill', 'data-kb': 'preview-live', role: 'status' }, h('span', { className: 'kbmq-typing', 'aria-hidden': true }, h('i'), h('i'), h('i')), pill) : null,
-            h('iframe', { key: view.token + ':' + reload, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
+            slow && ready !== frameKey ? h('button', { type: 'button', className: 'kbmq-livepill', style: { pointerEvents: 'auto', cursor: 'pointer', maxWidth: '95%', whiteSpace: 'normal' }, onClick: () => { setSlow(false); openView() } }, kt('Éditeur sans réponse · Réessayer', 'Editor not responding · Retry')) : null,
+            h('iframe', { key: frameKey, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
             st.rail && st.open === '' ? h('aside', { className: 'kbmq kbmq-dock', 'data-kb': 'preview-rail' },
               h(CommentRail, { e, st, page: true, name: path.split('/').pop(), onClose: () => previews.set(e, { rail: false }) })) : null)
         }

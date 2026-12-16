@@ -211,6 +211,17 @@ await ok('the HTML renderer is ranked above DSH\'s own HTML view, for .html and 
   assert.equal(T.ACTIONS_SLOT, 'sidebar.right.tab.document.actions')
   assert.equal(T.isPagePath('/a/b/index.html'), true); assert.equal(T.isPagePath('/a/slides.deck.html'), false); assert.equal(T.isPagePath('/a/r.pdf'), false)
 })
+await ok('a late iframe startup cannot clear the requested edit or comment mode', async () => {
+  for (const mode of ['edit', 'comment']) {
+    let active = mode
+    const seen = []
+    const ctx = { editorReady: () => seen.push(active), editMode: on => { active = on ? 'edit' : 'off' } }
+    await T.handleBridge({ kyEdit: 1, id: 1, type: 'edit-mode', ready: true }, ctx)
+    assert.deepEqual(seen, [mode])
+    await T.handleBridge({ kyEdit: 1, id: 2, type: 'edit-mode', on: false }, ctx)
+    assert.equal(active, 'off')
+  }
+})
 await ok('one bar for every file: « Commenter » (a switch, with the open count), « Partager », « ⋯ »; « Modifier » only where something can edit', () => {
   idx = 0; seed = {}
   const e = T.previews.entry('session-kaby', '/u/report.pdf')
@@ -373,9 +384,16 @@ await ok('« ⋯ » holds the Creations card\'s actions; from Creations (no chat
   let tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
   assert.deepEqual(['open-in', 'export', 'copy-link', 'duplicate', 'refresh', 'versions', 'delete'].map((a) => act(tree, a).length), [1, 1, 1, 1, 1, 1, 1])
   assert.equal(act(tree, 'origin').length, 0, 'in the chat that made it: not offered')
-  idx = 0; seed = { 0: 'session-kaby' }
+  idx = 0; seed = { 0: { path: '/u/shop/index.html', sid: 'session-kaby' } }
   tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: '' }))
   assert.equal(act(tree, 'origin').length, 1, 'opened from Creations: offered')
+  idx = 0
+  assert.equal(render(el(ui.FileBar, { absolutePath: '/u/other/index.html', sessionId: '' })), null, 'do not reuse a previous file’s session')
+  T.previews.set(e, { cmode: true })
+  idx = 0; seed[2] = { token: 't'.repeat(32), page: 'index.html', registered: true }
+  const body = render(el(ui.PageBody, { sessionId: '', resourceAddress: 'file', useResource: () => ({ value: { absolutePath: '/u/shop/index.html' } }) }))
+  assert.equal(kb(body, 'preview-page')[0].props['data-cmode'], '1', 'the HTML body uses the same originating chat as the toolbar')
+  T.previews.set(e, { cmode: false })
   T.previews.set(e, { open: '' })
 })
 await ok('the page\'s bubble speaks to the DSH page: a comment for someone, a pin moved, the microphone, C and E', async () => {
@@ -434,7 +452,7 @@ await ok('the editor in the preview says when its Edit mode starts and ends', as
   assert.equal(r.ok, true); assert.deepEqual(seen, [true])
 })
 await ok('the HTML body opens the page by its path and answers only its own frame', () => {
-  idx = 0; seed = { 1: { token: 't'.repeat(32), url: '/kybernos-maquettes/v/tok/index.html', page: 'index.html', registered: true, name: 'shop' } }
+  idx = 0; seed = { 2: { token: 't'.repeat(32), url: '/kybernos-maquettes/v/tok/index.html', page: 'index.html', registered: true, name: 'shop' } }
   const tree = render(el(ui.PageBody, { resourceAddress: 'dsh-resource://file/session/s/x', useResource: () => ({ value: { absolutePath: '/u/shop/index.html', version: '1' } }), sessionId: 'session-kaby' }))
   const frame = kb(tree, 'preview-frame')[0]
   assert.equal(frame.props.sandbox, 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox')
