@@ -576,8 +576,13 @@ export function mountToolProfiles(ctx, options = {}) {
     const tools = serviceOf(agent, 'tools')
     const registered = listedNames(tools)
     if (!registered) return
+    // Preset tools can be inherited without appearing in the unscoped root. Keep the
+    // original allow-list intact; only reconcile the optional capability entries.
     const live = new Set(registered)
-    const allow = was.filter.allow.filter(name => live.has(name) && capabilityOf(name) !== command.family)
+    const allow = was.filter.allow.filter(name => {
+      const family = capabilityOf(name)
+      return family === null || (family !== command.family && live.has(name))
+    })
     if (command.enable) {
       const additions = registered.filter(name => capabilityOf(name) === command.family)
       if (!additions.length) return

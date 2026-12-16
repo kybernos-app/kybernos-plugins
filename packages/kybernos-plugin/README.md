@@ -217,7 +217,9 @@ the host applies it in `index.js`.
   widened once for those names, before its first request. At the start of a later turn, send a standalone `Enable Browser Use`
   or `Enable Computer Use` message to expose already mounted tools in this agent's restricted profile. Use `Disable` instead
   of `Enable` to reverse it (French: `Active` / `Désactive`). This does not install plugins, change approvals, revoke tools
-  in an unrestricted profile or persist the opt-in across agent recreation. Repeat the command after a late mount.
+  in an unrestricted profile or persist the opt-in across agent recreation. Repeat the command after a late global mount.
+  Agent-local drivers (including DSH 0.3.0-rc.1 session Playwright) attach at agent creation, outside this inherited filter.
+  These commands cannot attach such a driver to an existing agent or hide its own tools.
 - **Tests.** `scripts/test-core-automation.mjs` (end to end on the real host, temporary homes), `test-automation-templates.mjs` (the
   template, the name, the mark), `test-tool-profiles.mjs` (named tools). The route tests that count tasks start with a ledger that says the
   person deleted it.

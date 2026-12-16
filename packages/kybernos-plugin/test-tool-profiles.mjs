@@ -415,6 +415,8 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   let reject = false
   registry.facadeFor = (scope) => ({
     ...facade(scope),
+    // The global root does not list tools inherited from the active agent preset.
+    getAll: viewer => facade(scope).getAll(viewer).filter(tool => viewer !== undefined || tool.name !== 'bash'),
     restrict: ({ allow }) => {
       if (reject) throw Error('refused')
       const filters = layers.get(scope) ?? new Set()
@@ -434,6 +436,7 @@ console.log('named tools (a shipped automation calls its one tool by name)')
   }
   const agent = open('one'), other = open('two')
   const base = [...registry.scoped.get(agent)]
+  assert.ok(base.includes('bash'))
   const send = (turn, text, message = userMsg(text)) => host.emit('agent/inbox/claimed', { agent, message, turn })
   send(1, 'fix a bug')
   sent = true
