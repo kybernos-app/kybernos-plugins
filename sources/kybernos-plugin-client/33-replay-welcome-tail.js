@@ -1662,7 +1662,16 @@
       const changeLevel = i => {
         if (levels[i] && !busy) setDraft({ key: selected.key, effort: levels[i].id })
       }
+      const dismissOnExit = ev => {
+        // A removed row can blur without a focus destination. Let the next control keep focus on Tab.
+        if (ev.relatedTarget && !ev.currentTarget.contains(ev.relatedTarget)) setOpen(false)
+      }
       const move = (ev) => {
+        if (ev.key === 'Tab' && ev.shiftKey && ev.target === searchRef.current) {
+          ev.preventDefault()
+          close()
+          return
+        }
         if (busy || consent || skillTip) return
         const key = ev.key
         if (ev.target.type === 'range') {
@@ -1813,7 +1822,7 @@
         h('span', { className: 'push help dim' }, say(['↑ ↓ Naviguer　 ↵ Choisir　 Échap Annuler', '↑ ↓ Navigate　 ↵ Select　 Esc Cancel'])),
         !auto && !consent && !review && (active ? kbSelLevels(active).length : workerSel?.effort || kbSelEfforts(currentModel).length) ? h('button', { type: 'button', className: 'mobile mobileEdit', onClick: editCurrent }, reasoning) : null,
         h('button', { type: 'button', className: 'autoPrefs', ...title(say(['Réglages Auto', 'Auto settings'])), onClick: () => document.dispatchEvent(new CustomEvent('kbmsl:auto-settings')) }, icon('settings')))
-      return h('div', { className: 'kbmsl', ref: rootRef },
+      return h('div', { className: 'kbmsl', ref: rootRef, onBlur: dismissOnExit },
         h('button', {
           type: 'button', className: 'kbmsl-trigger', 'data-kb': 'model-seat', 'aria-haspopup': 'menu',
           'aria-expanded': open === true ? 'true' : 'false', 'aria-label': aria,

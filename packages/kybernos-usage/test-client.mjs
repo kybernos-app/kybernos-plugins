@@ -215,6 +215,29 @@ ok('stable test hooks exist', ['kybernos-plan-usage', 'kybernos-usage-pill', 'ky
   ok('a change inside the throttle window is deferred, not lost', posts.length === 1)
 }
 
+{ // C16-PLUG-3: hydrating history must not POST once per session.
+  const projection = (n) => ({ tokenUsage: { outputTokens: n }, modelSelection: { lastUsed: { provider: 'p', model: 'm' } } })
+  const byId = Object.fromEntries(Array.from({ length: 650 }, (_, i) => ['history-' + i, { projectionValues: projection(10) }]))
+  const render = (sessionId) => T.Reporter({ sessionId, useSessions: (select) => select({ byId }), useProjection: (k) => byId[sessionId].projectionValues[k] })
+  const effect = React.useEffect; const timeout = globalThis.setTimeout
+  const pending = []
+  posts.length = 0
+  try {
+    React.useEffect = (f) => f()
+    globalThis.setTimeout = (f) => pending.push(f)
+    render('history-0')
+    render('history-0')
+    ok('650 hydrated sessions: only the open chat reports, even on remount', posts.length === 1 && JSON.parse(posts[0].init.body).sessionId === 'history-0', String(posts.length))
+    byId['history-17'].projectionValues = projection(12)
+    render('history-0')
+    for (const run of pending) run()
+    const background = posts.map((p) => JSON.parse(p.init.body)).filter((p) => p.sessionId === 'history-17')
+    ok('a background update reports its baseline before the delta', background.map((p) => p.usage.outputTokens).join() === '10,12')
+    render('history-42')
+    ok('switching chats reports only the newly opened chat', posts.length === 4 && JSON.parse(posts[3].init.body).sessionId === 'history-42')
+  } finally { React.useEffect = effect; globalThis.setTimeout = timeout }
+}
+
 // ── L5-01: the lines under the title add up to the title ───────────────────────────────────────────────────────────────────
 // The title and the cost count the tokens written to the cache (`tsum`, `costOf`); the card listed three lines and a three-segment bar,
 // so as soon as `cw > 0` the lines no longer made the total and a person checking the counter could not redo it.

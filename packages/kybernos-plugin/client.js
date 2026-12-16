@@ -36970,7 +36970,8 @@ body:not([data-ds-dark-theme]) .kbs-search input::placeholder{color:var(--dsw-al
 .kbeq-glyph[data-st="error"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
 .kbeq-glyph[data-st="idle"],.kbeq-glyph[data-st="external"]{color:var(--t)}
 /* Panel v3 rules live in model-seat.css (keeps client.js under 4 MB); keep the native-hide seam here. */
-[data-session-panel]:has([data-session-panel-section="kybernos-equipe"] [data-kb="equipe"]) > [data-session-panel-section="subagents"]{display:none!important}
+[data-session-panel]:has([data-session-panel-section="kybernos-equipe"] [data-kb="equipe"]) > [data-session-panel-section="subagents"],
+[data-session-panel]:has([data-session-panel-section="kybernos-session-teams"] [data-kb="session-teams"]) > [data-session-panel-section="subagents"]{display:none!important}
 /* Declutter composer footer (keep interactive cards). */
 [data-slot="conversation.composer.dock"] [data-kb="status-pill"],
 [data-slot="conversation.composer.dock"] [data-kb="changes-chip"],
@@ -50002,7 +50003,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const changeLevel = i => {
         if (levels[i] && !busy) setDraft({ key: selected.key, effort: levels[i].id })
       }
+      const dismissOnExit = ev => {
+        // A removed row can blur without a focus destination. Let the next control keep focus on Tab.
+        if (ev.relatedTarget && !ev.currentTarget.contains(ev.relatedTarget)) setOpen(false)
+      }
       const move = (ev) => {
+        if (ev.key === 'Tab' && ev.shiftKey && ev.target === searchRef.current) {
+          ev.preventDefault()
+          close()
+          return
+        }
         if (busy || consent || skillTip) return
         const key = ev.key
         if (ev.target.type === 'range') {
@@ -50153,7 +50163,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         h('span', { className: 'push help dim' }, say(['↑ ↓ Naviguer　 ↵ Choisir　 Échap Annuler', '↑ ↓ Navigate　 ↵ Select　 Esc Cancel'])),
         !auto && !consent && !review && (active ? kbSelLevels(active).length : workerSel?.effort || kbSelEfforts(currentModel).length) ? h('button', { type: 'button', className: 'mobile mobileEdit', onClick: editCurrent }, reasoning) : null,
         h('button', { type: 'button', className: 'autoPrefs', ...title(say(['Réglages Auto', 'Auto settings'])), onClick: () => document.dispatchEvent(new CustomEvent('kbmsl:auto-settings')) }, icon('settings')))
-      return h('div', { className: 'kbmsl', ref: rootRef },
+      return h('div', { className: 'kbmsl', ref: rootRef, onBlur: dismissOnExit },
         h('button', {
           type: 'button', className: 'kbmsl-trigger', 'data-kb': 'model-seat', 'aria-haspopup': 'menu',
           'aria-expanded': open === true ? 'true' : 'false', 'aria-label': aria,

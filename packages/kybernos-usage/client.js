@@ -757,17 +757,19 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
       }
 
       // ── the chip and its card ────────────────────────────────────────────────────────────────────────────────
-      // Every session the store knows (the chat and its sub-agents) is reported to the host, throttled: the host turns
-      // the cumulative counters into deltas and books them on the day.
+      // The store also contains the entire idle chat history. Keep its first readings local until a chat
+      // opens or its counters move, then send the baseline first so the host can book the first delta.
       const SEND_EVERY_MS = 8000
       const sent = new Map() // sessionId → { at, sig }
-      const reportAll = (state) => {
+      const deferred = new Map()
+      const reportAll = (state, activeId) => {
         try {
           const byId = state !== null && state !== undefined && isObj(state.byId) ? state.byId : {}
+          for (const sid of deferred.keys()) if (!byId[sid]) deferred.delete(sid)
           for (const sid of Object.keys(byId)) {
             const s = byId[sid]; const pv = s !== null && s !== undefined && isObj(s.projectionValues) ? s.projectionValues : null
             if (pv === null || !isObj(pv.tokenUsage) || !isObj(pv.modelSelection) || !isObj(pv.modelSelection.lastUsed)) continue
-            reportOne(sid, pv.tokenUsage, pv.modelSelection.lastUsed, typeof s.title === 'string' ? s.title : '')
+            reportOne(sid, pv.tokenUsage, pv.modelSelection.lastUsed, typeof s.title === 'string' ? s.title : '', sid !== activeId)
           }
         } catch (e) { /* the store is not ours to break */ }
       }
@@ -780,8 +782,17 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         try { for (const id of Object.keys(st.byId)) { const pv = st.byId[id].projectionValues; if (pv && pv.tokenUsage) { const u = pv.tokenUsage; sig += id.slice(-4) + (u.uncachedInputTokens | 0) + ':' + (u.outputTokens | 0) + ':' + (u.cacheReadTokens | 0) + ':' + (u.cacheWriteTokens | 0) + ';' } } } catch (e) { /* unexpected store */ }
         return sig
       }
-      const reportOne = (sid, usage, model, title) => {
+      const reportOne = (sid, usage, model, title, background = false) => {
         const sig = [usage.uncachedInputTokens, usage.outputTokens, usage.cacheReadTokens, usage.cacheWriteTokens, model.provider, model.model].join('|')
+        const first = deferred.get(sid)
+        if (first) {
+          if (background && first.sig === sig) return
+          deferred.delete(sid)
+          if (first.sig !== sig) reportOne(sid, first.usage, first.model, title)
+        } else if (background && !sent.has(sid)) {
+          deferred.set(sid, { sig, usage: { ...usage }, model: { ...model } })
+          return
+        }
         const prev = sent.get(sid)
         if (prev !== undefined && prev.sig === sig) return
         const wait = prev === undefined ? 0 : Math.max(0, SEND_EVERY_MS - (Date.now() - prev.at))
@@ -837,7 +848,7 @@ html[class~="kb-app"]:not([data-kbmob-caps~="plans"]) .kbus-need{display:none}
         const model = isObj(selection) && isObj(selection.lastUsed) ? selection.lastUsed : null
         const key = model === null ? '' : String(model.provider || '') + '/' + String(model.model || '')
         React.useEffect(() => { placeCss() }, [])
-        React.useEffect(() => { reportAll(latestStore.current); if (typeof p.sessionId === 'string' && isObj(usage) && model !== null) reportOne(p.sessionId, usage, model, '') }, [storeSig, usage, key])
+        React.useEffect(() => { reportAll(latestStore.current, p.sessionId); if (typeof p.sessionId === 'string' && isObj(usage) && model !== null) reportOne(p.sessionId, usage, model, '') }, [storeSig, usage, key, p.sessionId])
         return null
       }
 

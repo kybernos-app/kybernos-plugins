@@ -172,7 +172,8 @@ const tree = kbEquipeModel(byId, 'root', word, NOW)
   assert.match(src, /id: 'kybernos-equipe', order: 15, label: \(\) => kbe\('Subagents', 'Sous-agents'\)/, 'the merged section is labelled Subagents (id and order kept: saved panel state survives)')
   assert.match(src, /uiWorkspaceSvc\.openSession\(\{ parentSessionId: node\.parentId, childSessionId: node\.id, mode: node\.mode \}\)/, 'each agent opens through the native address object')
   assert.match(src, /catch \(e\) \{ uiWorkspaceSvc\.openSession\(node\.id\) \}/, 'the string session id is the fallback')
-  assert.match(src, /\[data-session-panel\]:has\(\[data-session-panel-section="kybernos-equipe"\] \[data-kb="equipe"\]\) > \[data-session-panel-section="subagents"\]\{display:none!important\}/, 'the native section is hidden only in a panel where the merged tree renders')
+  assert.match(src, /\[data-session-panel\]:has\(\[data-session-panel-section="kybernos-equipe"\] \[data-kb="equipe"\]\) > \[data-session-panel-section="subagents"\],/, 'the native section is hidden when the merged tree renders')
+  assert.match(src, /\[data-session-panel\]:has\(\[data-session-panel-section="kybernos-session-teams"\] \[data-kb="session-teams"\]\) > \[data-session-panel-section="subagents"\]\{display:none!important\}/, 'the native section is also hidden when only labelled teams render (no [data-kb="equipe"], the Subagents section renders nothing)')
   assert.match(src, /className: 'kbeq-glyph', 'data-st': node\.statusKey/, 'the status glyph carries its state for the dark-readable colors')
   assert.match(src, /setInterval\(beat, 60000\)/, 'the panel polls its agents every 60 s')
   assert.match(src, /fetch\('\/kybernos\/subagents-pulse\?ids='/, 'the poll asks the host live registry route')
@@ -223,6 +224,14 @@ ok('the section is « Subagents », agents open natively, the duplicate native l
   assert.deepEqual([...g.orphanIds].sort(), ['dead', 'okkid'], 'the pinned orphan ids let the renderer skip them under their parent (no duplicate)')
   assert.deepEqual(inactifs, ['err', 'idle', 'ext', 'team:mygroup'], 'error, idle, external and partially done unlabelled teams stay visible in the inactive list')
   ok('standalone interrupted / error / idle / external and partial unlabelled teams are all rendered once, never inflating Completed')
+  const onlyTeams = kbEquipeModel({
+    root: p({ subagentCatalog: [{ id: 'ta', label: '[crew] work', name: 'crew-work', mode: 'continuable' }] }),
+    ta: p({ subagentTiming: { lastTurnCompleted: true } }),
+  }, 'root', (k) => k, NOW)
+  const onlyTeamsParts = kbEquipeSections(onlyTeams.items, [{ id: 'crew' }])
+  assert.deepEqual(onlyTeamsParts.teams.map((n) => n.kyber), ['crew'], 'a labelled team alone still renders in the Teams section')
+  assert.deepEqual(onlyTeamsParts.standalone, [], 'a labelled team alone leaves the Subagents section empty (no [data-kb="equipe"] mount)')
+  ok('only labelled teams: the Teams section renders, the merged Subagents section has no standalone item')
 }
 
 {

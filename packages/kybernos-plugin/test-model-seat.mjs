@@ -218,6 +218,26 @@ console.log('V5: provider menu and reasoning review')
   check('the thinking level uses an accessible vertical slider and an explicit confirmation',
     has('scale', 'primary') && /type: 'range'/.test(seat) && /'aria-orientation': 'vertical'/.test(seat) && seat.includes('aria-valuetext') && seat.includes('model-seat-confirm'))
   check('keyboard navigation keeps arrows, Enter, Escape and numbered shortcuts', ['ArrowUp', 'ArrowDown', 'Enter', 'Escape', 'metaKey', 'ctrlKey'].every((key) => seat.includes(key)))
+  const exits = []
+  const search = {}
+  const move = new Function('busy', 'consent', 'skillTip', 'popup', 'searchRef', 'close',
+    seat.slice(seat.indexOf('const move ='), seat.indexOf('const paths =')) + '\nreturn move')(false, null, '', false, { current: search }, () => exits.push('trigger'))
+  const tab = { key: 'Tab', target: search, preventDefault: () => exits.push('prevented') }
+  move(tab)
+  move({ ...tab, shiftKey: true, target: {} })
+  check('Tab within the menu keeps native focus traversal', exits.length === 0)
+  move({ ...tab, shiftKey: true })
+  check('Shift+Tab from search dismisses the menu and focuses its trigger', exits.join() === 'prevented,trigger')
+  const blur = seat.match(/className: 'kbmsl', ref: rootRef, onBlur: ([a-zA-Z]+) /)?.[1]
+  const changes = []
+  if (blur) {
+    const dismiss = new Function('setOpen', seat.slice(seat.indexOf('const ' + blur + ' ='), seat.indexOf('const move =')) + '\nreturn ' + blur)(value => changes.push(value))
+    const currentTarget = { contains: target => target === search }
+    for (const relatedTarget of [search, null]) dismiss({ currentTarget, relatedTarget })
+    check('internal focus and disappearing controls do not dismiss the menu', changes.length === 0)
+    dismiss({ currentTarget, relatedTarget: {} })
+  }
+  check('focus leaving the seat dismisses it without returning to the trigger', changes.length === 1 && changes[0] === false)
 }
 
 console.log('the wiring (read from the shipped source)')

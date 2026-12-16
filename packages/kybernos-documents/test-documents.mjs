@@ -394,4 +394,11 @@ await it('the indexed folders open from the folder list and from the empty page,
   assert.match(src, /h\(knowPage\(\), \{ embedded: true \}\)/, 'the knowledge page is drawn embedded')
 })
 
+await it('icon-only controls keep an accessible name in both languages on narrow pages', async () => {
+  const src = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const line = (marker) => src.split('\n').find((l) => l.includes(marker)) || ''
+  assert.match(line("'data-kb': 'documents-new-folder'"), /'aria-label': kt\('Nouveau dossier', 'New folder'\)/, 'New folder is named once its visible label is hidden')
+  assert.match(line("'data-kb': 'documents-add'"), /'aria-label': busy \? kt\('Envoi…', 'Sending…'\) : kt\('Ajouter', 'Add'\)/, 'Add is named, and says it is sending while busy')
+})
+
 console.log(`kybernos-documents: ${n} checks passed`)

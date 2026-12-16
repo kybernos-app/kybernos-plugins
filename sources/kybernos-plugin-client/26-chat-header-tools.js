@@ -927,7 +927,8 @@
 .kbeq-glyph[data-st="error"]{color:var(--dsw-alias-state-error-primary,#c0392b)}
 .kbeq-glyph[data-st="idle"],.kbeq-glyph[data-st="external"]{color:var(--t)}
 /* Panel v3 rules live in model-seat.css (keeps client.js under 4 MB); keep the native-hide seam here. */
-[data-session-panel]:has([data-session-panel-section="kybernos-equipe"] [data-kb="equipe"]) > [data-session-panel-section="subagents"]{display:none!important}
+[data-session-panel]:has([data-session-panel-section="kybernos-equipe"] [data-kb="equipe"]) > [data-session-panel-section="subagents"],
+[data-session-panel]:has([data-session-panel-section="kybernos-session-teams"] [data-kb="session-teams"]) > [data-session-panel-section="subagents"]{display:none!important}
 /* Declutter composer footer (keep interactive cards). */
 [data-slot="conversation.composer.dock"] [data-kb="status-pill"],
 [data-slot="conversation.composer.dock"] [data-kb="changes-chip"],
