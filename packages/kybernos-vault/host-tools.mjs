@@ -250,12 +250,13 @@ export function mountTools (ctx, seam, options = {}) {
       isUnattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent),
       // On a cloud computer the vault is the owner's own computer's (vault lot 2): kybernos-cloud carries the requests with the computer's token, which it never hands out.
       relay: onCloudComputer(options.env ?? process.env) ? cloudRelay() : null,
+      requestHttpApproval: request => ctx.get('approval').request(request),
       neverAsks: (exec) => { try { const a = ctx.get('approval'); return a !== undefined && a !== null && typeof a.effectivePolicy === 'function' && a.effectivePolicy(exec.agent.session) === 'never' } catch (e) { return false } },
       log: say
     })
     out.vault = vault
 
-    // The approval gate: the engine's own `ask` card for the first use in a task.
+    // HTTP asks the native service inside dispatch. Keep the entire guard chain intact.
     out.gate = hook('tools/pre-execute', async (exec, next) => {
       const g = await vault.gate(exec)
       return g === null ? (typeof next === 'function' ? next() : { kind: 'allow' }) : g

@@ -3,7 +3,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { cliEnvironment } from './subscription-status.mjs'
+import { cliEnvironment, isAgyModel } from './subscription-status.mjs'
 
 const fail = () => new Error('Antigravity did not complete the chat. Check agy login and usage.')
 const agent = name => `---
@@ -41,7 +41,7 @@ async function * frames (stdout) {
 
 // A fresh process per turn. DSH supplies bounded context; no CLI session is resumed.
 export async function * streamAgy ({ model, prompt, signal }, launch = spawn) {
-  if (!/^gemini-[a-z0-9][a-z0-9.-]{0,71}$/.test(model) || !Array.isArray(prompt) || !prompt.length) throw fail()
+  if (!isAgyModel(model) || !Array.isArray(prompt) || !prompt.length) throw fail()
   signal?.throwIfAborted()
   const cwd = await mkdtemp(join(tmpdir(), 'ky-acy-'))
   const name = 'ky-chat-' + randomUUID()

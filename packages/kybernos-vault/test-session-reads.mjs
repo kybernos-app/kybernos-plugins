@@ -62,18 +62,23 @@ await vault.gate(stale)
 vault.tasks.begin(chat)
 assert.equal((await run(stale)).status, 'not_approved')
 const hooks = {}
-const ctx = { on: (name, fn) => { hooks[name] = fn }, get: () => undefined }
-const mounted = mountTools(ctx, { hands }, { callerOf: () => caller, defineTool: null, log: () => {} }).vault
+let asks = 0, sent = 0, answer = () => 'allowed-once'
+const ctx = { on: (name, fn) => { hooks[name] = fn }, get: name => name === 'approval' ? { request: req => { asks++; return answer(req) } } : undefined }
+const mounted = mountTools(ctx, { dir: '.', hands: async () => ({ call: async op => { if (op === 'http') sent++; return (await hands()).call(op) } }) }, { callerOf: () => caller, defineTool: null, log: () => {} }).vault
 for (const event of [
   { type: 'user/message', data: { source: { kind: 'user' }, content: [{ type: 'text', text: 'Révoquer le coffre' }] } },
   { type: 'turn/end', data: { reason: { kind: 'aborted' } } }
 ]) {
-  await approve(make(), 'ask', mounted)
+  const before = asks
+  await approve(make(), null, mounted)
+  assert.equal(asks, before + 1)
   hooks['session/event']({ id: chat }, { type: 'user/message', data: { source: { kind: 'user' }, content: 'continue' } })
   await approve(make(), null, mounted)
+  assert.equal(asks, before + 1)
   hooks['session/event']({ id: chat }, event)
 }
-assert.equal((await mounted.gate(make())).kind, 'ask')
+await approve(make(), null, mounted)
+assert.equal(asks, 3)
 console.log('11 inventory reads across 11 turns: 1 card. Writes, expiry, rotation, Stop and revocation checked.')
 
 // Reproduce a repeated provider call ID without using a real API or a credential.
@@ -99,3 +104,20 @@ for (const [change, code] of [
   assert.equal((await run(e)).code, 'grant_missing')
 }
 console.log('Concurrent POST grants isolated; replay, changed requests, context drift, revocation and expiry rejected.')
+const before = sent
+for (const outcome of ['cancelled', 'rejected', 'unavailable', 'allow', undefined, new Error('test')]) {
+  answer = () => { if (outcome instanceof Error) throw outcome; return outcome }
+  assert.equal((await run(post(), mounted)).status, 'not_approved')
+}
+answer = () => { mounted.tasks.revoke(chat); return 'allowed-once' }
+assert.equal((await run(post(), mounted)).code, 'grant_invalidated')
+answer = () => { entry.updatedAt++; return 'allowed-once' }
+assert.equal((await run(post(), mounted)).code, 'grant_invalidated')
+assert.equal(sent, before)
+const write = post()
+answer = req => { assert.equal(req.agent, write.agent); assert.equal(req.callId, write.callId); assert.match(req.displayReason.fr, /POST/); return 'allowed-once' }
+assert.equal((await run(write, mounted)).status, 'done')
+assert.equal((await run(write, mounted)).code, 'invalid_execution')
+assert.equal(sent, before + 1)
+assert.equal(mounted.pending(), 0)
+console.log('Native dispatch: one allowed write, no pre-grant; refusal, replay, rotation and revocation sent nothing.')

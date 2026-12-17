@@ -3,7 +3,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { subscriptionStatus } from './subscription-status.mjs'
-
+import { claudeModelArgs } from './claude-catalog.mjs'
 import { streamAgy } from './agy-acp.mjs'
 
 // Never expose raw CLI errors, auth records or stderr to the chat.
@@ -95,7 +95,8 @@ async function * reply (chunks) {
 export async function * streamCli ({ provider, model, prompt, signal }) {
   signal?.throwIfAborted()
   if (provider === 'agy-local') return yield * streamAgy({ model, prompt, signal })
-  if (provider !== 'claude-local' || !['sonnet', 'opus', 'haiku'].includes(model)) throw new TypeError('Unsupported local model.')
+  const selection = claudeModelArgs(model)
+  if (provider !== 'claude-local' || !selection) throw new TypeError('Unsupported local model.')
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000 || prompt.includes('\0')) throw new TypeError('Expected a short text message.')
 
   const cwd = await mkdtemp(join(tmpdir(), 'kybernos-chat-'))
@@ -118,7 +119,7 @@ export async function * streamCli ({ provider, model, prompt, signal }) {
     authSignal.throwIfAborted()
     if (!status.connected || !status.plan || status.plan === 'Free') throw new Error('Sign in to Claude Code with a Claude subscription.')
     const args = [
-      '-p', '--model', model, '--system-prompt', 'Answer briefly in the user’s language.',
+      '-p', ...selection, '--system-prompt', 'Answer briefly in the user’s language.',
       '--tools', '', '--permission-mode', 'dontAsk', '--disable-slash-commands', '--strict-mcp-config',
       '--setting-sources', '', '--settings', '{"disableAllHooks":true}', '--no-session-persistence',
       '--output-format', 'stream-json', '--verbose', '--include-partial-messages'

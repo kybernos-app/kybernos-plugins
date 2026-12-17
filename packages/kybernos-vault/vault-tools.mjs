@@ -384,7 +384,7 @@ const summaryOf = (e) => {
  * `neverAsks(exec)`: the chat's approval policy is « never ask ». `log(line)` takes one line and never a value. `browser`: the host's side of the dedicated browser (host-browser.mjs),
  * absent when the seam has none (the two sign-in tools then say so).
  */
-export function createVaultTools ({ hands, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS }) {
+export function createVaultTools ({ hands, requestHttpApproval = null, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS }) {
   // Provider call IDs can repeat across batches and chats. DSH creates a fresh
   // symbol per execution. Never fall back to another grant on a token miss.
   const grants = new Map()
@@ -505,13 +505,48 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
     } catch (e) { return failureOf(e) }
   }
 
+  // Keep the native decision local to this invocation. No cross-hook grant lookup,
+  // no fallback on refusal. Recheck access and task state after the panel closes.
+  const dispatched = new WeakSet()
+  const deniedHttp = code => ({ ok: false, status: 'not_approved', code, message: 'No HTTP request sent. Do not retry automatically.' })
   async function use (kind, args, exec) {
     if (!isObj(args)) return { ok: false, status: 'error', message: 'The arguments are missing.' }
-    const p = await prepare(kind, args, exec)
-    if (p.refusal !== undefined) return p.refusal
-    const denied = claim(p, exec)
-    if (denied !== null) return denied
+    const native = kind === 'http' && requestHttpApproval !== null
     const callId = typeof exec?.callId === 'string' ? exec.callId : ''
+    let epoch, chat
+    if (native) {
+      if (!callId || !exec.agent || exec.name !== TOOLS.http || dispatched.has(exec)) return deniedHttp('invalid_execution')
+      dispatched.add(exec)
+      chat = chatOf(exec)
+      if (!chat || exec.signal?.aborted || neverAsks(exec)) return deniedHttp('approval_disabled')
+      epoch = tasks.epoch(chat)
+      args = structuredClone(args)
+    }
+    let p = await prepare(kind, args, exec)
+    if (p.refusal !== undefined) return p.refusal
+    if (native) {
+      const current = () => !exec.signal?.aborted && callId === exec.callId && chat === chatOf(exec) && epoch === tasks.epoch(chat) && !neverAsks(exec)
+      if (!current() || p.chat !== chat) return deniedHttp('grant_invalidated')
+      const session = p.scope === 'session'
+      if (p.scope === 'once' || !tasks.approved(chat, p.cacheKey, reuseMs(p.caller), session)) {
+        const card = cardFor('http', { entry: p.entry, origin: p.origin, args, scope: p.scope }, p.caller, teamName)
+        const at = now()
+        let decision
+        try {
+          decision = await requestHttpApproval({ agent: exec.agent, toolName: TOOLS.http, callId, signal: exec.signal, reason: card.en, displayReason: card })
+        } catch { return deniedHttp('approval_unavailable') }
+        if (decision !== 'allowed-once') return deniedHttp(['rejected', 'cancelled'].includes(decision) ? 'approval_' + decision : 'approval_unavailable')
+        const fresh = await prepare(kind, args, exec)
+        if (fresh.refusal) return fresh.refusal
+        if (!current() || fresh.chat !== chat || fresh.key !== p.key || fresh.cacheKey !== p.cacheKey) return deniedHttp('grant_invalidated')
+        if (now() < at || now() - at > GRANT_MS) return deniedHttp('grant_expired')
+        p = fresh
+        if (p.scope !== 'once' && reuseMs(p.caller) > 0) tasks.approve(chat, p.cacheKey, session)
+      }
+    } else {
+      const denied = claim(p, exec)
+      if (denied !== null) return denied
+    }
     const useId = 'kb-vault-' + callId
     const task = tasks.label(p.chat)
     try {
@@ -750,6 +785,7 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
         if (relay !== null) return null // the owner's computer asks, on its own card
         if (!isObj(exec) || (exec.name !== TOOLS.http && exec.name !== TOOLS.run && exec.name !== TOOLS.signin && exec.name !== TOOLS.ownerSignin)) return null
         const kind = exec.name === TOOLS.http ? 'http' : exec.name === TOOLS.run ? 'run' : exec.name === TOOLS.signin ? 'signin' : 'owner'
+        if (kind === 'http' && requestHttpApproval !== null) return neverAsks(exec) ? { kind: 'deny', reason: NEVER.en, displayReason: NEVER } : null
         const args = isObj(exec.arguments) ? exec.arguments : {}
         const p = await prepare(kind, args, exec)
         if (p.refusal !== undefined) return null // the tool answers with the reason: the owner is not asked about something that cannot happen

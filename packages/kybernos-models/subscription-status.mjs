@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
+import { discoverClaudeModels } from './claude-catalog.mjs'
 
 const runFile = promisify(execFile)
 const empty = installed => ({ installed, connected: false, plan: '', models: [], quotas: [] })
@@ -41,30 +42,45 @@ function claudeStatus ({ installed, text }) {
   return { installed, connected: true, plan, models, quotas: [] }
 }
 
-function geminiQuotas (text) {
+export const isAgyModel = id => typeof id === 'string' && /^(?:gemini|claude|gpt)-[a-z0-9][a-z0-9.-]{0,71}$/.test(id)
+
+function agyQuotas (text) {
   const quotas = new Map()
   for (const line of text.split(/\r?\n/)) {
-    const match = /^Gemini Models\t(Weekly|Five Hour) Limit Remaining\t(\d{1,3}(?:\.\d+)?)%(?:\t(.*))?$/.exec(line)
+    const match = /^(?:Gemini Models|Claude and GPT models)\t(Weekly|Five Hour) Limit Remaining\t(\d{1,3}(?:\.\d+)?)%(?:\t(.*))?$/.exec(line)
     if (!match || Number(match[2]) > 100) continue
     const label = match[1] === 'Weekly' ? 'Weekly' : '5-hour'
     const date = match[3] || ''
     const resetAt = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z$/.test(date) && Number.isFinite(Date.parse(date)) ? date : null
-    quotas.set(label, { label, remainingPct: Number(match[2]), resetAt })
+    const group = line.startsWith('Gemini') ? 'Gemini' : 'Claude / GPT'
+    quotas.set(group + label, { group, label, remainingPct: Number(match[2]), resetAt })
   }
   return [...quotas.values()]
 }
 
-/** Read-only snapshot. Only the three fixed commands below can be run. */
-export async function subscriptionStatus (provider, run = runFile) {
-  if (provider === 'claude-local') return claudeStatus(await probe(run, 'claude', ['auth', 'status', '--json']))
+/** Read-only snapshot. No prompts or API credentials. */
+export async function subscriptionStatus (provider, run = runFile, discover = run === runFile ? discoverClaudeModels : null) {
+  if (provider === 'claude-local') {
+    const info = claudeStatus(await probe(run, 'claude', ['auth', 'status', '--json']))
+    // The per-turn auth check injects its own runner and must not start another client.
+    if (discover && info.connected && info.plan && info.plan !== 'Free') {
+      const versions = await discover(cliEnvironment()).catch(() => [])
+      info.models = [...versions.map(({ id, name }) => ({ id, name: `${name} · Anthropic` })), ...info.models]
+    }
+    return info
+  }
   if (provider !== 'agy-local') throw new TypeError('Unsupported local provider')
   const [catalog, usage] = await Promise.all([probe(run, 'agy', ['models']), probe(run, 'agy', ['usage'])])
   const models = new Map()
   for (const line of catalog.text.split(/\r?\n/)) {
-    const match = /^(gemini-[a-z0-9][a-z0-9.-]{0,71})\t((?:Gemini|Orchestrator) [A-Za-z0-9 .()+-]{1,72})$/.exec(line)
-    if (match) models.set(match[1], { id: match[1], name: match[2] })
+    const [id, label, ...rest] = line.split('\t')
+    if (!isAgyModel(id) || rest.length || !label || !/^[A-Za-z0-9 .()+-]{1,90}$/.test(label)) continue
+    const family = id.startsWith('gemini-') ? /^(Gemini|Orchestrator) / : id.startsWith('claude-') ? /^Claude / : /^GPT[ -]/
+    if (!family.test(label)) continue
+    const name = id.startsWith('claude-') ? `${label} · Google` : label
+    models.set(id, { id, name })
     if (models.size === 64) break
   }
   if (!models.size) return empty(catalog.installed)
-  return { installed: true, connected: true, plan: '', models: [...models.values()], quotas: geminiQuotas(usage.text) }
+  return { installed: true, connected: true, plan: '', models: [...models.values()], quotas: agyQuotas(usage.text) }
 }

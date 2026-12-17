@@ -377,7 +377,8 @@ console.log('the mount: seams that are missing, seams that are there')
   const disposed = []
   const ctx = {
     on (name, fn, opts) { hooks.push({ name, fn, opts }); return () => disposed.push(name) },
-    get (name) { return name === 'approval' && ctx.policy !== undefined ? { effectivePolicy: () => ctx.policy } : undefined },
+    questions: [],
+    get (name) { return name === 'approval' ? { effectivePolicy: () => ctx.policy, request: async r => { ctx.questions.push(r); return 'allowed-once' } } : undefined },
     inject (list, cb) { ctx.injected = list; cb({ get: (n) => (n === 'tools' ? { register: (def) => { registered.push(def); return () => disposed.push('tool ' + def.name) } } : undefined) }) },
     effect (fn, label) { const off = fn(); if (typeof off === 'function') ctx.offs.push([label, off]) },
     offs: []
@@ -399,19 +400,20 @@ console.log('the mount: seams that are missing, seams that are there')
   const claim = hooks.find((h) => h.name === 'agent/inbox/claimed').fn
   const exec = { name: 'vault_http', callId: 'mount-call-1', arguments: http({ entry: e3.id, url: ORIGIN_A + '/echo?mount=1' }), agent: { id: 'chat-mount-1', session: { id: 'chat-mount-1' } } }
   const g1 = await pre(exec, async () => ({ kind: 'allow' }))
-  ok('the pre-execute hook returns the engine\'s ask for the first use and passes every other tool on', g1.kind === 'ask' && (await pre({ name: 'bash', arguments: { command: 'ls' } }, async () => ({ kind: 'allow', passed: true })))?.passed === true)
+  ok('HTTP delegates downstream guards before asking at dispatch', g1.kind === 'allow' && ctx.questions.length === 0 && (await pre(exec, async () => ({ kind: 'deny' }))).kind === 'deny' && (await pre({ name: 'bash', arguments: { command: 'ls' } }, async () => ({ kind: 'allow', passed: true })))?.passed === true)
   const done = await mounted.vault.definitions.vault_http.execute(exec.arguments, exec)
-  ok('after the yes, the tool runs through the same grant', done.status === 'done')
+  ok('one native approval at dispatch', done.status === 'done' && ctx.questions.length === 1 && ctx.questions[0].callId === exec.callId)
   const exec2 = { ...exec, callId: 'mount-call-2' }
-  ok('the same site in the same task: no question', (await pre(exec2, async () => ({ kind: 'allow' }))).kind === 'allow')
+  ok('the same site in the same task: no question', (await pre(exec2, async () => ({ kind: 'allow' }))).kind === 'allow' && (await registered[1].execute(exec2.arguments, exec2)).status === 'done' && ctx.questions.length === 1)
   session({ id: 'chat-mount-1' }, { type: 'user/message', data: { source: { kind: 'user' }, content: [] } })
-  ok('the owner\'s next message is a new task: the question comes back', (await pre({ ...exec, callId: 'mount-call-3' }, async () => ({ kind: 'allow' }))).kind === 'ask')
+  ok('the owner\'s next message is a new task: the question comes back', (await registered[1].execute(exec.arguments, { ...exec, callId: 'mount-call-3' })).status === 'done' && ctx.questions.length === 2)
   const exec4 = { ...exec, callId: 'mount-call-4' }
   claim({ agent: { id: 'chat-mount-1', session: { id: 'chat-mount-1' } }, message: { source: { rpcId: 'kb-task-night' } }, turn: 7 })
   const gHeld = await pre(exec4, async () => ({ kind: 'allow' }))
   ok('a turn an automation started: no card (the tool will say « held »)', gHeld.kind === 'allow' && (await mounted.vault.definitions.vault_http.execute(exec4.arguments, exec4)).status === 'held')
   claim({ agent: { id: 'chat-mount-1', session: { id: 'chat-mount-1' } }, message: { source: { rpcId: 'rpc-human' } }, turn: 8 })
-  ok('the owner is back: the question is asked again', (await pre({ ...exec, callId: 'mount-call-5' }, async () => ({ kind: 'allow' }))).kind === 'ask')
+  session(exec.agent.session, { type: 'user/message', data: { source: { kind: 'user' }, content: [] } })
+  ok('the owner is back: the question is asked again', (await registered[1].execute(exec.arguments, { ...exec, callId: 'mount-call-5' })).status === 'done' && ctx.questions.length === 3)
   globalThis[Symbol.for('kybernos.automationRuns')] = { local: () => true }
   ok('an automation run the core plugin knows about is held too', (await pre({ ...exec, callId: 'mount-call-6' }, async () => ({ kind: 'allow' }))).kind === 'allow')
   delete globalThis[Symbol.for('kybernos.automationRuns')]

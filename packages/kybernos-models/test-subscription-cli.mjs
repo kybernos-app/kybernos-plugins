@@ -79,6 +79,16 @@ test('result-only client and approved aliases', async t => {
   for (const model of ['opus', 'haiku']) assert.deepEqual(await collect({ model }), ['OK'])
 })
 
+test('versioned selectors and effort are distinct CLI arguments', async t => {
+  const calls = fixture(t)
+  for (const model of ['claude-opus-4-8[1m]~xhigh', 'claude-sonnet-5', 'claude-haiku-4-5-20251001']) assert.deepEqual(await collect({ model }), ['OK'])
+  assert.deepEqual(calls[1].args.slice(0, 5), ['-p', '--model', 'claude-opus-4-8[1m]', '--effort', 'xhigh'])
+  assert.ok(!calls[3].args.includes('--effort'))
+  assert.equal(calls[5].args[2], 'claude-haiku-4-5-20251001')
+  for (const model of ['opus~low', 'claude-sonnet-5~high~', 'claude-sonnet-5~--help', 'claude-sonnet-5 --help', 'gemini-4-neon-low', null]) await assert.rejects(collect({ model }))
+  assert.equal(calls.length, 6)
+})
+
 test('invalid inputs, cancellation and unsafe providers never launch a process', async t => {
   const calls = fixture(t)
   for (const fields of [{ provider: 'agy-local', model: 'gemini-4-neon-low' }, { provider: 'other' }, { model: '--help' }, { prompt: '' }, { prompt: 'x'.repeat(2001) }, { signal: AbortSignal.abort() }]) await assert.rejects(collect(fields))
