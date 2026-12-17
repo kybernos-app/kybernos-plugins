@@ -4,7 +4,8 @@ import { EventEmitter } from 'node:events'
 import { existsSync, readdirSync } from 'node:fs'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
-import { streamCli } from './subscription-cli.mjs'
+import { streamCli as stream } from './subscription-cli.mjs'
+const streamCli = request => stream(request, () => '/fixture/native/claude')
 
 const request = { provider: 'claude-local', model: 'sonnet', prompt: 'Hello! $(false)' }
 const auth = { loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'max' }
@@ -63,7 +64,7 @@ test('one isolated invocation, stdin only, text deltas only, no duplicate final'
   assert.equal(turn.input, request.prompt)
   assert.equal(check.opts.cwd, turn.opts.cwd)
   for (const { bin, opts, args, files } of calls) {
-    assert.equal(bin, 'claude')
+    assert.equal(bin, '/fixture/native/claude')
     assert.equal(opts.shell, false)
     assert.deepEqual(files, [])
     assert.equal(Object.keys(opts.env).some(k => /TOKEN|KEY|SECRET|DSH|NODE_OPTIONS/.test(k)), false)

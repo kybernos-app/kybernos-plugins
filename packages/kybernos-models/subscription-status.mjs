@@ -3,6 +3,7 @@ import { homedir } from 'node:os'
 import { delimiter, isAbsolute, join } from 'node:path'
 import { promisify } from 'node:util'
 import { discoverClaudeModels } from './claude-catalog.mjs'
+import { resolveClaude } from './claude-executable.mjs'
 
 const runFile = promisify(execFile)
 const empty = installed => ({ installed, connected: false, plan: '', models: [], quotas: [] })
@@ -59,12 +60,15 @@ function agyQuotas (text) {
 }
 
 /** Read-only snapshot. No prompts or API credentials. */
-export async function subscriptionStatus (provider, run = runFile, discover = run === runFile ? discoverClaudeModels : null) {
+export async function subscriptionStatus (provider, run = runFile, discover = run === runFile ? discoverClaudeModels : null, resolve = run === runFile ? resolveClaude : () => 'claude') {
   if (provider === 'claude-local') {
-    const info = claudeStatus(await probe(run, 'claude', ['auth', 'status', '--json']))
+    const env = cliEnvironment()
+    let binary
+    try { binary = await resolve(env) } catch { return empty(false) }
+    const info = claudeStatus(await probe(run, binary, ['auth', 'status', '--json']))
     // The per-turn auth check injects its own runner and must not start another client.
     if (discover && info.connected && info.plan && info.plan !== 'Free') {
-      const versions = await discover(cliEnvironment()).catch(() => [])
+      const versions = await discover(env, undefined, binary).catch(() => [])
       info.models = [...versions.map(({ id, name }) => ({ id, name: `${name} · Anthropic` })), ...info.models]
     }
     return info

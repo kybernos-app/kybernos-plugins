@@ -4,15 +4,16 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { subscriptionStatus } from './subscription-status.mjs'
 import { claudeModelArgs } from './claude-catalog.mjs'
+import { resolveClaude } from './claude-executable.mjs'
 import { streamAgy } from './agy-acp.mjs'
 
 // Never expose raw CLI errors, auth records or stderr to the chat.
 const failed = () => new Error('Claude Code did not complete the request.')
 
-async function * output (args, options, input, limit) {
+async function * output (binary, args, options, input, limit) {
   const { signal } = options
   signal.throwIfAborted()
-  const child = childProcess.spawn('claude', args, {
+  const child = childProcess.spawn(binary, args, {
     ...options, shell: false, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], killSignal: 'SIGKILL'
   })
   let error = false
@@ -92,7 +93,7 @@ async function * reply (chunks) {
 }
 
 /** One direct text turn. The official client owns credentials and model selection. */
-export async function * streamCli ({ provider, model, prompt, signal }) {
+export async function * streamCli ({ provider, model, prompt, signal }, resolve = resolveClaude) {
   signal?.throwIfAborted()
   if (provider === 'agy-local') return yield * streamAgy({ model, prompt, signal })
   const selection = claudeModelArgs(model)
@@ -104,18 +105,19 @@ export async function * streamCli ({ provider, model, prompt, signal }) {
   try {
     // Use the status probe's allowlisted environment for both commands, in the
     // same empty directory. Never use --bare: it disables subscription sign-in.
-    let env
+    let env, binary
     const authSignal = timeout(8000)
-    const status = await subscriptionStatus(provider, async (_, args, options) => {
+    const status = await subscriptionStatus(provider, async (bin, args, options) => {
+      binary = bin
       env = {
         ...options.env, TMPDIR: cwd, TEMP: cwd, TMP: cwd, CLAUDE_CODE_DISABLE_AUTO_MEMORY: '1',
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', CLAUDE_CODE_MAX_RETRIES: '0',
         CLAUDE_CODE_NONSTREAMING_TIMEOUT_RETRIES: '0', CLAUDE_CODE_MAX_TURNS: '1'
       }
       let stdout = ''
-      for await (const part of output(args, { cwd, env, signal: authSignal }, '', 65536)) stdout += part
+      for await (const part of output(binary, args, { cwd, env, signal: authSignal }, '', 65536)) stdout += part
       return { stdout }
-    })
+    }, null, resolve)
     authSignal.throwIfAborted()
     if (!status.connected || !status.plan || status.plan === 'Free') throw new Error('Sign in to Claude Code with a Claude subscription.')
     const args = [
@@ -124,7 +126,7 @@ export async function * streamCli ({ provider, model, prompt, signal }) {
       '--setting-sources', '', '--settings', '{"disableAllHooks":true}', '--no-session-persistence',
       '--output-format', 'stream-json', '--verbose', '--include-partial-messages'
     ]
-    yield * reply(output(args, { cwd, env, signal: timeout(120000) }, prompt, 4 * 1024 * 1024))
+    yield * reply(output(binary, args, { cwd, env, signal: timeout(120000) }, prompt, 4 * 1024 * 1024))
   } finally {
     await rm(cwd, { force: true, recursive: true })
   }

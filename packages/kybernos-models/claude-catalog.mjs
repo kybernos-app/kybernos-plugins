@@ -46,7 +46,7 @@ function catalog (stdout) {
 
 // Call only after a successful subscription auth check. No user frame or prompt:
 // the CLI answers initialize with account metadata, then exits on stdin EOF.
-export async function discoverClaudeModels (env, run = execFile) {
+export async function discoverClaudeModels (env, run = execFile, binary = 'claude') {
   let cwd
   try {
     cwd = await mkdtemp(join(tmpdir(), 'kybernos-catalog-'))
@@ -63,7 +63,7 @@ export async function discoverClaudeModels (env, run = execFile) {
         CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', CLAUDE_CODE_MAX_RETRIES: '0' }
     }
     const stdout = await new Promise((resolve, reject) => {
-      const child = run('claude', args, options, (err, output) => err ? reject(err) : resolve(output))
+      const child = run(binary, args, options, (err, output) => err ? reject(err) : resolve(output))
       child.stdin.on('error', () => child.kill('SIGKILL'))
       child.stdin.end(request)
     })
