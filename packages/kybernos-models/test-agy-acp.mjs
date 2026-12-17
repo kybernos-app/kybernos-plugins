@@ -27,9 +27,21 @@ function fixture (t, mode, model = 'gemini-4-neon-low') {
       const { id, method, params } = JSON.parse(data)
       if (!method) return
       requests.push(method)
-      if (id === 1) send({ id, result: { protocolVersion: 1, agentInfo: { version: '1.5.32' }, agentCapabilities: { promptCapabilities: { image: true } } } })
-      if (id === 2) send({ id, result: { sessionId: 'a', _meta: mode === 'unsigned' ? {} : { antigravity: { tier: { id: 'test' } } }, modes: { currentModeId: mode === 'auto' ? 'auto' : 'default' }, models: { availableModels: mode === 'missing' ? [] : [{ modelId: model }] } } })
-      if (id === 3) { assert.equal(params.modelId, model); send({ id, result: {} }) }
+      if (id === 1) {
+        if (mode === 'early-tool') update('tool_call', 'private')
+        send({ id, result: { protocolVersion: 1, agentInfo: { version: '1.5.32' }, agentCapabilities: { promptCapabilities: { image: true } } } })
+      }
+      if (id === 2) {
+        send({ id, result: { sessionId: mode === 'bad-session-id' ? {} : 'a', _meta: mode === 'unsigned' ? {} : { antigravity: { tier: { id: 'test' } } }, modes: { currentModeId: mode === 'auto' ? 'auto' : 'default' }, models: { availableModels: mode === 'missing' ? [] : [{ modelId: model }] } } })
+        if (mode === 'wrong-session-tool') update('tool_call_update', 'private', 'b')
+        if (mode === 'fs-read') send({ id: 20, method: 'fs/read_text_file', params: { sessionId: 'a', path: '/etc/passwd' } })
+        if (mode === 'terminal-create') send({ id: 21, method: 'terminal/create', params: { sessionId: 'a', command: 'id' } })
+      }
+      if (id === 3) {
+        assert.equal(params.modelId, model)
+        if (mode === 'missing-set-result') return send({ id })
+        send({ id, result: {} })
+      }
       if (id === 4) {
         assert.deepEqual(params.prompt, prompt)
         if (mode === 'permission') return send({ id: 20, method: 'session/request_permission' })
@@ -63,5 +75,19 @@ for (const mode of ['unsigned', 'auto', 'missing', 'permission', 'tool', 'quota'
     const f = fixture(t, mode)
     await assert.rejects(f.run(), e => !e.message.includes('private') && (mode !== 'quota' || e.code === 'RATE_LIMIT'))
     assert.equal(f.requests.filter(m => m === 'session/prompt').length, ['unsigned', 'auto', 'missing'].includes(mode) ? 0 : 1)
+  })
+}
+for (const [mode, name] of [
+  ['early-tool', 'tool_call before session/new'],
+  ['wrong-session-tool', 'tool_call_update on another session'],
+  ['fs-read', 'reverse fs/read_text_file request'],
+  ['terminal-create', 'reverse terminal/create request'],
+  ['bad-session-id', 'object session id'],
+  ['missing-set-result', 'missing result on set_model']
+]) {
+  test('ACP fails closed before prompting: ' + name, async t => {
+    const f = fixture(t, mode)
+    await assert.rejects(f.run())
+    assert.equal(f.requests.filter(m => m === 'session/prompt').length, 0)
   })
 }
