@@ -7,7 +7,27 @@ const version = /^claude-(opus|sonnet|haiku)-(\d{1,2})(?:-(\d{1,2}))?(?:-(\d{8})
 const efforts = new Map([['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['xhigh', 'XHigh'], ['max', 'Max']])
 const request = JSON.stringify({ type: 'control_request', request_id: 'catalog', request: { subtype: 'initialize' } }) + '\n'
 
-// The suffix is internal to the picker. Never hand a composite id to --model.
+// Keep saved suffixed routes resolvable, but expose a single composer row.
+export function claudeRoutes (models) {
+  const groups = new Map()
+  for (const { id, name } of models) {
+    const [base, level] = id.split('~')
+    if (level && !claudeModelArgs(id)) continue
+    if (!groups.has(base)) groups.set(base, { name: name.replace(/ · (Low|Medium|High|XHigh|Max)$/, ''), levels: new Set() })
+    const group = groups.get(base)
+    if (level) group.levels.add(level)
+    else { group.base = true; group.name = name }
+  }
+  return [...groups].map(([id, group]) => {
+    const choices = [...efforts].filter(([key]) => group.levels.has(key)).map(([id, name]) => ({ id, name }))
+    const reasoning = { efforts: choices }
+    if (!group.base && choices.length) reasoning.defaultEffort = choices[0].id
+    const contextWindow = id.endsWith('[1m]') ? 1000000 : 200000
+    return { id, name: group.name, contextWindow, context: { contextWindow }, ...(choices.length ? { reasoning } : {}) }
+  })
+}
+
+// Never hand a composite id to --model.
 export function claudeModelArgs (id) {
   if (typeof id !== 'string') return null
   if (['opus', 'sonnet', 'haiku'].includes(id)) return ['--model', id]

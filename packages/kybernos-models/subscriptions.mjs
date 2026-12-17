@@ -2,8 +2,9 @@
 // Persist only the selection, never credentials, quota snapshots or chat text.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildAgyPrompt } from './agy-context.mjs'
+import { buildAgyPrompt, buildCheckpoint } from './agy-context.mjs'
 import { claudeTurn } from './claude-tools.mjs'
+import { claudeRoutes } from './claude-catalog.mjs'
 
 const names = { 'claude-local': 'Claude Subscription', 'agy-local': 'Antigravity Subscription' }
 const empty = () => ({ enabled: false, models: [] })
@@ -24,11 +25,18 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
   const catalog = provider => {
     const state = read(provider)
     const inputModalities = ['text', 'image']
-    return !supported(provider) || !state.enabled ? [] : state.models.map(({ id, name }) => ({ provider, id, name, inputModalities }))
+    if (!supported(provider) || !state.enabled) return []
+    const rows = provider === 'claude-local' ? claudeRoutes(state.models) : state.models
+    return rows.map(m => ({ ...m, provider, inputModalities }))
   }
   const resolve = (p, id) => {
-    const m = catalog(p).find(m => m.id === id)
+    const [base, legacy] = p === 'claude-local' ? id.split('~') : [id]
+    const m = catalog(p).find(m => m.id === base)
     if (!m) throw new Error('This subscription model is not enabled.')
+    if (legacy !== undefined) {
+      if (id !== `${base}~${legacy}` || !m.reasoning?.efforts.some(x => x.id === legacy)) throw new Error('Disabled Claude effort.')
+      return { ...m, id, reasoning: { ...m.reasoning, defaultEffort: legacy } }
+    }
     return m
   }
   const adapter = {
@@ -49,13 +57,17 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       const { provider, model, signal } = options
       resolve(provider, model) // Recheck at dispatch, even if a call was prepared before disable.
       signal?.throwIfAborted()
-      const { prompt, toolProtocol, parse, direct } = provider === 'claude-local'
+      const compact = provider === 'claude-local' && options.purpose === 'compaction'
+      const { prompt, toolProtocol, parse, direct } = compact ? buildCheckpoint(options) : provider === 'claude-local'
         ? await claudeTurn(options, getAttachments()) : { prompt: await buildAgyPrompt(options, getAttachments()) }
-      resolve(provider, model)
+      const route = resolve(provider, model)
+      const effort = options.reasoningEffort ?? route.reasoning?.defaultEffort
+      if (provider === 'claude-local' && effort !== undefined && !route.reasoning?.efforts.some(x => x.id === effort)) throw new Error('Disabled Claude effort.')
+      const selection = provider === 'claude-local' && effort !== undefined ? `${model.split('~')[0]}~${effort}` : model
       let text = ''
       if (!direct) {
         try {
-          for await (const part of run({ provider, model, prompt, signal, toolProtocol })) {
+          for await (const part of run({ provider, model: selection, prompt, signal, toolProtocol })) {
             signal?.throwIfAborted()
             if (!part) continue
             if (parse) { text += part; continue }
