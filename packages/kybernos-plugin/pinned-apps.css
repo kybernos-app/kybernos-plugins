@@ -1,6 +1,12 @@
 /* The sidebar's pinned apps: their rows, the « Add app » and « Edit pinned app » dialogs, the icon and colour picker, the app's frame.
    Served at /kybernos-technique/pinned-apps.css (kept out of client.js and its 4 MB cap), linked once by kbPinnedEnsureCss. */
-.kb-pin-list{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 0}
+.kb-pin-list{display:flex;flex-direction:column;gap:2px;margin:2px 0 4px 0;container:kb-pins / inline-size}
+/* A narrow rail has room only for the icon. Keep the label accessible. */
+@container kb-pins (max-width: 72px){
+  body .kb-pin-list :is(.kb-pin-add,.kb-pin-row){position:relative;justify-content:center;padding-inline:0;gap:0}
+  body .kb-pin-list .kb-pin-acts{display:none}
+  body .kb-pin-list :is(.kb-pin-add > span:last-child,.kb-pin-title){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+}
 .kb-pin-row{position:relative;box-sizing:border-box;display:flex;align-items:center;gap:8px;width:100%;padding:6px 10px 6px 10px;border:0;border-radius:8px;background:transparent;color:inherit;font:inherit;font-size:13px;text-align:left;cursor:pointer;transition:background .15s ease}
 .kb-pin-row:hover,.kb-pin-row.active{background:var(--kb-hover,rgba(128,128,128,.12))}
 .kb-pin-ico{display:inline-flex;align-items:center;justify-content:center;flex:none;width:15px;height:15px;font-size:13px;line-height:1}
