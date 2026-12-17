@@ -33,11 +33,23 @@ let step = await claudeTurn(journey)
 assert.match(step.prompt[0].text, /routing\/client.js/)
 assert.doesNotMatch(JSON.stringify(step.prompt), /DO_NOT_REPLAY/)
 assert.match(step.toolProtocol, /inspect relevant sources first/)
+const restricted = structuredClone(journey)
+restricted.tools = [{ name: 'read' }]
+const readOnly = await claudeTurn(restricted)
+assert.doesNotMatch(readOnly.toolProtocol, /write\(/)
+assert.throws(() => ask(readOnly, 'write', { file_path: 'file.html', content: 'no' }))
+await assert.rejects(claudeTurn({ ...options('[edit doc.md] Change title'), tools: restricted.tools }))
 assert.equal(step.parse(JSON.stringify({ token: discovery.token, tool: 'read', args: { file_path: 'x' } })), undefined)
 for (let i = 0; i < 11; i++) {
   add(journey, ask(step, 'read', { file_path: 'routing/client.js', offset: i + 1 }), 'a'.repeat(8100) + 'KEEP_THIS')
   step = await claudeTurn(journey)
   assert.match(step.prompt.at(-1).text, /KEEP_THIS/)
+  const encoded = step.prompt.at(-1).text.split('truncated): ')[1]
+  const records = JSON.parse(encoded)
+  assert.equal(records.length, i + 1)
+  assert.ok(encoded.length <= 32000)
+  assert.ok(records.every(row => row.result.length && row.args.includes('routing/client.js')))
+  if (i > 3) assert.ok(records.some(row => row.truncated))
 }
 const target = step.toolProtocol.match(/artifacts\/claude-[a-f0-9]+\/index\.html/)[0]
 add(journey, ask(step, 'write', { file_path: target, content: '<title>AI Routing</title>' }), 'Success')
