@@ -149,9 +149,9 @@ export function makePayOps (ctx) {
       const fields = found.card.desc.fields.map((f) => ({ role: f.role, origin: found.card.origin }))
       const foreign = found.card.origin !== found.top.origin || found.card.desc.action !== found.top.origin
       const decided = decideMode({ card: setting, amount, largest: isLargest(found.tally, amount), sameOrigin: !foreign })
-      // A card pays by itself only from the owner's own chat (2026-12-10): a team, a sub-agent, an outside assistant, Telegram/WhatsApp or a cloud computer always waits for the panel.
+      // Chat tools force a panel independently of the card's saved preference.
       const forceAsk = params.forceAsk === true || !isOwnChat(caller)
-      const mode = forceAsk && decided.auto ? { ...decided, auto: false, reason: 'not_own_chat' } : decided
+      const mode = forceAsk && decided.auto ? { ...decided, auto: false, reason: isOwnChat(caller) ? 'chat_approval' : 'not_own_chat' } : decided
       const cvvField = fields.some((f) => f.role === 'cvv')
       const chat = typeof params.chat === 'string' ? params.chat : ''
       for (const r of requests.values()) if (r.chat === chat && (stateOf(r) === 'prepared' || r.state === 'approved')) end(r, 'replaced')

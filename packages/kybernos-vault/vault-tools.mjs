@@ -6,14 +6,13 @@
 //   vault_signin       types a saved login into the sign-in form of a page, inside the dedicated browser, without the model seeing the value or what the page then shows (lot 4)
 //   vault_owner_signin opens a window of that browser for the OWNER to sign in by hand: the model waits, and never sees what is typed (lot 4)
 //   vault_pay_prepare  binds ONE payment request to a card, the checkout page open in that browser, its card fields and the amount (lot 5; types nothing, asks nothing yet)
-//   vault_pay          waits for the owner's approval in the payment panel (not for an automatic card within its limit), then types the card and sends the form in one step (lot 5)
+//   vault_pay          waits for the owner's approval in the payment panel, then types the card and sends the form in one step (lot 5)
 //
 // The model only ever passes ENTRY IDS and never a value. `tools/pre-execute` cannot rewrite the arguments of someone else's tool, which is why these are our own tools.
 //
 // The approval. The first use of an entry in a task puts the engine's own card (`{ kind: 'ask' }`, the same card as the guard's) in front of the owner; the gate leaves a
 // one-use grant for that exact call (`exec.callId`) and `execute` refuses without it, so a session where the gate is not registered ends in « not approved », never in a
-// silent use. An approved `vault_http` covers that entry and that site for the rest of the task; an approved `vault_run` covers that exact command. A new message of the owner
-// starts a new task (`tasks.begin`), and everything approved before is forgotten. A refusal or a timeout of the card is the engine's own clean error result.
+// silent use. Only reviewed read routes may survive a new task in the owner's chat. Writes always need a new card.
 //
 // Every result is `{ ok, status, … }` with status `done`, `refused`, `held`, `not_approved`, `locked`, `uncertain` or `error`: a refusal is never an exception and never holds a value.
 import { createHash } from 'node:crypto'
@@ -40,7 +39,7 @@ const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 const clip = (v, n = SHOWN) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n)
 const sha = (text) => createHash('sha256').update(text).digest('hex').slice(0, 32)
 
-/** What each chat has allowed, until its owner speaks again. `chat` is the top of a parentSession chain (a sub-agent works inside its parent's task). */
+/** Chat-local only. Stop, explicit revocation and disposal invalidate even outstanding grants. */
 export function createTasks ({ now = () => Date.now() } = {}) {
   const chats = new Map()
   const listeners = []
@@ -48,7 +47,7 @@ export function createTasks ({ now = () => Date.now() } = {}) {
     let c = chats.get(chat)
     if (c === undefined) {
       if (chats.size >= MAX_CHATS) chats.delete(chats.keys().next().value)
-      c = { n: 1, approved: new Map() }
+      c = { n: 1, approved: new Map(), reads: new Map(), epoch: {} }
       chats.set(chat, c)
     }
     return c
@@ -57,7 +56,7 @@ export function createTasks ({ now = () => Date.now() } = {}) {
     /** The owner spoke: a new task. */
     begin (chat) {
       if (typeof chat === 'string' && chat !== '') {
-        const c = of(chat); c.n += 1; c.approved.clear()
+        const c = of(chat); c.n += 1; c.approved.clear(); c.epoch = {}
         for (const fn of listeners) { try { fn(chat) } catch (e) { /* a listener never holds up the owner's message */ } }
       }
     },
@@ -65,12 +64,19 @@ export function createTasks ({ now = () => Date.now() } = {}) {
     onBegin (fn) { if (typeof fn === 'function') listeners.push(fn) },
     /** The number of the chat's current task (a new message of the owner is a new one). */
     current (chat) { return chats.get(chat)?.n ?? 1 },
-    approve (chat, key) { if (chat !== '') of(chat).approved.set(key, now()) },
-    /** `maxMs`: how long a yes lasts for this caller (vault-access.mjs `reuseMs`); never more than a task. */
-    approved (chat, key, maxMs = APPROVAL_MS) {
+    epoch (chat) { return of(chat).epoch },
+    revoke (chat) { const c = chats.get(chat); if (c) { c.reads.clear(); c.approved.clear(); c.epoch = {} } },
+    approve (chat, key, session = false) {
+      if (!chat) return
+      const store = session ? of(chat).reads : of(chat).approved
+      if (store.size >= 128) store.delete(store.keys().next().value)
+      store.set(key, now())
+    },
+    approved (chat, key, maxMs = APPROVAL_MS, session = false) {
       const c = chats.get(chat)
-      const at = c === undefined ? undefined : c.approved.get(key)
-      return at !== undefined && maxMs > 0 && now() - at <= Math.min(maxMs, APPROVAL_MS)
+      const at = c === undefined ? undefined : (session ? c.reads : c.approved).get(key)
+      const age = now() - at
+      return age >= 0 && age < Math.min(maxMs, APPROVAL_MS)
     },
     label (chat) { return chat === '' ? null : chat.slice(0, 12) + '#' + of(chat).n },
     forget (chat) { chats.delete(chat) },
@@ -119,7 +125,7 @@ const where = (i) => {
 }
 
 /** `{ en, fr }`: what the owner is asked. The same shape as the maquette's cards: the question, the thing, how long it lasts, what the assistant never sees. */
-export function approvalText (kind, { entry, origin, args, browserOff = false }) {
+export function approvalText (kind, { entry, origin, args, browserOff = false, scope = 'once' }) {
   const name = clip(entry.name, 80)
   if (kind === 'http') {
     const host = origin.replace(/^https?:\/\//, '')
@@ -129,12 +135,12 @@ export function approvalText (kind, { entry, origin, args, browserOff = false })
       en: ['Use “' + name + '” to call ' + host + '?',
         '  What: ' + method + ' ' + clip(args.url),
         '  The secret goes in: ' + places.map((i) => where(i).en).join(', '),
-        '  Lasts: this task only, this site only',
+        scope === 'session' ? '  Lasts: inventory reads on this site in this chat for up to 8 hours. Stop or type “Revoke vault” to revoke.' : scope === 'task' ? '  Lasts: GET/HEAD on this site for this task only. Stop to revoke.' : '  Lasts: this request only',
         'The assistant never sees the value: the vault adds it and hides it in the answer.'].join('\n'),
       fr: ['Utiliser « ' + name + ' » pour appeler ' + host + ' ?',
         '  Quoi : ' + method + ' ' + clip(args.url),
         '  Le secret va dans : ' + places.map((i) => where(i).fr).join(', '),
-        '  Durée : cette tâche seulement, ce site seulement',
+        scope === 'session' ? '  Durée : lectures d’inventaire sur ce site dans ce chat, 8 h maximum. Stop ou « Révoquer le coffre » pour révoquer.' : scope === 'task' ? '  Durée : GET/HEAD sur ce site pour cette tâche seulement. Stop pour révoquer.' : '  Durée : cette requête seulement',
         'L’assistant ne voit jamais la valeur : le coffre l’ajoute et la masque dans la réponse.'].join('\n')
     }
   }
@@ -201,16 +207,32 @@ export function cardFor (kind, opts, caller, teamName) {
   for (const lang of ['en', 'fr']) {
     const lines = card[lang].split('\n')
     const i = lines.findIndex((l) => l.startsWith(LASTS_PREFIX[lang]))
-    if (i >= 0) lines[i] = lastsText(caller, { en: lines[i], fr: lines[i] })[lang]
+    if (i >= 0 && !(kind === 'http' && opts.scope === 'once')) lines[i] = lastsText(caller, { en: lines[i], fr: lines[i] })[lang]
     lines.splice(1, 0, by[lang])
     out[lang] = lines.join('\n')
   }
   return out
 }
 
-/** What an approval covers: an entry on a site (vault_http), or an exact command with its environment and folder (vault_run). */
+// An HTTP verb alone does not prove that a route is safe across messages. Keep the
+// registry closed: no action URLs, method overrides, credential exports or redirects to another service.
+function httpScope (entry, args, caller) {
+  if (!['GET', 'HEAD'].includes(args.method ?? 'GET') || args.body !== undefined ||
+      (args.headers !== undefined && (!isObj(args.headers) || Object.keys(args.headers).length)) ||
+      !isObj(args.inject) || args.inject.where !== 'header' || !/^(authorization|x-auth-token|x-api-key|apikey)$/i.test(args.inject.name)) return 'once'
+  const u = new URL(args.url)
+  if ([...u.searchParams.keys()].some(k => /method|override|action|delete|revoke|execute/i.test(k))) return 'once'
+  if (u.origin === 'https://api.scaleway.com') {
+    const inventory = /^\/(?:baremetal\/v1\/zones\/[a-z]{2}-[a-z]{3}-\d+\/(?:servers|offers|os)|account\/v3\/projects|iam\/v1alpha1\/ssh-keys)(?:\/[a-f0-9-]{36})?$/.test(u.pathname)
+    if (!inventory || [...u.searchParams.keys()].some(k => !['organization_id','project_id','page','page_size','name','subscription_period','order_by','offer_id'].includes(k))) return 'once'
+    if (entry.kind === 'apikey' && isOwnChat(caller) && caller?.via === 'direct' && args.inject.name.toLowerCase() === 'x-auth-token') return 'session'
+  }
+  return 'task'
+}
+
+/** Separate one-call fingerprints from reusable read scopes. */
 export const approvalKey = (kind, entry, origin, args) => (kind === 'http'
-  ? 'http|' + entry.id + '|' + origin
+  ? 'http|' + entry.id + '|' + origin + '|' + sha(JSON.stringify([args.method ?? 'GET', args.url, args.inject, args.headers, args.body]))
   : kind === 'signin'
     ? 'signin|' + entry.id + '|' + origin
     : kind === 'owner'
@@ -254,7 +276,7 @@ export const DESCRIPTIONS = Object.freeze({
   vault_http: 'Makes ONE HTTP request with a secret of the vault, without you ever seeing the secret. You give the entry id (or leave it out when exactly one entry is saved for the address), the request, '
     + 'and where the secret goes (`inject`: a header, a query parameter, or the body where you write {{secret}}). The vault adds the value, sends the request and hides the value in the answer. '
     + 'The address must be https (http only for an entry saved for an address on this computer) and its site must be one the entry is saved for: any other is refused and nothing is sent. '
-    + 'A redirect to a site the entry is not saved for is not followed. The owner is asked the first time an entry is used in a task. The answer is capped. '
+    + 'Wait for the first read to finish before sending parallel reads. Reviewed inventory reads share approval in the owner’s chat for up to 8 hours; other eligible reads only within the task. Stop or “Revoke vault” clears grants. Writes always ask. The answer is capped. '
     + 'Results: status "done" (the website answered, look at its status code yourself: "sent" is not "worked"), "refused", "held" (a scheduled run: say what needs the owner), "not_approved", "locked", or "uncertain" (it may have reached the website: check before trying again, never repeat blindly).',
   vault_run: 'Runs ONE command (an argv list, never a shell line) with secrets of the vault in its environment, without you ever seeing them. `env` maps a variable name to a field of the entry (for example {"API_TOKEN": "value"}). '
     + DONT_ECHO + 'The secret is never on the command line, the environment holds only what you map, and the output is capped, with a timeout. The owner sees the exact command and is asked each time. '
@@ -273,8 +295,8 @@ export const DESCRIPTIONS = Object.freeze({
     + 'Give the card (its id from vault_list, or its exact name), the TOTAL the page shows as `amount` (a number) and its `currency` (three letters, as the page shows it), and `url` if more than one page is open. '
     + 'The vault reads the page itself: the amount must be shown on it; the request is bound to the card, the shop, the exact page, where each card field really is, the one submit button and the amount. Nothing is typed and the owner is not asked yet. '
     + 'Then call vault_pay with the `requestId`. A new request, a new message from the owner, Stop, editing the card, or 15 minutes ends it. Never ask the owner for the card number or the security code in the chat: the code is typed in the payment panel. '
-    + 'Results: status "prepared" (look at `mode`: "auto" pays without asking, "ask" waits for the owner), "refused" (with a reason, nothing typed), "held" (a scheduled run: nobody can approve a payment), "locked".',
-  vault_pay: 'Pays with a request prepared by vault_pay_prepare. Unless the card is set to pay by itself and the amount is within its limit, the owner approves in the payment panel next to the chat (and types the security code there when none is saved): STOP and wait, this call waits for them, never ask for the card or the code in the chat. '
+    + 'Results: status "prepared" (requires approval), "refused" (nothing typed), "held" (scheduled run), "locked".',
+  vault_pay: 'Pays with a request prepared by vault_pay_prepare. The owner always approves in the payment panel next to the chat (and types the security code there when none is saved): STOP and wait, this call waits for them, never ask for the card or the code in the chat. '
     + 'Then the vault types the card into the page\'s form and sends it in one step; you never see the number, the code or the page while it is typed. status "done" means the form was SENT, not that the shop took the payment: read the shop\'s page afterwards (browser tools) and tell the owner what it says. '
     + 'A new or repeated amount on the page, a changed page or card, an expired or replaced request is refused and nothing is typed: read the page, tell the owner, and prepare a new request only if they still want it. '
     + 'If the owner talks to you from Telegram or WhatsApp, tell them payments are approved in the Kybernos app, where the panel waits; never take a card number or a code in a chat. '
@@ -401,7 +423,12 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
       }
       if (isLocalOrigin(origin)) return { refusal: LOCAL_SITE }
     }
-    return { entry: v.entry, origin, caller, key: callerKey(caller) + '|' + approvalKey(kind, v.entry, origin, args), chat: chatOf(exec) }
+    const chat = chatOf(exec)
+    const prefix = JSON.stringify([callerKey(caller), caller?.workspace, v.entry.updatedAt, v.entry.id, origin])
+    const key = prefix + '|' + approvalKey(kind, v.entry, origin, args)
+    const scope = kind === 'http' ? httpScope(v.entry, args, caller) : 'task'
+    const cacheKey = kind === 'http' ? prefix + '|' + scope + '|' + sha(JSON.stringify(args.inject)) : key
+    return { entry: v.entry, origin, caller, key, chat, scope, cacheKey }
   }
 
   /** vault_owner_signin has no entry: the address is the whole subject. */
@@ -422,10 +449,11 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
     const callId = typeof exec?.callId === 'string' ? exec.callId : ''
     const grant = callId === '' ? undefined : grants.get(callId)
     if (callId !== '') grants.delete(callId)
-    if (grant === undefined || grant.key !== p.key || now() - grant.at > GRANT_MS) {
+    if (!grant || grant.chat !== p.chat || grant.epoch !== tasks.epoch(p.chat) || grant.key !== p.key || exec.signal?.aborted || now() < grant.at || now() - grant.at > GRANT_MS ||
+        (grant.reused && !tasks.approved(p.chat, p.cacheKey ?? p.key, reuseMs(p.caller), p.scope === 'session'))) {
       return { ok: false, status: 'not_approved', message: 'The owner was not asked, or did not allow this use. Nothing was used. If it matters, tell the owner what you wanted to do and why.' }
     }
-    if (reuseMs(p.caller) > 0) tasks.approve(p.chat, p.key) // a yes is kept only where it may be reused (vault-access.mjs); anywhere else the next use asks again
+    if (!grant.reused && p.scope !== 'once' && reuseMs(p.caller) > 0) tasks.approve(p.chat, p.cacheKey ?? p.key, p.scope === 'session')
     return null
   }
 
@@ -546,20 +574,21 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
       const r = await callHands('payPrepare', {
         cardId: entry.id, amount: { value: args.amount, currency: typeof args.currency === 'string' ? args.currency.trim().toUpperCase() : args.currency },
         ...(typeof args.url === 'string' && args.url.trim() !== '' ? { url: args.url.trim() } : {}), chat, task: tasks.label(chat),
-        ...(caller ? { caller } : {}), forceAsk: !isOwnChat(caller)
+        ...(caller ? { caller } : {}), forceAsk: true
       }, { timeoutMs: 90_000 })
+      if (r.mode?.auto === true) {
+        await callHands('payCancel', { requestId: r.requestId, reason: 'stopped' }).catch(() => {})
+        return { ok: false, status: 'refused', code: 'approval_needed', message: 'A chat payment requires explicit approval.' }
+      }
       payments.set(r.requestId, { chat, n: tasks.current(chat) })
       if (payments.size > 200) payments.delete(payments.keys().next().value)
-      const auto = r.mode?.auto === true
       return {
         ok: true, status: 'prepared', requestId: r.requestId, expiresAt: r.expiresAt,
         card: { name: clip(r.card?.name, 80), ...(r.card?.last4 ? { last4: r.card.last4 } : {}), ...(r.card?.brand ? { brand: r.card.brand } : {}) },
         shop: r.shop?.origin, page: clip(r.shop?.url, 300), amount: r.amount, submit: r.submit?.label ?? '',
         fields: (r.fields ?? []).map((f) => ({ role: f.role, origin: f.origin })), foreign: r.foreign === true,
-        mode: auto ? 'auto' : 'ask',
-        next: auto
-          ? 'This card pays without asking for this amount. Call vault_pay with this requestId.'
-          : 'Call vault_pay with this requestId: the owner is asked in the payment panel next to the chat' + (r.needsCvv ? ' (they type the security code there)' : '') + '. Tell them a payment is waiting for them, then wait. Never ask for the card number or the code in the chat.'
+        mode: 'ask',
+        next: 'Call vault_pay with this requestId: the owner is asked in the payment panel next to the chat' + (r.needsCvv ? ' (they type the security code there)' : '') + '. Tell them a payment is waiting for them, then wait. Never ask for the card number or the code in the chat.'
       }
     } catch (e) { return failureOf(e) }
   }
@@ -593,7 +622,8 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
       const st = await callHands('payState', { requestId }, { timeoutMs: 10_000 })
       if (st.state === 'unknown') { payments.delete(requestId); return { ok: false, status: 'refused', code: 'unknown_request', message: DEAD.unknown } }
       if (st.state !== 'prepared' && st.state !== 'approved') return endedBecause(st)
-      if (st.state === 'prepared' && st.mode?.auto !== true) {
+      if (st.mode?.auto === true) return { ok: false, status: 'refused', code: 'approval_needed', message: 'A chat payment requires explicit approval.' }
+      if (st.state === 'prepared') {
         const w = await awaitApproval(requestId, exec)
         if (w.done !== undefined) { payments.delete(requestId); return w.done }
       }
@@ -716,13 +746,14 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
         if (p.refusal !== undefined) return null // the tool answers with the reason: the owner is not asked about something that cannot happen
         const callId = typeof exec.callId === 'string' ? exec.callId : ''
         if (callId === '') return null // no identity for the grant: the tool answers not_approved
-        if (tasks.approved(p.chat, p.key, reuseMs(p.caller))) { grants.set(callId, { key: p.key, at: now() }); return null }
         if (neverAsks(exec) === true) return { kind: 'deny', reason: NEVER.en, displayReason: NEVER }
-        grants.set(callId, { key: p.key, at: now() })
+        const reused = p.scope !== 'once' && tasks.approved(p.chat, p.cacheKey ?? p.key, reuseMs(p.caller), p.scope === 'session')
+        grants.set(callId, { key: p.key, chat: p.chat, epoch: tasks.epoch(p.chat), at: now(), reused })
         if (grants.size > 500) grants.delete(grants.keys().next().value)
+        if (reused) return null
         let browserOff = false
         if (kind === 'signin' && browser !== null) { try { const u = (await browser.status()).browserUse; browserOff = !(u?.ok === true && u.mounted === true && u.attached === true && u.disabled === false) } catch (e) { browserOff = false } }
-        const card = cardFor(kind, { entry: p.entry, origin: p.origin, args, browserOff }, p.caller, teamName)
+        const card = cardFor(kind, { entry: p.entry, origin: p.origin, args, browserOff, scope: p.scope }, p.caller, teamName)
         return { kind: 'ask', reason: card.en, displayReason: card }
       } catch (e) { return null }
     },
