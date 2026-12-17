@@ -182,3 +182,50 @@ assert.equal((await execute(command())).code, 'own_chat_only')
 assert.equal(asks, beforeSub)
 assert.equal(commands.length, 1)
 console.log('Command dispatch: one card despite distinct tokens; replay, rejection, Stop, rotation and sub-agents blocked.')
+
+// Browser actions must never depend on the hook's execution token.
+caller.sub = false
+const login = { ...entry, kind: 'login' }
+const opened = []
+const browserVault = mountTools(ctx, { dir: '.', browser: {
+  ownerOpen: async ({ url }) => { opened.push(url); return { origin } },
+  status: async () => ({ browserUse: {} }),
+  connect: async () => ({ browserUse: 'on' })
+}, hands: async () => ({ call: async op => {
+  if (op === 'list') return [login]
+  assert.equal(op, 'browserSignin')
+  opened.push(op)
+  return {}
+} }) }, { env: {}, callerOf: () => caller, defineTool: null, log: () => {} }).vault
+for (const name of ['vault_owner_signin', 'vault_signin']) {
+  const makeBrowser = () => ({ name, agent: { id: chat }, callId: String(++n), token: Symbol(), arguments: { url: origin + '/login' } })
+  const invoke = e => browserVault.definitions[name].execute(e.arguments, e)
+  const initial = opened.length
+  const e = makeBrowser()
+  const before = asks
+  assert.equal(await browserVault.gate(e), null)
+  const actual = { ...e, token: Symbol() }
+  answer = req => { assert.equal(req.toolName, name); assert.match(req.reason, /api.scaleway.com/); return 'allowed-once' }
+  assert.equal((await invoke(actual)).status, 'done')
+  assert.equal(asks, before + 1)
+  assert.equal(browserVault.pending(), 0)
+  assert.equal((await invoke(actual)).code, 'invalid_execution')
+  assert.equal((await invoke(makeBrowser())).status, 'done')
+  assert.equal(asks, before + 1)
+  browserVault.tasks.begin(chat)
+  for (const decision of ['rejected', 'cancelled']) {
+    answer = () => decision
+    assert.equal((await invoke(makeBrowser())).code, 'approval_' + decision)
+  }
+  const changed = makeBrowser()
+  answer = () => { changed.arguments.url += '/other'; return 'allowed-once' }
+  assert.equal((await invoke(changed)).code, 'grant_invalidated')
+  answer = () => { browserVault.tasks.revoke(chat); return 'allowed-once' }
+  assert.equal((await invoke(makeBrowser())).code, 'grant_invalidated')
+  const controller = new AbortController()
+  answer = () => { controller.abort(); return 'allowed-once' }
+  assert.equal((await invoke({ ...makeBrowser(), signal: controller.signal })).code, 'grant_invalidated')
+  assert.equal(opened.length, initial + 2)
+}
+assert.deepEqual(opened, [origin + '/login', origin + '/login', 'browserSignin', 'browserSignin'])
+console.log('Both sign-ins: distinct tokens, single card, no replay, no action after cancellation, changed URL, revocation or Stop.')

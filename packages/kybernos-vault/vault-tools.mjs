@@ -10,7 +10,7 @@
 //
 // The model only ever passes ENTRY IDS and never a value. `tools/pre-execute` cannot rewrite the arguments of someone else's tool, which is why these are our own tools.
 //
-// Mounted HTTP and command tools request native approval within dispatch. Other gated uses need a one-use grant from pre-execute.
+// Mounted HTTP, command and browser tools request native approval within dispatch. Other gated uses need a one-use grant from pre-execute.
 // Only reviewed read routes may survive a new task in the owner's chat. HTTP writes always need a new card.
 //
 // Every result is `{ ok, status, … }` with status `done`, `refused`, `held`, `not_approved`, `locked`, `uncertain` or `error`: a refusal is never an exception and never holds a value.
@@ -166,12 +166,12 @@ export function approvalText (kind, { entry, origin, args, browserOff = false, s
       en: ['Open a window so you can sign in yourself at ' + host + '?',
         '  What: the assistant\'s own browser shows that site in a window, and the assistant waits',
         '  You type your user name and password there, then press “I\'m done” in Settings › Vault (or it ends by itself after 15 minutes)',
-        '  Lasts: this window only. You stay signed in in that browser afterwards, until you forget its sessions',
+        '  Lasts: this site and task only. You stay signed in in that browser afterwards, until you forget its sessions',
         'The assistant never sees what you type.'].join('\n'),
       fr: ['Ouvrir une fenêtre pour te connecter toi-même à ' + host + ' ?',
         '  Quoi : le navigateur propre à l’assistant affiche ce site dans une fenêtre, et l’assistant attend',
         '  Tu y saisis ton identifiant et ton mot de passe, puis tu appuies sur « J’ai terminé » dans Réglages › Coffre (sinon cela s’arrête seul après 15 minutes)',
-        '  Durée : cette fenêtre seulement. Tu restes connecté dans ce navigateur ensuite, jusqu’à ce que tu oublies ses sessions',
+        '  Durée : ce site et cette tâche seulement. Tu restes connecté dans ce navigateur ensuite, jusqu’à ce que tu oublies ses sessions',
         'L’assistant ne voit jamais ce que tu saisis.'].join('\n')
     }
   }
@@ -384,7 +384,7 @@ const summaryOf = (e) => {
  * `neverAsks(exec)`: the chat's approval policy is « never ask ». `log(line)` takes one line and never a value. `browser`: the host's side of the dedicated browser (host-browser.mjs),
  * absent when the seam has none (the two sign-in tools then say so).
  */
-export function createVaultTools ({ hands, requestHttpApproval = null, requestRunApproval = null, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS }) {
+export function createVaultTools ({ hands, requestHttpApproval = null, requestRunApproval = null, requestBrowserApproval = null, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS }) {
   // Provider call IDs can repeat across batches and chats. DSH creates a fresh
   // symbol per execution. Never fall back to another grant on a token miss.
   const grants = new Map()
@@ -444,7 +444,8 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     }
     if (isLocalOrigin(o.origin)) return { refusal: LOCAL_SITE }
     const caller = callerOf(exec)
-    return { entry: { id: '', name: '' }, origin: o.origin, url: o.url, caller, key: callerKey(caller) + '|' + approvalKey('owner', null, o.origin, args), chat: chatOf(exec) }
+    const key = callerKey(caller) + '|' + approvalKey('owner', null, o.origin, args)
+    return { entry: { id: '', name: '' }, scope: 'task', cacheKey: key, origin: o.origin, url: o.url, caller, key, chat: chatOf(exec) }
   }
 
   /** The grant the gate left for this exact call, or the « not approved » result. Null when the call may go on. */
@@ -477,12 +478,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     return { browserTools: 'ready', browserUseNote: 'The browser tools were already on. If this chat has no browser_* tools, it was opened before they were: ' + NEXT_CHAT }
   }
 
-  async function signin (args, exec) {
-    if (!isObj(args)) return { ok: false, status: 'error', message: 'The arguments are missing.' }
-    const p = await prepare('signin', args, exec)
-    if (p.refusal !== undefined) return p.refusal
-    const denied = claim(p, exec)
-    if (denied !== null) return denied
+  async function signin (args, exec, p) {
     if (browser === null) return { ok: false, status: 'error', code: 'browser_unavailable', message: NO_BROWSER.en }
     let use = { browserUse: 'unavailable' }
     try { use = await browser.connect() } catch (e) { say('the dedicated browser did not start: ' + clip(e?.code ?? e?.message, 120)); return failureOf(e) }
@@ -492,12 +488,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     } catch (e) { return failureOf(e) }
   }
 
-  async function ownerSignin (args, exec) {
-    if (!isObj(args)) return { ok: false, status: 'error', message: 'The arguments are missing.' }
-    const p = await prepare('owner', args, exec)
-    if (p.refusal !== undefined) return p.refusal
-    const denied = claim(p, exec)
-    if (denied !== null) return denied
+  async function ownerSignin (args, exec, p) {
     if (browser === null) return { ok: false, status: 'error', code: 'browser_unavailable', message: NO_BROWSER.en }
     try {
       const r = await browser.ownerOpen({ url: p.url, task: tasks.label(p.chat), reason: typeof args.reason === 'string' ? clip(args.reason, 200) : undefined })
@@ -508,17 +499,23 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
   // Keep the native decision local to this invocation. No cross-hook grant lookup,
   // no fallback on refusal. Recheck access and task state after the panel closes.
   const dispatched = new WeakSet()
-  const approvalFor = kind => kind === 'http' ? requestHttpApproval : kind === 'run' ? requestRunApproval : null
+  const approvalFor = kind => kind === 'http' ? requestHttpApproval : kind === 'run' ? requestRunApproval : requestBrowserApproval
+  const toolFor = kind => kind === 'owner' ? TOOLS.ownerSignin : TOOLS[kind]
+  async function approvalCard (kind, p, args) {
+    let browserOff = false
+    if (kind === 'signin' && browser !== null) { try { const u = (await browser.status()).browserUse; browserOff = !(u?.ok === true && u.mounted === true && u.attached === true && u.disabled === false) } catch (e) { browserOff = false } }
+    return cardFor(kind, { entry: p.entry, origin: p.origin, args, browserOff, scope: p.scope }, p.caller, teamName)
+  }
   async function use (kind, args, exec) {
     if (!isObj(args)) return { ok: false, status: 'error', message: 'The arguments are missing.' }
     const requestApproval = approvalFor(kind)
     const native = requestApproval !== null
     const original = args
-    const deny = code => ({ ok: false, status: 'not_approved', code, message: (kind === 'run' ? 'No command run.' : 'No HTTP request sent.') + ' Do not retry automatically.' })
+    const deny = code => ({ ok: false, status: 'not_approved', code, message: (kind === 'run' ? 'No command run.' : kind === 'http' ? 'No HTTP request sent.' : 'No sign-in started.') + ' Do not retry automatically.' })
     const callId = typeof exec?.callId === 'string' ? exec.callId : ''
     let epoch, chat
     if (native) {
-      if (!callId || !exec.agent || exec.name !== TOOLS[kind] || dispatched.has(exec)) return deny('invalid_execution')
+      if (!callId || !exec.agent || exec.name !== toolFor(kind) || dispatched.has(exec)) return deny('invalid_execution')
       dispatched.add(exec)
       chat = chatOf(exec)
       if (!chat || exec.signal?.aborted || neverAsks(exec)) return deny('approval_disabled')
@@ -529,15 +526,16 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     if (p.refusal !== undefined) return p.refusal
     if (native) {
       const current = () => !exec.signal?.aborted && callId === exec.callId && chat === chatOf(exec) && epoch === tasks.epoch(chat) && !neverAsks(exec) &&
-        (kind !== 'run' || isDeepStrictEqual(args, original))
+        exec.name === toolFor(kind) && (kind === 'http' || isDeepStrictEqual(args, original))
       if (!current() || p.chat !== chat) return deny('grant_invalidated')
       const session = p.scope === 'session'
       if (p.scope === 'once' || !tasks.approved(chat, p.cacheKey, reuseMs(p.caller), session)) {
-        const card = cardFor(kind, { entry: p.entry, origin: p.origin, args, scope: p.scope }, p.caller, teamName)
+        const card = await approvalCard(kind, p, args)
+        if (!current()) return deny('grant_invalidated')
         const at = now()
         let decision
         try {
-          decision = await requestApproval({ agent: exec.agent, toolName: TOOLS[kind], callId, signal: exec.signal, reason: card.en, displayReason: card })
+          decision = await requestApproval({ agent: exec.agent, toolName: toolFor(kind), callId, signal: exec.signal, reason: card.en, displayReason: card })
         } catch { return deny('approval_unavailable') }
         if (decision !== 'allowed-once') return deny(['rejected', 'cancelled'].includes(decision) ? 'approval_' + decision : 'approval_unavailable')
         const fresh = await prepare(kind, args, exec)
@@ -551,6 +549,8 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
       const denied = claim(p, exec)
       if (denied !== null) return denied
     }
+    if (kind === 'owner') return ownerSignin(args, exec, p)
+    if (kind === 'signin') return signin(args, exec, p)
     const useId = 'kb-vault-' + callId
     const task = tasks.label(p.chat)
     try {
@@ -772,8 +772,8 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     },
     [TOOLS.http]: { name: TOOLS.http, description: DESCRIPTIONS.vault_http, parameters: PARAMETERS.vault_http, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? await relayHttp(args, exec) : await use('http', args, exec) } catch (e) { return failureOf(e) } } },
     [TOOLS.run]: { name: TOOLS.run, description: DESCRIPTIONS.vault_run, parameters: PARAMETERS.vault_run, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await use('run', args, exec) } catch (e) { return failureOf(e) } } },
-    [TOOLS.signin]: { name: TOOLS.signin, description: DESCRIPTIONS.vault_signin, parameters: PARAMETERS.vault_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await signin(args, exec) } catch (e) { return failureOf(e) } } },
-    [TOOLS.ownerSignin]: { name: TOOLS.ownerSignin, description: DESCRIPTIONS.vault_owner_signin, parameters: PARAMETERS.vault_owner_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await ownerSignin(args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.signin]: { name: TOOLS.signin, description: DESCRIPTIONS.vault_signin, parameters: PARAMETERS.vault_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await use('signin', args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.ownerSignin]: { name: TOOLS.ownerSignin, description: DESCRIPTIONS.vault_owner_signin, parameters: PARAMETERS.vault_owner_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await use('owner', args, exec) } catch (e) { return failureOf(e) } } },
     [TOOLS.payPrepare]: { name: TOOLS.payPrepare, description: DESCRIPTIONS.vault_pay_prepare, parameters: PARAMETERS.vault_pay_prepare, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await payPrepare(args, exec) } catch (e) { return failureOf(e) } } },
     [TOOLS.pay]: { name: TOOLS.pay, description: DESCRIPTIONS.vault_pay, parameters: PARAMETERS.vault_pay, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await pay(args, exec) } catch (e) { return failureOf(e) } } }
   }
@@ -804,9 +804,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
           if (grants.size > 500) grants.delete(grants.keys().next().value)
         }
         if (reused) { remember(); return null }
-        let browserOff = false
-        if (kind === 'signin' && browser !== null) { try { const u = (await browser.status()).browserUse; browserOff = !(u?.ok === true && u.mounted === true && u.attached === true && u.disabled === false) } catch (e) { browserOff = false } }
-        const card = cardFor(kind, { entry: p.entry, origin: p.origin, args, browserOff, scope: p.scope }, p.caller, teamName)
+        const card = await approvalCard(kind, p, args)
         remember()
         return { kind: 'ask', reason: card.en, displayReason: card }
       } catch (e) { return null }
