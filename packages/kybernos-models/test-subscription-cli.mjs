@@ -4,7 +4,7 @@ import { EventEmitter } from 'node:events'
 import { existsSync, readdirSync } from 'node:fs'
 import { PassThrough } from 'node:stream'
 import { test } from 'node:test'
-import { agySupported, streamCli } from './subscription-cli.mjs'
+import { streamCli } from './subscription-cli.mjs'
 
 const request = { provider: 'claude-local', model: 'sonnet', prompt: 'Hello! $(false)' }
 const auth = { loggedIn: true, authMethod: 'claude.ai', apiProvider: 'firstParty', subscriptionType: 'max' }
@@ -81,7 +81,6 @@ test('result-only client and approved aliases', async t => {
 
 test('invalid inputs, cancellation and unsafe providers never launch a process', async t => {
   const calls = fixture(t)
-  assert.equal(agySupported, false)
   for (const fields of [{ provider: 'agy-local', model: 'gemini-4-neon-low' }, { provider: 'other' }, { model: '--help' }, { prompt: '' }, { prompt: 'x'.repeat(2001) }, { signal: AbortSignal.abort() }]) await assert.rejects(collect(fields))
   assert.equal(calls.length, 0)
 })

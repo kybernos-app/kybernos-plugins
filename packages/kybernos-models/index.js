@@ -32,7 +32,8 @@ import { checkKey } from './key-check.mjs'
 import { chatGPTAccount } from './chatgpt.mjs'
 import { subscriptions } from './subscriptions.mjs'
 import { subscriptionStatus } from './subscription-status.mjs'
-import { streamCli, agySupported } from './subscription-cli.mjs'
+import { streamCli } from './subscription-cli.mjs'
+import { mountContext } from './agy-context.mjs'
 import { checkDeclared, liveModels, probeModel, refreshAllProviders, refreshProviderModels } from './live-models.mjs'
 import { healImages } from './image-heal.mjs'
 import { EPOCH_CREDIT, EPOCH_URL, loadEpoch } from './epoch-scores.mjs'
@@ -1278,7 +1279,9 @@ export const kbScoresSchedule = ({ refresh = () => kbScoresRefresh(), read = () 
 
 export function apply(ctx) {
   bootedAt = new Date().toISOString()
-  const local = subscriptions({ dir: STORE_DIR, status: subscriptionStatus, run: streamCli, agySupported })
+  let agySupported = false
+  try { mountContext(ctx); agySupported = true } catch { /* older engines cannot supply typed attachments */ }
+  const local = subscriptions({ dir: STORE_DIR, status: subscriptionStatus, run: streamCli, agySupported, getAttachments: () => ctx.get('attachments') })
   try {
     ctx.inject(['llm'], scope => {
       try { scope.effect(() => local.mount(scope.get('llm')), 'kybernos-models: local subscriptions') } catch { /* optional on older engines */ }

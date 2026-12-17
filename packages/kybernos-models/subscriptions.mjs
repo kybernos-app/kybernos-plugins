@@ -1,7 +1,8 @@
-// Local, opt-in, single-message providers. The official clients own sign-in.
+// Local, opt-in providers. The official clients own sign-in.
 // Persist only the selection, never credentials, quota snapshots or chat text.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { buildAgyPrompt, originalOptions } from './agy-context.mjs'
 
 const names = { 'claude-local': 'Claude Subscription', 'agy-local': 'Antigravity Subscription' }
 const empty = () => ({ enabled: false, models: [] })
@@ -17,7 +18,7 @@ function promptFor ({ messages, purpose, sessionId }) {
   return text
 }
 
-export function subscriptions ({ dir, status, run, agySupported }) {
+export function subscriptions ({ dir, status, run, agySupported, getAttachments = () => undefined }) {
   let registration
   const supported = p => Boolean(registration && (p === 'claude-local' || (p === 'agy-local' && agySupported)))
   const file = p => join(dir, `${p}.json`)
@@ -31,7 +32,8 @@ export function subscriptions ({ dir, status, run, agySupported }) {
   }
   const catalog = provider => {
     const state = read(provider)
-    return !supported(provider) || !state.enabled ? [] : state.models.map(({ id, name }) => ({ provider, id, name, inputModalities: ['text'] }))
+    const inputModalities = provider === 'agy-local' ? ['text', 'image'] : ['text']
+    return !supported(provider) || !state.enabled ? [] : state.models.map(({ id, name }) => ({ provider, id, name, inputModalities }))
   }
   const resolve = (p, id) => {
     const m = catalog(p).find(m => m.id === id)
@@ -42,9 +44,13 @@ export function subscriptions ({ dir, status, run, agySupported }) {
     providerInfo: id => ({ id, name: names[id] }),
     providerRetryPolicy: () => ({ mode: 'normal', maxRetries: 0, retryableCodes: ['RATE_LIMIT'], initialDelayMs: 1000, maxDelayMs: 1000, jitterRatio: 0 }),
     imageRequestPricing: () => undefined,
-    imageRequestTarget () { throw new Error('Text only.') },
+    imageRequestTarget (p) {
+      if (p !== 'agy-local') throw new Error('Text only.')
+      return { width: 1280, height: 1280, maxImageBytes: 1048576, imageTargetBytes: 524288 }
+    },
     async listModels (p) {
-      return catalog(p).map(m => ({ ...m, badge: { text: { en: 'Last message only', fr: 'Dernier message seul' }, tone: 'info' } }))
+      const text = p === 'agy-local' ? { en: 'Recent context + images', fr: 'Contexte récent + images' } : { en: 'Last message only', fr: 'Dernier message seul' }
+      return catalog(p).map(m => ({ ...m, badge: { text, tone: 'info' } }))
     },
     async resolveModel (p, id) { return resolve(p, id) },
     async prepareCall (p, id) { return { model: resolve(p, id), stream: options => adapter.stream(options) } },
@@ -52,7 +58,8 @@ export function subscriptions ({ dir, status, run, agySupported }) {
       const { provider, model, signal } = options
       resolve(provider, model) // Recheck at dispatch, even if a call was prepared before disable.
       signal?.throwIfAborted()
-      const prompt = promptFor(options)
+      const prompt = provider === 'agy-local' ? await buildAgyPrompt(options, getAttachments()) : promptFor(originalOptions(options))
+      resolve(provider, model)
       let text = ''
       try {
         for await (const part of run({ provider, model, prompt, signal })) {
