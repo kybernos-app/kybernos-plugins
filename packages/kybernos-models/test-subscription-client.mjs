@@ -60,7 +60,7 @@ const drawer = async (id, response = sample, ro = false) => {
 
 const ui = await drawer('claude-local')
 assert.ok(ui.nodes().includes('0% left'))
-assert.ok(ui.nodes().some(t => typeof t === 'string' && t.includes('2,000 characters')))
+assert.ok(ui.nodes().some(t => typeof t === 'string' && t.includes('Anthropic receives up to 8 previous messages')))
 assert.ok(!ui.nodes().includes('null% left'))
 ui.toggle().onClick(); ui.draw()
 assert.equal(ui.action('save').disabled, true)

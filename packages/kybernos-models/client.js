@@ -436,7 +436,7 @@ window.__ModuleLoader__.load({
         'kb.sub.missing': { kybernos: 'Installe {app} sur l’ordinateur qui exécute DSH.', en: 'Install {app} on the computer running DSH.' },
         'kb.sub.login': { kybernos: 'Dans le terminal de cet ordinateur, lance la commande suivante, puis clique sur « Vérifier à nouveau ».', en: 'Run this command in the terminal on that computer, then select “Check again”.' },
         'kb.sub.signin': { kybernos: 'Se connecter via {app}', en: 'Sign in via {app}' },
-        'kb.sub.scope': { kybernos: 'Texte uniquement : seul ton dernier message est envoyé (2 000 caractères maximum), sans historique ni outils.', en: 'Text only: only your latest message is sent (up to 2,000 characters), without history or tools.' },
+        'kb.sub.scope': { kybernos: 'Anthropic reçoit jusqu’à 8 messages précédents (texte, tous modèles confondus) et les pièces jointes actuelles : 4 fichiers maximum, dont 2 images. Texte UTF-8 et images uniquement, sans outils.', en: 'Anthropic receives up to 8 previous messages (text across models) and current attachments: up to 4 files, including 2 images. UTF-8 text and images only, without tools.' },
         'kb.sub.off': { kybernos: 'Désactiver ici masque les modèles et bloque les appels dans DSH. Ta session {app} reste ouverte.', en: 'Turning this off hides the models and blocks calls in DSH. You stay signed in to {app}.' },
         'kb.sub.remove': { kybernos: 'Retire tes réglages de DSH sans déconnecter {app}.', en: 'Removes your settings from DSH without signing you out of {app}.' },
         'kb.sub.confirm': { kybernos: 'Supprimer les réglages de {name} dans DSH ? Ta session reste ouverte.', en: 'Remove the settings for {name} from DSH? You will stay signed in.' },

@@ -2,21 +2,11 @@
 // Persist only the selection, never credentials, quota snapshots or chat text.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { buildAgyPrompt, originalOptions } from './agy-context.mjs'
+import { buildAgyPrompt } from './agy-context.mjs'
 
 const names = { 'claude-local': 'Claude Subscription', 'agy-local': 'Antigravity Subscription' }
 const empty = () => ({ enabled: false, models: [] })
 const offline = () => ({ installed: false, connected: false, plan: '', models: [], quotas: [] })
-
-function promptFor ({ messages, purpose, sessionId }) {
-  if (purpose !== undefined || !sessionId) throw new Error('Local subscriptions are for direct chat only.')
-  // Session notices and background prompts also use the user role in DSH.
-  const last = messages.findLast(m => m.role === 'assistant' || m.role === 'tool' || (m.role === 'user' && m.source?.kind === 'user'))
-  if (last?.role !== 'user' || !last.content.every(b => b.type === 'text')) throw new Error('A direct text message is required.')
-  const text = last.content.map(b => b.text).join('\n').trim()
-  if (!text || text.length > 2000) throw new Error('Send a text message of 1–2000 characters.')
-  return text
-}
 
 export function subscriptions ({ dir, status, run, agySupported, getAttachments = () => undefined }) {
   let registration
@@ -32,7 +22,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
   }
   const catalog = provider => {
     const state = read(provider)
-    const inputModalities = provider === 'agy-local' ? ['text', 'image'] : ['text']
+    const inputModalities = ['text', 'image']
     return !supported(provider) || !state.enabled ? [] : state.models.map(({ id, name }) => ({ provider, id, name, inputModalities }))
   }
   const resolve = (p, id) => {
@@ -45,11 +35,11 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
     providerRetryPolicy: () => ({ mode: 'normal', maxRetries: 0, retryableCodes: ['RATE_LIMIT'], initialDelayMs: 1000, maxDelayMs: 1000, jitterRatio: 0 }),
     imageRequestPricing: () => undefined,
     imageRequestTarget (p) {
-      if (p !== 'agy-local') throw new Error('Text only.')
+      if (!supported(p)) throw new Error('Unsupported subscription.')
       return { width: 1280, height: 1280, maxImageBytes: 1048576, imageTargetBytes: 524288 }
     },
     async listModels (p) {
-      const text = p === 'agy-local' ? { en: 'Recent context + images', fr: 'Contexte récent + images' } : { en: 'Last message only', fr: 'Dernier message seul' }
+      const text = { en: 'Recent context + images', fr: 'Contexte récent + images' }
       return catalog(p).map(m => ({ ...m, badge: { text, tone: 'info' } }))
     },
     async resolveModel (p, id) { return resolve(p, id) },
@@ -58,7 +48,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       const { provider, model, signal } = options
       resolve(provider, model) // Recheck at dispatch, even if a call was prepared before disable.
       signal?.throwIfAborted()
-      const prompt = provider === 'agy-local' ? await buildAgyPrompt(options, getAttachments()) : promptFor(originalOptions(options))
+      const prompt = await buildAgyPrompt(options, getAttachments())
       resolve(provider, model)
       let text = ''
       try {

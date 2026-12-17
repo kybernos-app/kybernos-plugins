@@ -17,7 +17,7 @@ const deps = {
   status: async () => ({ connected, plan: 'Max', models: [{ id: 'sonnet', name: 'Claude Sonnet' }] }),
   async * run (o) {
     calls++
-    assert.equal(o.prompt, 'Hello')
+    assert.deepEqual(o.prompt, [{ type: 'text', text: 'Hello' }])
     yield 'O'; yield 'K'
   }
 }
@@ -38,8 +38,10 @@ const opts = { provider, model: 'sonnet', sessionId: 'session', messages: [
 ] }
 const collect = async stream => { const out = []; for await (const chunk of stream) out.push(chunk); return out }
 const prepared = await adapter.prepareCall(provider, 'sonnet')
+assert.deepEqual(prepared.model.inputModalities, ['text', 'image'])
+assert.equal((await adapter.listModels(provider))[0].badge.text.en, 'Recent context + images')
 assert.equal((await collect(prepared.stream(opts))).at(-2).block.text, 'OK')
-for (const patch of [{ purpose: 'title' }, { model: 'opus' }, { sessionId: null }, { signal: AbortSignal.abort() }, { messages: [] }, ...[[{ type: 'image' }], [{ type: 'text', text: 'x'.repeat(2001) }]].map(content => ({ messages: [{ role: 'user', source: { kind: 'user' }, content }] }))]) {
+for (const patch of [{ purpose: 'title' }, { model: 'opus' }, { sessionId: null }, { signal: AbortSignal.abort() }, { messages: [] }, ...[[{ type: 'image' }], [{ type: 'text', text: 'x'.repeat(16001) }]].map(content => ({ messages: [{ role: 'user', source: { kind: 'user' }, content }] }))]) {
   await assert.rejects(collect(adapter.stream({ ...opts, ...patch })))
 }
 assert.equal(calls, 1)

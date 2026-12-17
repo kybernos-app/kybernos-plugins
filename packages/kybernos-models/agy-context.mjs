@@ -80,7 +80,7 @@ async function imagePart (store, ref, signal) {
 export async function buildAgyPrompt (options, attachments) {
   const { messages, signal, sessionId, purpose, provider } = originalOptions(options)
   signal?.throwIfAborted()
-  if (!sessionId || purpose !== undefined || provider !== 'agy-local') throw new Error('Antigravity is for direct chat only.')
+  if (!sessionId || purpose !== undefined || !['agy-local', 'claude-local'].includes(provider)) throw new Error('This subscription is for direct chat only.')
   const index = messages.findLastIndex(m => m.role === 'assistant' || m.role === 'tool' || (m.role === 'user' &&
     m.source?.kind !== 'notice' && !['instructions', 'snapshot', 'catalog', 'notice'].includes(m.source?.form)))
   const current = messages[index]
