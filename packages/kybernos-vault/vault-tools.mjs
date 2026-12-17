@@ -11,7 +11,7 @@
 // The model only ever passes ENTRY IDS and never a value. `tools/pre-execute` cannot rewrite the arguments of someone else's tool, which is why these are our own tools.
 //
 // The approval. The first use of an entry in a task puts the engine's own card (`{ kind: 'ask' }`, the same card as the guard's) in front of the owner; the gate leaves a
-// one-use grant for that exact call (`exec.callId`) and `execute` refuses without it, so a session where the gate is not registered ends in « not approved », never in a
+// one-use grant for that exact execution (`exec.token`) and `execute` refuses without it, so a session where the gate is not registered ends in « not approved », never in a
 // silent use. Only reviewed read routes may survive a new task in the owner's chat. Writes always need a new card.
 //
 // Every result is `{ ok, status, … }` with status `done`, `refused`, `held`, `not_approved`, `locked`, `uncertain` or `error`: a refusal is never an exception and never holds a value.
@@ -385,7 +385,10 @@ const summaryOf = (e) => {
  * absent when the seam has none (the two sign-in tools then say so).
  */
 export function createVaultTools ({ hands, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS }) {
-  const grants = new Map() // callId -> { key, at }: left by the gate for the exact call it asked about
+  // Provider call IDs can repeat across batches and chats. DSH creates a fresh
+  // symbol per execution. Never fall back to another grant on a token miss.
+  const grants = new Map()
+  const grantId = (exec, chat) => typeof exec.token === 'symbol' ? exec.token : JSON.stringify([chat, exec.callId])
   const say = (line) => { try { log(line) } catch (e) { /* a log line is never worth a call */ } }
   const callHands = async (op, params, options) => (await hands()).call(op, params, options)
   const entriesNow = async () => callHands('list', {}, { timeoutMs: 15_000 })
@@ -447,12 +450,18 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
   /** The grant the gate left for this exact call, or the « not approved » result. Null when the call may go on. */
   function claim (p, exec) {
     const callId = typeof exec?.callId === 'string' ? exec.callId : ''
-    const grant = callId === '' ? undefined : grants.get(callId)
-    if (callId !== '') grants.delete(callId)
-    if (!grant || grant.chat !== p.chat || grant.epoch !== tasks.epoch(p.chat) || grant.key !== p.key || exec.signal?.aborted || now() < grant.at || now() - grant.at > GRANT_MS ||
-        (grant.reused && !tasks.approved(p.chat, p.cacheKey ?? p.key, reuseMs(p.caller), p.scope === 'session'))) {
-      return { ok: false, status: 'not_approved', message: 'The owner was not asked, or did not allow this use. Nothing was used. If it matters, tell the owner what you wanted to do and why.' }
-    }
+    const reject = code => ({ ok: false, status: 'not_approved', code, message: 'The vault could not validate the approval for this execution. Nothing was sent. Do not retry automatically.' })
+    if (!callId) return reject('grant_no_call_id')
+    const id = grantId(exec, p.chat)
+    const grant = grants.get(id)
+    if (!grant) return reject('grant_missing')
+    grants.delete(id)
+    if (grant.callId !== callId || grant.chat !== p.chat) return reject('grant_context_changed')
+    if (exec.signal?.aborted || grant.epoch !== tasks.epoch(p.chat)) return reject('grant_invalidated')
+    if (grant.key !== p.key) return reject('grant_request_changed')
+    const age = now() - grant.at
+    if (!(age >= 0 && age <= GRANT_MS)) return reject('grant_expired')
+    if (grant.reused && !tasks.approved(p.chat, p.cacheKey ?? p.key, reuseMs(p.caller), p.scope === 'session')) return reject('grant_scope_expired')
     if (!grant.reused && p.scope !== 'once' && reuseMs(p.caller) > 0) tasks.approve(p.chat, p.cacheKey ?? p.key, p.scope === 'session')
     return null
   }
@@ -748,12 +757,17 @@ export function createVaultTools ({ hands, browser = null, chatOf = () => '', ca
         if (callId === '') return null // no identity for the grant: the tool answers not_approved
         if (neverAsks(exec) === true) return { kind: 'deny', reason: NEVER.en, displayReason: NEVER }
         const reused = p.scope !== 'once' && tasks.approved(p.chat, p.cacheKey ?? p.key, reuseMs(p.caller), p.scope === 'session')
-        grants.set(callId, { key: p.key, chat: p.chat, epoch: tasks.epoch(p.chat), at: now(), reused })
-        if (grants.size > 500) grants.delete(grants.keys().next().value)
-        if (reused) return null
+        const id = grantId(exec, p.chat)
+        const grant = { callId, key: p.key, chat: p.chat, epoch: tasks.epoch(p.chat), at: now(), reused }
+        const remember = () => {
+          grants.set(id, grant)
+          if (grants.size > 500) grants.delete(grants.keys().next().value)
+        }
+        if (reused) { remember(); return null }
         let browserOff = false
         if (kind === 'signin' && browser !== null) { try { const u = (await browser.status()).browserUse; browserOff = !(u?.ok === true && u.mounted === true && u.attached === true && u.disabled === false) } catch (e) { browserOff = false } }
         const card = cardFor(kind, { entry: p.entry, origin: p.origin, args, browserOff, scope: p.scope }, p.caller, teamName)
+        remember()
         return { kind: 'ask', reason: card.en, displayReason: card }
       } catch (e) { return null }
     },

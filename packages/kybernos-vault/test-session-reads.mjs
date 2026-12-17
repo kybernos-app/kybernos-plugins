@@ -75,3 +75,27 @@ for (const event of [
 }
 assert.equal((await mounted.gate(make())).kind, 'ask')
 console.log('11 inventory reads across 11 turns: 1 card. Writes, expiry, rotation, Stop and revocation checked.')
+
+// Reproduce a repeated provider call ID without using a real API or a credential.
+const post = (who = chat) => ({ ...make({ method: 'POST', body: '{}' }, who), callId: 'same', token: Symbol('execution') })
+const a = post(), b = post('other'), c = post()
+for (const e of [a, b, c]) assert.equal((await vault.gate(e)).kind, 'ask')
+assert.equal((await run(post())).code, 'grant_missing')
+for (const e of [b, a, c]) {
+  assert.equal((await run({ ...e })).status, 'done')
+  assert.equal((await run(e)).code, 'grant_missing')
+}
+for (const [change, code] of [
+  [e => { e.arguments.body = '{"changed":true}' }, 'grant_request_changed'],
+  [e => { e.agent.id = 'other' }, 'grant_context_changed'],
+  [e => { e.callId = 'changed' }, 'grant_context_changed'],
+  [() => vault.tasks.revoke(chat), 'grant_invalidated'],
+  [() => { time += 3600001 }, 'grant_expired']
+]) {
+  const e = post()
+  assert.equal((await vault.gate(e)).kind, 'ask')
+  change(e)
+  assert.equal((await run(e)).code, code)
+  assert.equal((await run(e)).code, 'grant_missing')
+}
+console.log('Concurrent POST grants isolated; replay, changed requests, context drift, revocation and expiry rejected.')
