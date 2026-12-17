@@ -49,29 +49,31 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       const { provider, model, signal } = options
       resolve(provider, model) // Recheck at dispatch, even if a call was prepared before disable.
       signal?.throwIfAborted()
-      const { prompt, toolProtocol, parse } = provider === 'claude-local'
+      const { prompt, toolProtocol, parse, direct } = provider === 'claude-local'
         ? await claudeTurn(options, getAttachments()) : { prompt: await buildAgyPrompt(options, getAttachments()) }
       resolve(provider, model)
       let text = ''
-      try {
-        for await (const part of run({ provider, model, prompt, signal, toolProtocol })) {
-          signal?.throwIfAborted()
-          if (!part) continue
-          if (parse) { text += part; continue }
-          if (!text) yield { type: 'block-start', index: 0, blockType: 'text' }
-          text += part
-          yield { type: 'text-delta', index: 0, text: part }
+      if (!direct) {
+        try {
+          for await (const part of run({ provider, model, prompt, signal, toolProtocol })) {
+            signal?.throwIfAborted()
+            if (!part) continue
+            if (parse) { text += part; continue }
+            if (!text) yield { type: 'block-start', index: 0, blockType: 'text' }
+            text += part
+            yield { type: 'text-delta', index: 0, text: part }
+          }
+        } catch (error) {
+          if (error?.code !== 'RATE_LIMIT') throw error
+          yield { type: 'finish', reason: { kind: 'error', failure: { code: 'RATE_LIMIT', message: error.message } } }
+          return
         }
-      } catch (error) {
-        if (error?.code !== 'RATE_LIMIT') throw error
-        yield { type: 'finish', reason: { kind: 'error', failure: { code: 'RATE_LIMIT', message: error.message } } }
-        return
+        if (!text) throw new Error('The local client returned no text.')
       }
-      if (!text) throw new Error('The local client returned no text.')
-      if (parse) {
+      if (parse || direct) {
         signal?.throwIfAborted()
         resolve(provider, model)
-        const block = parse(text)
+        const block = direct ?? parse(text)
         if (block) {
           yield { type: 'block-start', index: 0, blockType: 'tool-call' }
           yield { type: 'tool-call-delta', index: 0, id: block.id, name: block.name, argumentsDelta: block.arguments }
