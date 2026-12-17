@@ -202,5 +202,74 @@ console.log('── what the page may talk to ──')
   resolved = 'kybernos'
 }
 
+console.log('── contrast: the dark-scheme AA misses measured in QA17 ──')
+{
+  // QA17 measured (Settings › Workers, warm dark): the wait row's opacity .6 dimmed its link to 2.57:1, its p to 4.04:1 and
+  // its summary to 4.2:1; the unmounted card's opacity .78 dimmed its .kbwk-note to 4.2:1. Text must stop being dimmed as a whole.
+  const cssStart = source.indexOf('const CSS = [')
+  const css = source.slice(cssStart, source.indexOf("].join('\\n')", cssStart))
+  const ruleOf = (selector) => {
+    const esc = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const m = new RegExp(esc + '\\{([^}]*)\\}').exec(css)
+    return m === null ? null : m[1]
+  }
+  const decl = (body, prop) => {
+    if (body === null) return null
+    const m = new RegExp('(?:^|;)' + prop + '\\s*:\\s*([^;]+)').exec(body)
+    return m === null ? null : m[1].trim()
+  }
+  const TOK = {
+    dark: { accent: '#ff7a1a', label: '#f2f1ec', secondary: '#cfcdc4', tertiary: '#a9a79e', layer1: '#2b2b29', layer2: '#30302e' },
+    light: { accent: '#db6916', label: '#0f1115', secondary: '#61666b', tertiary: '#61666b', layer1: '#ffffff', layer2: '#ffffff' }
+  }
+  const PROP = { '--kybernos-accent': 'accent', '--dsw-alias-brand-primary': 'label', '--dsw-alias-label-primary': 'label', '--dsw-alias-label-secondary': 'secondary', '--dsw-alias-label-tertiary': 'tertiary', '--dsw-alias-bg-layer-1': 'layer1', '--dsw-alias-bg-layer-2': 'layer2' }
+  const parse = (expr, scheme) => {
+    const e = String(expr).trim()
+    if (e === 'transparent') return [0, 0, 0, 0]
+    let m = /^#([0-9a-f]{6})$/i.exec(e)
+    if (m) return [0, 2, 4].map((i) => parseInt(m[1].slice(i, i + 2), 16)).concat(1)
+    m = /^var\((--[\w-]+)(?:,\s*([\s\S]+))?\)$/.exec(e)
+    if (m) { const k = PROP[m[1]]; if (k !== undefined) return parse(TOK[scheme][k], scheme); return parse(m[2], scheme) }
+    m = /^color-mix\(in srgb,([\s\S]+)\)$/.exec(e)
+    if (m) {
+      const parts = []
+      let depth = 0, from = 0
+      for (let i = 0; i < m[1].length; i += 1) { const c = m[1][i]; if (c === '(') depth += 1; else if (c === ')') depth -= 1; else if (c === ',' && depth === 0) { parts.push(m[1].slice(from, i)); from = i + 1 } }
+      parts.push(m[1].slice(from))
+      const op = (p) => { const t = /^([\s\S]*?)(?:\s+([\d.]+)%)?\s*$/.exec(p.trim()); return { c: parse(t[1], scheme), p: t[2] === undefined ? null : Number(t[2]) / 100 } }
+      const a = op(parts[0]), b = op(parts[1])
+      const pa = a.p !== null ? a.p : (b.p !== null ? 1 - b.p : 0.5)
+      const aa = a.c[3] * pa, bb = b.c[3] * (1 - pa), al = aa + bb
+      if (al === 0) return [0, 0, 0, 0]
+      return [0, 1, 2].map((i) => (a.c[i] * aa + b.c[i] * bb) / al).concat(al)
+    }
+    throw new Error('cannot resolve ' + expr)
+  }
+  const over = (top, back) => { const a = top[3] + back[3] * (1 - top[3]); return a === 0 ? [0, 0, 0, 0] : [0, 1, 2].map((i) => (top[i] * top[3] + back[i] * back[3] * (1 - top[3])) / a).concat(a) }
+  const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]) }
+  const ratio = (fg, bg) => { const x = lum(over(fg, bg)), y = lum(bg); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+  const wait = ruleOf('.kbwk-todo>li.wait')
+  ok('the wait step no longer dims its whole row with opacity (link, p and summary keep their own ink)', wait === null || !/opacity\s*:\s*0?\.\d/.test(wait), wait)
+  const card = source.slice(source.indexOf("key: w.id, type: 'button', className: 'kbwk-icard'"), source.indexOf("key: w.id, type: 'button', className: 'kbwk-icard'") + 300)
+  ok('an unmounted worker card no longer dims its note with opacity', !/opacity\s*:\s*isUnmSel\s*\?\s*1\s*:\s*0?\.\d+/.test(card), card)
+  const link = decl(ruleOf('.kbwk-link'), 'color')
+  const linkBg = decl(ruleOf('.kbwk-link'), 'background')
+  const hoverBg = decl(ruleOf('.kbwk-link:hover'), 'background')
+  for (const scheme of ['light', 'dark']) {
+    const page = parse('var(--dsw-alias-bg-layer-2)', scheme)
+    const rest = ratio(parse(link, scheme), over(parse(linkBg, scheme), page))
+    const hover = ratio(parse(link, scheme), over(parse(hoverBg, scheme), page))
+    ok('.kbwk-link reads at 4.5:1 on its tint in the ' + scheme + ' scheme, at rest (' + rest.toFixed(2) + ':1) and hovered (' + hover.toFixed(2) + ':1)', rest >= 4.5 && hover >= 4.5)
+  }
+  for (const [name, fg, bg, need] of [
+    ['p', 'var(--dsw-alias-label-secondary)', 'var(--dsw-alias-bg-layer-2)', 4.5],
+    ['summary', 'var(--dsw-alias-label-secondary)', 'var(--dsw-alias-bg-layer-1)', 4.5],
+    ['.kbwk-note', 'var(--dsw-alias-label-tertiary)', 'var(--dsw-alias-bg-layer-1)', 4.5]
+  ]) {
+    const got = ratio(parse(fg, 'dark'), parse(bg, 'dark'))
+    ok(name + ' reads at 4.5:1 in the dark scheme (' + got.toFixed(2) + ':1)', got >= need)
+  }
+}
+
 console.log('\n' + (failures === 0 ? '✓ ' : '✗ ') + (total - failures) + '/' + total + ' checks')
 process.exit(failures === 0 ? 0 : 1)

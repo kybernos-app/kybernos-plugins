@@ -199,8 +199,21 @@ check('removing a server that is not active says only that it was removed', done
 check('switching still asks for the reload', doneMessage('switch', ACME) === 'You are on Acme Corp. Reload Kybernos to refresh the model list.', doneMessage('switch', ACME))
 
 // Light theme: the engine's success green is 2.1:1 on its own tint and the Enterprise blue 4.2:1 on white (measured, scripts/audit-contrast-live.mjs); both texts get a darker ink in the
-// light theme only (6.3:1 and 5.2:1; a token with the ink as its fallback, so a theme may set it), and the dark theme keeps the engine's colours.
-check('light theme: the Active tag and the Enterprise kicker carry a darker ink, the dark theme is left to the engine', /body:not\(\[data-ds-dark-theme\]\) \.kbsv-tag\[data-tone="ok"\]\{color:var\(--kybernos-ok-ink,#166534\)\}/.test(mod.__test.CSS) && /body:not\(\[data-ds-dark-theme\]\) \.kbsv-ent-kick\{color:var\(--kybernos-brand-ink,#3566d9\)\}/.test(mod.__test.CSS))
+// light theme only (6.3:1 and 5.2:1; a token with the ink as its fallback, so a theme may set it). Dark theme: the Enterprise kicker's blue (#5686fe) was 4.2:1 on the card's layer 1 (QA17),
+// so its ink is mixed toward the label there; the Active tag keeps the engine's green.
+check('light theme: the Active tag and the Enterprise kicker carry a darker ink', /body:not\(\[data-ds-dark-theme\]\) \.kbsv-tag\[data-tone="ok"\]\{color:var\(--kybernos-ok-ink,#166534\)\}/.test(mod.__test.CSS) && /body:not\(\[data-ds-dark-theme\]\) \.kbsv-ent-kick\{color:var\(--kybernos-brand-ink,#3566d9\)\}/.test(mod.__test.CSS))
+{
+  const m = /body\[data-ds-dark-theme\] \.kbsv-ent-kick\{color:color-mix\(in srgb,var\(--dsw-alias-brand-primary-new-colorprimary-new-color,#4176e6\) ([\d.]+)%,var\(--dsw-alias-label-primary\)\)\}/.exec(mod.__test.CSS)
+  check('dark theme: the Enterprise kicker mixes its blue toward the label', m !== null)
+  if (m !== null) {
+    const hex = (h) => [0, 2, 4].map((i) => parseInt(h.slice(i + 1, i + 3), 16))
+    const mix = (a, b, p) => a.map((v, i) => v * p + b[i] * (1 - p))
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]) }
+    const ratio = (fg, bg) => { const x = lum(fg), y = lum(bg); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+    const got = ratio(mix(hex('#5686fe'), hex('#f2f1ec'), Number(m[1]) / 100), hex('#2b2b29'))
+    check('dark theme: the Enterprise kicker reads at 4.5:1 on the warm dark card (' + got.toFixed(2) + ':1)', got >= 4.5)
+  }
+}
 
 console.log('SRV-02 every host error is a sentence, in both languages, never a raw code')
 {
