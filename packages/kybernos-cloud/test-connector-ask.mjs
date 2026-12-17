@@ -83,5 +83,31 @@ const ok = (name) => { passed += 1; console.log('  ✓ ' + name) }
   ok('a question that is not answered times out, at most fifty are held')
 }
 
+// A turn question may be allowed for the rest of the turn; a normal question keeps its exact shape.
+{
+  const asks = createConnectorAsks()
+  const normal = asks.ask({ sessionId: 'chat-1', text })
+  const turn = asks.ask({ sessionId: 'chat-1', text, turn: true })
+  const other = asks.ask({ sessionId: 'chat-1', text, turn: false })
+  await tick()
+  const listed = asks.list('chat-1')
+  assert.equal(listed.length, 3)
+  assert.deepEqual(Object.keys(listed[0]).sort(), ['at', 'id', 'text'], 'a normal ask still exposes only id, text and at')
+  assert.deepEqual(Object.keys(listed[2]).sort(), ['at', 'id', 'text'], 'turn: false is not a turn ask')
+  assert.equal(listed[1].turn, true, 'a turn ask says so')
+  assert.deepEqual(Object.keys(listed[1]).sort(), ['at', 'id', 'text', 'turn'])
+  assert.deepEqual(asks.answer(listed[0].id, 'allow_turn'), { ok: false, error: 'bad_answer' }, 'allow_turn is refused on a non-turn ask')
+  assert.deepEqual(asks.answer(listed[2].id, 'allow_turn'), { ok: false, error: 'bad_answer' }, '...and when turn is false')
+  assert.equal(asks.size(), 3, 'those refusals settle nothing')
+  assert.deepEqual(asks.answer(listed[1].id, 'allow_turn'), { ok: true })
+  assert.equal(await turn, 'allowed_turn')
+  assert.deepEqual(asks.answer(listed[0].id, 'allow'), { ok: true })
+  assert.equal(await normal, 'allowed')
+  assert.deepEqual(asks.answer(listed[2].id, 'reject'), { ok: true })
+  assert.equal(await other, 'rejected')
+  assert.equal(asks.size(), 0)
+  ok('allow_turn settles a turn ask to allowed_turn, is refused on a normal ask, and list adds turn only for turn asks')
+}
+
 clearInterval(keepAlive)
 console.log('\nconnector-ask — ' + passed + ' groups OK')

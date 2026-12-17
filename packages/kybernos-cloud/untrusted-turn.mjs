@@ -22,22 +22,37 @@ const SOURCE_TOOLS = new Set([
 ])
 const COMMAND_TOOLS = new Set(['bash', 'pwsh', 'terminal_open', 'terminal_send'])
 const WRITE_TOOLS = new Set(['write', 'edit', 'str_replace_editor'])
+/** MCP servers on this machine that only read local data (clock, code map, language server): asking for them after a page would be a false positive. */
+const LOCAL_MCP_SERVERS = new Set(['horloge', 'repomap', 'lsp'])
 /** Read-only and session-coordination tools that do not need a card after untrusted content. Everything else asks. */
 const SAFE_READ_TOOLS = new Set([
   'read', 'read_image', 'grep', 'glob', 'web_search', 'terminal_read',
   'memory_search', 'lesson_search', 'lesson_read',
   'connections_list', 'connections_search_tools',
   'site_list', 'schedule_list', 'ask_user_question', 'job_list',
+  'job_output', 'job_kill', 'get_goal', 'update_goal', 'create_goal',
   'skill', 'subagent', 'subagent_fork', 'list_subagent_models', 'list_agents',
   'send_message', 'wait_agent', 'interrupt_agent',
   'team_task_create', 'team_task_get', 'team_task_list', 'team_task_update',
   'todo_write', 'kaby_journal', 'kaby_knowledge', 'kaby_account',
   'computer_list', 'computer_read', 'shop_list', 'shop_terms',
-  'session_search', 'session_event_read', 'knowledge_search',
+  'session_search', 'session_event_read', 'session_event_search', 'knowledge_search',
+  'timeline_tasks', 'timeline_pull', 'timeline_read',
+  'vault_list', 'terminal_list', 'gpu_status',
   'records_list', 'records_get', 'records_search',
   'crm_list_contacts', 'crm_get_contact', 'crm_search_contacts',
   'dashboard_list', 'module_list', 'kaby_assets_list_events',
 ])
+/** The server segment of an `mcp__<server>__<tool>` name, or '' when it is not an MCP tool. */
+const mcpServerOf = (name) => {
+  const s = str(name)
+  if (!s.startsWith('mcp__')) return ''
+  const rest = s.slice(5)
+  const end = rest.indexOf('__')
+  return end === -1 ? rest : rest.slice(0, end)
+}
+const isLocalMcp = (name) => LOCAL_MCP_SERVERS.has(mcpServerOf(name))
+const isSafeReadTool = (name) => SAFE_READ_TOOLS.has(name) || name === 'cordis_inspect' || String(name).startsWith('cordis_inspect_') || isLocalMcp(name)
 /** What outlives the turn or leaves the machine: asked whatever the arguments are. */
 const STANDING_TOOLS = new Set(['memory_write', 'lesson_write', 'site_publish', 'site_remove', 'automation_remind', 'automation_save', 'schedule_create', 'schedule_update',
   // What acts elsewhere or on DSH itself: a cloud computer runs what it is given with its own tools, a restart cuts every chat.
@@ -97,8 +112,24 @@ const LOCAL_TOOLS = new Set(['bash', 'pwsh', 'terminal_send', 'terminal_read', '
 /** Matches the engine's untrusted-content notice at the start of a line (not inside a code quote or grep hit). */
 const UNTRUSTED_NOTICE_LINE = new RegExp('^[ \\t]*' + UNTRUSTED_NOTICE.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\$&'), 'm')
 
-/** True when a finished call brought untrusted content into the chat: an external-source tool, an MCP tool, or a result carrying the engine's notice on its own line. */
-export const bringsUntrusted = (name, result) => SOURCE_TOOLS.has(name) || str(name).startsWith('mcp__') || (!LOCAL_TOOLS.has(name) && UNTRUSTED_NOTICE_LINE.test(resultText(result)))
+/**
+ * True when a finished call brought untrusted content into the chat: an external-source tool, an MCP tool (except the local read-only servers), or a result carrying the engine's notice on
+ * its own line.
+ */
+export const bringsUntrusted = (name, result) => SOURCE_TOOLS.has(name) || (str(name).startsWith('mcp__') && !isLocalMcp(name)) || (!LOCAL_TOOLS.has(name) && UNTRUSTED_NOTICE_LINE.test(resultText(result)))
+
+/**
+ * Whether the prompt-injection guard after reading the web is on, from the shared settings file's text or its parsed object. Only an explicit `webGuard: false` turns it off: a missing
+ * file, an absent key, garbage or another type leaves the guard on.
+ */
+export const webGuardOn = (settingsTextOrObject) => {
+  let v = settingsTextOrObject
+  if (typeof v === 'string') {
+    try { v = JSON.parse(v) } catch (e) { return true }
+  }
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) return true
+  return v.webGuard !== false
+}
 
 /** The host of an address, lower-cased, or '' when it is not an http(s) address. */
 export const hostOf = (url) => {
@@ -198,7 +229,7 @@ export const riskOf = (name, args, { cwd = '', known = () => false, current = ''
     const shown = clip(a.name !== undefined ? a.name : a.title !== undefined ? a.title : a.message !== undefined ? a.message : a.mission !== undefined ? a.mission : a.command !== undefined ? a.command : a.path !== undefined ? a.path : a.content)
     return { kind: 'standing', text: say(TEXT[name], shown) }
   }
-  if (SAFE_READ_TOOLS.has(name)) return null
+  if (isSafeReadTool(name)) return null
   const shown = clip(a.name !== undefined ? a.name : a.title !== undefined ? a.title : a.action !== undefined ? a.action : a.object !== undefined ? a.object : a.path !== undefined ? a.path : a.prompt !== undefined ? a.prompt : '')
   return { kind: 'standing', text: say(TEXT.action, name + (shown === '' ? '' : ': ' + shown)) }
 }

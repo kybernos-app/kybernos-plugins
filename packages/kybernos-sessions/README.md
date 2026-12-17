@@ -82,11 +82,11 @@ The settings route refuses with `invalid-brain`, `invalid-voice-input`, `invalid
 - Under `$DSH_HOME` (else `~/.dsh`), read only: `sessions/<project>/<session>/session.v3.jsonl.zstd` (mtime) and
   `kybers/<kyber>/memory/{lessons,ledger}.jsonl`.
 - Writes `kybernos/settings.json` (`renameAfterRecap`, `brain` — `route/id`, `none` or empty —, `voiceInput`, `autoRouting`,
-  `autoWhitelist`, `autoClassifier`; also read by the core, `kybernos-auto`, `kybernos-memory` and the naming CLI) and `kybernos/categories.json`
+  `autoWhitelist`, `autoClassifier`, `webGuard`; also read by the core, `kybernos-auto`, `kybernos-memory`, `kybernos-cloud` and the naming CLI) and `kybernos/categories.json`
   (`{sessionId: {cat, titre, ts, auto}}`, 8 categories). In the user's repo: `.worktrees/<slug>/`, a `<slug>.kybernos.json`
   marker and a line in `.git/info/exclude` (local, never committed).
 - **Saving settings is a merge, not a replace.** `settings.json` is shared: the core reads `pairingToken`, `gatewayBase` and
-  `wsAdminKey` from it and `kybernos-auto` writes its own keys. A save reads what is on disk, overlays the six keys above and
+  `wsAdminKey` from it and `kybernos-auto` writes its own keys. A save reads what is on disk, overlays the seven keys above and
   keeps every other key as it is (the retired `decisionBrain` is the one key it drops); the write is atomic (temp file + rename), keeps the file's permissions (a new file is `0600`)
   and follows a symlinked file. If the file exists but is not a JSON object, or cannot be read, nothing is written: a copy of a
   corrupt file is kept as `settings.json.corrupt-<time>` (at most 5, never two of the same content) and the route answers 500

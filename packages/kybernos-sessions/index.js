@@ -347,7 +347,8 @@ export async function etatGit (chemin, run = git) {
 // The Settings popup writes here and the naming CLI READS here: this is the only contract that makes a switch of the GUI
 // really obeyed by the agent (the agent has no access to the page's localStorage).
 //
-// Six keys: `renameAfterRecap` — re-title the session at the end of each recap (default: yes) — `brain`, the STUDY MODEL —
+// Seven keys: `renameAfterRecap` — re-title the session at the end of each recap (default: yes) — `webGuard` — ask before acting after reading web content, even in Full access (default: yes) —
+// `brain`, the STUDY MODEL —
 // `voiceInput`, the MICROPHONE SOURCE of the composer: the native control of the harness (`native`) or Kybernos's own
 // (`kybernos`, default), which then takes its place — and the three of Auto routing (`autoRouting`, `autoWhitelist`,
 // `autoClassifier`).
@@ -359,7 +360,7 @@ export async function etatGit (chemin, run = git) {
 // connected (etude-auto.mjs). The key `decisionBrain` of the old « Decision Brain » setting is retired: it is accepted from
 // an old page, ignored, and leaves the file at the next write.
 
-export const REGLAGES_DEFAUT = { renameAfterRecap: true, brain: '', voiceInput: 'kybernos', autoRouting: false, autoWhitelist: [], autoClassifier: '' }
+export const REGLAGES_DEFAUT = { renameAfterRecap: true, brain: '', voiceInput: 'kybernos', autoRouting: false, autoWhitelist: [], autoClassifier: '', webGuard: true }
 
 /** The Auto whitelist: an array of « route/id » identifiers (or route/key),
  *  without duplicates, capped at 64 entries — the only models Auto routing
@@ -383,7 +384,7 @@ const brainValide = (v) => typeof v === 'string' && v.length <= 200
  *  empty value (Automatic). */
 const etudeValide = (v) => (typeof v === 'string' && v === 'none') || brainValide(v)
 
-// The six keys this page owns, normalised: anything missing or invalid falls
+// The seven keys this page owns, normalised: anything missing or invalid falls
 // back to its default.
 const normalizeSettings = (j) => ({
   renameAfterRecap: j.renameAfterRecap !== false,
@@ -391,7 +392,8 @@ const normalizeSettings = (j) => ({
   voiceInput: voiceSourceValide(j.voiceInput) === true ? j.voiceInput : REGLAGES_DEFAUT.voiceInput,
   autoRouting: j.autoRouting === true,
   autoWhitelist: whitelistValide(j.autoWhitelist) === true ? j.autoWhitelist : [],
-  autoClassifier: brainValide(j.autoClassifier) === true ? j.autoClassifier : ''
+  autoClassifier: brainValide(j.autoClassifier) === true ? j.autoClassifier : '',
+  webGuard: j.webGuard !== false
 })
 
 // Tolerant read: a missing, unreadable or mangled file gives the defaults. A
@@ -403,7 +405,7 @@ export function lireReglages (fichier) {
 }
 
 // ── Safe writer for settings.json ──────────────────────────────────────────
-// The file is SHARED. Besides the six keys written here, the core bundle reads
+// The file is SHARED. Besides the seven keys written here, the core bundle reads
 // `pairingToken`, `gatewayBase` and `wsAdminKey` from it, kybernos-auto writes its
 // own keys, and other bundles may add more. So a save is a MERGE, never a
 // replace: read what is on disk, overlay the keys this page owns, keep every
@@ -531,10 +533,11 @@ export function ecrireReglages (fichier, patch) {
     voiceInput: p.voiceInput === undefined ? avant.voiceInput : p.voiceInput,
     autoRouting: p.autoRouting === undefined ? avant.autoRouting : p.autoRouting === true,
     autoWhitelist: p.autoWhitelist === undefined ? avant.autoWhitelist : p.autoWhitelist,
-    autoClassifier: p.autoClassifier === undefined ? avant.autoClassifier : p.autoClassifier
+    autoClassifier: p.autoClassifier === undefined ? avant.autoClassifier : p.autoClassifier,
+    webGuard: p.webGuard === undefined ? avant.webGuard : p.webGuard !== false
   }
   try {
-    // Merge: every key already on disk stays, the six above are overlaid. The retired `decisionBrain` is the one key that goes.
+    // Merge: every key already on disk stays, the seven above are overlaid. The retired `decisionBrain` is the one key that goes.
     const reste = { ...lu.raw }
     delete reste.decisionBrain
     writeFileAtomically(fichier, JSON.stringify({ ...reste, ...apres }, null, 2) + '\n')

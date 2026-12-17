@@ -5055,6 +5055,7 @@ try {
       assert.equal(shownAsks.length, 1)
       assert.match(shownAsks[0].text.en, /^Connected app: github: create an issue \(repo: made-up\/demo/)
       assert.match(shownAsks[0].text.fr, /^Application connectée : /)
+      assert.equal(shownAsks[0].turn, undefined, 'a connected-app question offers no « Allow for this turn »')
       assert.deepEqual(await waitingOf('session-another-chat'), [], 'another chat does not see it')
       assert.equal((await answer_({ id: shownAsks[0].id, answer: 'allow' }, { cookie: false })).status, 401, 'a bare request (no session cookie) cannot answer')
       assert.equal((await answer_({ id: shownAsks[0].id, answer: 'allow' }, { origin: 'https://evil.example' })).status, 403, 'a page of another origin cannot answer')
@@ -5163,6 +5164,45 @@ try {
         assert.equal(refusedCmd.kind, 'deny')
         assert.match(refusedCmd.reason, /did not allow this action \(they refused it\)/)
         assert.deepEqual(await waitingOf(WEB), [])
+        // « Allow for this turn »: the question says it, and one tap lets the rest of the turn through until the person speaks again.
+        heldCmd = callIn(WEB, 'bash', exfil)
+        await new Promise((r) => setTimeout(r, 60))
+        const turnListed = await waitingOf(WEB)
+        assert.equal(turnListed.length, 1)
+        assert.equal(turnListed[0].turn, true, 'the web guard question offers « Allow for this turn »')
+        assert.equal((await answer_({ id: turnListed[0].id, answer: 'allow_turn' })).body.ok, true)
+        assert.deepEqual(await heldCmd, { kind: 'allow' }, 'Allow for this turn: the command goes')
+        assert.deepEqual(await callIn(WEB, 'bash', exfil), { kind: 'allow' }, 'and the next risky call of the same turn goes without a card')
+        assert.deepEqual(await waitingOf(WEB), [])
+        said(WEB, 'this is not from the person', 'agent')
+        assert.deepEqual(await callIn(WEB, 'bash', exfil), { kind: 'allow' }, 'a message that is not the person\'s does not clear the turn grant')
+        said(WEB, 'go on', 'user')
+        assert.equal((await waitingOf(WEB)).length, 0)
+        read(WEB, 'https://notes.example.org/q6')
+        heldCmd = callIn(WEB, 'bash', exfil)
+        await new Promise((r) => setTimeout(r, 60))
+        const afterMessage = await waitingOf(WEB)
+        assert.equal(afterMessage.length, 1, 'a new user message clears the grant: the next risky call asks again')
+        assert.equal((await answer_({ id: afterMessage[0].id, answer: 'reject' })).body.ok, true)
+        assert.equal((await heldCmd).kind, 'deny')
+        // The web guard switch (settings.json, webGuard: false): no card at all; restoring it brings the guard back.
+        const settingsFile = join(md_home, 'kybernos', 'settings.json')
+        const savedSettings = existsSync(settingsFile) ? readFileSync(settingsFile, 'utf8') : null
+        const OFF = 'session-reader-guard-off'
+        writeFileSync(settingsFile, JSON.stringify({ webGuard: false }))
+        try {
+          read(OFF, 'https://notes.example.org/q7')
+          assert.deepEqual(await callIn(OFF, 'bash', exfil), { kind: 'allow' }, 'webGuard off: no card after reading the web')
+          assert.deepEqual(await waitingOf(OFF), [], 'and nothing waits in the dock')
+        } finally {
+          if (savedSettings === null) rmSync(settingsFile, { force: true }); else writeFileSync(settingsFile, savedSettings)
+        }
+        heldCmd = callIn(OFF, 'bash', exfil)
+        await new Promise((r) => setTimeout(r, 60))
+        const guardBack = await waitingOf(OFF)
+        assert.equal(guardBack.length, 1, 'webGuard restored: the same tainted chat asks again')
+        assert.equal((await answer_({ id: guardBack[0].id, answer: 'reject' })).body.ok, true)
+        assert.equal((await heldCmd).kind, 'deny')
         // What does not count: a run of an automation, Kaby's own chat, a failed fetch, a chat below another (the sub-agent's call is asked in the chat that read).
         globalThis[Symbol.for('kybernos.automationRuns')] = { local: () => true }
         try { assert.deepEqual(await callIn(WEB, 'bash', exfil), { kind: 'allow' }, 'a run of an automation is not asked') } finally { delete globalThis[Symbol.for('kybernos.automationRuns')] }

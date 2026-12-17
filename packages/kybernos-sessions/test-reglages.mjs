@@ -33,7 +33,7 @@ const lire = (f) => JSON.parse(readFileSync(f, 'utf8'))
 const fichiersAutour = (f) => readdirSync(join(f, '..'))
 const estRoot = typeof process.getuid === 'function' && process.getuid() === 0
 
-const SIX = ['renameAfterRecap', 'brain', 'voiceInput', 'autoRouting', 'autoWhitelist', 'autoClassifier']
+const SETTINGS_KEYS = ['renameAfterRecap', 'brain', 'voiceInput', 'autoRouting', 'autoWhitelist', 'autoClassifier', 'webGuard']
 const SECRETS = { pairingToken: 'pt-secret-123', gatewayBase: 'https://gateway.example', wsAdminKey: 'wk-secret-456' }
 
 console.log('\n── the bug: keys of other bundles survive a save ──')
@@ -49,10 +49,23 @@ console.log('\n── the bug: keys of other bundles survive a save ──')
   ok('an unknown future key survives, untouched', JSON.stringify(disque.futureKey) === JSON.stringify({ nested: [1, 2, 3] }))
   ok('the patched key is written', disque.renameAfterRecap === false)
   ok('an unpatched known key keeps its value', disque.brain === 'ollama/qwen')
-  ok('the six known keys are all on disk', SIX.every((k) => k in disque), Object.keys(disque))
+  ok('the seven known keys are all on disk', SETTINGS_KEYS.every((k) => k in disque), Object.keys(disque))
   ok('existing keys keep their position (clean diffs)', Object.keys(disque).slice(0, 3).join() === 'pairingToken,gatewayBase,wsAdminKey', Object.keys(disque))
-  ok('the answer to the page holds the six keys and NO secret', Object.keys(r.reglages).join() === SIX.join() && !('pairingToken' in r.reglages) && !('wsAdminKey' in r.reglages), r.reglages)
-  ok('reading back still hides the other keys', Object.keys(lireReglages(f)).join() === SIX.join())
+  ok('the answer to the page holds the seven keys and NO secret', Object.keys(r.reglages).join() === SETTINGS_KEYS.join() && !('pairingToken' in r.reglages) && !('wsAdminKey' in r.reglages), r.reglages)
+  ok('reading back still hides the other keys', Object.keys(lireReglages(f)).join() === SETTINGS_KEYS.join())
+}
+
+console.log('\n── webGuard: default on, turnable off and back, partial saves keep it ──')
+{
+  const f = nouveau()
+  ecrire(f, { ...SECRETS })
+  ok('webGuard defaults to on when the key is absent', REGLAGES_DEFAUT.webGuard === true && lireReglages(f).webGuard === true && lireReglages(f).renameAfterRecap === true)
+  ok('turning webGuard off writes false', ecrireReglages(f, { webGuard: false }).ok === true && lire(f).webGuard === false && lireReglages(f).webGuard === false)
+  ok('a partial save of another key keeps webGuard off', ecrireReglages(f, { renameAfterRecap: false }).ok === true && lire(f).webGuard === false && lire(f).renameAfterRecap === false)
+  ok('turning webGuard back on writes true', ecrireReglages(f, { webGuard: true }).ok === true && lire(f).webGuard === true && lireReglages(f).webGuard === true)
+  ok('a non-boolean webGuard reads as on (only false turns it off)', ecrireReglages(f, { webGuard: 'off' }).ok === true && lire(f).webGuard === true && lireReglages(f).webGuard === true)
+  ecrire(f, { webGuard: false, pairingToken: SECRETS.pairingToken })
+  ok('a file with webGuard false reads false', lireReglages(f).webGuard === false)
 }
 
 console.log('\n── a second save keeps everything too ──')
@@ -238,7 +251,7 @@ console.log('\n── through the HTTP route (what the Settings page really call
   const reponse = () => { const r = { code: null, corps: null, writeHead (c) { r.code = c }, end (s) { try { r.corps = JSON.parse(s) } catch (e) { r.corps = s } } }; return r }
   const post = reponse()
   await routes['/kybernos-sessions/settings'](requete('POST', { renameAfterRecap: false }), post)
-  ok('POST answers 200 with the six keys', post.code === 200 && post.corps.ok === true && Object.keys(post.corps.reglages).join() === SIX.join(), post)
+  ok('POST answers 200 with the seven keys', post.code === 200 && post.corps.ok === true && Object.keys(post.corps.reglages).join() === SETTINGS_KEYS.join(), post)
   ok('POST keeps the secrets on disk', lire(f).pairingToken === SECRETS.pairingToken && lire(f).gatewayBase === SECRETS.gatewayBase && lire(f).wsAdminKey === SECRETS.wsAdminKey, lire(f))
   ok('POST never sends a secret back to the page', !JSON.stringify(post.corps).includes('secret'), post.corps)
   const get = reponse()

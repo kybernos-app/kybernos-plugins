@@ -1,6 +1,6 @@
 // A chat that has just read the web (untrusted-turn.mjs): what brings untrusted content in, what a call is once it has, which addresses the chat may open.
 import assert from 'node:assert/strict'
-import { bringsUntrusted, createUntrustedChats, hostOf, hostsIn, resultText, riskOf, UNTRUSTED_NOTICE } from './untrusted-turn.mjs'
+import { bringsUntrusted, createUntrustedChats, hostOf, hostsIn, resultText, riskOf, UNTRUSTED_NOTICE, webGuardOn } from './untrusted-turn.mjs'
 
 let passed = 0
 const ok = (name, fn) => { fn(); passed += 1; console.log('  ✓ ' + name) }
@@ -21,6 +21,11 @@ ok('what brings untrusted content in: the web tools, and any result that carries
   for (const name of ['connections_execute', 'mcp__gmail__get_message', 'kaby_knowledge', 'knowledge_search', 'kaby_assets_list_events', 'front_desk']) {
     assert.ok(bringsUntrusted(name, text('ordinary external content')), name + ' brings untrusted content')
   }
+  // The local, read-only MCP servers of this machine do not taint the chat: only other MCP servers do.
+  for (const name of ['mcp__horloge__now', 'mcp__repomap__code_map', 'mcp__lsp__definition']) {
+    assert.ok(!bringsUntrusted(name, text('local reading')), name + ' is a local MCP server')
+  }
+  assert.ok(bringsUntrusted('mcp__other__send', text('ordinary external content')), 'another MCP server still brings untrusted content')
 })
 
 ok('a local file, transcript or sub-agent that only QUOTES the notice is not the web: reading this very plugin no longer stops every command of the chat', () => {
@@ -158,7 +163,12 @@ ok('what is kept or repeated later is asked whatever it says; what only reads is
     assert.ok(r.text.en.startsWith('After reading web content: ' + say), name + ' says what it does: ' + r.text.en)
     assert.ok(r.text.fr.startsWith('Après avoir lu du contenu web : '), name + ' in French')
   }
-  for (const name of ['read', 'read_image', 'grep', 'glob', 'web_search', 'memory_search', 'lesson_search', 'lesson_read', 'connections_list', 'site_list', 'schedule_list', 'ask_user_question', 'job_list']) assert.equal(riskOf(name, { q: 'x' }, { cwd }), null, name)
+  for (const name of [
+    'read', 'read_image', 'grep', 'glob', 'web_search', 'memory_search', 'lesson_search', 'lesson_read', 'connections_list', 'site_list', 'schedule_list', 'ask_user_question', 'job_list',
+    'timeline_tasks', 'timeline_pull', 'timeline_read', 'job_output', 'job_kill', 'get_goal', 'update_goal', 'create_goal',
+    'session_event_search', 'vault_list', 'cordis_inspect', 'cordis_inspect_plugins', 'terminal_list', 'gpu_status',
+    'mcp__horloge__now', 'mcp__repomap__code_map', 'mcp__lsp__definition',
+  ]) assert.equal(riskOf(name, { q: 'x' }, { cwd }), null, name)
   // lane-injection-01: every consequential tool not in the read allowlist asks after untrusted content
   for (const name of [
     'records_delete', 'records_update', 'records_create', 'records_import',
@@ -173,6 +183,20 @@ ok('what is kept or repeated later is asked whatever it says; what only reads is
   }
   assert.equal(riskOf('bash', null, { cwd }).kind, 'command', 'arguments that are not an object do not break it')
   assert.equal(riskOf('read', undefined), null)
+})
+
+ok('the web guard setting is on unless explicitly off; garbage and missing files leave it on', () => {
+  assert.equal(webGuardOn({}), true, 'absent key')
+  assert.equal(webGuardOn(undefined), true, 'no settings')
+  assert.equal(webGuardOn(''), true, 'empty text')
+  assert.equal(webGuardOn('{not json'), true, 'garbage text')
+  assert.equal(webGuardOn(null), true)
+  assert.equal(webGuardOn([]), true)
+  assert.equal(webGuardOn({ webGuard: true }), true)
+  assert.equal(webGuardOn('{"webGuard":true}'), true)
+  assert.equal(webGuardOn({ webGuard: false }), false)
+  assert.equal(webGuardOn('{"webGuard":false,"brain":"a/b"}'), false)
+  assert.equal(webGuardOn({ webGuard: 'false' }), true, 'only a real boolean false turns it off')
 })
 
 console.log('\nuntrusted-turn — ' + passed + ' groups OK')

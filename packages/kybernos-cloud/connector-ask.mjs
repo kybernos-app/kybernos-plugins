@@ -17,12 +17,13 @@ const waitMs = () => { const v = Number(process.env.KYBERNOS_CONNECTOR_ASK_WAIT_
 
 /**
  * The questions waiting for a person.
- * `ask({ sessionId, text, signal })` → Promise of `allowed`, `rejected`, `timeout`, `cancelled` or `overflow`; `text` is `{ en, fr }`, `sessionId` the chat the call came from ('' when unknown: every chat shows it).
+ * `ask({ sessionId, text, signal, turn })` → Promise of `allowed`, `allowed_turn`, `rejected`, `timeout`, `cancelled` or `overflow`; `text` is `{ en, fr }`, `sessionId` the chat the
+ * call came from ('' when unknown: every chat shows it), `turn: true` when the card may also be allowed for the rest of the turn.
  */
 export const createConnectorAsks = () => {
   const pending = new Map()
   return {
-    ask ({ sessionId, text, signal } = {}) {
+    ask ({ sessionId, text, signal, turn } = {}) {
       if (pending.size >= MAX_PENDING) return Promise.resolve('overflow')
       if (signal !== undefined && signal !== null && signal.aborted === true) return Promise.resolve('cancelled')
       return new Promise((resolve) => {
@@ -36,7 +37,7 @@ export const createConnectorAsks = () => {
           if (onAbort !== null) signal.removeEventListener('abort', onAbort)
           resolve(outcome)
         }
-        pending.set(id, { id, sessionId: typeof sessionId === 'string' ? sessionId : '', text: { en: String(text && text.en), fr: String(text && text.fr) }, at: Date.now(), settle })
+        pending.set(id, { id, sessionId: typeof sessionId === 'string' ? sessionId : '', text: { en: String(text && text.en), fr: String(text && text.fr) }, at: Date.now(), turn: turn === true, settle })
         timer = setTimeout(() => settle('timeout'), waitMs())
         if (typeof timer.unref === 'function') timer.unref()
         if (signal !== undefined && signal !== null && typeof signal.addEventListener === 'function') {
@@ -45,17 +46,22 @@ export const createConnectorAsks = () => {
         }
       })
     },
-    /** What a chat shows, the oldest first: `{ id, text, at }` for the questions of that chat (and those of a call whose chat is not known). */
+    /** What a chat shows, the oldest first: `{ id, text, at }` for the questions of that chat (and those of a call whose chat is not known), plus `turn: true` for a turn question. */
     list (sessionId) {
       const want = typeof sessionId === 'string' ? sessionId : ''
-      return [...pending.values()].filter((p) => p.sessionId === want || p.sessionId === '').sort((a, b) => a.at - b.at).map((p) => ({ id: p.id, text: p.text, at: p.at }))
+      return [...pending.values()].filter((p) => p.sessionId === want || p.sessionId === '').sort((a, b) => a.at - b.at).map((p) => {
+        const shown = { id: p.id, text: p.text, at: p.at }
+        if (p.turn === true) shown.turn = true
+        return shown
+      })
     },
-    /** The person's tap: `answer` is `allow` or `reject`. A question already settled (timed out, stopped, answered) is `unknown`. */
+    /** The person's tap: `answer` is `allow` or `reject`, or `allow_turn` on a turn question. A question already settled (timed out, stopped, answered) is `unknown`. */
     answer (id, answer) {
-      if (answer !== 'allow' && answer !== 'reject') return { ok: false, error: 'bad_answer' }
+      if (answer !== 'allow' && answer !== 'reject' && answer !== 'allow_turn') return { ok: false, error: 'bad_answer' }
       const p = typeof id === 'string' ? pending.get(id) : undefined
       if (p === undefined) return { ok: false, error: 'unknown' }
-      p.settle(answer === 'allow' ? 'allowed' : 'rejected')
+      if (answer === 'allow_turn' && p.turn !== true) return { ok: false, error: 'bad_answer' }
+      p.settle(answer === 'allow_turn' ? 'allowed_turn' : answer === 'allow' ? 'allowed' : 'rejected')
       return { ok: true }
     },
     /** Whether a question of exactly this chat waits (one whose chat is not known counts for none). */

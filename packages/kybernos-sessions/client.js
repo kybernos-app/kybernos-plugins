@@ -2638,7 +2638,7 @@ window.__ModuleLoader__.load({
       const [reglages, setReglages] = React.useState(null)
       const [erreur, setErreur] = React.useState(null)
       const [enregistre, setEnregistre] = React.useState(false)
-      const autoDefauts = () => ({ renameAfterRecap: true, brain: '', voiceInput: 'kybernos' })
+      const autoDefauts = () => ({ renameAfterRecap: true, brain: '', voiceInput: 'kybernos', webGuard: true })
       // `undefined` = sonde en cours ; `null` = configuration illisible ; objet = `asr`.
       // Used ONLY to tell the truth when Kybernos is chosen but its
       // dictation is not ready: in that case the native microphone stays shown.
@@ -2679,6 +2679,7 @@ window.__ModuleLoader__.load({
       }, [])
       if (reglages === null) return h('div', { className: 'kbr-page', 'data-kbr': 'bloc' }, '…')
       const oui = reglages.renameAfterRecap !== false
+      const garde = reglages.webGuard !== false
       // One writing path for every setting, so one place to read a refusal.
       const ecrire = (patch) => {
         setErreur(null)
@@ -2706,11 +2707,11 @@ window.__ModuleLoader__.load({
           } else setErreur(direErreur(j))
         }).catch((e) => setErreur(String(e && e.message ? e.message : e)))
       }
-      const changer = (v) => { setReglages(Object.assign({}, reglages, { renameAfterRecap: v })); ecrire({ renameAfterRecap: v }) }
-      const choix = (valeur, mot, actif) => h('button', {
+      const changer = (cle, v) => { setReglages(Object.assign({}, reglages, { [cle]: v })); ecrire({ [cle]: v }) }
+      const choix = (cle, valeur, mot, actif) => h('button', {
         type: 'button', className: 'kbr-choix' + (actif ? ' on' : ''),
         'data-valeur': valeur, 'aria-pressed': String(actif),
-        onClick: () => changer(valeur === 'yes')
+        onClick: () => changer(cle, valeur === 'yes')
       }, mot)
       return h('div', { className: 'kbr-page', 'data-kbr': 'bloc' },
         pageHead({ id: 'kybernos-sessions', title: kt('Réglages Kybernos', 'Kybernos Settings') }),
@@ -2728,8 +2729,19 @@ window.__ModuleLoader__.load({
                 'On: when a work session ends, the chat gets a short title that says what was done, and an icon that fits.')
               : kt('Désactivé : une conversation garde le titre qu’elle a reçu au départ.', 'Off: a chat keeps the title it was given when it started.'))),
           h('div', { className: 'kbr-oui-non' + (natif && natif.ctrl ? ' ' + natif.ctrl : ''), role: 'group', 'aria-label': kt('Nommer chaque conversation à sa fin', 'Name each chat when it ends') },
-            choix('yes', kt('Oui', 'Yes'), oui),
-            choix('no', kt('Non', 'No'), !oui))),
+            choix('renameAfterRecap', 'yes', kt('Oui', 'Yes'), oui),
+            choix('renameAfterRecap', 'no', kt('Non', 'No'), !oui))),
+        h('div', { className: natif ? natif.row : 'kbr-row', 'data-kbr': 'web-guard' },
+          h('div', { className: natif ? natif.rowText : 'kbr-txt' },
+            h('div', { className: natif ? natif.title : undefined }, kt('Garde anti-injection après lecture web', 'Prompt-injection guard after reading the web')),
+            h('div', { className: natif ? natif.desc : undefined }, garde
+              ? kt('Activée : après avoir lu du contenu web, les commandes, écritures et actions demandent même en Accès complet.',
+                'On: after reading web content, commands, writes and actions ask even in Full access.')
+              : kt('Désactivée : aucune demande de ce type (le mode de permission reste appliqué).',
+                'Off: no such cards (permission mode still applies).'))),
+          h('div', { className: 'kbr-oui-non' + (natif && natif.ctrl ? ' ' + natif.ctrl : ''), role: 'group', 'aria-label': kt('Garde anti-injection après lecture web', 'Prompt-injection guard after reading the web') },
+            choix('webGuard', 'yes', kt('Oui', 'Yes'), garde),
+            choix('webGuard', 'no', kt('Non', 'No'), !garde))),
         /* (29/09) « Composer microphone » now lives in the Voice page of the
            plugin bundle (same setting, same route /kybernos-sessions/settings)
            — next to the speech engine, where people go to look for it. */

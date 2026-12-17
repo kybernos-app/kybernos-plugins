@@ -292,6 +292,10 @@ assert.ok(/slots\.inject\('conversation\.composer\.dock'[\s\S]{0,200}id: 'kybern
 assert.ok(/props\.renderFactorySlot\('conversation\.approval\.card', \{ requestKey: 'kb-connector-'/.test(clientSource), 'elle utilise la carte d approbation du moteur')
 assert.ok(clientSource.includes("'/kybernos-cloud/connector-asks?session='") && clientSource.includes("'/kybernos-cloud/connector-asks/answer'"), 'elle lit les questions de SON chat et envoie le choix a l hote')
 assert.ok(clientSource.includes("'data-kb': 'connector-ask-allow'") && clientSource.includes("'data-kb': 'connector-ask-reject'"), 'une carte simple prend le relais si la fabrique manque')
+// A turn ask (the web guard) offers a third choice the engine card cannot draw: our own card, with « Allow for this turn ».
+assert.ok(clientSource.includes("'data-kb': 'connector-ask-allow-turn'") && clientSource.includes("answer('allow_turn')"), 'le bouton « Autoriser pour ce tour » envoie allow_turn')
+assert.ok(/connectorAskAllowTurn: 'Autoriser pour ce tour'/.test(clientSource) && /connectorAskAllowTurn: 'Allow for this turn'/.test(clientSource), 'le libelle du bouton est en francais et en anglais')
+assert.ok(/first\.turn === true[\s\S]{0,160}renderFactorySlot/.test(clientSource), 'une question de tour ne passe pas par la carte du moteur (deux boutons seulement)')
 // Two rules of CSS keep that card on screen: the dock row wraps under it, and the simple view of a chat (core plugin) does not fold it away with the other cues (it did, until the live run).
 assert.ok(clientSource.includes('[data-composer-dock]:has([data-kb="connector-ask"]){flex-wrap:wrap}'), 'la rangee du dock passe a la ligne sous la carte')
 const corePluginSource = readFileSync(new URL('../kybernos-plugin/client.js', import.meta.url), 'utf8')

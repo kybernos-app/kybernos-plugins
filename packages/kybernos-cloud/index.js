@@ -76,7 +76,7 @@ import { createRecetteGate } from './recette-gate.mjs'
 import { createMandateStore } from './kyby-mandate-store.mjs'
 import { shellIsReadOnly } from './turn-gate-rules.mjs'
 import { createConnectorAsks } from './connector-ask.mjs'
-import { createUntrustedChats, riskOf, bringsUntrusted, hostOf, hostsIn } from './untrusted-turn.mjs'
+import { createUntrustedChats, riskOf, bringsUntrusted, hostOf, hostsIn, webGuardOn } from './untrusted-turn.mjs'
 import { LIST_TEXT, UNATTENDED_NEVER, createUnattended } from './kyby-unattended.mjs'
 import { createKybyNative, isSessionId, readPointer, writePointer } from './kyby-native.mjs'
 import { appendEntry as journalAppend, journalTool, toolsOfTurn, turnEntry as journalEntry } from './kyby-journal.mjs'
@@ -6217,16 +6217,23 @@ const chatRootOf = (ctx, agentId) => {
 const inAutomationRun = (agent) => {
   try { const r = globalThis[Symbol.for('kybernos.automationRuns')]; return r !== null && typeof r === 'object' && typeof r.local === 'function' && r.local(agent) === true } catch (e) { return false }
 }
-/** The question to the person, whatever the chat's policy: `null` = the call goes on, else the gate's answer (the engine's card, or a refusal). `text` is `{ en, fr }`. */
-const askPerson = async (ctx, exec, text) => {
+/**
+ * The question to the person, whatever the chat's policy: `null` = the call goes on, else the gate's answer (the engine's card, or a refusal). `text` is `{ en, fr }`.
+ * Under Full access (`never`) `opts.turn: true` offers « Allow for this turn »; `opts.onAllowedTurn` runs when the person picks it, before the call goes on.
+ */
+const askPerson = async (ctx, exec, text, opts = {}) => {
   const approval = ctx.get('approval')
   if (approval === undefined || approval === null) return null
   let policy = 'ask'
   try { if (typeof approval.effectivePolicy === 'function') policy = approval.effectivePolicy(exec.agent.session) } catch (e) { policy = 'ask' }
   if (policy !== 'never') return { kind: 'ask', reason: text.en, displayReason: text }
   if (inAutomationRun(exec.agent)) return null
-  const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal })
+  const outcome = await connectorAsks.ask({ sessionId: chatRootOf(ctx, exec.agent.id), text, signal: exec.signal, turn: opts.turn === true })
   if (outcome === 'allowed') return null
+  if (outcome === 'allowed_turn') {
+    if (typeof opts.onAllowedTurn === 'function') opts.onAllowedTurn()
+    return null
+  }
   const why = outcome === 'rejected' ? 'they refused it' : outcome === 'timeout' ? 'they did not answer in time' : outcome === 'cancelled' ? 'the task was stopped' : 'too many questions are waiting'
   return { kind: 'deny', reason: 'The person did not allow this action (' + why + '). Do not try it again: say so in your answer.' }
 }
@@ -6245,6 +6252,18 @@ const ordinaryAsk = async (ctx, exec, name) => {
 // (untrusted-turn.mjs says what counts). Before any web content is read, nothing changes: Full access still runs without a question. An automation run is left as it was (the person approved the
 // automation as a whole), and so is Kaby's own chat (its gate is above).
 const untrustedChats = createUntrustedChats()
+/** Chats where « Allow for this turn » was tapped: the guard lets everything through until the person writes a new message. */
+const untrustedTurnGrants = new Set()
+const grantUntrustedTurn = (chat) => {
+  if (typeof chat !== 'string' || chat === '') return
+  untrustedTurnGrants.delete(chat)
+  untrustedTurnGrants.add(chat)
+  if (untrustedTurnGrants.size > 200) untrustedTurnGrants.delete(untrustedTurnGrants.values().next().value)
+}
+/** The web guard switch (~/.dsh/kybernos/settings.json, key `webGuard`): on unless explicitly false, an unreadable file keeps it on. */
+const webGuardEnabled = () => {
+  try { return webGuardOn(readFileSync(join(dshHome(), 'kybernos', 'settings.json'), 'utf8')) } catch (e) { return true }
+}
 const cwdOf = (agent) => { try { const c = agent.session.header.cwd; return typeof c === 'string' ? c : '' } catch (e) { return '' } }
 /** The folder the engine resolves a relative path in right now (it follows a change of folder), or '' when it cannot be told: then the project folder stands for it. */
 const currentDirOf = (ctx, agent) => { try { const wd = ctx.get('workingDirectory'); const c = wd !== undefined && wd !== null && typeof wd.get === 'function' ? wd.get(agent.session) : ''; return typeof c === 'string' ? c : '' } catch (e) { return '' } }
@@ -6252,9 +6271,11 @@ const untrustedAsk = async (ctx, exec, name) => {
   if (exec === null || typeof exec !== 'object' || exec.agent === undefined || exec.agent === null) return null
   const chat = chatRootOf(ctx, exec.agent.id)
   if (chat === '' || untrustedChats.tainted(chat) === null || inAutomationRun(exec.agent)) return null
+  if (untrustedTurnGrants.has(chat)) return null
   const risk = riskOf(name, exec.arguments, { cwd: cwdOf(exec.agent), current: currentDirOf(ctx, exec.agent), known: (host) => untrustedChats.knows(chat, host) })
   if (risk === null) return null
-  return askPerson(ctx, exec, risk.text)
+  if (webGuardEnabled() !== true) return null
+  return askPerson(ctx, exec, risk.text, { turn: true, onAllowedTurn: () => grantUntrustedTurn(chat) })
 }
 /** The hooks that tell a chat what it has read and what the person said (tools/result, session/event); every failure here lets the call go on. */
 const mountUntrusted = (ctx) => {
@@ -6282,9 +6303,10 @@ const mountUntrusted = (ctx) => {
         if (part !== null && typeof part === 'object' && typeof part.text === 'string') for (const host of hostsIn(part.text)) untrustedChats.know(chat, host)
       }
       untrustedChats.clear(chat)
+      untrustedTurnGrants.delete(chat)
     } catch (e) { /* a message is not held up by this */ }
   })
-  ctx.on('agent/disposed', ({ agent }) => { try { untrustedChats.forget(agent.session.id) } catch (e) { /* gone */ } })
+  ctx.on('agent/disposed', ({ agent }) => { try { untrustedChats.forget(agent.session.id); untrustedTurnGrants.delete(agent.session.id) } catch (e) { /* gone */ } })
 }
 const nativeGate = (ctx) => async (exec, next) => {
   const name = String((exec && exec.name) || '')

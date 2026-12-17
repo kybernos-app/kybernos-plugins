@@ -76,6 +76,7 @@ window.__ModuleLoader__.load({
         connectorAskWaiting: 'En attente d’approbation',
         connectorAskReject: 'Refuser',
         connectorAskAllow: 'Autoriser une fois',
+        connectorAskAllowTurn: 'Autoriser pour ce tour',
         subtitle: 'Connecte cette appli à ton compte Kybernos.',
         connect: 'Connecter Kybernos Cloud',
         pairingTitle: 'Appairage en cours',
@@ -943,6 +944,7 @@ window.__ModuleLoader__.load({
         connectorAskWaiting: 'Waiting for approval',
         connectorAskReject: 'Reject',
         connectorAskAllow: 'Allow once',
+        connectorAskAllowTurn: 'Allow for this turn',
         subtitle: 'Connect this app to your Kybernos account.',
         connect: 'Connect Kybernos Cloud',
         pairingTitle: 'Pairing in progress',
@@ -6704,7 +6706,9 @@ ${PADLOCK_CSS}
           const text = lang() === 'fr' ? first.text.fr : first.text.en
           const title = asks.length > 1 ? text + ' (1/' + asks.length + ')' : text
           const answer = (verdict) => { runOnCall('/kybernos-cloud/connector-asks/answer', 'POST', { id: first.id, answer: verdict }).then(() => setAsks((prev) => prev.filter((x) => x.id !== first.id))) }
-          if (props !== null && props !== undefined && typeof props.renderFactorySlot === 'function') {
+          // A turn question (the web guard) has a third button the engine's card cannot draw: draw our own card for it.
+          const turnAsk = first.turn === true
+          if (!turnAsk && props !== null && props !== undefined && typeof props.renderFactorySlot === 'function') {
             return h('div', { 'data-kb': 'connector-ask', style: { flex: '1 1 100%', minWidth: 0, boxSizing: 'border-box' } },
               props.renderFactorySlot('conversation.approval.card', { requestKey: 'kb-connector-' + first.id, title, canAnswer: () => true, onAllow: () => answer('allow'), onReject: () => answer('reject') }))
           }
@@ -6714,6 +6718,7 @@ ${PADLOCK_CSS}
             h('div', null, title),
             h('div', { style: { display: 'flex', gap: 8, justifyContent: 'flex-end' } },
               h('button', { type: 'button', style: btn, 'data-kb': 'connector-ask-reject', onClick: () => answer('reject') }, t('connectorAskReject')),
+              turnAsk ? h('button', { type: 'button', style: btn, 'data-kb': 'connector-ask-allow-turn', onClick: () => answer('allow_turn') }, t('connectorAskAllowTurn')) : null,
               h('button', { type: 'button', style: { ...btn, background: 'var(--dsw-alias-label-primary, #fff)', color: 'var(--dsw-alias-label-primary-inverted, #000)' }, 'data-kb': 'connector-ask-allow', onClick: () => answer('allow') }, t('connectorAskAllow'))))
         }
         try {
