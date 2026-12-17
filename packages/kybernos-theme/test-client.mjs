@@ -2805,5 +2805,22 @@ section('the docs name the screen in English (A2-14)')
   // V2-B3: DSH's experimental NodeJS inspector floating badge sits at fixed right:16px bottom:16px and covers the Send button on mobile (375 px).
   check('mobile overlay: hides the NodeJS inspector floating launcher below 768 px via its stable plugin attribute (V2-B3)', css.includes('@media (max-width:767px){[data-slot="shell.overlay"] [data-plugin="@deepseek-ai/dsh-experimental-inspector"] [class*="_launcher"]{display:none!important}}') && css.split('{').length === css.split('}').length)
 }
+{
+  // QA17 dark-scheme AA: the Models page's « API key missing » tag and « Delete » action read 4.02:1
+  // (the engine's error red 242,90,90 on the warm dark card 48,48,46). The rule is scoped to the settings
+  // section through the engine's stable CSS-module markers, never its hashes.
+  const rule = SOURCE.split('\n').find((l) => l.includes('body[data-ds-dark-theme]') && l.includes('credentialMissing') && l.includes('dangerButton')) || ''
+  check('Models dark AA: the rule is scoped to the settings section by stable class markers, no hash', /\[data-slot="settings\.section"\]/.test(rule) && /\[class\*="credentialMissing"\]/.test(rule) && /\[class\*="dangerButton"\]/.test(rule) && !/[A-Za-z0-9]{5,}_credentialMissing/.test(rule) && !/[A-Za-z0-9]{5,}_dangerButton/.test(rule))
+  const m = /color:\s*color-mix\(in srgb,\s*var\(--dsw-alias-state-error-primary[^)]*\)\s*([\d.]+)%,\s*var\(--dsw-alias-label-primary/.exec(rule)
+  check('Models dark AA: the ink mixes the error red toward the label', m !== null)
+  if (m !== null) {
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+    const mix = (a, b, p) => a.map((v, i) => v * p + b[i] * (1 - p))
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]) }
+    const ratio = (fg, bg) => { const x = lum(fg), y = lum(bg); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+    const got = ratio(mix(hex('#f25a5a'), hex('#f2f1ec'), Number(m[1]) / 100), hex('#30302e'))
+    check('Models dark AA: the missing-key tag and Delete read at 4.5:1 on the warm dark card (' + got.toFixed(2) + ':1)', got >= 4.5)
+  }
+}
 console.log('\n' + (fail === 0 ? '✓ ' : '✗ ') + pass + ' passed, ' + fail + ' failed' + (skipped > 0 ? ', ' + skipped + ' part SKIPPED (not covered)' : ''))
 process.exit(fail === 0 ? 0 : 1)

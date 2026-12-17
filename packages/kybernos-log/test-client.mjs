@@ -69,6 +69,23 @@ ok('colour is for states only: the marks take currentColor', src.includes("strok
 ok('narrow: the chat column hides and its sub line shows', css.includes('.kblg-page.kblg-narrow .kblg-row > .kblg-chat{display:none}') && css.includes('.kblg-page.kblg-narrow .kblg-w .kblg-chat2{display:block}') && css.includes('.kblg-w .kblg-chat2{display:none}'))
 ok('the day header is sticky', /\.kblg-day\{position:sticky;top:0/.test(css))
 ok('the retry pill reads in a darker amber, not the bare warn colour (UJ-49)', /\.kblg-pill\.is-warn\{[^}]*color:color-mix\(in srgb,var\(--dsw-alias-state-warn-label/.test(css) && /\.kblg-warn\{color:color-mix\(/.test(css))
+// QA17 dark-scheme AA: the failed pill's error red (242,90,90) read 4.02:1 on the warm dark card (48,48,46).
+{
+  const rule = (css.match(/\.kblg-pill\.is-err\{[^}]*\}/) || [''])[0]
+  const m = /color:color-mix\(in srgb,var\(--dsw-alias-state-error-primary[^)]*\) ([\d.]+)%,var\(--dsw-alias-label-primary/.exec(rule)
+  ok('the failed pill mixes its error red toward the label', m !== null)
+  if (m !== null) {
+    const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16))
+    const mix = (a, b, p) => a.map((v, i) => v * p + b[i] * (1 - p))
+    const lum = (c) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4) }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]) }
+    const ratio = (fg, bg) => { const x = lum(fg), y = lum(bg); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05) }
+    const p = Number(m[1]) / 100
+    const dark = ratio(mix(hex('#f25a5a'), hex('#f2f1ec'), p), hex('#30302e'))
+    const light = ratio(mix(hex('#ec1313'), hex('#0f1115'), p), hex('#ffffff'))
+    ok('the failed pill reads at 4.5:1 in the dark scheme (' + dark.toFixed(2) + ':1)', dark >= 4.5)
+    ok('the failed pill still reads at 4.5:1 in the light scheme (' + light.toFixed(2) + ':1)', light >= 4.5)
+  }
+}
 ok('no rule of the bundle sizes or weighs the title (kblg-title)', !/\.kblg-title\s*[{,]/.test(src))
 ok('the page draws its head through pageHead, with the hook class kblg-title', /pageHead\(\{ id: 'kybernos-log', lead: L\('lead'\), title: L\('title'\), className: 'kblg-title' \}\)/.test(src))
 ok('toolKind still routes an MCP tool to the connector family', toolKind('mcp__github__pr') === 'connector')

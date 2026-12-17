@@ -3620,6 +3620,11 @@ window.__ModuleLoader__.load({
    readable there). Deliberately ALWAYS on, even in the native
    configuration: the faulty value is DSH's, not a skin's. */
 body:not([data-ds-dark-theme]) { --dsw-alias-border-l1: #00000014; }
+/* Dark-scheme AA (QA17): DSH's error red (#f25a5a) reads 4.0:1 on the warm dark card
+   (#30302e). On the Models page, the « API key missing » tag and the « Delete » action
+   mix that red toward the label (light in dark, dark in light): the ink stays red and
+   reaches 5.4:1. Matched by the engine's stable CSS-module markers, never its hashes. */
+body[data-ds-dark-theme] [data-slot="settings.section"] :is([class*="credentialMissing"],[class*="dangerButton"]) { color: color-mix(in srgb, var(--dsw-alias-state-error-primary, #ef4444) 70%, var(--dsw-alias-label-primary, #fff)); }
 /* ── Hide DSH's native "Theme / 外观" section from the sidebar ─────────── */
 [data-slot="settings.section"][data-id="theme"],
 [role="dialog"] nav [data-id="theme"] { display: none !important; }
