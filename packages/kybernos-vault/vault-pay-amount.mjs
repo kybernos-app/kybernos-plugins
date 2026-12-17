@@ -113,5 +113,6 @@ export const WHY_ASKS = Object.freeze({
   above_limit: { en: 'The amount is above the maximum you set for automatic payment.', fr: 'Le montant dépasse le maximum que tu as fixé pour le paiement automatique.' },
   amount_not_largest: { en: 'The page shows a larger amount, or another currency, next to this one.', fr: 'La page montre un montant plus grand, ou une autre devise, à côté de celui-ci.' },
   foreign_form: { en: 'The card is typed on another website than the shop’s own page.', fr: 'La carte se saisit sur un autre site que la page de la boutique.' },
-  not_own_chat: { en: 'This payment was asked by a team, a sub-agent, an outside assistant, Telegram/WhatsApp or a cloud computer: a card pays by itself only from your own chat.', fr: 'Ce paiement est demandé par une équipe, un sous-agent, un assistant extérieur, Telegram/WhatsApp ou un ordinateur cloud : une carte ne paie seule que depuis ta propre conversation.' }
+  chat_approval: { en: 'Chat payments always require your approval, even below your limit.', fr: 'Un paiement depuis le chat demande toujours ton accord, même sous le plafond.' },
+  not_own_chat: { en: 'This payment was requested outside your own chat and requires your approval.', fr: 'Ce paiement demandé en dehors de ta conversation nécessite ton accord.' }
 })
