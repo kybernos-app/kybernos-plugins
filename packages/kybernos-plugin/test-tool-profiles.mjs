@@ -137,7 +137,18 @@ console.log('filter')
 {
   const code = filterFor('code', LIVE_TOOL_UNIVERSE)
   assert.ok(code !== null)
-  for (const core of CORE_TOOLS) assert.ok(code.allow.indexOf(core) >= 0, 'core tool kept: ' + core)
+  const vault = ['vault_list', 'vault_http']
+  const withVault = [...LIVE_TOOL_UNIVERSE, ...vault, 'vault_run', 'vault_signin', 'vault_owner_signin', 'vault_pay_prepare', 'vault_pay', 'vault_unknown']
+  const mounted = filterFor('code', withVault)
+  for (const core of CORE_TOOLS) assert.ok(mounted.allow.includes(core), 'core tool kept: ' + core)
+  for (const profile of Object.keys(PROFILE_TOOLS)) {
+    const allowed = (names) => filterFor(profile, names).allow.filter(name => name.startsWith('vault_'))
+    assert.deepEqual(allowed(withVault), vault, profile + ' keeps only the masked Vault API pair')
+    assert.deepEqual(allowed(LIVE_TOOL_UNIVERSE), [], profile + ' never injects an absent Vault')
+    assert.deepEqual(allowed([...LIVE_TOOL_UNIVERSE, 'vault_list']), ['vault_list'], profile + ' respects partial registration')
+  }
+  assert.equal(filterFor('full', withVault), null, 'full visibility remains unchanged')
+  assert.equal(mounted.allow.length, code.allow.length + 2, 'only two extra tools when Vault is mounted')
   assert.ok(code.allow.indexOf('mcp__lsp__lsp_diagnostics') >= 0)
   assert.ok(code.allow.indexOf('memory_write') < 0, 'an office tool is hidden from a coding session')
   assert.ok(code.allow.indexOf('schedule_create') < 0)
