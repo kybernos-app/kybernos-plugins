@@ -27,7 +27,8 @@ const deps = {
   async * run (options) {
     seen.push(options)
     const part = reply(options)
-    if (part) yield part
+    if (Array.isArray(part)) yield * part
+    else if (part) yield part
   }
 }
 const service = subscriptions(deps)
@@ -58,6 +59,13 @@ const textOf = chunks => chunks.filter(chunk => chunk.type === 'block-end' && ch
 // Listed tool + matching request token => DSH tool-call output.
 reply = call => JSON.stringify({ token: tokenOf(call), tool: 'read', args: { file_path: 'README.md' } })
 const prepared = await adapter.prepareCall('claude-local', 'sonnet')
+const requestRead = reply
+reply = o => [{ type: 'thinking' }, 'Bon', 'jour !']
+const progress = await collect(prepared.stream(options('claude-local', 'sonnet', { tools })))
+assert.equal(progress[1].type, 'reasoning-delta')
+assert.equal(progress.filter(c => c.type === 'text-delta').map(c => c.text).join(''), 'Bonjour !')
+assert.equal(progress.filter(c => c.type === 'text-delta').length, 2)
+reply = o => [{ type: 'thinking' }, ...requestRead(o)]
 const chunks = await collect(prepared.stream(options('claude-local', 'sonnet', { tools })))
 const call = toolCallOf(chunks)
 assert.ok(call, 'listed tool with a valid token must emit a tool-call block')

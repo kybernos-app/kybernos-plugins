@@ -58,22 +58,43 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       resolve(provider, model) // Recheck at dispatch, even if a call was prepared before disable.
       signal?.throwIfAborted()
       const compact = provider === 'claude-local' && options.purpose === 'compaction'
-      const { prompt, toolProtocol, parse, direct } = compact ? buildCheckpoint(options) : provider === 'claude-local'
+      const { prompt, toolProtocol, token, parse, direct } = compact ? buildCheckpoint(options) : provider === 'claude-local'
         ? await claudeTurn(options, getAttachments()) : { prompt: await buildAgyPrompt(options, getAttachments()) }
       const route = resolve(provider, model)
       const effort = options.reasoningEffort ?? route.reasoning?.defaultEffort
       if (provider === 'claude-local' && effort !== undefined && !route.reasoning?.efforts.some(x => x.id === effort)) throw new Error('Disabled Claude effort.')
       const selection = provider === 'claude-local' && effort !== undefined ? `${model.split('~')[0]}~${effort}` : model
       let text = ''
+      let index = 0, emitted = 0
+      const activityEvents = provider === 'claude-local' && !compact
       if (!direct) {
         try {
-          for await (const part of run({ provider, model: selection, prompt, signal, toolProtocol })) {
+          for await (const part of run({ provider, model: selection, prompt, signal, toolProtocol, activityEvents })) {
             signal?.throwIfAborted()
             if (!part) continue
-            if (parse) { text += part; continue }
-            if (!text) yield { type: 'block-start', index: 0, blockType: 'text' }
+            if (part.type === 'thinking') {
+              if (!activityEvents || text || index) continue
+              const status = 'Claude · Thinking…'
+              yield { type: 'block-start', index, blockType: 'reasoning' }
+              yield { type: 'reasoning-delta', index, text: status }
+              yield { type: 'block-end', index, block: { type: 'reasoning', text: status } }
+              index++
+              continue
+            }
             text += part
-            yield { type: 'text-delta', index: 0, text: part }
+            // Hold potential JSON requests and split protocol tokens until classified.
+            if (parse && /^\s*(?:$|[\[{`])/.test(text)) continue
+            let end = text.length
+            if (token) {
+              if (text.includes(token)) throw new Error('Malformed tool request.')
+              for (let n = Math.min(token.length - 1, end - emitted); n > 0; n--) {
+                if (text.endsWith(token.slice(0, n))) { end -= n; break }
+              }
+            }
+            if (end === emitted) continue
+            if (!emitted) yield { type: 'block-start', index, blockType: 'text' }
+            yield { type: 'text-delta', index, text: text.slice(emitted, end) }
+            emitted = end
           }
         } catch (error) {
           if (error?.code !== 'RATE_LIMIT') throw error
@@ -87,16 +108,16 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
         resolve(provider, model)
         const block = direct ?? parse(text)
         if (block) {
-          yield { type: 'block-start', index: 0, blockType: 'tool-call' }
-          yield { type: 'tool-call-delta', index: 0, id: block.id, name: block.name, argumentsDelta: block.arguments }
-          yield { type: 'block-end', index: 0, block }
+          yield { type: 'block-start', index, blockType: 'tool-call' }
+          yield { type: 'tool-call-delta', index, id: block.id, name: block.name, argumentsDelta: block.arguments }
+          yield { type: 'block-end', index, block }
           yield { type: 'finish', reason: { kind: 'tool-calls' } }
           return
         }
-        yield { type: 'block-start', index: 0, blockType: 'text' }
-        yield { type: 'text-delta', index: 0, text }
+        if (!emitted) yield { type: 'block-start', index, blockType: 'text' }
+        if (emitted < text.length) yield { type: 'text-delta', index, text: text.slice(emitted) }
       }
-      yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+      yield { type: 'block-end', index, block: { type: 'text', text } }
       yield { type: 'finish', reason: { kind: 'stop' } }
     }
   }

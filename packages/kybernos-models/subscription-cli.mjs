@@ -60,10 +60,19 @@ function parse (line) {
   throw failed()
 }
 
-async function * reply (chunks) {
+const isToolBlock = block => typeof block?.type === 'string' && block.type.includes('tool')
+const isThinkingBlock = block => block?.type === 'thinking' || block?.type === 'redacted_thinking'
+
+async function * reply (chunks, activityEvents = false) {
   let ready = false
   let done = false
   let text = ''
+  let thinking = false
+  const announceThinking = () => {
+    if (!activityEvents || thinking) return false
+    thinking = true
+    return true
+  }
   for await (const record of events(chunks)) {
     if (done) throw failed()
     if ((record.type === 'rate_limit_event' && record.rate_limit_info?.status === 'rejected') ||
@@ -76,11 +85,24 @@ async function * reply (chunks) {
       ready = true
     } else if (record.type === 'stream_event') {
       const e = record.event
-      if (!ready || e?.content_block?.type?.includes('tool') || e?.delta?.type === 'input_json_delta') throw failed()
+      if (!ready || record.parent_tool_use_id != null || isToolBlock(e?.content_block) || e?.delta?.type === 'input_json_delta') throw failed()
+      if (isThinkingBlock(e?.content_block) || e?.delta?.type === 'thinking_delta') {
+        if (announceThinking()) yield { type: 'thinking' }
+      }
       if (e?.type === 'content_block_delta' && e.delta?.type === 'text_delta') {
         if (typeof e.delta.text !== 'string') throw failed()
         text += e.delta.text
         yield e.delta.text
+      }
+    } else if (record.type === 'assistant') {
+      // Full assistant records may carry private thinking blocks; never replay their text.
+      if (!ready || record.parent_tool_use_id != null) throw failed()
+      const blocks = record.message?.content
+      if (Array.isArray(blocks)) {
+        for (const block of blocks) {
+          if (isToolBlock(block)) throw failed()
+          if (isThinkingBlock(block) && announceThinking()) yield { type: 'thinking' }
+        }
       }
     } else if (record.type === 'result') {
       if (!ready || record.subtype !== 'success' || record.is_error !== false || typeof record.result !== 'string' || !record.result.trim()) throw failed()
@@ -101,7 +123,7 @@ function claudeInput (prompt) {
   if (!prompt.length || prompt.length > 65) throw new TypeError('Invalid content.')
   let images = 0, chars = 0
   const content = prompt.map(({ type, text, mimeType, data }) => {
-    if (type === 'text' && typeof text === 'string' && text.trim() && !text.includes('\0') && (chars += text.length) <= 32000) return { type, text }
+    if (type === 'text' && typeof text === 'string' && text.trim() && !text.includes('\0') && (chars += text.length) <= 96000) return { type, text }
     if (type === 'image' && ++images <= 2 && ['image/png', 'image/jpeg', 'image/gif', 'image/webp'].includes(mimeType) &&
         typeof data === 'string' && data.length && data.length <= 1398104 && Buffer.byteLength(data, 'base64') <= 1048576 && Buffer.from(data, 'base64').toString('base64') === data) {
       return { type, source: { type: 'base64', media_type: mimeType, data } }
@@ -111,7 +133,7 @@ function claudeInput (prompt) {
   return JSON.stringify({ type: 'user', message: { role: 'user', content } }) + '\n'
 }
 
-export async function * streamCli ({ provider, model, prompt, signal, toolProtocol }, resolve = resolveClaude) {
+export async function * streamCli ({ provider, model, prompt, signal, toolProtocol, activityEvents }, resolve = resolveClaude) {
   signal?.throwIfAborted()
   if (provider === 'agy-local') return yield * streamAgy({ model, prompt, signal })
   const selection = claudeModelArgs(model)
@@ -145,7 +167,7 @@ export async function * streamCli ({ provider, model, prompt, signal, toolProtoc
       ...(Array.isArray(prompt) ? ['--input-format', 'stream-json'] : []),
       '--output-format', 'stream-json', '--verbose', '--include-partial-messages'
     ]
-    yield * reply(output(binary, args, { cwd, env, signal: timeout(120000) }, input, 4 * 1024 * 1024))
+    yield * reply(output(binary, args, { cwd, env, signal: timeout(120000) }, input, 4 * 1024 * 1024), activityEvents === true)
   } finally {
     await rm(cwd, { force: true, recursive: true })
   }

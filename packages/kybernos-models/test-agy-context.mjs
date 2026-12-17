@@ -36,9 +36,18 @@ test('bounded direct history only; ignores historical attachments, reasoning, to
       { role: 'tool', content: [text('private')] }, { role: 'system', content: [text('private')] },
       user(text('now')), { ...user(text('private')), source: { kind: 'runtime-context', form: 'snapshot' } }), store)
     assert.deepEqual(prompt.at(-1), text('now'))
-    assert.match(prompt[0].text, /turn 3[\s\S]*assistant: answer/)
-    assert.doesNotMatch(JSON.stringify(prompt), /private|turn [012]|note\.txt/)
-    assert.deepEqual(await buildAgyPrompt(local(user(text('a'.repeat(16000))), user(text('now'))), store), [text('now')])
+    assert.doesNotMatch(JSON.stringify(prompt), /private|note\.txt/)
+    if (provider === 'agy-local') {
+      assert.match(prompt[0].text, /turn 3[\s\S]*assistant: answer/)
+      assert.doesNotMatch(JSON.stringify(prompt), /turn [012]/)
+      assert.deepEqual(await buildAgyPrompt(local(user(text('a'.repeat(16000))), user(text('now'))), store), [text('now')])
+    } else {
+      assert.match(prompt[0].text, /turn 0[\s\S]*turn 9[\s\S]*assistant: answer/)
+      const long = await buildAgyPrompt(local(user(text('a'.repeat(16000))), user(text('now'))), store)
+      assert.equal(long.length, 2)
+      assert.match(long[0].text, /user: a{16000}\n/)
+      assert.deepEqual(long.at(-1), text('now'))
+    }
   }
 })
 

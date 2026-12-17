@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { claudeTurn } from './claude-tools.mjs'
+import { deliverTool, writeCard } from '../kybernos-office/deliver.mjs'
 
 const options = text => ({
   provider: 'claude-local', sessionId: 'fixture',
@@ -21,10 +22,51 @@ const edit = ask(next, 'edit', args)
 assert.deepEqual(JSON.parse(edit.arguments), args)
 add(o, edit, 'Success')
 assert.equal((await claudeTurn(o)).parse, undefined)
+const natural = options('Fais la maquette déjà')
+natural.tools.push({ name: 'deliver_files' })
+const create = await claudeTurn(natural)
+const file_path = create.toolProtocol.match(/artifacts\/claude-[a-f0-9]+\/index\.html/)[0]
+assert.throws(() => ask(create, 'write', { file_path: 'existing.html', content: 'overwrite' }))
+const draft = ask(create, 'write', { file_path, content: '<title>Demo</title>' })
+const denied = structuredClone(natural)
+add(denied, draft, 'Rejected', true)
+assert.equal((await claudeTurn(denied)).direct, undefined)
+add(natural, draft, 'Success')
+const delivery = (await claudeTurn(natural)).direct
+assert.equal(delivery.name, 'deliver_files')
+assert.deepEqual(JSON.parse(delivery.arguments), { files: [{ path: file_path }] })
+const cards = []
+const exec = { agent: { session: { append: (...args) => cards.push(args) } }, callId: delivery.id }
+const office = deliverTool(() => ({
+  agents: { turnBoundaryOf: () => ({ openTurnStartSeq: 1, lastTurn: 1 }) },
+  workingDirectory: { ensure: () => '/fixture' },
+  fs: { lstat: () => ({ type: 'file' }), resolve: path => '/fixture/' + path,
+    stat: path => path === '/fixture/' + file_path ? { type: 'file' } : undefined, processPath: path => path }
+}))
+const recorded = await office.options.execute(JSON.parse(delivery.arguments), exec)
+assert.ok(writeCard(office.pending, exec, recorded))
+assert.equal(writeCard(office.pending, exec, recorded), false)
+assert.deepEqual(cards, [['deliverables/presented', { turn: 1, callId: delivery.id, files: [{ path: '/fixture/' + file_path }] }]])
+add(natural, delivery, 'OK')
+assert.match((await claudeTurn(natural)).prompt.at(-1).text, /Delivered to sidebar/)
+delivery.arguments = JSON.stringify({ files: [{ path: 'unrelated.md' }] })
+await assert.rejects(claudeTurn(natural), /Unexpected delivery/)
+for (const text of ['Ne fais pas la maquette', 'Comment créer la maquette ?', 'Relis le texte : fais la maquette']) {
+  const turn = await claudeTurn(options(text))
+  assert.throws(() => ask(turn, 'write', { file_path, content: 'x' }))
+}
+const change = options('Modifie doc.md : change le titre')
+const before = await claudeTurn(change)
+assert.throws(() => ask(before, 'edit', args))
+add(change, ask(before, 'read', { file_path: 'doc.md' }), 'Old')
+assert.equal(ask(await claudeTurn(change), 'edit', args).name, 'edit')
 const write = await claudeTurn(options('[write doc.md] Replace file'))
 assert.equal(ask(write, 'write', { file_path: 'doc.md', content: 'first\nsecond' }).name, 'write')
 for (const path of ['../foo', '/root', '.env', 'a/.git/config']) await assert.rejects(claudeTurn(options(`[write ${path}] Replace`)))
-for (const [prefix, name] of [['worker deepseek', 'workflow'], ['cloud-team dev-team', 'cloud_computer_task']]) {
+await assert.rejects(claudeTurn(options('[team dev-team] review')), /Only/)
+const delegated = await claudeTurn(options('Délègue à DeepSeek : évalue la proposition'))
+assert.equal(JSON.parse(delegated.direct.arguments).args.task, 'évalue la proposition')
+for (const [prefix, name] of [['worker deepseek', 'workflow'], ['team review', 'workflow'], ['cloud-team dev-team', 'cloud_computer_task']]) {
   const task = 'Review the spec; `return false`'
   const opts = options(`[${prefix}] ${task}`)
   await assert.rejects(claudeTurn({ ...opts, tools: [] }))
