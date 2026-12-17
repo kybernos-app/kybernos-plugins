@@ -2,7 +2,7 @@
 //   · the tools say what they are: no value in their parameters, « sent is not paid », the code is never asked for in a chat, Telegram and WhatsApp only send the owner to the app;
 //   · the engine's approval gate is NOT how a payment is approved (the panel is): the gate lets these tools through, and nothing is paid without Hands saying so;
 //   · prepare: the card by id or exact name, refusals before Hands is asked, a scheduled run held, the result has no value;
-//   · pay: waits for the owner without a message from them, an automatic request does not wait, the owner's no, the timeout, Stop, a newer message of the owner (before or during the wait),
+//   · pay: waits for the owner without a message from them, refuses an unexpected automatic mode, the owner's no, the timeout, Stop, a newer message of the owner (before or during the wait),
 //     another chat, an unknown or expired request, Hands gone (uncertain), what a result may hold;
 //   · the host forgets nothing it should keep and keeps nothing it should forget.
 //   node packages/kybernos-vault/test-pay-tools.mjs
@@ -89,8 +89,11 @@ console.log('prepare')
   ok('it says the owner is asked in the panel, the code is typed there, and never to ask in the chat', /payment panel/.test(r.value.next) && /security code there/.test(r.value.next) && /Never ask for the card number or the code in the chat/.test(r.value.next))
   const byName = await prepare({ card: ' VISA test ' })
   ok('the card may be named', byName.value.status === 'prepared' && since('payPrepare').at(-1).params.cardId === 'c-visa')
+  ok('the owner’s own chat forces approval by id and by name', since('payPrepare').length === 2 && since('payPrepare').every((c) => c.params.forceAsk === true))
   hands.mode = { auto: true, reason: 'auto' }
-  ok('an automatic request says it pays without asking', (await prepare()).value.mode === 'auto' && /without asking/.test((await prepare()).value.next))
+  const unexpected = (await prepare()).value
+  ok('if Hands ignores forceAsk, prepare refuses without returning a usable request', since('payPrepare').at(-1).params.forceAsk === true && unexpected.status === 'refused' && unexpected.code === 'approval_needed' && unexpected.ok === false && unexpected.requestId === undefined && since('payExecute').length === 0, unexpected)
+  ok('the unexpected automatic request is cancelled', since('payCancel').some((c) => c.params.requestId === RID))
   hands.mode = { auto: false, reason: 'mode_ask' }
   calls.length = 0
   const cases = [
@@ -120,13 +123,14 @@ console.log('pay: the owner approves in the panel, the call waits')
   ok('the result carries how, the amount and the verdict only', Object.keys(r.value).sort().join() === 'message,ok,paid,payment,sent,status' && r.value.payment.how === 'approved' && r.value.payment.amount.value === 49.9)
   ok('the owner did not have to write a message: nothing in the tool asks for one', Date.now() - started < 3000)
 }
-{
+for (const state of ['prepared', 'approved']) {
   reset()
-  hands.mode = { auto: true, reason: 'auto' }
   await prepare()
+  hands.mode = { auto: true, reason: 'auto' }
+  hands.state = state
   calls.length = 0
   const r = await pay(RID)
-  ok('an automatic request does not wait: no approval, straight to Hands', r.value.status === 'done' && r.value.payment.how === 'auto' && since('payState').length === 1 && since('payExecute').length === 1)
+  ok('unexpected automatic mode at execution is refused even when marked ' + state, r.value.status === 'refused' && r.value.code === 'approval_needed' && since('payState').length === 1 && since('payExecute').length === 0, r.value)
 }
 
 console.log('pay: it does not go')

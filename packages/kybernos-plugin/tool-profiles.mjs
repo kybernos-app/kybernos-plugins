@@ -54,6 +54,9 @@ export const CORE_TOOLS = [
   'job_list', 'job_output', 'job_kill', 'todo_write',
   'ask_user_question', 'present', 'skill', 'working_directory', 'subagent',
   'send_message', 'list_agents',
+  // Keep the masked API path when mounted. Vault still enforces caller, origin and approval.
+  // Do not widen command execution, browser sign-in or payment visibility here.
+  'vault_list', 'vault_http',
 ]
 
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */

@@ -267,12 +267,17 @@ export function mountTools (ctx, seam, options = {}) {
         // Stop: a payment request of this chat ends with the turn the owner stopped.
         if (isObj(event) && event.type === 'turn/end' && isObj(event.data) && isObj(event.data.reason) && event.data.reason.kind === 'aborted') {
           const stopped = chatRootOf(ctx, session && session.id)
-          if (stopped !== '') vault.cancelPayments(stopped, 'stopped')
+          if (stopped !== '') { vault.tasks.revoke(stopped); vault.cancelPayments(stopped, 'stopped') }
           return
         }
         if (!isObj(event) || event.type !== 'user/message' || !isObj(event.data) || !isObj(event.data.source) || event.data.source.kind !== 'user') return
         const chat = chatRootOf(ctx, session && session.id)
-        if (chat !== '' && chat === session.id) vault.tasks.begin(chat)
+        if (chat !== '' && chat === session.id) {
+          vault.tasks.begin(chat)
+          const content = event.data.content
+          const text = Array.isArray(content) ? content.map(part => part?.text ?? '').join('') : content
+          if (typeof text === 'string' && /^(?:révoquer le coffre|revoke vault)[.!]?$/iu.test(text.trim())) vault.tasks.revoke(chat)
+        }
       } catch (e) { /* a message is not held up by this */ }
     }, undefined, 'task tracking')
     hook('agent/inbox/claimed', ({ agent, message, turn } = {}) => {

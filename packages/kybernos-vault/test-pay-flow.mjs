@@ -124,14 +124,21 @@ try {
     await t.close()
   }
 
-  console.log('an automatic card within its limit pays with no panel')
+  console.log('even an automatic card within its limit needs the owner’s approval in the panel')
   {
     const t = await openTab('/checkout')
     const prep = (await prepare('Flow auto 60')).value
-    ok('prepare says it pays without asking', prep.mode === 'auto', prep)
-    const done = (await pay(prep.requestId)).value
-    ok('vault_pay pays at once, « auto », the saved code typed by the vault', done.status === 'done' && done.payment.how === 'auto' && fx.stats.pays.length === 2 && fx.stats.pays.at(-1).body.includes('cvc=' + SAVED), done)
-    ok('the panel was never asked', (await pending('chat-1')).length === 0)
+    ok('prepare requires the panel even below the limit', prep.status === 'prepared' && prep.mode === 'ask', prep)
+    const waiting = pay(prep.requestId)
+    const request = await until(async () => (await pending('chat-1')).find((r) => r.requestId === prep.requestId))
+    ok('the owner sees the request in this chat only, with no code to type', request?.needsCvv === false && (await pending('chat-2')).length === 0, request)
+    await sleep(150)
+    ok('the saved code and limit do not authorize a submission', fx.stats.pays.length === 1 && (await hands.call('payState', { requestId: prep.requestId })).state === 'prepared')
+    const yes = await route('/kybernos-vault/pay/approve', { method: 'POST', body: { requestId: prep.requestId } })
+    ok('the owner approves without entering the saved code', yes.status === 200 && yes.json.approved === true)
+    const done = (await waiting).value
+    ok('only after approval does the vault submit the saved code once', done.status === 'done' && done.payment.how === 'approved' && fx.stats.pays.length === 2 && fx.stats.pays.at(-1).body.includes('cvc=' + SAVED), done)
+    ok('the panel is clear and the approval cannot be reused', (await pending('chat-1')).length === 0 && (await pay(prep.requestId)).value.status !== 'done' && fx.stats.pays.length === 2)
     await t.close()
   }
 
@@ -139,7 +146,7 @@ try {
   {
     const t = await openTab('/checkout')
     const prep = (await prepare('Flow auto 40')).value
-    ok('prepare says it asks', prep.status === 'prepared' && prep.mode !== 'auto', prep)
+    ok('prepare says it asks', prep.status === 'prepared' && prep.mode === 'ask', prep)
     const waiting = pay(prep.requestId)
     const list = await until(async () => { const l = await pending('chat-1'); return l.length === 1 ? l : null })
     ok('it is in the panel, with the reason (above the owner\'s maximum), and no code asked (one is saved)', list !== null && list[0].needsCvv === false && /above the maximum/.test(JSON.stringify(list[0].view.why)), list)
@@ -183,8 +190,10 @@ try {
     const t = await openTab('/checkout')
     const prep = (await prepare('Flow auto 60')).value
     await t.close() // the prepared page is gone
+    const yes = await route('/kybernos-vault/pay/approve', { method: 'POST', body: { requestId: prep.requestId } })
+    ok('the owner approves, so the vanished page must still be checked at execution', yes.status === 200 && yes.json.approved === true)
     const r = (await pay(prep.requestId)).value
-    ok('the prepared page is gone: not paid, and said so', r.status !== 'done' && fx.stats.pays.length === 2, r)
+    ok('the prepared page is gone: not paid, and said so', r.status === 'refused' && fx.stats.pays.length === 2, r)
   }
 
   console.log('the seeded secrets are nowhere the assistant, the host or the journal can see')
