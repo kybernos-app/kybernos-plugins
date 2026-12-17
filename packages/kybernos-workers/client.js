@@ -261,7 +261,8 @@ window.__ModuleLoader__.load({
       // success green white is 2.3:1 in both schemes (the sweep of scripts/check-display-live.mjs): its ink is #0f1115, 8.1:1.
       '.kbwk-btn.accent{background:var(--kybernos-accent,var(--dsw-alias-brand-primary));color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground))}',
       '.kbwk-btn.accent:disabled{background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-tertiary);border:1px solid var(--dsw-alias-border-l2);opacity:1}',
-      '.kbwk-link{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:var(--kybernos-accent,var(--dsw-alias-brand-primary));text-decoration:none;padding:3px 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 26%,transparent);background:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 7%,transparent)}',
+      // QA17: the accent alone is 3.2:1 on its tint in the light scheme and 4.1:1 hovered in the dark one; mixing it toward the label keeps the hue and 4.5:1 in both.
+      '.kbwk-link{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:500;color:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 60%,var(--dsw-alias-label-primary));text-decoration:none;padding:3px 9px;border-radius:8px;border:1px solid color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 26%,transparent);background:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 7%,transparent)}',
       '.kbwk-link:hover{background:color-mix(in srgb,var(--kybernos-accent,var(--dsw-alias-brand-primary)) 14%,transparent);text-decoration:none}',
       '.kbwk-cli-fold{margin-top:8px;border:1px solid var(--dsw-alias-border-l1);border-radius:9px;background:var(--dsw-alias-bg-layer-1);padding:6px 10px}',
       '.kbwk-cli-fold>summary{cursor:pointer;font-size:12px;font-weight:550;color:var(--dsw-alias-label-secondary);list-style:none;display:flex;align-items:center;gap:6px}',
@@ -312,7 +313,9 @@ window.__ModuleLoader__.load({
       '.kbwk-n{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:700;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary)}',
       '.kbwk-todo>li.done .kbwk-n{background:var(--dsw-alias-state-success-primary);color:#0f1115}',
       '.kbwk-todo>li.cur .kbwk-n{background:var(--kybernos-accent,var(--dsw-alias-brand-primary));color:var(--kybernos-on-accent,var(--dsw-alias-label-primary-foreground))}',
-      '.kbwk-todo>li.wait{opacity:.6}',
+      // QA17: dimming the whole waiting row with opacity .6 dropped its link to 2.57:1 and its p to 4.04:1; the number and title carry the state instead.
+      '.kbwk-todo>li.wait .kbwk-n{background:transparent;border:1px solid var(--dsw-alias-border-l2);color:var(--dsw-alias-label-secondary)}',
+      '.kbwk-todo>li.wait b{color:var(--dsw-alias-label-secondary)}',
       '.kbwk-todo b{font-size:13.5px}',
       '.kbwk-todo p{margin:2px 0 0;color:var(--dsw-alias-label-secondary);font-size:13px}',
       '.kbwk-cmd{display:flex;align-items:center;gap:8px;margin-top:8px;background:var(--dsw-alias-bg-layer-1);border:1px solid var(--dsw-alias-border-l1);border-radius:10px;padding:6px 6px 6px 12px;min-width:0}',
@@ -1088,7 +1091,7 @@ window.__ModuleLoader__.load({
                     const isUnmSel = activeUnmounted && activeUnmounted.id === w.id
                     return h('button', {
                       key: w.id, type: 'button', className: 'kbwk-icard' + (isUnmSel ? ' sel' : ''),
-                      style: { '--kbwk-c': '#64748b', opacity: isUnmSel ? 1 : 0.78 },
+                      style: { '--kbwk-c': '#64748b' },
                       'aria-current': isUnmSel ? 'true' : undefined,
                       'data-kb': 'wk-inst-' + w.id, onClick: () => { setSelInst(w.id); setInstDraft(null) }
                     },
