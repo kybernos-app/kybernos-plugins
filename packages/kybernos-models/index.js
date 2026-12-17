@@ -30,6 +30,9 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { checkKey } from './key-check.mjs'
 import { chatGPTAccount } from './chatgpt.mjs'
+import { subscriptions } from './subscriptions.mjs'
+import { subscriptionStatus } from './subscription-status.mjs'
+import { streamCli, agySupported } from './subscription-cli.mjs'
 import { checkDeclared, liveModels, probeModel, refreshAllProviders, refreshProviderModels } from './live-models.mjs'
 import { healImages } from './image-heal.mjs'
 import { EPOCH_CREDIT, EPOCH_URL, loadEpoch } from './epoch-scores.mjs'
@@ -1275,6 +1278,12 @@ export const kbScoresSchedule = ({ refresh = () => kbScoresRefresh(), read = () 
 
 export function apply(ctx) {
   bootedAt = new Date().toISOString()
+  const local = subscriptions({ dir: STORE_DIR, status: subscriptionStatus, run: streamCli, agySupported })
+  try {
+    ctx.inject(['llm'], scope => {
+      try { scope.effect(() => local.mount(scope.get('llm')), 'kybernos-models: local subscriptions') } catch { /* optional on older engines */ }
+    })
+  } catch { /* settings can still report an unavailable adapter */ }
   try { if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') ctx.effect(() => kbScoresSchedule(), 'kybernos-models: daily scores') } catch (e) { /* no schedule: « Refresh now » still works */ }
   try {
     ctx.inject(['webServer'], (hostCtx) => {
@@ -1282,6 +1291,12 @@ export function apply(ctx) {
       const web = hostCtx.get('web')
       const account = chatGPTAccount(name => hostCtx.get(name))
       hostCtx.effect(() => account.stop, 'kybernos-models: cancel pending ChatGPT login')
+      hostCtx.effect(() => webServer.register({ kind: 'exact', path: '/kybernos-models/subscriptions', handler: async (req, res) => {
+        if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method' })
+        if (kbRefused(req, res)) return
+        try { sendJson(res, 200, await local.handle(await readBody(req))) }
+        catch { sendJson(res, 500, { ok: false, error: 'subscription-settings' }) }
+      }}), 'kybernos-models: local subscription settings')
       hostCtx.effect(() => webServer.register({ kind: 'exact', path: '/kybernos-models/chatgpt', handler: async (req, res) => {
         if (req.method !== 'POST') return sendJson(res, 405, { ok: false, error: 'method' })
         if (kbRefused(req, res)) return

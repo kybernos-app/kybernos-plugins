@@ -432,6 +432,24 @@ window.__ModuleLoader__.load({
         'kb.chat.confirm': { kybernos: 'Déconnecter ChatGPT sur cet appareil maintenant ? Les sessions Codex qui utilisent ce compte perdront leur accès.', en: 'Disconnect ChatGPT on this device now? Codex sessions using this account will lose access.' },
         'kb.chat.login': { kybernos: 'Se connecter avec ChatGPT', en: 'Sign in with ChatGPT' },
         'kb.chat.help': { kybernos: 'Comment ça marche ?', en: 'How does it work?' },
+        'kb.sub.connected': { kybernos: 'Connecté via {app}', en: 'Connected via {app}' },
+        'kb.sub.missing': { kybernos: 'Installe {app} sur l’ordinateur qui exécute DSH.', en: 'Install {app} on the computer running DSH.' },
+        'kb.sub.login': { kybernos: 'Dans le terminal de cet ordinateur, lance la commande suivante, puis clique sur « Vérifier à nouveau ».', en: 'Run this command in the terminal on that computer, then select “Check again”.' },
+        'kb.sub.signin': { kybernos: 'Se connecter via {app}', en: 'Sign in via {app}' },
+        'kb.sub.scope': { kybernos: 'Texte uniquement : seul ton dernier message est envoyé (2 000 caractères maximum), sans historique ni outils.', en: 'Text only: only your latest message is sent (up to 2,000 characters), without history or tools.' },
+        'kb.sub.off': { kybernos: 'Désactiver ici masque les modèles et bloque les appels dans DSH. Ta session {app} reste ouverte.', en: 'Turning this off hides the models and blocks calls in DSH. You stay signed in to {app}.' },
+        'kb.sub.remove': { kybernos: 'Retire tes réglages de DSH sans déconnecter {app}.', en: 'Removes your settings from DSH without signing you out of {app}.' },
+        'kb.sub.confirm': { kybernos: 'Supprimer les réglages de {name} dans DSH ? Ta session reste ouverte.', en: 'Remove the settings for {name} from DSH? You will stay signed in.' },
+        'kb.sub.removed': { kybernos: 'Réglages supprimés dans DSH. Ta session reste ouverte.', en: 'Settings removed from DSH. You are still signed in.' },
+        'kb.sub.unsupported': { kybernos: 'DSH ne peut pas exécuter ces modèles sur cet ordinateur.', en: 'DSH cannot run these models on this computer.' },
+        'kb.sub.preview': { kybernos: 'Consultation uniquement. Antigravity ne permet pas encore de garantir que les outils resteront désactivés.', en: 'Preview only. Antigravity cannot yet guarantee that tools will stay disabled.' },
+        'kb.sub.fail': { kybernos: 'Impossible d’enregistrer ces réglages. Vérifie la connexion et réessaie.', en: 'Could not save these settings. Check the connection and try again.' },
+        'kb.sub.quota': { kybernos: '{n} % restants', en: '{n}% left' },
+        'kb.sub.week': { kybernos: 'Semaine', en: 'Weekly' },
+        'kb.sub.hours': { kybernos: '5 heures', en: '5-hour' },
+        'kb.sub.reset': { kybernos: 'Renouvellement : {date}', en: 'Resets {date}' },
+        'kb.sub.empty': { kybernos: 'Aucun modèle disponible.', en: 'No models available.' },
+        'kb.sub.pick': { kybernos: 'Sélectionne au moins un modèle pour activer ce fournisseur.', en: 'Select at least one model to enable this provider.' },
         'kb.chat.note': { kybernos: 'Ouvre le lien OpenAI sur cet ordinateur et autorise Codex. Aucune clé API requise. La connexion est immédiate, même sans appliquer. La vérification contrôle l’autorisation locale, pas les quotas ni l’accès à chaque modèle du catalogue.', en: 'Open the OpenAI link on this computer and authorize Codex. No API key needed. Account changes take effect immediately, even without Apply. The check verifies local authorization, not quota or access to each catalog model.' },
         'kb.sh.m.sel': { kybernos: '{a} sur {b} sélectionnés', en: '{a} of {b} selected' },
         'kb.sh.m.all': { kybernos: 'Tous', en: 'All' },
@@ -2043,6 +2061,11 @@ window.__ModuleLoader__.load({
       let KB_CATALOGUE = PROV_CATALOG
       const chatRoute = 'openai-codex'
       const chatName = 'ChatGPT Subscription'
+      const subscriptions = [
+        { id: 'claude-local', nom: 'Claude Subscription', app: 'Claude Code', login: 'claude auth login', env: '', url: '' },
+        { id: 'agy-local', nom: 'Antigravity Subscription', app: 'Antigravity', login: 'agy login', env: '', url: '' }
+      ]
+      const subscriptionFor = route => subscriptions.find(p => p.id === route)
       let KB_CAT_CHARGE = false
       const POPULAIRES = ['openai', 'anthropic', 'google', 'deepseek', 'groq', 'mistral', 'xai', 'openrouter', 'togetherai', 'fireworks-ai',
         'cerebras', 'perplexity', 'moonshotai', 'zhipuai', 'alibaba', 'nvidia', 'deepinfra', 'huggingface', 'vercel', 'github-models']
@@ -2121,6 +2144,7 @@ window.__ModuleLoader__.load({
       const pvIsCustom = (route) => (kbPvIsObj(KBM.dir[route]) ? KBM.dir[route].declared === true : KB_CATALOGUE.every((p) => p.id !== route))
       const pvLabel = (route) => {
         if (route === chatRoute) return chatName
+        if (subscriptionFor(route)) return subscriptionFor(route).nom
         const d = KBM.dir[route]
         // The engine's directory often names a provider by its own id ("openrouter"): that is the id again, not a name, so it does not stop the search for one.
         const engineName = kbPvIsObj(d) && typeof d.name === 'string' && d.name.trim() !== '' ? d.name : null
@@ -2320,6 +2344,22 @@ window.__ModuleLoader__.load({
                 : h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', disabled: ro, onClick: () => run('start') }, m('kb.chat.login')),
           h('details', { className: 'kbpv-hint' }, h('summary', { style: { cursor: 'pointer' } }, m('kb.chat.help')), m('kb.chat.note')))
       }
+      const PvModelPicker = ({ shown, d, set, tick, pickNow, ro }) => [
+        h('div', { key: 'bar', className: 'kbpv-fetch-bar' },
+          h('input', { type: 'search', className: 'kbm-in-input kbpv-in', 'data-kbm': 'pv-search', placeholder: m('kb.fetch.search'), 'aria-label': m('kb.fetch.search'), value: d.q || '', onChange: (ev) => set({ q: ev.target.value }) }),
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kbm': 'pv-sel-all', disabled: ro || shown.length === 0, onClick: () => tick(shown.map((c) => c.id), true) }, m('kb.sh.m.all')),
+          h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kbm': 'pv-sel-none', disabled: ro || shown.length === 0, onClick: () => tick(shown.map((c) => c.id), false) }, m('kb.sh.m.none'))),
+        shown.length === 0
+          ? h('p', { key: 'none', className: 'kbpv-hint', role: 'status', 'data-kbm': 'fetch-nomatch' }, m('kb.fetch.nomatch'))
+          : h('ul', { key: 'list', className: 'kbpv-sm-list', 'data-kbm': 'pv-list' }, shown.map((c) => {
+            const meta = c.undescribed === true ? m('kb.fetch.undescribed') : [c.contextWindow !== undefined ? kbFetchSize(c.contextWindow) : null, c.input !== undefined && !(c.input.length === 1 && c.input[0] === 'text') ? c.input.join(' · ') : null].filter(Boolean).join(' · ')
+            return h('li', { key: c.id, 'data-kbm': 'pv-row', 'data-kbm-id': c.id },
+              h('label', { className: 'kbpv-sm' },
+                h('input', { type: 'checkbox', className: 'kbpv-cbx', checked: pickNow[c.id] === true, disabled: ro, onChange: () => tick([c.id], pickNow[c.id] !== true) }),
+                h('span', { className: 'kbpv-sm-id', title: c.name !== undefined ? c.name : c.id }, c.id),
+                c.name !== undefined && c.name !== c.id ? h('span', { className: 'kbpv-sm-nm' }, c.name) : null,
+                meta !== '' ? h('span', { className: 'kbpv-sm-meta' }, meta) : null))
+          }))]
       const PvSheetBody = ({ d, set, route, keyState, custom, ro, served }) => {
         const dRef = React.useRef(d)
         dRef.current = d
@@ -2444,21 +2484,7 @@ window.__ModuleLoader__.load({
           : (list.length === 0
             ? h('p', { className: d.loadErr ? 'kbpv-err' : 'kbpv-hint', role: d.loadErr ? 'alert' : undefined, 'data-kbm': d.loadErr ? 'fetch-err' : 'pv-nolist' },
               d.loadErr ? m(d.loadErr.key, d.loadErr.vars) : m(keyState === 'missing' && typed === '' ? 'kb.sh.m.nokey' : (custom === true ? 'kb.pv.models.none' : 'kb.pv.models.catalog')))
-            : [h('div', { key: 'bar', className: 'kbpv-fetch-bar' },
-              h('input', { type: 'search', className: 'kbm-in-input kbpv-in', 'data-kbm': 'pv-search', placeholder: m('kb.fetch.search'), 'aria-label': m('kb.fetch.search'), value: d.q || '', onChange: (ev) => set({ q: ev.target.value }) }),
-              h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kbm': 'pv-sel-all', disabled: shown.length === 0, onClick: () => tick(shown.map((c) => c.id), true) }, m('kb.sh.m.all')),
-              h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-ghost', 'data-kbm': 'pv-sel-none', disabled: shown.length === 0, onClick: () => tick(shown.map((c) => c.id), false) }, m('kb.sh.m.none'))),
-            shown.length === 0
-              ? h('p', { key: 'none', className: 'kbpv-hint', role: 'status', 'data-kbm': 'fetch-nomatch' }, m('kb.fetch.nomatch'))
-              : h('ul', { key: 'list', className: 'kbpv-sm-list', 'data-kbm': 'pv-list' }, shown.map((c) => {
-                const meta = c.undescribed === true ? m('kb.fetch.undescribed') : [c.contextWindow !== undefined ? kbFetchSize(c.contextWindow) : null, c.input !== undefined && !(c.input.length === 1 && c.input[0] === 'text') ? c.input.join(' · ') : null].filter(Boolean).join(' · ')
-                return h('li', { key: c.id, 'data-kbm': 'pv-row', 'data-kbm-id': c.id },
-                  h('label', { className: 'kbpv-sm' },
-                    h('input', { type: 'checkbox', className: 'kbpv-cbx', checked: pickNow[c.id] === true, disabled: ro, onChange: () => tick([c.id], pickNow[c.id] !== true) }),
-                    h('span', { className: 'kbpv-sm-id', title: c.name !== undefined ? c.name : c.id }, c.id),
-                    c.name !== undefined && c.name !== c.id ? h('span', { className: 'kbpv-sm-nm' }, c.name) : null,
-                    meta !== '' ? h('span', { className: 'kbpv-sm-meta' }, meta) : null))
-              }))])
+            : h(PvModelPicker, { shown, d, set, tick, pickNow, ro }))
         const srcNote = d.src !== null && d.src !== undefined && d.src.live === false && ['refused', 'unreachable'].indexOf(d.ck) < 0 && list.length > 0
           ? h('p', { className: 'kbpv-fetch-note', role: 'status', 'data-kbm': 'fetch-source', 'data-kbm-live': '0' }, m('kb.fetch.src.catalog', { raison: m(d.src.why.key, d.src.why.vars) })) : null
         const ownBlock = own.length === 0 ? null : h('div', { className: 'kbpv-fld', 'data-kbm': 'pv-own' },
@@ -2570,6 +2596,97 @@ window.__ModuleLoader__.load({
             h('header', null, head, h('button', { type: 'button', className: 'kbpv-ib', 'aria-label': m('kb.pv.close'), onClick: onClose }, Ic('x', 16))),
             h('div', { className: 'kbpv-body' }, children),
             h('footer', null, footer)))
+      }
+
+      // The official CLI owns authentication. Never request a login token or log out the local user.
+      const SubscriptionDrawer = ({ provider, ro, close, done }) => {
+        const { id, app, nom, login } = provider
+        const [draft, setDraft] = React.useState(null)
+        const [busy, setBusy] = React.useState('status')
+        const [error, setError] = React.useState('')
+        const [guide, setGuide] = React.useState(false)
+        const [query, setQuery] = React.useState('')
+        const pending = React.useRef(null)
+        const writing = busy === 'save' || busy === 'delete'
+        const locked = ro || !!busy
+        const ready = draft?.installed === true && draft.connected === true && draft.supported === true
+        const canSave = !locked && draft && (draft.enabled ? ready && draft.selected.length > 0 : ready || draft.wasEnabled)
+        const request = async action => {
+          if (action !== 'status' && (locked || !draft || (action === 'save' && !canSave))) return
+          if (action === 'delete' && !window.confirm(m('kb.sub.confirm', { name: nom }))) return
+          pending.current?.abort()
+          const ctl = new AbortController()
+          pending.current = ctl
+          setBusy(action); setError('')
+          try {
+            const body = { provider: id, action }
+            if (action === 'save') Object.assign(body, { enabled: draft.enabled, selected: draft.selected })
+            const res = await fetch('/kybernos-models/subscriptions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal })
+            const data = await res.json()
+            if (ctl.signal.aborted) return
+            if (!res.ok || data?.ok !== true) throw new Error('subscription')
+            if (action !== 'status') {
+              kbMRefresh()
+              done(m(action === 'delete' ? 'kb.sub.removed' : 'kb.pv.saved'))
+              return
+            }
+            const models = data.models.filter(row => typeof row?.id === 'string' && row.id).map(row => ({ id: row.id, name: typeof row.name === 'string' ? row.name : row.id }))
+            const ids = new Set(models.map(row => row.id))
+            const preserve = draft?.connected && data.connected && draft.plan === data.plan && data.supported === true
+            const selected = (preserve ? draft.selected : data.selected).filter(model => !models.length || ids.has(model))
+            setDraft({ ...data, models, selected, wasEnabled: data.enabled === true, enabled: preserve ? draft.enabled : data.enabled === true })
+            setGuide(false)
+          } catch {
+            if (ctl.signal.aborted) return
+            if (action === 'status') setDraft(null)
+            setError(m(action === 'status' ? 'kb.chat.error' : 'kb.sub.fail'))
+          } finally { if (!ctl.signal.aborted) setBusy('') }
+        }
+        React.useEffect(() => {
+          void request('status')
+          return () => pending.current?.abort()
+        }, [])
+        const tick = (models, on) => setDraft(cur => {
+          const ids = new Set(cur.selected)
+          for (const model of models) { if (on) ids.add(model); else ids.delete(model) }
+          return { ...cur, selected: [...ids] }
+        })
+        const check = () => request('status')
+        const again = h('button', { type: 'button', className: 'kbpv-lnk', disabled: !!busy, onClick: check }, m('kb.sh.ck.again'))
+        const onClose = () => { if (!writing) close() }
+        return h(PvDrawer, {
+          label: nom, variant: 'subscription', onClose,
+          head: h('span', { className: 'kbpv-dh' }, h(LogoTile, { p: provider }), h('span', { className: 'kbpv-dt' }, nom)),
+          footer: [h('button', { key: 'cancel', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-outline', disabled: writing, onClick: onClose }, m('kb.pv.cancel')),
+            h('button', { key: 'save', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-ky-sub-action': 'save', disabled: !canSave, onClick: () => request('save') }, m('kb.pv.apply'))]
+        },
+        h('div', { className: 'kbpv-fld', 'data-ky-subscription-panel': id },
+          h('span', { className: 'kbpv-fl' }, app, draft?.connected && typeof draft.plan === 'string' && draft.plan ? ' · ' + draft.plan : null),
+          error ? h('div', { className: 'kbpv-ck kbpv-ck-refused', role: 'alert' }, error, !draft ? again : null) : null,
+          busy === 'status' ? h('div', { className: 'kbpv-ck', role: 'status' }, m('kb.sh.st.checking')) : !draft ? null :
+            h('div', { className: 'kbpv-ck' + (draft.connected ? ' kbpv-ck-ok' : ''), role: 'status' },
+              !draft.installed ? m('kb.sub.missing', { app }) : draft.connected ? m('kb.sub.connected', { app }) : m('kb.sub.signin', { app }), again,
+              draft.connected ? h('button', { type: 'button', className: 'kbpv-lnk', 'aria-expanded': guide, onClick: () => setGuide(!guide) }, m('kb.chat.reconnect')) : null),
+          draft?.installed && (!draft.connected || guide) ? h('div', { className: 'kbpv-hint' }, m('kb.sub.login'), h('br'), h('code', null, login)) : null,
+          draft && !draft.supported ? h('p', { className: 'kbpv-hint' }, m(id === 'agy-local' ? 'kb.sub.preview' : 'kb.sub.unsupported'))
+            : h('p', { className: 'kbpv-hint' }, m('kb.sub.scope')),
+          draft?.connected && Array.isArray(draft.quotas) ? draft.quotas.map((q, idx) => {
+            if (!Number.isFinite(q?.remainingPct) || q.remainingPct < 0 || q.remainingPct > 100 || typeof q.label !== 'string') return null
+            const label = q.label === 'Weekly' ? m('kb.sub.week') : q.label === '5-hour' ? m('kb.sub.hours') : q.label
+            const date = q.resetAt && Number.isFinite(Date.parse(q.resetAt)) ? new Date(q.resetAt).toLocaleString(kbIsFr() ? 'fr' : 'en', { dateStyle: 'short', timeStyle: 'short' }) : ''
+            return h('div', { key: idx, className: 'kbpv-ck' }, label, ' · ', m('kb.sub.quota', { n: q.remainingPct }), date ? h('span', { className: 'kbpv-hint' }, m('kb.sub.reset', { date })) : null)
+          }) : null),
+        draft ? h('div', { className: 'kbpv-fld' },
+          h('div', { className: 'kbpv-mhead' }, h('span', { className: 'kbpv-fl' }, m('kb.pv.models')),
+            h('span', { className: 'kbpv-mact' }, h('button', { className: 'kbpv-lnk', type: 'button', disabled: !!busy, onClick: check }, m('kb.fetch.refresh')),
+              draft.models.length ? h('span', { className: 'kbpv-hint' }, m('kb.sh.m.sel', { a: draft.selected.length, b: draft.models.length })) : null)),
+          draft.models.length ? h(PvModelPicker, { shown: kbFetchFilter(draft.models, query), d: { q: query }, set: ({ q }) => setQuery(q), tick, pickNow: Object.fromEntries(draft.selected.map(key => [key, true])), ro: locked || !ready }) : h('p', { className: 'kbpv-hint' }, m('kb.sub.empty')),
+          ready && draft.enabled && !draft.selected.length ? h('p', { className: 'kbpv-hint', role: 'status' }, m('kb.sub.pick')) : null) : null,
+        draft ? h('div', { className: 'kbpv-zone' },
+          h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, m('kb.pv.zone.off')), h('span', null, m('kb.sub.off', { app }))),
+            h('button', { type: 'button', role: 'switch', 'aria-label': m('kb.pv.zone.off'), 'aria-checked': draft.enabled, className: 'kbpv-sw' + (draft.enabled ? ' on' : ''), disabled: locked || (!ready && !draft.enabled), onClick: () => setDraft({ ...draft, enabled: !draft.enabled }) }, h('span', { className: 'kbpv-sw-k' }))),
+          h('div', { className: 'kbpv-z' }, h('div', null, h('b', null, m('kb.pv.zone.del')), h('span', null, m('kb.sub.remove', { app }))),
+            h('button', { type: 'button', className: 'kbm-btn kbm-btn-sm kbm-btn-outline kbpv-danger', 'data-ky-sub-action': 'delete', style: { flex: 'none', whiteSpace: 'nowrap' }, disabled: locked, onClick: () => request('delete') }, m('kb.pv.menu.delete')))) : null)
       }
 
       // The cloud plugin owns the route and its credentials. Never open the generic key editor for it.
@@ -2804,8 +2921,8 @@ window.__ModuleLoader__.load({
         }, [listOpen])
         // The companion routes (a provider's custom models) are not providers of their own: the grid draws the provider, whose count includes them.
         const knownRoutes = KBM.routes.concat(KBM.parked.map((x) => x.slug))
-        const routes = kbProvRoutes().filter((route) => route !== 'kybernos-gpu')
-        const parkedShown = kbMParkedShown(KBM.parked, routes).filter((x) => x.slug !== 'kybernos-gpu' && kbCompanionOf(x.slug, knownRoutes) === null)
+        const routes = kbProvRoutes().filter((route) => route !== 'kybernos-gpu' && !subscriptionFor(route))
+        const parkedShown = kbMParkedShown(KBM.parked, routes).filter((x) => x.slug !== 'kybernos-gpu' && !subscriptionFor(x.slug) && kbCompanionOf(x.slug, knownRoutes) === null)
         const taken = routes.concat(parkedShown.map((p) => p.slug))
         const ro = KBM.writable !== true
         const countOf = (route) => KBM.models.filter((mo) => kbProvOf(mo.route) === route).length
@@ -2815,6 +2932,10 @@ window.__ModuleLoader__.load({
           return kbPvKeyState(kbMOBJ(KBM.userProviders)[route], entry !== null ? entry.env : null, KBM.keys)
         }
         const closeAll = () => { setDr(null); setUi((u) => ({ ...u, drawer: null, dlg: null, menu: null, busy: false, err: null, typed: '' })) }
+        const openSubscription = p => {
+          setDr(null)
+          patch({ drawer: { mode: 'subscription', provider: p }, menu: null, err: null, note: null })
+        }
         // `addModel` puts the cursor in the custom-model field of the sheet.
         const openEdit = (route, addModel) => {
           const d = pvEditDraft(route)
@@ -3030,7 +3151,7 @@ window.__ModuleLoader__.load({
         const renderAdd = () => {
           const catalog = dr.tab === 'catalog'
           const q = dr.q.trim().toLowerCase()
-          const catalogRows = [{ id: chatRoute, nom: chatName, env: '', url: '' }, ...KB_CATALOGUE.filter(p => p.id !== chatRoute)]
+          const catalogRows = [{ id: chatRoute, nom: chatName, env: '', url: '' }, ...subscriptions, ...KB_CATALOGUE.filter(p => p.id !== chatRoute && !subscriptionFor(p.id))]
           const filtre = catalogRows.filter((p) => q === '' || p.nom.toLowerCase().indexOf(q) >= 0 || p.id.indexOf(q) >= 0 || String(p.env).toLowerCase().indexOf(q) >= 0)
           let sections
           if (q !== '') sections = [{ id: 'res', titre: m(filtre.length === 1 ? 'kb.prov.add.resultat1' : 'kb.prov.add.resultatsN', { n: filtre.length }), items: filtre }]
@@ -3047,6 +3168,7 @@ window.__ModuleLoader__.load({
           for (const sec of sections) for (const p of sec.items) if (taken.indexOf(p.id) < 0) ordre.push(p)
           const preset = catalog && dr.prov ? catDe(dr.prov) : null
           const choose = (p) => {
+            if (subscriptionFor(p.id)) return openSubscription(p)
             if (p.id === chatRoute) {
               setDr({ ...pvEditDraft(chatRoute), custom: false, newSubscription: true })
               patch({ drawer: { mode: 'edit', id: chatRoute }, err: null })
@@ -3060,7 +3182,7 @@ window.__ModuleLoader__.load({
             setDr((d) => ({ ...d, act: (((d.act || 0) + delta) % ordre.length + ordre.length) % ordre.length }))
             setTimeout(() => { try { const el = document.querySelector('.kbpv-opt-act'); if (el && el.scrollIntoView) el.scrollIntoView({ block: 'nearest' }) } catch (e) { /* best-effort */ } }, 0)
           }
-          const block = kbPvAddBlock(dr, taken)
+          const block = subscriptionFor(dr.id.trim().toLowerCase()) ? 'taken' : kbPvAddBlock(dr, taken)
           const renderCombo = () => h('div', { className: 'kbpv-cb' },
             h('button', { type: 'button', className: 'kbpv-cb-btn', 'data-kbm': 'prov-combo', 'aria-haspopup': 'listbox', 'aria-expanded': dr.liste === true ? 'true' : 'false', onClick: () => setD({ liste: dr.liste !== true }) },
               preset !== null
@@ -3170,7 +3292,7 @@ window.__ModuleLoader__.load({
         }
 
         // ── the list ──
-        if (routes.length === 0 && parkedShown.length === 0 && dsCards.length === 0 && ui.drawer === null) {
+        if (routes.length === 0 && parkedShown.length === 0 && dsCards.length === 0 && ui.drawer === null && tier !== 'all' && tier !== 'premium') {
           return h('div', { className: 'kbmp-empty', 'data-kbm': 'prov-empty' }, m('kb.models.prov.empty'),
             h('div', { className: 'kbmp-prov-addct' }, h('button', { type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-kbm': 'prov-add', disabled: ro, onClick: openAdd }, Ic('plus', 14), m('kb.prov.add'))))
         }
@@ -3213,7 +3335,13 @@ window.__ModuleLoader__.load({
         const fkCards = KB_FREE_KEYS.filter((e) => UI.fkOpen === e.id || routes.indexOf(e.id) < 0 || keyOf(e.id) !== 'ok')
           .map((e) => ({ node: h(FreeKeyCard, { key: 'fk-' + e.id + (UI.fkOpen === e.id ? '-open' : ''), e, open: UI.fkOpen === e.id, onDone: fkDone, onClose: () => { if (UI.fkOpen === e.id) { UI.fkOpen = null; kbmNotify() } } }), tier: 'free', waiting: false, hay: e.id + ' ' + e.nom, fk: e.id }))
         const fkIds = fkCards.map((x) => x.fk)
-        const allCards = allCards0.filter((x) => fkIds.indexOf(x.route) < 0).concat(fkCards)
+        const subscriptionCards = subscriptions.map(p => ({
+          route: p.id, tier: 'premium', waiting: false, hay: wordsOf(p.id) + ' ' + p.app,
+          node: h('button', { key: p.id, type: 'button', className: 'kbpv-card kbpv-sub-card', 'data-ky-subscription': p.id, 'data-prov': p.id, onClick: () => openSubscription(p) },
+            h(LogoTile, { p, taille: 18, tuile: 36 }),
+            h('span', { className: 'kbpv-cbody' }, h('span', { className: 'kbpv-nm' }, p.nom), h('span', { className: 'kbpv-meta' }, p.app)), Ic('chevron', 14))
+        }))
+        const allCards = subscriptionCards.concat(allCards0.filter((x) => fkIds.indexOf(x.route) < 0), fkCards)
         const cards = tier === 'all' ? allCards : allCards.filter((x) => x.tier === tier)
         // While a search is typed the answer is the matching providers, all of them (a provider with no key included), with no fold and no Cloud card.
         const searching = String(UI.pq).trim() !== ''
@@ -3253,6 +3381,7 @@ window.__ModuleLoader__.load({
           fold.fold && !searching && ui.waitOpen ? h('p', { className: 'kbpv-fold-hint', 'data-kbm': 'prov-wait-hint' }, m('kb.pv.wait.hint')) : null,
           fold.fold && !searching && ui.waitOpen ? h('div', { className: 'kbpv-cards kbpv-cards-wait', 'data-kbm': 'prov-cards-wait' }, waiting.map((x) => x.node)) : null,
           ui.drawer !== null && ui.drawer.mode === 'edit' && dr !== null ? renderEdit() : null,
+          ui.drawer?.mode === 'subscription' ? h(SubscriptionDrawer, { key: ui.drawer.provider.id, provider: ui.drawer.provider, ro, close: closeAll, done: note => { closeAll(); patch({ note }) } }) : null,
           ui.drawer !== null && ui.drawer.mode === 'add' && dr !== null ? renderAdd() : null,
           ui.drawer !== null && ui.drawer.mode === 'ds' && dr !== null ? renderDsEdit() : null,
           renderDialogs())
@@ -3943,6 +4072,8 @@ window.__ModuleLoader__.load({
         '.kbpv-dh{display:flex;align-items:center;gap:12px;min-width:0}',
         '.kbpv-dt{font-size:15px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}',
         '.kbpv-body{flex:1;overflow:auto;padding:16px 20px;display:flex;flex-direction:column;gap:16px}',
+        '.kbpv-sub-card{font:inherit;text-align:start;color:inherit;cursor:pointer}.kbpv-sub-card>.kbpv-cbody{overflow-wrap:anywhere}.kbpv-sub-card>svg{transform:rotate(-90deg);flex:none}',
+        '.kbpv-layer[data-variant="subscription"] .kbpv-body>*{flex:none;overflow-wrap:anywhere}.kbpv-layer[data-variant="subscription"] :is(.kbpv-dt,.kbpv-sm-id,.kbpv-sm-nm){white-space:normal;overflow-wrap:anywhere}',
         '.kbpv-drawer footer{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px 16px;border-top:.5px solid var(--dsw-alias-border-l2)}',
         '.kbpv-fld{display:flex;flex-direction:column;gap:6px}',
         '.kbpv-fl{font-size:12px;color:var(--dsw-alias-label-secondary)}',

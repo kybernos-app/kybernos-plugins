@@ -66,6 +66,7 @@ const snapshot = (dir = home) => { try { return readdirSync(dir, { withFileTypes
 const PROFILE = { displayName: 'Acme', api: 'openai-completions', baseURL: 'https://api.acme.example/v1', apiKeyEnv: 'ACME_KEY', models: [{ id: 'a-1' }] }
 // [method, path, a body for which the real pair gets an answer of its own]
 const GUARDED = [
+  ['POST', '/kybernos-models/subscriptions', { action: 'status', provider: 'invalid' }],
   ['POST', '/kybernos-models/chatgpt', { action: 'status' }],
   ['POST', '/kybernos-models/annotations/save', { key: 'groq/llama-3.3-70b', fields: { family: 'guard' } }],
   ['POST', '/kybernos-models/journal', { niveau: 'annotation', champ: 'x' }],

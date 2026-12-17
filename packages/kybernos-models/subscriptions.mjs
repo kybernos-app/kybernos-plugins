@@ -1,0 +1,107 @@
+// Local, opt-in, single-message providers. The official clients own sign-in.
+// Persist only the selection, never credentials, quota snapshots or chat text.
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+const names = { 'claude-local': 'Claude Subscription', 'agy-local': 'Antigravity Subscription' }
+const empty = () => ({ enabled: false, models: [] })
+const offline = () => ({ installed: false, connected: false, plan: '', models: [], quotas: [] })
+
+function promptFor ({ messages, purpose, sessionId }) {
+  if (purpose !== undefined || !sessionId) throw new Error('Local subscriptions are for direct chat only.')
+  // Session notices and background prompts also use the user role in DSH.
+  const last = messages.findLast(m => m.role === 'assistant' || m.role === 'tool' || (m.role === 'user' && m.source?.kind === 'user'))
+  if (last?.role !== 'user' || !last.content.every(b => b.type === 'text')) throw new Error('A direct text message is required.')
+  const text = last.content.map(b => b.text).join('\n').trim()
+  if (!text || text.length > 2000) throw new Error('Send a text message of 1–2000 characters.')
+  return text
+}
+
+export function subscriptions ({ dir, status, run, agySupported }) {
+  let registration
+  const supported = p => Boolean(registration && (p === 'claude-local' || (p === 'agy-local' && agySupported)))
+  const file = p => join(dir, `${p}.json`)
+  const read = p => {
+    if (!Object.hasOwn(names, p)) return empty()
+    try {
+      const state = JSON.parse(readFileSync(file(p), 'utf8'))
+      if (typeof state.enabled === 'boolean' && Array.isArray(state.models) && state.models.every(m => typeof m.id === 'string' && typeof m.name === 'string')) return state
+    } catch { /* missing or unreadable: never enable */ }
+    return empty()
+  }
+  const catalog = provider => {
+    const state = read(provider)
+    return !supported(provider) || !state.enabled ? [] : state.models.map(({ id, name }) => ({ provider, id, name, inputModalities: ['text'] }))
+  }
+  const resolve = (p, id) => {
+    const m = catalog(p).find(m => m.id === id)
+    if (!m) throw new Error('This subscription model is not enabled.')
+    return m
+  }
+  const adapter = {
+    providerInfo: id => ({ id, name: names[id] }),
+    providerRetryPolicy: () => ({ mode: 'normal', maxRetries: 0, retryableCodes: ['RATE_LIMIT'], initialDelayMs: 1000, maxDelayMs: 1000, jitterRatio: 0 }),
+    imageRequestPricing: () => undefined,
+    imageRequestTarget () { throw new Error('Text only.') },
+    async listModels (p) {
+      return catalog(p).map(m => ({ ...m, badge: { text: { en: 'Last message only', fr: 'Dernier message seul' }, tone: 'info' } }))
+    },
+    async resolveModel (p, id) { return resolve(p, id) },
+    async prepareCall (p, id) { return { model: resolve(p, id), stream: options => adapter.stream(options) } },
+    async * stream (options) {
+      const { provider, model, signal } = options
+      resolve(provider, model) // Recheck at dispatch, even if a call was prepared before disable.
+      signal?.throwIfAborted()
+      const prompt = promptFor(options)
+      let text = ''
+      try {
+        for await (const part of run({ provider, model, prompt, signal })) {
+          signal?.throwIfAborted()
+          if (!part) continue
+          if (!text) yield { type: 'block-start', index: 0, blockType: 'text' }
+          text += part
+          yield { type: 'text-delta', index: 0, text: part }
+        }
+      } catch (error) {
+        if (error?.code !== 'RATE_LIMIT') throw error
+        yield { type: 'finish', reason: { kind: 'error', failure: { code: 'RATE_LIMIT', message: error.message } } }
+        return
+      }
+      if (!text) throw new Error('The local client returned no text.')
+      yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+      yield { type: 'finish', reason: { kind: 'stop' } }
+    }
+  }
+  const pending = new Map()
+  async function handle (body) {
+    const { provider: p, action, enabled, selected } = body ?? {}
+    if (typeof p !== 'string' || !Object.hasOwn(names, p) || !['save', 'status', 'delete'].includes(action)) return { ok: false, error: 'invalid-request' }
+    if (!pending.has(p)) pending.set(p, Promise.resolve().then(() => status(p)).catch(offline).finally(() => pending.delete(p)))
+    const info = await pending.get(p)
+    let state = read(p)
+    if (action !== 'status') {
+      if (action === 'delete') state = empty()
+      else {
+        if (typeof enabled !== 'boolean' || !Array.isArray(selected) || selected.length > 100 || new Set(selected).size !== selected.length) return { ok: false, error: 'invalid-selection' }
+        if (enabled && (!supported(p) || !info.connected || !selected.length || (p === 'claude-local' && (!info.plan || info.plan === 'Free')))) return { ok: false, error: 'unavailable' }
+        const available = enabled ? info.models : [...info.models, ...state.models]
+        const models = selected.map(id => available.find(m => m.id === id))
+        if (models.includes(undefined)) return { ok: false, error: 'unknown-model' }
+        state = { enabled, models: models.map(({ id, name }) => ({ id, name })) }
+      }
+      mkdirSync(dir, { recursive: true })
+      const tmp = file(p) + '.tmp-' + process.pid
+      writeFileSync(tmp, JSON.stringify(state), { mode: 0o600 })
+      renameSync(tmp, file(p))
+      registration?.replace(Object.keys(names))
+    }
+    return { ok: true, ...info, enabled: state.enabled, selected: state.models.map(m => m.id), supported: supported(p) }
+  }
+  return {
+    handle,
+    mount (llm) {
+      registration = llm.registerAdapter(Object.keys(names), adapter)
+      return () => { registration(); registration = undefined }
+    }
+  }
+}
