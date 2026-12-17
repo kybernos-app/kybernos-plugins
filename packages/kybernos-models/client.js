@@ -442,7 +442,7 @@ window.__ModuleLoader__.load({
         'kb.sub.confirm': { kybernos: 'Supprimer les réglages de {name} dans DSH ? Ta session reste ouverte.', en: 'Remove the settings for {name} from DSH? You will stay signed in.' },
         'kb.sub.removed': { kybernos: 'Réglages supprimés dans DSH. Ta session reste ouverte.', en: 'Settings removed from DSH. You are still signed in.' },
         'kb.sub.unsupported': { kybernos: 'DSH ne peut pas exécuter ces modèles sur cet ordinateur.', en: 'DSH cannot run these models on this computer.' },
-        'kb.sub.preview': { kybernos: 'Consultation uniquement. Antigravity ne permet pas encore de garantir que les outils resteront désactivés.', en: 'Preview only. Antigravity cannot yet guarantee that tools will stay disabled.' },
+        'kb.sub.agy': { kybernos: 'Google reçoit jusqu’à 8 messages précédents (texte, tous modèles confondus) et les pièces jointes du message actuel : 4 fichiers maximum, dont 2 images. Texte UTF-8 et images uniquement. Antigravity peut conserver la conversation.', en: 'Google receives up to 8 previous messages (text across models) and current attachments: up to 4 files, including 2 images. UTF-8 text and images only. Antigravity may retain the conversation.' },
         'kb.sub.fail': { kybernos: 'Impossible d’enregistrer ces réglages. Vérifie la connexion et réessaie.', en: 'Could not save these settings. Check the connection and try again.' },
         'kb.sub.quota': { kybernos: '{n} % restants', en: '{n}% left' },
         'kb.sub.week': { kybernos: 'Semaine', en: 'Weekly' },
@@ -2668,8 +2668,7 @@ window.__ModuleLoader__.load({
               !draft.installed ? m('kb.sub.missing', { app }) : draft.connected ? m('kb.sub.connected', { app }) : m('kb.sub.signin', { app }), again,
               draft.connected ? h('button', { type: 'button', className: 'kbpv-lnk', 'aria-expanded': guide, onClick: () => setGuide(!guide) }, m('kb.chat.reconnect')) : null),
           draft?.installed && (!draft.connected || guide) ? h('div', { className: 'kbpv-hint' }, m('kb.sub.login'), h('br'), h('code', null, login)) : null,
-          draft && !draft.supported ? h('p', { className: 'kbpv-hint' }, m(id === 'agy-local' ? 'kb.sub.preview' : 'kb.sub.unsupported'))
-            : h('p', { className: 'kbpv-hint' }, m('kb.sub.scope')),
+          h('p', { className: 'kbpv-hint' }, m(draft && !draft.supported ? 'kb.sub.unsupported' : id === 'agy-local' ? 'kb.sub.agy' : 'kb.sub.scope')),
           draft?.connected && Array.isArray(draft.quotas) ? draft.quotas.map((q, idx) => {
             if (!Number.isFinite(q?.remainingPct) || q.remainingPct < 0 || q.remainingPct > 100 || typeof q.label !== 'string') return null
             const label = q.label === 'Weekly' ? m('kb.sub.week') : q.label === '5-hour' ? m('kb.sub.hours') : q.label

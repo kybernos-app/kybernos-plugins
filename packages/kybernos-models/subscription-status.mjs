@@ -7,7 +7,7 @@ const runFile = promisify(execFile)
 const empty = installed => ({ installed, connected: false, plan: '', models: [], quotas: [] })
 
 // The CLI owns its login. Do not pass DSH secrets, API keys or project settings.
-async function probe (run, binary, args) {
+export function cliEnvironment () {
   const home = homedir()
   const paths = (process.env.PATH || '').split(delimiter).filter(isAbsolute)
   if (process.platform !== 'win32') paths.push(join(home, '.local', 'bin'), '/usr/local/bin', '/opt/homebrew/bin')
@@ -15,9 +15,13 @@ async function probe (run, binary, args) {
   for (const key of ['USER', 'USERPROFILE', 'SystemRoot', 'APPDATA', 'LOCALAPPDATA', 'TMPDIR', 'TEMP', 'XDG_CONFIG_HOME']) {
     if (process.env[key]) env[key] = process.env[key]
   }
+  return env
+}
+
+async function probe (run, binary, args) {
   try {
     const { stdout } = await run(binary, args, {
-      cwd: home, env, shell: false, windowsHide: true,
+      cwd: homedir(), env: cliEnvironment(), shell: false, windowsHide: true,
       timeout: 8000, killSignal: 'SIGKILL', maxBuffer: 64 * 1024, encoding: 'utf8'
     })
     return { installed: true, text: stdout }
