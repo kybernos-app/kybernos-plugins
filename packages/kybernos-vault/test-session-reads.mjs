@@ -121,3 +121,64 @@ assert.equal((await run(write, mounted)).code, 'invalid_execution')
 assert.equal(sent, before + 1)
 assert.equal(mounted.pending(), 0)
 console.log('Native dispatch: one allowed write, no pre-grant; refusal, replay, rotation and revocation sent nothing.')
+
+// Host hooks and dispatch need not carry the same token. A command must get
+// its own native decision in dispatch, never recover another execution's grant.
+const commands = []
+const runner = mountTools(ctx, { dir: '.', hands: async () => ({ call: async (op, params) => {
+  if (op === 'list') return [entry]
+  assert.equal(op, 'run')
+  commands.push(params.argv)
+  return { exitCode: 0 }
+} }) }, { env: {}, callerOf: () => caller, defineTool: null, log: () => {} }).vault
+const command = (arg = 'first') => ({ name: 'vault_run', agent: { id: chat }, callId: String(++n), token: Symbol(), arguments: { entry: entry.id, argv: ['fake', arg] } })
+const execute = e => runner.definitions.vault_run.execute(e.arguments, e)
+const pre = command()
+const dispatch = { ...pre, token: Symbol() }
+const beforeRun = asks
+answer = req => {
+  assert.equal(req.toolName, 'vault_run')
+  assert.equal(req.agent, dispatch.agent)
+  assert.equal(req.callId, dispatch.callId)
+  assert.match(req.reason, /fake first/)
+  return 'allowed-once'
+}
+let guards = 0
+const guard = await hooks['tools/pre-execute'](pre, () => { guards++; return { kind: 'allow' } })
+assert.equal((await execute(dispatch)).status, 'done')
+assert.equal(guard.kind, 'allow')
+assert.equal(guards, 1)
+assert.equal(runner.pending(), 0)
+assert.equal((await execute(dispatch)).code, 'invalid_execution')
+assert.equal(asks, beforeRun + 1)
+assert.deepEqual(commands, [['fake', 'first']])
+answer = () => 'rejected'
+assert.equal((await execute(command())).code, 'approval_rejected')
+assert.equal(asks, beforeRun + 2)
+assert.equal((await execute(command('different'))).code, 'approval_rejected')
+for (const extra of [{ cwd: '/other' }, { env: { TEST: 'value' } }]) {
+  const changed = command()
+  Object.assign(changed.arguments, extra)
+  assert.equal((await execute(changed)).code, 'approval_rejected')
+}
+runner.tasks.begin(chat)
+assert.equal((await execute(command())).code, 'approval_rejected')
+for (const mutate of [a => { a.argv[1] = 'other' }, a => { a.env.TEST = 'other' }, a => { a.cwd = '/other' }]) {
+  const changed = command()
+  Object.assign(changed.arguments, { env: { TEST: 'value' }, cwd: '/test' })
+  answer = async () => { await Promise.resolve(); mutate(changed.arguments); return 'allowed-once' }
+  assert.equal((await execute(changed)).code, 'grant_invalidated')
+}
+const stop = new AbortController()
+answer = () => { stop.abort(); return 'allowed-once' }
+assert.equal((await execute({ ...command(), signal: stop.signal })).code, 'grant_invalidated')
+answer = () => { runner.tasks.revoke(chat); return 'allowed-once' }
+assert.equal((await execute(command())).code, 'grant_invalidated')
+answer = () => { entry.updatedAt++; return 'allowed-once' }
+assert.equal((await execute(command())).code, 'grant_invalidated')
+caller.sub = true
+const beforeSub = asks
+assert.equal((await execute(command())).code, 'own_chat_only')
+assert.equal(asks, beforeSub)
+assert.equal(commands.length, 1)
+console.log('Command dispatch: one card despite distinct tokens; replay, rejection, Stop, rotation and sub-agents blocked.')

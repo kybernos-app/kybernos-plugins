@@ -3,7 +3,7 @@
 //
 // What it mounts, each on its own so that a missing seam takes down only its own half:
 //   · the three tools on the engine's tool registry (`tools.register`), only once the approval gate is in place (a tool nobody can approve is not offered);
-//   · `tools/pre-execute`: the approval gate of vault_http and vault_run (the engine's native `ask` card, vault-tools.mjs);
+//   · `tools/pre-execute`: policy checks and sign-in cards; HTTP and command cards are requested in dispatch;
 //   · `tools/post-execute`: the masking of the result of ANY tool (below);
 //   · `session/event`, `agent/inbox/claimed`, `agent/disposed`: what a task is (the owner's message starts one) and which turns an automation started (nobody to answer).
 //
@@ -251,12 +251,13 @@ export function mountTools (ctx, seam, options = {}) {
       // On a cloud computer the vault is the owner's own computer's (vault lot 2): kybernos-cloud carries the requests with the computer's token, which it never hands out.
       relay: onCloudComputer(options.env ?? process.env) ? cloudRelay() : null,
       requestHttpApproval: request => ctx.get('approval').request(request),
+      requestRunApproval: request => ctx.get('approval').request(request),
       neverAsks: (exec) => { try { const a = ctx.get('approval'); return a !== undefined && a !== null && typeof a.effectivePolicy === 'function' && a.effectivePolicy(exec.agent.session) === 'never' } catch (e) { return false } },
       log: say
     })
     out.vault = vault
 
-    // HTTP asks the native service inside dispatch. Keep the entire guard chain intact.
+    // HTTP and commands ask the native service inside dispatch. Keep the entire guard chain intact.
     out.gate = hook('tools/pre-execute', async (exec, next) => {
       const g = await vault.gate(exec)
       return g === null ? (typeof next === 'function' ? next() : { kind: 'allow' }) : g
