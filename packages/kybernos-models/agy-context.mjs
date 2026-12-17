@@ -77,8 +77,8 @@ async function imagePart (store, ref, signal) {
   return { type: 'image', data: Buffer.from(data).toString('base64'), mimeType: mediaType }
 }
 
-export async function buildAgyPrompt (options, attachments) {
-  const { messages, signal, sessionId, purpose, provider } = originalOptions(options)
+export async function buildAgyPrompt (options, attachments, resolved = false) {
+  const { messages, signal, sessionId, purpose, provider } = resolved ? options : originalOptions(options)
   signal?.throwIfAborted()
   if (!sessionId || purpose !== undefined || !['agy-local', 'claude-local'].includes(provider)) throw new Error('This subscription is for direct chat only.')
   const index = messages.findLastIndex(m => m.role === 'assistant' || m.role === 'tool' || (m.role === 'user' &&

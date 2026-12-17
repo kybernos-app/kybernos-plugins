@@ -3,6 +3,7 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { buildAgyPrompt } from './agy-context.mjs'
+import { claudeTurn } from './claude-tools.mjs'
 
 const names = { 'claude-local': 'Claude Subscription', 'agy-local': 'Antigravity Subscription' }
 const empty = () => ({ enabled: false, models: [] })
@@ -48,13 +49,15 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       const { provider, model, signal } = options
       resolve(provider, model) // Recheck at dispatch, even if a call was prepared before disable.
       signal?.throwIfAborted()
-      const prompt = await buildAgyPrompt(options, getAttachments())
+      const { prompt, toolProtocol, parse } = provider === 'claude-local'
+        ? await claudeTurn(options, getAttachments()) : { prompt: await buildAgyPrompt(options, getAttachments()) }
       resolve(provider, model)
       let text = ''
       try {
-        for await (const part of run({ provider, model, prompt, signal })) {
+        for await (const part of run({ provider, model, prompt, signal, toolProtocol })) {
           signal?.throwIfAborted()
           if (!part) continue
+          if (parse) { text += part; continue }
           if (!text) yield { type: 'block-start', index: 0, blockType: 'text' }
           text += part
           yield { type: 'text-delta', index: 0, text: part }
@@ -65,6 +68,20 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
         return
       }
       if (!text) throw new Error('The local client returned no text.')
+      if (parse) {
+        signal?.throwIfAborted()
+        resolve(provider, model)
+        const block = parse(text)
+        if (block) {
+          yield { type: 'block-start', index: 0, blockType: 'tool-call' }
+          yield { type: 'tool-call-delta', index: 0, id: block.id, name: block.name, argumentsDelta: block.arguments }
+          yield { type: 'block-end', index: 0, block }
+          yield { type: 'finish', reason: { kind: 'tool-calls' } }
+          return
+        }
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'text-delta', index: 0, text }
+      }
       yield { type: 'block-end', index: 0, block: { type: 'text', text } }
       yield { type: 'finish', reason: { kind: 'stop' } }
     }
