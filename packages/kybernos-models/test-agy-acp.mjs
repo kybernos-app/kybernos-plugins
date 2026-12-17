@@ -8,7 +8,7 @@ import { streamAgy } from './agy-acp.mjs'
 
 const model = 'gemini-4-neon-low'
 const prompt = [{ type: 'text', text: 'Example' }]
-function fixture (t, mode) {
+function fixture (t, mode, model = 'gemini-4-neon-low') {
   const requests = []
   const launch = (bin, args, opts) => {
     assert.equal(bin, 'agy')
@@ -53,6 +53,10 @@ test('ACP streams only visible text from the active session', async t => {
   const f = fixture(t)
   assert.equal(await f.run(), 'OK')
   assert.deepEqual(f.requests, ['initialize', 'session/new', 'session/set_model', 'session/prompt'])
+})
+test('Antigravity routes versioned Claude efforts through agy only', async t => {
+  for (const id of ['claude-opus-5-5-high', 'claude-sonnet-5-5-low']) assert.equal(await fixture(t, '', id).run(), 'OK')
+  for (const id of ['opus', '--help', 'claude-opus\nfoo']) await assert.rejects(fixture(t, '', id).run())
 })
 for (const mode of ['unsigned', 'auto', 'missing', 'permission', 'tool', 'quota']) {
   test('ACP fails closed: ' + mode, async t => {

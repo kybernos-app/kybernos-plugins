@@ -2661,7 +2661,7 @@ window.__ModuleLoader__.load({
             h('button', { key: 'save', type: 'button', className: 'kbm-btn kbm-btn-md kbm-btn-primary', 'data-ky-sub-action': 'save', disabled: !canSave, onClick: () => request('save') }, m('kb.pv.apply'))]
         },
         h('div', { className: 'kbpv-fld', 'data-ky-subscription-panel': id },
-          h('span', { className: 'kbpv-fl' }, app, draft?.connected && typeof draft.plan === 'string' && draft.plan ? ' · ' + draft.plan : null),
+          h('span', { className: 'kbpv-fl' }, app, id === 'agy-local' ? ' · Google' : ' · Anthropic', draft?.connected && typeof draft.plan === 'string' && draft.plan ? ' · ' + draft.plan : null),
           error ? h('div', { className: 'kbpv-ck kbpv-ck-refused', role: 'alert' }, error, !draft ? again : null) : null,
           busy === 'status' ? h('div', { className: 'kbpv-ck', role: 'status' }, m('kb.sh.st.checking')) : !draft ? null :
             h('div', { className: 'kbpv-ck' + (draft.connected ? ' kbpv-ck-ok' : ''), role: 'status' },
@@ -2673,7 +2673,7 @@ window.__ModuleLoader__.load({
             if (!Number.isFinite(q?.remainingPct) || q.remainingPct < 0 || q.remainingPct > 100 || typeof q.label !== 'string') return null
             const label = q.label === 'Weekly' ? m('kb.sub.week') : q.label === '5-hour' ? m('kb.sub.hours') : q.label
             const date = q.resetAt && Number.isFinite(Date.parse(q.resetAt)) ? new Date(q.resetAt).toLocaleString(kbIsFr() ? 'fr' : 'en', { dateStyle: 'short', timeStyle: 'short' }) : ''
-            return h('div', { key: idx, className: 'kbpv-ck' }, label, ' · ', m('kb.sub.quota', { n: q.remainingPct }), date ? h('span', { className: 'kbpv-hint' }, m('kb.sub.reset', { date })) : null)
+            return h('div', { key: idx, className: 'kbpv-ck' }, q.group ? `${q.group} · ` : null, label, ' · ', m('kb.sub.quota', { n: q.remainingPct }), date ? h('span', { className: 'kbpv-hint' }, m('kb.sub.reset', { date })) : null)
           }) : null),
         draft ? h('div', { className: 'kbpv-fld' },
           h('div', { className: 'kbpv-mhead' }, h('span', { className: 'kbpv-fl' }, m('kb.pv.models')),
