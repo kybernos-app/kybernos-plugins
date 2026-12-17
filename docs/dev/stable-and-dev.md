@@ -62,6 +62,12 @@ named by the command; restoring it loses everything done since, so it is done by
 
 ## Restarting
 
+Run updates from Maintenance (its independent runner survives the restart), or use an external
+terminal for promotion or rollback. A hosted chat can inspect status and run previews, but the CLI
+refuses `promote --apply` and `rollback --apply` when `DSH_SESSION_ID` is set, even with `--force`.
+Otherwise the chat can disappear between switching the version and recording the health check.
+If interrupted, compare the live link with the recorded version and verify the backup before any retry.
+
 Starting DSH depends on the machine (a login item, a terminal, keys held in the environment), so the command does not
 guess. It runs `~/.kybernos-stable/restart` when that file is executable. Without it, `promote` puts the version in
 place and asks you to restart, and nothing is checked.

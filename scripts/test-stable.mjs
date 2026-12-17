@@ -55,7 +55,10 @@ put(join(home, 'kybernos', 'memory.json'), '{}\n')
 const actives = join(sandbox, 'actives.mjs')
 put(actives, "import { appendFileSync, readFileSync } from 'node:fs'\nappendFileSync(process.env.KB_TEST_ASKED, 'x')\nconst n = readFileSync(process.env.KB_TEST_ASKED, 'utf8').length\nconsole.log(JSON.stringify({ current: null, others: n === 2 ? [{}] : [] }))\n")
 
+// These tests stand in for an external terminal: never the session of the agent running them, whose id would make
+// every --apply below look hosted. The hosted-chat refusal is exercised on purpose in its own fixture at the end.
 const environment = { ...process.env, HOME: sandbox, DSH_HOME: home, KB_STABLE_ROOT: root, KB_SOURCE_TREE: tree, KB_STABLE_ACTIVES: actives, KB_TEST_ASKED: join(sandbox, 'asked'), KB_TEST_RUNS: join(sandbox, 'runs') }
+delete environment.DSH_SESSION_ID
 const cli = (...argv) => spawnSync('node', [join(here, 'stable.mjs'), ...argv, '--port', '1'], { encoding: 'utf8', env: environment })
 const stable = (...argv) => cli(...argv, '--force', '--no-gate')
 const current = join(root, 'current')
@@ -235,6 +238,59 @@ check('a click with nothing running switches the version and says what is left t
   assert.equal(lstatSync(join(root, 'app-promote.log')).mode & 0o077, 0)
   assert.equal(lstatSync(join(root, 'app-promote.json')).mode & 0o077, 0)
 })
+
+// A direct `--apply` started from inside a hosted chat would kill the process that owns the restart, even with --force:
+// it is refused before any mutation, while dry-runs stay allowed. Its own throw-away fixtures keep it isolated.
+{
+  const guardHome = join(sandbox, 'guard-home')
+  const guardProfile = join(guardHome, 'profiles', 'web')
+  const guardPkg = JSON.stringify({ name: 'web', dependencies: {}, dsh: { profile: { bundles: [] } } }, null, 2) + '\n'
+  put(join(guardProfile, 'package.json'), guardPkg)
+  const guardRoot = join(sandbox, 'guard-stable')
+  const guardEnv = (stableRoot) => ({ ...environment, HOME: sandbox, DSH_HOME: guardHome, KB_STABLE_ROOT: stableRoot, KB_SOURCE_TREE: tree, DSH_SESSION_ID: 'fixture-chat' })
+  const guardCli = (stableRoot, ...argv) => spawnSync('node', [join(here, 'stable.mjs'), ...argv, '--port', '1'], { encoding: 'utf8', env: guardEnv(stableRoot) })
+
+  const refusedPromote = guardCli(guardRoot, 'promote', '--apply', '--force')
+  check('a hosted promote --apply --force is refused before anything changes', () => {
+    assert.notEqual(refusedPromote.status, 0)
+    assert.match(refusedPromote.stderr, /Maintenance/)
+    assert.equal(existsSync(guardRoot), false)
+    assert.equal(readFileSync(join(guardProfile, 'package.json'), 'utf8'), guardPkg)
+  })
+
+  const dryPromote = guardCli(guardRoot, 'promote')
+  check('a hosted promote dry-run is still allowed and writes nothing', () => {
+    assert.equal(dryPromote.status, 0, dryPromote.stdout + dryPromote.stderr)
+    assert.match(dryPromote.stdout, /Nothing was changed/)
+    assert.equal(existsSync(guardRoot), false)
+    assert.equal(readFileSync(join(guardProfile, 'package.json'), 'utf8'), guardPkg)
+  })
+
+  // A root with something to roll back to, so the refusal is proved to happen before the rollback itself.
+  const rollbackRoot = join(sandbox, 'guard-rollback')
+  const backup = join(rollbackRoot, 'backups', 'stamp')
+  put(join(backup, 'profile', 'saved.json'), JSON.stringify({ profileDir: guardProfile, files: [], links: [] }, null, 2) + '\n')
+  const stateText = JSON.stringify({ current: second, previous: first, backup, history: [] }, null, 2) + '\n'
+  put(join(rollbackRoot, 'state.json'), stateText)
+
+  const refusedRollback = guardCli(rollbackRoot, 'rollback', '--apply', '--force')
+  check('a hosted rollback --apply --force is refused before anything changes', () => {
+    assert.notEqual(refusedRollback.status, 0)
+    assert.match(refusedRollback.stderr, /Maintenance/)
+    assert.equal(readFileSync(join(rollbackRoot, 'state.json'), 'utf8'), stateText)
+    assert.equal(readFileSync(join(guardProfile, 'package.json'), 'utf8'), guardPkg)
+    assert.equal(existsSync(join(rollbackRoot, 'current')), false)
+  })
+
+  const dryRollback = guardCli(rollbackRoot, 'rollback')
+  check('a hosted rollback dry-run is still allowed and writes nothing', () => {
+    assert.equal(dryRollback.status, 0, dryRollback.stdout + dryRollback.stderr)
+    assert.match(dryRollback.stdout, /Nothing was changed/)
+    assert.equal(readFileSync(join(rollbackRoot, 'state.json'), 'utf8'), stateText)
+    assert.equal(readFileSync(join(guardProfile, 'package.json'), 'utf8'), guardPkg)
+    assert.equal(existsSync(join(rollbackRoot, 'current')), false)
+  })
+}
 
 rmSync(sandbox, { recursive: true, force: true })
 console.log('\nSTABLE APP — ' + passed + ' checks passed, ' + failed + ' failed')

@@ -99,7 +99,10 @@ export async function demarrerMiseAJour ({ root, racine, port, force }, dep) {
   const startedAt = d.maintenant()
   try {
     ecrireRun(root, { state: 'running', pid: null, startedAt, from: copie.courant, to: copie.dev })
-    d.lancer(process.execPath, [RUNNER, root, join(racine, 'scripts', 'stable.mjs'), String(port), ...(force === true ? ['force'] : [])], { detached: true, stdio: 'ignore', env: process.env })
+    // This detached process belongs to the updater, not a hosted chat.
+    const env = { ...process.env }
+    delete env.DSH_SESSION_ID
+    d.lancer(process.execPath, [RUNNER, root, join(racine, 'scripts', 'stable.mjs'), String(port), ...(force === true ? ['force'] : [])], { detached: true, stdio: 'ignore', env })
   } catch (e) {
     try { rmSync(join(root, RESULTAT), { force: true }) } catch (x) { /* nothing to take back */ }
     return { ok: false, error: 'launch-failed' }
@@ -123,4 +126,3 @@ export async function traiterStable ({ method, origin, corps, root, racine, port
   if (r.ok === true) return { status: 202, body: { ok: true, startedAt: r.startedAt, from: r.from, to: r.to } }
   return { status: r.error === 'launch-failed' ? 500 : 409, body: { ok: false, error: r.error, ...(Array.isArray(r.chats) ? { chats: r.chats, count: r.count } : {}) } }
 }
-

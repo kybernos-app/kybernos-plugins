@@ -82,7 +82,17 @@ const gitDouble = (rep = {}) => async (dir, args) => {
 {
   const lances = []
   const d = (extra = {}) => ({ git: gitDouble(), actifs: async () => [], maintenant: () => 1000, vivant: () => true, lancer: (cmd, args, opts) => { lances.push({ cmd, args, opts, ecrit: existsSync(join(root, 'app-promote.json')) }) }, ...extra })
-  const r = await demarrerMiseAJour({ root, racine, port: 3080 }, d())
+  const session = process.env.DSH_SESSION_ID
+  process.env.DSH_SESSION_ID = 'fixture-chat'
+  let r
+  try {
+    r = await demarrerMiseAJour({ root, racine, port: 3080 }, d())
+    assert.equal(process.env.DSH_SESSION_ID, 'fixture-chat')
+    assert.equal(lances[0].opts.env.DSH_SESSION_ID, undefined)
+  } finally {
+    if (session === undefined) delete process.env.DSH_SESSION_ID
+    else process.env.DSH_SESSION_ID = session
+  }
   assert.deepEqual({ ok: r.ok, startedAt: r.startedAt, from: r.from, to: r.to }, { ok: true, startedAt: 1000, from: 'abc123abc123', to: 'def456def456' })
   assert.equal(lances.length, 1)
   assert.equal(lances[0].ecrit, true, 'the « running » file is written BEFORE the runner starts, so the first look already sees it')

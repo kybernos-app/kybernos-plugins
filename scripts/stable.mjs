@@ -307,6 +307,10 @@ const rollback = async () => {
 // `pulse`: only the menu-bar widget step, without promoting anything (to bring it back by hand).
 const pulse = () => { say('menu-bar widget : ' + pulseHelper()) }
 const commands = { status, promote, rollback, pulse }
+// --force acknowledges busy chats, not loss of the process that owns the rollback.
+if (process.env.DSH_SESSION_ID && flag('--apply') && ['promote', 'rollback'].includes(words[0])) {
+  stop('Cannot restart from a hosted chat. Use Maintenance for a detached update or an external terminal for rollback. Nothing was changed.')
+}
 if (!Object.hasOwn(commands, words[0] ?? '')) stop('Usage: node scripts/stable.mjs status | promote [ref] [--apply] | rollback [--apply] | pulse', 64)
 if (!existsSync(join(profileDir, 'package.json'))) stop('No DSH profile at ' + profileDir)
 await commands[words[0]]()
