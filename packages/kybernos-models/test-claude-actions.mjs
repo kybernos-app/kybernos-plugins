@@ -23,6 +23,31 @@ assert.deepEqual(JSON.parse(edit.arguments), args)
 add(o, edit, 'Success')
 assert.equal((await claudeTurn(o)).parse, undefined)
 const natural = options('Fais la maquette déjà')
+const journey = options('Explore AI Routing')
+journey.tools.push({ name: 'present' })
+const discovery = await claudeTurn(journey)
+add(journey, ask(discovery, 'read', { file_path: 'routing/client.js' }), 'DO_NOT_REPLAY')
+journey.messages[1].source.provider = 'claude-local'
+journey.messages.push({ role: 'assistant', source: { kind: 'model' }, content: [{ type: 'text', text: 'Je propose une maquette AI Routing.' }] }, options('Maquette').messages[0])
+let step = await claudeTurn(journey)
+assert.match(step.prompt[0].text, /routing\/client.js/)
+assert.doesNotMatch(JSON.stringify(step.prompt), /DO_NOT_REPLAY/)
+assert.match(step.toolProtocol, /inspect relevant sources first/)
+assert.equal(step.parse(JSON.stringify({ token: discovery.token, tool: 'read', args: { file_path: 'x' } })), undefined)
+for (let i = 0; i < 11; i++) {
+  add(journey, ask(step, 'read', { file_path: 'routing/client.js', offset: i + 1 }), 'a'.repeat(8100) + 'KEEP_THIS')
+  step = await claudeTurn(journey)
+  assert.match(step.prompt.at(-1).text, /KEEP_THIS/)
+}
+const target = step.toolProtocol.match(/artifacts\/claude-[a-f0-9]+\/index\.html/)[0]
+add(journey, ask(step, 'write', { file_path: target, content: '<title>AI Routing</title>' }), 'Success')
+const presented = (await claudeTurn(journey)).direct
+assert.equal(presented.name, 'present')
+add(journey, presented, 'Success')
+assert.match((await claudeTurn(journey)).prompt.at(-1).text, /Delivered to sidebar/)
+assert.doesNotMatch((await claudeTurn(options('Maquette'))).toolProtocol, /write\(/)
+assert.match((await claudeTurn(options('Fais une maquette sans script'))).toolProtocol, /write\(/)
+assert.doesNotMatch((await claudeTurn(options('Fais une maquette sans écrire'))).toolProtocol, /write\(/)
 natural.tools.push({ name: 'deliver_files' })
 const create = await claudeTurn(natural)
 const file_path = create.toolProtocol.match(/artifacts\/claude-[a-f0-9]+\/index\.html/)[0]
