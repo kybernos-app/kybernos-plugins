@@ -490,15 +490,6 @@
         "lib_vendor": null
       },
       {
-        "dir": "kybernos-log",
-        "nom": "@local/kybernos-log",
-        "tier": 2,
-        "obligatoire": false,
-        "role": "activity log: what this machine sent out (model calls, connectors, web search, tools and their results), filterable, with its cost",
-        "poids_ko": 92,
-        "defaut": "actif"
-      },
-      {
         "dir": "kybernos-front-desk",
         "nom": "@local/kybernos-front-desk",
         "tier": 2,

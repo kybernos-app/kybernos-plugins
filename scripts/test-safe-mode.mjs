@@ -24,6 +24,7 @@ const socle = sats.socle.bundles.map((b) => b.nom)
 // A satellite marked `defaut: "inactif"` (the phone-only bundle, UJ-39) or `"developpement"` is not part of « everything is active » on a profile with no activation file.
 const inactifs = sats.satellites.bundles.filter((b) => b.defaut === 'inactif' || b.defaut === 'developpement').map((b) => b.nom)
 const gerees = [...sats.socle.bundles, ...sats.satellites.bundles].map((b) => b.nom)
+ok('the manifest declares each managed bundle once', new Set(gerees).size === gerees.length, gerees.filter((n, i) => gerees.indexOf(n) !== i).join(', '))
 const tous = gerees.filter((n) => !inactifs.includes(n))
 writeFileSync(join(PROFIL, 'package.json'), JSON.stringify({
   name: 'dsh-profile-web', private: true,
@@ -87,6 +88,8 @@ try {
   console.log('── on --dry ──')
   r = cli('on', '--dry')
   ok('dry run changes nothing', r.code === 0 && /DRY/.test(r.out) && bundles().length === paquets.filter((p) => !inactifs.includes(p.nom)).length + 1 && !existsSync(join(HOME, 'kybernos', 'boot-state.json')), r.out + ' | bundles=' + bundles().length + ' expected=' + (paquets.filter((p) => !inactifs.includes(p.nom)).length + 1) + ' missing=' + ['@deepseek-ai/dsh-base', ...paquets.map((p) => p.nom)].filter((b) => !bundles().includes(b)).join(','))
+  const aMettreDeCote = new Set(tous.filter((n) => !socle.includes(n))).size
+  ok('dry run announces exactly the number of satellites it would set aside', r.code === 0 && new RegExp('remember ' + aMettreDeCote + ' satellite\\(s\\)').test(r.out), r.out + ' expected=' + aMettreDeCote)
 
   console.log('── on ──')
   r = cli('on')
