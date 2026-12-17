@@ -4,9 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { subscriptionStatus } from './subscription-status.mjs'
 
-// agy --sandbox limits terminal commands, not every tool. Its strict mode still
-// permits reads. Do not send a prompt until an actual tools-off mode is available.
-export const agySupported = false
+import { streamAgy } from './agy-acp.mjs'
 
 // Never expose raw CLI errors, auth records or stderr to the chat.
 const failed = () => new Error('Claude Code did not complete the request.')
@@ -96,7 +94,7 @@ async function * reply (chunks) {
 /** One direct text turn. The official client owns credentials and model selection. */
 export async function * streamCli ({ provider, model, prompt, signal }) {
   signal?.throwIfAborted()
-  if (provider === 'agy-local') throw new Error('Antigravity cannot guarantee a tools-off session.')
+  if (provider === 'agy-local') return yield * streamAgy({ model, prompt, signal })
   if (provider !== 'claude-local' || !['sonnet', 'opus', 'haiku'].includes(model)) throw new TypeError('Unsupported local model.')
   if (typeof prompt !== 'string' || !prompt.trim() || prompt.length > 2000 || prompt.includes('\0')) throw new TypeError('Expected a short text message.')
 
