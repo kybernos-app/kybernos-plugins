@@ -109,7 +109,7 @@ export async function claudeTurn (options, store) {
         !/^kb_[a-f0-9]{32}$/.test(call.id) || result?.role !== 'tool' || result.source?.kind !== 'tool' || result.toolCallId !== call.id) throw new Error('Unmatched or unavailable tool result.')
     const args = JSON.parse(call.arguments)
     if (delivery) {
-      if (call.name !== 'deliver_files' || call.arguments !== delivery.arguments || i + 2 !== messages.length) throw new Error('Unexpected delivery.')
+      if (call.name !== delivery.name || call.arguments !== delivery.arguments || i + 2 !== messages.length) throw new Error('Unexpected delivery.')
       results.push({ name: call.name, result: result.isError ? 'Delivery failed or denied. Do not retry.' : 'Delivered to sidebar.' })
       delivery = undefined
       break
@@ -121,8 +121,10 @@ export async function claudeTurn (options, store) {
     } else if (!names.has(call.name) || !valid(call.name, args) || (mutation && args.file_path !== action?.target)) throw new Error('Unmatched or unavailable tool result.')
     const text = result.content.filter(b => b.type === 'text').map(b => b.text).join('\n')
     results.push({ name: call.name, args: mutation || action?.name ? action.target : call.arguments, result: result.isError ? 'Failed or denied. Do not retry.' : text.slice(0, 8000), truncated: text.length > 8000 })
-    if (!result.isError && fresh && call.name === 'write' && results.length < 4 && options.tools.some(t => t.name === 'deliver_files')) {
-      delivery = blockFor('deliver_files', { files: [{ path: action.target }] })
+    if (!result.isError && fresh && call.name === 'write' && results.length < 4) {
+      // Some profiles expose only the native presenter. Never retry a denied delivery.
+      const presenter = ['deliver_files', 'present'].find(name => options.tools.some(t => t.name === name))
+      if (presenter) delivery = blockFor(presenter, { files: [{ path: action.target }] })
     }
     if (result.isError || mutation || action?.name) names.clear()
     else if (call.name === 'read' && action?.kind === 'edit' && args.file_path === action.target && text) names.add('edit')
