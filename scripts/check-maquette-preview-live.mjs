@@ -234,7 +234,11 @@ try {
   if (!/^\d+$/.test(settled) || settled === '3080') throw new Error('the sandbox port is unknown: ' + settled)
   host = '127.0.0.1:' + settled
   console.log('  (sandbox on ' + host + ')')
-  g = await openGui(host, { width: 1600, height: 950 })
+  // A fake microphone that plays a spoken sentence made here with « say » into a file (nothing is played aloud, the real microphone is never opened).
+  const voiceWav = join(OUT, 'voice-' + STAMP + '.wav')
+  const said = spawnSync('say', ['-o', voiceWav, '--data-format=LEI16@48000', 'Mets le bouton en vert.'], { encoding: 'utf8', timeout: 30000 })
+  const fakeMic = said.status === 0 && existsSync(voiceWav) ? ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream', '--use-file-for-fake-audio-capture=' + voiceWav] : ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream']
+  g = await openGui(host, { width: 1600, height: 950, args: fakeMic })
   await g.reload()
   // Picking the model in the composer turns Auto Mode off for this chat.
   try { await g.selectModel(REAL ? MODEL_NAME : 'Stub') } catch (e) { console.log('  (model picker: ' + e.message + ')') }
@@ -344,6 +348,36 @@ try {
   check('the resolve and ⋯ icons carry tooltips', (await val(`(() => { const p = document.querySelector('[data-kb="preview-comment-panel"]'); const r = p && p.querySelector('[data-act="resolve"], [data-act="reopen"]'); return !!r && !!r.getAttribute('data-tip') })()`)) === true)
   await sleep(1200)
   await shot('5-answer')
+  const overlap = () => val(`(() => { const f = document.querySelector('[data-kb="preview-frame"]'); const r = document.querySelector('[data-kb="preview-rail"]'); if (!f || !r) return 'missing'; const a = f.getBoundingClientRect(); const b = r.getBoundingClientRect(); return a.right <= b.left + 1 || a.bottom <= b.top + 1 ? 'apart' : 'over' })()`)
+  check('the comments sit beside the page, not over it', (await overlap()) === 'apart', await overlap())
+  await g.page.send('Emulation.setDeviceMetricsOverride', { width: 1100, height: 950, deviceScaleFactor: 1, mobile: false })
+  await sleep(900)
+  check('in a narrow window they go under the page, still not over it', (await overlap()) === 'apart', await overlap())
+  await shot('5a-narrow')
+  await g.page.send('Emulation.clearDeviceMetricsOverride', {})
+  await sleep(900)
+
+  console.log('\n── 4v  a voice comment on the button, with a fake microphone ──')
+  const voice = await (async () => {
+    if (!(await pressIn(`document.querySelector('button')`))) return { step: 'no element' }
+    if ((await wait(() => fval(`(() => { const b = ${inShadow('#cbub')}; return b && !b.hidden ? true : null })()`), 6000)) !== true) return { step: 'no bubble' }
+    await pressIn(inShadow('#cb-k'))
+    await pressIn(inShadow('#cb-mic'))
+    const rec = await wait(() => fval(`(() => { const r = ${inShadow('.cb-rec')}; return r && !r.hidden ? true : null })()`), 6000)
+    if (rec !== true) return { step: 'not recording', toast: await fval(`(${inShadow('#toast')} || {}).textContent || ''`) }
+    await sleep(2500)
+    await shot('4v-recording')
+    await pressIn(inShadow('#cb-stop'))
+    // Dictation only (owner decision 2026-12-18): the words land in the box to be read, nothing is sent and no sound is kept.
+    const t0 = (await threads(fId)).length
+    const words = await wait(() => fval(`(() => { const t = ${inShadow('#cb-t')}; const toast = (${inShadow('#toast')} || {}).textContent || ''; return t && t.value.trim() !== '' ? 'text:' + t.value : toast !== '' ? 'toast:' + toast : null })()`), 30000)
+    return { step: String(words || '').startsWith('text:') ? 'dictated' : 'not dictated', words: String(words || ''), sent: (await threads(fId)).length > t0 }
+  })()
+  check('the microphone records (fake device) and the bubble shows it', voice.step === 'dictated' || voice.step === 'not dictated', voice)
+  check('dictation sends nothing by itself (the words wait in the box)', voice.sent === false, voice)
+  console.log('    · voice: ' + voice.step + ' — ' + String(voice.words).slice(0, 100))
+  if (voice.step === 'dictated') await shot('4v-dictated')
+
   await g.press('[data-kb="preview-comment-panel"] [data-act="rail-close"]')
   check('✕ hides the panel, the pins stay', (await wait(() => val(`!document.querySelector('[data-kb="preview-comment-panel"]') && !!document.querySelector('[data-kb="preview-rail-btn"]')`), 4000)) === true)
   await shot('5b-rail-hidden')
@@ -408,6 +442,29 @@ try {
   check('« ⋯ » holds the Creations actions', (await wait(() => g.exists('[data-kb="preview-more"] [data-act="duplicate"]'), 4000)) === true)
   await shot('10-more')
   await g.key('Escape', 'Escape', 27)
+
+  console.log('\n── 8  the full view of Creations carries the same bar ──')
+  await g.pressText('Creations')
+  const card = `[...document.querySelectorAll('.kb6-card')].find((c) => (c.title || '').endsWith(${JSON.stringify('/' + REL)}))`
+  const cardShown = await wait(() => val(`!!(${card})`), 20000)
+  check('the page has its card in Creations', cardShown === true)
+  if (cardShown === true) {
+    await val(`(() => { const b = (${card}).querySelector('[data-kb="art-prev"]') || ${card}; b.click(); return true })()`)
+    const inPop = await wait(() => val(`(() => { const p = document.querySelector('[data-kb="art-popup"]'); return p && p.querySelector('[data-kb="preview-bar"]') && p.querySelector('[data-kb="preview-page"]') ? true : null })()`), 15000)
+    check('its full view shows the bar and the page drawn by the plugin', inPop === true)
+    check('no second Edit or Share button in the view', (await val(`!document.querySelector('[data-kb="art-popup-share"]') && !document.querySelector('[data-kb="art-popup-edit"]')`)) === true)
+    await sleep(1500)
+    await shot('11-creations-view')
+    await g.press('[data-kb="art-popup"] [data-kb="preview-comment"]')
+    const railPop = await wait(() => val(`!!document.querySelector('[data-kb="art-popup"] [data-kb="preview-rail"]')`), 8000)
+    check('« Commenter » there opens the comments beside the page, with the thread', railPop === true && (await wait(() => val(`document.querySelectorAll('[data-kb="art-popup"] [data-kb="maquettes-thread"]').length >= 1`), 8000)) === true)
+    await sleep(1200)
+    await shot('12-creations-comments')
+    await g.key('Escape', 'Escape', 27)
+    check('Esc turns the mode off first, the view stays', (await wait(() => val(`!!document.querySelector('[data-kb="art-popup"]') && !document.querySelector('[data-kb="art-popup"] [data-kb="preview-rail"]')`), 4000)) === true)
+    await g.key('Escape', 'Escape', 27)
+    check('a second Esc closes the view', (await wait(() => val(`!document.querySelector('[data-kb="art-popup"]')`), 4000)) === true)
+  }
 
   console.log('\n── Kybernos Office’s tab ──')
   const office = officeSeen.filter((x) => x[1]).map((x) => x[0])

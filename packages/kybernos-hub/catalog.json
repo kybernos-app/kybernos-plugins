@@ -2719,6 +2719,51 @@
       }
     },
     {
+      "id": "kybernos-adaptive-ui",
+      "nom": "@local/kybernos-adaptive-ui",
+      "titre": "Adaptive answers",
+      "glyphe": "bricks",
+      "famille": "create",
+      "palier": "core",
+      "version": "1.0.0-rc.1",
+      "socle": false,
+      "defaut": null,
+      "poids_ko": 1400,
+      "promesse": {
+        "fr": "Kaby répond avec des cartes interactives dans le chat : graphiques, tableaux, kanban, plan, formulaires. Demande en mots simples de les changer, et épingle celles que tu veux garder.",
+        "en": "Kaby answers with interactive cards in the chat: charts, tables, kanban, map, forms. Ask in plain words to change them, and pin the ones you want to keep."
+      },
+      "aide": {
+        "what": {
+          "fr": "Quand une image vaut mieux qu’un paragraphe, Kaby répond avec une carte interactive dans le chat : courbe, tableau, comparaison, kanban, plan ou formulaire.",
+          "en": "When a picture beats a paragraph, Kaby answers with an interactive card in the chat: a chart, a table, a comparison, a kanban, a map or a form."
+        },
+        "steps": [
+          {
+            "fr": "Pose ta question normalement, par exemple « montre mes ventes de la semaine en courbe ».",
+            "en": "Ask as usual, for example “show this week’s sales as a line chart”."
+          },
+          {
+            "fr": "Demande un changement en mots simples, comme « passe en barres » : la même carte se met à jour.",
+            "en": "Ask for a change in plain words, like “switch to bars”: the same card updates."
+          },
+          {
+            "fr": "Clique sur « Épingler » pour garder une carte dans « Mes widgets ».",
+            "en": "Click “Pin” to keep a card in “My widgets”."
+          }
+        ],
+        "where": {
+          "fr": "Dans les réponses de Kaby, et dans le volet droit pour la vue agrandie",
+          "en": "In Kaby’s answers, and in the right sidebar for the larger view",
+          "page": false
+        },
+        "good": {
+          "fr": "Une carte ne lit que des données que tu as données ou que Kaby a vraiment lues. Rien n’est envoyé ni payé depuis une carte : une action reste un brouillon jusqu’à ta confirmation.",
+          "en": "A card only shows data you gave or Kaby really read. Nothing is sent or paid from a card: an action stays a draft until you confirm it."
+        }
+      }
+    },
+    {
       "id": "kybernos-summary",
       "nom": "@local/kybernos-summary",
       "titre": "Summary",

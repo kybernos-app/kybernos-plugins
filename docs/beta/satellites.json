@@ -423,6 +423,16 @@
         "chargement": "immediat"
       },
       {
+        "dir": "kybernos-adaptive-ui",
+        "nom": "@local/kybernos-adaptive-ui",
+        "tier": 3,
+        "obligatoire": false,
+        "role": "KabyCard: Kaby answers with interactive cards in the chat (charts, tables, kanban, map, forms), changed in place by chat, pinned as widgets",
+        "poids_ko": 1400,
+        "lib_vendor": null,
+        "chargement": "immediat"
+      },
+      {
         "dir": "kybernos-summary",
         "nom": "@local/kybernos-summary",
         "tier": 2,
@@ -611,6 +621,7 @@
       "@local/kybernos-multi-device",
       "@local/kybernos-no-process",
       "@local/kybernos-dashboards",
+      "@local/kybernos-adaptive-ui",
       "@local/kybernos-summary",
       "@local/kybernos-kyber",
       "@local/kybernos-kaby-customisation",

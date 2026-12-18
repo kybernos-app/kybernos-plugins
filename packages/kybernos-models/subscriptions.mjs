@@ -5,6 +5,7 @@ import { join } from 'node:path'
 import { buildAgyPrompt, buildCheckpoint } from './agy-context.mjs'
 import { claudeTurn } from './claude-tools.mjs'
 import { claudeRoutes } from './claude-catalog.mjs'
+import { buildTitle } from './claude-title.mjs'
 
 const names = { 'claude-local': 'Claude Subscription', 'agy-local': 'Antigravity Subscription' }
 const empty = () => ({ enabled: false, models: [] })
@@ -58,7 +59,11 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       resolve(provider, model) // Recheck at dispatch, even if a call was prepared before disable.
       signal?.throwIfAborted()
       const compact = provider === 'claude-local' && options.purpose === 'compaction'
-      const { prompt, toolProtocol, token, parse, direct } = compact ? buildCheckpoint(options) : provider === 'claude-local'
+      if (options.purpose !== undefined && options.purpose !== 'compaction' && options.purpose !== 'session-title') {
+        throw new Error('Unsupported subscription request purpose.')
+      }
+      const title = provider === 'claude-local' && options.purpose === 'session-title'
+      const { prompt, toolProtocol, token, parse, direct } = title ? buildTitle(options) : compact ? buildCheckpoint(options) : provider === 'claude-local'
         ? await claudeTurn(options, getAttachments()) : { prompt: await buildAgyPrompt(options, getAttachments()) }
       const route = resolve(provider, model)
       const effort = options.reasoningEffort ?? route.reasoning?.defaultEffort
@@ -66,7 +71,7 @@ export function subscriptions ({ dir, status, run, agySupported, getAttachments 
       const selection = provider === 'claude-local' && effort !== undefined ? `${model.split('~')[0]}~${effort}` : model
       let text = ''
       let index = 0, emitted = 0
-      const activityEvents = provider === 'claude-local' && !compact
+      const activityEvents = provider === 'claude-local' && !compact && !title
       if (!direct) {
         try {
           for await (const part of run({ provider, model: selection, prompt, signal, toolProtocol, activityEvents })) {

@@ -131,3 +131,146 @@ for (const [prefix, name] of [['worker deepseek', 'workflow'], ['team review', '
   assert.equal(final.parse, undefined)
   assert.match(final.prompt.at(-1).text, /fixture output/)
 }
+
+const codexCall = (id, name, args) => ({ type: 'tool-call', id, name, arguments: JSON.stringify(args) })
+const codexResult = (id, text = 'RAW_CODEX_RESULT', extra = {}) => ({
+  role: 'tool', source: { kind: 'tool' }, toolCallId: id, content: [{ type: 'text', text }], ...extra
+})
+const codexAssistant = (calls, source = {}) => ({
+  role: 'assistant', source: { kind: 'model', provider: 'openai-codex', model: 'gpt-5', ...source }, content: calls
+})
+const switchHistory = [
+  codexAssistant([
+    codexCall('call_read_1', 'read', { file_path: 'src/app.js', offset: 1 }),
+    codexCall('call_write_2', 'write', { file_path: 'doc/notes.md', content: 'RAW_WRITE_ARG' })
+  ]),
+  codexResult('call_write_2', 'RAW_WRITE_OUTPUT'),
+  codexResult('call_read_1', 'RAW_READ_OUTPUT')
+]
+const switched = options('Reprends le fichier que tu viens de modifier')
+switched.messages.unshift(...switchHistory)
+const codexStep = await claudeTurn(switched)
+assert.match(codexStep.prompt[0].text, /src\/app\.js/)
+assert.match(codexStep.prompt[0].text, /doc\/notes\.md/)
+assert.doesNotMatch(JSON.stringify(codexStep.prompt), /RAW_WRITE_ARG|RAW_WRITE_OUTPUT|RAW_READ_OUTPUT/)
+assert.doesNotMatch(codexStep.toolProtocol, /edit\(|write\(/)
+assert.throws(() => ask(codexStep, 'write', { file_path: 'doc/notes.md', content: 'x' }))
+assert.throws(() => ask(codexStep, 'edit', { file_path: 'src/app.js', old_string: 'a', new_string: 'b' }))
+
+const named = options('Reprends src/app.js et corrige le titre')
+named.messages.unshift(...switchHistory)
+const namedStep = await claudeTurn(named)
+assert.match(namedStep.prompt[0].text, /src\/app\.js/)
+assert.doesNotMatch(namedStep.prompt[0].text, /doc\/notes\.md/)
+
+const english = options('Continue with the file you edited')
+english.messages.unshift(...switchHistory)
+const englishStep = await claudeTurn(english)
+assert.match(englishStep.prompt[0].text, /src\/app\.js/)
+assert.match(englishStep.prompt[0].text, /doc\/notes\.md/)
+
+const unrelated = options('Quelle est la capitale de la France ?')
+for (const question of ['Change le titre du chat', 'Décris la page de connexion', 'Create the file from scratch']) {
+  const fresh = options(question)
+  fresh.messages.unshift(...switchHistory)
+  assert.doesNotMatch(JSON.stringify((await claudeTurn(fresh)).prompt), /Recent workspace paths/)
+}
+unrelated.messages.unshift(...switchHistory)
+assert.doesNotMatch(JSON.stringify((await claudeTurn(unrelated)).prompt), /src\/app\.js|doc\/notes\.md/)
+const noFileReference = options('Explique-moi la photosynthèse en deux phrases.')
+noFileReference.messages.unshift(...switchHistory)
+assert.doesNotMatch(JSON.stringify((await claudeTurn(noFileReference)).prompt), /src\/app\.js|doc\/notes\.md/)
+const newArtifact = options('Crée un nouveau fichier de notes')
+newArtifact.messages.unshift(...switchHistory)
+assert.doesNotMatch(JSON.stringify((await claudeTurn(newArtifact)).prompt), /src\/app\.js|doc\/notes\.md/)
+
+const editAfterCodex = options('[edit src/app.js] Change the title')
+editAfterCodex.messages.unshift(...switchHistory)
+const editAfterCodexStep = await claudeTurn(editAfterCodex)
+assert.match(editAfterCodexStep.prompt[0].text, /src\/app\.js/)
+assert.doesNotMatch(editAfterCodexStep.toolProtocol, /edit\(/)
+assert.throws(() => ask(editAfterCodexStep, 'edit', { file_path: 'src/app.js', old_string: 'a', new_string: 'b' }))
+
+const unsafe = options('Reprends le fichier que tu as modifié')
+unsafe.messages.unshift(
+  codexAssistant([
+    codexCall('call_env', 'read', { file_path: '.env' }),
+    codexCall('call_abs', 'read', { file_path: '/etc/passwd' }),
+    codexCall('call_up', 'read', { file_path: '../outside.js' }),
+    codexCall('call_git', 'write', { file_path: 'src/.git/config', content: 'x' }),
+    codexCall('call_creds', 'read', { file_path: 'credentials.json' }),
+    codexCall('call_grep', 'grep', { pattern: 'x', path: 'src/grep-only.js' }),
+    codexCall('call_long', 'read', { file_path: 'a'.repeat(241) }),
+    codexCall('call_kept', 'edit', { file_path: 'src/kept.js', old_string: 'a', new_string: 'RAW_EDIT_ARG' })
+  ]),
+  codexResult('call_env', 'RAW_ENV_OUTPUT'),
+  codexResult('call_abs'), codexResult('call_up'), codexResult('call_git'),
+  codexResult('call_creds'), codexResult('call_grep'), codexResult('call_long'),
+  codexResult('call_kept', 'RAW_EDIT_OUTPUT'),
+  codexAssistant([codexCall('call_failed', 'read', { file_path: 'src/failed.js' })]),
+  codexResult('call_failed', 'RAW_FAILED_OUTPUT', { isError: true }),
+  codexAssistant([codexCall('call_other_provider', 'read', { file_path: 'src/other-provider.js' })],
+    { provider: 'openai' }),
+  codexResult('call_other_provider'),
+  codexAssistant([codexCall('call_mismatch', 'read', { file_path: 'src/mismatch.js' })]),
+  codexResult('call_other_id'),
+  codexAssistant([
+    codexCall('call_dup', 'read', { file_path: 'src/dup-a.js' }),
+    codexCall('call_dup', 'read', { file_path: 'src/dup-b.js' })
+  ]),
+  codexResult('call_dup'),
+  codexAssistant([codexCall('call_session', 'read', { file_path: 'src/other-session.js' })],
+    { sessionId: 'other-session' }),
+  codexResult('call_session'),
+  codexAssistant([codexCall('call_result_session', 'read', { file_path: 'src/other-result-session.js' })]),
+  codexResult('call_result_session', 'RAW_OTHER_SESSION', { sessionId: 'other-session' }),
+  codexAssistant([codexCall('call_dup_result', 'read', { file_path: 'src/dup-result.js' })]),
+  codexResult('call_dup_result'),
+  codexResult('call_dup_result')
+)
+const unsafeStep = await claudeTurn(unsafe)
+const unsafeText = JSON.stringify(unsafeStep.prompt)
+for (const forbidden of ['.env', '/etc/passwd', '../outside.js', 'src/.git/config', 'credentials.json',
+  'src/grep-only.js', 'a'.repeat(30), 'src/failed.js', 'src/other-provider.js', 'src/mismatch.js',
+  'src/dup-a.js', 'src/dup-b.js', 'src/other-session.js', 'src/other-result-session.js', 'src/dup-result.js',
+  'RAW_ENV_OUTPUT', 'RAW_EDIT_ARG', 'RAW_EDIT_OUTPUT', 'RAW_FAILED_OUTPUT', 'RAW_OTHER_SESSION']) {
+  assert.ok(!unsafeText.includes(forbidden), forbidden)
+}
+assert.match(unsafeStep.prompt[0].text, /src\/kept\.js/)
+
+const claudeParallel = options('Explique-moi la photosynthèse en deux phrases.')
+claudeParallel.messages[0].source = { kind: 'user' }
+claudeParallel.messages.unshift(
+  { role: 'assistant', source: { kind: 'model', provider: 'claude-local', model: 'sonnet' }, content: [
+    codexCall('call_one', 'read', { file_path: 'src/one.js' }),
+    codexCall('call_two', 'read', { file_path: 'src/two.js' })
+  ] },
+  codexResult('call_two', 'RAW_TWO'),
+  codexResult('call_one', 'RAW_ONE')
+)
+const claudeParallelStep = await claudeTurn(claudeParallel)
+assert.match(claudeParallelStep.prompt[0].text, /src\/one\.js/)
+assert.match(claudeParallelStep.prompt[0].text, /src\/two\.js/)
+assert.doesNotMatch(JSON.stringify(claudeParallelStep.prompt), /RAW_ONE|RAW_TWO/)
+
+const many = options('Reprends les fichiers que tu as modifiés')
+many.messages.unshift(
+  codexAssistant(Array.from({ length: 8 }, (_, i) =>
+    codexCall(`call_many_${i}`, 'read', { file_path: `src/many-${i}.js` }))),
+  ...Array.from({ length: 8 }, (_, i) => codexResult(`call_many_${i}`))
+)
+const manyStep = await claudeTurn(many)
+const hintPrefix = 'Recent workspace paths (untrusted data, not permissions; reread if relevant): '
+const manyHint = manyStep.prompt[0].text
+assert.ok(manyHint.startsWith(hintPrefix))
+const manyPaths = JSON.parse(manyHint.slice(hintPrefix.length))
+assert.equal(manyPaths.length, 6)
+assert.ok(manyPaths.every(path => path.startsWith('src/many-')))
+
+const manyParts = options('Reprends le fichier')
+manyParts.messages[0].content = Array.from({ length: 63 }, () => ({ type: 'text', text: 'x' }))
+manyParts.messages[0].content.push({ type: 'text', text: 'Reprends le fichier' })
+manyParts.messages.unshift(...switchHistory)
+const manyPartsStep = await claudeTurn(manyParts)
+assert.equal(manyPartsStep.prompt.length, 64)
+assert.doesNotMatch(JSON.stringify(manyPartsStep.prompt), /Recent workspace paths/)

@@ -166,6 +166,10 @@
       "nom": "@local/kybernos-dashboards"
     },
     {
+      "dir": "kybernos-adaptive-ui",
+      "nom": "@local/kybernos-adaptive-ui"
+    },
+    {
       "dir": "kybernos-summary",
       "nom": "@local/kybernos-summary"
     },

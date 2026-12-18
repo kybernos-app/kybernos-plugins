@@ -191,7 +191,7 @@ window.__ModuleLoader__.load({
         }
         // The microphone of the DSH page, for the page's bubble (a sandboxed page has none): start, stop (the words back), cancel.
         if (msg.type === 'voice') {
-          if (typeof ctx.voice !== 'function') return { ok: false, error: 'no-voice', why: kt('Le message vocal n’est pas disponible ici.', 'Voice messages are not available here.') }
+          if (typeof ctx.voice !== 'function') return { ok: false, error: 'no-voice', why: kt('La dictée n’est pas disponible ici.', 'Dictation is not available here.') }
           return await ctx.voice(msg.op === 'stop' ? 'stop' : (msg.op === 'cancel' ? 'cancel' : 'start'))
         }
         // C and E pressed in the page: the bar's switches.
@@ -214,7 +214,7 @@ window.__ModuleLoader__.load({
       // ── who a comment can be for, and a comment said aloud ─────────────────────────────────────────────────────────────
       // « @ » lists who can answer: Kaby first, then the agents and the teams the person built (the AI Agent Teams seam, `kybernos.agentTeams`).
       // A comment for one of them goes to Kaby, with the mention in it: she hands it on. Nobody is listed who cannot answer.
-      const mentionables = () => {
+      const mentionables = (people) => {
         const out = [{ k: 'Kaby', d: kt('Ton assistante · modifie la page', 'Your assistant · edits the page'), g: '', ini: 'K' }]
         const seen = new Set(['kaby'])
         const push = (k, d, g) => { const name = String(k || '').replace(/\s+/g, ' ').trim().slice(0, 40); if (name === '' || seen.has(name.toLowerCase())) return; seen.add(name.toLowerCase()); out.push({ k: name, d, g, ini: name.charAt(0).toUpperCase() }) }
@@ -229,9 +229,27 @@ window.__ModuleLoader__.load({
           for (const [k, d] of agents) push(k, d, 'agents')
           for (const t of teams) push(t.name, kt('Équipe d’agents', 'Agent team'), 'teams')
         } catch (e) { /* no teams: Kaby alone */ }
+        // People (owner decision 2026-12-18): the members of the person's team and the people this file is shared with. A mention of a person is a
+        // name in the comment; it does not send the comment to Kaby (only Kaby and her agents answer).
+        for (const p of Array.isArray(people) ? people.slice(0, 60) : []) push(p.k, p.d, 'people')
         return out
       }
-      const GROUPS = { agents: ['Agents IA', 'AI agents'], teams: ['Équipes d’agents', 'Agent teams'] }
+      /** The members of the person's team on Kybernos Cloud, read once per window (none when signed out or on a server that does not say). */
+      let teamPeople = null
+      const loadTeamPeople = async () => {
+        if (teamPeople !== null) return teamPeople
+        teamPeople = []
+        try {
+          const j = await cloud('/kybernos-cloud/members', { method: 'GET' })
+          if (plain(j) && j.ok === true && Array.isArray(j.members)) {
+            teamPeople = j.members.filter((m) => plain(m) && m.status !== 'removed').map((m) => ({ k: String(m.name || m.email || '').trim(), d: kt('Membre de ton équipe', 'Member of your team') + (m.email ? ' · ' + m.email : '') })).filter((p) => p.k !== '').slice(0, 40)
+          }
+        } catch (e) { teamPeople = [] }
+        return teamPeople
+      }
+      /** Whether a name of the list is a person (a mention that tells nobody), not Kaby or one of her agents. */
+      const isPerson = (k, list) => list.some((p) => p.k === k && p.g === 'people')
+      const GROUPS = { agents: ['Agents IA', 'AI agents'], teams: ['Équipes d’agents', 'Agent teams'], people: ['Personnes', 'People'] }
       const groupLabel = (g) => (GROUPS[g] ? kt(GROUPS[g][0], GROUPS[g][1]) : '')
       /** The first @name of a text that is in the list, or null. */
       const mentionIn = (text, list) => {
@@ -315,25 +333,25 @@ window.__ModuleLoader__.load({
           const secs = Math.round((Date.now() - r.t0) / 100) / 10
           const wav = wavOf(r.chunks, r.rate, 16000)
           if (secs < 0.5 || wav.byteLength <= 44) return { ok: false, error: 'too-short' }
-          let url = ''
-          try { url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })) } catch (e) { url = '' }
+          // Dictation only (owner decision 2026-12-18): the words go into the box, to read and send; the sound is not kept anywhere.
           const j = await kybernos('voice/transcribe', '', { audio: 'data:audio/wav;base64,' + b64Of(wav) })
           const text = plain(j) && j.ok === true ? String(j.text || '').trim() : ''
-          if (text === '') return { ok: false, error: 'transcribe', url, secs }
-          return { ok: true, text, secs, url }
+          if (text === '') return { ok: false, error: plain(j) && j.needsKey === true ? 'no-dictation' : 'transcribe', secs }
+          return { ok: true, text, secs }
         },
       }
       const voiceError = (r) => ({
         'mic-refused': kt('Le micro est refusé : autorise-le pour cette page.', 'The microphone is refused: allow it for this page.'),
         'too-short': kt('Trop court : parle au moins une demi-seconde.', 'Too short: speak for at least half a second.'),
+        'no-dictation': kt('La dictée n’est pas réglée sur cet ordinateur : écris ton commentaire.', 'Dictation is not set up on this computer: type your comment.'),
         transcribe: kt('La dictée n’a rien rendu. Réessaie, ou écris ton commentaire.', 'The dictation gave nothing back. Try again, or type your comment.'),
-      })[r && r.error] || kt('Le message vocal n’a pas marché.', 'The voice message did not work.')
-      /** The microphone for a page's bubble on the Mockups page (the preview has its own, which keeps the sound to play back). */
+      })[r && r.error] || kt('La dictée n’a pas marché.', 'Dictation did not work.')
+      /** The microphone for a page's bubble: the dictated words, which the bubble puts in its box. */
       const pageVoice = async (op) => {
         if (op === 'cancel') { recorder.cancel(); return { ok: true } }
         if (op === 'start') { const s = await recorder.start(); return s.ok ? s : Object.assign({ why: voiceError(s) }, s) }
         const r = await recorder.stop()
-        return r.ok ? { ok: true, text: r.text, secs: r.secs } : Object.assign({ why: voiceError(r) }, r)
+        return r.ok ? { ok: true, text: r.text } : Object.assign({ why: voiceError(r) }, r)
       }
       /** The sound of the voice comments said in this window, to play back: `<folder>|<thread>|<message index>` → an object URL. */
       const voiceUrls = new Map()
@@ -420,7 +438,7 @@ window.__ModuleLoader__.load({
               setRec(0); setBusy(true)
               const v = await recorder.stop()
               setBusy(false)
-              if (v.ok) await reply(v.text, { secs: v.secs }, v.url); else if (onNote) onNote(voiceError(v))
+              if (v.ok) setText((cur) => (cur.trim() === '' ? v.text : cur.replace(/\s*$/, ' ') + v.text)); else if (onNote) onNote(voiceError(v))
               return
             }
             const s = await recorder.start()
@@ -457,9 +475,9 @@ window.__ModuleLoader__.load({
             t.status === 'applied' ? h('p', { className: 'kbmq-apl', 'data-kb': 'thread-applied' }, h(I, { d: TICON.check, size: 13 }), kt('Appliqué', 'Applied') + (t.appliedIn ? ' · v' + t.appliedIn : ''),
               onUndo && sentIn > 0 ? h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'undo', onClick: (ev) => { ev.stopPropagation(); onUndo(sentIn) } }, kt('Annuler', 'Undo')) : null) : null,
             done || editing !== null ? null : h('form', { className: 'kbmq-rep2', onClick: (ev) => ev.stopPropagation(), onSubmit: (ev) => { ev.preventDefault(); if (text.trim() !== '') reply(text.trim()) } },
-              rec > 0 ? h('span', { className: 'kbmq-recbar', 'data-kb': 'thread-rec' }, h('i'), kt('Enregistrement… clique le micro pour envoyer', 'Recording… click the mic to send'))
+              rec > 0 ? h('span', { className: 'kbmq-recbar', 'data-kb': 'thread-rec' }, h('i'), kt('Je t’écoute… clique le micro pour finir', 'Listening… click the mic to finish'))
                 : h('input', { className: 'kbmq-in2', 'data-kb': 'maquettes-reply', value: text, placeholder: note ? kt('Ajouter à la note…', 'Add to the note…') : kt('Répondre…', 'Reply…'), 'aria-label': kt('Ta réponse', 'Your answer'), onChange: (ev) => setText(ev.target.value) }),
-              h(Ib, { icon: TICON.mic, tip: rec > 0 ? kt('Arrêter et envoyer', 'Stop and send') : kt('Message vocal', 'Voice message'), act: 'voice-reply', cls: rec > 0 ? 'rec' : '', disabled: busy && rec === 0, onClick: mic }),
+              h(Ib, { icon: TICON.mic, tip: rec > 0 ? kt('Terminer la dictée', 'Finish dictating') : kt('Dicter', 'Dictate'), act: 'voice-reply', cls: rec > 0 ? 'rec' : '', disabled: busy && rec === 0, onClick: mic }),
               rec > 0 ? null : h('button', { type: 'submit', className: 'kbmq-send2', 'data-act': 'reply', 'aria-label': kt('Envoyer', 'Send'), disabled: busy || text.trim() === '' }, h(I, { d: TICON.up }))))
         }
         return { Thread, statusLabel, Ib, I, Typing }
@@ -964,7 +982,7 @@ window.__ModuleLoader__.load({
         entry (sid, path) {
           const k = String(sid) + '\n' + String(path)
           if (!this.map.has(k)) {
-            this.map.set(k, { sid: String(sid || ''), path: String(path || ''), listeners: new Set(), push: null, reopen: null, st: { loaded: false, attached: false, kind: isPagePath(path) ? 'page' : 'file', id: null, here: false, threads: [], cmode: false, edit: false, note: '', panel: 0, focus: '', rail: false, open: '', filter: 'open', moving: null, live: '', seenAt: 0, access: 'me', link: '', shareView: 'main', docked: false } })
+            this.map.set(k, { sid: String(sid || ''), path: String(path || ''), listeners: new Set(), push: null, reopen: null, st: { loaded: false, attached: false, kind: isPagePath(path) ? 'page' : 'file', id: null, here: false, threads: [], cmode: false, edit: false, note: '', panel: 0, focus: '', rail: false, open: '', filter: 'open', moving: null, live: '', seenAt: 0, access: 'me', link: '', shareView: 'main', docked: false, invitees: [], resourceId: '' } })
           }
           return this.map.get(k)
         },
@@ -999,23 +1017,26 @@ window.__ModuleLoader__.load({
        * SHARE_TTL_S (POST /kybernos-cloud/shares/set). Only after the confirmation in the panel. `ack` is the person's « share anyway » after the
        * server said the file looks like it holds a key. Answers `{ ok, link }` or `{ ok: false, error, kinds? }`.
        */
-      const shareFile = async (path, sessionId, ack) => {
+      /** One call to a route of the Kybernos Cloud plugin of this same DSH (`/kybernos-cloud/…`): its JSON, or `{ ok: false, error: 'network' }`. */
+      const cloud = async (route, init) => {
+        try {
+          const res = await fetch(route, Object.assign({ cache: 'no-store', credentials: 'same-origin' }, init))
+          let data = null
+          try { data = await res.json() } catch (e) { data = null }
+          return plain(data) ? data : { ok: false, error: 'network' }
+        } catch (e) { return { ok: false, error: 'network' } }
+      }
+      const shareFile = async (path, sessionId, ack, who) => {
         const bytes = await postJson('/preview/share-bytes', { path })
         if (!bytes.ok) return { ok: false, error: bytes.error || 'refused', why: bytes.why }
-        const cloud = async (route, init) => {
-          try {
-            const res = await fetch(route, Object.assign({ cache: 'no-store', credentials: 'same-origin' }, init))
-            let data = null
-            try { data = await res.json() } catch (e) { data = null }
-            return plain(data) ? data : { ok: false, error: 'network' }
-          } catch (e) { return { ok: false, error: 'network' } }
-        }
         const json = (body) => ({ method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
         const pushed = await cloud('/kybernos-cloud/artifacts/push', json({ content_b64: bytes.b64, filename: bytes.name, title: bytes.name, mime: bytes.mime, session_id: sessionId || '' }))
         if (pushed.connected === false) return { ok: false, error: 'not-connected' }
         const id = pushed.ok && plain(pushed.artifact) && typeof pushed.artifact.id === 'string' ? pushed.artifact.id : null
         if (id === null) return { ok: false, error: pushed.error || 'push-refused' }
-        const body = { resource_type: 'artifact', resource_id: id, audience: 'link', expires_in: String(SHARE_TTL_S) }
+        const invited = plain(who) && who.audience === 'invited'
+        const body = { resource_type: 'artifact', resource_id: id, audience: invited ? 'invited' : 'link', expires_in: String(SHARE_TTL_S), language: lang() === 'fr' ? 'fr' : 'en' }
+        if (invited) body.invitees = Array.isArray(who.invitees) ? who.invitees : []
         if (ack === true) body.acknowledge_secrets = true
         const set = await cloud('/kybernos-cloud/shares/set', json(body))
         if (!set.ok) return { ok: false, error: set.error || 'share-refused', kinds: Array.isArray(set.kinds) ? set.kinds : [] }
@@ -1023,7 +1044,41 @@ window.__ModuleLoader__.load({
         if (slug === null) return { ok: false, error: 'share-refused' }
         const server = await cloud('/kybernos-cloud/server', { method: 'GET' })
         const web = plain(server.server) && typeof server.server.web === 'string' && server.server.web !== '' ? server.server.web : 'https://server.kybernos.app'
-        return { ok: true, link: web.replace(/\/+$/, '') + '/s/' + slug, days: Math.round(SHARE_TTL_S / 86400), warnings: Array.isArray(set.warnings) ? set.warnings : [] }
+        const invitees = plain(set.share) && Array.isArray(set.share.invitees) ? set.share.invitees.filter((v) => typeof v === 'string') : []
+        return { ok: true, link: web.replace(/\/+$/, '') + '/s/' + slug, days: Math.round(SHARE_TTL_S / 86400), warnings: Array.isArray(set.warnings) ? set.warnings : [], resourceId: id, audience: invited ? 'invited' : 'link', invitees, notMailed: Array.isArray(set.not_mailed) ? set.not_mailed : [] }
+      }
+      /** The addresses of a comma, semicolon or space separated text: each once, lower-cased; `bad` holds what is not an address. */
+      const emailsOf = (text) => {
+        const ok = []
+        const bad = []
+        for (const w of String(text || '').split(/[\s,;]+/)) {
+          const e = w.trim().toLowerCase()
+          if (e === '') continue
+          if (/^[^\s@<>",;]{1,64}@[^\s@<>",;]+\.[^\s@<>",;]{2,}$/.test(e)) { if (!ok.includes(e)) ok.push(e) } else bad.push(w)
+        }
+        return { ok, bad }
+      }
+      /**
+       * Whether the person's Kybernos Cloud server can share with invited people (it answers `GET /v1/shares/comments`): `yes`, `no` (an older
+       * server: « invite » stays « soon »), or `signed-out`. Asked once per window.
+       */
+      let shareCap = null
+      const shareCapability = async () => {
+        if (shareCap !== null) return shareCap
+        try {
+          const j = await cloud('/kybernos-cloud/shares/comments?resource_type=artifact&resource_id=probe', { method: 'GET' })
+          shareCap = plain(j) && j.ok === true ? 'yes' : plain(j) && j.connected === false ? 'signed-out' : 'no'
+        } catch (e) { shareCap = 'no' }
+        if (shareCap === 'signed-out') { const v = shareCap; shareCap = null; return v }
+        return shareCap
+      }
+      /** The comments the invited people left on a shared file (its Kybernos Cloud artifact id), oldest first; [] when none or unreadable. */
+      const guestComments = async (resourceId) => {
+        if (!resourceId) return []
+        try {
+          const j = await cloud('/kybernos-cloud/shares/comments?resource_type=artifact&resource_id=' + encodeURIComponent(resourceId), { method: 'GET' })
+          return plain(j) && j.ok === true && Array.isArray(j.comments) ? j.comments.filter(plain) : []
+        } catch (e) { return [] }
       }
       const shareError = (r) => {
         const known = {
@@ -1149,17 +1204,19 @@ window.__ModuleLoader__.load({
         }, h(Icon, { d: icon }), label ? h('span', { className: 'kbmq-tg-l' }, label) : null, count ? h('span', { className: 'kbmq-fb-count' }, String(count)) : null, dot ? h('i', { className: 'kbmq-dot', 'aria-label': kt('Nouvelle réponse', 'New answer') }) : null)
 
         /** The box to write a comment in: Enter sends, Shift+Enter goes to the line, « @ » lists who can answer, the microphone says it aloud. */
-        const Composer = ({ onSend, placeholder, kb }) => {
+        const Composer = ({ onSend, placeholder, kb, people }) => {
           const [text, setText] = useState('')
           const [kaby, setKaby] = useState(false)
           const [pick, setPick] = useState(0)
           const [rec, setRec] = useState(false)
           const [busy, setBusy] = useState(false)
           const [msg, setMsg] = useState('')
-          const list = mentionables()
+          const list = mentionables(people)
           const hits = mentionQuery(text, list)
-          const to = () => mentionIn(text, list) || (kaby ? 'Kaby' : null)
-          const chip = kaby && mentionIn(text, list) === null
+          // A person's name is not a recipient: only Kaby and her agents are sent a comment.
+          const agentIn = (t) => { const m = mentionIn(t, list.filter((p) => p.g !== 'people')); return m }
+          const to = () => agentIn(text) || (kaby ? 'Kaby' : null)
+          const chip = kaby && agentIn(text) === null
           const send = async (words, voice) => {
             const t = String(words || '').trim()
             if (t === '' || busy) return
@@ -1168,19 +1225,19 @@ window.__ModuleLoader__.load({
             setBusy(false)
             if (r && r.ok) { setText(''); setMsg('') } else setMsg(commentError(r))
           }
-          const choose = (p) => { setText(text.slice(0, text.lastIndexOf('@')) + '@' + p.k + ' '); setKaby(true); setPick(0) }
+          const choose = (p) => { setText(text.slice(0, text.lastIndexOf('@')) + '@' + p.k + ' '); if (!isPerson(p.k, list)) setKaby(true); setPick(0) }
           const mic = async () => {
-            if (rec) { setRec(false); setBusy(true); const v = await recorder.stop(); setBusy(false); if (v.ok) await send(v.text, v); else setMsg(voiceError(v)); return }
+            if (rec) { setRec(false); setBusy(true); const v = await recorder.stop(); setBusy(false); if (v.ok) { setText((cur) => (cur.trim() === '' ? v.text : cur.replace(/\s*$/, ' ') + v.text)); setMsg('') } else setMsg(voiceError(v)); return }
             const s = await recorder.start()
             if (s.ok) { setRec(true); setMsg('') } else setMsg(voiceError(s))
           }
           return h('div', { className: 'kbmq-cmp', 'data-kb': kb || 'preview-compose' },
-            rec ? h('div', { className: 'kbmq-recbar', 'data-kb': 'compose-rec' }, h('i'), kt('Enregistrement…', 'Recording…'), h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'rec-stop', onClick: mic }, kt('Arrêter et envoyer', 'Stop and send')))
+            rec ? h('div', { className: 'kbmq-recbar', 'data-kb': 'compose-rec' }, h('i'), kt('Je t’écoute…', 'Listening…'), h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'rec-stop', onClick: mic }, kt('Terminer la dictée', 'Finish dictating')))
               : h('div', { className: 'kbmq-cmp-row' },
                 chip ? h('span', { className: 'kbmq-mchip', 'data-kb': 'compose-chip' }, '@Kaby', h('button', { type: 'button', 'aria-label': kt('Retirer @Kaby', 'Remove @Kaby'), title: kt('Retirer : simple note', 'Remove: a plain note'), onClick: () => setKaby(false) }, '×')) : null,
                 h('textarea', {
                   className: 'kbmq-cmp-ta', 'data-kb': 'preview-comment-text', rows: 1, value: text, placeholder: placeholder || kt('Ajouter un commentaire… (@ pour mentionner)', 'Add a comment… (@ to mention)'), 'aria-label': kt('Ton commentaire', 'Your comment'),
-                  onChange: (ev) => { setText(ev.target.value); if (mentionIn(ev.target.value, list) !== null) setKaby(true); setPick(0) },
+                  onChange: (ev) => { setText(ev.target.value); if (agentIn(ev.target.value) !== null) setKaby(true); setPick(0) },
                   onKeyDown: (ev) => {
                     if (hits && hits.length) {
                       if (ev.key === 'ArrowDown') { ev.preventDefault(); setPick((pick + 1) % hits.length); return }
@@ -1194,18 +1251,52 @@ window.__ModuleLoader__.load({
                 h('button', { type: 'button', className: 'kbmq-send2', 'data-act': 'add', 'aria-label': kt('Envoyer', 'Send'), title: kt('Envoyer (Entrée)', 'Send (Enter)'), disabled: busy || text.trim() === '', onClick: () => send(text) }, h(Icon, { d: TICON.up, size: 14 }))),
             h('div', { className: 'kbmq-cmp-ft' },
               h('label', { title: kt('Coché : Kaby lit et répond. Décoché : simple note, personne n’est prévenu.', 'Ticked: Kaby reads and answers. Unticked: a plain note, nobody is told.') },
-                h('input', { type: 'checkbox', 'data-kb': 'compose-kaby', checked: kaby || mentionIn(text, list) !== null, onChange: (ev) => setKaby(ev.target.checked) }), kt('Envoyer à Kaby', 'Send to Kaby')),
-              h(Ib, { icon: TICON.mic, tip: rec ? kt('Arrêter et envoyer', 'Stop and send') : kt('Message vocal', 'Voice message'), act: 'voice', cls: rec ? 'rec' : '', disabled: busy && !rec, onClick: mic })),
+                h('input', { type: 'checkbox', 'data-kb': 'compose-kaby', checked: kaby || agentIn(text) !== null, onChange: (ev) => setKaby(ev.target.checked) }), kt('Envoyer à Kaby', 'Send to Kaby')),
+              h(Ib, { icon: TICON.mic, tip: rec ? kt('Terminer la dictée', 'Finish dictating') : kt('Dicter (le texte s’écrit, tu relis avant d’envoyer)', 'Dictate (the words are written, you read them before sending)'), act: 'voice', cls: rec ? 'rec' : '', disabled: busy && !rec, onClick: mic })),
             msg !== '' ? h('p', { className: 'kbmq-cmp-msg', role: 'status' }, msg) : null,
             hits && hits.length ? h('div', { className: 'kbmq-mlist', role: 'listbox', 'data-kb': 'mention-list' }, hits.map((p, i) => [
               p.g && (i === 0 || hits[i - 1].g !== p.g) ? h('div', { key: 'g' + i, className: 'kbmq-mgh' }, groupLabel(p.g)) : null,
               h('button', { key: p.k, type: 'button', role: 'option', 'aria-selected': i === pick, className: 'kbmq-mo' + (i === pick ? ' on' : ''), onMouseDown: (ev) => { ev.preventDefault(); choose(p) } },
-                h('span', { className: 'kbmq-av' + (p.g === '' ? ' k' : ' t') }, p.ini), h('span', null, p.k), h('small', null, p.d))])) : null)
+                h('span', { className: 'kbmq-av' + (p.g === '' ? ' k' : p.g === 'people' ? '' : ' t') }, p.ini), h('span', null, p.k), h('small', null, p.d))])) : null)
         }
 
         /** The comments panel: beside the page while « Comment » is on; the ✕ hides it (the pins stay, a click on one opens it again). */
+        /**
+         * What the invited people said on the shared copy of this file (Kybernos Cloud, owner decision 2026-12-18): read when the panel opens and every
+         * 30 s while it stays open. « → Kaby » makes it a comment of yours for Kaby, on the whole file, with their name in it.
+         */
+        const GuestComments = ({ e, st, name }) => {
+          const [list, setList] = useState([])
+          const [sent, setSent] = useState({})
+          useEffect(() => {
+            if (!st.resourceId) return undefined
+            let live = true
+            const read = () => guestComments(st.resourceId).then((c) => { if (live) setList(c) })
+            read()
+            const t = setInterval(read, 30000)
+            return () => { live = false; clearInterval(t) }
+          }, [st.resourceId])
+          if (list.length === 0) return null
+          const toKaby = async (c) => {
+            const who = (c.author && (c.author.name || c.author.email)) || kt('Une personne invitée', 'An invited person')
+            const r = await postComment(e.st.id, { page: name, anchor: { whole: true }, text: kt('Commentaire de ', 'Comment from ') + who + ' : « ' + c.body + ' »', to: 'Kaby' })
+            if (r && r.ok) setSent((m) => Object.assign({}, m, { [c.id]: true }))
+            await refreshPreview(e)
+          }
+          const clock = (at) => { try { const d = new Date(at); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0') } catch (x) { return '' } }
+          return h('div', { className: 'kbmq-guests', 'data-kb': 'preview-guest-comments' },
+            h('div', { className: 'kbmq-mgh' }, kt('Des personnes invitées', 'From invited people') + ' · ' + list.length),
+            list.map((c) => h('div', { key: c.id, className: 'kbmq-thread', 'data-kb': 'guest-comment' },
+              h('div', { className: 'kbmq-msg2 me' }, h('span', { className: 'kbmq-av' }, String((c.author && (c.author.name || c.author.email)) || '?').charAt(0).toUpperCase()),
+                h('div', { className: 'kbmq-tx' }, h('small', null, h('b', null, (c.author && (c.author.name || c.author.email)) || ''), c.created_at ? ' · ' + clock(c.created_at) : ''), h('span', null, c.body))),
+              st.attached && st.here ? h('button', { type: 'button', className: 'kbmq-link', 'data-act': 'guest-to-kaby', disabled: sent[c.id] === true, onClick: () => toKaby(c) }, sent[c.id] ? kt('Envoyé à Kaby', 'Sent to Kaby') : kt('→ Envoyer à Kaby', '→ Send to Kaby')) : null)))
+        }
+
         const CommentRail = ({ e, st, page, name, onClose }) => {
           const [busy, setBusy] = useState(false)
+          const [team, setTeam] = useState([])
+          useEffect(() => { let live = true; loadTeamPeople().then((p) => { if (live) setTeam(p) }); return () => { live = false } }, [])
+          const people = (Array.isArray(st.invitees) ? st.invitees.map((x) => ({ k: x, d: kt('Invité sur ce fichier', 'Invited on this file') })) : []).concat(team)
           const mine = page ? st.threads.filter((t) => t.page === name) : st.threads
           const open = mine.filter((t) => t.status !== 'resolved')
           const done = mine.filter((t) => t.status === 'resolved')
@@ -1225,28 +1316,52 @@ window.__ModuleLoader__.load({
             st.attached && !st.here ? h('div', { className: 'kbmq-group' }, h('p', { className: 'kbmq-muted' }, kt('Les commentaires de ce fichier vont à une autre conversation. Les relier à celle-ci ?', 'The comments of this file go to another chat. Link them to this one?')),
               h('button', { type: 'button', className: 'kbmq-btn primary sm', 'data-act': 'attach', disabled: busy, onClick: relink }, kt('Relier à cette conversation', 'Link to this chat'))) : null,
             st.moving ? h('p', { className: 'kbmq-note', 'data-kb': 'preview-moving' }, kt('Clique sur le nouvel endroit dans la page · Échap pour annuler', 'Click the new place in the page · Esc to cancel')) : null,
-            st.attached && st.here && !page ? h(Composer, { onSend: async (c) => { const r = await postComment(e.st.id, Object.assign({ page: name, anchor: { whole: true } }, c)); await refreshPreview(e); return r } }) : null,
+            st.attached && st.here && !page ? h(Composer, { people, onSend: async (c) => { const r = await postComment(e.st.id, Object.assign({ page: name, anchor: { whole: true } }, c)); await refreshPreview(e); return r } }) : null,
+            st.access === 'invited' && st.resourceId ? h(GuestComments, { e, st, name }) : null,
             st.attached && st.here && shown.length === 0 ? h('div', { className: 'kbmq-empty2', 'data-kb': 'preview-nocomment' },
               st.filter === 'done' ? kt('Aucun commentaire résolu.', 'No resolved comment.') : page ? kt('Clique sur un élément de la page pour le commenter.', 'Click an element of the page to comment on it.') : kt('Aucun commentaire sur ce fichier pour l’instant.', 'No comment on this file yet.')) : null,
             shown.length ? h('div', { className: 'kbmq-rlist' }, shown.map((t) => h(Thread, { key: t.id, t, focused: st.focus === t.id, act, setFocus, folder: e.st.id, onMove, onUndo, live: st.live, onNote: (n) => previews.set(e, { note: n }) }))) : null,
             page && st.attached ? h('button', { type: 'button', className: 'kbmq-link kbmq-rfoot', 'data-act': 'open-maquettes', onClick: () => openFromChat({ folderId: st.id, page: name }) }, kt('Versions et tous les commentaires', 'Versions and every comment')) : null)
         }
 
-        /** What « Share » can do today, and what waits for the server (said, not hidden): invitations by e-mail and « invited people only ». */
+        /**
+         * « Share »: only you, the invited people (signed in to their Kybernos account with that address, owner decision 2026-12-18), or anyone with
+         * the link. Inviting needs a server that knows it (`shareCapability`): on an older one it stays « soon », said and not hidden.
+         */
         const SharePanel = ({ e, view, setView, onClose }) => {
-          const [state, setState] = useState({ step: 'ask', link: '', error: '', kinds: [], copied: '' })
+          const [state, setState] = useState({ step: 'ask', link: '', error: '', kinds: [], copied: '', info: '' })
           const [acc, setAcc] = useState(false)
+          const [cap, setCap] = useState(() => (shareCap === null ? '' : shareCap))
+          const [emails, setEmails] = useState('')
+          const [pending, setPending] = useState(null)
+          useEffect(() => { let live = true; shareCapability().then((v) => { if (live) setCap(v) }); return () => { live = false } }, [])
           const page = isPagePath(e.path)
           const name = baseOf(e.path)
           const days = Math.round(SHARE_TTL_S / 86400)
-          const access = state.link !== '' ? 'link' : (e.st.access || 'me')
+          const invitees = Array.isArray(e.st.invitees) ? e.st.invitees : []
+          const access = e.st.access || 'me'
           const copy = async (text, which) => { let ok = false; try { if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') { await navigator.clipboard.writeText(text); ok = true } } catch (x) { ok = false } setState((s) => Object.assign({}, s, { copied: ok ? which : '' })); return ok }
-          const go = async (ack) => {
-            setState({ step: 'busy', link: '', error: '', kinds: [], copied: '' })
-            const r = await shareFile(e.path, e.sid, ack)
-            if (r.ok) { previews.set(e, { access: 'link', link: r.link }); setState({ step: 'done', link: r.link, error: '', kinds: [], copied: '' }); await copy(r.link, 'public') }
-            else setState({ step: 'ask', link: '', error: shareError(r), kinds: r.error === 'share_has_secrets' ? (r.kinds || []) : [], copied: '' })
+          /** Makes (or changes) the link: `who` is `{ audience: 'invited', invitees }` or nothing for « anyone with the link ». */
+          const go = async (ack, who) => {
+            setState({ step: 'busy', link: '', error: '', kinds: [], copied: '', info: '' })
+            setPending(who || null)
+            const r = await shareFile(e.path, e.sid, ack, who)
+            if (r.ok) {
+              previews.set(e, { access: r.audience, link: r.link, invitees: r.invitees, resourceId: r.resourceId })
+              const info = r.notMailed.length ? kt('Pas d’e-mail envoyé à : ', 'No e-mail sent to: ') + r.notMailed.join(', ') + kt('. Envoie-leur le lien toi-même.', '. Send them the link yourself.') : ''
+              setState({ step: 'done', link: r.link, error: '', kinds: [], copied: '', info })
+              setEmails('')
+              if (r.audience === 'link') await copy(r.link, 'public')
+            } else setState({ step: 'ask', link: '', error: shareError(r), kinds: r.error === 'share_has_secrets' ? (r.kinds || []) : [], copied: '', info: '' })
           }
+          const invite = () => {
+            const got = emailsOf(emails)
+            if (got.bad.length) { setState((s) => Object.assign({}, s, { error: kt('Pas une adresse e-mail : ', 'Not an e-mail address: ') + got.bad.slice(0, 3).join(', ') })); return }
+            const all = invitees.concat(got.ok.filter((x) => !invitees.includes(x)))
+            if (all.length === 0) return
+            go(false, { audience: 'invited', invitees: all })
+          }
+          const uninvite = (x) => { const rest = invitees.filter((y) => y !== x); if (rest.length === 0) { previews.set(e, { access: 'me', invitees: [] }); go(false) } else go(false, { audience: 'invited', invitees: rest }) }
           const link = state.link || e.st.link || ''
           const privateLink = 'kybernos://artifact/' + encodeURIComponent(e.path)
           const head = (title, back) => h('div', { className: 'kbmq-sh-h' }, back ? h(Ib, { icon: ICON.back, tip: kt('Retour', 'Back'), act: 'share-back', onClick: () => setView('main') }) : null, h('strong', null, title), h(Ib, { icon: TICON.x, tip: kt('Fermer', 'Close'), act: 'share-close', onClick: onClose }))
@@ -1268,7 +1383,7 @@ window.__ModuleLoader__.load({
             return h('div', { className: 'kbmq-share', 'data-kb': 'preview-share-export' }, head(kt('Exporter', 'Export'), true),
               h('div', { className: 'kbmq-sh-lbl' }, kt('Envoyer un lien', 'Send a link')),
               h('div', { className: 'kbmq-sh-cards' },
-                h('button', { type: 'button', className: 'kbmq-sh-card', disabled: true, 'data-act': 'invite', title: kt('Bientôt', 'Soon') }, h(Icon, { d: ICON.people, size: 16 }), kt('Inviter des personnes', 'Invite people'), h('small', null, kt('Bientôt', 'Soon'))),
+                h('button', { type: 'button', className: 'kbmq-sh-card', disabled: cap !== 'yes', 'data-act': 'invite', title: cap === 'yes' ? '' : kt('Bientôt', 'Soon'), onClick: () => setView('main') }, h(Icon, { d: ICON.people, size: 16 }), kt('Inviter des personnes', 'Invite people'), h('small', null, cap === 'yes' ? kt('Avec leur compte · commentaires', 'With their account · comments') : kt('Bientôt', 'Soon'))),
                 h('button', { type: 'button', className: 'kbmq-sh-card', 'data-act': 'copy-public', onClick: () => { setView('main'); if (link) copy(link, 'public'); else go(false) } }, h(Icon, { d: ICON.globe, size: 16 }), kt('Copier le lien public', 'Copy the public link'), h('small', null, kt('Lecture seule · ' + days + ' jours', 'View only · ' + days + ' days')))),
               h('div', { className: 'kbmq-sh-lbl' }, kt('Télécharger', 'Download')),
               h('button', { type: 'button', className: 'kbmq-sh-row', 'data-act': 'export-file', onClick: () => download('file') }, h(Icon, { d: page ? ICON.code : ICON.download, size: 16 }), page ? 'HTML' : kt('Le fichier (' + (name.split('.').pop() || '').toUpperCase() + ')', 'The file (' + (name.split('.').pop() || '').toUpperCase() + ')')),
@@ -1276,22 +1391,34 @@ window.__ModuleLoader__.load({
               h('button', { type: 'button', className: 'kbmq-sh-row', 'data-act': 'export-pdf', onClick: printIt }, h(Icon, { d: ICON.print, size: 16 }), page ? kt('Imprimer ou enregistrer en PDF', 'Print or save as PDF') : kt('Ouvrir pour imprimer', 'Open to print')),
               state.error !== '' ? h('p', { className: 'kbmq-note', role: 'status', 'data-kb': 'preview-share-error' }, state.error) : null)
           }
+          const busy = state.step === 'busy'
+          const canInvite = cap === 'yes'
+          const accLabel = access === 'link' ? kt('Toute personne ayant le lien', 'Anyone with the link') : access === 'invited' ? kt('Seulement les personnes invitées', 'Only people invited') : kt('Seulement toi', 'Only you')
+          const accSmall = access === 'link' ? kt('Lecture seule · expire dans ' + days + ' jours · Kybernos Cloud', 'View only · expires in ' + days + ' days · Kybernos Cloud')
+            : access === 'invited' ? kt('Avec leur compte Kybernos · lecture et commentaires · ' + days + ' jours', 'With their Kybernos account · read and comment · ' + days + ' days')
+              : kt('Le lien privé ne s’ouvre que dans ton Kybernos', 'The private link opens only in your Kybernos')
           return h('div', { className: 'kbmq-share', 'data-kb': 'preview-share-main' }, head(kt('Partager « ', 'Share “') + name + kt(' »', '”')),
             h('div', { className: 'kbmq-sh-b' },
-              h('input', { className: 'kbmq-in2 wide', 'data-kb': 'share-invite', disabled: true, placeholder: kt('Ajouter des e-mails, séparés par des virgules', 'Add e-mails, separated by commas') }),
-              h('p', { className: 'kbmq-sh-hint', 'data-kb': 'share-soon' }, kt('Bientôt : inviter par e-mail. Il faut encore que Kybernos Cloud sache créer un accès par personne.', 'Soon: invite by e-mail. Kybernos Cloud does not yet make an access per person.')),
-              h('div', { className: 'kbmq-sh-p' }, h('span', { className: 'kbmq-av me' }, kt('T', 'Y')), h('span', null, kt('Toi', 'You')), h('small', null, kt('Propriétaire', 'Owner')))),
+              h('div', { className: 'kbmq-sh-inv' },
+                h('input', { className: 'kbmq-in2 wide', 'data-kb': 'share-invite', disabled: !canInvite || busy, value: emails, placeholder: kt('Ajouter des e-mails, séparés par des virgules', 'Add e-mails, separated by commas'), onChange: (ev) => setEmails(ev.target.value), onKeyDown: (ev) => { if (ev.key === 'Enter') { ev.preventDefault(); invite() } } }),
+                canInvite && emails.trim() !== '' ? h('button', { type: 'button', className: 'kbmq-btn primary sm', 'data-act': 'invite-send', disabled: busy, onClick: invite }, busy && pending ? kt('Envoi…', 'Sending…') : kt('Inviter', 'Invite')) : null),
+              cap === 'yes' ? h('p', { className: 'kbmq-sh-hint', 'data-kb': 'share-invite-how' }, kt('Chaque personne reçoit un e-mail et se connecte à son compte Kybernos (gratuit) avec cette adresse pour lire « ' + name + ' » et commenter.', 'Each person gets an e-mail and signs in to their Kybernos account (free) with that address to read “' + name + '” and comment.'))
+                : cap === 'signed-out' ? h('p', { className: 'kbmq-sh-hint', 'data-kb': 'share-soon' }, kt('Connecte-toi à ton compte Kybernos Cloud pour inviter des personnes.', 'Sign in to your Kybernos Cloud account to invite people.'))
+                  : cap === 'no' ? h('p', { className: 'kbmq-sh-hint', 'data-kb': 'share-soon' }, kt('Bientôt : inviter par e-mail. Ton serveur Kybernos Cloud ne le sait pas encore.', 'Soon: invite by e-mail. Your Kybernos Cloud server does not know how yet.')) : null,
+              h('div', { className: 'kbmq-sh-p' }, h('span', { className: 'kbmq-av me' }, kt('T', 'Y')), h('span', null, kt('Toi', 'You')), h('small', null, kt('Propriétaire', 'Owner'))),
+              access === 'invited' ? invitees.map((x) => h('div', { key: x, className: 'kbmq-sh-p', 'data-kb': 'share-invitee' }, h('span', { className: 'kbmq-av' }, x.charAt(0).toUpperCase()), h('span', null, x), h('small', null, kt('Invité', 'Invited')),
+                h(Ib, { icon: TICON.x, tip: kt('Retirer l’accès', 'Remove access'), act: 'uninvite', disabled: busy, onClick: () => uninvite(x) }))) : null),
             h('div', { className: 'kbmq-sh-sep' }),
             h('div', { className: 'kbmq-sh-acc' },
-              h('span', { className: 'kbmq-sh-lock' }, h(Icon, { d: access === 'link' ? ICON.globe : ICON.lock, size: 15 })),
+              h('span', { className: 'kbmq-sh-lock' }, h(Icon, { d: access === 'link' ? ICON.globe : access === 'invited' ? ICON.people : ICON.lock, size: 15 })),
               h('div', { className: 'kbmq-sh-ddw' },
-                h('button', { type: 'button', className: 'kbmq-sh-dd', 'data-act': 'access', 'aria-haspopup': 'listbox', 'aria-expanded': acc, onClick: () => setAcc(!acc) }, access === 'link' ? kt('Toute personne ayant le lien', 'Anyone with the link') : kt('Seulement toi', 'Only you'), h(Icon, { d: ICON.down, size: 13 })),
-                h('small', null, access === 'link' ? kt('Lecture seule · expire dans ' + days + ' jours · Kybernos Cloud', 'View only · expires in ' + days + ' days · Kybernos Cloud') : kt('Le lien privé ne s’ouvre que dans ton Kybernos', 'The private link opens only in your Kybernos')),
+                h('button', { type: 'button', className: 'kbmq-sh-dd', 'data-act': 'access', 'aria-haspopup': 'listbox', 'aria-expanded': acc, onClick: () => setAcc(!acc) }, accLabel, h(Icon, { d: ICON.down, size: 13 })),
+                h('small', null, accSmall),
                 acc ? h('div', { className: 'kbmq-sh-opts', role: 'listbox', 'data-kb': 'share-access' },
                   h('button', { type: 'button', role: 'option', 'aria-selected': access === 'me', className: 'kbmq-mi2', 'data-act': 'acc-me', onClick: () => { setAcc(false); previews.set(e, { access: 'me' }); setState((s) => Object.assign({}, s, { link: '' })) } }, h(Icon, { d: ICON.lock, size: 15 }), h('span', null, kt('Seulement toi', 'Only you'))),
-                  h('button', { type: 'button', role: 'option', disabled: true, className: 'kbmq-mi2', 'data-act': 'acc-invited' }, h(Icon, { d: ICON.people, size: 15 }), h('span', null, kt('Seulement les personnes invitées', 'Only people invited')), h('em', null, kt('bientôt', 'soon'))),
-                  h('button', { type: 'button', role: 'option', 'aria-selected': access === 'link', className: 'kbmq-mi2', 'data-act': 'acc-link', onClick: () => { setAcc(false); previews.set(e, { access: 'link' }) } }, h(Icon, { d: ICON.globe, size: 15 }), h('span', null, kt('Toute personne ayant le lien', 'Anyone with the link')))) : null),
-              access === 'link'
+                  h('button', { type: 'button', role: 'option', disabled: !canInvite, 'aria-selected': access === 'invited', className: 'kbmq-mi2', 'data-act': 'acc-invited', onClick: () => { setAcc(false); if (invitees.length) go(false, { audience: 'invited', invitees }); else setState((s) => Object.assign({}, s, { error: kt('Ajoute d’abord une adresse e-mail en haut.', 'Add an e-mail address at the top first.') })) } }, h(Icon, { d: ICON.people, size: 15 }), h('span', null, kt('Seulement les personnes invitées', 'Only people invited')), canInvite ? null : h('em', null, kt('bientôt', 'soon'))),
+                  h('button', { type: 'button', role: 'option', 'aria-selected': access === 'link', className: 'kbmq-mi2', 'data-act': 'acc-link', onClick: () => { setAcc(false); if (access === 'invited') go(false); else previews.set(e, { access: 'link' }) } }, h(Icon, { d: ICON.globe, size: 15 }), h('span', null, kt('Toute personne ayant le lien', 'Anyone with the link')))) : null),
+              access === 'link' || access === 'invited'
                 ? (link ? h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'copy-public', onClick: () => copy(link, 'public') }, h(Icon, { d: ICON.link, size: 14 }), state.copied === 'public' ? kt('Copié', 'Copied') : kt('Copier le lien', 'Copy link'))
                   : h('button', { type: 'button', className: 'kbmq-btn primary sm', 'data-act': 'share', disabled: state.step === 'busy', onClick: () => go(false) }, state.step === 'busy' ? kt('Envoi…', 'Uploading…') : kt('Créer le lien', 'Make the link')))
                 : h('button', { type: 'button', className: 'kbmq-btn sm', 'data-act': 'copy-private', onClick: () => copy(privateLink, 'private') }, h(Icon, { d: ICON.link, size: 14 }), state.copied === 'private' ? kt('Copié', 'Copied') : kt('Copier le lien privé', 'Copy private link'))),
@@ -1300,7 +1427,8 @@ window.__ModuleLoader__.load({
               page ? ' ' + kt('La page est montrée seule : ses images et styles rangés à côté ne suivent pas.', 'The page is shown on its own: the pictures and styles beside it do not follow.') : '') : null,
             link ? h('input', { className: 'kbmq-in2 wide pad', 'data-kb': 'preview-share-link', readOnly: true, value: link, onFocus: (ev) => { try { ev.target.select() } catch (x) { /* no selection */ } } }) : null,
             state.error !== '' ? h('p', { className: 'kbmq-note pad', role: 'alert', 'data-kb': 'preview-share-error' }, state.error, state.kinds.length ? ' (' + state.kinds.join(', ') + ')' : '') : null,
-            state.kinds.length ? h('button', { type: 'button', className: 'kbmq-btn sm danger pad', 'data-act': 'share-anyway', onClick: () => go(true) }, kt('Partager quand même', 'Share anyway')) : null,
+            state.info !== '' ? h('p', { className: 'kbmq-note pad', role: 'status', 'data-kb': 'preview-share-info' }, state.info) : null,
+            state.kinds.length ? h('button', { type: 'button', className: 'kbmq-btn sm danger pad', 'data-act': 'share-anyway', onClick: () => go(true, pending || undefined) }, kt('Partager quand même', 'Share anyway')) : null,
             h('div', { className: 'kbmq-sh-sep' }),
             h('button', { type: 'button', className: 'kbmq-sh-row', 'data-act': 'export', onClick: () => setView('export') }, h(Icon, { d: ICON.download, size: 16 }), kt('Exporter', 'Export'), h('span', { className: 'kbmq-r' }, h(Icon, { d: ICON.right, size: 14 }))))
         }
@@ -1417,10 +1545,17 @@ window.__ModuleLoader__.load({
               const t = ev.target
               if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return
               if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); me.current.toggleComment() } else if ((ev.key === 'e' || ev.key === 'E') && !noEdit) { ev.preventDefault(); me.current.toggleEdit() }
-              else if (ev.key === 'Escape' && e.st.moving) { previews.set(e, { moving: null }); if (e.push) e.push({ type: 'move-pin', id: null }) }
+              else if (ev.key === 'Escape' && e.st.open === '') {
+                // Esc turns the mode off (a pin being moved first); the view around the bar (Creations' full view) closes only on the next one.
+                const used = () => { ev.preventDefault(); try { ev.stopImmediatePropagation() } catch (x) { /* old event */ } }
+                if (e.st.moving) { used(); previews.set(e, { moving: null }); if (e.push) e.push({ type: 'move-pin', id: null }) }
+                else if (e.st.cmode || e.st.rail) { used(); me.current.toggleComment() }
+                else if (e.st.edit) { used(); me.current.toggleEdit() }
+              }
             }
-            try { document.addEventListener('keydown', key) } catch (x) { /* no document */ }
-            return () => { try { document.removeEventListener('keydown', key) } catch (x) { /* no document */ } if (hotBar === e) hotBar = null }
+            // Capture: the bar hears Esc before the view around it (Creations' full view closes on Esc), whatever order they mounted in.
+            try { document.addEventListener('keydown', key, true) } catch (x) { /* no document */ }
+            return () => { try { document.removeEventListener('keydown', key, true) } catch (x) { /* no document */ } if (hotBar === e) hotBar = null }
           }, [e, noEdit])
           if (path === '' || sid === '') return null
           const openCount = st.threads.filter((t) => (page ? t.page === name : true) && t.status !== 'resolved').length
@@ -1448,8 +1583,10 @@ window.__ModuleLoader__.load({
           const address = props && typeof props.resourceAddress === 'string' ? props.resourceAddress : ''
           let meta = null
           try { meta = typeof props.useResource === 'function' && address !== '' ? props.useResource(address) : null } catch (x) { meta = null }
-          const path = plain(meta) && plain(meta.value) && typeof meta.value.absolutePath === 'string' ? meta.value.absolutePath : ''
-          const version = plain(meta) && plain(meta.value) && meta.value.version !== undefined ? String(meta.value.version) : ''
+          // From DSH's preview: its resource. From another view (Creations' full view): the path and a version given as they are.
+          const direct = props && typeof props.absolutePath === 'string' ? props.absolutePath : ''
+          const path = direct !== '' ? direct : plain(meta) && plain(meta.value) && typeof meta.value.absolutePath === 'string' ? meta.value.absolutePath : ''
+          const version = direct !== '' ? String(props.version === undefined ? '' : props.version) : plain(meta) && plain(meta.value) && meta.value.version !== undefined ? String(meta.value.version) : ''
           const sid = usePreviewSession(props, path)
           const e = previews.entry(sid, path)
           const st = useEntry(e)
@@ -1574,9 +1711,11 @@ window.__ModuleLoader__.load({
             h('style', { 'data-plugin': '@local/kybernos-maquettes' }, BAR_CSS),
             pill !== '' ? h('div', { className: 'kbmq-livepill', 'data-kb': 'preview-live', role: 'status' }, h('span', { className: 'kbmq-typing', 'aria-hidden': true }, h('i'), h('i'), h('i')), pill) : null,
             slow && ready !== frameKey ? h('button', { type: 'button', className: 'kbmq-livepill', style: { pointerEvents: 'auto', cursor: 'pointer', maxWidth: '95%', whiteSpace: 'normal' }, onClick: () => { setSlow(false); openView() } }, kt('Éditeur sans réponse · Réessayer', 'Editor not responding · Retry')) : null,
-            h('iframe', { key: frameKey, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
-            st.rail && st.open === '' ? h('aside', { className: 'kbmq kbmq-dock', 'data-kb': 'preview-rail' },
-              h(CommentRail, { e, st, page: true, name: path.split('/').pop(), onClose: () => previews.set(e, { rail: false }) })) : null)
+            // Beside the page in a wide pane, under it in a narrow one (720 px): the comments never cover the page.
+            h('div', { className: 'kbmq-pv-in' },
+              h('iframe', { key: frameKey, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
+              st.rail && st.open === '' ? h('aside', { className: 'kbmq kbmq-dock', 'data-kb': 'preview-rail' },
+                h(CommentRail, { e, st, page: true, name: path.split('/').pop(), onClose: () => previews.set(e, { rail: false }) })) : null))
         }
         return { FileBar, PageBody }
       }
@@ -1636,6 +1775,10 @@ window.__ModuleLoader__.load({
         .kbmq-sh-hint{margin:6px 0 0;font-size:12px;color:var(--dsw-alias-label-tertiary);line-height:1.5}
         .kbmq-share .pad{margin:0 16px 10px;width:auto}
         .kbmq-sh-p{display:flex;align-items:center;gap:10px;padding:9px 0;font-size:13px}
+        .kbmq-guests{display:flex;flex-direction:column;gap:8px;padding:8px 0;border-top:1px solid var(--dsw-alias-border-l2)}
+        .kbmq-sh-inv{display:flex;gap:8px;align-items:center}
+        .kbmq-sh-inv .kbmq-in2{flex:1 1 auto;min-width:0}
+        .kbmq-sh-p .kbmq-ib2{margin-left:4px}
         .kbmq-sh-p .kbmq-av{width:30px;height:30px;font-size:12px}
         .kbmq-sh-p small{margin-left:auto;color:var(--dsw-alias-label-tertiary);font-size:12px}
         .kbmq-sh-sep{border-top:1px solid var(--dsw-alias-border-l2)}
@@ -1654,11 +1797,12 @@ window.__ModuleLoader__.load({
         .kbmq-sh-card:hover:not([disabled]){background:var(--dsw-alias-bg-layer-3)}
         .kbmq-sh-card[disabled]{opacity:.55;cursor:not-allowed}
         .kbmq-sh-card small{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
-        .kbmq-pv{position:relative;width:100%;height:100%;min-height:0;display:flex}
+        .kbmq-pv{position:relative;flex:1 1 auto;width:100%;height:100%;min-height:0;display:flex}
         .kbmq-pv-frame{flex:1 1 auto;min-width:0;width:100%;height:100%;border:0;background:#fff}
         .kbmq-pv{container-type:inline-size}
+        .kbmq-pv-in{display:flex;flex:1 1 auto;width:100%;height:100%;min-width:0;min-height:0}
         .kbmq-dock{flex:none;width:320px;display:flex;flex-direction:column;overflow:auto;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family-sans,Figtree,system-ui,-apple-system,'Segoe UI',sans-serif);font-size:13px;line-height:1.45;white-space:normal}
-        @container (max-width:720px){.kbmq-dock{position:absolute;z-index:3;top:8px;right:8px;bottom:8px;width:min(320px,calc(100% - 16px));border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 22px 60px var(--dsw-alias-bg-mask-1)}}
+        @container (max-width:720px){.kbmq-pv-in{flex-direction:column}.kbmq-dock{width:auto;height:45%;min-height:200px;border-left:0;border-top:1px solid var(--dsw-alias-border-l2)}}
         .kbmq-pv-wait{padding:24px;color:var(--dsw-alias-label-tertiary);font-size:13px}
         .kbmq-livepill{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--dsw-alias-label-primary,var(--dsw-alias-bg-base));color:var(--dsw-alias-bg-primary,#fff);font-size:12px;font-weight:550;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px var(--dsw-alias-bg-mask-1)}
         @media (prefers-reduced-motion:reduce){.kbmq-tg{transition:none}}
@@ -1750,7 +1894,7 @@ window.__ModuleLoader__.load({
         } catch (e) { /* no header slot */ }
         try {
           ctx.effect(() => {
-            const api = { v: 1, Bar: ui.FileBar }
+            const api = { v: 1, Bar: ui.FileBar, Page: ui.PageBody }
             try { window.__KB_FILE_BAR__ = api } catch (e) { /* outside a browser */ }
             return () => { try { if (window.__KB_FILE_BAR__ === api) delete window.__KB_FILE_BAR__ } catch (e) { /* already gone */ } }
           }, 'kybernos-maquettes: the bar offered to other tabs')
@@ -1801,7 +1945,7 @@ window.__ModuleLoader__.load({
         name: NAME,
         inject: ['slots'],
         apply: start,
-        __test: { buildThreadKit, mentionables, mentionIn, mentionQuery, wavOf, postComment, markdownOf, voiceUrls, recorder, uiWs, buildPreview, previews, refreshPreview, attachPreview, shareFile, shareError, pageDefinition, isPagePath, SHARE_TTL_S, PREVIEW_ID, ACTIONS_SLOT, parseComments, commentsRule, buildChat, openFromChat, pendingOpen, commentError, handleBridge, askSentence, errorText, creationSource, kvOf, kvKey, KV, lang, kt, build, CSS, ROW_ID, SLOT, SANDBOX, API_OPS, MAX_IMAGE },
+        __test: { setShareCap: (v) => { shareCap = v }, emailsOf, isPerson, buildThreadKit, mentionables, mentionIn, mentionQuery, wavOf, postComment, markdownOf, voiceUrls, recorder, uiWs, buildPreview, previews, refreshPreview, attachPreview, shareFile, shareError, pageDefinition, isPagePath, SHARE_TTL_S, PREVIEW_ID, ACTIONS_SLOT, parseComments, commentsRule, buildChat, openFromChat, pendingOpen, commentError, handleBridge, askSentence, errorText, creationSource, kvOf, kvKey, KV, lang, kt, build, CSS, ROW_ID, SLOT, SANDBOX, API_OPS, MAX_IMAGE },
       }
     } catch (e) {
       console.warn('[kybernos-maquettes] disabled:', e)

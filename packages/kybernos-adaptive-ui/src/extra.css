@@ -1,0 +1,95 @@
+.kc .kx-block {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.kc .kx-photos,
+.kc .kx-pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 138px), 1fr));
+  gap: 10px;
+}
+.kc .kx-photos figure,
+.kc .kx-offer dl,
+.kc .kx-offer dd {
+  margin: 0;
+  min-width: 0;
+}
+.kc .kx-photos img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 260px;
+  object-fit: cover;
+  border-radius: 12px;
+}
+.kc .kx-photos figcaption {
+  margin-top: 6px;
+  font-size: 0.9em;
+}
+.kc .kx-offer {
+  border-radius: 12px;
+  background: var(--wash);
+  padding: 12px;
+}
+.kc .kx-offer dl > div {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.kc .kx-offer dt,
+.kc .kx-summary {
+  font-size: 0.87em;
+  color: var(--muted);
+}
+.kc .kx-question {
+  min-width: 0;
+  margin: 0;
+  border: none;
+  padding: 0;
+}
+.kc .kx-question legend {
+  padding: 0 0 6px;
+  font-weight: 550;
+  max-width: 100%;
+}
+.kc .kx-choices,
+.kc .kx-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+.kc .kx-choices label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 0.94em;
+}
+.kc .kx-choices input {
+  margin: 0;
+  flex: none;
+  accent-color: var(--blue);
+}
+.kc .kx-choices label:has(:checked) {
+  border-color: var(--blue);
+  background: var(--tint);
+}
+.kc .kx-summary {
+  justify-content: space-between;
+}
+.kc .kx-summary button {
+  padding: 7px 10px;
+  border: none;
+  border-radius: 9px;
+  cursor: pointer;
+  background: var(--wash);
+  color: var(--ink);
+  font: inherit;
+}

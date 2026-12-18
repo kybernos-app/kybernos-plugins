@@ -68,6 +68,12 @@
       "why": "Connectors: Discover shows the whole catalogue, Connect is gated by account.",
       "unit": 11
     },
+    "kybernos-adaptive-ui": {
+      "state": "off",
+      "call": "owner",
+      "why": "KabyCard 1.0 candidate: cards in the chat; off until the decisive test in a real chat says GO.",
+      "unit": 1
+    },
     "kybernos-dashboards": {
       "state": "on",
       "call": "recommended",

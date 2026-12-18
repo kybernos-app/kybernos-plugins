@@ -57,6 +57,9 @@ export const CORE_TOOLS = [
   // Keep the masked API path when mounted. Vault still enforces caller, origin and approval.
   // Do not widen command execution, browser sign-in or payment visibility here.
   'vault_list', 'vault_http',
+  // The answer to a comment left on a file or a page (kybernos-maquettes): a comment can arrive in any chat, a coding one
+  // included, and its message asks for this tool by name (live check 2026-12-18: hidden in a « code » session, Kaby could not answer).
+  'maquette_comment_reply',
 ]
 
 /** The workspace's @kaby.app addresses and numbers (`assets-tools.mjs`) and its CRM (`crm-store.mjs`): their prompt sections are always given, so their tools must be too. */

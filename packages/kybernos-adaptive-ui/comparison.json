@@ -1,0 +1,31 @@
+{
+  "type": "KabyPatch",
+  "version": "0.9",
+  "target": "sales",
+  "baseRevision": 0,
+  "ops": [
+    {
+      "op": "test",
+      "path": "/body/2/id",
+      "value": "trend"
+    },
+    {
+      "op": "replace",
+      "path": "/body/2/variant",
+      "value": "bar"
+    },
+    {
+      "op": "add",
+      "path": "/body/2/previous",
+      "value": [
+        800,
+        900,
+        1100,
+        950,
+        1200,
+        1400,
+        1000
+      ]
+    }
+  ]
+}

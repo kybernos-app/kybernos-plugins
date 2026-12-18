@@ -353,6 +353,8 @@ await ok('« Partager »: e-mails and « invited only » shown but marked « bie
   const e = T.previews.entry('session-kaby', '/u/shop/index.html')
   T.previews.set(e, { open: 'share', shareView: 'main', access: 'me', link: '' })
   fetched.length = 0
+  // A server that cannot invite yet (it does not answer the comments route): « soon », said.
+  T.setShareCap('no')
   idx = 0; seed = { 3: true }
   let tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
   assert.equal(kb(tree, 'share-invite')[0].props.disabled, true); assert.ok(JSON.stringify(kb(tree, 'share-soon')).includes('Bientôt'))
@@ -360,6 +362,21 @@ await ok('« Partager »: e-mails and « invited only » shown but marked « bie
   assert.equal(act(tree, 'copy-private').length, 1)
   assert.equal(act(tree, 'acc-invited')[0].props.disabled, true); assert.equal(act(tree, 'acc-link').length, 1)
   assert.equal(kb(tree, 'preview-rail').length, 0, 'the comments panel steps aside while a menu is open')
+  // A server that can (owner decision 2026-12-18): the e-mails can be typed, « invited only » can be chosen, and the sheet says how they open it.
+  T.setShareCap('yes')
+  idx = 0; seed = { 3: true }
+  tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.equal(kb(tree, 'share-invite')[0].props.disabled, false)
+  assert.equal(act(tree, 'acc-invited')[0].props.disabled, false)
+  assert.ok(JSON.stringify(kb(tree, 'share-invite-how')).includes('compte Kybernos'))
+  T.previews.set(e, { access: 'invited', invitees: ['bob@example.test'], link: 'https://dev.example/s/x' })
+  idx = 0; seed = {}
+  tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
+  assert.ok(JSON.stringify(kb(tree, 'share-invitee')).includes('bob@example.test'))
+  assert.equal(act(tree, 'uninvite').length, 1)
+  assert.equal(act(tree, 'copy-public').length, 1, 'the link of an invited share can be copied too')
+  T.previews.set(e, { invitees: [], link: '' })
+  T.setShareCap(null)
   T.previews.set(e, { access: 'link' })
   idx = 0; seed = {}
   tree = render(el(ui.FileBar, { absolutePath: '/u/shop/index.html', sessionId: 'session-kaby' }))
@@ -434,7 +451,21 @@ await ok('the share flow: bytes, push to the account, link for 7 days, the serve
   assert.deepEqual(r.ok && r.link, 'https://dev.example/s/abcDEF1234567890abcdef')
   assert.deepEqual(fetched.map((f) => f[0]), ['/kybernos-maquettes/preview/share-bytes', '/kybernos-cloud/artifacts/push', '/kybernos-cloud/shares/set', '/kybernos-cloud/server'])
   assert.deepEqual(fetched[1][1], { content_b64: 'JVBERg==', filename: 'report.pdf', title: 'report.pdf', mime: 'application/pdf', session_id: 'session-kaby' })
-  assert.deepEqual(fetched[2][1], { resource_type: 'artifact', resource_id: 'art-1', audience: 'link', expires_in: '604800' })
+  assert.deepEqual(fetched[2][1], { resource_type: 'artifact', resource_id: 'art-1', audience: 'link', expires_in: '604800', language: fetched[2][1].language })
+  assert.ok(['fr', 'en'].includes(fetched[2][1].language))
+  assert.equal(r.audience, 'link'); assert.equal(r.resourceId, 'art-1')
+  // Invited only: the addresses go with it, and the answer says who was not told by e-mail.
+  answers['/kybernos-cloud/shares/set'] = { ok: true, share: { slug: 's2', audience: 'invited', invitees: ['bob@example.test'] }, not_mailed: ['bob@example.test'] }
+  fetched.length = 0
+  const inv = await T.shareFile('/u/report.pdf', 'session-kaby', false, { audience: 'invited', invitees: ['bob@example.test'] })
+  assert.equal(fetched[2][1].audience, 'invited'); assert.deepEqual(fetched[2][1].invitees, ['bob@example.test'])
+  assert.deepEqual([inv.audience, inv.invitees, inv.notMailed], ['invited', ['bob@example.test'], ['bob@example.test']])
+  assert.deepEqual(T.emailsOf('Bob@Example.test, x; carol@example.test bob@example.test'), { ok: ['bob@example.test', 'carol@example.test'], bad: ['x'] })
+  // « @ » lists people too (the team, the invited ones), after Kaby and her agents; a person is not a recipient.
+  const list = T.mentionables([{ k: 'bob@example.test', d: 'Invité' }])
+  assert.equal(list[0].k, 'Kaby'); assert.equal(list[list.length - 1].g, 'people')
+  assert.equal(T.isPerson('bob@example.test', list), true); assert.equal(T.isPerson('Kaby', list), false)
+  answers['/kybernos-cloud/shares/set'] = { ok: true, share: { slug: 'abcDEF1234567890abcdef' } }
   answers['/kybernos-cloud/artifacts/push'] = { ok: false, connected: false }
   assert.equal((await T.shareFile('/u/report.pdf', 's')).error, 'not-connected')
   answers['/kybernos-cloud/artifacts/push'] = { ok: true, artifact: { id: 'art-1' } }

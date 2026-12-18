@@ -1,0 +1,62 @@
+{
+  "type": "KabyCard",
+  "version": "0.9",
+  "source": {
+    "kind": "tool",
+    "label": "Analyse locale · réponses du Mac"
+  },
+  "id": "measured",
+  "revision": 0,
+  "body": [
+    {
+      "type": "Text",
+      "id": "heading",
+      "tone": "title",
+      "text": "Résultats du modèle local"
+    },
+    {
+      "type": "Metric",
+      "id": "total",
+      "label": "Demandes testées",
+      "value": 20,
+      "unit": "count"
+    },
+    {
+      "type": "Chart",
+      "id": "chart",
+      "variant": "bar",
+      "labels": [
+        "Cartes",
+        "Révisions",
+        "Texte"
+      ],
+      "values": [
+        9,
+        2,
+        9
+      ]
+    },
+    {
+      "type": "Table",
+      "id": "details",
+      "columns": [
+        "Réponse",
+        "Nombre"
+      ],
+      "rows": [
+        [
+          "Cartes",
+          9
+        ],
+        [
+          "Révisions",
+          2
+        ],
+        [
+          "Texte",
+          9
+        ]
+      ]
+    }
+  ]
+}

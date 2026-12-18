@@ -58,7 +58,7 @@ export const selectModelOn = async (g, name = 'GLM') => {
 
 export const openGui = async (host, opts = {}) => {
   if (/:3080$/.test(host)) throw new Error('refusing to drive the real DSH on :3080')
-  const live = await openLivePage({ authority: host, width: opts.width || 1400, height: opts.height || 900 })
+  const live = await openLivePage({ authority: host, width: opts.width || 1400, height: opts.height || 900, args: opts.args })
   const { page } = live
   const g = { host, page, live }
   g.val = async (js) => { const r = await page.evalJs(js, 9000); return r.err !== undefined ? { err: r.err } : r.val }

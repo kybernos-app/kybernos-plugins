@@ -1,0 +1,155 @@
+.ke {
+  min-width: 0;
+  --accent: color-mix(in srgb, #089883 68%, var(--ink));
+}
+.ke :is(.ke-top, .ke-tools, .ke-offers, .ke-filters, .ke-filters label, .ke-filters details div),
+.ke > form {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.ke .ke-top {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.ke .ke-top h2 {
+  margin: 0;
+  font:
+    600 clamp(21px, 3cqw, 31px) / 1.16 Georgia,
+    serif;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+}
+.ke :is(.ke-tools, .ke-offers, .ke-filters, form) :is(button, input, select, summary) {
+  box-sizing: border-box;
+  font: inherit;
+  color: var(--ink);
+  font-size: 13px;
+  border: 0;
+  border-radius: 9px;
+  min-height: 34px;
+  padding: 6px 10px;
+  background: var(--wash);
+  cursor: pointer;
+  max-width: 100%;
+}
+.ke :is(.ke-tools, .ke-offers, .ke-filters, form) button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ke .ke-tools button[aria-label] {
+  font-size: 19px;
+  line-height: 1;
+}
+.ke > form {
+  border-radius: 14px;
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--paper));
+  padding: 5px;
+  flex-wrap: nowrap;
+}
+.ke > form input {
+  background: transparent;
+  flex: 1;
+  min-width: 0;
+  cursor: text;
+  font-size: 15px;
+}
+.ke > form button {
+  background: var(--ink);
+  color: var(--paper);
+  font-weight: 600;
+}
+.ke .ke-offers {
+  margin: 5px 0 12px;
+}
+.ke .ke-offers button {
+  color: var(--accent);
+  background: none;
+  padding: 3px 6px;
+  min-height: 28px;
+  font-weight: 550;
+  text-align: left;
+}
+.ke .ke-offers button:hover {
+  text-decoration: underline;
+}
+.ke .ke-filters {
+  padding: 10px 0 17px;
+  border-top: 1px solid var(--line);
+  gap: 14px;
+}
+.ke .ke-filters label,
+.ke > [role="status"] {
+  font-size: 13px;
+  color: var(--muted);
+  max-width: 100%;
+}
+.ke > [role="status"]:not(:empty) {
+  margin: 0 0 14px;
+}
+.ke .ke-filters select {
+  font-weight: 600;
+  max-width: 150px;
+}
+.ke option {
+  color: var(--ink);
+  background: var(--paper);
+}
+.ke .ke-filters details {
+  margin-left: auto;
+}
+.ke .ke-filters details[open] {
+  width: 100%;
+}
+.ke .ke-filters summary {
+  width: fit-content;
+}
+.ke .ke-filters details div {
+  margin-top: 5px;
+  gap: 14px;
+}
+.ke .ke-filters input {
+  margin: 0;
+}
+.ke .ke-filters label:has(input) {
+  cursor: pointer;
+}
+.ke .ke-filters select:has(option:not(:first-child):checked) {
+  background: var(--tint);
+  color: var(--blue);
+}
+.ke :is(.ke-tools, .ke-filters) button:hover {
+  background: var(--tint);
+}
+@container (max-width: 540px) {
+  .ke .ke-filters {
+    gap: 7px;
+  }
+  .ke .ke-filters > label {
+    flex: 1 1 70px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .ke .ke-filters select {
+    width: 100%;
+    padding-inline: 3px;
+  }
+  .ke .ke-offers {
+    gap: 0;
+  }
+  .ke > form input {
+    padding: 5px;
+    font-size: 14px;
+  }
+  .ke .ke-filters details {
+    margin-left: 0;
+  }
+  .ke .ke-top {
+    margin-bottom: 9px;
+  }
+  .ke .ke-top h2 {
+    width: 100%;
+  }
+}

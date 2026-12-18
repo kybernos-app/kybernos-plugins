@@ -734,7 +734,7 @@ try {
     '/kybernos-cloud/invitation/preview', '/kybernos-cloud/invitation/accept',
     // Partage d'artefacts et de chats (core.shares).
     '/kybernos-cloud/chat/ensure', '/kybernos-cloud/shares',
-    '/kybernos-cloud/shares/set', '/kybernos-cloud/shares/revoke',
+    '/kybernos-cloud/shares/set', '/kybernos-cloud/shares/revoke', '/kybernos-cloud/shares/comments',
     // The members of a space (Share panel): read only.
     '/kybernos-cloud/members',
     // Chats DSH → webapp : annuaire de sessions (métadonnées seulement).

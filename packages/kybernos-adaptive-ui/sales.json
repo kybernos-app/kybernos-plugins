@@ -1,0 +1,66 @@
+{
+  "type": "KabyCard",
+  "version": "0.9",
+  "source": {
+    "kind": "demo",
+    "label": "Données fictives"
+  },
+  "id": "sales",
+  "revision": 0,
+  "body": [
+    {
+      "type": "Text",
+      "id": "title",
+      "tone": "title",
+      "text": "Ventes de la semaine"
+    },
+    {
+      "type": "Metric",
+      "id": "total",
+      "label": "Chiffre d’affaires",
+      "value": 8400,
+      "unit": "EUR"
+    },
+    {
+      "type": "Chart",
+      "id": "trend",
+      "variant": "line",
+      "labels": [
+        "Lun",
+        "Mar",
+        "Mer",
+        "Jeu",
+        "Ven",
+        "Sam",
+        "Dim"
+      ],
+      "values": [
+        900,
+        1100,
+        1000,
+        1200,
+        1400,
+        1600,
+        1200
+      ]
+    },
+    {
+      "type": "Table",
+      "id": "summary",
+      "columns": [
+        "Période",
+        "Ventes (€)"
+      ],
+      "rows": [
+        [
+          "Lundi à vendredi",
+          5600
+        ],
+        [
+          "Week-end",
+          2800
+        ]
+      ]
+    }
+  ]
+}

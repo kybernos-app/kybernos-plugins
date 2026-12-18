@@ -39,6 +39,7 @@
     "kybernos-composio": [
       "CONNECTEURS PERSONNALISÉS"
     ],
+    "kybernos-adaptive-ui": "pending",
     "kybernos-dashboards": ["Aujourd’hui", "Hier"],
     "kybernos-db": [],
     "kybernos-door": [],
