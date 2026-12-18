@@ -1,13 +1,34 @@
 # kybernos-adaptive-ui (KabyCard)
 
 Kaby answers with an interactive card in the chat when a picture beats a paragraph: charts, tables, comparisons,
-kanban, map, planning, forms and questionnaires. Version 1.0.0-rc.1, card protocol 0.9, built for DSH 0.3.0-rc.1 and later (the DSH range is the repository's `dsh-compat.json`).
+kanban, map, planning, forms and questionnaires. Version 1.1.0-rc.1, card protocol 0.9, built for DSH 0.3.0-rc.1 and later (the DSH range is the repository's `dsh-compat.json`).
 
 ## Use it
 
 1. Ask as usual: « Simule les ventes de lundi à mercredi : 120, 180 et 150 €. Montre uniquement une courbe. »
 2. Ask for a change in plain words: « Passe cette courbe en barres. » The same card gets one new revision (KabyPatch), never a second card.
 3. Pin a card to keep a dated local copy in « Mes widgets ».
+
+## Where the numbers come from (1.1)
+
+Every card, feed and table counter carries the same badge: a coloured dot, the kind of data, then how fresh it is.
+
+| Badge | Means |
+|---|---|
+| Démo · données fictives (dashed dot) | invented numbers |
+| Instantané · lu il y a 2 h (blue; amber « Instantané ancien » after 24 h) | a dated one-off read |
+| Compteur local · lu à l’instant (green; amber when late or paused) | a table of this computer, checked on a timer |
+| En direct / Actualisé (green, pulsing) · En pause / Flux arrêté (amber) · Hors ligne (red) | a public feed |
+| Indiqué par l’IA · non vérifié, non daté (amber) · Fourni par toi | numbers given in the chat |
+
+The exact date and time (Paris) is in the badge's tooltip. Logic: `src/provenance.js` (tested), look: `src/provenance.css`.
+
+## Usage counters (opt-in)
+
+« Mes widgets » has an « Aider à améliorer Kybernos » box, unticked by default. When ticked, this device keeps daily totals of six
+events per card type (shown, revised, pinned, plain-text fallback, invalid card, error) in its local storage, for 30 days.
+No value, text, source, name or identifier can get in: `check` in `src/usage.js` refuses any other key, and `src/usage.test.js`
+fails if a value slips through. Unticking deletes the totals. Nothing is sent yet: the server module that receives them comes next.
 
 ## How it works
 

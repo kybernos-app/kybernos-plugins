@@ -1,0 +1,61 @@
+.kprov {
+  --kprov-dot: var(--dsw-alias-label-secondary, #6b7280);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  padding: 3px 8px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--kprov-dot) 35%, transparent);
+  background: color-mix(in srgb, var(--kprov-dot) 10%, transparent);
+  color: var(--dsw-alias-label-primary, #182130);
+  font-size: 12px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.kprov > i {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--kprov-dot);
+}
+.kprov > b {
+  font-weight: 600;
+}
+.kprov > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--dsw-alias-label-secondary, #6b7280);
+}
+.kprov[data-tone="ok"] {
+  --kprov-dot: var(--dsw-alias-state-success-primary, #1f9d61);
+}
+.kprov[data-tone="warn"] {
+  --kprov-dot: var(--dsw-alias-state-warn-primary, #db8d00);
+}
+.kprov[data-tone="error"] {
+  --kprov-dot: var(--dsw-alias-state-error-primary, #de5055);
+}
+.kprov[data-tone="neutral"] {
+  --kprov-dot: var(--dsw-alias-link, #295ee8);
+}
+.kprov[data-tone="muted"] > i {
+  background: transparent;
+  border: 1.5px dashed var(--kprov-dot);
+}
+.kprov[data-kind="live"] > i {
+  animation: kprov-pulse 2s ease-in-out infinite;
+}
+@keyframes kprov-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .kprov[data-kind="live"] > i {
+    animation: none;
+  }
+}

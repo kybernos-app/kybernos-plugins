@@ -33,6 +33,17 @@ import { primary } from "./presets.js"
 import { usePreset, PresetMenu } from "./preset-ui.jsx"
 import { available, recommend, chartCaption } from "./transforms.js"
 import { TransformView } from "./transform-view.jsx"
+import { Provenance, provenanceCSS, useNow } from "./provenance.jsx"
+import { cardProvenance, parseParisStamp } from "./provenance.js"
+import { count, load as loadUsage, save as saveUsage, setConsent } from "./usage.js"
+
+// Each card revision, refusal or text fallback is counted once per page, however often React mounts it.
+const counted = new Set()
+const countOnce = (key, event, type) => {
+  if (counted.has(key)) return
+  counted.add(key)
+  count(event, type)
+}
 const jobs = { general: "Général", field: "Terrain", sales: "Commerce", analyst: "Analyse" }
 const viewNames = { table: "Tableau", bar: "Barres", line: "Courbe", map: "Carte", dashboard: "Synthèse" }
 const Host = React.createContext(null)
@@ -62,6 +73,11 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
   const current = versions.at(-1 - offset) ?? latest
   const main = primary(current.body)
   const report = snapshotSource(current)
+  const now = useNow()
+  React.useEffect(() => {
+    if (snapshot || offset) return
+    countOnce(`${scope}:${current.id}:${current.revision}`, current.revision ? "revised" : "shown", main?.type)
+  }, [scope, current.id, current.revision, offset, snapshot])
   const requested = Object.fromEntries(
     ["palette", "density", "minutes", "overlay"]
       .filter((k) => main?.[k] !== undefined)
@@ -244,10 +260,10 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
     )
   }
   const source = current.source
-  const attribution =
-    !source || source.kind === "demo"
-      ? "Démonstration · données fictives"
-      : `${source.kind === "public" ? "Source publique" : source.kind === "tool" ? "Source indiquée par l’IA" : "Données fournies"} · ${source.label}`
+  const provenance = cardProvenance(
+    { source, snapshotAt: report ? parseParisStamp(source.label.split(" · ")[2]) : null },
+    now,
+  )
   const body = (
     <div className="kw-stack">
       {report && <strong>{report.title}</strong>}
@@ -366,9 +382,12 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
       data-density={prefs.enabled ? prefs.value.density : undefined}
       data-palette={prefs.enabled ? prefs.value.palette : undefined}
     >
-      <style>{style + widgetStyle + workStyle + pinStyle + bizCSS + vizCSS + extraCSS}</style>
+      <style>{style + widgetStyle + workStyle + pinStyle + bizCSS + vizCSS + extraCSS + provenanceCSS}</style>
       <div className="kc-head">
-        <span>{report ? <>Source indiquée par l’IA · {report.label}<br/>{source.label.split(' · ')[2].replaceAll('-','/')}</> : attribution}</span>
+        <span className="kc-origin">
+          <Provenance badge={provenance} />
+          {source && source.kind !== "demo" ? <span className="kc-origin-name">{report ? report.label : source.label}</span> : null}
+        </span>
         <span>
           {offset ? "Avant · " : ""}v{current.revision}
         </span>
@@ -380,7 +399,11 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
         aria-label="Carte détaillée"
       >
         <div className="kc-head" hidden={!view}>
-          {attribution} · v{current.revision}
+          <span className="kc-origin">
+            <Provenance badge={provenance} />
+            {source && source.kind !== "demo" ? <span className="kc-origin-name">{report ? report.label : source.label}</span> : null}
+            <span>v{current.revision}</span>
+          </span>
           <button type="button" onClick={() => setView("")}>
             Fermer
           </button>
@@ -481,6 +504,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
                   const card=adaptive?{...current,body:current.body.map(n=>n===main?{...n,view:actual}:n)}:current
                   savePin({ key: formKey, title: pin.title.trim(), card, variant: adaptive && ['bar','line','table'].includes(actual)?actual:variant || null })
                   setPin(null)
+                  count("pinned", main?.type)
                   setNotice("Copie enregistrée dans Mes widgets.")
                 } catch (e) {
                   setNotice(e.message)
@@ -508,6 +532,28 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
     </section>
   )
 }
+function UsageConsent() {
+  const [on, set] = React.useState(() => loadUsage().consent)
+  return (
+    <label className="kc-usage" data-kb="kybernos-adaptive-ui-usage">
+      <input
+        type="checkbox"
+        checked={on}
+        onChange={(e) => {
+          saveUsage(setConsent(loadUsage(), e.target.checked))
+          set(e.target.checked)
+        }}
+      />
+      <span>
+        <b>Aider à améliorer Kybernos</b>
+        <small>
+          Compte seulement, sur cet appareil, combien de cartes de chaque type s’affichent, sont modifiées ou épinglées.
+          Jamais de valeurs, de texte ni de nom. Décocher efface ces compteurs.
+        </small>
+      </span>
+    </label>
+  )
+}
 export function Board() {
   const [simulate, show] = React.useState(false)
   const [items, setItems] = React.useState([]),
@@ -529,13 +575,14 @@ export function Board() {
   }, [])
   return (
     <section className="kc kp-board">
-      <style>{style + pinStyle}</style>
+      <style>{style + pinStyle + provenanceCSS}</style>
       <div className="kc-head">
         <h2>Mes widgets</h2>
         {typeof kbHelpPill === "function" ? kbHelpPill(React.createElement) : null}
         <span>{items.length} / 12</span>
       </div>
       {location.protocol !== "file:" && <><Totals/><TableCounter /></>}
+      <UsageConsent />
       {location.port === "31611" && (
         <>
           <style>{bizCSS}</style>
@@ -633,6 +680,13 @@ function Entry({ event, sessionId, children, useChat, openPanel }) {
   const nodes = useChat(selectNodes)
   const [plain, toggle] = usePlain(sessionId)
   const state = React.useMemo(() => reconstruct(nodes, event), [nodes, event])
+  const broken = !state || state.conflict
+  React.useEffect(() => {
+    if (broken) countOnce(`error:${sessionId}:${event.id}`, "error", "none")
+  }, [broken, sessionId, event.id])
+  React.useEffect(() => {
+    if (plain) countOnce(`plain:${sessionId}`, "plain", "none")
+  }, [plain, sessionId])
   if (!state || state.conflict)
     return (
       <small role="status">
@@ -684,6 +738,9 @@ export function Fence({ sessionId, code, streaming, children, useChat, openPanel
       return null
     }
   }, [code, streaming])
+  React.useEffect(() => {
+    if (!streaming && !event) countOnce(`invalid:${sessionId}:${String(code).length}:${String(code).slice(0, 40)}`, "invalid", "none")
+  }, [streaming, event, sessionId, code])
   if (streaming) return <small role="status">Préparation de la carte…</small>
   if (!event)
     return (

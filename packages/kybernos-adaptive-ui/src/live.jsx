@@ -7,6 +7,8 @@ import { draw } from "./live-plot.js"
 import { overlays } from "./overlays.js"
 import { PresetMenu } from "./preset-ui.jsx"
 import css from "./live.css"
+import { Provenance, useNow } from "./provenance.jsx"
+import { feedProvenance } from "./provenance.js"
 
 const sources = {
   fx: ["EUR / USD", "Kraken", "USD", 15000, "Transactions par minute. La dernière bougie est provisoire."],
@@ -235,6 +237,9 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
               : label.includes("·")
                 ? "offline"
                 : "loading"
+  const now = useNow()
+  const badge = feedProvenance({ status, at: data.at, demo }, now)
+  const reason = status === "offline" ? label.split("·").slice(1).join("·").trim() : ""
   const { bid, ask } = data
   const points = fx ? data.points.filter((p) => p.t > data.points.at(-1).t - minutes * 60000) : data.points
   const weather = feed === "weather"
@@ -258,7 +263,7 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
         <div>
           <strong>{title}</strong>
           <div className="klive-source">
-            {source} <span aria-live="polite">{label}</span>
+            {source} <Provenance badge={reason ? { ...badge, detail: reason } : badge} live />
           </div>
         </div>
         {!readonly && (
