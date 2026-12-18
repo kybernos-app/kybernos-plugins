@@ -48,6 +48,9 @@ The owner says yes once, on a card that names everything (decided 2026-12-18):
 3. The card (`feed: "vault"`, source kind `vault`) holds only the grant id. It reads `/kybernos-vault/feed` on its own host, with the
    owner's session, and gets numbers and times, never the site's answer. The request is made by Hands, and each read is in the vault's activity.
 
+The source may also be a custom MCP connector (`mcp: {tool, arguments}`, 1.2 rc.2): one tool marked read-only by the connector, with the arguments the
+owner saw. The vault checks the mark after the yes and before it gives the grant; a tool that writes, or says nothing, is refused and never called.
+
 An ended feed says why (« 2 h écoulées », « carte fermée »…) and asks Kaby for a new yes; nothing restarts on its own.
 
 ## How it works

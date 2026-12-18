@@ -16,6 +16,7 @@ import { mountRoutes } from './host-routes.mjs'
 import { mountTools, onCloudComputer, teamNameOf } from './host-tools.mjs'
 import { createRelayHost, RELAY_POLL_MS } from './relay-host.mjs'
 import { createFeeds } from './vault-feeds.mjs'
+import { createMcpReader } from './vault-feed-mcp.mjs'
 
 export const name = 'kybernos-vault'
 
@@ -28,6 +29,15 @@ export function pickKeySource (env = process.env, platform = process.platform, h
   const wanted = env.KYBERNOS_VAULT_KEY_SOURCE
   if (typeof wanted === 'string' && KEY_SOURCES.has(wanted)) return wanted
   return platform === 'darwin' && helperBuilt ? 'keychain' : 'file'
+}
+
+/** The live feeds over Hands: every request of a feed, a plain address or a connector's tool, leaves from there with the key. */
+export function liveFeeds ({ hands, log, ...clock }) {
+  const send = async (g, useId, request, extra = {}) => (await hands()).call('http', { entryId: g.entryId, useId, task: 'live feed: ' + g.label, timeoutMs: 12_000, ...(g.caller ? { caller: g.caller } : {}), request: { url: g.url, ...request }, inject: g.inject, ...extra }, { timeoutMs: 27_000 })
+  const mcp = createMcpReader({
+    post: (g, useId, body, { session, protocol }) => send(g, useId, { method: 'POST', body, headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', ...(session === null ? {} : { 'mcp-session-id': session }), ...(protocol === null ? {} : { 'mcp-protocol-version': protocol }) } }, { mcp: true })
+  })
+  return createFeeds({ ...clock, call: (g, useId) => g.mcp === undefined ? send(g, useId, { method: 'GET' }) : mcp.read(g, useId), prepare: mcp.open, log })
 }
 
 /** What Hands needs from the host's environment to run the dedicated browser: where Chrome is (the owner's override), the allowances of the owner's own sites, and the display (a window the owner types in). Never a secret. */
@@ -64,10 +74,7 @@ export function apply (ctx) {
     // Live feeds (Adaptive UI 1.2): the grants the owner approved, read by the card through a route. Kept in memory only: a restart ends them all.
     let feeds = null
     try {
-      feeds = createFeeds({
-        call: async (g, useId) => (await hands()).call('http', { entryId: g.entryId, useId, task: 'live feed: ' + g.label, timeoutMs: 12_000, ...(g.caller ? { caller: g.caller } : {}), request: { method: 'GET', url: g.url }, inject: g.inject }, { timeoutMs: 27_000 }),
-        log: (line) => console.log('[kybernos-vault] ' + line)
-      })
+      feeds = liveFeeds({ hands, log: (line) => console.log('[kybernos-vault] ' + line) })
     } catch (e) { feeds = null; console.log('[kybernos-vault] live feeds disabled: ' + String(e && e.message ? e.message : e)) }
     globalThis[Symbol.for('kybernos.vault')] = seam
     if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') {

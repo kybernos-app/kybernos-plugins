@@ -128,19 +128,29 @@ const where = (i) => {
 
 const every = (s) => s < 60 ? { en: 'every ' + s + ' s', fr: 'toutes les ' + s + ' s' } : s === 60 ? { en: 'every minute', fr: 'toutes les minutes' } : { en: 'every ' + s / 60 + ' min', fr: 'toutes les ' + s / 60 + ' min' }
 
+const FEED_OPEN = {
+  tool_not_read_only: 'This tool of the connector does not say it only reads, so it cannot feed a live card. Nothing is live. Show a snapshot instead.',
+  no_such_tool: 'The connector has no tool of that name. Nothing is live.',
+  revoked: 'The owner stopped it. Do not retry automatically.'
+}
+
 /** `{ en, fr }`: the card of a live feed. Says what is read, how often, where the secret goes, how long, and that only the number reaches the card. */
 export function feedApprovalText ({ entry, feed }) {
   const name = clip(entry.name, 80)
   const host = feed.origin.replace(/^https?:\/\//, '')
   const h = Math.round(FEED_MAX_MS / 3_600_000)
+  const sent = feed.mcp === undefined ? '' : ' “' + feed.mcp.tool + '” ' + JSON.stringify(feed.mcp.args).replace(/[\u0080-\u009f\u200b-\u200f\u2028-\u202f\u2060-\u206f\ufeff]/g, (c) => '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0')) // shown whole, hidden marks spelled out: the owner approves exactly this call
+  const what = feed.mcp === undefined
+    ? { en: 'GET ' + clip(feed.url), fr: 'GET ' + clip(feed.url) }
+    : { en: 'use the connector\'s read-only tool' + sent + ' at ' + clip(feed.url), fr: 'utiliser l’outil de lecture' + sent + ' du connecteur ' + clip(feed.url) }
   return {
     en: ['Show a live feed from ' + host + ' with “' + name + '”?',
-      '  What: GET ' + clip(feed.url) + ' ' + every(feed.every).en + ', only the number at “' + clip(feed.path, 80) + '” (' + clip(feed.label, 80) + ')',
+      '  What: ' + what.en + ' ' + every(feed.every).en + ', only the number at “' + clip(feed.path, 80) + '” (' + clip(feed.label, 80) + ')',
       '  The secret goes in: ' + where(feed.inject).en,
       '  Lasts: while the card stays open in this chat, ' + h + ' h at most. Stop or type “Revoke vault” to end it.',
       'The assistant never sees the value, nor the site\'s answer: the card only gets the number.'].join('\n'),
     fr: ['Afficher un flux en direct de ' + host + ' avec « ' + name + ' » ?',
-      '  Quoi : GET ' + clip(feed.url) + ' ' + every(feed.every).fr + ', seulement le nombre « ' + clip(feed.path, 80) + ' » (' + clip(feed.label, 80) + ')',
+      '  Quoi : ' + what.fr + ' ' + every(feed.every).fr + ', seulement le nombre « ' + clip(feed.path, 80) + ' » (' + clip(feed.label, 80) + ')',
       '  Le secret va dans : ' + where(feed.inject).fr,
       '  Durée : tant que la carte reste ouverte dans ce chat, ' + h + ' h maximum. Stop ou « Révoquer le coffre » pour l’arrêter.',
       'L’assistant ne voit jamais la valeur, ni la réponse du site : la carte reçoit seulement le nombre.'].join('\n')
@@ -328,6 +338,7 @@ export const DESCRIPTIONS = Object.freeze({
     + 'Only when the owner asks for a live or auto-refreshing view of a service whose key is in the vault, and only in the owner\'s own chat. The owner approves ONCE: '
     + 'one entry, one exact GET address (no extra header, no body), the secret in an authorization header or a key parameter of the address, one rhythm (every: 15, 30, 60 or 300 seconds), '
     + 'while the card stays open, 2 hours at most. You never see the value nor the site\'s answer: test the address once with vault_http first to learn where the number is, then pass that place as `path` (keys and indexes joined by dots). '
+    + 'For a custom MCP connector whose key is in the vault, pass its https address as url and mcp: {tool, arguments}: only a tool the connector marks read-only, the same call at each refresh; path then looks in the structured answer or the JSON text of the tool. '
     + 'On status "done", write a card with source {"kind":"vault","label":"<the service name>"} and a node {"type":"Live","id":"…","feed":"vault","grant":"<feed.id>","label":"<feed.label>","unit":"<feed.unit>","every":<feed.every>,"view":"line"} (card version 0.9). '
     + 'Never put the address, the entry or a value in the card. If the owner says no, show a snapshot instead.'
 })
@@ -395,6 +406,15 @@ export const PARAMETERS = Object.freeze({
         name: { type: 'string' },
         template: { type: 'string', description: 'Text around {{secret}}. Default: the value alone.' },
         field: { type: 'string', description: 'The field of the entry to inject.' }
+      }
+    },
+    mcp: {
+      type: 'object',
+      additionalProperties: false,
+      description: 'Only for a custom MCP connector (streamable HTTP): the read-only tool to call at each refresh.',
+      properties: {
+        tool: { type: 'string', required: true, description: 'The exact name of the tool.' },
+        arguments: { type: 'object', additionalProperties: true, description: 'Its arguments, at most 1000 characters of JSON. The owner sees them.' }
       }
     },
     path: { type: 'string', required: true, description: 'Where the number is in the JSON answer: keys and indexes joined by dots, e.g. "data.price" or "rates.0.value". A numeric text counts.' },
@@ -663,6 +683,8 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     try { again = await verdict() } catch (e) { return failureOf(e) }
     if (again.refusal !== undefined || again.entry.id !== first.entry.id || again.entry.updatedAt !== first.entry.updatedAt) return deny('grant_invalidated')
     const g = feeds.grant({ chat, entry: again.entry, caller, feed: parsed.feed })
+    const opened = await feeds.open(g.id)
+    if (opened.ok !== true) return no(opened.code, FEED_OPEN[opened.code] ?? 'The connector did not answer as expected. Nothing is live. Show a snapshot instead.')
     say('live feed approved: ' + clip(parsed.feed.label, 40) + ' on ' + parsed.feed.origin + ' every ' + parsed.feed.every + ' s')
     return {
       ok: true,

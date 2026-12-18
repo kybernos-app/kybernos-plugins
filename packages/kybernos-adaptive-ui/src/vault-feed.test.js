@@ -5,6 +5,8 @@ import { validate } from "./contract.js"
 import { cardProvenance, feedProvenance } from "./provenance.js"
 import { loadVault } from "../feeds.mjs"
 import { engine } from "../engine.mjs"
+import { defaults, encode } from "./presets.js"
+import { decimals, numberWith } from "./digits.js"
 
 const GRANT = "kvf_" + "a".repeat(22)
 const card = (node, source = { kind: "vault", label: "Stock API" }) => {
@@ -66,4 +68,21 @@ test("an ended grant is a final error with the reason, and the engine stops", as
 test("no reading yet is a plain failure: the engine tries again", async (t) => {
   t.mock.method(globalThis, "fetch", async () => Response.json({ ok: true, feed: { ok: true, at: 1, points: [], error: "site_status_500" } }))
   await assert.rejects(loadVault(GRANT), (e) => e.final !== true && e.message === "site_status_500")
+})
+
+// Live check 2026-12-18: the card of a vault feed crashed on screen (« TypeError: context »), because the list of styles did not know its kind.
+test("every Live feed the contract accepts has a default style, so its card can draw", () => {
+  for (const feed of ["fx", "stats", "weather", "inventory", "sales", "vault"]) {
+    for (const view of ["line", "bar", "table"]) assert.ok(encode(feed, { ...defaults(feed), view }), feed + " " + view)
+  }
+  assert.throws(() => encode("vault", { ...defaults("vault"), view: "candle" }), /style/)
+})
+
+test("readings keep the decimals the service gave, so a rate that moves is seen moving", () => {
+  const points = [{ v: 1.0719 }, { v: 1.07191 }, { v: 1.07195 }]
+  assert.equal(decimals(points), 5)
+  assert.deepEqual(points.map(({ v }) => numberWith(5)(v)), ["1,07190", "1,07191", "1,07195"])
+  assert.equal(numberWith(decimals([{ v: 12 }, { v: 13 }]))(12), "12")
+  assert.equal(numberWith(0)(12.5), "12,5")
+  assert.equal(decimals([{ v: 1e-9 }]), 8)
 })

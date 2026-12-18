@@ -104,6 +104,8 @@ A card in the chat can show one number read with a key of the vault, refreshed b
 which item, which address, how often (every 15 s, 30 s, 1 min or 5 min) and which number. The yes lasts while the card stays open, 2 hours at most;
 Stop, « Révoquer le coffre », closing the card or five failures in a row end it sooner. Only a plain read (GET) with the key in an authorization
 header or a key parameter of the address can be a feed. The card never gets the key nor the site's answer, only the numbers; each read is in **Activity**.
+A custom MCP connector can be the source too: the card then names the tool and its exact arguments, and only a tool the connector marks as
+read-only is accepted (checked once after your yes, before anything is live). That mark is the connector's own word: read the call before you accept it.
 Feeds are kept in memory: restarting Kybernos ends them all.
 
 ## 4. What leaves the computer

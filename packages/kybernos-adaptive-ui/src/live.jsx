@@ -1,3 +1,4 @@
+import { decimals, numberWith } from "./digits.js"
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { engine, stream } from "../engine.mjs"
 import { load, loadVault } from "../feeds.mjs"
@@ -85,7 +86,7 @@ function Plot({
   const last = points.length - 1
   const index = Math.min(last, pos ?? (feed === "weather" ? 0 : last))
   const point = points[index]
-  const tick = feed === "stats" ? day : feed === "sales" || feed === "inventory" ? seconds : clock
+  const tick = feed === "stats" ? day : ["sales", "inventory", "vault"].includes(feed) ? seconds : clock
   const paint = useRef(null)
   useLayoutEffect(() => {
     paint.current = () => draw(canvas.current, points, view, index, format, tick, lines)
@@ -204,7 +205,6 @@ function Feed({ feed, node, initial, readonly, formStore, id, versionKey, prefs,
   const [title, source, unit, delay, note] = keyed ? vaultSource(node) : sources[feed]
   const fx = feed === "fx",
     demo = feed === "inventory" || feed === "sales"
-  const format = fx || feed === "stats" ? rate : number
   const date = feed === "stats" ? daily : stamp
   const channel = React.useMemo(() => {
     if (readonly || !formStore) return connection(feed, demo, delay, node.grant)
@@ -220,6 +220,9 @@ function Feed({ feed, node, initial, readonly, formStore, id, versionKey, prefs,
     view = (inheritStyle && prefs?.record?.style?.view) || initial || "line",
     minutes = prefs?.value.minutes ?? 90,
   } = React.useSyncExternalStore(channel.subscribe, channel.snapshot)
+  const digits = keyed ? decimals(data.points) : 0
+  const exact = React.useMemo(() => numberWith(digits), [digits])
+  const format = keyed ? exact : fx || feed === "stats" ? rate : number
   const setView = (value) => {
     prefs?.choose({ view: value })
     emit(null, null, { view: value })

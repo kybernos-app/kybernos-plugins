@@ -1,5 +1,5 @@
 // Portable, declarative preferences: no arbitrary fields, IDs, text, rows or action state.
-const live = ["fx", "weather", "stats", "inventory", "sales"]
+const live = ["fx", "weather", "stats", "inventory", "sales", "vault"]
 const kinds = [
   ...live,
   "Chart",
