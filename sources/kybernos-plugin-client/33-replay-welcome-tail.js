@@ -983,6 +983,92 @@
       return body.providers.filter((x) => x !== null && typeof x === 'object' && x.status !== 'accepted' && typeof x.provider_id === 'string' &&
         typeof x.digest === 'string' && /^[0-9a-f]{64}$/.test(x.digest) && Array.isArray(x.models) && x.models.indexOf(modelId) >= 0)
     }
+    // The thinking level of each favorite, keyed like `kb.model.favorites.v1` ('llm|provider|model'). A separate key, so the list stays plain strings.
+    const KB_SEL_FAV_LEVELS_KEY = 'kb.model.favoriteLevels.v1'
+    /** Reads the favorites' levels; anything that is not a string level is dropped, a broken value reads as none. Pure but for `storage.getItem`. */
+    const kbSelReadFavLevels = (storage) => {
+      try {
+        if (storage === null || storage === undefined || typeof storage.getItem !== 'function') return {}
+        const parsed = JSON.parse(storage.getItem(KB_SEL_FAV_LEVELS_KEY) || '{}')
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        const out = {}
+        for (const k of Object.keys(parsed)) if (typeof parsed[k] === 'string' && parsed[k] !== '' && k.split('|').length >= 3) out[k] = parsed[k]
+        return out
+      } catch (e) { return {} }
+    }
+    /** The map with `favKey` set to `effort` ('' removes it); the same object when nothing changes, at most 64 entries. Pure. */
+    const kbSelSetFavLevel = (levels, favKey, effort) => {
+      const prev = levels !== null && typeof levels === 'object' ? levels : {}
+      if (typeof favKey !== 'string' || favKey === '') return prev
+      const value = typeof effort === 'string' ? effort : ''
+      if ((prev[favKey] || '') === value) return prev
+      const next = Object.assign({}, prev)
+      if (value === '') delete next[favKey]
+      else next[favKey] = value
+      const keys = Object.keys(next)
+      if (keys.length > 64) for (const k of keys.slice(0, keys.length - 64)) if (k !== favKey) delete next[k]
+      return next
+    }
+    // Auto Mode in the picker (lot 2, 2026-12-18): the « A » badge says whether Auto Mode may use a model, the four chips filter the list and, while
+    // Auto Mode is on, are its constraints too. The list is the one kybernos-auto already routes among (`autoWhitelist` + `autoScope` in
+    // <DSH home>/kybernos/settings.json), read and written through its routes: no second store.
+    const KB_SEL_CHIPS = ['free', 'local', 'zdr', 'europe']
+    /** The `route/model` key Auto Mode knows a row by; '' for a worker's model (Auto Mode does not route to workers). Pure. */
+    const kbSelAutoCle = (row) => row !== null && typeof row === 'object' && row.kind === 'llm' && row.model && typeof row.model.id === 'string' ? row.owner + '/' + row.model.id : ''
+    /** The memory's #privacy rules (lot 4, 2026-12-18) as locks on the chips: a rule that keeps some data on the person's machines locks
+     *  « On my machines », one that allows no-retention providers too locks « No data kept · ZDR », one that asks for Europe locks « Hosted in
+     *  Europe ». Each lock keeps the notes behind it, to quote them. Pure. */
+    const kbSelMemoryLocks = (regles) => {
+      const locks = {}
+      for (const x of Array.isArray(regles) ? regles : []) {
+        if (x === null || typeof x !== 'object' || typeof x.text !== 'string' || x.rule === null || typeof x.rule !== 'object') continue
+        const req = Array.isArray(x.rule.require) ? x.rule.require : []
+        const keys = []
+        if (req.indexOf('local') >= 0) keys.push('local')
+        else if (req.indexOf('zdr') >= 0 || req.indexOf('local_or_zdr') >= 0) keys.push('zdr')
+        if (req.indexOf('eu') >= 0) keys.push('europe')
+        for (const k of keys) (locks[k] = locks[k] || []).push({ text: x.text, when: x.rule.when, check: x.rule.check === true })
+      }
+      return locks
+    }
+    /** The answer of /kybernos-auto/seat, checked; null when it does not read (no Auto plugin: no badge, no chip). Pure. */
+    const kbSelSeatState = (j) => {
+      if (j === null || typeof j !== 'object' || j.ok !== true || !Array.isArray(j.whitelist)) return null
+      const strs = (a) => (Array.isArray(a) ? a.filter((x) => typeof x === 'string' && x !== '') : [])
+      const c = j.contraintes !== null && typeof j.contraintes === 'object' ? j.contraintes : {}
+      const flags = new Map()
+      for (const m of Array.isArray(j.models) ? j.models : []) if (m !== null && typeof m === 'object' && typeof m.cle === 'string') flags.set(m.cle, { free: m.free === true, local: m.local === true, zdr: m.zdr === true, europe: m.europe === true })
+      return {
+        scope: ['all', 'free', 'custom'].indexOf(j.scope) >= 0 ? j.scope : 'all', explicite: strs(j.explicite), whitelist: strs(j.whitelist),
+        max: Number.isInteger(j.max) && j.max > 0 ? j.max : 64,
+        contraintes: { free: c.free === true, local: c.local === true, zdr: c.zdr === true, europe: c.europe === true }, flags,
+        locks: kbSelMemoryLocks(j.memoire !== null && typeof j.memoire === 'object' ? j.memoire.regles : []),
+        // Level 2 (lot 5): the tasks of a chat on a model picked by hand follow Auto Mode, or the chat's model (the default).
+        taches: j.taches === 'auto' ? 'auto' : 'same'
+      }
+    }
+    /** Does a model pass the chips that are on? A model the routing knows nothing of passes none of them. Pure. */
+    const kbSelPassChips = (flags, chips) => KB_SEL_CHIPS.every((k) => chips === null || typeof chips !== 'object' || chips[k] !== true || (flags !== null && flags !== undefined && flags[k] === true))
+    /** The list Auto Mode would get from a click: `toggle` one key, `add` or `remove` several (« Select all », « Deselect all » on the models
+     *  shown). Starts from the typed list, or from what Auto Mode routes among now when it works on « all » or « free » models: the result is
+     *  always a typed list. Refused when it would be empty (an empty list means every model to the router) or longer than the host keeps. Pure. */
+    const kbSelAutoNext = (seat, op, cles) => {
+      if (seat === null || typeof seat !== 'object') return { error: 'none' }
+      const base = (seat.scope === 'custom' ? seat.explicite : seat.whitelist).slice()
+      const keys = (Array.isArray(cles) ? cles : [cles]).filter((x) => typeof x === 'string' && x !== '')
+      let list = base
+      if (op === 'toggle') list = keys.length !== 1 ? base : (base.indexOf(keys[0]) >= 0 ? base.filter((x) => x !== keys[0]) : base.concat(keys))
+      else if (op === 'add') list = base.concat(keys.filter((k, i) => base.indexOf(k) < 0 && keys.indexOf(k) === i))
+      else if (op === 'remove') list = base.filter((x) => keys.indexOf(x) < 0)
+      if (list.length === 0) return { error: 'empty' }
+      if (list.length > seat.max) return { error: 'max' }
+      return { list }
+    }
+    /** How many models Auto Mode may route to (lot 3, the pane's sentence): in the list, known to the routing, and meeting its constraints. */
+    const kbSelAutoPool = (seat) => {
+      if (seat === null || typeof seat !== 'object' || !Array.isArray(seat.whitelist) || !(seat.flags instanceof Map)) return null
+      return new Set(seat.whitelist.filter(c => seat.flags.has(c) && kbSelPassChips(seat.flags.get(c), seat.contraintes || {}))).size
+    }
     // KB-MODELSEL-PURE-END
 
     /** Le sélecteur lui-même. Il ne lit que le catalogue partagé du moteur et ne sélectionne que par lui.
@@ -1092,6 +1178,25 @@
           return Array.isArray(arr) ? arr : []
         } catch (e) { return [] }
       })
+      // The thinking level each favorite keeps, beside the list (`kb.model.favorites.v1` stays a plain list of keys: another reader of it, the team
+      // member model picker, expects strings). Shape: { 'llm|provider|model': 'high' }. An entry without a level opens on the model's default.
+      const [favLevels, setFavLevels] = React.useState(() => kbSelReadFavLevels(typeof window !== 'undefined' ? window.localStorage : null))
+      const keepFavLevel = (favKey, effort) => {
+        setFavLevels(prev => {
+          const next = kbSelSetFavLevel(prev, favKey, effort)
+          if (next !== prev) { try { window.localStorage.setItem(KB_SEL_FAV_LEVELS_KEY, JSON.stringify(next)) } catch (e) { /* storage optional */ } }
+          return next
+        })
+      }
+      // Auto Mode in the picker: what /kybernos-auto/seat says (null: no Auto plugin), the chips while Auto Mode is off, « A only », a refusal.
+      const [autoSeat, setAutoSeat] = React.useState(null)
+      const [chips, setChips] = React.useState({ free: false, local: false, zdr: false, europe: false })
+      const [whoTip, setWhoTip] = React.useState(false)
+      const [aOnly, setAOnly] = React.useState(false)
+      // The « Auto Mode settings » pane on the right (lot 3), opened by the sliders button even while Auto Mode is not the current choice.
+      const [autoPane, setAutoPane] = React.useState(false)
+      const [autoErr, setAutoErr] = React.useState('')
+      const [autoBusy, setAutoBusy] = React.useState(false)
       const [busy, setBusy] = React.useState(false)
       const [err, setErr] = React.useState('')
       // A free model picked whose provider the workspace has not accepted yet: `{ model, providers, ack }`, shown in place of the list until « Use » or « Cancel ».
@@ -1192,10 +1297,38 @@
             }
           })
           .catch(() => { /* optional workers plugin */ })
+        readAutoSeat(() => gone)
         return () => { gone = true }
       }, [open])
+      const readAutoSeat = (isGone) => fetch('/kybernos-auto/seat', { cache: 'no-store', headers: { accept: 'application/json' } })
+        .then((r) => (r !== null && r !== undefined && r.ok === true ? r.json() : null))
+        .then((j) => { if (typeof isGone !== 'function' || isGone() !== true) setAutoSeat(kbSelSeatState(j)) })
+        .catch(() => { /* optional Auto plugin: no badge, no chip */ })
+      const postAuto = async (path, body) => {
+        setAutoBusy(true)
+        setAutoErr('')
+        try {
+          const j = await (await fetch(path, { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) })).json()
+          if (j === null || typeof j !== 'object' || j.ok === false) setAutoErr(say(['Réglage non enregistré. Réessaie.', 'Setting not saved. Try again.']))
+        } catch (e) { setAutoErr(say(['Réglage non enregistré. Réessaie.', 'Setting not saved. Try again.'])) }
+        await readAutoSeat()
+        setAutoBusy(false)
+      }
+      const changeAutoList = (op, cles) => {
+        if (autoBusy) return
+        const next = kbSelAutoNext(autoSeat, op, cles)
+        if (next.error === 'empty') { setAutoErr(say(['Auto Mode a besoin d’au moins un modèle.', 'Auto Mode needs at least one model.'])); return }
+        if (next.error === 'max') { setAutoErr(say(['Auto Mode garde {n} modèles au plus.', 'Auto Mode keeps {n} models at most.']).replace('{n}', String(autoSeat.max))); return }
+        if (next.error) return
+        postAuto('/kybernos-auto/settings', { autoWhitelist: next.list, autoScope: 'custom' })
+      }
+      const CHIP_SETTING = { free: 'routingFreeOnly', local: 'routingLocalOnlyAuto', zdr: 'routingZdrAll', europe: 'routingEuOnly' }
+      const toggleChip = (k) => {
+        if (auto && autoSeat !== null) { if (!autoBusy) postAuto('/kybernos-auto/routing/settings', { [CHIP_SETTING[k]]: autoSeat.contraintes[k] !== true }); return }
+        setChips(Object.assign({}, chips, { [k]: chips[k] !== true }))
+      }
       const remoteFav = (kind, ownerId, modelId) => harness?.favorites?.some(f => f.kind === kind && f.ownerId === ownerId && f.modelId === modelId)
-      const toggleSeatFav = async (kind, ownerId, modelId, ev) => {
+      const toggleSeatFav = async (kind, ownerId, modelId, ev, effort) => {
         ev.stopPropagation()
         if (saving) return
         const key = kind + '|' + ownerId + '|' + modelId
@@ -1215,6 +1348,7 @@
         const next = add ? [key, ...favs].slice(0, 64) : favs.filter(x => x !== key)
         setFavs(next)
         try { window.localStorage.setItem('kb.model.favorites.v1', JSON.stringify(next)) } catch { /* optional */ }
+        keepFavLevel(key, add ? effort || '' : '')
       }
       React.useEffect(() => {
         const node = rootRef.current?.querySelector('.kbmsl-v5')
@@ -1245,19 +1379,29 @@
           if (popup) { setPopup(false); filterRef.current?.focus() }
           else if (skillTip) setSkillTip('')
           else if (consent) { if (!busy) setConsent(null) }
+          else if (autoPane) setAutoPane(false)
           else if (draft) { returnFocus.current = draft.key; resetReview() }
           else { setOpen(false); rootRef.current?.querySelector('.kbmsl-trigger')?.focus() }
         }
         const autoSelected = ev => { if (rootRef.current?.contains(ev.target)) setOpen(false) }
+        const showAutoPane = ev => { if (rootRef.current?.contains(ev.target)) { resetReview(); setAutoPane(true) } }
+        // A link of the Auto Mode pane that leaves the picker (the demo, lot 6) closes it.
+        const closeAll = () => setOpen(false)
         document.addEventListener('kbmsl:auto-selected', autoSelected)
+        document.addEventListener('kbmsl:auto-pane', showAutoPane)
+        document.addEventListener('kbmsl:close', closeAll)
         document.addEventListener('mousedown', onDown, true)
         document.addEventListener('keydown', onKey, true)
         return () => {
           document.removeEventListener('kbmsl:auto-selected', autoSelected)
+          document.removeEventListener('kbmsl:auto-pane', showAutoPane)
+          document.removeEventListener('kbmsl:close', closeAll)
           document.removeEventListener('mousedown', onDown, true)
           document.removeEventListener('keydown', onKey, true)
         }
-      }, [open, popup, skillTip, consent, draft, busy])
+      }, [open, popup, skillTip, consent, draft, busy, autoPane])
+      // The pane goes when the menu closes or a model row is chosen.
+      React.useEffect(() => { if (!open || draft) setAutoPane(false) }, [open, draft])
       // The search field takes the focus when the menu opens, except on a touch screen: the on-screen keyboard would rise at once and cover half of
       // the list (seen on a real phone, 2026-11-07). A person who wants to search taps the field.
       React.useEffect(() => {
@@ -1428,6 +1572,7 @@
       }, [snap !== null ? snap.status : '', current !== null ? current.provider : '', current !== null ? current.model : '', workerSel !== null ? workerSel.workerId : '', workerSel !== null ? workerSel.baseProvider : '', workerSel !== null ? workerSel.baseModel : ''])
       const confirmed = (kind, owner, id, effort) => {
         if (effort) effortMemory.current.set(JSON.stringify([kind, owner, id]), effort)
+        if (effort && isFav(kind, owner, id)) keepFavLevel(kind + '|' + owner + '|' + id, effort)
         document.dispatchEvent(new CustomEvent('kbmsl:model-confirmed', { detail: { sessionId } }))
         setOpen(false)
       }
@@ -1631,13 +1776,24 @@
         return h('svg', s, h('polyline', { points: '16 18 22 12 16 6' }), h('polyline', { points: '8 6 2 12 8 18' }))
       }
       const choices = open ? kbSelChoices(groups, workerInstances, prices, isFav, rail, filter, query, lang) : { rows: [], providers: new Map(), workers: [] }
-      const { rows, providers } = choices
+      const { providers } = choices
+      // While Auto Mode is on the chips are its constraints (the settings), otherwise only a filter of this list.
+      const chipsOn = auto && autoSeat !== null ? autoSeat.contraintes : chips
+      const inAuto = row => autoSeat !== null && autoSeat.whitelist.indexOf(kbSelAutoCle(row)) >= 0
+      const anyChip = autoSeat !== null && KB_SEL_CHIPS.some(k => chipsOn[k] === true)
+      const rows = choices.rows.filter(row => (!anyChip || (!row.worker && kbSelPassChips(autoSeat.flags.get(kbSelAutoCle(row)), chipsOn))) && (!aOnly || autoSeat === null || inAuto(row)))
       const activeWorker = choices.workers.find(entry => 'wk:' + entry.worker.id === rail)?.worker
       const currentKey = workerSel ? JSON.stringify(['worker', workerSel.workerId, workerSel.modelId]) : current && JSON.stringify(['llm', current.provider, current.model])
       const selected = auto && !draft ? null : rows.find(row => row.key === (draft?.key || currentKey))
       const review = Boolean(draft && selected && !consent)
+      // « Auto Mode settings » on the right (lot 3, 2026-12-18): drawn by kybernos-auto, which owns the routing settings, the triangle and the
+      // decision model. Shown when the Auto Mode row is the choice (as the standby was), or when its sliders button asked for it.
+      const AutoPane = typeof window !== 'undefined' && typeof window.__KB_AUTO_PANE__ === 'function' ? window.__KB_AUTO_PANE__ : null
+      const showAutoPane = AutoPane !== null && !draft && !consent && (autoPane || (auto && rail === 'kybernos' && !query.trim() && !filter))
+      const useAuto = () => { if (auto) close(); else document.dispatchEvent(new CustomEvent('kbmsl:auto-use')) }
       const levels = kbSelLevels(selected)
-      const saved = selected && (selected.key === currentKey ? workerSel?.effort || current?.reasoningEffort : effortMemory.current.get(selected.key))
+      const favLevelOf = row => row && row.fav ? favLevels[row.kind + '|' + row.owner + '|' + row.model.id] || '' : ''
+      const saved = selected && (selected.key === currentKey ? workerSel?.effort || current?.reasoningEffort : favLevelOf(selected) || effortMemory.current.get(selected.key))
       const level = levels.find(l => l.id === (draft?.effort || saved)) || levels.find(l => l.default)
       const index = levels.indexOf(level)
       const percent = levels.length > 1 ? index * 100 / (levels.length - 1) : 50
@@ -1660,7 +1816,9 @@
         setDraft({ key: row.key })
       }
       const changeLevel = i => {
-        if (levels[i] && !busy) setDraft({ key: selected.key, effort: levels[i].id })
+        if (!levels[i] || busy) return
+        setDraft({ key: selected.key, effort: levels[i].id })
+        if (selected.fav) keepFavLevel(selected.kind + '|' + selected.owner + '|' + selected.model.id, levels[i].id)
       }
       const dismissOnExit = ev => {
         // A removed row can blur without a focus destination. Let the next control keep focus on Tab.
@@ -1749,17 +1907,64 @@
         choices.workers.length ? h('div', { className: 'section' }, say(['Workers actifs', 'Active workers'])) : null,
         choices.workers.map(({ worker, count }) => option('', count, worker)),
         rail === 'fav' ? null : h('button', { type: 'button', className: 'manage', 'data-kb': 'model-seat-configure-wk', onClick: manage }, icon('settings'), say(['Gérer les workers', 'Manage workers'])))
+      // The « A » badge: orange, Auto Mode may use this model; grey, never. A worker's model has none (Auto Mode does not route to workers).
+      const autoBadge = row => {
+        if (autoSeat === null || row.worker) return null
+        // A model Auto Mode's routing does not reach (not connected, or not one of the providers it routes among) cannot be allowed: said, not offered.
+        if (!autoSeat.flags.has(kbSelAutoCle(row))) return h('button', { type: 'button', className: 'abtn', 'data-kb': 'model-seat-auto', 'aria-pressed': false, disabled: true, ...title(say(['Auto Mode ne peut pas utiliser ce modèle : sa route n’est pas connectée au routage.', 'Auto Mode cannot use this model: its route is not connected to the routing.']) + ' · ' + row.name) }, h('span', { className: 'abadge', 'aria-hidden': true }, 'A'))
+        const on = inAuto(row)
+        const tip = on ? say(['Auto Mode peut utiliser ce modèle. Clique pour l’exclure.', 'Auto Mode may use this model. Click to leave it out.'])
+          : say(['Auto Mode n’utilise jamais ce modèle. Clique pour l’autoriser.', 'Auto Mode never uses this model. Click to allow it.'])
+        // The touch target is the button (the phone shell makes it 44 px); the round « A » is drawn inside it.
+        return h('button', { type: 'button', className: 'abtn' + (on ? ' on' : ''), 'data-kb': 'model-seat-auto', 'aria-pressed': on, disabled: autoBusy, ...title(tip + ' · ' + row.name),
+          onClick: ev => { ev.stopPropagation(); changeAutoList('toggle', kbSelAutoCle(row)) } }, h('span', { className: 'abadge' + (on ? ' on' : ''), 'aria-hidden': true }, 'A'))
+      }
+      const CHIP_LABELS = {
+        free: [say(['Gratuit', 'Free']), say(['Ne coûte rien de plus : modèles gratuits, tes abonnements, tes machines.', 'Costs nothing more: free models, your subscriptions, your machines.'])],
+        local: [say(['Sur mes machines', 'On my machines']), say(['Cet ordinateur ou My GPU. En Auto Mode : Auto Mode ne choisit que ces modèles ; un modèle choisi à la main marche toujours.', 'This computer or My GPU. In Auto Mode: Auto Mode picks only these; a model you pick by hand still works.'])],
+        zdr: [say(['Aucune donnée gardée · ZDR', 'No data kept · ZDR']), say(['Fournisseurs qui ne gardent rien (zero data retention), et tes machines.', 'Providers that keep nothing (zero data retention), and your machines.'])],
+        europe: [say(['Hébergé en Europe', 'Hosted in Europe']), say(['Fournisseurs hébergés dans l’UE ou en Suisse, et tes machines.', 'Providers hosted in the EU or Switzerland, and your machines.'])],
+      }
+      // Above the list: the chips, then « N shown · M in Auto Mode », « A only », « Select all », « Deselect all » (on the models shown).
+      const autoBar = () => {
+        if (autoSeat === null || consent) return null
+        const shownCles = rows.map(kbSelAutoCle).filter(c => c !== '' && autoSeat.flags.has(c))
+        const inCount = rows.filter(inAuto).length
+        const ruleTip = auto ? say([' En Auto Mode, c’est aussi une règle : Auto Mode ne choisit que ces modèles.', ' In Auto Mode this is also a rule: Auto Mode only picks these models.']) : ''
+        return h('div', { className: 'abar', 'data-kb': 'model-seat-auto-bar' },
+          h('div', { className: 'chips', role: 'group', 'aria-label': say(['Filtres', 'Filters']) }, KB_SEL_CHIPS.map(k => {
+            const lock = autoSeat.locks && autoSeat.locks[k]
+            // Locked by a #privacy note of the memory: it holds for the messages it covers, whatever the model or the chip; the chip
+            // still filters this list when pressed. The tooltip quotes the note.
+            const lockTip = lock ? '\n\n' + say(['Verrouillé par ta mémoire (#privacy) : ', 'Locked by your memory (#privacy): ']) + lock.map(n => '« ' + (n.text.length > 140 ? n.text.slice(0, 139) + '…' : n.text) + ' »').join(' ') +
+              say([' Kaby l’applique aux messages concernés, quel que soit le modèle choisi, même chip éteinte. Pour la changer, change la note dans Mémoire.', ' Kaby applies it to the messages it covers, whatever model is picked, even with the chip off. To change it, change the note in Memory.']) : ''
+            return h('button', { type: 'button', key: k, className: 'chip' + (auto ? ' rule' : '') + (lock ? ' locked' : ''), 'data-kb': 'model-seat-chip-' + k, 'data-locked': lock ? 'true' : undefined, 'aria-pressed': chipsOn[k] === true, disabled: autoBusy, ...title(CHIP_LABELS[k][1] + ruleTip + lockTip), onClick: () => toggleChip(k) },
+              lock ? h('span', { className: 'lock', 'aria-hidden': true }, h('svg', { width: 11, height: 11, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V7a4 4 0 0 1 8 0v4' }))) : null, CHIP_LABELS[k][0])
+          })),
+          h('div', { className: 'acount' },
+            h('span', { className: 'dim', 'data-kb': 'model-seat-auto-count' }, rows.length + say([' affichés · ', ' shown · ']) + inCount + say([' en Auto Mode', ' in Auto Mode'])),
+            h('button', { type: 'button', className: 'alink' + (aOnly ? ' on' : ''), 'data-kb': 'model-seat-a-only', 'aria-pressed': aOnly, ...title(say(['Ne montrer que les modèles qu’Auto Mode peut utiliser', 'Show only the models Auto Mode may use'])), onClick: () => setAOnly(!aOnly) }, h('span', { className: 'abadge on mini', 'aria-hidden': true }, 'A'), say(['seulement', 'only'])),
+            h('span', { className: 'push' }),
+            h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-select-all', disabled: autoBusy || shownCles.length === 0 || inCount === shownCles.length, ...title(say(['Autoriser à Auto Mode tous les modèles affichés', 'Allow every model shown to Auto Mode'])), onClick: () => changeAutoList('add', shownCles) }, say(['Tout cocher', 'Select all'])),
+            h('button', { type: 'button', className: 'alink', 'data-kb': 'model-seat-deselect-all', disabled: autoBusy || inCount === 0, ...title(say(['Retirer d’Auto Mode tous les modèles affichés', 'Remove every model shown from Auto Mode'])), onClick: () => changeAutoList('remove', shownCles) }, say(['Tout décocher', 'Deselect all']))),
+          autoErr ? h('div', { className: 'kbmsl-err', role: 'alert', 'data-kb': 'model-seat-auto-err' }, autoErr) : null)
+      }
       let rowNum = 0
       const renderRow = row => {
         const { worker, owner, model, key, free, fav } = row
         const on = row === selected
         const price = worker ? model.ctx || model.contextWindow || '' : owner !== KB_SEL_KYBERNOS ? '' : free ? say(['Gratuit', 'Free']) : kbSelPrice(prices[model.id])
-        const pin = (fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name
+        const rowLevels = kbSelLevels(row)
+        // The level the star keeps: the one shown for this row (selected, current or remembered), else the model's default.
+        const shownLevel = row === selected ? level : rowLevels.find(l => l.id === (key === currentKey ? workerSel?.effort || current?.reasoningEffort : favLevelOf(row) || effortMemory.current.get(key))) || rowLevels.find(l => l.default)
+        const favLevel = fav ? rowLevels.find(l => l.id === favLevelOf(row)) : null
+        const pin = (fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name + (fav && favLevel ? ' · ' + favLevel.name : '')
         rowNum++
         return h('div', { key, className: 'model' + (on ? ' selected' : '') },
           h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': on, className: 'pick', 'data-choice': key, 'data-kbmsl-row': (worker ? 'wk:' : '') + owner + '/' + model.id, disabled: busy, onClick: () => chooseRow(row) },
             logo(row.brand), name(row), h('span', { className: 'push price' + (free ? ' free' : ''), 'data-kb': free ? 'model-seat-free' : 'model-seat-price' }, price), on ? icon('check', 'current') : null),
-          h('button', { type: 'button', className: 'star' + (fav ? ' pinned' : ''), 'data-kb': 'model-seat-fav', disabled: !!saving, ...title(pin), 'aria-pressed': fav, onClick: ev => toggleSeatFav(row.kind, owner, model.id, ev) }, icon('star')),
+          h('button', { type: 'button', className: 'star' + (fav ? ' pinned' : '') + (favLevel ? ' leveled' : ''), 'data-kb': 'model-seat-fav', 'data-level': favLevel ? favLevel.id : undefined, disabled: !!saving, ...title(pin), 'aria-pressed': fav, onClick: ev => toggleSeatFav(row.kind, owner, model.id, ev, shownLevel ? shownLevel.id : '') }, icon('star'), favLevel ? h('span', { className: 'lvl' }, favLevel.name) : null),
+          autoBadge(row),
           rowNum <= 9 ? h('kbd', null, '⌘' + rowNum) : h('span', { className: 'desktop', style: { width: 28 } }))
       }
       const group = (label, caption, items) => !items.length ? null : h(React.Fragment, null,
@@ -1797,7 +2002,33 @@
             return h('button', { type: 'button', key: b.id, className: b.on ? 'yes' : '', ...title(label), onClick: () => setSkillTip(label) }, skillIconSvg(b.id))
           })))
       }
-      const detail = () => h('aside', { className: 'detail' },
+      // « Who picks the models » (lot 5, 2026-12-18): with a model picked by hand, the chat's model is level 1; level 2, the tasks (subagents
+      // and team members), follow Auto Mode or the same model. One setting for every chat (the routing has no per-chat or per-workspace one).
+      const whoPicks = () => {
+        if (autoSeat === null || !selected || selected.worker) return null
+        const same = autoSeat.taches !== 'auto'
+        const setTaches = (v) => { if (!autoBusy && v !== autoSeat.taches) postAuto('/kybernos-auto/routing/settings', { routingTasks: v }) }
+        return h('section', { className: 'who', 'data-kb': 'model-seat-who' },
+          h('div', { className: 'who-l', 'data-kb': 'model-seat-who-main' }, h('span', { className: 'who-n' }, '1'),
+            h('span', null, h('b', null, say(['Chat principal', 'Main chat'])), h('span', { className: 'dim' }, ' · ' + selected.name + (level ? ' · ' + level.name : '')))),
+          h('div', { className: 'who-l' }, h('span', { className: 'who-n' }, '2'),
+            h('span', null, h('b', null, say(['Tâches', 'Tasks'])), h('span', { className: 'dim' }, say([' · subagents et équipes', ' · subagents and teams']))),
+            h('button', { type: 'button', className: 'push who-i' + (whoTip ? ' on' : ''), 'data-kb': 'model-seat-who-i', 'aria-expanded': whoTip, ...title(say(['Qui choisit le modèle des tâches', 'Who picks the models of the tasks'])), onClick: () => setWhoTip(!whoTip) }, h('span', { 'aria-hidden': true }, 'i'))),
+          h('div', { className: 'who-seg', role: 'radiogroup', 'aria-label': say(['Modèle des tâches', 'Model of the tasks']), 'data-kb': 'model-seat-who-tasks' },
+            [['auto', say(['Auto Mode', 'Auto Mode'])], ['same', say(['Comme le chat principal', 'Same as main chat'])]].map(([v, l]) =>
+              h('button', { type: 'button', key: v, role: 'radio', 'aria-checked': (v === 'same') === same, className: (v === 'same') === same ? 'on' : '', 'data-kb': 'model-seat-who-' + v, disabled: autoBusy, onClick: () => setTaches(v) }, l))),
+          whoTip ? h('div', { className: 'who-tip', role: 'note', 'data-kb': 'model-seat-who-tip' },
+            h('span', null, say(['Le chat principal te répond et lance des tâches : un subagent pour une tâche, une équipe pour un plus gros travail.', 'The main chat answers you and starts tasks: a subagent for one task, a team for bigger work.'])),
+            h('span', null, say(['Auto Mode : chaque tâche prend le modèle qu’Auto Mode choisit, parmi les modèles à pastille A, avec tes filtres et les règles de ta mémoire. Souvent moins cher.', 'Auto Mode: each task gets the model Auto Mode picks, among the models with the A badge, with your filters and your memory’s rules. Often cheaper.'])),
+            h('span', null, say(['Comme le chat principal : les tâches tournent sur ce modèle. Un modèle choisi pour un rôle d’équipe est toujours gardé. Ce réglage vaut pour tous les chats.', 'Same as main chat: the tasks run on this model. A model picked for a team role is always kept. This setting is for every chat.']))) : null)
+      }
+      const autoPaneView = () => h('aside', { className: 'detail autoPane', 'data-kb': 'model-seat-auto-pane' },
+        h('div', { className: 'heading' },
+          h('button', { type: 'button', className: 'mobile', 'data-kb': 'model-seat-auto-pane-back', ...title(say(['Retour aux modèles', 'Back to models'])), onClick: () => setAutoPane(false) }, icon('back')),
+          h('h2', null, say(['Réglages Auto Mode', 'Auto Mode settings'])),
+          h('button', { type: 'button', className: 'push', ...title(say(['Fermer', 'Close selector'])), onClick: close }, icon('x'))),
+        h(AutoPane, { n: kbSelAutoPool(autoSeat), contraintes: autoSeat !== null ? autoSeat.contraintes : {}, onUse: useAuto }))
+      const detail = () => showAutoPane ? autoPaneView() : h('aside', { className: 'detail' },
         h('div', { className: 'heading' },
           h('button', { type: 'button', className: 'mobile', ...title(say(['Retour aux modèles', 'Back to models'])), onClick: back }, icon('back')),
           h('h2', null, level || !selected ? reasoning : say(['Détails du modèle', 'Model details'])),
@@ -1810,6 +2041,7 @@
           : h(React.Fragment, null,
             h('div', { className: 'chosen' }, logo(selected.brand), name(selected)),
             level ? scale() : h('p', { className: 'note' }, say(['Ce modèle ne propose pas de niveau réglable.', 'This model has no adjustable reasoning level.'])),
+            whoPicks(),
             capabilities(),
             err && review ? h('div', { className: 'kbmsl-err', role: 'alert' }, err) : null,
             h('button', { type: 'button', className: 'primary', 'data-kb': 'model-seat-confirm', disabled: busy, onClick: () => applyRow(selected, level?.id) }, icon('check'), level ? say(['Confirmer', 'Confirm']) + ' · ' + level.name : say(['Utiliser ce modèle', 'Use model'])),
@@ -1820,8 +2052,10 @@
         h('div', { className: 'row' }, h('span', { className: 'currentLabel' }, say(['Actuel :', 'Current:'])),
           h('b', { className: 'manualName' }, currentName || '—', displayEffortName ? ' · ' + displayEffortName : ''), h('b', { className: 'autoName' }, 'Auto')),
         h('span', { className: 'push help dim' }, say(['↑ ↓ Naviguer　 ↵ Choisir　 Échap Annuler', '↑ ↓ Navigate　 ↵ Select　 Esc Cancel'])),
-        !auto && !consent && !review && (active ? kbSelLevels(active).length : workerSel?.effort || kbSelEfforts(currentModel).length) ? h('button', { type: 'button', className: 'mobile mobileEdit', onClick: editCurrent }, reasoning) : null,
-        h('button', { type: 'button', className: 'autoPrefs', ...title(say(['Réglages Auto', 'Auto settings'])), onClick: () => document.dispatchEvent(new CustomEvent('kbmsl:auto-settings')) }, icon('settings')))
+        !auto && !consent && !review && (active ? kbSelLevels(active).length : workerSel?.effort || kbSelEfforts(currentModel).length) ? h('button', { type: 'button', className: 'mobile mobileEdit', onClick: editCurrent }, reasoning)
+          // A model with no level still has its « Who picks the models » (lot 5): on a phone the detail opens from here.
+          : !auto && !consent && !review && active && !active.worker && autoSeat !== null ? h('button', { type: 'button', className: 'mobile mobileEdit', 'data-kb': 'model-seat-mobile-details', onClick: editCurrent }, say(['Détails', 'Details'])) : null,
+        h('button', { type: 'button', className: 'autoPrefs', 'data-kb': 'model-seat-auto-prefs', ...title(say(['Réglages Auto Mode', 'Auto Mode settings'])), onClick: () => { if (AutoPane !== null) { resetReview(); setAutoPane(true) } else document.dispatchEvent(new CustomEvent('kbmsl:auto-settings')) } }, icon('settings')))
       return h('div', { className: 'kbmsl', ref: rootRef, onBlur: dismissOnExit },
         h('button', {
           type: 'button', className: 'kbmsl-trigger', 'data-kb': 'model-seat', 'aria-haspopup': 'menu',
@@ -1835,7 +2069,7 @@
         displayEffortName !== '' ? h('span', { className: 'kbmsl-effort' }, displayEffortName) : null,
         h('span', { className: 'kbmsl-chev', 'aria-hidden': 'true' }, h('svg', { width: '12', height: '12', viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: '2', strokeLinecap: 'round', strokeLinejoin: 'round' }, h('path', { d: 'M6 9l6 6 6-6' })))),
         open !== true ? null : h('div', {
-          className: 'kbmsl-menu kbmsl-v5' + (review ? ' review' : ''), role: 'menu', 'aria-label': say(['Modèles', 'Models']), onKeyDown: move,
+          className: 'kbmsl-menu kbmsl-v5' + (review || (showAutoPane && autoPane) ? ' review' : ''), role: 'menu', 'data-auto-pane': AutoPane !== null ? 'true' : 'false', 'aria-label': say(['Modèles', 'Models']), onKeyDown: move,
           'data-show-auto': rail === 'kybernos' && !filter && !query.trim() && !consent ? 'true' : 'false', style: box,
           onClick: ev => { if (popup && !ev.target.closest('.popup, .filter')) setPopup(false) },
         },
@@ -1852,7 +2086,7 @@
             snap !== null && snap.status === 'loading' ? h('div', { className: 'kbmsl-note' }, say(['Chargement du catalogue…', 'Loading the catalogue…'])) : null,
             err !== '' ? h('div', { className: 'kbmsl-err', role: 'alert' }, say(['Modèle non appliqué : ', 'Model not applied: ']) + err) : null,
             favError ? h('div', { className: 'kbmsl-err', role: 'alert' }, say(['Favori non enregistré. Réessaie.', 'Favorite not saved. Try again.'])) : null,
-            consent ? seatConsent() : results()), detail()),
+            autoBar(), consent ? seatConsent() : results()), detail()),
         footer(),
         skillTip ? h('div', { className: 'prefs', role: 'dialog', 'aria-label': skillTip }, h('h2', null, selected?.name), h('p', null, skillTip),
           h('button', { type: 'button', className: 'primary', autoFocus: true, onClick: () => setSkillTip('') }, say(['Fermer', 'Close']))) : null))

@@ -26,7 +26,7 @@
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
-import { LESSONS_NEAR_COUNT, LESSON_MAX_CHARS, activeKybers, addLesson, deleteLesson, dshHome, isKyberId, listKybers, listLessons, markUsed, readLessons, searchLessons, updateLesson, restoreLessons, retouchLesson, lessonId, parseLessonId, lessonHeads, clipWords, archiveLessons, LESSON_TITLE_MAX, LESSON_SUMMARY_MAX } from './lessons-store.mjs'
+import { LESSONS_NEAR_COUNT, LESSON_MAX_CHARS, activeKybers, addLesson, deleteLesson, dshHome, isKyberId, listKybers, listLessons, markUsed, readLessons, searchLessons, updateLesson, restoreLessons, retouchLesson, lessonId, parseLessonId, lessonHeads, clipWords, archiveLessons, LESSON_TITLE_MAX, LESSON_SUMMARY_MAX, figerToutesLesRegles } from './lessons-store.mjs'
 import { findDuplicateGroups, unclearPairs } from './dedupe.mjs'
 import { rank } from './relevance.mjs'
 import { writeGuard } from './session-guard.mjs'
@@ -557,9 +557,12 @@ const pickedFor = (session) => {
 const lessonsListRoute = async (req) => {
   const params = queryOf(req)
   const kyber = params.get('kyber')
+  // A #privacy or #routing tag the agent put by its own CLI is read into its rule here, once (a rule already frozen from this text is kept).
+  try { figerToutesLesRegles() } catch (e) { /* the list still shows; the routing holds an unread #privacy note as the strictest rule */ }
   const listed = listLessons({
     kyber: isKyberId(kyber) ? kyber : undefined,
     used: params.get('used') === '1',
+    tag: typeof params.get('tag') === 'string' && /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,31}$/u.test(params.get('tag')) ? params.get('tag') : undefined,
     added: params.get('added') === null ? undefined : params.get('added'),
     q: params.get('q') === null ? '' : params.get('q'),
     limit: intParam(params.get('limit'), 25, 1, 200),

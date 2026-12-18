@@ -251,6 +251,17 @@ console.log('Auto Mode at the first message of a chat')
   const a = fakeAgent('s2', { provider: 'openrouter', model: 'picked-by-me' })
   const out = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug')], modelSelection: a.sel }, async () => 'next')
   check('a model the person picked is never replaced', out === 'next' && a.selects.length === 0 && w.decisions.s2.cause === 'chosen')
+  {
+    // « On my machines » is a rule of Auto Mode only (owner, 2026-12-18): a cloud model picked by hand is kept and its calls go out.
+    const wm = routing({ reg: { routingDecider: 'rules', routingLocalOnlyAuto: true } })
+    const am = fakeAgent('sm', { provider: 'openrouter', model: 'cloud-by-hand' })
+    const o = await wm.chat.onPreStep({ agent: am, step: 1, messages: [msg('Corrige ce bug')], modelSelection: am.sel }, async () => 'next')
+    check('« On my machines »: a cloud model picked by hand is kept', o === 'next' && am.selects.length === 0 && wm.decisions.sm.cause === 'chosen')
+    let calls = 0
+    const nx = () => { calls += 1; return (async function * () { yield { type: 'finish', reason: { kind: 'stop' } } })() }
+    for await (const c of wm.chat.onLlmStream({ sessionId: 'sm', provider: 'openrouter', tools: [{ name: 'x' }] }, nx)) void c
+    check('« On my machines »: its call to the cloud goes through (not held like « 100 % private »)', calls === 1)
+  }
   const off = routing({ off: ['s3'] })
   const b = fakeAgent('s3', DEFAULT)
   check('Auto Mode off for this chat: nothing happens', await off.chat.onPreStep({ agent: b, step: 1, messages: [msg('x')], modelSelection: DEFAULT }, async () => 'next') === 'next' && b.selects.length === 0)
@@ -477,6 +488,14 @@ console.log('the routes')
   check('the primary and the fallback of Kaby’s Model page are written', pf.status === 200 && pf.body.reglages.primary === 'kybernos/sonnet' && pf.body.reglages.fallback === 'none', pf.body)
   check('a primary that is not route/model is refused', (await call('/kybernos-auto/routing/settings', 'POST', { routingPrimary: 'sonnet' })).body.code === 'primary')
   check('« auto » brings the routing back', (await call('/kybernos-auto/routing/settings', 'POST', { routingPrimary: '', routingFallback: 'auto' })).body.reglages.primary === '')
+  const fo = await call('/kybernos-auto/routing/settings', 'POST', { routingFreeOnly: true, routingEuOnly: true })
+  check('the « Free » and « Hosted in Europe » chips are written as settings', fo.status === 200 && fo.body.reglages.gratuitSeul === true && fo.body.reglages.europe === true, fo.body)
+  check('a chip that is not a boolean is refused', (await call('/kybernos-auto/routing/settings', 'POST', { routingFreeOnly: 1 })).body.code === 'routingFreeOnly')
+  check('the picker has its read-only route', typeof routes['/kybernos-auto/seat'] === 'function' && (await call('/kybernos-auto/seat', 'POST', {})).status === 405)
+  const seatR = await call('/kybernos-auto/seat', 'GET')
+  check('GET /seat: the scope, the « A » list, the four constraints, the limit', seatR.status === 200 && seatR.body.ok === true && seatR.body.scope === 'all' && Array.isArray(seatR.body.whitelist) && seatR.body.max === 200 &&
+    JSON.stringify(seatR.body.contraintes) === JSON.stringify({ free: true, local: false, zdr: false, europe: true }) && Array.isArray(seatR.body.models), seatR.body)
+  await call('/kybernos-auto/routing/settings', 'POST', { routingFreeOnly: false, routingEuOnly: false })
   const empty = await call('/kybernos-auto/routing/try', 'POST', { texte: '  ' })
   check('an empty request is refused', empty.status === 400 && empty.body.code === 'texte')
   rmSync(home, { recursive: true, force: true })
@@ -783,6 +802,58 @@ console.log('A better model the ZDR or Europe option left out is named (2026-12-
   check('a left-out model no better than the pick is not named', decider(sig, [mk('x/low', 50, false, false), mk('x/z', 60, true, false)], { zdrTout: true }).ecarte === null)
 }
 
+console.log('Auto Mode in the model picker: the « A » list and the four chips as constraints (lot 2, 2026-12-18)')
+{
+  // The pool is the « A » list (what the picker's badge writes); the chips' settings filter it. Every pick must be in both.
+  const mk = (cle, sc, o) => ({ cle, nom: cle, prix: 1, unite: 'M', local: false, zdr: false, europe: false, scores: { generic: sc, coding: sc }, estimes: {}, ...o })
+  const all = [mk('x/top', 95), mk('x/free', 70, { prix: 0 }), mk('mistral/eu', 80, { europe: true }), mk('x/zdr', 75, { zdr: true }), mk('ollama/mine', 50, { local: true, prix: 0, europe: true }), mk('x/zdr-eu', 85, { zdr: true, europe: true })]
+  const sig = { field: 'coding', level: 'normal', style: 'thinking', sensible: false }
+  const reg = (extra) => lireReglagesRoutage({ routingMode: 'best', ...extra })
+  const run = (list, extra) => { const r = reg(extra); return decider(sig, list, { mode: r.mode, zdrTout: r.zdrTout, europe: r.europe, gratuitSeul: r.gratuitSeul }) }
+  check('routingFreeOnly is read (off by default)', reg({}).gratuitSeul === false && reg({ routingFreeOnly: true }).gratuitSeul === true && reg({ routingFreeOnly: 'yes' }).gratuitSeul === false)
+  const A = all.filter((m) => ['x/top', 'x/free', 'mistral/eu', 'ollama/mine'].indexOf(m.cle) >= 0)
+  const inA = (r) => r.list.every((x) => A.indexOf(x.m) >= 0) && r.chain.every((x) => A.indexOf(x.m) >= 0) && (r.pick === null || A.indexOf(r.pick.m) >= 0)
+  const none = run(A, {})
+  check('no chip: the pick is the best « A » model, never one outside the list', none.pick.m.cle === 'x/top' && inA(none))
+  const free = run(A, { routingFreeOnly: true })
+  check('« Free »: only « A » models that cost nothing more (a model of my machines included)', free.pick !== null && free.list.every((x) => x.m.prix === 0) && inA(free), free.list.map((x) => x.m.cle))
+  const eu = run(A, { routingEuOnly: true })
+  check('« Hosted in Europe »: only « A » models hosted in Europe or on my machines', eu.list.every((x) => x.m.europe === true || x.m.local === true) && eu.pick.m.cle === 'mistral/eu' && inA(eu), eu.list.map((x) => x.m.cle))
+  const zdr = run(A, { routingZdrAll: true })
+  check('« No data kept »: only « A » models of a ZDR route or on my machines (x/zdr is not in « A »)', zdr.list.every((x) => x.m.zdr === true || x.m.local === true) && zdr.pick.m.cle === 'ollama/mine' && inA(zdr), zdr.list.map((x) => x.m.cle))
+  const run2 = (list, extra) => { const r = reg(extra); return decider(sig, list, { mode: r.mode, zdrTout: r.zdrTout, europe: r.europe, gratuitSeul: r.gratuitSeul, machinesSeul: r.machinesSeul }) }
+  check('routingLocalOnlyAuto is read, and never turns « 100 % private » on', reg({ routingLocalOnlyAuto: true }).machinesSeul === true && reg({ routingLocalOnlyAuto: true }).privateAll === false && reg({ routingLocalOnlyAuto: true }).mode === 'best' && reg({}).machinesSeul === false)
+  const mine = run2(A, { routingLocalOnlyAuto: true })
+  check('« On my machines »: Auto Mode never leaves my machines (only « A » models of this computer or My GPU)', mine.list.every((x) => x.m.local === true) && mine.pick.m.cle === 'ollama/mine' && inA(mine), mine.list.map((x) => x.m.cle))
+  const gpuA = A.concat([mk('kybernos-gpu/qwen', 60, { local: true, gpu: true, prix: 0.5 })])
+  check('« On my machines »: My GPU counts as one of my machines', run2(gpuA, { routingLocalOnlyAuto: true }).list.some((x) => x.m.cle === 'kybernos-gpu/qwen') && run2(gpuA, {}).list.every((x) => x.m.cle !== 'kybernos-gpu/qwen'))
+  const noMine = run2(A.filter((m) => m.local !== true), { routingLocalOnlyAuto: true })
+  check('« On my machines » with no model of mine in « A »: no pick, the reason names the chip', noMine.pick === null && noMine.raison === 'machines-aucun', noMine.raison)
+  const both = run(A, { routingFreeOnly: true, routingEuOnly: true })
+  check('two chips at once: every constraint holds', both.list.every((x) => x.m.prix === 0 && (x.m.europe === true || x.m.local === true)) && both.pick.m.cle === 'ollama/mine')
+  const nothing = run(A.filter((m) => m.prix !== 0), { routingFreeOnly: true })
+  check('nothing in « A » passes: no pick, and the reason names the chip', nothing.pick === null && nothing.raison === 'gratuit-aucun', nothing.raison)
+  check('a better model the « Free » chip left out is named with its cause', run(A, { routingFreeOnly: true }).ecarte.cle === 'x/top' && run(A, { routingFreeOnly: true }).ecarte.cause === 'gratuit')
+  check('« Free first » stays a preference, « Free » a rule', decider(sig, A.filter((m) => m.prix !== 0), { mode: 'free' }).pick !== null)
+
+  // The whole chain: the typed « A » list in settings.json, the pool built from it, the decision with the chip on.
+  const home = mkdtempSync(join(tmpdir(), 'kar-amode-'))
+  mkdirSync(join(home, 'kybernos'), { recursive: true })
+  const reglagesFichier = join(home, 'kybernos', 'settings.json')
+  const connus = [['x', 'top'], ['x', 'free-model-free'], ['mistral', 'large'], ['opencode-free', 'big-pickle']].map(([r, i]) => ({ cle: r + '/' + i, route: r, id: i, connecte: true, locale: false }))
+  writeFileSync(reglagesFichier, JSON.stringify({ autoScope: 'custom', autoWhitelist: ['x/top', 'mistral/large'], routingFreeOnly: true, routingZdr: ['mistral'] }))
+  const pool = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier })
+  const cat = await pool.lire()
+  check('the pool is the « A » list', cat.map((m) => m.cle).sort().join() === 'mistral/large,x/top', cat.map((m) => m.cle))
+  check('the picker reads the list Auto Mode routes among now', (await pool.effective()).join() === 'x/top,mistral/large')
+  const fl = await pool.drapeaux()
+  const f = (c) => fl.find((m) => m.cle === c)
+  check('the picker reads each connected model\'s facts (free, mine, ZDR, Europe)', fl.length === 4 && f('opencode-free/big-pickle').free === true && f('mistral/large').europe === true && f('mistral/large').zdr === true && f('x/top').free === false, fl)
+  const r = decider(sig, cat, { gratuitSeul: true })
+  check('« Free » on and no free model in « A »: nothing outside « A » is picked', r.pick === null && r.raison === 'gratuit-aucun')
+  rmSync(home, { recursive: true, force: true })
+}
+
 console.log('« Mon GPU » and « 100 % privé » (step 4, 2026-12-11)')
 {
   const INST = '3f2a5b6c-1d2e-4f50-8a9b-0c1d2e3f4a5b'
@@ -839,6 +910,283 @@ console.log('« Mon GPU » and « 100 % privé » (step 4, 2026-12-11)')
   const s1 = await sonderUn(llmS, 'kybernos-gpu/qwen4-35b-a3b', 1000, () => 0)
   const s2 = await sonderCerveau(llmS, 'kybernos-gpu/qwen4-35b-a3b', 1000, () => 0)
   check('the Auto and Study health probes skip « Mon GPU »: nothing is sent, it counts as healthy', sondes === 0 && s1.etat === 'ok' && s2.etat === 'ok' && s1.code === 'NOT_PROBED')
+}
+
+console.log('the memory steers Auto Mode: #privacy rules and #routing recipes (lot 4)')
+{
+  const { reglesApplicables, recetteApplicable, categoriesPrivees, regleSure, PRIVATE_CATEGORIES: CATS_ROUTE, REQUIRES } = await import('./routing.mjs')
+  const memNotes = await import('../kybernos-memory/routing-notes.mjs')
+  const { notesDesLecons, lecteurNotes, empreinte } = await import('./memoire.mjs')
+  check('the categories and requirements are the same on both sides (kybernos-memory freezes, kybernos-auto applies)', CATS_ROUTE.join() === memNotes.PRIVATE_CATEGORIES.join() && REQUIRES.join() === memNotes.REQUIRES.join())
+  check('...and so is the fingerprint of a note', empreinte('  Les données  de MES patients ') === memNotes.empreinte('les donnees de mes patients'))
+  const SANTE = [{ id: 'k:sante', rule: { when: ['health'], require: ['local_or_zdr'] } }]
+  check('a message with health words falls under a health rule; one without does not', reglesApplicables('Résume le dossier de ma patiente Mme Durand', SANTE).zdr === true && reglesApplicables('Écris un poème sur la mer', SANTE) === null)
+  check('...a rule about payslips does not cover health data', reglesApplicables('ordonnance de Mme Durand', [{ id: 'p', rule: { when: ['payslip'], require: ['local'] } }]) === null)
+  check('...an IBAN is bank data, a social security number social data, words of the private list the list', categoriesPrivees('FR76 3000 6000 0112 3456 7890 189').indexOf('bank') >= 0 && categoriesPrivees('1 85 05 78 006 084 36').indexOf('social') >= 0 && categoriesPrivees('le dossier Martin', ['martin']).indexOf('list') >= 0)
+  check('a stored rule that does not read is the strictest one, « to check »', JSON.stringify(regleSure({ when: 'everything', require: ['cloud'] })) === JSON.stringify({ when: 'any', require: ['local_or_zdr'], check: true }) && regleSure(null).check === true)
+
+  // Hardening only: whatever the rule, the models left are a subset of the ones without it.
+  const sigS = { field: 'medical', level: 'normal', style: 'agent', sensible: false }
+  const POOLM = POOL.concat([M('scaleway/eu', 2, { medical: 80, generic: 80 }, { europe: true }), M('kybernos/med', 4, { medical: 92, generic: 90 })])
+  const POOLX = POOLM.map((m) => (m.scores.medical === undefined ? { ...m, scores: { ...m.scores, medical: m.scores.generic } } : m))
+  const sans = decider(sigS, POOLX, {})
+  const cles = (r) => r.list.map((x) => x.m.cle).sort().join()
+  for (const req of [['local'], ['zdr'], ['local_or_zdr'], ['eu'], ['zdr', 'eu']]) {
+    const mem = reglesApplicables('ordonnance pour un patient', [{ id: 'n', rule: { when: 'any', require: req } }])
+    const avec = decider(sigS, POOLX, { memoire: mem })
+    check('a #privacy rule (' + req.join('+') + ') only takes models away, never adds one', avec.list.every((x) => sans.list.some((y) => y.m.cle === x.m.cle)) && avec.list.length < sans.list.length, cles(avec))
+  }
+  const zdrOn = decider(sigS, POOLX, { zdrTout: true })
+  const zdrEu = decider(sigS, POOLX, { zdrTout: true, memoire: reglesApplicables('patient', [{ id: 'n', rule: { when: 'any', require: ['eu'] } }]) })
+  check('a rule never loosens a setting already on: « ZDR only » + a Europe rule keeps both', zdrEu.list.every((x) => zdrOn.list.some((y) => y.m.cle === x.m.cle)) && zdrEu.list.every((x) => x.m.local === true || (x.m.zdr === true && x.m.europe === true)), cles(zdrEu))
+  check('...turning the page\'s private-data switch off does not turn a memory rule off', decider(sigS, POOLX, { prive: false, memoire: reglesApplicables('patient', SANTE) }).list.every((x) => x.m.local === true || x.m.zdr === true))
+  const vide = decider(sigS, POOLX.filter((m) => m.local !== true && m.zdr !== true), { memoire: reglesApplicables('patient', SANTE) })
+  check('no model the rule allows: no pick, the reason names the memory', vide.pick === null && vide.raison === 'memoire-aucun', vide.raison)
+
+  // A PII message, through the whole decision: routed to this computer or a ZDR provider, never to a cloud decision model.
+  const lecons = [
+    { ts: '2026-12-12T10:00:00.000Z', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'], uses: 0, lastUsed: null },
+    { ts: '2026-12-02T10:00:00.000Z', text: 'Pour le code, je préfère Opus qui pilote des workers DeepSeek.', tags: ['routing', 'code'], uses: 0, lastUsed: null }
+  ]
+  for (const l of lecons) memNotes.figerRegles(l)
+  const notes = notesDesLecons('default', lecons)
+  check('the frozen rule and recipe are read back from the lessons as stored', notes.regles.length === 1 && notes.regles[0].pending === false && notes.regles[0].rule.when.join() === 'health' && notes.recettes[0].recipe.main.join() === 'opus' && notes.recettes[0].recipe.tasks.join() === 'deepseek', notes)
+  const stale = notesDesLecons('default', [{ ...lecons[0], text: lecons[0].text + ' Sauf les noms.' }])
+  check('a rule frozen from an older text counts as the strictest rule until it is read again', stale.regles[0].pending === true && stale.regles[0].rule.when === 'any' && stale.regles[0].rule.require.join() === 'local_or_zdr')
+  const unread = notesDesLecons('default', [{ ts: 'x', text: 'mes clients', tags: ['privacy'] }, { ts: 'y', text: 'Opus pour tout', tags: ['routing'] }])
+  check('a #privacy note never read is the strictest rule; a #routing one never read is not used', unread.regles[0].rule.check === true && unread.recettes[0].recipe === null)
+  let decisionsAsked = 0
+  const POOLC = POOLX.concat([M('kybernos/claude-opus-5-5', 15, { coding: 97, generic: 96, medical: 90 }), M('kybernos/deepseek-v4-flash', 0.3, { coding: 80, generic: 78, medical: 60 })])
+  const wm = routing({ io: { catalogue: async () => POOLC, notesMemoire: () => notes, decideursDecision: () => [{ cle: 'kybernos/jev', id: 'jev' }], demanderDecision: async () => { decisionsAsked += 1; return { answers: [{ name: 'field', choice: 'coding' }] } } } })
+  const dp = await wm.chat.decide('Prépare le compte rendu de ma patiente Mme Durand : diagnostic et ordonnance.')
+  check('a message with patient data is routed to this computer or a ZDR provider (the rule of the note)', dp.r.pick !== null && (dp.r.pick.m.local === true || dp.r.pick.m.zdr === true) && dp.r.list.every((x) => x.m.local === true || x.m.zdr === true) && dp.r.memoire.join() === notes.regles[0].id, dp.r.pick && dp.r.pick.m.cle)
+  check('...it is read on this computer only: no decision model is asked', decisionsAsked === 0 && dp.via === 'memoire')
+  check('...the decision keeps which note applied', dp.vue.memoire.join() === notes.regles[0].id && dp.vue.raison === 'memoire')
+
+  // The recipe is passed to the pick, inside the « A » list and every constraint.
+  check('the recipe of a field: the chat\'s families, the helpers\' ones, another field none', recetteApplicable('coding', notes.recettes).familles.join() === 'opus' && recetteApplicable('coding', notes.recettes, true).familles.join() === 'deepseek' && recetteApplicable('legal', notes.recettes) === null)
+  const dc = await wm.chat.decide('Corrige le bug de paiement dans le code du checkout')
+  check('a coding request follows the recipe: Opus leads the chat', dc.r.recette === notes.recettes[0].id && /opus/.test(dc.r.pick.m.cle) && dc.vue.raison === 'recette', dc.r.pick && dc.r.pick.m.cle)
+  const da = await wm.chat.decide('Corrige le bug de paiement dans le code du checkout', { aide: true })
+  check('...its subagents and team members get DeepSeek', /deepseek/.test(da.r.pick.m.cle) && da.r.recette === notes.recettes[0].id, da.r.pick && da.r.pick.m.cle)
+  const dsansOpus = decider({ field: 'coding', level: 'normal', style: 'agent' }, POOLC.filter((m) => !/opus/.test(m.cle)), { recette: recetteApplicable('coding', notes.recettes) })
+  check('...a recipe naming no model left (outside « A » or a chip) changes nothing', dsansOpus.recette === null && dsansOpus.pick !== null)
+  const dfree = decider({ field: 'coding', level: 'normal', style: 'agent' }, POOLC, { gratuitSeul: true, recette: recetteApplicable('coding', notes.recettes) })
+  check('...a recipe never breaks a constraint (« Free » on: no Opus)', dfree.pick === null || !/opus/.test(dfree.pick.m.cle))
+  const dpin = decider({ field: 'coding', level: 'normal', style: 'agent' }, POOLC, { epingles: { 'coding/normal': 'kybernos/haiku' }, recette: recetteApplicable('coding', notes.recettes) })
+  check('...a pin of the page wins over a recipe', dpin.pick.m.cle === 'kybernos/haiku' && dpin.recette === null)
+
+  // The reader of every team's lessons, read again only when a file changes; the count of a recipe followed by a chat.
+  const home = mkdtempSync(join(tmpdir(), 'kar-mem-'))
+  mkdirSync(join(home, 'kybers', 'default', 'memory'), { recursive: true })
+  const f = join(home, 'kybers', 'default', 'memory', 'lessons.jsonl')
+  writeFileSync(f, lecons.map((l) => JSON.stringify(l)).join('\n') + '\n{broken\n')
+  const lire = lecteurNotes(join(home, 'kybers'))
+  const v1 = lire()
+  check('the reader finds the rule and the recipe, a broken line skipped', v1.regles.length === 1 && v1.recettes.length === 1 && lire() === v1)
+  writeFileSync(f, JSON.stringify(lecons[1]) + '\n')
+  check('...and reads again when the file changes', lire().regles.length === 0)
+  const counts = {}
+  const wc = routing({ reg: { routingDecider: 'rules' }, io: { catalogue: async () => POOLC, notesMemoire: () => notes, recetteUtilisee: (id) => { counts[id] = (counts[id] || 0) + 1 } } })
+  const ag = fakeAgent('rc1', DEFAULT)
+  await wc.chat.onPreStep({ agent: ag, step: 1, modelSelection: DEFAULT, messages: [msg('Corrige le bug de paiement dans le code du checkout')] }, async () => 'next')
+  check('a chat routed by a recipe counts one use of it', counts[notes.recettes[0].id] === 1 && wc.decisions.rc1 && wc.decisions.rc1.recette === notes.recettes[0].id, { counts, d: wc.decisions.rc1 })
+  rmSync(home, { recursive: true, force: true })
+}
+
+console.log('level 2: the tasks of a chat, subagents and team members (lot 5)')
+{
+  const { notesDesLecons } = await import('./memoire.mjs')
+  const memNotes = await import('../kybernos-memory/routing-notes.mjs')
+  const MANUEL = { provider: 'kybernos', model: 'sonnet' }
+  // A parent chat (its agent, as DSH keeps it) and a child it starts on its own model, or on a model it names.
+  const tache = (id, parentId, parentSel, childSel, opts = {}) => {
+    const a = fakeAgent(id, childSel)
+    a.session.header = { origin: 'subagent', parentSession: parentId, delegationDepth: 1 }
+    a.session.ownEvents = () => []
+    const parent = { model: { current: () => parentSel }, session: { ownEvents: () => (opts.nom ? [{ type: 'subagent/catalog', data: { childId: id, name: opts.nom } }] : []) } }
+    a.ctx = { agents: { get: (pid) => (pid === parentId ? parent : undefined) } }
+    return a
+  }
+  const pas = async (w, a, sel, texte) => w.chat.onPreStep({ agent: a, step: 1, messages: [msg(texte)], modelSelection: sel }, async () => 'next')
+  const CODE = 'Fix the bug in the checkout code and run the tests'
+  check('the setting: « same » unless « auto » is written', lireReglagesRoutage({}).taches === 'same' && lireReglagesRoutage({ routingTasks: 'auto' }).taches === 'auto' && lireReglagesRoutage({ routingTasks: 'x' }).taches === 'same')
+
+  // A chat on a model picked by hand, « Tasks: same as main chat » (the default): the rule of 2026-12-09, a subagent keeps the model.
+  const w1 = routing({ reg: { routingDecider: 'rules' } })
+  w1.decisions.chat = { routed: false, cause: 'chosen' }
+  const s1 = tache('s1', 'chat', MANUEL, MANUEL)
+  check('« Same as main chat »: a subagent runs on the chat\'s model', await pas(w1, s1, MANUEL, CODE) === 'next' && s1.selects.length === 0 && w1.decisions.s1.cause === 'delegation')
+  const m1 = tache('m1', 'chat', MANUEL, MANUEL, { nom: 'audit-reviewer' })
+  check('...and so does a team member', await pas(w1, m1, MANUEL, CODE) === 'next' && m1.selects.length === 0)
+
+  // « Tasks: Auto Mode »: the same children are routed like a request.
+  const w2 = routing({ reg: { routingDecider: 'rules', routingTasks: 'auto' } })
+  w2.decisions.chat = { routed: false, cause: 'chosen' }
+  const s2 = tache('s2', 'chat', MANUEL, MANUEL)
+  const o2 = await pas(w2, s2, MANUEL, CODE)
+  check('« Auto Mode »: a subagent of a chat on a model picked by hand is routed by Auto Mode', o2 !== 'next' && s2.selects.length === 1 && w2.decisions.s2.routed === true && w2.decisions.s2.task === true && w2.decisions.s2.sig.field === 'coding', w2.decisions.s2)
+  const m2 = tache('m2', 'chat', MANUEL, MANUEL, { nom: 'audit-reviewer' })
+  check('...and so is a team member running on the chat\'s model', await pas(w2, m2, MANUEL, CODE) !== 'next' && m2.selects.length === 1 && w2.decisions.m2.task === true)
+  const m3 = tache('m3', 'chat', MANUEL, { provider: 'kybernos', model: 'haiku' }, { nom: 'audit-reviewer' })
+  check('...a model a team\'s role names (not the chat\'s) is kept', await pas(w2, m3, { provider: 'kybernos', model: 'haiku' }, CODE) === 'next' && m3.selects.length === 0)
+  const s4 = tache('s4', 'chat', null, MANUEL)
+  s4.ctx = { agents: { get: () => undefined } }
+  check('...a parent whose model cannot be read: the child keeps its model', await pas(w2, s4, MANUEL, CODE) === 'next' && s4.selects.length === 0)
+
+  // A chat on Auto Mode: its tasks are always routed, whatever « Tasks » says.
+  const w3 = routing({ reg: { routingDecider: 'rules' } })
+  w3.decisions.chat = { routed: true, pick: 'kybernos/fable' }
+  const s5 = tache('s5', 'chat', { provider: 'kybernos', model: 'fable' }, { provider: 'kybernos', model: 'fable' })
+  check('a chat on Auto Mode: its subagent is routed even with « Same as main chat »', await pas(w3, s5, { provider: 'kybernos', model: 'fable' }, CODE) !== 'next' && w3.decisions.s5.task === true)
+  const m5 = tache('m5', 'chat', { provider: 'kybernos', model: 'fable' }, { provider: 'kybernos', model: 'fable' }, { nom: 'audit-reviewer' })
+  check('...and its team member too', await pas(w3, m5, { provider: 'kybernos', model: 'fable' }, CODE) !== 'next' && w3.decisions.m5.task === true)
+  check('Auto Mode switched off (« routingAuto »: false): nothing is routed', await pas(routing({ reg: { routingAuto: false, routingTasks: 'auto' } }), tache('s6', 'chat', MANUEL, MANUEL), MANUEL, CODE) === 'next')
+
+  // A #privacy rule holds for the tasks; the helpers' side of a #routing recipe goes to them.
+  const lecons = [{ ts: 'a', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'] }, { ts: 'b', text: 'Pour le code, je préfère Opus qui pilote des workers DeepSeek.', tags: ['routing'] }]
+  for (const l of lecons) memNotes.figerRegles(l)
+  const notes = notesDesLecons('default', lecons)
+  const POOLT = POOL.concat([M('kybernos/claude-opus-5-5', 15, { coding: 97, generic: 96, medical: 90 }), M('kybernos/deepseek-v4-flash', 0.3, { coding: 80, generic: 78, medical: 60 })])
+  const w4 = routing({ reg: { routingDecider: 'rules', routingTasks: 'auto' }, io: { catalogue: async () => POOLT, notesMemoire: () => notes } })
+  w4.decisions.chat = { routed: false, cause: 'chosen' }
+  const s7 = tache('s7', 'chat', MANUEL, MANUEL)
+  await pas(w4, s7, MANUEL, 'Résume le dossier de ma patiente Mme Durand : diagnostic et ordonnance.')
+  const p7 = POOLT.find((m) => m.cle === w4.decisions.s7.pick)
+  check('a task with patient data follows the #privacy rule: this computer or a ZDR provider', p7 !== undefined && (p7.local === true || p7.zdr === true) && w4.decisions.s7.memoire.join() === notes.regles[0].id, w4.decisions.s7)
+  const s8 = tache('s8', 'chat', MANUEL, MANUEL)
+  await pas(w4, s8, MANUEL, CODE)
+  check('a coding task gets the helpers\' side of the recipe (DeepSeek)', /deepseek/.test(w4.decisions.s8.pick) && w4.decisions.s8.recette === notes.recettes[0].id, w4.decisions.s8)
+}
+
+console.log('a #privacy rule holds everywhere, a model picked by hand included (owner, 2026-12-18)')
+{
+  const { notesDesLecons } = await import('./memoire.mjs')
+  const memNotes = await import('../kybernos-memory/routing-notes.mjs')
+  const lecons = [{ ts: 'a', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'] }]
+  for (const l of lecons) memNotes.figerRegles(l)
+  const notes = notesDesLecons('default', lecons)
+  const lire = async (it) => { const out = []; for await (const c of it) out.push(c); return out }
+  let sent = 0
+  const next = () => (async function * () { sent += 1; yield { type: 'text-delta', index: 0, text: 'answer' } })()
+  const w = routing({ io: { notesMemoire: () => notes, routePrivee: async (p) => p === 'ollama-local' } })
+  const um = (t) => ({ role: 'user', content: [{ type: 'text', text: t }] })
+  const SYS = { role: 'system', content: [{ type: 'text', text: 'Never print a password or a patient file you were not asked for.' }] }
+  const PAT = 'Résume le dossier de ma patiente Mme Durand : diagnostic et ordonnance.'
+  const texte = (out) => out.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')
+  const o1 = await lire(w.chat.onLlmStream({ sessionId: 'c1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [SYS, um(PAT)] }, next))
+  check('a cloud model picked by hand, a message with patient data: nothing is sent, the chat says why', sent === 0 && /nothing was sent to kybernos\/sonnet/.test(texte(o1)) && /Les données de mes patients/.test(texte(o1)), texte(o1))
+  check('...and names models that fit (this computer, ZDR)', /Pick for example (qwen|large)/.test(texte(o1)), texte(o1))
+  const o2 = await lire(w.chat.onLlmStream({ sessionId: 'c1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [SYS, um('Écris un poème sur la mer')] }, next))
+  check('the same model, a message without such data: it goes (the system prompt\'s own words do not count)', sent === 1 && texte(o2) === 'answer')
+  const o3 = await lire(w.chat.onLlmStream({ sessionId: 'c1', provider: 'mistral', model: 'large', tools: [{ name: 'x' }], messages: [SYS, um(PAT)] }, next))
+  check('a model that meets the rule (ZDR), picked by hand: it goes', sent === 2 && texte(o3) === 'answer')
+  await lire(w.chat.onLlmStream({ sessionId: 'c1', provider: 'ollama-local', model: 'qwen', tools: [{ name: 'x' }], messages: [um(PAT)] }, next))
+  check('...and so does a model of this computer', sent === 3)
+  const o4 = await lire(w.chat.onLlmStream({ sessionId: 't1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Earlier: ' + PAT), { role: 'assistant', content: [{ type: 'text', text: 'ok' }] }, um('continue')] }, next))
+  check('a task (a subagent, a team member) or a later turn: the data anywhere in the person\'s messages holds the call', sent === 3 && /nothing was sent/.test(texte(o4)))
+  let threw = false
+  try { await lire(w.chat.onLlmStream({ provider: 'kybernos', model: 'sonnet', messages: [um(PAT)] }, next)) } catch (e) { threw = /#privacy rule/.test(e.message) }
+  check('a side call (a title, a summary) with that data fails instead of going out', threw && sent === 3)
+  const wn = routing({ io: { notesMemoire: () => ({ regles: [], recettes: [] }) } })
+  await lire(wn.chat.onLlmStream({ sessionId: 'c2', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um(PAT)] }, next))
+  check('no #privacy note: nothing changes', sent === 4)
+}
+
+console.log('« Why this model » and the demo (lot 6): what a chat records')
+{
+  const { SCENARIOS, listeScenarios } = await import('./demo.mjs')
+  const { TOURS_MAX } = await import('./chat.mjs')
+  // Each decision goes to the chat's turns, with the filters it was taken under.
+  const w = routing({ reg: { routingDecider: 'rules', routingFreeOnly: true } })
+  const a = fakeAgent('t1', DEFAULT)
+  await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Fix the bug in the checkout code and run the tests')], modelSelection: DEFAULT }, async () => 'next')
+  const r = w.decisions.t1
+  check('a routed chat records its turn: the pick, what was read, why, the filters, how many models were weighed', r.routed === true && Array.isArray(r.tours) && r.tours.length === 1 && r.tours[0].pick === r.pick && r.tours[0].sig.field === 'coding' && r.tours[0].filtres.free === true && Number.isFinite(r.tours[0].candidats) && r.tours[0].candidats > 0, r)
+  const wc = routing({ reg: { routingDecider: 'rules' } })
+  const c = fakeAgent('t2', { provider: 'kybernos', model: 'sonnet' })
+  await wc.chat.onPreStep({ agent: c, step: 1, messages: [msg('hello')], modelSelection: { provider: 'kybernos', model: 'sonnet' } }, async () => 'next')
+  check('a model picked by hand is a turn too (« chosen »)', wc.decisions.t2.tours.length === 1 && wc.decisions.t2.tours[0].routed === false && wc.decisions.t2.tours[0].cause === 'chosen')
+
+  // A message a #privacy note holds is counted on its chat, with the note.
+  const { notesDesLecons } = await import('./memoire.mjs')
+  const memNotes = await import('../kybernos-memory/routing-notes.mjs')
+  const lecons = [{ ts: 'a', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'] }]
+  for (const l of lecons) memNotes.figerRegles(l)
+  const notes = notesDesLecons('default', lecons)
+  const wp = routing({ io: { notesMemoire: () => notes } })
+  const lire = async (it) => { const out = []; for await (const x of it) out.push(x); return out }
+  const um = (t) => ({ role: 'user', content: [{ type: 'text', text: t }] })
+  const nx = () => (async function * () { yield { type: 'text-delta', index: 0, text: 'x' } })()
+  await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Résume le dossier de ma patiente Mme Durand.')] }, nx))
+  await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Résume le dossier de ma patiente Mme Durand.'), um('et son ordonnance')] }, nx))
+  // Its side calls (a title, no tools) and the same message held again count nothing (real profile: one message read « 3 blocked »).
+  await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', messages: [um('Résume le dossier de ma patiente Mme Durand.'), um('et son ordonnance')] }, nx)).catch(() => null)
+  await lire(wp.chat.onLlmStream({ sessionId: 'p1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Résume le dossier de ma patiente Mme Durand.'), um('et son ordonnance')] }, nx))
+  // Real profile, 2026-12-18: a name, a birth date and a diagnosis with no « patient » word went to a cloud model.
+  const { categoriesPrivees } = await import('./routing.mjs')
+  check('a birth date and a diagnosis read as private data (identity, health)', (() => { const c = categoriesPrivees('Mme Test, née le 01/01/1970, diabète : résume son dossier.'); return c.indexOf('health') >= 0 && c.indexOf('identity') >= 0 })())
+  check('...« traitement de texte », a date alone or « dossier » alone do not', categoriesPrivees('Le traitement de texte du dossier du 01/01/1970').length === 0)
+  check('the chat counts the messages a #privacy note held, once each, and names the note and the model', wp.decisions.p1.prive.held === 2 && wp.decisions.p1.prive.notes.join() === notes.regles[0].id && wp.decisions.p1.prive.to === 'kybernos/sonnet', wp.decisions.p1)
+  check('...a hold is no decision: no turn is added', wp.decisions.p1.tours === undefined)
+
+  // The cap on turns: a chat that already holds TOURS_MAX turns keeps the last ones.
+  const wt = routing({ reg: { routingDecider: 'rules' } })
+  wt.decisions.tc = { demo: { scenario: 'dev-then-question', lang: 'en', step: 0 }, tours: Array.from({ length: TOURS_MAX }, (_, i) => ({ at: i, pick: 'old/' + i })) }
+  const lire0 = async (it) => { for await (const x of it) void x }
+  await lire0(wt.chat.onLlmStream({ sessionId: 'tc', tools: [{ name: 'x' }], messages: [um('Redo the session panel: the Subagents and Teams sections.')] }, nx))
+  check('the turns are capped: the oldest goes', wt.decisions.tc.tours.length === TOURS_MAX && wt.decisions.tc.tours[0].pick === 'old/1' && wt.decisions.tc.tours[TOURS_MAX - 1].pick === 'demo/strong-coder')
+
+  // The demo: armed, played by the next new chat whose first message is its first question, with no model call.
+  check('three recorded scenarios, each in both languages', SCENARIOS.length === 3 && listeScenarios('fr').every((x) => x.title !== '' && x.first !== '') && listeScenarios('en')[0].first.indexOf('Redo') === 0)
+  const wd = routing({ reg: { routingDecider: 'rules' } })
+  check('an unknown scenario is refused', wd.chat.armerDemo('nope', 'en') === null)
+  const arm = wd.chat.armerDemo('dev-then-question', 'en')
+  check('arming gives the questions to type', arm.steps === 3 && arm.first === SCENARIOS[0].turns[0].q.en && arm.questions.length === 3)
+  const other = fakeAgent('o1', DEFAULT)
+  await wd.chat.onPreStep({ agent: other, step: 1, messages: [msg('something else')], modelSelection: DEFAULT }, async () => 'next')
+  check('another new chat is not the demo', !(wd.decisions.o1 && wd.decisions.o1.demo))
+  const da = fakeAgent('d1', DEFAULT)
+  const pre = await wd.chat.onPreStep({ agent: da, step: 1, messages: [msg(arm.first)], modelSelection: DEFAULT }, async () => 'next')
+  check('the chat whose first message is the first question plays the demo, and is never routed', pre === 'next' && da.selects.length === 0 && wd.decisions.d1.demo.scenario === 'dev-then-question' && wd.decisions.d1.routed === undefined)
+  let calls = 0
+  const real = () => (async function * () { calls += 1; yield { type: 'text-delta', index: 0, text: 'real' } })()
+  const t1 = await lire(wd.chat.onLlmStream({ sessionId: 'd1', provider: 'kybernos', model: 'default-model', tools: [{ name: 'x' }], messages: [um(arm.first)] }, real))
+  const txt = (o) => o.filter((x) => x.type === 'text-delta').map((x) => x.text).join('')
+  check('turn 1: the recorded answer, no model called', calls === 0 && txt(t1) === SCENARIOS[0].turns[0].a.en, txt(t1))
+  check('...its decision is a turn of the chat, marked demo', wd.decisions.d1.tours.length === 1 && wd.decisions.d1.tours[0].pick === 'demo/strong-coder' && wd.decisions.d1.tours[0].via === 'demo' && wd.decisions.d1.demo.step === 1)
+  check('...with the recorded usage', t1.find((x) => x.type === 'usage').usage.inputTokens === SCENARIOS[0].turns[0].usage.in)
+  const q = SCENARIOS[0].turns.map((x) => um(x.q.en))
+  await lire(wd.chat.onLlmStream({ sessionId: 'd1', tools: [{ name: 'x' }], messages: q.slice(0, 2) }, real))
+  await lire(wd.chat.onLlmStream({ sessionId: 'd1', tools: [{ name: 'x' }], messages: q }, real))
+  const tours = wd.decisions.d1.tours
+  check('turns 2 and 3: a small model for the simple question, then back to model 1 for its warm cache', tours.length === 3 && tours[1].pick === 'demo/small-fast' && tours[2].pick === 'demo/strong-coder' && tours[2].retour.model === 'demo/strong-coder' && tours[2].raison === 'cache')
+  const fin = await lire(wd.chat.onLlmStream({ sessionId: 'd1', tools: [{ name: 'x' }], messages: q.concat([um('more')]) }, real))
+  check('a fourth question: the demo says it is over, still no model call', calls === 0 && /demo is over/.test(txt(fin)))
+  const titre = await lire(wd.chat.onLlmStream({ sessionId: 'd1', messages: [um(arm.first)] }, real))
+  check('a side call (the title): « Demo · … », no model call', calls === 0 && txt(titre).indexOf('Demo · ') === 0)
+  const wd2 = routing({ reg: { routingDecider: 'rules' } })
+  const a2 = wd2.chat.armerDemo('patient-privacy', 'fr')
+  const pa = fakeAgent('d2', DEFAULT)
+  await wd2.chat.onPreStep({ agent: pa, step: 1, messages: [msg(a2.first)], modelSelection: DEFAULT }, async () => 'next')
+  await lire(wd2.chat.onLlmStream({ sessionId: 'd2', tools: [{ name: 'x' }], messages: [um(a2.first)] }, real))
+  check('the patient scenario: a #privacy note applied, in French', wd2.decisions.d2.tours[0].memoire.join() === 'demo' && wd2.decisions.d2.demo.notes[0].tag === '#privacy' && /patients/.test(wd2.decisions.d2.demo.notes[0].text))
+  const wd3 = routing({ reg: { routingDecider: 'rules' } })
+  const a3 = wd3.chat.armerDemo('recipe-team', 'en')
+  await wd3.chat.onPreStep({ agent: fakeAgent('d3', DEFAULT), step: 1, messages: [msg(a3.first)], modelSelection: DEFAULT }, async () => 'next')
+  await lire(wd3.chat.onLlmStream({ sessionId: 'd3', tools: [{ name: 'x' }], messages: [um(a3.first)] }, real))
+  check('the team scenario: a #routing recipe and the members with their models', wd3.decisions.d3.tours[0].recette === 'demo' && wd3.decisions.d3.tours[0].membres.length === 3)
+  let horloge = 1000
+  const wd4 = routing({ reg: { routingDecider: 'rules' }, io: { now: () => horloge } })
+  const a4 = wd4.chat.armerDemo('dev-then-question', 'en')
+  horloge += 5 * 60 * 1000 + 1
+  await wd4.chat.onPreStep({ agent: fakeAgent('d4', DEFAULT), step: 1, messages: [msg(a4.first)], modelSelection: DEFAULT }, async () => 'next')
+  check('an arming older than five minutes plays nothing', !(wd4.decisions.d4 && wd4.decisions.d4.demo))
+  horloge = 1000
+  wd4.chat.armerDemo('dev-then-question', 'en')
+  await wd4.chat.onPreStep({ agent: fakeAgent('d5', DEFAULT), step: 1, messages: [msg(a4.first)], modelSelection: DEFAULT }, async () => 'next')
+  await wd4.chat.onPreStep({ agent: fakeAgent('d6', DEFAULT), step: 1, messages: [msg(a4.first)], modelSelection: DEFAULT }, async () => 'next')
+  check('...and one arming plays one chat only', wd4.decisions.d5.demo !== undefined && !(wd4.decisions.d6 && wd4.decisions.d6.demo))
 }
 
 console.log('\n' + passed + ' passed, ' + failed + ' failed')

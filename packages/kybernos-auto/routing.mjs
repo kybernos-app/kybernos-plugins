@@ -49,6 +49,82 @@ export const donneesPrivees = (texte, prives = []) => {
   return null
 }
 
+// ── The memory's #privacy rules and #routing recipes (Auto Mode lot 4, 2026-12-18) ───────────────────────────────────────────
+// A #privacy note is read ONCE into a rule (kybernos-memory/routing-notes.mjs) and kept with the note; here it is only applied,
+// with the same plain-words detection as above: no model reads the note or the message for it. The categories are kybernos-memory's
+// own (a test pins the two lists together).
+export const PRIVATE_CATEGORIES = ['identity', 'bank', 'payslip', 'social', 'tax', 'health', 'password', 'list']
+export const REQUIRES = ['local', 'zdr', 'local_or_zdr', 'eu']
+const MOTS_CATEGORIE = {
+  // A birth date counts too (real profile, 2026-12-18: « Mme Test, née le 01/01/1970, diabète » went to a cloud model).
+  identity: /\b(carte d'?identite|piece d'?identite|id card|identity card|passeports?|passports?|permis de conduire|driving licen[cs]e|date de naissance|date of birth|nee? le \d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}|born on \d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})\b/,
+  bank: /\b(iban|rib|releve d'?identite bancaire|bank details|coordonnees bancaires|numero de carte|card number|compte bancaire|bank account)\b/,
+  payslip: /\b(fiches? de paie|bulletins? de (?:salaire|paie)|payslips?|pay slips?)\b/,
+  social: /\b(securite sociale|carte vitale|social security|numero de secu)\b/,
+  tax: /\b(numero fiscal|avis d'?imposition|tax return|declaration d'?impots?|impots?)\b/,
+  health: /\b(patient(?:e|s|es)?|dossiers? medica\w*|medical records?|diagnos\w*|ordonnances?|maladies?|symptomes?|symptoms?|posologie|antecedents?|pathologies?|hospitali\w*|therapies?|diabet\w*|cancers?|tumeurs?|tumou?rs?|hypertension|asthme|asthma|epilepsie|epilepsy|alzheimer|parkinson|vih|hiv|sida|aids|hepatites?|hepatitis|avc|infarctus|chimiotherapie|chemotherapy|insuline|insulin|grossesse|enceinte|pregnan\w*|allergies?|allergy|medicaments?|medications?|prescriptions?|illness(?:es)?|diseases?)\b/,
+  password: /\b(mots? de passe|passwords?|mdp)\b/
+}
+
+/** Every category of private data the plain words see in a request (an IBAN, a card or a social security number count too). */
+export const categoriesPrivees = (texte, prives = []) => {
+  const t = norm(texte)
+  const out = new Set()
+  for (const c of Object.keys(MOTS_CATEGORIE)) if (MOTS_CATEGORIE[c].test(t)) out.add(c)
+  if (IBAN.test(t) || CARTE.test(t.replace(/\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b/g, ''))) out.add('bank')
+  if (SECU.test(t)) out.add('social')
+  if (donneesPrivees(texte, prives) === 'liste') out.add('list')
+  return Array.from(out)
+}
+
+/** A rule as stored, made safe: anything unreadable is the strictest rule, « to check ». */
+export const regleSure = (r) => {
+  const o = r !== null && typeof r === 'object' ? r : {}
+  const when = o.when === 'any' ? 'any' : (Array.isArray(o.when) ? o.when.filter((c) => PRIVATE_CATEGORIES.indexOf(c) >= 0) : [])
+  const require = Array.isArray(o.require) ? o.require.filter((x) => REQUIRES.indexOf(x) >= 0) : []
+  const sure = (when === 'any' || when.length > 0) && require.length > 0
+  return sure ? { when, require, check: o.check === true } : { when: 'any', require: ['local_or_zdr'], check: true }
+}
+
+/**
+ * The #privacy rules a request falls under, merged: `{ local, zdr, eu, notes: [ids], categories }` (each one a constraint that only
+ * REMOVES models: local = this computer or My GPU; zdr = local or a provider that keeps nothing; eu = local or hosted in Europe), or null.
+ * `regles`: `[{ id, rule }]` as kybernos-memory froze them.
+ */
+export const reglesApplicables = (texte, regles, prives = []) => {
+  if (!Array.isArray(regles) || regles.length === 0) return null
+  const cats = categoriesPrivees(texte, prives)
+  if (cats.length === 0) return null
+  const out = { local: false, zdr: false, eu: false, notes: [], categories: cats }
+  for (const x of regles) {
+    if (x === null || typeof x !== 'object') continue
+    const r = regleSure(x.rule)
+    if (r.when !== 'any' && !r.when.some((c) => cats.indexOf(c) >= 0)) continue
+    out.notes.push(x.id)
+    for (const q of r.require) {
+      if (q === 'local') out.local = true
+      if (q === 'zdr' || q === 'local_or_zdr') out.zdr = true
+      if (q === 'eu') out.eu = true
+    }
+  }
+  return out.notes.length === 0 ? null : out
+}
+
+/** The model families a #routing recipe prefers for this field, for the chat (`aide` false) or its helpers (subagents, team members). */
+export const recetteApplicable = (field, recettes, aide = false) => {
+  if (!Array.isArray(recettes)) return null
+  for (const x of recettes) {
+    const r = x !== null && typeof x === 'object' && x.recipe !== null && typeof x.recipe === 'object' ? x.recipe : null
+    if (r === null) continue
+    const champs = Array.isArray(r.fields) ? r.fields : []
+    if (champs.length > 0 && champs.indexOf(field) < 0) continue
+    const fam = (aide ? r.tasks : r.main)
+    if (!Array.isArray(fam) || fam.length === 0) continue
+    return { id: x.id, familles: fam.filter((f) => typeof f === 'string' && /^[a-z0-9.-]{2,20}$/.test(f)) }
+  }
+  return null
+}
+
 // ── Field and level, in French and English (the « Simple rules » decision model) ────────────────────────────────────────────
 const R = {
   video: /\b(videos?|clips?|anim(?:ation|e|er)?s?|reels?|tiktok|court metrage|short film|motion)\b/,
@@ -177,6 +253,8 @@ export const decider = (sig, modeles, opts = {}) => {
   const level = LEVELS.indexOf(sig.level) >= 0 ? sig.level : 'normal'
   const f = FIELDS.indexOf(sig.field) >= 0 ? sig.field : 'generic'
   const privee = sig.sensible === true && opts.prive !== false
+  // A #privacy rule of the memory this request falls under (reglesApplicables): it only takes models away, whatever else is set.
+  const mem = opts.memoire !== null && typeof opts.memoire === 'object' && (opts.memoire.local || opts.memoire.zdr || opts.memoire.eu) ? opts.memoire : null
   const avantOptions = (Array.isArray(modeles) ? modeles : [])
     .filter((m) => m !== null && typeof m === 'object' && typeof m.cle === 'string')
     .filter((m) => (media(f) ? m.media === f : !m.media))
@@ -184,15 +262,20 @@ export const decider = (sig, modeles, opts = {}) => {
     .filter((m) => (mode === 'local' ? m.local === true && m.gpu !== true : true))
     .filter((m) => (mode === 'private' ? m.local === true : true))
     // « Mon GPU » is paid by the credits and wakes a GPU: only a private request (the mode, or private data) goes there.
-    .filter((m) => m.gpu !== true || mode === 'private' || privee)
+    .filter((m) => m.gpu !== true || mode === 'private' || privee || opts.machinesSeul === true || mem !== null)
   const pool = avantOptions
     // The two options of the page (Miled, 2026-12-08, both off by default): only providers that keep no data, only hosting in Europe.
     // This computer's own models count for both: nothing leaves it.
     .filter((m) => opts.zdrTout !== true || m.local === true || m.zdr === true)
     .filter((m) => opts.europe !== true || m.local === true || m.europe === true)
+    // « Free » as a constraint of Auto Mode (the model picker's chip): nothing that costs more, a model of the person's machines included.
+    .filter((m) => opts.gratuitSeul !== true || m.prix === 0)
+    // « On my machines » as a constraint of Auto Mode only: this computer or « My GPU » (a model picked by hand is not routed, so not held).
+    .filter((m) => opts.machinesSeul !== true || m.local === true)
+    .filter((m) => mem === null || ((!mem.local || m.local === true) && (!mem.zdr || m.local === true || m.zdr === true) && (!mem.eu || m.local === true || m.europe === true)))
   const list = pool
     // A private model the rankings do not know (a GPU's open model, a local one) still answers a private request, after every scored one.
-    .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : ((mode === 'private' || privee) && m.local === true ? 0 : null) }))
+    .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : ((mode === 'private' || privee || mem !== null) && m.local === true ? 0 : null) }))
     .filter((x) => x.sc !== null)
     .sort((a, b) => b.sc - a.sc || prixTri(a.m) - prixTri(b.m) || (a.m.cle < b.m.cle ? -1 : 1))
   // The best model the two options left out, when it scores above every one kept: the page says so (Miled, 2026-12-09: « ZDR only » hid
@@ -200,15 +283,15 @@ export const decider = (sig, modeles, opts = {}) => {
   const score = (m) => (m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : null)
   const horsOptions = avantOptions.filter((m) => pool.indexOf(m) < 0 && score(m) !== null).sort((a, b) => score(b) - score(a) || prixTri(a) - prixTri(b) || a.cle.length - b.cle.length)[0]
   const ecarte = horsOptions === undefined || (list.length > 0 && score(horsOptions) <= list[0].sc) ? null
-    : { cle: horsOptions.cle, nom: horsOptions.nom || horsOptions.cle, score: Math.round(score(horsOptions) * 10) / 10, cause: opts.zdrTout === true && horsOptions.local !== true && horsOptions.zdr !== true ? 'zdr' : 'europe' }
-  if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : mode === 'private' ? 'private-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : 'aucun'))), n: 0, sansScore: pool.length }
+    : { cle: horsOptions.cle, nom: horsOptions.nom || horsOptions.cle, score: Math.round(score(horsOptions) * 10) / 10, cause: opts.zdrTout === true && horsOptions.local !== true && horsOptions.zdr !== true ? 'zdr' : (opts.europe === true && horsOptions.local !== true && horsOptions.europe !== true ? 'europe' : (opts.gratuitSeul === true && horsOptions.prix !== 0 ? 'gratuit' : (opts.machinesSeul === true && horsOptions.local !== true ? 'machines' : 'memoire'))) }
+  if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: mem !== null ? 'memoire-aucun' : privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : mode === 'private' ? 'private-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : (opts.gratuitSeul === true ? 'gratuit-aucun' : (opts.machinesSeul === true ? 'machines-aucun' : 'aucun'))))), n: 0, sansScore: pool.length }
   const top = list[0].sc
   // A plain reply (a greeting, small talk, a quick fact) needs no strong model: any decent one clears the bar, and the cheapest wins
   // (Miled, 2026-12-08: « bonjour » must not go to Haiku when many models cost far less).
   const barRelative = Math.max(0, Math.round((top - Math.max(1, MARGIN[level] - biais * 4)) * 10) / 10)
   const bar = sig.style === 'direct' ? Math.min(barRelative, BAR_DIRECT + biais * 5) : barRelative
   let ok = list.filter((x) => x.sc >= bar)
-  if (privee) { const l = ok.filter((x) => x.m.local === true); if (l.length > 0) ok = l }
+  if (privee || mem !== null) { const l = ok.filter((x) => x.m.local === true); if (l.length > 0) ok = l }
   if (mode === 'free') { const g = ok.filter((x) => x.m.prix === 0); if (g.length > 0) ok = g }
   // The account's budget turns paid calls away (kybernos-cloud's seam): only a free model can answer, so the free ones are the choice whatever
   // the bar, the best of them first; a paid pick would only lose the turn (recette 2026-12-12, I.14). No free model: unchanged.
@@ -235,12 +318,17 @@ export const decider = (sig, modeles, opts = {}) => {
   const epingle = opts.epingles !== null && typeof opts.epingles === 'object' ? opts.epingles[f + '/' + level] : undefined
   const pin = typeof epingle === 'string' && !budgetVide ? list.find((x) => x.m.cle === epingle) : undefined
   if (budgetVide) parPrix = (a, b) => (lent(a) ? 1 : 0) - (lent(b) ? 1 : 0) || b.sc - a.sc
-  const pick = pin !== undefined ? pin : ok.slice().sort(parPrix)[0]
+  // A #routing recipe of the memory (« for code, Opus leads »): among the models left (the « A » list and every constraint), the best
+  // one of the families it names, when one scores; never over a pin, an empty budget or private data kept on this computer.
+  const rec = opts.recette !== null && typeof opts.recette === 'object' && Array.isArray(opts.recette.familles) && opts.recette.familles.length > 0 ? opts.recette : null
+  const deLaRecette = (x) => rec !== null && rec.familles.some((fa) => new RegExp('(^|[^a-z0-9])' + fa.replace(/[.]/g, '\\.') + '([^a-z0-9]|$)').test(norm(x.m.cle + ' ' + (x.m.nom || ''))))
+  const parRecette = pin === undefined && !budgetVide && !(privee && ok.some((x) => x.m.local === true)) ? list.filter(deLaRecette).sort((a, b) => b.sc - a.sc || parPrix(a, b))[0] : undefined
+  const pick = pin !== undefined ? pin : (parRecette !== undefined ? parRecette : ok.slice().sort(parPrix)[0])
   const rest = ok.filter((x) => x !== pick).sort(parPrix)
   const below = list.filter((x) => ok.indexOf(x) < 0 && x !== pick)
   const chain = [pick].concat(rest, below).slice(0, CHAIN_MAX)
-  const raison = pin !== undefined ? 'epingle' : (privee ? 'prive' : (budgetVide ? 'budget' : level))
-  return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, ecarte }
+  const raison = pin !== undefined ? 'epingle' : (parRecette !== undefined ? 'recette' : (mem !== null ? 'memoire' : (privee ? 'prive' : (budgetVide ? 'budget' : level))))
+  return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, ecarte, memoire: mem === null ? null : mem.notes, recette: parRecette !== undefined ? rec.id : null }
 }
 
 /** The model a decision row names, as its last segment (`anthropic/claude-opus-5-5` and `claude-opus-5-5` are one model), tag and GPU instance stripped. */
@@ -288,6 +376,7 @@ export const vueDecision = (sig, r) => {
   const lignes = r.list.map(ligne)
   return {
     field: sig.field, level: sig.level, sensible: sig.sensible === true,
+    memoire: r.memoire || null, recette: r.recette || null,
     bar: r.bar, raison: r.raison, n: r.n, vite: r.vite || 0, sansScore: r.sansScore || 0, ecarte: r.ecarte || null,
     pick: r.pick ? r.pick.m.cle : null,
     chain: r.chain.map((x) => x.m.cle),

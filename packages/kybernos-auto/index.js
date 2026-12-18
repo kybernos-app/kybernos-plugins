@@ -28,6 +28,8 @@ import { localProgram } from './route-auth.mjs'
 import { catalogue as catalogueRoutage, lecteurJson, maxima, scoresTexte } from './scores.mjs'
 import { TEAM_ID, createChatRouting, decideursDecision, decideursNuage, lireObjet, modelesOllama, lireReglagesRoutage, recommandes, triangleOk, vueWorkers } from './chat.mjs'
 import { lecteurEquipes, nomDuMembre } from './equipes.mjs'
+import { lecteurNotes } from './memoire.mjs'
+import { DEMO_NOMS, listeScenarios } from './demo.mjs'
 import { FIELDS, LEVELS, MODES, pourquoiChoix, phrasePourquoi } from './routing.mjs'
 // Hosted instance: also accept the authorities declared to DSH with --trusted-host. The core bundle publishes the predicate
 // (kybernos-plugin/trusted-authority.mjs); absent or failing, it answers false and the guard stays loopback-only.
@@ -176,11 +178,13 @@ function settingsFileBlocked (read, file) {
 // KB-SETTINGS-FILE-END
 
 // ── settings (the models Auto may use + classifier): same keys as settings.json ───────
+/** How many models the typed list may hold: 200 since the composer's picker selects them all at once (« Select all », 2026-12-18; 64 before). */
+export const WHITELIST_MAX = 200
 export function lireReglagesAuto (fichier) {
   let brut = {}
   try { brut = JSON.parse(readFileSync(fichier, 'utf8')) } catch { brut = {} }
   const whitelistValide = Array.isArray(brut.autoWhitelist) &&
-    brut.autoWhitelist.length <= 64 &&
+    brut.autoWhitelist.length <= WHITELIST_MAX &&
     brut.autoWhitelist.every((x) => typeof x === 'string' && x.length <= 200) &&
     new Set(brut.autoWhitelist).size === brut.autoWhitelist.length
   const liste = whitelistValide === true ? brut.autoWhitelist : []
@@ -639,8 +643,19 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
     memoTout = { cle, at: horloge(), cat }
     return cat
   }
+  // What the composer's model picker needs of each connected model to filter it (Free, On my machines, No data kept, Hosted in Europe): read
+  // from the routing's own catalogue, the person's ZDR routes included, so the list and Auto Mode agree on what a model is.
+  const drapeaux = async () => {
+    const rr = lireReglagesRoutage(lireObjet(reglagesFichier))
+    const cles = await listeEffective({ scope: 'all', whitelist: [] }, univers)
+    return catalogueRoutage({ cles, connus: univers.cache(), snap: scores(), nuage: nuage(), zdr: rr.zdr })
+      .filter((m) => !m.media)
+      .map((m) => ({ cle: m.cle, free: m.prix === 0, local: m.local === true || m.gpu === true, zdr: m.zdr === true, europe: m.europe === true }))
+  }
   const portee = () => { const reg = lireReglagesAuto(reglagesFichier); return { scope: reg.scope, count: reg.scope === 'custom' ? reg.whitelist.length : null, ...(reg.scope === 'custom' && joignablesListe !== null ? { reachable: joignablesListe } : {}) } }
-  return { lire, lireTout, portee, scores, nuage }
+  // The list Auto Mode routes among now (the typed one, or every connected / free model), for the picker's « A » badge.
+  const effective = async () => listeEffective(lireReglagesAuto(reglagesFichier), univers)
+  return { lire, lireTout, portee, scores, nuage, drapeaux, effective }
 }
 
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
@@ -651,6 +666,9 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const cacheFichier = join(home, 'kybernos', 'routing-cache.json')
   const requetesFichier = join(home, 'kybernos', 'routing-requests.json')
   const santeFichier = join(home, 'kybernos', 'auto-health.json')
+  const recettesFichier = join(home, 'kybernos', 'routing-recipes.json')
+  const kybersRacine = typeof process.env.KYBERNOS_MEMORY_KYBERS === 'string' && process.env.KYBERNOS_MEMORY_KYBERS.trim() !== '' ? process.env.KYBERNOS_MEMORY_KYBERS.trim() : join(home, 'kybers')
+  const notesMemoire = lecteurNotes(kybersRacine)
   const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge, llm })
   const chat = createChatRouting({
     reglagesBruts: () => lireObjet(reglagesFichier),
@@ -682,6 +700,13 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     budgetVide: () => { const f = globalThis[Symbol.for('kybernos.budget')]; return typeof f === 'function' ? f() : Promise.resolve(null) },
     demanderDecision: decide !== undefined ? decide : (body) => { const f = globalThis[Symbol.for('kybernos.decide')]; return typeof f === 'function' ? f(body) : Promise.resolve(null) },
     now: horloge,
+    // The memory's #privacy rules and #routing recipes (kybernos-memory's lessons), and the recipes' use counts.
+    notesMemoire,
+    recetteUtilisee: (id) => {
+      const c = lireObjet(recettesFichier)
+      c[id] = (Number.isFinite(c[id]) ? c[id] : 0) + 1
+      writeFileAtomically(recettesFichier, JSON.stringify(c) + '\n')
+    },
     // The Agent Teams in AI Routing: the teammate's name, and its role in <home>/kybers/<team>/kyber.yml.
     nomDuMembre,
     roleDeLEquipe: lecteurEquipes(home),
@@ -694,7 +719,16 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     },
     log: log || ((l) => console.log('[kybernos-auto] ' + l))
   })
-  return { chat, pool, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier } }
+  /** The memory's routing notes as the picker and the Memory page show them, each recipe with its use count. */
+  const vueMemoire = () => {
+    const n = notesMemoire()
+    const c = lireObjet(recettesFichier)
+    return {
+      regles: n.regles.map((x) => ({ id: x.id, text: x.text, rule: x.rule, pending: x.pending === true })),
+      recettes: n.recettes.map((x) => ({ id: x.id, text: x.text, recipe: x.recipe, pending: x.pending === true, uses: Number.isFinite(c[x.id]) ? c[x.id] : 0 }))
+    }
+  }
+  return { chat, pool, vueMemoire, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier, recettesFichier } }
 }
 
 /** The workers (external coding agents) as the page shows them: plan usage, next-task model, tasks this week. Read-only. */
@@ -799,6 +833,33 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     })
   } })
 
+  // The composer's model picker (Auto Mode lot 2, 2026-12-18): which models Auto Mode may use (the « A » badge: the list it routes among now,
+  // and the typed one), the four constraints its filter chips set, and the facts each chip filters on. Read-only; the badge writes through
+  // /kybernos-auto/settings (autoWhitelist, autoScope) and the chips through /kybernos-auto/routing/settings.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/seat', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
+    const reg = lireReglagesAuto(fichiers.reglagesFichier)
+    const rr = chat.reglages()
+    let models = []
+    try { models = typeof pool.drapeaux === 'function' ? await pool.drapeaux() : [] } catch (e) { models = [] }
+    envoyer(res, 200, {
+      ok: true, scope: reg.scope, explicite: reg.whitelist, whitelist: typeof pool.effective === 'function' ? await pool.effective() : reg.whitelist, max: WHITELIST_MAX,
+      contraintes: { free: rr.gratuitSeul === true, local: rr.machinesSeul === true, zdr: rr.zdrTout === true, europe: rr.europe === true },
+      // Level 2 (lot 5): who picks the models of the tasks of a chat on a model picked by hand.
+      taches: rr.taches,
+      memoire: typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] },
+      models
+    })
+  } })
+
+  // The memory's #privacy rules and #routing recipes as AI Routing applies them (the Memory page's « How Kaby uses it », the counts).
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/memory', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
+    envoyer(res, 200, { ok: true, ...(typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] }) })
+  } })
+
   webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/settings', handler: async (req, res) => {
     if (!lireOrigine(req, res)) return
     if (req.method !== 'POST') { res.writeHead(405); res.end('POST expected'); return }
@@ -813,11 +874,12 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingTriangle !== undefined) { if (!triangleOk(c.routingTriangle)) return refus('triangle'); maj.routingTriangle = c.routingTriangle.slice() }
     if (c.routingBias !== undefined) { if (!Number.isInteger(c.routingBias) || c.routingBias < -2 || c.routingBias > 2) return refus('bias'); maj.routingBias = c.routingBias }
     if (c.routingMode !== undefined) { if (MODES.indexOf(c.routingMode) < 0) return refus('mode'); maj.routingMode = c.routingMode }
+    if (c.routingTasks !== undefined) { if (c.routingTasks !== 'auto' && c.routingTasks !== 'same') return refus('tasks'); maj.routingTasks = c.routingTasks }
     const cleModele = (v) => typeof v === 'string' && v.length <= 200 && /^[^/\s]+\/\S+$/.test(v)
     if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }
     if (c.routingFallback !== undefined) { if (c.routingFallback !== 'auto' && c.routingFallback !== 'none' && !cleModele(c.routingFallback)) return refus('fallback'); maj.routingFallback = c.routingFallback }
     if (c.routingGpuModel !== undefined) { if (typeof c.routingGpuModel !== 'string' || c.routingGpuModel.length > 200) return refus('gpu-model'); maj.routingGpuModel = c.routingGpuModel }
-    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly', 'routingPrivateAll']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
+    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly', 'routingPrivateAll', 'routingFreeOnly', 'routingLocalOnlyAuto']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
     for (const k of ['routingZdr', 'routingPrivateList']) if (c[k] !== undefined) {
       if (!Array.isArray(c[k]) || c[k].length > 200 || !c[k].every((x) => typeof x === 'string' && x.length > 0 && x.length <= 120)) return refus(k)
       maj[k] = Array.from(new Set(c[k]))
@@ -890,6 +952,45 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     recos.set(cle, { at: horloge(), corps })
     if (recos.size > 200) recos.delete(recos.keys().next().value)
     envoyer(res, 200, corps)
+  } })
+
+  // « Why this model » (lot 6): what Auto Mode recorded for a chat (its turns, its private-data holds) and for the children the Session panel
+  // shows (subagents, team members), with the texts of the memory notes they name. Only what is on disk: nothing is recomputed or guessed.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/why', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
+    const u = new URL(req.url, 'http://x')
+    const id = u.searchParams.get('sessionId') || ''
+    const enfantsIds = (u.searchParams.get('children') || '').split(',').filter((x) => x !== '' && x.length <= 200).slice(0, 40)
+    const toutes = lireObjet(fichiers.decisionsFichier)
+    const rec = id === '' ? null : (toutes[id] || null)
+    const enfants = {}
+    for (const e of enfantsIds) {
+      const r = toutes[e]
+      if (r !== null && typeof r === 'object') enfants[e] = { routed: r.routed, cause: r.cause, pick: r.pick, from: r.from, sig: r.sig, raison: r.raison, pourquoi: r.pourquoi, memoire: r.memoire, recette: r.recette, task: r.task, team: r.team, role: r.role, candidats: r.candidats, bar: r.bar, filtres: r.filtres, at: r.at }
+    }
+    const mem = typeof routage.vueMemoire === 'function' ? routage.vueMemoire() : { regles: [], recettes: [] }
+    const notes = {}
+    for (const x of mem.regles) notes[x.id] = { tag: '#privacy', text: x.text }
+    for (const x of mem.recettes) notes[x.id] = { tag: '#routing', text: x.text }
+    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, decision: rec, enfants, notes, noms: DEMO_NOMS })
+  } })
+
+  // « ▶ Watch Auto Mode in a chat » (lot 6): the recorded scenarios, and the one armed for the next new chat.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/demo', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method === 'GET' || req.method === 'HEAD') {
+      const lang = new URL(req.url, 'http://x').searchParams.get('lang') === 'fr' ? 'fr' : 'en'
+      envoyer(res, 200, { ok: true, scenarios: listeScenarios(lang) })
+      return
+    }
+    if (req.method !== 'POST') { res.writeHead(405); res.end('GET or POST expected'); return }
+    if (!ecritureAutorisee(req, res)) return
+    const c = await lireCorps(req, res)
+    if (c === null) return
+    const a = typeof chat.armerDemo === 'function' ? chat.armerDemo(typeof c.scenario === 'string' ? c.scenario : '', c.lang) : null
+    if (a === null) { envoyer(res, 400, { ok: false, code: 'scenario', erreur: 'unknown scenario' }); return }
+    envoyer(res, 200, { ok: true, ...a })
   } })
 
   // The composer: what Auto Mode did in this chat (the pick, a switch after a failure), and whether it is off here.
@@ -1022,8 +1123,8 @@ export function monterRoutes (webServerSvc, opts = {}) {
       if (forme !== true) {
         envoyer(res, 400, { ok: false, code: 'liste-type', erreur: 'autoWhitelist: an array of strings (200 characters at most each) was expected' }); return
       }
-      if (corps.autoWhitelist.length > 64 || new Set(corps.autoWhitelist).size !== corps.autoWhitelist.length) {
-        envoyer(res, 400, { ok: false, code: 'liste', erreur: 'autoWhitelist: at most 64 unique ids were expected' }); return
+      if (corps.autoWhitelist.length > WHITELIST_MAX || new Set(corps.autoWhitelist).size !== corps.autoWhitelist.length) {
+        envoyer(res, 400, { ok: false, code: 'liste', erreur: 'autoWhitelist: at most ' + WHITELIST_MAX + ' unique ids were expected' }); return
       }
       // A list of models is a list of `provider/model` the profile knows (A3-24): « model-only », « a b/c d » or « <script>/x »
       // used to be saved and then « really asked » by the health check. The existence is judged only when the host can read the

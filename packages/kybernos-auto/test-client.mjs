@@ -235,5 +235,87 @@ ok('the map draws d.bulles when present (one bubble per model), the detail reads
 ok('the provider is named on hover: the bubble title and aria label carry the model, its provider, its score and its price', src.indexOf("const survol = [x.nom, x.fournisseur, Math.round(x.score), prixTxt(x)]") !== -1 && src.indexOf("h('title', null, survol)") !== -1 && src.indexOf("'aria-label': survol") !== -1)
 ok('the ranking still lists every offer (d.list), not the deduplicated bubbles', src.indexOf("essais.concat(d.list.filter((x) => essais.indexOf(x) < 0))") !== -1)
 
+// The picker's « Auto Mode settings » pane (lot 3, 2026-12-18): drawn by this bundle inside the seat, with the routing's own triangle and
+// decision model. Rendered with a fake React.
+{
+  const vm = await import('node:vm')
+  let loaded = null
+  const noop = () => {}
+  const fakeEl = () => ({ dataset: {}, style: {}, remove: noop, append: noop, appendChild: noop, setAttribute: noop, addEventListener: noop, querySelector: () => null, querySelectorAll: () => [], classList: { add: noop, remove: noop, toggle: noop, contains: () => false } })
+  const sandbox = {
+    window: { __KB_LANG_RESOLVE__: () => 'en', __ModuleLoader__: { load: (m) => { loaded = m } }, addEventListener: noop },
+    document: { ...fakeEl(), createElement: fakeEl, head: fakeEl(), body: fakeEl(), documentElement: fakeEl(), readyState: 'complete' },
+    localStorage: { getItem: () => null, setItem: noop }, location: { hash: '' },
+    setInterval: () => 0, clearInterval: noop, setTimeout: () => 0, clearTimeout: noop,
+    fetch: () => new Promise(() => {}), MutationObserver: class { observe () {} disconnect () {} }, console
+  }
+  vm.createContext(sandbox)
+  vm.runInContext(src, sandbox)
+  const walk = (node, hit, out = []) => { if (node === null || typeof node !== 'object') return out; if (Array.isArray(node)) { node.forEach((c) => walk(c, hit, out)); return out } if (hit(node)) out.push(node); for (const c of [].concat(node.children || [])) walk(c, hit, out); return out }
+  const textOf = (node) => (node === null || node === undefined || node === false ? '' : (Array.isArray(node) ? node.map(textOf).join('') : (typeof node === 'object' ? [].concat(node.children || []).map(textOf).join('') : String(node))))
+  const React = { createElement: (type, props, ...children) => ({ type, props: props || {}, children }), useState: (v) => [v, noop], useEffect: noop, useRef: (v) => ({ current: v }), Fragment: 'frag' }
+  const plugin = loaded.factory((name) => (name === 'react' ? React : null))
+  const P = plugin.autoPane
+  ok('the pane and its pure pieces are exported', typeof plugin.pages.autoPane === 'function' && P && typeof P.phraseAuto === 'function')
+  ok('presets: Better, Balanced, Cheaper, Faster, on the triangle\'s own weights (better, cheaper, faster)', P.PENCHANTS.map(([k]) => k).join() === 'better,balanced,cheaper,faster' && P.PENCHANTS.every(([, w]) => w.length === 3 && w[0] + w[1] + w[2] === 100))
+  ok('the lean is the preset the cursor sits on', P.penchantDe([10, 80, 10]) === 'cheaper' && P.penchantDe([80, 10, 10]) === 'better' && P.penchantDe([34, 33, 33]) === 'balanced')
+  ok('...else the weight that leads, balanced when all are close', P.penchantDe([20, 20, 60]) === 'faster' && P.penchantDe([40, 30, 30]) === 'balanced' && P.penchantDe([60, 35, 5]) === 'better' && P.penchantDe([5, 60, 35]) === 'cheaper')
+  ok('a profile with only the old slider starts from its position (as the AI Routing page)', P.triangleDe({ biais: 2 }).join() === '100,0,0' && P.triangleDe({ biais: -2 }).join() === '0,100,0' && P.triangleDe({ triangle: [1, 2, 97] }).join() === '1,2,97')
+  ok('the sentence: the count, the constraints, the lean, every chat', P.phraseAuto(12, { free: true, europe: true, zdr: false }, 'cheaper') === 'Auto Mode picks among 12 models with the A badge (free, hosted in Europe), and leans to cheaper. For every chat.', P.phraseAuto(12, { free: true, europe: true }, 'cheaper'))
+  ok('...one model, no constraint, or a count not known', P.phraseAuto(1, {}, 'better') === 'Auto Mode picks among 1 model with the A badge, and leans to better. For every chat.' && P.phraseAuto(null, null, 'balanced') === 'Auto Mode picks among the models with the A badge, and leans to balanced. For every chat.')
+  {
+    // Lot 4 (2026-12-18): « From memory » shows the rules and recipes AI Routing applies (/kybernos-auto/routing/memory), in plain words.
+    const n = P.notesRoutage({ regles: [{ id: 'k:1', text: 'Les données de mes patients ne doivent jamais être gardées', rule: { when: ['health'], require: ['zdr'], check: false } }, { text: 7 }],
+      recettes: [{ id: 'k:2', text: 'Pour le code, Opus pilote des workers DeepSeek', recipe: { fields: ['coding'], main: ['opus'], tasks: ['deepseek'] }, uses: 52 }, { id: 'k:3', text: 'pas lue', recipe: null, uses: 0 }] })
+    ok('« From memory »: the rules first, then the recipes, a broken row left out', n.length === 3 && n[0].tag === '#privacy' && n[1].tag === '#routing' && n[1].uses === 52 && n[0].uses === null, JSON.stringify(n))
+    ok('...a rule reads as where the data may go, and that a chat cannot loosen it', n[0].how === 'Health data → this computer, My GPU or ZDR only. A chat cannot loosen it.', n[0].how)
+    ok('...a recipe reads as who leads and who helps', n[1].how === 'Coding → Claude Opus leads, DeepSeek for subagents and team members.', n[1].how)
+    ok('...a recipe not read yet says so; an unclear rule says « to check »', /not read yet/.test(n[2].how) && n[2].check === true && /To check/.test(P.regleTxt({ when: 'any', require: ['local_or_zdr'], check: true })))
+    ok('...nothing to read is an empty list', P.notesRoutage(null).length === 0 && P.notesRoutage({ ok: false }).length === 0)
+  }
+  ok('« Watch Auto Mode in a chat » is on (lot 6)', P.AUTO_REGARDER === true)
+  {
+    // Lot 6: « Why this model » reads only what a turn holds.
+    const W = plugin.why
+    const en = (fr, e) => e
+    const t = { routed: true, pick: 'kybernos/claude-opus-5-5', sig: { field: 'coding', level: 'expert', style: 'agent' }, raison: 'score', pourquoi: { code: 'cheapest', score: 90, best: 97, n: 4, prix: 3, unite: 'M' }, candidats: 12, bar: 85, filtres: { free: true, local: false, zdr: false, europe: false } }
+    const v = W.whyVue(t, { noms: {}, notes: {} }, en)
+    ok('why: what Kaby read, in words', JSON.stringify(v.lu) === JSON.stringify([['Field', 'coding'], ['Level', 'expert'], ['Answer', 'agent, with tools'], ['Private data', 'no']]), JSON.stringify(v.lu))
+    ok('...the filters and the A list as recorded', v.filtres.chips === 'Free' && v.filtres.liste === '12 models of the A list weighed · bar 85', JSON.stringify(v.filtres))
+    ok('...the pick, its list price and why', v.pick.nom === 'claude-opus-5-5' && v.pick.prix === '$3 / M tokens (list price)' && v.pick.phrase === 'The cheapest of the 4 models good enough (quality bar 85); score 90/100, the best was 97.', JSON.stringify(v.pick))
+    const nu = W.whyVue({ routed: true, pick: 'x/y' }, {}, en)
+    ok('...a record without them draws none: no reading, no filters, no price, no sentence', nu.lu === null && nu.filtres === null && nu.pick.prix === '' && nu.pick.phrase === '' && nu.note === null && nu.retour === null && nu.membres === null)
+    const n = W.whyVue({ routed: true, pick: 'z/m', raison: 'memoire', memoire: ['k:1'] }, { notes: { 'k:1': { tag: '#privacy', text: 'patients' } } }, en)
+    ok('...the #privacy note used, by its text', n.note.tag === '#privacy' && n.note.text === 'patients' && /#privacy note/.test(n.pick.phrase))
+    const r = W.whyVue({ routed: true, pick: 'demo/strong-coder', raison: 'cache', retour: { model: 'demo/strong-coder', tokens: 18900 } }, { noms: { 'demo/strong-coder': 'Strong coder (demo)' } }, en)
+    ok('...the return to model 1 for its warm cache, only when recorded', r.retour === 'Back to model 1 (Strong coder (demo)) for its warm cache: 18900 tokens read from the cache.' && W.whyVue(t, {}, en).retour === null, r.retour)
+    ok('...a model picked by hand says Auto Mode did not choose', W.whyVue({ routed: false, cause: 'chosen' }, {}, en).cause === 'Model picked by hand: Auto Mode did not choose.')
+    ok('a member\'s « why »: Auto Mode, Same as main chat, team role, with a note', W.whyCourt({ routed: true, memoire: ['a'] }, en) === 'Auto Mode · #privacy' && W.whyCourt({ routed: false, cause: 'delegation' }, en) === 'Same as main chat' && W.whyCourt({ routed: false, cause: 'role', team: 't' }, en) === 'Team role' && W.whyCourt(null, en) === '')
+    ok('a free pick reads free; no price, nothing', W.whyPrix({ prix: 0 }, en) === 'free' && W.whyPrix(null, en) === '')
+  }
+  let used = 0
+  const wait = plugin.pages.autoPane({ n: 3, contraintes: { free: true }, onUse: () => { used += 1 } })
+  ok('while the routing settings load: levels, sentence, scope, memory slot and the button, no triangle yet', walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-levels').length === 1 && walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-use').length === 1 && walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'routing-triangle').length === 0)
+  walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-use')[0].props.onClick()
+  ok('« Use Auto Mode » calls the seat', used === 1)
+  const scope = walk(wait, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-scope-chat')[0]
+  ok('« This chat » is shown but not offered, and says why', scope.props.disabled === true && /Not yet/.test(scope.props.title))
+  // With the settings read: the triangle and the decision model, as on the AI Routing page.
+  let k = 0
+  const fixture = { ok: true, reglages: { decider: 'rules', mode: 'best', triangle: [10, 80, 10], localModel: 'qwen3.5:2b' }, decideurs: [], decisions: [], ollama: [], gpu: [] }
+  const React2 = { ...React, useState: (v) => { const i = k; k += 1; return [i === 0 ? fixture : (i === 4 ? [] : v), noop] } }
+  const plugin2 = loaded.factory((name) => (name === 'react' ? React2 : null))
+  const full = plugin2.pages.autoPane({ n: 7, contraintes: {}, onUse: noop })
+  ok('with the settings: the AI Routing triangle, the presets (Cheaper on), the decision model menu', walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-lean').length === 1 && walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-lean-cheaper' && nd.props['aria-checked'] === 'true').length === 1 && walk(full, (nd) => nd.type === 'select' && nd.props['data-kb'] === 'routing-decider').length === 1)
+  ok('the sentence follows the triangle', textOf(walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-summary')[0]) === 'Auto Mode picks among 7 models with the A badge, and leans to cheaper. For every chat.')
+  ok('no routing notes yet: the empty state and « Open Memory »', walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-memory-empty').length === 1 && walk(full, (nd) => nd.props && nd.props['data-kb'] === 'auto-pane-open-memory').length === 1)
+  ok('no Mode, Sensitive data, paid image or Chat fallback in the pane (they keep their values elsewhere)', !/Best answer|Free first|Private data|Sensitive data|paid image|Chat fallback/.test(textOf(full)))
+  const paneSrc = src.slice(src.indexOf('const KbAutoPane = '), src.indexOf('const KbRoutingPage = '))
+  ok('the pane uses the page\'s own Triangle and decision model menu, and writes the routing settings', /h\(Triangle, \{ valeur: tri/.test(paneSrc) && /decideurVue\(info, reg, ecrire\)\.select/.test(paneSrc) && /fetch\('\/kybernos-auto\/routing\/settings'/.test(paneSrc) && src.indexOf("const { select: decSelect, ligne: decLigne } = decideurVue(info, reg, ecrire)") !== -1)
+  ok('the seat gets the pane from here, and loses it when the plugin goes', src.indexOf('window.__KB_AUTO_PANE__ = KbAutoPane') !== -1 && src.indexOf('if (typeof window !== \'undefined\' && window.__KB_AUTO_PANE__ === KbAutoPane) delete window.__KB_AUTO_PANE__') !== -1)
+  ok('the Auto row\'s sliders open the pane in a seat that has one, Settings otherwise', /observedMenu\.dataset\.autoPane === 'true'\) \{\n\s*observedMenu\.dispatchEvent\(new CustomEvent\('kbmsl:auto-pane'/.test(src))
+  ok('« Use Auto Mode » is a click on the Auto Mode row', src.indexOf("const autoUse = () => { ecrireSessionAuto(true) }") !== -1 && src.indexOf("document.addEventListener?.('kbmsl:auto-use', autoUse)") !== -1 && src.indexOf("document.removeEventListener?.('kbmsl:auto-use', autoUse)") !== -1)
+}
+
 console.log('\n' + (ko === 0 ? 'CLIENT HARNESS PASSED — ' + ok0 + ' checks ✓' : ko + ' failure(s)'))
 process.exit(ko === 0 ? 0 : 1)
