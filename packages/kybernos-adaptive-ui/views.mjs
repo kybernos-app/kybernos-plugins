@@ -1,8 +1,8 @@
 // The ready views of a trade (1.5): the point `kybernos/adaptive-ui#view` a theme ships its cards through, the lines Kaby reads about them, and the route the card
 // takes its definition from. A view says WHAT to read in the person's own Tables; it never holds a figure. Nothing here opens a table: the card does, in the page.
 import { writeGuard } from './session-guard.mjs'
-import { hostOK } from './record-host.mjs'
-import { BUCKETS, blockOf } from './src/trade.js'
+import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
+import { BUCKETS, blockOf, cardOf } from './src/trade.js'
 
 export const POINT_REF = 'kybernos/adaptive-ui#view'
 export const ROUTE = '/kybernos-adaptive-ui/views'
@@ -106,14 +106,53 @@ export function offeredViews (registry = registryOf()) {
 }
 const themeName = (v, fallback) => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, 80) : fallback)
 
+export const TOOL = 'show_business_view'
+const line = (v) => `- ${v.id} (card ${cardOf(v).id}): ${v.name.fr} / ${v.name.en}. ${v.desc.en}.${v.asks ? ` Asked as: ${v.asks.fr} / ${v.asks.en}.` : ''}`
+
 /** What Kaby reads: nothing at all while no installed theme ships a view. */
 export function viewsGuide (views) {
   if (views.length === 0) return ''
-  return `Ready trade cards (KabyCard View), from the person's installed theme. CHECK THIS LIST FIRST when the person asks to see how their business stands, before any skill or tool.
-When a request matches one below, in any words, your whole answer is one short sentence, then its block copied exactly: no skill, no db tool, no table written by you. This goes before the rule to read their tables with the db tools: the card reads them by itself and shows the figures, which you do not see. Never state or guess a figure of the card, never invent another View.
+  return `Ready trade cards, from the person's installed theme. When the person asks, in any words, for something one of these shows, call ${TOOL} FIRST, before any skill or db tool. Your whole answer is then one short sentence and the \`\`\`kaby-ui block it returns, copied exactly. The card reads the person's own Tables by itself; you do not see its figures: never state or guess one.
+${views.map(line).join('\n')}
 If none fits, or the person asks for something the card does not hold (one order, a change, advice), work as usual.
-Another presentation of the same card (« en tableau »): a KabyPatch on its id with one op add (replace when already set), path /body/0/show, value bar, line or table. That changes this card only. To keep a presentation for next time the person presses the thumb up under the card: say so, never claim to have saved it.
-${views.map((v) => `${v.name.fr} / ${v.name.en} (${v.desc.en})${v.asks ? `. Asked as: ${v.asks.fr} / ${v.asks.en}` : ''}\n${blockOf(v)}`).join('\n')}`
+Another presentation of a card already shown (« en tableau »): no tool, a KabyPatch on its card id with one op add (replace when already set), path /body/0/show, value bar, line or table. That changes this card only. To keep a presentation for next time the person presses the thumb up under the card: say so, never claim to have saved it.`
+}
+
+/**
+ * The tool that hands the block over. With the blocks in the instructions only, a small model (2026-12-18) looked for something to call instead: it asked for a skill
+ * and for a table view named like the card, then wrote the figures in prose. The tool reads no table.
+ */
+export function viewTool (views, { list = offeredViews } = {}) {
+  return {
+    name: TOOL,
+    description: 'Shows the person how their business stands, in a ready card that reads their own tables live: the day, what waits, what runs out. Use it FIRST for such a request, instead of reading tables or loading a skill. '
+      + 'The person sees nothing until your answer contains the ```kaby-ui block it returns, copied exactly. Views:\n' + views.map(line).join('\n'),
+    parameters: { view: { type: 'string', enum: views.map((v) => v.id), description: 'The view that fits the request.', required: true } },
+    execute: async (args) => {
+      const now = list()
+      const view = now.find((v) => v.id === args?.view)
+      if (view === undefined) return { ok: false, status: 'unknown_view', views: now.map((v) => v.id), message: 'No such view. Pick one of these, or work as usual.' }
+      return {
+        ok: true,
+        status: 'ready',
+        message: 'Nothing is on screen yet: the card exists only once YOU write it. Your answer is one short sentence, then the block below copied exactly, with its ``` lines. No other tool, no file, no figure: the card reads the tables itself.',
+        block: blockOf(view)
+      }
+    }
+  }
+}
+
+/** Registers the tool as soon as a view is offered; until then no model hears of it. The timers never hold DSH open. */
+export function offerTool (register, { list = offeredViews, schedule = setTimeout, delays = [500, 1500, 4000, 10000, 30000], every = 60000 } = {}) {
+  let timer
+  const attempt = (i) => {
+    const views = list()
+    if (views.length > 0) { try { register(viewTool(views, { list })) } catch (e) { console.log('[kybernos-adaptive-ui] view tool not registered: ' + String(e?.message ?? e)) } return }
+    timer = schedule(() => attempt(i + 1), delays[i] ?? every)
+    timer?.unref?.()
+  }
+  attempt(0)
+  return () => clearTimeout(timer)
 }
 
 /** GET: the definitions of the views offered now. No table is read here, and no figure leaves. */
@@ -141,6 +180,18 @@ export function tellPoint ({ registry = registryOf, schedule = setTimeout, delay
 export function mountViews (ctx) {
   ctx.effect(() => tellPoint(), 'kybernos-adaptive-ui: view point')
   ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 135, interpolate: false, text: () => viewsGuide(offeredViews()) }), 'kybernos-adaptive-ui: views guide')
+  const withTools = async (registry) => {
+    const define = await loadDefineTool()
+    ctx.effect(() => {
+      let off
+      const stop = offerTool(({ render: show = render, ...d }) => { off = registry.register(define ? define({ ...d, output: { schema: { type: 'json' }, render: show } }) : literal({ ...d, render: show })) })
+      return () => { stop(); if (typeof off === 'function') off() }
+    }, 'kybernos-adaptive-ui: view tool')
+  }
+  const tools = (registry) => { withTools(registry).catch((e) => console.log('[kybernos-adaptive-ui] view tool not registered: ' + String(e?.message ?? e))) }
+  const registry = ctx.get('tools')
+  if (registry !== undefined && registry !== null) tools(registry)
+  else ctx.inject(['tools'], (c) => tools(c.get('tools')))
   const mount = (web) => { const off = web.register({ kind: 'exact', path: ROUTE, handler: viewsHandler() }); if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: views route') }
   const web = ctx.get('webServer')
   if (web !== undefined && web !== null) mount(web)

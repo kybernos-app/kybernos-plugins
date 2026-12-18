@@ -179,7 +179,7 @@ export const recordHandler = ({ records, guard = writeGuard }) => async (req, re
 }
 
 // ── the mount ────────────────────────────────────────────────────────────────────────────────────────────────
-async function loadDefineTool () {
+export async function loadDefineTool () {
   for (const root of [join(dshHome(), 'profiles', 'web', 'node_modules'), ...['/opt/homebrew/lib', '/usr/local/lib', '/home/node/.npm-global/lib'].map((d) => d + '/node_modules/@deepseek-ai/dsh/node_modules'), '/home/node/engine/node_modules']) {
     const file = join(root, '@deepseek-ai', 'dsh-tools', 'lib', 'index.js')
     if (!existsSync(file)) continue
@@ -188,7 +188,7 @@ async function loadDefineTool () {
   return undefined
 }
 /** What the registry reads when dsh-tools cannot be imported: a plain JSON schema. */
-const literal = (d) => ({
+export const literal = (d) => ({
   ...d,
   parameters: { type: 'object', properties: Object.fromEntries(Object.entries(d.parameters).map(([k, { required, ...v }]) => [k, v])), required: Object.keys(d.parameters).filter((k) => d.parameters[k].required === true) },
   output: { schema: {}, render: d.render }
