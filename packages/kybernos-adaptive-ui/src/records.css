@@ -1,0 +1,30 @@
+.kc .kcr {
+  padding-block: 12px;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.kc .kcr-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.kc .kcr-editor,
+.kc .kcr-editor label,
+.kc .kcr-change {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.kc .kcr-change {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--tint);
+}
+.kc .kcr-actions :is(button, select):disabled {
+  color: var(--muted);
+  cursor: not-allowed;
+}
+.kc .kcr .km-face {
+  touch-action: auto;
+  cursor: pointer;
+}

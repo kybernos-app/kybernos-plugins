@@ -140,6 +140,7 @@ export const FICHIERS_CHAUDS = [
   'packages/kybernos-usage/client.js',
   'packages/kybernos-multi-device/client.js',
   'packages/kybernos-dashboards/client.js',
+  'packages/kybernos-adaptive-ui/client.js',
   'packages/kybernos-summary/client.js',
   'packages/kybernos-kyber/client.js',
   'packages/kybernos-pulse/client.js',

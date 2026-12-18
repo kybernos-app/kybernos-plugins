@@ -1,0 +1,207 @@
+.kc .kcv-panel {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.kc .kw-row > .kcv-panel {
+  flex-basis: 260px;
+}
+.kc .kcv-panel figcaption,
+.kc .kcv-panel > span {
+  font-size: 14px;
+  font-weight: 600;
+}
+.kc .kcv-panel small {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 400;
+}
+.kc .kcv-stat,
+.kc .kcv-places {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.kc .kcv-stat strong {
+  font-size: 26px;
+  line-height: 1.15;
+}
+.kc .kcv-stat b {
+  color: var(--blue);
+  background: var(--tint);
+  padding: 3px 7px;
+  border-radius: 6px;
+}
+.kc .kcv-split {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: center;
+}
+.kc .kcv-split > :first-child {
+  width: min(100%, 164px);
+  margin-inline: auto;
+}
+.kc .kcv-split > :last-child {
+  flex: 1 1 172px;
+  min-width: 0;
+}
+.kc .kcv-ring {
+  display: grid;
+  place-items: center;
+}
+.kc .kcv-ring > * {
+  grid-area: 1 / 1;
+}
+.kc .kcv-ring svg {
+  width: 100%;
+}
+.kc .kcv-ring strong {
+  text-align: center;
+  font-size: 18px;
+  max-width: 58%;
+}
+.kc .kcv-legend {
+  display: grid;
+  grid-template-columns: auto 1fr fit-content(50%);
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+}
+.kc .kcv-legend b {
+  text-align: right;
+}
+.kc .kcv-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
+.kc .kcv-legend span {
+  color: var(--muted);
+}
+.kc .kcv-scroll {
+  overflow-x: auto;
+}
+.kc .kcv-bars {
+  display: flex;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.kc .kcv-bars > div {
+  flex: 1 0 42px;
+}
+.kc .kcv-bin {
+  display: flex;
+  height: 136px;
+  flex-direction: column;
+  justify-content: flex-end;
+  color: var(--ink);
+  gap: 3px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 5px;
+}
+.kc .kcv-bin > div {
+  background: var(--blue);
+  margin-inline: 1px;
+  border-radius: 3px 3px 0 0;
+}
+.kc .kcv-heat {
+  width: 100%;
+  border-spacing: 3px;
+  font-size: 12px;
+  color: var(--ink);
+}
+.kc .kcv-heat th {
+  font-weight: 500;
+  color: var(--muted);
+}
+.kc .kcv-heat td,
+.kc .kcv-heat th {
+  min-width: 30px;
+  text-align: center;
+  padding: 6px 2px;
+  border-radius: 5px;
+}
+.kc .kcv-map {
+  position: relative;
+  aspect-ratio: 11 / 7;
+  min-height: 150px;
+  max-height: 380px;
+  width: min(100%, 597px);
+  justify-self: center;
+  background-color: var(--wash);
+  background-image:
+    linear-gradient(var(--line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--line) 1px, transparent 1px);
+  background-size: 10% 16.6667%;
+  border: 1px solid var(--line);
+  box-sizing: border-box;
+  border-radius: 8px;
+}
+.kc .kcv-map::before,
+.kc .kcv-map::after {
+  content: "";
+  position: absolute;
+  background: var(--blue);
+  opacity: 0.5;
+  pointer-events: none;
+}
+.kc .kcv-map::before {
+  top: var(--kv-y);
+  height: 1px;
+  width: 100%;
+  left: 0;
+}
+.kc .kcv-map::after {
+  left: var(--kv-x);
+  width: 1px;
+  height: 100%;
+  top: 0;
+}
+.kc .kcv-panel button {
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  cursor: pointer;
+  border: 1px solid var(--line);
+}
+.kc .kcv-places button {
+  border-radius: 7px;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+.kc .kcv-map button {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  z-index: 1;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 50%;
+  font-weight: 600;
+  border-color: var(--blue);
+}
+.kc .kcv-panel button[aria-pressed="true"] {
+  z-index: 2;
+  background: var(--tint);
+  border-color: var(--blue);
+}
+.kc .kcv-map button[aria-pressed="true"] {
+  box-shadow: 0 0 0 5px color-mix(in srgb, var(--blue) 20%, transparent);
+}
+.kc .kcv-panel button:focus-visible {
+  z-index: 3;
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.kc .kcv-panel button:disabled {
+  cursor: default;
+}

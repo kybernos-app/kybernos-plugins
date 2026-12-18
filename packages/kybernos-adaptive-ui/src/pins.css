@@ -1,0 +1,75 @@
+.kc .kp-save {
+  padding: 14px;
+  background: var(--wash);
+  border-radius: 14px;
+  margin-top: 12px;
+  font-size: 13px;
+}
+.kc .kp-save input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 6px 0;
+  padding: 10px;
+  font: inherit;
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+.kc .kp-save p,
+.kc.kp-board > p {
+  margin: 10px 0 16px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.kc.kp-board {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: 0;
+  margin: 0;
+  padding: clamp(10px, 2vw, 20px);
+  font-family: system-ui, sans-serif;
+}
+.kc.kp-board h2,
+.kc.kp-board h3 {
+  margin: 0;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 19px;
+}
+.kc.kp-board .kc-head {
+  margin-bottom: 4px;
+}
+.kc.kp-board .kp-grid {
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 345px), 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.kc.kp-board .kp-tile {
+  min-width: 0;
+  border: 1px solid var(--line);
+  padding: 14px;
+  border-radius: 16px;
+}
+.kc.kp-board .kp-tile h3 {
+  font-size: 16px;
+}
+.kc.kp-board time {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin: 4px 0 12px;
+}
+.kc.kp-board .kc.kc-docked {
+  min-height: 0;
+  padding: 0;
+}
+.kc.kp-board .kc-head > span:first-child {
+  flex: 1;
+  min-width: 0;
+}

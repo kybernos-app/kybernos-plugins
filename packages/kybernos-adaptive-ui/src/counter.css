@@ -1,0 +1,37 @@
+.kc .kc-totals .kct-value {display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center;margin-bottom:8px;overflow-wrap:anywhere}
+.kc .kc-totals meter {grid-column:1/-1;width:100%}
+.kc .kc-totals label {cursor:pointer;padding:5px 0}
+.kc .kct {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  font-size: 14px;
+}
+.kc .kct small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+}
+.kc .kct select {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font: inherit;
+  background: var(--paper);
+  color: var(--ink);
+}
+.kc .kct .kct-value {
+  background: var(--wash);
+  padding: 12px;
+  border-radius: 12px;
+  margin: 0;
+}
+.kc .kct strong {
+  color: var(--ink);
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}

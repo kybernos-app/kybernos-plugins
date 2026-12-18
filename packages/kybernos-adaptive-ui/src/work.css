@@ -1,0 +1,80 @@
+.kc .kx {
+  display: grid;
+  min-width: 0;
+  gap: 10px;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+}
+.kc .kx-tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.kc .kx small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.kc .kx :is(input:not([type="checkbox"]), textarea, button) {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  color: var(--ink);
+  background: var(--paper);
+  font: inherit;
+  padding: 9px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+.kc .kx button {
+  cursor: pointer;
+  font-weight: 550;
+  min-height: 38px;
+}
+.kc .kx button.kx-primary {
+  background: var(--tint);
+  border-color: var(--blue);
+}
+.kc .kx :disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.kc .kx input[type="search"] {
+  flex: 1;
+  min-width: 105px;
+}
+.kc .kx input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  vertical-align: middle;
+  accent-color: var(--blue);
+  margin: 0;
+}
+.kc .kx tr[data-selected="true"] {
+  background: var(--tint);
+}
+.kc .kx :is(td, th):first-child {
+  width: 24px;
+  padding: 8px;
+}
+.kc .kx td input[type="text"] {
+  min-width: 70px;
+  width: 100%;
+  padding: 6px;
+}
+.kc .kx-review,
+.kc .kx output {
+  background: var(--wash);
+  padding: 12px;
+  border-radius: 12px;
+}
+.kc .kx textarea {
+  display: block;
+  width: 100%;
+  height: 212px;
+  resize: vertical;
+  margin: 10px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+}

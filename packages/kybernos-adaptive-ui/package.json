@@ -1,0 +1,57 @@
+{
+  "name": "@local/kybernos-adaptive-ui",
+  "version": "1.0.0-rc.1",
+  "description": "KabyCard: Kaby answers with interactive cards in the chat (charts, tables, kanban, map, forms), changed in place by chat and pinned as widgets.",
+  "license": "Apache-2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "dsh": "0.3.0-rc.1"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "client.js",
+    "index.js",
+    "vault-guide.js",
+    "routing.txt",
+    "src/contract.js",
+    "src/sources.js",
+    "src/record-actions.js",
+    "src/biz.js",
+    "src/viz.js",
+    "src/extra.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "NOTICE.md"
+  ],
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test host.test.js src/*.test.js"
+  },
+  "devDependencies": {
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "esbuild": "0.28.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-chat",
+        "@deepseek-ai/dsh-client-ui-sidebar-right",
+        "@deepseek-ai/dsh-api-session-controller",
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
+    }
+  }
+}

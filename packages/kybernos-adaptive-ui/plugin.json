@@ -1,0 +1,48 @@
+{
+  "contract": 1,
+  "id": "kybernos/adaptive-ui",
+  "kind": "code",
+  "version": "1.0.0-rc.1",
+  "name": {
+    "en": "Adaptive answers",
+    "fr": "Réponses visuelles"
+  },
+  "description": {
+    "en": "Kaby answers with interactive cards in the chat: charts, tables, kanban, map, forms. Ask in plain words to change them, and pin the ones you want to keep.",
+    "fr": "Kaby répond avec des cartes interactives dans le chat : graphiques, tableaux, kanban, plan, formulaires. Demande en mots simples de les changer, et épingle celles que tu veux garder."
+  },
+  "icon": "bricks",
+  "family": "create",
+  "author": {
+    "id": "kybernos",
+    "name": "Kybernos"
+  },
+  "license": "Apache-2.0",
+  "pricing": "free",
+  "package": "@local/kybernos-adaptive-ui",
+  "entry": {
+    "host": "index.js",
+    "client": "client.js"
+  },
+  "requires": {
+    "kybernos": ">=0.1.0"
+  },
+  "permissions": [
+    "ui.slot:conversation.chat.markdown.fence",
+    "ui.slot:sidebar.right.pane.tab",
+    "ui.dom",
+    "agent.prompt",
+    "fs.write:dsh-home",
+    "net:api.frankfurter.dev",
+    "net:api.kraken.com",
+    "net:api.open-meteo.com",
+    "net:www.thefork.fr"
+  ],
+  "claims": {
+    "routePrefixes": []
+  },
+  "help": "help.json",
+  "suite": {
+    "default": "off"
+  }
+}

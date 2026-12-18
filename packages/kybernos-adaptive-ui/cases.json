@@ -1,0 +1,153 @@
+[
+  {
+    "prompt": "Du lundi au dimanche, la boutique a fait 820, 950, 710, 1 020, 1 250, 1 600 et 650 € de ventes. Montre-moi le chiffre d’affaires total et une courbe de la semaine, sans tableau.",
+    "response": {"type":"KabyCard","version":"0.2","id":"ventes-semaine","revision":0,"body":[
+      {"type":"Metric","id":"ca-total","label":"Chiffre d’affaires de la semaine","value":7000,"unit":"EUR"},
+      {"type":"Chart","id":"ca-jours","variant":"line","labels":["Lun","Mar","Mer","Jeu","Ven","Sam","Dim"],"values":[820,950,710,1020,1250,1600,650]}
+    ]}
+  },
+  {
+    "prompt": "Finalement, passe la courbe en barres. Garde le reste tel quel.",
+    "response": {"type":"KabyPatch","version":"0.2","target":"ventes-semaine","baseRevision":0,"ops":[
+      {"op":"test","path":"/body/1/id","value":"ca-jours"},
+      {"op":"replace","path":"/body/1/variant","value":"bar"}
+    ]}
+  },
+  {
+    "prompt": "Ajoute aussi sous le graphique un tableau avec le montant exact pour chaque jour.",
+    "response": {"type":"KabyPatch","version":"0.2","target":"ventes-semaine","baseRevision":1,"ops":[
+      {"op":"add","path":"/body/-","value":{"type":"Table","id":"ca-detail","columns":["Jour","CA (€)"],"rows":[["Lundi",820],["Mardi",950],["Mercredi",710],["Jeudi",1020],["Vendredi",1250],["Samedi",1600],["Dimanche",650]]}}
+    ]}
+  },
+  {
+    "prompt": "Pour le salon, on a préparé 144 pochettes sur 180. Où en est-on ? Je veux surtout savoir combien il en manque.",
+    "response": {"type":"KabyCard","version":"0.2","id":"salon","revision":0,"body":[
+      {"type":"Metric","id":"pochettes-reste","label":"Pochettes à préparer","value":36,"unit":"count"},
+      {"type":"Progress","id":"pochettes-avance","label":"144 pochettes prêtes sur 180","value":80}
+    ]}
+  },
+  {
+    "prompt": "Prépare un simulateur de devis pour la location du studio. Pars de 750 € HT avec une TVA à 20 %, je veux pouvoir ajuster les deux.",
+    "response": {"type":"KabyCard","version":"0.2","id":"devis-studio","revision":0,"body":[
+      {"type":"Form","id":"studio-calcul","label":"Location du studio","amount":750,"tax":20}
+    ]}
+  },
+  {
+    "prompt": "Je veux faire défiler les visuels de la sélection italienne dans cet ordre : Piazza, Alba, puis Forno. Mets un titre court.",
+    "response": {"type":"KabyCard","version":"0.2","id":"selection-italie","revision":0,"body":[
+      {"type":"Text","id":"italie-titre","tone":"title","text":"Trio italien"},
+      {"type":"Carousel","id":"italie-galerie","items":[
+        {"type":"Image","id":"italie-piazza","asset":"piazza","alt":"Sélection italienne : Piazza"},
+        {"type":"Image","id":"italie-alba","asset":"alba","alt":"Sélection italienne : Alba"},
+        {"type":"Image","id":"italie-forno","asset":"forno","alt":"Sélection italienne : Forno"}
+      ]}
+    ]}
+  },
+  {
+    "prompt": "Il nous faut au moins 25 exemplaires de chaque article. On a 18 carnets, 31 affiches et 4 badges. Liste uniquement ce qu’il faut réassortir, par quantité manquante décroissante.",
+    "response": {"type":"KabyCard","version":"0.2","id":"reassort","revision":0,"body":[
+      {"type":"Table","id":"reassort-besoins","columns":["Article","En stock","À ajouter"],"rows":[["Badges",4,21],["Carnets",18,7]]}
+    ]}
+  },
+  {
+    "prompt": "L’atelier affiche 48 inscriptions, dont 6 désistements. Donne-moi côte à côte le nombre de participants attendus et le taux de désistement.",
+    "response": {"type":"KabyCard","version":"0.2","id":"atelier","revision":0,"body":[
+      {"type":"Container","id":"atelier-bilan","layout":"row","items":[
+        {"type":"Metric","id":"atelier-attendus","label":"Participants attendus","value":42,"unit":"count"},
+        {"type":"Metric","id":"atelier-desistements","label":"Désistements","value":12.5,"unit":"%"}
+      ]}
+    ]}
+  },
+  {
+    "prompt": "Fais une petite affiche pour le menu du midi avec la photo Forno, le prix de 14,50 € et la mention « Boisson comprise ».",
+    "response": {"type":"KabyCard","version":"0.2","id":"menu-midi","revision":0,"body":[
+      {"type":"Image","id":"menu-photo","asset":"forno","alt":"Visuel Forno du menu de midi"},
+      {"type":"Metric","id":"menu-prix","label":"Menu du midi","value":14.5,"unit":"EUR"},
+      {"type":"Text","id":"menu-inclus","tone":"muted","text":"Boisson comprise"}
+    ]}
+  },
+  {
+    "prompt": "À la médiathèque on a prêté 36 BD, 54 romans et 12 essais. Fais un graphique en barres du plus emprunté au moins emprunté, avec une option pour l’agrandir.",
+    "response": {"type":"KabyCard","version":"0.2","id":"mediatheque","revision":0,"body":[
+      {"type":"Text","id":"prets-titre","tone":"title","text":"Prêts par genre"},
+      {"type":"Chart","id":"prets-genres","labels":["Romans","BD","Essais"],"values":[54,36,12],"variant":"bar"},
+      {"type":"Action","id":"prets-agrandir","label":"Agrandir le graphique","action":"expand"}
+    ]}
+  },
+  {
+    "prompt": "J’ai 50 minutes pour réviser les fractions à partir de 17 h. Prévois une pause de 5 minutes à mi-parcours et termine par un mini-test. Donne-moi les horaires.",
+    "response": {"type":"KabyCard","version":"0.2","id":"revision-fractions","revision":0,"body":[
+      {"type":"Table","id":"fractions-planning","columns":["Début","Fin","Activité"],"rows":[["17 h 00","17 h 10","Simplifier des fractions"],["17 h 10","17 h 25","Additionner avec des dénominateurs différents"],["17 h 25","17 h 30","Pause"],["17 h 30","17 h 40","Corriger les exercices"],["17 h 40","17 h 50","Mini-test sans notes"]]}
+    ]}
+  },
+  {
+    "prompt": "On a 2 000 € pour le festival. La sono coûte 630 €, la salle 840 € et les affiches 150 €. Quel budget reste disponible ? Montre aussi la part déjà engagée.",
+    "response": {"type":"KabyCard","version":"0.2","id":"festival","revision":0,"body":[
+      {"type":"Metric","id":"festival-solde","label":"Budget disponible","value":380,"unit":"EUR"},
+      {"type":"Progress","id":"festival-engage","label":"Dépenses engagées : 1 620 € sur 2 000 €","value":81}
+    ]}
+  },
+  {
+    "prompt": "Rédige un bref message pour les visiteurs : la serre ferme à 16 h au lieu de 18 h samedi pour entretien. Propose de l’ouvrir dans le panneau, sans le publier.",
+    "response": {"type":"KabyCard","version":"0.2","id":"serre","revision":0,"body":[
+      {"type":"Text","id":"serre-titre","tone":"title","text":"Fermeture anticipée samedi"},
+      {"type":"Text","id":"serre-message","text":"Ce samedi, la serre fermera à 16 h au lieu de 18 h pour entretien. Merci de prévoir votre visite en conséquence."},
+      {"type":"Action","id":"serre-panneau","label":"Ouvrir le brouillon dans le panneau","action":"panel"}
+    ]}
+  },
+  {
+    "prompt": "Pour une tarte aux pommes de 6 parts, j’utilise 3 pommes, 180 g de farine et 90 g de beurre. Adapte les proportions à 10 parts en gardant la recette de départ en regard.",
+    "response": {"type":"KabyCard","version":"0.2","id":"tarte","revision":0,"body":[
+      {"type":"Text","id":"tarte-nom","tone":"title","text":"Tarte aux pommes"},
+      {"type":"Table","id":"tarte-doses","columns":["Ingrédient","6 parts","10 parts"],"rows":[["Pommes",3,5],["Farine (g)",180,300],["Beurre (g)",90,150]]}
+    ]}
+  },
+  {
+    "prompt": "Trace l’évolution de la température dans la cour : −3 °C à 6 h, 0 à 9 h, 5 à midi, 4 à 15 h et −1 à 18 h. Quelle est l’amplitude observée ?",
+    "response": {"type":"KabyCard","version":"0.2","id":"cour","revision":0,"body":[
+      {"type":"Text","id":"cour-titre","tone":"title","text":"Température dans la cour (°C)"},
+      {"type":"Chart","id":"cour-releves","variant":"line","labels":["6 h","9 h","12 h","15 h","18 h"],"values":[-3,0,5,4,-1]},
+      {"type":"Text","id":"cour-amplitude","text":"Amplitude observée : 8 °C, entre −3 °C à 6 h et 5 °C à midi."}
+    ]}
+  },
+  {
+    "prompt": "Je fais le point sur le catalogue : les 30 textes sont prêts, 18 photos sur 30 sont retouchées et la mise en page n’a pas commencé. Affiche une barre de progression par étape.",
+    "response": {"type":"KabyCard","version":"0.2","id":"catalogue","revision":0,"body":[
+      {"type":"Container","id":"catalogue-etapes","layout":"stack","items":[
+        {"type":"Progress","id":"catalogue-textes","label":"Textes : 30 sur 30","value":100},
+        {"type":"Progress","id":"catalogue-photos","label":"Photos : 18 sur 30","value":60},
+        {"type":"Progress","id":"catalogue-pages","label":"Mise en page","value":0}
+      ]}
+    ]}
+  },
+  {
+    "prompt": "Pour 80 tirages, l’imprimerie A demande 24 € de frais fixes puis 0,40 € par tirage. B facture 0,65 € pièce sans frais. Laquelle est la moins chère et de combien ?",
+    "response": {"type":"KabyCard","version":"0.2","id":"tirages","revision":0,"body":[
+      {"type":"Text","id":"tirages-choix","tone":"title","text":"L’imprimerie B coûte 4 € de moins"},
+      {"type":"Table","id":"tirages-couts","columns":["Offre","Frais (€)","80 tirages (€)","Total (€)"],"rows":[["A",24,32,56],["B",0,52,52]]}
+    ]}
+  },
+  {
+    "prompt": "Sur 640 visites de notre page d’essai, 32 ont abouti à une inscription. Donne uniquement le taux de conversion en pourcentage.",
+    "response": {"type":"KabyCard","version":"0.2","id":"conversion","revision":0,"body":[
+      {"type":"Metric","id":"conversion-taux","label":"Taux de conversion","value":5,"unit":"%"}
+    ]}
+  },
+  {
+    "prompt": "On part à vélo avec trois étapes de 12, 8 et 15 km. Combien aura-t-on parcouru à chaque arrêt et quelle distance restera-t-il ?",
+    "response": {"type":"KabyCard","version":"0.2","id":"velo","revision":0,"body":[
+      {"type":"Text","id":"velo-titre","tone":"title","text":"Boucle de 35 km"},
+      {"type":"Table","id":"velo-arrets","columns":["Arrêt","Parcourus (km)","Restants (km)"],"rows":[[1,12,23],[2,20,15],[3,35,0]]}
+    ]}
+  },
+  {
+    "prompt": "Sur les quatre samedis de ce mois, le musée a accueilli 120, 150, 135 puis 175 visiteurs. Le mois précédent, c’était 110, 125, 145 et 120. Trace la fréquentation et ajoute un bouton pour comparer avec le mois précédent. Quel est l’écart global ?",
+    "response": {"type":"KabyCard","version":"0.2","id":"musee","revision":0,"body":[
+      {"type":"Text","id":"musee-titre","tone":"title","text":"Fréquentation du samedi"},
+      {"type":"Metric","id":"musee-variation","label":"Hausse sur les quatre samedis","value":16,"unit":"%"},
+      {"type":"Text","id":"musee-ecart","text":"580 visiteurs contre 500 le mois précédent, soit 80 de plus."},
+      {"type":"Chart","id":"musee-courbes","variant":"line","labels":["1er sam.","2e sam.","3e sam.","4e sam."],"values":[120,150,135,175],"previous":[110,125,145,120]},
+      {"type":"Action","id":"musee-comparer","label":"Comparer au mois précédent","action":"compare"}
+    ]}
+  }
+]

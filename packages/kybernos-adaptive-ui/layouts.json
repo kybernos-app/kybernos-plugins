@@ -1,0 +1,32 @@
+[
+  {
+    "bars": true,
+    "channel": "tous",
+    "city": "toutes",
+    "group": "ville",
+    "metrics": true,
+    "request": "Montre mes ventes avec indicateurs, barres par ville et courbe mensuelle, sans tableau.",
+    "table": false,
+    "trend": true
+  },
+  {
+    "bars": true,
+    "channel": "tous",
+    "city": "lyon",
+    "group": "ville",
+    "metrics": true,
+    "request": "Garde seulement Lyon et ajoute le tableau.",
+    "table": true,
+    "trend": true
+  },
+  {
+    "bars": true,
+    "channel": "tous",
+    "city": "lyon",
+    "group": "canal",
+    "metrics": true,
+    "request": "Toujours à Lyon, compare les canaux en barres et masque la courbe. Garde le tableau et les indicateurs.",
+    "table": true,
+    "trend": false
+  }
+]

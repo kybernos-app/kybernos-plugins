@@ -1,0 +1,283 @@
+.kc {
+  --paper: var(--dsw-alias-bg-base, #fff);
+  --ink: var(--dsw-alias-label-primary, #182130);
+  --blue: var(--dsw-alias-link, #295ee8);
+  --line: var(--dsw-alias-border-l2, #d7dce3);
+  --muted: color-mix(in srgb, var(--ink) 70%, var(--paper));
+  --wash: color-mix(in srgb, var(--ink) 4%, var(--paper));
+  --tint: color-mix(in srgb, var(--blue) 10%, var(--paper));
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.45;
+  box-sizing: border-box;
+  min-width: 0;
+  width: 100%;
+  margin: 12px 0;
+  padding: clamp(14px, 3vw, 24px);
+  color: var(--ink);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  overflow-wrap: anywhere;
+  container-type: inline-size;
+}
+.kc[data-density="compact"] {
+  padding: 12px;
+  font-size: 14px;
+}
+.kc[data-density="compact"] .kw-stack {
+  gap: 8px;
+}
+.kc[data-density="aéré"] .kw-stack {
+  gap: 24px;
+}
+.kc[data-density="aéré"] {
+  padding: clamp(16px, 4vw, 36px);
+}
+.kc[data-palette="océan"] {
+  --blue: var(--dsw-alias-state-success-primary, #15867b);
+}
+.kc[data-palette="violet"] {
+  --blue: var(--dsw-alias-accent-purple, #9a58d0);
+}
+.kc[data-palette="violet"] .klive {
+  --trend: var(--dsw-alias-link, #295ee8);
+}
+.kc .kc-presets {
+  font-size: 13px;
+  color: var(--muted);
+  margin: 10px 0 0;
+}
+.kc .kc-presets summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 500;
+}
+.kc .kc-style-body {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  margin-top: 8px;
+  background: var(--wash);
+  border-radius: 14px;
+}
+.kc .kc-style-body label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.kc .kc-adapt {
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+  min-width: 0;
+}
+.kc .kc-adapt select,
+.kc .kc-style-body select {
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px;
+  max-width: 100%;
+  color: var(--ink);
+  background: var(--paper);
+}
+.kc .kc-style-body button {
+  margin: 2px 0;
+  border: 1px solid var(--line);
+}
+.kc .kc-library {
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  min-width: 0;
+}
+.kc .kc-library p {
+  margin: 8px 0;
+  font-size: 13px;
+}
+.kc .kc-library .kc-look {
+  margin: 8px 0;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 12px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+.kc .kc-library .kc-look strong {
+  color: var(--ink);
+}
+.kc .kc-data {font-size:13px;line-height:1.45;overflow-wrap:anywhere;min-width:0}
+.kc .kc-data summary {font-weight:600;cursor:pointer;padding:5px 0}
+.kc .kc-data[open] {background:color-mix(in srgb,currentColor 5%,transparent);padding:12px;border-radius:12px}
+.kc .kc-data label,.kc .kc-data small {display:block;margin:10px 0;font-size:12px}
+.kc .kc-data select {display:block;margin:5px 0 14px;padding:8px;width:100%;font:inherit;background:transparent;color:inherit;border:1px solid color-mix(in srgb,currentColor 30%,transparent);border-radius:8px}
+.kc .kc-data button {font:inherit;font-weight:600;max-width:100%;white-space:normal;border:0;border-radius:9px;padding:10px 14px;cursor:pointer;background:var(--ink);color:var(--surface,Canvas)}
+.kc .kc-command {display:flex;gap:6px;flex-wrap:wrap;min-width:0}
+.kc .kc-command input {flex:1 1 152px}
+.kc .kc-command input,.kc .kc-library input {
+  font: inherit;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px;
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+.kc .kc-library button {
+  margin-right: 4px;
+  white-space: normal;
+}
+.kc .kc-library button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.kc .kc-head,
+.kc .kc-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.kc .kc-presets .kc-style-body button.kc-save-style {
+  color: var(--paper);
+  background: var(--ink);
+}
+.kc .kc-head {
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.kc .kc-controls {
+  border-top: 1px solid var(--line);
+  margin-top: 16px;
+  padding-top: 12px;
+}
+.kc .kc-controls button,
+.kc .kc-head button {
+  border: 0;
+  background: var(--wash);
+  color: var(--ink);
+  padding: 8px 11px;
+  cursor: pointer;
+  border-radius: 10px;
+  font: inherit;
+  font-weight: 550;
+}
+.kc button:hover {
+  filter: brightness(0.93);
+}
+.kc [role="status"]:not(:empty) {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.kc dialog {
+  box-sizing: border-box;
+  min-height: 100dvh;
+  height: 100dvh;
+  max-height: 100dvh;
+  max-width: 100vw;
+  background: var(--paper);
+  color: var(--ink);
+  border: 0;
+  padding: clamp(16px, 4vw, 36px);
+  overflow: auto;
+}
+.kc dialog::backdrop {
+  background: color-mix(in srgb, var(--ink) 35%, transparent);
+}
+.kc.kc-docked {
+  margin: 0;
+  padding: clamp(14px, 2vw, 24px);
+  border: 0;
+  border-radius: 0;
+  min-height: 100%;
+  font-family: system-ui, sans-serif;
+}
+.kc .kc-full {
+  width: 100vw;
+  margin: 0;
+}
+.kc .kc-full > * {
+  max-width: 1050px;
+  margin-inline: auto;
+}
+.kc dialog.kc-inline {
+  display: block;
+  position: static;
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: auto;
+  max-height: none;
+  min-height: 0;
+  max-width: none;
+  overflow: visible;
+}
+.kc .kc-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.kc .kc-switch button {
+  font: inherit;
+  font-size: 13px;
+  border: 1px solid transparent;
+  cursor: pointer;
+  background: var(--wash);
+  color: var(--ink);
+  border-radius: 8px;
+  padding: 7px 10px;
+}
+.kc .kc-switch [aria-pressed="true"] {
+  border-color: var(--blue);
+  background: var(--tint);
+}
+.kc .kc-controls {
+  position: relative;
+}
+.kc .kc-controls button[title] {
+  font-size: 19px;
+  line-height: 20px;
+  min-width: 36px;
+}
+.kc .kc-options {
+  order: 10;
+  margin-left: auto;
+}
+.kc .kc-options summary {
+  list-style: none;
+  padding: 9px 11px;
+  cursor: pointer;
+  background: var(--wash);
+  border-radius: 9px;
+  color: var(--ink);
+}
+.kc .kc-options summary::-webkit-details-marker {
+  display: none;
+}
+.kc .kc-options[open] {
+  flex-basis: 100%;
+}
+.kc .kc-options[open] summary {
+  width: fit-content;
+  margin-left: auto;
+  background: var(--tint);
+}
+.kc .kc-options > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0;
+}
+.kc .kc-head[hidden] {
+  display: none;
+}
