@@ -42,10 +42,10 @@ const RECENTES = 5
 const MESSAGE_MAX = 200
 
 /** Failures that asking again will not fix: a refused key, a model that is gone, a request the provider rejects. */
-const CODES_DURS = ['AUTH', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'INVALID_REQUEST', 'PI_AI_ERROR', 'CONTEXT_WINDOW_EXCEEDED']
+const CODES_DURS = ['AUTH', 'KEY_REFUSED', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'INVALID_REQUEST', 'PI_AI_ERROR', 'CONTEXT_WINDOW_EXCEEDED']
 
 /** The same causes, in the same words, as the model-health chip of the Models tab (kybernos-sessions publishes them). */
-export const CAUSES = { UNKNOWN_MODEL: 'gone', INVALID_MODEL: 'gone', INVALID_REQUEST: 'refused', PI_AI_ERROR: 'refused', AUTH: 'key', CONTEXT_WINDOW_EXCEEDED: 'text', TIMEOUT: 'silent', 'SANS-REPONSE': 'silent', ABORTED: 'silent' }
+export const CAUSES = { UNKNOWN_MODEL: 'gone', INVALID_MODEL: 'gone', INVALID_REQUEST: 'refused', PI_AI_ERROR: 'refused', AUTH: 'key', KEY_REFUSED: 'key', CONTEXT_WINDOW_EXCEEDED: 'text', TIMEOUT: 'silent', 'SANS-REPONSE': 'silent', ABORTED: 'silent' }
 export const causeDe = (code) => (Object.prototype.hasOwnProperty.call(CAUSES, code) ? CAUSES[code] : 'other')
 
 /** The record of a model that has never been seen. Pure. */

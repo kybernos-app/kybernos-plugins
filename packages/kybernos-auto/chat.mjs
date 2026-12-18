@@ -20,6 +20,7 @@ import { randomUUID } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { scenarioDe, texteDe } from './demo.mjs'
 import { empreinte } from './memoire.mjs'
+import { nomRoute, refusAcces, refusCle } from './cles.mjs'
 import { LEVELS, FIELDS, STYLES, pourquoiChoix, decider, lireDemande, lectureSure, promptDecision, questionsDecision, lectureDecision, jsonDansTexte, vueDecision, reglesApplicables, recetteApplicable } from './routing.mjs'
 
 /** The most chats remembered in the decisions file. */
@@ -27,7 +28,7 @@ export const DECISIONS_MAX = 300
 /** The turns kept per chat for « Why this model » (lot 6): the last ones, each a decision as it was taken. */
 export const TOURS_MAX = 20
 /** What one turn keeps of a decision (the « Why this model » pane reads it, nothing else). */
-const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'retour', 'membres', 'demo']
+const CLES_TOUR = ['routed', 'cause', 'pick', 'from', 'sig', 'via', 'raison', 'pourquoi', 'memoire', 'recette', 'task', 'team', 'role', 'budget', 'candidats', 'bar', 'filtres', 'sansCle', 'retour', 'membres', 'demo']
 export const tourDe = (patch, at) => {
   const t = { at }
   for (const k of CLES_TOUR) if (patch[k] !== undefined) t[k] = patch[k]
@@ -35,6 +36,8 @@ export const tourDe = (patch, at) => {
 }
 /** The code of a call the supplier behind Kybernos Cloud turned away (kybernos-cloud words it: `cloud-unavailable.mjs`). */
 const CODE_INDISPONIBLE = 'CLOUD_UNAVAILABLE'
+/** The failure code of a provider key that was refused: the page's card knows it. */
+export const CODE_CLE = 'KEY_REFUSED'
 
 /** The questions kept per chat for « Why this model » (Q1, Q2…): what each cost, read from the provider's own usage. */
 export const QUESTIONS_MAX = 30
@@ -443,7 +446,10 @@ export function createChatRouting (io) {
     const pol = await lirePolitique()
     const permis = catalogueAutorise(await io.catalogue(), pol.allowed)
     if (pol.allowed !== null && !permis.applique) log('routing: the owner\'s list of models names none of this computer\'s, it is not applied')
-    const bas = routesEnPanne()
+    const refusees = await clesRefusees()
+    const bas = new Set([...routesEnPanne(), ...refusees])
+    // The providers of this list whose key was refused: « Why » names them.
+    const sansCle = [...refusees].filter((r) => permis.cat.some((m) => m && typeof m.cle === 'string' && m.cle.indexOf(r + '/') === 0))
     const horsPanne = bas.size === 0 ? permis.cat : permis.cat.filter((m) => !(m && typeof m.cle === 'string' && bas.has(m.cle.slice(0, m.cle.indexOf('/')))))
     // Every model on a route that is down: the catalogue is kept as it is (no model at all would answer either).
     const cat = horsPanne.length > 0 ? horsPanne : permis.cat
@@ -454,7 +460,7 @@ export function createChatRouting (io) {
     const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat, mem)
     const recette = recetteApplicable(lu.sig.field, notes.recettes, opts.aide === true)
     const r = decider(lu.sig, cat, { memoire: mem, recette, biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul, machinesSeul: reg.machinesSeul })
-    return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
+    return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg, sansCle }
   }
 
   // Whether the account's budget refuses paid calls right now, asked of kybernos-cloud at most once a minute (a refusal seen by a chat counts too).
@@ -564,7 +570,11 @@ export function createChatRouting (io) {
    *  for provider ») fails the whole turn when switched to (owner, 2026-12-08). Asked of the engine itself; when it cannot be asked the
    *  chain stays as it is. Never empty when the chain was not: nothing reachable keeps the session's model (pick null). */
   const joignables = async (chain) => {
-    const liste = Array.isArray(chain) ? chain.filter((c) => typeof c === 'string' && c.indexOf('/') > 0) : []
+    const toutes = Array.isArray(chain) ? chain.filter((c) => typeof c === 'string' && c.indexOf('/') > 0) : []
+    // A provider whose key was refused is not a pick either when a list or a pinned model names it, unless nothing else is left.
+    const refusees = await clesRefusees()
+    const avecCle = refusees.size === 0 ? toutes : toutes.filter((c) => !refusees.has(c.slice(0, c.indexOf('/'))))
+    const liste = avecCle.length > 0 ? avecCle : toutes
     let llm = null
     try { llm = io.llm() } catch (e) { llm = null }
     if (llm === null || llm === undefined || typeof llm.resolveModelInfo !== 'function') return liste
@@ -575,6 +585,8 @@ export function createChatRouting (io) {
     }
     return out
   }
+  /** The routes whose key was refused (cles.mjs); none when it cannot be read. */
+  async function clesRefusees () { try { return typeof io.clesRefusees === 'function' ? await io.clesRefusees() : new Set() } catch (e) { return new Set() } }
   const NOT_A_MEMBER = Symbol('not a team member')
   const estMembre = (agent) => {
     try { const h = agent.session.header; return h !== null && typeof h === 'object' && (h.origin === 'subagent' || (typeof h.delegationDepth === 'number' && h.delegationDepth > 0)) } catch (e) { return false }
@@ -721,7 +733,7 @@ export function createChatRouting (io) {
       const chain = voulu.pick === null ? voulu.chain : await joignables(voulu.chain && voulu.chain.length > 0 ? voulu.chain : [voulu.pick])
       const pick = voulu.pick === null || chain.length === 0 ? null : chain[0]
       if (d !== null && d.r.recette && pick !== null && pick === d.vue.pick && reg.primary === '') recetteUtilisee(d.r.recette)
-      const atTour = memoire(id, { routed: true, ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model, ...(d === null ? {} : etendue(d)) })
+      const atTour = memoire(id, { routed: true, ...(d !== null && d.sansCle.length > 0 ? { sansCle: d.sansCle } : {}), ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model, ...(d === null ? {} : etendue(d)) })
       if (d !== null && pick !== null) garderCarte(id, atTour, d.vue, pick, chain)
       if (pick !== null) nouvelleQuestion(id, payload.messages, reg.privateList)
       // How to answer (Jev's third question): a plain reply without thinking, thinking on, or the default effort for an agent turn.
@@ -735,7 +747,7 @@ export function createChatRouting (io) {
     }
   }
 
-  const IMMEDIATE = ['AUTH', 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER', CODE_INDISPONIBLE]
+  const IMMEDIATE = ['AUTH', CODE_CLE, 'UNKNOWN_MODEL', 'INVALID_MODEL', 'NO_ADAPTER', CODE_INDISPONIBLE]
   const TRANSIENT = ['RATE_LIMIT', 'QUOTA', 'OVERLOADED', 'SERVER', 'TIMEOUT', 'TRANSPORT', 'NETWORK']
 
   /** `agent/request-error`: a routed chat whose model failed moves to the next model of its chain, from the next message. */
@@ -776,7 +788,8 @@ export function createChatRouting (io) {
       // After the chain, the free models: a used-up quota never refuses them (I.14: a free model answered in the same chat at once).
       const gratuits = compte && prix !== null ? [...prix.entries()].filter(([, p]) => p === 0).map(([c]) => c) : []
       const candidats = (rec.chain || []).concat(gratuits.filter((c) => (rec.chain || []).indexOf(c) < 0))
-      const suite = io.sains(candidats.filter((c) => tried.indexOf(c) < 0 && !(enPanne && c.slice(0, c.indexOf('/')) === route) && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
+      const refusees = await clesRefusees()
+      const suite = io.sains(candidats.filter((c) => !refusees.has(c.slice(0, c.indexOf('/'))) && tried.indexOf(c) < 0 && !(enPanne && c.slice(0, c.indexOf('/')) === route) && !(compte && c.slice(0, c.indexOf('/')) === route && !moinsCher(c))))
       const to = suite[0]
       if (to === undefined) { memoire(id, { tried, notice: { from: failed, to: null, code, at: now() } }); return downstream }
       const coupe = to.indexOf('/')
@@ -1063,7 +1076,7 @@ export function createChatRouting (io) {
   const estContenu = (c) => c === null || typeof c !== 'object' || (c.type !== 'usage' && c.type !== 'finish')
   /** The models of an Auto Mode chat that may take over a call its route turned away: its own chain, on the routes that answer, reachable,
    *  and allowed by the memory's #privacy rules for these very messages. A chat whose model was picked by hand has none. */
-  const releveurs = async (options, route) => {
+  const releveurs = async (options, route, memeRoute = false) => {
     const id = typeof options.sessionId === 'string' ? options.sessionId : ''
     const rec = id === '' ? undefined : io.decisions()[id]
     if (rec === undefined || rec === null || rec.routed !== true || !Array.isArray(rec.chain)) return []
@@ -1072,7 +1085,7 @@ export function createChatRouting (io) {
     const bas = routesEnPanne()
     const deja = Array.isArray(rec.tried) ? rec.tried : []
     const ok = []
-    for (const c of await joignables(io.sains(rec.chain.filter((x) => { const r = x.slice(0, x.indexOf('/')); return r !== route && !bas.has(r) && deja.indexOf(x) < 0 })))) {
+    for (const c of await joignables(io.sains(rec.chain.filter((x) => { const r = x.slice(0, x.indexOf('/')); return (memeRoute ? x !== appele : r !== route) && !bas.has(r) && deja.indexOf(x) < 0 })))) {
       const coupe = c.indexOf('/')
       if (aDesReglesMemoire() && (await gardeMemoire({ ...options, provider: c.slice(0, coupe), model: c.slice(coupe + 1) })) !== null) continue
       ok.push(c)
@@ -1092,32 +1105,40 @@ export function createChatRouting (io) {
       if (!estFinEnErreur(c)) {
         if (ecrit) { yield c; continue }
         attente.push(c)
-        if (estContenu(c)) { ecrit = true; yield * attente.splice(0) }
+        if (estContenu(c)) { ecrit = true; if (typeof io.cleMarche === 'function') io.cleMarche(route); yield * attente.splice(0) }
         continue
       }
       const f = c.reason.failure !== null && typeof c.reason.failure === 'object' ? c.reason.failure : {}
       const msg = typeof f.message === 'string' ? f.message : ''
       // « My GPU » that does not start (no free card, credits, the server) turns away every call the same way: the next model the request
       // allows answers (routing recette, 2026-12-18: a patient message waited for five retries, then ended in red).
-      if (!ROUTE_BAS.test(msg) && f.code !== CODE_INDISPONIBLE && route !== ROUTE_GPU) { yield * attente.splice(0); yield c; continue }
+      // Access refused. A key: its provider is left out of Auto Mode until the key changes, and whoever picked the model reads one plain
+      // sentence. One model only (403, a plan that does not hold it): another model answers, of the same provider too.
+      const acces = refusAcces(f)
+      const cleKo = acces && refusCle(route, f)
+      if (cleKo && typeof io.refuserCle === 'function') await io.refuserCle(route)
+      // (A probe, which has no chat, keeps the engine's own code: the health of the models reads it.)
+      const fin = cleKo && options.sessionId ? { ...c, reason: { ...c.reason, failure: { ...f, code: CODE_CLE, message: 'The ' + nomRoute(route) + ' key was refused. Check it in AI Providers and Models.' } } } : c
+      if (!acces && !ROUTE_BAS.test(msg) && f.code !== CODE_INDISPONIBLE && route !== ROUTE_GPU) { yield * attente.splice(0); yield c; continue }
       const de = route + '/' + options.model
-      log('routing: ' + (options.sessionId || 'a call') + ': ' + de + ' was turned away, its route is set aside: ' + msg.slice(0, 400))
-      routesBas.set(route, now() + ROUTE_BAS_MS)
+      log('routing: ' + (options.sessionId || 'a call') + ': ' + de + ' was turned away' + (acces ? ' (access refused): ' : ', its route is set aside: ') + msg.slice(0, 400))
+      if (!acces) routesBas.set(route, now() + ROUTE_BAS_MS)
+      else if (!cleKo) io.note(de, { etat: 'bascule', code: 'AUTH', message: msg.slice(0, 300) })
       if (!ecrit && !(options.signal && options.signal.aborted === true)) {
         let suivants = []
-        try { suivants = await releveurs(options, route) } catch (e) { suivants = [] }
+        try { suivants = await releveurs(options, route, acces && !cleKo) } catch (e) { suivants = [] }
         for (const vers of suivants) {
           if (options.signal && options.signal.aborted === true) break
-          if (yield * relever(options, de, vers)) return
+          if (yield * relever(options, de, vers, cleKo ? CODE_CLE : (acces ? 'AUTH' : CODE_INDISPONIBLE))) return
         }
       }
       yield * attente.splice(0)
-      yield c
+      yield fin
     }
     yield * attente
   }
   /** One model of the chain answers in place of the one turned away: true once it wrote something (its answer is then the turn's), false when it failed first. */
-  async function * relever (options, de, vers) {
+  async function * relever (options, de, vers, code = CODE_INDISPONIBLE) {
     const id = options.sessionId
     const coupe = vers.indexOf('/')
     const provider = vers.slice(0, coupe)
@@ -1147,7 +1168,7 @@ export function createChatRouting (io) {
             const agent = ref === undefined ? undefined : ref.deref()
             if (agent !== undefined) agent.model.select({ provider, model, ...(effort === undefined ? {} : { reasoningEffort: effort }) })
           } catch (e) { log('routing: ' + id + ': the next message could not be moved to ' + vers + ': ' + String(e && e.message ? e.message : e)) }
-          memoire(id, { pick: vers, tried: [...new Set((rec && Array.isArray(rec.tried) ? rec.tried : []).concat([de]))], notice: { from: de, to: vers, code: CODE_INDISPONIBLE, at: now() } })
+          memoire(id, { pick: vers, tried: [...new Set((rec && Array.isArray(rec.tried) ? rec.tried : []).concat([de]))], notice: { from: de, to: vers, code, at: now() } })
           log('routing: ' + id + ' ' + de + ' → ' + vers + ' (same turn)')
         }
         yield * attente.splice(0)

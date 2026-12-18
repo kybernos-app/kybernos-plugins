@@ -112,6 +112,18 @@ const valeurNamespace = async (settings, ns) => {
   return f === undefined ? undefined : f.value
 }
 
+/** The key a provider route uses now, for its fingerprint (cles.mjs) and nothing else: null when the profile names none or it cannot be read. */
+export async function cleDeRoute (services, route) {
+  try {
+    const ns = await valeurNamespace(services.settings, 'llm-pi-ai')
+    const profil = ns && ns.providers && ns.providers[route]
+    const ref = profil && typeof profil.apiKeyEnv === 'string' ? profil.apiKeyEnv : ''
+    if (ref === '' || !services.credentials || typeof services.credentials.resolve !== 'function') return null
+    const r = await services.credentials.resolve(ref)
+    return r && typeof r.value === 'string' && r.value !== '' ? r.value : null
+  } catch (e) { return null }
+}
+
 /**
  * Every configured model, with whether its provider is connected: a provider is connected when its profile names no key (a local
  * engine, an account) or when the key it names exists. Only the EXISTENCE of a key is asked of the credentials service. An unreadable

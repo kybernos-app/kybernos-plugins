@@ -330,7 +330,10 @@ export const decider = (sig, modeles, opts = {}) => {
   // (routing recette, 2026-12-18: the dearest model of all was the first fallback of a one-line patient message).
   const ecartes = assezBons.filter((x) => ok.indexOf(x) < 0 && x !== pick).sort(parPrix)
   const below = ecartes.concat(list.filter((x) => ok.indexOf(x) < 0 && x !== pick && ecartes.indexOf(x) < 0))
-  const chain = [pick].concat(rest, below).slice(0, CHAIN_MAX)
+  // What comes after a recipe's model is first another one the recipe names.
+  const memeRecette = parRecette === undefined ? [] : list.filter((x) => x !== pick && deLaRecette(x)).sort((a, b) => b.sc - a.sc || parPrix(a, b))
+  const apres = (l) => l.filter((x) => memeRecette.indexOf(x) < 0)
+  const chain = [pick].concat(memeRecette, apres(rest), apres(below)).slice(0, CHAIN_MAX)
   const raison = pin !== undefined ? 'epingle' : (parRecette !== undefined ? 'recette' : (mem !== null ? 'memoire' : (privee ? 'prive' : (budgetVide ? 'budget' : level))))
   return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, ecarte, memoire: mem === null ? null : mem.notes, recette: parRecette !== undefined ? rec.id : null }
 }
