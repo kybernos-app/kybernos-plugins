@@ -1,4 +1,5 @@
 import AppKit
+import ServiceManagement
 import UserNotifications
 import WebKit
 
@@ -7,9 +8,11 @@ import WebKit
 // person back to Kybernos. A click on the K opens the panel of the floating window: the host serves that page (`/kybernos-pulse/panel`, drawn
 // by the same code as the floating window) and the app only shows it in a web view. The app itself sends no write: the page does, with the
 // app's own token (a file only the owner can read), and only for the plugin's two writes (mark read, dismiss, quiet).
+// With the same token the app reads the figures of the widgets put on the desktop (Desktop.swift).
 //
-//   KybernosPulse [--port 3080] [--lang fr|en] [--selftest state.json] [--panelcheck]
+//   KybernosPulse [--port 3080] [--lang fr|en] [--selftest state.json] [--panelcheck] [--desktopcheck folder [--dark]]
 //   --panelcheck loads the panel page of the local DSH in the real web view, clicks its first arrow, prints what it saw as JSON and quits (no icon).
+//   --desktopcheck draws the desktop widgets into PNG files in that folder, from the local DSH or from the last saved figures, and quits (nothing on screen).
 
 // MARK: - Arguments
 
@@ -17,6 +20,8 @@ struct Options {
     var port = Int(ProcessInfo.processInfo.environment["KYBERNOS_PORT"] ?? "") ?? 3080
     var selftest: String?
     var panelcheck = false
+    var desktopcheck: String?
+    var dark = false
 }
 
 func parseOptions() -> Options {
@@ -29,6 +34,8 @@ func parseOptions() -> Options {
         case "--lang": if let v = args.first { Words.forced = v.lowercased().hasPrefix("fr"); args.removeFirst() }
         case "--selftest": if let v = args.first { o.selftest = v; args.removeFirst() }
         case "--panelcheck": o.panelcheck = true
+        case "--desktopcheck": if let v = args.first { o.desktopcheck = v; args.removeFirst() }
+        case "--dark": o.dark = true
         default: break
         }
     }
@@ -77,6 +84,8 @@ final class PanelView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     private let webView: WKWebView
     private let base: URL
     private let onAct: (String) -> Void
+    /// Whether the widgets are on the desktop: the page words its button with it.
+    var onDesktop: () -> Bool = { false }
     private var loaded = false
 
     init(base: URL, onAct: @escaping (String) -> Void) {
@@ -102,9 +111,9 @@ final class PanelView: NSObject, WKScriptMessageHandler, WKNavigationDelegate, W
     }
 
     /// The token goes into the page of this app's own address, and only there (the navigation is held to that address below).
-    private func putToken() {
+    func putToken() {
         guard let t = readHelperToken() else { return }
-        webView.evaluateJavaScript("window.__PULSE_TOKEN__ = \"\(t)\"; window.__pulseRefresh && window.__pulseRefresh()", completionHandler: nil)
+        webView.evaluateJavaScript("window.__PULSE_TOKEN__ = \"\(t)\"; window.__PULSE_DESKTOP__ = \(onDesktop()); window.__pulseRefresh && window.__pulseRefresh()", completionHandler: nil)
     }
 
     /// For `--panelcheck`: runs a script in the page and hands back its result.
@@ -148,6 +157,7 @@ final class PulseApp: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
     private let menu = NSMenu()
     private let popover = NSPopover()
     private var panel: PanelView?
+    private lazy var desktop = Desktop(base: base, session: session, onOpen: { [weak self] in self?.openKybernos() })
     private var state: PulseState?
     private var timer: Timer?
     private var bannersAllowed = false
@@ -183,11 +193,13 @@ final class PulseApp: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
         item.button?.action = #selector(statusClicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         let view = PanelView(base: base, onAct: { [weak self] act in self?.panelAct(act) })
+        view.onDesktop = { [weak self] in self?.desktop.isOn ?? false }
         panel = view
         popover.contentViewController = view.controller
         popover.contentSize = NSSize(width: 380, height: 580)
         popover.behavior = .transient
         redraw()
+        desktop.start()
         askForBanners()
         refresh()
         timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.refresh() }
@@ -213,6 +225,7 @@ final class PulseApp: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
                 self.state = fresh
                 if cameBack { self.panel?.reload() }
                 self.redraw()
+                self.desktop.tick(running: fresh != nil)
                 if let s = fresh { self.postBanners(s) }
             }
         }.resume()
@@ -278,6 +291,16 @@ final class PulseApp: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
         open.target = self
         open.isEnabled = state != nil
         menu.addItem(open)
+        menu.addItem(.separator())
+        let desk = NSMenuItem(title: Words.t("Widgets sur le bureau", "Widgets on the desktop"), action: #selector(toggleDesktop), keyEquivalent: "")
+        desk.target = self
+        desk.state = desktop.isOn ? .on : .off
+        menu.addItem(desk)
+        let login = NSMenuItem(title: Words.t("Ouvrir au démarrage du Mac", "Open when the Mac starts"), action: #selector(toggleLogin), keyEquivalent: "")
+        login.target = self
+        login.state = SMAppService.mainApp.status == .enabled ? .on : .off
+        menu.addItem(login)
+        menu.addItem(.separator())
         let quit = NSMenuItem(title: Words.t("Quitter Kybernos Pulse", "Quit Kybernos Pulse"), action: #selector(quitApp), keyEquivalent: "q")
         quit.target = self
         menu.addItem(quit)
@@ -302,13 +325,26 @@ final class PulseApp: NSObject, NSApplicationDelegate, NSMenuDelegate, UNUserNot
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    /// What the panel page asks of the app: bring the person to Kybernos, or close the panel. Nothing else is accepted.
+    /// What the panel page asks of the app: bring the person to Kybernos, close the panel, or put the widgets on the desktop. Nothing else is accepted.
     private func panelAct(_ act: String) {
         switch act {
         case "open", "settings": popover.performClose(nil); NSWorkspace.shared.open(base)
         case "close": popover.performClose(nil)
+        case "desktop": toggleDesktop()
         default: break
         }
+    }
+
+    @objc private func toggleDesktop() {
+        desktop.set(on: !desktop.isOn)
+        panel?.putToken()
+    }
+
+    /// Only ever on the person's own click. macOS may ask them to allow it in its settings: they are taken there.
+    @objc private func toggleLogin() {
+        let service = SMAppService.mainApp
+        do { if service.status == .enabled { try service.unregister() } else { try service.register() } } catch { NSSound.beep() }
+        if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
     }
 
     @objc private func openKybernos() { NSWorkspace.shared.open(base) }
@@ -370,6 +406,29 @@ if options.panelcheck {
                     exit(0)
                 }
             }
+        }
+    }
+    app.run()
+} else if let folder = options.desktopcheck {
+    // The widgets as the desktop would hold them, each drawn into a file; no window is ever put on screen and no choice of the person is touched.
+    app.appearance = NSAppearance(named: options.dark ? .darkAqua : .aqua)
+    let config = URLSessionConfiguration.ephemeral
+    config.timeoutIntervalForRequest = 3
+    let desktop = Desktop(base: URL(string: "http://127.0.0.1:\(options.port)/")!, session: URLSession(configuration: config), real: false, onOpen: {})
+    DispatchQueue.main.async {
+        desktop.check { live in
+            var out: [[String: Any]] = []
+            for w in desktop.widgets {
+                guard let window = desktop.windows[w.id], let view = window.contentView, let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+                view.cacheDisplay(in: view.bounds, to: bitmap)
+                let name = "\(out.count + 1)-\(w.size).png"
+                try? bitmap.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: folder).appendingPathComponent(name))
+                let f = window.frame
+                out.append(["id": w.id, "status": w.status, "file": name, "frame": [f.minX, f.minY, f.width, f.height], "level": window.level.rawValue, "visible": window.isVisible,
+                            "foot": deskFoot(w, running: desktop.running, now: Date().timeIntervalSince1970 * 1000)])
+            }
+            if let data = try? JSONSerialization.data(withJSONObject: ["live": live, "widgets": out], options: [.prettyPrinted, .sortedKeys]) { print(String(data: data, encoding: .utf8) ?? "") }
+            exit(0)
         }
     }
     app.run()

@@ -72,7 +72,7 @@ assert.ok(/connect-src 'self'/.test(PANEL_CSP) && /default-src 'none'/.test(PANE
 ok('the policy it is served under allows its own scripts and its own host only, no eval')
 
 // The page, run on a stand-in of a browser: it draws, polls, answers the clicks and writes only with a token.
-const runPage = async ({ token, state, down, widgets = null }) => {
+const runPage = async ({ token, state, down, widgets = null, desktop }) => {
   const calls = []
   const handlers = {}
   const posted = []
@@ -90,6 +90,7 @@ const runPage = async ({ token, state, down, widgets = null }) => {
   }
   const window = { open: (u) => calls.push('open:' + u) }
   if (token !== undefined) window.__PULSE_TOKEN__ = token
+  if (desktop !== undefined) window.__PULSE_DESKTOP__ = desktop
   window.webkit = { messageHandlers: { pulse: { postMessage: (m) => posted.push(m) } } }
   const intervals = []
   const ctx = { window, document, location: { search: '?lang=en' }, URLSearchParams, fetch: fakeFetch, setInterval: (fn, ms) => { intervals.push(ms); return 1 }, Date, JSON, Array, String, Math, Promise }
@@ -166,6 +167,15 @@ const times = asked().length
 await p.window.__pulseRefresh()
 assert.equal(asked().length, times + 1)
 ok('opening the panel reads the figures at that moment')
+assert.ok(!drawn.includes('data-act="desktop"'))
+for (const [desktop, word] of [[false, 'Put on the desktop'], [true, 'Remove from the desktop']]) {
+  p = await runPage({ token: 'a'.repeat(64), state, widgets: [ready], desktop })
+  p.click({ 'data-act': 'tab', 'data-v': 'widgets' })
+  assert.ok(p.nodes.root.innerHTML.includes(word))
+  p.click({ 'data-act': 'desktop' })
+  assert.equal(p.posted.at(-1).act, 'desktop')
+}
+ok('the desktop button is there only when the app says it can, says what it will do, and asks the app')
 p = await runPage({ token: 'a'.repeat(64), state, down: true })
 assert.ok(p.nodes.root.innerHTML.includes('Kybernos is not running'))
 ok('with DSH down it says so, in words, instead of an error')

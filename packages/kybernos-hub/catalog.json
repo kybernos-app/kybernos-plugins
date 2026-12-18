@@ -3010,7 +3010,7 @@
       "glyphe": "bell",
       "famille": "base",
       "palier": "core",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "socle": false,
       "defaut": "developpement",
       "poids_ko": 81,
@@ -3037,8 +3037,8 @@
             "en": "Choose when to be told. Each card has an arrow that brings you back to Kybernos, on the Automations page."
           },
           {
-            "fr": "Onglet « Widgets » : tu y retrouves les widgets que tu as gardés avec Kaby, avec leurs chiffres à jour.",
-            "en": "The “Widgets” tab shows the widgets you kept with Kaby, with their figures up to date."
+            "fr": "Onglet « Widgets » du K en haut du Mac : tes widgets gardés. « Poser sur le bureau » les garde sous les yeux, Kybernos arrêté ou non.",
+            "en": "“Widgets” tab of the K at the top of the Mac: the widgets you kept. “Put on the desktop” keeps them in sight, even with Kybernos stopped."
           }
         ],
         "where": {
