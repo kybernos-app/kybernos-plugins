@@ -477,6 +477,14 @@ console.log('the routes')
   check('the primary and the fallback of Kaby’s Model page are written', pf.status === 200 && pf.body.reglages.primary === 'kybernos/sonnet' && pf.body.reglages.fallback === 'none', pf.body)
   check('a primary that is not route/model is refused', (await call('/kybernos-auto/routing/settings', 'POST', { routingPrimary: 'sonnet' })).body.code === 'primary')
   check('« auto » brings the routing back', (await call('/kybernos-auto/routing/settings', 'POST', { routingPrimary: '', routingFallback: 'auto' })).body.reglages.primary === '')
+  const fo = await call('/kybernos-auto/routing/settings', 'POST', { routingFreeOnly: true, routingEuOnly: true })
+  check('the « Free » and « Hosted in Europe » chips are written as settings', fo.status === 200 && fo.body.reglages.gratuitSeul === true && fo.body.reglages.europe === true, fo.body)
+  check('a chip that is not a boolean is refused', (await call('/kybernos-auto/routing/settings', 'POST', { routingFreeOnly: 1 })).body.code === 'routingFreeOnly')
+  check('the picker has its read-only route', typeof routes['/kybernos-auto/seat'] === 'function' && (await call('/kybernos-auto/seat', 'POST', {})).status === 405)
+  const seatR = await call('/kybernos-auto/seat', 'GET')
+  check('GET /seat: the scope, the « A » list, the four constraints, the limit', seatR.status === 200 && seatR.body.ok === true && seatR.body.scope === 'all' && Array.isArray(seatR.body.whitelist) && seatR.body.max === 200 &&
+    JSON.stringify(seatR.body.contraintes) === JSON.stringify({ free: true, local: false, zdr: false, europe: true }) && Array.isArray(seatR.body.models), seatR.body)
+  await call('/kybernos-auto/routing/settings', 'POST', { routingFreeOnly: false, routingEuOnly: false })
   const empty = await call('/kybernos-auto/routing/try', 'POST', { texte: '  ' })
   check('an empty request is refused', empty.status === 400 && empty.body.code === 'texte')
   rmSync(home, { recursive: true, force: true })
@@ -781,6 +789,52 @@ console.log('A better model the ZDR or Europe option left out is named (2026-12-
   const e = decider(sig, ms, { europe: true })
   check('Europe only: the better one outside Europe is named', e.ecarte.cle === 'x/best' && e.ecarte.cause === 'europe')
   check('a left-out model no better than the pick is not named', decider(sig, [mk('x/low', 50, false, false), mk('x/z', 60, true, false)], { zdrTout: true }).ecarte === null)
+}
+
+console.log('Auto Mode in the model picker: the « A » list and the four chips as constraints (lot 2, 2026-12-18)')
+{
+  // The pool is the « A » list (what the picker's badge writes); the chips' settings filter it. Every pick must be in both.
+  const mk = (cle, sc, o) => ({ cle, nom: cle, prix: 1, unite: 'M', local: false, zdr: false, europe: false, scores: { generic: sc, coding: sc }, estimes: {}, ...o })
+  const all = [mk('x/top', 95), mk('x/free', 70, { prix: 0 }), mk('mistral/eu', 80, { europe: true }), mk('x/zdr', 75, { zdr: true }), mk('ollama/mine', 50, { local: true, prix: 0, europe: true }), mk('x/zdr-eu', 85, { zdr: true, europe: true })]
+  const sig = { field: 'coding', level: 'normal', style: 'thinking', sensible: false }
+  const reg = (extra) => lireReglagesRoutage({ routingMode: 'best', ...extra })
+  const run = (list, extra) => { const r = reg(extra); return decider(sig, list, { mode: r.mode, zdrTout: r.zdrTout, europe: r.europe, gratuitSeul: r.gratuitSeul }) }
+  check('routingFreeOnly is read (off by default)', reg({}).gratuitSeul === false && reg({ routingFreeOnly: true }).gratuitSeul === true && reg({ routingFreeOnly: 'yes' }).gratuitSeul === false)
+  const A = all.filter((m) => ['x/top', 'x/free', 'mistral/eu', 'ollama/mine'].indexOf(m.cle) >= 0)
+  const inA = (r) => r.list.every((x) => A.indexOf(x.m) >= 0) && r.chain.every((x) => A.indexOf(x.m) >= 0) && (r.pick === null || A.indexOf(r.pick.m) >= 0)
+  const none = run(A, {})
+  check('no chip: the pick is the best « A » model, never one outside the list', none.pick.m.cle === 'x/top' && inA(none))
+  const free = run(A, { routingFreeOnly: true })
+  check('« Free »: only « A » models that cost nothing more (a model of my machines included)', free.pick !== null && free.list.every((x) => x.m.prix === 0) && inA(free), free.list.map((x) => x.m.cle))
+  const eu = run(A, { routingEuOnly: true })
+  check('« Hosted in Europe »: only « A » models hosted in Europe or on my machines', eu.list.every((x) => x.m.europe === true || x.m.local === true) && eu.pick.m.cle === 'mistral/eu' && inA(eu), eu.list.map((x) => x.m.cle))
+  const zdr = run(A, { routingZdrAll: true })
+  check('« No data kept »: only « A » models of a ZDR route or on my machines (x/zdr is not in « A »)', zdr.list.every((x) => x.m.zdr === true || x.m.local === true) && zdr.pick.m.cle === 'ollama/mine' && inA(zdr), zdr.list.map((x) => x.m.cle))
+  const mine = run(A, { routingPrivateAll: true })
+  check('« On my machines » (100 % private): only « A » models of my machines', mine.list.every((x) => x.m.local === true) && mine.pick.m.cle === 'ollama/mine' && inA(mine))
+  const both = run(A, { routingFreeOnly: true, routingEuOnly: true })
+  check('two chips at once: every constraint holds', both.list.every((x) => x.m.prix === 0 && (x.m.europe === true || x.m.local === true)) && both.pick.m.cle === 'ollama/mine')
+  const nothing = run(A.filter((m) => m.prix !== 0), { routingFreeOnly: true })
+  check('nothing in « A » passes: no pick, and the reason names the chip', nothing.pick === null && nothing.raison === 'gratuit-aucun', nothing.raison)
+  check('a better model the « Free » chip left out is named with its cause', run(A, { routingFreeOnly: true }).ecarte.cle === 'x/top' && run(A, { routingFreeOnly: true }).ecarte.cause === 'gratuit')
+  check('« Free first » stays a preference, « Free » a rule', decider(sig, A.filter((m) => m.prix !== 0), { mode: 'free' }).pick !== null)
+
+  // The whole chain: the typed « A » list in settings.json, the pool built from it, the decision with the chip on.
+  const home = mkdtempSync(join(tmpdir(), 'kar-amode-'))
+  mkdirSync(join(home, 'kybernos'), { recursive: true })
+  const reglagesFichier = join(home, 'kybernos', 'settings.json')
+  const connus = [['x', 'top'], ['x', 'free-model-free'], ['mistral', 'large'], ['opencode-free', 'big-pickle']].map(([r, i]) => ({ cle: r + '/' + i, route: r, id: i, connecte: true, locale: false }))
+  writeFileSync(reglagesFichier, JSON.stringify({ autoScope: 'custom', autoWhitelist: ['x/top', 'mistral/large'], routingFreeOnly: true, routingZdr: ['mistral'] }))
+  const pool = creerPoolRoutage({ home, univers: { lire: async () => connus, cache: () => connus }, reglagesFichier })
+  const cat = await pool.lire()
+  check('the pool is the « A » list', cat.map((m) => m.cle).sort().join() === 'mistral/large,x/top', cat.map((m) => m.cle))
+  check('the picker reads the list Auto Mode routes among now', (await pool.effective()).join() === 'x/top,mistral/large')
+  const fl = await pool.drapeaux()
+  const f = (c) => fl.find((m) => m.cle === c)
+  check('the picker reads each connected model\'s facts (free, mine, ZDR, Europe)', fl.length === 4 && f('opencode-free/big-pickle').free === true && f('mistral/large').europe === true && f('mistral/large').zdr === true && f('x/top').free === false, fl)
+  const r = decider(sig, cat, { gratuitSeul: true })
+  check('« Free » on and no free model in « A »: nothing outside « A » is picked', r.pick === null && r.raison === 'gratuit-aucun')
+  rmSync(home, { recursive: true, force: true })
 }
 
 console.log('« Mon GPU » and « 100 % privé » (step 4, 2026-12-11)')

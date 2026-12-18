@@ -64,6 +64,9 @@ export const lireReglagesRoutage = (brut) => {
     zdr: liste(b.routingZdr, 64),
     zdrTout: b.routingZdrAll === true,
     europe: b.routingEuOnly === true,
+    // « Free » in the composer's model picker, as a constraint of Auto Mode (2026-12-18): only models that cost nothing more (free, a subscription
+    // the person has, their own machines). Hard, unlike the « Free first » mode, which only prefers them.
+    gratuitSeul: b.routingFreeOnly === true,
     privateList: liste(b.routingPrivateList, 200),
     pins,
     // Kaby's Model page: '' = Auto Mode picks; 'route/model' = always that model (routed the same way, with no decision call).
@@ -396,7 +399,7 @@ export function createChatRouting (io) {
     if (pol.allowed !== null && !permis.applique) log('routing: the owner\'s list of models names none of this computer\'s, it is not applied')
     const cat = permis.cat
     const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat)
-    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe })
+    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul })
     return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
   }
 
@@ -647,6 +650,10 @@ export function createChatRouting (io) {
       fr: 'Option « Hébergé en Europe » : aucun modèle de cet ordinateur ni aucun fournisseur hébergé en Europe ne peut répondre, et rien n’a été envoyé. Connecte un fournisseur européen (Mistral, Scaleway…) ou coupe l’option dans Routage IA.',
       en: '“Hosted in Europe” option: no model on this computer nor any provider hosted in Europe can answer, and nothing was sent. Connect a European provider (Mistral, Scaleway…) or turn the option off in AI Routing.',
     },
+    'gratuit-aucun': {
+      fr: 'Filtre « Gratuit » d’Auto Mode : aucun modèle gratuit autorisé à Auto Mode ne peut répondre, et rien n’a été envoyé. Ajoute un modèle gratuit à Auto Mode (pastille A) ou coupe le filtre dans le sélecteur de modèles.',
+      en: '“Free” filter of Auto Mode: no free model allowed to Auto Mode can answer, and nothing was sent. Add a free model to Auto Mode (the A badge) or turn the filter off in the model picker.',
+    },
     'private-aucun': {
       fr: 'Mode « Privé » : ni « Mon GPU » ni un modèle de cet ordinateur ne peut répondre, et rien n’a été envoyé ailleurs. Ajoute un modèle texte à tes GPU, installe un modèle local (Ollama), ou repasse Routage IA sur « Meilleure réponse ».',
       en: '“Private” mode: neither “My GPU” nor a model on this computer can answer, and nothing was sent anywhere else. Add a text model to your GPUs, install a local model (Ollama), or set AI Routing back to “Best answer”.',
@@ -672,6 +679,7 @@ export function createChatRouting (io) {
     if (rec.raison === 'private-aucun' && reglages().mode === 'private') return rec.raison
     if (rec.raison === 'zdr-aucun' && reglages().zdrTout === true) return rec.raison
     if (rec.raison === 'europe-aucun' && reglages().europe === true) return rec.raison
+    if (rec.raison === 'gratuit-aucun' && reglages().gratuitSeul === true) return rec.raison
     return null
   }
   /** `llm/stream`: a chat that nothing may answer gets one plain line instead of a model call, so it never falls silently on the cloud

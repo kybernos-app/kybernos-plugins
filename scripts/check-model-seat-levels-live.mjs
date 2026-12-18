@@ -6,7 +6,7 @@
 //   source scripts/sandbox/env.sh && node scripts/check-model-seat-levels-live.mjs                      desktop, mouse
 //   source scripts/sandbox/env.sh && MOBILE=1 W=390 H=780 node scripts/check-model-seat-levels-live.mjs  phone, touch
 //
-// SHOTS=<folder> keeps the screenshots (none by default).
+// SHOTS=<folder> keeps the screenshots (none by default). QUERY=<text> narrows the list first (e.g. QUERY=gpt) when the first models have no level.
 import { join } from 'node:path'
 import { openLivePage, waitFor, chooseWorkspace } from './live-page.mjs'
 if (/:3080$/.test(process.env.KB_HOST || '127.0.0.1:3080')) { console.error('refused: sandbox only (source scripts/sandbox/env.sh first)'); process.exit(3) }
@@ -43,13 +43,20 @@ try {
   await ev('location.reload(), 1'); await sleep(1500); await waitFor(page, `!!${seat}`, 20000)
   console.log('seat:', await ev(`${seat}.getAttribute('aria-label')`))
   await openSeat()
+  const query = process.env.QUERY || ''
+  const narrow = async () => { if (query) { await ev(`(() => { const i = document.querySelector('.kbmsl-v5 .kbmsl-q'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ${JSON.stringify(query)}); i.dispatchEvent(new Event('input', { bubbles: true })); return 1 })()`); await sleep(500) } }
+  await narrow()
   const rows = JSON.parse(await ev(rowsJs))
   console.log('rows', rows.length, 'menu width', await ev(`${menu}.getBoundingClientRect().width`))
   // find a non-current row that has levels: click each until the detail shows a scale
   let target = null, levels = []
   // Not the current model, and not a favorite already (the workers plugin keeps favorites of its own, server side).
-  for (const r of rows.filter(r => !r.sel && r.pressed !== 'true').slice(0, 12)) {
+  // A row whose model has no level is applied at once and closes the menu: open it again and try the next one.
+  for (const r of rows.filter(r => !r.sel && r.pressed !== 'true').slice(0, 40)) {
+    if (!(await ev(`!!${menu}`))) { await openSeat(); await narrow() }
+    if (!(await ev(`!!${rowSel(r.choice)}`))) continue
     await click(rowSel(r.choice), r.choice)
+    if (!(await ev(`!!${menu}`))) continue
     const n = await ev(`document.querySelectorAll('.kbmsl-v5 .detail .levels button').length`)
     if (n >= 2 && await ev(detailVisible)) { target = r.choice; levels = JSON.parse(await ev(`JSON.stringify([...document.querySelectorAll('.kbmsl-v5 .detail .levels button')].map(b => b.firstChild.textContent))`)); break }
     // back (mobile review) or keep going
@@ -108,6 +115,7 @@ try {
     check('the model and its level are applied on the phone', label.includes('reasoning effort ' + pickName) && !label.includes('deepseek-v4.1-flash'), label)
     // reopen: the mobile edit button adjusts the current one
     await openSeat()
+    await narrow()
     if (shots) await page.shot(join(shots, 'phone-2-after.png'))
     const hasEdit = await ev(`(() => { const b = document.querySelector('.kbmsl-v5 .mobileEdit'); return !!b && getComputedStyle(b).display !== 'none' })()`)
     check('the phone footer offers the level of the current model', hasEdit)

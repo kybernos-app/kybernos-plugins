@@ -27,7 +27,7 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY }')()
+const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY, kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS }')()
 const { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept } = rules
 const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
@@ -465,6 +465,44 @@ console.log('the thinking level on a phone (any model that has one)')
   check('on a phone the review covers the list (the detail pane is hidden otherwise)', /\.kbmsl-v5 \.detail,[^{]*\{display:none\}/.test(phone) && /\.kbmsl-v5\.review \.detail\{display:flex;position:absolute;inset:0/.test(phone) && /\.kbmsl-v5\.review \.kbmsl-mid\{visibility:hidden\}/.test(phone))
   check('the review has a way back and its Confirm applies the level shown', /className: 'mobile', \.\.\.title\(say\(\['Retour aux modèles'/.test(seatSrc) && /onClick: \(\) => applyRow\(selected, level\?\.id\)/.test(seatSrc))
   check('the phone footer still edits the current model\'s level', /className: 'mobile mobileEdit', onClick: editCurrent/.test(seatSrc))
+}
+
+console.log('Auto Mode in the picker: the « A » badge, Select all / Deselect all, A only, the chips (lot 2, 2026-12-18)')
+{
+  const { kbSelAutoCle, kbSelSeatState, kbSelPassChips, kbSelAutoNext, KB_SEL_CHIPS } = rules
+  const llm = (owner, id) => ({ kind: 'llm', owner, model: { id } })
+  check('a row is known to Auto Mode by « route/model »', kbSelAutoCle(llm('deepinfra', 'zai-org/GLM-5.3')) === 'deepinfra/zai-org/GLM-5.3' && kbSelAutoCle(llm('kybernos', 'vercel/beam')) === 'kybernos/vercel/beam')
+  check('a worker\'s model has no key (Auto Mode does not route to workers)', kbSelAutoCle({ kind: 'worker', owner: 'codex', model: { id: 'gpt-5.2' } }) === '' && kbSelAutoCle(null) === '')
+  const J = { ok: true, scope: 'all', explicite: [], whitelist: ['a/1', 'a/2', 'b/3'], max: 200, contraintes: { free: true, local: false, zdr: 'yes', europe: false }, models: [{ cle: 'a/1', free: true, europe: false }, { cle: 'b/3', zdr: true, europe: true }, null] }
+  const st = kbSelSeatState(J)
+  check('the Auto host\'s answer is read: scope, list, limit, constraints, facts', st.scope === 'all' && st.whitelist.length === 3 && st.max === 200 && st.contraintes.free === true && st.contraintes.zdr === false && st.flags.get('a/1').free === true && st.flags.get('b/3').europe === true && st.flags.size === 2)
+  check('no Auto plugin (no answer, an error, a broken body): no badge, no chip', [null, { ok: false }, { ok: true }, 'x'].every((j) => kbSelSeatState(j) === null))
+  check('the four chips, in order', KB_SEL_CHIPS.join() === 'free,local,zdr,europe')
+  check('no chip on: every model passes, an unknown one too', kbSelPassChips(undefined, { free: false }) && kbSelPassChips({ free: false }, {}))
+  check('a chip on: only the models with that fact', kbSelPassChips({ free: true }, { free: true }) && !kbSelPassChips({ free: false }, { free: true }) && !kbSelPassChips(undefined, { zdr: true }))
+  check('two chips on: both facts needed', kbSelPassChips({ zdr: true, europe: true }, { zdr: true, europe: true }) && !kbSelPassChips({ zdr: true, europe: false }, { zdr: true, europe: true }))
+  const all = kbSelAutoNext(st, 'toggle', 'a/2')
+  check('« all models »: a click leaves one out, as a typed list of the others', JSON.stringify(all.list) === '["a/1","b/3"]')
+  const custom = { ...st, scope: 'custom', explicite: ['a/1'] }
+  check('a typed list: a click adds a model at the end', JSON.stringify(kbSelAutoNext(custom, 'toggle', 'b/3').list) === '["a/1","b/3"]')
+  check('a typed list: a click on a model in it takes it out', JSON.stringify(kbSelAutoNext({ ...custom, explicite: ['a/1', 'b/3'] }, 'toggle', 'a/1').list) === '["b/3"]')
+  check('the last model cannot be taken out (an empty list means every model to the router)', kbSelAutoNext(custom, 'toggle', 'a/1').error === 'empty')
+  check('« Select all » adds the models shown, once each, the list\'s order kept', JSON.stringify(kbSelAutoNext(custom, 'add', ['c/4', 'a/1', 'c/4', 'd/5']).list) === '["a/1","c/4","d/5"]')
+  check('« Deselect all » removes only the models shown', JSON.stringify(kbSelAutoNext(st, 'remove', ['a/1', 'a/2']).list) === '["b/3"]')
+  check('« Deselect all » that would empty the list is refused', kbSelAutoNext(st, 'remove', ['a/1', 'a/2', 'b/3']).error === 'empty')
+  check('more than the host keeps is refused', kbSelAutoNext({ ...custom, max: 2 }, 'add', ['x/1', 'x/2']).error === 'max')
+  check('no Auto plugin: nothing is written', kbSelAutoNext(null, 'toggle', 'a/1').error === 'none')
+  check('the input list is never changed', JSON.stringify(st.whitelist) === '["a/1","a/2","b/3"]' && JSON.stringify(custom.explicite) === '["a/1"]')
+
+  const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
+  check('the badge sits on each model row, right of the star', /className: 'star'[\s\S]{0,500}\n\s*autoBadge\(row\),/.test(seatSrc) && /'data-kb': 'model-seat-auto'/.test(seatSrc))
+  check('the badge writes the list kybernos-auto routes among (no second store)', /postAuto\('\/kybernos-auto\/settings', \{ autoWhitelist: next\.list, autoScope: 'custom' \}\)/.test(seatSrc) && !/localStorage\.setItem\([^)]*auto/i.test(seatSrc))
+  check('the picker reads /kybernos-auto/seat when it opens', /fetch\('\/kybernos-auto\/seat'/.test(seatSrc) && /readAutoSeat\(\(\) => gone\)/.test(seatSrc))
+  check('the chips are Auto Mode\'s constraints only while Auto Mode is on', /const chipsOn = auto && autoSeat !== null \? autoSeat\.contraintes : chips/.test(seatSrc) && /if \(auto && autoSeat !== null\) \{ if \(!autoBusy\) postAuto\('\/kybernos-auto\/routing\/settings'/.test(seatSrc))
+  check('each chip is wired to its routing setting', /CHIP_SETTING = \{ free: 'routingFreeOnly', local: 'routingPrivateAll', zdr: 'routingZdrAll', europe: 'routingEuOnly' \}/.test(seatSrc))
+  check('the line above the list: count, A only, Select all, Deselect all', ['model-seat-auto-count', 'model-seat-a-only', 'model-seat-select-all', 'model-seat-deselect-all'].every((k) => seatSrc.includes(k)) && /' shown · '\]\) \+ inCount \+ say\(\[' en Auto Mode', ' in Auto Mode'\]\)/.test(seatSrc))
+  check('« A only » and the chips narrow the rows shown (worker rows go when a chip is on)', /const rows = choices\.rows\.filter\(row => \(!anyChip \|\| \(!row\.worker && kbSelPassChips/.test(seatSrc) && /\(!aOnly \|\| autoSeat === null \|\| inAuto\(row\)\)/.test(seatSrc))
+  check('the badge is orange when Auto Mode may use the model, grey otherwise', /\.kbmsl-v5 \.abadge\.on\{background:var\(--orange\)/.test(seatCss) && /\.kbmsl-v5 \.abadge\{[^}]*color:var\(--muted\)/.test(seatCss))
 }
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)

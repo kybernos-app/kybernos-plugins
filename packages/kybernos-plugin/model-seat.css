@@ -100,6 +100,25 @@
 /* A favorite that keeps a thinking level reads « ★ High »: the star and the level in one pill. */
 .kbmsl-v5 .star.leveled{width:auto;min-width:0;display:inline-flex;align-items:center;gap:3px;padding:2px 7px 2px 5px;margin-right:2px;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);border-radius:999px;font-size:11.5px;font-weight:550;line-height:16px;white-space:nowrap}
 .kbmsl-v5 .star.leveled svg{width:12px;flex:none}
+/* Auto Mode in the picker: the « A » badge (orange: Auto Mode may use the model; grey: never), and the line above the list. */
+.kbmsl-v5 .abtn{flex:none;display:inline-grid;place-items:center;min-width:28px;padding:0;border:0;background:transparent;cursor:pointer}
+.kbmsl-v5 .abtn:disabled{cursor:default}
+.kbmsl-v5 .abtn:disabled .abadge{opacity:.4;border-style:dashed}
+.kbmsl-v5 .abadge{flex:none;display:inline-grid;place-items:center;box-sizing:border-box;width:22px;height:22px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:11px;font-weight:700;line-height:1}
+.kbmsl-v5 .abadge.on{background:var(--orange);border-color:var(--orange);color:#fff}
+.kbmsl-v5 .abtn:not(:disabled):hover .abadge:not(.on){border-color:var(--orange);color:var(--orange)}
+.kbmsl-v5 .abadge.mini{width:16px;height:16px;font-size:9px;margin:0 3px 0 0}
+.kbmsl-v5 .abar{display:flex;flex-direction:column;gap:5px;padding:6px 10px 4px;flex:none;border-bottom:1px solid var(--line)}
+.kbmsl-v5 .abar .chips{display:flex;gap:5px;flex-wrap:wrap}
+.kbmsl-v5 .abar .chip{flex:none;min-height:26px;padding:2px 10px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font-size:12px;white-space:nowrap}
+.kbmsl-v5 .abar .chip[aria-pressed=true]{background:var(--tint);border-color:var(--accent);color:var(--accent);font-weight:550}
+.kbmsl-v5 .abar .acount{display:flex;align-items:center;gap:8px;font-size:11.5px;min-width:0;white-space:nowrap}
+.kbmsl-v5 .abar .acount>.dim{overflow:hidden;text-overflow:ellipsis;min-width:0}
+.kbmsl-v5 .abar .alink{display:inline-flex;align-items:center;min-height:22px;padding:1px 6px;border-radius:6px;border:0;background:transparent;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.kbmsl-v5 .abar .alink.on{color:var(--accent);background:var(--tint)}
+.kbmsl-v5 .abar .alink:not(:disabled):hover{color:var(--ink)}
+.kbmsl-v5 .abar .alink:disabled{opacity:.45}
+.kbmsl-v5 .abar .kbmsl-err{margin:0}
 .kbmsl-v5 .current{color:var(--accent)}
 .kbmsl-v5 .selected .name b{color:var(--accent)}
 .kbmsl-v5 .detail{display:flex;flex-direction:column;border-left:1px solid var(--line);padding:18px 17px 14px}
@@ -224,6 +243,11 @@
   .kbmsl-v5 .model.selected{box-shadow:inset 3px 0 var(--orange)}
   .kbmsl-v5 .price{font-variant-numeric:normal}
   .kbmsl-v5 .star{min-width:32px}
+  .kbmsl-v5 .abar{padding:5px 6px 3px}
+  .kbmsl-v5 .abar .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .kbmsl-v5 .abar .acount{gap:4px;font-size:11px}
+  .kbmsl-v5 .abadge{width:24px;height:24px}
+  .kbmsl-v5 .abar .chip,.kbmsl-v5 .abar .alink{min-width:0;min-height:32px}
   .kbmsl-v5 .foot{padding:8px 9px;font-size:11px;gap:3px}
   .kbmsl-v5 .foot button{font-size:12px;padding:3px 6px}
   .kbmsl-v5 .foot b{font-size:12px}

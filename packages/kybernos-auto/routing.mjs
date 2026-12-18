@@ -190,6 +190,8 @@ export const decider = (sig, modeles, opts = {}) => {
     // This computer's own models count for both: nothing leaves it.
     .filter((m) => opts.zdrTout !== true || m.local === true || m.zdr === true)
     .filter((m) => opts.europe !== true || m.local === true || m.europe === true)
+    // « Free » as a constraint of Auto Mode (the model picker's chip): nothing that costs more, a model of the person's machines included.
+    .filter((m) => opts.gratuitSeul !== true || m.prix === 0)
   const list = pool
     // A private model the rankings do not know (a GPU's open model, a local one) still answers a private request, after every scored one.
     .map((m) => ({ m, sc: m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : ((mode === 'private' || privee) && m.local === true ? 0 : null) }))
@@ -200,8 +202,8 @@ export const decider = (sig, modeles, opts = {}) => {
   const score = (m) => (m.scores !== null && typeof m.scores === 'object' && Number.isFinite(m.scores[f]) ? m.scores[f] : null)
   const horsOptions = avantOptions.filter((m) => pool.indexOf(m) < 0 && score(m) !== null).sort((a, b) => score(b) - score(a) || prixTri(a) - prixTri(b) || a.cle.length - b.cle.length)[0]
   const ecarte = horsOptions === undefined || (list.length > 0 && score(horsOptions) <= list[0].sc) ? null
-    : { cle: horsOptions.cle, nom: horsOptions.nom || horsOptions.cle, score: Math.round(score(horsOptions) * 10) / 10, cause: opts.zdrTout === true && horsOptions.local !== true && horsOptions.zdr !== true ? 'zdr' : 'europe' }
-  if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : mode === 'private' ? 'private-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : 'aucun'))), n: 0, sansScore: pool.length }
+    : { cle: horsOptions.cle, nom: horsOptions.nom || horsOptions.cle, score: Math.round(score(horsOptions) * 10) / 10, cause: opts.zdrTout === true && horsOptions.local !== true && horsOptions.zdr !== true ? 'zdr' : (opts.europe === true && horsOptions.local !== true && horsOptions.europe !== true ? 'europe' : 'gratuit') }
+  if (list.length === 0) return { ecarte, list, bar: 0, pick: null, ok: [], chain: [], raison: privee ? 'prive-aucun' : (mode === 'local' ? 'local-aucun' : mode === 'private' ? 'private-aucun' : (opts.zdrTout === true ? 'zdr-aucun' : (opts.europe === true ? 'europe-aucun' : (opts.gratuitSeul === true ? 'gratuit-aucun' : 'aucun')))), n: 0, sansScore: pool.length }
   const top = list[0].sc
   // A plain reply (a greeting, small talk, a quick fact) needs no strong model: any decent one clears the bar, and the cheapest wins
   // (Miled, 2026-12-08: « bonjour » must not go to Haiku when many models cost far less).

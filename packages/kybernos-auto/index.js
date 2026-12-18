@@ -176,11 +176,13 @@ function settingsFileBlocked (read, file) {
 // KB-SETTINGS-FILE-END
 
 // ── settings (the models Auto may use + classifier): same keys as settings.json ───────
+/** How many models the typed list may hold: 200 since the composer's picker selects them all at once (« Select all », 2026-12-18; 64 before). */
+export const WHITELIST_MAX = 200
 export function lireReglagesAuto (fichier) {
   let brut = {}
   try { brut = JSON.parse(readFileSync(fichier, 'utf8')) } catch { brut = {} }
   const whitelistValide = Array.isArray(brut.autoWhitelist) &&
-    brut.autoWhitelist.length <= 64 &&
+    brut.autoWhitelist.length <= WHITELIST_MAX &&
     brut.autoWhitelist.every((x) => typeof x === 'string' && x.length <= 200) &&
     new Set(brut.autoWhitelist).size === brut.autoWhitelist.length
   const liste = whitelistValide === true ? brut.autoWhitelist : []
@@ -639,8 +641,19 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
     memoTout = { cle, at: horloge(), cat }
     return cat
   }
+  // What the composer's model picker needs of each connected model to filter it (Free, On my machines, No data kept, Hosted in Europe): read
+  // from the routing's own catalogue, the person's ZDR routes included, so the list and Auto Mode agree on what a model is.
+  const drapeaux = async () => {
+    const rr = lireReglagesRoutage(lireObjet(reglagesFichier))
+    const cles = await listeEffective({ scope: 'all', whitelist: [] }, univers)
+    return catalogueRoutage({ cles, connus: univers.cache(), snap: scores(), nuage: nuage(), zdr: rr.zdr })
+      .filter((m) => !m.media)
+      .map((m) => ({ cle: m.cle, free: m.prix === 0, local: m.local === true || m.gpu === true, zdr: m.zdr === true, europe: m.europe === true }))
+  }
   const portee = () => { const reg = lireReglagesAuto(reglagesFichier); return { scope: reg.scope, count: reg.scope === 'custom' ? reg.whitelist.length : null, ...(reg.scope === 'custom' && joignablesListe !== null ? { reachable: joignablesListe } : {}) } }
-  return { lire, lireTout, portee, scores, nuage }
+  // The list Auto Mode routes among now (the typed one, or every connected / free model), for the picker's « A » badge.
+  const effective = async () => listeEffective(lireReglagesAuto(reglagesFichier), univers)
+  return { lire, lireTout, portee, scores, nuage, drapeaux, effective }
 }
 
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
@@ -799,6 +812,23 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     })
   } })
 
+  // The composer's model picker (Auto Mode lot 2, 2026-12-18): which models Auto Mode may use (the « A » badge: the list it routes among now,
+  // and the typed one), the four constraints its filter chips set, and the facts each chip filters on. Read-only; the badge writes through
+  // /kybernos-auto/settings (autoWhitelist, autoScope) and the chips through /kybernos-auto/routing/settings.
+  webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/seat', handler: async (req, res) => {
+    if (!lireOrigine(req, res)) return
+    if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end('GET expected'); return }
+    const reg = lireReglagesAuto(fichiers.reglagesFichier)
+    const rr = chat.reglages()
+    let models = []
+    try { models = typeof pool.drapeaux === 'function' ? await pool.drapeaux() : [] } catch (e) { models = [] }
+    envoyer(res, 200, {
+      ok: true, scope: reg.scope, explicite: reg.whitelist, whitelist: typeof pool.effective === 'function' ? await pool.effective() : reg.whitelist, max: WHITELIST_MAX,
+      contraintes: { free: rr.gratuitSeul === true, local: rr.privateAll === true, zdr: rr.zdrTout === true, europe: rr.europe === true },
+      models
+    })
+  } })
+
   webServerSvc.register({ kind: 'exact', path: '/kybernos-auto/routing/settings', handler: async (req, res) => {
     if (!lireOrigine(req, res)) return
     if (req.method !== 'POST') { res.writeHead(405); res.end('POST expected'); return }
@@ -817,7 +847,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }
     if (c.routingFallback !== undefined) { if (c.routingFallback !== 'auto' && c.routingFallback !== 'none' && !cleModele(c.routingFallback)) return refus('fallback'); maj.routingFallback = c.routingFallback }
     if (c.routingGpuModel !== undefined) { if (typeof c.routingGpuModel !== 'string' || c.routingGpuModel.length > 200) return refus('gpu-model'); maj.routingGpuModel = c.routingGpuModel }
-    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly', 'routingPrivateAll']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
+    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly', 'routingPrivateAll', 'routingFreeOnly']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
     for (const k of ['routingZdr', 'routingPrivateList']) if (c[k] !== undefined) {
       if (!Array.isArray(c[k]) || c[k].length > 200 || !c[k].every((x) => typeof x === 'string' && x.length > 0 && x.length <= 120)) return refus(k)
       maj[k] = Array.from(new Set(c[k]))
@@ -1022,8 +1052,8 @@ export function monterRoutes (webServerSvc, opts = {}) {
       if (forme !== true) {
         envoyer(res, 400, { ok: false, code: 'liste-type', erreur: 'autoWhitelist: an array of strings (200 characters at most each) was expected' }); return
       }
-      if (corps.autoWhitelist.length > 64 || new Set(corps.autoWhitelist).size !== corps.autoWhitelist.length) {
-        envoyer(res, 400, { ok: false, code: 'liste', erreur: 'autoWhitelist: at most 64 unique ids were expected' }); return
+      if (corps.autoWhitelist.length > WHITELIST_MAX || new Set(corps.autoWhitelist).size !== corps.autoWhitelist.length) {
+        envoyer(res, 400, { ok: false, code: 'liste', erreur: 'autoWhitelist: at most ' + WHITELIST_MAX + ' unique ids were expected' }); return
       }
       // A list of models is a list of `provider/model` the profile knows (A3-24): « model-only », « a b/c d » or « <script>/x »
       // used to be saved and then « really asked » by the health check. The existence is judged only when the host can read the

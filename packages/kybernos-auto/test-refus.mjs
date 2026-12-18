@@ -53,7 +53,7 @@ const CAS = [
   ['autoWhitelist: not an array', { autoWhitelist: 'prov/model' }, 'liste-type'],
   ['autoWhitelist: an entry that is not a string', { autoWhitelist: ['prov/model', 3] }, 'liste-type'],
   ['autoWhitelist: an entry longer than 200 characters', { autoWhitelist: ['p/' + 'm'.repeat(200)] }, 'liste-type'],
-  ['autoWhitelist: 65 entries', { autoWhitelist: BIEN(65) }, 'liste'],
+  ['autoWhitelist: 201 entries', { autoWhitelist: BIEN(201) }, 'liste'],
   ['autoWhitelist: a duplicate', { autoWhitelist: ['prov/a', 'prov/a'] }, 'liste'],
   ['autoWhitelist: an entry that is not a provider/model name', { autoWhitelist: ['model-only'] }, 'liste-forme']
 ]
@@ -157,7 +157,7 @@ for (const [code, rep] of vus) {
     check('under the typed list, « ' + code + ' » is worded in French and in English (not the host\'s English)', typeof texte[code].fr === 'string' && vus.has(code) && texte[code].fr !== vus.get(code).erreur && typeof texte[code].en === 'string' && texte[code].fr !== texte[code].en, texte[code])
   }
   check('...« liste-type » (an array of strings was expected) does not say « too long or a duplicate »', typeof texte['liste-type'].fr === 'string' && !/trop longue|doublon/.test(texte['liste-type'].fr) && !/too long|duplicate/.test(texte['liste-type'].en), texte['liste-type'])
-  check('...and « liste » (65 entries, a duplicate) does', /trop longue|doublon/.test(String(texte.liste.fr)) && /too long|duplicate/.test(String(texte.liste.en)), texte.liste)
+  check('...and « liste » (201 entries, a duplicate) does', /trop longue|doublon/.test(String(texte.liste.fr)) && /too long|duplicate/.test(String(texte.liste.en)), texte.liste)
 }
 const sans = await dit('kybernos', 'auto-scope-free', { ok: false }, { statut: 401 })
 check('a refusal with no code and no sentence (the session guard answers { error }) is « Refusé. », not an English « Rejected. »', sans === 'Refusé.', sans)
