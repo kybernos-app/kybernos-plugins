@@ -155,6 +155,12 @@ window.__ModuleLoader__.load({
         if (w.examples === 'all') bits.unshift(kt('Données d’exemple', 'Sample data'))
         else if (w.examples === 'some') bits.unshift(kt('Contient peut-être des exemples', 'May hold samples'))
         if (w.incomplete === true) bits.unshift(kt('Incomplet', 'Incomplete'))
+        // Drawn by kybernos-adaptive-ui in the style the person chose: its words are already escaped there. Only the bottom line is written here.
+        if (typeof w.html === 'string') {
+          const at = w.html.lastIndexOf('%FOOT%')
+          const foot = esc((w.foot ? [...bits.slice(0, -1), w.foot, bits[bits.length - 1]] : bits).join(' · '))
+          return '<article class="kbpu-wf ' + (w.size === 'small' ? 'sm' : '') + '" data-kb="pulse-widget" data-id="' + esc(w.id) + '" title="' + foot + '">' + (at < 0 ? w.html : w.html.slice(0, at) + foot + w.html.slice(at + 6)) + '<small>Kaby</small></article>'
+        }
         const top = w.chart !== undefined ? Math.max(1, ...w.chart.points.map((p) => p.value)) : 1
         return pad(w.title,
           (w.metrics.length > 0 ? '<dl class="kbpu-wk">' + w.metrics.map((x) => '<div><dd>' + esc(x.text) + '</dd><dt>' + esc(x.label) + '</dt></div>').join('') + '</dl>' : '') +
@@ -165,12 +171,12 @@ window.__ModuleLoader__.load({
           '<p class="kbpu-wn">' + esc(bits.join(' · ')) + '</p>')
       }
       // `desktop`: true or false in the Mac app, which can put them on the desktop; undefined in the floating window, which cannot.
-      const widgetsBody = (list, now, desktop) => (list.length > 0
-        ? (typeof desktop === 'boolean' ? '<button class="kbpu-wd" data-act="desktop">' + esc(desktop ? kt('Retirer du bureau', 'Remove from the desktop') : kt('Poser sur le bureau', 'Put on the desktop')) + '</button>' : '') + '<div class="kbpu-ws">' + list.map((w) => widgetHTML(w, now)).join('') + '</div>'
+      const widgetsBody = (list, now, desktop, css) => (list.length > 0
+        ? (typeof css === 'string' ? '<style>' + css + '</style>' : '') + (typeof desktop === 'boolean' ? '<button class="kbpu-wd" data-act="desktop">' + esc(desktop ? kt('Retirer du bureau', 'Remove from the desktop') : kt('Poser sur le bureau', 'Put on the desktop')) + '</button>' : '') + '<div class="kbpu-ws">' + list.map((w) => widgetHTML(w, now)).join('') + '</div>'
         : '<div class="kbpu-empty"><b>' + esc(kt('Pas encore de widget', 'No widget yet')) + '</b><span>' + esc(kt('Demande à Kaby « fais-moi un widget de… », puis appuie sur « Garder ».', 'Ask Kaby “make me a widget of…”, then press “Garder”.')) + '</span></div>')
 
       // The panel of the floating window, as one HTML string: no framework in a window of its own, one delegated click handler.
-      // `m` = { snap, tab, filter, now, mark, widgets, desktop } where `mark` is the brand mark's data address ('' when the brand bundle is absent).
+      // `m` = { snap, tab, filter, now, mark, widgets, widgetsCss, desktop } where `mark` is the brand mark's data address ('' when the brand bundle is absent).
       const panelHTML = (m) => {
         const snap = m.snap
         const h = hero(snap)
@@ -202,7 +208,7 @@ window.__ModuleLoader__.load({
             '<button type="button" class="kbpu-xs lg" data-act="gear" title="' + esc(kt('Réglages du widget dans Kybernos', 'Widget settings in Kybernos')) + '" aria-label="' + esc(kt('Réglages du widget dans Kybernos', 'Widget settings in Kybernos')) + '">' + svg('gear') + svg('up', 'lk') + '</button></header>' +
           '<div class="kbpu-hero"><span class="kbpu-hi ' + h.tone + '">' + svg(h.tone === 'bad' ? 'failed' : h.tone === 'ask' ? 'waiting' : h.tone === 'run' ? 'run' : 'done') + '</span><div><h2>' + esc(h.title) + '</h2><p>' + esc(h.sub) + '</p></div></div>' +
           '<div class="kbpu-tabs" role="tablist">' + tab('inbox', kt('Boîte', 'Inbox'), todo.length > 0 ? todo.length : results.filter((x) => x.unread).length) + tab('now', kt('En cours', 'Now'), snap.running.length) + (Array.isArray(m.widgets) ? tab('widgets', kt('Widgets', 'Widgets'), 0) : '') + '</div>' +
-          '<div class="kbpu-body" id="kbpu-body">' + (m.tab === 'now' ? nowBody : m.tab === 'widgets' && Array.isArray(m.widgets) ? widgetsBody(m.widgets, m.now, m.desktop) : inboxBody) + '</div>' +
+          '<div class="kbpu-body" id="kbpu-body">' + (m.tab === 'now' ? nowBody : m.tab === 'widgets' && Array.isArray(m.widgets) ? widgetsBody(m.widgets, m.now, m.desktop, m.widgetsCss) : inboxBody) + '</div>' +
           '<button type="button" class="kbpu-cta" data-act="kyb">' + esc(kt('Ouvrir Kybernos', 'Open Kybernos')) + svg('up') + '</button></div>'
       }
 
@@ -270,6 +276,9 @@ window.__ModuleLoader__.load({
         // the widgets: small ones two by two, the others across
         '.kbpu-ws{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
         '.kbpu-w{grid-column:1/-1;min-width:0;border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.06));background:var(--dsw-alias-bg-layer-2,#1e1f21);border-radius:14px;padding:11px 12px}',
+        '.kbpu-wf{grid-column:1/-1;min-width:0;text-align:center}',
+        '.kbpu-wf.sm{grid-column:auto}',
+        '.kbpu-wf small{display:block;margin:4px 0 2px;font-size:11.5px;color:var(--dsw-alias-label-tertiary,#8a9096)}',
         '.kbpu-w.sm{grid-column:auto;display:flex;flex-direction:column}',
         '.kbpu-w.sm .kbpu-wn{margin-top:auto;padding-top:6px}',
         '.kbpu-w h3{margin:0;font-size:13px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}',
@@ -391,7 +400,7 @@ window.__ModuleLoader__.load({
         try {
           const r = await fetch('/kybernos-pulse/widgets', { cache: 'no-store', credentials: 'same-origin' })
           const j = r.ok ? await r.json() : null
-          if (j !== null && j.ok === true) store.widgets.list = j.widgets
+          if (j !== null && j.ok === true) { store.widgets.list = j.widgets; store.widgets.css = j.css }
         } catch (e) { /* the next one tries again */ }
       }
       const post = async (path, body) => {
@@ -457,7 +466,7 @@ window.__ModuleLoader__.load({
       const renderFloating = (force) => {
         if (!isFloating() || store.snap === null) return
         const doc = floating.win.document
-        const html = panelHTML({ snap: store.snap, tab: floating.tab, filter: floating.filter, now: Date.now(), mark: brandMark(), widgets: store.widgets.list })
+        const html = panelHTML({ snap: store.snap, tab: floating.tab, filter: floating.filter, now: Date.now(), mark: brandMark(), widgets: store.widgets.list, widgetsCss: store.widgets.css })
         if (force !== true && html === floating.last) return
         floating.last = html
         syncTokens(doc)
