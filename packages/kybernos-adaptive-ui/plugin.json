@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/adaptive-ui",
   "kind": "code",
-  "version": "1.5.0-rc.4",
+  "version": "1.6.0-rc.1",
   "name": {
     "en": "Adaptive answers",
     "fr": "Réponses visuelles"
@@ -42,6 +42,7 @@
   "permissions": [
     "ui.slot:conversation.chat.markdown.fence",
     "ui.slot:sidebar.right.pane.tab",
+    "ui.slot:settings.general.item",
     "ui.dom",
     "agent.prompt",
     "agent.tools",

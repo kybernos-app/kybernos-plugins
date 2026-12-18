@@ -64,6 +64,8 @@ export const CORE_TOOLS = [
   'hubspot_record', 'hubspot_apply',
   // The ready cards of a trade (kybernos-adaptive-ui): same reason, the prompt names it in every chat. It reads nothing and only returns the card to write.
   'show_business_view',
+  // The widgets a person asks for, over their own Tables (kybernos-adaptive-ui): the prompt names it in every chat. It reads no row.
+  'make_widget',
   // The answer to a comment left on a file or a page (kybernos-maquettes): a comment can arrive in any chat, a coding one
   // included, and its message asks for this tool by name (live check 2026-12-18: hidden in a « code » session, Kaby could not answer).
   'maquette_comment_reply',

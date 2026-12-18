@@ -108,12 +108,23 @@ export function tellWhenReady (options = {}) {
 /** The key of the seam on `globalThis`: the core installs the sample of a shipped template through it, the way it reaches the business base. */
 export const SEAM = Symbol.for('kybernos.db')
 
+/** What tables there are and how they are made, never a row: `[{ id, name, objects: [{ key, label, fields: [{ key, label, type, options, protection }] }] }]`. The widgets a person asks for are checked against it. */
+export function shapeOf (service) {
+  try {
+    const real = typeof service === 'function' ? service() : service
+    return real.snapshot().map(({ id, name, objects }) => ({
+      id, name,
+      objects: objects.map((o) => ({ key: o.key, label: o.label, fields: o.fields.map((f) => ({ key: f.key, label: f.label, type: f.type, protection: f.protection, ...(f.options ? { options: f.options.map(({ key, label }) => ({ key, label })) } : {}) })) }))
+    }))
+  } catch (e) { return [] }
+}
+
 /**
- * Publishes `{ version: 1, install }` and answers what takes it off again. The service is reached when a call comes, never at boot. Since 2026-12-07 a template is installed as a
+ * Publishes `{ version: 1, install, shape }` and answers what takes it off again. The service is reached when a call comes, never at boot. Since 2026-12-07 a template is installed as a
  * MODULE of the business base (modules/host.mjs), with the same answer as before.
  */
 export function publishSeam (service) {
-  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service) })
+  const seam = Object.freeze({ version: 1, install: (args) => installTemplateModule({ ...args, service }), contacts: contactsDoor(service), shape: () => shapeOf(service) })
   try { globalThis[SEAM] = seam } catch (e) { return () => {} }
   return () => { try { if (globalThis[SEAM] === seam) delete globalThis[SEAM] } catch (e) { /* already gone */ } }
 }
