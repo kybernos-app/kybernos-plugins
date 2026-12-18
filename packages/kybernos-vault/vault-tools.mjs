@@ -7,6 +7,7 @@
 //   vault_owner_signin opens a window of that browser for the OWNER to sign in by hand: the model waits, and never sees what is typed (lot 4)
 //   vault_pay_prepare  binds ONE payment request to a card, the checkout page open in that browser, its card fields and the amount (lot 5; types nothing, asks nothing yet)
 //   vault_pay          waits for the owner's approval in the payment panel, then types the card and sends the form in one step (lot 5)
+//   vault_feed         ONE approval for a live card: one number read at one address, at one rhythm, while the card stays open, 2 h at most (vault-feeds.mjs)
 //
 // The model only ever passes ENTRY IDS and never a value. `tools/pre-execute` cannot rewrite the arguments of someone else's tool, which is why these are our own tools.
 //
@@ -19,8 +20,9 @@ import { isDeepStrictEqual } from 'node:util'
 import { check, entryOrigins, originOfUrl } from './vault-checker.mjs'
 import { isLocalOrigin } from './vault-origin.mjs'
 import { allows, askedBy, callerKey, isOwnChat, lastsText, reuseMs } from './vault-access.mjs'
+import { FEED_EVERY, FEED_MAX_MS, parseFeed } from './vault-feeds.mjs'
 
-export const TOOLS = Object.freeze({ list: 'vault_list', http: 'vault_http', run: 'vault_run', signin: 'vault_signin', ownerSignin: 'vault_owner_signin', payPrepare: 'vault_pay_prepare', pay: 'vault_pay' })
+export const TOOLS = Object.freeze({ list: 'vault_list', http: 'vault_http', run: 'vault_run', signin: 'vault_signin', ownerSignin: 'vault_owner_signin', payPrepare: 'vault_pay_prepare', pay: 'vault_pay', feed: 'vault_feed' })
 export const NAMES = new Set(Object.values(TOOLS))
 const GRANT_MS = 60 * 60 * 1000 // an owner may take a while to answer a card
 const APPROVAL_MS = 8 * 60 * 60 * 1000 // a task that lasts longer than this asks again
@@ -122,6 +124,27 @@ const where = (i) => {
   if (i.where === 'header') return { en: 'the header ' + clip(i.name, 60), fr: 'l’en-tête ' + clip(i.name, 60) }
   if (i.where === 'query') return { en: 'the address parameter ' + clip(i.name, 60), fr: 'le paramètre d’adresse ' + clip(i.name, 60) }
   return { en: 'the request body', fr: 'le corps de la requête' }
+}
+
+const every = (s) => s < 60 ? { en: 'every ' + s + ' s', fr: 'toutes les ' + s + ' s' } : s === 60 ? { en: 'every minute', fr: 'toutes les minutes' } : { en: 'every ' + s / 60 + ' min', fr: 'toutes les ' + s / 60 + ' min' }
+
+/** `{ en, fr }`: the card of a live feed. Says what is read, how often, where the secret goes, how long, and that only the number reaches the card. */
+export function feedApprovalText ({ entry, feed }) {
+  const name = clip(entry.name, 80)
+  const host = feed.origin.replace(/^https?:\/\//, '')
+  const h = Math.round(FEED_MAX_MS / 3_600_000)
+  return {
+    en: ['Show a live feed from ' + host + ' with “' + name + '”?',
+      '  What: GET ' + clip(feed.url) + ' ' + every(feed.every).en + ', only the number at “' + clip(feed.path, 80) + '” (' + clip(feed.label, 80) + ')',
+      '  The secret goes in: ' + where(feed.inject).en,
+      '  Lasts: while the card stays open in this chat, ' + h + ' h at most. Stop or type “Revoke vault” to end it.',
+      'The assistant never sees the value, nor the site\'s answer: the card only gets the number.'].join('\n'),
+    fr: ['Afficher un flux en direct de ' + host + ' avec « ' + name + ' » ?',
+      '  Quoi : GET ' + clip(feed.url) + ' ' + every(feed.every).fr + ', seulement le nombre « ' + clip(feed.path, 80) + ' » (' + clip(feed.label, 80) + ')',
+      '  Le secret va dans : ' + where(feed.inject).fr,
+      '  Durée : tant que la carte reste ouverte dans ce chat, ' + h + ' h maximum. Stop ou « Révoquer le coffre » pour l’arrêter.',
+      'L’assistant ne voit jamais la valeur, ni la réponse du site : la carte reçoit seulement le nombre.'].join('\n')
+  }
 }
 
 /** `{ en, fr }`: what the owner is asked. The same shape as the maquette's cards: the question, the thing, how long it lasts, what the assistant never sees. */
@@ -300,7 +323,13 @@ export const DESCRIPTIONS = Object.freeze({
     + 'Then the vault types the card into the page\'s form and sends it in one step; you never see the number, the code or the page while it is typed. status "done" means the form was SENT, not that the shop took the payment: read the shop\'s page afterwards (browser tools) and tell the owner what it says. '
     + 'A new or repeated amount on the page, a changed page or card, an expired or replaced request is refused and nothing is typed: read the page, tell the owner, and prepare a new request only if they still want it. '
     + 'If the owner talks to you from Telegram or WhatsApp, tell them payments are approved in the Kybernos app, where the panel waits; never take a card number or a code in a chat. '
-    + 'Results: status "done" (look at `payment`), "refused", "not_approved" (the owner said no or did not answer: do not try again unless they ask), "held", "locked", or "uncertain" (it may have been sent: check the shop\'s page and the owner\'s orders, never repeat blindly).'
+    + 'Results: status "done" (look at `payment`), "refused", "not_approved" (the owner said no or did not answer: do not try again unless they ask), "held", "locked", or "uncertain" (it may have been sent: check the shop\'s page and the owner\'s orders, never repeat blindly).',
+  vault_feed: 'Lets a Kaby card show a LIVE number read with a secret of the vault (a price, a stock level, a counter of the owner\'s own account), refreshed by itself. '
+    + 'Only when the owner asks for a live or auto-refreshing view of a service whose key is in the vault, and only in the owner\'s own chat. The owner approves ONCE: '
+    + 'one entry, one exact GET address (no extra header, no body), the secret in an authorization header or a key parameter of the address, one rhythm (every: 15, 30, 60 or 300 seconds), '
+    + 'while the card stays open, 2 hours at most. You never see the value nor the site\'s answer: test the address once with vault_http first to learn where the number is, then pass that place as `path` (keys and indexes joined by dots). '
+    + 'On status "done", write a card with source {"kind":"vault","label":"<the service name>"} and a node {"type":"Live","id":"…","feed":"vault","grant":"<feed.id>","label":"<feed.label>","unit":"<feed.unit>","every":<feed.every>,"view":"line"} (card version 0.9). '
+    + 'Never put the address, the entry or a value in the card. If the owner says no, show a snapshot instead.'
 })
 
 export const PARAMETERS = Object.freeze({
@@ -352,6 +381,26 @@ export const PARAMETERS = Object.freeze({
   },
   vault_pay: {
     request: { type: 'string', required: true, description: 'The `requestId` returned by vault_pay_prepare.' }
+  },
+  vault_feed: {
+    entry: { type: 'string', description: 'The id of the entry (from vault_list). Optional when exactly one entry is saved for the address.' },
+    url: { type: 'string', required: true, description: 'The full https address read at each refresh. Its site must be one the entry is saved for. No method, header or body: it is a GET.' },
+    inject: {
+      type: 'object',
+      required: true,
+      additionalProperties: false,
+      description: 'Where the vault puts the secret: {where: "header", name: "Authorization", template: "Bearer {{secret}}"} (Authorization, X-API-Key, X-Auth-Token, apikey, Api-Key, X-Access-Token) or {where: "query", name: "api_key"} (api_key, apikey, key, token, access_key, access_token, appid).',
+      properties: {
+        where: { type: 'string', enum: ['header', 'query'] },
+        name: { type: 'string' },
+        template: { type: 'string', description: 'Text around {{secret}}. Default: the value alone.' },
+        field: { type: 'string', description: 'The field of the entry to inject.' }
+      }
+    },
+    path: { type: 'string', required: true, description: 'Where the number is in the JSON answer: keys and indexes joined by dots, e.g. "data.price" or "rates.0.value". A numeric text counts.' },
+    every: { type: 'integer', enum: [...FEED_EVERY], required: true, description: 'Seconds between two reads.' },
+    label: { type: 'string', required: true, description: 'What the number is, in a few words, shown on the card and to the owner (e.g. "Warehouse stock").' },
+    unit: { type: 'string', description: 'Its unit, at most 12 characters (€, USD, units…).' }
   }
 })
 
@@ -384,7 +433,7 @@ const summaryOf = (e) => {
  * `neverAsks(exec)`: the chat's approval policy is « never ask ». `log(line)` takes one line and never a value. `browser`: the host's side of the dedicated browser (host-browser.mjs),
  * absent when the seam has none (the two sign-in tools then say so).
  */
-export function createVaultTools ({ hands, requestHttpApproval = null, requestRunApproval = null, requestBrowserApproval = null, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS }) {
+export function createVaultTools ({ hands, requestHttpApproval = null, requestRunApproval = null, requestBrowserApproval = null, browser = null, chatOf = () => '', callerOf = () => null, teamName = (id) => id, isUnattended = () => false, neverAsks = () => false, log = () => {}, now = () => Date.now(), tasks = createTasks({ now }), payWaitMs = PAY_WAIT_MS, payPollMs = PAY_POLL_MS, relay = null, relayPollMs = RELAY_POLL_MS, relayWaitMs = RELAY_WAIT_MS, feeds = null }) {
   // Provider call IDs can repeat across batches and chats. DSH creates a fresh
   // symbol per execution. Never fall back to another grant on a token miss.
   const grants = new Map()
@@ -568,6 +617,59 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
       return { ok: true, status: 'done', entry: { id: p.entry.id, name: clip(p.entry.name, 80) }, run: r }
     } catch (e) {
       return failureOf(e)
+    }
+  }
+
+  // ── live feeds (Adaptive UI 1.2) ───────────────────────────────────────────────────────────────────────────────────────────────────────────
+  // One native card, asked inside dispatch like vault_http. Own chat only, never unattended, never on a cloud computer. The grant lives in `feeds`
+  // (vault-feeds.mjs), shared with the route the card reads; nothing here sends a request.
+  async function feed (args, exec) {
+    const no = (code, message, status = 'refused') => ({ ok: false, status, code, message })
+    if (feeds === null || requestHttpApproval === null) return no('feeds_unavailable', 'Live feeds are not available here. Show a snapshot instead.', 'error')
+    if (!isObj(args)) return no('bad_request', 'The arguments are missing.', 'error')
+    const callId = typeof exec?.callId === 'string' ? exec.callId : ''
+    const deny = code => no(code, 'No live feed was started. Do not retry automatically.', 'not_approved')
+    if (!callId || !exec.agent || exec.name !== TOOLS.feed || dispatched.has(exec)) return deny('invalid_execution')
+    dispatched.add(exec)
+    const chat = chatOf(exec)
+    if (!chat || exec.signal?.aborted || neverAsks(exec)) return deny('approval_disabled')
+    if (isUnattended(exec) === true) return no('held', 'Held: a live feed needs the owner, and this is a scheduled or unattended run. Nothing was started.', 'held')
+    const caller = callerOf(exec)
+    if (!isOwnChat(caller)) return no('own_chat_only', 'A live feed is only for the owner\'s own chat, not for a team, a sub-agent, an outside assistant, Telegram/WhatsApp or a cloud computer. Show a snapshot instead.')
+    const parsed = parseFeed(args)
+    if (parsed.ok !== true) return no(parsed.code, parsed.message)
+    const verdict = async () => {
+      const entries = await entriesNow()
+      const named = resolveName(entries, args.entry, 'http')
+      if (named.refusal !== undefined) return { refusal: named.refusal }
+      const v = check({ entries, entryId: named.id ?? args.entry, url: parsed.feed.url, unattended: false, caller, teamName })
+      if (v.ok !== true) return { refusal: no(v.code, v.reason.en) }
+      if (!['apikey', 'secret', 'login'].includes(v.entry.kind)) return { refusal: no('not_a_key', 'A live feed uses an API key, a secret or a login, not a card.') }
+      return { entry: v.entry }
+    }
+    let first
+    try { first = await verdict() } catch (e) { return failureOf(e) }
+    if (first.refusal !== undefined) return first.refusal
+    const epoch = tasks.epoch(chat)
+    const card = feedApprovalText({ entry: first.entry, feed: parsed.feed })
+    let decision
+    try {
+      decision = await requestHttpApproval({ agent: exec.agent, toolName: TOOLS.feed, callId, signal: exec.signal, reason: card.en, displayReason: card })
+    } catch { return deny('approval_unavailable') }
+    if (decision !== 'allowed-once') return deny(['rejected', 'cancelled'].includes(decision) ? 'approval_' + decision : 'approval_unavailable')
+    // What was approved must still be what is kept: same chat, no Stop or revocation since, the same entry, unchanged.
+    if (exec.signal?.aborted || chatOf(exec) !== chat || tasks.epoch(chat) !== epoch || neverAsks(exec)) return deny('grant_invalidated')
+    let again
+    try { again = await verdict() } catch (e) { return failureOf(e) }
+    if (again.refusal !== undefined || again.entry.id !== first.entry.id || again.entry.updatedAt !== first.entry.updatedAt) return deny('grant_invalidated')
+    const g = feeds.grant({ chat, entry: again.entry, caller, feed: parsed.feed })
+    say('live feed approved: ' + clip(parsed.feed.label, 40) + ' on ' + parsed.feed.origin + ' every ' + parsed.feed.every + ' s')
+    return {
+      ok: true,
+      status: 'done',
+      entry: { id: again.entry.id, name: clip(again.entry.name, 80) },
+      feed: g,
+      card: { source: { kind: 'vault', label: '<the service name>' }, node: { type: 'Live', id: 'live', feed: 'vault', grant: g.id, label: g.label, unit: g.unit, every: g.every, view: 'line' }, version: '0.9' }
     }
   }
 
@@ -775,6 +877,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     [TOOLS.signin]: { name: TOOLS.signin, description: DESCRIPTIONS.vault_signin, parameters: PARAMETERS.vault_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await use('signin', args, exec) } catch (e) { return failureOf(e) } } },
     [TOOLS.ownerSignin]: { name: TOOLS.ownerSignin, description: DESCRIPTIONS.vault_owner_signin, parameters: PARAMETERS.vault_owner_signin, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await use('owner', args, exec) } catch (e) { return failureOf(e) } } },
     [TOOLS.payPrepare]: { name: TOOLS.payPrepare, description: DESCRIPTIONS.vault_pay_prepare, parameters: PARAMETERS.vault_pay_prepare, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await payPrepare(args, exec) } catch (e) { return failureOf(e) } } },
+    [TOOLS.feed]: { name: TOOLS.feed, description: DESCRIPTIONS.vault_feed, parameters: PARAMETERS.vault_feed, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await feed(args, exec) } catch (e) { return failureOf(e) } } },
     [TOOLS.pay]: { name: TOOLS.pay, description: DESCRIPTIONS.vault_pay, parameters: PARAMETERS.vault_pay, render: (_args, value) => resultOf(value), execute: async (args, exec) => { try { return relay !== null ? RELAY_ONLY : await pay(args, exec) } catch (e) { return failureOf(e) } } }
   }
 
@@ -787,6 +890,7 @@ export function createVaultTools ({ hands, requestHttpApproval = null, requestRu
     async gate (exec) {
       try {
         if (relay !== null) return null // the owner's computer asks, on its own card
+        if (isObj(exec) && exec.name === TOOLS.feed) return neverAsks(exec) ? { kind: 'deny', reason: NEVER.en, displayReason: NEVER } : null // asked inside dispatch
         if (!isObj(exec) || (exec.name !== TOOLS.http && exec.name !== TOOLS.run && exec.name !== TOOLS.signin && exec.name !== TOOLS.ownerSignin)) return null
         const kind = exec.name === TOOLS.http ? 'http' : exec.name === TOOLS.run ? 'run' : exec.name === TOOLS.signin ? 'signin' : 'owner'
         if (approvalFor(kind) !== null) return neverAsks(exec) ? { kind: 'deny', reason: NEVER.en, displayReason: NEVER } : null

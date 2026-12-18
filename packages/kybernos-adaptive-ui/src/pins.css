@@ -73,3 +73,24 @@
   flex: 1;
   min-width: 0;
 }
+.kc.kp-board .kc-usage {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 12px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  cursor: pointer;
+}
+.kc.kp-board .kc-usage input {
+  margin-top: 3px;
+  flex: none;
+}
+.kc.kp-board .kc-usage span {
+  display: grid;
+  gap: 3px;
+}
+.kc.kp-board .kc-usage small {
+  color: var(--muted);
+}

@@ -35,12 +35,12 @@ export function registerVaultRoutes (webServer, seam, routes = createVaultRoutes
   return removers
 }
 
-export function mountRoutes (ctx, seam, relay = null) {
+export function mountRoutes (ctx, seam, relay = null, feeds = null) {
   const removers = []
   const mount = (webServer) => {
     try {
       if (webServer === undefined || webServer === null || typeof webServer.register !== 'function') return
-      removers.push(...registerVaultRoutes(webServer, seam, createVaultRoutes({ seam, relay, cloudComputer: onCloudComputer() })))
+      removers.push(...registerVaultRoutes(webServer, seam, createVaultRoutes({ seam, relay, feeds, cloudComputer: onCloudComputer() })))
     } catch (e) { console.log('[kybernos-vault] routes not mounted: ' + String(e && e.message ? e.message : e)) }
   }
   try {

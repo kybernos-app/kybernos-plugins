@@ -48,25 +48,6 @@
   margin-top: 2px;
   gap: 2px 10px;
 }
-.kc .klive .klive-source span::before {
-  content: "";
-  display: inline-block;
-  vertical-align: 1px;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--muted);
-  margin-right: 5px;
-}
-.kc .klive:is([data-status="live"], [data-status="polling"]) .klive-source span::before {
-  background: var(--kl-up);
-}
-.kc .klive[data-status="simulating"] .klive-source span::before {
-  background: var(--blue);
-}
-.kc .klive[data-status="offline"] .klive-source span::before {
-  background: var(--kl-down);
-}
 .kc .klive button {
   font: inherit;
   font-weight: 550;

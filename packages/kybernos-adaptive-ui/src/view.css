@@ -281,3 +281,13 @@
 .kc .kc-head[hidden] {
   display: none;
 }
+.kc .kc-origin {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex-wrap: wrap;
+}
+.kc .kc-origin-name {
+  overflow-wrap: anywhere;
+}

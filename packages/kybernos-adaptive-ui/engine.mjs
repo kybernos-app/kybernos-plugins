@@ -77,7 +77,14 @@ export function engine(registry, emit) {
           )
           return
         }
-      } catch {
+      } catch (error) {
+        // A final error (an ended vault grant) stops the feed: retrying would only be refused again.
+        if (error?.final === true && valid()) {
+          const shown = last
+          stop()
+          emit(shown, error.message)
+          return
+        }
         if (valid()) emit(last, "Lecture indisponible · dernière capture")
       } finally {
         clearTimeout(timeout)

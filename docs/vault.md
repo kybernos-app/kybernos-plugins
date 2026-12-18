@@ -98,6 +98,14 @@ The assistant pays in two steps, with two tools: `vault_pay_prepare` reads the c
 - A copied secret stays on the clipboard for **30 seconds**, then the page empties it (where the browser does not allow reading the clipboard, it is emptied anyway).
 - Secrets are never in a URL, a log line, an error message or the activity file.
 
+### Live feeds (« Afficher un flux en direct », 2026-12-18)
+
+A card in the chat can show one number read with a key of the vault, refreshed by itself (Adaptive UI 1.2). You approve it once, on a card that says
+which item, which address, how often (every 15 s, 30 s, 1 min or 5 min) and which number. The yes lasts while the card stays open, 2 hours at most;
+Stop, « Révoquer le coffre », closing the card or five failures in a row end it sooner. Only a plain read (GET) with the key in an authorization
+header or a key parameter of the address can be a feed. The card never gets the key nor the site's answer, only the numbers; each read is in **Activity**.
+Feeds are kept in memory: restarting Kybernos ends them all.
+
 ## 4. What leaves the computer
 
 - The page makes no request except to its own Kybernos host under `/kybernos-vault/`. No analytics, no font, no icon service, no third-party script.

@@ -79,3 +79,26 @@ export async function load(id, signal) {
   }
   return { id, at: Date.now(), ...data };
 }
+
+// A feed read with a key of the vault (1.2). The host makes the request (kybernos-vault, vault-feeds.mjs): this page only gets numbers and times,
+// from its own origin, with its own session. An ended grant stops the feed for good: only a new yes of the owner starts another.
+const ENDED = {
+  expired: 'Autorisation terminée · 2 h écoulées',
+  closed: 'Autorisation terminée · carte fermée',
+  revoked: 'Autorisation terminée · arrêtée',
+  failing: 'Autorisation terminée · le site ne répond plus',
+  unknown: 'Autorisation terminée',
+};
+export async function loadVault(grant, signal) {
+  signal?.throwIfAborted();
+  const response = await fetch(`/kybernos-vault/feed?id=${encodeURIComponent(grant)}`, { signal, credentials: 'same-origin', cache: 'no-store' });
+  if (!response.ok) throw new Error(`Feed HTTP ${response.status}`);
+  const { feed } = await response.json();
+  if (!feed || feed.ok !== true) {
+    const end = new Error(ENDED[feed?.ended] ?? ENDED.unknown);
+    end.final = true;
+    throw end;
+  }
+  if (!feed.points.length) throw new Error(feed.error ?? 'No reading yet');
+  return { id: 'vault', at: feed.at, points: series(feed.points.map(({ t, v }) => ({ t: number(t), v: number(v) }))) };
+}

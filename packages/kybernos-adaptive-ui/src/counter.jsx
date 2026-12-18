@@ -1,6 +1,8 @@
 import React from "react"
 import { monitor } from "./feed.js"
 import css from "./counter.css"
+import { Provenance, useNow } from "./provenance.jsx"
+import { counterProvenance } from "./provenance.js"
 
 // Fixed same-origin metadata endpoint. Never accept URLs, fields or bindings from chat.
 export async function tables(signal) {
@@ -74,6 +76,7 @@ function Count({ source }) {
       feed.current = null
     }
   }, [auto, every, source])
+  const now = useNow()
   return (
     <>
       <div role="status" className="kct-value">
@@ -96,9 +99,10 @@ function Count({ source }) {
           </>
         )}
       </div>
+      <Provenance badge={counterProvenance({ data, auto, every }, now)} />
       <small>
         {!auto
-          ? "En pause"
+          ? "Vérification arrêtée"
           : stream
             ? "À chaque changement de la base + vérification périodique"
             : "Vérification périodique"}

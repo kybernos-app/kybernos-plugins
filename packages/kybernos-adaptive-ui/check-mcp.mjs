@@ -1,3 +1,5 @@
+// Needs the network: it reads the live public feeds (Kraken, Open-Meteo, Frankfurter). That is why it is a check-*
+// script, run by hand, and not a test-* file that CI and run-all-tests run (it went red there on a slow network, 2026-12-18).
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
