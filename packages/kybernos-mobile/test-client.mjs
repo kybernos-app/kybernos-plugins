@@ -53,7 +53,7 @@ const makeDom = ({ narrow = true, collapsed = true, sheet = true, withToggle = t
 }
 const load = (dom, { narrow = true, lang = 'fr' } = {}) => {
   let def = null
-  globalThis.window = { __ModuleLoader__: { load: (d) => { def = d } }, matchMedia: () => ({ matches: narrow }), __KB_LANG_RESOLVE__: () => lang }
+  globalThis.window = { __ModuleLoader__: { load: (d) => { def = d } }, matchMedia: () => ({ matches: narrow }), __KB_LANG_RESOLVE__: () => lang, setInterval: () => 0, clearInterval () {} }
   globalThis.document = dom.doc
   new Function('window', 'document', SOURCE)(globalThis.window, globalThis.document)
   return def
@@ -124,7 +124,7 @@ console.log('mounting')
   check('a menu button is added to the page', button !== undefined && button.attrs['data-kb'] === 'mobile-menu' && button.type === 'button')
   check('labelled in the page language', button.attrs['aria-label'] === 'Open the menu')
   // Three effects since 2026-11-27: the menu button, the watcher that folds Settings › Plugins' technical groups behind « Avancé », and the Assistant display's chat.
-  check('one effect per job, each with its label', effects.length === 4 && effects.every((l) => /kybernos-mobile/.test(l)) && new Set(effects).size === 4)
+  check('one effect per job, each with its label', effects.length === 5 && effects.every((l) => /kybernos-mobile/.test(l)) && new Set(effects).size === 5)
   check('no link is added when DSH already delivered the stylesheet', dom.head.children.every((c) => c.tag !== 'link' && c.rel !== 'stylesheet'))
   const click = button.listeners.find((l) => l.ev === 'click')
   click.fn({ stopPropagation () {} })
@@ -398,7 +398,7 @@ console.log('the phone link, mounted apart from the layout')
   // Two sheets since 2026-11-27: this one and the Assistant display's chat (its own `kb-kaby` / `kbk-` names).
   const linkCss = full.styles.map((s) => s.textContent).find((t) => /\.kbmr-/.test(t))
   check('its styles are its own, under a prefix nobody else uses', linkCss !== undefined && !/\.kbmob-/.test(linkCss) && full.styles.filter((s) => !/kb-kaby-writing/.test(s.textContent)).length === 1)
-  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 8, full.effects) // 8 since 2026-12-18: the first request of the sign-up; 7 since 2026-12-08: the « Allow this … ? » watch (6 since 2026-12-07: the remote card seam Kybernos Connect reads)
+  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 9, full.effects) // 9 since 2026-12-18: the dead chat watched on a phone's browser too; 8 since 2026-12-18: the first request of the sign-up; 7 since 2026-12-08: the « Allow this … ? » watch (6 since 2026-12-07: the remote card seam Kybernos Connect reads)
   const seam = globalThis.window !== undefined ? globalThis.window.__KB_REMOTE_UI__ : undefined
   check('Kybernos Connect gets « Your devices » through a seam (this bundle\'s own cards)', seam !== undefined && seam !== null && seam.version >= 2 && typeof seam.Devices === 'function', typeof seam)
   full.disposers.forEach((d) => { if (typeof d === 'function') d() })
@@ -971,7 +971,7 @@ console.log('a new chat on the phone never stays dead (the engine greys the comp
   check('several, no chat, none called Kaby: the newest', T.homeTarget([ws('b', 'One', [], '2026-11-01T00:00:00Z'), ws('c', 'Two', [], '2026-11-05T00:00:00Z')], {}) === 'c')
   check('none: no target', T.homeTarget([], {}) === null)
   // the runner, on a fake clock and a fake page
-  const run = (eng, { choosing = false, drawerDialog = false, drawerOpen = false, dom = null, noService = false } = {}) => {
+  const run = (eng, { choosing = false, drawerDialog = false, drawerOpen = false, dom = null, noService = false, page = {} } = {}) => {
     let clock = 0
     const lineEls = []
     const card = { parentNode: { insertBefore: (el) => { lineEls.push(el) } } }
@@ -990,7 +990,7 @@ console.log('a new chat on the phone never stays dead (the engine greys the comp
         return null
       }
     }
-    const win = { innerWidth: 406, innerHeight: 757, addEventListener () {}, removeEventListener () {} }
+    const win = { innerWidth: 406, innerHeight: 757, addEventListener () {}, removeEventListener () {}, location: { href: 'https://lea.example/' }, ...page }
     let tickFn = null
     const r = T.startHomeRecovery(win, doc, () => (noService ? null : eng.uw), { now: () => clock, setInterval: (fn) => { tickFn = fn; return 1 }, clearInterval: () => { tickFn = null } })
     const advance = (ms) => { for (let i = 0; i < Math.floor(ms / 1500); i += 1) { clock += 1500; if (tickFn !== null) tickFn() } }
@@ -1014,6 +1014,28 @@ console.log('a new chat on the phone never stays dead (the engine greys the comp
     t.advance(6000)
     check('the line is there after about 14 s, whatever the stores say', t.lineEls.length === 1, t.lineEls.length)
     t.r.stop()
+  }
+  // a computer that restarts its engine just after its first page: the lists never load, and the page opens itself again once the computer answers
+  const restarted = async ({ answers = 200, redirected = false, href = 'https://lea.example/' } = {}) => {
+    const seen = { asked: 0, opened: [], bar: href }
+    const eng = engine({ items: [ws('a', 'Kaby')], wphase: 'loading' })
+    const t = run(eng, { dom: true, page: { history: { state: null, replaceState: (s, x, u) => { seen.bar = u } }, location: { href, pathname: '/', replace: (u) => seen.opened.push(u) }, fetch: async () => { seen.asked += 1; return { ok: answers === 200, status: answers, redirected } } } })
+    t.advance(18000); seen.early = seen.asked
+    for (let i = 0; i < 4; i += 1) { t.advance(3000); await new Promise((resolve) => setImmediate(resolve)) }
+    t.r.stop()
+    return seen
+  }
+  {
+    const up = await restarted()
+    check('the lists never loaded: after 20 s dead the page asks whether the computer answers, and opens itself again, counted', up.early === 0 && up.opened[0] === '/?kb-again=1', up)
+    const third = await restarted({ href: 'https://lea.example/?kb-again=3' })
+    check('never more than three times, and the count leaves the address', third.opened.length === 0 && third.bar === '/', third)
+    const down = await restarted({ answers: 503 })
+    check('a computer that does not answer yet: asked again, never reopened', down.asked > 1 && down.opened.length === 0, down)
+    check('a sign-in page in the way is no answer', (await restarted({ redirected: true })).opened.length === 0)
+    check('a count that is not ours stops it', (await restarted({ href: 'https://lea.example/?kb-again=x' })).opened.length === 0)
+    const first = load(makeDom({ collapsed: false })).factory().__test
+    check('the first request not written yet is put back in the address', /if \(firstWaiting !== null\) u\.searchParams\.set\('kb-first', firstWaiting\)/.test(SOURCE) && typeof first.startFirstAsk === 'function')
   }
   { // no engine service at all: the screen alone still brings the line
     const t = run(engine(), { dom: true, noService: true })
@@ -1072,7 +1094,7 @@ console.log('a new chat on the phone never stays dead (the engine greys the comp
     t.r.stop()
     check('stopped for good: no timer', t.isRunning() === false)
   }
-  check('the watcher starts at once inside the app (it does not wait for the engine\'s service), asks for the service by itself, and is in its own try/catch', /appHost\(\) !== null\) \{\s*let svc = null[\s\S]{0,600}ctx\.inject\(\['uiWorkspace'\][\s\S]{0,700}ctx\.effect\(\(\) => \{ const r = startHomeRecovery\(window, document, getSvc\)/.test(SOURCE) && /home recovery disabled/.test(SOURCE))
+  check('the watcher starts at once inside the app and on a phone\'s browser (it does not wait for the engine\'s service), asks for the service by itself, and is in its own try/catch', /appHost\(\) !== null \|\| phoneScreen\(\)\) \{\s*let svc = null[\s\S]{0,600}ctx\.inject\(\['uiWorkspace'\][\s\S]{0,700}ctx\.effect\(\(\) => \{ const r = startHomeRecovery\(window, document, getSvc\)/.test(SOURCE) && /home recovery disabled/.test(SOURCE))
 }
 
 console.log('« New chat » on an empty chat: the page gives the field the focus when the engine gave it to nothing (real phone, 2026-11-23: no keyboard)')
