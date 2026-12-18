@@ -76,7 +76,9 @@ export async function openLivePage(opts = {}) {
     '--headless=new', '--remote-debugging-port=' + port, '--user-data-dir=' + profile,
     // A throw-away profile must never reach for the macOS keychain (it pops "Keychain Not Found" on every run).
     '--use-mock-keychain', '--password-store=basic',
-    '--no-first-run', '--no-default-browser-check', '--window-size=' + (opts.width || 1400) + ',' + (opts.height || 900), 'about:blank',
+    '--no-first-run', '--no-default-browser-check', '--window-size=' + (opts.width || 1400) + ',' + (opts.height || 900),
+    // Extra switches a check needs (a fake microphone: --use-fake-device-for-media-stream, never the real one).
+    ...(Array.isArray(opts.args) ? opts.args.filter((a) => typeof a === 'string' && a.startsWith('--')) : []), 'about:blank',
   ], { stdio: 'ignore' })
   const mine = { chrome, profile }
   OPEN.add(mine)

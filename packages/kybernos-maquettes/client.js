@@ -319,13 +319,14 @@ window.__ModuleLoader__.load({
           try { url = URL.createObjectURL(new Blob([wav], { type: 'audio/wav' })) } catch (e) { url = '' }
           const j = await kybernos('voice/transcribe', '', { audio: 'data:audio/wav;base64,' + b64Of(wav) })
           const text = plain(j) && j.ok === true ? String(j.text || '').trim() : ''
-          if (text === '') return { ok: false, error: 'transcribe', url, secs }
+          if (text === '') return { ok: false, error: plain(j) && j.needsKey === true ? 'no-dictation' : 'transcribe', url, secs }
           return { ok: true, text, secs, url }
         },
       }
       const voiceError = (r) => ({
         'mic-refused': kt('Le micro est refusé : autorise-le pour cette page.', 'The microphone is refused: allow it for this page.'),
         'too-short': kt('Trop court : parle au moins une demi-seconde.', 'Too short: speak for at least half a second.'),
+        'no-dictation': kt('La dictée n’est pas réglée sur cet ordinateur : écris ton commentaire.', 'Dictation is not set up on this computer: type your comment.'),
         transcribe: kt('La dictée n’a rien rendu. Réessaie, ou écris ton commentaire.', 'The dictation gave nothing back. Try again, or type your comment.'),
       })[r && r.error] || kt('Le message vocal n’a pas marché.', 'The voice message did not work.')
       /** The microphone for a page's bubble on the Mockups page (the preview has its own, which keeps the sound to play back). */
@@ -1417,10 +1418,17 @@ window.__ModuleLoader__.load({
               const t = ev.target
               if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName || ''))) return
               if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); me.current.toggleComment() } else if ((ev.key === 'e' || ev.key === 'E') && !noEdit) { ev.preventDefault(); me.current.toggleEdit() }
-              else if (ev.key === 'Escape' && e.st.moving) { previews.set(e, { moving: null }); if (e.push) e.push({ type: 'move-pin', id: null }) }
+              else if (ev.key === 'Escape' && e.st.open === '') {
+                // Esc turns the mode off (a pin being moved first); the view around the bar (Creations' full view) closes only on the next one.
+                const used = () => { ev.preventDefault(); try { ev.stopImmediatePropagation() } catch (x) { /* old event */ } }
+                if (e.st.moving) { used(); previews.set(e, { moving: null }); if (e.push) e.push({ type: 'move-pin', id: null }) }
+                else if (e.st.cmode || e.st.rail) { used(); me.current.toggleComment() }
+                else if (e.st.edit) { used(); me.current.toggleEdit() }
+              }
             }
-            try { document.addEventListener('keydown', key) } catch (x) { /* no document */ }
-            return () => { try { document.removeEventListener('keydown', key) } catch (x) { /* no document */ } if (hotBar === e) hotBar = null }
+            // Capture: the bar hears Esc before the view around it (Creations' full view closes on Esc), whatever order they mounted in.
+            try { document.addEventListener('keydown', key, true) } catch (x) { /* no document */ }
+            return () => { try { document.removeEventListener('keydown', key, true) } catch (x) { /* no document */ } if (hotBar === e) hotBar = null }
           }, [e, noEdit])
           if (path === '' || sid === '') return null
           const openCount = st.threads.filter((t) => (page ? t.page === name : true) && t.status !== 'resolved').length
@@ -1448,8 +1456,10 @@ window.__ModuleLoader__.load({
           const address = props && typeof props.resourceAddress === 'string' ? props.resourceAddress : ''
           let meta = null
           try { meta = typeof props.useResource === 'function' && address !== '' ? props.useResource(address) : null } catch (x) { meta = null }
-          const path = plain(meta) && plain(meta.value) && typeof meta.value.absolutePath === 'string' ? meta.value.absolutePath : ''
-          const version = plain(meta) && plain(meta.value) && meta.value.version !== undefined ? String(meta.value.version) : ''
+          // From DSH's preview: its resource. From another view (Creations' full view): the path and a version given as they are.
+          const direct = props && typeof props.absolutePath === 'string' ? props.absolutePath : ''
+          const path = direct !== '' ? direct : plain(meta) && plain(meta.value) && typeof meta.value.absolutePath === 'string' ? meta.value.absolutePath : ''
+          const version = direct !== '' ? String(props.version === undefined ? '' : props.version) : plain(meta) && plain(meta.value) && meta.value.version !== undefined ? String(meta.value.version) : ''
           const sid = usePreviewSession(props, path)
           const e = previews.entry(sid, path)
           const st = useEntry(e)
@@ -1574,9 +1584,11 @@ window.__ModuleLoader__.load({
             h('style', { 'data-plugin': '@local/kybernos-maquettes' }, BAR_CSS),
             pill !== '' ? h('div', { className: 'kbmq-livepill', 'data-kb': 'preview-live', role: 'status' }, h('span', { className: 'kbmq-typing', 'aria-hidden': true }, h('i'), h('i'), h('i')), pill) : null,
             slow && ready !== frameKey ? h('button', { type: 'button', className: 'kbmq-livepill', style: { pointerEvents: 'auto', cursor: 'pointer', maxWidth: '95%', whiteSpace: 'normal' }, onClick: () => { setSlow(false); openView() } }, kt('Éditeur sans réponse · Réessayer', 'Editor not responding · Retry')) : null,
-            h('iframe', { key: frameKey, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
-            st.rail && st.open === '' ? h('aside', { className: 'kbmq kbmq-dock', 'data-kb': 'preview-rail' },
-              h(CommentRail, { e, st, page: true, name: path.split('/').pop(), onClose: () => previews.set(e, { rail: false }) })) : null)
+            // Beside the page in a wide pane, under it in a narrow one (720 px): the comments never cover the page.
+            h('div', { className: 'kbmq-pv-in' },
+              h('iframe', { key: frameKey, ref: frame, className: 'kbmq-pv-frame', 'data-kb': 'preview-frame', src: view.url, sandbox: SANDBOX, title: kt('Page : ', 'Page: ') + view.page }),
+              st.rail && st.open === '' ? h('aside', { className: 'kbmq kbmq-dock', 'data-kb': 'preview-rail' },
+                h(CommentRail, { e, st, page: true, name: path.split('/').pop(), onClose: () => previews.set(e, { rail: false }) })) : null))
         }
         return { FileBar, PageBody }
       }
@@ -1654,11 +1666,12 @@ window.__ModuleLoader__.load({
         .kbmq-sh-card:hover:not([disabled]){background:var(--dsw-alias-bg-layer-3)}
         .kbmq-sh-card[disabled]{opacity:.55;cursor:not-allowed}
         .kbmq-sh-card small{color:var(--dsw-alias-label-tertiary);font-size:11.5px}
-        .kbmq-pv{position:relative;width:100%;height:100%;min-height:0;display:flex}
+        .kbmq-pv{position:relative;flex:1 1 auto;width:100%;height:100%;min-height:0;display:flex}
         .kbmq-pv-frame{flex:1 1 auto;min-width:0;width:100%;height:100%;border:0;background:#fff}
         .kbmq-pv{container-type:inline-size}
+        .kbmq-pv-in{display:flex;flex:1 1 auto;width:100%;height:100%;min-width:0;min-height:0}
         .kbmq-dock{flex:none;width:320px;display:flex;flex-direction:column;overflow:auto;border-left:1px solid var(--dsw-alias-border-l2);background:var(--dsw-alias-bg-layer-1);color:var(--dsw-alias-label-primary);font-family:var(--dsw-font-family-sans,Figtree,system-ui,-apple-system,'Segoe UI',sans-serif);font-size:13px;line-height:1.45;white-space:normal}
-        @container (max-width:720px){.kbmq-dock{position:absolute;z-index:3;top:8px;right:8px;bottom:8px;width:min(320px,calc(100% - 16px));border:1px solid var(--dsw-alias-border-l2);border-radius:12px;box-shadow:0 22px 60px var(--dsw-alias-bg-mask-1)}}
+        @container (max-width:720px){.kbmq-pv-in{flex-direction:column}.kbmq-dock{width:auto;height:45%;min-height:200px;border-left:0;border-top:1px solid var(--dsw-alias-border-l2)}}
         .kbmq-pv-wait{padding:24px;color:var(--dsw-alias-label-tertiary);font-size:13px}
         .kbmq-livepill{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:2;display:flex;align-items:center;gap:8px;padding:5px 12px;border-radius:999px;background:var(--dsw-alias-label-primary,var(--dsw-alias-bg-base));color:var(--dsw-alias-bg-primary,#fff);font-size:12px;font-weight:550;white-space:nowrap;pointer-events:none;box-shadow:0 4px 14px var(--dsw-alias-bg-mask-1)}
         @media (prefers-reduced-motion:reduce){.kbmq-tg{transition:none}}
@@ -1750,7 +1763,7 @@ window.__ModuleLoader__.load({
         } catch (e) { /* no header slot */ }
         try {
           ctx.effect(() => {
-            const api = { v: 1, Bar: ui.FileBar }
+            const api = { v: 1, Bar: ui.FileBar, Page: ui.PageBody }
             try { window.__KB_FILE_BAR__ = api } catch (e) { /* outside a browser */ }
             return () => { try { if (window.__KB_FILE_BAR__ === api) delete window.__KB_FILE_BAR__ } catch (e) { /* already gone */ } }
           }, 'kybernos-maquettes: the bar offered to other tabs')
