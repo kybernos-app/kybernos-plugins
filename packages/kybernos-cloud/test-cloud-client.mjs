@@ -133,7 +133,7 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
     seen[0][3]()
     assert.deepEqual(opened, ['simple'], 'a tap opens the sheet')
     makeRow({ __KB_MODE__: seam('complete') })(entree)
-    assert.equal(seen[1][4].tail, 'Cowork · menuDisplayComplete', 'the other preset')
+    assert.equal(seen[1][4].tail, 'Work · menuDisplayComplete', 'the other preset')
     makeRow({ __KB_MODE__: seam('simple'), __KB_THEME_LOCKED__: { display: () => [{ mode: 'simple', name: 'Asistente' }, { mode: 'complete', name: 'Cowork' }] } })(entree)
     assert.equal(seen[2][4].tail, 'Asistente · menuDisplaySimple', 'the Theme plugin’s own list wins')
     const three = { display: () => [{ mode: 'simple', name: 'Assistant' }, { mode: 'complete', name: 'Cowork' }, { mode: 'creator', name: 'Creator' }] }
@@ -152,6 +152,8 @@ assert.ok(/const ouvrirPageCompte = \(id, nom, section\) => \(\) => \{\s*setMenu
     worn.use('cowork')
     assert.deepEqual(used, ['cowork'], 'a choice is the Theme plugin\'s')
     assert.deepEqual(themesFor({ __KB_THEMES__: themes('assistant') })().items.map((x) => x[0]), ['assistant', 'cowork', 'creator'])
+    const layouts = { ...themes('assistant'), list: () => all.map((x) => ({ ...x, layout: ['assistant', 'cowork', 'droit'].includes(x.id) })) }
+    assert.deepEqual(themesFor({ __KB_THEMES__: layouts })().items.map((x) => x[0]), ['assistant', 'cowork', 'droit'], 'a Theme plugin that names its layouts: those, and no Creator')
     for (const broken of [{}, { __KB_THEMES__: { v: 2 } }, { __KB_THEMES__: themes('immo', { active: () => { throw new Error('boom') } }) }, { __KB_THEMES__: themes('gone') }]) assert.equal(themesFor(broken)(), null)
     makeRow({ __KB_MODE__: seam('simple'), __KB_THEMES__: themes('immo', { active: () => { throw new Error('boom') } }) })(entree)
     assert.equal(seen[5][4].tail, 'Assistant · menuDisplaySimple', 'a Theme seam that fails: the display, as before')

@@ -4625,7 +4625,7 @@ ${PADLOCK_CSS}
             const ok = Array.isArray(d) ? d.filter((x) => x !== null && typeof x === 'object' && (x.mode === 'simple' || x.mode === 'complete' || x.mode === 'creator') && typeof x.name === 'string' && x.name !== '') : []
             if (ok.length > 0) return ok.map((x) => [x.mode, x.name])
           } catch (e) { /* no Theme bundle */ }
-          return [['simple', 'Assistant'], ['complete', 'Cowork']]
+          return [['simple', 'Assistant'], ['complete', 'Work']]
         }
         /** The Theme plugin's seam (`window.__KB_THEMES__`), or null. */
         const themesSeam = () => {
@@ -4640,7 +4640,7 @@ ${PADLOCK_CSS}
             const seam = themesSeam()
             const worn = seam.active()
             if (typeof worn.id !== 'string' || typeof worn.name !== 'string' || worn.name === '') return null
-            const items = seam.list().filter((x) => typeof x.id === 'string' && typeof x.name === 'string' && x.name !== '' && (x.kind === 'general' || x.id === worn.id)).map((x) => [x.id, x.name])
+            const items = seam.list().filter((x) => typeof x.id === 'string' && typeof x.name === 'string' && x.name !== '' && ((x.layout === undefined ? x.kind === 'general' : x.layout === true) || x.id === worn.id)).map((x) => [x.id, x.name])
             return { current: worn.id, name: worn.name, items: items, use: (id) => seam.use(id) }
           } catch (e) { return null }
         }

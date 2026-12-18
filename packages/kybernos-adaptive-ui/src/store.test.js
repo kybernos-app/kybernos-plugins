@@ -54,7 +54,7 @@ test("dedicated fence hides raw JSON while streaming or invalid", async () => {
           },
           slots: {
             inject: (slot, cb) => {
-              assert.ok(["sidebar.right.pane.tab", "conversation.chat.markdown.fence"].includes(slot))
+              assert.ok(["sidebar.right.pane.tab", "conversation.chat.markdown.fence", "settings.general.item"].includes(slot))
               cb()
             },
             register: (info, Fence) => {
@@ -62,7 +62,7 @@ test("dedicated fence hides raw JSON while streaming or invalid", async () => {
                 assert.equal(info.key, "@local/kybernos-adaptive-ui/card")
                 return () => {}
               }
-              registered = { info, Fence }
+              if (info.name !== "settings.general.item") registered = { info, Fence }
             },
           },
         })

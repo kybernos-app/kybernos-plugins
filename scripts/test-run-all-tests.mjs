@@ -3,11 +3,11 @@
 // Played on a throw-away tree: no real test is run.
 //
 //   node scripts/test-run-all-tests.mjs
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { defaultJobs, discover, fingerprint, runAll } from './run-all-tests.mjs'
+import { defaultJobs, discover, fingerprint, runAll, sweepTemps } from './run-all-tests.mjs'
 
 let failed = 0
 const check = (name, ok, detail) => {
@@ -44,7 +44,9 @@ console.log('on a tree where one file is red, one flaky, one hangs, one says SKI
     put('packages/a/test-red.mjs', "console.log('  ✗ the thing is broken'); process.exit(1)\n")
     put('packages/a/notatest.mjs', "process.exit(1)\n")
     put('packages/b/test-flaky.mjs', "import { existsSync, writeFileSync } from 'node:fs'\nconst m = process.argv[1] + '.seen'\nif (existsSync(m)) process.exit(0)\nwriteFileSync(m, '1'); console.error('the first run said: the thing was late'); process.exit(1)\n")
-    put('packages/c/test-hang.mjs', 'setInterval(() => {}, 1000)\n')
+    const leak = "import { mkdtempSync as mk } from 'node:fs'\nimport { tmpdir as td } from 'node:os'\nimport { join as j } from 'node:path'\nmk(j(td(), 'kb-forgotten-'))\n"
+    put('packages/l/test-leak.mjs', leak)
+    put('packages/c/test-hang.mjs', leak + 'setInterval(() => {}, 1000)\n')
     put('packages/d/test-skip.mjs', "console.log('SKIPPED: no chrome — nothing to drive')\n")
     put('packages/e/test/test-plain.mjs', "console.log('ok')\n")
     put('packages/e/test/fixture.mjs', "throw new Error('not a test: never run')\n")
@@ -59,6 +61,7 @@ console.log('on a tree where one file is red, one flaky, one hangs, one says SKI
     check('and the node-test folder of a daemon as one job', listed.includes('packages/kybernos-gate/test/*.test.mjs'), listed)
     check('and a plain test kept in a package\'s test/ folder, not its fixtures', listed.includes('packages/e/test/test-plain.mjs') && !listed.some((r) => r.includes('fixture')), listed)
     check('and the tests of a service as one job per service folder (not its helpers)', listed.includes('services/svc/*.test.mjs') && !listed.some((r) => r.includes('services/svc/helper')), listed)
+    const before = new Set(readdirSync(tmpdir()))
     const seen = []
     const res = await runAll({ root, jobs: 3, timeoutMs: 1500, onDone: (job) => seen.push(job.rel) })
     check('and the test of a skill, not the script it tests', listed.includes('skills/s/scripts/test-s.mjs') && !listed.includes('skills/s/scripts/s.mjs'), listed)
@@ -71,6 +74,11 @@ console.log('on a tree where one file is red, one flaky, one hangs, one says SKI
     check('a service whose test fails is RED', res.red.some((r) => r.rel === 'services/svc/*.test.mjs'), res.red.map((r) => r.rel))
     check('what a test says it skipped is counted, not hidden', [...res.skips.keys()].some((s) => s.startsWith('SKIPPED: no chrome')), [...res.skips.keys()])
     check('so exactly three files are red', res.red.length === 3, res.red.map((r) => r.rel))
+    const left = readdirSync(tmpdir()).filter((n) => !before.has(n) && (n.startsWith('kb-forgotten-') || n.startsWith('kbt-' + process.pid + '-')))
+    check('the temp folders the tests forget are gone, a killed test\'s too', left.length === 0, left)
+    const old = join(root, 'temps'); mkdirSync(join(old, 'kbt-99999999-abcdef'), { recursive: true }); mkdirSync(join(old, 'kbt-' + process.pid + '-abcdef')); mkdirSync(join(old, 'mine'))
+    sweepTemps(old)
+    check('the folder of a killed run is swept, not one of a live run nor anything else', JSON.stringify(readdirSync(old).sort()) === JSON.stringify(['kbt-' + process.pid + '-abcdef', 'mine']) && existsSync(old), readdirSync(old))
     // The cache replays greens on the SAME tree only: a second run spawns almost nothing, an edit anywhere invalidates it.
     const again = await runAll({ root, jobs: 3, timeoutMs: 1500 })
     check('a second run on the same tree replays the greens from cache', again.cached > 0 && again.red.length === 3 && again.cached < again.total, { cached: again.cached, total: again.total, red: again.red.map((r) => r.rel) })

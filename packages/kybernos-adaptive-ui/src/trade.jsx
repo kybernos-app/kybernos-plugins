@@ -4,10 +4,14 @@ import { listPins, savePin, subscribePins } from "./pins.js"
 import { ago } from "./provenance.js"
 import { Provenance, useNow } from "./provenance.jsx"
 import { watchTotals } from "./totals.js"
-import { badgeOf, cardOf, nextOf, present, shown } from "./trade.js"
-import { keep, keptFor, onKept, readView, readViews } from "./trade-store.js"
+import { Face } from "./face.jsx"
+import { STYLES, faceOf, fitting } from "./styles.js"
+import { SIZES, badgeOf, cardOf, nextOf, present, shown, sized } from "./trade.js"
+import { changeWidget, keep, keptFor, onKept, ownViews, readView, readViews, askPhone } from "./trade-store.js"
+import { count } from "./usage.js"
 import css from "./trade.css"
 
+const SIZE = { small: "Petit", medium: "Moyen", large: "Grand" }
 const NAMES = { bar: "Barres", line: "Courbe", table: "Tableau" }
 // This module speaks French only for now: one language per card, whatever the theme also offers.
 const word = (text) => text.fr
@@ -23,16 +27,16 @@ const isPinned = (view) => {
 }
 const usePinned = (view) => React.useSyncExternalStore(subscribePins, () => !!view && isPinned(view), () => false)
 
-/** The definitions of the views installed now; undefined while reading, null when they cannot be read. */
+/** The definitions of the views there are now, the widgets of the person included; undefined while reading, null when they cannot be read. */
 function useViews() {
-  const [views, set] = React.useState()
   React.useEffect(() => {
     const c = new AbortController()
-    readViews(c.signal).then(set, () => !c.signal.aborted && set(null))
+    readViews(c.signal).then(ownViews.set, () => !c.signal.aborted && !ownViews.get() && ownViews.set(null))
     return () => c.abort()
   }, [])
-  return views
+  return React.useSyncExternalStore(ownViews.on, ownViews.get, () => undefined)
 }
+const isOwn = (view) => view?.kept !== undefined
 
 function Rows({ head, rows, numeric }) {
   return (
@@ -49,7 +53,7 @@ function Rows({ head, rows, numeric }) {
   )
 }
 
-function Plot({ points, line }) {
+function Plot({ points, line, text }) {
   const ref = React.useRef(null)
   const [width, resize] = React.useState(480)
   React.useEffect(() => {
@@ -64,18 +68,18 @@ function Plot({ points, line }) {
   const size = Math.max(9, Math.min(13, (step - 4) / (0.56 * Math.max(...points.map((p) => p.label.length)))))
   const fit = Math.floor((step - 4) / (0.56 * size))
   return (
-    <svg ref={ref} viewBox={`0 0 ${width} 192`} height="192" role="img" aria-label={points.map((p) => `${p.label} : ${p.value}`).join(", ")}>
+    <svg ref={ref} viewBox={`0 0 ${width} 192`} height="192" role="img" aria-label={points.map((p) => `${p.label} : ${text(p.value)}`).join(", ")}>
       <line x1="0" x2={width} y1="168" y2="168" />
       {line && <polyline points={points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ")} />}
       {points.map((p, i) => (
         <g key={i}>
-          <title>{`${p.label} : ${p.value}`}</title>
+          <title>{`${p.label} : ${text(p.value)}`}</title>
           {line ? (
             <circle cx={x(i)} cy={y(p.value)} r="4" />
           ) : (
             <rect x={x(i) - Math.min(28, step * 0.3)} width={Math.min(56, step * 0.6)} y={y(p.value)} height={168 - y(p.value)} rx="4" />
           )}
-          <text className="ktv-v" x={x(i)} y={y(p.value) - 8}>{p.value.toLocaleString(locale)}</text>
+          <text className="ktv-v" x={x(i)} y={y(p.value) - 8}>{text(p.value)}</text>
           <text x={x(i)} y="186" style={{ fontSize: size }}>{p.label.length > fit ? p.label.slice(0, Math.max(1, fit - 1)) + "…" : p.label}</text>
         </g>
       ))}
@@ -96,16 +100,22 @@ const ASK = {
 }
 
 /** One ready view (1.5): its definition comes from the theme, its figures from the person's Tables, read by this card. */
-export function View({ node, readonly, host }) {
+export function View({ node, readonly, host, board = false }) {
   const views = useViews()
   const view = views?.find((v) => v.id === node.view)
-  const [data, setData] = React.useState(null)
+  const [all, setData] = React.useState(null)
+  const own = isOwn(view)
+  const data = own ? sized(all, view.size) : all
   const [at, setAt] = React.useState(0)
   const [failed, fail] = React.useState(false)
-  const [own, change] = React.useState(null)
+  const [wish, change] = React.useState(null)
   const [asking, ask] = React.useState(false)
+  const [choosing, choose] = React.useState(false)
   const [notice, say] = React.useState("")
-  const kept = React.useSyncExternalStore(onKept, () => keptFor(node.view), () => null)
+  const raised = React.useSyncExternalStore(onKept, () => keptFor(node.view), () => null)
+  // The presentation of a widget of the person is in its recipe, on the computer; the one of a theme's view is in this browser.
+  const [liked, like] = React.useState(null)
+  const kept = own ? liked : raised
   const pinned = usePinned(view)
   const now = useNow()
 
@@ -132,11 +142,13 @@ export function View({ node, readonly, host }) {
 
   if (views === undefined) return <p role="status">Lecture de la vue…</p>
   if (views === null) return <p role="alert">Cette vue se lit dans Kybernos sur ton ordinateur, connecté à ton compte.</p>
-  if (!view) return <p role="status">Cette vue venait d’un thème qui n’est plus installé.</p>
+  if (!view) return <p role="status">{node.view.startsWith("mine:") ? "Ce widget n’existe plus. Demande à Kaby de le refaire." : "Cette vue venait d’un thème qui n’est plus installé."}</p>
 
-  const chart = data?.chart
-  const show = chart && present(chart.show, own, node.show, kept)
-  const origin = !chart || show === (kept ?? chart.show[0])
+  const face = own && view.style ? faceOf(all, { style: view.style, title: view.name, size: view.size }) : null
+  const looks = own ? fitting(all) : []
+  const chart = face ? null : data?.chart
+  const show = chart && present(chart.show, wish, node.show, kept)
+  const origin = own ? (view.kept ? "Dans Mes widgets" : "Créé pour toi, pas encore gardé") : !chart || show === (kept ?? chart.show[0])
     ? kept && chart ? `Ta présentation : ${NAMES[kept].toLowerCase()}` : `Vue du métier ${word(view.theme)}`
     : "Présentation changée pour cette carte seulement"
   const attempt = (work, done) => {
@@ -147,8 +159,19 @@ export function View({ node, readonly, host }) {
       say(e?.message?.length > 12 && e.name === "Error" ? e.message : "Ce navigateur refuse d’enregistrer ce choix.")
     }
   }
+  const tellWidget = async (op, look, done) => {
+    ask(false)
+    try {
+      await changeWidget(view, op, look)
+      if (op !== "look") count(op === "keep" ? "kept" : "removed", "View")
+      say(done)
+    } catch (e) {
+      say(e.message)
+    }
+  }
   const up = () => {
     ask(false)
+    if (own) return like(show), tellWidget("look", { show }, "Retenu. Ce widget s’ouvrira comme ça.")
     if (kept === show) {
       change(show)
       attempt(() => keep(view.id, null), "Oublié. La prochaine fois, la vue du métier reviendra.")
@@ -156,13 +179,15 @@ export function View({ node, readonly, host }) {
   }
   const other = () => {
     ask(false)
+    count("down_look", "View")
     change(nextOf(chart.show, show))
-    if (kept) attempt(() => keep(view.id, null), "Voici une autre présentation. L’ancienne est oubliée. Lève le pouce si celle-ci te va.")
+    if (kept && !own) attempt(() => keep(view.id, null), "Voici une autre présentation. L’ancienne est oubliée. Lève le pouce si celle-ci te va.")
     else say("Voici une autre présentation. Lève le pouce si elle te va.")
   }
-  const tell = (text) => async (e) => {
+  const tell = (text, event) => async (e) => {
     if (!e.isTrusted) return
     ask(false)
+    count(event, "View")
     try {
       await submit(host.ctx, host.sessionId, text)
       say("Kaby te répond dans le chat.")
@@ -171,20 +196,36 @@ export function View({ node, readonly, host }) {
     }
   }
   const choices = [
-    chart?.show.length > 1 && ["La présentation", other],
-    host && ["Les chiffres", tell(ASK.figures)],
-    host && ["Ce n’est pas la bonne carte", tell(ASK.card)],
+    (chart?.show.length > 1 || looks.length > 1) && ["La présentation", looks.length > 1 ? () => { ask(false); count("down_look", "View"); choose(true) } : other],
+    host && ["Les chiffres", tell(ASK.figures, "down_figures")],
+    host && ["Ce n’est pas la bonne carte", tell(ASK.card, "down_card")],
   ].filter(Boolean)
   const ready = data?.status === "ready"
+  const amount = (v) => (chart?.field ? shown(chart.field, v, locale) : v.toLocaleString(locale))
 
   return (
-    <div className="ktv" data-kb="kybernos-adaptive-ui-view" data-view={view.id} data-status={data?.status ?? "reading"} data-show={show}>
+    <div className="ktv" data-kb="kybernos-adaptive-ui-view" data-view={view.id} data-size={own ? view.size : undefined} data-status={data?.status ?? "reading"} data-show={show}>
       <style>{css}</style>
       <Provenance badge={badgeOf({ data, at, failed }, ago(at, now))} live />
-      {!readonly && <h3 className="ktv-title">{word(view.name)}</h3>}
+      {!readonly && !face && <h3 className="ktv-title">{word(view.name)}</h3>}
+      {own && ready && !readonly && (
+        <div className="ktv-seg ktv-size" role="group" aria-label="Taille du widget">
+          {SIZES.map((s) => (
+            <button type="button" key={s} aria-pressed={s === view.size} onClick={() => s !== view.size && tellWidget("look", { size: s }, "")}>{SIZE[s]}</button>
+          ))}
+        </div>
+      )}
+      {face && <Face face={face} size={view.size} age={ago(at, now)} />}
+      {choosing && looks.length > 0 && (
+        <div className="kf-looks" role="group" aria-label="Style du widget">
+          {[...looks, null].map((s) => (
+            <button type="button" key={s ?? "full"} aria-pressed={s === (face ? view.style : null)} onClick={() => tellWidget("look", { style: s }, "")}>{s ? STYLES[s].fr : "En détail"}</button>
+          ))}
+        </div>
+      )}
       {data && !ready && (
         <>
-          <p>{data.status === "empty" ? "Tes Tables sont encore vides : il n’y a rien à montrer." : "Je ne trouve pas les Tables de ce métier."}</p>
+          <p>{data.status === "empty" ? "Tes Tables sont encore vides : il n’y a rien à montrer." :  own ? "Je ne trouve plus les Tables de ce widget." : "Je ne trouve pas les Tables de ce métier."}</p>
           <p className="ktv-hint">Remplis-les, ou demande à Kaby d’importer un fichier. La vue se remplira toute seule.</p>
           {typeof window.__KB_OPEN__ === "function" && (
             <div className="ktv-act">
@@ -195,7 +236,7 @@ export function View({ node, readonly, host }) {
       )}
       {ready && (
         <>
-          {data.metrics.length > 0 && (
+          {!face && data.metrics.length > 0 && (
             <dl className="ktv-kpis">
               {data.metrics.map((m, i) => (
                 <div key={i}>
@@ -218,14 +259,14 @@ export function View({ node, readonly, host }) {
                 )}
               </div>
               {show === "table" ? (
-                <Rows head={[chart.label, "Nombre"]} numeric={[false, true]} rows={chart.points.map((p) => [p.label, p.value.toLocaleString(locale)])} />
+                <Rows head={[chart.label, chart.field?.label ?? "Nombre"]} numeric={[false, true]} rows={chart.points.map((p) => [p.name ?? p.label, amount(p.value)])} />
               ) : (
-                <Plot points={chart.points} line={show === "line"} />
+                <Plot points={chart.points} line={show === "line"} text={amount} />
               )}
               {chart.none > 0 && <p className="ktv-hint">{chart.none} sans « {chart.label} », hors du graphique.</p>}
             </section>
           )}
-          {data.list && (
+          {!face && data.list && (
             <section>
               <h4>{word(data.list.title)}</h4>
               {data.list.rows.length ? (
@@ -258,13 +299,71 @@ export function View({ node, readonly, host }) {
           {ready && chart?.show.length > 1 && (
             <button type="button" className="ktv-thumb" aria-pressed={kept === show} aria-label="Garder cette présentation" title="Garder cette présentation" onClick={up}><Thumb /></button>
           )}
+          {ready && looks.length > 1 && <button type="button" aria-expanded={choosing} onClick={() => choose(!choosing)}>Style</button>}
           {ready && choices.length > 0 && (
             <button type="button" className="ktv-thumb ktv-down" aria-pressed={asking} aria-expanded={asking} aria-label="Quelque chose ne va pas" title="Quelque chose ne va pas" onClick={() => ask(!asking)}><Thumb /></button>
           )}
-          {!readonly && (pinned ? <small>Dans Mes widgets</small> : <button type="button" onClick={() => attempt(() => pin(view), "Ajoutée à Mes widgets.")}>Épingler</button>)}
+          {own && (view.kept ? board && <button type="button" onClick={() => tellWidget("remove", {}, "")}>Retirer</button> : !readonly && <button type="button" className="main" onClick={() => tellWidget("keep", {}, "Gardé. Tu le retrouves dans Mes widgets.")}>Garder</button>)}
+          {!own && !readonly && (pinned ? <small>Dans Mes widgets</small> : <button type="button" onClick={() => attempt(() => pin(view), "Ajoutée à Mes widgets.")}>Épingler</button>)}
         </span>
       </div>
       <p className="ktv-say" role="status">{notice}</p>
+    </div>
+  )
+}
+
+const clock = (at) => new Date(at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+/** The same widgets on the person's phone. The code is the key: it shows when it is asked for, and goes away. */
+function OnPhone() {
+  const [phone, set] = React.useState(null)
+  const [open, show] = React.useState(false)
+  const [busy, work] = React.useState(false)
+  const [say, tell] = React.useState("")
+  React.useEffect(() => { askPhone("state").then(set, () => {}) }, [])
+  if (!phone) return null
+  const ask = async (op) => {
+    work(true)
+    tell("")
+    try {
+      set(await askPhone(op))
+      show(op === "connect")
+      if (op === "disconnect") tell("C’est arrêté. Ton téléphone ne reçoit plus rien.")
+    } catch (e) {
+      tell(e.message)
+    }
+    work(false)
+  }
+  return (
+    <div className="ktv-phone" data-kb="kybernos-adaptive-ui-phone">
+      <b>Sur ton téléphone</b>
+      <p className="ktv-hint">{phone.on ? (phone.error ? "Le dernier envoi n’a pas marché. Il reprend tout seul." : phone.sent ? `Dernier envoi à ${clock(phone.sent)}. Les chiffres partent tant que Kybernos est ouvert.` : "Les chiffres partent dans quelques minutes.") : "Retrouve ces widgets sur l’écran de ton téléphone. Les chiffres partent chiffrés : seul ton téléphone peut les lire."}</p>
+      {phone.on && open && (
+        <div className="ktv-code">
+          <div role="img" aria-label="Code à scanner avec ton téléphone" dangerouslySetInnerHTML={{ __html: phone.qr }} />
+          <p>Scanne ce code avec l’appareil photo de ton téléphone, où l’app Kybernos est installée. Ne le montre à personne : il permet de lire tes widgets.</p>
+        </div>
+      )}
+      <div className="ktv-do">
+        {!phone.on && <button type="button" className="main" disabled={busy} onClick={() => ask("connect")}>Connecter mon téléphone</button>}
+        {phone.on && open && <button type="button" onClick={() => navigator.clipboard.writeText(phone.code).then(() => tell("Code copié."), () => tell("La copie n’a pas marché."))}>Copier le code</button>}
+        {phone.on && <button type="button" aria-expanded={open} onClick={() => show(!open)}>{open ? "Cacher le code" : "Afficher le code"}</button>}
+        {phone.on && <button type="button" disabled={busy} onClick={() => ask("disconnect")}>Arrêter</button>}
+      </div>
+      <p className="ktv-say" role="status">{say}</p>
+    </div>
+  )
+}
+
+/** In « Mes widgets »: what Kaby made for the person and they kept, from the computer, so the same in every browser. */
+export function OwnWidgets() {
+  const kept = (useViews() ?? []).filter((v) => v.kept)
+  if (!kept.length) return null
+  return (
+    <div className="ktv ktv-own" data-kb="kybernos-adaptive-ui-own">
+      <style>{css}</style>
+      <h3>Créés pour toi</h3>
+      {kept.map((v) => <section className="kp-tile" key={v.id}><View node={{ view: v.id }} board /></section>)}
+      <OnPhone />
     </div>
   )
 }
@@ -275,7 +374,7 @@ export function ReadyViews() {
   const [error, setError] = React.useState("")
   const [, refresh] = React.useReducer((n) => n + 1, 0)
   React.useEffect(() => subscribePins(refresh), [])
-  const off = (views ?? []).filter((v) => !isPinned(v))
+  const off = (views ?? []).filter((v) => !isOwn(v) && !isPinned(v))
   if (!off.length) return null
   const themes = [...new Set(off.map((v) => word(v.theme)))]
   return (

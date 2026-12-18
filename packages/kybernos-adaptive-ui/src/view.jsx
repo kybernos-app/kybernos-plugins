@@ -16,7 +16,8 @@ import extraCSS from "./extra.css"
 import { Explore } from "./explore.jsx"
 import { Live } from "./live.jsx"
 import { Record } from "./record.jsx"
-import { ReadyViews, View } from "./trade.jsx"
+import { OwnWidgets, ReadyViews, View } from "./trade.jsx"
+import { ExperienceSetting } from "./experience.jsx"
 import { vaultDraft } from "../vault-guide.js"
 const library = { ...widgets, ...biz, ...viz, ...extra, Explore, Live, Record, View }
 // These cards say themselves where their data comes from, and pin or not.
@@ -39,7 +40,9 @@ import { available, recommend, chartCaption } from "./transforms.js"
 import { TransformView } from "./transform-view.jsx"
 import { Provenance, provenanceCSS, useNow } from "./provenance.jsx"
 import { cardProvenance, parseParisStamp } from "./provenance.js"
-import { count, load as loadUsage, save as saveUsage, setConsent } from "./usage.js"
+import { count } from "./usage.js"
+import { keepSharing } from "./share.js"
+import { version } from "../package.json"
 
 // Each card revision, refusal or text fallback is counted once per page, however often React mounts it.
 const counted = new Set()
@@ -80,7 +83,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
   const now = useNow()
   React.useEffect(() => {
     if (snapshot || offset) return
-    countOnce(`${scope}:${current.id}:${current.revision}`, current.revision ? "revised" : "shown", main?.type)
+    countOnce(`${scope}:${current.id}:${current.revision}`, current.revision ? "revised" : "shown", (main ?? current.body[0])?.type)
   }, [scope, current.id, current.revision, offset, snapshot])
   const requested = Object.fromEntries(
     ["palette", "density", "minutes", "overlay"]
@@ -537,28 +540,6 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
     </section>
   )
 }
-function UsageConsent() {
-  const [on, set] = React.useState(() => loadUsage().consent)
-  return (
-    <label className="kc-usage" data-kb="kybernos-adaptive-ui-usage">
-      <input
-        type="checkbox"
-        checked={on}
-        onChange={(e) => {
-          saveUsage(setConsent(loadUsage(), e.target.checked))
-          set(e.target.checked)
-        }}
-      />
-      <span>
-        <b>Aider à améliorer Kybernos</b>
-        <small>
-          Compte seulement, sur cet appareil, combien de cartes de chaque type s’affichent, sont modifiées ou épinglées.
-          Jamais de valeurs, de texte ni de nom. Décocher efface ces compteurs.
-        </small>
-      </span>
-    </label>
-  )
-}
 export function Board() {
   const [simulate, show] = React.useState(false)
   const [items, setItems] = React.useState([]),
@@ -587,8 +568,7 @@ export function Board() {
         <span>{items.length} / 12</span>
       </div>
       {location.protocol !== "file:" && <><Totals/><TableCounter /></>}
-      {location.protocol !== "file:" && <ReadyViews />}
-      <UsageConsent />
+      {location.protocol !== "file:" && <><OwnWidgets /><ReadyViews /></>}
       {location.port === "31611" && (
         <>
           <style>{bizCSS}</style>
@@ -845,4 +825,10 @@ export function apply(ctx) {
     "KabyCard panel",
   )
   ctx.slots.inject(name, () => ctx.slots.register({ name, key: "kaby-ui", id }, NativeFence))
+  const general = "settings.general.item"
+  ctx.effect(
+    () => ctx.slots.inject(general, () => ctx.slots.register({ name: general, id: "kybernos-adaptive-ui-experience", order: 90 }, ExperienceSetting)),
+    "KabyCard: help improve Kybernos",
+  )
+  ctx.effect(() => keepSharing(version), "KabyCard: what was counted, once a day")
 }

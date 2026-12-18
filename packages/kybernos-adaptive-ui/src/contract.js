@@ -54,7 +54,7 @@ export const catalog = {
     rules: "0.9 only. For public feeds use source kind public and exact provider label above. For inventory and sales use demo. Feed vault only with a grant returned by vault_feed: source kind vault, grant, label, unit and every exactly as returned; never otherwise. Only fx supports candle, minutes and overlay. Patch presentation only, never feed.",
   },
   record: "0.9 only. The card hubspot_record returned, alone in the body, source kind connector label HubSpot. Never invent a handle, never patch.",
-  view: "0.9 only. Only the block show_business_view returned, copied exactly: alone in the body, source kind tables. Patch show only.",
+  view: "0.9 only. Only the block show_business_view or make_widget returned, copied exactly: alone in the body, source kind tables. Patch show only.",
   limits: { ...limits },
   rules:
     "Source required except in 0.2 where forbidden. Finite numbers, nonempty arrays. Match chart series to labels and row widths to columns. Plain text only. New in 0.8: Kanban 2-8 columns; cards [name,detail,column name]. Calendar month YYYY-MM events [day number,HH:mm,name] Paris. Timeline sorted milestones [YYYY-MM-DD,name,detail]. Hierarchy members [name,role,parent index] root -1, parents first. GeoMap points [name,latitude,longitude]. Gallery demo only distinct alba,forno,piazza with matching captions. Compare exactly two options, rows [criterion,left,right]. Questionnaire rows [question,2 to 6 distinct text choices]. Plot values nonnegative, one per label (16 max labels); histogram pre-binned, heatmap requires rowLabels and flattened row-major values, radar requires max and 3+ axes. No other variant takes max or rowLabels.",

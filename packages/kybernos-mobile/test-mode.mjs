@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import vm from 'node:vm'
 import {
-  MODE_ATTR, MODE_CLASS, MODE_CSS, MODE_CSS_ID, MODE_EARLY_SCRIPT, MODE_PREF_ATTR, MODE_PREFS, MODE_ROUTE, MODE_SOURCE_ATTR, MODE_STORAGE_KEY, bootMode, cleanDoc, cleanPref, cleanThemeId, modeRows
+  MODE_ATTR, MODE_CLASS, MODE_CSS, MODE_CSS_ID, MODE_EARLY_SCRIPT, MODE_PHONE_KEY, MODE_PREF_ATTR, MODE_PREFS, MODE_ROUTE, MODE_SOURCE_ATTR, MODE_STORAGE_KEY, bootMode, cleanDoc, cleanPref, cleanThemeId, modeRows
 } from './mode.mjs'
 import { MODE_FILE, NEVER, modePath, parseBody, readMode, writeMode } from './mode-store.mjs'
 import { MODE_FS, serveMode } from './index.js'
@@ -27,15 +27,15 @@ const APP = 'Mozilla/5.0 (Linux; Android 16) Chrome/130.0 Mobile Safari/537.36 K
 const SHELL_SIMPLE = APP + ' KabyMode/1'
 const BROWSER_PHONE = 'Mozilla/5.0 (Linux; Android 16) Chrome/130.0 Mobile Safari/537.36'
 const DESKTOP = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/130.0 Safari/537.36'
-const fakeWindow = ({ ua, touch = false, points = touch ? 5 : 0, stored, throwStorage = false, width = 390, host }) => {
+const fakeWindow = ({ ua, touch = false, points = touch ? 5 : 0, stored, throwStorage = false, width = 390, host, keys }) => {
   const classes = new Set()
   const attrs = new Map()
   return {
     navigator: { userAgent: ua, maxTouchPoints: points },
     innerWidth: width,
-    __KB_MODE_HOST__: host,
+    __KB_MODE_HOST__: host !== null && typeof host === 'object' && host.phone === undefined ? { ...host, phone: host } : host, // unless a case says otherwise, both choices are the same
     matchMedia: (q) => ({ matches: q === '(pointer: coarse)' ? touch : false }),
-    localStorage: { getItem: (k) => { if (throwStorage) throw new Error('blocked'); return k === MODE_STORAGE_KEY && stored !== undefined ? stored : null } },
+    localStorage: { getItem: (k) => { if (throwStorage) throw new Error('blocked'); if (keys !== undefined) return keys[k] === undefined ? null : keys[k]; return (k === MODE_STORAGE_KEY || k === MODE_PHONE_KEY) && stored !== undefined ? stored : null } },
     document: { documentElement: { classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c) }, setAttribute: (k, v) => attrs.set(k, String(v)), removeAttribute: (k) => attrs.delete(k), getAttribute: (k) => (attrs.has(k) ? attrs.get(k) : null) } },
     classes, attrs
   }
@@ -112,6 +112,27 @@ console.log('the order: an explicit choice, the shell\'s word, a touch device, C
   check('resolving again takes the class off when the answer is Complete', !w.classes.has(MODE_CLASS))
   check('a window with no document does not throw and answers Complete', (() => { try { const r = bootMode({}); return r.mode === 'complete' && r.source === 'default' } catch (e) { return false } })())
   check('the resolver never reads the width of the window (a computer is not a mobile preset)', !/innerWidth|clientWidth|outerWidth|screen\./.test(bootMode.toString()) && !/min-width|max-width/.test(bootMode.toString()))
+}
+
+console.log('a phone and a computer keep a choice each (owner, 2026-12-18)')
+{
+  const both = { pref: 'complete', at: 5, phone: { pref: 'simple', at: 3, theme: 'dev' } }
+  const PHONE = { ua: BROWSER_PHONE, touch: true }
+  const says = (o) => { const { r } = run(o); return r.mode + '/' + r.source + '/' + r.device }
+  check('the account chose Work before phones had a choice of their own: the computer keeps it, a phone opens on Assistant', says({ ua: DESKTOP, host: { pref: 'complete', at: 5, phone: null } }) === 'complete/choice/computer' && says({ ...PHONE, host: { pref: 'complete', at: 5, phone: null } }) === 'simple/touch/phone')
+  check('the old shared copy left in a phone\'s storage does not count', says({ ...PHONE, keys: { [MODE_STORAGE_KEY]: pref('complete') } }) === 'simple/touch/phone')
+  check('each reads its own, from the account', says({ ua: DESKTOP, host: both }) === 'complete/choice/computer' && says({ ...PHONE, host: both }) === 'simple/choice/phone' && run({ ...PHONE, host: both }).w.attrs.get('data-kb-theme-id') === 'dev')
+  check('and from the page\'s storage', says({ ...PHONE, keys: { [MODE_PHONE_KEY]: pref('complete') } }) === 'complete/choice/phone' && says({ ua: DESKTOP, keys: { [MODE_PHONE_KEY]: pref('simple') } }) === 'complete/default/computer')
+  check('the app counts as a phone', run({ ua: SHELL_SIMPLE }).r.device === 'phone')
+  check('the head carries both, cleaned', modeRows(both)[1].html.startsWith('<script>window.__KB_MODE_HOST__={pref:"complete",at:5,phone:{pref:"simple",at:3,theme:"dev"}};') && modeRows({ phone: { pref: 'simple', at: 3 } })[1].html.startsWith('<script>window.__KB_MODE_HOST__={pref:"auto",at:0,phone:{pref:"simple",at:3}};') && !/alert/.test(modeRows({ pref: 'simple', at: 1, phone: { pref: '</script><script>alert(1)', at: 3 } })[1].html))
+  const disk = new Map([['/h/kybernos/m.json', '{"v":1,"pref":"complete","at":100}']])
+  const fs = { readFile: (p) => disk.get(p), writeFile: (p, t) => disk.set(p, t), rename: (a, b) => { disk.set(b, disk.get(a)); disk.delete(a) }, mkdir: () => {} }
+  const path = '/h/kybernos/m.json'
+  const p = writeMode(path, { pref: 'simple', at: 50, device: 'phone' }, fs)
+  check('a phone\'s choice is written beside the computer\'s, even when it is older than that one', p.applied === true && p.doc.pref === 'simple' && readMode(path, fs).pref === 'complete' && readMode(path, fs).at === 100 && readMode(path, fs).phone.pref === 'simple')
+  writeMode(path, { pref: 'creator', at: 200 }, fs)
+  check('and a computer\'s leaves the phone\'s', readMode(path, fs).pref === 'creator' && readMode(path, fs).phone.at === 50)
+  check('an older phone choice does not undo a newer one', writeMode(path, { pref: 'complete', at: 10, device: 'phone' }, fs).applied === false && readMode(path, fs).phone.pref === 'simple')
 }
 
 console.log('the head script')

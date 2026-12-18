@@ -190,6 +190,17 @@ export function mountRoutes (webServer, pulse, guard, opts = {}) {
     const seen = helper.at > 0 && now - helper.at < HELPER_FRESH_MS
     return send(res, 200, { ok: true, ...pulse.view(), helper: { seen, banners: seen && helper.banners } })
   } })
+  // The figures of the widgets the person keeps (the seam of kybernos-adaptive-ui). They come from their own tables, so this read asks what a write asks: the app's
+  // token or the signed session, never « any program of this computer » like the state. No seam, no widgets: null, and the panel shows no tab.
+  const seam = () => globalThis[Symbol.for('kybernos.widgets')]
+  const widgets = typeof opts.widgets === 'function' ? opts.widgets : () => seam()?.snapshot()
+  webServer.register({ kind: 'exact', path: '/kybernos-pulse/widgets', auth: localProgram, handler: (req, res) => {
+    if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
+    if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method-not-allowed' })
+    const refused = guard(req)
+    if (refused !== null && refused !== undefined) return send(res, refused.status, { ok: false, error: refused.error })
+    try { const list = widgets(); return send(res, 200, { ok: true, widgets: Array.isArray(list) ? list : null, ...(Array.isArray(list) && typeof seam()?.css === 'string' && { css: seam().css }) }) } catch (e) { return send(res, 500, { ok: false, error: 'failed' }) }
+  } })
   const post = (path, run) => webServer.register({ kind: 'exact', path, auth: localProgram, handler: async (req, res) => {
     if (hostOk(req) === false) return send(res, 403, { ok: false, error: 'origin-refused' })
     if (req.method !== 'POST') return send(res, 405, { ok: false, error: 'method-not-allowed' })

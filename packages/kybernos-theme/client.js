@@ -932,13 +932,13 @@ window.__ModuleLoader__.load({
         // `rowsDescription` shown under the label (`below`) or behind an « i » (`info`, only the descriptions a page marks `data-kb-desc="fold"`); `helpButton` the « ? » in a square (`boxed`)
         // or the sign alone (`bare`) or the sign with its word, « Help » (`named`: the owner's item 27, the mockup's page bar); `cardsFrame` cards with their frame (`boxed`) or on the page (`flat`); `chipsStyle` outlined pills (`pill`) or plain text (`plain`); `groupTitles` the group names
         // of the Settings menu shown (`shown`) or hidden, a space taking their place (`hidden`).
-        tabsNav: 'tabs', rowsLayout: 'stacked', rowsDescription: 'below', helpButton: 'bare', cardsFrame: 'boxed', chipsStyle: 'pill', groupTitles: 'shown',
+        tabsNav: 'tabs', rowsLayout: 'stacked', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'boxed', chipsStyle: 'pill', groupTitles: 'shown',
         // The menu, the chat and the search on a small screen (600 px or less; see PRES_RULES), same rule: every default is today's look. `drawerSize` the drawer's search, rows, workspaces and
         // dock, and the button that opens it, at the usual size (`standard`) or made for a thumb (`large`); `drawerPanels` the engine's own rows of the drawer (its pinned pages, such as « Code review ») shown
         // as they are (`shown`) or left out so that only Kybernos's rows are drawn (`hidden`); `composerSize` the message box's buttons and its text (`standard` | `large`); `newChatCards` what an empty chat
         // offers to make, on a phone: ONE slider of the illustrated cards with « See all » (`slider`, the default: the owner's mock-up of 2026-11-24), all of them in a grid on the page (`grid`), or none (`hidden`).
         // The search is touch comfort (TOUCH_RULES), not a setting of its own.
-        drawerSize: 'standard', drawerPanels: 'shown', composerSize: 'standard', newChatCards: 'slider',
+        drawerSize: 'large', drawerPanels: 'shown', composerSize: 'large', newChatCards: 'grid',
         // `presMine`: the phone settings the person chose on « Personnaliser ». Theirs even at the usual value: a display that asks for another one does not win over it (`presIsMine`).
         presMine: Object.freeze([]),
         // `rating`: how an answer is rated on a phone (the row under it, list item 31): two thumbs (`thumbs`, the default since 2026-11-24: the owner's rule, in Simple AND Complete; up = a 5 sent at once, with the
@@ -946,7 +946,7 @@ window.__ModuleLoader__.load({
         rating: 'thumbs',
         // `messageSize`: the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 15 px, `standard` 17 px (the default, Simple and Complete alike: the
         // the phone's stylesheet draws it, no token), `large` 19 px and `xlarge` 21 px; the code in a block follows (15.5 to 17 px) and scrolls sideways. These are the sizes at the phone's normal font setting, which then applies (up to 115 %). Wider than 600 px: the engine's own size.
-        messageSize: 'standard',
+        messageSize: 'xlarge',
         // Chat: the colour of your messages and its text, the frame of the agent's replies and their text
         bubbleUser: 'auto', textUser: null, replyBg: 'none', replyColor: null, textReply: null,
         // The tone of the sidebar, shadows, glow
@@ -1529,6 +1529,7 @@ window.__ModuleLoader__.load({
       /** [setting, the value that turns it on, the token it puts on <html>] */
       const PRES_TOKENS = [['tabsNav', 'list', 'tabs-list'], ['rowsLayout', 'inline', 'rows-inline'], ['rowsDescription', 'info', 'desc-info'], ['helpButton', 'bare', 'help-bare'], ['helpButton', 'named', 'help-named'], ['cardsFrame', 'flat', 'frame-flat'], ['chipsStyle', 'plain', 'chips-plain'], ['groupTitles', 'hidden', 'groups-hidden'], ['drawerSize', 'large', 'drawer-large'], ['drawerPanels', 'hidden', 'panels-hidden'], ['composerSize', 'large', 'composer-large'], ['newChatCards', 'grid', 'nccards-grid'], ['newChatCards', 'hidden', 'nccards-hidden'], ['rating', 'thumbs', 'rating-thumbs'], ['messageSize', 'compact', 'msg-compact'], ['messageSize', 'large', 'msg-large'], ['messageSize', 'xlarge', 'msg-xlarge']]
       const presSel = (token) => ':is(html,#kb-pres)[' + PRES_ATTR + '~="' + token + '"]'
+      const PRES_SETLIST = '[data-shortcut-modal="settings"]:not([data-kbmob-page])'
       const PRES_PAGE = '[data-shortcut-modal="settings"]'
       const PRES_HELP_BTN = ['.kbhp-btn', '.kb6-helpbtn', '.kbln-help-btn', '.kbat-help', '.kbcl-hl']
       const PRES_HELP_Q = ['.kbhp-q', '.kb6-helpq', '.kbln-help-q', '.kbat-helpq', '.kbcl-hq']
@@ -1604,7 +1605,8 @@ window.__ModuleLoader__.load({
         // it (owner, 2026-11-27: sizes « as an app », which are the phone layer's own, `kybernos-mobile/mobile.css`).
         ['drawer-large', [PRES_SIDEBAR + ' [data-window-drag]'], 'min-height:62px'],
         ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"]'], 'width:46px;height:46px;min-width:46px;min-height:46px;border-radius:23px'],
-        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:28px;height:28px'],
+        ['drawer-large', [PRES_SIDEBAR + ' [data-kb="search-top"] svg'], 'width:26px;height:26px'],
+        ['drawer-large', [PRES_SIDEBAR + ' [data-sidebar-toggle] svg'], 'width:24px;height:24px'],
         // « New chat » and the menu's rows fill the width and the height there is (owner, 2026-11-26: « use the space »)
         ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat'], 'height:60px;min-height:60px;gap:16px'],
         ['drawer-large', [PRES_SIDEBAR + ' .kb4-menu .kb4-newchat .kb4-nct'], 'font-size:22px;font-weight:500'],
@@ -1616,6 +1618,10 @@ window.__ModuleLoader__.load({
         // the engine's pinned panels (a pinned page such as « Code review ») read like the rows above them
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"]'], 'min-height:58px;gap:18px;font-size:22px'],
         ['drawer-large', [PRES_SIDEBAR + ' nav [class*="panelRow"] svg'], 'width:27px;height:27px'],
+        // the person's own apps and « Add app » (kybernos-plugin): the same rows as the menu's
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb="pinned-app-row"]', PRES_SIDEBAR + ' nav [data-kb="pinned-app-add"]'], 'min-height:58px;gap:18px;font-size:22px;padding-inline-start:17px'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav [data-kb="pinned-app-row"] > span:first-child', PRES_SIDEBAR + ' nav [data-kb="pinned-app-row"] > span:first-child > *', PRES_SIDEBAR + ' nav [data-kb="pinned-app-add"] > span:first-child', PRES_SIDEBAR + ' nav [data-kb="pinned-app-add"] svg'], 'width:27px;height:27px'],
+        ['drawer-large', [PRES_SIDEBAR + ' nav > div:not(:has(.kb4-menu)) > button:first-child'], 'padding-inline-start:17px'],
         // the chat list's left edges move with the larger icons (mobile.css, « the chat list »): the menu's icons start at 26 px, the workspace names and the chats at 56 px
         ['drawer-large', [PRES_SIDEBAR], '--kbmob-list-icon:26px;--kbmob-list-name:56px;--kbmob-list-chat:56px'],
         ['drawer-large', [PRES_WS + ' [data-sidebar-workspace-header]'], 'min-height:0;padding-block:20px 6px;padding-inline:var(--kbmob-list-head,14px) 14px;font-size:21px;font-weight:500'],
@@ -1639,6 +1645,23 @@ window.__ModuleLoader__.load({
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more'], 'width:44px;height:44px'],
         ['drawer-large', [PRES_WS + ' .kbpin_row .kbpin_more svg'], 'width:24px;height:24px'],
         ['drawer-large', [PRES_WS + ' .kbpin_header .kbpin_chevron svg'], 'width:20px;height:20px'],
+        // the list of Settings is a menu too: the same large rows (20 px, its names are longer), its head and its search
+        ['drawer-large', [PRES_SETLIST + ' > nav > div:last-child > button:not([data-kb-fold-toggle])'], 'min-height:58px;gap:16px;font-size:20px'],
+        ['drawer-large', [PRES_SETLIST + ' > nav > div:last-child > button svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_SETLIST + ' > nav > div:last-child > button[data-kbmob-value]::after'], 'font-size:17px'],
+        ['drawer-large', [PRES_SETLIST + ' button[data-kbmob-title]'], 'font-size:20px'],
+        ['drawer-large', [PRES_SETLIST + ' button[data-kbmob-title] svg'], 'width:24px;height:24px'],
+        ['drawer-large', [PRES_SETLIST + ' .kbs-search'], 'min-height:50px;border-radius:25px'],
+        ['drawer-large', [PRES_SETLIST + ' .kbs-search input'], 'min-height:50px;height:50px;font-size:19px'],
+        // ...and what is inside a page follows, 14 % larger as a whole (texts, switches, gaps keep their proportions); the Theme page is laid out to the screen's height and keeps its own sizes
+        ['drawer-large', ['[data-shortcut-modal="settings"][data-kbmob-page]:not(:has([data-kb="theme-preset-list"])) > div:last-child > *:last-child > *'], 'zoom:1.14'],
+        ['drawer-large', ['[data-shortcut-modal="settings"][data-kbmob-page] .kbhp-pop'], 'zoom:calc(1 / 1.14)'],
+        ['drawer-large', ['[data-shortcut-modal="settings"][data-kbmob-page]:not(:has([data-kb="theme-preset-list"])) > div:last-child'], 'overflow-x:hidden'],
+        // a notice with its button: the sentence, then the button under it
+        ['drawer-large', [PRES_PAGE + ' .kbmem-note:has(> svg):has(> button)'], 'display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start'],
+        ['drawer-large', [PRES_PAGE + ' .kbmem-note:has(> svg):has(> button) > button'], 'grid-column:2;justify-self:start'],
+        // the phone layer's own sizes (chat title, the rows of every sheet, second lines): one step up with the rest
+        ['drawer-large', ['body'], '--kbmob-t-title:20px;--kbmob-fs-title:20px;--kbmob-t-row:18px;--kbmob-t-sub:15px;--kbmob-t-min:14px'],
         ['drawer-large', ['.kbmob-menu'], 'width:46px;height:46px;border-radius:23px'],
         ['drawer-large', ['.kbmob-menu svg'], 'width:26px;height:26px'],
         // drawerPanels = hidden: the drawer draws only Kybernos's rows (Automations, Apps…) and then the Workspaces. The engine's own rows of the same list (its pinned pages: « Code review », « Automation tasks »,
@@ -1665,8 +1688,12 @@ window.__ModuleLoader__.load({
         // its own sheet is the default, `slider`). `grid`: the same six cards in three columns on the page instead of the slider, « See all » kept (the sheet's own grid, `.kb8-ncs-shgr`, stays a sheet's). `hidden`: no card at
         // all, and the empty chat is the engine's own (its scroller centres the stack: the message box under the headline).
         ['nccards-grid', ['.kb8-ncs-sl'], 'display:none'],
-        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr)'], 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;padding:0 16px'],
-        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-card'], 'width:auto'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr)'], 'display:grid;grid-template-columns:repeat(auto-fill,minmax(clamp(96px,(100dvh - 740px)*999,150px),1fr));gap:12px;padding:0 16px'],
+        // two large columns on a screen over 740 px high (the minimum width jumps from 96 to 150 px there), three on a shorter one; the cards take the height the title and the message box leave
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-card'], 'width:auto;height:clamp(92px,(100dvh - 478px)/3,160px)'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-art'], 'height:calc(100% - 42px)'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-art svg'], 'width:auto;height:69%'],
+        ['nccards-grid', ['.kb8-ncs-gr:not(.kb8-ncs-shgr) .kb8-ncs-lbl'], 'font-size:16px'],
         ['nccards-hidden', ['.kb8-ncs'], 'display:none'],
         ['nccards-hidden', ['[class*="scrollBody"]:has(.kb8-ncs)'], 'justify-content:safe center'],
         // rating `thumbs` (list item 31): the Kybernos plugin draws BOTH the five stars (`.kbq-rating-etoiles`, with its question) and the two thumbs (`.kbq-rating-pouces`, hidden by its own CSS); this token
@@ -1707,7 +1734,7 @@ window.__ModuleLoader__.load({
       const presIsMine = (S, k) => S[k] !== undefined && (S[k] !== DEF[k] || (Array.isArray(S.presMine) && S.presMine.indexOf(k) >= 0))
       /** The tokens that are on: a person's own setting wins (`presIsMine`); the phone's Simple preset asks for the rest in Simple mode on a small screen; else the default (only `rating` has a default that turns a token on: thumbs, in Simple and in Complete). */
       const presTokens = (S) => {
-        const locked = presSimplePhone() ? lockedPresentation() : {}
+        const locked = presSimplePhone() ? lockedPresentation(wornTrade() === null ? null : wornTrade().id) : {}
         return PRES_TOKENS.filter((t) => (presIsMine(S, t[0]) ? S[t[0]] : (locked[t[0]] !== undefined ? locked[t[0]] : DEF[t[0]])) === t[1]).map((t) => t[2])
       }
       const INFO_ICON = '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5.2"/><circle cx="12" cy="7.8" r=".7" fill="currentColor"/></svg>'
@@ -3086,7 +3113,7 @@ window.__ModuleLoader__.load({
           // `messageActions` is read by the Kybernos plugin (the one that draws the row): `'tap'` hides the row under the agent's answers (copy, read aloud, stars, branch, usage, report) until a tap on the answer,
           // and puts its buttons at 44 px (kybernos-mobile). Absent or another word = the row is drawn as in the full app (shown on a phone, on hover on a computer).
           // `presentation` is the layout of the Settings pages (PRES_RULES): menu of rows for the Kaby page, rows opposite their label, « ? Help » named, cards on the page, chips as text, descriptions a page marks behind an « i ».
-          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'standard', drawerPanels: 'hidden', composerSize: 'standard', newChatCards: 'slider', rating: 'thumbs', messageSize: 'standard' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
+          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'grid', rating: 'thumbs', messageSize: 'xlarge' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
           menu: {
             entries: [{ id: 'kyber', shown: false, order: 0 }, { id: 'tasks', shown: true, order: 1 }, { id: 'connectors', shown: true, order: 2 }],
             unlisted: 'hide',
@@ -3126,7 +3153,7 @@ window.__ModuleLoader__.load({
        */
       const DISPLAY_PRESETS = Object.freeze([
         Object.freeze({ mode: 'simple', id: 'locked-simple', name: 'Assistant' }),
-        Object.freeze({ mode: 'complete', id: null, name: 'Cowork' }),
+        Object.freeze({ mode: 'complete', id: null, name: 'Work' }),
         Object.freeze({ mode: 'creator', id: 'locked-creator', name: 'Creator' })
       ])
       /**
@@ -3149,17 +3176,18 @@ window.__ModuleLoader__.load({
         themeOfTrade('fin', { mode: 'light', acc: '#1e6b4a', ov: lightOv('#f6f9f8', '#eff4f2', '#e9f0ed'), fontText: 'inter', radius: 'standard' }),
         themeOfTrade('com', { mode: 'light', acc: '#c25e0a', ov: lightOv('#fdf7f1', '#fbf1e6', '#f9ecdf'), fontText: 'inter', radius: 'soft' }),
         themeOfTrade('mkt', { mode: 'light', acc: '#c2255c', ov: lightOv('#fdf6f8', '#fbeef2', '#f9e9ef'), fontText: 'poppins', radius: 'soft' }),
-        themeOfTrade('dev', { mode: 'dark', acc: '#3a5bc7', ov: Object.freeze({}), fontText: 'jetbrains-mono', radius: 'standard' }),
+        themeOfTrade('dev', { mode: 'dark', acc: '#3a5bc7', ov: Object.freeze({}), radius: 'standard' }),
         themeOfTrade('recrutement', { mode: 'dark', acc: '#4f5bd5', ov: Object.freeze({ 'dark:base': '#0d1024', 'dark:l1': '#141833', 'dark:l2': '#1c2142', 'dark:side': '#10142b', 'dark:input': '#1c2142' }), fontText: 'inter', radius: 'soft' })
       ])
       const themeById = (id) => THEMES.find((t) => t.id === id) || null
+      const LAYOUTS = Object.freeze(['assistant', 'cowork', 'dev'])
       /** What a person reads about a theme, in the page's language: `name`, `short` (under its card), `tag` (one line) and `about` (what it changes). */
       const themeWords = (id) => {
         const trade = kt('Ses couleurs, son menu et ses conseils à Kaby.', 'Its colors, its menu and its advice to Kaby.')
         const w = (name, tag, about, short) => ({ name, short: short === undefined ? name : short, tag, about })
         switch (id) {
           case 'assistant': return w('Assistant', kt('Le plus simple', 'The simplest'), kt('Le plus simple : un menu court.', 'The simplest: a short menu.'))
-          case 'cowork': return w('Cowork', kt('Tout est là', 'Everything is here'), kt('Tout est là : compétences, équipes, dossiers.', 'Everything is here: skills, teams, folders.'))
+          case 'cowork': return w('Work', kt('Tout est là', 'Everything is here'), kt('Tout est là : compétences, équipes, dossiers.', 'Everything is here: skills, teams, folders.'))
           case 'creator': return w('Creator', kt('Pour créer', 'For making things'), kt('Comme Assistant, avec « Créations » dans le menu.', 'Like Assistant, with “Creations” in the menu.'))
           case 'edu': return w(kt('École et études', 'School and studies'), kt('Élèves, étudiants, profs', 'Pupils, students, teachers'), trade, kt('Études', 'Studies'))
           case 'sante': return w(kt('Santé', 'Health'), kt('Soins et études de santé', 'Care and health studies'), trade)
@@ -3168,7 +3196,7 @@ window.__ModuleLoader__.load({
           case 'fin': return w('Finance', kt('Argent et comptes', 'Money and accounts'), trade)
           case 'com': return w(kt('Commerce', 'Retail'), kt('Boutiques et clients', 'Shops and customers'), trade)
           case 'mkt': return w('Marketing', kt('Pub et réseaux sociaux', 'Ads and social media'), trade)
-          case 'dev': return w(kt('Développement', 'Development'), kt('Code, sites, jeux', 'Code, websites, games'), trade, 'Dev')
+          case 'dev': return w('Coding', kt('Code, sites, jeux', 'Code, websites, games'), kt('Suivre le code, le relire, approuver.', 'Follow the code, review it, approve.'))
           case 'recrutement': return w(kt('Recrutement', 'Recruiting'), kt('Trouver des talents', 'Finding talent'), trade)
           default: return w('', '', '')
         }
@@ -3182,25 +3210,32 @@ window.__ModuleLoader__.load({
       }
       /** A trade theme's short menu: the four working pages instead of the phone's three rows. The names stay the menu's own (a field never renames the menu, 2026-11-26). */
       const TRADE_ROWS = Object.freeze(['aiteams', 'deliverables', 'tasks', 'dashboards'])
-      const tradeEntries = () => [{ id: 'kyber', shown: false, order: 0 }].concat(TRADE_ROWS.map((id, i) => ({ id, shown: true, order: i + 1 })))
+      /** Coding (the `dev` theme, owner 2026-12-18) has rows of its own; the engine's « Code review » row comes with them (`lockedPresentation` here, ASSIST_CHAT_CSS in kybernos-mobile). */
+      const CODING_ROWS = Object.freeze(['skills', 'aiteams', 'tasks', 'deliverables'])
+      const tradeEntries = (id) => [{ id: 'kyber', shown: false, order: 0 }].concat((id === 'dev' ? CODING_ROWS : TRADE_ROWS).map((id, i) => ({ id, shown: true, order: i + 1 })))
       /** A locked preset's options (a fresh copy; `{}` for an id this build does not ship). */
       const lockedOptions = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? JSON.parse(JSON.stringify(LOCKED_PRESETS[id].options)) : {})
       /** True when the phone's Simple preset turns touch comfort on. */
       const lockedTouch = () => lockedOptions('locked-simple').touch === true
       /** The Settings-page layout the phone's Simple preset asks for (`{}` when it asks for none). */
-      const lockedPresentation = () => { const p = lockedOptions('locked-simple').presentation; return p !== null && typeof p === 'object' ? p : {} }
+      const lockedPresentation = (id) => {
+        const p = lockedOptions('locked-simple').presentation
+        if (p === null || typeof p !== 'object') return {}
+        // Coding keeps the engine's « Code review » row in the drawer
+        return id === 'dev' ? { ...p, drawerPanels: 'shown' } : p
+      }
       /** A locked preset's arrangement (a fresh, checked copy: nothing a caller does to it reaches the table), or null for an id this build does not ship. While the page wears a trade theme,
        *  Assistant's arrangement is that trade's short menu (same pages, same account menu), so every reader of the seam draws it with no change of its own. `hidden`: the rows of the menu the
        *  person put away on « Personnaliser ». */
       const lockedArrangement = (id, trade, hidden) => {
         const menu = JSON.parse(JSON.stringify(LOCKED_PRESETS[id].menu))
-        if (id === 'locked-simple' && trade) menu.entries = tradeEntries()
+        if (id === 'locked-simple' && trade !== null) menu.entries = tradeEntries(trade)
         if (Array.isArray(hidden)) menu.entries.forEach((e) => { if (hidden.indexOf(e.id) >= 0) e.shown = false })
         return menuClean(menu, true)
       }
       /** The rows the person put away from the menu a locked preset draws now: Creator's own, or the worn trade's. */
       const lockedHidden = (id) => { const t = id === 'locked-creator' ? themeById('creator') : wornTrade(); return t === null ? [] : themeHidden(t.id) }
-      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? lockedArrangement(id, wornTrade() !== null, lockedHidden(id)) : null)
+      const lockedMenu = (id) => (typeof id === 'string' && Object.prototype.hasOwnProperty.call(LOCKED_PRESETS, id) ? lockedArrangement(id, wornTrade() === null ? null : wornTrade().id, lockedHidden(id)) : null)
       /** What an arrangement does to the menu, in short lines for the person ("Shows 4 of 7 entries", "Renamed: …"). */
       const menuLines = (doc, rows) => {
         if (doc === null || doc === undefined) return [kt('Toutes les entrées, dans l’ordre habituel.', 'Every entry, in the usual order.')]
@@ -5175,7 +5210,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
         }
         return h('div', { className: 'kbth-mr', 'data-kb': 'theme-menu-rows' },
           locked ? h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-locked' }, kt('Ce menu est réglé par une application : tu peux seulement tout réafficher.', 'This menu is set by an app: you can only show every entry again.')) : null,
-          menuIsTheirs() ? null : h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-themed' }, kt('Le menu à l’écran est celui de ton thème. Les changements faits ici valent pour le thème Cowork.', 'The menu on screen is your theme’s. Changes made here apply to the Cowork theme.')),
+          menuIsTheirs() ? null : h('div', { className: 'kbth-note', role: 'status', 'data-kb': 'theme-menu-themed' }, kt('Le menu à l’écran est celui de ton thème. Les changements faits ici valent pour le thème Work.', 'The menu on screen is your theme’s. Changes made here apply to the Work theme.')),
           h('div', { className: 'kbth-mr-list', role: 'list' },
             view.map((v, i) => {
               const open = naming === v.id && !locked
@@ -6985,15 +7020,16 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const lookFor = (rec, from, to) => (to.kind === 'trade' ? (rec.looks[to.id] || tradeLook(to)) : (from.kind === 'trade' ? (rec.own || lookOf(DEF)) : null))
       /**
        * Everything but the display: the look being left is kept, the new one is worn, the field follows. Between two general themes nothing but the record moves.
-       * Answers `{ ok, field }`: `field: false` when Kaby's advice could not be changed.
+       * Answers `{ ok, field }`: `field: false` when Kaby's advice could not be changed. `keepField`: the field is the account's, so a page that only fell back on its default does not touch it.
        */
-      const themeMove = async (rec, from, to) => {
+      const themeMove = async (rec, from, to, keepField) => {
         if (from.kind === 'general') rec.own = themeSnapshot(); else rec.looks[from.id] = themeSnapshot()
         const look = lookFor(rec, from, to)
         if (!themeWear(look)) return { ok: false, field: true }
         rec.id = to.id
         let field = true
-        if (to.kind === 'trade') {
+        if (keepField === true) field = true
+        else if (to.kind === 'trade') {
           const cur = await fieldRead()
           if (from.kind === 'general') rec.field = cur !== null ? fieldClean(cur) : null
           field = await fieldWrite({ profil: to.pack, goals: cur !== null && cur.profil === to.pack ? cur.goals : [] })
@@ -7061,7 +7097,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
             // A trade met for the first time on this page (a new origin: the phone's engine changes its port at every start) wears its look.
             if (now.kind === 'trade' && lookUntouched(readState())) themeWear(tradeLook(now))
             themeWrite({ v: 1, id: now.id, own: null, looks: {}, field: null })
-          } else if ((await themeMove(rec, themeById(rec.id), now)).ok) themeRefresh()
+          } else if ((await themeMove(rec, themeById(rec.id), now, ['touch', 'shell', 'default'].indexOf(htmlAttr('data-kb-mode-source')) >= 0)).ok) themeRefresh()
         } catch (e) { try { console.warn('[kybernos-theme] theme not picked up:', e) } catch (e2) { /* no console */ } } finally { themeBusy = false; themePublish() }
       }
       /** After the reload a change of display costs: back on the Theme page, where « Annuler » is. Gives up quietly after 15 seconds. */
@@ -7083,7 +7119,8 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       /** `window.__KB_THEMES__`: the one way another bundle reads the theme on, chooses one and hears of a change. */
       const themesSeam = Object.freeze({
         v: 1,
-        list: () => THEMES.map((t) => ({ id: t.id, kind: t.kind, name: themeWords(t.id).name })),
+        /** `layout`: one of the three layouts the short « Theme » choices offer, in their order (owner, 2026-12-18: Assistant, Work, Coding). The others are on the Theme page. */
+        list: () => THEMES.map((t) => ({ id: t.id, kind: t.kind, name: themeWords(t.id).name, layout: LAYOUTS.indexOf(t.id) >= 0 })),
         active: () => { const t = themeById(activeThemeId()); return { id: t.id, kind: t.kind, name: themeWords(t.id).name, fullHome: t.fullHome } },
         use: (id) => themeUse(id),
         /** Whether taking `id` would draw the page again (false for an id with no theme, and where no display seam runs). */
@@ -7132,7 +7169,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       const pvScreenName = (s) => ({ start: kt('Nouveau chat', 'New chat'), chat: kt('Discussion', 'Chat'), menu: 'Menu', settings: kt('Réglages', 'Settings') }[s])
 
       /** The menu arrangement theme `t` shows: the person's own for Cowork, else the short one the display applies, less the rows put away (`hidden`, the stored ones when not said). */
-      const themeArrangement = (t, hidden) => (t.id === 'cowork' ? lib.menu : lockedArrangement(t.id === 'creator' ? 'locked-creator' : 'locked-simple', t.kind === 'trade', hidden === undefined ? themeHidden(t.id) : hidden))
+      const themeArrangement = (t, hidden) => (t.id === 'cowork' ? lib.menu : lockedArrangement(t.id === 'creator' ? 'locked-creator' : 'locked-simple', t.kind === 'trade' ? t.id : null, hidden === undefined ? themeHidden(t.id) : hidden))
       const previewRows = (t) => menuView(themeArrangement(t), menuRows()).filter((r) => r.shown)
       /** The state the page would be in on theme `t`: today's settings under the look that theme would wear. */
       const previewState = (t) => {
@@ -7142,7 +7179,7 @@ html[data-kbth-cb] body:not([data-ds-dark-theme]) .kbth-gr-err{--kbth-ink:#B84A0
       }
       /** The phone layout theme `t` shows: the person's own settings, else what the short display asks for. */
       const previewPres = (t, S) => {
-        const asked = t.pref === 'complete' ? {} : lockedPresentation()
+        const asked = t.pref === 'complete' ? {} : lockedPresentation(t.id)
         const out = {}
         PV_PRES_KEYS.forEach((k) => { out[k] = presIsMine(S, k) ? S[k] : (asked[k] !== undefined ? asked[k] : DEF[k]) })
         return out

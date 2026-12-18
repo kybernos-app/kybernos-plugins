@@ -1,0 +1,69 @@
+// The widgets a person keeps, read and calculated on this computer, as words ready to draw: what a screen that cannot read the Tables itself shows (the Mac panel
+// today). It holds only what the widget shows at its size, never the other rows, and it carries the time it was read.
+import { compute, objectsOf, findDb, shown, sized } from './src/trade.js'
+import { STYLES, faceOf } from './src/styles.js'
+import { faceCss, faceHtml } from './face-html.js'
+
+export const SEAM = Symbol.for('kybernos.widgets')
+const LOCALE = 'fr-FR' // the cards speak French, like the rest of this module
+const word = (v) => (v !== null && typeof v === 'object' ? String(v.fr ?? v.en ?? '') : String(v ?? ''))
+
+/** One widget from what `compute` found. */
+export function draw (view, data, at) {
+  const head = { id: view.id, title: word(view.name), size: view.size, at, status: data.status }
+  if (data.status !== 'ready') return head
+  const { metrics, chart, list, samples, unknown, rows, broken, partial } = sized(data, view.size)
+  // A phone draws nothing but faces: a widget nobody chose a style for goes there in the one that says most of it. The screens of the Mac keep it in full.
+  const face = faceOf(data, { style: view.style ?? ['curve', 'ranking', 'agenda', 'list', 'board', 'number'].find((s) => STYLES[s].fits(data)), title: view.name, size: view.size })
+  return {
+    ...head,
+    // Rows that may have come with a theme are never passed off as the person's own figures.
+    examples: samples === rows ? 'all' : samples + unknown > 0 ? 'some' : null,
+    incomplete: broken > 0 || partial === true,
+    ...(face && { face }),
+    ...(face && view.style && { html: faceHtml(face, view.size), foot: face.foot }),
+    metrics: metrics.map((m) => ({ label: word(m.label), text: shown(m.field, m.value, LOCALE) })),
+    ...(chart && { chart: { title: word(chart.title), show: view.chart.show[0], points: chart.points.map((p) => ({ label: word(p.label), value: p.value, text: shown(chart.field, p.value, LOCALE) })) } }),
+    ...(list && { list: { title: word(list.title), head: list.columns.map((c) => word(c.label)), rows: list.rows.map((r) => list.columns.map((c) => shown(c, r[c.key], LOCALE))), total: list.total } })
+  }
+}
+
+/** `read` is the host side of kybernos-db: `state()` and `records({ db, object })`, as its routes answer them. A table is read again only when its database changed. */
+export function openSnapshot ({ list, read = () => globalThis[Symbol.for('kybernos.db')]?.read, now = Date.now }) {
+  const tables = new Map()
+  return () => {
+    const views = list().filter((v) => v.kept)
+    if (views.length === 0) { tables.clear(); return [] }
+    const at = now()
+    const used = new Set()
+    let door
+    let state
+    try { door = read(); state = door.state() } catch (e) { return views.map((v) => draw(v, { status: 'unread' }, at)) }
+    const widgets = views.map((view) => {
+      try {
+        const db = findDb(state, view.db, view.base)
+        const records = {}
+        for (const object of objectsOf(view, db)) {
+          const key = db.id + '/' + object
+          used.add(key)
+          if (!db.fingerprint || tables.get(key)?.fingerprint !== db.fingerprint) {
+            const answer = door.records({ db: db.id, object })
+            if (answer?.ok !== true) throw Error('read')
+            tables.set(key, answer)
+          }
+          records[object] = tables.get(key)
+        }
+        return draw(view, compute(view, state, records), at)
+      } catch (e) { return draw(view, { status: 'unread' }, at) }
+    })
+    for (const key of tables.keys()) if (!used.has(key)) tables.delete(key)
+    return widgets
+  }
+}
+
+/** Publishes `{ version: 1, snapshot, css }` (the sheet of the `html` of a widget) for the other modules of this computer's host; answers what takes it off again. */
+export function publishWidgets (list) {
+  const seam = Object.freeze({ version: 1, snapshot: openSnapshot({ list }), css: faceCss })
+  globalThis[SEAM] = seam
+  return () => { if (globalThis[SEAM] === seam) delete globalThis[SEAM] }
+}

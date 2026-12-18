@@ -11,12 +11,63 @@ async function get(path, signal) {
 }
 
 export const readViews = async (signal, ask = get) => (await ask("/kybernos-adaptive-ui/views", signal)).views
+export const readState = (signal, ask = get) => ask("/kybernos-db/state", signal)
+
+// Every card reads the same list: a widget changed in one place changes everywhere on the page.
+let shared
+const readers = new Set()
+export const ownViews = {
+  get: () => shared,
+  set(views) {
+    if (JSON.stringify(views) === JSON.stringify(shared)) return
+    // A view that did not change stays the same object: its card does not start reading again.
+    const before = new Map((shared ?? []).map((v) => [v.id, v]))
+    shared = views && views.map((v) => (JSON.stringify(before.get(v.id)) === JSON.stringify(v) ? before.get(v.id) : v))
+    for (const cb of readers) cb()
+  },
+  on(cb) {
+    readers.add(cb)
+    return () => readers.delete(cb)
+  },
+}
+
+const PHONE_REFUSED = {
+  refused_on_phone: "Ce choix se fait sur ton ordinateur, pas depuis le téléphone.",
+  not_connected: "Connecte d’abord Kybernos à ton compte.",
+  snapshot_limit: "Tu as déjà trop de liens partagés. Arrête un partage, puis réessaie.",
+  snapshots_not_in_plan: "Ta formule ne permet pas encore d’envoyer tes widgets.",
+  network: "Le serveur ne répond pas. Réessaie dans un moment.",
+}
+/** The widgets on the phone: `state`, `connect` or `disconnect`. Null when this Kybernos does not offer it. */
+export async function askPhone(op, send = fetch) {
+  const r = await send("/kybernos-adaptive-ui/phone", { method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify({ op }), signal: AbortSignal.timeout(40000) })
+  if (r.status === 404 || !(r.headers.get("content-type") ?? "").includes("json")) return null
+  const body = await r.json()
+  if (body.ok !== true) throw Error(PHONE_REFUSED[body.error] ?? "Ça n’a pas marché. Réessaie.")
+  return body
+}
+
+const REFUSED = {
+  refused_on_phone: "Ce choix se fait sur ton ordinateur, pas depuis le téléphone.",
+  full: "Tu as déjà 24 widgets. Retires-en un pour garder celui-ci.",
+  unknown_widget: "Ce widget n’existe plus. Demande à Kaby de le refaire.",
+}
+/** One choice of the person on a widget Kaby made for them: keep, remove, or look ({ size, show }). Answers the views as they are now. */
+export async function changeWidget(view, op, look = {}, send = fetch) {
+  const r = await send("/kybernos-adaptive-ui/widgets", {
+    method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ id: view.id, op, ...look }), signal: AbortSignal.timeout(15000),
+  }).catch(() => null)
+  const body = await r?.json().catch(() => null)
+  if (!body?.ok) throw Error(REFUSED[body?.error] ?? "Le choix n’a pas été enregistré. Réessaie.")
+  ownViews.set(body.views)
+}
 
 // The rows of a table are read again only when its database changed.
 const tables = new Map()
 export async function readView(view, signal, ask = get) {
-  const state = await ask("/kybernos-db/state", signal)
-  const db = findDb(state, view.db)
+  const state = await readState(signal, ask)
+  const db = findDb(state, view.db, view.base)
   const records = {}
   for (const object of objectsOf(view, db)) {
     const path = `/kybernos-db/records?db=${encodeURIComponent(db.id)}&object=${encodeURIComponent(object)}`

@@ -8,6 +8,13 @@ with one click. A module of the Kybernos Suite: **off by default**, switched on 
 - **A floating window**, always on top of the other windows: a hero line (« 2 things need you »), an *Inbox* (to do / results) and a *Now* tab
   (the runs being followed). Each card has an arrow that brings the Kybernos tab forward and opens the Automations page; a finished run can be
   made *quiet* (no banner for it any more), any card can be dismissed. It is opened from Settings › Widget (« Show it »): the browser wants a click.
+- **Your widgets**: the *Widgets* tab of the same panel shows the widgets made with Kaby and kept (« Garder »), at the size chosen for each: small ones two by two, the others across.
+  The figures are read when the panel opens, then once a minute while the tab is shown; each one says how old it is. A chart is drawn as bars, or as rows when the widget shows a
+  table. A widget with a style comes as a drawing made by `kybernos-adaptive-ui` (`html`, with one `css` for all, no script): the panel shows it, and the desktop shows a picture of it. They are looked at here and changed in Kybernos (« Mes widgets »).
+  **On the desktop** (Mac app): « Poser sur le bureau » in that tab, or *Widgets sur le bureau* in the menu (right click on the K), puts each one in a small window behind the
+  others, moved with the mouse; a right click takes one off. They stay, with their age, while Kybernos is stopped: the last figures are kept in
+  `kybernos/pulse/desktop-widgets.json` (0600), deleted when the desktop is switched off. *Ouvrir au démarrage du Mac* in the same menu opens the app with the Mac.
+  The tab is there only when `kybernos-adaptive-ui` is on.
 - **System banners**, once per event, through the browser's Notification API. Never for what is older than ten minutes (opening a tab does not
   flood you); at most three at once; one tag per event so that two open tabs cannot show it twice. Clicking one brings Kybernos forward.
 - **A count** on the tab title and, when Kybernos is installed as an app (Chrome, Edge), on its Dock icon.
@@ -57,9 +64,10 @@ bash packages/kybernos-pulse/helper/build.sh --run     # builds "Kybernos Pulse.
   `PANEL-CORE-END` (the panel's code and its sheet) copied into one self-contained page, so the floating window and the app draw the same panel from the
   same code (`test-panel.mjs` runs that block on its own). The app shows it in a web view held to its own address (`http://127.0.0.1:<port>`); the page
   polls the state every four seconds. Its arrows, the gear and « Open Kybernos » ask the app to open Kybernos in the browser.
+- The page reads the person's widgets (`GET /kybernos-pulse/widgets`) with that same token, never without it: they hold figures of their own tables.
 - The page's three writes (mark read, dismiss, make an automation quiet) go to the plugin's own routes with the **app's token**: a random file
   `<DSH home>/kybernos/pulse/helper.token` (0600, made by the host the first time), which the app reads and puts in the page. The host takes it in place of the
-  browser session for those two write routes only (same Host and Origin fences, constant-time comparison); without it the page only reads.
+  browser session for those two write routes and the widgets only (same Host and Origin fences, constant-time comparison); without it the page only reads.
 - The host answers `helper: { seen, banners }` for 45 seconds after its last read. **Settings › Widget** shows « Running » from it, and while the app
   has the right to post notifications the browser puts no banner up and marks none as shown (the app does, and remembers which, so a restart repeats nothing).
 - A banner: once per event, not for what is older than ten minutes, three at most at once; a click opens Kybernos in the browser.
@@ -80,11 +88,12 @@ Under `/kybernos-pulse/`. DSH before 0.2.3 serves them before its own authentica
 |---|---|
 | `GET state` | `{ settings, inbox, running, unread, banners, helper }`: the inbox, the runs being followed, which items deserve a banner, whether the Mac menu-bar app is reading |
 | `GET panel` | the page of the Mac menu-bar app (HTML, with its own content-security policy: its scripts and its host only) |
+| `GET widgets` | `{ widgets }`: the kept widgets, calculated by `kybernos-adaptive-ui` (`Symbol.for('kybernos.widgets')`); `null` without that module. Needs the session or the app's token |
 | `POST settings` | a patch: `level` (`need` \| `every` \| `never`), `banners`, `badge`, `muted` (list), `mute` / `unmute` (one name) |
 | `POST inbox` | `{ action: read \| read-all \| dismiss \| banner-shown, id?, ids? }` |
 
 The two writes need a strict same-origin request **and** DSH's signed session cookie (`docs/dev/route-origin-rule.md`): `session-guard.mjs` is the
-terminal's code, word for word. The gate and the queue add no route: the inbox is the only surface this module serves.
+terminal's code, word for word. The gate and the queue add no route: they show in the inbox.
 
 ## Files
 

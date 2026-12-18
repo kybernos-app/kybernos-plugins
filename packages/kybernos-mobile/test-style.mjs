@@ -328,9 +328,21 @@ ok('Settings, on a phone: the page head has no « Open configuration file » (fo
   assert.match(look, /\[data-shortcut-modal="settings"\] \[data-slot="settings\.action"\] \{\s*display: none !important;/)
   assert.match(look, /\[data-shortcut-modal="settings"\] button:has\(\[data-slot="settings\.close"\]\) \{\s*min-width: 44px !important;\s*min-height: 44px !important;/)
   assert.match(cssSrc, /\[data-kbmob-page\] > div:first-child::before \{\s*content: "\\2039";[^}]*font-size: calc\(var\(--kbmob-fs-title\) \* 1\.5\);/, 'the chevron is the size of a title and a half (a token, not a new literal)')
-  assert.match(cssSrc, /\[data-kbmob-page\] > div:first-child::after \{\s*content: attr\(data-kbmob-back\);/, 'the label follows it')
+  assert.match(cssSrc, /\[data-kbmob-page\] > div:first-child::after \{\s*content: attr\(data-kbmob-name\);/, 'the bar says the name of the page (2026-12-18)')
   assert.match(cssSrc, /padding: calc\(4px \+ var\(--kb-sat, env\(safe-area-inset-top, 0px\)\)\) 8px 4px 8px !important;/, 'the list leaves room above its first row')
   assert.doesNotMatch(cssSrc.slice(0, lookStart), /settings\.action|settings\.close/, 'a computer keeps the button')
+})
+
+ok('Settings, on a phone, reads like a phone\'s own settings: no second title, the help at the right of the bar and as a sheet, the control at the right of its label, no line around a card, filters on one line, and a slide that respects « less motion »', () => {
+  const at = (sel) => { const i = look.indexOf(sel); assert.ok(i >= 0, sel); return look.slice(i, look.indexOf('}', i)) }
+  assert.match(at('[data-kbmob-page] [data-kbmob-ptitle] {'), /font-size: 0 !important/)
+  assert.match(at('[data-kbmob-page] .kbhp-pop {'), /inset: auto 0 0 0 !important/)
+  assert.match(at('[data-kbmob-page] [data-kbmob-row][data-kbmob-row] {'), /grid-template-columns: minmax\(0, 1fr\) auto !important/)
+  assert.match(at('[data-kbmob-page] [data-kbmob-group] {'), /border: 0 !important/)
+  assert.match(at('[data-kbmob-page] [data-kbmob-chips] {'), /flex-wrap: nowrap !important/)
+  const client = readFileSync(new URL('./client.js', import.meta.url), 'utf8')
+  const slide = client.slice(client.indexOf('const slide = () => {'), client.indexOf('slides = new MutationObserver(slide)'))
+  assert.ok(slide.indexOf('prefers-reduced-motion: reduce') > 0 && slide.indexOf('prefers-reduced-motion: reduce') < slide.indexOf('.animate('), 'less motion is asked first')
 })
 
 ok('Auto Routing, « Advanced settings »: the summary wraps under its title instead of sitting in a second column', () => {
@@ -465,9 +477,9 @@ ok('Home: the line the app writes above a dead composer is a 44 px button in the
   assert.ok(cssSrc.indexOf('data-kbmob-pick-line') > lookStart, 'only written in the phone look block')
 })
 
-ok('Home on a phone (mock-up of 2026-11-26): the K and the headline at 26 px / 500, the hint as large as the typed text, the model name and the Cloud card at 15.5 px or more, only the « Beta » badge is not drawn, and a computer keeps its Home', () => {
-  assert.match(css, /\[data-slot="conversation\.hero\.brand\.mark"\] svg \{\s*width: 24px !important;\s*height: 26px !important;/)
-  assert.match(css, /\[data-kb-hero\],\s*\[data-kb-hero\] \* \{\s*font-size: 26px !important;\s*font-weight: 500 !important;/)
+ok('Home on a phone (mock-up of 2026-11-26): the K and the headline at 30 px / 500, the hint as large as the typed text, the model name and the Cloud card at 15.5 px or more, only the « Beta » badge is not drawn, and a computer keeps its Home', () => {
+  assert.match(css, /\[data-slot="conversation\.hero\.brand\.mark"\] svg \{\s*width: 28px !important;\s*height: 30px !important;/)
+  assert.match(css, /\[data-kb-hero\],\s*\[data-kb-hero\] \* \{\s*font-size: 30px !important;\s*font-weight: 500 !important;/)
   assert.ok(!/conversation\.hero\.[^{]*\[data-composer-placeholder\][^{]*\{/.test(css), 'Home gives its hint no size of its own')
   assert.match(css, /\[data-kb-beta\] \{\s*display: none !important;/)
   assert.match(css, /\[data-composer-card\] \[data-kb="model-seat"\] > span \{\s*font-size: var\(--kbmob-t-min\) !important;/)
@@ -520,7 +532,7 @@ ok('the phone chat header (mock-up of 2026-11-26, 52 px since 2026-11-27): title
   assert.match(look, /\[data-kb="chat-fold"\] > form\[role="dialog"\] > input \{[^}]*font-size: var\(--kbmob-t-row\) !important;/, 'Rename is the web card, drawn at the phone size')
 })
 
-ok('a tapped message on a phone (mock-up of 2026-11-26): Copy and Edit as icons under your message; under an answer six equal columns, Report last, no Branch, no time', () => {
+ok('a tapped message on a phone (mock-up of 2026-11-26): Copy and Edit as icons under your message; under an answer one line of columns, Report last, no Branch, no time', () => {
   assert.match(look, /\[data-clock="start"\] > span \{\s*display: none !important;/, 'the time of your message is not drawn')
   assert.match(look, /\[data-kb="msg-edit"\] span \{\s*display: none;/, 'Edit is an icon')
   assert.match(look, /\[data-clock="end"\] > button:first-child \{\s*order: 1;/, 'Copy first')
@@ -528,8 +540,8 @@ ok('a tapped message on a phone (mock-up of 2026-11-26): Copy and Edit as icons 
   assert.match(look, /assistant-actions"\] \[data-kb="read-aloud"\] \{\s*order: 3;/)
   assert.match(look, /assistant-actions"\] \[data-kb-rating\] \{\s*flex-grow: 2 !important;\s*order: 4;/, 'the two thumbs share two columns and keep their box (the sheet is placed from it)')
   assert.match(look, /\[data-clock="end"\] > \[data-slot="conversation\.chat\.assistant-actions"\] ~ button,[^{]*> span \{\s*display: none !important;/, 'Branch and the usage mark are not drawn')
-  assert.match(look, /> \[data-clock="end"\]::after \{\s*content: "";\s*flex: 1 1 0;\s*order: 8;/, 'a column left free for the flag')
-  assert.match(look, /width: calc\(\(100% \+ 16px\) \/ 6\) !important;/)
+  assert.match(look, /> \[data-clock="end"\]::after \{\s*content: "";\s*flex: 0 0 44px;\s*order: 8;/, 'a column left free for the flag')
+  assert.match(look, /inset-inline-end: -8px !important;\s*width: 44px !important;\s*height: 44px;/, 'the flag is as wide as the column left for it')
 })
 ok('the phone message box (compact since 2026-11-27): a 22 px card, « + » and Send drawn at 40 px with a 44 px target, no microphone, the access shield parked for the « + » sheet', () => {
   assert.match(look, /\[data-composer-card\] \{\s*border-radius: 22px !important;/)

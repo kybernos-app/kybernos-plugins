@@ -23,18 +23,18 @@ Every card, feed and table counter carries the same badge: a coloured dot, the k
 
 The exact date and time (Paris) is in the badge's tooltip. Logic: `src/provenance.js` (tested), look: `src/provenance.css`.
 
-## Usage counters (opt-in)
+## Experience data (opt-in)
 
-« Mes widgets » has an « Aider à améliorer Kybernos » box, unticked by default. When ticked, this device keeps daily totals of six
-events per card type (shown, revised, pinned, plain-text fallback, invalid card, error) in its local storage, for 30 days.
-No value, text, source, name or identifier can get in: `check` in `src/usage.js` refuses any other key, and `src/usage.test.js`
-fails if a value slips through. Unticking deletes the totals. Nothing is sent yet: the server module that receives them comes after
-the server's module split, and only with this notice, approved by the owner on 2026-12-18, shown first:
+One box, « Aider à améliorer Kybernos », in Settings › General, unticked by default (decided 2026-12-18, after n8n's `nod`). When ticked, this browser keeps daily
+totals per card type for 30 days: shown, revised, pinned, plain-text fallback, invalid card, error, widget kept or removed, and what a thumb down was about
+(presentation, figures, wrong card). `src/experience.js` adds the **recipes** of the widgets the person keeps: the kinds of the fields they read, the
+comparisons and the presentation. Titles, labels, table, field and option names, numbers and rows never get in: `check` refuses every word that is not in its
+fixed lists. « Voir ce qui serait partagé » shows the whole body. Unticking deletes the totals.
 
-> Si vous cochez « Aider à améliorer Kybernos », l’application envoie une fois par jour des totaux anonymes sur l’usage des cartes :
-> combien sont affichées, modifiées ou épinglées, par type de carte, avec la version du plugin. Aucune valeur, aucun texte, aucun nom
-> de source ou de client n’est envoyé. Ces totaux sont gardés 90 jours, puis supprimés, et effacés avec votre compte. Décocher la case
-> efface aussi ce qui n’a pas encore été envoyé.
+**Sending is written and off** (`share.mjs`, `src/share.js`; the server's half is `docs/contract/experience.md` in kybernos-server, off too). It starts when both the module's setting
+`experience` is true (or `KYBERNOS_EXPERIENCE_SEND=1`) and the server's `experience_enabled` is 1, after the owner approves the published notice: the one approved on 2026-12-18 covered the
+counters only. A yes given before that is asked again. Then, once a day, the finished days and the new recipes go through `kybernos.cloud`; the server adds them to everyone's totals and does
+not keep who sent them.
 
 ## Live feeds with a vault key (1.2)
 
@@ -85,6 +85,25 @@ block from the tool `show_business_view`; it never sees a figure. The card reads
 
 Limits: no restaurant theme yet; the card speaks French like the rest of this module; a table over 50,000 rows is counted on its first rows, and the card says so.
 
+## Widgets the person asks for (1.6)
+
+« Fais-moi un widget des devis sans réponse »: Kaby calls `make_widget` with what to read (figures, one chart, one list). `widgets.mjs` checks it against how the
+Tables are made (`shape()` of the `kybernos.db` seam: keys, labels and types, never a row), answers what to fix when it does not fit, and keeps the recipe in
+`<DSH home>/kybernos/adaptive-ui/widgets.json`. The card reads the rows like a ready view does.
+
+- The person presses « Garder »; until then it is a draft (the last 20 are kept for the chats that show them). 24 widgets at most. « Mes widgets » lists them, the same
+  in every browser of this computer, and « Retirer » takes one off without touching the Tables.
+- Three sizes, kept with the widget: small (one figure), medium (figures and chart), large (everything). They are the sizes a phone or a Mac widget will use.
+- A protected, secret, link or file field cannot be shown. Dates compare with today (`older_than`, `within_last`, `within_next`, in days); a chart groups by a choice or a
+  text field (the eight largest, the rest as « Autres ») and counts or adds up.
+- `snapshot.mjs` calculates the kept widgets on this computer and publishes them to the other modules of the host (`Symbol.for('kybernos.widgets')`): words ready to draw,
+  only what each shows at its size, with the time of the reading. The panel of the Mac menu bar (kybernos-pulse) draws them.
+- On the phone (`phone.mjs`, hidden unless the module's setting `phone` is true or `KYBERNOS_WIDGETS_PHONE=1`, until the phone app that reads the code is out): « Connecter mon
+  téléphone » makes a key here, seals what the widgets show with it (AES-GCM) and leaves the copy with the account's shared snapshots (the seam `kybernos.snapshots` of kybernos-cloud).
+  The server never has the key: it is in the code the phone scans. Sent again when the figures change, and every hour, while Kybernos runs. Stopping takes the copy down.
+- `agenda` and `steps` have a button when a `url` column is in the list: « Rejoindre » for a video call, « Ouvrir » for any other page. https only.
+- From the phone link the widgets show, but keeping, removing or resizing is refused: the write guard lets no phone write.
+
 ## How it works
 
 - Host (`index.js`): adds the KabyCard contract to the system prompt (`systemPrompt.section`). `record-host.mjs` adds two tools and one route,
@@ -95,6 +114,8 @@ Limits: no restaurant theme yet; the card speaks French like the rest of this mo
   Actions on local records stay drafts until a separate confirmation. One HubSpot record can be changed from its card (above).
 
 ## Stored
+
+`<DSH home>/kybernos/adaptive-ui/widgets.json` (0600): the recipes of the widgets made for the person. No figure, no row.
 
 `kybernos-adaptive-ui:views:v1` (this browser): the presentation kept for a trade view, its id and one word. Never sent anywhere.
 

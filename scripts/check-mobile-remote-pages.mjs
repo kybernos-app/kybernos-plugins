@@ -159,7 +159,7 @@ try {
   const P = phone.page
   // This check opens the Skills page from the phone's menu, and the default menu does not draw that row: the phone's browser is told to (Complete mode, Skills shown).
   await P.send('Page.enable', {}) // without it Chrome drops the script below
-  await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('kybernos.mode.v1', JSON.stringify({ v: 1, pref: 'complete', at: Date.now() })); localStorage.setItem('kybernos.theme.menu.v1', JSON.stringify({ v: 1, updatedAt: Date.now(), menu: { entries: [{ id: 'skills', shown: true, order: 0 }] } })) } catch (e) { /* no storage */ }` })
+  await P.send('Page.addScriptToEvaluateOnNewDocument', { source: `try { localStorage.setItem('kybernos.mode.phone.v1', JSON.stringify({ v: 1, pref: 'complete', at: Date.now() })); localStorage.setItem('kybernos.theme.menu.v1', JSON.stringify({ v: 1, updatedAt: Date.now(), menu: { entries: [{ id: 'skills', shown: true, order: 0 }] } })) } catch (e) { /* no storage */ }` })
   await P.send('Page.navigate', { url: link })
   const verifying = await until(P, `window.__kb && window.__kb.state === 'verify'`, 20000)
   check('the phone page reaches the 4-digit check', verifying === true, await ev(P, `JSON.stringify(window.__kb || null)`))

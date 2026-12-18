@@ -287,6 +287,12 @@ await ok('apply publishes the install seam for the core and takes it off again w
     assert.equal(made.counts.rows, 1)
     assert.equal(existsSync(join(home, 'kybernos', 'kybernos-db', 'templates.json')), true, 'the marker sits beside the dbs folder')
     assert.equal(seam.install({ template }).skipped, true)
+    const shape = seam.shape()
+    assert.ok(shape.some((d) => d.objects.some((o) => o.key === 'thing' && o.fields.some((f) => f.key === 'name' && f.type === 'text'))), 'the seam says how the tables are made')
+    assert.doesNotMatch(JSON.stringify(shape), /"One"/, 'and never what is in them')
+    assert.deepEqual(Object.keys(seam.read), ['state', 'records'], 'the other modules can read, never write')
+    const db = seam.read.state().dbs.find((d) => d.objects.some((o) => o.key === 'thing'))
+    assert.equal(seam.read.records({ db: db.id, object: 'thing' }).records[0].values.name, 'One')
     for (const e of ctx.effects) { const dispose = e.fn(); if (typeof dispose === 'function') dispose() }
     assert.equal(globalThis[SEAM], undefined, 'the seam goes with the bundle')
     const other = publishSeam(lazyService(join(fresh(), 'dbs')))

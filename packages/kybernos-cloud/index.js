@@ -7594,6 +7594,7 @@ const mountWebRoutes = (ctx, webServer) => {
 //   · /v1/calls/agent-sessions                                            POST only (kybernos-call, "full agent" mode: one short speech-agent session; docs/dev/call-agent-contract.md)
 //   · /v1/calls/face-sessions, /v1/calls/face-wake                        POST only (kybernos-call, the Kybernos face of that mode: its address and a short token, and the wake-up of its card)
 //   · /v1/calls/end                                                       POST only (kybernos-call: « this call is over », which stops the bill of the agent session and of the face on it)
+//   · /v1/feedback/experience                                            POST only (kybernos-adaptive-ui: the anonymous totals of « Help improve Kybernos »)
 //   · /v1/gpu/offer, /v1/gpu/models                                       GET only (kybernos-gpu: the Cloud GPU's offer and the text models of « Mon GPU »), billed space named
 //   · /v1/gpu/jobs, /v1/gpu/jobs/<id>/end                                 POST only (kybernos-gpu: open one GPU task, say it is over); the task's data goes to the GPU, never here
 //   · /v1/workspaces/<the ACTIVE workspace>/gpu/instances[/<id>], /gpu/policy   the workspace's GPU instances (GET, POST; PATCH, DELETE on one) and a team's GPU rules (GET, PUT)
@@ -7616,8 +7617,20 @@ const gpuUserMethodOk = (m, method) => (m[1] === 'offer' || m[1] === 'models' ? 
 /** A workspace's GPU instances and a team's GPU rules. */
 const GPU_WS_PATH = /^\/v1\/workspaces\/([A-Za-z0-9_-]{1,64})\/gpu\/(instances|instances\/[0-9a-f-]{36}|policy)$/u
 const gpuWsMethodOk = (m, method) => (m[2] === 'instances' ? ['GET', 'POST'] : m[2] === 'policy' ? ['GET', 'PUT'] : ['PATCH', 'DELETE']).includes(method)
+/** The anonymous totals of « Help improve Kybernos » (kybernos-adaptive-ui, its box ticked): POST only, at most 60 KB of fixed words the server checks again. */
+const EXPERIENCE_PATH = '/v1/feedback/experience'
+const experienceCall = async (options) => {
+  const body = options?.body
+  if (String(options?.method).toUpperCase() !== 'POST') return { status: 0, body: null, error: 'method_refused' }
+  if (body === null || typeof body !== 'object' || Array.isArray(body) || JSON.stringify(body).length > 60000) return { status: 0, body: null, error: 'body_refused' }
+  const state = readState()
+  if (!isConnected(state)) return { status: 0, body: null, error: 'not_connected' }
+  const r = await apiCall(EXPERIENCE_PATH, { method: 'POST', body, token: state.token, timeoutMs: 15000 })
+  return { status: r.status, body: r.body, ...(r.error !== undefined ? { error: r.error } : {}) }
+}
 const cloudSeamCall = async (path, options) => {
   const p = typeof path === 'string' ? path : ''
+  if (p === EXPERIENCE_PATH) return experienceCall(options)
   const callSession = CALL_SESSION_PATHS.includes(p)
   const vaultMe = VAULT_ME_PATH.exec(p)
   if (vaultMe !== null) return vaultMeCall(p, vaultMe, options)

@@ -1,18 +1,19 @@
 // Anonymous usage counters (1.1, « boucle d'amélioration »).
 // Only daily totals of a few fixed events per card type are kept, on the device, and only after the
 // person ticks « Aider à améliorer Kybernos ». No value, prompt, text, source or identifier can get in:
-// every key comes from fixed lists and `check` refuses anything else. Nothing is sent yet: the server
-// module that receives the totals is the next step.
+// every key comes from fixed lists and `check` refuses anything else. They leave only where this Kybernos
+// offers it, after a tick under the notice that says so (`send`), once a day: see experience.js and share.mjs.
 import { catalog } from "./contract.js"
 
-export const EVENTS = Object.freeze(["shown", "revised", "pinned", "plain", "invalid", "error"])
+export const EVENTS = Object.freeze(["shown", "revised", "pinned", "plain", "invalid", "error", "kept", "removed", "down_look", "down_figures", "down_card"])
 export const TYPES = Object.freeze([...Object.keys(catalog.fields).filter((t) => t !== "Container"), "none"])
 export const SCHEMA = 1
-const KEY = "kybernos-adaptive-ui:usage:v1"
+// v2: the box also covers the recipes of kept widgets (experience.js). A yes given for the counters alone is asked again.
+const KEY = "kybernos-adaptive-ui:usage:v2"
 const KEEP_DAYS = 30
 const MAX_COUNT = 100000
 
-const dayOf = (t) => new Date(t).toISOString().slice(0, 10)
+export const dayOf = (t) => new Date(t).toISOString().slice(0, 10)
 const typeOf = (t) => (TYPES.includes(t) ? t : "none")
 
 export function empty() {
@@ -31,9 +32,9 @@ export function record(state, event, type, now) {
   return { ...state, days }
 }
 
-/** Turning consent off also deletes what was counted. */
-export function setConsent(state, on) {
-  return on ? { ...state, consent: true } : { ...empty(), consent: false }
+/** Turning consent off also deletes what was counted. `send`: the notice the person ticked under said that it is sent; a yes given before that keeps counting here and sends nothing. */
+export function setConsent(state, on, send = false) {
+  return on ? { ...state, consent: true, ...(send && { send: true }) } : { ...empty(), consent: false }
 }
 
 /** What would be sent: the complete days before today, totals only. */
@@ -82,7 +83,11 @@ export function load(storage = globalThis.localStorage) {
   try {
     const s = JSON.parse(storage.getItem(KEY) ?? "null")
     if (!s || s.schema !== SCHEMA || typeof s.days !== "object") return empty()
-    return { schema: SCHEMA, consent: s.consent === true, days: s.days }
+    const consent = s.consent === true
+    return {
+      schema: SCHEMA, consent, days: s.days,
+      ...(consent && s.send === true && { send: true, ...(dayPattern.test(s.until) && { until: s.until }), ...(dayPattern.test(s.tried) && { tried: s.tried }), ...(Array.isArray(s.shapes) && { shapes: s.shapes }) }),
+    }
   } catch {
     return empty()
   }

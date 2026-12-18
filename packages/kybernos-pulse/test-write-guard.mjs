@@ -37,9 +37,10 @@ const hit = async (path, method, headers, body) => {
   return r.status
 }
 
+const WIDGETS = '/kybernos-pulse/widgets'
 const WRITES = { '/kybernos-pulse/settings': { level: 'every' }, '/kybernos-pulse/inbox': { action: 'read-all' } }
-assert.deepEqual([...registered.keys()].filter((p) => p !== '/kybernos-pulse/state' && p !== '/kybernos-pulse/panel').sort(), Object.keys(WRITES).sort(), 'every route but the two reads is a write covered here')
-ok('the routes: two reads (the state, the page of the Mac app) and two writes, all covered by this test')
+assert.deepEqual([...registered.keys()].filter((p) => !['/kybernos-pulse/state', '/kybernos-pulse/panel', WIDGETS].includes(p)).sort(), Object.keys(WRITES).sort(), 'every route but the three reads is a write covered here')
+ok('the routes: three reads (the state, the page of the Mac app, the widgets) and two writes, all covered by this test')
 
 for (const [path, body] of Object.entries(WRITES)) {
   // a first good write creates the file, so the refused ones below have something to leave untouched
@@ -76,6 +77,19 @@ assert.equal(await hit('/kybernos-pulse/state', 'POST', { 'x-kybernos-helper-tok
 assert.equal(await hit('/kybernos-pulse/state', 'GET', {}), 200, 'a read needs no header')
 assert.equal(await hit('/kybernos-pulse/state', 'GET', { origin: 'http://evil.example' }), 403, 'a read from a foreign Origin is still refused')
 ok('the read keeps its rule: answered with no header, refused from a foreign Origin')
+
+// The widgets hold figures of the person's own tables: this read asks for the session or the app's token, like a write.
+globalThis[Symbol.for('kybernos.widgets')] = { snapshot: () => [] }
+for (const [headers, status, why] of [
+  [{}, 401, 'no header: any program of this computer'],
+  [{ origin: 'http://evil.example', 'x-kybernos-helper-token': token }, 403, 'the right token from a foreign page'],
+  [{ origin: 'http://127.0.0.1:3080' }, 401, 'the right Origin and no cookie'],
+  [{ 'x-kybernos-helper-token': 'ab'.repeat(32) }, 401, 'a wrong token'],
+  [{ 'x-kybernos-helper-token': token }, 200, 'the app'],
+  [browserHeaders(), 200, 'the Kybernos page']
+]) assert.equal(await hit(WIDGETS, 'GET', headers), status, WIDGETS + ': ' + why)
+assert.equal(await hit(WIDGETS, 'POST', { 'x-kybernos-helper-token': token }), 405)
+ok('the widgets: refused to a program without the token, to a foreign page and without a session; given to the app and to the Kybernos page')
 
 rmSync(root, { recursive: true, force: true })
 console.log('\n' + pass + ' verifications OK')
