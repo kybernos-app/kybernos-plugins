@@ -5,7 +5,7 @@ import { catalog, patch, validate } from "./src/contract.js"
 import { changed, message, screen, shown, starting } from "./src/record-flow.js"
 import { createHubspot } from "./hubspot.mjs"
 import { createRecords, TICKET_MS } from "./records.mjs"
-import { approvalText, createTools, mountRecords, ownChat, recordHandler, ROUTE, TOOLS } from "./record-host.mjs"
+import { approvalText, createTools, mountRecords, ownChat, recordHandler, render, ROUTE, TOOLS } from "./record-host.mjs"
 import { fakeHubspot } from "./lib-hubspot-test.mjs"
 
 const exec = (over = {}) => ({ callId: "c1", agent: { session: { id: "chat", header: {} } }, ...over })
@@ -19,7 +19,8 @@ function setup({ answer = "allowed-once" } = {}) {
   const tools = Object.fromEntries(createTools({ records, hubspot, approval }).map((t) => [t.name, t]))
   const open = async (args = { object: "deal", id: "9001" }) => {
     const r = await tools[TOOLS.open].execute(args, exec())
-    return { ...r, handle: r.card?.body[0].record }
+    const card = r.block && JSON.parse(/^```kaby-ui\n(.*)\n```$/.exec(r.block)[1])
+    return { ...r, card, handle: card?.body[0].record }
   }
   const prepare = (handle, values) => records.prepare(handle, { rev: records.view(handle).rev, values }).ticket
   const apply = (request, e = exec()) => tools[TOOLS.apply].execute({ request }, e)
@@ -30,13 +31,24 @@ test("a record opens as a card that holds a handle and no value", async () => {
   const { open, records, crm } = setup()
   const r = await open()
   assert.equal(r.status, "opened")
-  const card = { ...r.card, id: "deal1" }
-  validate(card)
+  validate(r.card) // the block is ready as it is: nothing for the model to fill in
+  const said = render({}, r)[0].text
+  assert.ok(said.endsWith("\n\n" + r.block), "the block reaches the model as it must be copied, not escaped")
   assert.doesNotMatch(JSON.stringify(r), /4200|Valmont|2027/)
   const v = records.view(r.handle)
   assert.deepEqual(v.values, { dealstage: "s1", amount: "4200", closedate: "2027-01-15", hubspot_owner_id: "71" })
   assert.deepEqual(v.fields[0].options.map((o) => o.label), ["Devis envoyé", "Négociation", "Gagnée"])
   assert.equal(crm.writes().length, 0)
+})
+
+test("every block is valid, and the card's own number given back returns the same block without reading again", async () => {
+  const { open, crm, tools } = setup()
+  for (let i = 0; i < 40; i++) validate((await open()).card)
+  const r = await open()
+  const reads = crm.log.length
+  assert.equal((await open({ object: "deal", id: r.handle })).block, r.block)
+  assert.equal(crm.log.length, reads)
+  assert.equal((await tools[TOOLS.open].execute({ object: "deal", id: r.handle }, exec({ agent: { session: { id: "other", header: {} } } }))).status, "bad_request")
 })
 
 test("a name with several matches is a question, one match opens", async () => {
