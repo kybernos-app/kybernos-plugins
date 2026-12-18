@@ -103,6 +103,10 @@ test("a small face holds less of the rows than a large one", () => {
   const sent = draw({ ...view, style: "number", id: "mine:w1", base, size: "small" }, data, 5)
   assert.equal(sent.face.main.text, "8")
   assert.doesNotMatch(JSON.stringify(sent), /Priya|Amelia/)
+  // A phone's widget is resized there: its face holds the six rows of the largest size, and the Mac's drawing stays at the size kept here.
+  const all = draw({ ...view, style: "list", id: "mine:w1", base, size: "small" }, data, 5)
+  assert.equal(all.face.rows.length, 6)
+  assert.ok(all.html.length < draw({ ...view, style: "list", id: "mine:w1", base, size: "large" }, data, 5).html.length)
 })
 
 test("Kaby is told which styles the recipe can take, and a widget without one gets the usual", () => {
