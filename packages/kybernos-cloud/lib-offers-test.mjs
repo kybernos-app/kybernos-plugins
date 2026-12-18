@@ -6,6 +6,9 @@ const level = (key, name, budgets, times, year, month) => ({
   prices: { EUR: { year, month }, USD: { year, month } },
 })
 
+/** A computer by itself: no plan's credit, so no multiple of the first level's. */
+const machine = (key, name, year, month) => { const { usage_multiple: _, ...rest } = level(key, name, { all: '0.65' }, null, year, month); return { ...rest, computer: { shape: '2x2g', disk_gb: 10 } } }
+
 export const offersDocument = (change = {}) => ({
   schema: 2,
   version: 'sha256:' + '0'.repeat(64),
@@ -21,14 +24,17 @@ export const offersDocument = (change = {}) => ({
     {
       key: 'solo', kind: 'individual', model: 'level', sort: 1, plan_version: 3, copy: { en: { name: 'Individual' } }, currencies: ['EUR', 'USD'],
       components: [
-        // The server catalogue since 2026-12-03 (ADR 0076): four pots for Plus and Pro, one pool for each size of Max. Checked against the
-        // server's catalogue/solo.json by scripts/test-offers-sources.mjs (against the live GET /v1/offers, and the website grid when that repository is beside this one).
-        level('solo', 'Plus', { models: '13.00', cloud: '3.00', connectors: '2.00', telephony: '1.00' }, 1, '19.00', '24.00'),
-        level('studio', 'Pro', { models: '28.00', cloud: '6.00', connectors: '3.00', telephony: '2.00' }, 2.15, '39.00', '49.00'),
-        level('max', 'Max', { all: '78.00' }, 4, '78.00', '98.00'),
-        level('max-150', 'Max 150', { all: '150.00' }, 7.69, '150.00', '188.00'),
-        level('max-250', 'Max 250', { all: '250.00' }, 12.85, '250.00', '313.00'),
-        level('max-500', 'Max 500', { all: '500.00' }, 25.62, '500.00', '625.00'),
+        // The server catalogue since 2026-12-18: one credit for each level, and computers sold by themselves (« machine-… »), which the app's plans leave out. Checked against the
+        // server's live GET /v1/offers by scripts/test-offers-sources.mjs (and the website grid when that repository is beside this one).
+        machine('machine-2', 'Computer 2 GB', '9.00', '11.00'),
+        level('solo', 'Plus', { all: '10.00' }, 1, '19.00', '24.00'),
+        machine('machine-4', 'Computer 4 GB', '19.00', '24.00'),
+        level('studio', 'Pro', { all: '20.00' }, 2, '39.00', '49.00'),
+        machine('machine-8', 'Computer 8 GB', '38.00', '47.00'),
+        level('max', 'Max', { all: '40.00' }, 4, '78.00', '98.00'),
+        level('max-150', 'Max 150', { all: '75.00' }, 7.5, '150.00', '188.00'),
+        level('max-250', 'Max 250', { all: '125.00' }, 12.5, '250.00', '313.00'),
+        level('max-500', 'Max 500', { all: '250.00' }, 25, '500.00', '625.00'),
       ],
     },
     {

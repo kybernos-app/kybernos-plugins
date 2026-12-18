@@ -99,10 +99,12 @@ console.log('the offers (public: no token goes out)')
   check('one GET /v1/offers with no Authorization header', seen.length === 1 && seen[0].url === '/v1/offers' && seen[0].auth === null, JSON.stringify(seen))
   const o = r.offers
   check('every level, their budgets and their prices (Plus, Pro and the four sizes of Max)', r.ok === true && o.sells === true && o.individual.key === 'solo' && o.individual.levels.map((l) => l.key).join() === 'solo,studio,max,max-150,max-250,max-500'
-    && o.individual.levels[0].names.en === 'Plus' && o.individual.levels[0].budgets.models === '13.00' && o.individual.levels[1].prices.EUR.month === '49.00' && o.individual.levels[1].times === 2.15, JSON.stringify(o.individual))
-  // The server's rule (catalogue `_notes`): a level's budgets add up to its yearly price a month. Three pots kept made Plus $18 and Pro $37 (2026-12-10).
-  check('no budget is left out: each level adds up to its yearly price a month, Telephony and the Max pool included', o.individual.levels.every((l) => Object.values(l.budgets).reduce((a, v) => a + Math.round(Number(v) * 100), 0) === Math.round(Number(l.prices.USD.year) * 100))
-    && o.individual.levels[0].budgets.telephony === '1.00' && o.individual.levels[2].budgets.all === '78.00', JSON.stringify(o.individual.levels.map((l) => l.budgets)))
+    && o.individual.levels[0].names.en === 'Plus' && o.individual.levels[0].budgets.all === '10.00' && o.individual.levels[1].prices.EUR.month === '49.00' && o.individual.levels[1].times === 2, JSON.stringify(o.individual))
+  check('each level has its one credit, and a computer sold by itself is not a plan', o.individual.levels.map((l) => l.budgets.all).join() === '10.00,20.00,40.00,75.00,125.00,250.00', JSON.stringify(o.individual.levels.map((l) => l.budgets)))
+  // An older server splits the credit into pots: the four are kept (three of them made Plus $18 and Pro $37, 2026-12-10).
+  const split = offersDocument()
+  split.plans[1].components[1].budgets = { models: '13.00', cloud: '3.00', connectors: '2.00', telephony: '1.00' }
+  check('the pots of an older server are all kept', JSON.stringify(offersView(split).individual.levels[0].budgets) === JSON.stringify(split.plans[1].components[1].budgets))
   check('the top-up and its bounds, the welcome budget, the months of a year', o.topup.min === 10 && o.topup.max === 2000 && o.topup.months === 12 && o.topup.component === 'pack' && o.topup.prices.USD.once === '1.00' && o.free.welcome.amount === '0.50' && o.free.welcome.days === 30 && o.months_in_year === 12 && o.tax_basis === 'inclusive', JSON.stringify(o))
   check('nothing about the team plan or the versions goes to the page', JSON.stringify(o).indexOf('band:0') < 0 && JSON.stringify(o).indexOf('plan_version') < 0 && JSON.stringify(o).indexOf('sha256') < 0)
 
@@ -116,12 +118,12 @@ console.log('the offers (public: no token goes out)')
   delete free.plans[0].welcome_credit
   check('no welcome budget: none is made up', offersView(free).free.welcome === null)
   const odd = offersDocument()
-  odd.plans[1].components[0].budgets.models = '<b>'
-  odd.plans[1].components[1].prices = { EUR: { month: '-1' }, euro: { month: '5.00' } }
+  odd.plans[1].components[1].budgets.all = '<b>'
+  odd.plans[1].components[3].prices = { EUR: { month: '-1' }, euro: { month: '5.00' } }
   odd.plans[3].pack.max_qty = 5
   check('a figure that is not an amount, or bounds that cross, leave the item out', offersView(odd).individual.levels.map((l) => l.key).join() === 'max,max-150,max-250,max-500' && offersView(odd).topup === null)
   const pool = offersDocument()
-  pool.plans[1].components[2].budgets = { all: '0' }
+  pool.plans[1].components[5].budgets = { all: '0' }
   check('a pool of nothing is no level', offersView(pool).individual.levels.map((l) => l.key).indexOf('max') < 0)
 
   answer = { status: 200, body: { schema: 1, plans: [] } }

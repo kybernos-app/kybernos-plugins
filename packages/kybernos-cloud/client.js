@@ -488,7 +488,7 @@ window.__ModuleLoader__.load({
         paBudget: '{total} de budget chaque mois',
         paSplit: 'IA {models} · ordinateur {cloud} · apps {apps}',
         paSplitTel: 'IA {models} · ordinateur {cloud} · apps {apps} · téléphone {tel}',
-        paPool: 'Un seul budget pour l’IA, l’ordinateur, les apps et le téléphone',
+        paPool: 'Un seul budget pour l’IA, les apps et le téléphone',
         paPoolLevels: 'Taille du budget',
         paComputer: 'Un ordinateur en ligne, dans la limite de son budget',
         paLimits: 'Des limites par 5 heures, jour et semaine',
@@ -1352,7 +1352,7 @@ window.__ModuleLoader__.load({
         paBudget: '{total} of budget every month',
         paSplit: 'AI {models} · computer {cloud} · apps {apps}',
         paSplitTel: 'AI {models} · computer {cloud} · apps {apps} · phone {tel}',
-        paPool: 'One budget for AI, the computer, apps and phone',
+        paPool: 'One budget for AI, apps and phone',
         paPoolLevels: 'Budget size',
         paComputer: 'A computer online, within its budget',
         paLimits: 'Limits per 5 hours, per day and per week',
@@ -2925,8 +2925,8 @@ ${PADLOCK_CSS}
       const words = { models: payUsd(b.models), cloud: payUsd(b.cloud), apps: payUsd(b.connectors) }
       return b.telephony !== undefined ? [key === 'paOrderSplit' ? 'paOrderSplitTel' : 'paSplitTel', Object.assign(words, { tel: payUsd(b.telephony) })] : [key, words]
     }
-    /** A level of Max: one pool spent on every pot. Its four sizes are one card with a size picker, as on the website. */
-    const payPooled = (l) => l.budgets.all !== undefined
+    /** A level of Max. Its four sizes are one card with a size picker, as on the website. Told by its key: every level has one budget now. */
+    const payPooled = (l) => /^max(-|$)/.test(l.key)
     /** The currencies something is sold in, the euro and the dollar first. */
     const payCurrencies = (offers) => {
       const all = new Set()

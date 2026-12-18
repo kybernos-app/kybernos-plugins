@@ -91,7 +91,8 @@ const levelOf = (component) => {
 
 const individualOf = (plan) => {
   if (typeof plan.key !== 'string' || !PLAN_KEY.test(plan.key)) return null
-  const levels = objects(plan.components).map(levelOf).filter((l) => l !== null).slice(0, 8)
+  // A computer sold by itself (a machine, and no multiple of a plan's credit) is bought where computers are made, not among the plans.
+  const levels = objects(plan.components).filter((c) => !(isObject(c.computer) && c.usage_multiple === undefined)).map(levelOf).filter((l) => l !== null).slice(0, 24)
   return levels.length === 0 ? null : { key: plan.key, levels }
 }
 
