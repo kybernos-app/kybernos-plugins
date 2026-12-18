@@ -649,17 +649,20 @@
       const lang = kbNmLang()
       const L = KB_OB_LANGS.find((l) => l.id === lang) || KB_OB_LANGS[0]
       const T = (key, vars) => kbObText(lang, key, vars)
-      const which = down.kind === 'busy' ? 'busy' : 'down'
-      const title = which === 'busy' ? T('nm.down.t.busy') : T('nm.down.t.down')
-      const sentence = which === 'busy' ? T('nm.down.s.busy') : T('nm.down.s.down')
+      const which = down.kind === 'busy' || down.kind === 'cloud' ? down.kind : 'down'
+      const title = which === 'cloud' ? T('nm.down.t.cloud') : which === 'busy' ? T('nm.down.t.busy') : T('nm.down.t.down')
+      const sentence = which === 'cloud' ? T('nm.down.s.cloud') : which === 'busy' ? T('nm.down.s.busy') : T('nm.down.s.down')
       const putBack = () => { try { kbPrefillDraft(down.prompt, 0, sid) } catch (e) { /* the person types it again */ } phasePair[1]('back') }
+      // The model selector of this same conversation (two chats can be open side by side).
+      const pick = (ev) => { let box = ev.currentTarget; while (box !== null && box.querySelector('.kbmsl-trigger') === null) box = box.parentElement; if (box !== null) box.querySelector('.kbmsl-trigger').click() }
       return h('div', { className: 'kbnm', dir: L.rtl ? 'rtl' : 'ltr', lang: L.id, 'data-kb': 'model-down', 'data-kind': which, role: 'region', 'aria-label': title },
         h('button', { type: 'button', className: 'kbnm-x', 'aria-label': T('close'), onClick: () => awayPair[1](stateKey) }, '\u00d7'),
         h('div', { className: 'kbnm-t' }, title),
         h('div', { className: 'kbnm-s' }, sentence),
-        phasePair[0] === 'back'
-          ? h('div', { className: 'kbnm-ok' }, T('nm.resent'))
-          : h('div', { className: 'kbnm-row' }, h('button', { type: 'button', className: 'kbnm-btn kbnm-primary', 'data-kb': 'model-down-resend', onClick: putBack }, T('nm.resend'))))
+        phasePair[0] === 'back' ? h('div', { className: 'kbnm-ok' }, T('nm.resent')) : null,
+        h('div', { className: 'kbnm-row' },
+          phasePair[0] === 'back' ? null : h('button', { type: 'button', className: 'kbnm-btn kbnm-primary', 'data-kb': 'model-down-resend', onClick: putBack }, T('nm.resend')),
+          h('button', { type: 'button', className: 'kbnm-btn', 'data-kb': 'model-down-pick', onClick: pick }, T('nm.down.pick'))))
     }
     ctx.effect(() => slots.inject('conversation.input.dock', () => slots.register(
       { name: 'conversation.input.dock', id: 'kybernos-model-down', order: 21 }, KbModelDown)), 'kybernos: “the model is not answering” card')

@@ -346,6 +346,59 @@ console.log('Auto Mode at the first message of a chat')
     const r400 = await h.chat.onRequestError({ agent: e, failure: { code: 'INVALID_REQUEST', message: '400: bad tool schema' }, signal: new AbortController().signal }, async () => 'engine')
     check('...an ordinary 400 is still the engine\'s', r400 === 'engine' && h.decisions.h1.notice === null)
   }
+  // Owner, 2026-12-18: the chat moved to another route, but only for his NEXT message, and this one ended in red on the supplier's raw text.
+  {
+    const GW = '400: {"message":"Team budget exceeded. Current spend: $50.01, limit: $50.00. (https://supplier.example/d)","code":"upstream_rejected"}'
+    const ko = (message = GW, code = 'INVALID_REQUEST') => (async function * () { yield { type: 'usage', usage: {} }; yield { type: 'finish', reason: { kind: 'error', failure: { message, code, status: 400 } } } })
+    const tout = async (it) => { const out = []; for await (const x of it) out.push(x); return out }
+    const texte = (out) => out.filter((x) => x.type === 'text-delta').map((x) => x.text).join('')
+    const Q = 'Corrige ce bug dans mon projet'
+    /** A routed chat whose supplier is spent; `rep` says how each other model answers. */
+    const scene = async (rep, { id = 'rel', reg = {}, off = [] } = {}) => {
+      const appels = []
+      const llm = { resolveModelInfo: async () => ({}), stream: (o) => { appels.push(o); return rep(o) } }
+      const w = routing({ reg: { routingDecider: 'rules', ...reg }, llm, off })
+      const a = fakeAgent(id, DEFAULT)
+      await w.chat.onPreStep({ agent: a, step: 1, messages: [msg(Q)], modelSelection: DEFAULT }, async () => 'next')
+      return { w, a, appels, opts: { sessionId: id, provider: a.sel.provider, model: a.sel.model, maxTokens: 128000, tools: [{ name: 'x' }], messages: [msg(Q)] } }
+    }
+    const bon = (o) => (async function * () { yield { type: 'block-start', index: 0, blockType: 'text' }; yield { type: 'text-delta', index: 0, text: 'ok ' + o.model }; yield { type: 'finish', reason: { kind: 'stop' } } })()
+    const un = await scene(bon)
+    const avant = un.opts.provider + '/' + un.opts.model
+    const out = await tout(un.w.chat.onLlmStream(un.opts, ko()))
+    check('a spent supplier: the next model of the chain answers in the same turn, no error reaches the chat', avant.indexOf('kybernos/') === 0 && /^ok /.test(texte(out)) && !JSON.stringify(out).includes('budget') && out.filter((x) => x.type === 'finish').length === 1, out)
+    check('...on another route, once, with its own token limit', un.appels.length === 1 && un.appels[0].provider !== 'kybernos' && un.appels[0].maxTokens === undefined && un.appels[0].tools.length === 1, un.appels)
+    const cle = un.appels[0].provider + '/' + un.appels[0].model
+    check('...the chat stays on it, and « Why » knows who replaced whom', un.a.sel.provider + '/' + un.a.sel.model === cle && un.w.decisions.rel.pick === cle && un.w.decisions.rel.notice.from === avant && un.w.decisions.rel.notice.to === cle, un.w.decisions.rel.notice)
+    let deux0 = 0
+    const deux = await scene((o) => (deux0++ === 0 ? ko('boom', 'SERVER')() : bon(o)))
+    const out2 = await tout(deux.w.chat.onLlmStream(deux.opts, ko('worded', 'CLOUD_UNAVAILABLE')))
+    check('a model that cannot take over leaves its place to the following one (and the worded code counts as a spent supplier)', deux.appels.length === 2 && /^ok /.test(texte(out2)), deux.appels.map((o) => o.provider + '/' + o.model))
+    const rien = await scene(ko('boom', 'SERVER'))
+    const out3 = await tout(rien.w.chat.onLlmStream(rien.opts, ko()))
+    check('nobody can take over: the failure stays, once, for kybernos-cloud to word', out3.filter((x) => x.type === 'finish').length === 1 && out3[out3.length - 1].reason.kind === 'error' && rien.a.sel.provider === 'kybernos')
+    const ecrit = await scene(bon)
+    const out4 = await tout(ecrit.w.chat.onLlmStream(ecrit.opts, () => (async function * () { yield { type: 'text-delta', index: 0, text: 'half' }; yield * ko()() })()))
+    check('an answer already begun is never continued by another model', ecrit.appels.length === 0 && texte(out4) === 'half' && out4[out4.length - 1].reason.kind === 'error')
+    const autre = await scene(bon)
+    const out5 = await tout(autre.w.chat.onLlmStream(autre.opts, ko('400: bad tool schema')))
+    check('an ordinary 400 is left alone', autre.appels.length === 0 && out5[out5.length - 1].reason.failure.message === '400: bad tool schema')
+    const main = await scene(bon)
+    await tout(main.w.chat.onLlmStream({ ...main.opts, model: 'picked-by-hand' }, ko()))
+    main.w.off.push('rel')
+    await tout(main.w.chat.onLlmStream(main.opts, ko()))
+    check('a model picked by hand, or Auto Mode off in the chat: no other model answers in its place', main.appels.length === 0)
+    const stop = new AbortController(); stop.abort()
+    const arret = await scene(bon)
+    await tout(arret.w.chat.onLlmStream({ ...arret.opts, signal: stop.signal }, ko()))
+    check('a turn the person stopped is not taken over', arret.appels.length === 0)
+    const titre = await scene(bon)
+    const { tools, ...sans } = titre.opts
+    await tout(titre.w.chat.onLlmStream(sans, ko()))
+    check('a side request (a title) is answered by another model without moving the chat', titre.appels.length === 1 && titre.a.sel.provider === 'kybernos')
+    const local = await scene(bon, { id: 'prv', reg: { routingMode: 'local' } })
+    check('Local only: the chain holds local models only, so no cloud model can take over', (local.w.decisions.prv.chain || []).every((x) => x.indexOf('ollama-local/') === 0), local.w.decisions.prv.chain)
+  }
   // Golden recette 2026-12-09, K.27: a Free account (no card: a hard ceiling) asks for Sonnet with Kaby's long prompt; the server refuses it
   // because its worst case does not fit in what is left (402 insufficient_quota, « budget for the last 30 days is used up »), while a cheaper
   // model of the same route fits. The chat must move to a CHEAPER model of that route, never stay without a fallback and never go dearer.

@@ -324,6 +324,9 @@
       'nm.down.s.down': ['Your message wasn’t answered. Try again in a moment, or pick another model in the selector below.', 'Ton message n’a pas reçu de réponse. Réessaie dans un instant, ou choisis un autre modèle dans le sélecteur ci-dessous.', 'Tu mensaje no recibió respuesta. Vuelve a intentarlo en un momento o elige otro modelo en el selector de abajo.', 'لم تتلقَّ رسالتك ردًا. حاول مجددًا بعد قليل، أو اختر نموذجًا آخر من المحدد أدناه.'],
       'nm.down.t.busy': ['The model is busy', 'Le modèle est très sollicité', 'El modelo está muy solicitado', 'النموذج مشغول حاليًا'],
       'nm.down.s.busy': ['Too many requests at once. Wait a little, then try again, or pick another model in the selector below.', 'Trop de demandes en même temps. Attends un peu puis réessaie, ou choisis un autre modèle dans le sélecteur ci-dessous.', 'Demasiadas solicitudes a la vez. Espera un poco y vuelve a intentarlo, o elige otro modelo en el selector de abajo.', 'طلبات كثيرة في وقت واحد. انتظر قليلًا ثم حاول مجددًا، أو اختر نموذجًا آخر من المحدد أدناه.'],
+      'nm.down.t.cloud': ['Kybernos Cloud is temporarily unavailable', 'Kybernos Cloud est momentanément indisponible', 'Kybernos Cloud no está disponible por el momento', 'خدمة Kybernos Cloud غير متاحة مؤقتًا'],
+      'nm.down.s.cloud': ['This is on our side, not about your credit. Pick another model, or try again later.', 'Cela vient de nous, pas de ton crédit. Choisis un autre modèle, ou réessaie plus tard.', 'El problema es nuestro, no de tu crédito. Elige otro modelo o inténtalo más tarde.', 'المشكلة من جهتنا وليست في رصيدك. اختر نموذجًا آخر أو حاول لاحقًا.'],
+      'nm.down.pick': ['Pick another model', 'Choisir un autre modèle', 'Elegir otro modelo', 'اختيار نموذج آخر'],
       'mem.site': ['Website: {v}.', 'Site web : {v}.', 'Sitio web: {v}.', 'الموقع: {v}.'],
       'mem.profile': ['Profile: {v}.', 'Profil : {v}.', 'Perfil: {v}.', 'الملف الشخصي: {v}.'],
       'mem.words': ['In their own words: {v}', 'Dans ses mots : {v}', 'En sus palabras: {v}', 'بكلماته: {v}'],
@@ -620,7 +623,7 @@
     }
     /**
      * The failure of a model that could not answer just now, read like `kbObNeedModel` from the chat's nodes and navigation: `{ turn, kind, prompt }` or null. `kind` is
-     * 'busy' for the engine's rate-limit code and 'down' for its server code: how a 429 and a 502 of the Kybernos server come back (the engine prints their body as it
+     * 'cloud' when the supplier behind Kybernos Cloud turned the call away (kybernos-cloud's `cloud-unavailable.mjs`), 'busy' for the engine's rate-limit code and 'down' for its server code: how a 429 and a 502 of the Kybernos server come back (the engine prints their body as it
      * came). Only the LATEST turn counts, so the card is gone as soon as the person sends again, and back if that turn fails the same way.
      */
     const kbObModelDown = (nodes, nav) => {
@@ -631,7 +634,7 @@
       let hit = null
       for (const n of nodes) {
         if (n === null || n === undefined || typeof n !== 'object' || n.kind !== 'turn-error' || n.data === null || typeof n.data !== 'object') continue
-        const kind = n.data.code === 'RATE_LIMIT' ? 'busy' : n.data.code === 'SERVER' ? 'down' : null
+        const kind = n.data.code === 'RATE_LIMIT' ? 'busy' : n.data.code === 'SERVER' ? 'down' : n.data.code === 'CLOUD_UNAVAILABLE' ? 'cloud' : null
         if (kind === null) continue
         const turn = typeof n.data.turn === 'number' ? n.data.turn : null
         if (hit === null || (turn !== null && (hit.turn === null || turn >= hit.turn))) hit = { turn: turn, kind: kind }
