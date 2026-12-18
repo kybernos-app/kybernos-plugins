@@ -1,6 +1,7 @@
 import React from "react"
 import { version } from "../package.json"
 import { report } from "./experience.js"
+import { offered } from "./share.js"
 import { readState, readViews } from "./trade-store.js"
 import { load, save, setConsent } from "./usage.js"
 import style from "./view.css"
@@ -25,6 +26,13 @@ const EVENT = {
 export function ExperienceSetting() {
   const t = (fr, en) => (english() ? en : fr)
   const [on, set] = React.useState(() => load().consent)
+  const [sends, sending] = React.useState(false)
+  React.useEffect(() => {
+    let here = true
+    // A yes given when nothing was sent is not a yes to sending: the box is asked again.
+    offered().then((yes) => here && yes && (sending(true), set(load().send === true)))
+    return () => { here = false }
+  }, [])
   const [open, show] = React.useState(false)
   const [body, setBody] = React.useState()
   const [failed, fail] = React.useState(false)
@@ -49,17 +57,17 @@ export function ExperienceSetting() {
           type="checkbox"
           checked={on}
           onChange={(e) => {
-            save(setConsent(load(), e.target.checked))
+            save(setConsent(load(), e.target.checked, sends))
             set(e.target.checked)
           }}
         />
         <span>
           <b>{t("Aider à améliorer Kybernos", "Help improve Kybernos")}</b>
           <small>
-            {t(
-              "Partager comment tu te sers des cartes et des widgets, ce qui ne te va pas et les erreurs. Jamais tes chiffres, tes textes ni un nom. Pour l’instant, tout reste sur cet appareil : rien n’est encore envoyé.",
-              "Share how you use cards and widgets, what does not suit you, and errors. Never your figures, your texts or a name. For now everything stays on this device: nothing is sent yet.",
-            )}
+            {t("Partager comment tu te sers des cartes et des widgets, ce qui ne te va pas et les erreurs. Jamais tes chiffres, tes textes ni un nom.", "Share how you use cards and widgets, what does not suit you, and errors. Never your figures, your texts or a name.")}{" "}
+            {sends
+              ? t("Envoyé à Kybernos une fois par jour et additionné à celui des autres, sans garder de qui il vient.", "Sent to Kybernos once a day and added to everyone else’s, without keeping who it came from.")
+              : t("Pour l’instant, tout reste sur cet appareil : rien n’est encore envoyé.", "For now everything stays on this device: nothing is sent yet.")}
           </small>
         </span>
       </label>
@@ -77,7 +85,7 @@ export function ExperienceSetting() {
                 <summary>{t("Le contenu exact", "The exact content")}</summary>
                 <pre tabIndex={0}>{JSON.stringify(body, null, 2)}</pre>
               </details>
-              <p>{t("Décocher la case efface les compteurs de cet appareil.", "Unticking the box erases the counters of this device.")}</p>
+              <p>{t("Décocher la case efface les compteurs de cet appareil.", "Unticking the box erases the counters of this device.")}{sends && " " + t("Plus rien ne part ensuite ; ce qui est déjà parti, fondu dans les totaux, ne peut pas être retrouvé.", "Nothing leaves after that; what has already left is part of the totals and cannot be found again.")}</p>
             </>
           )}
         </div>

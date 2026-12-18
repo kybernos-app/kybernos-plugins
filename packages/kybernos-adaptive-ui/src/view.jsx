@@ -41,6 +41,8 @@ import { TransformView } from "./transform-view.jsx"
 import { Provenance, provenanceCSS, useNow } from "./provenance.jsx"
 import { cardProvenance, parseParisStamp } from "./provenance.js"
 import { count } from "./usage.js"
+import { keepSharing } from "./share.js"
+import { version } from "../package.json"
 
 // Each card revision, refusal or text fallback is counted once per page, however often React mounts it.
 const counted = new Set()
@@ -828,4 +830,5 @@ export function apply(ctx) {
     () => ctx.slots.inject(general, () => ctx.slots.register({ name: general, id: "kybernos-adaptive-ui-experience", order: 90 }, ExperienceSetting)),
     "KabyCard: help improve Kybernos",
   )
+  ctx.effect(() => keepSharing(version), "KabyCard: what was counted, once a day")
 }

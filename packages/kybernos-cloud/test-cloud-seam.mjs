@@ -101,6 +101,14 @@ try {
   }
   check('none of those refused face calls reached the server', seen.length === faceMark + 2)
 
+  // « Help improve Kybernos »: one exact path, POST only.
+  const totalsMark = seen.length
+  const totals = await cloudSeamCall('/v1/feedback/experience', { method: 'POST', body: { days: 'x'.repeat(30000) } })
+  check('the anonymous totals go with POST, the token added here', totals.status !== 0 && seen.length === totalsMark + 1 && seen[totalsMark].url === '/v1/feedback/experience' && seen[totalsMark].auth === 'Bearer ' + TOKEN && JSON.stringify(totals).includes(TOKEN) === false)
+  for (const [label, path, o] of [['a GET', '/v1/feedback/experience', {}], ['no body', '/v1/feedback/experience', { method: 'POST' }], ['too much', '/v1/feedback/experience', { method: 'POST', body: { x: 'x'.repeat(70000) } }], ['the feedback relay', '/v1/feedback', { method: 'POST', body: {} }]])
+    check('anonymous totals refused: ' + label, (await cloudSeamCall(path, o)).status === 0)
+  check('none of those reached the server', seen.length === totalsMark + 1)
+
   // A call session may carry the call's instructions (6000 characters, twice that once escaped): 16 KB for the call paths, 8 KB for the rest.
   const bigMark = seen.length
   const big = await cloudSeamCall('/v1/calls/agent-sessions', { method: 'POST', body: { language: 'fr', instructions: '"\n'.repeat(3000) } })

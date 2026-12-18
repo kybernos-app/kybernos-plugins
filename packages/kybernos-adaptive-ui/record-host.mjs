@@ -141,14 +141,14 @@ export const hostOK = (req) => {
   if (typeof host !== 'string' || typeof port !== 'number') return true // no socket to judge (a test)
   return ['127.0.0.1:' + port, 'localhost:' + port, '[::1]:' + port].includes(host) || trusted(host)
 }
-export const readBody = (req) => new Promise((resolve, reject) => {
+export const readBody = (req, limit = BODY_LIMIT) => new Promise((resolve, reject) => {
   const chunks = []
   let size = 0
   let over = false
   req.on('data', (c) => {
     if (over) return
     size += c.length
-    if (size > BODY_LIMIT) { over = true; chunks.length = 0; req.pause?.(); reject(Object.assign(new Error('too large'), { code: 'too_large' })); return }
+    if (size > limit) { over = true; chunks.length = 0; req.pause?.(); reject(Object.assign(new Error('too large'), { code: 'too_large' })); return }
     chunks.push(c)
   })
   req.on('end', () => { if (!over) resolve(Buffer.concat(chunks).toString('utf8')) })

@@ -3,9 +3,8 @@
 import { createCipheriv, randomBytes } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { door } from './door.mjs'
 import { encodeQr, toSvg } from './qr.mjs'
-import { hostOK, readBody } from './record-host.mjs'
-import { writeGuard } from './session-guard.mjs'
 
 export const ROUTE = '/kybernos-adaptive-ui/phone'
 const KIND = 'kybernos-snapshot' // the envelope the server knows; its content is ours
@@ -106,18 +105,7 @@ const words = (what) => JSON.stringify(what.widgets.map(({ at, ...w }) => w))
 export const offered = (config) => config?.phone === true || process.env.KYBERNOS_WIDGETS_PHONE === '1'
 
 /** `{ op: 'state' | 'connect' | 'disconnect' }`. Even reading is behind the signed session: the answer holds the code. */
-export const phoneHandler = ({ phone, guard = writeGuard, qr = (t) => toSvg(encodeQr(t)) }) => async (req, res) => {
-  const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
-  try {
-    if (!hostOK(req)) return send(403, { ok: false, error: 'refused' })
-    const refusal = guard(req)
-    if (refusal !== null) return send(refusal.status, { ok: false, error: refusal.error === 'refused_on_phone' ? refusal.error : 'refused' })
-    if (req.method !== 'POST') return send(405, { ok: false, error: 'method' })
-    if (!String(req.headers['content-type'] ?? '').toLowerCase().startsWith('application/json')) return send(400, { ok: false, error: 'json_required' })
-    let op
-    try { op = JSON.parse(await readBody(req))?.op } catch (e) { if (e?.code === 'too_large') return send(413, { ok: false, error: 'too_large' }) }
-    if (!['state', 'connect', 'disconnect'].includes(op)) return send(400, { ok: false, error: 'bad_request' })
-    const r = op === 'state' ? { ok: true, ...phone.state() } : await phone[op]()
-    return send(r.ok ? 200 : 502, r.on ? { ...r, qr: qr(r.code) } : r)
-  } catch (e) { return send(500, { ok: false, error: 'error' }) }
+export const phoneHandler = ({ phone, guard, qr = (t) => toSvg(encodeQr(t)) }) => {
+  const shown = (r) => (r.on ? { ...r, qr: qr(r.code) } : r)
+  return door({ state: () => shown({ ok: true, ...phone.state() }), connect: async () => shown(await phone.connect()), disconnect: async () => shown(await phone.disconnect()) }, { guard })
 }
