@@ -13,6 +13,8 @@ eval "$ids"
 node "$LIB/profile-bundles.mjs" || true
 # The model route of the computer, from the environment: the block between two markers is replaced at every start (a hot reload when DSH is already up).
 sh "$LIB/render-profile.sh"
+# What Kaby is told about the applications it can install here (a section of its instructions file).
+node "$LIB/apps-note.mjs"
 
 # The suite's cloud plugin talks to the platform this computer belongs to, as its owner (the token is the computer's own, restricted).
 if [ -n "${KYBERNOS_API:-}" ] && [ -n "${KYBERNOS_COMPUTER_TOKEN:-}" ]; then
