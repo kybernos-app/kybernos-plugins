@@ -1616,8 +1616,8 @@
     const anchor = anchorOf(el);
     cbub.innerHTML = `<div class="cb-head">${kt('Sur : ', 'On: ')}${esc(desc(el))}</div>
       <div class="cb-row"><span class="cb-av">${kt('T', 'Y')}</span><span class="cb-chip" hidden>@Kaby<button type="button" class="cb-chipx" title="${attr(kt('Retirer : simple note', 'Remove: a plain note'))}" aria-label="${attr(kt('Retirer @Kaby', 'Remove @Kaby'))}">×</button></span><textarea id="cb-t" rows="1" placeholder="${attr(kt('Ajouter un commentaire… (@ pour mentionner)', 'Add a comment… (@ to mention)'))}"></textarea><button id="cb-ok" class="cb-go" aria-label="${attr(kt('Envoyer', 'Send'))}" title="${attr(kt('Envoyer (Entrée)', 'Send (Enter)'))}">${IC.up}</button></div>
-      <div class="cb-rec" hidden><i></i><span class="cb-rect">0:00</span><span>${kt('Enregistrement…', 'Recording…')}</span><button id="cb-stop" class="line">${kt('Arrêter et envoyer', 'Stop and send')}</button></div>
-      <div class="cb-ft"><label class="chk" title="${attr(kt('Coché : Kaby lit et répond. Décoché : simple note, personne n’est prévenu.', 'Ticked: Kaby reads and answers. Unticked: a plain note, nobody is told.'))}"><input type="checkbox" id="cb-k">${kt('Envoyer à Kaby', 'Send to Kaby')}</label><button id="cb-mic" class="cb-mic" title="${attr(kt('Message vocal', 'Voice message'))}" aria-label="${attr(kt('Message vocal', 'Voice message'))}">${IC.mic}</button></div>
+      <div class="cb-rec" hidden><i></i><span class="cb-rect">0:00</span><span>${kt('Je t’écoute…', 'Listening…')}</span><button id="cb-stop" class="line">${kt('Terminer la dictée', 'Finish dictating')}</button></div>
+      <div class="cb-ft"><label class="chk" title="${attr(kt('Coché : Kaby lit et répond. Décoché : simple note, personne n’est prévenu.', 'Ticked: Kaby reads and answers. Unticked: a plain note, nobody is told.'))}"><input type="checkbox" id="cb-k">${kt('Envoyer à Kaby', 'Send to Kaby')}</label><button id="cb-mic" class="cb-mic" title="${attr(kt('Dicter : le texte s’écrit, tu relis avant d’envoyer', 'Dictate: the words are written, you read them before sending'))}" aria-label="${attr(kt('Dicter', 'Dictate'))}">${IC.mic}</button></div>
       <div class="cb-ml" role="listbox" hidden></div>`;
     cbub.hidden = false; placeBelow(cbub, el);
     const ta = cbub.querySelector('#cb-t'), box = cbub.querySelector('#cb-k'), chipEl = cbub.querySelector('.cb-chip'), ml = cbub.querySelector('.cb-ml'), go = cbub.querySelector('#cb-ok');
@@ -1652,8 +1652,9 @@
       clearInterval(recTimer); recEl.hidden = true; row.hidden = false; mic.classList.remove('rec'); busy = true; go.disabled = true;
       const v = await bridge('voice', { op: 'stop' });
       busy = false;
-      if (v && v.ok) { await send(v.text, { secs: v.secs }); return; }
-      sync(); toast((v && v.why) || kt('Le message vocal n’a pas marché.', 'The voice message did not work.'), 4500);
+      // Dictation only: the words go into the box, to read before sending (owner decision 2026-12-18).
+      if (v && v.ok) { const cur = ta.value; ta.value = cur.trim() === '' ? v.text : cur.replace(/\s*$/, ' ') + v.text; sync(); ta.focus(); return; }
+      sync(); toast((v && v.why) || kt('La dictée n’a pas marché.', 'Dictation did not work.'), 4500);
     };
     mic.onclick = async () => {
       if (recT0) { recT0 = 0; await stopRec(); return; }

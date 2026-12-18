@@ -368,13 +368,15 @@ try {
     await sleep(2500)
     await shot('4v-recording')
     await pressIn(inShadow('#cb-stop'))
+    // Dictation only (owner decision 2026-12-18): the words land in the box to be read, nothing is sent and no sound is kept.
     const t0 = (await threads(fId)).length
-    const done = await wait(async () => { const t = await threads(fId); return t.length > t0 ? t[t.length - 1] : null }, 30000)
-    return { step: done ? 'sent' : 'not sent', thread: done, toast: await fval(`(${inShadow('#toast')} || {}).textContent || ''`) }
+    const words = await wait(() => fval(`(() => { const t = ${inShadow('#cb-t')}; const toast = (${inShadow('#toast')} || {}).textContent || ''; return t && t.value.trim() !== '' ? 'text:' + t.value : toast !== '' ? 'toast:' + toast : null })()`), 30000)
+    return { step: String(words || '').startsWith('text:') ? 'dictated' : 'not dictated', words: String(words || ''), sent: (await threads(fId)).length > t0 }
   })()
-  check('the microphone records (fake device) and the bubble shows it', voice.step === 'sent' || voice.step === 'not sent', voice)
-  console.log('    · voice: ' + voice.step + (voice.thread ? ' — « ' + String(voice.thread.messages[0].text).slice(0, 80) + ' » (' + JSON.stringify(voice.thread.messages[0].voice) + ', to ' + voice.thread.to + ')' : '') + (voice.step !== 'sent' && voice.toast ? ' — ' + voice.toast : ''))
-  if (voice.thread) { await sleep(1200); await shot('4v-voice-thread') }
+  check('the microphone records (fake device) and the bubble shows it', voice.step === 'dictated' || voice.step === 'not dictated', voice)
+  check('dictation sends nothing by itself (the words wait in the box)', voice.sent === false, voice)
+  console.log('    · voice: ' + voice.step + ' — ' + String(voice.words).slice(0, 100))
+  if (voice.step === 'dictated') await shot('4v-dictated')
 
   await g.press('[data-kb="preview-comment-panel"] [data-act="rail-close"]')
   check('✕ hides the panel, the pins stay', (await wait(() => val(`!document.querySelector('[data-kb="preview-comment-panel"]') && !!document.querySelector('[data-kb="preview-rail-btn"]')`), 4000)) === true)

@@ -2670,13 +2670,15 @@ const shareSet = async (req, body) => {
   const state = readState()
   if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
   const payload = {}
-  for (const k of ['resource_type', 'resource_id', 'audience', 'password', 'expires_in']) {
+  for (const k of ['resource_type', 'resource_id', 'audience', 'password', 'expires_in', 'language']) {
     const v = typeof body[k] === 'string' ? body[k].trim() : ''
     if (v !== '') payload[k] = v
   }
   if (payload.resource_type === undefined || payload.resource_id === undefined) {
     return { ok: false, error: 'resource_type et resource_id requis' }
   }
+  // « Only the invited people » (owner decision 2026-12-18): the addresses, as typed; the server checks and lower-cases them.
+  if (Array.isArray(body.invitees)) payload.invitees = body.invitees.filter((v) => typeof v === 'string' && v.trim() !== '').map((v) => v.trim().slice(0, 254)).slice(0, 50)
   // « Share anyway » after the server's secret warning (recette SH-06): only the boolean true, sent by the sheet's own button, acknowledges it.
   if (body.acknowledge_secrets === true) payload.acknowledge_secrets = true
   const res = await apiCall('/v1/shares', { method: 'POST', token: state.token, body: payload })
@@ -2692,7 +2694,41 @@ const shareSet = async (req, body) => {
   const made = { ok: true, share: out.share === undefined ? null : out.share, status: res.status }
   const warnings = kindsOf(out.warnings)
   if (warnings.length > 0) made.warnings = warnings
+  // The new invited addresses the server could not tell by e-mail: the sheet says so (the link names them all the same).
+  if (Array.isArray(out.not_mailed)) made.not_mailed = out.not_mailed.filter((v) => typeof v === 'string').slice(0, 50)
   return made
+}
+
+// The comments the invited people left on the live link of one of the person's files (GET /v1/shares/comments). A server without them says
+// `not_on_this_server`: the sheet then keeps « invite by e-mail » as « soon ».
+const shareComments = async (req) => {
+  const state = readState()
+  if (isConnected(state) !== true) return { ok: false, connected: false, status: 'none', error: 'non connecte' }
+  let q = ''
+  try {
+    const p = new URL(req.url, 'http://localhost').searchParams
+    const rt = (p.get('resource_type') || '').trim()
+    const rid = (p.get('resource_id') || '').trim()
+    if (rt === '' || rid === '') return { ok: false, error: 'resource_type et resource_id requis' }
+    q = '?resource_type=' + encodeURIComponent(rt) + '&resource_id=' + encodeURIComponent(rid)
+  } catch (e) { return { ok: false, error: 'URL illisible' } }
+  const res = await apiCall('/v1/shares/comments' + q, { token: state.token })
+  if (routeAbsent(res)) return { ok: false, status: 404, error: 'not_on_this_server' }
+  if (res.status !== 200) return { ok: false, status: res.status, error: shareError(res, 'lecture refusee') }
+  const out = res.body !== null && typeof res.body === 'object' ? res.body : {}
+  const comments = (Array.isArray(out.comments) ? out.comments : [])
+    .filter((c) => c !== null && typeof c === 'object' && typeof c.id === 'string' && typeof c.body === 'string')
+    .slice(0, 500)
+    .map((c) => ({
+      id: c.id.slice(0, 64),
+      body: c.body.slice(0, 2000),
+      created_at: typeof c.created_at === 'string' ? c.created_at.slice(0, 40) : '',
+      author: {
+        name: c.author && typeof c.author.name === 'string' ? c.author.name.trim().slice(0, 120) : '',
+        email: c.author && typeof c.author.email === 'string' ? c.author.email.trim().slice(0, 254) : '',
+      },
+    }))
+  return { ok: true, comments, status: 200 }
 }
 
 const shareRevoke = async (req, body) => {
@@ -7384,6 +7420,7 @@ const ROUTES = [
   { path: '/kybernos-cloud/shares', method: 'GET', guarded: true, run: shareGet },
   { path: '/kybernos-cloud/shares/set', method: 'POST', guarded: true, session: true, body: true, run: shareSet },
   { path: '/kybernos-cloud/shares/revoke', method: 'POST', guarded: true, session: true, body: true, run: shareRevoke },
+  { path: '/kybernos-cloud/shares/comments', method: 'GET', guarded: true, run: shareComments },
   // Members of a space: real read; invitation and removal return
   // {ok:false,error:'indisponible'} as long as the server reserves them to the master key.
   { path: '/kybernos-cloud/members', method: 'GET', guarded: true, run: membersGet },
