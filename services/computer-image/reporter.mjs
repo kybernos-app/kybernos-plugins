@@ -24,7 +24,8 @@ const DSH_PORT = Number(process.env.DSH_PORT || 3081)
 const VERSION = String(process.env.KYBERNOS_IMAGE_VERSION || '').replace(/[^A-Za-z0-9._+-]/gu, '').slice(0, 40)
 // What this computer says it can do, once, at `ready`: the platform sends it an automation that asks first only if `ask_approvals` is there. It is the image's own claim; the plugin's door
 // checks again (it refuses such an automation unless the cloud plugin's gate is present), so a plugin older than this reporter refuses it and the person is told, never run unasked.
-export const CAPABILITIES = Object.freeze(['ask_approvals'])
+// `variables`: it reads its person's variables, and the login and password they chose, at each start (boot-settings.mjs).
+export const CAPABILITIES = Object.freeze(['ask_approvals', 'variables'])
 const BEAT_MS = Number(process.env.KYBERNOS_REPORT_EVERY_MS || 30_000)
 // A beat answers at once; one that was in flight when the machine was suspended never does, and its timeout counts only the time the machine ran (see runner.mjs, CLAIM_TIMEOUT_MS).
 export const HEARTBEAT_TIMEOUT_MS = Number(process.env.KYBERNOS_REPORT_BEAT_TIMEOUT_MS || 6000)
@@ -492,6 +493,8 @@ async function main () {
     // A beat: sessions open, memory in use, and how loaded the machine is (the plugin's own reading, asked on the loopback with a short timeout).
     const used = Math.max(0, Math.round((os.totalmem() - os.freemem()) / 1048576))
     const body = beatOf(openSessions(), used, await readLoadView(), readMemory(), Date.now(), new Map(tasks.map((t) => [String(t.id), externalIdOf(t)])), installedAppsOf())
+    // Whether DSH still answers, asked twice (one slow answer is not a fault): the platform restarts a machine that says no for five minutes.
+    body.answering = (await dshAnswers()) || (await dshAnswers())
     const beat = await call('POST', '/v1/computer/heartbeat', body, HEARTBEAT_TIMEOUT_MS)
     if (beat.status === 200) noteScreen(beat.json)
     if (beat.status === 401 || beat.status === 404) await sleep(300_000)

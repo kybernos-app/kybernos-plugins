@@ -26,6 +26,7 @@ Shipped in the image (copied to `/usr/local/lib/kybernos-computer/`, except the 
 | `identity.mjs`, `computer-identity.mjs` | read and write the machine's identity on the volume (for a pool slot claimed after boot) |
 | `post-claim.sh` | once the machine is someone's: model route, account link, gate ticket address, then starts `reporter.mjs`, `runner.mjs`, `whatsapp-own.mjs` and the gate image's own entrypoint |
 | `link-account.mjs` | links the computer's DSH to its owner's Kybernos account (`kybernos-cloud.json` in the DSH home) |
+| `boot-settings.mjs` | at each start, reads the variables its person gave the computer and the login and password they chose (`GET /v1/computer/variables`), prints them as `export` lines for DSH and the gate, and makes the gate's session key from the computer's token and the moment its doors last changed |
 | `runner.mjs` | takes the jobs addressed to this computer and runs them in DSH (see « Job kinds ») |
 | `reporter.mjs` | says the computer is up and busy, sends its automations and ended runs, applies the automation definitions the person published |
 | `mission-files.mjs` | what files of a mission may travel (same file, byte for byte, as `packages/kybernos-cloud/mission-files.mjs`) |

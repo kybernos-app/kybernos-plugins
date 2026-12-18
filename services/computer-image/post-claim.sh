@@ -13,6 +13,8 @@ eval "$ids"
 node "$LIB/profile-bundles.mjs" || true
 # The model route of the computer, from the environment: the block between two markers is replaced at every start (a hot reload when DSH is already up).
 sh "$LIB/render-profile.sh"
+# What Kaby is told about the applications it can install here (a section of its instructions file).
+node "$LIB/apps-note.mjs"
 
 # The suite's cloud plugin talks to the platform this computer belongs to, as its owner (the token is the computer's own, restricted).
 if [ -n "${KYBERNOS_API:-}" ] && [ -n "${KYBERNOS_COMPUTER_TOKEN:-}" ]; then
@@ -52,6 +54,10 @@ node "$LIB/runner.mjs" &
 # The person's own WhatsApp number (server ADR 0082): starts and stops the bridge the image carries, as the platform says. Its folders are on the volume; it ends at once
 # when the image carries no bridge.
 node "$LIB/whatsapp-own.mjs" &
+
+# What the person set for it on the platform: its variables, and a login and a password for the gate if they chose one. Last, so that only DSH and the gate are given them.
+settings=$(node "$LIB/boot-settings.mjs") || settings=""
+eval "$settings"
 
 # The image's own entrypoint: DSH on loopback (left alone when a pooled slot already runs one), restarted if it stops, then the gate.
 exec sh /opt/kybernos-plugins/packages/kybernos-gate/docker/entrypoint.sh

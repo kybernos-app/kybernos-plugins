@@ -97,7 +97,7 @@ test('a run told to go on is not over while its session shows nothing since: the
 })
 
 test('the computer says at ready that it can ask its person, and the call carries it', async () => {
-  assert.deepEqual(CAPABILITIES, ['ask_approvals'])
+  assert.deepEqual(CAPABILITIES, ['ask_approvals', 'variables'])
   const { readFileSync } = await import('node:fs')
   const src = readFileSync(new URL('./reporter.mjs', import.meta.url), 'utf8')
   assert.ok(src.indexOf("await call('POST', '/v1/computer/ready', Object.assign(VERSION === '' ? {} : { version: VERSION }, { capabilities: CAPABILITIES }))") >= 0, 'the capabilities ride the ready call')

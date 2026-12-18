@@ -680,6 +680,8 @@ test('a file the answer names by its full path, made during the turn under the h
   assert.equal(readFileSync(join(m.outDir, 'rapport-lent.txt'), 'utf8'), 'fini')
   assert.deepEqual(await gatherNamed(answer, m, Date.now() + 60_000, { home }), [], 'a file older than the turn is not taken')
   assert.deepEqual(await gatherNamed(answer, null, since, { home }), [])
+  const workspace = other
+  assert.deepEqual(await gatherNamed('Écrit : `' + join(other, 'x.txt') + '`', m, since, { home, workspace }), ['x.txt'], 'the workspace counts as the home folder does')
 })
 
 test('the claim loop runs up to three turns side by side, asks only for the free places, and one that fails stops no other (step 3)', async () => {

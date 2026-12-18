@@ -1,6 +1,7 @@
 // The gate: one HTTP server in front of DSH.
 //
 //   /__gate/*          the gate's own routes (sign-in page, login, logout, health)
+//   <host>-808x.…      an application installed on this computer (apps.mjs), for a browser that is signed in to it
 //   anything else      proxied to DSH once the browser carries a valid gate session, otherwise sent to the sign-in page
 //
 // Why it exists: DSH before 0.2.3 serves plugin routes BEFORE its own authentication, so a hosted instance must put a real
@@ -17,6 +18,7 @@ import { createProxy } from './proxy.mjs'
 import { pageCsp, pickLanguage, renderLogin, renderStarting, safeNext } from './page.mjs'
 import { dshCookieName, mintDshCookie, readDshSecret } from './dsh-session.mjs'
 import { readPageToken } from './page-link.mjs'
+import { appHost, appOf, appPort, appSecret, makePass, readPass } from './apps.mjs'
 
 const PREFIX = '/__gate/'
 const MAX_BODY = 4096
@@ -75,6 +77,12 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   // Over HTTPS only the `__Host-` cookie counts: a plain-named copy may have been set by a sibling host of the same site, and one
   // signed in before the prefix existed is simply asked to sign in again (its next sign-in also deletes the old cookie).
   const isAuthed = (req) => verifySession(config.secret, readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now()) !== null
+  const proxies = new Map()
+  const appProxy = (port) => {
+    if (!proxies.has(port)) proxies.set(port, createProxy(new URL(`http://127.0.0.1:${port}`)))
+    return proxies.get(port)
+  }
+  const appAuthed = (req, port) => verifySession(appSecret(config.secret, port), readCookie(req.headers.cookie, sessionCookieName(isSecure(req))), now()) !== null
   const isNavigation = (req) => (req.method === 'GET' || req.method === 'HEAD') && String(req.headers.accept ?? '').includes('text/html')
 
   const baseHeaders = { 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer' }
@@ -315,9 +323,40 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
     return sendHtml(res, 503, renderStarting({ lang: pickLanguage(req.headers['accept-language']), nonce: n }), n, { 'retry-after': '3' })
   }
 
+  // A page that navigates by script, not a redirect: a link opened from another site would otherwise carry on as that site's navigation, without our SameSite=Strict cookie.
+  const goTo = (res, address, extra = {}) => {
+    const n = nonce()
+    return sendHtml(res, 200, `<!doctype html><meta charset="utf-8"><meta name="robots" content="noindex"><title>Opening…</title><script nonce="${n}">location.replace(${JSON.stringify(address)})</script>`, n, extra)
+  }
+  /** Everything asked of an application's address. */
+  function application (req, res, url, port) {
+    const scheme = isSecure(req) ? 'https' : 'http'
+    if (url.pathname === `${PREFIX}enter`) {
+      if (req.method !== 'GET') return sendText(res, 405, 'method not allowed', { allow: 'GET' })
+      if (!readPass(config.secret, port, url.searchParams.get('t'), now())) return goTo(res, `${scheme}://${config.appsHost}${PREFIX}app/${port}`)
+      const secure = isSecure(req)
+      const cookie = serializeCookie(sessionCookieName(secure), signSession(appSecret(config.secret, port), { now: now(), ttlMs }), { maxAgeSeconds: Math.floor(ttlMs / 1000), secure })
+      return goTo(res, '/', { 'set-cookie': cookie })
+    }
+    if (url.pathname.startsWith(PREFIX)) return sendText(res, 404, 'not found')
+    if (!appAuthed(req, port)) return isNavigation(req) ? goTo(res, `${scheme}://${config.appsHost}${PREFIX}app/${port}`) : sendJson(res, 401, { error: 'unauthorized' })
+    if (!SAFE_METHODS.has(req.method) && fromElsewhere(req)) return sendJson(res, 403, { error: 'origin' })
+    return appProxy(port).web(req, res, () => sendText(res, 502, 'This application is not running.'))
+  }
+
   function handle (req, res) {
     let url
     try { url = new URL(req.url ?? '/', 'http://gate.invalid') } catch (e) { return sendText(res, 400, 'bad request') }
+    const app = config.appsHost === null ? null : appOf(config.appsHost, publicHost(req))
+    if (app !== null) return application(req, res, url, app)
+    if (config.appsHost !== null && url.pathname.startsWith(`${PREFIX}app/`) && isAuthed(req)) {
+      const port = appPort(url.pathname.slice(`${PREFIX}app/`.length))
+      if (port === null || req.method !== 'GET') return sendText(res, 404, 'not found')
+      return redirect(res, `${isSecure(req) ? 'https' : 'http'}://${appHost(config.appsHost, port)}${PREFIX}enter?t=${makePass(config.secret, port, now())}`)
+    }
+    if (config.appsHost !== null && url.pathname.startsWith(`${PREFIX}app/`) && isNavigation(req)) {
+      return config.verifier === null ? toPlatform(req, res) : redirect(res, `${PREFIX}login?next=${encodeURIComponent(safeNext(url.pathname))}`)
+    }
     if (url.pathname.startsWith(PREFIX)) return gateRoute(req, res, url)
     if (isAuthed(req)) {
       if (!SAFE_METHODS.has(req.method) && fromElsewhere(req)) return sendJson(res, 403, { error: 'origin' })
@@ -335,6 +374,12 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
   server.on('upgrade', (req, socket, head) => {
     const refuse = (line) => socket.end(`HTTP/1.1 ${line}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`)
     if (String(req.url ?? '').startsWith(PREFIX)) return refuse('404 Not Found')
+    const app = config.appsHost === null ? null : appOf(config.appsHost, publicHost(req))
+    if (app !== null) {
+      if (!appAuthed(req, app)) return refuse('401 Unauthorized')
+      if (fromElsewhere(req)) return refuse('403 Forbidden')
+      return appProxy(app).upgrade(req, socket, head)
+    }
     if (!isAuthed(req)) return refuse('401 Unauthorized')
     if (fromElsewhere(req)) return refuse('403 Forbidden')
     return proxy.upgrade(req, socket, head)
@@ -347,6 +392,6 @@ export function createGate (config, { limiter = createLimiter(), log = (line) =>
       server.once('error', reject)
       server.listen(config.port, config.host, () => { server.off('error', reject); resolve(server.address()) })
     }),
-    close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections?.(); proxy.closeTunnels() })
+    close: () => new Promise((resolve) => { server.close(() => resolve()); server.closeAllConnections?.(); proxy.closeTunnels(); for (const p of proxies.values()) p.closeTunnels() })
   }
 }
