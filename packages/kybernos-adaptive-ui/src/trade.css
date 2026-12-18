@@ -19,7 +19,8 @@
 .ktv-scroll { overflow-x: auto; margin-top: 6px; }
 .ktv table { width: 100%; border-collapse: collapse; font-size: 14.5px; }
 .ktv th { font-weight: 500; font-size: 13.5px; color: var(--muted); text-align: left; }
-.ktv th, .ktv td { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.ktv th, .ktv td { overflow-wrap: break-word; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+/* The card cuts words anywhere to fit; a date or a status cut in two cannot be read, so a table cuts only between words. */
 .ktv [data-n] { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ktv section svg { display: block; width: 100%; overflow: visible; }
 .ktv section svg line { stroke: var(--line); }
@@ -43,3 +44,11 @@
 .ktv-ready li:last-child { border-bottom: 0; }
 .ktv-ready li button { flex: none; }
 .ktv-ready small { display: block; color: var(--muted); font-size: 13.5px; }
+.ktv .ktv-size { margin: 4px 0 0; }
+.ktv[data-size="small"] .ktv-kpis dd { font-size: 40px; }
+.ktv[data-size="small"] .ktv-kpis div { border-top: 0; padding-top: 0; }
+.ktv-own { margin: 14px 0; }
+.ktv-own > section { margin-top: 12px; }
+.ktv .kf-looks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.ktv .kf-looks button { min-height: 36px; padding: 4px 12px; border-radius: 99px; font-size: 13.5px; }
+.ktv .kf-looks button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: transparent; }

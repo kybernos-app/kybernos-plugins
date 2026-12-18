@@ -2725,7 +2725,7 @@
       "glyphe": "bricks",
       "famille": "create",
       "palier": "core",
-      "version": "1.5.0-rc.4",
+      "version": "1.7.0-rc.1",
       "socle": false,
       "defaut": null,
       "poids_ko": 1400,
@@ -2752,8 +2752,8 @@
             "en": "With the online shop theme, ask “show my shop”: the card reads your Tables. The thumb up keeps its presentation."
           },
           {
-            "fr": "Clique sur « Épingler » pour garder une carte dans « Mes widgets ».",
-            "en": "Click “Pin” to keep a card in “My widgets”."
+            "fr": "Demande « fais-moi un widget de mes devis en attente » : il lit tes Tables. Choisis sa taille et son style, puis « Garder ».",
+            "en": "Ask “make me a widget of my waiting quotes”: it reads your Tables. Choose its size and its style, then press “Garder” to keep it."
           }
         ],
         "where": {
@@ -3010,7 +3010,7 @@
       "glyphe": "bell",
       "famille": "base",
       "palier": "core",
-      "version": "0.1.0",
+      "version": "0.3.0",
       "socle": false,
       "defaut": "developpement",
       "poids_ko": 81,
@@ -3035,6 +3035,10 @@
           {
             "fr": "Choisis quand être prévenu. Chaque carte a une flèche qui te ramène dans Kybernos, sur la page des automatisations.",
             "en": "Choose when to be told. Each card has an arrow that brings you back to Kybernos, on the Automations page."
+          },
+          {
+            "fr": "Onglet « Widgets » du K en haut du Mac : tes widgets gardés. « Poser sur le bureau » les garde sous les yeux, Kybernos arrêté ou non.",
+            "en": "“Widgets” tab of the K at the top of the Mac: the widgets you kept. “Put on the desktop” keeps them in sight, even with Kybernos stopped."
           }
         ],
         "where": {

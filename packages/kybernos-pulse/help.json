@@ -15,6 +15,10 @@
     {
       "fr": "Choisis quand être prévenu. Chaque carte a une flèche qui te ramène dans Kybernos, sur la page des automatisations.",
       "en": "Choose when to be told. Each card has an arrow that brings you back to Kybernos, on the Automations page."
+    },
+    {
+      "fr": "Onglet « Widgets » du K en haut du Mac : tes widgets gardés. « Poser sur le bureau » les garde sous les yeux, Kybernos arrêté ou non.",
+      "en": "“Widgets” tab of the K at the top of the Mac: the widgets you kept. “Put on the desktop” keeps them in sight, even with Kybernos stopped."
     }
   ],
   "where": {

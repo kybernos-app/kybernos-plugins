@@ -61,4 +61,6 @@ export const SESSIONLESS = [
     reason: 'The Mac menu-bar app (helper/) loads the panel and reads the state.' },
   { bundle: 'kybernos-pulse', paths: ['/kybernos-pulse/settings', '/kybernos-pulse/inbox'], who: 'local', fence: 'token',
     reason: 'The Mac menu-bar app\'s two writes: its own token file, else the session (the handler checks).' },
+  { bundle: 'kybernos-pulse', path: '/kybernos-pulse/widgets', who: 'local', fence: 'token',
+    reason: 'The Mac menu-bar app reads the figures of the kept widgets: its own token file, else the session (the handler checks).' },
 ]

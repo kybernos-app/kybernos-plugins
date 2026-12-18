@@ -2,7 +2,10 @@
 // takes its definition from. A view says WHAT to read in the person's own Tables; it never holds a figure. Nothing here opens a table: the card does, in the page.
 import { writeGuard } from './session-guard.mjs'
 import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
-import { BUCKETS, blockOf, cardOf } from './src/trade.js'
+import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
+import { publishWidgets } from './snapshot.mjs'
+import { BUCKETS, DAYS, EVERY, blockOf, cardOf } from './src/trade.js'
+import { STYLE_NAMES } from './src/styles.js'
 
 export const POINT_REF = 'kybernos/adaptive-ui#view'
 export const ROUTE = '/kybernos-adaptive-ui/views'
@@ -10,7 +13,7 @@ export const LIMITS = Object.freeze({ files: 6, offered: 18, name: 40, desc: 140
 const ID = /^[a-z0-9][a-z0-9-]{0,15}$/
 const DB = /^[a-z0-9][a-z0-9_-]{0,39}$/
 const KEY = /^[a-z][a-z0-9_]{0,39}$/
-const OPS = ['in', 'not_in', 'lte', 'gte']
+const OPS = ['in', 'not_in', 'lte', 'gte', ...DAYS]
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v)
 // Letters, digits and plain punctuation: these words go in the instructions of the agents, so no markup, address or quotation mark can.
 const WORDS = /^[\p{L}\p{M}\p{N} '’(),.·–-]+$/u
@@ -44,13 +47,16 @@ export function validateView (raw, fileId) {
       if (c.than !== undefined) no(here, 'than goes with lte and gte')
       out.value = many(c.value, here + '.value', 1, LIMITS.values)
       if (!out.value.every((x) => typeof x === 'string' && DB.test(x))) no(here + '.value', 'option keys')
+    } else if (DAYS.includes(c.op)) {
+      if (c.than !== undefined || !Number.isInteger(c.value) || c.value < 0 || c.value > 3650) no(here, 'a number of days in value')
+      out.value = c.value
     } else if (c.than !== undefined && c.value === undefined) out.than = key(c.than, here + '.than')
     else if (c.than === undefined && Number.isFinite(c.value)) out.value = c.value
     else no(here, 'a number in value, or a field in than')
     return out
   })
   try {
-    if (!keys(raw, 'view', ['id', 'name', 'desc', 'asks', 'db', 'metrics', 'chart', 'list'])) return { ok: false, errors }
+    if (!keys(raw, 'view', ['id', 'name', 'desc', 'asks', 'db', 'metrics', 'chart', 'list', 'style'])) return { ok: false, errors }
     const value = { id: typeof raw.id === 'string' && ID.test(raw.id) ? raw.id : no('id', 'lower-case letters, digits or "-", 1 to 16') }
     if (value.id !== undefined && typeof fileId === 'string' && fileId !== value.id) no('id', 'must be the name of its file')
     value.name = text(raw.name, 'name', LIMITS.name)
@@ -64,18 +70,25 @@ export function validateView (raw, fileId) {
         return { label: text(m.label, at + '.label', LIMITS.label), object: key(m.object, at + '.object'), where: where(m.where, at + '.where'), ...(m.sum === undefined ? {} : { sum: key(m.sum, at + '.sum') }) }
       })
     }
-    if (raw.chart !== undefined && keys(raw.chart, 'chart', ['title', 'object', 'by', 'where', 'show'])) {
+    if (raw.chart !== undefined && keys(raw.chart, 'chart', ['title', 'object', 'by', 'sum', 'where', 'show', 'every', 'better'])) {
       const show = many(raw.chart.show, 'chart.show', 1, BUCKETS.length)
       if (new Set(show).size !== show.length || !show.every((s) => BUCKETS.includes(s))) no('chart.show', 'distinct, among ' + BUCKETS.join(', '))
-      value.chart = { title: text(raw.chart.title, 'chart.title', LIMITS.name), object: key(raw.chart.object, 'chart.object'), by: key(raw.chart.by, 'chart.by'), where: where(raw.chart.where, 'chart.where'), show }
+      value.chart = { title: text(raw.chart.title, 'chart.title', LIMITS.name), object: key(raw.chart.object, 'chart.object'), by: key(raw.chart.by, 'chart.by'), ...(raw.chart.sum === undefined ? {} : { sum: key(raw.chart.sum, 'chart.sum') }), where: where(raw.chart.where, 'chart.where'), show }
+      if (raw.chart.every !== undefined) value.chart.every = Object.hasOwn(EVERY, raw.chart.every) ? raw.chart.every : no('chart.every', 'one of ' + Object.keys(EVERY).join(', '))
+      if (raw.chart.better !== undefined) value.chart.better = ['more', 'less'].includes(raw.chart.better) ? raw.chart.better : no('chart.better', 'more or less')
     }
-    if (raw.list !== undefined && keys(raw.list, 'list', ['title', 'object', 'where', 'columns', 'sort', 'limit'])) {
+    if (raw.list !== undefined && keys(raw.list, 'list', ['title', 'object', 'where', 'columns', 'sort', 'limit', 'steps'])) {
       const columns = many(raw.list.columns, 'list.columns', 1, LIMITS.columns).map((c, i) => key(c, 'list.columns[' + i + ']'))
       if (new Set(columns).size !== columns.length) no('list.columns', 'distinct fields')
       const limit = raw.list.limit ?? 6
       if (!Number.isInteger(limit) || limit < 1 || limit > LIMITS.rows) no('list.limit', '1 to ' + LIMITS.rows)
       value.list = { title: text(raw.list.title, 'list.title', LIMITS.name), object: key(raw.list.object, 'list.object'), where: where(raw.list.where, 'list.where'), columns, ...(raw.list.sort === undefined ? {} : { sort: key(raw.list.sort, 'list.sort') }), limit }
+      if (raw.list.steps !== undefined) {
+        value.list.steps = many(raw.list.steps, 'list.steps', 2, 5)
+        if (new Set(value.list.steps).size !== value.list.steps.length || !value.list.steps.every((x) => typeof x === 'string' && DB.test(x))) no('list.steps', 'distinct option keys')
+      }
     }
+    if (raw.style !== undefined) value.style = STYLE_NAMES.includes(raw.style) ? raw.style : no('style', 'one of ' + STYLE_NAMES.join(', '))
     if (!value.metrics && !value.chart && !value.list) no('view', 'at least metrics, chart or list')
     return errors.length > 0 ? { ok: false, errors: errors.slice(0, 20) } : { ok: true, value }
   } catch (e) { return { ok: false, errors: ['the check itself failed'] } }
@@ -105,6 +118,10 @@ export function offeredViews (registry = registryOf()) {
   return out
 }
 const themeName = (v, fallback) => (typeof v === 'string' && v.trim() !== '' ? v.trim().slice(0, 80) : fallback)
+
+const widgets = openWidgets()
+/** The widgets the person made, the kept ones and the ones a chat still shows. */
+export const ownViews = () => widgets.list()
 
 export const TOOL = 'show_business_view'
 const line = (v) => `- ${v.id} (card ${cardOf(v).id}): ${v.name.fr} / ${v.name.en}. ${v.desc.en}.${v.asks ? ` Asked as: ${v.asks.fr} / ${v.asks.en}.` : ''}`
@@ -145,11 +162,11 @@ export function viewTool (views, { list = offeredViews } = {}) {
 // A chat keeps the tools that exist when it opens, so the first one after a start misses a tool registered late: four looks a second for half a minute.
 const START = Array(120).fill(250)
 /** Registers the tool as soon as a view is offered; until then no model hears of it. The timers never hold DSH open. */
-export function offerTool (register, { list = offeredViews, schedule = setTimeout, delays = START, every = 60000 } = {}) {
+export function offerTool (register, { list = offeredViews, make = viewTool, schedule = setTimeout, delays = START, every = 60000 } = {}) {
   let timer
   const attempt = (i) => {
     const views = list()
-    if (views.length > 0) { try { register(viewTool(views, { list })) } catch (e) { console.log('[kybernos-adaptive-ui] view tool not registered: ' + String(e?.message ?? e)) } return }
+    if (views.length > 0) { try { register(make(views, { list })) } catch (e) { console.log('[kybernos-adaptive-ui] view tool not registered: ' + String(e?.message ?? e)) } return }
     timer = schedule(() => attempt(i + 1), delays[i] ?? every)
     timer?.unref?.()
   }
@@ -158,7 +175,8 @@ export function offerTool (register, { list = offeredViews, schedule = setTimeou
 }
 
 /** GET: the definitions of the views offered now. No table is read here, and no figure leaves. */
-export const viewsHandler = ({ list = offeredViews, guard = writeGuard } = {}) => (req, res) => {
+export const allViews = () => [...offeredViews(), ...ownViews()]
+export const viewsHandler = ({ list = allViews, guard = writeGuard } = {}) => (req, res) => {
   const send = (status, body) => { res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }); res.end(JSON.stringify(body)) }
   if (!hostOK(req)) return send(403, { ok: false, error: 'refused' })
   if (req.method !== 'GET') return send(405, { ok: false, error: 'method' })
@@ -181,20 +199,28 @@ export function tellPoint ({ registry = registryOf, schedule = setTimeout, delay
 // 135: just before the section of kybernos-db (136), which says to read the tables with its tools. After it, a small model never came to this list.
 export function mountViews (ctx) {
   ctx.effect(() => tellPoint(), 'kybernos-adaptive-ui: view point')
-  ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 135, interpolate: false, text: () => viewsGuide(offeredViews()) }), 'kybernos-adaptive-ui: views guide')
+  ctx.effect(() => publishWidgets(ownViews), 'kybernos-adaptive-ui: kept widgets for the other screens')
+  ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 135, interpolate: false, text: () => [viewsGuide(offeredViews()), widgetsGuide(shapeNow(), ownViews())].filter(Boolean).join('\n\n') }), 'kybernos-adaptive-ui: views guide')
   const withTools = async (registry) => {
     const define = await loadDefineTool()
-    ctx.effect(() => {
+    const offer = (what, name) => ctx.effect(() => {
       let off
-      const stop = offerTool(({ render: show = render, ...d }) => { off = registry.register(define ? define({ ...d, output: { schema: { type: 'json' }, render: show } }) : literal({ ...d, render: show })) })
+      const stop = offerTool(({ render: show = render, ...d }) => { off = registry.register(define ? define({ ...d, output: { schema: { type: 'json' }, render: show } }) : literal({ ...d, render: show })) }, what)
       return () => { stop(); if (typeof off === 'function') off() }
-    }, 'kybernos-adaptive-ui: view tool')
+    }, 'kybernos-adaptive-ui: ' + name)
+    offer({}, 'view tool')
+    offer({ list: shapeNow, make: () => makeTool({ widgets }) }, MAKE)
   }
   const tools = (registry) => { withTools(registry).catch((e) => console.log('[kybernos-adaptive-ui] view tool not registered: ' + String(e?.message ?? e))) }
   const registry = ctx.get('tools')
   if (registry !== undefined && registry !== null) tools(registry)
   else ctx.inject(['tools'], (c) => tools(c.get('tools')))
-  const mount = (web) => { const off = web.register({ kind: 'exact', path: ROUTE, handler: viewsHandler() }); if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: views route') }
+  const mount = (web) => {
+    for (const [path, handler] of [[ROUTE, viewsHandler()], [WIDGETS_ROUTE, widgetsHandler({ widgets, views: allViews })]]) {
+      const off = web.register({ kind: 'exact', path, handler })
+      if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + path)
+    }
+  }
   const web = ctx.get('webServer')
   if (web !== undefined && web !== null) mount(web)
   else ctx.inject(['webServer'], (c) => mount(c.get('webServer')))

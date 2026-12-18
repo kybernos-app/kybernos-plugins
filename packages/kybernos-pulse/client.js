@@ -143,8 +143,34 @@ window.__ModuleLoader__.load({
       }
       const svg = (name, cls) => '<svg class="kbpu-i ' + (cls || '') + '" viewBox="0 0 24 24" aria-hidden="true">' + ICON[name] + '</svg>'
 
+      // The widgets the person keeps, as the host calculated them (GET /kybernos-pulse/widgets): words ready to draw. null: this computer has no such module.
+      const WIDGETS_MS = 60000
+      const tabOf = (v) => (v === 'now' || v === 'widgets' ? v : 'inbox')
+      /** Read again? Always when the panel opens or the tab is pressed, else once a minute and only while the tab is the one shown. `w` = { list, at } */
+      const widgetsDue = (w, tab, now, force) => force === true || w.at === 0 || (tab === 'widgets' && now - w.at >= WIDGETS_MS)
+      const widgetHTML = (w, now) => {
+        const pad = (title, body) => '<article class="kbpu-w ' + (w.size === 'small' ? 'sm' : '') + '" data-kb="pulse-widget" data-id="' + esc(w.id) + '"><h3>' + esc(title) + '</h3>' + body + '</article>'
+        if (w.status !== 'ready') return pad(w.title, '<p class="kbpu-wn">' + esc(w.status === 'empty' ? kt('Tables vides', 'Empty tables') : w.status === 'missing' ? kt('Tables introuvables', 'Tables not found') : kt('Lecture impossible pour le moment', 'Cannot be read right now')) + '</p>')
+        const bits = [ago(w.at, now)]
+        if (w.examples === 'all') bits.unshift(kt('Données d’exemple', 'Sample data'))
+        else if (w.examples === 'some') bits.unshift(kt('Contient peut-être des exemples', 'May hold samples'))
+        if (w.incomplete === true) bits.unshift(kt('Incomplet', 'Incomplete'))
+        const top = w.chart !== undefined ? Math.max(1, ...w.chart.points.map((p) => p.value)) : 1
+        return pad(w.title,
+          (w.metrics.length > 0 ? '<dl class="kbpu-wk">' + w.metrics.map((x) => '<div><dd>' + esc(x.text) + '</dd><dt>' + esc(x.label) + '</dt></div>').join('') + '</dl>' : '') +
+          (w.chart !== undefined ? '<div class="kbpu-wb">' + (w.chart.title !== w.title ? '<h4>' + esc(w.chart.title) + '</h4>' : '') + w.chart.points.map((p) =>
+            '<div><span>' + esc(p.label) + '</span>' + (w.chart.show === 'table' ? '<i></i>' : '<i><s style="width:' + Math.max(0, Math.round(p.value / top * 100)) + '%"></s></i>') + '<b>' + esc(p.text) + '</b></div>').join('') + '</div>' : '') +
+          (w.list !== undefined ? '<div class="kbpu-wl">' + (w.list.title !== w.title ? '<h4>' + esc(w.list.title) + '</h4>' : '') + '<table><thead><tr>' + w.list.head.map((x) => '<th>' + esc(x) + '</th>').join('') + '</tr></thead><tbody>' +
+            w.list.rows.map((r) => '<tr>' + r.map((x) => '<td>' + esc(x) + '</td>').join('') + '</tr>').join('') + '</tbody></table>' + (w.list.total > w.list.rows.length ? '<p class="kbpu-wn">' + esc(kn('{n} sur {total}', '{n} of {total}', { n: w.list.rows.length, total: w.list.total })) + '</p>' : '') + '</div>' : '') +
+          '<p class="kbpu-wn">' + esc(bits.join(' · ')) + '</p>')
+      }
+      // `desktop`: true or false in the Mac app, which can put them on the desktop; undefined in the floating window, which cannot.
+      const widgetsBody = (list, now, desktop) => (list.length > 0
+        ? (typeof desktop === 'boolean' ? '<button class="kbpu-wd" data-act="desktop">' + esc(desktop ? kt('Retirer du bureau', 'Remove from the desktop') : kt('Poser sur le bureau', 'Put on the desktop')) + '</button>' : '') + '<div class="kbpu-ws">' + list.map((w) => widgetHTML(w, now)).join('') + '</div>'
+        : '<div class="kbpu-empty"><b>' + esc(kt('Pas encore de widget', 'No widget yet')) + '</b><span>' + esc(kt('Demande à Kaby « fais-moi un widget de… », puis appuie sur « Garder ».', 'Ask Kaby “make me a widget of…”, then press “Garder”.')) + '</span></div>')
+
       // The panel of the floating window, as one HTML string: no framework in a window of its own, one delegated click handler.
-      // `m` = { snap, tab, filter, now, mark } where `mark` is the brand mark's data address ('' when the brand bundle is absent).
+      // `m` = { snap, tab, filter, now, mark, widgets, desktop } where `mark` is the brand mark's data address ('' when the brand bundle is absent).
       const panelHTML = (m) => {
         const snap = m.snap
         const h = hero(snap)
@@ -175,8 +201,8 @@ window.__ModuleLoader__.load({
           '<header class="kbpu-head"><b aria-label="Kybernos">' + (m.mark !== '' ? '<img class="kbpu-mark" src="' + esc(m.mark) + '" alt=""><span aria-hidden="true">ybernos</span>' : 'Kybernos') + '</b>' +
             '<button type="button" class="kbpu-xs lg" data-act="gear" title="' + esc(kt('Réglages du widget dans Kybernos', 'Widget settings in Kybernos')) + '" aria-label="' + esc(kt('Réglages du widget dans Kybernos', 'Widget settings in Kybernos')) + '">' + svg('gear') + svg('up', 'lk') + '</button></header>' +
           '<div class="kbpu-hero"><span class="kbpu-hi ' + h.tone + '">' + svg(h.tone === 'bad' ? 'failed' : h.tone === 'ask' ? 'waiting' : h.tone === 'run' ? 'run' : 'done') + '</span><div><h2>' + esc(h.title) + '</h2><p>' + esc(h.sub) + '</p></div></div>' +
-          '<div class="kbpu-tabs" role="tablist">' + tab('inbox', kt('Boîte', 'Inbox'), todo.length > 0 ? todo.length : results.filter((x) => x.unread).length) + tab('now', kt('En cours', 'Now'), snap.running.length) + '</div>' +
-          '<div class="kbpu-body" id="kbpu-body">' + (m.tab === 'now' ? nowBody : inboxBody) + '</div>' +
+          '<div class="kbpu-tabs" role="tablist">' + tab('inbox', kt('Boîte', 'Inbox'), todo.length > 0 ? todo.length : results.filter((x) => x.unread).length) + tab('now', kt('En cours', 'Now'), snap.running.length) + (Array.isArray(m.widgets) ? tab('widgets', kt('Widgets', 'Widgets'), 0) : '') + '</div>' +
+          '<div class="kbpu-body" id="kbpu-body">' + (m.tab === 'now' ? nowBody : m.tab === 'widgets' && Array.isArray(m.widgets) ? widgetsBody(m.widgets, m.now, m.desktop) : inboxBody) + '</div>' +
           '<button type="button" class="kbpu-cta" data-act="kyb">' + esc(kt('Ouvrir Kybernos', 'Open Kybernos')) + svg('up') + '</button></div>'
       }
 
@@ -241,6 +267,33 @@ window.__ModuleLoader__.load({
         '.kbpu-row:first-child{border-top:0}',
         '.kbpu-empty{margin:auto;text-align:center;padding:24px 12px;color:var(--dsw-alias-label-tertiary,#8a9096)}',
         '.kbpu-empty b{display:block;font-size:13.5px;color:var(--dsw-alias-label-primary,#e8eaec);font-weight:600}',
+        // the widgets: small ones two by two, the others across
+        '.kbpu-ws{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}',
+        '.kbpu-w{grid-column:1/-1;min-width:0;border:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.06));background:var(--dsw-alias-bg-layer-2,#1e1f21);border-radius:14px;padding:11px 12px}',
+        '.kbpu-w.sm{grid-column:auto;display:flex;flex-direction:column}',
+        '.kbpu-w.sm .kbpu-wn{margin-top:auto;padding-top:6px}',
+        '.kbpu-w h3{margin:0;font-size:13px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}',
+        '.kbpu-w h4{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--dsw-alias-label-secondary,#cfd3d6)}',
+        '.kbpu-wk{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 12px;margin:8px 0 0}',
+        '.kbpu-w.sm .kbpu-wk{grid-template-columns:minmax(0,1fr)}',
+        '.kbpu-wk div{display:flex;flex-direction:column;min-width:0}',
+        '.kbpu-wk dd{margin:0;font-size:22px;font-weight:600;line-height:1.15;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}',
+        '.kbpu-w.sm .kbpu-wk dd{font-size:28px}',
+        '.kbpu-wk dt,.kbpu-wn{margin:0;font-size:11.5px;line-height:1.4;color:var(--dsw-alias-label-tertiary,#8a9096)}',
+        '.kbpu-wn{margin-top:8px}',
+        '.kbpu-wd{flex:none;align-self:flex-start;margin-bottom:8px;min-height:32px;padding:0 12px;border:1px solid var(--dsw-alias-border-l2,rgba(255,255,255,.1));border-radius:10px;background:transparent;color:inherit;font:inherit;font-size:12px;font-weight:600;cursor:pointer}',
+        '.kbpu-wd:hover{background:var(--dsw-alias-interactive-bg-hover,rgba(255,255,255,.06))}',
+        '.kbpu-wb,.kbpu-wl{margin-top:12px}',
+        '.kbpu-wb div{display:grid;grid-template-columns:minmax(0,34%) minmax(0,1fr) auto;gap:8px;align-items:center;padding:3px 0;font-size:12px}',
+        '.kbpu-wb span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dsw-alias-label-secondary,#cfd3d6)}',
+        '.kbpu-wb i{height:8px}',
+        '.kbpu-wb s{display:block;height:8px;min-width:2px;border-radius:4px;background:var(--dsw-alias-brand-primary,#6ea3ff)}',
+        '.kbpu-wb b{font-weight:600;font-variant-numeric:tabular-nums}',
+        '.kbpu-wl table{width:100%;border-collapse:collapse;font-size:12px}',
+        '.kbpu-wl th{font-weight:500;text-align:start;color:var(--dsw-alias-label-tertiary,#8a9096)}',
+        '.kbpu-wl th,.kbpu-wl td{padding:5px 8px 5px 0;vertical-align:top;border-top:1px solid var(--dsw-alias-border-l1,rgba(255,255,255,.06))}',
+        '.kbpu-wl thead th{border-top:0}',
+        '.kbpu-empty span{display:block;margin-top:4px;font-size:12px;line-height:1.45}',
         '.kbpu-cta{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;border:0;border-radius:14px;background:var(--dsw-alias-button-primary-fill,#f9fafb);color:var(--dsw-alias-label-primary-foreground,#0f1115);padding:11px 14px;font:inherit;font-size:14px;font-weight:600;cursor:pointer}',
         '@media (prefers-reduced-motion:reduce){.kbpu-hi.run .kbpu-i,.kbpu-ri.run .kbpu-i{animation:none}}'
       ]
@@ -313,6 +366,7 @@ window.__ModuleLoader__.load({
       // ── the live state: one poll, shared by the page, the badge, the banners and the floating window ───
       const store = {
         snap: null,
+        widgets: { list: null, at: 0 },
         subs: [],
         error: false,
         get () { return this.snap },
@@ -326,8 +380,19 @@ window.__ModuleLoader__.load({
           const j = r.ok ? await r.json() : null
           if (validSnap(j)) { store.snap = j; store.error = false } else store.error = true
         } catch (e) { store.error = true }
+        await readWidgets(false)
         store.emit()
         return store.snap
+      }
+      /** Only for the floating window: the Settings page shows no figure. A failed read keeps the last one, which says how old it is. */
+      const readWidgets = async (force) => {
+        if (!isFloating() || !widgetsDue(store.widgets, floating.tab, Date.now(), force)) return
+        store.widgets.at = Date.now()
+        try {
+          const r = await fetch('/kybernos-pulse/widgets', { cache: 'no-store', credentials: 'same-origin' })
+          const j = r.ok ? await r.json() : null
+          if (j !== null && j.ok === true) store.widgets.list = j.widgets
+        } catch (e) { /* the next one tries again */ }
       }
       const post = async (path, body) => {
         try {
@@ -392,7 +457,7 @@ window.__ModuleLoader__.load({
       const renderFloating = (force) => {
         if (!isFloating() || store.snap === null) return
         const doc = floating.win.document
-        const html = panelHTML({ snap: store.snap, tab: floating.tab, filter: floating.filter, now: Date.now(), mark: brandMark() })
+        const html = panelHTML({ snap: store.snap, tab: floating.tab, filter: floating.filter, now: Date.now(), mark: brandMark(), widgets: store.widgets.list })
         if (force !== true && html === floating.last) return
         floating.last = html
         syncTokens(doc)
@@ -410,7 +475,7 @@ window.__ModuleLoader__.load({
         const act = el.getAttribute('data-act')
         const id = el.getAttribute('data-id')
         const it = id !== null ? findItem(id) : undefined
-        if (act === 'tab') { floating.tab = el.getAttribute('data-v') === 'now' ? 'now' : 'inbox'; renderFloating(true) }
+        if (act === 'tab') { floating.tab = tabOf(el.getAttribute('data-v')); renderFloating(true); if (floating.tab === 'widgets') void readWidgets(true).then(() => renderFloating(false)) }
         else if (act === 'filter') { floating.filter = el.getAttribute('data-v') === 'results' ? 'results' : 'todo'; renderFloating(true) }
         else if (act === 'open') openKybernos(it)
         else if (act === 'dismiss' && id !== null) void inboxAct({ action: 'dismiss', id })
@@ -435,6 +500,7 @@ window.__ModuleLoader__.load({
           doc.addEventListener('click', onFloatingClick)
           win.addEventListener('pagehide', () => { if (floating.win === win) { floating.win = null; floating.last = ''; emitFloating() } })
           if (store.snap === null) await refresh()
+          else await readWidgets(true)
           renderFloating(true)
           emitFloating()
           return true
@@ -599,7 +665,7 @@ window.__ModuleLoader__.load({
         } catch (e) { /* optional */ }
       }
 
-      return { name: NAME, inject: [], apply: start, __test: { esc, fmtDur, ago, itemText, CODE_TEXT, hero, badgeTitle, countersHidden, applyBadge, bannersToShow, panelHTML, validSnap, kt, kn, PACK_STRINGS, CSS, TOKENS, FRESH_MS, POLL_MS, openFloating, closeFloating, isFloating, openKybernos, openMySettings, refresh, buildPage } }
+      return { name: NAME, inject: [], apply: start, __test: { esc, fmtDur, ago, itemText, CODE_TEXT, hero, badgeTitle, countersHidden, applyBadge, bannersToShow, panelHTML, widgetsDue, validSnap, kt, kn, PACK_STRINGS, CSS, TOKENS, FRESH_MS, POLL_MS, openFloating, closeFloating, isFloating, openKybernos, openMySettings, refresh, buildPage } }
     } catch (e) {
       console.warn('[kybernos-pulse] disabled:', e)
       return { apply () {} }
