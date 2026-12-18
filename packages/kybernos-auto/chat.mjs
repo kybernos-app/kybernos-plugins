@@ -33,6 +33,28 @@ export const tourDe = (patch, at) => {
   for (const k of CLES_TOUR) if (patch[k] !== undefined) t[k] = patch[k]
   return t
 }
+/** The questions kept per chat for « Why this model » (Q1, Q2…): what each cost, read from the provider's own usage. */
+export const QUESTIONS_MAX = 30
+/** The models a turn's score × price map keeps (the « Why » pane draws the AI Routing chart from it): the pick, its chain, the models above
+ *  the bar, then an even sample of the rest. A whole catalogue (600 models) per turn would weigh the disk for nothing. */
+export const CARTE_MAX = 90
+const LIGNE_CARTE = ['cle', 'nom', 'fournisseur', 'prix', 'unite', 'local', 'abonnement', 'score', 'estime', 'prixEstime', 'tarif', 'vitesse', 'auDessus']
+/** The score × price map of one decision, as the « Why » pane draws it (the same `Carte` as Settings › AI Routing). Pure. */
+export const carteDe = (vue, pick, chain) => {
+  if (vue === null || typeof vue !== 'object' || !Array.isArray(vue.list)) return null
+  const lignes = Array.isArray(vue.bulles) && vue.bulles.length > 0 ? vue.bulles : vue.list
+  const protegees = [pick].concat(Array.isArray(chain) ? chain : []).filter((c) => typeof c === 'string')
+  const garde = []
+  const prendre = (x) => { if (x && garde.indexOf(x) < 0 && garde.length < CARTE_MAX) garde.push(x) }
+  for (const c of protegees) prendre(lignes.find((x) => x.cle === c) || vue.list.find((x) => x.cle === c))
+  lignes.filter((x) => x.auDessus).sort((a, b) => (a.prix ?? Infinity) - (b.prix ?? Infinity)).slice(0, 40).forEach(prendre)
+  const reste = lignes.filter((x) => garde.indexOf(x) < 0).sort((a, b) => b.score - a.score)
+  const place = CARTE_MAX - garde.length
+  if (reste.length <= place) reste.forEach(prendre)
+  else for (let i = 0; i < place; i++) prendre(reste[Math.floor(i * reste.length / place)])
+  const rows = garde.map((x) => { const o = {}; for (const k of LIGNE_CARTE) if (x[k] !== undefined) o[k] = x[k]; return o })
+  return { field: vue.field, level: vue.level, bar: vue.bar, pick, chain: Array.isArray(chain) ? chain.slice(0, 10) : [], n: vue.n, vite: vue.vite || 0, weighed: vue.list.length, list: rows }
+}
 /** How long a decision model may think before the rules decide. */
 export const DELAI_DECISION_MS = 4000
 /** Who reads a request: a Kybernos Cloud decision model, a model of this computer (Ollama), a text model of « Mon GPU », or the simple rules. */
@@ -474,7 +496,36 @@ export function createChatRouting (io) {
       const ids = Object.keys(d)
       if (ids.length > DECISIONS_MAX) ids.sort((a, b) => (d[a].at || 0) - (d[b].at || 0)).slice(0, ids.length - DECISIONS_MAX).forEach((k) => { delete d[k] })
       io.ecrireDecisions(d)
+      return at
     } catch (e) { /* a lost note never breaks the chat */ }
+    return null
+  }
+  /** The map of a decision, beside the decisions file (one file per chat: the pane reads it, the chat never does). */
+  const garderCarte = (id, at, vue, pick, chain) => {
+    try { if (at !== null && typeof io.ecrireCarte === 'function') { const c = carteDe(vue, pick, chain); if (c !== null) io.ecrireCarte(id, at, c) } } catch (e) { /* the pane shows no map */ }
+  }
+  /** A new question of a routed chat (Q1, Q2…): its first words (none when they hold private data) and, as the provider reports it, the
+   *  tokens it took. Step 1 of the same message again (the switch to the routed model sends it once more) is not a new question. */
+  const nouvelleQuestion = (id, messages, priveRegle) => {
+    try {
+      const d = io.decisions()
+      const r = d[id]
+      // Only a chat Auto Mode gave a model: a request nothing could take (« local only » with no local model) has no cost to show.
+      if (r === undefined || r.routed !== true || typeof r.pick !== 'string' || r.pick === '') return
+      // A demo chat (lot 6) has its recorded turns, one per question already: « Why » walks those.
+      if (r.demo !== null && typeof r.demo === 'object') return
+      const perso = (Array.isArray(messages) ? messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user' && !(m.source !== null && typeof m.source === 'object' && m.source.form === 'snapshot'))
+      if (perso.length === 0) return
+      const texte = texteDesMessages([perso[perso.length - 1]])
+      const cle = empreinte(texte) + ':' + perso.length
+      const qs = Array.isArray(r.questions) ? r.questions : []
+      if (qs.length > 0 && qs[qs.length - 1].cle === cle) return
+      let prive = false
+      try { prive = lireDemande(texte, { prives: priveRegle }).sensible === true } catch (e) { prive = true }
+      const court = texte.replace(/\s+/g, ' ').trim()
+      r.questions = qs.concat([{ at: now(), cle, texte: prive ? null : (court.length > 80 ? court.slice(0, 79) + '…' : court), model: null, input: 0, cached: 0, output: 0 }]).slice(-QUESTIONS_MAX)
+      io.ecrireDecisions(d)
+    } catch (e) { /* a lost question never breaks the chat */ }
   }
 
   /** Move a first step to `pick`: select the model, send the same messages again for the next turn, and reject this step. An empty
@@ -596,7 +647,9 @@ export function createChatRouting (io) {
       const chaine = d.vue.pick === null ? [] : await joignables(d.vue.chain && d.vue.chain.length > 0 ? d.vue.chain : [d.vue.pick])
       const pick = chaine.length > 0 ? chaine[0] : null
       if (d.sig.field === 'image' || d.sig.field === 'video' || pick === null) { memoire(id, { routed: false, cause: pick === null && d.sig.field !== 'image' && d.sig.field !== 'video' ? 'none' : 'media', task: true, sig: d.sig, via: d.via, from, ...(d.r.memoire ? { memoire: d.r.memoire } : {}), raison: d.vue.raison }); return next() }
-      memoire(id, { routed: true, task: true, sig: d.sig, via: d.via, pick, chain: chaine, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pick), notice: null, from, ...etendue(d), ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
+      const atTache = memoire(id, { routed: true, task: true, sig: d.sig, via: d.via, pick, chain: chaine, raison: d.vue.raison, pourquoi: pourquoiChoix(d.vue, pick), notice: null, from, ...etendue(d), ...(d.r.recette ? { recette: d.r.recette } : {}), ...(d.r.memoire ? { memoire: d.r.memoire } : {}) })
+      garderCarte(id, atTache, d.vue, pick, chaine)
+      nouvelleQuestion(id, payload.messages, reg.privateList)
       if (d.r.recette && pick === d.vue.pick) recetteUtilisee(d.r.recette)
       log('routing: task ' + id + ' → ' + pick + ' (' + d.sig.field + '/' + d.sig.level + ', ' + d.via + ')')
       if (pick === from) return next()
@@ -628,7 +681,7 @@ export function createChatRouting (io) {
       }
       const reg = reglages()
       if (reg.auto !== true || enCours.has(id) || io.sessionOff(id)) return next()
-      if (io.decisions()[id] !== undefined) return next()
+      if (io.decisions()[id] !== undefined) { nouvelleQuestion(id, payload.messages, reg.privateList); return next() }
       // A worker picked in the Composer for this chat (Codex, Claude Code…) keeps the chat's model: routing would select a
       // model, and that model/selection event clears the worker binding (kybernos-workers), so the lead model answered
       // alone instead of delegating (measured 2026-12-15, session afdb6401…, "tu es quel modèle ?" by muse-ember-1.1).
@@ -664,7 +717,9 @@ export function createChatRouting (io) {
       const chain = voulu.pick === null ? voulu.chain : await joignables(voulu.chain && voulu.chain.length > 0 ? voulu.chain : [voulu.pick])
       const pick = voulu.pick === null || chain.length === 0 ? null : chain[0]
       if (d !== null && d.r.recette && pick !== null && pick === d.vue.pick && reg.primary === '') recetteUtilisee(d.r.recette)
-      memoire(id, { routed: true, ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model, ...(d === null ? {} : etendue(d)) })
+      const atTour = memoire(id, { routed: true, ...(vide === true ? { budget: 'used_up' } : {}), ...(d !== null && d.r.recette ? { recette: d.r.recette } : {}), ...(d !== null && d.r.memoire ? { memoire: d.r.memoire } : {}), sig: d === null ? null : d.sig, via: d === null ? 'fixed' : d.via, pick, chain, raison: reg.primary !== '' ? 'fixed' : (d === null ? null : d.vue.raison), pourquoi: d === null || pick === null || reg.primary !== '' ? null : pourquoiChoix(d.vue, pick), notice: null, from: sel.provider + '/' + sel.model, ...(d === null ? {} : etendue(d)) })
+      if (d !== null && pick !== null) garderCarte(id, atTour, d.vue, pick, chain)
+      if (pick !== null) nouvelleQuestion(id, payload.messages, reg.privateList)
       // How to answer (Jev's third question): a plain reply without thinking, thinking on, or the default effort for an agent turn.
       const effort = pick === null || d === null ? undefined : await effortPour(pick, d.sig.style)
       if (pick === null || (pick === sel.provider + '/' + sel.model && (effort === undefined || effort === sel.reasoningEffort))) return next()
@@ -739,6 +794,20 @@ export function createChatRouting (io) {
       const c = typeof agent.model === 'object' && agent.model !== null && typeof agent.model.current === 'function' ? agent.model.current() : null
       if (c === null || c === undefined) return
       if (typeof io.cache === 'function') io.cache(c.provider + '/' + c.model, Number(u.inputTokens) || 0, Number(u.cacheReadTokens) || 0, Number(u.outputTokens) || 0)
+      // What this question cost, as the provider counted it (the « Why » pane's « This question »).
+      try {
+        const d = io.decisions()
+        const r = typeof agent.id === 'string' ? d[agent.id] : undefined
+        const qs = r !== undefined && Array.isArray(r.questions) ? r.questions : []
+        if (qs.length > 0) {
+          const q = qs[qs.length - 1]
+          q.model = c.provider + '/' + c.model
+          q.input += Number(u.inputTokens) || 0
+          q.cached += Number(u.cacheReadTokens) || 0
+          q.output += Number(u.outputTokens) || 0
+          io.ecrireDecisions(d)
+        }
+      } catch (e) { /* the pane shows an estimate */ }
     } catch (e) { /* never breaks the chat */ }
   }
 

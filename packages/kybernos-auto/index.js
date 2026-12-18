@@ -180,6 +180,10 @@ function settingsFileBlocked (read, file) {
 // ── settings (the models Auto may use + classifier): same keys as settings.json ───────
 /** How many models the typed list may hold: 200 since the composer's picker selects them all at once (« Select all », 2026-12-18; 64 before). */
 export const WHITELIST_MAX = 200
+/** How many models may be left out of « every model » or « the free models » (the A badge turned off in the picker). A connected profile counts
+ *  600 and more models (owner, 2026-12-18: turning one A off among 598 was refused, as a typed list of 597 was over WHITELIST_MAX). */
+export const EXCLUDE_MAX = 5000
+const listeValide = (l, max) => Array.isArray(l) && l.length <= max && l.every((x) => typeof x === 'string' && x.length <= 200) && new Set(l).size === l.length
 export function lireReglagesAuto (fichier) {
   let brut = {}
   try { brut = JSON.parse(readFileSync(fichier, 'utf8')) } catch { brut = {} }
@@ -193,6 +197,8 @@ export function lireReglagesAuto (fichier) {
     // Which models Auto may pick from: every connected one (the default), only the free ones, or the typed list above. A list
     // saved before scopes existed stays the list (modeles.mjs scopeEnVigueur).
     scope: scopeEnVigueur(brut.autoScope, liste),
+    // The models left out of « every model » or « the free models » (their A badge off); a typed list has no need of it.
+    exclus: listeValide(brut.autoExclude, EXCLUDE_MAX) ? brut.autoExclude : [],
     classifier: typeof brut.autoClassifier === 'string' ? brut.autoClassifier : '',
     global: brut.autoRouting === true,
     // Opt-in: the chat itself moves to the next whitelist model when its own cannot answer (failover.mjs).
@@ -208,7 +214,10 @@ export function creerUnivers ({ modeles, horloge = () => Date.now(), ttlMs = 150
   let enCours = null
   const lire = () => {
     if (typeof modeles !== 'function') return Promise.resolve(null)
-    if (derniere !== null && horloge() - derniere.at < ttlMs) return Promise.resolve(derniere.liste)
+    // An empty answer is kept 2 s only: right after the app starts the host's services answer « no model » for a few seconds, and that was
+    // kept 15 s, so the first chats after a restart had no model to route among (sandbox, 2026-12-18: « aucun » for ~10 s after each start).
+    const vide = derniere !== null && (!Array.isArray(derniere.liste) || derniere.liste.length === 0)
+    if (derniere !== null && horloge() - derniere.at < (vide ? Math.min(ttlMs, 2000) : ttlMs)) return Promise.resolve(derniere.liste)
     if (enCours === null) {
       enCours = Promise.resolve().then(() => modeles())
         .then((l) => { derniere = { at: horloge(), liste: Array.isArray(l) ? l : null } }, () => { derniere = { at: horloge(), liste: null } })
@@ -219,9 +228,10 @@ export function creerUnivers ({ modeles, horloge = () => Date.now(), ttlMs = 150
   return { lire, cache: () => (derniere === null ? null : derniere.liste), oublier: () => { derniere = null } }
 }
 /** The list Auto routes among right now: the typed one, or the connected (free) models. */
-export const listeEffective = async (reg, univers) => etendre(reg.scope, reg.whitelist, await univers.lire())
+const sansExclus = (reg, l) => (reg.scope === 'custom' || !Array.isArray(reg.exclus) || reg.exclus.length === 0 || !Array.isArray(l) ? l : l.filter((c) => reg.exclus.indexOf(c) < 0))
+export const listeEffective = async (reg, univers) => sansExclus(reg, etendre(reg.scope, reg.whitelist, await univers.lire()))
 /** The same from what was last read, for the callers that cannot wait (the chat failover). */
-export const listeEffectiveCache = (reg, univers) => etendre(reg.scope, reg.whitelist, univers.cache())
+export const listeEffectiveCache = (reg, univers) => sansExclus(reg, etendre(reg.scope, reg.whitelist, univers.cache()))
 /** The models the host's services can name, for the host to build with `modelesConnus` at call time. */
 const modelesDeLHote = (ctx) => async () => {
   const service = (nom) => {
@@ -617,11 +627,20 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
   const scores = lecteurJson(() => join(home, 'kybernos-models', 'scores.json'))
   const nuage = lecteurJson(() => fichierNuage(home))
   let memo = null
+  // Only while the app starts: once a list was read, an empty one is an answer (every model removed), not a wait.
+  let attendreDemarrage = true
   const lire = async () => {
     const reg = lireReglagesAuto(reglagesFichier)
     const rr = lireReglagesRoutage(lireObjet(reglagesFichier))
     // A typed list whose routes the engine no longer reaches (a provider removed since) is not a list: Auto works among the connected models then.
     let cles = await joignable(await listeEffective(reg, univers))
+    // Nothing known yet (the app is starting): the host's list is asked again for up to 6 s before the routing says « no model ».
+    for (let essai = 0; cles.length === 0 && essai < 4 && attendreDemarrage && typeof univers.oublier === 'function'; essai++) {
+      await new Promise((r) => setTimeout(r, 1500))
+      univers.oublier()
+      cles = await joignable(await listeEffective(reg, univers))
+    }
+    if (cles.length > 0) attendreDemarrage = false
     joignablesListe = reg.scope === 'custom' ? reg.whitelist.filter((c) => cles.indexOf(c) >= 0).length : null
     if (joignablesListe === 0) cles = await joignable(await listeEffective({ scope: 'all', whitelist: [] }, univers))
     const snap = scores()
@@ -658,6 +677,30 @@ export function creerPoolRoutage ({ home, univers, reglagesFichier, horloge = ()
   return { lire, lireTout, portee, scores, nuage, drapeaux, effective }
 }
 
+/** The maps kept: the chats a person may still open « Why » on. */
+export const CARTES_FICHIERS_MAX = 300
+const nomCarte = (id) => String(id).replace(/[^A-Za-z0-9._-]/g, '_').slice(0, 120) + '.json'
+/** Keeps the map of one turn of a chat (its last TOURS_MAX turns), and the most recent CARTES_FICHIERS_MAX chats. */
+export function ecrireCarte (dossier, id, at, carte) {
+  if (typeof id !== 'string' || id === '' || !Number.isFinite(at) || carte === null || typeof carte !== 'object') return
+  mkdirSync(dossier, { recursive: true })
+  const f = join(dossier, nomCarte(id))
+  const o = lireObjet(f)
+  const tours = o.tours !== null && typeof o.tours === 'object' ? o.tours : {}
+  tours[String(at)] = carte
+  const cles = Object.keys(tours).sort((a, b) => Number(a) - Number(b))
+  for (const k of cles.slice(0, Math.max(0, cles.length - 20))) delete tours[k]
+  writeFileAtomically(f, JSON.stringify({ id, tours }) + '\n')
+  try {
+    const tous = readdirSync(dossier).filter((n) => n.endsWith('.json'))
+    if (tous.length > CARTES_FICHIERS_MAX) {
+      tous.map((n) => ({ n, t: statSync(join(dossier, n)).mtimeMs })).sort((a, b) => a.t - b.t).slice(0, tous.length - CARTES_FICHIERS_MAX).forEach((x) => rmSync(join(dossier, x.n), { force: true }))
+    }
+  } catch (e) { /* an old map stays */ }
+}
+/** The maps of a chat's turns, keyed by the turn's time. */
+export const lireCartes = (dossier, id) => { const o = typeof id === 'string' && id !== '' ? lireObjet(join(dossier, nomCarte(id))) : {}; return o.tours !== null && typeof o.tours === 'object' ? o.tours : {} }
+
 /** The routing of the chats (chat.mjs) wired to the files of this DSH home. */
 export function creerRoutage ({ home = dshHome(), univers, llm = () => null, defaut = () => null, horloge = () => Date.now(), ollama, decide, politique, log } = {}) {
   const reglagesFichier = join(home, 'kybernos', 'settings.json')
@@ -667,6 +710,8 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
   const requetesFichier = join(home, 'kybernos', 'routing-requests.json')
   const santeFichier = join(home, 'kybernos', 'auto-health.json')
   const recettesFichier = join(home, 'kybernos', 'routing-recipes.json')
+  // The score × price map of each decision (the « Why » pane): one file per chat, the most recent ones kept.
+  const cartesDossier = join(home, 'kybernos', 'routing-maps')
   const kybersRacine = typeof process.env.KYBERNOS_MEMORY_KYBERS === 'string' && process.env.KYBERNOS_MEMORY_KYBERS.trim() !== '' ? process.env.KYBERNOS_MEMORY_KYBERS.trim() : join(home, 'kybers')
   const notesMemoire = lecteurNotes(kybersRacine)
   const pool = creerPoolRoutage({ home, univers, reglagesFichier, horloge, llm })
@@ -680,6 +725,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
     // The external worker chosen in the Composer for a chat (kybernos-workers): Auto stands down while it is bound.
     workerActif: () => { try { return lireObjet(join(home, 'kybernos-workers', 'active-worker.json')) } catch (e) { return null } },
     decisions: () => lireObjet(decisionsFichier),
+    ecrireCarte: (id, at, carte) => ecrireCarte(cartesDossier, id, at, carte),
     ecrireDecisions: (d) => writeFileAtomically(decisionsFichier, JSON.stringify(d) + '\n'),
     note: (cle, issue) => { noterIssue(santeFichier, cle, issue, { rapport: true, maintenant: horloge() }) },
     sains: (chain) => triCandidats(chain, lireSante(santeFichier), horloge(), {}).eligibles,
@@ -728,7 +774,7 @@ export function creerRoutage ({ home = dshHome(), univers, llm = () => null, def
       recettes: n.recettes.map((x) => ({ id: x.id, text: x.text, recipe: x.recipe, pending: x.pending === true, uses: Number.isFinite(c[x.id]) ? c[x.id] : 0 }))
     }
   }
-  return { chat, pool, vueMemoire, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier, recettesFichier } }
+  return { chat, pool, vueMemoire, fichiers: { reglagesFichier, sessionsFichier, decisionsFichier, cacheFichier, requetesFichier, recettesFichier, cartesDossier } }
 }
 
 /** The workers (external coding agents) as the page shows them: plan usage, next-task model, tasks this week. Read-only. */
@@ -844,7 +890,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     let models = []
     try { models = typeof pool.drapeaux === 'function' ? await pool.drapeaux() : [] } catch (e) { models = [] }
     envoyer(res, 200, {
-      ok: true, scope: reg.scope, explicite: reg.whitelist, whitelist: typeof pool.effective === 'function' ? await pool.effective() : reg.whitelist, max: WHITELIST_MAX,
+      ok: true, scope: reg.scope, explicite: reg.whitelist, exclus: reg.exclus, whitelist: typeof pool.effective === 'function' ? await pool.effective() : reg.whitelist, max: WHITELIST_MAX,
       contraintes: { free: rr.gratuitSeul === true, local: rr.machinesSeul === true, zdr: rr.zdrTout === true, europe: rr.europe === true },
       // Level 2 (lot 5): who picks the models of the tasks of a chat on a model picked by hand.
       taches: rr.taches,
@@ -975,16 +1021,28 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     for (const x of mem.recettes) notes[x.id] = { tag: '#routing', text: x.text }
     // The models' own names (« Gemini 4 Neon », not « gemini-4-neon »), for the keys the record names.
     const noms = { ...DEMO_NOMS }
+    const tarifs = {}
+    let total = null
     try {
       const voulues = new Set()
       const ajoute = (r) => { if (r === null || typeof r !== 'object') return; for (const k of [r.pick, r.from].concat(Array.isArray(r.chain) ? r.chain : [])) if (typeof k === 'string') voulues.add(k); for (const t of Array.isArray(r.tours) ? r.tours : []) { if (t && typeof t.pick === 'string') voulues.add(t.pick); if (t && typeof t.from === 'string') voulues.add(t.from) } }
       ajoute(rec)
       for (const k of Object.keys(enfants)) ajoute(enfants[k])
+      for (const q of rec !== null && Array.isArray(rec.questions) ? rec.questions : []) if (q && typeof q.model === 'string') voulues.add(q.model)
       if (voulues.size > 0 && pool !== null && typeof pool === 'object' && typeof pool.lire === 'function') {
-        for (const m of await pool.lire()) if (m && voulues.has(m.cle) && typeof m.nom === 'string' && m.nom.trim() !== '' && noms[m.cle] === undefined) noms[m.cle] = m.nom
+        for (const m of await pool.lire()) {
+          if (!m || !voulues.has(m.cle)) continue
+          if (typeof m.nom === 'string' && m.nom.trim() !== '' && noms[m.cle] === undefined) noms[m.cle] = m.nom
+          // The price of the models that answered (input, output, cache), for what each question cost.
+          if (m.tarif !== null && typeof m.tarif === 'object') tarifs[m.cle] = { ...m.tarif, nom: m.nom, fournisseur: m.fournisseur || '', unite: m.unite || 'M', prix: m.prix }
+        }
       }
+      if (pool !== null && typeof pool === 'object' && typeof pool.lireTout === 'function') total = (await pool.lireTout()).filter((m) => m && !m.media).length
     } catch (e) { /* the keys stand in */ }
-    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, decision: rec, enfants, notes, noms })
+    const cartes = id === '' ? {} : lireCartes(fichiers.cartesDossier, id)
+    const cartesEnfants = {}
+    for (const e of enfantsIds) { const c = lireCartes(fichiers.cartesDossier, e); if (Object.keys(c).length > 0) cartesEnfants[e] = c }
+    envoyer(res, 200, { ok: true, auto: chat.reglages().auto, decision: rec, enfants, notes, noms, tarifs, cartes, cartesEnfants, total, requete: vueRequete(lireObjet(fichiers.requetesFichier)) })
   } })
 
   // « ▶ Watch Auto Mode in a chat » (lot 6): the recorded scenarios, and the one armed for the next new chat.
@@ -1149,6 +1207,10 @@ export function monterRoutes (webServerSvc, opts = {}) {
           : 'autoWhitelist: “' + refus.cles[0] + '” is not a configured model') }); return
       }
       maj.autoWhitelist = corps.autoWhitelist
+    }
+    if (corps.autoExclude !== undefined) {
+      if (!listeValide(corps.autoExclude, EXCLUDE_MAX)) { envoyer(res, 400, { ok: false, code: 'exclus', erreur: 'autoExclude: at most ' + EXCLUDE_MAX + ' unique ids (200 characters at most each) were expected' }); return }
+      maj.autoExclude = corps.autoExclude
     }
     if (corps.autoScope !== undefined) {
       if (SCOPES.indexOf(corps.autoScope) < 0) { envoyer(res, 400, { ok: false, code: 'scope', erreur: 'autoScope: all, free or custom expected' }); return }

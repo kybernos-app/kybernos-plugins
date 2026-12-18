@@ -1039,7 +1039,7 @@
       const flags = new Map()
       for (const m of Array.isArray(j.models) ? j.models : []) if (m !== null && typeof m === 'object' && typeof m.cle === 'string') flags.set(m.cle, { free: m.free === true, local: m.local === true, zdr: m.zdr === true, europe: m.europe === true })
       return {
-        scope: ['all', 'free', 'custom'].indexOf(j.scope) >= 0 ? j.scope : 'all', explicite: strs(j.explicite), whitelist: strs(j.whitelist),
+        scope: ['all', 'free', 'custom'].indexOf(j.scope) >= 0 ? j.scope : 'all', explicite: strs(j.explicite), exclus: strs(j.exclus), whitelist: strs(j.whitelist),
         max: Number.isInteger(j.max) && j.max > 0 ? j.max : 64,
         contraintes: { free: c.free === true, local: c.local === true, zdr: c.zdr === true, europe: c.europe === true }, flags,
         locks: kbSelMemoryLocks(j.memoire !== null && typeof j.memoire === 'object' ? j.memoire.regles : []),
@@ -1054,6 +1054,21 @@
      *  always a typed list. Refused when it would be empty (an empty list means every model to the router) or longer than the host keeps. Pure. */
     const kbSelAutoNext = (seat, op, cles) => {
       if (seat === null || typeof seat !== 'object') return { error: 'none' }
+      // « Every model » or « the free models »: a click leaves models out (or lets them back in) and the scope stays, so a model connected
+      // later still gets its A badge. A typed list of 597 among 598 was refused as over the cap (owner, 2026-12-18: « I cannot turn an A off »).
+      if (seat.scope !== 'custom') {
+        const ks = (Array.isArray(cles) ? cles : [cles]).filter((x) => typeof x === 'string' && x !== '')
+        const ex = Array.isArray(seat.exclus) ? seat.exclus.slice() : []
+        const dedans = (k) => seat.whitelist.indexOf(k) >= 0
+        let sortir = [], entrer = []
+        if (op === 'toggle') { if (ks.length !== 1) return { error: 'none' }; if (dedans(ks[0])) sortir = ks; else entrer = ks }
+        else if (op === 'add') entrer = ks
+        else if (op === 'remove') sortir = ks
+        const exclude = ex.filter((k) => entrer.indexOf(k) < 0).concat(sortir.filter((k, i) => ex.indexOf(k) < 0 && sortir.indexOf(k) === i))
+        const reste = seat.whitelist.filter((k) => sortir.indexOf(k) < 0).length + entrer.filter((k) => !dedans(k)).length
+        if (reste === 0) return { error: 'empty' }
+        return { exclude }
+      }
       const base = (seat.scope === 'custom' ? seat.explicite : seat.whitelist).slice()
       const keys = (Array.isArray(cles) ? cles : [cles]).filter((x) => typeof x === 'string' && x !== '')
       let list = base
@@ -1320,6 +1335,7 @@
         if (next.error === 'empty') { setAutoErr(say(['Auto Mode a besoin d’au moins un modèle.', 'Auto Mode needs at least one model.'])); return }
         if (next.error === 'max') { setAutoErr(say(['Auto Mode garde {n} modèles au plus.', 'Auto Mode keeps {n} models at most.']).replace('{n}', String(autoSeat.max))); return }
         if (next.error) return
+        if (next.exclude !== undefined) { postAuto('/kybernos-auto/settings', { autoExclude: next.exclude }); return }
         postAuto('/kybernos-auto/settings', { autoWhitelist: next.list, autoScope: 'custom' })
       }
       const CHIP_SETTING = { free: 'routingFreeOnly', local: 'routingLocalOnlyAuto', zdr: 'routingZdrAll', europe: 'routingEuOnly' }
@@ -1780,6 +1796,9 @@
       // While Auto Mode is on the chips are its constraints (the settings), otherwise only a filter of this list.
       const chipsOn = auto && autoSeat !== null ? autoSeat.contraintes : chips
       const inAuto = row => autoSeat !== null && autoSeat.whitelist.indexOf(kbSelAutoCle(row)) >= 0
+      // What « N in Auto Mode » counts: the same as the pane's sentence (kbSelAutoPool), so the two numbers agree (owner, 2026-12-18: « 598 in
+      // Auto Mode » beside « picks among 569 »): in the list, reachable by the routing, and passing the chips that are on.
+      const countsInAuto = row => { const c = kbSelAutoCle(row); return inAuto(row) && autoSeat.flags.has(c) && kbSelPassChips(autoSeat.flags.get(c), autoSeat.contraintes || {}) }
       const anyChip = autoSeat !== null && KB_SEL_CHIPS.some(k => chipsOn[k] === true)
       const rows = choices.rows.filter(row => (!anyChip || (!row.worker && kbSelPassChips(autoSeat.flags.get(kbSelAutoCle(row)), chipsOn))) && (!aOnly || autoSeat === null || inAuto(row)))
       const activeWorker = choices.workers.find(entry => 'wk:' + entry.worker.id === rail)?.worker
@@ -1929,7 +1948,7 @@
       const autoBar = () => {
         if (autoSeat === null || consent) return null
         const shownCles = rows.map(kbSelAutoCle).filter(c => c !== '' && autoSeat.flags.has(c))
-        const inCount = rows.filter(inAuto).length
+        const inCount = rows.filter(countsInAuto).length
         const ruleTip = auto ? say([' En Auto Mode, c’est aussi une règle : Auto Mode ne choisit que ces modèles.', ' In Auto Mode this is also a rule: Auto Mode only picks these models.']) : ''
         return h('div', { className: 'abar', 'data-kb': 'model-seat-auto-bar' },
           h('div', { className: 'chips', role: 'group', 'aria-label': say(['Filtres', 'Filters']) }, KB_SEL_CHIPS.map(k => {
@@ -1957,7 +1976,8 @@
         const rowLevels = kbSelLevels(row)
         // The level the star keeps: the one shown for this row (selected, current or remembered), else the model's default.
         const shownLevel = row === selected ? level : rowLevels.find(l => l.id === (key === currentKey ? workerSel?.effort || current?.reasoningEffort : favLevelOf(row) || effortMemory.current.get(key))) || rowLevels.find(l => l.default)
-        const favLevel = fav ? rowLevels.find(l => l.id === favLevelOf(row)) : null
+        // A favorite whose level is « off » (or a model without levels) shows the star alone: « ★ Off » read as « the favorite is off » (owner, 2026-12-18).
+        const favLevel = fav ? rowLevels.find(l => l.id === favLevelOf(row) && !/^(off|none|minimal)$/i.test(String(l.id)) && !/^(off|none)$/i.test(String(l.name))) || null : null
         const pin = (fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name + (fav && favLevel ? ' · ' + favLevel.name : '')
         rowNum++
         return h('div', { key, className: 'model' + (on ? ' selected' : '') },
@@ -1968,7 +1988,7 @@
           rowNum <= 9 ? h('kbd', null, '⌘' + rowNum) : h('span', { className: 'desktop', style: { width: 28 } }))
       }
       const group = (label, caption, items) => !items.length ? null : h(React.Fragment, null,
-        h('div', { className: 'section' }, label, h('span', { className: 'push dim' }, caption)), items.map(renderRow))
+        h('div', { className: 'section', 'data-kb': 'model-seat-section' }, label, h('span', { className: 'push dim' }, caption)), items.map(renderRow))
       const results = () => h('div', { className: 'list', ref: listRef },
         group(say(['Modèles', 'Models']), say(['Lecture / écriture par 1 M de tokens', 'Read / write per 1M tokens']), rows.filter(r => !r.worker && !r.free)),
         group(say(['Modèles gratuits', 'Free models']), say(['Quota Cloud applicable', 'Cloud quota applies']), rows.filter(r => r.free)),
