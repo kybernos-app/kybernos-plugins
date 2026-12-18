@@ -10,7 +10,7 @@ with one click. A module of the Kybernos Suite: **off by default**, switched on 
   made *quiet* (no banner for it any more), any card can be dismissed. It is opened from Settings › Widget (« Show it »): the browser wants a click.
 - **Your widgets**: the *Widgets* tab of the same panel shows the widgets made with Kaby and kept (« Garder »), at the size chosen for each: small ones two by two, the others across.
   The figures are read when the panel opens, then once a minute while the tab is shown; each one says how old it is. A chart is drawn as bars, or as rows when the widget shows a
-  table. They are looked at here and changed in Kybernos (« Mes widgets »).
+  table. A widget with a style comes as a drawing made by `kybernos-adaptive-ui` (`html`, with one `css` for all, no script): the panel shows it, and the desktop shows a picture of it. They are looked at here and changed in Kybernos (« Mes widgets »).
   **On the desktop** (Mac app): « Poser sur le bureau » in that tab, or *Widgets sur le bureau* in the menu (right click on the K), puts each one in a small window behind the
   others, moved with the mouse; a right click takes one off. They stay, with their age, while Kybernos is stopped: the last figures are kept in
   `kybernos/pulse/desktop-widgets.json` (0600), deleted when the desktop is switched off. *Ouvrir au démarrage du Mac* in the same menu opens the app with the Mac.

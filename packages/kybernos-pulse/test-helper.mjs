@@ -75,6 +75,8 @@ const kept = { id: 'mine:w1', base: 'B', kept: true, size: 'large', name: { en: 
 const table = { state: () => ({ today: '2026-12-18', dbs: [{ id: 'B', fingerprint: 'a', objects: [{ key: 'quote', fields: [{ key: 'title', type: 'text', label: 'T' }, { key: 'state', type: 'choice', label: 'S', options: [{ key: 'won', label: 'Won' }] }] }] }] }),
   records: () => ({ ok: true, records: [{ values: { title: 'D1', state: 'won' }, created: { by: 'template' }, modified: { by: 'template' } }] }) }
 const [widget] = openSnapshot({ list: () => [kept], read: () => table })()
+const [dressed] = openSnapshot({ list: () => [{ ...kept, style: 'list' }], read: () => table })()
+ok('and in a style, with its drawing and the place of its bottom line', checkStruct('DeskWidget', dressed) && typeof dressed.foot === 'string' && dressed.html.split('%FOOT%').length === 2, missing.join('; '))
 ok('a widget is what DeskWidget decodes, every field of it', checkStruct('DeskWidget', widget) && ['examples', 'incomplete', 'metrics', 'chart', 'list'].every((k) => k in widget), missing.join('; '))
 const [lost] = openSnapshot({ list: () => [kept], read: () => undefined })()
 ok('and one that could not be read too', lost.status === 'unread' && checkStruct('DeskWidget', lost), missing.join('; '))
@@ -137,7 +139,7 @@ if (process.platform === 'darwin' && existsSync(exe)) {
   let hostWidgets = [widget, { ...widget, id: 'mine:w2', size: 'small' }]
   const server = http.createServer((req, res) => {
     if (req.url.startsWith('/kybernos-pulse/panel')) { res.writeHead(200, { 'content-type': 'text/html; charset=utf-8', 'content-security-policy': PANEL_CSP }); res.end(page); return }
-    if (req.url === '/kybernos-pulse/widgets') { seenTokens.push(req.headers['x-kybernos-helper-token']); res.writeHead(hostState, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, widgets: hostWidgets })); return }
+    if (req.url === '/kybernos-pulse/widgets') { seenTokens.push(req.headers['x-kybernos-helper-token']); res.writeHead(hostState, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ok: true, widgets: hostWidgets, css: '.kf{width:170px;height:170px}' })); return }
     if (req.url === '/kybernos-pulse/state') { res.writeHead(200, { 'content-type': 'application/json' }); res.end(JSON.stringify({ ...answer, now: Date.now() })); return }
     res.writeHead(404).end()
   })
@@ -162,6 +164,10 @@ if (process.platform === 'darwin' && existsSync(exe)) {
     ok('both widgets are drawn, apart from each other, with the app\'s token and nothing on screen', d.live === true && d.widgets.length === 2 && apart(d.widgets[0].frame, d.widgets[1].frame) && d.widgets.every((w) => !w.visible && existsSync(join(home, w.file))) && seenTokens.join() === 'ab'.repeat(32), JSON.stringify(d).slice(0, 300))
     ok('samples and age are said', d.widgets[0].foot === 'Sample data · just now', d.widgets[0].foot)
     ok('the saved figures are for the person\'s eyes only', (statSync(saved).mode & 0o777) === 0o600)
+    const plainPicture = readFileSync(join(home, d.widgets[1].file))
+    hostWidgets = [widget, { ...widget, id: 'mine:w2', size: 'small', html: '<div class="kf-stage kf-bare"><div class="kf" data-size="small" style="background:#00f">%FOOT%</div></div>', foot: '7 days' }]
+    d = await look()
+    ok('a widget in a style is shown as its picture, with its bottom line and the name under it', d.widgets[1].frame[2] === 170 && d.widgets[1].frame[3] > 180 && d.widgets[1].foot === 'Sample data · 7 days · just now' && !readFileSync(join(home, d.widgets[1].file)).equals(plainPicture), JSON.stringify(d.widgets[1]))
     hostWidgets = [{ id: 'mine:w1', title: 'Quotes', size: 'large', at: Date.now(), status: 'unread' }]
     d = await look()
     ok('a figure that cannot be read leaves the last one; a widget taken away goes', d.widgets.length === 1 && d.widgets[0].status === 'ready', JSON.stringify(d.widgets))

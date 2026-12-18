@@ -3,7 +3,7 @@ import css from "./face.css"
 
 const on = (v) => (v ? "" : undefined)
 const Cell = ({ a, b, className = "" }) => <div className={"kf-k " + className}><span className="kf-t">{a}</span>{b && <span className="kf-s">{b}</span>}</div>
-const Big = ({ text }) => <span className="kf-n" data-long={on(text.length > 9)} title={text}>{text}</span>
+const Big = ({ text }) => <span className="kf-n" data-mid={on(text.length > 6)} data-long={on(text.length > 9)} title={text}>{text}</span>
 const Trend = ({ trend }) => trend && <span className="kf-p" data-good={trend.good ?? undefined}>{trend.text}</span>
 const Head = ({ face, right }) => <div className="kf-h"><b title={face.title}>{face.title}</b>{right}</div>
 const Who = ({ row }) => <span className="kf-a" data-t={row.tint} aria-hidden="true">{row.initials || "·"}</span>
@@ -170,18 +170,24 @@ const BODY = {
   ),
 }
 
-/** A face, at the size of its widget, with the name under it. `age` says when the figures were read. */
-export function Face({ face, size, age }) {
-  return (
-    <div className="kf-stage">
-      <style>{css}</style>
-      <div className="kf" data-kb="kybernos-adaptive-ui-face" data-style={face.style} data-size={size}>
-        <div className="kf-in">
-          {BODY[face.style](face)}
-          <div className="kf-f"><span>{[face.foot, age].filter(Boolean).join(" · ")}</span></div>
-        </div>
-      </div>
-      <span className="kf-mark">Kaby</span>
+const Card = ({ face, size, foot }) => (
+  <div className="kf" data-kb="kybernos-adaptive-ui-face" data-style={face.style} data-size={size}>
+    <div className="kf-in">
+      {BODY[face.style](face)}
+      <div className="kf-f"><span>{foot}</span></div>
     </div>
-  )
-}
+  </div>
+)
+
+/** A face, at the size of its widget, with the name under it. `age` says when the figures were read. */
+export const Face = ({ face, size, age }) => (
+  <div className="kf-stage">
+    <style>{css}</style>
+    <Card face={face} size={size} foot={[face.foot, age].filter(Boolean).join(" · ")} />
+    <span className="kf-mark">Kaby</span>
+  </div>
+)
+
+/** The same card for a screen that writes the bottom line and the name by itself: FOOT stands for that line. */
+export const FOOT = "%FOOT%"
+export const Bare = ({ face, size }) => <div className="kf-stage kf-bare"><Card face={face} size={size} foot={FOOT} /></div>

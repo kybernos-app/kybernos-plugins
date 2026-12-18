@@ -1,6 +1,5 @@
 import fs from "node:fs"
 import { createRequire } from "node:module"
-import { comparison, sales } from "./index.js"
 import { validate } from "./src/contract.js"
 
 const require = createRequire(import.meta.url)
@@ -15,6 +14,10 @@ const opts = {
   legalComments: "inline",
   define: { "process.env.NODE_ENV": '"production"' },
 }
+// First: the host half imports it.
+const face = buildSync({ ...opts, minify: false, entryPoints: ["src/face-html.jsx"], alias: { react: "./src/html.js" }, format: "esm" }).outputFiles[0].text
+fs.writeFileSync("face-html.js", "// Built by build.mjs from src/face-html.jsx, src/face.jsx and src/face.css. Do not edit.\n" + face)
+const { comparison, sales } = await import("./index.js")
 const body = buildSync({ ...opts, entryPoints: ["src/view.jsx"], external: ["react"], format: "cjs" })
   .outputFiles[0].text
 fs.writeFileSync(
