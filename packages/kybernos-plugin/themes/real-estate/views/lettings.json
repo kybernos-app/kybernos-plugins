@@ -5,8 +5,8 @@
     "fr": "Locations en cours"
   },
   "desc": {
-    "en": "Letting files by stage and the next dates",
-    "fr": "Dossiers de location par étape et prochaines échéances"
+    "en": "Letting files by stage and their dates",
+    "fr": "Dossiers de location par étape et leurs échéances"
   },
   "asks": {
     "en": "where are my lettings, tenants in progress",
@@ -27,8 +27,8 @@
   },
   "list": {
     "title": {
-      "en": "Next dates",
-      "fr": "Prochaines échéances"
+      "en": "Dates, the earliest first",
+      "fr": "Échéances, la plus ancienne d’abord"
     },
     "object": "lettings",
     "where": [

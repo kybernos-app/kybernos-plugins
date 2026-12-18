@@ -5,8 +5,8 @@
     "fr": "Missions clients"
   },
   "desc": {
-    "en": "Missions by stage and the next dates",
-    "fr": "Missions par étape et prochaines échéances"
+    "en": "Missions by stage and their dates",
+    "fr": "Missions par étape et leurs échéances"
   },
   "asks": {
     "en": "where are my client missions",
@@ -27,8 +27,8 @@
   },
   "list": {
     "title": {
-      "en": "Next dates",
-      "fr": "Prochaines échéances"
+      "en": "Dates, the earliest first",
+      "fr": "Échéances, la plus ancienne d’abord"
     },
     "object": "missions",
     "where": [

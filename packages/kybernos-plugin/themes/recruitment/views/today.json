@@ -5,8 +5,8 @@
     "fr": "Journée du recrutement"
   },
   "desc": {
-    "en": "Open jobs, interviews, client missions, candidates by stage and the next dates",
-    "fr": "Offres ouvertes, entretiens, missions clients, candidats par étape et prochaines échéances"
+    "en": "Open jobs, interviews, client missions, candidates by stage and their dates",
+    "fr": "Offres ouvertes, entretiens, missions clients, candidats par étape et leurs échéances"
   },
   "asks": {
     "en": "how is my recruiting, where are my candidates",
@@ -77,8 +77,8 @@
   },
   "list": {
     "title": {
-      "en": "Next dates",
-      "fr": "Prochaines échéances"
+      "en": "Dates, the earliest first",
+      "fr": "Échéances, la plus ancienne d’abord"
     },
     "object": "candidates",
     "where": [

@@ -5,8 +5,8 @@
     "fr": "Journée de l’agence"
   },
   "desc": {
-    "en": "Properties for sale and to let, offers in progress, sales by stage and the next dates",
-    "fr": "Biens à vendre et à louer, offres en cours, ventes par étape et prochaines échéances"
+    "en": "Properties for sale and to let, offers in progress, sales by stage and their dates",
+    "fr": "Biens à vendre et à louer, offres en cours, ventes par étape et leurs échéances"
   },
   "asks": {
     "en": "how is my agency, my agency's day, where are my sales",
@@ -77,8 +77,8 @@
   },
   "list": {
     "title": {
-      "en": "Next dates",
-      "fr": "Prochaines échéances"
+      "en": "Dates, the earliest first",
+      "fr": "Échéances, la plus ancienne d’abord"
     },
     "object": "sales",
     "where": [
