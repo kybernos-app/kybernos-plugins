@@ -27,7 +27,7 @@ const start = source.indexOf('// KB-MODELSEL-PURE-BEGIN')
 const end = source.indexOf('// KB-MODELSEL-PURE-END')
 assert.ok(start > 0 && end > start, 'the seat\'s pure block is marked in client.js')
 const block = source.slice(start, end)
-const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null }')()
+const rules = new Function(block + '\nreturn { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept, kbSelSay, kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, KB_SEL_KYBERNOS, KB_SEL_GPU, kbSelReadLocalWorker: typeof kbSelReadLocalWorker === "function" ? kbSelReadLocalWorker : null, kbSelClearLocalWorker: typeof kbSelClearLocalWorker === "function" ? kbSelClearLocalWorker : null, kbSelReconcileHostWorker: typeof kbSelReconcileHostWorker === "function" ? kbSelReconcileHostWorker : null, kbSelShouldClearWorkerOnSnap: typeof kbSelShouldClearWorkerOnSnap === "function" ? kbSelShouldClearWorkerOnSnap : null, kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY }')()
 const { kbSelFree, kbSelSplitFree, kbSelTierName, kbSelToAccept } = rules
 const { kbSelOrder, kbSelFilter, kbSelBand, kbSelEfforts, kbSelGroupName, kbSelGpuMeta, kbSelGpuModels, kbSelShellSignin, kbSelShellCap, kbSelReadLocalWorker, kbSelClearLocalWorker, kbSelReconcileHostWorker, kbSelShouldClearWorkerOnSnap } = rules
 
@@ -426,6 +426,45 @@ console.log('free Cloud models: tier classification and workspace agreement befo
   allowed = true
   await render(state).acceptAndPick()
   check('only a successful agreement applies the free model and its chosen effort', events.length === 4 && events[2] === '/kybernos-cloud/llm/accept' && events[3].join() === 'kybernos,vercel/beam-free,high')
+}
+
+console.log('a favorite keeps its thinking level (Auto Mode lot 1, 2026-12-18)')
+{
+  const { kbSelReadFavLevels, kbSelSetFavLevel, KB_SEL_FAV_LEVELS_KEY } = rules
+  const mem = (value) => ({ getItem: (k) => (k === KB_SEL_FAV_LEVELS_KEY ? value : null) })
+  check('the levels live under their own key, not in the favorites list', KB_SEL_FAV_LEVELS_KEY === 'kb.model.favoriteLevels.v1')
+  check('a stored level is read back', kbSelReadFavLevels(mem(JSON.stringify({ 'llm|openai-codex|gpt-5.6-luna': 'high' })))['llm|openai-codex|gpt-5.6-luna'] === 'high')
+  check('no key yet, a broken value, a list or no storage read as no level', [mem(null), mem('{oops'), mem('["llm|a|b"]'), null].every((st) => Object.keys(kbSelReadFavLevels(st)).length === 0))
+  check('entries that are not « kind|owner|model » → level strings are dropped', JSON.stringify(kbSelReadFavLevels(mem(JSON.stringify({ 'llm|a|b': 'max', bad: 'high', 'llm|a|c': 3, 'llm|a|d': '' })))) === '{"llm|a|b":"max"}')
+  const one = kbSelSetFavLevel({}, 'llm|a|b', 'high')
+  check('starring with a level records it', one['llm|a|b'] === 'high')
+  check('changing the level of a favorite replaces it', kbSelSetFavLevel(one, 'llm|a|b', 'max')['llm|a|b'] === 'max')
+  check('unstarring (empty level) removes it', !('llm|a|b' in kbSelSetFavLevel(one, 'llm|a|b', '')))
+  check('the same level keeps the same object (no needless write)', kbSelSetFavLevel(one, 'llm|a|b', 'high') === one)
+  check('the input map is never mutated', kbSelSetFavLevel(one, 'llm|a|c', 'low') !== one && !('llm|a|c' in one))
+  const many = {}
+  for (let i = 0; i < 70; i += 1) many['llm|p|m' + i] = 'low'
+  const capped = kbSelSetFavLevel(many, 'llm|p|new', 'high')
+  check('at most 64 levels are kept, the new one always', Object.keys(capped).length === 64 && capped['llm|p|new'] === 'high')
+
+  const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
+  check('the favorites list is still written as plain strings (the team member picker reads it)', /window\.localStorage\.setItem\('kb\.model\.favorites\.v1', JSON\.stringify\(next\)\)/.test(seatSrc) && /const next = add \? \[key, \.\.\.favs\]/.test(seatSrc))
+  check('the other reader of the favorites key keeps reading strings', /KBM_FAV_KEY = 'kb\.model\.favorites\.v1'/.test(source) && /filter\(\(x\) => typeof x === 'string'\)/.test(source))
+  check('starring passes the level shown for the row, unstarring drops it', /toggleSeatFav\(row\.kind, owner, model\.id, ev, shownLevel \? shownLevel\.id : ''\)/.test(seatSrc) && /keepFavLevel\(key, add \? effort \|\| '' : ''\)/.test(seatSrc))
+  check('a level changed or confirmed on a favorite is kept', /if \(selected\.fav\) keepFavLevel\(/.test(seatSrc) && /if \(effort && isFav\(kind, owner, id\)\) keepFavLevel\(/.test(seatSrc))
+  check('choosing a favorite opens on its kept level (before the session-only memory)', /favLevelOf\(selected\) \|\| effortMemory\.current\.get\(selected\.key\)/.test(seatSrc))
+  check('the row reads « ★ High »: the level beside the star', /className: 'lvl' \}, favLevel\.name/.test(seatSrc) && /\.kbmsl-v5 \.star\.leveled\{/.test(seatCss))
+  check('a favorite whose stored level the model does not offer shows a plain star', /const favLevel = fav \? rowLevels\.find\(l => l\.id === favLevelOf\(row\)\) : null/.test(seatSrc))
+}
+
+console.log('the thinking level on a phone (any model that has one)')
+{
+  const seatSrc = source.slice(source.indexOf('const KbModelSeat = (props)'), source.indexOf("'kybers: the composer’s model seat (Kybernos first)'"))
+  const phone = seatCss.slice(seatCss.indexOf('@container picker (max-width:630px)'))
+  check('choosing any row with levels opens the review, never applies it at once', /if \(!kbSelLevels\(row\)\.length\) return applyRow\(row\)\s*\n\s*setDraft\(\{ key: row\.key \}\)/.test(seatSrc))
+  check('on a phone the review covers the list (the detail pane is hidden otherwise)', /\.kbmsl-v5 \.detail,[^{]*\{display:none\}/.test(phone) && /\.kbmsl-v5\.review \.detail\{display:flex;position:absolute;inset:0/.test(phone) && /\.kbmsl-v5\.review \.kbmsl-mid\{visibility:hidden\}/.test(phone))
+  check('the review has a way back and its Confirm applies the level shown', /className: 'mobile', \.\.\.title\(say\(\['Retour aux modèles'/.test(seatSrc) && /onClick: \(\) => applyRow\(selected, level\?\.id\)/.test(seatSrc))
+  check('the phone footer still edits the current model\'s level', /className: 'mobile mobileEdit', onClick: editCurrent/.test(seatSrc))
 }
 
 console.log(failed === 0 ? '\nOK' : `\n${failed} failure(s)`)

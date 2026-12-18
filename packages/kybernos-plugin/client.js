@@ -49324,6 +49324,32 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       return body.providers.filter((x) => x !== null && typeof x === 'object' && x.status !== 'accepted' && typeof x.provider_id === 'string' &&
         typeof x.digest === 'string' && /^[0-9a-f]{64}$/.test(x.digest) && Array.isArray(x.models) && x.models.indexOf(modelId) >= 0)
     }
+    // The thinking level of each favorite, keyed like `kb.model.favorites.v1` ('llm|provider|model'). A separate key, so the list stays plain strings.
+    const KB_SEL_FAV_LEVELS_KEY = 'kb.model.favoriteLevels.v1'
+    /** Reads the favorites' levels; anything that is not a string level is dropped, a broken value reads as none. Pure but for `storage.getItem`. */
+    const kbSelReadFavLevels = (storage) => {
+      try {
+        if (storage === null || storage === undefined || typeof storage.getItem !== 'function') return {}
+        const parsed = JSON.parse(storage.getItem(KB_SEL_FAV_LEVELS_KEY) || '{}')
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) return {}
+        const out = {}
+        for (const k of Object.keys(parsed)) if (typeof parsed[k] === 'string' && parsed[k] !== '' && k.split('|').length >= 3) out[k] = parsed[k]
+        return out
+      } catch (e) { return {} }
+    }
+    /** The map with `favKey` set to `effort` ('' removes it); the same object when nothing changes, at most 64 entries. Pure. */
+    const kbSelSetFavLevel = (levels, favKey, effort) => {
+      const prev = levels !== null && typeof levels === 'object' ? levels : {}
+      if (typeof favKey !== 'string' || favKey === '') return prev
+      const value = typeof effort === 'string' ? effort : ''
+      if ((prev[favKey] || '') === value) return prev
+      const next = Object.assign({}, prev)
+      if (value === '') delete next[favKey]
+      else next[favKey] = value
+      const keys = Object.keys(next)
+      if (keys.length > 64) for (const k of keys.slice(0, keys.length - 64)) if (k !== favKey) delete next[k]
+      return next
+    }
     // KB-MODELSEL-PURE-END
 
     /** Le sélecteur lui-même. Il ne lit que le catalogue partagé du moteur et ne sélectionne que par lui.
@@ -49433,6 +49459,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
           return Array.isArray(arr) ? arr : []
         } catch (e) { return [] }
       })
+      // The thinking level each favorite keeps, beside the list (`kb.model.favorites.v1` stays a plain list of keys: another reader of it, the team
+      // member model picker, expects strings). Shape: { 'llm|provider|model': 'high' }. An entry without a level opens on the model's default.
+      const [favLevels, setFavLevels] = React.useState(() => kbSelReadFavLevels(typeof window !== 'undefined' ? window.localStorage : null))
+      const keepFavLevel = (favKey, effort) => {
+        setFavLevels(prev => {
+          const next = kbSelSetFavLevel(prev, favKey, effort)
+          if (next !== prev) { try { window.localStorage.setItem(KB_SEL_FAV_LEVELS_KEY, JSON.stringify(next)) } catch (e) { /* storage optional */ } }
+          return next
+        })
+      }
       const [busy, setBusy] = React.useState(false)
       const [err, setErr] = React.useState('')
       // A free model picked whose provider the workspace has not accepted yet: `{ model, providers, ack }`, shown in place of the list until « Use » or « Cancel ».
@@ -49536,7 +49572,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         return () => { gone = true }
       }, [open])
       const remoteFav = (kind, ownerId, modelId) => harness?.favorites?.some(f => f.kind === kind && f.ownerId === ownerId && f.modelId === modelId)
-      const toggleSeatFav = async (kind, ownerId, modelId, ev) => {
+      const toggleSeatFav = async (kind, ownerId, modelId, ev, effort) => {
         ev.stopPropagation()
         if (saving) return
         const key = kind + '|' + ownerId + '|' + modelId
@@ -49556,6 +49592,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const next = add ? [key, ...favs].slice(0, 64) : favs.filter(x => x !== key)
         setFavs(next)
         try { window.localStorage.setItem('kb.model.favorites.v1', JSON.stringify(next)) } catch { /* optional */ }
+        keepFavLevel(key, add ? effort || '' : '')
       }
       React.useEffect(() => {
         const node = rootRef.current?.querySelector('.kbmsl-v5')
@@ -49769,6 +49806,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }, [snap !== null ? snap.status : '', current !== null ? current.provider : '', current !== null ? current.model : '', workerSel !== null ? workerSel.workerId : '', workerSel !== null ? workerSel.baseProvider : '', workerSel !== null ? workerSel.baseModel : ''])
       const confirmed = (kind, owner, id, effort) => {
         if (effort) effortMemory.current.set(JSON.stringify([kind, owner, id]), effort)
+        if (effort && isFav(kind, owner, id)) keepFavLevel(kind + '|' + owner + '|' + id, effort)
         document.dispatchEvent(new CustomEvent('kbmsl:model-confirmed', { detail: { sessionId } }))
         setOpen(false)
       }
@@ -49978,7 +50016,8 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       const selected = auto && !draft ? null : rows.find(row => row.key === (draft?.key || currentKey))
       const review = Boolean(draft && selected && !consent)
       const levels = kbSelLevels(selected)
-      const saved = selected && (selected.key === currentKey ? workerSel?.effort || current?.reasoningEffort : effortMemory.current.get(selected.key))
+      const favLevelOf = row => row && row.fav ? favLevels[row.kind + '|' + row.owner + '|' + row.model.id] || '' : ''
+      const saved = selected && (selected.key === currentKey ? workerSel?.effort || current?.reasoningEffort : favLevelOf(selected) || effortMemory.current.get(selected.key))
       const level = levels.find(l => l.id === (draft?.effort || saved)) || levels.find(l => l.default)
       const index = levels.indexOf(level)
       const percent = levels.length > 1 ? index * 100 / (levels.length - 1) : 50
@@ -50001,7 +50040,9 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         setDraft({ key: row.key })
       }
       const changeLevel = i => {
-        if (levels[i] && !busy) setDraft({ key: selected.key, effort: levels[i].id })
+        if (!levels[i] || busy) return
+        setDraft({ key: selected.key, effort: levels[i].id })
+        if (selected.fav) keepFavLevel(selected.kind + '|' + selected.owner + '|' + selected.model.id, levels[i].id)
       }
       const dismissOnExit = ev => {
         // A removed row can blur without a focus destination. Let the next control keep focus on Tab.
@@ -50095,12 +50136,16 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         const { worker, owner, model, key, free, fav } = row
         const on = row === selected
         const price = worker ? model.ctx || model.contextWindow || '' : owner !== KB_SEL_KYBERNOS ? '' : free ? say(['Gratuit', 'Free']) : kbSelPrice(prices[model.id])
-        const pin = (fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name
+        const rowLevels = kbSelLevels(row)
+        // The level the star keeps: the one shown for this row (selected, current or remembered), else the model's default.
+        const shownLevel = row === selected ? level : rowLevels.find(l => l.id === (key === currentKey ? workerSel?.effort || current?.reasoningEffort : favLevelOf(row) || effortMemory.current.get(key))) || rowLevels.find(l => l.default)
+        const favLevel = fav ? rowLevels.find(l => l.id === favLevelOf(row)) : null
+        const pin = (fav ? say(['Retirer des favoris', 'Remove from favorites']) : say(['Ajouter aux favoris', 'Add to favorites'])) + ': ' + row.name + (fav && favLevel ? ' · ' + favLevel.name : '')
         rowNum++
         return h('div', { key, className: 'model' + (on ? ' selected' : '') },
           h('button', { type: 'button', role: 'menuitemradio', 'aria-checked': on, className: 'pick', 'data-choice': key, 'data-kbmsl-row': (worker ? 'wk:' : '') + owner + '/' + model.id, disabled: busy, onClick: () => chooseRow(row) },
             logo(row.brand), name(row), h('span', { className: 'push price' + (free ? ' free' : ''), 'data-kb': free ? 'model-seat-free' : 'model-seat-price' }, price), on ? icon('check', 'current') : null),
-          h('button', { type: 'button', className: 'star' + (fav ? ' pinned' : ''), 'data-kb': 'model-seat-fav', disabled: !!saving, ...title(pin), 'aria-pressed': fav, onClick: ev => toggleSeatFav(row.kind, owner, model.id, ev) }, icon('star')),
+          h('button', { type: 'button', className: 'star' + (fav ? ' pinned' : '') + (favLevel ? ' leveled' : ''), 'data-kb': 'model-seat-fav', 'data-level': favLevel ? favLevel.id : undefined, disabled: !!saving, ...title(pin), 'aria-pressed': fav, onClick: ev => toggleSeatFav(row.kind, owner, model.id, ev, shownLevel ? shownLevel.id : '') }, icon('star'), favLevel ? h('span', { className: 'lvl' }, favLevel.name) : null),
           rowNum <= 9 ? h('kbd', null, '⌘' + rowNum) : h('span', { className: 'desktop', style: { width: 28 } }))
       }
       const group = (label, caption, items) => !items.length ? null : h(React.Fragment, null,
