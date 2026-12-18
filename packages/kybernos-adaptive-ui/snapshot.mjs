@@ -1,5 +1,5 @@
 // The widgets a person keeps, read and calculated on this computer, as words ready to draw: what a screen that cannot read the Tables itself shows (the Mac panel
-// today). It holds only what the widget shows at its size, never the other rows, and it carries the time it was read.
+// today). It holds only what the widget shows, never the other rows, and it carries the time it was read.
 import { compute, objectsOf, findDb, shown, sized } from './src/trade.js'
 import { STYLES, faceOf } from './src/styles.js'
 import { faceCss, faceHtml } from './face-html.js'
@@ -14,14 +14,16 @@ export function draw (view, data, at) {
   if (data.status !== 'ready') return head
   const { metrics, chart, list, samples, unknown, rows, broken, partial } = sized(data, view.size)
   // A phone draws nothing but faces: a widget nobody chose a style for goes there in the one that says most of it. The screens of the Mac keep it in full.
-  const face = faceOf(data, { style: view.style ?? ['curve', 'ranking', 'agenda', 'list', 'board', 'number'].find((s) => STYLES[s].fits(data)), title: view.name, size: view.size })
+  // No size: it is the finger that gives the phone's widget its size, so the face holds what the largest one shows.
+  const style = view.style ?? ['curve', 'ranking', 'agenda', 'list', 'board', 'number'].find((s) => STYLES[s].fits(data))
+  const face = faceOf(data, { style, title: view.name })
   return {
     ...head,
     // Rows that may have come with a theme are never passed off as the person's own figures.
     examples: samples === rows ? 'all' : samples + unknown > 0 ? 'some' : null,
     incomplete: broken > 0 || partial === true,
     ...(face && { face }),
-    ...(face && view.style && { html: faceHtml(face, view.size), foot: face.foot }),
+    ...(face && view.style && { html: faceHtml(faceOf(data, { style, title: view.name, size: view.size }), view.size), foot: face.foot }),
     metrics: metrics.map((m) => ({ label: word(m.label), text: shown(m.field, m.value, LOCALE) })),
     ...(chart && { chart: { title: word(chart.title), show: view.chart.show[0], points: chart.points.map((p) => ({ label: word(p.label), value: p.value, text: shown(chart.field, p.value, LOCALE) })) } }),
     ...(list && { list: { title: word(list.title), head: list.columns.map((c) => word(c.label)), rows: list.rows.map((r) => list.columns.map((c) => shown(c, r[c.key], LOCALE))), total: list.total } })

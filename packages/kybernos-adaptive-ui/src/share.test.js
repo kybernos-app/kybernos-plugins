@@ -13,7 +13,7 @@ const setup = (send = true) => {
   save(record(record(setConsent(empty(), true, send), "kept", "none", now - day), "shown", "Chart", now), storage)
   const seen = []
   const page = { ok: true }
-  const go = (at = now, views = [view]) => shareOnce({ plugin: "1.9.0-rc.1", now: at, storage, views: async () => views, tables: async () => null,
+  const go = (at = now, views = [view]) => shareOnce({ plugin: "1.10.0-rc.1", now: at, storage, views: async () => views, tables: async () => null,
     send: async (_, o) => { const b = JSON.parse(o.body); if (b.op === "send") seen.push(b.report); return { ok: page.ok, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ ok: true }) } } })
   return { storage, seen, page, go }
 }
