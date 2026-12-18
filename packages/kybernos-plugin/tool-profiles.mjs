@@ -62,6 +62,8 @@ export const CORE_TOOLS = [
   'vault_feed',
   // A HubSpot record shown in a card (kybernos-adaptive-ui): the card section of the prompt names both in every chat. The write asks its own approval.
   'hubspot_record', 'hubspot_apply',
+  // The ready cards of a trade (kybernos-adaptive-ui): same reason, the prompt names it in every chat. It reads nothing and only returns the card to write.
+  'show_business_view',
   // The answer to a comment left on a file or a page (kybernos-maquettes): a comment can arrive in any chat, a coding one
   // included, and its message asks for this tool by name (live check 2026-12-18: hidden in a « code » session, Kaby could not answer).
   'maquette_comment_reply',

@@ -73,7 +73,8 @@ not the ones HubSpot recalculates by itself. A write whose answer is lost is nev
 ## Ready views of a trade (1.5)
 
 A theme can bring ready cards (`views/<id>.json`, point `kybernos/adaptive-ui#view`, owned by `views.mjs`). The online shop, the estate agency and the
-recruitment firm bring three each. Kaby reads their names and the exact block to answer with; it never sees a figure. The card reads the person's Tables by itself
+recruitment firm bring three each. Kaby reads their names and gets the exact
+block from the tool `show_business_view`; it never sees a figure. The card reads the person's Tables by itself
 (`src/trade.js` counts, `src/trade-store.js` reads), again every minute while the page is visible.
 
 - Rows that came with the theme and that nobody changed are named « Données d'exemple »; with some real rows the card says how many are examples. No table, no

@@ -4,7 +4,7 @@ import { patch, validate } from "./contract.js"
 import { decode, project } from "./store.js"
 import { badgeOf, blockOf, cardOf, compute, nextOf, present, shown } from "./trade.js"
 import { keep, keptFor, readView } from "./trade-store.js"
-import { VIEW_POINT, offeredViews, tellPoint, validateView, viewsGuide, viewsHandler } from "../views.mjs"
+import { TOOL, VIEW_POINT, offerTool, offeredViews, tellPoint, viewTool, validateView, viewsGuide, viewsHandler } from "../views.mjs"
 
 const both = (t) => ({ en: t, fr: t })
 const raw = () => ({
@@ -154,9 +154,34 @@ test("only the views of an installed, accepted theme are offered, and the guide 
   assert.equal(offeredViews(registry([{ id: "acme/shop", status: "ok" }], [{ plugin: "acme/shop", value: { id: "x" } }])).length, 0)
   assert.deepEqual(offeredViews(null), [])
   assert.equal(viewsGuide([]), "")
-  assert.ok(viewsGuide(on).includes(blockOf(on[0])))
+  assert.ok(viewsGuide(on).includes(TOOL) && viewsGuide(on).includes("shop:today (card view-shop-today)"))
   const asked = offeredViews(registry([{ id: "acme/shop", status: "ok", name: "Shop" }], [{ plugin: "acme/shop", value: { ...raw(), asks: both("how is my shop") } }]))
   assert.match(viewsGuide(asked), /Asked as: how is my shop/)
+})
+
+test("the tool hands the exact block over, reads no table, and refuses a view no theme offers any more", async () => {
+  let now = [view]
+  const tool = viewTool(now, { list: () => now })
+  assert.deepEqual(tool.parameters.view.enum, ["shop:today"])
+  const r = await tool.execute({ view: "shop:today" })
+  assert.equal(r.block, blockOf(view))
+  assert.doesNotThrow(() => decode(r.block.split("\n")[1]))
+  now = []
+  assert.equal((await tool.execute({ view: "shop:today" })).status, "unknown_view")
+  assert.equal((await tool.execute()).ok, false)
+})
+
+test("the tool is registered once, when a theme offers a view", () => {
+  const runs = []
+  const told = []
+  let now = []
+  offerTool((t) => void told.push(t.name), { list: () => now, schedule: (f) => void runs.push(f), delays: [1], every: 2 })
+  runs.shift()()
+  assert.equal(told.length, 0)
+  now = [view]
+  runs.shift()()
+  assert.deepEqual(told, [TOOL])
+  assert.equal(runs.length, 0)
 })
 
 test("the point is told again until the registry is there", () => {
