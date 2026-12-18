@@ -71,7 +71,7 @@ let scriptId = null
 /** The page under phone (or computer) conditions: size, touch, user agent, the shell's stub, the language; the account's choice and the page's copy are cleared first (a clean Auto). */
 const setup = async ({ ua, width = 406, height = 844, dpr = 2, touch = true, mobile = true, shell = false, lang = null, scheme = null, reset = true }) => {
   if (reset) {
-    await ev(`(async () => { try { localStorage.removeItem(${JSON.stringify(MODE_KEY)}) } catch (e) {} try { await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now() }) }) } catch (e) {} return true })()`)
+    await ev(`(async () => { try { localStorage.removeItem(${JSON.stringify(MODE_KEY)}); localStorage.removeItem('kybernos.mode.phone.v1') } catch (e) {} try { await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now() }) }); await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now(), device: 'phone' }) }) } catch (e) {} return true })()`)
   }
   if (mobile) {
     await page.send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: dpr, mobile })
@@ -273,7 +273,7 @@ try {
   console.log('  ✗ the run stopped: ' + String(e && e.stack ? e.stack : e).slice(0, 600))
 } finally {
   // leave the sandbox account on Auto and the page's own copy clean
-  try { await ev(`(async () => { try { localStorage.removeItem(${JSON.stringify(MODE_KEY)}) } catch (e) {} try { await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now() }) }) } catch (e) {} return true })()`) } catch (e) { /* closing */ }
+  try { await ev(`(async () => { try { localStorage.removeItem(${JSON.stringify(MODE_KEY)}); localStorage.removeItem('kybernos.mode.phone.v1') } catch (e) {} try { await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now() }) }); await fetch('/kybernos-mobile/mode', { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ pref: 'auto', at: Date.now(), device: 'phone' }) }) } catch (e) {} return true })()`) } catch (e) { /* closing */ }
   await live.close()
 }
 console.log('\n' + pass + ' ✓  ' + failures.length + ' ✗')

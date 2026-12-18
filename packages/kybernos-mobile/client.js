@@ -2681,14 +2681,20 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
       // <kb-mode>
       // <kb-mode-boot>
       const bootMode = function (w) {
-        var out = { mode: 'complete', pref: 'auto', source: 'default' }
+        var out = { mode: 'complete', pref: 'auto', source: 'default', device: 'computer' }
         try {
           var root = w.document.documentElement
           var ua = String(w.navigator.userAgent || '')
+          var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
+          var touch = false
+          try { touch = w.navigator.maxTouchPoints > 0 && w.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
+          // a phone (the app, or a touch device) and a computer keep a choice each (owner, 2026-12-18)
+          if (app || touch) out.device = 'phone'
           var doc = null
-          try { doc = JSON.parse(w.localStorage.getItem('kybernos.mode.v1') || 'null') } catch (e) { doc = null }
+          try { doc = JSON.parse(w.localStorage.getItem(out.device === 'phone' ? 'kybernos.mode.phone.v1' : 'kybernos.mode.v1') || 'null') } catch (e) { doc = null }
           // the account's choice, put in the head by the host (the page's own storage may be empty: the phone's engine changes its port, so its origin, at every start); the newer of the two wins
           var host = w.__KB_MODE_HOST__
+          if (out.device === 'phone') host = host !== null && typeof host === 'object' && host.phone !== undefined ? host.phone : null
           if (host !== null && typeof host === 'object' && typeof host.pref === 'string' && !(doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' && Number(doc.at) > Number(host.at))) doc = host
           var pref = doc !== null && typeof doc === 'object' && typeof doc.pref === 'string' ? doc.pref.toLowerCase() : 'auto'
           if (pref === 'advanced') pref = 'complete'
@@ -2697,10 +2703,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           // the theme a Simple choice wears (a trade theme of the Theme plugin): said on <html> so its menu is known at the first paint
           var theme = pref === 'simple' && typeof doc.theme === 'string' && /^[a-z][a-z0-9-]{1,39}$/.test(doc.theme) ? doc.theme : ''
           if (theme !== '') root.setAttribute('data-kb-theme-id', theme); else if (typeof root.removeAttribute === 'function') root.removeAttribute('data-kb-theme-id')
-          var app = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\)/.test(ua)
           var shellSimple = /KybernosHost\/[0-9][0-9A-Za-z.+-]* \((?:ios|android)\) KabyMode\/[1-9]/.test(ua)
-          var touch = false
-          try { touch = w.navigator.maxTouchPoints > 0 && w.matchMedia('(pointer: coarse)').matches === true } catch (e) { touch = false }
           if (pref !== 'auto') { out.mode = pref === 'creator' ? 'simple' : pref; out.source = 'choice' } else if (app) { out.mode = shellSimple ? 'simple' : 'complete'; out.source = 'shell' } else if (touch) { out.mode = 'simple'; out.source = 'touch' }
           if (out.mode === 'simple') root.classList.add('kb-simple'); else root.classList.remove('kb-simple')
           root.setAttribute('data-kb-mode', out.mode)
@@ -2710,7 +2713,7 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
         return out
       }
       // </kb-mode-boot>
-      const MODE_STORE_KEY = 'kybernos.mode.v1'
+      const MODE_STORE_KEY = Object.freeze({ computer: 'kybernos.mode.v1', phone: 'kybernos.mode.phone.v1' })
       const MODE_PATH = '/kybernos-mobile/mode'
       const MODE_PREFS = Object.freeze(['auto', 'simple', 'complete', 'creator'])
       const MODE_WORD = (v) => { const w = typeof v === 'string' ? v.trim().toLowerCase() : ''; const x = w === 'advanced' ? 'complete' : w; return MODE_PREFS.indexOf(x) >= 0 ? x : null }
@@ -2821,12 +2824,13 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           const at = Date.now()
           const theme = pref === 'simple' && extra !== null && typeof extra === 'object' ? MODE_THEME(extra.theme) : null
           const doc = theme === null ? { pref, at } : { pref, at, theme }
-          try { win.localStorage.setItem(MODE_STORE_KEY, JSON.stringify({ v: 1, ...doc })) } catch (e) { /* the host's copy still keeps it */ }
+          const device = after.device
+          try { win.localStorage.setItem(MODE_STORE_KEY[device], JSON.stringify({ v: 1, ...doc })) } catch (e) { /* the host's copy still keeps it */ }
           busy = true
           emit()
           let post = Promise.resolve(null)
           try {
-            post = Promise.resolve(win.fetch(MODE_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(doc), keepalive: true })).catch(() => null)
+            post = Promise.resolve(win.fetch(MODE_PATH, { method: 'POST', headers: { 'content-type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify(device === 'phone' ? { ...doc, device } : doc), keepalive: true })).catch(() => null)
           } catch (e) { post = Promise.resolve(null) }
           let waitTimer = null
           const wait = Promise.race([post, new Promise((r) => { waitTimer = later(r, 1500) })])
@@ -3001,9 +3005,12 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           modeSheet = sheet
           // the page's copy follows the account's: what the host put in the head is newer than a copy this origin has not seen (the phone's engine changes its port at every start)
           try {
-            const host = window.__KB_MODE_HOST__
-            const mine = JSON.parse(window.localStorage.getItem(MODE_STORE_KEY) || 'null')
-            if (host !== undefined && host !== null && MODE_WORD(host.pref) !== null && !(mine !== null && typeof mine === 'object' && Number(mine.at) > Number(host.at))) window.localStorage.setItem(MODE_STORE_KEY, JSON.stringify({ v: 1, pref: MODE_WORD(host.pref), at: Number(host.at) || 0, ...(MODE_THEME(host.theme) === null ? {} : { theme: host.theme }) }))
+            const device = seam.wouldBe('auto').device
+            const key = MODE_STORE_KEY[device]
+            const given = window.__KB_MODE_HOST__
+            const host = device === 'phone' && given !== undefined && given !== null ? given.phone : given
+            const mine = JSON.parse(window.localStorage.getItem(key) || 'null')
+            if (host !== undefined && host !== null && MODE_WORD(host.pref) !== null && !(mine !== null && typeof mine === 'object' && Number(mine.at) > Number(host.at))) window.localStorage.setItem(key, JSON.stringify({ v: 1, pref: MODE_WORD(host.pref), at: Number(host.at) || 0, ...(MODE_THEME(host.theme) === null ? {} : { theme: host.theme }) }))
           } catch (e) { /* no storage */ }
           try { window.__KB_MODE__ = seam } catch (e) { /* frozen window */ }
           // the palette: ⌘K's box lists these when a word matches (the array is shared with whoever else registers commands)

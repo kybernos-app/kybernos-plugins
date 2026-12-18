@@ -267,6 +267,12 @@ section('a choice made elsewhere (the phone\'s sheet, ⌘K, the app)')
   display('simple', 'com')
   win.dispatchEvent(new CustomEvent('kb-mode-change')); await settle()
   check('entering one from there wears it', look().acc === '#c25e0a' && record().id === 'com' && host.field.profil === 'com')
+  // a phone that opens on its default (nobody chose on a phone) while the computer wears a trade: the field is the account's, so it stays
+  host.posts.length = 0
+  display('simple'); attrs.set('data-kb-mode-source', 'touch')
+  win.dispatchEvent(new CustomEvent('kb-mode-change')); await settle()
+  check('a page that only fell back on its default leaves a trade without touching the account\'s field', record().id === 'assistant' && host.posts.length === 0 && host.field.profil === 'com', { rec: record().id, posts: host.posts })
+  attrs.delete('data-kb-mode-source')
   stop()
 
   fresh(null, 'simple', 'edu')

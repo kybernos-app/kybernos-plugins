@@ -59,7 +59,7 @@ const makeDoc = () => {
 const makeWin = ({ ua = 'Mozilla/5.0 (Macintosh)', touch = 0, coarse = false, stored = null, host = undefined, fetchImpl } = {}) => {
   const doc = makeDoc()
   const store = new Map()
-  if (stored !== null) store.set('kybernos.mode.v1', JSON.stringify(stored))
+  if (stored !== null) ['kybernos.mode.v1', 'kybernos.mode.phone.v1'].forEach((k) => store.set(k, JSON.stringify(stored)))
   const events = []
   const win = {
     document: doc,
@@ -144,6 +144,7 @@ console.log('the seam: a change of mode')
   await tick(); await fire(1500)
   await p
   check('Complete is « advanced » to the shell', calls.shell.join() === 'advanced', calls.shell)
+  check('the app is a phone: its choice is kept and sent as the phones\' one, and the computers\' is left alone', JSON.parse(win.store.get('kybernos.mode.phone.v1')).pref === 'complete' && !win.store.has('kybernos.mode.v1') && JSON.parse(win.fetched[0].init.body).device === 'phone')
   check('when the shell took it, the page does not reload at once (the shell rebuilds its WebView)', calls.reload === 0)
   await fire(6000)
   check('a shell that does not rebuild is covered: the page reloads after 6 s', calls.reload === 1)
@@ -160,7 +161,7 @@ console.log('the seam: a change of mode')
   check('it only changes the choice and why (explicit, no longer the touch)', win.document.documentElement.getAttribute('data-kb-mode-pref') === 'simple' && win.document.documentElement.getAttribute('data-kb-mode-source') === 'choice' && seam.state().busy === false, seam.state())
   check('the shell still hears the word (it keeps its own copy)', calls.shell.join() === 'simple')
   check('a word that is not a choice is refused', await seam.set('turbo') === false && await seam.set(undefined) === false && await seam.set('') === false)
-  check('the shell\'s old word works as Complete', await (async () => { const q = seam.set('advanced'); await tick(); await fire(1500); await q; return JSON.parse(win.store.get('kybernos.mode.v1')).pref === 'complete' })())
+  check('the shell\'s old word works as Complete', await (async () => { const q = seam.set('advanced'); await tick(); await fire(1500); await q; return JSON.parse(win.store.get('kybernos.mode.phone.v1')).pref === 'complete' })())
 }
 {
   // Assistant ↔ Creator: the same mode, another menu, so the page is drawn again at once
@@ -170,7 +171,7 @@ console.log('the seam: a change of mode')
   const seam = t.buildModeSeam(win, { shellMode: (m) => { calls.shell.push(m); return true }, reload: () => { calls.reload += 1 } })
   const p = seam.set('creator')
   await tick(); await fire(1500); await p
-  check('Assistant to Creator reloads the page, though the mode stays Simple, and the shell keeps its word « simple »', calls.reload === 1 && calls.shell.join() === 'simple' && JSON.parse(win.store.get('kybernos.mode.v1')).pref === 'creator', calls)
+  check('Assistant to Creator reloads the page, though the mode stays Simple, and the shell keeps its word « simple »', calls.reload === 1 && calls.shell.join() === 'simple' && JSON.parse(win.store.get('kybernos.mode.phone.v1')).pref === 'creator', calls)
 }
 {
   const { win } = makeWin({ stored: { v: 1, pref: 'creator', at: 5 } })
