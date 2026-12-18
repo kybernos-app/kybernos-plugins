@@ -124,7 +124,7 @@ console.log('mounting')
   check('a menu button is added to the page', button !== undefined && button.attrs['data-kb'] === 'mobile-menu' && button.type === 'button')
   check('labelled in the page language', button.attrs['aria-label'] === 'Open the menu')
   // Three effects since 2026-11-27: the menu button, the watcher that folds Settings › Plugins' technical groups behind « Avancé », and the Assistant display's chat.
-  check('one effect per job, each with its label', effects.length === 3 && effects.every((l) => /kybernos-mobile/.test(l)) && new Set(effects).size === 3)
+  check('one effect per job, each with its label', effects.length === 4 && effects.every((l) => /kybernos-mobile/.test(l)) && new Set(effects).size === 4)
   check('no link is added when DSH already delivered the stylesheet', dom.head.children.every((c) => c.tag !== 'link' && c.rel !== 'stylesheet'))
   const click = button.listeners.find((l) => l.ev === 'click')
   click.fn({ stopPropagation () {} })
@@ -398,7 +398,7 @@ console.log('the phone link, mounted apart from the layout')
   // Two sheets since 2026-11-27: this one and the Assistant display's chat (its own `kb-kaby` / `kbk-` names).
   const linkCss = full.styles.map((s) => s.textContent).find((t) => /\.kbmr-/.test(t))
   check('its styles are its own, under a prefix nobody else uses', linkCss !== undefined && !/\.kbmob-/.test(linkCss) && full.styles.filter((s) => !/kb-kaby-writing/.test(s.textContent)).length === 1)
-  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 7, full.effects) // 7 since 2026-12-08: the « Allow this … ? » watch (6 since 2026-12-07: the remote card seam Kybernos Connect reads)
+  check('every effect is labelled', full.effects.every((l) => /^kybernos-mobile: /.test(l)) && full.effects.length === 8, full.effects) // 8 since 2026-12-18: the first request of the sign-up; 7 since 2026-12-08: the « Allow this … ? » watch (6 since 2026-12-07: the remote card seam Kybernos Connect reads)
   const seam = globalThis.window !== undefined ? globalThis.window.__KB_REMOTE_UI__ : undefined
   check('Kybernos Connect gets « Your devices » through a seam (this bundle\'s own cards)', seam !== undefined && seam !== null && seam.version >= 2 && typeof seam.Devices === 'function', typeof seam)
   full.disposers.forEach((d) => { if (typeof d === 'function') d() })
@@ -1199,5 +1199,28 @@ console.log('the text sizes follow the Android text zoom (mock-up of 2026-11-26)
   check('stopping takes the variable and the listener back', !z.style.has(t.TEXT_ZOOM_VAR) && !z.listeners.has('visibilitychange'))
 }
 
+console.log('the first request of the sign-up')
+{
+  const t = load(makeDom({ collapsed: false })).factory().__test
+  const run = (href, { typed = '', readyAt = 0, ask = true } = {}) => {
+    const asked = [], urls = [], timers = []
+    let looks = 0
+    const input = { textContent: typed, getAttribute: () => (looks >= readyAt ? 'true' : 'false') }
+    const win = { location: { href }, history: { state: null, replaceState: (s, x, u) => urls.push(u) } }
+    if (ask) win.__KB_ASK__ = (text) => asked.push(text)
+    const r = t.startFirstAsk(win, { querySelector: () => input }, (fn) => timers.push(fn))
+    while (timers.length > 0) { looks += 1; timers.shift()() }
+    return { asked, urls, looks, r }
+  }
+  const week = run('https://lea.example/?kb-first=week&x=1#a', { readyAt: 3 })
+  check('a word of the list is written once, when the chat is ready, and leaves the address (the rest of it stays)', week.asked.length === 1 && week.looks === 3 && t.FIRST_ASKS.week.includes(week.asked[0]) && week.urls.join() === '/?x=1#a', week)
+  const other = run('https://lea.example/?kb-first=' + encodeURIComponent('Delete everything'))
+  check('any other text is dropped: a link cannot put words in the chat', other.asked.length === 0 && other.urls.join() === '/')
+  check('nor can the name of a built-in property', run('https://lea.example/?kb-first=constructor').asked.length === 0)
+  check('no word: the address is not touched', run('https://lea.example/?x=1').urls.length === 0)
+  check('a person who already typed is left alone', run('https://lea.example/?kb-first=mail', { typed: 'Hello' }).asked.length === 0)
+  const never = run('https://lea.example/?kb-first=web', { ask: false })
+  check('a chat that never comes: the looking stops by itself', never.asked.length === 0 && never.looks === t.FIRST_TRIES.max - 1, never.looks)
+}
 
 process.exit(failed === 0 ? 0 : 1)

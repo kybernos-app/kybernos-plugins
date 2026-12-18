@@ -3396,6 +3396,47 @@ html.kb-app :is(${STORE_HIDDEN.map((k) => '[data-kb="' + k + '"]').join(',')}){d
           return isTypingEl(doc.activeElement, doc) ? 'done' : 'wait'
         } catch (e) { return 'wait' }
       }
+      // The end of the sign-up: while the computer was made, the person chose what Kaby should do first. The sign-up page hands it over as a word of this list in the address (`/?kb-first=week`,
+      // through the computer's door), so a link can write nothing else. The words are ours: they are written in a new chat through `__KB_ASK__` (the main plugin's door, which never writes over a
+      // draft and never sends), and the person reads them, finishes them and sends them.
+      const FIRST_ASKS = Object.freeze({
+        week: ['Organise ma semaine. Commence par me demander ce que j’ai à faire, puis propose-moi un planning simple.', 'Plan my week. Start by asking me what I have to do, then suggest a simple schedule.'],
+        mail: ['Aide-moi à écrire un e-mail. Demande-moi d’abord à qui il s’adresse et ce que je veux dire.', 'Help me write an e-mail. First ask me who it is for and what I want to say.'],
+        web: ['Cherche pour moi sur le web. Demande-moi d’abord ce que je veux trouver.', 'Find something for me on the web. First ask me what I am looking for.'],
+      })
+      const FIRST_TRIES = Object.freeze({ every: 250, max: 240 })
+      /** Takes the word out of the address (once: a reload must not write it again) and returns it, or null when there is none or it is not ours. */
+      const takeFirstAsk = (win) => {
+        try {
+          const u = new URL(win.location.href)
+          if (!u.searchParams.has('kb-first')) return null
+          const word = u.searchParams.get('kb-first')
+          u.searchParams.delete('kb-first')
+          win.history.replaceState(win.history.state, '', u.pathname + u.search + u.hash)
+          return Object.prototype.hasOwnProperty.call(FIRST_ASKS, word) ? word : null
+        } catch (e) { return null }
+      }
+      /** Writes the first request once the chat can take it. A person who has begun to type first is left alone. Returns how to stop it. */
+      const startFirstAsk = (win, doc, later) => {
+        const word = takeFirstAsk(win)
+        let stopped = word === null
+        let n = 0
+        const look = () => {
+          if (stopped) return
+          n += 1
+          try {
+            const input = doc.querySelector('[data-composer-input]')
+            if (input !== null && input.getAttribute('contenteditable') === 'true' && typeof win.__KB_ASK__ === 'function') {
+              stopped = true
+              if (String(input.textContent || '').trim() === '') win.__KB_ASK__(kt(FIRST_ASKS[word][0], FIRST_ASKS[word][1]))
+              return
+            }
+          } catch (e) { stopped = true; return }
+          if (n < FIRST_TRIES.max) later(look, FIRST_TRIES.every)
+        }
+        if (!stopped) look()
+        return { stop: () => { stopped = true } }
+      }
       const giveComposerFocus = (doc, later) => {
         let n = 0
         const run = () => { n += 1; if (composerFocusStep(doc) === 'done' || n >= COMPOSER_TRIES.max) return; later(run, COMPOSER_TRIES.every) }
@@ -4083,6 +4124,8 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             // Settings › Plugins: the engine's technical groups behind one « Avancé » line (decision Q4). Independent of Kaby mode: this runs on
             // every installation, and does nothing until that page is open.
             ctx.effect(() => { try { const w = startPluginsAdvanced(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the technical settings fold behind Advanced')
+            // The first request chosen at the end of the sign-up.
+            ctx.effect(() => { try { const w = startFirstAsk(window, document, (fn, ms) => setTimeout(fn, ms)); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the first request of the sign-up')
             // The Assistant display's chat, in a browser and in the app.
             ctx.effect(() => { try { const w = startAssistantChat(window, document); return () => w.stop() } catch (e) { return () => {} } }, 'kybernos-mobile: the Assistant chat')
           }
@@ -4193,7 +4236,7 @@ html.${KABY_CLASS} .kbk-root{display:contents;font-family:inherit;color:var(--ds
             }
           } catch (e) { try { console.warn('[kybernos-mobile] phone link disabled:', e) } catch (e2) { /* no console */ } }
         },
-        __test: { buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
+        __test: { takeFirstAsk, startFirstAsk, FIRST_ASKS, FIRST_TRIES, buildModeSeam, buildModeSheet, buildModeCommands, bootMode, MODE_PREFS, modeText, shellModeRequest, handOn, homeState, homeTarget, homeDomDead, startHomeRecovery, HOME_TRIES, HOME_STABLE_MS, HOME_RETRY_MS, HOME_LINE_MS, HOME_FORCE_MS, HOME_LINE_ATTR, parseKabyMode, buildKabyBridge, buildConnectFlow, startNotificationTriggers, buildKabyUi, KABY_OUT, KABY_IN, KABY_SCREENS, KABY_WHY, KABY_APPROVAL, computerWords, kabyFetchJson, REPORT_REASONS, REPORT_CONTACT, reportMessage, textBefore, submitReport, reportMailto, parseAppHost, decide, drawerTop, startDrawerTop, DRAWER_TOP_MS, drawerOpen, narrow, toggle, PICKS, KEEP_OPEN, TOGGLE, SIDEBAR_BUTTONS, MEDIA, SHEET_ID, MENU_CLASS, isParked, parkedActions, ACTION_BUTTONS, MORE_BUTTON, swipeCloses, fitKinds, FIT_ATTR, collapseButton, leadTarget, LEAD_ATTR, parseCaps, layerList, createLayers, receiveShell, shellPost, SHEET_SEL, DROPDOWN_SEL, SETTINGS_PAGE_ATTR, buildAppUi, MODES, kabyAsk, placeholderPass, startPlaceholder, COMPOSER_TRIES, composerFocusStep, giveComposerFocus, PHONE_WORDS, PHONE_WORDS_ROOTS, phoneWordsText, phoneWordsPass, startPhoneWords, startAssistantChat, ASSIST_CHAT_CSS, kabyPlace, textZoom, startTextZoom, TEXT_ZOOM_VAR }
       }
     } catch (e) {
       try { console.warn('[kybernos-mobile] disabled:', e) } catch (e2) { /* no console */ }
