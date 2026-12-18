@@ -1,9 +1,9 @@
 // What « Aider à améliorer Kybernos » would share, in one body: the counters of usage.js and the recipes of the widgets the person keeps. A recipe says which KINDS of
 // fields a widget reads and how it draws them. Titles, labels, table, field and option names, numbers and rows stay here: any of them can hold a client's name.
-// Nothing is sent yet: the page that shows this body is the only place it goes.
+// Settings shows the person this body; `due` is the part of it that has not been sent yet.
 import { STYLE_NAMES } from "./styles.js"
 import { BUCKETS, DAYS, EVERY, SIZES, findDb } from "./trade.js"
-import { check as checkCounts, payload } from "./usage.js"
+import { check as checkCounts, dayOf, payload } from "./usage.js"
 
 export const SCHEMA = 2
 const KINDS = ["text", "longtext", "number", "money", "date", "choice", "multichoice", "checkbox", "email", "phone", "url", "person", "other"]
@@ -35,6 +35,22 @@ export function report(usage, views, state, { plugin, now }) {
   check(body)
   return body
 }
+
+const SHAPES = 200
+/** What is new since the last sending: the finished days after it and the shapes never sent. Null when nothing is, when today was already tried, or without a yes to sending. */
+export function due(usage, views, state, { plugin, now }) {
+  if (!usage.consent || !usage.send || usage.tried === dayOf(now)) return null
+  const body = report(usage, views, state, { plugin, now })
+  const days = body.days.filter((d) => !usage.until || d.day > usage.until)
+  const widgets = body.widgets.filter((w) => !usage.shapes?.includes(JSON.stringify(w)))
+  return days.length || widgets.length ? { ...body, days, widgets } : null
+}
+/** The counters once `body` has arrived. */
+export const arrived = (usage, body) => ({
+  ...usage,
+  ...(body.days.length && { until: body.days.at(-1).day }),
+  shapes: [...new Set([...(usage.shapes ?? []), ...body.widgets.map((w) => JSON.stringify(w))])].slice(-SHAPES),
+})
 
 /** Throws when anything but the fixed words of this file is in a body. */
 export function check(body) {

@@ -31,8 +31,10 @@ totals per card type for 30 days: shown, revised, pinned, plain-text fallback, i
 comparisons and the presentation. Titles, labels, table, field and option names, numbers and rows never get in: `check` refuses every word that is not in its
 fixed lists. « Voir ce qui serait partagé » shows the whole body. Unticking deletes the totals.
 
-**Nothing is sent yet.** The server module that receives the body comes after the server's module split, with a notice the owner approves first: the one
-approved on 2026-12-18 covered the counters only.
+**Sending is written and off** (`share.mjs`, `src/share.js`; the server's half is `docs/contract/experience.md` in kybernos-server, off too). It starts when both the module's setting
+`experience` is true (or `KYBERNOS_EXPERIENCE_SEND=1`) and the server's `experience_enabled` is 1, after the owner approves the published notice: the one approved on 2026-12-18 covered the
+counters only. A yes given before that is asked again. Then, once a day, the finished days and the new recipes go through `kybernos.cloud`; the server adds them to everyone's totals and does
+not keep who sent them.
 
 ## Live feeds with a vault key (1.2)
 

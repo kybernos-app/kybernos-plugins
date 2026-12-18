@@ -6,6 +6,7 @@ import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
 import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
 import { openSnapshot, publishWidgets } from './snapshot.mjs'
 import { EVERY as PHONE_EVERY, ROUTE as PHONE_ROUTE, offered as phoneOffered, openPhone, phoneHandler } from './phone.mjs'
+import { ROUTE as SHARE_ROUTE, offered as shareOffered, shareHandler } from './share.mjs'
 import { BUCKETS, DAYS, EVERY, blockOf, cardOf } from './src/trade.js'
 import { STYLE_NAMES } from './src/styles.js'
 
@@ -211,6 +212,11 @@ function mountPhone (ctx, web) {
   }, 'kybernos-adaptive-ui: widgets to the phone')
 }
 
+function mountShare (ctx, web) {
+  const off = web.register({ kind: 'exact', path: SHARE_ROUTE, handler: shareHandler() })
+  if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + SHARE_ROUTE)
+}
+
 export function mountViews (ctx, config) {
   ctx.effect(() => tellPoint(), 'kybernos-adaptive-ui: view point')
   ctx.effect(() => publishWidgets(ownViews), 'kybernos-adaptive-ui: kept widgets for the other screens')
@@ -235,7 +241,7 @@ export function mountViews (ctx, config) {
       if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + path)
     }
   }
-  const start = (web) => { mount(web); if (phoneOffered(config)) mountPhone(ctx, web) }
+  const start = (web) => { mount(web); if (phoneOffered(config)) mountPhone(ctx, web); if (shareOffered(config)) mountShare(ctx, web) }
   const web = ctx.get('webServer')
   if (web !== undefined && web !== null) start(web)
   else ctx.inject(['webServer'], (c) => start(c.get('webServer')))
