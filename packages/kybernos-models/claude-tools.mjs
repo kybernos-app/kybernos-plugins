@@ -142,14 +142,12 @@ function inSameConversation (message, sessionId) {
 const escapeRegExp = text => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 const mentionsPath = (text, path) => new RegExp(
   `(?<![\\p{L}\\p{N}._/-])${escapeRegExp(path)}(?![\\p{L}\\p{N}._/-])`, 'u').test(text)
-const wordStart = '(?<![\\p{L}\\p{N}_])'
-const wordEnd = '(?![\\p{L}\\p{N}_])'
-const fileNoun = '(?:fichiers?|documents?|sources?|scripts?|pages?|artefacts?|maquettes?|rapports?|files?|artifacts?|mockups?|reports?)'
+const fileNoun = /(?:fichiers?|documents?|sources?|scripts?|pages?|artefacts?|maquettes?|rapports?|files?|artifacts?|mockups?|reports?)/
 const fileReferencePatterns = [
-  new RegExp(`${wordStart}(?:same|previous|earlier|above|aforementioned|même|mêmes)\\s+${fileNoun}${wordEnd}`, 'iu'),
-  new RegExp(`${wordStart}${fileNoun}\\s+(?:précédent(?:e|s|es)?|ci-dessus|d'avant|que (?:tu|vous|on|nous) (?:as|avez|a|avons|viens de|venez de)|(?:(?:that|which) )?(?:you|we) (?:(?:just|previously|recently) )?(?:read|wrote|edited|created|modified|updated|opened|saved))${wordEnd}`, 'iu'),
-  new RegExp(`${wordStart}(?:(?:reprends|relis|réutilise|rouvre) (?:le|la|les|ce|cette|ces)|(?:reread|re-read|reopen|reuse) (?:the|that|this|these|those)) ${fileNoun}${wordEnd}`, 'iu')
-]
+  /(?:same|previous|earlier|above|aforementioned|mêmes?)\s+FILE/,
+  /FILE\s+(?:précédent(?:e|s|es)?|ci-dessus|d'avant|que (?:tu|vous|on|nous) (?:as|avez|a|avons|viens de|venez de)|(?:(?:that|which) )?(?:you|we) (?:(?:just|previously|recently) )?(?:read|wrote|edited|created|modified|updated|opened|saved))/,
+  /(?:(?:reprends|relis|réutilise|rouvre) (?:le|la|les|ce|cette|ces)|(?:reread|re-read|reopen|reuse) (?:the|that|this|these|those)) FILE/
+].map(pattern => new RegExp(`(?<![\\p{L}\\p{N}_])${pattern.source.replace('FILE', fileNoun.source)}(?![\\p{L}\\p{N}_])`, 'iu'))
 
 // A Codex path listed only because the user explicitly refers to a prior file.
 function referencedCodexPaths (message, paths) {
