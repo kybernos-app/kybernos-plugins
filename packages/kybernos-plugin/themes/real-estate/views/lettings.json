@@ -1,0 +1,53 @@
+{
+  "id": "lettings",
+  "name": {
+    "en": "Lettings in progress",
+    "fr": "Locations en cours"
+  },
+  "desc": {
+    "en": "Letting files by stage and the next dates",
+    "fr": "Dossiers de location par étape et prochaines échéances"
+  },
+  "asks": {
+    "en": "where are my lettings, tenants in progress",
+    "fr": "où en sont mes locations, les dossiers de locataires"
+  },
+  "db": "real-estate",
+  "chart": {
+    "title": {
+      "en": "Files by stage",
+      "fr": "Dossiers par étape"
+    },
+    "object": "lettings",
+    "by": "stage",
+    "show": [
+      "bar",
+      "table"
+    ]
+  },
+  "list": {
+    "title": {
+      "en": "Next dates",
+      "fr": "Prochaines échéances"
+    },
+    "object": "lettings",
+    "where": [
+      {
+        "field": "stage",
+        "op": "in",
+        "value": [
+          "application",
+          "viewing",
+          "lease"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "stage",
+      "due"
+    ],
+    "sort": "due",
+    "limit": 8
+  }
+}

@@ -1,0 +1,104 @@
+{
+  "id": "today",
+  "name": {
+    "en": "Recruiting day",
+    "fr": "Journée du recrutement"
+  },
+  "desc": {
+    "en": "Open jobs, interviews, client missions, candidates by stage and the next dates",
+    "fr": "Offres ouvertes, entretiens, missions clients, candidats par étape et prochaines échéances"
+  },
+  "asks": {
+    "en": "how is my recruiting, where are my candidates",
+    "fr": "la journée du cabinet, où en sont mes candidats, le point sur mes recrutements"
+  },
+  "db": "recruitment",
+  "metrics": [
+    {
+      "label": {
+        "en": "open jobs",
+        "fr": "offres ouvertes"
+      },
+      "object": "job",
+      "where": [
+        {
+          "field": "status",
+          "op": "in",
+          "value": [
+            "open"
+          ]
+        }
+      ]
+    },
+    {
+      "label": {
+        "en": "in interview",
+        "fr": "en entretien"
+      },
+      "object": "candidates",
+      "where": [
+        {
+          "field": "stage",
+          "op": "in",
+          "value": [
+            "interview"
+          ]
+        }
+      ]
+    },
+    {
+      "label": {
+        "en": "missions in progress",
+        "fr": "missions en cours"
+      },
+      "object": "missions",
+      "where": [
+        {
+          "field": "stage",
+          "op": "not_in",
+          "value": [
+            "placed"
+          ]
+        }
+      ]
+    }
+  ],
+  "chart": {
+    "title": {
+      "en": "Candidates by stage",
+      "fr": "Candidats par étape"
+    },
+    "object": "candidates",
+    "by": "stage",
+    "show": [
+      "bar",
+      "table"
+    ]
+  },
+  "list": {
+    "title": {
+      "en": "Next dates",
+      "fr": "Prochaines échéances"
+    },
+    "object": "candidates",
+    "where": [
+      {
+        "field": "stage",
+        "op": "in",
+        "value": [
+          "sourced",
+          "screened",
+          "interview",
+          "proposed"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "stage",
+      "due"
+    ],
+    "sort": "due",
+    "limit": 6
+  }
+}

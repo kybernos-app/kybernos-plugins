@@ -1,0 +1,40 @@
+{
+  "id": "open-jobs",
+  "name": {
+    "en": "Open jobs",
+    "fr": "Offres ouvertes"
+  },
+  "desc": {
+    "en": "Jobs still to fill, the oldest first, with their client",
+    "fr": "Postes encore à pourvoir, le plus ancien d’abord, avec leur client"
+  },
+  "asks": {
+    "en": "which jobs are still open, jobs to fill",
+    "fr": "quels postes restent à pourvoir, mes offres ouvertes"
+  },
+  "db": "recruitment",
+  "list": {
+    "title": {
+      "en": "Oldest first",
+      "fr": "Les plus anciennes d’abord"
+    },
+    "object": "job",
+    "where": [
+      {
+        "field": "status",
+        "op": "in",
+        "value": [
+          "open"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "client",
+      "candidates",
+      "opened"
+    ],
+    "sort": "opened",
+    "limit": 10
+  }
+}

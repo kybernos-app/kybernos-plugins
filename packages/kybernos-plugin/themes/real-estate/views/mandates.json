@@ -1,0 +1,40 @@
+{
+  "id": "mandates",
+  "name": {
+    "en": "Mandates to watch",
+    "fr": "Mandats à surveiller"
+  },
+  "desc": {
+    "en": "Properties on the market, the mandate that ends first at the top",
+    "fr": "Biens en vente ou en location, le mandat qui finit en premier en haut"
+  },
+  "asks": {
+    "en": "which mandates end soon, mandates to renew",
+    "fr": "quels mandats finissent bientôt, les mandats à renouveler"
+  },
+  "db": "real-estate",
+  "list": {
+    "title": {
+      "en": "First to end",
+      "fr": "Premiers à finir"
+    },
+    "object": "property",
+    "where": [
+      {
+        "field": "status",
+        "op": "in",
+        "value": [
+          "for-sale",
+          "to-let"
+        ]
+      }
+    ],
+    "columns": [
+      "title",
+      "status",
+      "mandate_until"
+    ],
+    "sort": "mandate_until",
+    "limit": 10
+  }
+}

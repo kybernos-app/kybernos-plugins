@@ -38,7 +38,7 @@ const test = (values, c) => {
 /**
  * `{ status: "missing" | "empty" }`, or `{ status: "ready", metrics, chart, list, rows, samples, partial }`.
  * A part whose table or field is gone is null and `broken` counts it: the rest of the card stays true.
- * `samples` counts the rows the theme brought as examples and nobody touched since.
+ * `samples` counts the rows the theme brought as examples and nobody touched since; `unknown`, the rows moved from an older base, whose origin was lost.
  */
 export function compute(view, state, records) {
   const db = findDb(state, view.db)
@@ -96,6 +96,7 @@ export function compute(view, state, records) {
         })
     return { title, columns: columns.map((c) => fields.get(c)), rows: sorted.slice(0, limit), total: rows.length }
   })
+  const untouched = (by) => all.filter((r) => r.created?.by === by && (r.modified?.by ?? by) === by).length
   return {
     status: "ready",
     metrics,
@@ -103,7 +104,8 @@ export function compute(view, state, records) {
     list: table,
     broken,
     rows: all.length,
-    samples: all.filter((r) => r.created?.by === "template" && (r.modified?.by ?? "template") === "template").length,
+    samples: untouched("template"),
+    unknown: untouched("migration"),
     partial: [...tables.keys()].some((k) => records[k].truncated === true),
   }
 }

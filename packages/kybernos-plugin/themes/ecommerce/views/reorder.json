@@ -8,6 +8,10 @@
     "en": "Products at or under their reorder level, with their supplier",
     "fr": "Produits arrivés à leur seuil de réassort, avec leur fournisseur"
   },
+  "asks": {
+    "en": "what must I reorder, what is running out",
+    "fr": "quel stock dois-je commander, qu’est-ce qui manque en stock"
+  },
   "db": "ecommerce",
   "list": {
     "title": {

@@ -241,6 +241,7 @@ export function View({ node, readonly, host }) {
             </section>
           )}
           {data.samples > 0 && data.samples < data.rows && <p className="ktv-hint">{data.samples} lignes sur {data.rows} sont des exemples fournis avec le thème.</p>}
+          {data.unknown > 0 && <p className="ktv-hint">{data.unknown} lignes sur {data.rows} viennent d’une ancienne base : elles peuvent être des exemples.</p>}
           {data.broken > 0 && <p className="ktv-hint">Une partie de cette vue manque : tes Tables n’ont plus le champ qu’elle lit.</p>}
           {data.partial && <p className="ktv-hint">Table très longue : seules les premières lignes sont comptées.</p>}
         </>

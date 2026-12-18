@@ -24,7 +24,7 @@ const ROOT = join(REPO, 'packages', 'kybernos-plugin', 'themes')
 const NEEDS = ['kybernos/db', 'kybernos/dashboards']
 const POINTS = ['domains', 'themes', 'skills', 'teams', 'automations', 'dashboards', 'db']
 // the themes that also ship ready cards for the chat (kybernos/adaptive-ui#view, optional; test-trade-views.mjs reads them over the sample rows)
-const VIEWS = ['ecommerce']
+const VIEWS = ['ecommerce', 'real-estate', 'recruitment']
 const pointsOf = (dir) => (VIEWS.includes(dir) ? [...POINTS, 'views'] : POINTS)
 // What each shipped theme must hold: the tables its database makes, and the number of sample rows of each (demo/db-sample.json; a sample stays modest and readable).
 const EXPECT = {
