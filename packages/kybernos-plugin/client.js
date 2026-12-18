@@ -49636,7 +49636,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
         if (next.error) return
         postAuto('/kybernos-auto/settings', { autoWhitelist: next.list, autoScope: 'custom' })
       }
-      const CHIP_SETTING = { free: 'routingFreeOnly', local: 'routingPrivateAll', zdr: 'routingZdrAll', europe: 'routingEuOnly' }
+      const CHIP_SETTING = { free: 'routingFreeOnly', local: 'routingLocalOnlyAuto', zdr: 'routingZdrAll', europe: 'routingEuOnly' }
       const toggleChip = (k) => {
         if (auto && autoSeat !== null) { if (!autoBusy) postAuto('/kybernos-auto/routing/settings', { [CHIP_SETTING[k]]: autoSeat.contraintes[k] !== true }); return }
         setChips(Object.assign({}, chips, { [k]: chips[k] !== true }))
@@ -50220,7 +50220,7 @@ html.wv2-actif [data-composer-seat]{display:none !important}
       }
       const CHIP_LABELS = {
         free: [say(['Gratuit', 'Free']), say(['Ne coûte rien de plus : modèles gratuits, tes abonnements, tes machines.', 'Costs nothing more: free models, your subscriptions, your machines.'])],
-        local: [say(['Sur mes machines', 'On my machines']), say(['Cet ordinateur ou My GPU. En Auto Mode : chaque appel reste sur tes machines, même un modèle choisi à la main.', 'This computer or My GPU. In Auto Mode: every call stays on your machines, even a model you pick.'])],
+        local: [say(['Sur mes machines', 'On my machines']), say(['Cet ordinateur ou My GPU. En Auto Mode : Auto Mode ne choisit que ces modèles ; un modèle choisi à la main marche toujours.', 'This computer or My GPU. In Auto Mode: Auto Mode picks only these; a model you pick by hand still works.'])],
         zdr: [say(['Aucune donnée gardée · ZDR', 'No data kept · ZDR']), say(['Fournisseurs qui ne gardent rien (zero data retention), et tes machines.', 'Providers that keep nothing (zero data retention), and your machines.'])],
         europe: [say(['Hébergé en Europe', 'Hosted in Europe']), say(['Fournisseurs hébergés dans l’UE ou en Suisse, et tes machines.', 'Providers hosted in the EU or Switzerland, and your machines.'])],
       }

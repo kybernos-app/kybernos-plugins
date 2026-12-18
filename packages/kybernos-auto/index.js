@@ -824,7 +824,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     try { models = typeof pool.drapeaux === 'function' ? await pool.drapeaux() : [] } catch (e) { models = [] }
     envoyer(res, 200, {
       ok: true, scope: reg.scope, explicite: reg.whitelist, whitelist: typeof pool.effective === 'function' ? await pool.effective() : reg.whitelist, max: WHITELIST_MAX,
-      contraintes: { free: rr.gratuitSeul === true, local: rr.privateAll === true, zdr: rr.zdrTout === true, europe: rr.europe === true },
+      contraintes: { free: rr.gratuitSeul === true, local: rr.machinesSeul === true, zdr: rr.zdrTout === true, europe: rr.europe === true },
       models
     })
   } })
@@ -847,7 +847,7 @@ export function monterRoutesRoutage (webServerSvc, routage, opts = {}) {
     if (c.routingPrimary !== undefined) { if (c.routingPrimary !== '' && !cleModele(c.routingPrimary)) return refus('primary'); maj.routingPrimary = c.routingPrimary }
     if (c.routingFallback !== undefined) { if (c.routingFallback !== 'auto' && c.routingFallback !== 'none' && !cleModele(c.routingFallback)) return refus('fallback'); maj.routingFallback = c.routingFallback }
     if (c.routingGpuModel !== undefined) { if (typeof c.routingGpuModel !== 'string' || c.routingGpuModel.length > 200) return refus('gpu-model'); maj.routingGpuModel = c.routingGpuModel }
-    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly', 'routingPrivateAll', 'routingFreeOnly']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
+    for (const k of ['routingPrivate', 'routingAskPaidMedia', 'routingAuto', 'routingZdrAll', 'routingEuOnly', 'routingPrivateAll', 'routingFreeOnly', 'routingLocalOnlyAuto']) if (c[k] !== undefined) { if (typeof c[k] !== 'boolean') return refus(k); maj[k] = c[k] }
     for (const k of ['routingZdr', 'routingPrivateList']) if (c[k] !== undefined) {
       if (!Array.isArray(c[k]) || c[k].length > 200 || !c[k].every((x) => typeof x === 'string' && x.length > 0 && x.length <= 120)) return refus(k)
       maj[k] = Array.from(new Set(c[k]))

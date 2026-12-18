@@ -46,7 +46,7 @@ try {
   check('the seat is there', ok)
   // A known start: every model, no constraint, no declared ZDR route.
   await post('/kybernos-auto/settings', { autoScope: 'all', autoWhitelist: [] })
-  await post('/kybernos-auto/routing/settings', { routingFreeOnly: false, routingPrivateAll: false, routingZdrAll: false, routingEuOnly: false, routingZdr: [] })
+  await post('/kybernos-auto/routing/settings', { routingFreeOnly: false, routingLocalOnlyAuto: false, routingZdrAll: false, routingEuOnly: false, routingZdr: [] })
   await reload(); await openSeat()
   const st0 = await seatState()
   check('the Auto host answers the picker (models known: ' + st0.models.length + ')', st0.ok === true && st0.models.length > 0, st0)

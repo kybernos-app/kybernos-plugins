@@ -251,6 +251,17 @@ console.log('Auto Mode at the first message of a chat')
   const a = fakeAgent('s2', { provider: 'openrouter', model: 'picked-by-me' })
   const out = await w.chat.onPreStep({ agent: a, step: 1, messages: [msg('Corrige ce bug')], modelSelection: a.sel }, async () => 'next')
   check('a model the person picked is never replaced', out === 'next' && a.selects.length === 0 && w.decisions.s2.cause === 'chosen')
+  {
+    // « On my machines » is a rule of Auto Mode only (owner, 2026-12-18): a cloud model picked by hand is kept and its calls go out.
+    const wm = routing({ reg: { routingDecider: 'rules', routingLocalOnlyAuto: true } })
+    const am = fakeAgent('sm', { provider: 'openrouter', model: 'cloud-by-hand' })
+    const o = await wm.chat.onPreStep({ agent: am, step: 1, messages: [msg('Corrige ce bug')], modelSelection: am.sel }, async () => 'next')
+    check('« On my machines »: a cloud model picked by hand is kept', o === 'next' && am.selects.length === 0 && wm.decisions.sm.cause === 'chosen')
+    let calls = 0
+    const nx = () => { calls += 1; return (async function * () { yield { type: 'finish', reason: { kind: 'stop' } } })() }
+    for await (const c of wm.chat.onLlmStream({ sessionId: 'sm', provider: 'openrouter', tools: [{ name: 'x' }] }, nx)) void c
+    check('« On my machines »: its call to the cloud goes through (not held like « 100 % private »)', calls === 1)
+  }
   const off = routing({ off: ['s3'] })
   const b = fakeAgent('s3', DEFAULT)
   check('Auto Mode off for this chat: nothing happens', await off.chat.onPreStep({ agent: b, step: 1, messages: [msg('x')], modelSelection: DEFAULT }, async () => 'next') === 'next' && b.selects.length === 0)
@@ -810,8 +821,14 @@ console.log('Auto Mode in the model picker: the « A » list and the four chips 
   check('« Hosted in Europe »: only « A » models hosted in Europe or on my machines', eu.list.every((x) => x.m.europe === true || x.m.local === true) && eu.pick.m.cle === 'mistral/eu' && inA(eu), eu.list.map((x) => x.m.cle))
   const zdr = run(A, { routingZdrAll: true })
   check('« No data kept »: only « A » models of a ZDR route or on my machines (x/zdr is not in « A »)', zdr.list.every((x) => x.m.zdr === true || x.m.local === true) && zdr.pick.m.cle === 'ollama/mine' && inA(zdr), zdr.list.map((x) => x.m.cle))
-  const mine = run(A, { routingPrivateAll: true })
-  check('« On my machines » (100 % private): only « A » models of my machines', mine.list.every((x) => x.m.local === true) && mine.pick.m.cle === 'ollama/mine' && inA(mine))
+  const run2 = (list, extra) => { const r = reg(extra); return decider(sig, list, { mode: r.mode, zdrTout: r.zdrTout, europe: r.europe, gratuitSeul: r.gratuitSeul, machinesSeul: r.machinesSeul }) }
+  check('routingLocalOnlyAuto is read, and never turns « 100 % private » on', reg({ routingLocalOnlyAuto: true }).machinesSeul === true && reg({ routingLocalOnlyAuto: true }).privateAll === false && reg({ routingLocalOnlyAuto: true }).mode === 'best' && reg({}).machinesSeul === false)
+  const mine = run2(A, { routingLocalOnlyAuto: true })
+  check('« On my machines »: Auto Mode never leaves my machines (only « A » models of this computer or My GPU)', mine.list.every((x) => x.m.local === true) && mine.pick.m.cle === 'ollama/mine' && inA(mine), mine.list.map((x) => x.m.cle))
+  const gpuA = A.concat([mk('kybernos-gpu/qwen', 60, { local: true, gpu: true, prix: 0.5 })])
+  check('« On my machines »: My GPU counts as one of my machines', run2(gpuA, { routingLocalOnlyAuto: true }).list.some((x) => x.m.cle === 'kybernos-gpu/qwen') && run2(gpuA, {}).list.every((x) => x.m.cle !== 'kybernos-gpu/qwen'))
+  const noMine = run2(A.filter((m) => m.local !== true), { routingLocalOnlyAuto: true })
+  check('« On my machines » with no model of mine in « A »: no pick, the reason names the chip', noMine.pick === null && noMine.raison === 'machines-aucun', noMine.raison)
   const both = run(A, { routingFreeOnly: true, routingEuOnly: true })
   check('two chips at once: every constraint holds', both.list.every((x) => x.m.prix === 0 && (x.m.europe === true || x.m.local === true)) && both.pick.m.cle === 'ollama/mine')
   const nothing = run(A.filter((m) => m.prix !== 0), { routingFreeOnly: true })

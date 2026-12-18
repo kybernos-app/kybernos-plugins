@@ -67,6 +67,9 @@ export const lireReglagesRoutage = (brut) => {
     // « Free » in the composer's model picker, as a constraint of Auto Mode (2026-12-18): only models that cost nothing more (free, a subscription
     // the person has, their own machines). Hard, unlike the « Free first » mode, which only prefers them.
     gratuitSeul: b.routingFreeOnly === true,
+    // « On my machines » in the model picker (owner's decision, 2026-12-18): Auto Mode picks only a model of this computer or « My GPU ». A model
+    // the person picks by hand still works: that is « 100 % private » (routingPrivateAll), a separate, stricter setting this one never touches.
+    machinesSeul: b.routingLocalOnlyAuto === true,
     privateList: liste(b.routingPrivateList, 200),
     pins,
     // Kaby's Model page: '' = Auto Mode picks; 'route/model' = always that model (routed the same way, with no decision call).
@@ -399,7 +402,7 @@ export function createChatRouting (io) {
     if (pol.allowed !== null && !permis.applique) log('routing: the owner\'s list of models names none of this computer\'s, it is not applied')
     const cat = permis.cat
     const lu = opts.sig !== undefined ? { sig: opts.sig, via: 'person', trace: null } : await lire(texte, reg, cat)
-    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul })
+    const r = decider(lu.sig, cat, { biais: opts.biais !== undefined ? opts.biais : reg.biais, vite: opts.biais !== undefined ? 0 : reg.vite, mode: opts.mode !== undefined ? opts.mode : reg.mode, budgetVide: opts.budgetVide === true, epingles: reg.pins, prive: reg.prive, zdrTout: reg.zdrTout, europe: reg.europe, gratuitSeul: reg.gratuitSeul, machinesSeul: reg.machinesSeul })
     return { sig: lu.sig, via: lu.via, trace: lu.trace, vue: vueDecision(lu.sig, r), r, cat, reg }
   }
 
@@ -650,6 +653,10 @@ export function createChatRouting (io) {
       fr: 'Option « Hébergé en Europe » : aucun modèle de cet ordinateur ni aucun fournisseur hébergé en Europe ne peut répondre, et rien n’a été envoyé. Connecte un fournisseur européen (Mistral, Scaleway…) ou coupe l’option dans Routage IA.',
       en: '“Hosted in Europe” option: no model on this computer nor any provider hosted in Europe can answer, and nothing was sent. Connect a European provider (Mistral, Scaleway…) or turn the option off in AI Routing.',
     },
+    'machines-aucun': {
+      fr: 'Filtre « Sur mes machines » d’Auto Mode : ni cet ordinateur ni « Mon GPU » n’a de modèle autorisé à Auto Mode qui puisse répondre, et rien n’a été envoyé ailleurs. Ajoute un modèle de tes machines à Auto Mode (pastille A), choisis un modèle à la main, ou coupe le filtre dans le sélecteur de modèles.',
+      en: '“On my machines” filter of Auto Mode: neither this computer nor “My GPU” has a model allowed to Auto Mode that can answer, and nothing was sent anywhere else. Add a model of your machines to Auto Mode (the A badge), pick a model by hand, or turn the filter off in the model picker.',
+    },
     'gratuit-aucun': {
       fr: 'Filtre « Gratuit » d’Auto Mode : aucun modèle gratuit autorisé à Auto Mode ne peut répondre, et rien n’a été envoyé. Ajoute un modèle gratuit à Auto Mode (pastille A) ou coupe le filtre dans le sélecteur de modèles.',
       en: '“Free” filter of Auto Mode: no free model allowed to Auto Mode can answer, and nothing was sent. Add a free model to Auto Mode (the A badge) or turn the filter off in the model picker.',
@@ -680,6 +687,7 @@ export function createChatRouting (io) {
     if (rec.raison === 'zdr-aucun' && reglages().zdrTout === true) return rec.raison
     if (rec.raison === 'europe-aucun' && reglages().europe === true) return rec.raison
     if (rec.raison === 'gratuit-aucun' && reglages().gratuitSeul === true) return rec.raison
+    if (rec.raison === 'machines-aucun' && reglages().machinesSeul === true) return rec.raison
     return null
   }
   /** `llm/stream`: a chat that nothing may answer gets one plain line instead of a model call, so it never falls silently on the cloud
