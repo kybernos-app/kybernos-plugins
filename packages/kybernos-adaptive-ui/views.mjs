@@ -1,9 +1,11 @@
 // The ready views of a trade (1.5): the point `kybernos/adaptive-ui#view` a theme ships its cards through, the lines Kaby reads about them, and the route the card
 // takes its definition from. A view says WHAT to read in the person's own Tables; it never holds a figure. Nothing here opens a table: the card does, in the page.
-import { writeGuard } from './session-guard.mjs'
+import { join } from 'node:path'
+import { dshHome, writeGuard } from './session-guard.mjs'
 import { hostOK, literal, loadDefineTool, render } from './record-host.mjs'
 import { MAKE, makeTool, openWidgets, shapeNow, widgetsGuide, widgetsHandler, WIDGETS_ROUTE } from './widgets.mjs'
-import { publishWidgets } from './snapshot.mjs'
+import { openSnapshot, publishWidgets } from './snapshot.mjs'
+import { EVERY as PHONE_EVERY, ROUTE as PHONE_ROUTE, offered as phoneOffered, openPhone, phoneHandler } from './phone.mjs'
 import { BUCKETS, DAYS, EVERY, blockOf, cardOf } from './src/trade.js'
 import { STYLE_NAMES } from './src/styles.js'
 
@@ -197,7 +199,19 @@ export function tellPoint ({ registry = registryOf, schedule = setTimeout, delay
 }
 
 // 135: just before the section of kybernos-db (136), which says to read the tables with its tools. After it, a small model never came to this list.
-export function mountViews (ctx) {
+/** The kept widgets on the person's phone: sent while Kybernos runs, and only once the person asked for it. */
+function mountPhone (ctx, web) {
+  const phone = openPhone({ dir: join(dshHome(), 'kybernos', 'adaptive-ui'), widgets: openSnapshot({ list: ownViews }) })
+  const off = web.register({ kind: 'exact', path: PHONE_ROUTE, handler: phoneHandler({ phone }) })
+  if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + PHONE_ROUTE)
+  ctx.effect(() => {
+    const timer = setInterval(() => { phone.tick().catch(() => {}) }, PHONE_EVERY)
+    timer.unref?.()
+    return () => clearInterval(timer)
+  }, 'kybernos-adaptive-ui: widgets to the phone')
+}
+
+export function mountViews (ctx, config) {
   ctx.effect(() => tellPoint(), 'kybernos-adaptive-ui: view point')
   ctx.effect(() => publishWidgets(ownViews), 'kybernos-adaptive-ui: kept widgets for the other screens')
   ctx.effect(() => ctx.systemPrompt.section({ name: 'kabycard:views', order: 135, interpolate: false, text: () => [viewsGuide(offeredViews()), widgetsGuide(shapeNow(), ownViews())].filter(Boolean).join('\n\n') }), 'kybernos-adaptive-ui: views guide')
@@ -221,7 +235,8 @@ export function mountViews (ctx) {
       if (typeof off === 'function') ctx.effect(() => off, 'kybernos-adaptive-ui: ' + path)
     }
   }
+  const start = (web) => { mount(web); if (phoneOffered(config)) mountPhone(ctx, web) }
   const web = ctx.get('webServer')
-  if (web !== undefined && web !== null) mount(web)
-  else ctx.inject(['webServer'], (c) => mount(c.get('webServer')))
+  if (web !== undefined && web !== null) start(web)
+  else ctx.inject(['webServer'], (c) => start(c.get('webServer')))
 }

@@ -104,7 +104,7 @@ export function apply(ctx, config) {
     console.log("[kybernos-adaptive-ui] records disabled: " + String(e?.message ?? e))
   }
   try {
-    if (!off(config) && typeof ctx.get === "function") mountViews(ctx)
+    if (!off(config) && typeof ctx.get === "function") mountViews(ctx, config)
   } catch (e) {
     console.log("[kybernos-adaptive-ui] trade views disabled: " + String(e?.message ?? e))
   }

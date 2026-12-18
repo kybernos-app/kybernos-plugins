@@ -31,6 +31,22 @@ export const ownViews = {
   },
 }
 
+const PHONE_REFUSED = {
+  refused_on_phone: "Ce choix se fait sur ton ordinateur, pas depuis le téléphone.",
+  not_connected: "Connecte d’abord Kybernos à ton compte.",
+  snapshot_limit: "Tu as déjà trop de liens partagés. Arrête un partage, puis réessaie.",
+  snapshots_not_in_plan: "Ta formule ne permet pas encore d’envoyer tes widgets.",
+  network: "Le serveur ne répond pas. Réessaie dans un moment.",
+}
+/** The widgets on the phone: `state`, `connect` or `disconnect`. Null when this Kybernos does not offer it. */
+export async function askPhone(op, send = fetch) {
+  const r = await send("/kybernos-adaptive-ui/phone", { method: "POST", mode: "same-origin", credentials: "same-origin", redirect: "error", headers: { "content-type": "application/json" }, body: JSON.stringify({ op }), signal: AbortSignal.timeout(40000) })
+  if (r.status === 404 || !(r.headers.get("content-type") ?? "").includes("json")) return null
+  const body = await r.json()
+  if (body.ok !== true) throw Error(PHONE_REFUSED[body.error] ?? "Ça n’a pas marché. Réessaie.")
+  return body
+}
+
 const REFUSED = {
   refused_on_phone: "Ce choix se fait sur ton ordinateur, pas depuis le téléphone.",
   full: "Tu as déjà 24 widgets. Retires-en un pour garder celui-ci.",
