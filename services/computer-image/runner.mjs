@@ -271,15 +271,16 @@ const ABS_PATH = /(\/[A-Za-z0-9._@+-]+(?:\/[A-Za-z0-9._@+ -]+)*\.[A-Za-z0-9]{1,8
 
 /**
  * A turn that wrote its file somewhere else than `out` and named it in its answer (measured 2026-12-08: « /home/node/rapport-lent.txt ») still sends it: a file the answer names by
- * its full path, under the home folder (never the DSH profile), made during the turn, is copied into `out`. Nothing else is looked at. Returns the names copied.
+ * its full path, under the home folder or the workspace (never the DSH profile), made during the turn, is copied into `out`. Nothing else is looked at. Returns the names copied.
  */
 export async function gatherNamed (answer, mission, since, options = {}) {
   if (mission === null || mission === undefined || typeof answer !== 'string') return []
-  const home = options.home ?? String(process.env.HOME || '/home/node')
+  const roots = [options.home ?? String(process.env.HOME || '/home/node'), options.workspace ?? String(process.env.KYBERNOS_WORKSPACE || '/data/work')]
   const copied = []
   for (const m of answer.matchAll(ABS_PATH)) {
     const path = m[1].trim()
-    if (!path.startsWith(home + '/') || path.slice(home.length + 1).startsWith('.') || path.startsWith(mission.outDir + '/') || path.startsWith(mission.inDir + '/') || path.includes('/..')) continue
+    const root = roots.find((r) => path.startsWith(r + '/'))
+    if (root === undefined || path.slice(root.length + 1).startsWith('.') || path.startsWith(mission.outDir + '/') || path.startsWith(mission.inDir + '/') || path.includes('/..')) continue
     try {
       const st = await fsp.stat(path)
       if (!st.isFile() || st.mtimeMs < since || st.size > FILE_MAX_BYTES) continue
