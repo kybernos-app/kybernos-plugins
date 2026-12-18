@@ -1923,7 +1923,7 @@ function readBody(req) {
 }
 
 // ── the connector seam: another bundle (kybernos-db's live links) runs one Composio tool with no model ─────────────
-// globalThis[Symbol.for('kybernos.connectorCall')] is a function (toolSlug, args) => Promise<{ ok, data, error }>: one tool through the Composio MCP's
+// globalThis[Symbol.for('kybernos.connectorCall')] is a function (toolSlug, args, { once }?) => Promise<{ ok, data, error, unsure? }>: one tool through the Composio MCP's
 // COMPOSIO_MULTI_EXECUTE_TOOL synced to the workbench (unsynced, its answer came back with no results for HUBSPOT_LIST_CONTACTS, 15/12/2026), with the key
 // resolved at each call (never cached, never handed out). `data` is the tool's own `data` (its answer when it has none). The direct slug call is only a fallback.
 export const CONNECTOR_SEAM = Symbol.for('kybernos.connectorCall')
@@ -1931,7 +1931,7 @@ const TOOL_SLUG_RE = /^[A-Z][A-Z0-9_]{2,119}$/
 
 export function makeConnectorCall(ctx, call) {
   const run = typeof call === 'function' ? call : mcpToolCall
-  return async (tool, args) => {
+  return async (tool, args, options) => {
     try {
       if (!TOOL_SLUG_RE.test(String(tool))) return { ok: false, error: 'not a tool slug' }
       const key = await resolveComposioKey(ctx)
@@ -2004,6 +2004,8 @@ export function makeConnectorCall(ctx, call) {
           if (multiError === null) multiError = payload !== null && typeof payload === 'object' && payload.error ? String(payload.error).slice(0, 300) : 'no result'
         }
       } catch (e) { multiError = 'call failed: ' + failureCode(e) }
+      // A write is sent once: no second road when the answer of the first one is not clear. `unsure` says the app may have done it.
+      if (options !== null && typeof options === 'object' && options.once === true) return { ok: false, error: multiError || 'no result', unsure: true }
       try {
         const direct = unwrap(await run(key.value, tool, argsObj))
         const dp = direct !== null && direct !== undefined && direct.isError === true ? null : toolPayload(direct)

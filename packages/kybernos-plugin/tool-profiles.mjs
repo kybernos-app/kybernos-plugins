@@ -60,6 +60,8 @@ export const CORE_TOOLS = [
   // A live card read with a key of the vault: one approval card, a GET only, numbers only. The card section of the prompt names it in every
   // chat, so it must be there too (live check 2026-12-18: hidden in a « code » session, the card could never be made).
   'vault_feed',
+  // A HubSpot record shown in a card (kybernos-adaptive-ui): the card section of the prompt names both in every chat. The write asks its own approval.
+  'hubspot_record', 'hubspot_apply',
   // The answer to a comment left on a file or a page (kybernos-maquettes): a comment can arrive in any chat, a coding one
   // included, and its message asks for this tool by name (live check 2026-12-18: hidden in a « code » session, Kaby could not answer).
   'maquette_comment_reply',

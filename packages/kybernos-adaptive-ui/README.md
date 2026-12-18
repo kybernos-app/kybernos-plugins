@@ -53,13 +53,31 @@ owner saw. The vault checks the mark after the yes and before it gives the grant
 
 An ended feed says why (« 2 h écoulées », « carte fermée »…) and asks Kaby for a new yes; nothing restarts on its own.
 
+## Change one HubSpot record (1.3)
+
+« Montre-moi la fiche de l’opportunité Atelier Nacre » opens one deal, contact or company of the person's HubSpot in a card. They change values in the
+card, see before and after, ask for the write, then approve it apart.
+
+1. `hubspot_record` reads the record through the connector seam of kybernos-composio and returns a card that holds a handle (`Record`, source kind
+   `connector`), never a value. The card reads the values on `/kybernos-adaptive-ui/record`, with the owner's session.
+2. The card prepares the change on the host (closed list of fields, checked values) and sends one chat message with a one-time number.
+   `hubspot_apply` takes that number only: the model cannot change what is written.
+3. The host reads the record again, asks the engine's own approval (record, fields, before and after), reads it once more, writes once, then reads to
+   verify. A shown field that changed in between stops everything: nothing is written and the draft is kept. Putting the old values back takes the same road.
+
+Fields: deal stage, amount, close date and owner; contact first name, last name, email, phone and job title; company name, phone and city.
+Own chat only: never a sub-agent, an outside task or a schedule. Handles live in memory: a restart forgets them and the card says so.
+Limits: HubSpot has no conditional write, so a change in the instant between the last read and the write is not seen. Only shown fields are compared,
+not the ones HubSpot recalculates by itself. A write whose answer is lost is never sent again: the card says whether it could be verified.
+
 ## How it works
 
-- Host (`index.js`): adds the KabyCard contract to the system prompt (`systemPrompt.section`), nothing else. No route, no tool.
+- Host (`index.js`): adds the KabyCard contract to the system prompt (`systemPrompt.section`). `record-host.mjs` adds two tools and one route,
+  for the HubSpot record (`records.mjs`: its life; `hubspot.mjs`: its fields and calls).
 - Client (`client.js`, **generated**): renders `kaby-ui` fences (`conversation.chat.markdown.fence`) and a larger view in the right sidebar.
   The model's JSON is validated (`src/contract.js`); anything invalid shows as plain text. No HTML, script or URL chosen by the model runs.
 - Sources: user data, tool results, demo data, and three public feeds the person switches on themselves (Kraken EUR/USD, Frankfurter, Open-Meteo).
-  Actions on records stay drafts until a separate confirmation.
+  Actions on local records stay drafts until a separate confirmation. One HubSpot record can be changed from its card (above).
 
 ## Stored
 

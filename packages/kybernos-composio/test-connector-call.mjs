@@ -38,6 +38,17 @@ const mcp = (payload) => ({ jsonrpc: '2.0', id: 2, result: { content: [{ type: '
 }
 
 {
+  const calls = []
+  const call = makeConnectorCall(ctx, async (key, tool) => {
+    calls.push(tool)
+    if (tool === 'COMPOSIO_MULTI_EXECUTE_TOOL') throw new Error('timeout')
+    return mcp([{ id: '9' }])
+  })
+  const r = await call('HUBSPOT_UPDATE_X', {}, { once: true })
+  ok('once: a write whose answer is lost is not sent a second way, and says it is not sure', r.ok === false && r.unsure === true && calls.filter((t) => t !== 'COMPOSIO_MANAGE_CONNECTIONS').length === 1)
+}
+
+{
   const call = makeConnectorCall(ctx, async (key, tool) => tool === 'COMPOSIO_MULTI_EXECUTE_TOOL'
     ? mcp({ data: [{ response: { successful: true, data: { results: [{ id: '7' }] } } }] })
     : mcp({ successful: false, data: null, error: 'tool not found' }))

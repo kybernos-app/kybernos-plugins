@@ -15,8 +15,9 @@ import vizCSS from "./viz.css"
 import extraCSS from "./extra.css"
 import { Explore } from "./explore.jsx"
 import { Live } from "./live.jsx"
+import { Record } from "./record.jsx"
 import { vaultDraft } from "../vault-guide.js"
-const library = { ...widgets, ...biz, ...viz, ...extra, Explore, Live }
+const library = { ...widgets, ...biz, ...viz, ...extra, Explore, Live, Record }
 import { WorkTable } from "./work.jsx"
 import { Places } from "./places.jsx"
 import { listPins, savePin, removePin, subscribePins } from "./pins.js"
@@ -255,6 +256,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
         formStore={formStore}
         scope={scope}
         versionKey={`${current.id}:${current.revision}:${n.id}`}
+        host={host}
         begin={() => (host ? prepare(host.ctx, host.sessionId) : null)}
       />
     )
@@ -385,7 +387,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
       <style>{style + widgetStyle + workStyle + pinStyle + bizCSS + vizCSS + extraCSS + provenanceCSS}</style>
       <div className="kc-head">
         <span className="kc-origin">
-          <Provenance badge={provenance} />
+          {source?.kind !== "connector" && <Provenance badge={provenance} />}
           {source && source.kind !== "demo" ? <span className="kc-origin-name">{report ? report.label : source.label}</span> : null}
         </span>
         <span>
@@ -400,7 +402,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
       >
         <div className="kc-head" hidden={!view}>
           <span className="kc-origin">
-            <Provenance badge={provenance} />
+            {source?.kind !== "connector" && <Provenance badge={provenance} />}
             {source && source.kind !== "demo" ? <span className="kc-origin-name">{report ? report.label : source.label}</span> : null}
             <span>v{current.revision}</span>
           </span>
@@ -440,7 +442,7 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
             </div>
           </details>
         )}
-        {!snapshot && !offset && (
+        {!snapshot && !offset && source?.kind !== "connector" && (
           <button
             type="button"
             onClick={() => {

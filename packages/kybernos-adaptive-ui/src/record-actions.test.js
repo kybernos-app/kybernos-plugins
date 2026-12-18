@@ -204,7 +204,7 @@ test("les brouillons create/edit/validate sont français, relus et sans texte li
 
 test("le guide d'action encadre l'hôte sans autoriser Gmail, HubSpot, le JSON ni l'écriture directe", () => {
   assert.match(actionGuide, /Action KabyCard · /)
-  assert.match(actionGuide, /No actions for Gmail or HubSpot local/)
+  assert.match(actionGuide, /No such draft for Gmail or HubSpot local/)
   assert.match(actionGuide, /never treat KabyCard JSON/i)
   assert.match(actionGuide, /explicit confirmation/i)
   assert.match(actionGuide, /identify the actual record/i)
