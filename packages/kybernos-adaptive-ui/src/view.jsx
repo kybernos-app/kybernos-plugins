@@ -24,9 +24,10 @@ const library = { ...widgets, ...biz, ...viz, ...extra, Explore, Live, Record, V
 const ownHead = ["connector", "tables"]
 import { WorkTable } from "./work.jsx"
 import { Places } from "./places.jsx"
-import { listPins, savePin, removePin, subscribePins } from "./pins.js"
+import { LIMIT, listPins, savePin, removePin, subscribePins } from "./pins.js"
 import {Totals} from './totals.jsx'
 import { Board as PinnedBoard } from './board.jsx'
+import { keepInSync } from "./sync.js"
 import pinStyle from "./pins.css"
 import { prepare } from "./draft.js"
 import { snapshotSource } from "./sources.js"
@@ -500,8 +501,8 @@ function Card({ versions, scope, openPanel, docked = false, snapshot, children, 
             />
           </label>
           <p>
-            Copie locale de toute la carte, sans filtres ni modifications en cours. Visible dans tous les fils
-            de ce navigateur. N’épingle pas de données confidentielles.
+            Copie de toute la carte, sans filtres ni modifications en cours. Gardée sur cet ordinateur, la même
+            dans tous tes navigateurs. N’épingle pas de données confidentielles.
           </p>
           <div className="kc-switch">
             <button
@@ -553,7 +554,7 @@ export function Board() {
         setRemove(null)
       } catch {
         setItems([])
-        setError("Copies locales indisponibles ou illisibles.")
+        setError("Tes épingles sont illisibles dans ce navigateur.")
       }
     }
     refresh()
@@ -565,7 +566,7 @@ export function Board() {
       <div className="kc-head">
         <h2>Mes widgets</h2>
         {typeof kbHelpPill === "function" ? kbHelpPill(React.createElement) : null}
-        <span>{items.length} / 12</span>
+        <span>{items.length} / {LIMIT}</span>
       </div>
       {location.protocol !== "file:" && <><Totals/><TableCounter /></>}
       {location.protocol !== "file:" && <><OwnWidgets /><ReadyViews /></>}
@@ -575,7 +576,7 @@ export function Board() {
           <Records />
         </>
       )}
-      <p>Copies locales · actualisation manuelle, sauf les vues de ton métier, relues toutes les minutes</p>
+      <p>Copies datées, gardées sur cet ordinateur · actualisation manuelle, sauf les vues de ton métier, relues toutes les minutes</p>
       <div className="kc-switch">
         <button type="button" aria-expanded={simulate} onClick={() => show(!simulate)}>
           {simulate ? "Fermer la simulation" : "Tester le flux simulé"}
@@ -830,5 +831,6 @@ export function apply(ctx) {
     () => ctx.slots.inject(general, () => ctx.slots.register({ name: general, id: "kybernos-adaptive-ui-experience", order: 90 }, ExperienceSetting)),
     "KabyCard: help improve Kybernos",
   )
+  ctx.effect(() => keepInSync(), "KabyCard: the same widgets in every browser")
   ctx.effect(() => keepSharing(version), "KabyCard: what was counted, once a day")
 }

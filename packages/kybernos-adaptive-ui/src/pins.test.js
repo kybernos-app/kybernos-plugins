@@ -42,10 +42,10 @@ test("snapshots persist revisions, trim titles and upsert by scope newest first"
 
 test("a full store permits updates but never silently evicts", (t) => {
   browser(t)
-  for (let i = 0; i < 12; i++) savePin(pin(String(i)))
+  for (let i = 0; i < 24; i++) savePin(pin(String(i)))
   savePin({ ...pin("0"), variant: "line" })
-  assert.throws(() => savePin(pin("extra")), /12/)
-  assert.equal(listPins().length, 12)
+  assert.throws(() => savePin(pin("extra")), /24/)
+  assert.equal(listPins().length, 24)
   assert.equal(listPins()[0].variant, "line")
 })
 

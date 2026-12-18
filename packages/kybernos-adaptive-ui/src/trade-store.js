@@ -1,4 +1,4 @@
-// What the ready views read, and the one thing they keep: a presentation the person raised the thumb for, on this device.
+// What the ready views read, and the one thing they keep: a presentation the person raised the thumb for (sync.js takes it to their other browsers).
 import { compute, findDb, objectsOf, viewId, BUCKETS } from "./trade.js"
 
 const KEY = "kybernos-adaptive-ui:views:v1"
@@ -78,7 +78,7 @@ export async function readView(view, signal, ask = get) {
   return compute(view, state, records)
 }
 
-const load = () => {
+export const allLooks = () => {
   try {
     const all = JSON.parse(localStorage.getItem(KEY) ?? "{}")
     return Object.fromEntries(Object.entries(all).filter(([id, v]) => viewId.test(id) && BUCKETS.includes(v)))
@@ -86,12 +86,15 @@ const load = () => {
     return {}
   }
 }
-export const keptFor = (id) => load()[id] ?? null
+export const keptFor = (id) => allLooks()[id] ?? null
 /** `show` null forgets. Throws when the browser refuses to store: the card then says so. */
 export function keep(id, show) {
-  const all = load()
+  const all = allLooks()
   if (show === null) delete all[id]
   else all[id] = show
+  putLooks(all)
+}
+export function putLooks(all) {
   localStorage.setItem(KEY, JSON.stringify(all))
   window.dispatchEvent(new Event(KEY))
 }

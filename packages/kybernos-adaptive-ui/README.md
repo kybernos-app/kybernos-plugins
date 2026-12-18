@@ -7,7 +7,14 @@ kanban, map, planning, forms and questionnaires. Version 1.1.0-rc.1, card protoc
 
 1. Ask as usual: « Simule les ventes de lundi à mercredi : 120, 180 et 150 €. Montre uniquement une courbe. »
 2. Ask for a change in plain words: « Passe cette courbe en barres. » The same card gets one new revision (KabyPatch), never a second card.
-3. Pin a card to keep a dated local copy in « Mes widgets ».
+3. Pin a card to keep a dated local copy in « Mes widgets », the same in every browser that opens this computer.
+
+## The same widgets everywhere (1.11)
+
+- The pins (24 at most) and the presentations kept with the thumb live on the computer, in `<DSH home>/kybernos/adaptive-ui/kept.json`. Nothing goes to a server.
+- Each browser keeps its own copy, so it works alone. It tells the computer what changed and takes the rest: when the app opens, after each choice, when the window comes back to the front (`src/sync.js`, `kept.mjs`).
+- A browser that had its own pins before 1.11 gives them at the first opening. The later copy of a card wins. What finds no room stays in that browser, put aside.
+- The order and the width of the tiles stay with each browser. Through the phone tunnel the route is refused, as for the widgets.
 
 ## Where the numbers come from (1.1)
 
