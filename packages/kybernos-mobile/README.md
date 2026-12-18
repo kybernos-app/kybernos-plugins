@@ -165,6 +165,9 @@ drew under the iPhone's home indicator.
 - **Settings** is a list of pages (rows of 40 px, vertical), then, once one is picked, the page under a "back" bar
   (« ‹ Settings »): not a strip of tabs. In a page, a setting is its text, then its control under it when the text would
   be left with less than 180 px.
+  Since 2026-12-18 a page reads like a phone's own settings: the bar shows the page's name with one way back, its help is a
+  sheet from the bottom, a row is its label and its control on one line (`data-kbmob-row`, told by shape in `client.js`),
+  cards have a tone and no line, five filters or more slide on one line, the page slides in, and a swipe from the left edge goes back.
 - **Pages** (Kybers, Workspaces, Creations, Automations, Skills, Connectors): DSH sizes its grids and toolbars for a desktop
   (330 px card columns, a toolbar of 592 px). The browser half **measures** the page and marks what does not fit
   (`data-kbmob-fit`): a card grid gets columns that fit, a toolbar that overflows (or squeezes a search field to 4 px, or a

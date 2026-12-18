@@ -1067,6 +1067,117 @@ window.__ModuleLoader__.load({
             b.setAttribute('aria-label', kt('Retour aux Réglages', 'Back to Settings'))
           } catch (err) { /* the bar still works as a tap */ }
         }
+        /** A page of Settings reads like a phone's own settings (owner, 2026-12-18: « vraiment optimisé et pas juste un web responsive »). The pages come from the engine and from a dozen bundles, so a row is told
+         *  by its shape: two boxes side by side, a text then ONE control. Its kind is stamped (`data-kbmob-row`: switch, value, button) and mobile.css draws it: the label and the control on one line, the
+         *  description under both. The card that holds rows is stamped `data-kbmob-group`. A shape that is not recognised keeps its own drawing. */
+        const CONTROLS = 'button, select, input, textarea, a[href], [role="switch"], [role="radiogroup"], [role="group"]'
+        const rowKind = (row) => {
+          const kids = Array.prototype.slice.call(row.children).filter((c) => c.getClientRects().length > 0)
+          if (kids.length !== 2 || kids[0].matches(CONTROLS) || kids[0].children.length === 0) return null
+          if (Array.prototype.slice.call(kids[0].childNodes).some((n) => n.nodeType === 3 && String(n.textContent).trim() !== '')) return null
+          // the text may carry its « i » or « ? », and a link-like button in its description; anything else is a control of its own (a row of tabs, a toolbar)
+          if (kids[0].querySelector('input, select, textarea, [role="switch"], [role="radiogroup"], [role="group"], [role="tab"]') !== null || kids[0].firstElementChild.tagName === 'BUTTON') return null
+          const end = kids[1]
+          const inside = (end.matches(CONTROLS) ? [end] : []).concat(Array.prototype.slice.call(end.querySelectorAll(CONTROLS))).filter((c) => c.tagName !== 'INPUT' || c.type !== 'hidden')
+          if (inside.length === 0) return null
+          if (end.matches('.kbr-oui-non')) return 'switch'
+          if (inside.length !== 1) return null
+          const c = inside[0]
+          if (c.matches('[role="switch"], input[type="checkbox"]')) return 'switch'
+          if (c.matches('select, button[aria-haspopup="listbox"], button[aria-haspopup="menu"]')) return 'value'
+          if (c.tagName === 'BUTTON' && String(c.textContent).trim().length > 0 && String(c.textContent).trim().length <= 16) return 'button'
+          return null
+        }
+        let pageScan = null
+        const syncSettingsPage = () => { if (pageScan === null) pageScan = setTimeout(() => { pageScan = null; markSettingsPage() }, 80) }
+        undo.push(() => clearTimeout(pageScan))
+        const markSettingsPage = () => {
+          try {
+            const modal = document.querySelector('[data-shortcut-modal="settings"]')
+            if (modal === null || modal === undefined || !modal.hasAttribute(SETTINGS_PAGE_ATTR) || typeof modal.querySelectorAll !== 'function') return
+            const box = modal.lastElementChild
+            if (box === null || box === undefined) return
+            // the page's own title says what the bar already says: the first heading, when it is the page's name
+            const bar = modal.querySelector('[data-kbmob-name]')
+            const name = bar === null ? '' : String(bar.getAttribute('data-kbmob-name')).toLowerCase()
+            const head = box.querySelector('h1, h2')
+            if (head !== null && name !== '' && String(head.textContent).trim().toLowerCase().indexOf(name) === 0) mark(head, 'data-kbmob-ptitle', '1')
+            for (const c of Array.prototype.slice.call(box.querySelectorAll(CONTROLS), 0, 600)) {
+              // the row is at most three boxes above its control
+              let row = c.parentElement
+              for (let i = 0; i < 3 && row !== null && row !== box; i += 1, row = row.parentElement) {
+                if (row.hasAttribute('data-kbmob-row')) break
+                if (getComputedStyle(row).display !== 'flex') continue
+                const kind = rowKind(row)
+                if (kind === null) continue
+                mark(row, 'data-kbmob-row', kind)
+                break
+              }
+            }
+            // a card: a box as wide as the page with a plain line around it. The outermost one only; a dashed box, a notice in colour and a field keep theirs
+            for (const c of Array.prototype.slice.call(box.querySelectorAll('div:not([data-kbmob-group]), section:not([data-kbmob-group]), article:not([data-kbmob-group])'), 0, 1200)) {
+              if (c.offsetWidth < 260 || c.offsetHeight < 64) continue
+              const cs = getComputedStyle(c)
+              if (cs.borderTopStyle !== 'solid' || cs.borderLeftStyle !== 'solid' || parseFloat(cs.borderTopWidth) === 0 || parseFloat(cs.borderTopLeftRadius) < 8) continue
+              const rgb = (String(cs.borderTopColor).match(/[\d.]+/g) || []).slice(0, 3).map(Number)
+              if (rgb.length === 3 && Math.max.apply(null, rgb) - Math.min.apply(null, rgb) > (Math.max.apply(null, rgb) > 1 ? 40 : .16)) continue
+              if (c.parentElement.closest('[data-kbmob-group], .kbhp-pop, [role="dialog"] [role="dialog"], [role="radiogroup"]') !== null || c.matches(CONTROLS + ', .kbhp-pop') || c.querySelector(':scope > input, :scope > textarea') !== null) continue
+              mark(c, 'data-kbmob-group', '1')
+            }
+            // five filters or more that wrap on several lines are one line that slides
+            for (const c of Array.prototype.slice.call(box.querySelectorAll('button:nth-child(5)'), 0, 60)) {
+              const line = c.parentElement
+              const kids = Array.prototype.slice.call(line.children)
+              if (line.hasAttribute('data-kbmob-chips') || line.closest('[role="grid"], .kbhp-pop') !== null || getComputedStyle(line).display.indexOf('flex') < 0) continue
+              if (kids.every((k) => k.tagName === 'BUTTON' && k.offsetHeight <= 64 && k.offsetWidth < box.clientWidth * .7) && line.offsetHeight > 1.6 * kids[0].offsetHeight) mark(line, 'data-kbmob-chips', '1')
+            }
+          } catch (err) { /* the page keeps its own drawing */ }
+        }
+        // A description is two lines at most; a tap on it shows the rest, and puts it back.
+        const onDesc = (e) => {
+          try {
+            const t = e.target
+            if (!narrow() || typeof t.closest !== 'function' || t.closest('button, a') !== null) return
+            const d = t.closest('[data-kbmob-row] > :first-child > :not(:first-child)')
+            if (d !== null) d.toggleAttribute('data-kbmob-whole')
+          } catch (err) { /* it stays as it is */ }
+        }
+        document.addEventListener('click', onDesc)
+        undo.push(() => document.removeEventListener('click', onDesc))
+        // The page follows the finger from the left edge, and a third of the width (or a quick flick) goes back to the list, as in a phone's own settings. Vertical moves stay a scroll.
+        let pull = null
+        const pulled = () => { const m = document.querySelector('[data-shortcut-modal="settings"][' + SETTINGS_PAGE_ATTR + ']'); return m === null || m === undefined ? null : m }
+        const onPullStart = (e) => {
+          pull = null
+          try {
+            const t = e.touches !== undefined && e.touches.length === 1 ? e.touches[0] : null
+            if (t === null || t.clientX > 32 || !narrow()) return
+            const m = pulled()
+            if (m !== null && m.contains(e.target)) pull = { m, box: m.lastElementChild, x: t.clientX, y: t.clientY, at: Date.now(), on: false }
+          } catch (err) { pull = null }
+        }
+        const onPullMove = (e) => {
+          if (pull === null) return
+          const t = e.touches[0]
+          const dx = t.clientX - pull.x
+          if (!pull.on) {
+            if (Math.abs(t.clientY - pull.y) > Math.max(10, dx)) { pull = null; return }
+            if (dx < 10) return
+            pull.on = true
+          }
+          pull.box.style.transform = 'translateX(' + Math.max(0, dx) + 'px)'
+        }
+        const onPullEnd = (e) => {
+          if (pull === null) return
+          const p = pull
+          pull = null
+          p.box.style.transform = ''
+          if (!p.on || e.type === 'touchcancel') return
+          const dx = e.changedTouches[0].clientX - p.x
+          if (dx > window.innerWidth / 3 || (dx > 50 && Date.now() - p.at < 250)) p.m.removeAttribute(SETTINGS_PAGE_ATTR)
+        }
+        const PULL = [['touchstart', onPullStart], ['touchmove', onPullMove], ['touchend', onPullEnd], ['touchcancel', onPullEnd]]
+
         // Settings on a phone: a list of pages, then the page. A pick sets data-kbmob-page (mobile.css hides the list and
         // shows the page under a "back" bar, a pseudo-element of the page); a tap on that bar clears it.
         // A page of Settings opens at its top: the engine keeps one scrolling box for all of them, and the next page opened half-way down (seen on a phone, on Kaby).
@@ -1091,7 +1202,7 @@ window.__ModuleLoader__.load({
               const btn = t.closest('nav > div:last-child > button')
               if (btn !== null && page !== null && page !== undefined) {
                 setTimeout(() => {
-                  try { modal.setAttribute(SETTINGS_PAGE_ATTR, '1'); page.setAttribute('data-kbmob-back', kt('Réglages', 'Settings')); backButton(modal, page) } catch (err) { /* gone */ }
+                  try { modal.setAttribute(SETTINGS_PAGE_ATTR, '1'); page.setAttribute('data-kbmob-back', kt('Réglages', 'Settings')); page.setAttribute('data-kbmob-name', String(btn.textContent || '').trim() || kt('Réglages', 'Settings')); modal.setAttribute('data-kbmob-seen', '1'); backButton(modal, page); syncSettingsPage() } catch (err) { /* gone */ }
                 }, 0)
               }
             } else if (page !== null && page !== undefined && t === page) {
@@ -1125,6 +1236,8 @@ window.__ModuleLoader__.load({
           document.addEventListener('touchend', onTouchEnd, { passive: true })
           undo.push(() => { try { document.removeEventListener('touchstart', onTouchStart); document.removeEventListener('touchend', onTouchEnd) } catch (err) { /* gone */ } })
         } catch (err) { /* no touch events */ }
+
+        for (const [ev, fn] of PULL) { document.addEventListener(ev, fn, { passive: true }); undo.push(() => document.removeEventListener(ev, fn)) }
 
         // The pages' own grids and toolbars are sized for a desktop (a card column of 330 px in a 304 px page, a row of
         // 592 px): the ones that do not fit are marked, mobile.css gives the mark its rule. A mark stays (a fitted box no
@@ -1424,7 +1537,7 @@ window.__ModuleLoader__.load({
         }
         const tick = () => {
           const root = document.documentElement
-          if (phone()) syncSettingsList()
+          if (phone()) { syncSettingsList(); syncSettingsPage() }
           if (!phone()) { syncChatBar(''); if (root.hasAttribute('data-kbmob-view')) root.removeAttribute('data-kbmob-view'); return }
           syncMenu()
           const view = document.querySelector(HOME_MODE_SLOT) !== null ? 'home'

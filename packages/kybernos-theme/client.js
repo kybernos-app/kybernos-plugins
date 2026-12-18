@@ -932,7 +932,7 @@ window.__ModuleLoader__.load({
         // `rowsDescription` shown under the label (`below`) or behind an « i » (`info`, only the descriptions a page marks `data-kb-desc="fold"`); `helpButton` the « ? » in a square (`boxed`)
         // or the sign alone (`bare`) or the sign with its word, « Help » (`named`: the owner's item 27, the mockup's page bar); `cardsFrame` cards with their frame (`boxed`) or on the page (`flat`); `chipsStyle` outlined pills (`pill`) or plain text (`plain`); `groupTitles` the group names
         // of the Settings menu shown (`shown`) or hidden, a space taking their place (`hidden`).
-        tabsNav: 'tabs', rowsLayout: 'stacked', rowsDescription: 'below', helpButton: 'bare', cardsFrame: 'boxed', chipsStyle: 'pill', groupTitles: 'shown',
+        tabsNav: 'tabs', rowsLayout: 'stacked', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'boxed', chipsStyle: 'pill', groupTitles: 'shown',
         // The menu, the chat and the search on a small screen (600 px or less; see PRES_RULES), same rule: every default is today's look. `drawerSize` the drawer's search, rows, workspaces and
         // dock, and the button that opens it, at the usual size (`standard`) or made for a thumb (`large`); `drawerPanels` the engine's own rows of the drawer (its pinned pages, such as « Code review ») shown
         // as they are (`shown`) or left out so that only Kybernos's rows are drawn (`hidden`); `composerSize` the message box's buttons and its text (`standard` | `large`); `newChatCards` what an empty chat
@@ -946,7 +946,7 @@ window.__ModuleLoader__.load({
         rating: 'thumbs',
         // `messageSize`: the size of the text of the messages on a phone (list item 33), four sizes two pixels apart: `compact` 15 px, `standard` 17 px (the default, Simple and Complete alike: the
         // the phone's stylesheet draws it, no token), `large` 19 px and `xlarge` 21 px; the code in a block follows (15.5 to 17 px) and scrolls sideways. These are the sizes at the phone's normal font setting, which then applies (up to 115 %). Wider than 600 px: the engine's own size.
-        messageSize: 'large',
+        messageSize: 'xlarge',
         // Chat: the colour of your messages and its text, the frame of the agent's replies and their text
         bubbleUser: 'auto', textUser: null, replyBg: 'none', replyColor: null, textReply: null,
         // The tone of the sidebar, shadows, glow
@@ -1660,6 +1660,8 @@ window.__ModuleLoader__.load({
         // a notice with its button: the sentence, then the button under it
         ['drawer-large', [PRES_PAGE + ' .kbmem-note:has(> svg):has(> button)'], 'display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;align-items:start'],
         ['drawer-large', [PRES_PAGE + ' .kbmem-note:has(> svg):has(> button) > button'], 'grid-column:2;justify-self:start'],
+        // the phone layer's own sizes (chat title, the rows of every sheet, second lines): one step up with the rest
+        ['drawer-large', ['body'], '--kbmob-t-title:20px;--kbmob-fs-title:20px;--kbmob-t-row:18px;--kbmob-t-sub:15px;--kbmob-t-min:14px'],
         ['drawer-large', ['.kbmob-menu'], 'width:46px;height:46px;border-radius:23px'],
         ['drawer-large', ['.kbmob-menu svg'], 'width:26px;height:26px'],
         // drawerPanels = hidden: the drawer draws only Kybernos's rows (Automations, Apps…) and then the Workspaces. The engine's own rows of the same list (its pinned pages: « Code review », « Automation tasks »,
@@ -3111,7 +3113,7 @@ window.__ModuleLoader__.load({
           // `messageActions` is read by the Kybernos plugin (the one that draws the row): `'tap'` hides the row under the agent's answers (copy, read aloud, stars, branch, usage, report) until a tap on the answer,
           // and puts its buttons at 44 px (kybernos-mobile). Absent or another word = the row is drawn as in the full app (shown on a phone, on hover on a computer).
           // `presentation` is the layout of the Settings pages (PRES_RULES): menu of rows for the Kaby page, rows opposite their label, « ? Help » named, cards on the page, chips as text, descriptions a page marks behind an « i ».
-          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'grid', rating: 'thumbs', messageSize: 'large' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
+          options: { touch: true, presentation: { tabsNav: 'list', rowsLayout: 'inline', rowsDescription: 'info', helpButton: 'bare', cardsFrame: 'flat', chipsStyle: 'plain', groupTitles: 'hidden', drawerSize: 'large', drawerPanels: 'hidden', composerSize: 'large', newChatCards: 'grid', rating: 'thumbs', messageSize: 'xlarge' }, appPage: { log: false, computer: 'linked' }, padlock: ['tasks', 'connectors'], messageActions: 'tap' },
           menu: {
             entries: [{ id: 'kyber', shown: false, order: 0 }, { id: 'tasks', shown: true, order: 1 }, { id: 'connectors', shown: true, order: 2 }],
             unlisted: 'hide',

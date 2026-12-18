@@ -792,7 +792,7 @@
     padding-bottom: 6px;
   }
   [data-shortcut-modal="settings"][data-kbmob-page] > div:first-child::after {
-    content: attr(data-kbmob-back);
+    content: attr(data-kbmob-name);
     display: flex;
     align-items: center;
     height: 44px;
@@ -1703,6 +1703,141 @@
   :root [data-shortcut-modal="settings"]:not([data-kbmob-page]) .kbs-search:not([data-kbmob-none]) svg {
     width: 18px !important;
     height: 18px !important;
+  }
+
+  /* SETTINGS, a page as a phone's own settings (2026-12-18). The bar: one way back at the left, the page's name in the middle, its help at the right; no cross (the list has the way out), no second title. */
+  [data-shortcut-modal="settings"][data-kbmob-page]:has(> div:first-child + nav) > nav + div {
+    display: none !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page]:has(> div:first-child + nav) > div:first-child {
+    grid-area: 1 / 1 / 2 / 3 !important;
+    padding: calc(4px + var(--kb-sat, env(safe-area-inset-top, 0px))) 56px 4px 8px !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] > div:first-child::after {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    text-align: center;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-ptitle] {
+    font-size: 0 !important;
+    line-height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] :is(.kbhp-head:has(> [data-kbmob-ptitle]) > .kbhp-wrap, .kbhp-head:has(> [data-kbmob-ptitle]) > .kbhp-tail, [data-kbmob-ptitle] .kbhp-wrap) {
+    position: fixed !important;
+    top: calc(4px + var(--kb-sat, env(safe-area-inset-top, 0px)));
+    inset-inline-end: 8px;
+    z-index: 3;
+    margin: 0 !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] .kbhp-head:has(> [data-kbmob-ptitle]) {
+    height: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 0 !important;
+    line-height: 0 !important;
+  }
+  /* The help of a page is a sheet from the bottom, over a dimmed page. */
+  [data-shortcut-modal="settings"][data-kbmob-page] .kbhp-pop {
+    position: fixed !important;
+    inset: auto 0 0 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    max-height: 80dvh !important;
+    padding-bottom: calc(24px + var(--kb-sab, env(safe-area-inset-bottom, 0px))) !important;
+    border: 0 !important;
+    border-radius: 22px 22px 0 0 !important;
+    box-shadow: 0 0 0 100vmax color-mix(in srgb, black 55%, transparent) !important;
+  }
+  /* A row: the label and its control on one line, what it means under both, over the whole width. */
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row][data-kbmob-row] {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto !important;
+    align-items: center !important;
+    gap: 0 14px !important;
+    min-height: 56px;
+    padding-block: 8px !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :first-child {
+    display: contents !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :first-child > :first-child {
+    grid-area: 1 / 1;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :first-child > :not(:first-child) {
+    grid-column: 1 / -1;
+    margin-top: 2px;
+    color: var(--kbmob-dim);
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :first-child > :not(:first-child):not([data-kbmob-whole], :has(button, a, svg)) {
+    display: -webkit-box !important;
+    overflow: hidden !important;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row] > :last-child {
+    grid-area: 1 / 2;
+    justify-self: end;
+    margin: 0 !important;
+  }
+  /* the value of a choice is a word and its chevron, as dim as a value is on a phone; the whole word is in the sheet it opens */
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :last-child {
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: 44vw !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :last-child :is(button, select),
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :is(button, select):last-child {
+    min-width: 0 !important;
+    text-overflow: ellipsis;
+    padding-inline: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+    color: var(--kbmob-dim) !important;
+    text-align: end;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :not(button, select):last-child {
+    padding: 0 !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-row="value"] > :not(button, select):last-child > :is(button, select) {
+    max-width: 100% !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-chips] {
+    box-sizing: border-box;
+    width: 0 !important;
+    min-width: 100% !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    scrollbar-width: none;
+    -webkit-mask-image: linear-gradient(90deg, black calc(100% - 28px), transparent);
+    mask-image: linear-gradient(90deg, black calc(100% - 28px), transparent);
+    padding-inline-end: 28px !important;
+  }
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-chips] > button {
+    flex: none !important;
+    white-space: nowrap !important;
+  }
+  /* the card that holds the rows: a tone, no line around it; a hairline between two rows is the rows' own */
+  [data-shortcut-modal="settings"][data-kbmob-page] [data-kbmob-group] {
+    border: 0 !important;
+    border-radius: 14px !important;
+    corner-shape: round;
+    background: var(--kbmob-card) !important;
+  }
+  /* From the list to a page and back, the screen slides; not when the person asked for less motion. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-shortcut-modal="settings"][data-kbmob-page] > div:last-child {
+      animation: kbmob-set-in .26s cubic-bezier(.2, .8, .2, 1);
+    }
+    [data-shortcut-modal="settings"][data-kbmob-seen]:not([data-kbmob-page]) > nav {
+      animation: kbmob-set-back .26s cubic-bezier(.2, .8, .2, 1);
+    }
   }
 
   /* PAGES: the title of a page shares the menu button's line (the rules belong to the core plugin, which owns the kb6- header: .kb6-headrow in
@@ -3075,6 +3210,10 @@
     font-weight: 600 !important;
     line-height: 1.4 !important;
   }
+  /* the box of header actions beside the title takes what it holds, not half of the bar (« Plan my we… » had 134 px of 274) */
+  html[data-kbmob-view="chat"] [data-slot="conversation.session.header"] nav[aria-label] + div {
+    flex: 0 0 auto !important;
+  }
   /* Home has no chat title: the bar writes « New chat » in its place (`data-kbmob-title`, client.js). */
   html[data-kbmob-view="home"] .kbmob-chatbar[data-kbmob-title]::before {
     content: attr(data-kbmob-title);
@@ -3380,4 +3519,10 @@
   .kbrp-card :is(select, textarea, input[type="text"]) {
     font-size: var(--kbmob-t-sub) !important;
   }
+}
+@keyframes kbmob-set-in {
+  from { transform: translateX(100%); }
+}
+@keyframes kbmob-set-back {
+  from { transform: translateX(-28%); opacity: .4; }
 }

@@ -328,9 +328,20 @@ ok('Settings, on a phone: the page head has no « Open configuration file » (fo
   assert.match(look, /\[data-shortcut-modal="settings"\] \[data-slot="settings\.action"\] \{\s*display: none !important;/)
   assert.match(look, /\[data-shortcut-modal="settings"\] button:has\(\[data-slot="settings\.close"\]\) \{\s*min-width: 44px !important;\s*min-height: 44px !important;/)
   assert.match(cssSrc, /\[data-kbmob-page\] > div:first-child::before \{\s*content: "\\2039";[^}]*font-size: calc\(var\(--kbmob-fs-title\) \* 1\.5\);/, 'the chevron is the size of a title and a half (a token, not a new literal)')
-  assert.match(cssSrc, /\[data-kbmob-page\] > div:first-child::after \{\s*content: attr\(data-kbmob-back\);/, 'the label follows it')
+  assert.match(cssSrc, /\[data-kbmob-page\] > div:first-child::after \{\s*content: attr\(data-kbmob-name\);/, 'the bar says the name of the page (2026-12-18)')
   assert.match(cssSrc, /padding: calc\(4px \+ var\(--kb-sat, env\(safe-area-inset-top, 0px\)\)\) 8px 4px 8px !important;/, 'the list leaves room above its first row')
   assert.doesNotMatch(cssSrc.slice(0, lookStart), /settings\.action|settings\.close/, 'a computer keeps the button')
+})
+
+ok('Settings, on a phone, reads like a phone\'s own settings: no second title, the help at the right of the bar and as a sheet, the control at the right of its label, no line around a card, filters on one line, and a slide that respects « less motion »', () => {
+  const at = (sel) => { const i = look.indexOf(sel); assert.ok(i >= 0, sel); return look.slice(i, look.indexOf('}', i)) }
+  assert.match(at('[data-kbmob-page] [data-kbmob-ptitle] {'), /font-size: 0 !important/)
+  assert.match(at('[data-kbmob-page] .kbhp-pop {'), /inset: auto 0 0 0 !important/)
+  assert.match(at('[data-kbmob-page] [data-kbmob-row][data-kbmob-row] {'), /grid-template-columns: minmax\(0, 1fr\) auto !important/)
+  assert.match(at('[data-kbmob-page] [data-kbmob-group] {'), /border: 0 !important/)
+  assert.match(at('[data-kbmob-page] [data-kbmob-chips] {'), /flex-wrap: nowrap !important/)
+  const motion = cssSrc.slice(cssSrc.lastIndexOf('@media', cssSrc.indexOf('animation: kbmob-set-in')), cssSrc.indexOf('animation: kbmob-set-in'))
+  assert.match(motion, /prefers-reduced-motion: no-preference/)
 })
 
 ok('Auto Routing, « Advanced settings »: the summary wraps under its title instead of sitting in a second column', () => {
