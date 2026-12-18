@@ -14,7 +14,7 @@ const fields = {
   Container: { items: "Node[]", "layout?": ["row", "stack"] },
   Metric: { label: "string", value: "number", "unit?": ["EUR", "%", "count"] },
   Chart: { ...appearance, labels: "string[]", values: "number[]", "previous?": "number[]", variant: ["line", "bar"], "preset?": ["auto"], "display?":["chart","table"] },
-  Live: { ...appearance, feed: [...Object.keys(publicFeeds), "inventory", "sales"], view: ["line", "candle", "bar", "table"], "preset?": ["auto"], "minutes?":[15,30,60,90], "overlay?":["MM50 + tendance","MM50","tendance","sans indicateur"] },
+  Live: { ...appearance, feed: [...Object.keys(publicFeeds), "inventory", "sales", "vault"], view: ["line", "candle", "bar", "table"], "preset?": ["auto"], "minutes?":[15,30,60,90], "overlay?":["MM50 + tendance","MM50","tendance","sans indicateur"], "grant?": "string", "label?": "string", "unit?": "string", "every?": [15, 30, 60, 300] },
   Image: { asset: ["alba", "forno", "piazza"], alt: "string" },
   Carousel: { items: "Image[]" },
   Table: { ...appearance, columns: "string[]", rows: "(string|number)[][]", "view?":["table","bar","line","map","dashboard","auto"], "job?":["general","sales","field","analyst"] },
@@ -31,7 +31,8 @@ const limits = { nodes: 100, depth: 8, arrayLength: 256, stringLength: 4096, ope
 const idPattern = /^[A-Za-z][A-Za-z0-9_-]{0,39}$/
 const credentialId = /^(?:sk-|ghp_|github_pat_|xox[baprs]-|AKIA|bearer[-_]|token[-_]|api[-_]?key[-_])/i
 export const versions = Object.freeze(["0.2", "0.3", "0.5", "0.6", "0.7", "0.8", "0.9"])
-const sourceKinds = ["demo", "user", "tool", "public"]
+const sourceKinds = ["demo", "user", "tool", "public", "vault"]
+const vaultGrant = /^kvf_[A-Za-z0-9_-]{22}$/
 const sourceLength = 120
 
 export const catalog = {
@@ -46,7 +47,7 @@ export const catalog = {
   fields: structuredClone(fields),
   live: {
     publicFeeds: { ...publicFeeds },
-    rules: "0.9 only. For public feeds use source kind public and exact provider label above. For inventory and sales use demo. Only fx supports candle, minutes and overlay. Patch presentation only, never feed.",
+    rules: "0.9 only. For public feeds use source kind public and exact provider label above. For inventory and sales use demo. Feed vault only with a grant returned by vault_feed: source kind vault, grant, label, unit and every exactly as returned; never otherwise. Only fx supports candle, minutes and overlay. Patch presentation only, never feed.",
   },
   limits: { ...limits },
   rules:
@@ -203,7 +204,16 @@ function validateTree(card, subtree) {
         check(node.view !== "candle" || node.feed === "fx", here, "candles require fx")
         check(node.feed==='fx'||(node.minutes===undefined&&node.overlay===undefined),here,'FX only')
         const provider = publicFeeds[node.feed]
-        if (provider) {
+        const keyed = node.feed === "vault"
+        for (const key of ["grant", "label", "unit", "every"]) check(keyed || !Object.hasOwn(node, key), here, "vault feed fields only")
+        if (keyed) {
+          check(card.source.kind === "vault", here, "expected vault source")
+          check(typeof node.grant === "string" && vaultGrant.test(node.grant), here, "expected a vault_feed grant")
+          check(typeof node.label === "string" && node.label.trim() !== "" && node.label.length <= 80, here, "expected a short label")
+          check(node.unit === undefined || node.unit.length <= 12, here, "expected a short unit")
+          check(node.every !== undefined, here, "expected every")
+          check(node.view !== "candle", here, "candles require fx")
+        } else if (provider) {
           check(card.source.kind === "public" && card.source.label === provider, here, "expected public feed provider")
         } else check(card.source.kind === "demo", here, "expected demo source")
         hasLive = true
@@ -240,6 +250,7 @@ function validateTree(card, subtree) {
   visit(card.body, "/body", 1)
   if (hasLive) for (const id of ids) check(!credentialId.test(id), "/id", "unexpected credential prefix")
   if (!subtree) check(card.source?.kind !== "public" || hasLive, "/source", "public requires a Live feed")
+  if (!subtree) check(card.source?.kind !== "vault" || hasLive, "/source", "vault requires a Live feed")
   if(!subtree)snapshotSource(card)
   return card
 }

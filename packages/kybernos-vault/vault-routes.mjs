@@ -46,7 +46,7 @@ const HTTP = {
   json_required: 415, too_large: 413, not_found: 404, method_not_allowed: 405, locked: 423, wrong_key: 409, wrong_kit: 409, no_vault: 404, damaged: 409, cannot_be_opened: 409,
   no_chrome: 503, crash_loop: 503, browser_unavailable: 503, chrome_failed: 503, profile_in_use: 409, no_window: 409, nothing_typed: 409, several_password_fields: 409, no_username: 409, bad_url: 400,
   unknown_request: 404, expired: 410, replaced: 409, cancelled: 409, already_used: 409, card_changed: 409, cvv_required: 400, approval_needed: 409, not_approved: 409,
-  not_implemented: 501, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
+  not_implemented: 501, not_available: 503, hands_gone: 503, hands_timeout: 504, hands_unavailable: 503
 }
 const FIELD_OF = { bad_access: 'access', too_many_grants: 'access', no_grant: 'access', bad_kit: 'kit', wrong_kit: 'kit', bad_name: 'name', bad_origin: 'origin0', bad_origins: 'origin0', too_many_origins: 'origin0', bad_card_number: 'number', bad_card_expiry: 'expiry', bad_totp: 'totp', bad_note: 'note', cvv_refused: 'cvv', bad_cvv: 'cvv', bad_pay_mode: 'payMode', bad_auto_limit: 'autoLimit', bad_currency: 'currency', cvv_required: 'cvv', auto_needs_cvv: 'cvv', auto_limit_required: 'autoLimit' }
 
@@ -208,7 +208,7 @@ const SEAM_GONE = () => { const e = new Error('The vault is not running.'); e.co
 // On a cloud computer (vault lot 2) the person's secrets are never stored: its vault tools ask the owner's own computer (relay-host.mjs). Only these routes answer there,
 // so the page can say what the vault is and nothing is saved, revealed or imported on the machine.
 export const CLOUD_COMPUTER_ROUTES = ['/kybernos-vault/status', '/kybernos-vault/list', '/kybernos-vault/scopes', '/kybernos-vault/activity']
-export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh'), relay = null, cloudComputer = false } = {}) {
+export function createVaultRoutes ({ seam, guard = writeGuard, home = process.env.DSH_HOME || join(homedir(), '.dsh'), relay = null, cloudComputer = false, feeds = null } = {}) {
   const hands = async () => {
     if (seam === undefined || seam === null || typeof seam.hands !== 'function') throw SEAM_GONE()
     try { return await seam.hands() } catch (e) { const err = new Error('The vault could not be started.'); err.code = e?.code === 'hands_gone' ? 'hands_gone' : 'hands_unavailable'; throw err }
@@ -363,6 +363,11 @@ export function createVaultRoutes ({ seam, guard = writeGuard, home = process.en
     return { entry: summary(updated) }
   })
 
+  // A live card reads its feed (Adaptive UI 1.2). Numbers and times only; the grant id is the whole subject, and an unknown or ended one says so.
+  routes['/kybernos-vault/feed'] = route(['GET'], {}, async ({ query }) => {
+    if (feeds === null) throw refuse('not_available', 'Live feeds are not available here.')
+    return { feed: await feeds.read(String(query.get('id') ?? '')) }
+  })
   // The vault relay (vault lot 2): what the person's cloud computers ask of this vault, for the card above the message box (relay-host.mjs). The list hands the card a
   // one-time value per request that « Allow » must carry back, so the read is behind the same session as the write; a phone can read, never answer (writeGuard).
   routes['/kybernos-vault/relay'] = route(['GET'], {}, async () => ({ requests: relay === null ? [] : relay.list() }))

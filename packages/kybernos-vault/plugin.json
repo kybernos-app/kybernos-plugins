@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/vault",
   "kind": "code",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "name": {
     "en": "Vault",
     "fr": "Coffre"

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { engine, stream } from "../engine.mjs"
-import { load } from "../feeds.mjs"
+import { load, loadVault } from "../feeds.mjs"
 import { loadLocal } from "../local.mjs"
 import samples from "../samples.json"
 import { draw } from "./live-plot.js"
@@ -41,6 +41,15 @@ const sources = {
     "Montants fictifs par tranche de 5 secondes.",
   ],
 }
+const every = (s) => (s < 60 ? `toutes les ${s} s` : s === 60 ? "chaque minute" : `toutes les ${s / 60} min`)
+/** A feed read with a key of the vault (1.2): its words come from the node, which vault_feed filled in. */
+const vaultSource = (node) => [
+  node.label,
+  "Via ton coffre",
+  node.unit ?? "",
+  (node.every ?? 30) * 1000,
+  `Lu ${every(node.every ?? 30)} par ton ordinateur, tant que la carte reste ouverte (2 h au plus). La clé ne quitte pas le coffre.`,
+]
 const views = { line: "Courbe", candle: "Chandeliers", bar: "Barres", table: "Tableau" }
 const paris = (options) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Europe/Paris", ...options }).format
 const stamp = paris({ dateStyle: "short", timeStyle: "medium" })
@@ -144,8 +153,12 @@ function Plot({
   )
 }
 
-function connection(feed, demo, delay) {
-  let state = { data: demo ? loadLocal(feed) : samples[feed], label: demo ? "Démonstration" : "Instantané" }
+function connection(feed, demo, delay, grant) {
+  const keyed = feed === "vault"
+  let state = {
+    data: keyed ? { id: "vault", at: null, points: [] } : demo ? loadLocal(feed) : samples[feed],
+    label: keyed ? "Connexion…" : demo ? "Démonstration" : "Instantané",
+  }
   const listeners = new Set()
   function emit(data, label, options = {}) {
     state = { ...state, ...options, data: data ?? state.data, label: label ?? state.label }
@@ -154,7 +167,7 @@ function connection(feed, demo, delay) {
   const hub = engine(
     {
       [feed]: {
-        read: (signal) => (demo ? loadLocal(feed) : load(feed, signal)),
+        read: (signal) => (keyed ? loadVault(grant, signal) : demo ? loadLocal(feed) : load(feed, signal)),
         delay,
         label: demo ? "Simulation active" : feed === "fx" ? "Connexion au direct…" : "Actualisation active",
         stream: feed === "fx" ? stream : null,
@@ -186,19 +199,20 @@ function connection(feed, demo, delay) {
   }
   return { subscribe, snapshot: () => state, hub, pause, emit }
 }
-function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inheritStyle }) {
-  const [title, source, unit, delay, note] = sources[feed]
+function Feed({ feed, node, initial, readonly, formStore, id, versionKey, prefs, inheritStyle }) {
+  const keyed = feed === "vault"
+  const [title, source, unit, delay, note] = keyed ? vaultSource(node) : sources[feed]
   const fx = feed === "fx",
     demo = feed === "inventory" || feed === "sales"
   const format = fx || feed === "stats" ? rate : number
   const date = feed === "stats" ? daily : stamp
   const channel = React.useMemo(() => {
-    if (readonly || !formStore) return connection(feed, demo, delay)
-    const key = JSON.stringify([id, feed])
+    if (readonly || !formStore) return connection(feed, demo, delay, node.grant)
+    const key = JSON.stringify([id, feed, node.grant ?? null])
     formStore.live ??= new Map()
-    if (!formStore.live.has(key)) formStore.live.set(key, connection(feed, demo, delay))
+    if (!formStore.live.has(key)) formStore.live.set(key, connection(feed, demo, delay, node.grant))
     return formStore.live.get(key)
-  }, [formStore, id, feed, readonly, demo, delay])
+  }, [formStore, id, feed, readonly, demo, delay, node.grant])
   const { hub, pause, emit } = channel
   const {
     data,
@@ -217,17 +231,27 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
       emit(null, null, { view: initial })
     }
   }, [initial, emit, versionKey])
+  // The owner has just said yes to this feed: it starts by itself, and the grant ends if the card is not read within 5 minutes.
+  useEffect(() => {
+    if (keyed && !readonly && !hub.active && !document.hidden && channel.snapshot().label === "Connexion…") {
+      hub.start(feed)
+    }
+  }, [keyed, readonly, hub, feed, channel])
+  const ended = label.startsWith("Autorisation terminée")
   function toggle() {
     if (hub.active) return pause()
     if (readonly || document.hidden) return
     hub.start(feed)
     emit(null, "Chargement…")
   }
-  const status =
-    label === "En pause"
+  const status = ended
+    ? "ended"
+    : label === "En pause"
       ? "paused"
       : !hub.active
-        ? "snapshot"
+        ? keyed && !readonly && label === "Connexion…"
+          ? "loading"
+          : "snapshot"
         : label === "En direct"
           ? "live"
           : label === "Simulation active"
@@ -239,13 +263,17 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
                 : "loading"
   const now = useNow()
   const badge = feedProvenance({ status, at: data.at, demo }, now)
-  const reason = status === "offline" ? label.split("·").slice(1).join("·").trim() : ""
+  const empty = !data.points.length
+  const said = status === "offline" || status === "ended" ? label.split("·").slice(1).join("·").trim() : ""
+  const reason = empty && status === "offline" ? "pas encore de lecture" : said
   const { bid, ask } = data
   const points = fx ? data.points.filter((p) => p.t > data.points.at(-1).t - minutes * 60000) : data.points
   const weather = feed === "weather"
   const current = weather ? points[0] : points.at(-1)
   const values = points.map((p) => p.v)
-  const summary = fx
+  const summary = empty
+    ? []
+    : fx
     ? [
         ["Bid", rate(bid)],
         ["Ask", rate(ask)],
@@ -266,7 +294,7 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
             {source} <Provenance badge={reason ? { ...badge, detail: reason } : badge} live />
           </div>
         </div>
-        {!readonly && (
+        {!readonly && !ended && (
           <button className="klive-toggle" type="button" onClick={toggle}>
             {hub.active ? "Pause" : status === "paused" ? "Reprendre" : demo ? "Simuler" : "Activer le flux"}
           </button>
@@ -274,12 +302,17 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
       </div>
       <div className="klive-reading">
         <div className="klive-quote">
-          {format(current.v)} <small>{unit}</small>
+          {empty ? "—" : format(current.v)} <small>{unit}</small>
         </div>
         <span>
-          {weather ? "Prévision" : "Lecture"} · {stamp(weather ? current.t : data.at)} (Paris)
+          {empty
+            ? ended
+              ? "Aucune lecture"
+              : "En attente de la première lecture"
+            : `${weather ? "Prévision" : "Lecture"} · ${stamp(weather ? current.t : data.at)} (Paris)`}
         </span>
       </div>
+      {!empty && (
       <div className="klive-views" role="group" aria-label="Affichage">
         {Object.entries(views)
           .filter(([id]) => fx || id !== "candle")
@@ -296,6 +329,7 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
             </button>
           ))}
       </div>
+      )}
       {fx && (
         <div className="klive-views" role="group" aria-label="Période">
           {[15, 30, 60, 90].map((m) => (
@@ -314,7 +348,7 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
           ))}
         </div>
       )}
-      {view === "table" ? (
+      {empty ? null : view === "table" ? (
         <div className="klive-table" tabIndex={0}>
           <table aria-label={`${title} (${unit})`}>
             <thead>
@@ -345,6 +379,7 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
           {...{ points, view, feed, format, date, unit, readonly }}
         />
       )}
+      {summary.length > 0 && (
       <div className="klive-summary">
         {summary.map(([key, value]) => (
           <div key={key}>
@@ -353,17 +388,22 @@ function Feed({ feed, initial, readonly, formStore, id, versionKey, prefs, inher
           </div>
         ))}
       </div>
-      <div className="klive-note">{note}</div>
+      )}
+      <div className="klive-note">
+        {note}
+        {ended && " Pour reprendre, demande à Kaby de relancer le flux : ton accord sera redemandé."}
+      </div>
       {prefs && <PresetMenu prefs={prefs} view={view} switchView={view=>emit(null,null,{view})} />}
     </section>
   )
 }
 
 export function Live({ node, readonly, scope, formStore, versionKey, prefs, inheritStyle }) {
-  if (!Object.hasOwn(sources, node.feed)) return null
+  if (!Object.hasOwn(sources, node.feed) && node.feed !== "vault") return null
   return (
     <Feed
-      key={JSON.stringify([scope, node.id, node.feed, !!readonly])}
+      node={node}
+      key={JSON.stringify([scope, node.id, node.feed, node.grant ?? null, !!readonly])}
       feed={node.feed}
       initial={node.view}
       prefs={prefs}

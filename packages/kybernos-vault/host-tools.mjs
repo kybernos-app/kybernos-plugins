@@ -250,6 +250,7 @@ export function mountTools (ctx, seam, options = {}) {
       isUnattended: (exec) => runs.isRun(chatOf(exec)) || automationRun(exec && exec.agent),
       // On a cloud computer the vault is the owner's own computer's (vault lot 2): kybernos-cloud carries the requests with the computer's token, which it never hands out.
       relay: onCloudComputer(options.env ?? process.env) ? cloudRelay() : null,
+      feeds: options.feeds ?? null,
       requestHttpApproval: request => ctx.get('approval').request(request),
       requestBrowserApproval: request => ctx.get('approval').request(request),
       requestRunApproval: request => ctx.get('approval').request(request),
@@ -270,7 +271,7 @@ export function mountTools (ctx, seam, options = {}) {
         // Stop: a payment request of this chat ends with the turn the owner stopped.
         if (isObj(event) && event.type === 'turn/end' && isObj(event.data) && isObj(event.data.reason) && event.data.reason.kind === 'aborted') {
           const stopped = chatRootOf(ctx, session && session.id)
-          if (stopped !== '') { vault.tasks.revoke(stopped); vault.cancelPayments(stopped, 'stopped') }
+          if (stopped !== '') { vault.tasks.revoke(stopped); vault.cancelPayments(stopped, 'stopped'); options.feeds?.revokeChat(stopped) }
           return
         }
         if (!isObj(event) || event.type !== 'user/message' || !isObj(event.data) || !isObj(event.data.source) || event.data.source.kind !== 'user') return
@@ -279,7 +280,7 @@ export function mountTools (ctx, seam, options = {}) {
           vault.tasks.begin(chat)
           const content = event.data.content
           const text = Array.isArray(content) ? content.map(part => part?.text ?? '').join('') : content
-          if (typeof text === 'string' && /^(?:révoquer le coffre|revoke vault)[.!]?$/iu.test(text.trim())) vault.tasks.revoke(chat)
+          if (typeof text === 'string' && /^(?:révoquer le coffre|revoke vault)[.!]?$/iu.test(text.trim())) { vault.tasks.revoke(chat); options.feeds?.revokeChat(chat) }
         }
       } catch (e) { /* a message is not held up by this */ }
     }, undefined, 'task tracking')

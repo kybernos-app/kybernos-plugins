@@ -28,7 +28,27 @@ The exact date and time (Paris) is in the badge's tooltip. Logic: `src/provenanc
 « Mes widgets » has an « Aider à améliorer Kybernos » box, unticked by default. When ticked, this device keeps daily totals of six
 events per card type (shown, revised, pinned, plain-text fallback, invalid card, error) in its local storage, for 30 days.
 No value, text, source, name or identifier can get in: `check` in `src/usage.js` refuses any other key, and `src/usage.test.js`
-fails if a value slips through. Unticking deletes the totals. Nothing is sent yet: the server module that receives them comes next.
+fails if a value slips through. Unticking deletes the totals. Nothing is sent yet: the server module that receives them comes after
+the server's module split, and only with this notice, approved by the owner on 2026-12-18, shown first:
+
+> Si vous cochez « Aider à améliorer Kybernos », l’application envoie une fois par jour des totaux anonymes sur l’usage des cartes :
+> combien sont affichées, modifiées ou épinglées, par type de carte, avec la version du plugin. Aucune valeur, aucun texte, aucun nom
+> de source ou de client n’est envoyé. Ces totaux sont gardés 90 jours, puis supprimés, et effacés avec votre compte. Décocher la case
+> efface aussi ce qui n’a pas encore été envoyé.
+
+## Live feeds with a vault key (1.2)
+
+A card can show a number read with a key of the Vault and refresh it by itself, for example a stock level or the balance of an account.
+The owner says yes once, on a card that names everything (decided 2026-12-18):
+
+1. Kaby calls `vault_feed` (kybernos-vault) with the entry, one exact GET address, where the key goes, where the number is in the answer, a rhythm
+   (15 s, 30 s, 1 min or 5 min), a label and a unit. Only in the owner's own chat; never a team, Telegram, a schedule or a cloud computer.
+2. The yes covers that entry, that address and that rhythm, while the card stays open, for 2 hours at most. It ends earlier on Stop,
+   on « Révoquer le coffre », when the card has not been read for three rhythms (closed), or after five failures in a row.
+3. The card (`feed: "vault"`, source kind `vault`) holds only the grant id. It reads `/kybernos-vault/feed` on its own host, with the
+   owner's session, and gets numbers and times, never the site's answer. The request is made by Hands, and each read is in the vault's activity.
+
+An ended feed says why (« 2 h écoulées », « carte fermée »…) and asks Kaby for a new yes; nothing restarts on its own.
 
 ## How it works
 

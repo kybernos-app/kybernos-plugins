@@ -15,6 +15,7 @@ import { HELPER } from './key-store-keychain.mjs'
 import { mountRoutes } from './host-routes.mjs'
 import { mountTools, onCloudComputer, teamNameOf } from './host-tools.mjs'
 import { createRelayHost, RELAY_POLL_MS } from './relay-host.mjs'
+import { createFeeds } from './vault-feeds.mjs'
 
 export const name = 'kybernos-vault'
 
@@ -60,6 +61,14 @@ export function apply (ctx) {
     }
     const browser = createBrowserHost({ hands, log: (line) => console.log('[kybernos-vault] ' + line) })
     const seam = Object.freeze({ version: 2, dir, keySource: () => pickKeySource(), hands, browser })
+    // Live feeds (Adaptive UI 1.2): the grants the owner approved, read by the card through a route. Kept in memory only: a restart ends them all.
+    let feeds = null
+    try {
+      feeds = createFeeds({
+        call: async (g, useId) => (await hands()).call('http', { entryId: g.entryId, useId, task: 'live feed: ' + g.label, timeoutMs: 12_000, ...(g.caller ? { caller: g.caller } : {}), request: { method: 'GET', url: g.url }, inject: g.inject }, { timeoutMs: 27_000 }),
+        log: (line) => console.log('[kybernos-vault] ' + line)
+      })
+    } catch (e) { feeds = null; console.log('[kybernos-vault] live feeds disabled: ' + String(e && e.message ? e.message : e)) }
     globalThis[Symbol.for('kybernos.vault')] = seam
     if (ctx !== null && ctx !== undefined && typeof ctx.effect === 'function') {
       ctx.effect(() => () => {
@@ -84,7 +93,7 @@ export function apply (ctx) {
       }
     } catch (e) { relay = null; console.log('[kybernos-vault] relay disabled: ' + String(e && e.message ? e.message : e)) }
     // Each half is mounted on its own: a failure in one never takes down the other, and never DSH itself.
-    for (const [label, mount] of [['routes', (c, s) => mountRoutes(c, s, relay)], ['tools', mountTools]]) {
+    for (const [label, mount] of [['routes', (c, s) => mountRoutes(c, s, relay, feeds)], ['tools', (c, s) => mountTools(c, s, { feeds })]]) {
       try { mount(ctx, seam) } catch (e) { console.log('[kybernos-vault] ' + label + ' disabled: ' + String(e && e.message ? e.message : e)) }
     }
     return { seam }
