@@ -177,7 +177,7 @@
                       : null)
                   : h('span', { className: 'kb6-origin-line' }, origin.error !== null && origin.error !== undefined ? origin.error : kbe('No chat mentions this file')))
             : null,
-          h('div', { className: 'kb6-popbody' + (barPage === true ? ' kb6-popbody-page' : '') }, barPage === true ? h(fileBar.Page, { absolutePath: path, version: artRev, sessionId: '' }) : h(ArtBody, { name: name, load: load, path: path, rev: artRev })),
+          h('div', { className: 'kb6-popbody', style: barPage === true ? { display: 'flex', flexDirection: 'column', padding: 0, overflow: 'hidden' } : undefined }, barPage === true ? h(fileBar.Page, { absolutePath: path, version: artRev, sessionId: '' }) : h(ArtBody, { name: name, load: load, path: path, rev: artRev })),
           (popShare !== null ? h(KbShareDialog, { item: popShare, onClose: () => setPopShare(null) }) : null),
           (popPub !== null ? h(KbPublishDialog, { item: popPub, onClose: () => setPopPub(null) }) : null))
       )
