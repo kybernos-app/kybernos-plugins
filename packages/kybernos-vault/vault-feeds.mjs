@@ -2,6 +2,7 @@
 //
 // vault_http asks the owner at every call, so a card cannot refresh by itself. A feed grant is the narrow exception the owner chose (2026-12-18):
 //   - one entry, one exact GET address, the secret in one header or address parameter, no extra header, no body;
+//   - or one read-only tool of one custom MCP connector, with the exact arguments the owner saw (`mcp`, vault-feed-mcp.mjs);
 //   - one rhythm (15 s, 30 s, 1 min or 5 min): a read sooner than that gets the last number again, nothing is sent;
 //   - it ends after 2 hours, when nobody has read it for a while (the card was closed), on Stop, on « Revoke vault », or after 5 failures in a row.
 // The request is made by Hands, as for vault_http: the value never reaches the browser or the model. The card gets numbers and times only,
@@ -9,6 +10,7 @@
 //
 // Pure: no engine, no disk. `call(grant, useId)` reaches Hands; `now` and `random` are injected for the tests.
 import { randomBytes } from 'node:crypto'
+import { parseMcp } from './vault-feed-mcp.mjs'
 
 export const FEED_EVERY = Object.freeze([15, 30, 60, 300]) // seconds
 export const FEED_MAX_MS = 2 * 60 * 60 * 1000
@@ -37,8 +39,12 @@ export function parseFeed (args) {
   if (a.headers !== undefined || a.body !== undefined) return refuse('feed_plain_get', 'A live feed sends no extra header and no body.')
   let url
   try { url = new URL(String(a.url ?? '')) } catch (e) { return refuse('bad_url', 'The address is not valid.') }
-  if (url.protocol !== 'https:' || url.username !== '' || url.password !== '' || url.hash !== '') return refuse('bad_url', 'The address must be a plain https address.')
+  // A connector may run on this computer (http there, as the vault itself allows); anything else is https.
+  const here = a.mcp !== undefined && url.protocol === 'http:' && ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname)
+  if ((url.protocol !== 'https:' && !here) || url.username !== '' || url.password !== '' || url.hash !== '') return refuse('bad_url', 'The address must be a plain https address.')
   if ([...url.searchParams.keys()].some((k) => /method|override|action|delete|revoke|execute|callback/i.test(k))) return refuse('feed_not_a_read', 'This address does not look like a read.')
+  const mcp = a.mcp === undefined ? undefined : parseMcp(a.mcp)
+  if (mcp === null) return refuse('bad_mcp', 'mcp must be {tool, arguments?}: the name of one read-only tool and its arguments (1000 characters at most).')
   const i = a.inject
   if (!isObj(i) || Object.keys(i).some((k) => !['where', 'name', 'template', 'field'].includes(k))) return refuse('bad_inject', 'inject must be {where, name, template?, field?}.')
   if (i.where === 'header' ? !FEED_HEADERS.test(String(i.name ?? '')) : i.where === 'query' ? !FEED_QUERY.test(String(i.name ?? '')) : true) {
@@ -54,7 +60,7 @@ export function parseFeed (args) {
   if (label === '') return refuse('bad_label', 'label names what the number is, in a few words.')
   const unit = clip(a.unit, UNIT)
   const inject = { where: i.where, name: i.name, ...(i.template === undefined ? {} : { template: i.template }), ...(i.field === undefined ? {} : { field: i.field }) }
-  return { ok: true, feed: { url: url.href, origin: url.origin, inject, path: a.path, every, label, unit } }
+  return { ok: true, feed: { url: url.href, origin: url.origin, inject, path: a.path, every, label, unit, ...(mcp === undefined ? {} : { mcp }) } }
 }
 
 /** The number at `path` in a parsed JSON answer, or null. A numeric text (« 1.0842 ») counts: many APIs send prices as text. */
@@ -69,7 +75,7 @@ export function pick (body, path) {
   return typeof v === 'number' && Number.isFinite(v) && Math.abs(v) <= 1e12 ? v : null
 }
 
-export function createFeeds ({ call, now = () => Date.now(), random = () => randomBytes(16).toString('base64url').slice(0, 22), log = () => {} } = {}) {
+export function createFeeds ({ call, prepare = null, now = () => Date.now(), random = () => randomBytes(16).toString('base64url').slice(0, 22), log = () => {} } = {}) {
   const feeds = new Map() // id -> grant
 
   const end = (id, why) => {
@@ -91,11 +97,27 @@ export function createFeeds ({ call, now = () => Date.now(), random = () => rand
     grant ({ chat, entry, caller, feed }) {
       const t = now()
       sweep(t)
-      for (const [id, g] of feeds) if (g.chat === chat && g.entryId === entry.id && g.url === feed.url && g.path === feed.path) end(id, 'replaced') // one card, one grant
+      for (const [id, g] of feeds) if (g.chat === chat && g.entryId === entry.id && g.url === feed.url && g.path === feed.path && JSON.stringify(g.mcp) === JSON.stringify(feed.mcp)) end(id, 'replaced') // one card, one grant
       if (feeds.size >= MAX_FEEDS) end(feeds.keys().next().value, 'too_many')
       const id = 'kvf_' + random()
       feeds.set(id, { id, chat, entryId: entry.id, entryName: clip(entry.name, 80), caller: caller ?? null, ...feed, grantedAt: t, expiresAt: t + FEED_MAX_MS, lastRead: null, fetchedAt: null, inflight: null, points: [], failures: 0, n: 0 })
       return { id, every: feed.every, expiresAt: t + FEED_MAX_MS, label: feed.label, unit: feed.unit }
+    },
+
+    /** A connector's feed is checked once before its card is written (it answers, the tool exists and only reads). An address needs nothing. Never throws. */
+    async open (id) {
+      const g = feeds.get(id)
+      if (g === undefined) return { ok: false, code: 'unknown' }
+      if (g.mcp === undefined) return { ok: true }
+      try {
+        if (prepare === null) throw Object.assign(new Error('no connector support'), { code: 'feeds_unavailable' })
+        await prepare(g, 'kb-feed-' + id + '-open')
+      } catch (e) {
+        const code = typeof e?.code === 'string' ? e.code.slice(0, 40) : 'unreachable'
+        end(id, code)
+        return { ok: false, code }
+      }
+      return feeds.has(id) ? { ok: true } : { ok: false, code: 'revoked' }
     },
 
     /** What a card shows. Never throws; never more than one request per rhythm, however many tabs read. */

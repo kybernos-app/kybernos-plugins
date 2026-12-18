@@ -96,7 +96,7 @@ function parseHttp (p) {
     if (i.field !== undefined && (typeof i.field !== 'string' || !/^[a-z][A-Za-z0-9_]{0,40}$/.test(i.field))) throw bad('inject.field is a field name of the entry.')
     return { where: i.where, name: i.name, template: i.template, field: i.field }
   })
-  return { useId: p.useId, entryId: p.entryId, task: p.task ?? null, caller: callerOf(p.caller), method, url: r.url, headers, body, inject, timeoutMs: timeoutOf(p) }
+  return { useId: p.useId, entryId: p.entryId, task: p.task ?? null, caller: callerOf(p.caller), method, url: r.url, headers, body, inject, timeoutMs: timeoutOf(p), mcp: p.mcp === true }
 }
 
 function parseRun (p) {
@@ -144,11 +144,11 @@ function hider (vault, extra) {
   const escaped = [...values, ...extra].map((v) => JSON.stringify(v).slice(1, -1)).filter((v, i) => v !== [...values, ...extra][i])
   const mask = createMasker([...values, ...extra, ...escaped])
   const margin = 3 * Math.max(0, ...values.map((v) => v.length), ...extra.map((v) => v.length)) + 8
-  return (raw, rawWasCut) => {
+  return (raw, rawWasCut, cap = RETURN_CAP) => {
     const safe = rawWasCut && raw.length > margin ? raw.slice(0, raw.length - margin) : raw
     const masked = mask(safe)
-    if (masked.length <= RETURN_CAP) return { text: masked, truncated: rawWasCut || safe.length < raw.length }
-    return { text: masked.slice(0, RETURN_CAP), truncated: true }
+    if (masked.length <= cap) return { text: masked, truncated: rawWasCut || safe.length < raw.length }
+    return { text: masked.slice(0, cap), truncated: true }
   }
 }
 
@@ -236,8 +236,10 @@ export function makeToolOps (ctx) {
             url = next
           }
           const read = await readCapped(response)
-          const shown = hide(read.text, read.cut)
+          // A connector's answer is read by the host (a live feed), never by the model: a long list of tools comes whole, with its session.
+          const shown = hide(read.text, read.cut, a.mcp ? READ_CAP : RETURN_CAP)
           const outHeaders = {}
+          if (a.mcp && response.headers.has('mcp-session-id')) outHeaders['mcp-session-id'] = response.headers.get('mcp-session-id')
           for (const [k, v] of response.headers) if (KEPT_HEADERS.has(k)) outHeaders[k] = hide(v, false).text
           return { status: response.status, headers: outHeaders, body: shown.text, truncated: shown.truncated, bytes: read.bytes, ...(redirect === undefined ? {} : { redirect }) }
         })

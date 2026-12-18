@@ -208,6 +208,7 @@ export function PresetMenu({ prefs, view, switchView = () => {}, canUse = () => 
       weather: "Météo",
       inventory: "Stocks simulés",
       sales: "Ventes simulées",
+      vault: "Flux privés",
       Chart: "Graphiques",
       Table: "Tableaux",
       Calendar: "Calendrier",
