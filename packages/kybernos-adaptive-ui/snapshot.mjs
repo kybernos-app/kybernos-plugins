@@ -1,6 +1,7 @@
 // The widgets a person keeps, read and calculated on this computer, as words ready to draw: what a screen that cannot read the Tables itself shows (the Mac panel
 // today). It holds only what the widget shows at its size, never the other rows, and it carries the time it was read.
 import { compute, objectsOf, findDb, shown, sized } from './src/trade.js'
+import { faceOf } from './src/styles.js'
 
 export const SEAM = Symbol.for('kybernos.widgets')
 const LOCALE = 'fr-FR' // the cards speak French, like the rest of this module
@@ -11,11 +12,13 @@ export function draw (view, data, at) {
   const head = { id: view.id, title: word(view.name), size: view.size, at, status: data.status }
   if (data.status !== 'ready') return head
   const { metrics, chart, list, samples, unknown, rows, broken, partial } = sized(data, view.size)
+  const face = view.style ? faceOf(data, { style: view.style, title: view.name, size: view.size }) : null
   return {
     ...head,
     // Rows that may have come with a theme are never passed off as the person's own figures.
     examples: samples === rows ? 'all' : samples + unknown > 0 ? 'some' : null,
     incomplete: broken > 0 || partial === true,
+    ...(face && { face }),
     metrics: metrics.map((m) => ({ label: word(m.label), text: shown(m.field, m.value, LOCALE) })),
     ...(chart && { chart: { title: word(chart.title), show: view.chart.show[0], points: chart.points.map((p) => ({ label: word(p.label), value: p.value, text: shown(chart.field, p.value, LOCALE) })) } }),
     ...(list && { list: { title: word(list.title), head: list.columns.map((c) => word(c.label)), rows: list.rows.map((r) => list.columns.map((c) => shown(c, r[c.key], LOCALE))), total: list.total } })

@@ -6,7 +6,8 @@ import { dirname, join } from 'node:path'
 import { dshHome, writeGuard } from './session-guard.mjs'
 import { hostOK, readBody } from './record-host.mjs'
 import { LIMITS, validateView } from './views.mjs'
-import { BUCKETS, DAYS, SIZES, blockOf } from './src/trade.js'
+import { BUCKETS, DAYS, EVERY, SIZES, blockOf } from './src/trade.js'
+import { STYLES, STYLE_NAMES, suits, usual } from './src/styles.js'
 
 export const MAKE = 'make_widget'
 export const WIDGETS_ROUTE = '/kybernos-adaptive-ui/widgets'
@@ -63,13 +64,15 @@ export function openWidgets ({ file = () => join(dshHome(), 'kybernos', 'adaptiv
       return shown(next)
     },
     /** A press of the person: null when done, else why not. */
-    act ({ id, op, size, show }) {
+    act ({ id, op, size, show, style }) {
       const all = read()
       const w = find(all, id)
       if (w === undefined) return 'unknown_widget'
       if (op === 'keep') { if (!w.kept && all.filter((x) => x.kept).length >= MAX.kept) return 'full'; w.kept = true } else if (op === 'remove') w.kept = false
-      else if (op === 'look' && (SIZES.includes(size) || w.view.chart?.show.includes(show))) {
+      else if (op === 'look' && (SIZES.includes(size) || w.view.chart?.show.includes(show) || style === null || STYLE_NAMES.includes(style))) {
         if (SIZES.includes(size)) w.size = size
+        if (style === null) delete w.view.style // null: the widget in full, every part one under the other
+        else if (STYLE_NAMES.includes(style)) w.view.style = style
         if (w.view.chart?.show.includes(show)) w.view.chart.show = [show, ...w.view.chart.show.filter((s) => s !== show)]
       } else return 'bad_request'
       write(all)
@@ -134,8 +137,11 @@ export function recipeOf (args, shape) {
     const p = part(args.chart, 'chart')
     if (p !== null) {
       const sum = args.chart.sum === undefined ? undefined : p.field(args.chart.sum, 'sum', ['number', 'money'])?.key
-      const first = BUCKETS.includes(args.chart.show) ? args.chart.show : 'bar'
-      view.chart = { title: words(args.chart.title ?? args.title, LIMITS.name), object: p.object, by: p.field(args.chart.by, 'by', ['choice', 'text'])?.key, ...(sum ? { sum } : {}), where: p.where, show: [first, ...BUCKETS.filter((b) => b !== first)] }
+      const first = BUCKETS.includes(args.chart.show) ? args.chart.show : args.chart.every ? 'line' : 'bar'
+      const by = p.field(args.chart.by, 'by', ['choice', 'text', 'date'])
+      const every = args.chart.every ?? (by?.type === 'date' ? 'day' : undefined)
+      if (by !== undefined && every !== undefined && by.type !== 'date') no('chart.every: only for a date field, ' + by.key + ' is of type ' + by.type)
+      view.chart = { title: words(args.chart.title ?? args.title, LIMITS.name), object: p.object, by: by?.key, ...(every ? { every } : {}), ...(args.chart.better === 'less' ? { better: 'less' } : {}), ...(sum ? { sum } : {}), where: p.where, show: [first, ...BUCKETS.filter((b) => b !== first)] }
     }
   }
   if (isObj(args.list)) {
@@ -144,9 +150,19 @@ export function recipeOf (args, shape) {
       const sort = args.list.sort === undefined ? undefined : p.field(args.list.sort, 'sort')?.key
       const limit = Number.isInteger(args.list.limit) ? Math.min(LIMITS.rows, Math.max(1, args.list.limit)) : 6
       view.list = { title: words(args.list.title ?? args.title, LIMITS.name), object: p.object, where: p.where, columns: [...new Set(arr(args.list.columns).slice(0, LIMITS.columns).map((c) => p.field(c, 'columns')?.key))], ...(sort ? { sort } : {}), limit }
+      if (arr(args.list.steps).length > 0) {
+        const options = arr(view.list.columns.map((c) => db.objects.find((o) => o.key === p.object).fields.find((f) => f.key === c)).find((f) => f?.type === 'choice')?.options)
+        view.list.steps = args.list.steps.slice(0, 5).map((v) => named(options, v)?.key ?? no('list.steps: no option "' + String(v).slice(0, 40) + '" in the choice column of the list. Options: ' + (keysOf(options) || 'none, add a choice field to columns')))
+      }
     }
   }
   if (errors.length > 0) return { ok: false, errors: errors.slice(0, 8) }
+  const typed = (object, key) => db.objects.find((o) => o.key === object)?.fields.find((f) => f.key === key)
+  if (args.style !== undefined && args.style !== '') {
+    if (!STYLE_NAMES.includes(args.style)) return { ok: false, errors: ['style: one of ' + STYLE_NAMES.join(', ')] }
+    if (!suits(args.style, view, typed)) return { ok: false, errors: ['style ' + args.style + ' needs ' + STYLES[args.style].needs + '. With what you gave: ' + STYLE_NAMES.filter((s) => suits(s, view, typed)).join(', ')] }
+  }
+  view.style = args.style || usual(view, typed)
   const checked = validateView(view, view.id)
   if (!checked.ok) return { ok: false, errors: checked.errors.slice(0, 8) }
   return { ok: true, base: db.id, size: SIZES.includes(args.size) ? args.size : 'large', view: checked.value }
@@ -154,12 +170,12 @@ export function recipeOf (args, shape) {
 
 // ── what Kaby is given ───────────────────────────────────────────────────────────────────────────────────────
 // Said where the model writes its answer: after its first widget, one offered a filter on click and an alert (2026-12-18).
-const CANNOT = 'A widget only shows figures, one chart and one list, in three sizes: it has no click, no filter to press, no alert and no schedule. Do not offer any of these as a widget.'
+const CANNOT = 'A widget only shows figures, one chart and one list, in three sizes and ten styles: it has no click, no filter to press, no alert and no schedule. Do not offer any of these as a widget.'
 /** Nothing at all while the person has no table. */
 export function widgetsGuide (shape, own = []) {
   if (shape.length === 0) return ''
   const kept = own.filter((v) => v.kept).slice(0, 12)
-  return `Custom widgets. When the person asks for a widget, or for a figure, a chart or a list of their own Tables to keep in view, call ${MAKE}. It reads the rows live; you never read them for it. Then answer with one short sentence and the \`\`\`kaby-ui block it returns, copied exactly. The person keeps it with the button « Garder »: never claim it is kept. ${CANNOT} To change a widget, call ${MAKE} again with its id and the whole new content.${kept.length === 0 ? '' : '\nWidgets they keep (to show one again, call ' + MAKE + ' with its id alone):\n' + kept.map((v) => '- ' + v.id + ': ' + v.name.fr).join('\n')}`
+  return `Custom widgets. When the person asks for a widget, or for a figure, a chart or a list of their own Tables to keep in view, call ${MAKE}. It reads the rows live; you never read them for it. Then answer with one short sentence and the \`\`\`kaby-ui block it returns, copied exactly. The person keeps it with the button « Garder »: never claim it is kept. ${CANNOT} For the choice of a style, or ideas of widgets, load the skill widget-styles. To change a widget, call ${MAKE} again with its id and the whole new content.${kept.length === 0 ? '' : '\nWidgets they keep (to show one again, call ' + MAKE + ' with its id alone):\n' + kept.map((v) => '- ' + v.id + ': ' + v.name.fr).join('\n')}`
 }
 
 // The engine's tool schema takes no `required` inside an object: recipeOf says what is missing instead.
@@ -181,8 +197,9 @@ export function makeTool ({ widgets, shape = shapeNow }) {
       id: { type: 'string', description: 'The id of an existing widget (mine:…): alone, it is shown again; with the rest, it is changed.' },
       db: { type: 'string', description: 'The database id, when there are several.' },
       numbers: { type: 'array', description: 'Up to 4 figures. Each counts the rows, or adds up the field in sum.', items: { type: 'object', additionalProperties: false, properties: { label: { type: 'string', description: 'What it counts, 32 characters at most.' }, table: TABLE, sum: { type: 'string' }, where: WHERE } } },
-      chart: { type: 'object', additionalProperties: false, description: 'One chart: the rows by a choice or a text field, counted, or added up with sum.', properties: { title: { type: 'string' }, table: TABLE, by: { type: 'string' }, sum: { type: 'string' }, where: WHERE, show: { type: 'string', enum: [...BUCKETS] } } },
-      list: { type: 'object', additionalProperties: false, description: 'Some rows, up to 4 columns.', properties: { title: { type: 'string' }, table: TABLE, columns: { type: 'array', items: { type: 'string' } }, where: WHERE, sort: { type: 'string', description: 'The field to sort by, smallest or oldest first.' }, limit: { type: 'number' } } },
+      chart: { type: 'object', additionalProperties: false, description: 'One chart: the rows by a choice or a text field, or over time by a date field, counted, or added up with sum.', properties: { title: { type: 'string' }, table: TABLE, by: { type: 'string' }, sum: { type: 'string' }, where: WHERE, every: { type: 'string', enum: Object.keys(EVERY), description: 'With a date field in by: the last 7 days, 8 weeks or 6 months.' }, better: { type: 'string', enum: ['more', 'less'], description: 'less when a rise is bad news (late payments).' }, show: { type: 'string', enum: [...BUCKETS] } } },
+      list: { type: 'object', additionalProperties: false, description: 'Some rows, up to 4 columns.', properties: { title: { type: 'string' }, table: TABLE, columns: { type: 'array', items: { type: 'string' } }, where: WHERE, sort: { type: 'string', description: 'The field to sort by, smallest or oldest first.' }, limit: { type: 'number' }, steps: { type: 'array', items: { type: 'string' }, description: 'For the style steps: 2 to 5 option keys of the choice column, in order.' } } },
+      style: { type: 'string', enum: [...STYLE_NAMES], description: 'How it looks. ' + STYLE_NAMES.map((s) => s + ': ' + STYLES[s].use + ', needs ' + STYLES[s].needs).join('. ') + '. The person can change it.' },
       size: { type: 'string', enum: [...SIZES], description: 'small: one figure. medium: the figures and the chart. large: everything (default). The person can change it.' }
     },
     execute: async (args) => {

@@ -2,7 +2,7 @@
   "contract": 1,
   "id": "kybernos/adaptive-ui",
   "kind": "code",
-  "version": "1.6.0-rc.2",
+  "version": "1.7.0-rc.1",
   "name": {
     "en": "Adaptive answers",
     "fr": "Réponses visuelles"

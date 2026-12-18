@@ -1,12 +1,16 @@
 import { catalog } from "./src/contract.js"
 import { vaultGuide } from "./vault-guide.js"
 import { readFileSync } from "node:fs"
+import { homedir } from "node:os"
+import { dirname, join } from "node:path"
+import { fileURLToPath } from "node:url"
 const routing = readFileSync(new URL("./routing.txt", import.meta.url), "utf8")
 
 import {sourceGuide} from './src/sources.js'
 import {actionGuide} from './src/record-actions.js'
 import { mountRecords } from "./record-host.mjs"
 import { mountViews } from "./views.mjs"
+import { seedSkills } from "./seed-skills.mjs"
 export const inject = ["systemPrompt"]
 export const protocol = "0.9"
 const schema = {
@@ -104,6 +108,17 @@ export function apply(ctx, config) {
   } catch (e) {
     console.log("[kybernos-adaptive-ui] trade views disabled: " + String(e?.message ?? e))
   }
+  try {
+    if (!off(config) && typeof ctx.get === "function") seed()
+  } catch (e) {
+    console.log("[kybernos-adaptive-ui] skill not installed: " + String(e?.message ?? e))
+  }
+}
+
+/** The skill that says which look answers which question. A skill the person changed or switched off is left alone. */
+export function seed(home = process.env.DSH_HOME?.trim() || join(homedir(), ".dsh")) {
+  for (const r of seedSkills({ home, sourceDir: join(dirname(fileURLToPath(import.meta.url)), "skills"), names: ["widget-styles"] }))
+    if (!["current", "kept", "disabled"].includes(r.action)) console.log(`[kybernos-adaptive-ui] skill ${r.name}: ${r.error ?? r.action}`)
 }
 
 const off = (config) => config?.enabled === false || process.env.KABYCARD_ENABLED === "0"

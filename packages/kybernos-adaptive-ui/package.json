@@ -1,6 +1,6 @@
 {
   "name": "@local/kybernos-adaptive-ui",
-  "version": "1.6.0-rc.2",
+  "version": "1.7.0-rc.1",
   "description": "KabyCard: Kaby answers with interactive cards in the chat (charts, tables, kanban, map, forms), changed in place by chat and pinned as widgets.",
   "license": "Apache-2.0",
   "private": true,
@@ -20,6 +20,9 @@
     "widgets.mjs",
     "snapshot.mjs",
     "src/trade.js",
+    "src/styles.js",
+    "seed-skills.mjs",
+    "skills",
     "records.mjs",
     "hubspot.mjs",
     "session-guard.mjs",
