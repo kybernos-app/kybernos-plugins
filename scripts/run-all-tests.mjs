@@ -18,11 +18,12 @@
 // Files run a few at a time. A file that fails is run once more on its own (a port, a timer or a busy machine fail a parallel run for no product
 // reason): it is « red » only if it fails again, « flaky » if it passes (listed, not counted). The output is a summary, never the logs: for each red
 // file the last lines of its output; every `SKIPPED:` line a test printed is counted (a skip is not a pass).
+// Every file gets a temp folder of its own (TMPDIR), deleted when it ends: the folders the tests forget filled the disk (12 GB in a day, 2026-12-18).
 // Exit 0 when nothing is red, 1 otherwise.
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs'
-import { availableParallelism } from 'node:os'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { availableParallelism, tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -65,6 +66,22 @@ function writeCache (root, fp, green) {
   try { writeFileSync(join(root, CACHE_NAME), JSON.stringify({ fp, green })) } catch { /* a cache that cannot be written is a slower run, not an error */ }
 }
 
+/** Deletes a folder, whatever is still being written in it; what resists is left to `sweepTemps` of a later run. */
+function drop (dir) {
+  try { rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }) } catch { /* swept later */ }
+}
+
+/** Deletes the temp folders of runs that were killed before they could do it (`kbt-<pid>-…` whose process is gone). */
+export function sweepTemps (base = tmpdir()) {
+  let names
+  try { names = readdirSync(base) } catch { return }
+  for (const name of names) {
+    const pid = Number(/^kbt-(\d+)-[A-Za-z0-9]{6}$/.exec(name)?.[1])
+    if (!(pid > 0)) continue
+    try { process.kill(pid, 0) } catch (e) { if (e.code === 'ESRCH') drop(join(base, name)) }
+  }
+}
+
 /** What runs, in CI's order: `{ rel, cwd, args }` per file. `root` is the repo (a fixture tree in the test of this runner). */
 export function discover (root) {
   const out = []
@@ -96,12 +113,12 @@ export function discover (root) {
   return out
 }
 
-/** Runs one file: `{ ok, code, ms, tail, skips }`. `timeoutMs` kills it (code 'timeout'). */
-export function runOne (job, timeoutMs) {
+/** Runs one file: `{ ok, code, ms, tail, skips }`. `timeoutMs` kills it (code 'timeout'). `temp` is its temp folder, deleted when it ends. */
+export function runOne (job, timeoutMs, temp) {
   return new Promise((resolveRun) => {
     const started = Date.now()
     let text = ''
-    const child = spawn(process.execPath, job.args, { cwd: job.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, FORCE_COLOR: '0' } })
+    const child = spawn(process.execPath, job.args, { cwd: job.cwd, stdio: ['ignore', 'pipe', 'pipe'], env: { ...process.env, FORCE_COLOR: '0', ...(temp ? { TMPDIR: temp, TMP: temp, TEMP: temp } : {}) } })
     const keep = (b) => { text += b.toString('utf8'); if (text.length > 400000) text = text.slice(-200000) }
     child.stdout.on('data', keep)
     child.stderr.on('data', keep)
@@ -109,6 +126,7 @@ export function runOne (job, timeoutMs) {
     child.on('error', (e) => { clearTimeout(timer); resolveRun({ ok: false, code: 'spawn: ' + e.message, ms: Date.now() - started, tail: [], skips: [] }) })
     child.on('close', (code, signal) => {
       clearTimeout(timer)
+      if (temp) drop(temp)
       const lines = text.split('\n')
       resolveRun({
         ok: code === 0,
@@ -131,11 +149,15 @@ export async function runAll ({ root = REPO, jobs = defaultJobs(), timeoutMs = 2
   let cached = 0
   const results = new Map()
   let next = 0
+  sweepTemps()
+  const temps = mkdtempSync(join(tmpdir(), 'kbt-' + process.pid + '-'))   // short on purpose: a unix socket path holds 104 characters on macOS
+  let made = 0
+  const run = (job) => { const temp = join(temps, String(made++)); mkdirSync(temp); return runOne(job, timeoutMs, temp) }
   const worker = async () => {
     while (next < list.length) {
       const job = list[next++]
       const hit = green[job.rel]
-      const r = hit ? { ok: true, code: 0, ms: 0, tail: hit.tail || [], skips: hit.skips || [], cached: true } : await runOne(job, timeoutMs)
+      const r = hit ? { ok: true, code: 0, ms: 0, tail: hit.tail || [], skips: hit.skips || [], cached: true } : await run(job)
       if (hit) cached += 1
       results.set(job.rel, r)
       onDone(job, r)
@@ -148,11 +170,12 @@ export async function runAll ({ root = REPO, jobs = defaultJobs(), timeoutMs = 2
   for (const job of list) {
     const first = results.get(job.rel)
     if (first.ok) continue
-    const again = await runOne(job, timeoutMs)   // alone, nothing else running
+    const again = await run(job)   // alone, nothing else running
     if (again.ok) { flaky.push(job.rel); flakyTails[job.rel] = first.tail }   // what the parallel run said before it passed alone: the only trace of a flake
     else red.push({ rel: job.rel, code: again.code, tail: again.tail })
     results.set(job.rel, again)
   }
+  drop(temps)
   const skips = new Map()
   for (const r of results.values()) for (const s of r.skips) skips.set(s, (skips.get(s) || 0) + 1)
   if (useCache) {
