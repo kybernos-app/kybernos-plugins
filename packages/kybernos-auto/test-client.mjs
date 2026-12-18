@@ -103,6 +103,8 @@ ok('state per session: POST /kybernos-auto/session with the current session ID',
 ok('the chip reads « Auto » for as long as Auto Mode is on, also after Kaby picked (owner 2026-12-08)', src.indexOf('routed === true))') === -1 && src.indexOf('appliquerChipAuto(autoIci(st), st)') !== -1)
 ok('« Auto » is a label of its own beside the seat\'s, never written into it (recette AR-14: the label showed the previous pick)', src.indexOf("lab.setAttribute('data-kb', 'auto-seat-label')") !== -1 && src.indexOf('kbAutoOriginal') === -1 && src.indexOf("seat.style.display = 'none'") !== -1)
 ok('the model Kaby picked is said small after « Auto » (AR-19)', src.indexOf("m.setAttribute('data-kb', 'auto-seat-model')") !== -1 && src.indexOf("m.textContent = '· ' + fin") !== -1 && src.indexOf('const nomSiege') !== -1)
+// Routing recette, 2026-12-18: the chip kept « thinking high », the first level it ever read, for a chat that answered with thinking off.
+ok('the chip reads the level shown now before the one it kept', src.indexOf("(eff.textContent || eff.getAttribute('data-kb-eff') || '')") !== -1)
 // Lot 7: the chip always names the model AND its thinking mode, even before Kaby picked (it used to vanish).
 ok('the Auto chip shows the model and the thinking mode, with the reason of the pick in its title', src.indexOf("[nomModele, reflexion].filter((x) => x !== '').join(' · ')") !== -1 && src.indexOf("kt('sans réflexion', 'no thinking')") !== -1 && src.indexOf('raisonChoixTxt(d.pourquoi)') !== -1)
 ok('the chip applies only the state of the chat on screen (a stale state from another chat no longer wipes the model)', src.indexOf('etatChip') !== -1 && src.indexOf('lireChip(sessionIdCourante())') !== -1)
@@ -293,6 +295,10 @@ ok('the ranking still lists every offer (d.list), not the deduplicated bubbles',
     ok('...else the chat keeps it for its cache', /keeps Astra for its warm cache \(90k tokens read/.test(W.whyChaud({ model: 'k/astra', input: 100000, output: 1000 }, c1, { ...carteT, list: carteT.list.concat([{ cle: 'k/flash', auDessus: true, tarif: { in: 0.1, out: 0.4 } }]) }, 'Astra', en)))
     ok('...no cache read: no sentence', W.whyChaud({ model: 'k/astra' }, { reel: 1, liste: 1, lus: 0 }, carteT, 'Astra', en) === '')
     ok('...a question is answered under the last decision taken before it', W.whyTourDe([{ at: 10 }, { at: 5000 }], { at: 2000 }).at === 10 && W.whyTourDe([{ at: 10 }, { at: 5000 }], { at: 9000 }).at === 5000 && W.whyQuestions({ questions: [{ at: 1 }, null] }).length === 1)
+    // Routing recette, 2026-12-18: « capital of Spain? » after a coding question read « coding, normal » with nothing to say why.
+    const tr = [{ at: 10 }, { at: 9000 }]
+    ok('...a later question on the same reading is said so, the first one and a new reading are not', W.whySuite(tr, [{ at: 10 }, { at: 4000 }, { at: 9000 }], 1, true) === true && W.whySuite(tr, [{ at: 10 }], 0, true) === false && W.whySuite(tr, [{ at: 10 }, { at: 9000 }], 1, true) === false)
+    ok('...a message covered by a #privacy note never reads « Private data: no »', W.whyVue({ ...t, raison: 'memoire', sig: { field: 'generic', level: 'draft', style: 'direct', sensible: false } }, { noms: {}, notes: {} }, en).lu.some((x) => x[0] === 'Private data' && x[1] === 'as your note says'))
     // The record's filters carry the slider the bar came from (owner, 2026-12-18: « bar 91.4 » with nothing to say why).
     const vt = W.whyVue({ ...t, filtres: { free: false, local: false, zdr: false, europe: false, triangle: [47, 31, 22] } }, { noms: {}, notes: {} }, en)
     ok('...the slider the bar came from is shown with the filters', vt.filtres.triangle === 'Better 47 · Cheaper 31 · Faster 22', JSON.stringify(vt.filtres))

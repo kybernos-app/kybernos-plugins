@@ -64,3 +64,4 @@ Sandbox only, started with a placeholder key so the models are connected and not
   sandbox key is a placeholder): they are checked by the unit tests of `packages/kybernos-auto/test-client.mjs`.
 - A real touch drag on the triangle (the script sets the point through the AI Routing settings).
 - The routing of tasks (subagents, team members) is in `scripts/check-auto-live.mjs` and the team journeys.
+- What Auto Mode picks with real models, its cost, and a supplier's failure: seven cases in `auto-mode-routing.md`, played by hand.

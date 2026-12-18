@@ -354,7 +354,7 @@ window.__ModuleLoader__.load({
         const siegeOk = nomSiege !== '' && nomSiege !== 'Auto' && !/^(select model|choisir un modèle)$/i.test(nomSiege)
         const nomModele = siegeOk ? nomSiege : (choisi !== null ? nomCourt(choisi) : '')
         // The thinking mode: the seat's own caption (« High », « Off »), said so that « Off » never reads as Auto switched off.
-        const effTxt = eff !== null ? (eff.getAttribute('data-kb-eff') || eff.textContent || '').trim() : ''
+        const effTxt = eff !== null ? (eff.textContent || eff.getAttribute('data-kb-eff') || '').trim() : ''
         if (eff !== null && effTxt !== '') eff.setAttribute('data-kb-eff', effTxt)
         const reflexion = effTxt === '' ? '' : (/^(off|none|aucun|désactiv)/i.test(effTxt) ? kt('sans réflexion', 'no thinking') : kt('réflexion ', 'thinking ') + effTxt.toLowerCase())
         const pourquoi = d && d.routed === true ? raisonChoixTxt(d.pourquoi) : ''
@@ -1636,7 +1636,7 @@ window.__ModuleLoader__.load({
         [kt('Domaine', 'Field'), whyMot(WHY_FIELD, sig.field, kt)],
         [kt('Niveau', 'Level'), whyMot(WHY_LEVEL, sig.level, kt)],
         sig.style ? [kt('Réponse', 'Answer'), whyMot(WHY_STYLE, sig.style, kt)] : null,
-        [kt('Données privées', 'Private data'), sig.sensible === true ? kt('oui', 'yes') : kt('non', 'no')]
+        [kt('Données privées', 'Private data'), sig.sensible === true ? kt('oui', 'yes') : (t.raison === 'memoire' ? kt('selon ta note', 'as your note says') : kt('non', 'no'))]
       ].filter(Boolean)
       const f = t.filtres !== null && typeof t.filtres === 'object' ? t.filtres : null
       // The routing triangle the bar came from (Better against Cheaper sets how close to the best model a pick must be).
@@ -1658,6 +1658,8 @@ window.__ModuleLoader__.load({
       const membres = Array.isArray(t.membres) ? t.membres.map((m) => ({ role: String(m.role || ''), nom: whyNom(m.pick, noms), why: m.why === 'recipe' ? kt('recette #routing', '#routing recipe') : String(m.why || '') })) : null
       return { lu, filtres, note, pick, retour, membres, cause: routed ? '' : whyCause(t, kt), from: typeof t.from === 'string' ? whyNom(t.from, noms) : '' }
     }
+    /** Whether question `i` was answered on the reading of an earlier one: a chat is read at its first message, then keeps its model. Pure. */
+    const whySuite = (tours, questions, i, parQ) => parQ === true && i > 0 && whyTourDe(tours, questions[i]) !== null && whyTourDe(tours, questions[i]) === whyTourDe(tours, questions[i - 1])
     /** The questions of a chat (Q1, Q2…), as Auto Mode recorded them. Pure. */
     const whyQuestions = (rec) => (rec !== null && typeof rec === 'object' && Array.isArray(rec.questions) ? rec.questions.filter((q) => q !== null && typeof q === 'object') : [])
     /** The decision a question was answered under: the last turn taken before it (its routing, or a later switch). Pure. */
@@ -1757,6 +1759,7 @@ window.__ModuleLoader__.load({
           corps.push(bloc('read', choisi ? num() : null, kt('Kaby lit la demande', 'Kaby reads it'), h('div', null,
             h('div', { className: 'kwy-sigs' }, v.lu.map((r, j) => h('div', { key: j, className: 'kwy-sig' }, h('small', null, r[0]), h('b', null, r[1])))),
             t.via ? h('p', { className: 'kwy-dim', 'data-kb': 'why-read-by' }, viaTxt(t.via, null)) : null,
+            whySuite(tours, questions, i, parQ) ? h('p', { className: 'kwy-dim', 'data-kb': 'why-kept' }, kt('Lu sur une question précédente. Kaby garde le même modèle dans ce chat : en changer ferait relire tout le contexte au prix fort.', 'Read on an earlier question. Kaby keeps the same model in this chat: changing it would read the whole context again at full price.')) : null,
             details ? h('pre', { className: 'kwy-json', 'data-kb': 'why-json' }, JSON.stringify({ via: t.via || null, sig: t.sig || null, filters: t.filtres || null, weighed: t.candidats ?? null, bar: t.bar ?? null, reason: t.raison || null }, null, 2)) : null),
           h('button', { type: 'button', className: 'kwy-det', 'data-kb': 'why-details', 'aria-expanded': String(details), onClick: () => setDetails(!details) }, kt('Détails', 'Details'), h('span', { 'aria-hidden': 'true' }, details ? ' ▾' : ' ▸'))))
         }
@@ -2262,7 +2265,7 @@ window.__ModuleLoader__.load({
       // The pane's pure pieces, for the tests.
       autoPane: { PENCHANTS, penchantDe, triangleDe, phraseAuto, notesRoutage, regleTxt, recetteTxt, AUTO_REGARDER },
       // « Why this model » and the demo (lot 6), for the tests.
-      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whyCout, whyChaud, KbWhyPane, KbDemoBar, KbDemoChoix },
+      why: { whyVue, whyCourt, whyPhrase, whyPrix, whyCause, whyNom, whyQuestions, whyTourDe, whySuite, whyCout, whyChaud, KbWhyPane, KbDemoBar, KbDemoChoix },
       inject: ['slots'],
       apply (ctx) {
         const slots = ctx.slots

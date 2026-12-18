@@ -388,6 +388,16 @@ console.log('Auto Mode at the first message of a chat')
     main.w.off.push('rel')
     await tout(main.w.chat.onLlmStream(main.opts, ko()))
     check('a model picked by hand, or Auto Mode off in the chat: no other model answers in its place', main.appels.length === 0)
+    // Routing recette, 2026-12-18: a patient message sent to « My GPU » waited for five retries of a 500, then ended in red.
+    const G = [M('kybernos-gpu/flash', 0, { generic: 70, coding: 80, writing: 70 }, { local: true, gpu: true }), M('kybernos/cher', 20, { generic: 95, coding: 95, writing: 95 }, { zdr: true }), M('kybernos/doux', 1, { generic: 92, coding: 92, writing: 92 }, { zdr: true }), M('kybernos/garde', 0.1, { generic: 94, coding: 94, writing: 94 })]
+    const vue = decider({ field: 'coding', level: 'draft', style: 'agent' }, G, { memoire: { local: false, zdr: true, eu: false, notes: ['n'] } })
+    check('a #privacy note: My GPU first, then the cheapest model good enough that keeps nothing, never one that keeps data', vue.chain.map((x) => x.m.cle).join() === 'kybernos-gpu/flash,kybernos/doux,kybernos/cher', vue.chain.map((x) => x.m.cle))
+    check('a patient message is read as medical by the simple rules, « Mme Test » does not make it code', lireDemande('Mme Test, patiente diabétique sous metformine : résume son dossier en une phrase.', {}).field === 'medical')
+    const gpuKo = await scene(bon, { id: 'gpu' })
+    gpuKo.w.decisions.gpu.pick = 'kybernos-gpu/flash'
+    gpuKo.w.decisions.gpu.chain = ['kybernos-gpu/flash', 'kybernos/sonnet']
+    const outG = await tout(gpuKo.w.chat.onLlmStream({ ...gpuKo.opts, provider: 'kybernos-gpu', model: 'flash' }, ko('500: {"message":"My GPU: the server refused the task (internal_error, 500).","type":"kybernos_gpu","code":"internal_error"}', 'SERVER')))
+    check('My GPU does not start: the next model of the chain answers in the same turn', gpuKo.appels.length === 1 && texte(outG) === 'ok sonnet' && gpuKo.w.decisions.gpu.notice.from === 'kybernos-gpu/flash', outG)
     const stop = new AbortController(); stop.abort()
     const arret = await scene(bon)
     await tout(arret.w.chat.onLlmStream({ ...arret.opts, signal: stop.signal }, ko()))

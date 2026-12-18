@@ -131,7 +131,7 @@ const R = {
   image: /\b(logos?|images?|illustrations?|dessins?|dessine|photos? de|pictures?|affiches?|posters?|icones?|icons?|visuels?|banniere|banner|miniature|thumbnail)\b/,
   finance: /\b(bilan|financ\w*|ratio|bfr|tresorerie|ifrs|bourse|invest\w*|impots?|tax(?:es)?|marges?|compta\w*|ebitda|budget|cash.?flow|bilan comptable|valuation|valorisation|dcf|p&l|compte de resultat)\b/,
   legal: /\b(contrats?|bail|juridi\w*|clauses?|rgpd|gdpr|legal|droit|litiges?|avocat|lawyer|contract|lease|cgv|statuts|mise en demeure|prud'?hom\w*)\b/,
-  medical: /\b(medic\w*|symptomes?|symptoms?|diagnos\w*|sante|health|doses?|posologie|ordonnance|maladie|disease|traitement|treatment|patient)\b/,
+  medical: /\b(medic\w*|symptomes?|symptoms?|diagnos\w*|sante|health|doses?|posologie|ordonnance|maladie|disease|traitement|treatment|patient(?:e|es|s)?|diabet\w*|allerg\w*|cancer|infirmi\w*|hopital|hospital)\b/,
   coding: /\b(code|bugs?|projet|repo|tests?|api|scripts?|fonctions?|functions?|refactor\w*|debug\w*|typescript|javascript|python|rust|sql|regex|compile|deploy\w*|endpoint|stack ?trace)\b/,
   writing: /\b(redige|rediger|ecris|ecrire|articles?|posts?|newsletter|write|e-?mails?|courriers?|lettres?|letter|texte|blog|resume|traduis|translate|reformule|rewrite)\b/,
 }
@@ -291,6 +291,7 @@ export const decider = (sig, modeles, opts = {}) => {
   const barRelative = Math.max(0, Math.round((top - Math.max(1, MARGIN[level] - biais * 4)) * 10) / 10)
   const bar = sig.style === 'direct' ? Math.min(barRelative, BAR_DIRECT + biais * 5) : barRelative
   let ok = list.filter((x) => x.sc >= bar)
+  const assezBons = ok
   if (privee || mem !== null) { const l = ok.filter((x) => x.m.local === true); if (l.length > 0) ok = l }
   if (mode === 'free') { const g = ok.filter((x) => x.m.prix === 0); if (g.length > 0) ok = g }
   // The account's budget turns paid calls away (kybernos-cloud's seam): only a free model can answer, so the free ones are the choice whatever
@@ -325,7 +326,10 @@ export const decider = (sig, modeles, opts = {}) => {
   const parRecette = pin === undefined && !budgetVide && !(privee && ok.some((x) => x.m.local === true)) ? list.filter(deLaRecette).sort((a, b) => b.sc - a.sc || parPrix(a, b))[0] : undefined
   const pick = pin !== undefined ? pin : (parRecette !== undefined ? parRecette : ok.slice().sort(parPrix)[0])
   const rest = ok.filter((x) => x !== pick).sort(parPrix)
-  const below = list.filter((x) => ok.indexOf(x) < 0 && x !== pick)
+  // Private data narrowed the choice to this computer's models: the others good enough come next, the cheapest first, before the rest by score
+  // (routing recette, 2026-12-18: the dearest model of all was the first fallback of a one-line patient message).
+  const ecartes = assezBons.filter((x) => ok.indexOf(x) < 0 && x !== pick).sort(parPrix)
+  const below = ecartes.concat(list.filter((x) => ok.indexOf(x) < 0 && x !== pick && ecartes.indexOf(x) < 0))
   const chain = [pick].concat(rest, below).slice(0, CHAIN_MAX)
   const raison = pin !== undefined ? 'epingle' : (parRecette !== undefined ? 'recette' : (mem !== null ? 'memoire' : (privee ? 'prive' : (budgetVide ? 'budget' : level))))
   return { list, bar, pick, ok, chain, raison, n: ok.length, vite, sansScore: pool.length - list.length, ecarte, memoire: mem === null ? null : mem.notes, recette: parRecette !== undefined ? rec.id : null }

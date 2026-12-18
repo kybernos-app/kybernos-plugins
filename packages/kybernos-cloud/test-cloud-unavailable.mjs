@@ -16,6 +16,10 @@ const own = '402: {"message":"Your budget for the last 30 days is used up.","cod
 check('the person\'s own budget keeps its words', (await run('kybernos', end(own, 'QUOTA'))).out[0].reason.failure.message === own)
 check('an ordinary error is untouched', rewordFailure({ message: '400: bad tool schema', code: 'INVALID_REQUEST' }) === null && rewordFailure(null) === null && rewordFailure({}) === null)
 check('another route (the person\'s own key) keeps its provider\'s words', (await run('my-gateway', end(RAW))).out[0].reason.failure.message === RAW)
+const GPU_RAW = '500: {"message":"My GPU: the server refused the task (internal_error, 500).","type":"kybernos_gpu","code":"internal_error"}'
+const gpu = (await run('kybernos-gpu', end(GPU_RAW, 'SERVER'))).out[0].reason.failure
+check('« My GPU » says its sentence alone, without JSON or internal code', gpu.message === 'My GPU: the server refused the task.' && gpu.code === 'SERVER', gpu)
+check('...a message that is not JSON is kept', (await run('kybernos-gpu', end('fetch failed', 'NETWORK'))).out[0].reason.failure.message === 'fetch failed')
 const text = [{ type: 'text-delta', index: 0, text: 'Vercel AI Gateway budgets' }, { type: 'finish', reason: { kind: 'stop' } }]
 check('an answer that talks about the supplier is untouched', JSON.stringify((await run('kybernos', text)).out) === JSON.stringify(text))
 check('the bundle mounts it outermost', /ctx\.on\('llm\/stream', \(options, next\) => cleanCloudStream\([^\n]+\{ prepend: true \}\)/.test(readFileSync(new URL('./index.js', import.meta.url), 'utf8')))

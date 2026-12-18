@@ -1097,9 +1097,11 @@ export function createChatRouting (io) {
       }
       const f = c.reason.failure !== null && typeof c.reason.failure === 'object' ? c.reason.failure : {}
       const msg = typeof f.message === 'string' ? f.message : ''
-      if (!ROUTE_BAS.test(msg) && f.code !== CODE_INDISPONIBLE) { yield * attente.splice(0); yield c; continue }
+      // « My GPU » that does not start (no free card, credits, the server) turns away every call the same way: the next model the request
+      // allows answers (routing recette, 2026-12-18: a patient message waited for five retries, then ended in red).
+      if (!ROUTE_BAS.test(msg) && f.code !== CODE_INDISPONIBLE && route !== ROUTE_GPU) { yield * attente.splice(0); yield c; continue }
       const de = route + '/' + options.model
-      log('routing: ' + (options.sessionId || 'a call') + ': ' + de + ' was turned away, its provider budget is spent: ' + msg.slice(0, 400))
+      log('routing: ' + (options.sessionId || 'a call') + ': ' + de + ' was turned away, its route is set aside: ' + msg.slice(0, 400))
       routesBas.set(route, now() + ROUTE_BAS_MS)
       if (!ecrit && !(options.signal && options.signal.aborted === true)) {
         let suivants = []
