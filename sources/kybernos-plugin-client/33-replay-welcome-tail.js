@@ -1930,10 +1930,10 @@
         return h('div', { className: 'abar', 'data-kb': 'model-seat-auto-bar' },
           h('div', { className: 'chips', role: 'group', 'aria-label': say(['Filtres', 'Filters']) }, KB_SEL_CHIPS.map(k => {
             const lock = autoSeat.locks && autoSeat.locks[k]
-            // Locked by a #privacy note of the memory: Auto Mode applies it to the messages it covers, whatever the chip says; the chip
+            // Locked by a #privacy note of the memory: it holds for the messages it covers, whatever the model or the chip; the chip
             // still filters this list when pressed. The tooltip quotes the note.
             const lockTip = lock ? '\n\n' + say(['Verrouillé par ta mémoire (#privacy) : ', 'Locked by your memory (#privacy): ']) + lock.map(n => '« ' + (n.text.length > 140 ? n.text.slice(0, 139) + '…' : n.text) + ' »').join(' ') +
-              say([' Auto Mode l’applique aux messages concernés, même chip éteinte. Pour la changer, change la note dans Mémoire.', ' Auto Mode applies it to the messages it covers, even with the chip off. To change it, change the note in Memory.']) : ''
+              say([' Kaby l’applique aux messages concernés, quel que soit le modèle choisi, même chip éteinte. Pour la changer, change la note dans Mémoire.', ' Kaby applies it to the messages it covers, whatever model is picked, even with the chip off. To change it, change the note in Memory.']) : ''
             return h('button', { type: 'button', key: k, className: 'chip' + (auto ? ' rule' : '') + (lock ? ' locked' : ''), 'data-kb': 'model-seat-chip-' + k, 'data-locked': lock ? 'true' : undefined, 'aria-pressed': chipsOn[k] === true, disabled: autoBusy, ...title(CHIP_LABELS[k][1] + ruleTip + lockTip), onClick: () => toggleChip(k) },
               lock ? h('span', { className: 'lock', 'aria-hidden': true }, h('svg', { width: 11, height: 11, viewBox: '0 0 24 24', fill: 'none', stroke: 'currentColor', strokeWidth: 2.2, strokeLinecap: 'round', strokeLinejoin: 'round', 'aria-hidden': true }, h('rect', { x: 5, y: 11, width: 14, height: 10, rx: 2 }), h('path', { d: 'M8 11V7a4 4 0 0 1 8 0v4' }))) : null, CHIP_LABELS[k][0])
           })),

@@ -782,6 +782,81 @@ export function createChatRouting (io) {
         yield { type: 'finish', reason: { kind: 'stop' } }
       })()
     }
+    // A #privacy rule of the memory holds everywhere (owner, 2026-12-18: « Oui, partout »): a call whose person's messages it covers goes
+    // only to a model it allows, a model picked by hand and a task's included. Anything else is held: the chat reads why and which models fit.
+    if (aDesReglesMemoire()) {
+      return (async function * () {
+        let g = null
+        try { g = await gardeMemoire(options) } catch (e) { g = null }
+        if (g === null) { yield * suite(options, next); return }
+        const cible = (options && options.provider ? options.provider + '/' + options.model : '?')
+        log('routing: a #privacy rule of the memory held a call to ' + cible + ', nothing sent')
+        if (!(Array.isArray(options && options.tools) && options.tools.length > 0)) throw new Error('#privacy rule of your memory: ' + cible + ' is not allowed for this data; nothing was sent')
+        const text = motMemoire(g, cible)
+        yield { type: 'block-start', index: 0, blockType: 'text' }
+        yield { type: 'text-delta', index: 0, text }
+        yield { type: 'block-end', index: 0, block: { type: 'text', text } }
+        yield { type: 'usage', usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+      })()
+    }
+    return suite(options, next)
+  }
+
+  /** Does the memory hold a #privacy rule at all? (No rule: nothing is read, nothing changes.) */
+  const aDesReglesMemoire = () => {
+    try { const n = typeof io.notesMemoire === 'function' ? io.notesMemoire() : null; return n !== null && typeof n === 'object' && Array.isArray(n.regles) && n.regles.length > 0 } catch (e) { return false }
+  }
+  /** The text the person wrote in a call (their own messages: not the system prompt, not tool results). */
+  const texteDeLaPersonne = (messages) => texteDesMessages((Array.isArray(messages) ? messages : []).filter((m) => m !== null && typeof m === 'object' && m.role === 'user'))
+  /** Null when the call may go: no rule covers the person's messages, or the model meets every rule that does. Else the rules and the models
+   *  that would meet them (the best two of the routing's own choice). */
+  const gardeMemoire = async (options) => {
+    const o = options !== null && typeof options === 'object' ? options : {}
+    if (typeof o.provider !== 'string' || typeof o.model !== 'string') return null
+    const texte = texteDeLaPersonne(o.messages)
+    if (texte === '') return null
+    const reg = reglages()
+    const notes = io.notesMemoire()
+    const mem = reglesApplicables(texte, notes.regles, reg.privateList)
+    if (mem === null) return null
+    const cle = o.provider + '/' + o.model
+    let cat = []
+    try { cat = await io.catalogue() } catch (e) { cat = [] }
+    const m = (Array.isArray(cat) ? cat : []).find((x) => x && x.cle === cle)
+    let local = m !== undefined && m.local === true
+    if (!local && typeof io.routePrivee === 'function') { try { local = (await io.routePrivee(o.provider)) === true } catch (e) { local = false } }
+    const ok = (!mem.local || local) && (!mem.zdr || local || (m !== undefined && m.zdr === true)) && (!mem.eu || local || (m !== undefined && m.europe === true))
+    if (ok) return null
+    const lu = lireDemande(texte, { prives: reg.privateList })
+    const r = decider({ field: lu.field, level: lu.level, style: lu.style, sensible: true }, cat, { memoire: mem })
+    const conformes = r.chain.slice(0, 2).map((x) => x.m.nom || x.m.cle)
+    const textes = notes.regles.filter((x) => mem.notes.indexOf(x.id) >= 0).map((x) => x.text)
+    return { mem, conformes, textes }
+  }
+  /** One plain paragraph in French and English: which note, nothing sent, the models that fit. */
+  const MOTS_MEMOIRE = {
+    local: { fr: 'cet ordinateur ou « Mon GPU »', en: 'this computer or “My GPU”' },
+    zdr: { fr: 'cet ordinateur, « Mon GPU » ou un fournisseur sans conservation (ZDR)', en: 'this computer, “My GPU” or a zero-retention (ZDR) provider' },
+    eu: { fr: 'hébergé en Europe', en: 'hosted in Europe' },
+    phrase: { fr: 'Ta note #privacy {note} couvre ce message : rien n’a été envoyé à {cible}. Ces données ne vont que vers {ou}.', en: 'Your #privacy note {note} covers this message: nothing was sent to {cible}. This data only goes to {ou}.' },
+    choix: { fr: ' Choisis par exemple {liste}, ou Auto Mode.', en: ' Pick for example {liste}, or Auto Mode.' },
+    aucun: { fr: ' Aucun modèle conforme n’est disponible : installe un modèle local ou déclare un fournisseur ZDR.', en: ' No model that fits is available: install a local model or declare a ZDR provider.' }
+  }
+  const motMemoire = (g, cible) => {
+    const note = g.textes.length > 0 ? '« ' + (g.textes[0].length > 140 ? g.textes[0].slice(0, 139) + '…' : g.textes[0]) + ' »' : ''
+    const liste = g.conformes.join(', ')
+    const une = (lang) => {
+      const ou = []
+      if (g.mem.local) ou.push(MOTS_MEMOIRE.local[lang]); else if (g.mem.zdr) ou.push(MOTS_MEMOIRE.zdr[lang])
+      if (g.mem.eu) ou.push(MOTS_MEMOIRE.eu[lang])
+      return MOTS_MEMOIRE.phrase[lang].replace('{note}', note).replace('{cible}', cible).replace('{ou}', ou.join(' + ')) + (liste !== '' ? MOTS_MEMOIRE.choix[lang].replace('{liste}', liste) : MOTS_MEMOIRE.aucun[lang])
+    }
+    return une('fr') + '\n\n' + une('en')
+  }
+
+  /** The rest of `llm/stream`: a chat that nothing may answer gets one plain line (see `bloque`). */
+  function suite (options, next) {
     try {
       const id = options !== null && typeof options === 'object' ? options.sessionId : undefined
       const raison = Array.isArray(options && options.tools) && options.tools.length > 0 ? bloque(id) : null

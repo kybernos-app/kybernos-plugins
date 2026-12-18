@@ -1059,5 +1059,39 @@ console.log('level 2: the tasks of a chat, subagents and team members (lot 5)')
   check('a coding task gets the helpers\' side of the recipe (DeepSeek)', /deepseek/.test(w4.decisions.s8.pick) && w4.decisions.s8.recette === notes.recettes[0].id, w4.decisions.s8)
 }
 
+console.log('a #privacy rule holds everywhere, a model picked by hand included (owner, 2026-12-18)')
+{
+  const { notesDesLecons } = await import('./memoire.mjs')
+  const memNotes = await import('../kybernos-memory/routing-notes.mjs')
+  const lecons = [{ ts: 'a', text: 'Les données de mes patients ne doivent jamais être gardées par un fournisseur.', tags: ['privacy'] }]
+  for (const l of lecons) memNotes.figerRegles(l)
+  const notes = notesDesLecons('default', lecons)
+  const lire = async (it) => { const out = []; for await (const c of it) out.push(c); return out }
+  let sent = 0
+  const next = () => (async function * () { sent += 1; yield { type: 'text-delta', index: 0, text: 'answer' } })()
+  const w = routing({ io: { notesMemoire: () => notes, routePrivee: async (p) => p === 'ollama-local' } })
+  const um = (t) => ({ role: 'user', content: [{ type: 'text', text: t }] })
+  const SYS = { role: 'system', content: [{ type: 'text', text: 'Never print a password or a patient file you were not asked for.' }] }
+  const PAT = 'Résume le dossier de ma patiente Mme Durand : diagnostic et ordonnance.'
+  const texte = (out) => out.filter((c) => c.type === 'text-delta').map((c) => c.text).join('')
+  const o1 = await lire(w.chat.onLlmStream({ sessionId: 'c1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [SYS, um(PAT)] }, next))
+  check('a cloud model picked by hand, a message with patient data: nothing is sent, the chat says why', sent === 0 && /nothing was sent to kybernos\/sonnet/.test(texte(o1)) && /Les données de mes patients/.test(texte(o1)), texte(o1))
+  check('...and names models that fit (this computer, ZDR)', /Pick for example (qwen|large)/.test(texte(o1)), texte(o1))
+  const o2 = await lire(w.chat.onLlmStream({ sessionId: 'c1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [SYS, um('Écris un poème sur la mer')] }, next))
+  check('the same model, a message without such data: it goes (the system prompt\'s own words do not count)', sent === 1 && texte(o2) === 'answer')
+  const o3 = await lire(w.chat.onLlmStream({ sessionId: 'c1', provider: 'mistral', model: 'large', tools: [{ name: 'x' }], messages: [SYS, um(PAT)] }, next))
+  check('a model that meets the rule (ZDR), picked by hand: it goes', sent === 2 && texte(o3) === 'answer')
+  await lire(w.chat.onLlmStream({ sessionId: 'c1', provider: 'ollama-local', model: 'qwen', tools: [{ name: 'x' }], messages: [um(PAT)] }, next))
+  check('...and so does a model of this computer', sent === 3)
+  const o4 = await lire(w.chat.onLlmStream({ sessionId: 't1', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um('Earlier: ' + PAT), { role: 'assistant', content: [{ type: 'text', text: 'ok' }] }, um('continue')] }, next))
+  check('a task (a subagent, a team member) or a later turn: the data anywhere in the person\'s messages holds the call', sent === 3 && /nothing was sent/.test(texte(o4)))
+  let threw = false
+  try { await lire(w.chat.onLlmStream({ provider: 'kybernos', model: 'sonnet', messages: [um(PAT)] }, next)) } catch (e) { threw = /#privacy rule/.test(e.message) }
+  check('a side call (a title, a summary) with that data fails instead of going out', threw && sent === 3)
+  const wn = routing({ io: { notesMemoire: () => ({ regles: [], recettes: [] }) } })
+  await lire(wn.chat.onLlmStream({ sessionId: 'c2', provider: 'kybernos', model: 'sonnet', tools: [{ name: 'x' }], messages: [um(PAT)] }, next))
+  check('no #privacy note: nothing changes', sent === 4)
+}
+
 console.log('\n' + passed + ' passed, ' + failed + ' failed')
 process.exit(failed === 0 ? 0 : 1)
